@@ -1,0 +1,26 @@
+import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
+import { Person } from '../people/person.entity.js'
+import { Group } from '../groups/group.entity.js'
+
+@Entity('coordinators')
+export class Coordinator {
+  // La cédula de la persona es también la llave primaria de este registro
+  @PrimaryColumn()
+  personCedula: string
+
+  // Relación 1 a 1: este Coordinador ES esa Persona
+  @OneToOne(() => Person)
+  @JoinColumn({ name: 'personCedula' }) // usa la columna personCedula como el enlace
+  person: Person
+
+  // Relación muchos a 1: muchos Coordinadores pueden pertenecer al mismo Grupo
+  @Column({ nullable: true })
+  groupCode: string
+
+  @ManyToOne(() => Group)
+  @JoinColumn({ name: 'groupCode' })
+  group: Group
+
+  @CreateDateColumn()
+  registeredAt: Date
+}

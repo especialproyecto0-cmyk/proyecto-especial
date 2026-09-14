@@ -5,6 +5,8 @@ import { AppService } from './app.service.js';
 import { PeopleModule } from './people/people.module.js';
 import { GroupsModule } from './groups/groups.module.js';
 import { CoordinatorsModule } from './coordinators/coordinators.module.js';
+import { LeadersModule } from './leaders/leaders.module.js';
+import { AffiliatesModule } from './affiliates/affiliates.module.js';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { CoordinatorsModule } from './coordinators/coordinators.module.js';
     PeopleModule,
     GroupsModule,
     CoordinatorsModule,
+    LeadersModule,
+    AffiliatesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

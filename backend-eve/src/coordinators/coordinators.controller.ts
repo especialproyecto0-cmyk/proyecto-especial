@@ -24,7 +24,6 @@ export class CoordinatorsController {
     return this.coordinatorsService.create(data);
   }
 
-  // POST /coordinators/bulk-upload   (form-data, campo "file")
   @Post('bulk-upload')
   @Roles('admin')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
@@ -38,8 +37,15 @@ export class CoordinatorsController {
     const sheet = workbook.Sheets[firstSheetName];
     const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
 
-    // Traducimos las columnas del Excel (en español, como las tienes) a los campos que espera el service
-    const rows = rawRows.map((row) => ({
+    const normalizedRows = rawRows.map((row) => {
+      const clean: any = {};
+      for (const key in row) {
+        clean[key.trim()] = row[key];
+      }
+      return clean;
+    });
+
+    const rows = normalizedRows.map((row) => ({
       cedula: String(row['CC COORDINADOR'] ?? '').trim(),
       firstName: String(row['NOMBRES'] ?? '').trim(),
       lastName: String(row['APELLIDOS'] ?? '').trim(),

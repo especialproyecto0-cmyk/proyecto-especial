@@ -5,56 +5,84 @@ import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
 
 interface CreateLeaderInput {
-    cedula: string;
-    firstName: string;
-    lastName: string;
-    phone?: string;
-    email?: string;
-    address?: string;
-    coordinatorCedula: string; // obligatorio: un Líder SIEMPRE debe reportar a un Coordinador
+  cedula: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  coordinatorCedula: string;
 }
 
 @Injectable()
 export class LeadersService {
-    constructor(
-        @InjectRepository(Leader)
-        private readonly leadersRepository: Repository<Leader>,
-        @InjectRepository(Person)
-        private readonly peopleRepository: Repository<Person>,
-    ) { }
+  constructor(
+    @InjectRepository(Leader)
+    private readonly leadersRepository: Repository<Leader>,
+    @InjectRepository(Person)
+    private readonly peopleRepository: Repository<Person>,
+  ) {}
 
-    findAll(): Promise<Leader[]> {
-        return this.leadersRepository.find({ relations: ['person', 'coordinator', 'coordinator.person'] });
+  findAll(): Promise<Leader[]> {
+    return this.leadersRepository.find({ relations: ['person', 'coordinator', 'coordinator.person'] });
+  }
+
+  findByCoordinator(coordinatorCedula: string): Promise<Leader[]> {
+    return this.leadersRepository.find({
+      where: { coordinatorCedula },
+      relations: ['person'],
+    });
+  }
+
+  async create(data: CreateLeaderInput): Promise<Leader> {
+    let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
+
+    if (!person) {
+      person = this.peopleRepository.create({
+        cedula: data.cedula,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone,
+        email: data.email,
+        address: data.address,
+      });
+      await this.peopleRepository.save(person);
+    } else {
+      person.firstName = data.firstName;
+      person.lastName = data.lastName;
+      if (data.phone) person.phone = data.phone;
+      if (data.email) person.email = data.email;
+      if (data.address) person.address = data.address;
+      await this.peopleRepository.save(person);
     }
 
-    // Trae todos los líderes de un coordinador específico
-    findByCoordinator(coordinatorCedula: string): Promise<Leader[]> {
-        return this.leadersRepository.find({
-            where: { coordinatorCedula },
-            relations: ['person'],
-        });
+    let leader = await this.leadersRepository.findOneBy({ personCedula: person.cedula });
+
+    if (leader) {
+      leader.coordinatorCedula = data.coordinatorCedula;
+    } else {
+      leader = this.leadersRepository.create({
+        personCedula: person.cedula,
+        coordinatorCedula: data.coordinatorCedula,
+      });
     }
 
-    async create(data: CreateLeaderInput): Promise<Leader> {
-        let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
+    return this.leadersRepository.save(leader);
+  }
 
-        if (!person) {
-            person = this.peopleRepository.create({
-                cedula: data.cedula,
-                firstName: data.firstName,
-                lastName: data.lastName,
-                phone: data.phone,
-                email: data.email,
-                address: data.address,
-            });
-            await this.peopleRepository.save(person);
-        }
+  async bulkCreate(rows: CreateLeaderInput[]): Promise<{ total: number; errors: any[] }> {
+    const errors: any[] = [];
+    let total = 0;
 
-        const leader = this.leadersRepository.create({
-            personCedula: person.cedula,
-            coordinatorCedula: data.coordinatorCedula,
-        });
-
-        return this.leadersRepository.save(leader);
+    for (const row of rows) {
+      try {
+        await this.create(row);
+        total++;
+      } catch (err: any) {
+        errors.push({ row, message: err.message });
+      }
     }
+
+    return { total, errors };
+  }
 }

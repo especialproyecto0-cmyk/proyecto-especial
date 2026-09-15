@@ -1,4 +1,7 @@
-import { Controller, Get, Post, Body, Param, UseGuards, Req, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, UseGuards, Req, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import * as XLSX from 'xlsx';
 import { LeadersService } from './leaders.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -7,30 +10,66 @@ import { Roles } from '../auth/roles.decorator.js';
 @Controller('leaders')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class LeadersController {
-    constructor(private readonly leadersService: LeadersService) { }
+  constructor(private readonly leadersService: LeadersService) {}
 
-    @Get()
-    @Roles('admin')
-    findAll() {
-        return this.leadersService.findAll();
+  @Get()
+  @Roles('admin')
+  findAll() {
+    return this.leadersService.findAll();
+  }
+
+  @Get('by-coordinator/:coordinatorCedula')
+  @Roles('admin', 'coordinator')
+  findByCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
+    const { role, personCedula } = req.user;
+
+    if (role === 'coordinator' && personCedula !== coordinatorCedula) {
+      throw new ForbiddenException('No puedes ver los líderes de otro coordinador');
     }
 
-    @Get('by-coordinator/:coordinatorCedula')
-    @Roles('admin', 'coordinator')
-    findByCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
-        const { role, personCedula } = req.user;
+    return this.leadersService.findByCoordinator(coordinatorCedula);
+  }
 
-        // Un Coordinador solo puede ver SUS PROPIOS líderes
-        if (role === 'coordinator' && personCedula !== coordinatorCedula) {
-            throw new ForbiddenException('No puedes ver los líderes de otro coordinador');
-        }
+  @Post()
+  @Roles('admin')
+  create(@Body() data: any) {
+    return this.leadersService.create(data);
+  }
 
-        return this.leadersService.findByCoordinator(coordinatorCedula);
+  // POST /leaders/bulk-upload   (form-data, campo "file")
+  @Post('bulk-upload')
+  @Roles('admin')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  async bulkUpload(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    @Post()
-    @Roles('admin')
-    create(@Body() data: any) {
-        return this.leadersService.create(data);
-    }
+    const workbook = XLSX.read(file.buffer, { type: 'buffer' });
+    const firstSheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[firstSheetName];
+    const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
+
+    // Quitamos espacios extra de los nombres de columna (ej. "CC LIDER " -> "CC LIDER"),
+    // por si el Excel trae inconsistencias de digitación
+    const normalizedRows = rawRows.map((row) => {
+      const clean: any = {};
+      for (const key in row) {
+        clean[key.trim()] = row[key];
+      }
+      return clean;
+    });
+
+    // Columnas del Excel de Líderes: CC COORDINADOR, CC LIDER, NOMBRES, APELLIDOS, TELEFONO, EMAIL
+    const rows = normalizedRows.map((row) => ({
+      cedula: String(row['CC LIDER'] ?? '').trim(),
+      firstName: String(row['NOMBRES'] ?? '').trim(),
+      lastName: String(row['APELLIDOS'] ?? '').trim(),
+      phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
+      email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
+      coordinatorCedula: String(row['CC COORDINADOR'] ?? '').trim(),
+    }));
+
+    return this.leadersService.bulkCreate(rows);
+  }
 }

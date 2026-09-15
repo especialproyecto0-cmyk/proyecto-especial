@@ -15,7 +15,7 @@ export class Coordinator {
 
   // Relación muchos a 1: muchos Coordinadores pueden pertenecer al mismo Grupo
   @Column({ nullable: true })
-  groupCode: string
+  groupCode?: string
 
   @ManyToOne(() => Group)
   @JoinColumn({ name: 'groupCode' })

@@ -1,4 +1,7 @@
-import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import * as XLSX from 'xlsx';
 import { CoordinatorsService } from './coordinators.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -19,5 +22,33 @@ export class CoordinatorsController {
   @Roles('admin')
   create(@Body() data: any) {
     return this.coordinatorsService.create(data);
+  }
+
+  // POST /coordinators/bulk-upload   (form-data, campo "file")
+  @Post('bulk-upload')
+  @Roles('admin')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  async bulkUpload(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('No se recibió ningún archivo');
+    }
+
+    const workbook = XLSX.read(file.buffer, { type: 'buffer' });
+    const firstSheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[firstSheetName];
+    const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
+
+    // Traducimos las columnas del Excel (en español, como las tienes) a los campos que espera el service
+    const rows = rawRows.map((row) => ({
+      cedula: String(row['CC COORDINADOR'] ?? '').trim(),
+      firstName: String(row['NOMBRES'] ?? '').trim(),
+      lastName: String(row['APELLIDOS'] ?? '').trim(),
+      phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
+      email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
+      address: row['DIRRECION'] ? String(row['DIRRECION']).trim() : undefined,
+      groupCode: row['GRUPO'] ? String(row['GRUPO']).trim() : undefined,
+    }));
+
+    return this.coordinatorsService.bulkCreate(rows);
   }
 }

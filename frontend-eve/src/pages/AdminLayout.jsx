@@ -43,7 +43,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
 
       {/* Contenido */}
       <main className="flex-1 p-6 overflow-y-auto">
-        <div className="max-w-3xl mx-auto">{children}</div>
+        <div className="max-w-6xl mx-auto">{children}</div>
       </main>
     </div>
   )

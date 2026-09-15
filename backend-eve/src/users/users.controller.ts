@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -7,17 +7,38 @@ import { Roles } from '../auth/roles.decorator.js';
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class UsersController {
-    constructor(private readonly usersService: UsersService) { }
+  constructor(private readonly usersService: UsersService) {}
 
-    @Get()
-    @Roles('admin')
-    findAll() {
-        return this.usersService.findAll();
-    }
+  @Get()
+  @Roles('admin')
+  findAll() {
+    return this.usersService.findAll();
+  }
 
-    @Post()
-    @Roles('admin')
-    create(@Body() data: any) {
-        return this.usersService.create(data);
-    }
+  @Post()
+  @Roles('admin')
+  create(@Body() data: any) {
+    return this.usersService.create(data);
+  }
+
+  // POST /users/bulk-generate   body: { candidates: [{ personCedula, role }, ...] }
+  @Post('bulk-generate')
+  @Roles('admin')
+  bulkGenerate(@Body('candidates') candidates: any[]) {
+    return this.usersService.bulkGenerateCredentials(candidates);
+  }
+
+  // DELETE /users/by-cedula/:personCedula
+  @Delete('by-cedula/:personCedula')
+  @Roles('admin')
+  deleteByCedula(@Param('personCedula') personCedula: string) {
+    return this.usersService.deleteByPersonCedula(personCedula);
+  }
+
+  // PATCH /users/by-cedula/:personCedula/reset-password   body opcional: { specialCode }
+  @Patch('by-cedula/:personCedula/reset-password')
+  @Roles('admin')
+  resetPassword(@Param('personCedula') personCedula: string, @Body('specialCode') specialCode?: string) {
+    return this.usersService.resetPassword(personCedula, specialCode);
+  }
 }

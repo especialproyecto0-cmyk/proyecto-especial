@@ -27,7 +27,8 @@ export class CoordinatorsService {
     return this.coordinatorsRepository.find({ relations: ['person', 'group'] });
   }
 
-  async create(data: CreateCoordinatorInput): Promise<Coordinator> {
+  // Ahora devuelve también si era nuevo o ya existía, para poder informarlo en la carga masiva
+  async create(data: CreateCoordinatorInput): Promise<{ coordinator: Coordinator; isNew: boolean }> {
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
 
     if (!person) {
@@ -50,6 +51,7 @@ export class CoordinatorsService {
     }
 
     let coordinator = await this.coordinatorsRepository.findOneBy({ personCedula: person.cedula });
+    const isNew = !coordinator;
 
     if (coordinator) {
       coordinator.groupCode = data.groupCode;
@@ -60,21 +62,22 @@ export class CoordinatorsService {
       });
     }
 
-    return this.coordinatorsRepository.save(coordinator);
+    const saved = await this.coordinatorsRepository.save(coordinator);
+    return { coordinator: saved, isNew };
   }
 
-  // Ahora devuelve el detalle de CADA fila procesada, no solo un contador
   async bulkCreate(rows: CreateCoordinatorInput[]): Promise<any[]> {
     const results: any[] = [];
 
     for (const row of rows) {
       try {
-        const coordinator = await this.create(row);
+        const { isNew } = await this.create(row);
         results.push({
           cedula: row.cedula,
           firstName: row.firstName,
           lastName: row.lastName,
           success: true,
+          isNew,
         });
       } catch (err: any) {
         results.push({

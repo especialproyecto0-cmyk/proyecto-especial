@@ -1,0 +1,476 @@
+import { useState, useEffect, useMemo } from 'react'
+import * as XLSX from 'xlsx'
+import api from '../api/axios.js'
+
+function CredentialsPanel() {
+  const [coordinators, setCoordinators] = useState([])
+  const [leaders, setLeaders] = useState([])
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const [selectedCedulas, setSelectedCedulas] = useState(new Set())
+  const [generating, setGenerating] = useState(false)
+  const [generated, setGenerated] = useState(null)
+
+  // Filtros compartidos entre las secciones de Líderes y de Usuarios con acceso
+  const [leaderSearch, setLeaderSearch] = useState('')
+  const [coordinatorFilterForLeaders, setCoordinatorFilterForLeaders] = useState('todos')
+  const [coordinatorSearch, setCoordinatorSearch] = useState('')
+
+  // Selección para acciones en lote en "Usuarios con acceso"
+  const [selectedUserCedulas, setSelectedUserCedulas] = useState(new Set())
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  async function loadData() {
+    setLoading(true)
+    try {
+      const [coordsRes, leadersRes, usersRes] = await Promise.all([
+        api.get('/coordinators'),
+        api.get('/leaders'),
+        api.get('/users'),
+      ])
+      setCoordinators(coordsRes.data)
+      setLeaders(leadersRes.data)
+      setUsers(usersRes.data)
+    } catch (err) {
+      console.error('Error cargando datos', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const cedulasWithUser = useMemo(() => new Set(users.map((u) => u.personCedula)), [users])
+  const coordinatorNameByCedula = useMemo(() => {
+    const map = {}
+    coordinators.forEach((c) => (map[c.personCedula] = `${c.person.firstName} ${c.person.lastName}`))
+    return map
+  }, [coordinators])
+  const coordinatorCedulaByLeaderCedula = useMemo(() => {
+    const map = {}
+    leaders.forEach((l) => (map[l.personCedula] = l.coordinatorCedula))
+    return map
+  }, [leaders])
+
+  const coordinatorCandidates = coordinators.filter((c) => !cedulasWithUser.has(c.personCedula))
+
+  const leaderCandidates = leaders
+    .filter((l) => !cedulasWithUser.has(l.personCedula))
+    .filter((l) => coordinatorFilterForLeaders === 'todos' || l.coordinatorCedula === coordinatorFilterForLeaders)
+    .filter((l) => {
+      if (leaderSearch === '') return true
+      const fullName = `${l.person.firstName} ${l.person.lastName}`.toLowerCase()
+      return fullName.includes(leaderSearch.toLowerCase()) || l.personCedula.includes(leaderSearch)
+    })
+
+  // Filtro de "Usuarios con acceso": por nombre/cédula/usuario + por coordinador (solo aplica a filas de Líder)
+  const filteredUsers = users.filter((u) => {
+    const matchesSearch =
+      coordinatorSearch === '' ||
+      `${u.person?.firstName} ${u.person?.lastName}`.toLowerCase().includes(coordinatorSearch.toLowerCase()) ||
+      u.personCedula.includes(coordinatorSearch) ||
+      u.username.toLowerCase().includes(coordinatorSearch.toLowerCase())
+
+    const matchesCoordinatorFilter =
+      coordinatorFilterForLeaders === 'todos' ||
+      (u.role === 'leader' && coordinatorCedulaByLeaderCedula[u.personCedula] === coordinatorFilterForLeaders)
+
+    return matchesSearch && matchesCoordinatorFilter
+  })
+
+  function toggleSelection(cedula) {
+    setSelectedCedulas((prev) => {
+      const next = new Set(prev)
+      if (next.has(cedula)) next.delete(cedula)
+      else next.add(cedula)
+      return next
+    })
+  }
+
+  function toggleSelectAll(candidates) {
+    setSelectedCedulas((prev) => {
+      const next = new Set(prev)
+      const allSelected = candidates.every((c) => next.has(c.personCedula))
+      candidates.forEach((c) => {
+        if (allSelected) next.delete(c.personCedula)
+        else next.add(c.personCedula)
+      })
+      return next
+    })
+  }
+
+  function toggleUserSelection(cedula) {
+    setSelectedUserCedulas((prev) => {
+      const next = new Set(prev)
+      if (next.has(cedula)) next.delete(cedula)
+      else next.add(cedula)
+      return next
+    })
+  }
+
+  function toggleSelectAllUsers() {
+    setSelectedUserCedulas((prev) => {
+      const next = new Set(prev)
+      const deletable = filteredUsers.filter((u) => u.role !== 'admin')
+      const allSelected = deletable.every((u) => next.has(u.personCedula))
+      deletable.forEach((u) => {
+        if (allSelected) next.delete(u.personCedula)
+        else next.add(u.personCedula)
+      })
+      return next
+    })
+  }
+
+  async function handleGenerate() {
+    const candidates = []
+    coordinatorCandidates.forEach((c) => {
+      if (selectedCedulas.has(c.personCedula)) candidates.push({ personCedula: c.personCedula, role: 'coordinator' })
+    })
+    leaderCandidates.forEach((l) => {
+      if (selectedCedulas.has(l.personCedula)) candidates.push({ personCedula: l.personCedula, role: 'leader' })
+    })
+
+    if (candidates.length === 0) return
+
+    setGenerating(true)
+    try {
+      const response = await api.post('/users/bulk-generate', { candidates })
+      setGenerated(response.data)
+      setSelectedCedulas(new Set())
+      loadData()
+    } catch (err) {
+      alert('Error al generar credenciales')
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  async function handleDeleteAccess(personCedula, name) {
+    if (!confirm(`¿Quitar el acceso de ${name}? Ya no podrá iniciar sesión.`)) return
+    try {
+      await api.delete(`/users/by-cedula/${personCedula}`)
+      loadData()
+    } catch (err) {
+      alert('Error al eliminar el acceso')
+    }
+  }
+
+  async function handleBulkDeleteAccess() {
+    if (selectedUserCedulas.size === 0) return
+    if (!confirm(`¿Quitar el acceso a ${selectedUserCedulas.size} persona(s)? No podrán volver a iniciar sesión.`)) return
+
+    try {
+      await Promise.all(
+        Array.from(selectedUserCedulas).map((cedula) => api.delete(`/users/by-cedula/${cedula}`)),
+      )
+      setSelectedUserCedulas(new Set())
+      loadData()
+    } catch (err) {
+      alert('Error al eliminar algunas credenciales')
+    }
+  }
+
+  async function handleResetPassword(personCedula, role) {
+    let specialCode = undefined
+
+    if (role === 'admin') {
+      specialCode = prompt('Esta es la cuenta de Admin — ingresa el código de seguridad para continuar:')
+      if (specialCode === null) return // canceló
+    }
+
+    try {
+      const response = await api.patch(`/users/by-cedula/${personCedula}/reset-password`, { specialCode })
+      setGenerated([{ ...response.data, success: true }])
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al restablecer la contraseña')
+    }
+  }
+
+  function downloadExcel() {
+    const successful = generated.filter((g) => g.success)
+    const rows = successful.map((g) => ({
+      Rol: g.role === 'coordinator' ? 'Coordinador' : 'Líder',
+      Nombre: `${g.firstName} ${g.lastName}`,
+      Cédula: g.personCedula,
+      Usuario: g.username,
+      Contraseña: g.password,
+    }))
+
+    const worksheet = XLSX.utils.json_to_sheet(rows)
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Credenciales')
+    XLSX.writeFile(workbook, `credenciales_${new Date().toISOString().slice(0, 10)}.xlsx`)
+
+    setGenerated(null) // ya se descargó, no hace falta seguir mostrándolo
+  }
+
+  if (loading) {
+    return <div className="p-4 text-center text-gray-500">Cargando...</div>
+  }
+
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-gray-800 mb-1">Generar credenciales</h2>
+      <p className="text-sm text-gray-600 mb-4">
+        Crea usuario y contraseña automáticos para Coordinadores y Líderes que todavía no tienen acceso al sistema.
+      </p>
+
+      {generated && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+          <div className="flex justify-between items-center mb-2">
+            <p className="text-sm font-medium text-yellow-800">
+              ⚠ Guarda esto ahora — las contraseñas no se pueden volver a ver después
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={downloadExcel}
+                className="bg-yellow-600 text-white text-xs px-3 py-1.5 rounded hover:bg-yellow-700"
+              >
+                Descargar Excel
+              </button>
+              <button
+                onClick={() => setGenerated(null)}
+                className="text-yellow-700 text-xs px-2 py-1.5 rounded hover:bg-yellow-100"
+                title="Ocultar"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <div className="max-h-56 overflow-y-auto border border-yellow-100 rounded bg-white">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 sticky top-0">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium text-gray-600">Nombre</th>
+                  <th className="text-left px-3 py-2 font-medium text-gray-600">Rol</th>
+                  <th className="text-left px-3 py-2 font-medium text-gray-600">Usuario</th>
+                  <th className="text-left px-3 py-2 font-medium text-gray-600">Contraseña</th>
+                </tr>
+              </thead>
+              <tbody>
+                {generated.map((g, i) => (
+                  <tr key={i} className="border-t border-gray-100">
+                    <td className="px-3 py-2 text-gray-700">
+                      {g.success ? `${g.firstName} ${g.lastName}` : g.personCedula}
+                    </td>
+                    <td className="px-3 py-2 text-gray-600">
+                      {g.role === 'coordinator' ? 'Coordinador' : g.role === 'leader' ? 'Líder' : '—'}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-gray-800">{g.success ? g.username : '—'}</td>
+                    <td className="px-3 py-2 font-mono text-gray-800">
+                      {g.success ? g.password : <span className="text-red-500">{g.message}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Filtro por Coordinador — afecta tanto la lista de Líderes sin credenciales como la tabla de Usuarios con acceso */}
+      <div className="flex gap-2 mb-4">
+        <select
+          value={coordinatorFilterForLeaders}
+          onChange={(e) => setCoordinatorFilterForLeaders(e.target.value)}
+          className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        >
+          <option value="todos">Todos los coordinadores</option>
+          {coordinators.map((c) => (
+            <option key={c.personCedula} value={c.personCedula}>
+              {c.person.firstName} {c.person.lastName}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-gray-400 self-center">
+          Filtra los líderes (arriba y abajo) por su coordinador
+        </p>
+      </div>
+
+      <CandidateSection
+        title="Coordinadores sin credenciales"
+        candidates={coordinatorCandidates}
+        selectedCedulas={selectedCedulas}
+        onToggle={toggleSelection}
+        onToggleAll={() => toggleSelectAll(coordinatorCandidates)}
+      />
+
+      <CandidateSection
+        title="Líderes sin credenciales"
+        candidates={leaderCandidates}
+        selectedCedulas={selectedCedulas}
+        onToggle={toggleSelection}
+        onToggleAll={() => toggleSelectAll(leaderCandidates)}
+        search={leaderSearch}
+        onSearchChange={setLeaderSearch}
+      />
+
+      <button
+        onClick={handleGenerate}
+        disabled={selectedCedulas.size === 0 || generating}
+        className="bg-purple-600 text-white px-4 py-2 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed mb-6"
+      >
+        {generating ? 'Generando...' : `Generar credenciales (${selectedCedulas.size} seleccionados)`}
+      </button>
+
+      <hr className="border-gray-200 mb-6" />
+
+      <h3 className="text-md font-bold text-gray-800 mb-3">Usuarios con acceso</h3>
+
+      <div className="flex gap-2 mb-3">
+        <input
+          type="text"
+          placeholder="Buscar por nombre, cédula o usuario..."
+          value={coordinatorSearch}
+          onChange={(e) => setCoordinatorSearch(e.target.value)}
+          className="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+        {selectedUserCedulas.size > 0 && (
+          <button
+            onClick={handleBulkDeleteAccess}
+            className="bg-red-600 text-white text-sm px-3 py-2 rounded hover:bg-red-700"
+          >
+            Eliminar acceso ({selectedUserCedulas.size})
+          </button>
+        )}
+      </div>
+
+      <p className="text-xs text-gray-500 mb-2">
+        Mostrando {filteredUsers.length} de {users.length}
+      </p>
+
+      <div className="bg-white rounded-lg shadow overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="px-4 py-3">
+                <input
+                  type="checkbox"
+                  onChange={toggleSelectAllUsers}
+                  checked={
+                    filteredUsers.filter((u) => u.role !== 'admin').length > 0 &&
+                    filteredUsers.filter((u) => u.role !== 'admin').every((u) => selectedUserCedulas.has(u.personCedula))
+                  }
+                  className="accent-purple-600"
+                />
+              </th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Nombre</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Cédula</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Usuario</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Rol</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Coordinador</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredUsers.map((u) => (
+              <tr key={u.id} className="border-t border-gray-100 hover:bg-gray-50">
+                <td className="px-4 py-3">
+                  {u.role !== 'admin' && (
+                    <input
+                      type="checkbox"
+                      checked={selectedUserCedulas.has(u.personCedula)}
+                      onChange={() => toggleUserSelection(u.personCedula)}
+                      className="accent-purple-600"
+                    />
+                  )}
+                </td>
+                <td className="px-4 py-3 text-gray-800 whitespace-nowrap">
+                  {u.person?.firstName} {u.person?.lastName}
+                </td>
+                <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{u.personCedula}</td>
+                <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">{u.username}</td>
+                <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                  {u.role === 'admin' ? 'Admin' : u.role === 'coordinator' ? 'Coordinador' : 'Líder'}
+                </td>
+                <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
+                  {u.role === 'leader'
+                    ? coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] || '—'
+                    : '—'}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => handleResetPassword(u.personCedula, u.role)}
+                      className="text-blue-600 text-xs hover:underline"
+                    >
+                      Restablecer
+                    </button>
+                    {u.role !== 'admin' && (
+                      <button
+                        onClick={() => handleDeleteAccess(u.personCedula, `${u.person?.firstName} ${u.person?.lastName}`)}
+                        className="text-red-600 text-xs hover:underline"
+                      >
+                        Eliminar
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {filteredUsers.length === 0 && (
+        <p className="text-center text-gray-400 py-8">No se encontraron usuarios con ese filtro</p>
+      )}
+    </div>
+  )
+}
+
+function CandidateSection({ title, candidates, selectedCedulas, onToggle, onToggleAll, search, onSearchChange }) {
+  const hasSearch = onSearchChange !== undefined
+
+  return (
+    <div className="bg-white rounded-lg shadow p-4 mb-4">
+      <div className="flex justify-between items-center mb-2">
+        <p className="text-sm font-medium text-gray-700">
+          {title} <span className="text-gray-400">({candidates.length})</span>
+        </p>
+        {candidates.length > 0 && (
+          <button onClick={onToggleAll} className="text-xs text-purple-600 hover:underline">
+            {candidates.every((c) => selectedCedulas.has(c.personCedula)) ? 'Deseleccionar todos' : 'Seleccionar todos'}
+          </button>
+        )}
+      </div>
+
+      {hasSearch && (
+        <input
+          type="text"
+          placeholder="Buscar por nombre o cédula..."
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+      )}
+
+      {candidates.length === 0 ? (
+        <p className="text-xs text-gray-400">
+          {hasSearch ? 'Nadie coincide con ese filtro' : 'Todos ya tienen credenciales ✓'}
+        </p>
+      ) : (
+        <div className="max-h-48 overflow-y-auto space-y-1">
+          {candidates.map((c) => (
+            <label key={c.personCedula} className="flex items-center gap-2 text-sm py-1 cursor-pointer hover:bg-gray-50 rounded px-1">
+              <input
+                type="checkbox"
+                checked={selectedCedulas.has(c.personCedula)}
+                onChange={() => onToggle(c.personCedula)}
+                className="accent-purple-600"
+              />
+              <span className="text-gray-700">
+                {c.person.firstName} {c.person.lastName}
+              </span>
+              <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default CredentialsPanel

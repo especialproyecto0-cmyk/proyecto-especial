@@ -36,8 +36,6 @@ export class AffiliatesService {
     });
   }
 
-  // Trae solo los que están esperando revisión del Admin, con toda la cadena
-  // (Persona, Líder, y Coordinador de ese líder) para poder agrupar en el frontend
   findPendingReview(): Promise<Affiliate[]> {
     return this.affiliatesRepository.find({
       where: { photoStatus: 'uploaded' },
@@ -49,7 +47,7 @@ export class AffiliatesService {
     return this.affiliatesRepository.findOneBy({ personCedula });
   }
 
-  async create(data: CreateAffiliateInput): Promise<Affiliate> {
+  async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean }> {
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
 
     if (!person) {
@@ -72,6 +70,7 @@ export class AffiliatesService {
     }
 
     let affiliate = await this.affiliatesRepository.findOneBy({ personCedula: person.cedula });
+    const isNew = !affiliate;
 
     if (affiliate) {
       affiliate.leaderCedula = data.leaderCedula;
@@ -82,7 +81,8 @@ export class AffiliatesService {
       });
     }
 
-    return this.affiliatesRepository.save(affiliate);
+    const saved = await this.affiliatesRepository.save(affiliate);
+    return { affiliate: saved, isNew };
   }
 
   async bulkCreate(rows: CreateAffiliateInput[]): Promise<any[]> {
@@ -90,12 +90,13 @@ export class AffiliatesService {
 
     for (const row of rows) {
       try {
-        await this.create(row);
+        const { isNew } = await this.create(row);
         results.push({
           cedula: row.cedula,
           firstName: row.firstName,
           lastName: row.lastName,
           success: true,
+          isNew,
         });
       } catch (err: any) {
         results.push({
@@ -111,7 +112,6 @@ export class AffiliatesService {
     return results;
   }
 
-  // El Líder sube la foto: queda en "uploaded", esperando revisión del Admin
   async uploadPhoto(personCedula: string, photoPath: string): Promise<Affiliate | null> {
     await this.affiliatesRepository.update(
       { personCedula },
@@ -124,7 +124,6 @@ export class AffiliatesService {
     });
   }
 
-  // El Admin aprueba o rechaza la foto ya subida
   async reviewPhoto(personCedula: string, decision: 'approved' | 'rejected'): Promise<Affiliate | null> {
     await this.affiliatesRepository.update(
       { personCedula },

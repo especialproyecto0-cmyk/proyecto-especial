@@ -43,14 +43,15 @@ export class AffiliatesController {
 
   @Post()
   @Roles('admin')
-  create(@Body() data: any) {
-    return this.affiliatesService.create(data);
+  async create(@Body() data: any) {
+    const { affiliate } = await this.affiliatesService.create(data);
+    return affiliate;
   }
 
   @Post('bulk-upload')
   @Roles('admin')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  async bulkUpload(@UploadedFile() file: Express.Multer.File) {
+  async bulkUpload(@UploadedFile() file: Express.Multer.File, @Body('leaderCedula') fixedLeaderCedula?: string) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
@@ -74,7 +75,9 @@ export class AffiliatesController {
       lastName: String(row['APELLIDOS'] ?? '').trim(),
       phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
-      leaderCedula: String(row['CC LIDER'] ?? '').trim(),
+      // Si vino un leaderCedula fijo (modo "elegir líder"), lo usamos para TODAS las filas,
+      // sin importar si el Excel trae o no la columna CC LIDER
+      leaderCedula: fixedLeaderCedula || String(row['CC LIDER'] ?? '').trim(),
     }));
 
     return this.affiliatesService.bulkCreate(rows);

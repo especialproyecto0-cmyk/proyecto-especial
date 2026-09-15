@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from './user.entity.js';
+import { Person } from '../people/person.entity.js';
 
 interface CreateUserInput {
   personCedula: string;
@@ -11,18 +12,24 @@ interface CreateUserInput {
   role: UserRole;
 }
 
+interface GenerateCredentialsInput {
+  personCedula: string;
+  role: UserRole;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    @InjectRepository(Person)
+    private readonly peopleRepository: Repository<Person>,
   ) {}
 
   findAll(): Promise<User[]> {
     return this.usersRepository.find({ relations: ['person'] });
   }
 
-  // Ahora trae también la Persona relacionada, necesaria para mostrar el nombre en el login
   findByUsername(username: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { username },
@@ -41,5 +48,122 @@ export class UsersService {
     });
 
     return this.usersRepository.save(user);
+  }
+
+  // Genera un username único a partir del nombre: "juan.perez", "juan.perez2" si ya existe, etc.
+  private async generateUniqueUsername(firstName: string, lastName: string): Promise<string> {
+    const base = `${firstName}.${lastName}`
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, '') // quita espacios internos (ej. "de la Rosa" -> "delarosa")
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, ''); // quita tildes (José -> jose)
+
+    let candidate = base;
+    let suffix = 1;
+
+    while (await this.usersRepository.findOneBy({ username: candidate })) {
+      suffix++;
+      candidate = `${base}${suffix}`;
+    }
+
+    return candidate;
+  }
+
+  // Genera una contraseña aleatoria simple pero segura: 8 caracteres, letras y números
+  private generateRandomPassword(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // sin caracteres ambiguos (0/O, 1/l/I)
+    let password = '';
+    for (let i = 0; i < 8; i++) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
+  }
+
+  // Genera y crea credenciales automáticas para UNA persona
+  async generateCredentials(personCedula: string, role: UserRole) {
+    const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
+    if (!person) {
+      throw new Error(`No existe una persona con cédula ${personCedula}`);
+    }
+
+    // Si ya tiene usuario, no generamos uno nuevo (evita duplicar/perder acceso existente)
+    const existing = await this.usersRepository.findOneBy({ personCedula });
+    if (existing) {
+      throw new Error('Esta persona ya tiene credenciales');
+    }
+
+    const username = await this.generateUniqueUsername(person.firstName, person.lastName);
+    const plainPassword = this.generateRandomPassword();
+    const passwordHash = await bcrypt.hash(plainPassword, 10);
+
+    const user = this.usersRepository.create({ personCedula, username, passwordHash, role });
+    await this.usersRepository.save(user);
+
+    // Aquí es la ÚNICA vez que la contraseña en texto plano existe — nunca se vuelve a poder recuperar
+    return {
+      personCedula,
+      firstName: person.firstName,
+      lastName: person.lastName,
+      role,
+      username,
+      password: plainPassword,
+    };
+  }
+
+  // Genera credenciales para VARIAS personas de una vez
+  async bulkGenerateCredentials(candidates: GenerateCredentialsInput[]) {
+    const results: any[] = [];
+
+    for (const candidate of candidates) {
+      try {
+        const generated = await this.generateCredentials(candidate.personCedula, candidate.role);
+        results.push({ ...generated, success: true });
+      } catch (err: any) {
+        results.push({ personCedula: candidate.personCedula, success: false, message: err.message });
+      }
+    }
+
+    return results;
+  }
+
+  // Elimina el acceso de una persona: ya no podrá iniciar sesión
+  async deleteByPersonCedula(personCedula: string) {
+    const user = await this.usersRepository.findOneBy({ personCedula });
+    if (!user) {
+      throw new Error('Esta persona no tiene credenciales');
+    }
+    await this.usersRepository.remove(user);
+    return { deleted: true, personCedula };
+  }
+
+  // Genera una contraseña NUEVA para alguien que ya tenía usuario.
+  // Si es un Admin, exige un código especial adicional — restablecer el acceso
+  // del propio Admin es una acción sensible que no debería hacerse por accidente.
+  async resetPassword(personCedula: string, specialCode?: string) {
+    const user = await this.usersRepository.findOne({
+      where: { personCedula },
+      relations: ['person'],
+    });
+    if (!user) {
+      throw new Error('Esta persona no tiene credenciales');
+    }
+
+    if (user.role === 'admin' && specialCode !== '189220') {
+      throw new Error('Código de seguridad incorrecto');
+    }
+
+    const plainPassword = this.generateRandomPassword();
+    user.passwordHash = await bcrypt.hash(plainPassword, 10);
+    await this.usersRepository.save(user);
+
+    return {
+      personCedula,
+      firstName: user.person.firstName,
+      lastName: user.person.lastName,
+      role: user.role,
+      username: user.username,
+      password: plainPassword,
+    };
   }
 }

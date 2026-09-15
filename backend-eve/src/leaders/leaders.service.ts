@@ -34,7 +34,7 @@ export class LeadersService {
     });
   }
 
-  async create(data: CreateLeaderInput): Promise<Leader> {
+  async create(data: CreateLeaderInput): Promise<{ leader: Leader; isNew: boolean }> {
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
 
     if (!person) {
@@ -57,6 +57,7 @@ export class LeadersService {
     }
 
     let leader = await this.leadersRepository.findOneBy({ personCedula: person.cedula });
+    const isNew = !leader;
 
     if (leader) {
       leader.coordinatorCedula = data.coordinatorCedula;
@@ -67,7 +68,8 @@ export class LeadersService {
       });
     }
 
-    return this.leadersRepository.save(leader);
+    const saved = await this.leadersRepository.save(leader);
+    return { leader: saved, isNew };
   }
 
   async bulkCreate(rows: CreateLeaderInput[]): Promise<any[]> {
@@ -75,12 +77,13 @@ export class LeadersService {
 
     for (const row of rows) {
       try {
-        await this.create(row);
+        const { isNew } = await this.create(row);
         results.push({
           cedula: row.cedula,
           firstName: row.firstName,
           lastName: row.lastName,
           success: true,
+          isNew,
         });
       } catch (err: any) {
         results.push({
@@ -96,7 +99,6 @@ export class LeadersService {
     return results;
   }
 
-  // El Admin aprueba o rechaza a un Líder como persona (revisión, no relacionado a sus afiliados)
   async updateReviewStatus(personCedula: string, reviewStatus: 'pending' | 'approved' | 'rejected') {
     await this.leadersRepository.update({ personCedula }, { reviewStatus });
     return this.leadersRepository.findOne({

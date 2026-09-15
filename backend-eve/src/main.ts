@@ -8,11 +8,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 async function bootstrap() {
-  // NestExpressApplication (en vez del tipo genérico) nos habilita useStaticAssets
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Sirve todo lo que esté en la carpeta uploads/ bajo la ruta /uploads/...
-  // Ej: uploads/photos/foto.jpg queda accesible en http://localhost:3000/uploads/photos/foto.jpg
+  // Habilita CORS: permite que el frontend (en otro puerto/origen) haga peticiones aquí.
+  // En desarrollo permitimos el puerto típico de Vite; en producción habría que
+  // restringirlo al dominio real donde viva el frontend
+  app.enableCors({
+    origin: 'http://localhost:5173',
+    credentials: true,
+  });
+
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
     prefix: '/uploads/',
   });

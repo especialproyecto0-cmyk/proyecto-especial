@@ -5,9 +5,13 @@ import { AffiliatesService } from './affiliates.service.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
+import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Affiliate, Person, Leader])],
+  imports: [
+    TypeOrmModule.forFeature([Affiliate, Person, Leader]),
+    AuthModule, // en vez de PassportModule directo, importamos AuthModule (que ya lo exporta)
+  ],
   controllers: [AffiliatesController],
   providers: [AffiliatesService],
 })

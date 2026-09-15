@@ -2,23 +2,28 @@ import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateD
 import { Person } from '../people/person.entity.js'
 import { Coordinator } from '../coordinators/coordinator.entity.js'
 
+export type ReviewStatus = 'pending' | 'approved' | 'rejected'
+
 @Entity('leaders')
 export class Leader {
-    @PrimaryColumn()
-    personCedula: string
+  @PrimaryColumn()
+  personCedula: string
 
-    @OneToOne(() => Person)
-    @JoinColumn({ name: 'personCedula' })
-    person: Person
+  @OneToOne(() => Person)
+  @JoinColumn({ name: 'personCedula' })
+  person: Person
 
-    // A qué Coordinador reporta este Líder
-    @Column()
-    coordinatorCedula: string
+  @Column()
+  coordinatorCedula: string
 
-    @ManyToOne(() => Coordinator)
-    @JoinColumn({ name: 'coordinatorCedula' })
-    coordinator: Coordinator
+  @ManyToOne(() => Coordinator)
+  @JoinColumn({ name: 'coordinatorCedula' })
+  coordinator: Coordinator
 
-    @CreateDateColumn()
-    registeredAt: Date
+  // Estado de revisión del Admin sobre este Líder como persona (no sobre sus afiliados)
+  @Column({ default: 'pending' })
+  reviewStatus: ReviewStatus
+
+  @CreateDateColumn()
+  registeredAt: Date
 }

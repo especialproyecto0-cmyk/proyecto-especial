@@ -23,6 +23,13 @@ export class AffiliatesController {
     return this.affiliatesService.findAll();
   }
 
+  // GET /affiliates/pending-review — para el panel de Admin
+  @Get('pending-review')
+  @Roles('admin')
+  findPendingReview() {
+    return this.affiliatesService.findPendingReview();
+  }
+
   @Get('by-leader/:leaderCedula')
   findByLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
@@ -40,7 +47,6 @@ export class AffiliatesController {
     return this.affiliatesService.create(data);
   }
 
-  // POST /affiliates/bulk-upload   (form-data, campo "file")
   @Post('bulk-upload')
   @Roles('admin')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
@@ -62,8 +68,6 @@ export class AffiliatesController {
       return clean;
     });
 
-    // Columnas del Excel de Afiliados: CC COORDINADOR, CC LIDER, CC AFILIADO, NOMBRES, APELLIDOS, TELEFONO, EMAIL
-    // (CC COORDINADOR se ignora aquí: se deduce automáticamente a través del líder)
     const rows = normalizedRows.map((row) => ({
       cedula: String(row['CC AFILIADO'] ?? '').trim(),
       firstName: String(row['NOMBRES'] ?? '').trim(),
@@ -76,7 +80,8 @@ export class AffiliatesController {
     return this.affiliatesService.bulkCreate(rows);
   }
 
-  @Patch(':cedula/verify')
+  // El Líder sube la foto: PATCH /affiliates/:cedula/upload-photo
+  @Patch(':cedula/upload-photo')
   @Roles('leader', 'admin')
   @UseInterceptors(
     FileInterceptor('photo', {
@@ -90,7 +95,7 @@ export class AffiliatesController {
       }),
     }),
   )
-  async verify(@Param('cedula') cedula: string, @UploadedFile() file: Express.Multer.File, @Req() req: any) {
+  async uploadPhoto(@Param('cedula') cedula: string, @UploadedFile() file: Express.Multer.File, @Req() req: any) {
     const { role, personCedula } = req.user;
 
     if (role === 'leader') {
@@ -101,6 +106,13 @@ export class AffiliatesController {
     }
 
     const photoPath = `/uploads/photos/${file.filename}`;
-    return this.affiliatesService.verify(cedula, photoPath);
+    return this.affiliatesService.uploadPhoto(cedula, photoPath);
+  }
+
+  // El Admin aprueba o rechaza: PATCH /affiliates/:cedula/review   body: { "decision": "approved" }
+  @Patch(':cedula/review')
+  @Roles('admin')
+  reviewPhoto(@Param('cedula') cedula: string, @Body('decision') decision: 'approved' | 'rejected') {
+    return this.affiliatesService.reviewPhoto(cedula, decision);
   }
 }

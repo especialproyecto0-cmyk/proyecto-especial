@@ -1,50 +1,87 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
+import AdminLayout from './AdminLayout.jsx'
+import PhotoReviewPanel from './PhotoReviewPanel.jsx'
+import CoordinatorsPanel from './CoordinatorsPanel.jsx'
+import LeadersPanel from './LeadersPanel.jsx'
+import AffiliatesPanel from './AffiliatesPanel.jsx'
 
 function AdminDashboard({ user, onLogout }) {
-  return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-2xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-xl font-bold text-gray-800">Panel de Admin</h1>
-          <button
-            onClick={onLogout}
-            className="text-sm text-gray-500 hover:text-gray-700"
-          >
-            Cerrar sesión
-          </button>
-        </div>
+  const [activeItem, setActiveItem] = useState('review')
+  const [pendingCount, setPendingCount] = useState(0)
 
-        <div className="space-y-4">
-          <UploadCard
-            title="Cargar Coordinadores"
-            endpoint="/coordinators/bulk-upload"
-          />
-          <UploadCard
-            title="Cargar Líderes"
-            endpoint="/leaders/bulk-upload"
-          />
-          <UploadCard
-            title="Cargar Afiliados"
-            endpoint="/affiliates/bulk-upload"
-          />
+  // Filtros que "viajan" entre paneles cuando navegas desde un drill-down
+  // (ej. clic en "ver líderes" de un coordinador puntual)
+  const [leadersFilter, setLeadersFilter] = useState(null)
+  const [affiliatesFilter, setAffiliatesFilter] = useState(null)
+
+  const menuItems = [
+    { id: 'review', label: 'Revisar fotos', badge: pendingCount },
+    { id: 'coordinators', label: 'Coordinadores' },
+    { id: 'leaders', label: 'Líderes' },
+    { id: 'affiliates', label: 'Afiliados' },
+    { id: 'uploads', label: 'Cargas masivas' },
+  ]
+
+  function goToLeaders(coordinatorCedula) {
+    setLeadersFilter(coordinatorCedula)
+    setActiveItem('leaders')
+  }
+
+  function goToAffiliates(leaderCedula) {
+    setAffiliatesFilter(leaderCedula)
+    setActiveItem('affiliates')
+  }
+
+  // Al entrar manualmente por el menú (no por drill-down), limpiamos el filtro heredado
+  function handleSelectItem(id) {
+    if (id === 'leaders') setLeadersFilter(null)
+    if (id === 'affiliates') setAffiliatesFilter(null)
+    setActiveItem(id)
+  }
+
+  return (
+    <AdminLayout
+      items={menuItems}
+      activeItem={activeItem}
+      onSelectItem={handleSelectItem}
+      user={user}
+      onLogout={onLogout}
+    >
+      {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPendingCount} />}
+
+      {activeItem === 'coordinators' && <CoordinatorsPanel onViewLeaders={goToLeaders} />}
+
+      {activeItem === 'leaders' && (
+        <LeadersPanel initialCoordinatorFilter={leadersFilter} onViewAffiliates={goToAffiliates} />
+      )}
+
+      {activeItem === 'affiliates' && <AffiliatesPanel initialLeaderFilter={affiliatesFilter} />}
+
+      {activeItem === 'uploads' && (
+        <div>
+          <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas masivas</h2>
+          <div className="space-y-4">
+            <UploadCard title="Cargar Coordinadores" endpoint="/coordinators/bulk-upload" />
+            <UploadCard title="Cargar Líderes" endpoint="/leaders/bulk-upload" />
+            <UploadCard title="Cargar Afiliados" endpoint="/affiliates/bulk-upload" />
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </AdminLayout>
   )
 }
 
-// Una tarjeta reutilizable de "subir Excel" — recibe a qué endpoint mandar el archivo
 function UploadCard({ title, endpoint }) {
   const [file, setFile] = useState(null)
   const [uploading, setUploading] = useState(false)
-  const [result, setResult] = useState(null)
+  const [results, setResults] = useState(null)
 
   async function handleUpload() {
     if (!file) return
 
     setUploading(true)
-    setResult(null)
+    setResults(null)
 
     const formData = new FormData()
     formData.append('file', file)
@@ -53,13 +90,15 @@ function UploadCard({ title, endpoint }) {
       const response = await api.post(endpoint, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
-      setResult({ success: true, ...response.data })
+      setResults(response.data)
     } catch (err) {
-      setResult({ success: false, message: 'Error al subir el archivo' })
+      setResults([{ success: false, message: 'Error al subir el archivo' }])
     } finally {
       setUploading(false)
     }
   }
+
+  const successCount = results ? results.filter((r) => r.success).length : 0
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
@@ -81,14 +120,43 @@ function UploadCard({ title, endpoint }) {
         </button>
       </div>
 
-      {result && result.success && (
-        <p className="text-sm text-green-600 mt-2">
-          ✓ {result.total} registros cargados
-          {result.errors.length > 0 && ` (${result.errors.length} con errores)`}
-        </p>
-      )}
-      {result && !result.success && (
-        <p className="text-sm text-red-500 mt-2">{result.message}</p>
+      {results && (
+        <div className="mt-3">
+          <p className="text-sm text-gray-600 mb-2">
+            {successCount} de {results.length} registros cargados correctamente
+          </p>
+
+          <div className="max-h-48 overflow-y-auto border border-gray-200 rounded">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 sticky top-0">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium text-gray-600">Cédula</th>
+                  <th className="text-left px-3 py-2 font-medium text-gray-600">Nombre</th>
+                  <th className="text-left px-3 py-2 font-medium text-gray-600">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.map((r, i) => (
+                  <tr key={i} className="border-t border-gray-100">
+                    <td className="px-3 py-2 text-gray-700">{r.cedula}</td>
+                    <td className="px-3 py-2 text-gray-700">
+                      {r.firstName} {r.lastName}
+                    </td>
+                    <td className="px-3 py-2">
+                      {r.success ? (
+                        <span className="text-green-600">✓ Cargado</span>
+                      ) : (
+                        <span className="text-red-500" title={r.message}>
+                          ✗ Error
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   )

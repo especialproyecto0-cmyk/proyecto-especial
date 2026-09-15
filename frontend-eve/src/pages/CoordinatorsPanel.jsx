@@ -1,0 +1,238 @@
+import { useState, useEffect, useMemo } from 'react'
+import api from '../api/axios.js'
+
+function CoordinatorsPanel({ onViewLeaders }) {
+  const [coordinators, setCoordinators] = useState([])
+  const [leaders, setLeaders] = useState([])
+  const [affiliates, setAffiliates] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const [search, setSearch] = useState('')
+  const [groupFilter, setGroupFilter] = useState('todos')
+  const [sortField, setSortField] = useState('name')
+  const [sortDirection, setSortDirection] = useState('asc')
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  async function loadData() {
+    setLoading(true)
+    try {
+      // 3 peticiones en paralelo, una sola vez, en vez de ir pidiendo líder por líder
+      const [coordsRes, leadersRes, affiliatesRes] = await Promise.all([
+        api.get('/coordinators'),
+        api.get('/leaders'),
+        api.get('/affiliates'),
+      ])
+      setCoordinators(coordsRes.data)
+      setLeaders(leadersRes.data)
+      setAffiliates(affiliatesRes.data)
+    } catch (err) {
+      console.error('Error cargando datos', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Mapa: cédula de líder -> cédula de coordinador (para poder sumar afiliados por coordinador)
+  const coordinatorByLeaderCedula = useMemo(() => {
+    const map = {}
+    leaders.forEach((l) => {
+      map[l.personCedula] = l.coordinatorCedula
+    })
+    return map
+  }, [leaders])
+
+  // Conteos por coordinador, calculados una sola vez a partir de las listas completas
+  const countsByCoordinator = useMemo(() => {
+    const counts = {}
+    coordinators.forEach((c) => {
+      counts[c.personCedula] = { leaders: 0, affiliates: 0 }
+    })
+    leaders.forEach((l) => {
+      if (counts[l.coordinatorCedula]) counts[l.coordinatorCedula].leaders++
+    })
+    affiliates.forEach((a) => {
+      const coordCedula = coordinatorByLeaderCedula[a.leaderCedula]
+      if (coordCedula && counts[coordCedula]) counts[coordCedula].affiliates++
+    })
+    return counts
+  }, [coordinators, leaders, affiliates, coordinatorByLeaderCedula])
+
+  // Lista de grupos únicos, para el filtro
+  const uniqueGroups = useMemo(() => {
+    const groups = new Map()
+    coordinators.forEach((c) => {
+      if (c.groupCode) groups.set(c.groupCode, c.group?.name || c.groupCode)
+    })
+    return Array.from(groups.entries())
+  }, [coordinators])
+
+  // Aplicamos búsqueda + filtro de grupo
+  const filteredCoordinators = coordinators.filter((c) => {
+    const fullName = `${c.person.firstName} ${c.person.lastName}`.toLowerCase()
+    const matchesSearch =
+      search === '' || fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
+    const matchesGroup = groupFilter === 'todos' || c.groupCode === groupFilter
+    return matchesSearch && matchesGroup
+  })
+
+  // Y luego el orden, según la columna que el usuario haya elegido
+  const sortedCoordinators = [...filteredCoordinators].sort((a, b) => {
+    let valueA, valueB
+
+    if (sortField === 'name') {
+      valueA = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
+      valueB = `${b.person.firstName} ${b.person.lastName}`.toLowerCase()
+    } else if (sortField === 'cedula') {
+      valueA = a.personCedula
+      valueB = b.personCedula
+    } else if (sortField === 'group') {
+      valueA = (a.group?.name || a.groupCode || '').toLowerCase()
+      valueB = (b.group?.name || b.groupCode || '').toLowerCase()
+    } else if (sortField === 'leaders') {
+      valueA = countsByCoordinator[a.personCedula]?.leaders || 0
+      valueB = countsByCoordinator[b.personCedula]?.leaders || 0
+    } else if (sortField === 'affiliates') {
+      valueA = countsByCoordinator[a.personCedula]?.affiliates || 0
+      valueB = countsByCoordinator[b.personCedula]?.affiliates || 0
+    }
+
+    if (valueA < valueB) return sortDirection === 'asc' ? -1 : 1
+    if (valueA > valueB) return sortDirection === 'asc' ? 1 : -1
+    return 0
+  })
+
+  function handleSort(field) {
+    if (sortField === field) {
+      // Si ya estaba ordenando por esta columna, invierte la dirección
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortField(field)
+      setSortDirection('asc')
+    }
+  }
+
+  if (loading) {
+    return <div className="p-4 text-center text-gray-500">Cargando coordinadores...</div>
+  }
+
+  const totalLeaders = leaders.length
+  const totalAffiliates = affiliates.length
+
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-gray-800 mb-4">Coordinadores</h2>
+
+      {/* Tarjetas resumen */}
+      <div className="grid grid-cols-3 gap-3 mb-4">
+        <StatCard label="Coordinadores" value={coordinators.length} />
+        <StatCard label="Líderes" value={totalLeaders} />
+        <StatCard label="Afiliados" value={totalAffiliates} />
+      </div>
+
+      {/* Buscador y filtro */}
+      <div className="flex gap-2 mb-4">
+        <input
+          type="text"
+          placeholder="Buscar por nombre o cédula..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+        <select
+          value={groupFilter}
+          onChange={(e) => setGroupFilter(e.target.value)}
+          className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        >
+          <option value="todos">Todos los grupos</option>
+          {uniqueGroups.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <p className="text-sm text-gray-500 mb-2">
+        Mostrando {sortedCoordinators.length} de {coordinators.length}
+      </p>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50">
+            <tr>
+              <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
+              <SortableHeader label="Grupo" field="group" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <SortableHeader label="Líderes" field="leaders" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <SortableHeader label="Afiliados" field="affiliates" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+            </tr>
+          </thead>
+          <tbody>
+            {sortedCoordinators.map((c) => {
+              const counts = countsByCoordinator[c.personCedula] || { leaders: 0, affiliates: 0 }
+              return (
+                <tr key={c.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
+                  <td className="px-4 py-3 text-gray-800">
+                    {c.person.firstName} {c.person.lastName}
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">{c.personCedula}</td>
+                  <td className="px-4 py-3 text-gray-600">{c.person.phone || '—'}</td>
+                  <td className="px-4 py-3 text-gray-600">{c.group?.name || c.groupCode || '—'}</td>
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={() => onViewLeaders(c.personCedula)}
+                      className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-xs font-medium hover:bg-purple-200"
+                    >
+                      {counts.leaders} ver →
+                    </button>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-medium">
+                      {counts.affiliates}
+                    </span>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {sortedCoordinators.length === 0 && (
+        <p className="text-center text-gray-400 py-8">No se encontraron coordinadores con ese filtro</p>
+      )}
+    </div>
+  )
+}
+
+// Encabezado de tabla clicable, con flecha indicando la columna y dirección activa
+function SortableHeader({ label, field, sortField, sortDirection, onSort }) {
+  const isActive = sortField === field
+
+  return (
+    <th
+      onClick={() => onSort(field)}
+      className="text-left px-4 py-3 font-medium text-gray-600 cursor-pointer select-none hover:bg-gray-100"
+    >
+      <span className="flex items-center gap-1">
+        {label}
+        {isActive && <span className="text-purple-600">{sortDirection === 'asc' ? '▲' : '▼'}</span>}
+      </span>
+    </th>
+  )
+}
+
+function StatCard({ label, value }) {
+  return (
+    <div className="bg-white rounded-lg shadow p-4 text-center">
+      <p className="text-2xl font-bold text-gray-800">{value}</p>
+      <p className="text-xs text-gray-500">{label}</p>
+    </div>
+  )
+}
+
+export default CoordinatorsPanel 

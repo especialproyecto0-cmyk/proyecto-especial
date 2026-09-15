@@ -41,8 +41,6 @@ export class CoordinatorsService {
       });
       await this.peopleRepository.save(person);
     } else {
-      // Si ya existía la persona (porque era Líder o Afiliado en otro rol),
-      // actualizamos sus datos por si cambiaron en este nuevo Excel
       person.firstName = data.firstName;
       person.lastName = data.lastName;
       if (data.phone) person.phone = data.phone;
@@ -51,11 +49,9 @@ export class CoordinatorsService {
       await this.peopleRepository.save(person);
     }
 
-    // Revisamos si YA existe un registro de Coordinador para esta persona
     let coordinator = await this.coordinatorsRepository.findOneBy({ personCedula: person.cedula });
 
     if (coordinator) {
-      // Ya era Coordinador: solo actualizamos su grupo por si cambió
       coordinator.groupCode = data.groupCode;
     } else {
       coordinator = this.coordinatorsRepository.create({
@@ -67,20 +63,30 @@ export class CoordinatorsService {
     return this.coordinatorsRepository.save(coordinator);
   }
 
-  // Procesa un array de filas (ya extraídas del Excel) y las crea/actualiza una por una
-  async bulkCreate(rows: CreateCoordinatorInput[]): Promise<{ total: number; errors: any[] }> {
-    const errors: any[] = [];
-    let total = 0;
+  // Ahora devuelve el detalle de CADA fila procesada, no solo un contador
+  async bulkCreate(rows: CreateCoordinatorInput[]): Promise<any[]> {
+    const results: any[] = [];
 
     for (const row of rows) {
       try {
-        await this.create(row);
-        total++;
+        const coordinator = await this.create(row);
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: true,
+        });
       } catch (err: any) {
-        errors.push({ row, message: err.message });
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: err.message,
+        });
       }
     }
 
-    return { total, errors };
+    return results;
   }
 }

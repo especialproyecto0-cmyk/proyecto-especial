@@ -24,13 +24,24 @@ export class AffiliatesService {
   ) {}
 
   findAll(): Promise<Affiliate[]> {
-    return this.affiliatesRepository.find({ relations: ['person'] });
+    return this.affiliatesRepository.find({
+      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+    });
   }
 
   findByLeader(leaderCedula: string): Promise<Affiliate[]> {
     return this.affiliatesRepository.find({
       where: { leaderCedula },
       relations: ['person'],
+    });
+  }
+
+  // Trae solo los que están esperando revisión del Admin, con toda la cadena
+  // (Persona, Líder, y Coordinador de ese líder) para poder agrupar en el frontend
+  findPendingReview(): Promise<Affiliate[]> {
+    return this.affiliatesRepository.find({
+      where: { photoStatus: 'uploaded' },
+      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
     });
   }
 
@@ -74,26 +85,50 @@ export class AffiliatesService {
     return this.affiliatesRepository.save(affiliate);
   }
 
-  async bulkCreate(rows: CreateAffiliateInput[]): Promise<{ total: number; errors: any[] }> {
-    const errors: any[] = [];
-    let total = 0;
+  async bulkCreate(rows: CreateAffiliateInput[]): Promise<any[]> {
+    const results: any[] = [];
 
     for (const row of rows) {
       try {
         await this.create(row);
-        total++;
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: true,
+        });
       } catch (err: any) {
-        errors.push({ row, message: err.message });
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: err.message,
+        });
       }
     }
 
-    return { total, errors };
+    return results;
   }
 
-  async verify(personCedula: string, photoPath: string): Promise<Affiliate | null> {
+  // El Líder sube la foto: queda en "uploaded", esperando revisión del Admin
+  async uploadPhoto(personCedula: string, photoPath: string): Promise<Affiliate | null> {
     await this.affiliatesRepository.update(
       { personCedula },
-      { photoPath, verified: true, verifiedAt: new Date() },
+      { photoPath, photoStatus: 'uploaded', uploadedAt: new Date() },
+    );
+
+    return this.affiliatesRepository.findOne({
+      where: { personCedula },
+      relations: ['person'],
+    });
+  }
+
+  // El Admin aprueba o rechaza la foto ya subida
+  async reviewPhoto(personCedula: string, decision: 'approved' | 'rejected'): Promise<Affiliate | null> {
+    await this.affiliatesRepository.update(
+      { personCedula },
+      { photoStatus: decision, reviewedAt: new Date() },
     );
 
     return this.affiliatesRepository.findOne({

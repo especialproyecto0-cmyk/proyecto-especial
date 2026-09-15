@@ -2,40 +2,43 @@ import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateD
 import { Person } from '../people/person.entity.js'
 import { Leader } from '../leaders/leader.entity.js'
 
+export type PhotoStatus = 'pending' | 'uploaded' | 'approved' | 'rejected'
+
 @Entity('affiliates')
 export class Affiliate {
-    @PrimaryColumn()
-    personCedula: string
+  @PrimaryColumn()
+  personCedula: string
 
-    @OneToOne(() => Person)
-    @JoinColumn({ name: 'personCedula' })
-    person: Person
+  @OneToOne(() => Person)
+  @JoinColumn({ name: 'personCedula' })
+  person: Person
 
-    // A qué Líder reporta este Afiliado
-    @Column()
-    leaderCedula: string
+  @Column()
+  leaderCedula: string
 
-    @ManyToOne(() => Leader)
-    @JoinColumn({ name: 'leaderCedula' })
-    leader: Leader
+  @ManyToOne(() => Leader)
+  @JoinColumn({ name: 'leaderCedula' })
+  leader: Leader
 
-    // Campos que se llenan con el cruce contra el censo (por ahora quedan vacíos/nulos)
-    @Column({ nullable: true })
-    votingPlace: string // puesto de votación
+  @Column({ nullable: true })
+  votingPlace: string
 
-    @Column({ nullable: true })
-    votingTable: string // mesa
+  @Column({ nullable: true })
+  votingTable: string
 
-    // Campos de la verificación con foto
-    @Column({ nullable: true })
-    photoPath: string
+  @Column({ nullable: true })
+  photoPath: string
 
-    @Column({ default: false })
-    verified: boolean
+  // Fases: pending (sin foto) -> uploaded (líder subió, esperando admin) -> approved / rejected
+  @Column({ default: 'pending' })
+  photoStatus: PhotoStatus
 
-    @Column({ nullable: true })
-    verifiedAt: Date
+  @Column({ nullable: true })
+  uploadedAt: Date // cuándo el líder subió la foto
 
-    @CreateDateColumn()
-    registeredAt: Date
+  @Column({ nullable: true })
+  reviewedAt: Date // cuándo el admin la aprobó/rechazó
+
+  @CreateDateColumn()
+  registeredAt: Date
 }

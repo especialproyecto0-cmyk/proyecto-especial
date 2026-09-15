@@ -1,0 +1,377 @@
+import { useState, useEffect, useMemo } from 'react'
+import api from '../api/axios.js'
+
+function PhotoReviewPanel({ onCountChange }) {
+  const [affiliates, setAffiliates] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [previewAffiliate, setPreviewAffiliate] = useState(null)
+  const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    loadAffiliates()
+  }, [])
+
+  useEffect(() => {
+    const pendingCount = affiliates.filter((a) => a.photoStatus === 'uploaded').length
+    onCountChange && onCountChange(pendingCount)
+  }, [affiliates])
+
+  async function loadAffiliates() {
+    setLoading(true)
+    try {
+      // Traemos TODOS los afiliados (no solo los pendientes), para poder calcular
+      // estadísticas de aprobados/rechazados, no solo la cola de pendientes
+      const response = await api.get('/affiliates')
+      setAffiliates(response.data)
+    } catch (err) {
+      console.error('Error cargando afiliados', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleDecision(cedula, decision) {
+    try {
+      await api.patch(`/affiliates/${cedula}/review`, { decision })
+      // Actualizamos ese afiliado en el estado local, sin recargar todo
+      setAffiliates((prev) =>
+        prev.map((a) => (a.personCedula === cedula ? { ...a, photoStatus: decision } : a)),
+      )
+      setPreviewAffiliate(null) // si la decisión vino desde el modal, lo cerramos
+    } catch (err) {
+      alert('Error al procesar la decisión')
+    }
+  }
+
+  if (loading) {
+    return <div className="p-4 text-center text-gray-500">Cargando...</div>
+  }
+
+  // ---- Estadísticas globales ----
+  const total = affiliates.length
+  const approved = affiliates.filter((a) => a.photoStatus === 'approved').length
+  const rejected = affiliates.filter((a) => a.photoStatus === 'rejected').length
+  const uploaded = affiliates.filter((a) => a.photoStatus === 'uploaded').length
+  const noPhoto = affiliates.filter((a) => a.photoStatus === 'pending').length
+  const reviewedPct = total > 0 ? Math.round(((approved + rejected) / total) * 100) : 0
+  const reviewColors = progressColors(reviewedPct)
+
+  // ---- Agrupamos: Coordinador -> Líder -> TODOS sus afiliados (no solo pendientes) ----
+  const groupedByCoordinator = {}
+  for (const affiliate of affiliates) {
+    const coordinator = affiliate.leader?.coordinator
+    const coordCedula = coordinator?.personCedula || 'sin-coordinador'
+    const coordName = coordinator?.person
+      ? `${coordinator.person.firstName} ${coordinator.person.lastName}`
+      : 'Sin coordinador'
+
+    const leaderCedula = affiliate.leader?.personCedula || 'sin-lider'
+    const leaderName = affiliate.leader?.person
+      ? `${affiliate.leader.person.firstName} ${affiliate.leader.person.lastName}`
+      : 'Sin líder'
+
+    if (!groupedByCoordinator[coordCedula]) {
+      groupedByCoordinator[coordCedula] = { name: coordName, leaders: {} }
+    }
+    if (!groupedByCoordinator[coordCedula].leaders[leaderCedula]) {
+      groupedByCoordinator[coordCedula].leaders[leaderCedula] = { name: leaderName, affiliates: [] }
+    }
+    groupedByCoordinator[coordCedula].leaders[leaderCedula].affiliates.push(affiliate)
+  }
+
+  // Filtro por nombre de coordinador (clave para cuando hay muchos)
+  const filteredEntries = Object.entries(groupedByCoordinator).filter(([, data]) =>
+    search === '' || data.name.toLowerCase().includes(search.toLowerCase()),
+  )
+
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-gray-800 mb-4">Revisar fotos</h2>
+
+      {/* Resumen global */}
+      <div className="bg-white rounded-lg shadow p-4 mb-4">
+        <div className="flex justify-between items-baseline mb-2">
+          <span className="text-sm text-gray-600">Revisión general</span>
+          <span className={`text-2xl font-bold ${reviewColors.text}`}>{reviewedPct}%</span>
+        </div>
+        <div className="w-full bg-gray-200 rounded-full h-2.5 mb-3">
+          <div
+            className={`h-2.5 rounded-full transition-all duration-500 ${reviewColors.bar}`}
+            style={{ width: `${reviewedPct}%` }}
+          ></div>
+        </div>
+        <div className="grid grid-cols-4 gap-2 text-center">
+          <MiniStat label="Aprobados" value={approved} color="text-green-600" />
+          <MiniStat label="Rechazados" value={rejected} color="text-red-600" />
+          <MiniStat label="Por validar" value={uploaded} color="text-yellow-600" />
+          <MiniStat label="Sin foto" value={noPhoto} color="text-gray-500" />
+        </div>
+      </div>
+
+      {/* Buscador de coordinador */}
+      <input
+        type="text"
+        placeholder="Buscar coordinador..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400"
+      />
+
+      {filteredEntries.length === 0 && (
+        <p className="text-center text-gray-400 py-8">No se encontraron coordinadores con ese nombre</p>
+      )}
+
+      <div className="space-y-3">
+        {filteredEntries.map(([coordCedula, coordData]) => (
+          <CoordinatorGroup
+            key={coordCedula}
+            name={coordData.name}
+            leaders={coordData.leaders}
+            onDecision={handleDecision}
+            onPreview={setPreviewAffiliate}
+          />
+        ))}
+      </div>
+
+      {previewAffiliate && (
+        <div
+          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+          onClick={() => setPreviewAffiliate(null)}
+        >
+          <div
+            className="bg-white rounded-lg p-4 max-w-lg w-full"
+            onClick={(e) => e.stopPropagation()} // evita que clic DENTRO de la tarjeta cierre el modal
+          >
+            <img
+              src={`http://localhost:3000${previewAffiliate.photoPath}`}
+              alt="Vista previa"
+              className="max-w-full max-h-[60vh] mx-auto rounded-lg mb-4"
+            />
+
+            <p className="font-medium text-gray-800 text-center">
+              {previewAffiliate.person.firstName} {previewAffiliate.person.lastName}
+            </p>
+            <p className="text-sm text-gray-500 text-center mb-3">CC {previewAffiliate.personCedula}</p>
+
+            {/* Datos a comparar contra lo que se ve en la foto/volante */}
+            <div className="bg-gray-50 rounded-md p-3 mb-4 text-sm space-y-1">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Teléfono</span>
+                <span className="text-gray-800 font-medium">{previewAffiliate.person.phone || 'No registrado'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Dirección</span>
+                <span className="text-gray-800 font-medium">{previewAffiliate.person.address || 'No registrada'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Puesto de votación</span>
+                <span className="text-gray-800 font-medium">{previewAffiliate.votingPlace || 'Pendiente de cruce'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Mesa</span>
+                <span className="text-gray-800 font-medium">{previewAffiliate.votingTable || 'Pendiente de cruce'}</span>
+              </div>
+            </div>
+
+            {previewAffiliate.photoStatus === 'uploaded' ? (
+              <div className="flex gap-2 justify-center">
+                <button
+                  onClick={() => handleDecision(previewAffiliate.personCedula, 'approved')}
+                  className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700"
+                >
+                  ✓ Aprobar
+                </button>
+                <button
+                  onClick={() => handleDecision(previewAffiliate.personCedula, 'rejected')}
+                  className="bg-red-600 text-white px-6 py-2 rounded hover:bg-red-700"
+                >
+                  ✗ Rechazar
+                </button>
+              </div>
+            ) : (
+              <div className="flex justify-center">
+                <StatusBadge status={previewAffiliate.photoStatus} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function progressColors(pct) {
+  if (pct >= 100) return { bar: 'bg-green-500', text: 'text-green-600' }
+  if (pct >= 50) return { bar: 'bg-yellow-500', text: 'text-yellow-600' }
+  return { bar: 'bg-red-500', text: 'text-red-600' }
+}
+
+function MiniStat({ label, value, color }) {
+  return (
+    <div>
+      <p className={`text-lg font-bold ${color}`}>{value}</p>
+      <p className="text-xs text-gray-500">{label}</p>
+    </div>
+  )
+}
+
+// Calcula el desglose de estados dentro de un conjunto de afiliados
+function statsFor(affiliates) {
+  const total = affiliates.length
+  const approved = affiliates.filter((a) => a.photoStatus === 'approved').length
+  const rejected = affiliates.filter((a) => a.photoStatus === 'rejected').length
+  const uploaded = affiliates.filter((a) => a.photoStatus === 'uploaded').length
+  const noPhoto = affiliates.filter((a) => a.photoStatus === 'pending').length
+  const reviewedPct = total > 0 ? Math.round(((approved + rejected) / total) * 100) : 0
+  return { total, approved, rejected, uploaded, noPhoto, reviewedPct }
+}
+
+function CoordinatorGroup({ name, leaders, onDecision, onPreview }) {
+  const [expanded, setExpanded] = useState(false) // cerrado por defecto: con muchos coordinadores, evita saturar
+
+  const allAffiliates = Object.values(leaders).flatMap((l) => l.affiliates)
+  const stats = statsFor(allAffiliates)
+  const colors = progressColors(stats.reviewedPct)
+  const needsAttention = stats.uploaded > 0 // tiene fotos esperando revisión ahora mismo
+
+  return (
+    <div className="bg-white rounded-lg shadow overflow-hidden">
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex justify-between items-center px-4 py-3 hover:bg-gray-50"
+      >
+        <div className="flex items-center gap-2">
+          <span className={`text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`}>▸</span>
+          <div className="text-left">
+            <span className="font-semibold text-gray-800">Coordinador: {name}</span>
+            <div className="flex items-center gap-2 mt-1">
+              <div className="w-24 bg-gray-200 rounded-full h-1.5">
+                <div className={`h-1.5 rounded-full ${colors.bar}`} style={{ width: `${stats.reviewedPct}%` }}></div>
+              </div>
+              <span className="text-xs text-gray-500">{stats.reviewedPct}% revisado</span>
+            </div>
+          </div>
+        </div>
+
+        {needsAttention && (
+          <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded font-medium">
+            {stats.uploaded} por validar
+          </span>
+        )}
+      </button>
+
+      {expanded && (
+        <div className="px-4 pb-3 space-y-2">
+          {Object.entries(leaders).map(([leaderCedula, leaderData]) => (
+            <LeaderGroup
+              key={leaderCedula}
+              name={leaderData.name}
+              affiliates={leaderData.affiliates}
+              onDecision={onDecision}
+              onPreview={onPreview}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LeaderGroup({ name, affiliates, onDecision, onPreview }) {
+  const [expanded, setExpanded] = useState(false)
+  const stats = statsFor(affiliates)
+  const colors = progressColors(stats.reviewedPct)
+
+  return (
+    <div className="border border-gray-100 rounded-md">
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex justify-between items-center px-3 py-2 bg-gray-50 hover:bg-gray-100 rounded-t-md"
+      >
+        <div className="flex items-center gap-2 text-left">
+          <span className={`text-gray-400 text-xs transition-transform ${expanded ? 'rotate-90' : ''}`}>▸</span>
+          <div>
+            <span className="text-sm font-medium text-gray-700">Líder: {name}</span>
+            <p className="text-xs text-gray-500">
+              {stats.total} afiliados · <span className="text-green-600">{stats.approved} aprobados</span> ·{' '}
+              <span className="text-red-600">{stats.rejected} rechazados</span> ·{' '}
+              <span className="text-yellow-600">{stats.uploaded} por validar</span> ·{' '}
+              <span className="text-gray-500">{stats.noPhoto} sin foto</span>
+            </p>
+          </div>
+        </div>
+        <span className={`text-xs font-medium ${colors.text}`}>{stats.reviewedPct}%</span>
+      </button>
+
+      {expanded && (
+        <div className="p-2 space-y-2">
+          {affiliates.map((affiliate) => (
+            <AffiliateRow
+              key={affiliate.personCedula}
+              affiliate={affiliate}
+              onDecision={onDecision}
+              onPreview={onPreview}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function AffiliateRow({ affiliate, onDecision, onPreview }) {
+  const photoUrl = affiliate.photoPath ? `http://localhost:3000${affiliate.photoPath}` : null
+
+  return (
+    <div className="flex items-center gap-3 bg-white rounded p-2 border border-gray-100">
+      {photoUrl ? (
+        <img
+          src={photoUrl}
+          alt="Foto"
+          onClick={() => onPreview(affiliate)}
+          className="w-12 h-12 rounded object-cover border border-gray-200 cursor-pointer hover:opacity-80 flex-shrink-0"
+        />
+      ) : (
+        <div className="w-12 h-12 rounded bg-gray-100 flex-shrink-0"></div>
+      )}
+
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-gray-800">
+          {affiliate.person.firstName} {affiliate.person.lastName}
+        </p>
+        <p className="text-xs text-gray-500">CC {affiliate.personCedula}</p>
+      </div>
+
+      {affiliate.photoStatus === 'uploaded' ? (
+        <div className="flex gap-1.5 flex-shrink-0">
+          <button
+            onClick={() => onDecision(affiliate.personCedula, 'approved')}
+            className="bg-green-600 text-white text-xs px-2.5 py-1.5 rounded hover:bg-green-700"
+          >
+            Aprobar
+          </button>
+          <button
+            onClick={() => onDecision(affiliate.personCedula, 'rejected')}
+            className="bg-red-600 text-white text-xs px-2.5 py-1.5 rounded hover:bg-red-700"
+          >
+            Rechazar
+          </button>
+        </div>
+      ) : (
+        <StatusBadge status={affiliate.photoStatus} />
+      )}
+    </div>
+  )
+}
+
+function StatusBadge({ status }) {
+  const config = {
+    pending: { label: 'Sin foto', style: 'bg-gray-100 text-gray-600' },
+    approved: { label: '✓ Aprobado', style: 'bg-green-100 text-green-700' },
+    rejected: { label: '✗ Rechazado', style: 'bg-red-100 text-red-700' },
+  }
+  const { label, style } = config[status] || config.pending
+  return <span className={`text-xs px-2 py-1 rounded font-medium flex-shrink-0 ${style}`}>{label}</span>
+}
+
+export default PhotoReviewPanel

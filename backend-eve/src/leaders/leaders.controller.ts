@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, UseGuards, Req, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, UseGuards, Req, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import * as XLSX from 'xlsx';
@@ -71,5 +71,12 @@ export class LeadersController {
     }));
 
     return this.leadersService.bulkCreate(rows);
+  }
+
+  // PATCH /leaders/:cedula/review-status   body: { "reviewStatus": "approved" }
+  @Patch(':cedula/review-status')
+  @Roles('admin')
+  updateReviewStatus(@Param('cedula') cedula: string, @Body('reviewStatus') reviewStatus: any) {
+    return this.leadersService.updateReviewStatus(cedula, reviewStatus);
   }
 }

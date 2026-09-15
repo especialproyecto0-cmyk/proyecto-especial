@@ -70,19 +70,38 @@ export class LeadersService {
     return this.leadersRepository.save(leader);
   }
 
-  async bulkCreate(rows: CreateLeaderInput[]): Promise<{ total: number; errors: any[] }> {
-    const errors: any[] = [];
-    let total = 0;
+  async bulkCreate(rows: CreateLeaderInput[]): Promise<any[]> {
+    const results: any[] = [];
 
     for (const row of rows) {
       try {
         await this.create(row);
-        total++;
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: true,
+        });
       } catch (err: any) {
-        errors.push({ row, message: err.message });
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: err.message,
+        });
       }
     }
 
-    return { total, errors };
+    return results;
+  }
+
+  // El Admin aprueba o rechaza a un Líder como persona (revisión, no relacionado a sus afiliados)
+  async updateReviewStatus(personCedula: string, reviewStatus: 'pending' | 'approved' | 'rejected') {
+    await this.leadersRepository.update({ personCedula }, { reviewStatus });
+    return this.leadersRepository.findOne({
+      where: { personCedula },
+      relations: ['person'],
+    });
   }
 }

@@ -1,0 +1,194 @@
+import { useState, useEffect, useMemo } from 'react'
+import api from '../api/axios.js'
+
+function AffiliatesPanel({ initialLeaderFilter }) {
+  const [affiliates, setAffiliates] = useState([])
+  const [leadersByCedula, setLeadersByCedula] = useState({})
+  const [loading, setLoading] = useState(true)
+
+  const [search, setSearch] = useState('')
+  const [leaderFilter, setLeaderFilter] = useState(initialLeaderFilter || 'todos')
+  const [statusFilter, setStatusFilter] = useState('todos')
+  const [sortField, setSortField] = useState('name')
+  const [sortDirection, setSortDirection] = useState('asc')
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  useEffect(() => {
+    if (initialLeaderFilter) setLeaderFilter(initialLeaderFilter)
+  }, [initialLeaderFilter])
+
+  async function loadData() {
+    setLoading(true)
+    try {
+      const [affiliatesRes, leadersRes] = await Promise.all([api.get('/affiliates'), api.get('/leaders')])
+      setAffiliates(affiliatesRes.data)
+
+      const map = {}
+      leadersRes.data.forEach((l) => {
+        map[l.personCedula] = `${l.person.firstName} ${l.person.lastName}`
+      })
+      setLeadersByCedula(map)
+    } catch (err) {
+      console.error('Error cargando afiliados', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const uniqueLeaders = useMemo(() => {
+    const set = new Map()
+    affiliates.forEach((a) => {
+      const name = leadersByCedula[a.leaderCedula]
+      if (name) set.set(a.leaderCedula, name)
+    })
+    return Array.from(set.entries())
+  }, [affiliates, leadersByCedula])
+
+  const filteredAffiliates = affiliates.filter((a) => {
+    const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
+    const matchesSearch = search === '' || fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
+    const matchesLeader = leaderFilter === 'todos' || a.leaderCedula === leaderFilter
+    const matchesStatus = statusFilter === 'todos' || a.photoStatus === statusFilter
+    return matchesSearch && matchesLeader && matchesStatus
+  })
+
+  const sortedAffiliates = [...filteredAffiliates].sort((a, b) => {
+    let valueA, valueB
+    if (sortField === 'name') {
+      valueA = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
+      valueB = `${b.person.firstName} ${b.person.lastName}`.toLowerCase()
+    } else if (sortField === 'cedula') {
+      valueA = a.personCedula
+      valueB = b.personCedula
+    } else if (sortField === 'leader') {
+      valueA = (leadersByCedula[a.leaderCedula] || '').toLowerCase()
+      valueB = (leadersByCedula[b.leaderCedula] || '').toLowerCase()
+    } else if (sortField === 'status') {
+      valueA = a.photoStatus
+      valueB = b.photoStatus
+    }
+    if (valueA < valueB) return sortDirection === 'asc' ? -1 : 1
+    if (valueA > valueB) return sortDirection === 'asc' ? 1 : -1
+    return 0
+  })
+
+  function handleSort(field) {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortField(field)
+      setSortDirection('asc')
+    }
+  }
+
+  if (loading) {
+    return <div className="p-4 text-center text-gray-500">Cargando afiliados...</div>
+  }
+
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-gray-800 mb-4">Afiliados</h2>
+
+      <div className="flex gap-2 mb-4 flex-wrap">
+        <input
+          type="text"
+          placeholder="Buscar por nombre o cédula..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 min-w-40 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+        <select
+          value={leaderFilter}
+          onChange={(e) => setLeaderFilter(e.target.value)}
+          className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        >
+          <option value="todos">Todos los líderes</option>
+          {uniqueLeaders.map(([cedula, name]) => (
+            <option key={cedula} value={cedula}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        >
+          <option value="todos">Todos los estados</option>
+          <option value="pending">Sin foto</option>
+          <option value="uploaded">Por validar</option>
+          <option value="approved">Validado</option>
+          <option value="rejected">Rechazado</option>
+        </select>
+      </div>
+
+      <p className="text-sm text-gray-500 mb-2">
+        Mostrando {sortedAffiliates.length} de {affiliates.length}
+      </p>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50">
+            <tr>
+              <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
+              <SortableHeader label="Líder" field="leader" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <SortableHeader label="Estado" field="status" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+            </tr>
+          </thead>
+          <tbody>
+            {sortedAffiliates.map((a) => (
+              <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
+                <td className="px-4 py-3 text-gray-800">
+                  {a.person.firstName} {a.person.lastName}
+                </td>
+                <td className="px-4 py-3 text-gray-600">{a.personCedula}</td>
+                <td className="px-4 py-3 text-gray-600">{a.person.phone || '—'}</td>
+                <td className="px-4 py-3 text-gray-600">{leadersByCedula[a.leaderCedula] || '—'}</td>
+                <td className="px-4 py-3">
+                  <PhotoStatusBadge status={a.photoStatus} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {sortedAffiliates.length === 0 && (
+        <p className="text-center text-gray-400 py-8">No se encontraron afiliados con ese filtro</p>
+      )}
+    </div>
+  )
+}
+
+function PhotoStatusBadge({ status }) {
+  const config = {
+    pending: { label: 'Sin foto', style: 'bg-red-100 text-red-700' },
+    uploaded: { label: 'Por validar', style: 'bg-yellow-100 text-yellow-700' },
+    approved: { label: '✓ Validado', style: 'bg-green-100 text-green-700' },
+    rejected: { label: '✗ Rechazado', style: 'bg-red-100 text-red-700' },
+  }
+  const { label, style } = config[status] || config.pending
+  return <span className={`text-xs px-2 py-0.5 rounded font-medium ${style}`}>{label}</span>
+}
+
+function SortableHeader({ label, field, sortField, sortDirection, onSort }) {
+  const isActive = sortField === field
+  return (
+    <th
+      onClick={() => onSort(field)}
+      className="text-left px-4 py-3 font-medium text-gray-600 cursor-pointer select-none hover:bg-gray-100"
+    >
+      <span className="flex items-center gap-1">
+        {label}
+        {isActive && <span className="text-purple-600">{sortDirection === 'asc' ? '▲' : '▼'}</span>}
+      </span>
+    </th>
+  )
+}
+
+export default AffiliatesPanel

@@ -4,11 +4,10 @@ import { CoordinatorsController } from './coordinators.controller.js';
 import { CoordinatorsService } from './coordinators.service.js';
 import { Coordinator } from './coordinator.entity.js';
 import { Person } from '../people/person.entity.js';
+import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  // Registramos AMBAS entidades porque el service necesita inyectar
-  // el repositorio de Coordinator Y el de Person
-  imports: [TypeOrmModule.forFeature([Coordinator, Person])],
+  imports: [TypeOrmModule.forFeature([Coordinator, Person]), AuthModule],
   controllers: [CoordinatorsController],
   providers: [CoordinatorsService],
 })

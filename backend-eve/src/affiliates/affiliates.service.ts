@@ -11,7 +11,7 @@ interface CreateAffiliateInput {
     phone?: string;
     email?: string;
     address?: string;
-    leaderCedula: string; // obligatorio: un Afiliado SIEMPRE reporta a un Líder
+    leaderCedula: string;
 }
 
 @Injectable()
@@ -27,12 +27,16 @@ export class AffiliatesService {
         return this.affiliatesRepository.find({ relations: ['person'] });
     }
 
-    // Trae solo los afiliados de UN líder específico — esta es la pantalla principal del Líder
     findByLeader(leaderCedula: string): Promise<Affiliate[]> {
         return this.affiliatesRepository.find({
             where: { leaderCedula },
             relations: ['person'],
         });
+    }
+
+    // Busca un afiliado puntual por su cédula (lo usamos para validar pertenencia)
+    findOne(personCedula: string): Promise<Affiliate | null> {
+        return this.affiliatesRepository.findOneBy({ personCedula });
     }
 
     async create(data: CreateAffiliateInput): Promise<Affiliate> {
@@ -58,7 +62,6 @@ export class AffiliatesService {
         return this.affiliatesRepository.save(affiliate);
     }
 
-    // Guarda la ruta de la foto y marca el afiliado como verificado
     async verify(personCedula: string, photoPath: string): Promise<Affiliate | null> {
         await this.affiliatesRepository.update(
             { personCedula },

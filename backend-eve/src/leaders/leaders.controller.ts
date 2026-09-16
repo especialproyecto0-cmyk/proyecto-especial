@@ -68,6 +68,9 @@ export class LeadersController {
       lastName: String(row['APELLIDOS'] ?? '').trim(),
       phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
+      address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : undefined,
+      neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
+      municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
       coordinatorCedula: String(row['CC COORDINADOR'] ?? '').trim(),
     }));
 

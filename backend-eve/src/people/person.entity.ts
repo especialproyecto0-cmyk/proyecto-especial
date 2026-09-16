@@ -19,4 +19,10 @@ export class Person {
 
   @Column({ nullable: true })
   address: string
+
+  @Column({ nullable: true })
+  neighborhood: string // Barrio
+
+  @Column({ nullable: true })
+  municipality: string // Municipio de residencia (distinto del municipio de votación)
 }

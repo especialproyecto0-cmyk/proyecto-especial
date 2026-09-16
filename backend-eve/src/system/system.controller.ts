@@ -1,0 +1,32 @@
+import { Controller, Delete, Get, Body, Param, UseGuards } from '@nestjs/common';
+import { SystemService } from './system.service.js';
+import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import { Roles } from '../auth/roles.decorator.js';
+
+@Controller('system')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class SystemController {
+  constructor(private readonly systemService: SystemService) {}
+
+  // DELETE /system/wipe-all   body: { specialCode: "189220" }
+  @Delete('wipe-all')
+  @Roles('admin')
+  wipeAll(@Body('specialCode') specialCode: string) {
+    return this.systemService.wipeAll(specialCode);
+  }
+
+  // GET /system/wipe-coordinator/:cedula/preview — cuánto se borraría, antes de confirmar
+  @Get('wipe-coordinator/:cedula/preview')
+  @Roles('admin')
+  previewCoordinatorWipe(@Param('cedula') cedula: string) {
+    return this.systemService.previewCoordinatorWipe(cedula);
+  }
+
+  // DELETE /system/wipe-coordinator/:cedula
+  @Delete('wipe-coordinator/:cedula')
+  @Roles('admin')
+  wipeCoordinator(@Param('cedula') cedula: string) {
+    return this.systemService.wipeCoordinator(cedula);
+  }
+}

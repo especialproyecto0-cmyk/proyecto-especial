@@ -52,7 +52,9 @@ export class CoordinatorsController {
       lastName: String(row['APELLIDOS'] ?? '').trim(),
       phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
-      address: row['DIRRECION'] ? String(row['DIRRECION']).trim() : undefined,
+      address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : (row['DIRRECION'] ? String(row['DIRRECION']).trim() : undefined),
+      neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
+      municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
       groupCode: row['GRUPO'] ? String(row['GRUPO']).trim() : undefined,
     }));
 

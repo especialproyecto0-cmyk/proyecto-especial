@@ -108,8 +108,11 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
       <h2 className="text-lg font-bold text-gray-800 mb-4">Líderes</h2>
 
       <div className="grid grid-cols-2 gap-3 mb-4">
-        <StatCard label="Líderes" value={leaders.length} />
-        <StatCard label="Afiliados totales" value={affiliates.length} />
+        <StatCard label="Líderes" value={filteredLeaders.length} />
+        <StatCard
+          label="Afiliados totales"
+          value={filteredLeaders.reduce((sum, l) => sum + (affiliateCountByLeader[l.personCedula] || 0), 0)}
+        />
       </div>
 
       <div className="flex gap-2 mb-4">

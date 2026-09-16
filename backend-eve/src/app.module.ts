@@ -10,6 +10,7 @@ import { AffiliatesModule } from './affiliates/affiliates.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CensusModule } from './census/census.module.js';
+import { SystemModule } from './system/system.module.js';
 
 @Module({
   imports: [
@@ -27,8 +28,9 @@ import { CensusModule } from './census/census.module.js';
     UsersModule,
     AuthModule,
     CensusModule,
+    SystemModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

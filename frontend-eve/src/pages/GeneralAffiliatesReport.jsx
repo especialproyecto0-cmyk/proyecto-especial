@@ -3,192 +3,196 @@ import api from '../api/axios.js'
 import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from './reportUtils.js'
 
 function GeneralAffiliatesReport() {
-    const [affiliates, setAffiliates] = useState([])
-    const [loading, setLoading] = useState(true)
-    const [format, setFormat] = useState('combined')
+  const [affiliates, setAffiliates] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [format, setFormat] = useState('combined')
 
-    useEffect(() => {
-        api.get('/affiliates').then((res) => {
-            setAffiliates(res.data)
-            setLoading(false)
+  useEffect(() => {
+    api.get('/affiliates').then((res) => {
+      setAffiliates(res.data)
+      setLoading(false)
+    })
+  }, [])
+
+  function statusLabel(status) {
+    const labels = { pending: 'Sin foto', uploaded: 'Por validar', approved: 'Aprobado', rejected: 'Rechazado' }
+    return labels[status] || status
+  }
+
+  function formatDate(dateString) {
+    if (!dateString) return ''
+    return new Date(dateString).toLocaleString('es-CO')
+  }
+
+  // ---- Todo junto: una sola tabla con TODOS los afiliados del sistema ----
+  function buildCombinedRows() {
+    const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
+
+    const rows = affiliates.map((a, index) => {
+      grand.total++
+      if (a.photoStatus === 'approved') grand.approved++
+      if (a.photoStatus === 'rejected') grand.rejected++
+      if (a.photoStatus === 'uploaded') grand.uploaded++
+      if (a.photoStatus === 'pending') grand.noPhoto++
+
+      return {
+        '#': index + 1,
+        'CC Coordinador': a.leader?.coordinator?.personCedula || '',
+        'Nombre Coordinador': a.leader?.coordinator?.person
+          ? `${a.leader.coordinator.person.firstName} ${a.leader.coordinator.person.lastName}`
+          : '',
+        'CC Líder': a.leaderCedula || '',
+        'Nombre Líder': a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
+        'CC Afiliado': a.personCedula,
+        'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
+        Teléfono: a.person.phone || '',
+        Dirección: a.person.address || '',
+        Barrio: a.person.neighborhood || '',
+        'Municipio (residencia)': a.person.municipality || '',
+        'Estado de foto': statusLabel(a.photoStatus),
+        'Fecha de subida': formatDate(a.uploadedAt),
+        'Fecha de revisión': formatDate(a.reviewedAt),
+        'Puesto de votación': a.votingPlace || '',
+        Mesa: a.votingTable || '',
+      }
+    })
+
+    if (rows.length > 0) {
+      rows.push({
+        '#': '',
+        'CC Coordinador': '',
+        'Nombre Coordinador': '',
+        'CC Líder': '',
+        'Nombre Líder': '',
+        'CC Afiliado': '',
+        'Nombre Afiliado': 'TOTAL GENERAL',
+        Teléfono: '',
+        Dirección: '',
+        Barrio: '',
+        'Municipio (residencia)': '',
+        'Estado de foto': `${grand.total} afiliados`,
+        'Fecha de subida': '',
+        'Fecha de revisión': `${grand.approved} aprob. / ${grand.rejected} rech. / ${grand.uploaded} por validar / ${grand.noPhoto} sin foto`,
+        'Puesto de votación': '',
+        Mesa: '',
+      })
+    }
+
+    return rows
+  }
+
+  // ---- Por coordinador: cada coordinador en su propia hoja/página, con todos sus afiliados (de todos sus líderes) ----
+  function buildGroups() {
+    const coordinatorMap = new Map() // cedula -> { coordName, rows: [], grand: {...} }
+
+    affiliates.forEach((a) => {
+      const coord = a.leader?.coordinator
+      const coordCedula = coord?.personCedula || 'sin-coordinador'
+      const coordName = coord?.person ? `${coord.person.firstName} ${coord.person.lastName}` : 'Sin coordinador'
+
+      if (!coordinatorMap.has(coordCedula)) {
+        coordinatorMap.set(coordCedula, {
+          coordName,
+          coordCedula,
+          rows: [],
+          grand: { approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 },
         })
-    }, [])
+      }
 
-    function statusLabel(status) {
-        const labels = { pending: 'Sin foto', uploaded: 'Por validar', approved: 'Aprobado', rejected: 'Rechazado' }
-        return labels[status] || status
-    }
+      const entry = coordinatorMap.get(coordCedula)
+      if (a.photoStatus === 'approved') entry.grand.approved++
+      if (a.photoStatus === 'rejected') entry.grand.rejected++
+      if (a.photoStatus === 'uploaded') entry.grand.uploaded++
+      if (a.photoStatus === 'pending') entry.grand.noPhoto++
 
-    function formatDate(dateString) {
-        if (!dateString) return ''
-        return new Date(dateString).toLocaleString('es-CO')
-    }
+      entry.rows.push({
+        '#': entry.rows.length + 1,
+        'CC Líder': a.leaderCedula || '',
+        'Nombre Líder': a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
+        'CC Afiliado': a.personCedula,
+        'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
+        Teléfono: a.person.phone || '',
+        'Estado de foto': statusLabel(a.photoStatus),
+      })
+    })
 
-    // ---- Todo junto: una sola tabla con TODOS los afiliados del sistema ----
-    function buildCombinedRows() {
-        const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
-
-        const rows = affiliates.map((a, index) => {
-            grand.total++
-            if (a.photoStatus === 'approved') grand.approved++
-            if (a.photoStatus === 'rejected') grand.rejected++
-            if (a.photoStatus === 'uploaded') grand.uploaded++
-            if (a.photoStatus === 'pending') grand.noPhoto++
-
-            return {
-                '#': index + 1,
-                'CC Coordinador': a.leader?.coordinator?.personCedula || '',
-                'Nombre Coordinador': a.leader?.coordinator?.person
-                    ? `${a.leader.coordinator.person.firstName} ${a.leader.coordinator.person.lastName}`
-                    : '',
-                'CC Líder': a.leaderCedula || '',
-                'Nombre Líder': a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
-                'CC Afiliado': a.personCedula,
-                'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
-                Teléfono: a.person.phone || '',
-                Dirección: a.person.address || '',
-                'Estado de foto': statusLabel(a.photoStatus),
-                'Fecha de subida': formatDate(a.uploadedAt),
-                'Fecha de revisión': formatDate(a.reviewedAt),
-                'Puesto de votación': a.votingPlace || '',
-                Mesa: a.votingTable || '',
-            }
+    return Array.from(coordinatorMap.values()).map((entry) => {
+      const rows = [...entry.rows]
+      if (rows.length > 0) {
+        rows.push({
+          '#': '',
+          'CC Líder': '',
+          'Nombre Líder': '',
+          'CC Afiliado': '',
+          'Nombre Afiliado': 'TOTAL',
+          Teléfono: '',
+          'Estado de foto': `${entry.grand.approved} aprob. / ${entry.grand.rejected} rech. / ${entry.grand.uploaded} por validar / ${entry.grand.noPhoto} sin foto`,
         })
+      }
 
-        if (rows.length > 0) {
-            rows.push({
-                '#': '',
-                'CC Coordinador': '',
-                'Nombre Coordinador': '',
-                'CC Líder': '',
-                'Nombre Líder': '',
-                'CC Afiliado': '',
-                'Nombre Afiliado': 'TOTAL GENERAL',
-                Teléfono: '',
-                Dirección: '',
-                'Estado de foto': `${grand.total} afiliados`,
-                'Fecha de subida': '',
-                'Fecha de revisión': `${grand.approved} aprob. / ${grand.rejected} rech. / ${grand.uploaded} por validar / ${grand.noPhoto} sin foto`,
-                'Puesto de votación': '',
-                Mesa: '',
-            })
-        }
+      return {
+        sheetName: `${entry.coordName} ${entry.coordCedula.slice(-4)}`,
+        sectionTitle: `Coordinador: ${entry.coordName} (CC ${entry.coordCedula}) — ${entry.rows.length} afiliados`,
+        rows,
+      }
+    })
+  }
 
-        return rows
+  function handleDownloadExcel() {
+    if (format === 'combined') {
+      exportToExcel(buildCombinedRows(), 'Afiliados', `reporte_general_afiliados_${todayStamp()}.xlsx`)
+    } else {
+      exportGroupedToExcel(buildGroups(), `reporte_general_afiliados_${todayStamp()}.xlsx`)
     }
+  }
 
-    // ---- Por coordinador: cada coordinador en su propia hoja/página, con todos sus afiliados (de todos sus líderes) ----
-    function buildGroups() {
-        const coordinatorMap = new Map() // cedula -> { coordName, rows: [], grand: {...} }
-
-        affiliates.forEach((a) => {
-            const coord = a.leader?.coordinator
-            const coordCedula = coord?.personCedula || 'sin-coordinador'
-            const coordName = coord?.person ? `${coord.person.firstName} ${coord.person.lastName}` : 'Sin coordinador'
-
-            if (!coordinatorMap.has(coordCedula)) {
-                coordinatorMap.set(coordCedula, {
-                    coordName,
-                    coordCedula,
-                    rows: [],
-                    grand: { approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 },
-                })
-            }
-
-            const entry = coordinatorMap.get(coordCedula)
-            if (a.photoStatus === 'approved') entry.grand.approved++
-            if (a.photoStatus === 'rejected') entry.grand.rejected++
-            if (a.photoStatus === 'uploaded') entry.grand.uploaded++
-            if (a.photoStatus === 'pending') entry.grand.noPhoto++
-
-            entry.rows.push({
-                '#': entry.rows.length + 1,
-                'CC Líder': a.leaderCedula || '',
-                'Nombre Líder': a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
-                'CC Afiliado': a.personCedula,
-                'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
-                Teléfono: a.person.phone || '',
-                'Estado de foto': statusLabel(a.photoStatus),
-            })
-        })
-
-        return Array.from(coordinatorMap.values()).map((entry) => {
-            const rows = [...entry.rows]
-            if (rows.length > 0) {
-                rows.push({
-                    '#': '',
-                    'CC Líder': '',
-                    'Nombre Líder': '',
-                    'CC Afiliado': '',
-                    'Nombre Afiliado': 'TOTAL',
-                    Teléfono: '',
-                    'Estado de foto': `${entry.grand.approved} aprob. / ${entry.grand.rejected} rech. / ${entry.grand.uploaded} por validar / ${entry.grand.noPhoto} sin foto`,
-                })
-            }
-
-            return {
-                sheetName: `${entry.coordName} ${entry.coordCedula.slice(-4)}`,
-                sectionTitle: `Coordinador: ${entry.coordName} (CC ${entry.coordCedula}) — ${entry.rows.length} afiliados`,
-                rows,
-            }
-        })
+  function handleDownloadPdf() {
+    if (format === 'combined') {
+      exportToPdf('Reporte General de Afiliados', buildCombinedRows(), `reporte_general_afiliados_${todayStamp()}.pdf`)
+    } else {
+      exportGroupedToPdf('Reporte General de Afiliados', buildGroups(), `reporte_general_afiliados_${todayStamp()}.pdf`)
     }
+  }
 
-    function handleDownloadExcel() {
-        if (format === 'combined') {
-            exportToExcel(buildCombinedRows(), 'Afiliados', `reporte_general_afiliados_${todayStamp()}.xlsx`)
-        } else {
-            exportGroupedToExcel(buildGroups(), `reporte_general_afiliados_${todayStamp()}.xlsx`)
-        }
-    }
+  if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
-    function handleDownloadPdf() {
-        if (format === 'combined') {
-            exportToPdf('Reporte General de Afiliados', buildCombinedRows(), `reporte_general_afiliados_${todayStamp()}.pdf`)
-        } else {
-            exportGroupedToPdf('Reporte General de Afiliados', buildGroups(), `reporte_general_afiliados_${todayStamp()}.pdf`)
-        }
-    }
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <p className="font-medium text-gray-800 mb-1">Reporte general de Afiliados</p>
+      <p className="text-xs text-gray-500 mb-3">
+        La cadena completa (Coordinador → Líder → Afiliado) con todos sus datos y estado de verificación.{' '}
+        {affiliates.length} afiliados en el sistema.
+      </p>
 
-    if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+      <div className="flex gap-4 mb-3 text-sm">
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="generalFormat" checked={format === 'combined'} onChange={() => setFormat('combined')} className="accent-purple-600" />
+          <span className="text-gray-700">Todo junto (una sola tabla)</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="generalFormat" checked={format === 'separate'} onChange={() => setFormat('separate')} className="accent-purple-600" />
+          <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
+        </label>
+      </div>
 
-    return (
-        <div className="bg-white rounded-lg shadow p-4">
-            <p className="font-medium text-gray-800 mb-1">Reporte general de Afiliados</p>
-            <p className="text-xs text-gray-500 mb-3">
-                La cadena completa (Coordinador → Líder → Afiliado) con todos sus datos y estado de verificación.{' '}
-                {affiliates.length} afiliados en el sistema.
-            </p>
-
-            <div className="flex gap-4 mb-3 text-sm">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" name="generalFormat" checked={format === 'combined'} onChange={() => setFormat('combined')} className="accent-purple-600" />
-                    <span className="text-gray-700">Todo junto (una sola tabla)</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" name="generalFormat" checked={format === 'separate'} onChange={() => setFormat('separate')} className="accent-purple-600" />
-                    <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
-                </label>
-            </div>
-
-            <div className="flex gap-2">
-                <button
-                    onClick={handleDownloadExcel}
-                    disabled={affiliates.length === 0}
-                    className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-                >
-                    Descargar Excel
-                </button>
-                <button
-                    onClick={handleDownloadPdf}
-                    disabled={affiliates.length === 0}
-                    className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
-                >
-                    Descargar PDF
-                </button>
-            </div>
-        </div>
-    )
+      <div className="flex gap-2">
+        <button
+          onClick={handleDownloadExcel}
+          disabled={affiliates.length === 0}
+          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+        >
+          Descargar Excel
+        </button>
+        <button
+          onClick={handleDownloadPdf}
+          disabled={affiliates.length === 0}
+          className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
+        >
+          Descargar PDF
+        </button>
+      </div>
+    </div>
+  )
 }
 
 export default GeneralAffiliatesReport

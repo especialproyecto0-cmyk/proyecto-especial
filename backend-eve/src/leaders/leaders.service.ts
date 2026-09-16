@@ -11,6 +11,8 @@ interface CreateLeaderInput {
   phone?: string;
   email?: string;
   address?: string;
+  neighborhood?: string;
+  municipality?: string;
   coordinatorCedula: string;
 }
 
@@ -45,6 +47,8 @@ export class LeadersService {
         phone: data.phone,
         email: data.email,
         address: data.address,
+        neighborhood: data.neighborhood,
+        municipality: data.municipality,
       });
       await this.peopleRepository.save(person);
     } else {
@@ -53,6 +57,8 @@ export class LeadersService {
       if (data.phone) person.phone = data.phone;
       if (data.email) person.email = data.email;
       if (data.address) person.address = data.address;
+      if (data.neighborhood) person.neighborhood = data.neighborhood;
+      if (data.municipality) person.municipality = data.municipality;
       await this.peopleRepository.save(person);
     }
 

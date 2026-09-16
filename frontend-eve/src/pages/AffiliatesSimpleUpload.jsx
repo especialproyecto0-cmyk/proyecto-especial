@@ -74,7 +74,7 @@ function AffiliatesSimpleUpload() {
           title=""
           endpoint="/affiliates/bulk-upload"
           requiredColumns={['CC AFILIADO', 'NOMBRES', 'APELLIDOS']}
-          optionalColumns={['TELEFONO', 'EMAIL']}
+          optionalColumns={['TELEFONO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL']}
           extraFields={{ leaderCedula: selectedLeader }}
         />
       ) : (

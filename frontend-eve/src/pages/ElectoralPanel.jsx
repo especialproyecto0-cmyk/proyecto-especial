@@ -1,0 +1,209 @@
+import { useState, useEffect, useMemo } from 'react'
+import api from '../api/axios.js'
+
+// initialCoordinatorFilter: opcional — si viene de "ver líderes" de un coordinador puntual,
+// arranca ya filtrado por él
+function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
+  const [leaders, setLeaders] = useState([])
+  const [affiliates, setAffiliates] = useState([])
+  const [coordinatorsByCedula, setCoordinatorsByCedula] = useState({})
+  const [loading, setLoading] = useState(true)
+
+  const [search, setSearch] = useState('')
+  const [coordinatorFilter, setCoordinatorFilter] = useState(initialCoordinatorFilter || 'todos')
+  const [sortField, setSortField] = useState('name')
+  const [sortDirection, setSortDirection] = useState('asc')
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  // Si llegamos a este panel desde "ver líderes" de otro coordinador, respetamos ese filtro
+  useEffect(() => {
+    if (initialCoordinatorFilter) setCoordinatorFilter(initialCoordinatorFilter)
+  }, [initialCoordinatorFilter])
+
+  async function loadData() {
+    setLoading(true)
+    try {
+      const [leadersRes, affiliatesRes, coordsRes] = await Promise.all([
+        api.get('/leaders'),
+        api.get('/affiliates'),
+        api.get('/coordinators'),
+      ])
+      setLeaders(leadersRes.data)
+      setAffiliates(affiliatesRes.data)
+
+      const map = {}
+      coordsRes.data.forEach((c) => {
+        map[c.personCedula] = `${c.person.firstName} ${c.person.lastName}`
+      })
+      setCoordinatorsByCedula(map)
+    } catch (err) {
+      console.error('Error cargando líderes', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const affiliateCountByLeader = useMemo(() => {
+    const counts = {}
+    affiliates.forEach((a) => {
+      counts[a.leaderCedula] = (counts[a.leaderCedula] || 0) + 1
+    })
+    return counts
+  }, [affiliates])
+
+  const uniqueCoordinators = useMemo(() => {
+    const set = new Map()
+    leaders.forEach((l) => {
+      const name = coordinatorsByCedula[l.coordinatorCedula]
+      if (name) set.set(l.coordinatorCedula, name)
+    })
+    return Array.from(set.entries())
+  }, [leaders, coordinatorsByCedula])
+
+  const filteredLeaders = leaders.filter((l) => {
+    const fullName = `${l.person.firstName} ${l.person.lastName}`.toLowerCase()
+    const matchesSearch = search === '' || fullName.includes(search.toLowerCase()) || l.personCedula.includes(search)
+    const matchesCoordinator = coordinatorFilter === 'todos' || l.coordinatorCedula === coordinatorFilter
+    return matchesSearch && matchesCoordinator
+  })
+
+  const sortedLeaders = [...filteredLeaders].sort((a, b) => {
+    let valueA, valueB
+    if (sortField === 'name') {
+      valueA = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
+      valueB = `${b.person.firstName} ${b.person.lastName}`.toLowerCase()
+    } else if (sortField === 'cedula') {
+      valueA = a.personCedula
+      valueB = b.personCedula
+    } else if (sortField === 'coordinator') {
+      valueA = (coordinatorsByCedula[a.coordinatorCedula] || '').toLowerCase()
+      valueB = (coordinatorsByCedula[b.coordinatorCedula] || '').toLowerCase()
+    } else if (sortField === 'affiliates') {
+      valueA = affiliateCountByLeader[a.personCedula] || 0
+      valueB = affiliateCountByLeader[b.personCedula] || 0
+    }
+    if (valueA < valueB) return sortDirection === 'asc' ? -1 : 1
+    if (valueA > valueB) return sortDirection === 'asc' ? 1 : -1
+    return 0
+  })
+
+  function handleSort(field) {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortField(field)
+      setSortDirection('asc')
+    }
+  }
+
+  if (loading) {
+    return <div className="p-4 text-center text-gray-500">Cargando líderes...</div>
+  }
+
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-gray-800 mb-4">Líderes</h2>
+
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <StatCard label="Líderes" value={filteredLeaders.length} />
+        <StatCard
+          label="Afiliados totales"
+          value={filteredLeaders.reduce((sum, l) => sum + (affiliateCountByLeader[l.personCedula] || 0), 0)}
+        />
+      </div>
+
+      <div className="flex gap-2 mb-4">
+        <input
+          type="text"
+          placeholder="Buscar por nombre o cédula..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+        <select
+          value={coordinatorFilter}
+          onChange={(e) => setCoordinatorFilter(e.target.value)}
+          className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        >
+          <option value="todos">Todos los coordinadores</option>
+          {uniqueCoordinators.map(([cedula, name]) => (
+            <option key={cedula} value={cedula}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <p className="text-sm text-gray-500 mb-2">
+        Mostrando {sortedLeaders.length} de {leaders.length}
+      </p>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50">
+            <tr>
+              <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
+              <SortableHeader label="Coordinador" field="coordinator" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              <SortableHeader label="Afiliados" field="affiliates" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+            </tr>
+          </thead>
+          <tbody>
+            {sortedLeaders.map((l) => (
+              <tr key={l.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
+                <td className="px-4 py-3 text-gray-800">
+                  {l.person.firstName} {l.person.lastName}
+                </td>
+                <td className="px-4 py-3 text-gray-600">{l.personCedula}</td>
+                <td className="px-4 py-3 text-gray-600">{l.person.phone || '—'}</td>
+                <td className="px-4 py-3 text-gray-600">{coordinatorsByCedula[l.coordinatorCedula] || '—'}</td>
+                <td className="px-4 py-3">
+                  <button
+                    onClick={() => onViewAffiliates(l.personCedula, `${l.person.firstName} ${l.person.lastName}`)}
+                    className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-medium hover:bg-blue-200"
+                  >
+                    {affiliateCountByLeader[l.personCedula] || 0} ver →
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {sortedLeaders.length === 0 && (
+        <p className="text-center text-gray-400 py-8">No se encontraron líderes con ese filtro</p>
+      )}
+    </div>
+  )
+}
+
+function StatCard({ label, value }) {
+  return (
+    <div className="bg-white rounded-lg shadow p-4 text-center">
+      <p className="text-2xl font-bold text-gray-800">{value}</p>
+      <p className="text-xs text-gray-500">{label}</p>
+    </div>
+  )
+}
+
+function SortableHeader({ label, field, sortField, sortDirection, onSort }) {
+  const isActive = sortField === field
+  return (
+    <th
+      onClick={() => onSort(field)}
+      className="text-left px-4 py-3 font-medium text-gray-600 cursor-pointer select-none hover:bg-gray-100"
+    >
+      <span className="flex items-center gap-1">
+        {label}
+        {isActive && <span className="text-purple-600">{sortDirection === 'asc' ? '▲' : '▼'}</span>}
+      </span>
+    </th>
+  )
+}
+
+export default LeadersPanel

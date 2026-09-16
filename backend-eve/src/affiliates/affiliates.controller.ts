@@ -75,6 +75,9 @@ export class AffiliatesController {
       lastName: String(row['APELLIDOS'] ?? '').trim(),
       phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
+      address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : undefined,
+      neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
+      municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
       // Si vino un leaderCedula fijo (modo "elegir líder"), lo usamos para TODAS las filas,
       // sin importar si el Excel trae o no la columna CC LIDER
       leaderCedula: fixedLeaderCedula || String(row['CC LIDER'] ?? '').trim(),

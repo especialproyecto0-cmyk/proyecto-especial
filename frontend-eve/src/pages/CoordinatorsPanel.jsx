@@ -118,18 +118,25 @@ function CoordinatorsPanel({ onViewLeaders }) {
     return <div className="p-4 text-center text-gray-500">Cargando coordinadores...</div>
   }
 
-  const totalLeaders = leaders.length
-  const totalAffiliates = affiliates.length
+  // Totales según lo que está FILTRADO ahora mismo (búsqueda + grupo), no el total global del sistema
+  const filteredTotalLeaders = filteredCoordinators.reduce(
+    (sum, c) => sum + (countsByCoordinator[c.personCedula]?.leaders || 0),
+    0,
+  )
+  const filteredTotalAffiliates = filteredCoordinators.reduce(
+    (sum, c) => sum + (countsByCoordinator[c.personCedula]?.affiliates || 0),
+    0,
+  )
 
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Coordinadores</h2>
 
-      {/* Tarjetas resumen */}
+      {/* Tarjetas resumen — reflejan el filtro activo (búsqueda + grupo), no el total del sistema */}
       <div className="grid grid-cols-3 gap-3 mb-4">
-        <StatCard label="Coordinadores" value={coordinators.length} />
-        <StatCard label="Líderes" value={totalLeaders} />
-        <StatCard label="Afiliados" value={totalAffiliates} />
+        <StatCard label="Coordinadores" value={filteredCoordinators.length} />
+        <StatCard label="Líderes" value={filteredTotalLeaders} />
+        <StatCard label="Afiliados" value={filteredTotalAffiliates} />
       </div>
 
       {/* Buscador y filtro */}
@@ -235,4 +242,4 @@ function StatCard({ label, value }) {
   )
 }
 
-export default CoordinatorsPanel 
+export default CoordinatorsPanel

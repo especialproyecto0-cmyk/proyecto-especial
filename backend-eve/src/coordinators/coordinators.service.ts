@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Coordinator } from './coordinator.entity.js';
 import { Person } from '../people/person.entity.js';
+import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 
 interface CreateCoordinatorInput {
   cedula: string;
@@ -11,6 +12,8 @@ interface CreateCoordinatorInput {
   phone?: string;
   email?: string;
   address?: string;
+  neighborhood?: string;
+  municipality?: string;
   groupCode?: string;
 }
 
@@ -27,26 +30,29 @@ export class CoordinatorsService {
     return this.coordinatorsRepository.find({ relations: ['person', 'group'] });
   }
 
-  // Ahora devuelve también si era nuevo o ya existía, para poder informarlo en la carga masiva
   async create(data: CreateCoordinatorInput): Promise<{ coordinator: Coordinator; isNew: boolean }> {
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
 
     if (!person) {
       person = this.peopleRepository.create({
         cedula: data.cedula,
-        firstName: data.firstName,
-        lastName: data.lastName,
+        firstName: normalizeUpperRequired(data.firstName),
+        lastName: normalizeUpperRequired(data.lastName),
         phone: data.phone,
         email: data.email,
-        address: data.address,
+        address: normalizeUpper(data.address),
+        neighborhood: normalizeUpper(data.neighborhood),
+        municipality: normalizeUpper(data.municipality),
       });
       await this.peopleRepository.save(person);
     } else {
-      person.firstName = data.firstName;
-      person.lastName = data.lastName;
+      person.firstName = normalizeUpperRequired(data.firstName);
+      person.lastName = normalizeUpperRequired(data.lastName);
       if (data.phone) person.phone = data.phone;
       if (data.email) person.email = data.email;
-      if (data.address) person.address = data.address;
+      person.address = normalizeUpper(data.address) ?? person.address;
+      person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
+      person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       await this.peopleRepository.save(person);
     }
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import { allColombianCities } from './colombiaCities.js'
 
 function ManualCreatePanel() {
   const [activeType, setActiveType] = useState('group')
@@ -47,9 +48,32 @@ function PersonFields({ data, onChange }) {
       <Field label="Apellidos *" value={data.lastName} onChange={(v) => onChange('lastName', v)} />
       <Field label="Dirección" value={data.address} onChange={(v) => onChange('address', v)} />
       <Field label="Barrio" value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
-      <Field label="Municipio" value={data.municipality} onChange={(v) => onChange('municipality', v)} />
+      <MunicipioField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
       <Field label="Teléfono" value={data.phone} onChange={(v) => onChange('phone', v)} />
     </>
+  )
+}
+
+// Campo con buscador (datalist) de los 1000+ municipios de Colombia — evita
+// errores de tipeo que romperían las estadísticas por municipio más adelante
+function MunicipioField({ value, onChange }) {
+  return (
+    <div className="mb-3">
+      <label className="text-xs text-gray-500 block mb-1">Municipio</label>
+      <input
+        type="text"
+        list="municipios-colombia"
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value.toUpperCase())}
+        placeholder="Escribe para buscar..."
+        className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+      />
+      <datalist id="municipios-colombia">
+        {allColombianCities.map((city) => (
+          <option key={city} value={city} />
+        ))}
+      </datalist>
+    </div>
   )
 }
 

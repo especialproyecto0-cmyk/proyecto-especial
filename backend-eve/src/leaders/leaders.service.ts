@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
+import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 
 interface CreateLeaderInput {
   cedula: string;
@@ -42,23 +43,23 @@ export class LeadersService {
     if (!person) {
       person = this.peopleRepository.create({
         cedula: data.cedula,
-        firstName: data.firstName,
-        lastName: data.lastName,
+        firstName: normalizeUpperRequired(data.firstName),
+        lastName: normalizeUpperRequired(data.lastName),
         phone: data.phone,
         email: data.email,
-        address: data.address,
-        neighborhood: data.neighborhood,
-        municipality: data.municipality,
+        address: normalizeUpper(data.address),
+        neighborhood: normalizeUpper(data.neighborhood),
+        municipality: normalizeUpper(data.municipality),
       });
       await this.peopleRepository.save(person);
     } else {
-      person.firstName = data.firstName;
-      person.lastName = data.lastName;
+      person.firstName = normalizeUpperRequired(data.firstName);
+      person.lastName = normalizeUpperRequired(data.lastName);
       if (data.phone) person.phone = data.phone;
       if (data.email) person.email = data.email;
-      if (data.address) person.address = data.address;
-      if (data.neighborhood) person.neighborhood = data.neighborhood;
-      if (data.municipality) person.municipality = data.municipality;
+      person.address = normalizeUpper(data.address) ?? person.address;
+      person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
+      person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       await this.peopleRepository.save(person);
     }
 

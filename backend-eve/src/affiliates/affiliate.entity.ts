@@ -3,6 +3,7 @@ import { Person } from '../people/person.entity.js'
 import { Leader } from '../leaders/leader.entity.js'
 
 export type PhotoStatus = 'pending' | 'uploaded' | 'approved' | 'rejected'
+export type CrossStatus = 'not_crossed' | 'found' | 'not_found'
 
 @Entity('affiliates')
 export class Affiliate {
@@ -20,24 +21,39 @@ export class Affiliate {
   @JoinColumn({ name: 'leaderCedula' })
   leader: Leader
 
+  // Campos que llena el cruce contra el censo
+  @Column({ nullable: true })
+  votingDepartment: string
+
+  @Column({ nullable: true })
+  votingMunicipality: string
+
   @Column({ nullable: true })
   votingPlace: string
 
   @Column({ nullable: true })
+  votingAddress: string
+
+  @Column({ nullable: true })
   votingTable: string
+
+  @Column({ default: 'not_crossed' })
+  crossStatus: CrossStatus
+
+  @Column({ nullable: true })
+  crossedAt: Date
 
   @Column({ nullable: true })
   photoPath: string
 
-  // Fases: pending (sin foto) -> uploaded (líder subió, esperando admin) -> approved / rejected
   @Column({ default: 'pending' })
   photoStatus: PhotoStatus
 
   @Column({ nullable: true })
-  uploadedAt: Date // cuándo el líder subió la foto
+  uploadedAt: Date
 
   @Column({ nullable: true })
-  reviewedAt: Date // cuándo el admin la aprobó/rechazó
+  reviewedAt: Date
 
   @CreateDateColumn()
   registeredAt: Date

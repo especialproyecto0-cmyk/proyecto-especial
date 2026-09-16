@@ -8,6 +8,8 @@ import AffiliatesPanel from './AffiliatesPanel.jsx'
 import ExcelUploadCard from './ExcelUploadCard.jsx'
 import AffiliatesSimpleUpload from './AffiliatesSimpleUpload.jsx'
 import CredentialsPanel from './CredentialsPanel.jsx'
+import ReportsPanel from './ReportsPanel.jsx'
+import CensusPanel from './CensusPanel.jsx'
 
 function AdminDashboard({ user, onLogout }) {
   const [activeItem, setActiveItem] = useState('review')
@@ -24,6 +26,8 @@ function AdminDashboard({ user, onLogout }) {
     { id: 'leaders', label: 'Líderes' },
     { id: 'affiliates', label: 'Afiliados' },
     { id: 'credentials', label: 'Credenciales' },
+    { id: 'reports', label: 'Informes' },
+    { id: 'census', label: 'Censo Electoral' },
     { id: 'uploads', label: 'Cargas masivas' },
   ]
 
@@ -63,6 +67,10 @@ function AdminDashboard({ user, onLogout }) {
       {activeItem === 'affiliates' && <AffiliatesPanel initialLeaderFilter={affiliatesFilter} />}
 
       {activeItem === 'credentials' && <CredentialsPanel />}
+
+      {activeItem === 'reports' && <ReportsPanel />}
+
+      {activeItem === 'census' && <CensusPanel />}
 
       {activeItem === 'uploads' && (
         <div>

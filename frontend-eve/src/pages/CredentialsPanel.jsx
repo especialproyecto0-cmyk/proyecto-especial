@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
+import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from './reportUtils.js'
 
 function CredentialsPanel() {
   const [coordinators, setCoordinators] = useState([])
@@ -11,6 +11,7 @@ function CredentialsPanel() {
   const [selectedCedulas, setSelectedCedulas] = useState(new Set())
   const [generating, setGenerating] = useState(false)
   const [generated, setGenerated] = useState(null)
+  const [generatedFormat, setGeneratedFormat] = useState('combined')
 
   // Filtros compartidos entre las secciones de Líderes y de Usuarios con acceso
   const [leaderSearch, setLeaderSearch] = useState('')
@@ -188,22 +189,73 @@ function CredentialsPanel() {
     }
   }
 
-  function downloadExcel() {
+  function generatedToRows() {
+    return generated
+      .filter((g) => g.success)
+      .map((g) => ({
+        Rol: g.role === 'coordinator' ? 'Coordinador' : 'Líder',
+        Nombre: `${g.firstName} ${g.lastName}`,
+        Cédula: g.personCedula,
+        Usuario: g.username,
+        Contraseña: g.password,
+      }))
+  }
+
+  // Agrupa las credenciales recién generadas por Coordinador — los Líderes quedan
+  // en la hoja/página de SU coordinador; los Coordinadores (y Admin) van en un grupo aparte
+  function generatedToGroups() {
     const successful = generated.filter((g) => g.success)
-    const rows = successful.map((g) => ({
-      Rol: g.role === 'coordinator' ? 'Coordinador' : 'Líder',
-      Nombre: `${g.firstName} ${g.lastName}`,
-      Cédula: g.personCedula,
-      Usuario: g.username,
-      Contraseña: g.password,
+    const groupMap = new Map()
+
+    successful.forEach((g) => {
+      let groupKey, groupLabel
+
+      if (g.role === 'leader') {
+        const coordCedula = coordinatorCedulaByLeaderCedula[g.personCedula]
+        const coordName = coordinatorNameByCedula[coordCedula]
+        groupKey = coordCedula || 'sin-coordinador'
+        groupLabel = coordName ? `Coordinador: ${coordName}` : 'Sin coordinador asignado'
+      } else {
+        groupKey = 'coordinadores-nuevos'
+        groupLabel = 'Coordinadores (nuevos)'
+      }
+
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, { label: groupLabel, rows: [] })
+      }
+
+      groupMap.get(groupKey).rows.push({
+        Rol: g.role === 'coordinator' ? 'Coordinador' : 'Líder',
+        Nombre: `${g.firstName} ${g.lastName}`,
+        Cédula: g.personCedula,
+        Usuario: g.username,
+        Contraseña: g.password,
+      })
+    })
+
+    return Array.from(groupMap.entries()).map(([key, { label, rows }]) => ({
+      sheetName: `${label} ${key.slice(-4)}`,
+      sectionTitle: label,
+      rows,
     }))
+  }
 
-    const worksheet = XLSX.utils.json_to_sheet(rows)
-    const workbook = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Credenciales')
-    XLSX.writeFile(workbook, `credenciales_${new Date().toISOString().slice(0, 10)}.xlsx`)
+  function downloadExcel() {
+    if (generatedFormat === 'combined') {
+      exportToExcel(generatedToRows(), 'Credenciales', `credenciales_${todayStamp()}.xlsx`)
+    } else {
+      exportGroupedToExcel(generatedToGroups(), `credenciales_${todayStamp()}.xlsx`)
+    }
+    setGenerated(null)
+  }
 
-    setGenerated(null) // ya se descargó, no hace falta seguir mostrándolo
+  function downloadPdf() {
+    if (generatedFormat === 'combined') {
+      exportToPdf('Credenciales Generadas', generatedToRows(), `credenciales_${todayStamp()}.pdf`)
+    } else {
+      exportGroupedToPdf('Credenciales Generadas', generatedToGroups(), `credenciales_${todayStamp()}.pdf`)
+    }
+    setGenerated(null)
   }
 
   if (loading) {
@@ -223,22 +275,47 @@ function CredentialsPanel() {
             <p className="text-sm font-medium text-yellow-800">
               ⚠ Guarda esto ahora — las contraseñas no se pueden volver a ver después
             </p>
-            <div className="flex gap-2">
-              <button
-                onClick={downloadExcel}
-                className="bg-yellow-600 text-white text-xs px-3 py-1.5 rounded hover:bg-yellow-700"
-              >
-                Descargar Excel
-              </button>
-              <button
-                onClick={() => setGenerated(null)}
-                className="text-yellow-700 text-xs px-2 py-1.5 rounded hover:bg-yellow-100"
-                title="Ocultar"
-              >
-                ✕
-              </button>
-            </div>
+            <button
+              onClick={() => setGenerated(null)}
+              className="text-yellow-700 text-xs px-2 py-1.5 rounded hover:bg-yellow-100"
+              title="Ocultar"
+            >
+              ✕
+            </button>
           </div>
+
+          <div className="flex gap-4 mb-2 text-sm">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="radio"
+                name="generatedFormat"
+                checked={generatedFormat === 'combined'}
+                onChange={() => setGeneratedFormat('combined')}
+                className="accent-yellow-600"
+              />
+              <span className="text-yellow-800">Todo junto</span>
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="radio"
+                name="generatedFormat"
+                checked={generatedFormat === 'separate'}
+                onChange={() => setGeneratedFormat('separate')}
+                className="accent-yellow-600"
+              />
+              <span className="text-yellow-800">Por coordinador (para repartir a cada uno)</span>
+            </label>
+          </div>
+
+          <div className="flex gap-2 mb-2">
+            <button onClick={downloadExcel} className="bg-yellow-600 text-white text-xs px-3 py-1.5 rounded hover:bg-yellow-700">
+              Descargar Excel
+            </button>
+            <button onClick={downloadPdf} className="bg-yellow-700 text-white text-xs px-3 py-1.5 rounded hover:bg-yellow-800">
+              Descargar PDF
+            </button>
+          </div>
+
           <div className="max-h-56 overflow-y-auto border border-yellow-100 rounded bg-white">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 sticky top-0">

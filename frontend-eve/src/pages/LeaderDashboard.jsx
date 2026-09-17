@@ -1,35 +1,41 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import Header from './Header.jsx'
-
+import useHeartbeat from './useHeartBeat.js'
+import useCopyProtection from './useCopyProtection.js'
+import { uploadAffiliatePhoto } from './cloudinaryUpload.js'
 function LeaderDashboard({ user, onLogout }) {
+  useHeartbeat()
+  useCopyProtection()
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     loadAffiliates()
+
+    // Refresco silencioso cada 15s: así si el Admin aprueba/rechaza una foto
+    // mientras el Líder tiene esta pantalla abierta, se entera solo, sin tener
+    // que recargar la página a mano (antes se quedaba con datos viejos).
+    const intervalId = setInterval(() => loadAffiliates({ silent: true }), 15_000)
+    return () => clearInterval(intervalId)
   }, [])
 
-  async function loadAffiliates() {
-    setLoading(true)
+  async function loadAffiliates({ silent = false } = {}) {
+    if (!silent) setLoading(true)
     try {
       const response = await api.get(`/affiliates/by-leader/${user.personCedula}`)
       setAffiliates(response.data)
     } catch (err) {
       console.error('Error cargando afiliados', err)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   async function handlePhotoUpload(cedula, file) {
-    const formData = new FormData()
-    formData.append('photo', file)
-
     try {
-      await api.patch(`/affiliates/${cedula}/upload-photo`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      // Comprime la foto y la sube directo a Cloudinary (no pasa por nuestro backend)
+      await uploadAffiliatePhoto(cedula, file)
       loadAffiliates()
     } catch (err) {
       alert('Error al subir la foto')
@@ -126,7 +132,7 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
     e.target.value = ''
   }
 
-  const photoUrl = affiliate.photoPath ? `http://localhost:3000${affiliate.photoPath}` : null
+  const photoUrl = affiliate.photoPath || null // ahora es la URL completa de Cloudinary, no una ruta local
   const buttonLabel = affiliate.photoStatus === 'pending' ? 'Subir foto' : 'Cambiar foto'
   // Una vez el Admin aprueba, el Líder ya no puede tocarla — evita perder una verificación válida sin que el Admin se entere
   const canChangePhoto = affiliate.photoStatus !== 'approved'

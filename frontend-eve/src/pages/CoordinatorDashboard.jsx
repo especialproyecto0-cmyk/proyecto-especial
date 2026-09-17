@@ -1,18 +1,27 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import Header from './Header.jsx'
-
+import useHeartbeat from './useHeartBeat.js'
+import useCopyProtection from './useCopyProtection.js'
 function CoordinatorDashboard({ user, onLogout }) {
+  useHeartbeat()
+  useCopyProtection()
   const [leaders, setLeaders] = useState([])
   const [affiliatesByLeader, setAffiliatesByLeader] = useState({}) // { [cedulaLider]: [afiliados] }
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     loadLeadersAndAffiliates()
+
+    // Refresco silencioso cada 15s: así si algo cambia del lado del Admin o de
+    // un Líder mientras el Coordinador tiene esta pantalla abierta, se entera
+    // solo, sin tener que recargar la página a mano.
+    const intervalId = setInterval(() => loadLeadersAndAffiliates({ silent: true }), 15_000)
+    return () => clearInterval(intervalId)
   }, [])
 
-  async function loadLeadersAndAffiliates() {
-    setLoading(true)
+  async function loadLeadersAndAffiliates({ silent = false } = {}) {
+    if (!silent) setLoading(true)
     try {
       const leadersResponse = await api.get(`/leaders/by-coordinator/${user.personCedula}`)
       const loadedLeaders = leadersResponse.data
@@ -37,7 +46,7 @@ function CoordinatorDashboard({ user, onLogout }) {
     } catch (err) {
       console.error('Error cargando líderes/afiliados', err)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 

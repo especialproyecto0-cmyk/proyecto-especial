@@ -1,337 +1,427 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, todayStamp } from './reportUtils.js'
+import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from './reportUtils.js'
+
+// Etiquetas del filtro, usadas tanto en pantalla como en el título/nombre del archivo exportado —
+// así al abrir el Excel o PDF después, queda claro qué se exportó sin tener que adivinar.
+const CROSS_FILTER_LABELS = {
+  all: 'Todo el personal ingresado',
+  found: 'Coincide en el censo',
+  not_found: 'No coincide en el censo',
+}
 
 // Resumen General: para cada Coordinador, sus Líderes con cantidad de Afiliados,
 // cuántos coincidieron en el censo y cuántos no. Si no eliges filtros, sale TODO
 // (equivale al "Resumen General" de Elector); si eliges un Coordinador puntual,
 // sale solo el suyo (equivale al "Resumen General por Coordinador").
 function GeneralSummaryReport() {
-    const [groups, setGroups] = useState([])
-    const [coordinators, setCoordinators] = useState([])
-    const [leaders, setLeaders] = useState([])
-    const [affiliates, setAffiliates] = useState([])
-    const [loading, setLoading] = useState(true)
+  const [groups, setGroups] = useState([])
+  const [coordinators, setCoordinators] = useState([])
+  const [leaders, setLeaders] = useState([])
+  const [affiliates, setAffiliates] = useState([])
+  const [loading, setLoading] = useState(true)
 
-    const [selectedGroup, setSelectedGroup] = useState('')
-    const [selectedCoordinator, setSelectedCoordinator] = useState('')
-    const [selectedLeader, setSelectedLeader] = useState('')
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const [selectedCoordinator, setSelectedCoordinator] = useState('')
+  const [selectedLeader, setSelectedLeader] = useState('')
 
-    // Igual que los radio buttons de Elector: qué contar en el reporte
-    const [crossFilter, setCrossFilter] = useState('all') // 'all' | 'found' | 'not_found'
+  // Igual que los radio buttons de Elector: qué contar en el reporte
+  const [crossFilter, setCrossFilter] = useState('all') // 'all' | 'found' | 'not_found'
 
-    useEffect(() => {
-        Promise.all([
-            api.get('/groups'),
-            api.get('/coordinators'),
-            api.get('/leaders'),
-            api.get('/affiliates'),
-        ])
-            .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
-                setGroups(groupsRes.data)
-                setCoordinators(coordsRes.data)
-                setLeaders(leadersRes.data)
-                setAffiliates(affiliatesRes.data)
-            })
-            .finally(() => setLoading(false))
-    }, [])
+  // Cómo exportar: todo en una tabla, o una hoja/página aparte por Coordinador (con salto de página)
+  const [format, setFormat] = useState('combined') // 'combined' | 'separate'
 
-    function handleGroupChange(code) {
-        setSelectedGroup(code)
-        setSelectedCoordinator('')
-        setSelectedLeader('')
+  useEffect(() => {
+    Promise.all([
+      api.get('/groups'),
+      api.get('/coordinators'),
+      api.get('/leaders'),
+      api.get('/affiliates'),
+    ])
+      .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
+        setGroups(groupsRes.data)
+        setCoordinators(coordsRes.data)
+        setLeaders(leadersRes.data)
+        setAffiliates(affiliatesRes.data)
+      })
+      .finally(() => setLoading(false))
+  }, [])
+
+  function handleGroupChange(code) {
+    setSelectedGroup(code)
+    setSelectedCoordinator('')
+    setSelectedLeader('')
+  }
+
+  function handleCoordinatorChange(cedula) {
+    setSelectedCoordinator(cedula)
+    setSelectedLeader('')
+  }
+
+  // Coordinadores disponibles en el desplegable, ya filtrados por Grupo si se eligió uno
+  const coordinatorOptions = useMemo(() => {
+    if (!selectedGroup) return coordinators
+    return coordinators.filter((c) => c.groupCode === selectedGroup)
+  }, [coordinators, selectedGroup])
+
+  // Líderes disponibles, filtrados por Coordinador (o por Grupo si no hay Coordinador elegido)
+  const leaderOptions = useMemo(() => {
+    if (selectedCoordinator) return leaders.filter((l) => l.coordinatorCedula === selectedCoordinator)
+    if (selectedGroup) {
+      const cedulas = new Set(coordinatorOptions.map((c) => c.personCedula))
+      return leaders.filter((l) => cedulas.has(l.coordinatorCedula))
     }
+    return leaders
+  }, [leaders, selectedCoordinator, selectedGroup, coordinatorOptions])
 
-    function handleCoordinatorChange(cedula) {
-        setSelectedCoordinator(cedula)
-        setSelectedLeader('')
-    }
+  // Arma la estructura Coordinador -> [ { leader, total, found, notFound } ], ya aplicando los 3 filtros
+  const report = useMemo(() => {
+    let filteredCoordinators = coordinators
+    if (selectedGroup) filteredCoordinators = filteredCoordinators.filter((c) => c.groupCode === selectedGroup)
+    if (selectedCoordinator) filteredCoordinators = filteredCoordinators.filter((c) => c.personCedula === selectedCoordinator)
 
-    // Coordinadores disponibles en el desplegable, ya filtrados por Grupo si se eligió uno
-    const coordinatorOptions = useMemo(() => {
-        if (!selectedGroup) return coordinators
-        return coordinators.filter((c) => c.groupCode === selectedGroup)
-    }, [coordinators, selectedGroup])
+    const coordCedulas = new Set(filteredCoordinators.map((c) => c.personCedula))
+    let filteredLeaders = leaders.filter((l) => coordCedulas.has(l.coordinatorCedula))
+    if (selectedLeader) filteredLeaders = filteredLeaders.filter((l) => l.personCedula === selectedLeader)
 
-    // Líderes disponibles, filtrados por Coordinador (o por Grupo si no hay Coordinador elegido)
-    const leaderOptions = useMemo(() => {
-        if (selectedCoordinator) return leaders.filter((l) => l.coordinatorCedula === selectedCoordinator)
-        if (selectedGroup) {
-            const cedulas = new Set(coordinatorOptions.map((c) => c.personCedula))
-            return leaders.filter((l) => cedulas.has(l.coordinatorCedula))
-        }
-        return leaders
-    }, [leaders, selectedCoordinator, selectedGroup, coordinatorOptions])
+    return filteredCoordinators
+      .map((coord) => {
+        const coordLeaders = filteredLeaders.filter((l) => l.coordinatorCedula === coord.personCedula)
 
-    // Arma la estructura Coordinador -> [ { leader, total, found, notFound } ], ya aplicando los 3 filtros
-    const report = useMemo(() => {
-        let filteredCoordinators = coordinators
-        if (selectedGroup) filteredCoordinators = filteredCoordinators.filter((c) => c.groupCode === selectedGroup)
-        if (selectedCoordinator) filteredCoordinators = filteredCoordinators.filter((c) => c.personCedula === selectedCoordinator)
-
-        const coordCedulas = new Set(filteredCoordinators.map((c) => c.personCedula))
-        let filteredLeaders = leaders.filter((l) => coordCedulas.has(l.coordinatorCedula))
-        if (selectedLeader) filteredLeaders = filteredLeaders.filter((l) => l.personCedula === selectedLeader)
-
-        return filteredCoordinators
-            .map((coord) => {
-                const coordLeaders = filteredLeaders.filter((l) => l.coordinatorCedula === coord.personCedula)
-
-                const leaderRows = coordLeaders.map((leader) => {
-                    const leaderAffiliates = affiliates.filter((a) => a.leaderCedula === leader.personCedula)
-                    const total = leaderAffiliates.length
-                    const found = leaderAffiliates.filter((a) => a.crossStatus === 'found').length
-                    const notFound = total - found
-                    return { leader, total, found, notFound }
-                })
-
-                const coordTotal = leaderRows.reduce((sum, r) => sum + r.total, 0)
-                const coordFound = leaderRows.reduce((sum, r) => sum + r.found, 0)
-                const coordNotFound = leaderRows.reduce((sum, r) => sum + r.notFound, 0)
-
-                return { coordinator: coord, leaderRows, coordTotal, coordFound, coordNotFound }
-            })
-            .filter((group) => group.leaderRows.length > 0) // si el filtro de Líder dejó a un coordinador sin nadie, no lo mostramos
-    }, [coordinators, leaders, affiliates, selectedGroup, selectedCoordinator, selectedLeader])
-
-    const grandTotal = report.reduce((sum, g) => sum + g.coordTotal, 0)
-    const grandFound = report.reduce((sum, g) => sum + g.coordFound, 0)
-    const grandNotFound = report.reduce((sum, g) => sum + g.coordNotFound, 0)
-
-    // "Cantidad" que se muestra según el radio elegido, cuando el filtro no es "Todos"
-    function pick(total, found, notFound) {
-        if (crossFilter === 'found') return found
-        if (crossFilter === 'not_found') return notFound
-        return total
-    }
-
-    function buildRows() {
-        const rows = []
-        let counter = 0
-
-        report.forEach((group) => {
-            const coordName = `${group.coordinator.person.firstName} ${group.coordinator.person.lastName}`
-
-            group.leaderRows.forEach((lr) => {
-                counter++
-                const leaderName = `${lr.leader.person.firstName} ${lr.leader.person.lastName}`
-                if (crossFilter === 'all') {
-                    rows.push({
-                        '#': counter,
-                        Coordinador: coordName,
-                        Líder: leaderName,
-                        Afiliados: lr.total,
-                        'En Censo': lr.found,
-                        'No en Censo': lr.notFound,
-                    })
-                } else {
-                    rows.push({
-                        '#': counter,
-                        Coordinador: coordName,
-                        Líder: leaderName,
-                        Cantidad: pick(lr.total, lr.found, lr.notFound),
-                    })
-                }
-            })
-
-            // Fila de TOTAL por coordinador — solo si tiene más de un líder, para no ser redundante
-            if (group.leaderRows.length > 1) {
-                counter++
-                if (crossFilter === 'all') {
-                    rows.push({
-                        '#': counter,
-                        Coordinador: coordName,
-                        Líder: 'TOTAL',
-                        Afiliados: group.coordTotal,
-                        'En Censo': group.coordFound,
-                        'No en Censo': group.coordNotFound,
-                    })
-                } else {
-                    rows.push({
-                        '#': counter,
-                        Coordinador: coordName,
-                        Líder: 'TOTAL',
-                        Cantidad: pick(group.coordTotal, group.coordFound, group.coordNotFound),
-                    })
-                }
-            }
+        const leaderRows = coordLeaders.map((leader) => {
+          const leaderAffiliates = affiliates.filter((a) => a.leaderCedula === leader.personCedula)
+          const total = leaderAffiliates.length
+          const found = leaderAffiliates.filter((a) => a.crossStatus === 'found').length
+          const notFound = total - found
+          return { leader, total, found, notFound }
         })
 
-        // Fila de TOTAL GENERAL — solo si hay más de un coordinador en la vista
-        if (report.length > 1) {
-            counter++
-            if (crossFilter === 'all') {
-                rows.push({
-                    '#': counter,
-                    Coordinador: 'TOTAL GENERAL',
-                    Líder: '',
-                    Afiliados: grandTotal,
-                    'En Censo': grandFound,
-                    'No en Censo': grandNotFound,
-                })
-            } else {
-                rows.push({
-                    '#': counter,
-                    Coordinador: 'TOTAL GENERAL',
-                    Líder: '',
-                    Cantidad: pick(grandTotal, grandFound, grandNotFound),
-                })
-            }
-        }
+        const coordTotal = leaderRows.reduce((sum, r) => sum + r.total, 0)
+        const coordFound = leaderRows.reduce((sum, r) => sum + r.found, 0)
+        const coordNotFound = leaderRows.reduce((sum, r) => sum + r.notFound, 0)
 
-        return rows
+        return { coordinator: coord, leaderRows, coordTotal, coordFound, coordNotFound }
+      })
+      .filter((group) => group.leaderRows.length > 0) // si el filtro de Líder dejó a un coordinador sin nadie, no lo mostramos
+  }, [coordinators, leaders, affiliates, selectedGroup, selectedCoordinator, selectedLeader])
+
+  const grandTotal = report.reduce((sum, g) => sum + g.coordTotal, 0)
+  const grandFound = report.reduce((sum, g) => sum + g.coordFound, 0)
+  const grandNotFound = report.reduce((sum, g) => sum + g.coordNotFound, 0)
+
+  // "Cantidad" que se muestra según el radio elegido, cuando el filtro no es "Todos"
+  function pick(total, found, notFound) {
+    if (crossFilter === 'found') return found
+    if (crossFilter === 'not_found') return notFound
+    return total
+  }
+
+  // ---- Exportación COMBINADA: todo en una sola tabla ----
+  function buildCombinedRows() {
+    const rows = []
+    let counter = 0
+
+    report.forEach((group) => {
+      const coordName = `${group.coordinator.person.firstName} ${group.coordinator.person.lastName}`
+
+      group.leaderRows.forEach((lr) => {
+        counter++
+        const leaderName = `${lr.leader.person.firstName} ${lr.leader.person.lastName}`
+        if (crossFilter === 'all') {
+          rows.push({
+            '#': counter,
+            Coordinador: coordName,
+            Líder: leaderName,
+            Afiliados: lr.total,
+            'En Censo': lr.found,
+            'No en Censo': lr.notFound,
+          })
+        } else {
+          rows.push({
+            '#': counter,
+            Coordinador: coordName,
+            Líder: leaderName,
+            Cantidad: pick(lr.total, lr.found, lr.notFound),
+          })
+        }
+      })
+
+      // Fila de TOTAL por coordinador — solo si tiene más de un líder, para no ser redundante
+      if (group.leaderRows.length > 1) {
+        counter++
+        if (crossFilter === 'all') {
+          rows.push({
+            '#': counter,
+            Coordinador: coordName,
+            Líder: 'TOTAL',
+            Afiliados: group.coordTotal,
+            'En Censo': group.coordFound,
+            'No en Censo': group.coordNotFound,
+          })
+        } else {
+          rows.push({
+            '#': counter,
+            Coordinador: coordName,
+            Líder: 'TOTAL',
+            Cantidad: pick(group.coordTotal, group.coordFound, group.coordNotFound),
+          })
+        }
+      }
+    })
+
+    // Fila de TOTAL GENERAL — solo si hay más de un coordinador en la vista
+    if (report.length > 1) {
+      counter++
+      if (crossFilter === 'all') {
+        rows.push({
+          '#': counter,
+          Coordinador: 'TOTAL GENERAL',
+          Líder: '',
+          Afiliados: grandTotal,
+          'En Censo': grandFound,
+          'No en Censo': grandNotFound,
+        })
+      } else {
+        rows.push({
+          '#': counter,
+          Coordinador: 'TOTAL GENERAL',
+          Líder: '',
+          Cantidad: pick(grandTotal, grandFound, grandNotFound),
+        })
+      }
     }
 
-    if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+    return rows
+  }
 
-    return (
-        <div className="bg-white rounded-lg shadow p-4">
-            <p className="font-medium text-gray-800 mb-1">Resumen General</p>
-            <p className="text-xs text-gray-500 mb-3">
-                Sin filtros, sale todo el mundo agrupado por Coordinador. Elige Grupo, Coordinador o Líder para acotar.
-            </p>
+  // ---- Exportación SEPARADA: una hoja de Excel / página de PDF por Coordinador ----
+  function buildGroups() {
+    return report.map((group) => {
+      const coordName = `${group.coordinator.person.firstName} ${group.coordinator.person.lastName}`
 
-            <div className="grid grid-cols-3 gap-2 mb-3">
-                <div>
-                    <label className="text-xs text-gray-500 block mb-1">Grupo</label>
-                    <select
-                        value={selectedGroup}
-                        onChange={(e) => handleGroupChange(e.target.value)}
-                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                    >
-                        <option value="">Todos</option>
-                        {groups.map((g) => (
-                            <option key={g.code} value={g.code}>
-                                {g.name || g.code}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+      const rows = group.leaderRows.map((lr, index) => {
+        const leaderName = `${lr.leader.person.firstName} ${lr.leader.person.lastName}`
+        if (crossFilter === 'all') {
+          return {
+            '#': index + 1,
+            Líder: leaderName,
+            Afiliados: lr.total,
+            'En Censo': lr.found,
+            'No en Censo': lr.notFound,
+          }
+        }
+        return {
+          '#': index + 1,
+          Líder: leaderName,
+          Cantidad: pick(lr.total, lr.found, lr.notFound),
+        }
+      })
 
-                <div>
-                    <label className="text-xs text-gray-500 block mb-1">Coordinador</label>
-                    <select
-                        value={selectedCoordinator}
-                        onChange={(e) => handleCoordinatorChange(e.target.value)}
-                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                    >
-                        <option value="">Todos</option>
-                        {coordinatorOptions.map((c) => (
-                            <option key={c.personCedula} value={c.personCedula}>
-                                {c.person.firstName} {c.person.lastName}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+      // Fila de TOTAL — aquí sí siempre, aunque haya un solo líder, porque es el cierre de esa hoja/página
+      if (crossFilter === 'all') {
+        rows.push({
+          '#': rows.length + 1,
+          Líder: 'TOTAL',
+          Afiliados: group.coordTotal,
+          'En Censo': group.coordFound,
+          'No en Censo': group.coordNotFound,
+        })
+      } else {
+        rows.push({
+          '#': rows.length + 1,
+          Líder: 'TOTAL',
+          Cantidad: pick(group.coordTotal, group.coordFound, group.coordNotFound),
+        })
+      }
 
-                <div>
-                    <label className="text-xs text-gray-500 block mb-1">Líder</label>
-                    <select
-                        value={selectedLeader}
-                        onChange={(e) => setSelectedLeader(e.target.value)}
-                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                    >
-                        <option value="">Todos</option>
-                        {leaderOptions.map((l) => (
-                            <option key={l.personCedula} value={l.personCedula}>
-                                {l.person.firstName} {l.person.lastName}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-            </div>
+      return {
+        sheetName: `${coordName} ${group.coordinator.personCedula.slice(-4)}`,
+        sectionTitle: `Coordinador: ${coordName} (CC ${group.coordinator.personCedula}) — ${CROSS_FILTER_LABELS[crossFilter]}`,
+        rows,
+      }
+    })
+  }
 
-            <div className="flex gap-4 mb-4 text-sm">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" name="crossFilter" checked={crossFilter === 'all'} onChange={() => setCrossFilter('all')} className="accent-purple-600" />
-                    <span className="text-gray-700">Todo el personal ingresado</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" name="crossFilter" checked={crossFilter === 'found'} onChange={() => setCrossFilter('found')} className="accent-purple-600" />
-                    <span className="text-gray-700">Solo el que coincide en el censo</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" name="crossFilter" checked={crossFilter === 'not_found'} onChange={() => setCrossFilter('not_found')} className="accent-purple-600" />
-                    <span className="text-gray-700">Solo el que NO coincide en el censo</span>
-                </label>
-            </div>
+  function handleDownloadExcel() {
+    const filename = `resumen_general_${crossFilter}_${todayStamp()}.xlsx`
+    if (format === 'combined') {
+      exportToExcel(buildCombinedRows(), 'Resumen General', filename)
+    } else {
+      exportGroupedToExcel(buildGroups(), filename)
+    }
+  }
 
-            <div className="flex gap-2 mb-4">
-                <button
-                    onClick={() => exportToExcel(buildRows(), 'Resumen General', `resumen_general_${todayStamp()}.xlsx`)}
-                    disabled={report.length === 0}
-                    className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-                >
-                    Descargar Excel
-                </button>
-                <button
-                    onClick={() => exportToPdf('Resumen General', buildRows(), `resumen_general_${todayStamp()}.pdf`)}
-                    disabled={report.length === 0}
-                    className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
-                >
-                    Descargar PDF
-                </button>
-            </div>
+  function handleDownloadPdf() {
+    const filename = `resumen_general_${crossFilter}_${todayStamp()}.pdf`
+    const title = `Resumen General — ${CROSS_FILTER_LABELS[crossFilter]}`
+    if (format === 'combined') {
+      exportToPdf(title, buildCombinedRows(), filename)
+    } else {
+      exportGroupedToPdf(title, buildGroups(), filename)
+    }
+  }
 
-            {/* Vista en pantalla: Coordinador como encabezado, Líderes como filas debajo */}
-            <div className="space-y-4 max-h-[32rem] overflow-y-auto">
-                {report.map((group) => (
-                    <div key={group.coordinator.personCedula} className="border border-gray-200 rounded-lg overflow-hidden">
-                        <div className="bg-gray-50 px-3 py-2 flex justify-between items-center">
-                            <p className="text-sm font-medium text-gray-800">
-                                {group.coordinator.person.firstName} {group.coordinator.person.lastName}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                                {pick(group.coordTotal, group.coordFound, group.coordNotFound)}{' '}
-                                {crossFilter === 'all' ? 'afiliados' : crossFilter === 'found' ? 'en censo' : 'sin censo'}
-                            </p>
-                        </div>
-                        <table className="w-full text-sm">
-                            <tbody>
-                                {group.leaderRows.map((lr) => (
-                                    <tr key={lr.leader.personCedula} className="border-t border-gray-100">
-                                        <td className="px-3 py-1.5 text-gray-700">
-                                            {lr.leader.person.firstName} {lr.leader.person.lastName}
-                                        </td>
-                                        <td className="px-3 py-1.5 text-right text-gray-500 text-xs">
-                                            {crossFilter === 'all' ? (
-                                                <>
-                                                    {lr.total} afiliados · <span className="text-green-600">{lr.found} en censo</span> ·{' '}
-                                                    <span className="text-red-500">{lr.notFound} sin censo</span>
-                                                </>
-                                            ) : (
-                                                <>{pick(lr.total, lr.found, lr.notFound)}</>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ))}
-            </div>
+  if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
-            {report.length === 0 && (
-                <p className="text-center text-gray-400 py-8">Nadie coincide con ese filtro</p>
-            )}
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <p className="font-medium text-gray-800 mb-1">Resumen General</p>
+      <p className="text-xs text-gray-500 mb-3">
+        Sin filtros, sale todo el mundo agrupado por Coordinador. Elige Grupo, Coordinador o Líder para acotar.
+      </p>
 
-            {report.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-gray-200 flex justify-between text-sm font-medium text-gray-800">
-                    <span>TOTAL GENERAL</span>
-                    <span>
-                        {crossFilter === 'all' ? (
-                            <>
-                                {grandTotal} afiliados · <span className="text-green-600">{grandFound} en censo</span> ·{' '}
-                                <span className="text-red-500">{grandNotFound} sin censo</span>
-                            </>
-                        ) : (
-                            <>{pick(grandTotal, grandFound, grandNotFound)}</>
-                        )}
-                    </span>
-                </div>
-            )}
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Grupo</label>
+          <select
+            value={selectedGroup}
+            onChange={(e) => handleGroupChange(e.target.value)}
+            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="">Todos</option>
+            {groups.map((g) => (
+              <option key={g.code} value={g.code}>
+                {g.name || g.code}
+              </option>
+            ))}
+          </select>
         </div>
-    )
+
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Coordinador</label>
+          <select
+            value={selectedCoordinator}
+            onChange={(e) => handleCoordinatorChange(e.target.value)}
+            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="">Todos</option>
+            {coordinatorOptions.map((c) => (
+              <option key={c.personCedula} value={c.personCedula}>
+                {c.person.firstName} {c.person.lastName}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Líder</label>
+          <select
+            value={selectedLeader}
+            onChange={(e) => setSelectedLeader(e.target.value)}
+            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="">Todos</option>
+            {leaderOptions.map((l) => (
+              <option key={l.personCedula} value={l.personCedula}>
+                {l.person.firstName} {l.person.lastName}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="flex gap-4 mb-3 text-sm">
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="crossFilter" checked={crossFilter === 'all'} onChange={() => setCrossFilter('all')} className="accent-purple-600" />
+          <span className="text-gray-700">Todo el personal ingresado</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="crossFilter" checked={crossFilter === 'found'} onChange={() => setCrossFilter('found')} className="accent-purple-600" />
+          <span className="text-gray-700">Solo el que coincide en el censo</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="crossFilter" checked={crossFilter === 'not_found'} onChange={() => setCrossFilter('not_found')} className="accent-purple-600" />
+          <span className="text-gray-700">Solo el que NO coincide en el censo</span>
+        </label>
+      </div>
+
+      <div className="flex gap-4 mb-4 text-sm">
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="reportFormat" checked={format === 'combined'} onChange={() => setFormat('combined')} className="accent-purple-600" />
+          <span className="text-gray-700">Todo junto (una sola tabla)</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="reportFormat" checked={format === 'separate'} onChange={() => setFormat('separate')} className="accent-purple-600" />
+          <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
+        </label>
+      </div>
+
+      <div className="flex gap-2 mb-4">
+        <button
+          onClick={handleDownloadExcel}
+          disabled={report.length === 0}
+          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+        >
+          Descargar Excel
+        </button>
+        <button
+          onClick={handleDownloadPdf}
+          disabled={report.length === 0}
+          className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
+        >
+          Descargar PDF
+        </button>
+      </div>
+
+      {/* Vista en pantalla: Coordinador como encabezado, Líderes como filas debajo */}
+      <div className="space-y-4 max-h-[32rem] overflow-y-auto">
+        {report.map((group) => (
+          <div key={group.coordinator.personCedula} className="border border-gray-200 rounded-lg overflow-hidden">
+            <div className="bg-gray-50 px-3 py-2 flex justify-between items-center">
+              <p className="text-sm font-medium text-gray-800">
+                {group.coordinator.person.firstName} {group.coordinator.person.lastName}
+              </p>
+              <p className="text-xs text-gray-500">
+                {pick(group.coordTotal, group.coordFound, group.coordNotFound)}{' '}
+                {crossFilter === 'all' ? 'afiliados' : crossFilter === 'found' ? 'en censo' : 'sin censo'}
+              </p>
+            </div>
+            <table className="w-full text-sm">
+              <tbody>
+                {group.leaderRows.map((lr) => (
+                  <tr key={lr.leader.personCedula} className="border-t border-gray-100">
+                    <td className="px-3 py-1.5 text-gray-700">
+                      {lr.leader.person.firstName} {lr.leader.person.lastName}
+                    </td>
+                    <td className="px-3 py-1.5 text-right text-gray-500 text-xs">
+                      {crossFilter === 'all' ? (
+                        <>
+                          {lr.total} afiliados · <span className="text-green-600">{lr.found} en censo</span> ·{' '}
+                          <span className="text-red-500">{lr.notFound} sin censo</span>
+                        </>
+                      ) : (
+                        <>{pick(lr.total, lr.found, lr.notFound)}</>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+
+      {report.length === 0 && (
+        <p className="text-center text-gray-400 py-8">Nadie coincide con ese filtro</p>
+      )}
+
+      {report.length > 0 && (
+        <div className="mt-4 pt-3 border-t border-gray-200 flex justify-between text-sm font-medium text-gray-800">
+          <span>TOTAL GENERAL</span>
+          <span>
+            {crossFilter === 'all' ? (
+              <>
+                {grandTotal} afiliados · <span className="text-green-600">{grandFound} en censo</span> ·{' '}
+                <span className="text-red-500">{grandNotFound} sin censo</span>
+              </>
+            ) : (
+              <>{pick(grandTotal, grandFound, grandNotFound)}</>
+            )}
+          </span>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default GeneralSummaryReport

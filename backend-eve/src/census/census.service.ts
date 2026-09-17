@@ -50,7 +50,7 @@ export class CensusService {
         }
 
         // ---- Paso 1: armar el índice de puestos de votación (divipol.dbf) ----
-        // Llave: Departamento-Municipio-Zona-Puesto -> nombre y dirección del puesto
+        // Llave: Departamento-Municipio-Zona-Puesto -> nombre, dirección y localidad del puesto
         const divipolFile = await DBFFile.open(DIVIPOL_PATH);
         const divipolRecords = await divipolFile.readRecords();
 
@@ -68,11 +68,12 @@ export class CensusService {
                 municipalityName: record.DIVNOMMUN,
                 placeName: record.DIVNOMPUE,
                 address: record.DIVDIRPUE,
+                localityName: record.DIVNOMLOC, // Localidad
             });
         }
 
         // ---- Paso 2: armar el índice del censo (censo.dbf) ----
-        // Llave: cédula -> a qué puesto/mesa le corresponde votar
+        // Llave: cédula -> a qué puesto/mesa/zona le corresponde votar
         const censoFile = await DBFFile.open(CENSO_PATH);
         const censoRecords = await censoFile.readRecords();
 
@@ -108,6 +109,8 @@ export class CensusService {
                 if (puesto) {
                     affiliate.votingDepartment = puesto.departmentName;
                     affiliate.votingMunicipality = puesto.municipalityName;
+                    affiliate.votingZone = censoEntry.zonCode; // ej. "05" — el número de zona tal cual viene del censo
+                    affiliate.votingLocality = puesto.localityName;
                     affiliate.votingPlace = puesto.placeName;
                     affiliate.votingAddress = puesto.address;
                     affiliate.votingTable = String(censoEntry.mesa ?? '');

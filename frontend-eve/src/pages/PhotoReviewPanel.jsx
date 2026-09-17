@@ -9,6 +9,12 @@ function PhotoReviewPanel({ onCountChange }) {
 
   useEffect(() => {
     loadAffiliates()
+
+    // Refresco silencioso cada 15s: así si un Líder sube una foto nueva mientras
+    // el Admin tiene esta pantalla abierta, aparece sola en la cola sin tener
+    // que recargar la página a mano.
+    const intervalId = setInterval(() => loadAffiliates({ silent: true }), 15_000)
+    return () => clearInterval(intervalId)
   }, [])
 
   useEffect(() => {
@@ -16,8 +22,8 @@ function PhotoReviewPanel({ onCountChange }) {
     onCountChange && onCountChange(pendingCount)
   }, [affiliates])
 
-  async function loadAffiliates() {
-    setLoading(true)
+  async function loadAffiliates({ silent = false } = {}) {
+    if (!silent) setLoading(true)
     try {
       // Traemos TODOS los afiliados (no solo los pendientes), para poder calcular
       // estadísticas de aprobados/rechazados, no solo la cola de pendientes
@@ -26,7 +32,7 @@ function PhotoReviewPanel({ onCountChange }) {
     } catch (err) {
       console.error('Error cargando afiliados', err)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -143,7 +149,7 @@ function PhotoReviewPanel({ onCountChange }) {
             onClick={(e) => e.stopPropagation()} // evita que clic DENTRO de la tarjeta cierre el modal
           >
             <img
-              src={`http://localhost:3000${previewAffiliate.photoPath}`}
+              src={previewAffiliate.photoPath}
               alt="Vista previa"
               className="max-w-full max-h-[60vh] mx-auto rounded-lg mb-4"
             />
@@ -320,7 +326,7 @@ function LeaderGroup({ name, affiliates, onDecision, onPreview }) {
 }
 
 function AffiliateRow({ affiliate, onDecision, onPreview }) {
-  const photoUrl = affiliate.photoPath ? `http://localhost:3000${affiliate.photoPath}` : null
+  const photoUrl = affiliate.photoPath || null // ahora es la URL completa de Cloudinary, no una ruta local
 
   return (
     <div className="flex items-center gap-3 bg-white rounded p-2 border border-gray-100">

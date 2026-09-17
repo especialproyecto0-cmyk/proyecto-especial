@@ -3,6 +3,7 @@ import GeneralSummaryReport from './GeneralSummaryReport.jsx'
 import DistributionReport from './DistributionReport.jsx'
 import NotFoundReport from './NotFoundReport.jsx'
 import CoordinatorVotingReport from './CoordinatorVotingReport.jsx'
+import CoordinatorLocalityReport from './CoordinatorLocalityReport.jsx'
 
 function ElectoralPanel() {
   const [activeReport, setActiveReport] = useState('summary')
@@ -10,6 +11,7 @@ function ElectoralPanel() {
   const tabs = [
     { id: 'summary', label: 'Resumen General' },
     { id: 'distribution', label: 'Distribución por Puesto' },
+    { id: 'locality', label: 'Coordinador por Localidad' },
     { id: 'notfound', label: 'No encontrados en censo' },
     { id: 'byCoordinator', label: 'Por Coordinador (dónde vota)' },
   ]
@@ -39,6 +41,7 @@ function ElectoralPanel() {
 
       {activeReport === 'summary' && <GeneralSummaryReport />}
       {activeReport === 'distribution' && <DistributionReport />}
+      {activeReport === 'locality' && <CoordinatorLocalityReport />}
       {activeReport === 'notfound' && <NotFoundReport />}
       {activeReport === 'byCoordinator' && <CoordinatorVotingReport />}
     </div>

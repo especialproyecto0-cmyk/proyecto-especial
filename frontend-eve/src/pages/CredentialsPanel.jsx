@@ -2,6 +2,28 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from './reportUtils.js'
 
+// Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
+// El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
+// a alguien como desconectado solo porque justo no le tocaba mandar el siguiente.
+const ONLINE_THRESHOLD_MS = 90_000
+
+function isOnline(user) {
+  if (!user.lastSeenAt) return false
+  return Date.now() - new Date(user.lastSeenAt).getTime() < ONLINE_THRESHOLD_MS
+}
+
+function formatLastSeen(lastSeenAt) {
+  if (!lastSeenAt) return 'Nunca ha entrado'
+  const diffMs = Date.now() - new Date(lastSeenAt).getTime()
+  const diffMin = Math.floor(diffMs / 60000)
+  if (diffMin < 1) return 'Hace un momento'
+  if (diffMin < 60) return `Hace ${diffMin} min`
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return `Hace ${diffHours} h`
+  const diffDays = Math.floor(diffHours / 24)
+  return `Hace ${diffDays} d`
+}
+
 function CredentialsPanel() {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
@@ -23,6 +45,11 @@ function CredentialsPanel() {
 
   useEffect(() => {
     loadData()
+
+    // Refresco silencioso cada 30s (sin tocar "loading"), solo para que el estado
+    // en línea/desconectado se vaya actualizando mientras tienes esta pantalla abierta
+    const intervalId = setInterval(refreshUsersOnly, 30_000)
+    return () => clearInterval(intervalId)
   }, [])
 
   async function loadData() {
@@ -40,6 +67,17 @@ function CredentialsPanel() {
       console.error('Error cargando datos', err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Igual que loadData, pero solo users y sin tocar el spinner de carga general —
+  // para el refresco automático de "quién está en línea"
+  async function refreshUsersOnly() {
+    try {
+      const usersRes = await api.get('/users')
+      setUsers(usersRes.data)
+    } catch (err) {
+      // silencioso — si falla un refresco puntual, el siguiente lo intenta de nuevo
     }
   }
 
@@ -80,6 +118,8 @@ function CredentialsPanel() {
 
     return matchesSearch && matchesCoordinatorFilter
   })
+
+  const onlineCount = filteredUsers.filter(isOnline).length
 
   function toggleSelection(cedula) {
     setSelectedCedulas((prev) => {
@@ -415,7 +455,7 @@ function CredentialsPanel() {
       </div>
 
       <p className="text-xs text-gray-500 mb-2">
-        Mostrando {filteredUsers.length} de {users.length}
+        Mostrando {filteredUsers.length} de {users.length} · <span className="text-green-600 font-medium">{onlineCount} en línea ahora</span>
       </p>
 
       <div className="bg-white rounded-lg shadow overflow-x-auto">
@@ -438,6 +478,7 @@ function CredentialsPanel() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Usuario</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Rol</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Coordinador</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Estado</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Acciones</th>
             </tr>
           </thead>
@@ -466,6 +507,19 @@ function CredentialsPanel() {
                   {u.role === 'leader'
                     ? coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] || '—'
                     : '—'}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {isOnline(u) ? (
+                    <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium">
+                      <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                      En línea
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-gray-400 text-xs" title={formatLastSeen(u.lastSeenAt)}>
+                      <span className="w-2 h-2 rounded-full bg-gray-300"></span>
+                      {formatLastSeen(u.lastSeenAt)}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <div className="flex gap-3">

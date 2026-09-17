@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Req, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -26,6 +26,15 @@ export class UsersController {
   @Roles('admin')
   bulkGenerate(@Body('candidates') candidates: any[]) {
     return this.usersService.bulkGenerateCredentials(candidates);
+  }
+
+  // PATCH /users/heartbeat — el frontend lo llama cada ~30s mientras la página está
+  // abierta, para marcar "sigo aquí". Cualquier rol logueado puede llamarlo (es sobre
+  // sí mismo, identificado por su propio token — no recibe ningún parámetro).
+  @Patch('heartbeat')
+  @Roles('admin', 'coordinator', 'leader')
+  heartbeat(@Req() req: any) {
+    return this.usersService.touchLastSeen(req.user.personCedula);
   }
 
   // DELETE /users/by-cedula/:personCedula

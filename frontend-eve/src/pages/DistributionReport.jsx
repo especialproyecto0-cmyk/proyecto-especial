@@ -2,11 +2,18 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { exportToExcel, exportToPdf, todayStamp } from './reportUtils.js'
 
+const GROUP_LABELS = {
+  place: 'Puesto de Votación',
+  municipality: 'Municipio',
+  zone: 'Zona',
+  locality: 'Localidad',
+}
+
 function DistributionReport() {
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [groupBy, setGroupBy] = useState('place') // 'place' | 'municipality'
+  const [groupBy, setGroupBy] = useState('place') // 'place' | 'municipality' | 'zone' | 'locality'
 
   useEffect(() => {
     api.get('/affiliates').then((res) => {
@@ -17,16 +24,24 @@ function DistributionReport() {
 
   const found = affiliates.filter((a) => a.crossStatus === 'found')
 
+  // Qué campo del afiliado usar como llave de agrupación, según el botón elegido
+  function keyFor(affiliate) {
+    if (groupBy === 'place') return affiliate.votingPlace
+    if (groupBy === 'municipality') return affiliate.votingMunicipality
+    if (groupBy === 'zone') return affiliate.votingZone
+    if (groupBy === 'locality') return affiliate.votingLocality
+  }
+
   const distribution = useMemo(() => {
     const map = new Map()
 
     found.forEach((a) => {
-      const key = groupBy === 'place' ? a.votingPlace : a.votingMunicipality
+      const key = keyFor(a)
       if (!key) return
 
       if (!map.has(key)) {
         map.set(key, {
-          name: key,
+          name: groupBy === 'zone' ? `Zona ${key}` : key,
           municipality: a.votingMunicipality,
           department: a.votingDepartment,
           count: 0,
@@ -45,8 +60,9 @@ function DistributionReport() {
   function buildRows() {
     return filtered.map((d, index) => ({
       '#': index + 1,
-      [groupBy === 'place' ? 'Puesto de Votación' : 'Municipio']: d.name,
-      ...(groupBy === 'place' ? { Municipio: d.municipality } : {}),
+      [GROUP_LABELS[groupBy]]: d.name,
+      // Municipio se muestra como columna extra de contexto en los que no son "por Municipio"
+      ...(groupBy !== 'municipality' ? { Municipio: d.municipality } : {}),
       Departamento: d.department,
       'Cantidad de Afiliados': d.count,
     }))
@@ -59,12 +75,12 @@ function DistributionReport() {
   return (
     <div>
       <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <div className="flex justify-between items-center mb-3">
+        <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
           <p className="text-sm text-gray-600">
             {found.length} de {affiliates.length} afiliados con cruce exitoso, agrupados en {distribution.length}{' '}
-            {groupBy === 'place' ? 'puestos' : 'municipios'}
+            {groupBy === 'place' ? 'puestos' : groupBy === 'municipality' ? 'municipios' : groupBy === 'zone' ? 'zonas' : 'localidades'}
           </p>
-          <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
+          <div className="flex gap-1 bg-gray-100 rounded-lg p-1 flex-wrap">
             <button
               onClick={() => setGroupBy('place')}
               className={`text-xs px-3 py-1 rounded ${groupBy === 'place' ? 'bg-white shadow-sm font-medium' : 'text-gray-500'}`}
@@ -77,12 +93,24 @@ function DistributionReport() {
             >
               Por Municipio
             </button>
+            <button
+              onClick={() => setGroupBy('zone')}
+              className={`text-xs px-3 py-1 rounded ${groupBy === 'zone' ? 'bg-white shadow-sm font-medium' : 'text-gray-500'}`}
+            >
+              Por Zona
+            </button>
+            <button
+              onClick={() => setGroupBy('locality')}
+              className={`text-xs px-3 py-1 rounded ${groupBy === 'locality' ? 'bg-white shadow-sm font-medium' : 'text-gray-500'}`}
+            >
+              Por Localidad
+            </button>
           </div>
         </div>
 
         <input
           type="text"
-          placeholder={`Buscar ${groupBy === 'place' ? 'puesto' : 'municipio'}...`}
+          placeholder={`Buscar ${GROUP_LABELS[groupBy].toLowerCase()}...`}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"

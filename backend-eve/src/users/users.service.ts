@@ -166,4 +166,10 @@ export class UsersService {
       password: plainPassword,
     };
   }
+
+  // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend
+  async touchLastSeen(personCedula: string): Promise<{ ok: true }> {
+    await this.usersRepository.update({ personCedula }, { lastSeenAt: new Date() });
+    return { ok: true };
+  }
 }

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
+import { CensoService } from '../censo/censo.service.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -21,6 +22,7 @@ export class AffiliatesService {
     private readonly affiliatesRepository: Repository<Affiliate>,
     @InjectRepository(Person)
     private readonly peopleRepository: Repository<Person>,
+    private readonly censoService: CensoService,
   ) {}
 
   findAll(): Promise<Affiliate[]> {
@@ -80,6 +82,9 @@ export class AffiliatesService {
         leaderCedula: data.leaderCedula,
       });
     }
+
+    // Cruce con el censo: de dónde vota (puesto + mesa). Si no está, quedan en null.
+    await this.censoService.crossAffiliates([affiliate]);
 
     const saved = await this.affiliatesRepository.save(affiliate);
     return { affiliate: saved, isNew };

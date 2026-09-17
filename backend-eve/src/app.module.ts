@@ -9,6 +9,8 @@ import { LeadersModule } from './leaders/leaders.module.js';
 import { AffiliatesModule } from './affiliates/affiliates.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CensoModule } from './censo/censo.module.js';
+import { MapModule } from './map/map.module.js';
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { AuthModule } from './auth/auth.module.js';
     AffiliatesModule,
     UsersModule,
     AuthModule,
+    CensoModule,
+    MapModule,
   ],
   controllers: [AppController],
   providers: [AppService],

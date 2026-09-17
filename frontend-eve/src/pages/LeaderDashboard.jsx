@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import Header from './Header.jsx'
+import MapPlanner from './MapPlanner.jsx'
+import ViewTabs from './ViewTabs.jsx'
 
 function LeaderDashboard({ user, onLogout }) {
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [view, setView] = useState('list') // 'list' | 'map'
 
   useEffect(() => {
     loadAffiliates()
@@ -52,10 +55,23 @@ function LeaderDashboard({ user, onLogout }) {
   }
   const colors = progressColors(percentage)
 
+  if (view === 'map') {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-6xl mx-auto">
+          <Header title="Mis Afiliados" user={user} onLogout={onLogout} />
+          <ViewTabs view={view} onChange={setView} />
+          <MapPlanner user={user} />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
         <Header title="Mis Afiliados" user={user} onLogout={onLogout} />
+        <ViewTabs view={view} onChange={setView} />
 
         {total > 0 && (
           <div className="bg-white rounded-lg shadow p-4 mb-4">

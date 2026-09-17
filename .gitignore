@@ -1,0 +1,12 @@
+# Base de datos local (incluye 2M de registros del censo) y archivos de SQLite
+backend-eve/eve.db
+backend-eve/eve.db-wal
+backend-eve/eve.db-shm
+
+# DBF de la Registraduría (250 MB) — se copian a mano en la raíz del repo
+*.DBF
+*.dbf
+
+# Caché de Nominatim y salidas generadas
+backend-eve/data/
+puestos_barranquilla.xlsx

@@ -8,6 +8,7 @@ import AffiliatesPanel from './AffiliatesPanel.jsx'
 import ExcelUploadCard from './ExcelUploadCard.jsx'
 import AffiliatesSimpleUpload from './AffiliatesSimpleUpload.jsx'
 import CredentialsPanel from './CredentialsPanel.jsx'
+import MapPlanner from './MapPlanner.jsx'
 
 function AdminDashboard({ user, onLogout }) {
   const [activeItem, setActiveItem] = useState('review')
@@ -23,6 +24,7 @@ function AdminDashboard({ user, onLogout }) {
     { id: 'coordinators', label: 'Coordinadores' },
     { id: 'leaders', label: 'Líderes' },
     { id: 'affiliates', label: 'Afiliados' },
+    { id: 'map', label: 'Mapa' },
     { id: 'credentials', label: 'Credenciales' },
     { id: 'uploads', label: 'Cargas masivas' },
   ]
@@ -61,6 +63,8 @@ function AdminDashboard({ user, onLogout }) {
       )}
 
       {activeItem === 'affiliates' && <AffiliatesPanel initialLeaderFilter={affiliatesFilter} />}
+
+      {activeItem === 'map' && <MapPlanner user={user} />}
 
       {activeItem === 'credentials' && <CredentialsPanel />}
 

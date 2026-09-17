@@ -1,6 +1,7 @@
 import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
 import { Person } from '../people/person.entity.js'
 import { Leader } from '../leaders/leader.entity.js'
+import { VotingPlace } from '../censo/voting-place.entity.js'
 
 export type PhotoStatus = 'pending' | 'uploaded' | 'approved' | 'rejected'
 
@@ -20,11 +21,20 @@ export class Affiliate {
   @JoinColumn({ name: 'leaderCedula' })
   leader: Leader
 
-  @Column({ nullable: true })
-  votingPlace: string
+  // Cruce con el Censo (ver CensoService). Llave del puesto en voting_places.
+  @Column({ type: 'text', nullable: true })
+  votingPlaceKey: string | null
 
-  @Column({ nullable: true })
-  votingTable: string
+  @ManyToOne(() => VotingPlace, { nullable: true })
+  @JoinColumn({ name: 'votingPlaceKey' })
+  votingPlaceRef: VotingPlace
+
+  // Texto legible del puesto ("NOMBRE — DIRECCIÓN, MUNICIPIO") y número de mesa
+  @Column({ type: 'text', nullable: true })
+  votingPlace: string | null
+
+  @Column({ type: 'text', nullable: true })
+  votingTable: string | null
 
   @Column({ nullable: true })
   photoPath: string

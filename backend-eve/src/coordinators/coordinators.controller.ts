@@ -7,6 +7,22 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 
+function parseExcelDate(value: any): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+
+  if (typeof value === 'number') {
+    const utcDays = value - 25569;
+    const utcMs = utcDays * 86400 * 1000;
+    return new Date(utcMs).toISOString().slice(0, 10);
+  }
+
+  return String(value).trim();
+}
+
 @Controller('coordinators')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CoordinatorsController {
@@ -28,14 +44,29 @@ export class CoordinatorsController {
   @Post('bulk-upload')
   @Roles('admin')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  async bulkUpload(@UploadedFile() file: Express.Multer.File) {
+  async bulkUpload(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('sheetName') sheetName?: string,
+    // Si el frontend eligió un Grupo de antemano (como en Elector: eliges el Grupo
+    // ANTES de subir el archivo), se aplica a TODAS las filas, sin importar si el
+    // Excel trae o no columna GRUPO.
+    @Body('groupCode') fixedGroupCode?: string,
+  ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
     const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-    const firstSheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[firstSheetName];
+
+    const targetSheetName = sheetName && workbook.SheetNames.includes(sheetName)
+      ? sheetName
+      : workbook.SheetNames[0];
+
+    if (sheetName && !workbook.SheetNames.includes(sheetName)) {
+      throw new BadRequestException(`La hoja "${sheetName}" no existe en este archivo`);
+    }
+
+    const sheet = workbook.Sheets[targetSheetName];
     const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
 
     const normalizedRows = rawRows.map((row) => {
@@ -51,11 +82,13 @@ export class CoordinatorsController {
       firstName: String(row['NOMBRES'] ?? '').trim(),
       lastName: String(row['APELLIDOS'] ?? '').trim(),
       phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
+      phone2: row['TELEFONO2'] ? String(row['TELEFONO2']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
       address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : (row['DIRRECION'] ? String(row['DIRRECION']).trim() : undefined),
       neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
       municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
-      groupCode: row['GRUPO'] ? String(row['GRUPO']).trim() : undefined,
+      birthDate: parseExcelDate(row['FECHA DE NACIMIENTO']),
+      groupCode: fixedGroupCode || (row['GRUPO'] ? String(row['GRUPO']).trim() : undefined),
     }));
 
     return this.coordinatorsService.bulkCreate(rows);

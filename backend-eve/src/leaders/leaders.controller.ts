@@ -7,6 +7,22 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 
+function parseExcelDate(value: any): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+
+  if (typeof value === 'number') {
+    const utcDays = value - 25569;
+    const utcMs = utcDays * 86400 * 1000;
+    return new Date(utcMs).toISOString().slice(0, 10);
+  }
+
+  return String(value).trim();
+}
+
 @Controller('leaders')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class LeadersController {
@@ -37,18 +53,32 @@ export class LeadersController {
     return leader;
   }
 
-  // POST /leaders/bulk-upload   (form-data, campo "file")
+  // POST /leaders/bulk-upload   (form-data, campo "file", opcionales "sheetName" y "coordinatorCedula")
   @Post('bulk-upload')
   @Roles('admin')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  async bulkUpload(@UploadedFile() file: Express.Multer.File) {
+  async bulkUpload(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('sheetName') sheetName?: string,
+    // Si el frontend eligió un Coordinador de antemano, se aplica a TODAS las
+    // filas, sin importar si el Excel trae o no columna CC COORDINADOR.
+    @Body('coordinatorCedula') fixedCoordinatorCedula?: string,
+  ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
     const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-    const firstSheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[firstSheetName];
+
+    const targetSheetName = sheetName && workbook.SheetNames.includes(sheetName)
+      ? sheetName
+      : workbook.SheetNames[0];
+
+    if (sheetName && !workbook.SheetNames.includes(sheetName)) {
+      throw new BadRequestException(`La hoja "${sheetName}" no existe en este archivo`);
+    }
+
+    const sheet = workbook.Sheets[targetSheetName];
     const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
 
     // Quitamos espacios extra de los nombres de columna (ej. "CC LIDER " -> "CC LIDER"),
@@ -61,17 +91,18 @@ export class LeadersController {
       return clean;
     });
 
-    // Columnas del Excel de Líderes: CC COORDINADOR, CC LIDER, NOMBRES, APELLIDOS, TELEFONO, EMAIL
     const rows = normalizedRows.map((row) => ({
       cedula: String(row['CC LIDER'] ?? '').trim(),
       firstName: String(row['NOMBRES'] ?? '').trim(),
       lastName: String(row['APELLIDOS'] ?? '').trim(),
       phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
+      phone2: row['TELEFONO2'] ? String(row['TELEFONO2']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
       address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : undefined,
       neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
       municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
-      coordinatorCedula: String(row['CC COORDINADOR'] ?? '').trim(),
+      birthDate: parseExcelDate(row['FECHA DE NACIMIENTO']),
+      coordinatorCedula: fixedCoordinatorCedula || String(row['CC COORDINADOR'] ?? '').trim(),
     }));
 
     return this.leadersService.bulkCreate(rows);

@@ -51,14 +51,26 @@ export class AffiliatesController {
   @Post('bulk-upload')
   @Roles('admin')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  async bulkUpload(@UploadedFile() file: Express.Multer.File, @Body('leaderCedula') fixedLeaderCedula?: string) {
+  async bulkUpload(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('leaderCedula') fixedLeaderCedula?: string,
+    @Body('sheetName') sheetName?: string,
+  ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
     const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-    const firstSheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[firstSheetName];
+
+    const targetSheetName = sheetName && workbook.SheetNames.includes(sheetName)
+      ? sheetName
+      : workbook.SheetNames[0];
+
+    if (sheetName && !workbook.SheetNames.includes(sheetName)) {
+      throw new BadRequestException(`La hoja "${sheetName}" no existe en este archivo`);
+    }
+
+    const sheet = workbook.Sheets[targetSheetName];
     const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
 
     const normalizedRows = rawRows.map((row) => {

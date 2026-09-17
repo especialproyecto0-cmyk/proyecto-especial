@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Injectable, BadRequestException } from '@nestjs/common';
+import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
+import { Repository, DataSource, EntityManager } from 'typeorm';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
+import { Leader } from '../leaders/leader.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 
 interface CreateAffiliateInput {
@@ -24,6 +25,10 @@ export class AffiliatesService {
     private readonly affiliatesRepository: Repository<Affiliate>,
     @InjectRepository(Person)
     private readonly peopleRepository: Repository<Person>,
+    @InjectRepository(Leader)
+    private readonly leadersRepository: Repository<Leader>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   findAll(): Promise<Affiliate[]> {
@@ -50,11 +55,28 @@ export class AffiliatesService {
     return this.affiliatesRepository.findOneBy({ personCedula });
   }
 
-  async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean }> {
-    let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
+  // manager: viene con el manager de la transacción cuando se llama desde bulkCreate.
+  async create(
+    data: CreateAffiliateInput,
+    manager?: EntityManager,
+  ): Promise<{ affiliate: Affiliate; isNew: boolean }> {
+    const peopleRepo = manager ? manager.getRepository(Person) : this.peopleRepository;
+    const affiliatesRepo = manager ? manager.getRepository(Affiliate) : this.affiliatesRepository;
+    const leadersRepo = manager ? manager.getRepository(Leader) : this.leadersRepository;
+
+    // REGLA DE JERARQUÍA: no se puede crear un Afiliado sin un Líder válido.
+    if (!data.leaderCedula) {
+      throw new BadRequestException('Falta el Líder — todo Afiliado debe pertenecer a un Líder');
+    }
+    const leader = await leadersRepo.findOneBy({ personCedula: data.leaderCedula });
+    if (!leader) {
+      throw new BadRequestException(`El Líder con cédula "${data.leaderCedula}" no existe`);
+    }
+
+    let person = await peopleRepo.findOneBy({ cedula: data.cedula });
 
     if (!person) {
-      person = this.peopleRepository.create({
+      person = peopleRepo.create({
         cedula: data.cedula,
         firstName: normalizeUpperRequired(data.firstName),
         lastName: normalizeUpperRequired(data.lastName),
@@ -64,7 +86,7 @@ export class AffiliatesService {
         neighborhood: normalizeUpper(data.neighborhood),
         municipality: normalizeUpper(data.municipality),
       });
-      await this.peopleRepository.save(person);
+      await peopleRepo.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
@@ -73,48 +95,50 @@ export class AffiliatesService {
       person.address = normalizeUpper(data.address) ?? person.address;
       person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
-      await this.peopleRepository.save(person);
+      await peopleRepo.save(person);
     }
 
-    let affiliate = await this.affiliatesRepository.findOneBy({ personCedula: person.cedula });
+    let affiliate = await affiliatesRepo.findOneBy({ personCedula: person.cedula });
     const isNew = !affiliate;
 
     if (affiliate) {
       affiliate.leaderCedula = data.leaderCedula;
     } else {
-      affiliate = this.affiliatesRepository.create({
+      affiliate = affiliatesRepo.create({
         personCedula: person.cedula,
         leaderCedula: data.leaderCedula,
       });
     }
 
-    const saved = await this.affiliatesRepository.save(affiliate);
+    const saved = await affiliatesRepo.save(affiliate);
     return { affiliate: saved, isNew };
   }
 
   async bulkCreate(rows: CreateAffiliateInput[]): Promise<any[]> {
     const results: any[] = [];
 
-    for (const row of rows) {
-      try {
-        const { isNew } = await this.create(row);
-        results.push({
-          cedula: row.cedula,
-          firstName: row.firstName,
-          lastName: row.lastName,
-          success: true,
-          isNew,
-        });
-      } catch (err: any) {
-        results.push({
-          cedula: row.cedula,
-          firstName: row.firstName,
-          lastName: row.lastName,
-          success: false,
-          message: err.message,
-        });
+    await this.dataSource.transaction(async (manager) => {
+      for (const row of rows) {
+        try {
+          const { isNew } = await this.create(row, manager);
+          results.push({
+            cedula: row.cedula,
+            firstName: row.firstName,
+            lastName: row.lastName,
+            success: true,
+            isNew,
+          });
+        } catch (err: any) {
+          results.push({
+            cedula: row.cedula,
+            firstName: row.firstName,
+            lastName: row.lastName,
+            success: false,
+            message: err.message,
+          });
+        }
       }
-    }
+    });
 
     return results;
   }

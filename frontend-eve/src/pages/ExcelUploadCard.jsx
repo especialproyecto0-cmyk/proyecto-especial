@@ -1,6 +1,8 @@
 import { useState, useRef } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
+import { setUploadBlocker } from './uploadBlockerStore.js'
+import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 
 // Componente reutilizable de carga con vista previa y validación de columnas.
 //
@@ -8,10 +10,38 @@ import api from '../api/axios.js'
 // optionalColumns: columnas que puede tener pero no son obligatorias
 function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [], extraFields }) {
   const [file, setFile] = useState(null)
+  const [workbook, setWorkbook] = useState(null) // guardamos el workbook completo para poder cambiar de hoja sin releer el archivo
+  const [sheetNames, setSheetNames] = useState([])
+  const [selectedSheet, setSelectedSheet] = useState('')
   const [preview, setPreview] = useState(null) // { headers, rows, missingColumns, extraColumns }
   const [uploading, setUploading] = useState(false)
   const [results, setResults] = useState(null)
   const fileInputRef = useRef(null)
+
+  // Arma la vista previa (columnas, filas de muestra, validación) para UNA hoja puntual del workbook
+  function buildPreviewForSheet(wb, sheetName) {
+    const sheet = wb.Sheets[sheetName]
+    const rows = XLSX.utils.sheet_to_json(sheet)
+
+    if (rows.length === 0) {
+      setPreview({ headers: [], rows: [], totalRows: 0, missingColumns: requiredColumns, extraColumns: [] })
+      return
+    }
+
+    const headers = Object.keys(rows[0]).map((h) => h.trim())
+    const allExpected = [...requiredColumns, ...optionalColumns]
+
+    const missingColumns = requiredColumns.filter((col) => !headers.includes(col))
+    const extraColumns = headers.filter((h) => !allExpected.includes(h))
+
+    setPreview({
+      headers,
+      rows: rows.slice(0, 5), // solo mostramos las primeras 5 filas como muestra
+      totalRows: rows.length,
+      missingColumns,
+      extraColumns,
+    })
+  }
 
   function handleFileSelect(e) {
     const selected = e.target.files[0]
@@ -23,31 +53,22 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
     // Leemos el archivo en el navegador, sin mandarlo todavía al servidor
     const reader = new FileReader()
     reader.onload = (event) => {
-      const workbook = XLSX.read(event.target.result, { type: 'array' })
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
-      const rows = XLSX.utils.sheet_to_json(firstSheet)
+      const wb = XLSX.read(event.target.result, { type: 'array' })
+      const firstSheetName = wb.SheetNames[0]
 
-      if (rows.length === 0) {
-        setPreview({ headers: [], rows: [], missingColumns: requiredColumns, extraColumns: [] })
-        return
-      }
-
-      // Los "headers" son las llaves del primer objeto (limpiando espacios extra)
-      const headers = Object.keys(rows[0]).map((h) => h.trim())
-      const allExpected = [...requiredColumns, ...optionalColumns]
-
-      const missingColumns = requiredColumns.filter((col) => !headers.includes(col))
-      const extraColumns = headers.filter((h) => !allExpected.includes(h))
-
-      setPreview({
-        headers,
-        rows: rows.slice(0, 5), // solo mostramos las primeras 5 filas como muestra
-        totalRows: rows.length,
-        missingColumns,
-        extraColumns,
-      })
+      setWorkbook(wb)
+      setSheetNames(wb.SheetNames)
+      setSelectedSheet(firstSheetName)
+      buildPreviewForSheet(wb, firstSheetName)
     }
     reader.readAsArrayBuffer(selected)
+  }
+
+  // Cuando el usuario cambia de hoja en el desplegable, recalculamos la vista previa
+  // usando el workbook que ya tenemos en memoria — no hace falta releer el archivo
+  function handleSheetChange(sheetName) {
+    setSelectedSheet(sheetName)
+    buildPreviewForSheet(workbook, sheetName)
   }
 
   async function handleUpload() {
@@ -56,8 +77,18 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
     setUploading(true)
     setResults(null)
 
+    // Prendemos el bloqueo global: tapa toda la app (incluido el sidebar) hasta
+    // que la carga termine, para que no se pueda navegar a mitad del proceso.
+    const totalRows = preview?.totalRows ?? 0
+    setUploadBlocker(
+      true,
+      `Subiendo ${totalRows} registro${totalRows !== 1 ? 's' : ''}... esto puede tardar unos minutos si son muchos.`,
+    )
+
     const formData = new FormData()
     formData.append('file', file)
+    // Le decimos al backend cuál hoja usar (si el Excel tiene una sola, da igual, el backend usa esa)
+    formData.append('sheetName', selectedSheet)
     // Campos extra opcionales (ej. leaderCedula cuando se elige manualmente)
     if (extraFields) {
       Object.entries(extraFields).forEach(([key, value]) => {
@@ -72,15 +103,24 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
       setResults(response.data)
       setPreview(null)
       setFile(null)
+      setWorkbook(null)
+      setSheetNames([])
+      setSelectedSheet('')
     } catch (err) {
       setResults([{ success: false, message: 'Error al subir el archivo' }])
     } finally {
       setUploading(false)
+      // Apagamos el bloqueo pase lo que pase (éxito o error) — nunca debe quedar
+      // la pantalla trabada si algo falla.
+      setUploadBlocker(false)
     }
   }
 
   function handleCancel() {
     setFile(null)
+    setWorkbook(null)
+    setSheetNames([])
+    setSelectedSheet('')
     setPreview(null)
     setResults(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
@@ -90,6 +130,10 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
+      {/* Vive aquí mismo: cuando el bloqueo se prende (desde handleUpload), se monta
+          sobre TODA la página vía portal, sin importar dónde esté esta tarjeta */}
+      <UploadBlockingOverlay />
+
       {title && <p className="font-medium text-gray-800 mb-1">{title}</p>}
 
       {!file && (
@@ -106,8 +150,28 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
         type="file"
         accept=".xlsx,.xls"
         onChange={handleFileSelect}
+        disabled={uploading}
         className="text-sm text-gray-600 mb-3"
       />
+
+      {/* Solo aparece si el Excel tiene más de una hoja */}
+      {sheetNames.length > 1 && (
+        <div className="mb-3">
+          <label className="text-xs text-gray-500 block mb-1">Hoja a usar</label>
+          <select
+            value={selectedSheet}
+            onChange={(e) => handleSheetChange(e.target.value)}
+            disabled={uploading}
+            className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            {sheetNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {preview && (
         <div className="mb-3">
@@ -116,7 +180,11 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
               <p className="text-sm text-red-700 font-medium">
                 ⚠ Faltan columnas obligatorias: {preview.missingColumns.join(', ')}
               </p>
-              <p className="text-xs text-red-600 mt-1">Corrige el Excel y vuelve a seleccionarlo.</p>
+              <p className="text-xs text-red-600 mt-1">
+                {sheetNames.length > 1
+                  ? 'Elige otra hoja o corrige el Excel.'
+                  : 'Corrige el Excel y vuelve a seleccionarlo.'}
+              </p>
             </div>
           ) : (
             <div className="bg-green-50 border border-green-200 rounded p-3 mb-2">

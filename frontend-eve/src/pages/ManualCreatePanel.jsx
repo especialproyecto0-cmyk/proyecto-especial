@@ -40,7 +40,9 @@ function ManualCreatePanel() {
 }
 
 // ---- Campos comunes de persona, reutilizados en Coordinador/Líder/Afiliado ----
-function PersonFields({ data, onChange }) {
+// showExtendedFields: Teléfono 2 y Fecha de Nacimiento solo aplican a Coordinador
+// y Líder — Afiliado no los pide, así que este componente no los muestra ahí.
+function PersonFields({ data, onChange, showExtendedFields = false }) {
   return (
     <>
       <Field label="Cédula *" value={data.cedula} onChange={(v) => onChange('cedula', v)} />
@@ -50,6 +52,12 @@ function PersonFields({ data, onChange }) {
       <Field label="Barrio" value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
       <MunicipioField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
       <Field label="Teléfono" value={data.phone} onChange={(v) => onChange('phone', v)} />
+      {showExtendedFields && (
+        <>
+          <Field label="Teléfono 2" value={data.phone2} onChange={(v) => onChange('phone2', v)} />
+          <Field label="Fecha de Nacimiento" value={data.birthDate} onChange={(v) => onChange('birthDate', v)} type="date" />
+        </>
+      )}
     </>
   )
 }
@@ -153,7 +161,17 @@ function GroupForm() {
 // ---- COORDINADOR ----
 function CoordinatorForm() {
   const [groups, setGroups] = useState([])
-  const [data, setData] = useState({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', groupCode: '' })
+  const [data, setData] = useState({
+    cedula: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    phone2: '',
+    birthDate: '',
+    email: '',
+    address: '',
+    groupCode: '',
+  })
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
   const [error, setError] = useState('')
@@ -173,7 +191,17 @@ function CoordinatorForm() {
     try {
       await api.post('/coordinators', cleanPayload(data))
       setSuccess(`Coordinador "${data.firstName} ${data.lastName}" creado`)
-      setData({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', groupCode: data.groupCode })
+      setData({
+        cedula: '',
+        firstName: '',
+        lastName: '',
+        phone: '',
+        phone2: '',
+        birthDate: '',
+        email: '',
+        address: '',
+        groupCode: data.groupCode,
+      })
     } catch (err) {
       setError(err.response?.data?.message || 'Error al crear el coordinador')
     } finally {
@@ -185,7 +213,7 @@ function CoordinatorForm() {
 
   return (
     <div className="bg-white rounded-lg shadow p-4 max-w-md">
-      <PersonFields data={data} onChange={updateField} />
+      <PersonFields data={data} onChange={updateField} showExtendedFields />
 
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Grupo</label>
@@ -219,7 +247,17 @@ function CoordinatorForm() {
 // ---- LÍDER ----
 function LeaderForm() {
   const [coordinators, setCoordinators] = useState([])
-  const [data, setData] = useState({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', coordinatorCedula: '' })
+  const [data, setData] = useState({
+    cedula: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    phone2: '',
+    birthDate: '',
+    email: '',
+    address: '',
+    coordinatorCedula: '',
+  })
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
   const [error, setError] = useState('')
@@ -239,7 +277,17 @@ function LeaderForm() {
     try {
       await api.post('/leaders', cleanPayload(data))
       setSuccess(`Líder "${data.firstName} ${data.lastName}" creado`)
-      setData({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', coordinatorCedula: data.coordinatorCedula })
+      setData({
+        cedula: '',
+        firstName: '',
+        lastName: '',
+        phone: '',
+        phone2: '',
+        birthDate: '',
+        email: '',
+        address: '',
+        coordinatorCedula: data.coordinatorCedula,
+      })
     } catch (err) {
       setError(err.response?.data?.message || 'Error al crear el líder')
     } finally {
@@ -267,7 +315,7 @@ function LeaderForm() {
         </select>
       </div>
 
-      <PersonFields data={data} onChange={updateField} />
+      <PersonFields data={data} onChange={updateField} showExtendedFields />
 
       <button
         onClick={handleSubmit}
@@ -282,7 +330,7 @@ function LeaderForm() {
   )
 }
 
-// ---- AFILIADO ----
+// ---- AFILIADO ---- (sin Teléfono 2 ni Fecha de Nacimiento — no aplica)
 function AffiliateForm() {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])

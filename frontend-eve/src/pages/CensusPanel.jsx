@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import { setUploadBlocker } from './uploadBlockerStore.js'
+import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 
 function CensusPanel() {
     const [status, setStatus] = useState(null)
@@ -22,6 +24,8 @@ function CensusPanel() {
         if (!censoFile && !divipolFile) return
 
         setUploading(true)
+        setUploadBlocker(true, 'Subiendo archivo(s) del censo... son archivos grandes, puede tardar un poco.')
+
         const formData = new FormData()
         if (censoFile) formData.append('censoFile', censoFile)
         if (divipolFile) formData.append('divipolFile', divipolFile)
@@ -37,12 +41,15 @@ function CensusPanel() {
             alert('Error al subir los archivos')
         } finally {
             setUploading(false)
+            setUploadBlocker(false)
         }
     }
 
     async function handleCross() {
         setCrossing(true)
         setCrossResult(null)
+        setUploadBlocker(true, 'Cruzando el censo contra tus afiliados... no cierres esta pantalla hasta que termine.')
+
         try {
             const response = await api.post('/census/cross')
             setCrossResult(response.data)
@@ -50,6 +57,7 @@ function CensusPanel() {
             alert(err.response?.data?.message || 'Error al cruzar el censo')
         } finally {
             setCrossing(false)
+            setUploadBlocker(false)
         }
     }
 
@@ -63,6 +71,8 @@ function CensusPanel() {
 
     return (
         <div>
+            <UploadBlockingOverlay />
+
             <h2 className="text-lg font-bold text-gray-800 mb-1">Censo Electoral</h2>
             <p className="text-sm text-gray-600 mb-4">
                 Sube tu censo (.DBF) y el directorio de puestos (.DBF), y cruza a todos los afiliados con un botón.
@@ -89,11 +99,11 @@ function CensusPanel() {
                 <div className="space-y-2 mb-3">
                     <div>
                         <label className="text-xs text-gray-500 block mb-1">Censo.DBF (cédulas + puesto/mesa)</label>
-                        <input type="file" accept=".dbf" onChange={(e) => setCensoFile(e.target.files[0])} className="text-sm text-gray-600" />
+                        <input type="file" accept=".dbf" onChange={(e) => setCensoFile(e.target.files[0])} disabled={uploading} className="text-sm text-gray-600" />
                     </div>
                     <div>
                         <label className="text-xs text-gray-500 block mb-1">divipol.DBF (directorio de puestos)</label>
-                        <input type="file" accept=".dbf" onChange={(e) => setDivipolFile(e.target.files[0])} className="text-sm text-gray-600" />
+                        <input type="file" accept=".dbf" onChange={(e) => setDivipolFile(e.target.files[0])} disabled={uploading} className="text-sm text-gray-600" />
                     </div>
                 </div>
 

@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PeopleModule } from './people/people.module.js';
@@ -33,4 +34,15 @@ import { SystemModule } from './system/system.module.js';
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements OnModuleInit {
+  constructor(private readonly dataSource: DataSource) {}
+
+  // Se ejecuta una sola vez al arrancar el backend.
+  // WAL = las escrituras van a un archivo aparte (eve.db-wal), así las
+  // lecturas (GET /affiliates, etc.) no quedan bloqueadas mientras se
+  // está guardando una carga masiva grande.
+  //
+  async onModuleInit() {
+    await this.dataSource.query('PRAGMA journal_mode = WAL;');
+  }
+}

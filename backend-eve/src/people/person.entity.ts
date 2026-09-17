@@ -15,6 +15,9 @@ export class Person {
   phone: string
 
   @Column({ nullable: true })
+  phone2: string // Segundo teléfono (TELEFONO2)
+
+  @Column({ nullable: true })
   email: string
 
   @Column({ nullable: true })
@@ -25,4 +28,7 @@ export class Person {
 
   @Column({ nullable: true })
   municipality: string // Municipio de residencia (distinto del municipio de votación)
+
+  @Column({ type: 'date', nullable: true })
+  birthDate: string // Fecha de nacimiento (FECHA DE NACIMIENTO)
 }

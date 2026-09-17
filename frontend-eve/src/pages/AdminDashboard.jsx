@@ -4,6 +4,8 @@ import AdminLayout from './AdminLayout.jsx'
 import PhotoReviewPanel from './PhotoReviewPanel.jsx'
 import OrganizationPanel from './OrganizationPanel.jsx'
 import ExcelUploadCard from './ExcelUploadCard.jsx'
+import CoordinatorsUploadWithGroup from './CoordinatorsUploadWithGroup.jsx'
+import LeadersUploadWithCoordinator from './LeadersUploadWithCoordinator.jsx'
 import AffiliatesSimpleUpload from './AffiliatesSimpleUpload.jsx'
 import CredentialsPanel from './CredentialsPanel.jsx'
 import ReportsPanel from './ReportsPanel.jsx'
@@ -107,19 +109,10 @@ function AdminDashboard({ user, onLogout }) {
 
           {uploadsSubTab === 'excel' && (
             <div className="space-y-4">
-              <ExcelUploadCard
-                title="Cargar Coordinadores"
-                endpoint="/coordinators/bulk-upload"
-                requiredColumns={['CC COORDINADOR', 'NOMBRES', 'APELLIDOS']}
-                optionalColumns={['TELEFONO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL', 'GRUPO']}
-              />
-
-              <ExcelUploadCard
-                title="Cargar Líderes"
-                endpoint="/leaders/bulk-upload"
-                requiredColumns={['CC COORDINADOR', 'CC LIDER', 'NOMBRES', 'APELLIDOS']}
-                optionalColumns={['TELEFONO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL']}
-              />
+              {/* Estos 2 ahora exigen elegir el Grupo/Coordinador ANTES de subir el archivo,
+                  igual que en Elector — así es imposible subir sin la jerarquía completa */}
+              <CoordinatorsUploadWithGroup />
+              <LeadersUploadWithCoordinator />
 
               <ExcelUploadCard
                 title="Cargar Afiliados — con jerarquía en el Excel"

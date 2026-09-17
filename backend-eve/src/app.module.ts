@@ -1,6 +1,6 @@
-import { Module, OnModuleInit } from '@nestjs/common';
+import 'dotenv/config'; // carga el archivo .env ANTES de que se arme el resto del módulo
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PeopleModule } from './people/people.module.js';
@@ -16,10 +16,13 @@ import { SystemModule } from './system/system.module.js';
 @Module({
   imports: [
     TypeOrmModule.forRoot({
-      type: 'sqlite',
-      database: 'eve.db',
+      type: 'postgres',
+      url: process.env.DATABASE_URL,
       autoLoadEntities: true,
-      synchronize: true,
+      synchronize: true, // igual que con SQLite: arma/actualiza las tablas solo, según las entidades
+      // Railway (y la mayoría de Postgres en la nube) exige conexión SSL, pero con
+      // un certificado que Node no reconoce por defecto — esto le dice que confíe igual.
+      ssl: { rejectUnauthorized: false },
     }),
     PeopleModule,
     GroupsModule,
@@ -34,15 +37,4 @@ import { SystemModule } from './system/system.module.js';
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule implements OnModuleInit {
-  constructor(private readonly dataSource: DataSource) {}
-
-  // Se ejecuta una sola vez al arrancar el backend.
-  // WAL = las escrituras van a un archivo aparte (eve.db-wal), así las
-  // lecturas (GET /affiliates, etc.) no quedan bloqueadas mientras se
-  // está guardando una carga masiva grande.
-  //
-  async onModuleInit() {
-    await this.dataSource.query('PRAGMA journal_mode = WAL;');
-  }
-}
+export class AppModule {}

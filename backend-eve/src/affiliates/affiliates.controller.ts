@@ -51,14 +51,26 @@ export class AffiliatesController {
   @Post('bulk-upload')
   @Roles('admin')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  async bulkUpload(@UploadedFile() file: Express.Multer.File, @Body('leaderCedula') fixedLeaderCedula?: string) {
+  async bulkUpload(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('leaderCedula') fixedLeaderCedula?: string,
+    @Body('sheetName') sheetName?: string,
+  ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
     const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-    const firstSheetName = workbook.SheetNames[0];
-    const sheet = workbook.Sheets[firstSheetName];
+
+    const targetSheetName = sheetName && workbook.SheetNames.includes(sheetName)
+      ? sheetName
+      : workbook.SheetNames[0];
+
+    if (sheetName && !workbook.SheetNames.includes(sheetName)) {
+      throw new BadRequestException(`La hoja "${sheetName}" no existe en este archivo`);
+    }
+
+    const sheet = workbook.Sheets[targetSheetName];
     const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
 
     const normalizedRows = rawRows.map((row) => {
@@ -75,6 +87,9 @@ export class AffiliatesController {
       lastName: String(row['APELLIDOS'] ?? '').trim(),
       phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
+      address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : undefined,
+      neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
+      municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
       // Si vino un leaderCedula fijo (modo "elegir líder"), lo usamos para TODAS las filas,
       // sin importar si el Excel trae o no la columna CC LIDER
       leaderCedula: fixedLeaderCedula || String(row['CC LIDER'] ?? '').trim(),

@@ -1,0 +1,13 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { CensusController } from './census.controller.js';
+import { CensusService } from './census.service.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { AuthModule } from '../auth/auth.module.js';
+
+@Module({
+    imports: [TypeOrmModule.forFeature([Affiliate]), AuthModule],
+    controllers: [CensusController],
+    providers: [CensusService],
+})
+export class CensusModule { }

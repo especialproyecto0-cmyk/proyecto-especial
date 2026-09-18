@@ -1,0 +1,165 @@
+import { useState, useEffect } from 'react'
+import api from '../api/axios.js'
+
+function SettingsPanel() {
+  const [coordinators, setCoordinators] = useState([])
+  const [selectedCoordinator, setSelectedCoordinator] = useState('')
+  const [preview, setPreview] = useState(null)
+  const [loadingPreview, setLoadingPreview] = useState(false)
+  const [wiping, setWiping] = useState(false)
+
+  const [confirmText, setConfirmText] = useState('')
+
+  useEffect(() => {
+    api.get('/coordinators').then((res) => setCoordinators(res.data))
+  }, [])
+
+  async function handleCoordinatorSelect(cedula) {
+    setSelectedCoordinator(cedula)
+    setPreview(null)
+    if (!cedula) return
+
+    setLoadingPreview(true)
+    try {
+      const response = await api.get(`/system/wipe-coordinator/${cedula}/preview`)
+      setPreview(response.data)
+    } catch (err) {
+      alert('Error al consultar qué se borraría')
+    } finally {
+      setLoadingPreview(false)
+    }
+  }
+
+  async function handleWipeCoordinator() {
+    const coord = coordinators.find((c) => c.personCedula === selectedCoordinator)
+    const coordName = `${coord.person.firstName} ${coord.person.lastName}`
+
+    if (
+      !confirm(
+        `¿Borrar a ${coordName} junto con sus ${preview.leaders} líderes y ${preview.affiliates} afiliados? Esta acción no se puede deshacer.`,
+      )
+    )
+      return
+
+    setWiping(true)
+    try {
+      const response = await api.delete(`/system/wipe-coordinator/${selectedCoordinator}`)
+      alert(
+        `Listo. Se borraron: ${response.data.deleted.coordinators} coordinador, ${response.data.deleted.leaders} líderes, ${response.data.deleted.affiliates} afiliados.`,
+      )
+      setSelectedCoordinator('')
+      setPreview(null)
+      const coordsRes = await api.get('/coordinators')
+      setCoordinators(coordsRes.data)
+    } catch (err) {
+      alert('Error al borrar los datos')
+    } finally {
+      setWiping(false)
+    }
+  }
+
+  async function handleWipeAll() {
+    if (confirmText !== 'BORRAR TODO') {
+      alert('Escribe exactamente "BORRAR TODO" para confirmar')
+      return
+    }
+
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (specialCode === null) return
+
+    if (!confirm('¿Estás COMPLETAMENTE seguro? Se borrarán TODOS los Grupos, Coordinadores, Líderes y Afiliados. Esto NO se puede deshacer.'))
+      return
+
+    setWiping(true)
+    try {
+      const response = await api.delete('/system/wipe-all', { data: { specialCode } })
+      const d = response.data.deleted
+      alert(`Listo. Se borraron: ${d.groups} grupos, ${d.coordinators} coordinadores, ${d.leaders} líderes, ${d.affiliates} afiliados.`)
+      setConfirmText('')
+      window.location.reload()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al borrar los datos')
+    } finally {
+      setWiping(false)
+    }
+  }
+
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-gray-800 mb-1">Configuración</h2>
+      <p className="text-sm text-gray-600 mb-4">
+        Zona de administración de datos. Las credenciales (usuarios y contraseñas) nunca se tocan aquí.
+      </p>
+
+      {/* Borrar un coordinador puntual */}
+      <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+        <p className="font-medium text-gray-800 mb-1">Borrar datos de un Coordinador específico</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Elimina a ese Coordinador, todos sus Líderes, y todos los Afiliados de esos Líderes. Sus credenciales de
+          acceso NO se tocan — si quieres quitarles el login también, hazlo en el panel de Credenciales.
+        </p>
+
+        <select
+          value={selectedCoordinator}
+          onChange={(e) => handleCoordinatorSelect(e.target.value)}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
+        >
+          <option value="">Selecciona un coordinador...</option>
+          {coordinators.map((c) => (
+            <option key={c.personCedula} value={c.personCedula}>
+              {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
+            </option>
+          ))}
+        </select>
+
+        {loadingPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
+
+        {preview && (
+          <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+            <p className="text-orange-800">
+              Se borrarán: <strong>{preview.leaders}</strong> líderes y <strong>{preview.affiliates}</strong> afiliados
+            </p>
+          </div>
+        )}
+
+        <button
+          onClick={handleWipeCoordinator}
+          disabled={!selectedCoordinator || wiping}
+          className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+        >
+          {wiping ? 'Borrando...' : 'Borrar este Coordinador y todo lo suyo'}
+        </button>
+      </div>
+
+      {/* Borrar TODO */}
+      <div className="bg-white rounded-lg shadow p-4 border-2 border-red-300">
+        <p className="font-medium text-red-700 mb-1">⚠ Borrar TODOS los datos</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Elimina TODOS los Grupos, Coordinadores, Líderes y Afiliados del sistema. Las credenciales (usuarios y
+          contraseñas) se conservan intactas. Esta acción es irreversible.
+        </p>
+
+        <label className="text-xs text-gray-600 block mb-1">
+          Escribe <strong>BORRAR TODO</strong> para habilitar el botón:
+        </label>
+        <input
+          type="text"
+          value={confirmText}
+          onChange={(e) => setConfirmText(e.target.value)}
+          className="w-full border border-red-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-red-400"
+          placeholder="BORRAR TODO"
+        />
+
+        <button
+          onClick={handleWipeAll}
+          disabled={confirmText !== 'BORRAR TODO' || wiping}
+          className="bg-red-600 text-white text-sm px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {wiping ? 'Borrando...' : 'Borrar todos los datos del sistema'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default SettingsPanel

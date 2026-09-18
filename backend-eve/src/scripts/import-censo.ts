@@ -37,7 +37,7 @@ async function ensureTables(db: sqlite3.Database) {
   await run(db, `CREATE TABLE IF NOT EXISTS voting_places (
     key TEXT PRIMARY KEY,
     dep TEXT NOT NULL, mun TEXT NOT NULL, zon TEXT NOT NULL, pue TEXT NOT NULL,
-    municipality TEXT, locality TEXT, name TEXT, address TEXT, addressNormalized TEXT,
+    department TEXT, municipality TEXT, locality TEXT, name TEXT, address TEXT, addressNormalized TEXT,
     barrio TEXT, lat REAL, lng REAL, precision TEXT, matchedBy TEXT, osmName TEXT,
     covered INTEGER NOT NULL DEFAULT 0, geocodedAt TEXT
   )`);
@@ -45,6 +45,9 @@ async function ensureTables(db: sqlite3.Database) {
   const columns = await all<{ name: string }>(db, 'PRAGMA table_info(voting_places)');
   if (!columns.some((c) => c.name === 'covered')) {
     await run(db, 'ALTER TABLE voting_places ADD COLUMN covered INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!columns.some((c) => c.name === 'department')) {
+    await run(db, 'ALTER TABLE voting_places ADD COLUMN department TEXT');
   }
   await run(db, `CREATE TABLE IF NOT EXISTS censo (
     cedula TEXT PRIMARY KEY,
@@ -56,17 +59,17 @@ async function ensureTables(db: sqlite3.Database) {
 
 async function importDivipol(db: sqlite3.Database) {
   const file = requireFile('divipol.DBF');
-  const stmt = db.prepare(`INSERT INTO voting_places (key, dep, mun, zon, pue, municipality, locality, name, address)
-    VALUES (?,?,?,?,?,?,?,?,?)
+  const stmt = db.prepare(`INSERT INTO voting_places (key, dep, mun, zon, pue, department, municipality, locality, name, address)
+    VALUES (?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(key) DO UPDATE SET
-      dep=excluded.dep, mun=excluded.mun, zon=excluded.zon, pue=excluded.pue,
+      dep=excluded.dep, mun=excluded.mun, zon=excluded.zon, pue=excluded.pue, department=excluded.department,
       municipality=excluded.municipality, locality=excluded.locality, name=excluded.name, address=excluded.address`);
 
   await run(db, 'BEGIN');
   let count = 0;
   for (const row of readDbfRecords(file)) {
     const key = buildVotingPlaceKey(row.DIVDEP, row.DIVMUN, row.DIVZON, String(row.DIVPUE));
-    stmt.run(key, row.DIVDEP, row.DIVMUN, row.DIVZON, row.DIVPUE, row.DIVNOMMUN, row.DIVNOMLOC, row.DIVNOMPUE, row.DIVDIRPUE);
+    stmt.run(key, row.DIVDEP, row.DIVMUN, row.DIVZON, row.DIVPUE, row.DIVNOMDEP, row.DIVNOMMUN, row.DIVNOMLOC, row.DIVNOMPUE, row.DIVDIRPUE);
     count++;
   }
   await new Promise<void>((res, rej) => stmt.finalize((err) => (err ? rej(err) : res())));
@@ -108,8 +111,6 @@ async function main() {
     await importDivipol(db);
     await importCenso(db);
     await run(db, 'PRAGMA synchronous = FULL');
-    // Volvemos al modo de journal normal para no dejar archivos -wal/-shm junto a eve.db
-    await run(db, 'PRAGMA journal_mode = DELETE');
 
     const places = await get<{ n: number }>(db, 'SELECT count(*) n FROM voting_places');
     const censo = await get<{ n: number }>(db, 'SELECT count(*) n FROM censo');

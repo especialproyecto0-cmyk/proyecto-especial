@@ -40,7 +40,7 @@ export class CensoService {
     return result;
   }
 
-  // Rellena votingPlaceKey / votingPlace / votingTable de cada afiliado. Muta y devuelve; NO guarda.
+  // Rellena los campos de votación de cada afiliado (mismos que llena CensusService). Muta y devuelve; NO guarda.
   async crossAffiliates(affiliates: Affiliate[]): Promise<Affiliate[]> {
     const matches = await this.lookup(affiliates.map((a) => a.personCedula));
 
@@ -48,19 +48,36 @@ export class CensoService {
     const places = keys.length ? await this.placesRepository.find({ where: { key: In(keys) } }) : [];
     const placeByKey = new Map(places.map((p) => [p.key, p]));
 
+    const now = new Date();
     for (const affiliate of affiliates) {
       const match = matches.get(affiliate.personCedula);
+      affiliate.crossedAt = now;
       if (!match) {
         affiliate.votingPlaceKey = null;
+        affiliate.votingDepartment = null;
+        affiliate.votingMunicipality = null;
         affiliate.votingPlace = null;
+        affiliate.votingAddress = null;
         affiliate.votingTable = null;
+        affiliate.crossStatus = 'not_found';
         continue;
       }
       const place = placeByKey.get(match.votingPlaceKey);
       affiliate.votingPlaceKey = match.votingPlaceKey;
-      // Si divipol no trae el puesto (archivo desactualizado), al menos dejamos la llave visible
-      affiliate.votingPlace = place ? formatVotingPlace(place) : `Puesto ${match.votingPlaceKey}`;
       affiliate.votingTable = String(match.mesa);
+      affiliate.crossStatus = 'found';
+      if (place) {
+        affiliate.votingDepartment = place.department ?? null;
+        affiliate.votingMunicipality = place.municipality ?? null;
+        affiliate.votingPlace = place.name;
+        affiliate.votingAddress = place.address ?? null;
+      } else {
+        // divipol no trae el puesto (archivo desactualizado): al menos dejamos la llave visible
+        affiliate.votingDepartment = null;
+        affiliate.votingMunicipality = null;
+        affiliate.votingPlace = `Puesto ${match.votingPlaceKey}`;
+        affiliate.votingAddress = null;
+      }
     }
     return affiliates;
   }

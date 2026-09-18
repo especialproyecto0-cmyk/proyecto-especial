@@ -46,23 +46,35 @@ describe('CensoService.crossAffiliates', () => {
   it('rellena llave, texto y mesa', async () => {
     censoRepo.find.mockResolvedValue([{ cedula: '1', votingPlaceKey: '03-001-90-01', mesa: 4 }]);
     placesRepo.find.mockResolvedValue([
-      { key: '03-001-90-01', name: 'IE X', address: 'CL 1', municipality: 'BARRANQUILLA' },
+      { key: '03-001-90-01', name: 'IE X', address: 'CL 1', municipality: 'BARRANQUILLA', department: 'ATLANTICO' },
     ]);
 
     const [affiliate] = await makeService().crossAffiliates([{ personCedula: '1' } as any]);
 
     expect(affiliate).toMatchObject({
       votingPlaceKey: '03-001-90-01',
-      votingPlace: 'IE X — CL 1, BARRANQUILLA',
+      votingDepartment: 'ATLANTICO',
+      votingMunicipality: 'BARRANQUILLA',
+      votingPlace: 'IE X',
+      votingAddress: 'CL 1',
       votingTable: '4',
+      crossStatus: 'found',
     });
+    expect(affiliate.crossedAt).toBeInstanceOf(Date);
   });
 
-  it('deja los tres campos en null si la cédula no está en el censo', async () => {
+  it('deja los campos en null y crossStatus not_found si la cédula no está en el censo', async () => {
     const [affiliate] = await makeService().crossAffiliates([
       { personCedula: '9', votingPlaceKey: 'viejo', votingPlace: 'viejo', votingTable: '1' } as any,
     ]);
-    expect(affiliate).toMatchObject({ votingPlaceKey: null, votingPlace: null, votingTable: null });
+    expect(affiliate).toMatchObject({
+      votingPlaceKey: null,
+      votingPlace: null,
+      votingAddress: null,
+      votingMunicipality: null,
+      votingTable: null,
+      crossStatus: 'not_found',
+    });
   });
 
   it('usa "Puesto {key}" si la llave no existe en voting_places', async () => {

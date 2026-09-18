@@ -21,6 +21,9 @@ export class VotingPlace {
   pue: string
 
   @Column({ nullable: true })
+  department: string
+
+  @Column({ nullable: true })
   municipality: string
 
   @Column({ nullable: true })

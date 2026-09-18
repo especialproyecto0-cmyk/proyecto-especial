@@ -227,7 +227,7 @@ function saveToSqlite(rows: Geocoded[]): Promise<void> {
       db.run(`CREATE TABLE IF NOT EXISTS voting_places (
         key TEXT PRIMARY KEY,
         dep TEXT NOT NULL, mun TEXT NOT NULL, zon TEXT NOT NULL, pue TEXT NOT NULL,
-        municipality TEXT, locality TEXT, name TEXT, address TEXT, addressNormalized TEXT,
+        department TEXT, municipality TEXT, locality TEXT, name TEXT, address TEXT, addressNormalized TEXT,
         barrio TEXT, lat REAL, lng REAL, precision TEXT, matchedBy TEXT, osmName TEXT,
         covered INTEGER NOT NULL DEFAULT 0, geocodedAt TEXT
       )`);

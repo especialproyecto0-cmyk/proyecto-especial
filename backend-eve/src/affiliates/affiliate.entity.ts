@@ -4,6 +4,7 @@ import { Leader } from '../leaders/leader.entity.js'
 import { VotingPlace } from '../censo/voting-place.entity.js'
 
 export type PhotoStatus = 'pending' | 'uploaded' | 'approved' | 'rejected'
+export type CrossStatus = 'not_crossed' | 'found' | 'not_found'
 
 @Entity('affiliates')
 export class Affiliate {
@@ -21,7 +22,8 @@ export class Affiliate {
   @JoinColumn({ name: 'leaderCedula' })
   leader: Leader
 
-  // Cruce con el Censo (ver CensoService). Llave del puesto en voting_places.
+  // Campos que llena el cruce contra el censo (CensoService / CensusService).
+  // votingPlaceKey enlaza con voting_places (dep-mun-zon-pue) para el mapa.
   @Column({ type: 'text', nullable: true })
   votingPlaceKey: string | null
 
@@ -29,25 +31,40 @@ export class Affiliate {
   @JoinColumn({ name: 'votingPlaceKey' })
   votingPlaceRef: VotingPlace
 
-  // Texto legible del puesto ("NOMBRE — DIRECCIÓN, MUNICIPIO") y número de mesa
+  @Column({ type: 'text', nullable: true })
+  votingDepartment: string | null
+
+  @Column({ type: 'text', nullable: true })
+  votingMunicipality: string | null
+
+  // Nombre del puesto de votación
   @Column({ type: 'text', nullable: true })
   votingPlace: string | null
 
   @Column({ type: 'text', nullable: true })
+  votingAddress: string | null
+
+  // Número de mesa
+  @Column({ type: 'text', nullable: true })
   votingTable: string | null
+
+  @Column({ default: 'not_crossed' })
+  crossStatus: CrossStatus
+
+  @Column({ nullable: true })
+  crossedAt: Date
 
   @Column({ nullable: true })
   photoPath: string
 
-  // Fases: pending (sin foto) -> uploaded (líder subió, esperando admin) -> approved / rejected
   @Column({ default: 'pending' })
   photoStatus: PhotoStatus
 
   @Column({ nullable: true })
-  uploadedAt: Date // cuándo el líder subió la foto
+  uploadedAt: Date
 
   @Column({ nullable: true })
-  reviewedAt: Date // cuándo el admin la aprobó/rechazó
+  reviewedAt: Date
 
   @CreateDateColumn()
   registeredAt: Date

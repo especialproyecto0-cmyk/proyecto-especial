@@ -160,9 +160,20 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
         {affiliate.person.address && (
           <p className="text-sm text-gray-500">Dirección: {affiliate.person.address}</p>
         )}
-        <p className="text-sm text-gray-500">
-          {affiliate.votingPlace || 'Puesto de votación: pendiente'}
-        </p>
+        {affiliate.person.neighborhood && (
+          <p className="text-sm text-gray-500">Barrio: {affiliate.person.neighborhood}</p>
+        )}
+        {affiliate.person.municipality && (
+          <p className="text-sm text-gray-500">Municipio: {affiliate.person.municipality}</p>
+        )}
+        {affiliate.votingPlace ? (
+          <>
+            <p className="text-sm text-gray-500">Puesto: {affiliate.votingPlace}</p>
+            {affiliate.votingTable && <p className="text-sm text-gray-500">Mesa: {affiliate.votingTable}</p>}
+          </>
+        ) : (
+          <p className="text-sm text-gray-400">Puesto de votación: pendiente de cruce</p>
+        )}
       </div>
 
       <div className="flex items-center gap-3">

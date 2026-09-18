@@ -23,4 +23,10 @@ export class User {
 
     @Column()
     role: UserRole
+
+    // Se actualiza cada vez que el frontend manda un "heartbeat" mientras la
+    // persona tiene la página abierta. Si esta fecha es reciente (menos de ~1
+    // minuto), consideramos que está "en línea" ahora mismo.
+    @Column({ nullable: true })
+    lastSeenAt: Date
 }

@@ -37,6 +37,14 @@ export class Affiliate {
   @Column({ type: 'text', nullable: true })
   votingMunicipality: string | null
 
+  // Zona (viene del CENZON del censo.dbf)
+  @Column({ type: 'text', nullable: true })
+  votingZone: string | null
+
+  // Localidad (viene del DIVNOMLOC del divipol.dbf)
+  @Column({ type: 'text', nullable: true })
+  votingLocality: string | null
+
   // Nombre del puesto de votación
   @Column({ type: 'text', nullable: true })
   votingPlace: string | null

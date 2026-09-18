@@ -21,14 +21,27 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
   // Arma la vista previa (columnas, filas de muestra, validación) para UNA hoja puntual del workbook
   function buildPreviewForSheet(wb, sheetName) {
     const sheet = wb.Sheets[sheetName]
-    const rows = XLSX.utils.sheet_to_json(sheet)
+    const rawRows = XLSX.utils.sheet_to_json(sheet)
 
-    if (rows.length === 0) {
+    if (rawRows.length === 0) {
       setPreview({ headers: [], rows: [], totalRows: 0, missingColumns: requiredColumns, extraColumns: [] })
       return
     }
 
-    const headers = Object.keys(rows[0]).map((h) => h.trim())
+    // Igual que hace el backend: quitamos espacios extra de los NOMBRES de columna
+    // Y reconstruimos cada fila con esas llaves ya limpias — si solo limpiábamos los
+    // encabezados pero no las filas, buscar "BARRIO" en una fila que todavía tenía
+    // la llave "BARRIO " (con espacio) no encontraba nada y salía vacío en la vista previa,
+    // aunque el dato sí estuviera ahí.
+    const rows = rawRows.map((row) => {
+      const clean = {}
+      for (const key in row) {
+        clean[key.trim()] = row[key]
+      }
+      return clean
+    })
+
+    const headers = Object.keys(rows[0])
     const allExpected = [...requiredColumns, ...optionalColumns]
 
     const missingColumns = requiredColumns.filter((col) => !headers.includes(col))

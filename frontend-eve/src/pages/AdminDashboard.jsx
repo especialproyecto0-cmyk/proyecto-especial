@@ -14,8 +14,10 @@ import ElectoralPanel from './ElectoralPanel.jsx'
 import SettingsPanel from './SettingsPanel.jsx'
 import ManualCreatePanel from './ManualCreatePanel.jsx'
 import MapPlanner from './MapPlanner.jsx'
+import useHeartbeat from './useHeartBeat.js'
 
 function AdminDashboard({ user, onLogout }) {
+  useHeartbeat()
   const [activeItem, setActiveItem] = useState('review')
   const [pendingCount, setPendingCount] = useState(0)
   const [uploadsSubTab, setUploadsSubTab] = useState('excel')

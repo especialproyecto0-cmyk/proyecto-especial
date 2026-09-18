@@ -37,6 +37,14 @@ export class UsersService {
     });
   }
 
+  // Comprobación liviana (sin traer la relación con Person) — se usa en CADA
+  // petición autenticada (ver jwt.strategy.ts) para saber si a alguien le
+  // quitaron el acceso, así que debe ser lo más rápida posible.
+  async existsByUsername(username: string): Promise<boolean> {
+    const count = await this.usersRepository.count({ where: { username } });
+    return count > 0;
+  }
+
   async create(data: CreateUserInput): Promise<User> {
     const passwordHash = await bcrypt.hash(data.password, 10);
 
@@ -165,5 +173,11 @@ export class UsersService {
       username: user.username,
       password: plainPassword,
     };
+  }
+
+  // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend
+  async touchLastSeen(personCedula: string): Promise<{ ok: true }> {
+    await this.usersRepository.update({ personCedula }, { lastSeenAt: new Date() });
+    return { ok: true };
   }
 }

@@ -3,19 +3,30 @@ import api from '../api/axios.js'
 import Header from './Header.jsx'
 import MapPlanner from './MapPlanner.jsx'
 import ViewTabs from './ViewTabs.jsx'
+import useHeartbeat from './useHeartBeat.js'
+import useCopyProtection from './useCopyProtection.js'
 
 function CoordinatorDashboard({ user, onLogout }) {
+  useHeartbeat()
+  useCopyProtection()
   const [leaders, setLeaders] = useState([])
   const [affiliatesByLeader, setAffiliatesByLeader] = useState({}) // { [cedulaLider]: [afiliados] }
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState('list') // 'list' | 'map'
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     loadLeadersAndAffiliates()
+
+    // Refresco silencioso cada 15s: así si algo cambia del lado del Admin o de
+    // un Líder mientras el Coordinador tiene esta pantalla abierta, se entera
+    // solo, sin tener que recargar la página a mano.
+    const intervalId = setInterval(() => loadLeadersAndAffiliates({ silent: true }), 15_000)
+    return () => clearInterval(intervalId)
   }, [])
 
-  async function loadLeadersAndAffiliates() {
-    setLoading(true)
+  async function loadLeadersAndAffiliates({ silent = false } = {}) {
+    if (!silent) setLoading(true)
     try {
       const leadersResponse = await api.get(`/leaders/by-coordinator/${user.personCedula}`)
       const loadedLeaders = leadersResponse.data
@@ -40,7 +51,7 @@ function CoordinatorDashboard({ user, onLogout }) {
     } catch (err) {
       console.error('Error cargando líderes/afiliados', err)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -84,6 +95,14 @@ function CoordinatorDashboard({ user, onLogout }) {
     )
   }
 
+  // Filtro por nombre o cédula — el resumen de arriba (líderes a cargo, afiliados
+  // totales, progreso general) sigue siendo sobre TODOS, no solo los filtrados
+  const filteredLeaders = leaders.filter((leader) => {
+    if (search === '') return true
+    const fullName = `${leader.person.firstName} ${leader.person.lastName}`.toLowerCase()
+    return fullName.includes(search.toLowerCase()) || leader.personCedula.includes(search)
+  })
+
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
@@ -117,8 +136,16 @@ function CoordinatorDashboard({ user, onLogout }) {
           </div>
         )}
 
+        <input
+          type="text"
+          placeholder="Buscar líder por nombre o cédula..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+
         <div className="space-y-3">
-          {leaders.map((leader) => (
+          {filteredLeaders.map((leader) => (
             <LeaderCard
               key={leader.personCedula}
               leader={leader}
@@ -130,6 +157,10 @@ function CoordinatorDashboard({ user, onLogout }) {
 
         {leaders.length === 0 && (
           <p className="text-center text-gray-500 mt-8">No tienes líderes asignados todavía</p>
+        )}
+
+        {leaders.length > 0 && filteredLeaders.length === 0 && (
+          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda</p>
         )}
       </div>
     </div>

@@ -60,3 +60,4 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Archivos de censo (pesan cientos de MB, no deben subirse a GitHub)
 uploads/census/*.dbf
+seed-admin.mjs

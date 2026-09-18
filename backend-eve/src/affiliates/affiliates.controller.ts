@@ -1,16 +1,33 @@
 import { Controller, Get, Post, Patch, Body, Param, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage, memoryStorage } from 'multer';
-import { extname, join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { memoryStorage } from 'multer';
+import { v2 as cloudinary } from 'cloudinary';
 import * as XLSX from 'xlsx';
 import { AffiliatesService } from './affiliates.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+// Lee una variable de entorno y falla con un mensaje claro si no existe —
+// así, si el .env está mal armado, te enteras al arrancar el backend, con un
+// error que dice exactamente qué falta, en vez de un error raro más adelante.
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Falta la variable de entorno ${name} — revisa tu archivo .env`);
+  }
+  return value;
+}
+
+const CLOUDINARY_CLOUD_NAME = requireEnv('CLOUDINARY_CLOUD_NAME');
+const CLOUDINARY_API_KEY = requireEnv('CLOUDINARY_API_KEY');
+const CLOUDINARY_API_SECRET = requireEnv('CLOUDINARY_API_SECRET');
+
+cloudinary.config({
+  cloud_name: CLOUDINARY_CLOUD_NAME,
+  api_key: CLOUDINARY_API_KEY,
+  api_secret: CLOUDINARY_API_SECRET,
+});
 
 @Controller('affiliates')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -98,22 +115,13 @@ export class AffiliatesController {
     return this.affiliatesService.bulkCreate(rows);
   }
 
-  // El Líder sube la foto: PATCH /affiliates/:cedula/upload-photo
-  @Patch(':cedula/upload-photo')
+  // GET /affiliates/:cedula/upload-signature — genera un permiso temporal y firmado
+  // para que el Líder suba la foto DIRECTO a Cloudinary desde su navegador, sin que
+  // el archivo pase por este backend. Solo el propio Líder dueño del afiliado (o el
+  // Admin) puede pedir este permiso — nadie más puede usarlo para subir nada.
+  @Get(':cedula/upload-signature')
   @Roles('leader', 'admin')
-  @UseInterceptors(
-    FileInterceptor('photo', {
-      storage: diskStorage({
-        destination: join(__dirname, '..', '..', 'uploads', 'photos'),
-        filename: (req, file, callback) => {
-          const suffix = Date.now();
-          const cedula = req.params.cedula;
-          callback(null, `affiliate-${cedula}-${suffix}${extname(file.originalname)}`);
-        },
-      }),
-    }),
-  )
-  async uploadPhoto(@Param('cedula') cedula: string, @UploadedFile() file: Express.Multer.File, @Req() req: any) {
+  async getUploadSignature(@Param('cedula') cedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
 
     if (role === 'leader') {
@@ -123,8 +131,113 @@ export class AffiliatesController {
       }
     }
 
-    const photoPath = `/uploads/photos/${file.filename}`;
-    return this.affiliatesService.uploadPhoto(cedula, photoPath);
+    const timestamp = Math.round(Date.now() / 1000);
+    const folder = 'eve-afiliados';
+    // Usamos la cédula como identificador — así cualquier consulta SQL a la
+    // base muestra directo a quién pertenece cada foto, sin adivinar códigos.
+    // overwrite:true hace que "cambiar foto" reemplace la anterior en Cloudinary,
+    // en vez de ir acumulando fotos viejas sin usar.
+    const publicId = cedula;
+    const type = 'authenticated'; // la foto NO queda pública — hace falta una URL firmada para verla
+
+    const signature = cloudinary.utils.api_sign_request(
+      { timestamp, folder, public_id: publicId, type, overwrite: true },
+      CLOUDINARY_API_SECRET,
+    );
+
+    return {
+      signature,
+      timestamp,
+      folder,
+      publicId,
+      type,
+      apiKey: CLOUDINARY_API_KEY,
+      cloudName: CLOUDINARY_CLOUD_NAME,
+    };
+  }
+
+  // El Líder ya subió la foto directo a Cloudinary (usando el permiso firmado de
+  // arriba) y ahora solo nos avisa la URL final para guardarla:
+  // PATCH /affiliates/:cedula/upload-photo   body: { "photoUrl": "https://res.cloudinary.com/..." }
+  @Patch(':cedula/upload-photo')
+  @Roles('leader', 'admin')
+  async uploadPhoto(@Param('cedula') cedula: string, @Body('photoUrl') photoUrl: string, @Req() req: any) {
+    const { role, personCedula } = req.user;
+
+    if (role === 'leader') {
+      const affiliate = await this.affiliatesService.findOne(cedula);
+      if (!affiliate || affiliate.leaderCedula !== personCedula) {
+        throw new ForbiddenException('Este afiliado no pertenece a tu lista');
+      }
+    }
+
+    if (!photoUrl) {
+      throw new BadRequestException('Falta la URL de la foto');
+    }
+
+    return this.affiliatesService.uploadPhoto(cedula, photoUrl);
+  }
+
+  // GET /affiliates/:cedula/photo-url — genera una URL firmada y temporal para
+  // VER la foto (distinto del permiso de subir). Como la foto quedó guardada
+  // como "authenticated" en Cloudinary, nadie puede verla con la URL a secas —
+  // hace falta pasar siempre por aquí, con sesión iniciada y el rol correcto.
+  @Get(':cedula/photo-url')
+  @Roles('leader', 'admin')
+  async getPhotoUrl(@Param('cedula') cedula: string, @Req() req: any) {
+    const { role, personCedula } = req.user;
+
+    const affiliate = await this.affiliatesService.findOne(cedula);
+    if (!affiliate || !affiliate.photoPath) {
+      throw new BadRequestException('Este afiliado no tiene foto');
+    }
+
+    if (role === 'leader' && affiliate.leaderCedula !== personCedula) {
+      throw new ForbiddenException('Este afiliado no pertenece a tu lista');
+    }
+
+    // Fotos subidas ANTES de este cambio quedaron como URL pública completa —
+    // esas las devolvemos tal cual, para no romperlas
+    if (affiliate.photoPath.startsWith('http')) {
+      return { url: affiliate.photoPath };
+    }
+
+    const url = cloudinary.url(affiliate.photoPath, {
+      type: 'authenticated',
+      sign_url: true,
+      secure: true,
+    });
+
+    return { url };
+  }
+
+  // POST /affiliates/photo-urls   body: { cedulas: ["123", "456", ...] }
+  // Trae MUCHAS URLs firmadas de un solo golpe, en vez de una petición por foto —
+  // esto es lo que hace que Revisión de Fotos cargue rápido aunque haya cientos
+  // de fotos en pantalla.
+  @Post('photo-urls')
+  @Roles('admin', 'leader')
+  async getPhotoUrls(@Body('cedulas') cedulas: string[], @Req() req: any) {
+    const { role, personCedula } = req.user;
+
+    if (!cedulas || cedulas.length === 0) {
+      return { urls: {} };
+    }
+
+    const affiliates = await this.affiliatesService.findManyByCedulas(cedulas);
+    const urls: Record<string, string> = {};
+
+    for (const affiliate of affiliates) {
+      if (!affiliate.photoPath) continue;
+      // Un Líder solo puede pedir las URLs de SUS propios afiliados
+      if (role === 'leader' && affiliate.leaderCedula !== personCedula) continue;
+
+      urls[affiliate.personCedula] = affiliate.photoPath.startsWith('http')
+        ? affiliate.photoPath
+        : cloudinary.url(affiliate.photoPath, { type: 'authenticated', sign_url: true, secure: true });
+    }
+
+    return { urls };
   }
 
   // El Admin aprueba o rechaza: PATCH /affiliates/:cedula/review   body: { "decision": "approved" }

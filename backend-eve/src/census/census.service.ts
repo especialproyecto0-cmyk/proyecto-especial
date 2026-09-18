@@ -10,11 +10,23 @@ import { Affiliate } from '../affiliates/affiliate.entity.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Los 2 archivos siempre viven en la misma ruta fija — cuando el Admin sube uno nuevo,
-// se sobreescribe el anterior, así "Cruzar Censo" siempre lee la versión más reciente
 const CENSUS_DIR = join(__dirname, '..', '..', 'uploads', 'census');
 const CENSO_PATH = join(CENSUS_DIR, 'censo.dbf');
 const DIVIPOL_PATH = join(CENSUS_DIR, 'divipol.dbf');
+
+const BATCH_SIZE = 2000; // filas por lote al guardar el resultado del cruce
+
+interface CrossResult {
+    cedula: string;
+    status: 'found' | 'not_found';
+    dept: string | null;
+    muni: string | null;
+    zone: string | null;
+    loc: string | null;
+    place: string | null;
+    addr: string | null;
+    table: string | null;
+}
 
 @Injectable()
 export class CensusService {
@@ -36,9 +48,6 @@ export class CensusService {
         return { exists: true, size: stats.size, updatedAt: stats.mtime };
     }
 
-    // Normaliza un código (venga como número o como texto con ceros a la izquierda)
-    // a un ancho fijo de dígitos, para poder comparar Censo.DBF (números) contra
-    // divipol.DBF (texto con ceros) de forma consistente
     private normalizeCode(value: any, width: number): string {
         const num = parseInt(String(value ?? '0'), 10);
         return String(isNaN(num) ? 0 : num).padStart(width, '0');
@@ -50,7 +59,6 @@ export class CensusService {
         }
 
         // ---- Paso 1: armar el índice de puestos de votación (divipol.dbf) ----
-        // Llave: Departamento-Municipio-Zona-Puesto -> nombre y dirección del puesto
         const divipolFile = await DBFFile.open(DIVIPOL_PATH);
         const divipolRecords = await divipolFile.readRecords();
 
@@ -68,11 +76,11 @@ export class CensusService {
                 municipalityName: record.DIVNOMMUN,
                 placeName: record.DIVNOMPUE,
                 address: record.DIVDIRPUE,
+                localityName: record.DIVNOMLOC,
             });
         }
 
         // ---- Paso 2: armar el índice del censo (censo.dbf) ----
-        // Llave: cédula -> a qué puesto/mesa le corresponde votar
         const censoFile = await DBFFile.open(CENSO_PATH);
         const censoRecords = await censoFile.readRecords();
 
@@ -90,41 +98,81 @@ export class CensusService {
             });
         }
 
-        // ---- Paso 3: recorrer TODOS los Afiliados y cruzarlos ----
-        const affiliates = await this.affiliatesRepository.find();
+        // ---- Paso 3: traer SOLO las cédulas de los afiliados (consulta liviana,
+        // no traemos toda la fila de cada uno, solo lo necesario para cruzar) ----
+        const affiliateRows = await this.affiliatesRepository
+            .createQueryBuilder('a')
+            .select('a.personCedula', 'personCedula')
+            .getRawMany();
+
         let found = 0;
         let notFound = 0;
 
-        for (const affiliate of affiliates) {
-            const censoEntry = censoIndex.get(affiliate.personCedula);
+        // ---- Paso 4: calcular el resultado del cruce de CADA afiliado EN MEMORIA
+        // (rapidísimo, sin ir a la base todavía) ----
+        const results: CrossResult[] = affiliateRows.map(({ personCedula }) => {
+            const censoEntry = censoIndex.get(personCedula);
 
             if (!censoEntry) {
-                affiliate.crossStatus = 'not_found';
                 notFound++;
-            } else {
-                const divipolKey = [censoEntry.depCode, censoEntry.munCode, censoEntry.zonCode, censoEntry.pueCode].join('-');
-                const puesto = divipolIndex.get(divipolKey);
-
-                if (puesto) {
-                    affiliate.votingDepartment = puesto.departmentName;
-                    affiliate.votingMunicipality = puesto.municipalityName;
-                    affiliate.votingPlace = puesto.placeName;
-                    affiliate.votingAddress = puesto.address;
-                    affiliate.votingTable = String(censoEntry.mesa ?? '');
-                    affiliate.crossStatus = 'found';
-                    found++;
-                } else {
-                    // La cédula sí está en el censo, pero no encontramos el puesto correspondiente
-                    // en divipol (raro, pero puede pasar si los archivos no son de la misma fecha)
-                    affiliate.crossStatus = 'not_found';
-                    notFound++;
-                }
+                return { cedula: personCedula, status: 'not_found', dept: null, muni: null, zone: null, loc: null, place: null, addr: null, table: null };
             }
 
-            affiliate.crossedAt = new Date();
-            await this.affiliatesRepository.save(affiliate);
+            const divipolKey = [censoEntry.depCode, censoEntry.munCode, censoEntry.zonCode, censoEntry.pueCode].join('-');
+            const puesto = divipolIndex.get(divipolKey);
+
+            if (puesto) {
+                found++;
+                return {
+                    cedula: personCedula,
+                    status: 'found',
+                    dept: puesto.departmentName,
+                    muni: puesto.municipalityName,
+                    zone: censoEntry.zonCode,
+                    loc: puesto.localityName,
+                    place: puesto.placeName,
+                    addr: puesto.address,
+                    table: String(censoEntry.mesa ?? ''),
+                };
+            }
+
+            notFound++;
+            return { cedula: personCedula, status: 'not_found', dept: null, muni: null, zone: null, loc: null, place: null, addr: null, table: null };
+        });
+
+        // ---- Paso 5: guardar en LOTES con SQL directo — esto es lo que antes
+        // hacía un afiliado a la vez (miles de viajes a la base) y ahora hace
+        // solo un puñado de consultas en total ----
+        for (let i = 0; i < results.length; i += BATCH_SIZE) {
+            const batch = results.slice(i, i + BATCH_SIZE);
+            await this.saveBatch(batch);
         }
 
-        return { total: affiliates.length, found, notFound };
+        return { total: affiliateRows.length, found, notFound };
+    }
+
+    private async saveBatch(batch: CrossResult[]): Promise<void> {
+        const values: any[] = [];
+        const placeholders = batch.map((u, i) => {
+            const b = i * 9;
+            values.push(u.cedula, u.dept, u.muni, u.zone, u.loc, u.place, u.addr, u.table, u.status);
+            return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9})`;
+        });
+
+        await this.affiliatesRepository.manager.query(
+            `UPDATE affiliates a SET
+                "votingDepartment" = v.dept,
+                "votingMunicipality" = v.muni,
+                "votingZone" = v.zone,
+                "votingLocality" = v.loc,
+                "votingPlace" = v.place,
+                "votingAddress" = v.addr,
+                "votingTable" = v.tbl,
+                "crossStatus" = v.status,
+                "crossedAt" = NOW()
+             FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, dept, muni, zone, loc, place, addr, tbl, status)
+             WHERE a."personCedula" = v.cedula`,
+            values,
+        );
     }
 }

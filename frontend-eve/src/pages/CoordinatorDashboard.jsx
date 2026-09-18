@@ -9,6 +9,7 @@ function CoordinatorDashboard({ user, onLogout }) {
   const [leaders, setLeaders] = useState([])
   const [affiliatesByLeader, setAffiliatesByLeader] = useState({}) // { [cedulaLider]: [afiliados] }
   const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     loadLeadersAndAffiliates()
@@ -78,6 +79,14 @@ function CoordinatorDashboard({ user, onLogout }) {
       ? leadersWithProgress.find((l) => l.pct === lowestPct)?.cedula
       : null
 
+  // Filtro por nombre o cédula — el resumen de arriba (líderes a cargo, afiliados
+  // totales, progreso general) sigue siendo sobre TODOS, no solo los filtrados
+  const filteredLeaders = leaders.filter((leader) => {
+    if (search === '') return true
+    const fullName = `${leader.person.firstName} ${leader.person.lastName}`.toLowerCase()
+    return fullName.includes(search.toLowerCase()) || leader.personCedula.includes(search)
+  })
+
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
@@ -110,8 +119,16 @@ function CoordinatorDashboard({ user, onLogout }) {
           </div>
         )}
 
+        <input
+          type="text"
+          placeholder="Buscar líder por nombre o cédula..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+
         <div className="space-y-3">
-          {leaders.map((leader) => (
+          {filteredLeaders.map((leader) => (
             <LeaderCard
               key={leader.personCedula}
               leader={leader}
@@ -123,6 +140,10 @@ function CoordinatorDashboard({ user, onLogout }) {
 
         {leaders.length === 0 && (
           <p className="text-center text-gray-500 mt-8">No tienes líderes asignados todavía</p>
+        )}
+
+        {leaders.length > 0 && filteredLeaders.length === 0 && (
+          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda</p>
         )}
       </div>
     </div>

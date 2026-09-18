@@ -4,11 +4,13 @@ import Header from './Header.jsx'
 import useHeartbeat from './useHeartBeat.js'
 import useCopyProtection from './useCopyProtection.js'
 import { uploadAffiliatePhoto } from './cloudinaryUpload.js'
+import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 function LeaderDashboard({ user, onLogout }) {
   useHeartbeat()
   useCopyProtection()
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     loadAffiliates()
@@ -36,7 +38,7 @@ function LeaderDashboard({ user, onLogout }) {
     try {
       // Comprime la foto y la sube directo a Cloudinary (no pasa por nuestro backend)
       await uploadAffiliatePhoto(cedula, file)
-      loadAffiliates()
+      loadAffiliates({ silent: true })
     } catch (err) {
       alert('Error al subir la foto')
     }
@@ -49,6 +51,15 @@ function LeaderDashboard({ user, onLogout }) {
   const uploadedCount = affiliates.filter((a) => a.photoStatus !== 'pending').length
   const total = affiliates.length
   const percentage = total > 0 ? Math.round((uploadedCount / total) * 100) : 0
+
+  // Filtro por nombre o cédula — el progreso de arriba sigue siendo sobre TODOS
+  // los afiliados (no solo los filtrados), así el Líder ve su avance real aunque
+  // esté buscando a alguien puntual
+  const filteredAffiliates = affiliates.filter((a) => {
+    if (search === '') return true
+    const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
+    return fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
+  })
 
   // Colores según qué tan avanzado va el progreso
   function progressColors(pct) {
@@ -79,8 +90,16 @@ function LeaderDashboard({ user, onLogout }) {
           </div>
         )}
 
+        <input
+          type="text"
+          placeholder="Buscar por nombre o cédula..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+
         <div className="space-y-3">
-          {affiliates.map((affiliate) => (
+          {filteredAffiliates.map((affiliate) => (
             <AffiliateCard
               key={affiliate.personCedula}
               affiliate={affiliate}
@@ -91,6 +110,10 @@ function LeaderDashboard({ user, onLogout }) {
 
         {affiliates.length === 0 && (
           <p className="text-center text-gray-500 mt-8">No tienes afiliados asignados todavía</p>
+        )}
+
+        {affiliates.length > 0 && filteredAffiliates.length === 0 && (
+          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda</p>
         )}
       </div>
     </div>
@@ -123,17 +146,23 @@ function cardBackground(status) {
 
 function AffiliateCard({ affiliate, onPhotoUpload }) {
   const [showPreview, setShowPreview] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
-  function handleFileChange(e) {
+  async function handleFileChange(e) {
     const file = e.target.files[0]
-    if (file) {
-      onPhotoUpload(affiliate.personCedula, file)
-    }
     e.target.value = ''
+    if (!file || uploading) return // evita que un doble clic dispare dos subidas a la vez
+
+    setUploading(true)
+    try {
+      await onPhotoUpload(affiliate.personCedula, file)
+    } finally {
+      setUploading(false)
+    }
   }
 
-  const photoUrl = affiliate.photoPath || null // ahora es la URL completa de Cloudinary, no una ruta local
-  const buttonLabel = affiliate.photoStatus === 'pending' ? 'Subir foto' : 'Cambiar foto'
+  const hasPhoto = !!affiliate.photoPath
+  const buttonLabel = uploading ? 'Subiendo...' : affiliate.photoStatus === 'pending' ? 'Subir foto' : 'Cambiar foto'
   // Una vez el Admin aprueba, el Líder ya no puede tocarla — evita perder una verificación válida sin que el Admin se entere
   const canChangePhoto = affiliate.photoStatus !== 'approved'
 
@@ -167,9 +196,9 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
       </div>
 
       <div className="flex items-center gap-3">
-        {photoUrl && (
-          <img
-            src={photoUrl}
+        {hasPhoto && (
+          <AuthenticatedPhoto
+            cedula={affiliate.personCedula}
             alt="Foto de verificación"
             onClick={() => setShowPreview(true)}
             className="w-12 h-12 rounded object-cover border border-gray-200 cursor-pointer hover:opacity-80"
@@ -179,19 +208,35 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
         <PhotoStatusBadge status={affiliate.photoStatus} />
 
         {canChangePhoto && (
-          <label className="cursor-pointer bg-purple-600 text-white text-sm px-3 py-2 rounded hover:bg-purple-700">
+          <label
+            className={`text-white text-sm px-3 py-2 rounded ${
+              uploading
+                ? 'bg-purple-400 cursor-not-allowed'
+                : 'bg-purple-600 hover:bg-purple-700 cursor-pointer'
+            }`}
+          >
             {buttonLabel}
-            <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileChange}
+              disabled={uploading}
+            />
           </label>
         )}
       </div>
 
-      {showPreview && photoUrl && (
+      {showPreview && hasPhoto && (
         <div
           className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
           onClick={() => setShowPreview(false)}
         >
-          <img src={photoUrl} alt="Foto de verificación en grande" className="max-w-full max-h-full rounded-lg" />
+          <AuthenticatedPhoto
+            cedula={affiliate.personCedula}
+            alt="Foto de verificación en grande"
+            className="max-w-full max-h-full rounded-lg"
+          />
         </div>
       )}
     </div>

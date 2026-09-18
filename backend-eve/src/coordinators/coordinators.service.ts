@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
 import { Coordinator } from './coordinator.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Group } from '../groups/group.entity.js';
@@ -20,6 +20,8 @@ interface CreateCoordinatorInput {
   groupCode?: string;
 }
 
+const BATCH_SIZE = 2000; // filas por lote — bajo el límite de parámetros de Postgres, y un tamaño manejable
+
 @Injectable()
 export class CoordinatorsService {
   constructor(
@@ -29,40 +31,26 @@ export class CoordinatorsService {
     private readonly peopleRepository: Repository<Person>,
     @InjectRepository(Group)
     private readonly groupsRepository: Repository<Group>,
-    @InjectDataSource()
-    private readonly dataSource: DataSource,
   ) {}
 
   findAll(): Promise<Coordinator[]> {
     return this.coordinatorsRepository.find({ relations: ['person', 'group'] });
   }
 
-  // manager: cuando create() se llama DESDE bulkCreate, viene con el manager de la
-  // transacción activa. Cuando se llama normal (alta manual, un solo registro),
-  // manager viene vacío y usamos los repositorios de siempre.
-  async create(
-    data: CreateCoordinatorInput,
-    manager?: EntityManager,
-  ): Promise<{ coordinator: Coordinator; isNew: boolean }> {
-    const peopleRepo = manager ? manager.getRepository(Person) : this.peopleRepository;
-    const coordinatorsRepo = manager ? manager.getRepository(Coordinator) : this.coordinatorsRepository;
-    const groupsRepo = manager ? manager.getRepository(Group) : this.groupsRepository;
-
-    // REGLA DE JERARQUÍA: no se puede crear (ni actualizar) un Coordinador sin un
-    // Grupo válido. Se valida siempre, tanto en alta manual como en carga masiva
-    // (bulkCreate llama a este mismo create() por cada fila).
+  // Alta manual de UNO solo — sin cambios, aquí no hay problema de rendimiento
+  async create(data: CreateCoordinatorInput): Promise<{ coordinator: Coordinator; isNew: boolean }> {
     if (!data.groupCode) {
       throw new BadRequestException('Falta el Grupo — todo Coordinador debe pertenecer a un Grupo');
     }
-    const group = await groupsRepo.findOneBy({ code: data.groupCode });
+    const group = await this.groupsRepository.findOneBy({ code: data.groupCode });
     if (!group) {
       throw new BadRequestException(`El Grupo "${data.groupCode}" no existe`);
     }
 
-    let person = await peopleRepo.findOneBy({ cedula: data.cedula });
+    let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
 
     if (!person) {
-      person = peopleRepo.create({
+      person = this.peopleRepository.create({
         cedula: data.cedula,
         firstName: normalizeUpperRequired(data.firstName),
         lastName: normalizeUpperRequired(data.lastName),
@@ -74,7 +62,7 @@ export class CoordinatorsService {
         municipality: normalizeUpper(data.municipality),
         birthDate: data.birthDate,
       });
-      await peopleRepo.save(person);
+      await this.peopleRepository.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
@@ -85,52 +73,174 @@ export class CoordinatorsService {
       person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate) person.birthDate = data.birthDate;
-      await peopleRepo.save(person);
+      await this.peopleRepository.save(person);
     }
 
-    let coordinator = await coordinatorsRepo.findOneBy({ personCedula: person.cedula });
+    let coordinator = await this.coordinatorsRepository.findOneBy({ personCedula: person.cedula });
     const isNew = !coordinator;
 
     if (coordinator) {
       coordinator.groupCode = data.groupCode;
     } else {
-      coordinator = coordinatorsRepo.create({
+      coordinator = this.coordinatorsRepository.create({
         personCedula: person.cedula,
         groupCode: data.groupCode,
       });
     }
 
-    const saved = await coordinatorsRepo.save(coordinator);
+    const saved = await this.coordinatorsRepository.save(coordinator);
     return { coordinator: saved, isNew };
   }
 
+  // ---- CARGA MASIVA: por LOTES, con SQL directo, en vez de fila por fila ----
+  // Cada lote hace solo 3 consultas (sin importar cuántas filas tenga el lote):
+  // 1) revisar cuáles ya existían (para saber isNew), 2) guardar/actualizar las
+  // Personas de TODO el lote de un golpe, 3) guardar/actualizar los Coordinadores
+  // de TODO el lote de un golpe. Con la base en la nube (Railway), esto es lo que
+  // de verdad cambia el tiempo: en vez de miles de viajes de ida y vuelta, son
+  // unos pocos por lote.
+  //
+  // COALESCE: si esta fila del Excel no trae, por ejemplo, TELEFONO, el
+  // COALESCE hace que se quede con el valor que ya tenía guardado, en vez de
+  // borrarlo — igual que hacía la lógica anterior fila por fila.
   async bulkCreate(rows: CreateCoordinatorInput[]): Promise<any[]> {
     const results: any[] = [];
 
-    // Toda la carga corre dentro de UNA sola transacción — ver explicación arriba.
-    await this.dataSource.transaction(async (manager) => {
-      for (const row of rows) {
-        try {
-          const { isNew } = await this.create(row, manager);
-          results.push({
-            cedula: row.cedula,
-            firstName: row.firstName,
-            lastName: row.lastName,
-            success: true,
-            isNew,
-          });
-        } catch (err: any) {
-          results.push({
-            cedula: row.cedula,
-            firstName: row.firstName,
-            lastName: row.lastName,
-            success: false,
-            message: err.message,
-          });
-        }
-      }
-    });
+    const groupCodesInRows = [...new Set(rows.map((r) => r.groupCode).filter(Boolean))] as string[];
+    const existingGroups = groupCodesInRows.length
+      ? await this.groupsRepository.find({ where: { code: In(groupCodesInRows) } })
+      : [];
+    const validGroupCodes = new Set(existingGroups.map((g) => g.code));
+
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      await this.processBatch(batch, validGroupCodes, results);
+    }
 
     return results;
+  }
+
+  private async processBatch(
+    batch: CreateCoordinatorInput[],
+    validGroupCodes: Set<string>,
+    results: any[],
+  ): Promise<void> {
+    const validRows: CreateCoordinatorInput[] = [];
+
+    for (const row of batch) {
+      if (!row.groupCode) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: 'Falta el Grupo — todo Coordinador debe pertenecer a un Grupo',
+        });
+      } else if (!validGroupCodes.has(row.groupCode)) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: `El Grupo "${row.groupCode}" no existe`,
+        });
+      } else {
+        validRows.push(row);
+      }
+    }
+
+    if (validRows.length === 0) return;
+
+    // Si la misma cédula aparece más de una vez en este lote, Postgres no deja
+    // tocarla dos veces en el mismo INSERT — nos quedamos con la ÚLTIMA aparición.
+    const dedupedRows = Array.from(
+      validRows.reduce((map, row) => map.set(row.cedula, row), new Map<string, CreateCoordinatorInput>()).values(),
+    );
+
+    const cedulas = dedupedRows.map((r) => r.cedula);
+
+    // 1) ¿Cuáles de estas cédulas YA eran coordinadores? (para saber isNew después)
+    const existing = await this.coordinatorsRepository
+      .createQueryBuilder('c')
+      .select('c.personCedula', 'personCedula')
+      .where('c.personCedula IN (:...cedulas)', { cedulas })
+      .getRawMany();
+    const existingSet = new Set(existing.map((e) => e.personCedula));
+
+    // 2) Upsert de Personas — TODO el lote en una sola consulta
+    const personValues: any[] = [];
+    const personPlaceholders = dedupedRows.map((row, i) => {
+      const b = i * 9;
+      personValues.push(
+        row.cedula,
+        normalizeUpperRequired(row.firstName),
+        normalizeUpperRequired(row.lastName),
+        row.phone ?? null,
+        row.phone2 ?? null,
+        row.email ?? null,
+        normalizeUpper(row.address) ?? null,
+        normalizeUpper(row.neighborhood) ?? null,
+        normalizeUpper(row.municipality) ?? null,
+      );
+      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9})`;
+    });
+
+    await this.peopleRepository.manager.query(
+      `INSERT INTO persons (cedula, "firstName", "lastName", phone, phone2, email, address, neighborhood, municipality)
+       VALUES ${personPlaceholders.join(', ')}
+       ON CONFLICT (cedula) DO UPDATE SET
+         "firstName" = EXCLUDED."firstName",
+         "lastName" = EXCLUDED."lastName",
+         phone = COALESCE(EXCLUDED.phone, persons.phone),
+         phone2 = COALESCE(EXCLUDED.phone2, persons.phone2),
+         email = COALESCE(EXCLUDED.email, persons.email),
+         address = COALESCE(EXCLUDED.address, persons.address),
+         neighborhood = COALESCE(EXCLUDED.neighborhood, persons.neighborhood),
+         municipality = COALESCE(EXCLUDED.municipality, persons.municipality)`,
+      personValues,
+    );
+
+    // birthDate aparte: como es tipo 'date', un valor vacío ('' o undefined) puede
+    // romper el INSERT si se manda como texto vacío — lo actualizamos solo para
+    // las filas que sí traen fecha, en una segunda consulta liviana
+    const rowsWithBirthDate = dedupedRows.filter((r) => r.birthDate);
+    if (rowsWithBirthDate.length > 0) {
+      const bdValues: any[] = [];
+      const bdPlaceholders = rowsWithBirthDate.map((row, i) => {
+        bdValues.push(row.cedula, row.birthDate);
+        return `($${i * 2 + 1}, $${i * 2 + 2}::date)`;
+      });
+      await this.peopleRepository.manager.query(
+        `UPDATE persons SET "birthDate" = v.bd
+         FROM (VALUES ${bdPlaceholders.join(', ')}) AS v(cedula, bd)
+         WHERE persons.cedula = v.cedula`,
+        bdValues,
+      );
+    }
+
+    // 3) Upsert de Coordinadores — TODO el lote en una sola consulta
+    const coordValues: any[] = [];
+    const coordPlaceholders = dedupedRows.map((row, i) => {
+      coordValues.push(row.cedula, row.groupCode);
+      return `($${i * 2 + 1}, $${i * 2 + 2})`;
+    });
+
+    await this.coordinatorsRepository.manager.query(
+      `INSERT INTO coordinators ("personCedula", "groupCode")
+       VALUES ${coordPlaceholders.join(', ')}
+       ON CONFLICT ("personCedula") DO UPDATE SET
+         "groupCode" = EXCLUDED."groupCode"`,
+      coordValues,
+    );
+
+    validRows.forEach((row) => {
+      results.push({
+        cedula: row.cedula,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        success: true,
+        isNew: !existingSet.has(row.cedula),
+      });
+    });
   }
 }

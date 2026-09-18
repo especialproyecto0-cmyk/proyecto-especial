@@ -3,10 +3,11 @@ import api from '../api/axios.js'
 
 function PhotoReviewPanel({ onCountChange }) {
   const [affiliates, setAffiliates] = useState([])
+  const [photoUrls, setPhotoUrls] = useState({}) // { [cedula]: url } — todas pedidas de un solo golpe
   const [loading, setLoading] = useState(true)
   const [previewAffiliate, setPreviewAffiliate] = useState(null)
   const [search, setSearch] = useState('')
-
+  
   useEffect(() => {
     loadAffiliates()
 
@@ -29,6 +30,17 @@ function PhotoReviewPanel({ onCountChange }) {
       // estadísticas de aprobados/rechazados, no solo la cola de pendientes
       const response = await api.get('/affiliates')
       setAffiliates(response.data)
+
+      // Pedimos TODAS las URLs de fotos de un solo golpe (una sola petición),
+      // en vez de una petición por cada foto — esto es lo que hace que la
+      // pantalla cargue rápido aunque haya cientos de fotos.
+      const cedulasWithPhoto = response.data.filter((a) => a.photoPath).map((a) => a.personCedula)
+      if (cedulasWithPhoto.length > 0) {
+        const urlsRes = await api.post('/affiliates/photo-urls', { cedulas: cedulasWithPhoto })
+        setPhotoUrls(urlsRes.data.urls)
+      } else {
+        setPhotoUrls({})
+      }
     } catch (err) {
       console.error('Error cargando afiliados', err)
     } finally {
@@ -133,6 +145,7 @@ function PhotoReviewPanel({ onCountChange }) {
             key={coordCedula}
             name={coordData.name}
             leaders={coordData.leaders}
+            photoUrls={photoUrls}
             onDecision={handleDecision}
             onPreview={setPreviewAffiliate}
           />
@@ -149,7 +162,7 @@ function PhotoReviewPanel({ onCountChange }) {
             onClick={(e) => e.stopPropagation()} // evita que clic DENTRO de la tarjeta cierre el modal
           >
             <img
-              src={previewAffiliate.photoPath}
+              src={photoUrls[previewAffiliate.personCedula]}
               alt="Vista previa"
               className="max-w-full max-h-[60vh] mx-auto rounded-lg mb-4"
             />
@@ -232,7 +245,7 @@ function statsFor(affiliates) {
   return { total, approved, rejected, uploaded, noPhoto, reviewedPct }
 }
 
-function CoordinatorGroup({ name, leaders, onDecision, onPreview }) {
+function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
   const [expanded, setExpanded] = useState(false) // cerrado por defecto: con muchos coordinadores, evita saturar
 
   const allAffiliates = Object.values(leaders).flatMap((l) => l.affiliates)
@@ -273,6 +286,7 @@ function CoordinatorGroup({ name, leaders, onDecision, onPreview }) {
               key={leaderCedula}
               name={leaderData.name}
               affiliates={leaderData.affiliates}
+              photoUrls={photoUrls}
               onDecision={onDecision}
               onPreview={onPreview}
             />
@@ -283,7 +297,7 @@ function CoordinatorGroup({ name, leaders, onDecision, onPreview }) {
   )
 }
 
-function LeaderGroup({ name, affiliates, onDecision, onPreview }) {
+function LeaderGroup({ name, affiliates, photoUrls, onDecision, onPreview }) {
   const [expanded, setExpanded] = useState(false)
   const stats = statsFor(affiliates)
   const colors = progressColors(stats.reviewedPct)
@@ -315,6 +329,7 @@ function LeaderGroup({ name, affiliates, onDecision, onPreview }) {
             <AffiliateRow
               key={affiliate.personCedula}
               affiliate={affiliate}
+              photoUrl={photoUrls[affiliate.personCedula]}
               onDecision={onDecision}
               onPreview={onPreview}
             />
@@ -325,9 +340,7 @@ function LeaderGroup({ name, affiliates, onDecision, onPreview }) {
   )
 }
 
-function AffiliateRow({ affiliate, onDecision, onPreview }) {
-  const photoUrl = affiliate.photoPath || null // ahora es la URL completa de Cloudinary, no una ruta local
-
+function AffiliateRow({ affiliate, photoUrl, onDecision, onPreview }) {
   return (
     <div className="flex items-center gap-3 bg-white rounded p-2 border border-gray-100">
       {photoUrl ? (

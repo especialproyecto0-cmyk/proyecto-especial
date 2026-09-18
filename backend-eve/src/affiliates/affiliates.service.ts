@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -18,6 +18,8 @@ interface CreateAffiliateInput {
   leaderCedula: string;
 }
 
+const BATCH_SIZE = 2000;
+
 @Injectable()
 export class AffiliatesService {
   constructor(
@@ -27,8 +29,6 @@ export class AffiliatesService {
     private readonly peopleRepository: Repository<Person>,
     @InjectRepository(Leader)
     private readonly leadersRepository: Repository<Leader>,
-    @InjectDataSource()
-    private readonly dataSource: DataSource,
   ) {}
 
   findAll(): Promise<Affiliate[]> {
@@ -41,6 +41,7 @@ export class AffiliatesService {
     return this.affiliatesRepository.find({
       where: { leaderCedula },
       relations: ['person'],
+      order: { person: { firstName: 'ASC', lastName: 'ASC' } },
     });
   }
 
@@ -55,28 +56,25 @@ export class AffiliatesService {
     return this.affiliatesRepository.findOneBy({ personCedula });
   }
 
-  // manager: viene con el manager de la transacción cuando se llama desde bulkCreate.
-  async create(
-    data: CreateAffiliateInput,
-    manager?: EntityManager,
-  ): Promise<{ affiliate: Affiliate; isNew: boolean }> {
-    const peopleRepo = manager ? manager.getRepository(Person) : this.peopleRepository;
-    const affiliatesRepo = manager ? manager.getRepository(Affiliate) : this.affiliatesRepository;
-    const leadersRepo = manager ? manager.getRepository(Leader) : this.leadersRepository;
+  findManyByCedulas(cedulas: string[]): Promise<Affiliate[]> {
+    if (cedulas.length === 0) return Promise.resolve([]);
+    return this.affiliatesRepository.find({ where: { personCedula: In(cedulas) } });
+  }
 
-    // REGLA DE JERARQUÍA: no se puede crear un Afiliado sin un Líder válido.
+  // Alta manual de UNO solo — sin cambios
+  async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean }> {
     if (!data.leaderCedula) {
       throw new BadRequestException('Falta el Líder — todo Afiliado debe pertenecer a un Líder');
     }
-    const leader = await leadersRepo.findOneBy({ personCedula: data.leaderCedula });
+    const leader = await this.leadersRepository.findOneBy({ personCedula: data.leaderCedula });
     if (!leader) {
       throw new BadRequestException(`El Líder con cédula "${data.leaderCedula}" no existe`);
     }
 
-    let person = await peopleRepo.findOneBy({ cedula: data.cedula });
+    let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
 
     if (!person) {
-      person = peopleRepo.create({
+      person = this.peopleRepository.create({
         cedula: data.cedula,
         firstName: normalizeUpperRequired(data.firstName),
         lastName: normalizeUpperRequired(data.lastName),
@@ -86,7 +84,7 @@ export class AffiliatesService {
         neighborhood: normalizeUpper(data.neighborhood),
         municipality: normalizeUpper(data.municipality),
       });
-      await peopleRepo.save(person);
+      await this.peopleRepository.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
@@ -95,52 +93,150 @@ export class AffiliatesService {
       person.address = normalizeUpper(data.address) ?? person.address;
       person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
-      await peopleRepo.save(person);
+      await this.peopleRepository.save(person);
     }
 
-    let affiliate = await affiliatesRepo.findOneBy({ personCedula: person.cedula });
+    let affiliate = await this.affiliatesRepository.findOneBy({ personCedula: person.cedula });
     const isNew = !affiliate;
 
     if (affiliate) {
       affiliate.leaderCedula = data.leaderCedula;
     } else {
-      affiliate = affiliatesRepo.create({
+      affiliate = this.affiliatesRepository.create({
         personCedula: person.cedula,
         leaderCedula: data.leaderCedula,
       });
     }
 
-    const saved = await affiliatesRepo.save(affiliate);
+    const saved = await this.affiliatesRepository.save(affiliate);
     return { affiliate: saved, isNew };
   }
 
+  // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en
+  // coordinators.service.ts. Este es el más importante de los 3: los Afiliados
+  // son la mayoría de las filas en una carga real (40 mil de 40 mil).
   async bulkCreate(rows: CreateAffiliateInput[]): Promise<any[]> {
     const results: any[] = [];
 
-    await this.dataSource.transaction(async (manager) => {
-      for (const row of rows) {
-        try {
-          const { isNew } = await this.create(row, manager);
-          results.push({
-            cedula: row.cedula,
-            firstName: row.firstName,
-            lastName: row.lastName,
-            success: true,
-            isNew,
-          });
-        } catch (err: any) {
-          results.push({
-            cedula: row.cedula,
-            firstName: row.firstName,
-            lastName: row.lastName,
-            success: false,
-            message: err.message,
-          });
-        }
-      }
-    });
+    const leaderCedulasInRows = [...new Set(rows.map((r) => r.leaderCedula).filter(Boolean))];
+    const existingLeaders = leaderCedulasInRows.length
+      ? await this.leadersRepository.find({ where: { personCedula: In(leaderCedulasInRows) } })
+      : [];
+    const validLeaderCedulas = new Set(existingLeaders.map((l) => l.personCedula));
+
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      await this.processBatch(batch, validLeaderCedulas, results);
+    }
 
     return results;
+  }
+
+  private async processBatch(
+    batch: CreateAffiliateInput[],
+    validLeaderCedulas: Set<string>,
+    results: any[],
+  ): Promise<void> {
+    const validRows: CreateAffiliateInput[] = [];
+
+    for (const row of batch) {
+      if (!row.leaderCedula) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: 'Falta el Líder — todo Afiliado debe pertenecer a un Líder',
+        });
+      } else if (!validLeaderCedulas.has(row.leaderCedula)) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: `El Líder con cédula "${row.leaderCedula}" no existe`,
+        });
+      } else {
+        validRows.push(row);
+      }
+    }
+
+    if (validRows.length === 0) return;
+
+    // Si la misma cédula aparece más de una vez en este lote (error de digitación
+    // o duplicado real en el Excel), Postgres no deja tocarla dos veces en el
+    // mismo INSERT — nos quedamos con la ÚLTIMA aparición, igual que habría
+    // pasado procesando fila por fila (la segunda simplemente sobrescribe a la primera)
+    const dedupedRows = Array.from(
+      validRows.reduce((map, row) => map.set(row.cedula, row), new Map<string, CreateAffiliateInput>()).values(),
+    );
+
+    const cedulas = dedupedRows.map((r) => r.cedula);
+
+    const existing = await this.affiliatesRepository
+      .createQueryBuilder('a')
+      .select('a.personCedula', 'personCedula')
+      .where('a.personCedula IN (:...cedulas)', { cedulas })
+      .getRawMany();
+    const existingSet = new Set(existing.map((e) => e.personCedula));
+
+    const personValues: any[] = [];
+    const personPlaceholders = dedupedRows.map((row, i) => {
+      const b = i * 8;
+      personValues.push(
+        row.cedula,
+        normalizeUpperRequired(row.firstName),
+        normalizeUpperRequired(row.lastName),
+        row.phone ?? null,
+        row.email ?? null,
+        normalizeUpper(row.address) ?? null,
+        normalizeUpper(row.neighborhood) ?? null,
+        normalizeUpper(row.municipality) ?? null,
+      );
+      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8})`;
+    });
+
+    await this.peopleRepository.manager.query(
+      `INSERT INTO persons (cedula, "firstName", "lastName", phone, email, address, neighborhood, municipality)
+       VALUES ${personPlaceholders.join(', ')}
+       ON CONFLICT (cedula) DO UPDATE SET
+         "firstName" = EXCLUDED."firstName",
+         "lastName" = EXCLUDED."lastName",
+         phone = COALESCE(EXCLUDED.phone, persons.phone),
+         email = COALESCE(EXCLUDED.email, persons.email),
+         address = COALESCE(EXCLUDED.address, persons.address),
+         neighborhood = COALESCE(EXCLUDED.neighborhood, persons.neighborhood),
+         municipality = COALESCE(EXCLUDED.municipality, persons.municipality)`,
+      personValues,
+    );
+
+    const affiliateValues: any[] = [];
+    const affiliatePlaceholders = dedupedRows.map((row, i) => {
+      affiliateValues.push(row.cedula, row.leaderCedula);
+      return `($${i * 2 + 1}, $${i * 2 + 2})`;
+    });
+
+    // Ojo: solo tocamos personCedula y leaderCedula — así NUNCA se pisan los
+    // campos del cruce de censo ni el estado de la foto (photoStatus, crossStatus,
+    // votingPlace, etc.) de un afiliado que ya existía, aunque se vuelva a subir
+    // el mismo Excel de nuevo.
+    await this.affiliatesRepository.manager.query(
+      `INSERT INTO affiliates ("personCedula", "leaderCedula")
+       VALUES ${affiliatePlaceholders.join(', ')}
+       ON CONFLICT ("personCedula") DO UPDATE SET
+         "leaderCedula" = EXCLUDED."leaderCedula"`,
+      affiliateValues,
+    );
+
+    validRows.forEach((row) => {
+      results.push({
+        cedula: row.cedula,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        success: true,
+        isNew: !existingSet.has(row.cedula),
+      });
+    });
   }
 
   async uploadPhoto(personCedula: string, photoPath: string): Promise<Affiliate | null> {

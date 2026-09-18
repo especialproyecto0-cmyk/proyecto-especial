@@ -37,6 +37,14 @@ export class UsersService {
     });
   }
 
+  // Comprobación liviana (sin traer la relación con Person) — se usa en CADA
+  // petición autenticada (ver jwt.strategy.ts) para saber si a alguien le
+  // quitaron el acceso, así que debe ser lo más rápida posible.
+  async existsByUsername(username: string): Promise<boolean> {
+    const count = await this.usersRepository.count({ where: { username } });
+    return count > 0;
+  }
+
   async create(data: CreateUserInput): Promise<User> {
     const passwordHash = await bcrypt.hash(data.password, 10);
 

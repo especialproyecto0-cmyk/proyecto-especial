@@ -1,36 +1,34 @@
 import imageCompression from 'browser-image-compression'
 import api from '../api/axios.js'
 
-// Comprime la foto en el navegador (antes de subirla) y la manda DIRECTO a
-// Cloudinary, sin pasar por nuestro backend — así el servidor de Railway no
-// carga con miles de fotos pesadas el día de las elecciones.
+// Comprime la foto en el navegador y la manda DIRECTO a Cloudinary, como foto
+// "autenticada" (NO pública) — nadie puede verla con la URL a secas, hace falta
+// pedirle a nuestro backend una URL firmada cada vez (ver /affiliates/:cedula/photo-url).
 //
 // Pasos:
-// 1. Comprimimos la imagen (baja de varios MB a unos cientos de KB)
-// 2. Le pedimos al backend un "permiso firmado" — solo válido para ESTE afiliado
-//    y por unos minutos, generado con la contraseña secreta de Cloudinary que
-//    nunca sale del backend
+// 1. Comprimimos la imagen
+// 2. Pedimos el permiso firmado — incluye el identificador fijo (la cédula),
+//    así la foto de esta persona siempre queda con el mismo nombre en Cloudinary
 // 3. Subimos la foto ya comprimida directo a Cloudinary usando ese permiso
-// 4. Le avisamos al backend cuál quedó la URL final, para que la guarde
+// 4. Le avisamos al backend que ya quedó lista, guardando el identificador
 export async function uploadAffiliatePhoto(cedula, file) {
-  // Paso 1: comprimir
   const compressedFile = await imageCompression(file, {
-    maxSizeMB: 0.4, // apunta a ~400 KB por foto
-    maxWidthOrHeight: 1280, // suficiente para ver bien la foto en el navegador
-    useWebWorker: true, // comprime en segundo plano, sin trabar la pantalla
+    maxSizeMB: 0.4,
+    maxWidthOrHeight: 1280,
+    useWebWorker: true,
   })
 
-  // Paso 2: pedir el permiso firmado
   const { data: sig } = await api.get(`/affiliates/${cedula}/upload-signature`)
 
-  // Paso 3: subir directo a Cloudinary (nota: esto NO usa nuestro "api" de axios,
-  // porque va a otro servidor, no al nuestro)
   const formData = new FormData()
   formData.append('file', compressedFile)
   formData.append('api_key', sig.apiKey)
   formData.append('timestamp', sig.timestamp)
   formData.append('signature', sig.signature)
   formData.append('folder', sig.folder)
+  formData.append('public_id', sig.publicId)
+  formData.append('type', sig.type)
+  formData.append('overwrite', 'true')
 
   const cloudinaryResponse = await fetch(
     `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
@@ -41,11 +39,11 @@ export async function uploadAffiliatePhoto(cedula, file) {
     throw new Error('Error al subir la foto a Cloudinary')
   }
 
-  const cloudinaryData = await cloudinaryResponse.json()
-  const photoUrl = cloudinaryData.secure_url
+  // El identificador completo con el que se guardó en Cloudinary — esto es lo
+  // que guardamos en nuestra base, NO una URL pública (porque ya no la hay)
+  const photoPath = `${sig.folder}/${sig.publicId}`
 
-  // Paso 4: avisarle al backend cuál es la URL final
-  await api.patch(`/affiliates/${cedula}/upload-photo`, { photoUrl })
+  await api.patch(`/affiliates/${cedula}/upload-photo`, { photoUrl: photoPath })
 
-  return photoUrl
+  return photoPath
 }

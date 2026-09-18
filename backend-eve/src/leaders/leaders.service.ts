@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
 import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
@@ -20,6 +20,8 @@ interface CreateLeaderInput {
   coordinatorCedula: string;
 }
 
+const BATCH_SIZE = 2000;
+
 @Injectable()
 export class LeadersService {
   constructor(
@@ -29,8 +31,6 @@ export class LeadersService {
     private readonly peopleRepository: Repository<Person>,
     @InjectRepository(Coordinator)
     private readonly coordinatorsRepository: Repository<Coordinator>,
-    @InjectDataSource()
-    private readonly dataSource: DataSource,
   ) {}
 
   findAll(): Promise<Leader[]> {
@@ -44,28 +44,20 @@ export class LeadersService {
     });
   }
 
-  // manager: viene con el manager de la transacción cuando se llama desde bulkCreate.
-  async create(
-    data: CreateLeaderInput,
-    manager?: EntityManager,
-  ): Promise<{ leader: Leader; isNew: boolean }> {
-    const peopleRepo = manager ? manager.getRepository(Person) : this.peopleRepository;
-    const leadersRepo = manager ? manager.getRepository(Leader) : this.leadersRepository;
-    const coordinatorsRepo = manager ? manager.getRepository(Coordinator) : this.coordinatorsRepository;
-
-    // REGLA DE JERARQUÍA: no se puede crear un Líder sin un Coordinador válido.
+  // Alta manual de UNO solo — sin cambios
+  async create(data: CreateLeaderInput): Promise<{ leader: Leader; isNew: boolean }> {
     if (!data.coordinatorCedula) {
       throw new BadRequestException('Falta el Coordinador — todo Líder debe pertenecer a un Coordinador');
     }
-    const coordinator = await coordinatorsRepo.findOneBy({ personCedula: data.coordinatorCedula });
+    const coordinator = await this.coordinatorsRepository.findOneBy({ personCedula: data.coordinatorCedula });
     if (!coordinator) {
       throw new BadRequestException(`El Coordinador con cédula "${data.coordinatorCedula}" no existe`);
     }
 
-    let person = await peopleRepo.findOneBy({ cedula: data.cedula });
+    let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
 
     if (!person) {
-      person = peopleRepo.create({
+      person = this.peopleRepository.create({
         cedula: data.cedula,
         firstName: normalizeUpperRequired(data.firstName),
         lastName: normalizeUpperRequired(data.lastName),
@@ -77,7 +69,7 @@ export class LeadersService {
         municipality: normalizeUpper(data.municipality),
         birthDate: data.birthDate,
       });
-      await peopleRepo.save(person);
+      await this.peopleRepository.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
@@ -88,52 +80,161 @@ export class LeadersService {
       person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate) person.birthDate = data.birthDate;
-      await peopleRepo.save(person);
+      await this.peopleRepository.save(person);
     }
 
-    let leader = await leadersRepo.findOneBy({ personCedula: person.cedula });
+    let leader = await this.leadersRepository.findOneBy({ personCedula: person.cedula });
     const isNew = !leader;
 
     if (leader) {
       leader.coordinatorCedula = data.coordinatorCedula;
     } else {
-      leader = leadersRepo.create({
+      leader = this.leadersRepository.create({
         personCedula: person.cedula,
         coordinatorCedula: data.coordinatorCedula,
       });
     }
 
-    const saved = await leadersRepo.save(leader);
+    const saved = await this.leadersRepository.save(leader);
     return { leader: saved, isNew };
   }
 
+  // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en
+  // coordinators.service.ts (mismo patrón, solo cambia la tabla de "padre" a
+  // validar: aquí es coordinators, no groups).
   async bulkCreate(rows: CreateLeaderInput[]): Promise<any[]> {
     const results: any[] = [];
 
-    await this.dataSource.transaction(async (manager) => {
-      for (const row of rows) {
-        try {
-          const { isNew } = await this.create(row, manager);
-          results.push({
-            cedula: row.cedula,
-            firstName: row.firstName,
-            lastName: row.lastName,
-            success: true,
-            isNew,
-          });
-        } catch (err: any) {
-          results.push({
-            cedula: row.cedula,
-            firstName: row.firstName,
-            lastName: row.lastName,
-            success: false,
-            message: err.message,
-          });
-        }
-      }
-    });
+    const coordCedulasInRows = [...new Set(rows.map((r) => r.coordinatorCedula).filter(Boolean))];
+    const existingCoordinators = coordCedulasInRows.length
+      ? await this.coordinatorsRepository.find({ where: { personCedula: In(coordCedulasInRows) } })
+      : [];
+    const validCoordCedulas = new Set(existingCoordinators.map((c) => c.personCedula));
+
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      await this.processBatch(batch, validCoordCedulas, results);
+    }
 
     return results;
+  }
+
+  private async processBatch(
+    batch: CreateLeaderInput[],
+    validCoordCedulas: Set<string>,
+    results: any[],
+  ): Promise<void> {
+    const validRows: CreateLeaderInput[] = [];
+
+    for (const row of batch) {
+      if (!row.coordinatorCedula) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: 'Falta el Coordinador — todo Líder debe pertenecer a un Coordinador',
+        });
+      } else if (!validCoordCedulas.has(row.coordinatorCedula)) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: `El Coordinador con cédula "${row.coordinatorCedula}" no existe`,
+        });
+      } else {
+        validRows.push(row);
+      }
+    }
+
+    if (validRows.length === 0) return;
+
+    // Si la misma cédula aparece más de una vez en este lote, Postgres no deja
+    // tocarla dos veces en el mismo INSERT — nos quedamos con la ÚLTIMA aparición.
+    const dedupedRows = Array.from(
+      validRows.reduce((map, row) => map.set(row.cedula, row), new Map<string, CreateLeaderInput>()).values(),
+    );
+
+    const cedulas = dedupedRows.map((r) => r.cedula);
+
+    const existing = await this.leadersRepository
+      .createQueryBuilder('l')
+      .select('l.personCedula', 'personCedula')
+      .where('l.personCedula IN (:...cedulas)', { cedulas })
+      .getRawMany();
+    const existingSet = new Set(existing.map((e) => e.personCedula));
+
+    const personValues: any[] = [];
+    const personPlaceholders = dedupedRows.map((row, i) => {
+      const b = i * 9;
+      personValues.push(
+        row.cedula,
+        normalizeUpperRequired(row.firstName),
+        normalizeUpperRequired(row.lastName),
+        row.phone ?? null,
+        row.phone2 ?? null,
+        row.email ?? null,
+        normalizeUpper(row.address) ?? null,
+        normalizeUpper(row.neighborhood) ?? null,
+        normalizeUpper(row.municipality) ?? null,
+      );
+      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9})`;
+    });
+
+    await this.peopleRepository.manager.query(
+      `INSERT INTO persons (cedula, "firstName", "lastName", phone, phone2, email, address, neighborhood, municipality)
+       VALUES ${personPlaceholders.join(', ')}
+       ON CONFLICT (cedula) DO UPDATE SET
+         "firstName" = EXCLUDED."firstName",
+         "lastName" = EXCLUDED."lastName",
+         phone = COALESCE(EXCLUDED.phone, persons.phone),
+         phone2 = COALESCE(EXCLUDED.phone2, persons.phone2),
+         email = COALESCE(EXCLUDED.email, persons.email),
+         address = COALESCE(EXCLUDED.address, persons.address),
+         neighborhood = COALESCE(EXCLUDED.neighborhood, persons.neighborhood),
+         municipality = COALESCE(EXCLUDED.municipality, persons.municipality)`,
+      personValues,
+    );
+
+    const rowsWithBirthDate = dedupedRows.filter((r) => r.birthDate);
+    if (rowsWithBirthDate.length > 0) {
+      const bdValues: any[] = [];
+      const bdPlaceholders = rowsWithBirthDate.map((row, i) => {
+        bdValues.push(row.cedula, row.birthDate);
+        return `($${i * 2 + 1}, $${i * 2 + 2}::date)`;
+      });
+      await this.peopleRepository.manager.query(
+        `UPDATE persons SET "birthDate" = v.bd
+         FROM (VALUES ${bdPlaceholders.join(', ')}) AS v(cedula, bd)
+         WHERE persons.cedula = v.cedula`,
+        bdValues,
+      );
+    }
+
+    const leaderValues: any[] = [];
+    const leaderPlaceholders = dedupedRows.map((row, i) => {
+      leaderValues.push(row.cedula, row.coordinatorCedula);
+      return `($${i * 2 + 1}, $${i * 2 + 2})`;
+    });
+
+    await this.leadersRepository.manager.query(
+      `INSERT INTO leaders ("personCedula", "coordinatorCedula")
+       VALUES ${leaderPlaceholders.join(', ')}
+       ON CONFLICT ("personCedula") DO UPDATE SET
+         "coordinatorCedula" = EXCLUDED."coordinatorCedula"`,
+      leaderValues,
+    );
+
+    validRows.forEach((row) => {
+      results.push({
+        cedula: row.cedula,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        success: true,
+        isNew: !existingSet.has(row.cedula),
+      });
+    });
   }
 
   async updateReviewStatus(personCedula: string, reviewStatus: 'pending' | 'approved' | 'rejected') {

@@ -23,6 +23,11 @@ import { SystemModule } from './system/system.module.js';
       // Railway (y la mayoría de Postgres en la nube) exige conexión SSL, pero con
       // un certificado que Node no reconoce por defecto — esto le dice que confíe igual.
       ssl: { rejectUnauthorized: false },
+      // Sube el número de conexiones simultáneas que se pueden abrir a la vez.
+      // Necesario para que las cargas masivas (que ahora procesan 20 filas en
+      // paralelo) tengan suficientes conexiones disponibles y no se queden
+      // esperando en fila entre ellas mismas.
+      extra: { max: 25 },
     }),
     PeopleModule,
     GroupsModule,

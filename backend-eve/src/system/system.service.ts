@@ -13,7 +13,7 @@ export class SystemService {
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(Coordinator) private readonly coordinatorsRepository: Repository<Coordinator>,
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
-  ) {}
+  ) { }
 
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados).
   // Las Personas y los Usuarios (credenciales) NO se tocan — la gente sigue
@@ -29,10 +29,13 @@ export class SystemService {
     const coordinatorsCount = await this.coordinatorsRepository.count();
     const groupsCount = await this.groupsRepository.count();
 
-    await this.affiliatesRepository.clear();
-    await this.leadersRepository.clear();
-    await this.coordinatorsRepository.clear();
-    await this.groupsRepository.clear();
+    // Usamos DELETE (no TRUNCATE / .clear()) porque en Postgres, TRUNCATE exige
+    // que TODAS las tablas relacionadas se vacíen juntas en la misma instrucción,
+    // aunque ya estén vacías — DELETE sí respeta el orden fila por fila, tabla por tabla.
+    await this.affiliatesRepository.createQueryBuilder().delete().from(Affiliate).execute();
+    await this.leadersRepository.createQueryBuilder().delete().from(Leader).execute();
+    await this.coordinatorsRepository.createQueryBuilder().delete().from(Coordinator).execute();
+    await this.groupsRepository.createQueryBuilder().delete().from(Group).execute();
 
     return {
       deleted: {

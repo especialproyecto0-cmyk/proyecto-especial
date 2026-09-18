@@ -1,8 +1,19 @@
-import { useState } from 'react'
+import { useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
-import LeaderDashboard from './pages/LeaderDashboard.jsx'
-import CoordinatorDashboard from './pages/CoordinatorDashboard.jsx'
-import AdminDashboard from './pages/AdminDashboard.jsx'
+
+// Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
+// va a hacer login no descarga de una vez el código de los otros dos roles.
+const LeaderDashboard = lazy(() => import('./pages/LeaderDashboard.jsx'))
+const CoordinatorDashboard = lazy(() => import('./pages/CoordinatorDashboard.jsx'))
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'))
+
+function FullPageSpinner() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="animate-spin h-8 w-8 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+    </div>
+  )
+}
 
 function App() {
   const [user, setUser] = useState(() => {
@@ -25,28 +36,22 @@ function App() {
     return <Login onLoginSuccess={handleLoginSuccess} />
   }
 
-  if (user.role === 'leader') {
-    return <LeaderDashboard user={user} onLogout={handleLogout} />
-  }
-
-  if (user.role === 'coordinator') {
-    return <CoordinatorDashboard user={user} onLogout={handleLogout} />
-  }
-
-  if (user.role === 'admin') {
-    return <AdminDashboard user={user} onLogout={handleLogout} />
-  }
-
-  // Ya no debería llegar aquí, pero lo dejamos como red de seguridad
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <p className="text-gray-600">Rol no reconocido: {user.role}</p>
-        <button onClick={handleLogout} className="mt-4 text-sm text-gray-500 underline">
-          Cerrar sesión
-        </button>
-      </div>
-    </div>
+    <Suspense fallback={<FullPageSpinner />}>
+      {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} />}
+      {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} />}
+      {user.role === 'admin' && <AdminDashboard user={user} onLogout={handleLogout} />}
+      {!['leader', 'coordinator', 'admin'].includes(user.role) && (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <p className="text-gray-600">Rol no reconocido: {user.role}</p>
+            <button onClick={handleLogout} className="mt-4 text-sm text-gray-500 underline">
+              Cerrar sesión
+            </button>
+          </div>
+        </div>
+      )}
+    </Suspense>
   )
 }
 

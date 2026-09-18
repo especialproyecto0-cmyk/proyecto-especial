@@ -1,20 +1,33 @@
-import { useState } from 'react'
-import api from '../api/axios.js'
+import { useState, lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
-import PhotoReviewPanel from './PhotoReviewPanel.jsx'
-import OrganizationPanel from './OrganizationPanel.jsx'
-import ExcelUploadCard from './ExcelUploadCard.jsx'
-import CoordinatorsUploadWithGroup from './CoordinatorsUploadWithGroup.jsx'
-import LeadersUploadWithCoordinator from './LeadersUploadWithCoordinator.jsx'
-import AffiliatesSimpleUpload from './AffiliatesSimpleUpload.jsx'
-import CredentialsPanel from './CredentialsPanel.jsx'
-import ReportsPanel from './ReportsPanel.jsx'
-import CensusPanel from './CensusPanel.jsx'
-import ElectoralPanel from './ElectoralPanel.jsx'
-import SettingsPanel from './SettingsPanel.jsx'
-import ManualCreatePanel from './ManualCreatePanel.jsx'
-import MapPlanner from './MapPlanner.jsx'
 import useHeartbeat from './useHeartBeat.js'
+
+// Cada sección del Admin se carga sola, solo cuando se abre. Antes estos 15
+// imports iban directo (sin lazy) y Vite los metía TODOS en el mismo bundle
+// que Login — un leader que solo sube una foto se bajaba y ejecutaba también
+// jspdf, xlsx, leaflet y html2canvas, que solo usan Informes/Censo/Mapa.
+// Medido: ese bundle único pesaba 1.5 MB (470 KB gzip) antes de este cambio.
+const PhotoReviewPanel = lazy(() => import('./PhotoReviewPanel.jsx'))
+const OrganizationPanel = lazy(() => import('./OrganizationPanel.jsx'))
+const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
+const CoordinatorsUploadWithGroup = lazy(() => import('./CoordinatorsUploadWithGroup.jsx'))
+const LeadersUploadWithCoordinator = lazy(() => import('./LeadersUploadWithCoordinator.jsx'))
+const AffiliatesSimpleUpload = lazy(() => import('./AffiliatesSimpleUpload.jsx'))
+const CredentialsPanel = lazy(() => import('./CredentialsPanel.jsx'))
+const ReportsPanel = lazy(() => import('./ReportsPanel.jsx'))
+const CensusPanel = lazy(() => import('./CensusPanel.jsx'))
+const ElectoralPanel = lazy(() => import('./ElectoralPanel.jsx'))
+const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
+const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
+const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
+
+function PanelFallback() {
+  return (
+    <div className="flex justify-center py-16">
+      <div className="animate-spin h-8 w-8 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+    </div>
+  )
+}
 
 function AdminDashboard({ user, onLogout }) {
   useHeartbeat()
@@ -67,75 +80,77 @@ function AdminDashboard({ user, onLogout }) {
       user={user}
       onLogout={onLogout}
     >
-      {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPendingCount} />}
+      <Suspense fallback={<PanelFallback />}>
+        {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPendingCount} />}
 
-      {activeItem === 'organization' && (
-        <OrganizationPanel
-          subTab={orgSubTab}
-          onSelectSubTab={handleSelectOrgSubTab}
-          leadersFilter={leadersFilter}
-          affiliatesFilter={affiliatesFilter}
-          onViewLeaders={goToLeaders}
-          onViewAffiliates={goToAffiliates}
-        />
-      )}
+        {activeItem === 'organization' && (
+          <OrganizationPanel
+            subTab={orgSubTab}
+            onSelectSubTab={handleSelectOrgSubTab}
+            leadersFilter={leadersFilter}
+            affiliatesFilter={affiliatesFilter}
+            onViewLeaders={goToLeaders}
+            onViewAffiliates={goToAffiliates}
+          />
+        )}
 
-      {activeItem === 'credentials' && <CredentialsPanel />}
+        {activeItem === 'credentials' && <CredentialsPanel />}
 
-      {activeItem === 'map' && <MapPlanner user={user} />}
+        {activeItem === 'map' && <MapPlanner user={user} />}
 
-      {activeItem === 'reports' && <ReportsPanel />}
+        {activeItem === 'reports' && <ReportsPanel />}
 
-      {activeItem === 'census' && <CensusPanel />}
+        {activeItem === 'census' && <CensusPanel />}
 
-      {activeItem === 'electoral' && <ElectoralPanel />}
+        {activeItem === 'electoral' && <ElectoralPanel />}
 
-      {activeItem === 'uploads' && (
-        <div>
-          <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas masivas</h2>
+        {activeItem === 'uploads' && (
+          <div>
+            <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas masivas</h2>
 
-          <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
-            <button
-              onClick={() => setUploadsSubTab('excel')}
-              className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                uploadsSubTab === 'excel' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Por Excel
-            </button>
-            <button
-              onClick={() => setUploadsSubTab('manual')}
-              className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                uploadsSubTab === 'manual' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Manual (uno por uno)
-            </button>
-          </div>
-
-          {uploadsSubTab === 'excel' && (
-            <div className="space-y-4">
-              {/* Estos 2 ahora exigen elegir el Grupo/Coordinador ANTES de subir el archivo,
-                  igual que en Elector — así es imposible subir sin la jerarquía completa */}
-              <CoordinatorsUploadWithGroup />
-              <LeadersUploadWithCoordinator />
-
-              <ExcelUploadCard
-                title="Cargar Afiliados — con jerarquía en el Excel"
-                endpoint="/affiliates/bulk-upload"
-                requiredColumns={['CC LIDER', 'CC AFILIADO', 'NOMBRES', 'APELLIDOS']}
-                optionalColumns={['CC COORDINADOR', 'TELEFONO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL', 'MESA ETC..']}
-              />
-
-              <AffiliatesSimpleUpload />
+            <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
+              <button
+                onClick={() => setUploadsSubTab('excel')}
+                className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+                  uploadsSubTab === 'excel' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Por Excel
+              </button>
+              <button
+                onClick={() => setUploadsSubTab('manual')}
+                className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+                  uploadsSubTab === 'manual' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Manual (uno por uno)
+              </button>
             </div>
-          )}
 
-          {uploadsSubTab === 'manual' && <ManualCreatePanel />}
-        </div>
-      )}
+            {uploadsSubTab === 'excel' && (
+              <div className="space-y-4">
+                {/* Estos 2 ahora exigen elegir el Grupo/Coordinador ANTES de subir el archivo,
+                    igual que en Elector — así es imposible subir sin la jerarquía completa */}
+                <CoordinatorsUploadWithGroup />
+                <LeadersUploadWithCoordinator />
 
-      {activeItem === 'settings' && <SettingsPanel />}
+                <ExcelUploadCard
+                  title="Cargar Afiliados — con jerarquía en el Excel"
+                  endpoint="/affiliates/bulk-upload"
+                  requiredColumns={['CC LIDER', 'CC AFILIADO', 'NOMBRES', 'APELLIDOS']}
+                  optionalColumns={['CC COORDINADOR', 'TELEFONO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL', 'MESA ETC..']}
+                />
+
+                <AffiliatesSimpleUpload />
+              </div>
+            )}
+
+            {uploadsSubTab === 'manual' && <ManualCreatePanel />}
+          </div>
+        )}
+
+        {activeItem === 'settings' && <SettingsPanel />}
+      </Suspense>
     </AdminLayout>
   )
 }

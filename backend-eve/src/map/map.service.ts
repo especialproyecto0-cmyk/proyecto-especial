@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
-import { VotingPlace } from '../censo/voting-place.entity.js';
+import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { toMapAffiliate, AffiliateSqlRow, MapAffiliate, MapPlaceSummary, MapResponse, UnlocatedPlace } from './map-rows.js';
 import { resolveMapScope, scopeFilter, MapUser, MapQuery } from './map-scope.js';
 
@@ -27,9 +27,8 @@ export type UnlocatedKind = 'noCensus' | 'noCoordinates';
 const MAX_PAGE = 500;
 
 // La mesa vive en affiliates.votingTable (texto, lo deja el cruce de CensusService).
-// La tabla censo solo se llena con los DBF, así que puede estar vacía: por eso la
-// mesa sale de ahí solo como respaldo. El regex evita reventar si el texto no es un número.
-const MESA_SQL = `COALESCE(c.mesa, CASE WHEN a."votingTable" ~ '^[0-9]+$' THEN a."votingTable"::int END)`;
+// El regex evita reventar si el texto no es un número.
+const MESA_SQL = `CASE WHEN a."votingTable" ~ '^[0-9]+$' THEN a."votingTable"::int END`;
 
 // Líder y coordinador de cada afiliado, con sus nombres. Se usa igual en el detalle
 // de un puesto, en las listas de sin ubicar y en el export.
@@ -37,8 +36,7 @@ const AFFILIATE_JOINS = `
   JOIN persons p ON p.cedula = a."personCedula"
   LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
   LEFT JOIN persons lp ON lp.cedula = l."personCedula"
-  LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
-  LEFT JOIN censo c ON c.cedula = a."personCedula"`;
+  LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`;
 
 const AFFILIATE_COLUMNS = `
   a."personCedula" AS cedula, p."firstName", p."lastName", p.phone,

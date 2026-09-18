@@ -15,7 +15,6 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "build:tsc": "tsc -p tsconfig.build.json",
-    "import:censo": "tsc -p tsconfig.build.json && node dist/scripts/import-censo.js",
     "geocode:puestos": "tsc -p tsconfig.build.json && node dist/scripts/geocode-puestos.js",
     "import:puestos": "tsc -p tsconfig.build.json && node dist/scripts/import-puestos-excel.js",
     "lint": "oxlint --type-aware src/ test/",
@@ -43,7 +42,6 @@
     "pg": "^8.23.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "sqlite3": "^5.1.7",
     "typeorm": "^0.3.20",
     "xlsx": "^0.18.5"
   },

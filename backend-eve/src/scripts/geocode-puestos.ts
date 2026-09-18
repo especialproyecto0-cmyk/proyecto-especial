@@ -1,5 +1,6 @@
 // Geocodifica los puestos de votación de divipol.DBF con Nominatim (OpenStreetMap)
-// y deja el resultado en un Excel y en la tabla voting_places de eve.db.
+// y deja el resultado en un Excel — el que luego lee `npm run import:puestos`
+// para cargar voting_places en Postgres y enlazar los afiliados.
 //
 // Uso (desde backend-eve, después de `npx tsc -p tsconfig.build.json`):
 //   node dist/scripts/geocode-puestos.js
@@ -13,7 +14,6 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import sqlite3 from 'sqlite3';
 import * as XLSX from 'xlsx';
 import { readDbfRecords } from './dbf.js';
 import { normalizeAddress, streetOnly } from './normalize-address.js';
@@ -22,7 +22,6 @@ const DBF_DIR = resolve(process.env.DBF_DIR ?? '..');
 const DEP = process.env.DEP ?? '03';
 const MUN = process.env.MUN ?? '001';
 const OUT = resolve(process.env.OUT ?? '../puestos_barranquilla.xlsx');
-const DB_PATH = resolve(process.env.DB_PATH ?? 'eve.db');
 const NOMINATIM_URL = process.env.NOMINATIM_URL ?? 'https://nominatim.openstreetmap.org';
 const CACHE_PATH = resolve('data/geocode-cache.json');
 const USER_AGENT = `eve-backend-geocode/1.0${process.env.NOMINATIM_CONTACT ? ` (${process.env.NOMINATIM_CONTACT})` : ''}`;
@@ -220,39 +219,6 @@ function writeExcel(rows: Geocoded[]) {
   XLSX.writeFile(wb, OUT);
 }
 
-function saveToSqlite(rows: Geocoded[]): Promise<void> {
-  return new Promise((resolvePromise, reject) => {
-    const db = new sqlite3.Database(DB_PATH);
-    db.serialize(() => {
-      db.run(`CREATE TABLE IF NOT EXISTS voting_places (
-        key TEXT PRIMARY KEY,
-        dep TEXT NOT NULL, mun TEXT NOT NULL, zon TEXT NOT NULL, pue TEXT NOT NULL,
-        department TEXT, municipality TEXT, locality TEXT, name TEXT, address TEXT, addressNormalized TEXT,
-        barrio TEXT, lat REAL, lng REAL, precision TEXT, matchedBy TEXT, osmName TEXT,
-        covered INTEGER NOT NULL DEFAULT 0, geocodedAt TEXT
-      )`);
-      db.run('BEGIN');
-      const stmt = db.prepare(`INSERT INTO voting_places
-        (key, dep, mun, zon, pue, municipality, locality, name, address, addressNormalized, barrio, lat, lng, precision, matchedBy, osmName, geocodedAt)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(key) DO UPDATE SET
-          municipality=excluded.municipality, locality=excluded.locality, name=excluded.name,
-          address=excluded.address, addressNormalized=excluded.addressNormalized, barrio=excluded.barrio,
-          lat=excluded.lat, lng=excluded.lng, precision=excluded.precision, matchedBy=excluded.matchedBy,
-          osmName=excluded.osmName, geocodedAt=excluded.geocodedAt`);
-      const now = new Date().toISOString();
-      for (const r of rows) {
-        stmt.run(r.key, r.dep, r.mun, r.zon, r.pue, r.municipality, r.locality, r.name, r.address, r.addressNormalized, r.barrio, r.lat, r.lng, r.precision, r.matchedBy, r.osmName, now);
-      }
-      stmt.finalize();
-      db.run('COMMIT', (err) => {
-        db.close();
-        err ? reject(err) : resolvePromise();
-      });
-    });
-  });
-}
-
 // ---------- main ----------
 
 async function main() {
@@ -268,11 +234,10 @@ async function main() {
   }
 
   writeExcel(results);
-  await saveToSqlite(results);
 
   const count = (pr: Precision) => results.filter((r) => r.precision === pr).length;
   console.log(`\nListo. exacto: ${count('exacto')}  calle: ${count('calle')}  no encontrado: ${count('no encontrado')}`);
-  console.log(`Excel: ${OUT}\nSQLite: tabla voting_places en ${DB_PATH}`);
+  console.log(`Excel: ${OUT} — corre "npm run import:puestos" para cargarlo en Postgres.`);
 }
 
 await main();

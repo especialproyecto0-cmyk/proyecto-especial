@@ -20,7 +20,7 @@ import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { Client } from 'pg';
 import * as XLSX from 'xlsx';
-import { matchPlaceKey, normalizePlaceText, PlaceCatalogEntry } from '../censo/place-match.js';
+import { matchPlaceKey, normalizePlaceText, PlaceCatalogEntry } from '../voting-places/place-match.js';
 
 const XLSX_PATH = resolve(process.env.XLSX_PATH ?? '../puestos_barranquilla.xlsx');
 const BACKFILL_BATCH = 5000;

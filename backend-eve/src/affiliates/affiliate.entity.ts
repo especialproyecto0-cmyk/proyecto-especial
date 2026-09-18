@@ -1,7 +1,7 @@
 import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
 import { Person } from '../people/person.entity.js'
 import { Leader } from '../leaders/leader.entity.js'
-import { VotingPlace } from '../censo/voting-place.entity.js'
+import { VotingPlace } from '../voting-places/voting-place.entity.js'
 
 export type PhotoStatus = 'pending' | 'uploaded' | 'approved' | 'rejected'
 export type CrossStatus = 'not_crossed' | 'found' | 'not_found'
@@ -22,8 +22,9 @@ export class Affiliate {
   @JoinColumn({ name: 'leaderCedula' })
   leader: Leader
 
-  // Campos que llena el cruce contra el censo (CensoService / CensusService).
-  // votingPlaceKey enlaza con voting_places (dep-mun-zon-pue) para el mapa.
+  // Campos que llena el cruce contra el censo (CensusService).
+  // votingPlaceKey enlaza con voting_places (dep-mun-zon-pue) para el mapa,
+  // lo pone npm run import:puestos (ver scripts/import-puestos-excel.ts).
   @Column({ type: 'text', nullable: true })
   votingPlaceKey: string | null
 

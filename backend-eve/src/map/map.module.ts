@@ -4,7 +4,7 @@ import { MapController } from './map.controller.js';
 import { MapService } from './map.service.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
-import { VotingPlace } from '../censo/voting-place.entity.js';
+import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({

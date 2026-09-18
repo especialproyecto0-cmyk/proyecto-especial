@@ -108,10 +108,10 @@ export class AffiliatesService {
       });
     }
 
-    // Aquí NO se cruza contra el censo. CensoService lee la tabla `censo`, que solo se
-    // llena con los DBF de la Registraduría y hoy está vacía: cruzar aquí marcaría
-    // 'not_found' a todo afiliado nuevo y pisaría el cruce bueno. El cruce va por lotes,
-    // desde POST /census/cross, y el enlace con el puesto lo pone npm run import:puestos.
+    // Aquí NO se cruza contra el censo: hacerlo uno por uno marcaría 'not_found' a
+    // todo afiliado nuevo y sería lentísimo con la base en la nube. El cruce va por
+    // lotes desde POST /census/cross (CensusService), y el enlace con el puesto lo
+    // pone npm run import:puestos.
 
     const saved = await this.affiliatesRepository.save(affiliate);
     return { affiliate: saved, isNew };

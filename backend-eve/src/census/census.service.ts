@@ -6,6 +6,8 @@ import { existsSync, statSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { VotingPlace } from '../voting-places/voting-place.entity.js';
+import { matchPlaceKey, normalizePlaceText, PlaceCatalogEntry } from '../voting-places/place-match.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -26,6 +28,7 @@ interface CrossResult {
     place: string | null;
     addr: string | null;
     table: string | null;
+    key: string | null; // enlace a voting_places, para el mapa (ver place-match.ts)
 }
 
 @Injectable()
@@ -33,6 +36,8 @@ export class CensusService {
     constructor(
         @InjectRepository(Affiliate)
         private readonly affiliatesRepository: Repository<Affiliate>,
+        @InjectRepository(VotingPlace)
+        private readonly votingPlacesRepository: Repository<VotingPlace>,
     ) { }
 
     getStatus() {
@@ -105,6 +110,15 @@ export class CensusService {
             .select('a.personCedula', 'personCedula')
             .getRawMany();
 
+        // Catálogo de puestos ya geocodificados, para enlazar cada afiliado con su
+        // voting_places al mismo tiempo que se cruza — antes esto lo hacía aparte
+        // npm run import:puestos, y si alguien volvía a cruzar sin recordar correrlo
+        // el mapa se quedaba desactualizado (todos "sin censo"). Ahora es automático.
+        const catalog: PlaceCatalogEntry[] = await this.votingPlacesRepository
+            .createQueryBuilder('vp')
+            .select(['vp.key AS key', 'vp.municipality AS municipality', 'vp.name AS name'])
+            .getRawMany();
+
         let found = 0;
         let notFound = 0;
 
@@ -115,7 +129,7 @@ export class CensusService {
 
             if (!censoEntry) {
                 notFound++;
-                return { cedula: personCedula, status: 'not_found', dept: null, muni: null, zone: null, loc: null, place: null, addr: null, table: null };
+                return { cedula: personCedula, status: 'not_found', dept: null, muni: null, zone: null, loc: null, place: null, addr: null, table: null, key: null };
             }
 
             const divipolKey = [censoEntry.depCode, censoEntry.munCode, censoEntry.zonCode, censoEntry.pueCode].join('-');
@@ -133,12 +147,39 @@ export class CensusService {
                     place: puesto.placeName,
                     addr: puesto.address,
                     table: String(censoEntry.mesa ?? ''),
+                    key: matchPlaceKey(catalog, puesto.municipalityName, puesto.placeName),
                 };
             }
 
             notFound++;
-            return { cedula: personCedula, status: 'not_found', dept: null, muni: null, zone: null, loc: null, place: null, addr: null, table: null };
+            return { cedula: personCedula, status: 'not_found', dept: null, muni: null, zone: null, loc: null, place: null, addr: null, table: null, key: null };
         });
+
+        // Los puestos "derivados" (fuera del catálogo geocodificado, ver place-match.ts)
+        // hay que crearlos en voting_places ANTES de enlazar — si no, la llave foránea
+        // de affiliates.votingPlaceKey rechazaría el UPDATE. Quedan sin lat/lng hasta
+        // que se geocodifiquen (aparecen en el mapa como "sin coordenadas", no "sin censo").
+        const inCatalog = new Set(catalog.map((p) => `${normalizePlaceText(p.municipality)}|${normalizePlaceText(p.name)}`));
+        const newPlaces = new Map<string, { key: string; municipality: string | null; name: string | null }>();
+        for (const r of results) {
+            if (!r.key?.startsWith('X|')) continue;
+            if (inCatalog.has(`${normalizePlaceText(r.muni)}|${normalizePlaceText(r.place)}`)) continue;
+            if (!newPlaces.has(r.key)) newPlaces.set(r.key, { key: r.key, municipality: r.muni, name: r.place });
+        }
+        if (newPlaces.size > 0) {
+            const rows = [...newPlaces.values()];
+            const placeValues: any[] = [];
+            const placePlaceholders = rows.map((p, i) => {
+                placeValues.push(p.key, p.municipality, p.name);
+                return `($${i * 3 + 1}, $${i * 3 + 2}, $${i * 3 + 3})`;
+            });
+            await this.votingPlacesRepository.manager.query(
+                `INSERT INTO voting_places (key, municipality, name)
+                 VALUES ${placePlaceholders.join(', ')}
+                 ON CONFLICT (key) DO NOTHING`,
+                placeValues,
+            );
+        }
 
         // ---- Paso 5: guardar en LOTES con SQL directo — esto es lo que antes
         // hacía un afiliado a la vez (miles de viajes a la base) y ahora hace
@@ -154,9 +195,9 @@ export class CensusService {
     private async saveBatch(batch: CrossResult[]): Promise<void> {
         const values: any[] = [];
         const placeholders = batch.map((u, i) => {
-            const b = i * 9;
-            values.push(u.cedula, u.dept, u.muni, u.zone, u.loc, u.place, u.addr, u.table, u.status);
-            return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9})`;
+            const b = i * 10;
+            values.push(u.cedula, u.dept, u.muni, u.zone, u.loc, u.place, u.addr, u.table, u.status, u.key);
+            return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10})`;
         });
 
         await this.affiliatesRepository.manager.query(
@@ -169,8 +210,9 @@ export class CensusService {
                 "votingAddress" = v.addr,
                 "votingTable" = v.tbl,
                 "crossStatus" = v.status,
-                "crossedAt" = NOW()
-             FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, dept, muni, zone, loc, place, addr, tbl, status)
+                "crossedAt" = NOW(),
+                "votingPlaceKey" = v.key
+             FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, dept, muni, zone, loc, place, addr, tbl, status, key)
              WHERE a."personCedula" = v.cedula`,
             values,
         );

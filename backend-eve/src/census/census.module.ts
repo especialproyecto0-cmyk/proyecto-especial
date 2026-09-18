@@ -3,10 +3,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CensusController } from './census.controller.js';
 import { CensusService } from './census.service.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-    imports: [TypeOrmModule.forFeature([Affiliate]), AuthModule],
+    imports: [TypeOrmModule.forFeature([Affiliate, VotingPlace]), AuthModule],
     controllers: [CensusController],
     providers: [CensusService],
 })

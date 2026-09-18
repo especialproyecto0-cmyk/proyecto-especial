@@ -24,7 +24,12 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
+      // Hay que borrar los DOS. App.jsx decide si hay sesion leyendo 'user', no
+      // el token: si solo borramos el token, al recargar vuelve a montar el
+      // dashboard, el heartbeat sale sin Authorization, el backend responde 401
+      // otra vez y se entra en un bucle de alerta + recarga del que no se sale.
       localStorage.removeItem('token')
+      localStorage.removeItem('user')
 
       // Si varias peticiones fallan a la vez (ej. las de un refresco automático),
       // evitamos mostrar la alerta más de una vez

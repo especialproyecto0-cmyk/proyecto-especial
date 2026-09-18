@@ -20,7 +20,7 @@ import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { Client } from 'pg';
 import * as XLSX from 'xlsx';
-import { matchPlaceKey, normalizePlaceText, PlaceCatalogEntry } from '../voting-places/place-match.js';
+import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 
 const XLSX_PATH = resolve(process.env.XLSX_PATH ?? '../puestos_barranquilla.xlsx');
 const BACKFILL_BATCH = 5000;
@@ -42,6 +42,7 @@ interface ExcelRow {
 
 interface PlaceRow {
   key: string;
+  source: 'catalog' | 'derived';
   dep: string | null;
   mun: string | null;
   zon: string | null;
@@ -66,6 +67,7 @@ function fromExcel(row: ExcelRow): PlaceRow | null {
   const [dep = null, mun = null, zon = null, pue = null] = key.split('-');
   return {
     key,
+    source: 'catalog',
     dep,
     mun,
     zon,
@@ -90,6 +92,7 @@ function fromExcel(row: ExcelRow): PlaceRow | null {
 function fromAffiliates(key: string, municipality: string | null, name: string | null, address: string | null): PlaceRow {
   return {
     key,
+    source: 'derived',
     dep: null,
     mun: null,
     zon: null,
@@ -112,11 +115,11 @@ function fromAffiliates(key: string, municipality: string | null, name: string |
 // así volver a correr el script nunca borra una geocodificación ya hecha.
 async function upsertPlaces(client: Client, places: PlaceRow[]): Promise<void> {
   if (!places.length) return;
-  const cols = 16;
+  const cols = 17;
   const values: unknown[] = [];
   const placeholders = places.map((p, i) => {
     values.push(
-      p.key, p.dep, p.mun, p.zon, p.pue, p.municipality, p.locality, p.name,
+      p.key, p.source, p.dep, p.mun, p.zon, p.pue, p.municipality, p.locality, p.name,
       p.address, p.addressNormalized, p.barrio, p.lat, p.lng, p.precision, p.matchedBy, p.osmName,
     );
     return `(${Array.from({ length: cols }, (_, k) => `$${i * cols + k + 1}`).join(', ')})`;
@@ -124,9 +127,10 @@ async function upsertPlaces(client: Client, places: PlaceRow[]): Promise<void> {
 
   await client.query(
     `INSERT INTO voting_places
-       (key, dep, mun, zon, pue, municipality, locality, name, address, "addressNormalized", barrio, lat, lng, precision, "matchedBy", "osmName")
+       (key, source, dep, mun, zon, pue, municipality, locality, name, address, "addressNormalized", barrio, lat, lng, precision, "matchedBy", "osmName")
      VALUES ${placeholders.join(', ')}
      ON CONFLICT (key) DO UPDATE SET
+       source = EXCLUDED.source,
        dep = COALESCE(EXCLUDED.dep, voting_places.dep),
        mun = COALESCE(EXCLUDED.mun, voting_places.mun),
        zon = COALESCE(EXCLUDED.zon, voting_places.zon),
@@ -215,7 +219,7 @@ async function main(): Promise<void> {
     for (const a of affiliates.rows) {
       const key = matchPlaceKey(catalog, a.municipality, a.name);
       if (!key) continue;
-      if (!key.startsWith('X|')) toCatalog++;
+      if (!isDerivedKey(key)) toCatalog++;
       pairs.push({ cedula: a.cedula, key });
     }
     const updated = await backfillKeys(client, pairs);

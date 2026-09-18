@@ -30,6 +30,12 @@ export function derivedVotingPlaceKey(municipality: string | null | undefined, n
   return `X|${normalizePlaceText(municipality)}|${normalizePlaceText(name)}`;
 }
 
+// Aparte de este helper, nada debería mirar el prefijo "X|" a mano — el dato
+// real de qué es cada fila vive en voting_places.source (ver VotingPlace).
+export function isDerivedKey(key: string): boolean {
+  return key.startsWith('X|');
+}
+
 const catalogIndex = (catalog: PlaceCatalogEntry[]) =>
   new Map(catalog.map((p) => [`${normalizePlaceText(p.municipality)}|${normalizePlaceText(p.name)}`, p.key]));
 

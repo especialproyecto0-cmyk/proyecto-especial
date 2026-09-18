@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizePlaceText, derivedVotingPlaceKey, matchPlaceKey } from './place-match.js';
+import { normalizePlaceText, derivedVotingPlaceKey, matchPlaceKey, isDerivedKey } from './place-match.js';
 
 describe('normalizePlaceText', () => {
   it('pasa a mayúsculas y recorta', () => {
@@ -57,5 +57,15 @@ describe('matchPlaceKey', () => {
 
   it('no inventa llave si no hay nombre de puesto', () => {
     expect(matchPlaceKey(catalogo, 'BARRANQUILLA', null)).toBeNull();
+  });
+});
+
+describe('isDerivedKey', () => {
+  it('reconoce una llave derivada por su prefijo', () => {
+    expect(isDerivedKey('X|GALAPA|IE MUNDO FELIZ')).toBe(true);
+  });
+
+  it('no confunde una llave divipol real', () => {
+    expect(isDerivedKey('03-001-01-01')).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
+import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm'
 import { Person } from '../people/person.entity.js'
 import { Coordinator } from '../coordinators/coordinator.entity.js'
 
@@ -13,6 +13,9 @@ export class Leader {
   @JoinColumn({ name: 'personCedula' })
   person: Person
 
+  // Ver el mismo comentario en Affiliate.leaderCedula — Postgres no indexa
+  // solo por tener la llave foránea.
+  @Index()
   @Column()
   coordinatorCedula: string
 

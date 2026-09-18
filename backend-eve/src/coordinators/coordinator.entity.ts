@@ -1,4 +1,4 @@
-import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
+import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm'
 import { Person } from '../people/person.entity.js'
 import { Group } from '../groups/group.entity.js'
 
@@ -13,7 +13,10 @@ export class Coordinator {
   @JoinColumn({ name: 'personCedula' }) // usa la columna personCedula como el enlace
   person: Person
 
-  // Relación muchos a 1: muchos Coordinadores pueden pertenecer al mismo Grupo
+  // Relación muchos a 1: muchos Coordinadores pueden pertenecer al mismo Grupo.
+  // Ver el mismo comentario en Affiliate.leaderCedula — Postgres no indexa
+  // solo por tener la llave foránea.
+  @Index()
   @Column({ nullable: true })
   groupCode?: string
 

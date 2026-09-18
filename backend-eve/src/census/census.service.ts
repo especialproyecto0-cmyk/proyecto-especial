@@ -7,7 +7,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
-import { matchPlaceKey, normalizePlaceText, PlaceCatalogEntry } from '../voting-places/place-match.js';
+import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -162,7 +162,7 @@ export class CensusService {
         const inCatalog = new Set(catalog.map((p) => `${normalizePlaceText(p.municipality)}|${normalizePlaceText(p.name)}`));
         const newPlaces = new Map<string, { key: string; municipality: string | null; name: string | null }>();
         for (const r of results) {
-            if (!r.key?.startsWith('X|')) continue;
+            if (!r.key || !isDerivedKey(r.key)) continue;
             if (inCatalog.has(`${normalizePlaceText(r.muni)}|${normalizePlaceText(r.place)}`)) continue;
             if (!newPlaces.has(r.key)) newPlaces.set(r.key, { key: r.key, municipality: r.muni, name: r.place });
         }
@@ -171,10 +171,10 @@ export class CensusService {
             const placeValues: any[] = [];
             const placePlaceholders = rows.map((p, i) => {
                 placeValues.push(p.key, p.municipality, p.name);
-                return `($${i * 3 + 1}, $${i * 3 + 2}, $${i * 3 + 3})`;
+                return `($${i * 3 + 1}, 'derived', $${i * 3 + 2}, $${i * 3 + 3})`;
             });
             await this.votingPlacesRepository.manager.query(
-                `INSERT INTO voting_places (key, municipality, name)
+                `INSERT INTO voting_places (key, source, municipality, name)
                  VALUES ${placePlaceholders.join(', ')}
                  ON CONFLICT (key) DO NOTHING`,
                 placeValues,

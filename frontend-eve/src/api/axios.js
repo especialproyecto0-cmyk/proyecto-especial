@@ -43,4 +43,48 @@ api.interceptors.response.use(
   },
 )
 
+// ---- Caché de las listas grandes (afiliados/líderes/coordinadores/grupos) ----
+//
+// Organización, Informes y varios reportes piden cada uno por su lado
+// api.get('/affiliates') (hasta 40 mil filas) apenas se montan — saltar de
+// "Organización" a "Informes" y de vuelta lo vuelve a pedir entero cada vez,
+// aunque nada haya cambiado. Se envuelve api.get para servir esas 4 listas
+// desde memoria mientras estén "frescas" (30s), sin tocar los ~20 archivos
+// que ya las piden — todos siguen escribiendo api.get('/affiliates') igual.
+//
+// Cualquier cambio real (crear/editar/borrar/transferir/cargar/cruzar) limpia
+// el caché entero: es más simple y seguro que llevar la cuenta de qué
+// endpoint pudo afectar qué lista.
+const CACHEABLE_PATHS = new Set(['/affiliates', '/leaders', '/coordinators', '/groups'])
+const INVALIDATES_ON = ['/affiliates', '/leaders', '/coordinators', '/groups', '/census', '/system']
+const CACHE_TTL_MS = 30_000
+const getCache = new Map() // path -> { promise, timestamp }
+
+const rawGet = api.get.bind(api)
+api.get = (url, config) => {
+  if (config || !CACHEABLE_PATHS.has(url)) return rawGet(url, config)
+
+  const hit = getCache.get(url)
+  if (hit && Date.now() - hit.timestamp < CACHE_TTL_MS) return hit.promise
+
+  const promise = rawGet(url).catch((error) => {
+    getCache.delete(url) // no dejar guardado un intento fallido
+    throw error
+  })
+  getCache.set(url, { promise, timestamp: Date.now() })
+  return promise
+}
+
+export function invalidateApiCache() {
+  getCache.clear()
+}
+
+api.interceptors.response.use((response) => {
+  const { method, url } = response.config
+  if (method !== 'get' && INVALIDATES_ON.some((prefix) => url?.startsWith(prefix))) {
+    getCache.clear()
+  }
+  return response
+})
+
 export default api

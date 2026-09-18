@@ -1,5 +1,7 @@
 import { Entity, PrimaryColumn, Column } from 'typeorm'
 
+export type VotingPlaceSource = 'catalog' | 'derived'
+
 // Un puesto de votación de divipol.DBF. lat/lng/precision los llena el script
 // geocode-puestos; covered lo marca el usuario desde el mapa de planeación.
 @Entity('voting_places')
@@ -9,6 +11,14 @@ export class VotingPlace {
   // (ver place-match.ts), que no tiene códigos divipol y por eso deja dep/mun/pue en null.
   @PrimaryColumn()
   key: string
+
+  // De dónde salió esta fila — antes esto solo se podía adivinar mirando si
+  // `key` empezaba con "X|" o si `dep` era null. 'catalog': viene del Excel
+  // geocodificado (npm run import:puestos), con lat/lng reales. 'derived':
+  // lo creó automáticamente el cruce del censo para un puesto fuera del
+  // catálogo (ver CensusService) — sin coordenadas hasta que se geocodifique.
+  @Column({ type: 'text', default: 'derived' })
+  source: VotingPlaceSource
 
   @Column({ type: 'text', nullable: true })
   dep: string | null

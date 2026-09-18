@@ -1,4 +1,4 @@
-import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
+import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm'
 import { Person } from '../people/person.entity.js'
 import { Leader } from '../leaders/leader.entity.js'
 import { VotingPlace } from '../voting-places/voting-place.entity.js'
@@ -15,6 +15,11 @@ export class Affiliate {
   @JoinColumn({ name: 'personCedula' })
   person: Person
 
+  // Postgres NO indexa solo el lado que tiene la llave foránea (solo el lado
+  // referenciado, que ya es PK) — sin este @Index, todo lo que filtra por
+  // afiliados de un líder (el mapa, los reportes, "ver afiliados") recorre
+  // la tabla entera cada vez, y son hasta 40 mil filas.
+  @Index()
   @Column()
   leaderCedula: string
 
@@ -25,6 +30,7 @@ export class Affiliate {
   // Campos que llena el cruce contra el censo (CensusService).
   // votingPlaceKey enlaza con voting_places (dep-mun-zon-pue) para el mapa,
   // lo pone npm run import:puestos (ver scripts/import-puestos-excel.ts).
+  @Index()
   @Column({ type: 'text', nullable: true })
   votingPlaceKey: string | null
 

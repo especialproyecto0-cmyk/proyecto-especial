@@ -3,6 +3,10 @@ import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
 
+// Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
+// el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
+const PAGE_SIZE = 200
+
 // initialCoordinatorFilter: opcional — si viene de "ver líderes" de un coordinador puntual,
 // arranca ya filtrado por él
 function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
@@ -12,6 +16,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
   const [allCoordinators, setAllCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   const [search, setSearch] = useState('')
   const [coordinatorFilter, setCoordinatorFilter] = useState(initialCoordinatorFilter || 'todos')
@@ -102,6 +107,17 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
       setSortField(field)
       setSortDirection('asc')
     }
+    setVisibleCount(PAGE_SIZE) // vuelve a la página 1 al reordenar
+  }
+
+  // Cada filtro vuelve a la página 1 al cambiar
+  function updateSearch(value) {
+    setSearch(value)
+    setVisibleCount(PAGE_SIZE)
+  }
+  function updateCoordinatorFilter(value) {
+    setCoordinatorFilter(value)
+    setVisibleCount(PAGE_SIZE)
   }
 
   if (loading) {
@@ -125,12 +141,12 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
           type="text"
           placeholder="Buscar por nombre o cédula..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => updateSearch(e.target.value)}
           className="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         />
         <select
           value={coordinatorFilter}
-          onChange={(e) => setCoordinatorFilter(e.target.value)}
+          onChange={(e) => updateCoordinatorFilter(e.target.value)}
           className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         >
           <option value="todos">Todos los coordinadores</option>
@@ -143,7 +159,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
-        Mostrando {sortedLeaders.length} de {leaders.length}
+        Mostrando {Math.min(visibleCount, sortedLeaders.length)} de {sortedLeaders.length} filtrados ({leaders.length} en total)
       </p>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -158,7 +174,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
             </tr>
           </thead>
           <tbody>
-            {sortedLeaders.map((l) => (
+            {sortedLeaders.slice(0, visibleCount).map((l) => (
               <tr key={l.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
                 <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(l)}>
                   {l.person.firstName} {l.person.lastName}
@@ -184,6 +200,15 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
 
       {sortedLeaders.length === 0 && (
         <p className="text-center text-gray-400 py-8">No se encontraron líderes con ese filtro</p>
+      )}
+
+      {visibleCount < sortedLeaders.length && (
+        <button
+          onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
+          className="mt-3 w-full text-sm text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg py-2"
+        >
+          Ver más ({sortedLeaders.length - visibleCount} restantes)
+        </button>
       )}
 
       {selected && (

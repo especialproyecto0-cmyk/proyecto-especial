@@ -119,7 +119,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
       setWorkbook(null)
       setSheetNames([])
       setSelectedSheet('')
-    } catch (err) {
+    } catch {
       setResults([{ success: false, message: 'Error al subir el archivo' }])
     } finally {
       setUploading(false)
@@ -140,6 +140,17 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
   }
 
   const canUpload = file && preview && preview.missingColumns.length === 0
+
+  // Con 40 mil filas, pintar una <tr> por cada una cuelga el navegador un buen
+  // rato — nadie se pone a revisar 40 mil "✓ Nuevo" de todas formas. Los
+  // errores SIEMPRE se ven completos (son los que hay que corregir); los que
+  // sí se cargaron bien se muestran solo hasta el tope, como muestra.
+  const RESULTS_DISPLAY_CAP = 200
+  const failedResults = results?.filter((r) => !r.success) ?? []
+  const succeededResults = results?.filter((r) => r.success) ?? []
+  const shownSucceeded = succeededResults.slice(0, RESULTS_DISPLAY_CAP)
+  const hiddenSucceededCount = succeededResults.length - shownSucceeded.length
+  const displayResults = [...failedResults, ...shownSucceeded]
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
@@ -297,7 +308,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
                 </tr>
               </thead>
               <tbody>
-                {results.map((r, i) => (
+                {displayResults.map((r, i) => (
                   <tr key={i} className="border-t border-gray-100">
                     <td className="px-3 py-2 text-gray-700">{r.cedula}</td>
                     <td className="px-3 py-2 text-gray-700">{r.firstName} {r.lastName}</td>
@@ -309,13 +320,18 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
                           <span className="text-blue-600">↻ Actualizado</span>
                         )
                       ) : (
-                        <span className="text-red-500" title={r.message}>✗ Error</span>
+                        <span className="text-red-500" title={r.message}>✗ {r.message || 'Error'}</span>
                       )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {hiddenSucceededCount > 0 && (
+              <p className="text-xs text-gray-400 px-3 py-2 border-t border-gray-100">
+                ... y {hiddenSucceededCount} más se cargaron correctamente (no se muestran todos, para no trabar el navegador)
+              </p>
+            )}
           </div>
         </div>
       )}

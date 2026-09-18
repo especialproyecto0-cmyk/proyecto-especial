@@ -2,12 +2,19 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 
+// Con hasta 40 mil afiliados, pintar una <tr> por cada uno cuelga el navegador
+// varios segundos (o más, en una PC lenta) — nadie se pone a hacer scroll por
+// 40 mil filas de todas formas, para eso está el buscador. Se muestran de a
+// PAGE_SIZE, con un botón para traer más.
+const PAGE_SIZE = 200
+
 function AffiliatesPanel({ initialLeaderFilter }) {
   const [affiliates, setAffiliates] = useState([])
   const [leadersByCedula, setLeadersByCedula] = useState({})
   const [allLeaders, setAllLeaders] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   const [search, setSearch] = useState('')
   const [leaderFilter, setLeaderFilter] = useState(initialLeaderFilter || 'todos')
@@ -86,6 +93,22 @@ function AffiliatesPanel({ initialLeaderFilter }) {
       setSortField(field)
       setSortDirection('asc')
     }
+    setVisibleCount(PAGE_SIZE) // vuelve a la página 1 al reordenar
+  }
+
+  // Cada filtro vuelve a la página 1 al cambiar — si no, uno podría quedar "en
+  // la página 30" de una búsqueda que ahora solo tiene 3 resultados
+  function updateSearch(value) {
+    setSearch(value)
+    setVisibleCount(PAGE_SIZE)
+  }
+  function updateLeaderFilter(value) {
+    setLeaderFilter(value)
+    setVisibleCount(PAGE_SIZE)
+  }
+  function updateStatusFilter(value) {
+    setStatusFilter(value)
+    setVisibleCount(PAGE_SIZE)
   }
 
   if (loading) {
@@ -101,12 +124,12 @@ function AffiliatesPanel({ initialLeaderFilter }) {
           type="text"
           placeholder="Buscar por nombre o cédula..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => updateSearch(e.target.value)}
           className="flex-1 min-w-40 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         />
         <select
           value={leaderFilter}
-          onChange={(e) => setLeaderFilter(e.target.value)}
+          onChange={(e) => updateLeaderFilter(e.target.value)}
           className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         >
           <option value="todos">Todos los líderes</option>
@@ -118,7 +141,7 @@ function AffiliatesPanel({ initialLeaderFilter }) {
         </select>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => updateStatusFilter(e.target.value)}
           className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         >
           <option value="todos">Todos los estados</option>
@@ -130,7 +153,7 @@ function AffiliatesPanel({ initialLeaderFilter }) {
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
-        Mostrando {sortedAffiliates.length} de {affiliates.length}
+        Mostrando {Math.min(visibleCount, sortedAffiliates.length)} de {sortedAffiliates.length} filtrados ({affiliates.length} en total)
       </p>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -145,7 +168,7 @@ function AffiliatesPanel({ initialLeaderFilter }) {
             </tr>
           </thead>
           <tbody>
-            {sortedAffiliates.map((a) => (
+            {sortedAffiliates.slice(0, visibleCount).map((a) => (
               <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
                 <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(a)}>
                   {a.person.firstName} {a.person.lastName}
@@ -166,6 +189,15 @@ function AffiliatesPanel({ initialLeaderFilter }) {
 
       {sortedAffiliates.length === 0 && (
         <p className="text-center text-gray-400 py-8">No se encontraron afiliados con ese filtro</p>
+      )}
+
+      {visibleCount < sortedAffiliates.length && (
+        <button
+          onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
+          className="mt-3 w-full text-sm text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg py-2"
+        >
+          Ver más ({sortedAffiliates.length - visibleCount} restantes)
+        </button>
       )}
 
       {selected && (

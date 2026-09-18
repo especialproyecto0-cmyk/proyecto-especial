@@ -26,11 +26,14 @@ export interface MapPlaceInfo {
 // Un puesto ubicado en el mapa: sus datos, si está cubierto, y CUÁNTOS afiliados
 // votan ahí. Los afiliados en sí se piden por separado.
 export interface MapPlaceSummary extends MapPlaceInfo {
+  locality: string | null;
   lat: number;
   lng: number;
   precision: string | null;
   covered: boolean;
   count: number;
+  // Afiliados de ese puesto con la foto ya aprobada, para pintar el avance.
+  approved: number;
 }
 
 // Un puesto que existe pero al que aún no se le sacó lat/lng.

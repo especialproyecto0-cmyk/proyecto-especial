@@ -81,14 +81,15 @@ export class MapService {
     const filter = scopeFilter(scope);
     const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
 
-    const places = await this.query<MapPlaceSummary & { count: string | number }>(
-      `SELECT vp.key, vp.name, vp.address, vp.municipality, vp.lat, vp.lng, vp.precision, vp.covered,
-              count(*)::int AS count
+    const places = await this.query<MapPlaceSummary & { count: string | number; approved: string | number }>(
+      `SELECT vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision, vp.covered,
+              count(*)::int AS count,
+              count(*) FILTER (WHERE a."photoStatus" = 'approved')::int AS approved
          FROM affiliates a
          ${leaderJoin}
          JOIN voting_places vp ON vp.key = a."votingPlaceKey"
         WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL${filter.sql}
-        GROUP BY vp.key, vp.name, vp.address, vp.municipality, vp.lat, vp.lng, vp.precision, vp.covered
+        GROUP BY vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision, vp.covered
         ORDER BY count(*) DESC`,
       filter.params,
     );
@@ -106,7 +107,7 @@ export class MapService {
     );
 
     return {
-      places: places.map((p) => ({ ...p, count: Number(p.count), covered: !!p.covered })),
+      places: places.map((p) => ({ ...p, count: Number(p.count), approved: Number(p.approved), covered: !!p.covered })),
       unlocated: { noCensus: counts.noCensus, noCoordinates: counts.noCoordinates },
       summary: {
         total: counts.total,

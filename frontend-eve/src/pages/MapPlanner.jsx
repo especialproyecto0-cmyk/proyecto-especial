@@ -1,13 +1,17 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
+import { radiusFor, priorityTiers, photoTier, TIER, PHOTO_TIER_LABEL, groupByLocality, cleanLocality } from './mapEncoding.js'
 
 // Mapa de planeación: un círculo por puesto de votación, con los afiliados que votan ahí.
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).
 
 const BARRANQUILLA = [10.98, -74.8]
-const COLOR_PENDING = '#7c3aed' // púrpura del panel admin
 const COLOR_COVERED = '#16a34a'
+
+// Debajo de este zoom se muestran burbujas por localidad en vez de los 159 puestos:
+// a nivel ciudad los círculos individuales se encinan y no se puede leer nada.
+const LOCALITY_ZOOM = 13
 
 function MapPlanner({ user }) {
   // Guardamos la respuesta junto con los filtros que la produjeron; así "cargando" y "error"
@@ -20,6 +24,8 @@ function MapPlanner({ user }) {
   const [search, setSearch] = useState('')
   const [showUnlocated, setShowUnlocated] = useState(false)
   const [flyTarget, setFlyTarget] = useState(null)
+  const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos'
+  const [zoom, setZoom] = useState(12)
 
   const isAdmin = user.role === 'admin'
   const isLeader = user.role === 'leader'
@@ -104,6 +110,22 @@ function MapPlanner({ user }) {
     )
   }, [data, search])
 
+  // Los niveles de prioridad se calculan sobre TODOS los puestos del alcance, no
+  // sobre los que sobreviven a la búsqueda: que un puesto sea prioritario no
+  // depende de lo que el usuario esté escribiendo en ese momento.
+  const tiers = useMemo(() => (data ? priorityTiers(data.places) : new Map()), [data])
+  const maxCount = useMemo(() => Math.max(1, ...visiblePlaces.map((p) => p.count)), [visiblePlaces])
+  const localities = useMemo(() => groupByLocality(visiblePlaces), [visiblePlaces])
+
+  const colorOf = useCallback(
+    (place) => TIER[colorBy === 'photos' ? photoTier(place) : tiers.get(place.key) ?? 'baja'].color,
+    [colorBy, tiers],
+  )
+
+  // Al buscar mostramos siempre los puestos, aunque el mapa esté alejado: si
+  // alguien busca un puesto por nombre, quiere ver ese puesto, no su localidad.
+  const showLocalities = zoom < LOCALITY_ZOOM && !search.trim() && localities.length > 1
+
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Mapa de planeación</h2>
@@ -159,6 +181,21 @@ function MapPlanner({ user }) {
               className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
             />
 
+            <div>
+              <label htmlFor="map-color-by" className="block text-[11px] font-medium text-gray-500 mb-1">
+                Colorear por
+              </label>
+              <select
+                id="map-color-by"
+                value={colorBy}
+                onChange={(e) => setColorBy(e.target.value)}
+                className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+              >
+                <option value="priority">Prioridad (concentración)</option>
+                <option value="photos">Avance de fotos</option>
+              </select>
+            </div>
+
             <button
               onClick={exportExcel}
               disabled={!data}
@@ -167,6 +204,8 @@ function MapPlanner({ user }) {
               Exportar Excel
             </button>
           </div>
+
+          {data && <Legend colorBy={colorBy} showLocalities={showLocalities} allPhotosZero={data.places.every((p) => p.approved === 0)} />}
 
           {loading && <p className="text-sm text-gray-500 text-center">Cargando...</p>}
           {error && <p className="text-sm text-red-600 text-center">{error}</p>}
@@ -177,6 +216,7 @@ function MapPlanner({ user }) {
                 <PlaceRow
                   key={place.key}
                   place={place}
+                  color={colorOf(place)}
                   canCover={!isLeader}
                   onSelect={() => setFlyTarget({ lat: place.lat, lng: place.lng, at: Date.now() })}
                   onToggleCovered={() => toggleCovered(place)}
@@ -245,18 +285,44 @@ function MapPlanner({ user }) {
             />
             {data && <FitAll places={data.places} />}
             <FlyTo target={flyTarget} />
-            {visiblePlaces.map((place) => (
-              <CircleMarker
-                key={place.key}
-                center={[place.lat, place.lng]}
-                radius={8 + 3 * Math.sqrt(place.count)}
-                pathOptions={{ color: place.covered ? COLOR_COVERED : COLOR_PENDING, fillOpacity: 0.5, weight: 2 }}
-              >
-                <Popup maxWidth={360}>
-                  <PlacePopup place={place} params={params} />
-                </Popup>
-              </CircleMarker>
-            ))}
+            <ZoomWatch onZoom={setZoom} />
+
+            {showLocalities &&
+              localities.map((loc) => (
+                <CircleMarker
+                  key={loc.name}
+                  center={[loc.lat, loc.lng]}
+                  radius={radiusFor(loc.count, Math.max(...localities.map((l) => l.count)))}
+                  pathOptions={{ color: '#4c1d95', fillColor: '#7c3aed', fillOpacity: 0.55, weight: 2 }}
+                  eventHandlers={{ click: () => setFlyTarget({ lat: loc.lat, lng: loc.lng, at: Date.now(), zoom: LOCALITY_ZOOM + 1 }) }}
+                >
+                  <Tooltip direction="top" offset={[0, -6]} permanent>
+                    <span className="font-semibold">{cleanLocality(loc.name)}</span> · {loc.count.toLocaleString('es-CO')}
+                  </Tooltip>
+                </CircleMarker>
+              ))}
+
+            {!showLocalities &&
+              visiblePlaces.map((place) => (
+                <CircleMarker
+                  key={place.key}
+                  center={[place.lat, place.lng]}
+                  radius={radiusFor(place.count, maxCount)}
+                  pathOptions={{
+                    // El relleno lleva el dato; el borde lleva el estado. Verde grueso
+                    // = ya cubierto; punteado = ubicación solo aproximada (por calle).
+                    color: place.covered ? COLOR_COVERED : '#ffffff',
+                    weight: place.covered ? 3 : 1.5,
+                    dashArray: place.precision === 'calle' ? '3 3' : undefined,
+                    fillColor: colorOf(place),
+                    fillOpacity: 0.78,
+                  }}
+                >
+                  <Popup maxWidth={360}>
+                    <PlacePopup place={place} params={params} />
+                  </Popup>
+                </CircleMarker>
+              ))}
           </MapContainer>
         </div>
       </div>
@@ -347,9 +413,51 @@ function UnlocatedList({ kind, total, params, title, titleClass, render }) {
   )
 }
 
-function PlaceRow({ place, canCover, onSelect, onToggleCovered }) {
+// La leyenda no es decorativa: sin ella el color sería un código privado. Cuando
+// el canal elegido no tiene variación todavía (fotos: hoy 19 aprobadas de 33.271)
+// se dice, en vez de mostrar 159 círculos del mismo tono sin explicación.
+function Legend({ colorBy, showLocalities, allPhotosZero }) {
+  const rows =
+    colorBy === 'photos'
+      ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: TIER[k].color, ...PHOTO_TIER_LABEL[k] }))
+      : ['alta', 'media', 'baja'].map((k) => ({ key: k, ...TIER[k] }))
+
   return (
-    <div className={`bg-white rounded-lg shadow p-3 border-l-4 ${place.covered ? 'border-green-500' : 'border-purple-500'}`}>
+    <div className="bg-white rounded-lg shadow p-3 text-xs space-y-2">
+      {showLocalities ? (
+        <p className="text-gray-600">
+          Vista por localidad. <span className="text-gray-400">Acerca el mapa para ver los puestos uno a uno.</span>
+        </p>
+      ) : (
+        <>
+          <div className="space-y-1">
+            {rows.map((r) => (
+              <div key={r.key} className="flex items-baseline gap-2">
+                <span className="w-3 h-3 rounded-full shrink-0 translate-y-0.5" style={{ background: r.color }} />
+                <span className="text-gray-700">
+                  {r.label} <span className="text-gray-400">· {r.hint}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+          {colorBy === 'photos' && allPhotosZero && (
+            <p className="text-amber-700">Ningún puesto tiene fotos aprobadas todavía, así que todos salen del mismo tono.</p>
+          )}
+          <div className="pt-1 border-t border-gray-100 space-y-1 text-gray-500">
+            <p>El tamaño del círculo es la cantidad de afiliados.</p>
+            <p>Borde verde: puesto cubierto. Borde punteado: ubicación aproximada.</p>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function PlaceRow({ place, canCover, onSelect, onToggleCovered, color }) {
+  return (
+    // La franja izquierda repite el color del círculo, para que lista y mapa se
+    // lean como una sola cosa; "cubierto" se marca con el check, no con el color.
+    <div className="bg-white rounded-lg shadow p-3 border-l-4" style={{ borderLeftColor: color }}>
       <button onClick={onSelect} className="text-left w-full">
         <p className="text-sm font-medium text-gray-800 leading-snug">{place.name}</p>
         <p className="text-xs text-gray-500">
@@ -365,7 +473,7 @@ function PlaceRow({ place, canCover, onSelect, onToggleCovered }) {
             </span>
           )}
         </div>
-        <label className="flex items-center gap-1 text-xs text-gray-600">
+        <label className={`flex items-center gap-1 text-xs ${place.covered ? 'text-green-700 font-medium' : 'text-gray-600'}`}>
           <input id={`covered-${place.key}`} type="checkbox" checked={place.covered} onChange={onToggleCovered} disabled={!canCover} />
           Cubierto
         </label>
@@ -450,8 +558,18 @@ function FitAll({ places }) {
 function FlyTo({ target }) {
   const map = useMap()
   useEffect(() => {
-    if (target) map.flyTo([target.lat, target.lng], 16, { duration: 0.8 })
+    if (target) map.flyTo([target.lat, target.lng], target.zoom ?? 16, { duration: 0.8 })
   }, [target, map])
+  return null
+}
+
+// Le avisa al panel en qué zoom está el mapa, que es lo que decide si se muestran
+// las burbujas por localidad o los puestos uno a uno.
+function ZoomWatch({ onZoom }) {
+  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) })
+  useEffect(() => {
+    onZoom(map.getZoom())
+  }, [map, onZoom])
   return null
 }
 

@@ -1,0 +1,123 @@
+// Cómo se traduce un puesto de votación a un círculo en el mapa.
+//
+// Son funciones puras, separadas de MapPlanner para poder razonarlas de a una.
+// Dos canales, dos variables: el TAMAÑO dice cuánta gente vota ahí, y el COLOR
+// dice qué tan prioritario es. Cubierto y "ubicación aproximada" van en el borde,
+// no en el relleno, para no pelear por el mismo canal.
+
+// --- Tamaño -----------------------------------------------------------------
+
+// Radio en píxeles, con tope. La fórmula anterior era `8 + 3 * sqrt(count)` sin
+// límite: con 1.216 afiliados daba un radio de 113 px — 225 px de diámetro, que
+// en un mapa de 420 px de alto tapa a los otros 158 puestos. Y como CircleMarker
+// mide en píxeles, ese tamaño no cambia al alejar: el desorden era permanente.
+export const R_MIN = 7
+export const R_MAX = 26
+
+export function radiusFor(count, maxCount) {
+  if (!maxCount || maxCount <= 0) return R_MIN
+  // Raíz cuadrada para que el ÁREA sea proporcional a la cantidad, que es como
+  // el ojo compara círculos; normalizada al mayor visible para que la escala se
+  // reajuste sola cuando se filtra por coordinador o líder.
+  const t = Math.sqrt(Math.min(count, maxCount) / maxCount)
+  return R_MIN + (R_MAX - R_MIN) * t
+}
+
+// --- Color por prioridad ----------------------------------------------------
+
+// Rampa secuencial de una sola tonalidad, de clara a oscura. El púrpura del medio
+// es el mismo de los paneles de admin.
+export const TIER = {
+  alta:  { color: '#4c1d95', label: 'Alta',  hint: 'concentran la mitad de los afiliados' },
+  media: { color: '#7c3aed', label: 'Media', hint: 'hasta el 80 % acumulado' },
+  baja:  { color: '#b794f4', label: 'Baja',  hint: 'el resto' },
+}
+
+// Clasifica cada puesto por dónde cae en la concentración acumulada, no por su
+// cantidad suelta. Es información que el tamaño no da: un puesto de 300 afiliados
+// puede ser prioritario o no según cómo esté repartido el resto.
+export function priorityTiers(places) {
+  const sorted = [...places].sort((a, b) => b.count - a.count)
+  const total = sorted.reduce((sum, p) => sum + p.count, 0)
+  const tiers = new Map()
+  let acc = 0
+  for (const place of sorted) {
+    acc += place.count
+    const share = total ? acc / total : 1
+    tiers.set(place.key, share <= 0.5 ? 'alta' : share <= 0.8 ? 'media' : 'baja')
+  }
+  return tiers
+}
+
+// --- Color por avance de fotos ----------------------------------------------
+
+// Misma rampa, ahora sobre el porcentaje de fotos aprobadas del puesto.
+export function photoTier(place) {
+  if (!place.count) return 'baja'
+  const share = place.approved / place.count
+  if (share >= 0.66) return 'alta'
+  if (share >= 0.33) return 'media'
+  return 'baja'
+}
+
+export const PHOTO_TIER_LABEL = {
+  alta:  { label: '66-100 %', hint: 'fotos aprobadas' },
+  media: { label: '33-65 %',  hint: 'fotos aprobadas' },
+  baja:  { label: '0-32 %',   hint: 'fotos aprobadas' },
+}
+
+// --- Agrupación por localidad ----------------------------------------------
+
+// Al alejar, 159 círculos son ruido. Las localidades son la división que ya usa
+// la Registraduría y con la que se planea en campo, así que agrupar por ellas
+// dice algo; agrupar por cercanía en pantalla, no.
+export function groupByLocality(places) {
+  const groups = new Map()
+  for (const place of places) {
+    const name = cleanLocality(place.locality) || place.municipality || 'Sin localidad'
+    let group = groups.get(name)
+    if (!group) {
+      group = { name, count: 0, places: 0, latSum: 0, lngSum: 0 }
+      groups.set(name, group)
+    }
+    group.count += place.count
+    group.places += 1
+    // Centroide ponderado: la burbuja se para donde está la gente, no en el
+    // centro geométrico de los puestos.
+    group.latSum += place.lat * place.count
+    group.lngSum += place.lng * place.count
+  }
+
+  return [...groups.values()]
+    .map((g) => ({
+      name: g.name,
+      count: g.count,
+      places: g.places,
+      lat: g.latSum / g.count,
+      lng: g.lngSum / g.count,
+    }))
+    .sort((a, b) => b.count - a.count)
+}
+
+// "LOCALIDAD NO.1 SUR OCCIDENTE" -> "Suroccidente". Los nombres vienen del DBF en
+// mayúsculas, con una numeración que no aporta nada en una etiqueta del mapa y,
+// en un caso, cortados: el campo del DBF tiene 30 caracteres y "NORTE CENTRO
+// HISTORICO" no cabe. Se completa aquí porque "Norte Centro Hi" se lee como un error.
+const TRUNCATED = { 'NORTE CENTRO HI': 'Norte Centro Histórico' }
+
+export function cleanLocality(raw) {
+  if (!raw) return ''
+  const text = String(raw)
+    .replace(/LOCALIDAD\s*(NO\.?)?\s*\d*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!text) return String(raw).trim()
+  if (TRUNCATED[text.toUpperCase()]) return TRUNCATED[text.toUpperCase()]
+
+  return text
+    .toLowerCase()
+    .replace(/^sur (occidente|oriente)$/, (_, side) => 'sur' + side)
+    .split(' ')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}

@@ -58,6 +58,11 @@ function GraphsPanel() {
   const [selectedGroup, setSelectedGroup] = useState('')
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
 
+  // 'all': todo lo que subieron los líderes, haya cruzado o no. 'census': solo
+  // los que sí aparecen en el censo — para ver la distribución real de votantes
+  // confirmados, sin que un cargue con errores de digitación infle el número.
+  const [scope, setScope] = useState('all')
+
   useEffect(() => {
     Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates')])
       .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
@@ -93,14 +98,28 @@ function GraphsPanel() {
     return affiliates.filter((a) => leaderCedulas.has(a.leaderCedula))
   }, [affiliates, coordinators, leaders, selectedGroup, selectedCoordinator])
 
-  const stats = useMemo(() => {
+  // Panorama general: siempre sobre TODO lo que cumple el filtro de Grupo/Coordinador
+  // de arriba, sin importar el toggle "Todos / Solo en el censo" — es precisamente
+  // el dato que ese toggle no puede mostrar por sí solo (cuánto del total sí cruzó).
+  const overallStats = useMemo(() => {
     const total = filteredAffiliates.length
     const found = filteredAffiliates.filter((a) => a.crossStatus === 'found').length
     const approved = filteredAffiliates.filter((a) => a.photoStatus === 'approved').length
-    const leaderCount = new Set(filteredAffiliates.map((a) => a.leaderCedula)).size
-    const coordinatorCount = new Set(filteredAffiliates.map((a) => a.leader?.coordinatorCedula).filter(Boolean)).size
-    return { total, found, approved, leaderCount, coordinatorCount }
+    return { total, found, approved }
   }, [filteredAffiliates])
+
+  // El subconjunto que alimenta toda la sección "Distribución" de abajo, según el toggle.
+  const scopedAffiliates = useMemo(() => {
+    if (scope !== 'census') return filteredAffiliates
+    return filteredAffiliates.filter((a) => a.crossStatus === 'found')
+  }, [filteredAffiliates, scope])
+
+  const scopedStats = useMemo(() => {
+    const total = scopedAffiliates.length
+    const leaderCount = new Set(scopedAffiliates.map((a) => a.leaderCedula)).size
+    const coordinatorCount = new Set(scopedAffiliates.map((a) => a.leader?.coordinatorCedula).filter(Boolean)).size
+    return { total, leaderCount, coordinatorCount }
+  }, [scopedAffiliates])
 
   const censusSegments = useMemo(() => {
     const found = filteredAffiliates.filter((a) => a.crossStatus === 'found').length
@@ -126,50 +145,52 @@ function GraphsPanel() {
 
   const byCoordinator = useMemo(() => {
     const counts = {}
-    for (const a of filteredAffiliates) {
+    for (const a of scopedAffiliates) {
       const name = fullName(a.leader?.coordinator?.person)
       if (name) counts[name] = (counts[name] || 0) + 1
     }
     return topNWithOther(counts, 10)
-  }, [filteredAffiliates])
+  }, [scopedAffiliates])
 
   const byLeader = useMemo(() => {
     const counts = {}
-    for (const a of filteredAffiliates) {
+    for (const a of scopedAffiliates) {
       const name = fullName(a.leader?.person)
       if (name) counts[name] = (counts[name] || 0) + 1
     }
     return topNWithOther(counts, 10)
-  }, [filteredAffiliates])
+  }, [scopedAffiliates])
 
   const byGroup = useMemo(() => {
     const nameByCode = Object.fromEntries(groups.map((g) => [g.code, g.name]))
     const counts = {}
-    for (const a of filteredAffiliates) {
+    for (const a of scopedAffiliates) {
       const code = a.leader?.coordinator?.groupCode
       const name = code ? (nameByCode[code] ?? code) : null
       if (name) counts[name] = (counts[name] || 0) + 1
     }
     return topNWithOther(counts, 10)
-  }, [filteredAffiliates, groups])
+  }, [scopedAffiliates, groups])
 
+  // Municipio y Localidad solo existen sobre afiliados ya cruzados (los llena el
+  // censo), así que el toggle no les cambia nada — siempre muestran ese subconjunto.
   const byMunicipality = useMemo(() => {
     const counts = {}
-    for (const a of filteredAffiliates) {
+    for (const a of scopedAffiliates) {
       if (a.votingMunicipality) counts[a.votingMunicipality] = (counts[a.votingMunicipality] || 0) + 1
     }
     return topNWithOther(counts, 10)
-  }, [filteredAffiliates])
+  }, [scopedAffiliates])
 
   const byLocality = useMemo(() => {
     const counts = {}
-    for (const a of filteredAffiliates) {
+    for (const a of scopedAffiliates) {
       if (a.votingLocality) counts[a.votingLocality] = (counts[a.votingLocality] || 0) + 1
     }
     return topNWithOther(counts, 10)
-  }, [filteredAffiliates])
+  }, [scopedAffiliates])
 
-  const timeSeries = useMemo(() => buildTimeSeries(filteredAffiliates), [filteredAffiliates])
+  const timeSeries = useMemo(() => buildTimeSeries(scopedAffiliates), [scopedAffiliates])
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
@@ -215,32 +236,82 @@ function GraphsPanel() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
-        <StatTile label="afiliados" value={stats.total} />
-        <StatTile label="líderes con afiliados" value={stats.leaderCount} />
-        <StatTile label="coordinadores con afiliados" value={stats.coordinatorCount} />
-        <StatTile label="cruzados en censo" value={`${pct(stats.found, stats.total)}%`} detail={`${stats.found} de ${stats.total}`} accent={STATUS.good} />
-        <StatTile label="fotos aprobadas" value={`${pct(stats.approved, stats.total)}%`} detail={`${stats.approved} de ${stats.total}`} accent={STATUS.good} />
-      </div>
+      <div className="mb-6">
+        <h3 className="text-sm font-semibold text-gray-700">Panorama general</h3>
+        <p className="text-xs text-gray-400 mb-2">Sobre el total de afiliados del filtro de arriba — no cambia con la vista de abajo.</p>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <StackedStatusBar title="Estado del censo" subtitle="Resultado del último cruce contra el censo electoral" segments={censusSegments} />
-        <StackedStatusBar title="Estado de fotos" subtitle="Avance de la verificación fotográfica" segments={photoSegments} />
-
-        <div className="lg:col-span-2">
-          <TimeSeriesChart
-            title="Afiliados registrados en el tiempo"
-            subtitle={timeSeries.length > 8 ? 'Agrupado por semana (o por mes si el rango es largo)' : 'Agrupado por semana'}
-            points={timeSeries}
-            color={CATEGORICAL[0]}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+          <StatTile label="afiliados" value={overallStats.total} />
+          <StatTile
+            label="cruzados en censo"
+            value={`${pct(overallStats.found, overallStats.total)}%`}
+            detail={`${overallStats.found} de ${overallStats.total}`}
+            accent={STATUS.good}
+          />
+          <StatTile
+            label="fotos aprobadas"
+            value={`${pct(overallStats.approved, overallStats.total)}%`}
+            detail={`${overallStats.approved} de ${overallStats.total}`}
+            accent={STATUS.good}
           />
         </div>
 
-        <BarChartHorizontal title="Afiliados por Coordinador" subtitle="Top 10, el resto se agrupa en Otros" data={byCoordinator} color={CATEGORICAL[0]} />
-        <BarChartHorizontal title="Afiliados por Líder" subtitle="Top 10, el resto se agrupa en Otros" data={byLeader} color={CATEGORICAL[1]} />
-        <BarChartHorizontal title="Afiliados por Grupo" data={byGroup} color={CATEGORICAL[2]} />
-        <BarChartHorizontal title="Afiliados por Municipio de votación" subtitle="Solo afiliados ya cruzados con el censo" data={byMunicipality} color={CATEGORICAL[6]} />
-        <BarChartHorizontal title="Afiliados por Localidad" subtitle="Solo afiliados ya cruzados con el censo" data={byLocality} color={CATEGORICAL[4]} />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <StackedStatusBar title="Estado del censo" subtitle="Resultado del último cruce contra el censo electoral" segments={censusSegments} />
+          <StackedStatusBar title="Estado de fotos" subtitle="Avance de la verificación fotográfica" segments={photoSegments} />
+        </div>
+      </div>
+
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-700">Distribución</h3>
+            <p className="text-xs text-gray-400">
+              {scope === 'census' ? 'Solo afiliados encontrados en el censo' : 'Todos los afiliados, hayan cruzado o no'}
+            </p>
+          </div>
+          <div className="flex gap-1 bg-gray-200 rounded-lg p-1 w-fit">
+            <button
+              onClick={() => setScope('all')}
+              className={`text-xs px-3 py-1 rounded-md transition-colors ${
+                scope === 'all' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Todos los afiliados
+            </button>
+            <button
+              onClick={() => setScope('census')}
+              className={`text-xs px-3 py-1 rounded-md transition-colors ${
+                scope === 'census' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Solo en el censo
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <StatTile label="afiliados en esta vista" value={scopedStats.total} />
+          <StatTile label="líderes con afiliados" value={scopedStats.leaderCount} />
+          <StatTile label="coordinadores con afiliados" value={scopedStats.coordinatorCount} />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="lg:col-span-2">
+            <TimeSeriesChart
+              title="Afiliados registrados en el tiempo"
+              subtitle={timeSeries.length > 8 ? 'Agrupado por semana (o por mes si el rango es largo)' : 'Agrupado por semana'}
+              points={timeSeries}
+              color={CATEGORICAL[0]}
+            />
+          </div>
+
+          <BarChartHorizontal title="Afiliados por Coordinador" subtitle="Top 10, el resto se agrupa en Otros" data={byCoordinator} color={CATEGORICAL[0]} />
+          <BarChartHorizontal title="Afiliados por Líder" subtitle="Top 10, el resto se agrupa en Otros" data={byLeader} color={CATEGORICAL[1]} />
+          <BarChartHorizontal title="Afiliados por Grupo" data={byGroup} color={CATEGORICAL[2]} />
+          <BarChartHorizontal title="Afiliados por Municipio de votación" subtitle="Siempre sobre afiliados cruzados con el censo" data={byMunicipality} color={CATEGORICAL[6]} />
+          <BarChartHorizontal title="Afiliados por Localidad" subtitle="Siempre sobre afiliados cruzados con el censo" data={byLocality} color={CATEGORICAL[4]} />
+        </div>
       </div>
     </div>
   )

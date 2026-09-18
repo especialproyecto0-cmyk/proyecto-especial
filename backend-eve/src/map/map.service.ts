@@ -1,14 +1,11 @@
-import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Injectable, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, FindOptionsWhere } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
-import { CensoRecord } from '../censo/censo-record.entity.js';
 import { VotingPlace } from '../censo/voting-place.entity.js';
-import { groupAffiliatesByPlace, MapResponse } from './map-grouping.js';
-import { resolveMapScope, MapUser, MapQuery } from './map-scope.js';
-
-const LOOKUP_BATCH = 500;
+import { toMapAffiliate, AffiliateSqlRow, MapAffiliate, MapPlaceSummary, MapResponse, UnlocatedPlace } from './map-rows.js';
+import { resolveMapScope, scopeFilter, MapUser, MapQuery } from './map-scope.js';
 
 export interface ExportRow {
   Puesto: string;
@@ -25,6 +22,30 @@ export interface ExportRow {
   Cubierto: string;
 }
 
+export type UnlocatedKind = 'noCensus' | 'noCoordinates';
+
+const MAX_PAGE = 500;
+
+// La mesa vive en affiliates.votingTable (texto, lo deja el cruce de CensusService).
+// La tabla censo solo se llena con los DBF, así que puede estar vacía: por eso la
+// mesa sale de ahí solo como respaldo. El regex evita reventar si el texto no es un número.
+const MESA_SQL = `COALESCE(c.mesa, CASE WHEN a."votingTable" ~ '^[0-9]+$' THEN a."votingTable"::int END)`;
+
+// Líder y coordinador de cada afiliado, con sus nombres. Se usa igual en el detalle
+// de un puesto, en las listas de sin ubicar y en el export.
+const AFFILIATE_JOINS = `
+  JOIN persons p ON p.cedula = a."personCedula"
+  LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+  LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+  LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+  LEFT JOIN censo c ON c.cedula = a."personCedula"`;
+
+const AFFILIATE_COLUMNS = `
+  a."personCedula" AS cedula, p."firstName", p."lastName", p.phone,
+  ${MESA_SQL} AS mesa, a."photoStatus",
+  a."leaderCedula", lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName",
+  l."coordinatorCedula", cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName"`;
+
 @Injectable()
 export class MapService {
   constructor(
@@ -32,81 +53,195 @@ export class MapService {
     private readonly affiliatesRepository: Repository<Affiliate>,
     @InjectRepository(Leader)
     private readonly leadersRepository: Repository<Leader>,
-    @InjectRepository(CensoRecord)
-    private readonly censoRepository: Repository<CensoRecord>,
     @InjectRepository(VotingPlace)
     private readonly placesRepository: Repository<VotingPlace>,
   ) {}
 
-  async getMap(user: MapUser, query: MapQuery): Promise<MapResponse> {
-    const scope = resolveMapScope(user, query);
-
-    // Un coordinador solo puede filtrar por un líder que sea suyo
-    if (user.role === 'coordinator' && scope.leaderCedula) {
-      const own = await this.leadersRepository.findOneBy({ personCedula: scope.leaderCedula, coordinatorCedula: scope.coordinatorCedula });
-      if (!own) throw new ForbiddenException('Ese líder no pertenece a tu equipo');
-    }
-
-    const where: FindOptionsWhere<Affiliate> = {};
-    if (scope.leaderCedula) where.leaderCedula = scope.leaderCedula;
-    else if (scope.coordinatorCedula) where.leader = { coordinatorCedula: scope.coordinatorCedula };
-
-    const affiliates = await this.affiliatesRepository.find({
-      where,
-      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'votingPlaceRef'],
-    });
-
-    return groupAffiliatesByPlace(affiliates, await this.mesasFor(affiliates.map((a) => a.personCedula)));
+  private query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+    return this.affiliatesRepository.manager.query(sql, params);
   }
 
-  private async mesasFor(cedulas: string[]): Promise<Map<string, number>> {
-    const mesas = new Map<string, number>();
-    for (let i = 0; i < cedulas.length; i += LOOKUP_BATCH) {
-      const records = await this.censoRepository.find({ where: { cedula: In(cedulas.slice(i, i + LOOKUP_BATCH)) } });
-      for (const r of records) mesas.set(r.cedula, r.mesa);
+  // Resuelve el alcance por rol y comprueba que un coordinador no pida un líder ajeno.
+  private async scopeFor(user: MapUser, query: MapQuery): Promise<MapQuery> {
+    const scope = resolveMapScope(user, query);
+    if (user.role === 'coordinator' && scope.leaderCedula) {
+      const own = await this.leadersRepository.findOneBy({
+        personCedula: scope.leaderCedula,
+        coordinatorCedula: scope.coordinatorCedula,
+      });
+      if (!own) throw new ForbiddenException('Ese líder no pertenece a tu equipo');
     }
-    return mesas;
+    return scope;
+  }
+
+  // Solo conteos por puesto: es lo único que el mapa necesita para pintar marcadores.
+  // La lista de afiliados de cada puesto se pide aparte, al abrir el marcador.
+  async getMap(user: MapUser, query: MapQuery): Promise<MapResponse> {
+    const scope = await this.scopeFor(user, query);
+    const filter = scopeFilter(scope);
+    const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
+
+    const places = await this.query<MapPlaceSummary & { count: string | number }>(
+      `SELECT vp.key, vp.name, vp.address, vp.municipality, vp.lat, vp.lng, vp.precision, vp.covered,
+              count(*)::int AS count
+         FROM affiliates a
+         ${leaderJoin}
+         JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+        WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL${filter.sql}
+        GROUP BY vp.key, vp.name, vp.address, vp.municipality, vp.lat, vp.lng, vp.precision, vp.covered
+        ORDER BY count(*) DESC`,
+      filter.params,
+    );
+
+    const [counts] = await this.query<{ total: number; located: number; noCensus: number; noCoordinates: number }>(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL)::int AS located,
+              count(*) FILTER (WHERE vp.key IS NULL)::int AS "noCensus",
+              count(*) FILTER (WHERE vp.key IS NOT NULL AND (vp.lat IS NULL OR vp.lng IS NULL))::int AS "noCoordinates"
+         FROM affiliates a
+         ${leaderJoin}
+         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+        WHERE true${filter.sql}`,
+      filter.params,
+    );
+
+    return {
+      places: places.map((p) => ({ ...p, count: Number(p.count), covered: !!p.covered })),
+      unlocated: { noCensus: counts.noCensus, noCoordinates: counts.noCoordinates },
+      summary: {
+        total: counts.total,
+        located: counts.located,
+        noCensus: counts.noCensus,
+        noCoordinates: counts.noCoordinates,
+        places: places.length,
+        covered: places.filter((p) => p.covered).length,
+      },
+    };
+  }
+
+  // Los afiliados de UN puesto — lo que se carga al abrir un marcador.
+  async affiliatesAtPlace(user: MapUser, query: MapQuery, key: string): Promise<MapAffiliate[]> {
+    const scope = await this.scopeFor(user, query);
+    const filter = scopeFilter(scope, 1);
+
+    const rows = await this.query<AffiliateSqlRow>(
+      `SELECT ${AFFILIATE_COLUMNS}
+         FROM affiliates a
+         ${AFFILIATE_JOINS}
+        WHERE a."votingPlaceKey" = $1${filter.sql}
+        ORDER BY ${MESA_SQL} NULLS LAST, p."lastName", p."firstName"`,
+      [key, ...filter.params],
+    );
+    return rows.map(toMapAffiliate);
+  }
+
+  // Los que no se pueden pintar, por página: sin cruce en el censo, o con puesto
+  // pero sin coordenadas. Se piden solo al desplegar ese panel.
+  async unlocatedAffiliates(
+    user: MapUser,
+    query: MapQuery,
+    kind: UnlocatedKind,
+    limit: number,
+    offset: number,
+  ): Promise<{ affiliates: Array<MapAffiliate & { place?: UnlocatedPlace }>; total: number }> {
+    if (kind !== 'noCensus' && kind !== 'noCoordinates') {
+      throw new BadRequestException('kind debe ser noCensus o noCoordinates');
+    }
+    const scope = await this.scopeFor(user, query);
+    const filter = scopeFilter(scope);
+    const where =
+      kind === 'noCensus'
+        ? 'vp.key IS NULL'
+        : 'vp.key IS NOT NULL AND (vp.lat IS NULL OR vp.lng IS NULL)';
+
+    const [{ total }] = await this.query<{ total: number }>(
+      `SELECT count(*)::int AS total
+         FROM affiliates a
+         ${filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : ''}
+         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+        WHERE ${where}${filter.sql}`,
+      filter.params,
+    );
+
+    const page = Math.min(Math.max(limit, 1), MAX_PAGE);
+    const rows = await this.query<AffiliateSqlRow & { placeKey: string | null; placeName: string | null; placeAddress: string | null; placeMunicipality: string | null }>(
+      `SELECT ${AFFILIATE_COLUMNS},
+              vp.key AS "placeKey", vp.name AS "placeName", vp.address AS "placeAddress", vp.municipality AS "placeMunicipality"
+         FROM affiliates a
+         ${AFFILIATE_JOINS}
+         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+        WHERE ${where}${filter.sql}
+        ORDER BY p."lastName", p."firstName"
+        LIMIT ${page} OFFSET ${Math.max(offset, 0)}`,
+      filter.params,
+    );
+
+    return {
+      total,
+      affiliates: rows.map((r) => {
+        const affiliate = toMapAffiliate(r);
+        if (kind === 'noCensus' || !r.placeKey) return affiliate;
+        return {
+          ...affiliate,
+          place: {
+            key: r.placeKey,
+            name: r.placeName ?? '',
+            address: r.placeAddress ?? '',
+            municipality: r.placeMunicipality ?? '',
+            count: 0,
+          },
+        };
+      }),
+    };
+  }
+
+  // El Excel sí lleva TODAS las filas — es una descarga, no una pantalla. Va por su
+  // propia consulta plana para no atar el peso del mapa al del export.
+  async buildExportRows(user: MapUser, query: MapQuery): Promise<ExportRow[]> {
+    const scope = await this.scopeFor(user, query);
+    const filter = scopeFilter(scope);
+
+    const rows = await this.query<AffiliateSqlRow & {
+      placeName: string | null;
+      placeAddress: string | null;
+      placeMunicipality: string | null;
+      covered: boolean | null;
+      lat: number | null;
+    }>(
+      `SELECT ${AFFILIATE_COLUMNS},
+              vp.name AS "placeName", vp.address AS "placeAddress", vp.municipality AS "placeMunicipality",
+              vp.covered, vp.lat
+         FROM affiliates a
+         ${AFFILIATE_JOINS}
+         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+        WHERE true${filter.sql}
+        ORDER BY vp.lat IS NULL, vp.name NULLS LAST, ${MESA_SQL} NULLS LAST, p."lastName"`,
+      filter.params,
+    );
+
+    return rows.map((r) => {
+      const a = toMapAffiliate(r);
+      return {
+        Puesto: r.placeName ?? 'SIN CRUCE EN CENSO',
+        Direccion: r.placeAddress ?? '',
+        Municipio: r.placeMunicipality ?? '',
+        Mesa: a.mesa ?? '',
+        Cedula: a.cedula,
+        Nombres: a.firstName,
+        Apellidos: a.lastName,
+        Telefono: a.phone ?? '',
+        Lider: a.leader?.name ?? '',
+        Coordinador: a.coordinator?.name ?? '',
+        'Estado foto': a.photoStatus,
+        Cubierto: r.covered ? 'Sí' : 'No',
+      };
+    });
   }
 
   async setCovered(key: string, covered: boolean): Promise<VotingPlace> {
     const place = await this.placesRepository.findOneBy({ key });
-    if (!place) throw new NotFoundException('Puesto no encontrado');
+    if (!place) throw new BadRequestException(`No existe el puesto ${key}`);
     place.covered = covered;
     return this.placesRepository.save(place);
-  }
-
-  // Una fila por afiliado, ordenada por puesto y mesa; los sin cruce al final
-  buildExportRows(map: MapResponse): ExportRow[] {
-    const rows: ExportRow[] = [];
-    const sortedPlaces = [...map.places].sort((a, b) => a.name.localeCompare(b.name));
-
-    for (const place of sortedPlaces) {
-      const sorted = [...place.affiliates].sort((a, b) => (a.mesa ?? 0) - (b.mesa ?? 0));
-      for (const a of sorted) rows.push(this.row(a, place, place.covered));
-    }
-    for (const a of map.unlocated.noCoordinates) rows.push(this.row(a, a.place, false));
-    for (const a of map.unlocated.noCensus) rows.push(this.row(a, { name: 'SIN CRUCE EN CENSO', address: '', municipality: '' }, false));
-    return rows;
-  }
-
-  private row(
-    a: MapResponse['places'][number]['affiliates'][number],
-    place: { name: string; address: string; municipality: string },
-    covered: boolean,
-  ): ExportRow {
-    return {
-      Puesto: place.name,
-      Direccion: place.address,
-      Municipio: place.municipality,
-      Mesa: a.mesa ?? '',
-      Cedula: a.cedula,
-      Nombres: a.firstName,
-      Apellidos: a.lastName,
-      Telefono: a.phone ?? '',
-      Lider: a.leader?.name ?? '',
-      Coordinador: a.coordinator?.name ?? '',
-      'Estado foto': a.photoStatus,
-      Cubierto: covered ? 'Sí' : 'No',
-    };
   }
 }

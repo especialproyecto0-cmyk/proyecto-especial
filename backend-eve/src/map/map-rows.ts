@@ -1,0 +1,77 @@
+// Formas que viajan al frontend del mapa, y la traducción desde las filas planas
+// que devuelve SQL.
+//
+// El mapa NO manda la lista de afiliados en la respuesta principal: manda un conteo
+// por puesto. La lista de un puesto se pide aparte al abrir su marcador. Con 33 mil
+// afiliados, mandarlos todos costaba 9,6 MB y 16 s por carga.
+
+export interface MapAffiliate {
+  cedula: string;
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  mesa: number | null;
+  photoStatus: string;
+  leader: { cedula: string; name: string } | null;
+  coordinator: { cedula: string; name: string } | null;
+}
+
+export interface MapPlaceInfo {
+  key: string;
+  name: string;
+  address: string;
+  municipality: string;
+}
+
+// Un puesto ubicado en el mapa: sus datos, si está cubierto, y CUÁNTOS afiliados
+// votan ahí. Los afiliados en sí se piden por separado.
+export interface MapPlaceSummary extends MapPlaceInfo {
+  lat: number;
+  lng: number;
+  precision: string | null;
+  covered: boolean;
+  count: number;
+}
+
+// Un puesto que existe pero al que aún no se le sacó lat/lng.
+export interface UnlocatedPlace extends MapPlaceInfo {
+  count: number;
+}
+
+export interface MapResponse {
+  places: MapPlaceSummary[];
+  unlocated: { noCensus: number; noCoordinates: number };
+  summary: { total: number; located: number; noCensus: number; noCoordinates: number; places: number; covered: number };
+}
+
+export interface AffiliateSqlRow {
+  cedula: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
+  mesa: number | null;
+  photoStatus: string;
+  leaderCedula: string | null;
+  leaderFirstName: string | null;
+  leaderLastName: string | null;
+  coordinatorCedula: string | null;
+  coordinatorFirstName: string | null;
+  coordinatorLastName: string | null;
+}
+
+const fullName = (first: string | null, last: string | null) => `${first ?? ''} ${last ?? ''}`.trim();
+
+export function toMapAffiliate(row: AffiliateSqlRow): MapAffiliate {
+  return {
+    cedula: row.cedula,
+    firstName: row.firstName ?? '',
+    lastName: row.lastName ?? '',
+    phone: row.phone ?? null,
+    mesa: row.mesa ?? null,
+    photoStatus: row.photoStatus,
+    leader: row.leaderCedula ? { cedula: row.leaderCedula, name: fullName(row.leaderFirstName, row.leaderLastName) } : null,
+    coordinator: row.coordinatorCedula
+      ? { cedula: row.coordinatorCedula, name: fullName(row.coordinatorFirstName, row.coordinatorLastName) }
+      : null,
+  };
+}

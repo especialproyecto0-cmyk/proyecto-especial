@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet'
 import api from '../api/axios.js'
 
@@ -190,37 +190,46 @@ function MapPlanner({ user }) {
             </div>
           )}
 
-          {data && (data.unlocated.noCensus.length > 0 || data.unlocated.noCoordinates.length > 0) && (
+          {data && data.unlocated.noCensus + data.unlocated.noCoordinates > 0 && (
             <div className="bg-white rounded-lg shadow">
               <button
                 onClick={() => setShowUnlocated((v) => !v)}
                 className="w-full flex justify-between items-center px-3 py-2 text-sm font-medium text-gray-700"
               >
-                <span>Sin ubicar ({data.unlocated.noCensus.length + data.unlocated.noCoordinates.length})</span>
+                <span>Sin ubicar ({data.unlocated.noCensus + data.unlocated.noCoordinates})</span>
                 <span className="text-gray-400">{showUnlocated ? '▲' : '▼'}</span>
               </button>
               {showUnlocated && (
                 <div className="px-3 pb-3 space-y-3 text-sm">
-                  {data.unlocated.noCoordinates.length > 0 && (
-                    <div>
-                      <p className="text-xs font-medium text-amber-700 mb-1">Puesto sin coordenadas</p>
-                      {data.unlocated.noCoordinates.map((a) => (
-                        <p key={a.cedula} className="text-gray-700">
-                          {a.firstName} {a.lastName} <span className="text-gray-400">· {a.place.name}, {a.place.municipality} · mesa {a.mesa}</span>
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  {data.unlocated.noCensus.length > 0 && (
-                    <div>
-                      <p className="text-xs font-medium text-red-700 mb-1">Cédula no encontrada en el censo</p>
-                      {data.unlocated.noCensus.map((a) => (
-                        <p key={a.cedula} className="text-gray-700">
-                          {a.firstName} {a.lastName} <span className="text-gray-400">· {a.cedula}</span>
-                        </p>
-                      ))}
-                    </div>
-                  )}
+                  <UnlocatedList
+                    key={`noCoordinates-${paramsKey}`}
+                    kind="noCoordinates"
+                    total={data.unlocated.noCoordinates}
+                    params={params}
+                    title="Puesto sin coordenadas"
+                    titleClass="text-amber-700"
+                    render={(a) => (
+                      <>
+                        {a.firstName} {a.lastName}{' '}
+                        <span className="text-gray-400">
+                          · {a.place?.name}, {a.place?.municipality} · mesa {a.mesa ?? '—'}
+                        </span>
+                      </>
+                    )}
+                  />
+                  <UnlocatedList
+                    key={`noCensus-${paramsKey}`}
+                    kind="noCensus"
+                    total={data.unlocated.noCensus}
+                    params={params}
+                    title="Cédula no encontrada en el censo"
+                    titleClass="text-red-700"
+                    render={(a) => (
+                      <>
+                        {a.firstName} {a.lastName} <span className="text-gray-400">· {a.cedula}</span>
+                      </>
+                    )}
+                  />
                 </div>
               )}
             </div>
@@ -240,11 +249,11 @@ function MapPlanner({ user }) {
               <CircleMarker
                 key={place.key}
                 center={[place.lat, place.lng]}
-                radius={8 + 3 * Math.sqrt(place.affiliates.length)}
+                radius={8 + 3 * Math.sqrt(place.count)}
                 pathOptions={{ color: place.covered ? COLOR_COVERED : COLOR_PENDING, fillOpacity: 0.5, weight: 2 }}
               >
                 <Popup maxWidth={360}>
-                  <PlacePopup place={place} />
+                  <PlacePopup place={place} params={params} />
                 </Popup>
               </CircleMarker>
             ))}
@@ -277,6 +286,67 @@ function Summary({ summary }) {
   )
 }
 
+// Una de las dos listas de "sin ubicar". Pide su página solo cuando se despliega el
+// panel, y ofrece traer más — son miles de filas y antes venían todas en la respuesta
+// del mapa, se miraran o no.
+const UNLOCATED_PAGE = 100
+
+function UnlocatedList({ kind, total, params, title, titleClass, render }) {
+  const [affiliates, setAffiliates] = useState(null) // null = todavía cargando la primera página
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState(false)
+
+  const fetchPage = useCallback(
+    (offset) => api.get(`/map/unlocated/${kind}`, { params: { ...params, limit: UNLOCATED_PAGE, offset } }),
+    [kind, params],
+  )
+
+  // Primera página. Todo el estado se toca dentro de los callbacks, nunca de forma
+  // síncrona en el cuerpo del efecto. Al cambiar los filtros el padre remonta este
+  // componente con otro `key`, así que el estado nace limpio.
+  useEffect(() => {
+    let cancelled = false
+    fetchPage(0)
+      .then((res) => !cancelled && setAffiliates(res.data.affiliates))
+      .catch(() => !cancelled && setError(true))
+    return () => {
+      cancelled = true
+    }
+  }, [fetchPage])
+
+  function loadMore() {
+    setLoadingMore(true)
+    fetchPage(affiliates.length)
+      .then((res) => setAffiliates((prev) => [...prev, ...res.data.affiliates]))
+      .catch(() => setError(true))
+      .finally(() => setLoadingMore(false))
+  }
+
+  if (total === 0) return null
+
+  const loaded = affiliates ?? []
+  return (
+    <div>
+      <p className={`text-xs font-medium mb-1 ${titleClass}`}>
+        {title} ({total})
+      </p>
+      {error && <p className="text-xs text-red-600">No se pudo cargar la lista</p>}
+      {!error && affiliates === null && <p className="text-xs text-gray-500">Cargando…</p>}
+      {loaded.map((a) => (
+        <p key={a.cedula} className="text-gray-700">
+          {render(a)}
+        </p>
+      ))}
+      {loadingMore && <p className="text-xs text-gray-500">Cargando…</p>}
+      {!loadingMore && affiliates !== null && loaded.length < total && (
+        <button onClick={loadMore} className="mt-1 text-xs text-purple-700 underline">
+          Ver más ({total - loaded.length} restantes)
+        </button>
+      )}
+    </div>
+  )
+}
+
 function PlaceRow({ place, canCover, onSelect, onToggleCovered }) {
   return (
     <div className={`bg-white rounded-lg shadow p-3 border-l-4 ${place.covered ? 'border-green-500' : 'border-purple-500'}`}>
@@ -288,7 +358,7 @@ function PlaceRow({ place, canCover, onSelect, onToggleCovered }) {
       </button>
       <div className="flex items-center justify-between mt-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-purple-700">{place.affiliates.length} afiliado{place.affiliates.length === 1 ? '' : 's'}</span>
+          <span className="text-xs font-semibold text-purple-700">{place.count} afiliado{place.count === 1 ? '' : 's'}</span>
           {place.precision === 'calle' && (
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700" title="Ubicación aproximada: solo se encontró la calle">
               aprox.
@@ -304,7 +374,24 @@ function PlaceRow({ place, canCover, onSelect, onToggleCovered }) {
   )
 }
 
-function PlacePopup({ place }) {
+// La lista de afiliados NO viene con el mapa: se pide al abrir el marcador. Mandar
+// los 33 mil de una costaba 9,6 MB y 16 s; así el mapa carga en ~1 s y cada puesto
+// trae los suyos cuando de verdad se miran.
+function PlacePopup({ place, params }) {
+  const [affiliates, setAffiliates] = useState(null)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get(`/map/voting-places/${encodeURIComponent(place.key)}/affiliates`, { params })
+      .then((res) => !cancelled && setAffiliates(res.data))
+      .catch(() => !cancelled && setError(true))
+    return () => {
+      cancelled = true
+    }
+  }, [place.key, params])
+
   return (
     <div className="text-sm">
       <p className="font-semibold text-gray-800">{place.name}</p>
@@ -312,26 +399,32 @@ function PlacePopup({ place }) {
         {place.address} · {place.municipality}
         {place.precision === 'calle' && ' · ubicación aproximada'}
       </p>
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-gray-500">
-            <th className="pr-2 font-medium">Afiliado</th>
-            <th className="pr-2 font-medium">Mesa</th>
-            <th className="font-medium">Líder</th>
-          </tr>
-        </thead>
-        <tbody>
-          {place.affiliates.map((a) => (
-            <tr key={a.cedula} className="border-t border-gray-100">
-              <td className="pr-2 py-0.5 text-gray-800">
-                {a.firstName} {a.lastName}
-              </td>
-              <td className="pr-2 py-0.5 text-gray-700">{a.mesa ?? '—'}</td>
-              <td className="py-0.5 text-gray-500">{a.leader?.name ?? '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {error && <p className="text-xs text-red-600">No se pudo cargar la lista de afiliados</p>}
+      {!error && affiliates === null && <p className="text-xs text-gray-500">Cargando {place.count} afiliados…</p>}
+      {affiliates !== null && (
+        <div className="max-h-64 overflow-y-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-gray-500">
+                <th className="pr-2 font-medium">Afiliado</th>
+                <th className="pr-2 font-medium">Mesa</th>
+                <th className="font-medium">Líder</th>
+              </tr>
+            </thead>
+            <tbody>
+              {affiliates.map((a) => (
+                <tr key={a.cedula} className="border-t border-gray-100">
+                  <td className="pr-2 py-0.5 text-gray-800">
+                    {a.firstName} {a.lastName}
+                  </td>
+                  <td className="pr-2 py-0.5 text-gray-700">{a.mesa ?? '—'}</td>
+                  <td className="py-0.5 text-gray-500">{a.leader?.name ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

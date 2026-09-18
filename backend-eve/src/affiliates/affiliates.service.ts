@@ -5,7 +5,6 @@ import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
-import { CensoService } from '../censo/censo.service.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -30,7 +29,6 @@ export class AffiliatesService {
     private readonly peopleRepository: Repository<Person>,
     @InjectRepository(Leader)
     private readonly leadersRepository: Repository<Leader>,
-    private readonly censoService: CensoService,
   ) {}
 
   findAll(): Promise<Affiliate[]> {
@@ -110,10 +108,10 @@ export class AffiliatesService {
       });
     }
 
-    // Cruce con el censo importado (tabla censo): de dónde vota (puesto + mesa).
-    // Si la cédula no está, los campos quedan en null y crossStatus = 'not_found'.
-    // En la carga masiva NO se cruza aquí: eso va por lotes aparte (ver bulkCreate).
-    await this.censoService.crossAffiliates([affiliate]);
+    // Aquí NO se cruza contra el censo. CensoService lee la tabla `censo`, que solo se
+    // llena con los DBF de la Registraduría y hoy está vacía: cruzar aquí marcaría
+    // 'not_found' a todo afiliado nuevo y pisaría el cruce bueno. El cruce va por lotes,
+    // desde POST /census/cross, y el enlace con el puesto lo pone npm run import:puestos.
 
     const saved = await this.affiliatesRepository.save(affiliate);
     return { affiliate: saved, isNew };

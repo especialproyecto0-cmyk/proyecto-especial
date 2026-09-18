@@ -4,21 +4,23 @@ import { Entity, PrimaryColumn, Column } from 'typeorm'
 // geocode-puestos; covered lo marca el usuario desde el mapa de planeación.
 @Entity('voting_places')
 export class VotingPlace {
-  // dep-mun-zon-pue, ej. "03-001-90-01"
+  // Llave divipol "dep-mun-zon-pue" (ej. "03-001-90-01") cuando el puesto viene del
+  // catálogo geocodificado; si no, una llave derivada "X|MUNICIPIO|NOMBRE"
+  // (ver place-match.ts), que no tiene códigos divipol y por eso deja dep/mun/pue en null.
   @PrimaryColumn()
   key: string
 
-  @Column()
-  dep: string
+  @Column({ type: 'text', nullable: true })
+  dep: string | null
 
-  @Column()
-  mun: string
+  @Column({ type: 'text', nullable: true })
+  mun: string | null
 
-  @Column()
-  zon: string
+  @Column({ type: 'text', nullable: true })
+  zon: string | null
 
-  @Column()
-  pue: string
+  @Column({ type: 'text', nullable: true })
+  pue: string | null
 
   @Column({ nullable: true })
   department: string

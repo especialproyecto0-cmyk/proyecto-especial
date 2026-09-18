@@ -2,9 +2,12 @@ import { Controller, Get, Patch, Param, Body, Query, Req, Res, UseGuards, BadReq
 import type { Response } from 'express';
 import * as XLSX from 'xlsx';
 import { MapService } from './map.service.js';
+import type { UnlocatedKind } from './map.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+
+const DEFAULT_PAGE = 100;
 
 @Controller('map')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -12,10 +15,41 @@ export class MapController {
   constructor(private readonly mapService: MapService) {}
 
   // GET /map/voting-places?coordinatorCedula=&leaderCedula=
-  // El alcance real lo decide el rol (ver map-scope.ts); los filtros solo aplican donde el rol lo permite.
+  // Devuelve los puestos con un CONTEO de afiliados, no la lista. El alcance real lo
+  // decide el rol (ver map-scope.ts); los filtros solo aplican donde el rol lo permite.
   @Get('voting-places')
   getMap(@Req() req: any, @Query('coordinatorCedula') coordinatorCedula?: string, @Query('leaderCedula') leaderCedula?: string) {
     return this.mapService.getMap(req.user, { coordinatorCedula, leaderCedula });
+  }
+
+  // GET /map/voting-places/:key/affiliates — la lista de un puesto, al abrir su marcador
+  @Get('voting-places/:key/affiliates')
+  affiliatesAtPlace(
+    @Req() req: any,
+    @Param('key') key: string,
+    @Query('coordinatorCedula') coordinatorCedula?: string,
+    @Query('leaderCedula') leaderCedula?: string,
+  ) {
+    return this.mapService.affiliatesAtPlace(req.user, { coordinatorCedula, leaderCedula }, key);
+  }
+
+  // GET /map/unlocated/:kind?limit=&offset=   kind: noCensus | noCoordinates
+  @Get('unlocated/:kind')
+  unlocated(
+    @Req() req: any,
+    @Param('kind') kind: UnlocatedKind,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+    @Query('coordinatorCedula') coordinatorCedula?: string,
+    @Query('leaderCedula') leaderCedula?: string,
+  ) {
+    return this.mapService.unlocatedAffiliates(
+      req.user,
+      { coordinatorCedula, leaderCedula },
+      kind,
+      Number(limit) || DEFAULT_PAGE,
+      Number(offset) || 0,
+    );
   }
 
   // PATCH /map/voting-places/:key/covered   body: { "covered": true }
@@ -26,7 +60,8 @@ export class MapController {
     return this.mapService.setCovered(key, covered);
   }
 
-  // GET /map/export.xlsx — una fila por afiliado con su puesto y mesa
+  // GET /map/export.xlsx — una fila por afiliado con su puesto y mesa.
+  // Este sí trae todo: es una descarga, no una pantalla.
   @Get('export.xlsx')
   async export(
     @Req() req: any,
@@ -34,8 +69,7 @@ export class MapController {
     @Query('coordinatorCedula') coordinatorCedula?: string,
     @Query('leaderCedula') leaderCedula?: string,
   ) {
-    const map = await this.mapService.getMap(req.user, { coordinatorCedula, leaderCedula });
-    const rows = this.mapService.buildExportRows(map);
+    const rows = await this.mapService.buildExportRows(req.user, { coordinatorCedula, leaderCedula });
 
     const sheet = XLSX.utils.json_to_sheet(rows);
     sheet['!cols'] = [40, 28, 16, 6, 14, 18, 18, 14, 24, 24, 12, 10].map((wch) => ({ wch }));

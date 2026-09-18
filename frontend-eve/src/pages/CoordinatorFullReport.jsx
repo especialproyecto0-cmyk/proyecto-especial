@@ -15,19 +15,20 @@ function isAtlantico(departmentName) {
   return normalizeDept(departmentName).includes('ATLANTICO')
 }
 
-// El "expediente" completo de UN coordinador — junta en un solo archivo lo que
-// hoy está repartido en varias pestañas (Resumen, Localidad, Puesto, No
-// encontrados, Cruces), para no tener que pasar por cada una a mano cuando lo
-// que se quiere es "todo de este coordinador". Reusa exportGroupedToExcel /
-// exportGroupedToPdf tal cual: cada sección de abajo es una hoja de Excel o
-// una página de PDF aparte.
+// El "expediente" completo de uno, varios o todos los coordinadores — junta en
+// un solo archivo lo que hoy está repartido en varias pestañas (Resumen,
+// Localidad, Puesto, No encontrados, Cruces), para no tener que pasar por cada
+// una a mano. Con varios coordinadores elegidos, cada sección trae a TODOS
+// juntos (con columna Coordinador y su subtotal) — no un archivo aparte por
+// cada uno. Reusa exportGroupedToExcel/exportGroupedToPdf: cada sección de
+// abajo es una hoja de Excel o una página de PDF.
 function CoordinatorFullReport() {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [selectedCedula, setSelectedCedula] = useState(null)
+  const [selected, setSelected] = useState(new Set())
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
 
@@ -48,127 +49,169 @@ function CoordinatorFullReport() {
     return fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
   })
 
-  const selected = coordinators.find((c) => c.personCedula === selectedCedula) || null
-
-  async function buildSections(coord) {
-    const coordName = `${coord.person.firstName} ${coord.person.lastName}`
-    const coordLeaders = leaders.filter((l) => l.coordinatorCedula === coord.personCedula)
-    const coordAffiliates = affiliates.filter((a) => a.leader?.coordinator?.personCedula === coord.personCedula)
-
-    // ---- Resumen: cada líder, con censo y estado de foto ----
-    const resumenRows = coordLeaders.map((leader) => {
-      const la = coordAffiliates.filter((a) => a.leaderCedula === leader.personCedula)
-      return {
-        Líder: `${leader.person.firstName} ${leader.person.lastName}`,
-        'CC Líder': leader.personCedula,
-        Afiliados: la.length,
-        'En Censo': la.filter((a) => a.crossStatus === 'found').length,
-        'No en Censo': la.filter((a) => a.crossStatus !== 'found').length,
-        Aprobados: la.filter((a) => a.photoStatus === 'approved').length,
-        Rechazados: la.filter((a) => a.photoStatus === 'rejected').length,
-        'Por validar': la.filter((a) => a.photoStatus === 'uploaded').length,
-        'Sin foto': la.filter((a) => a.photoStatus === 'pending').length,
-      }
+  function toggle(cedula) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(cedula)) next.delete(cedula)
+      else next.add(cedula)
+      return next
     })
-    if (resumenRows.length > 0) {
-      const sum = (key) => resumenRows.reduce((s, r) => s + r[key], 0)
+  }
+
+  function toggleAll() {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      const allSelected = filteredCoordinators.every((c) => next.has(c.personCedula))
+      filteredCoordinators.forEach((c) => {
+        if (allSelected) next.delete(c.personCedula)
+        else next.add(c.personCedula)
+      })
+      return next
+    })
+  }
+
+  async function buildSections(targetCoordinators) {
+    const resumenRows = []
+    const localidadMap = new Map() // "Coordinador||Localidad" -> {Coordinador, Localidad, Cantidad}
+    const puestoMap = new Map() // "Coordinador||Puesto" -> {Coordinador, Puesto, Municipio, Cantidad}
+    const noEncontradosRows = []
+    const cruceRows = []
+
+    for (const coord of targetCoordinators) {
+      const coordName = `${coord.person.firstName} ${coord.person.lastName}`
+      const coordLeaders = leaders.filter((l) => l.coordinatorCedula === coord.personCedula)
+      const coordAffiliates = affiliates.filter((a) => a.leader?.coordinator?.personCedula === coord.personCedula)
+
+      // ---- Resumen: cada líder, con censo y estado de foto ----
+      const leaderRows = coordLeaders.map((leader) => {
+        const la = coordAffiliates.filter((a) => a.leaderCedula === leader.personCedula)
+        return {
+          Coordinador: coordName,
+          Líder: `${leader.person.firstName} ${leader.person.lastName}`,
+          Afiliados: la.length,
+          'En Censo': la.filter((a) => a.crossStatus === 'found').length,
+          'No en Censo': la.filter((a) => a.crossStatus !== 'found').length,
+          Aprobados: la.filter((a) => a.photoStatus === 'approved').length,
+          Rechazados: la.filter((a) => a.photoStatus === 'rejected').length,
+          'Por validar': la.filter((a) => a.photoStatus === 'uploaded').length,
+          'Sin foto': la.filter((a) => a.photoStatus === 'pending').length,
+        }
+      })
+      resumenRows.push(...leaderRows)
+      if (leaderRows.length > 0) {
+        const sum = (key) => leaderRows.reduce((s, r) => s + r[key], 0)
+        resumenRows.push({
+          Coordinador: coordName, Líder: targetCoordinators.length > 1 ? 'Subtotal' : 'TOTAL',
+          Afiliados: sum('Afiliados'), 'En Censo': sum('En Censo'), 'No en Censo': sum('No en Censo'),
+          Aprobados: sum('Aprobados'), Rechazados: sum('Rechazados'), 'Por validar': sum('Por validar'), 'Sin foto': sum('Sin foto'),
+        })
+      }
+
+      // ---- Por Localidad (solo Atlántico; resto a OTROS) ----
+      coordAffiliates.forEach((a) => {
+        if (a.crossStatus !== 'found') {
+          const key = `${coordName}||(No encontrados en censo)`
+          if (!localidadMap.has(key)) localidadMap.set(key, { Coordinador: coordName, Localidad: '(No encontrados en censo)', Cantidad: 0 })
+          localidadMap.get(key).Cantidad++
+          return
+        }
+        const locality = isAtlantico(a.votingDepartment) ? (a.votingLocality || 'SIN LOCALIDAD') : OTHER_LABEL
+        const key = `${coordName}||${locality}`
+        if (!localidadMap.has(key)) localidadMap.set(key, { Coordinador: coordName, Localidad: locality, Cantidad: 0 })
+        localidadMap.get(key).Cantidad++
+      })
+
+      // ---- Por Puesto de votación ----
+      coordAffiliates.forEach((a) => {
+        if (a.crossStatus !== 'found' || !a.votingPlace) return
+        const key = `${coordName}||${a.votingPlace}`
+        if (!puestoMap.has(key)) {
+          puestoMap.set(key, { Coordinador: coordName, Puesto: a.votingPlace, Municipio: a.votingMunicipality, Cantidad: 0 })
+        }
+        puestoMap.get(key).Cantidad++
+      })
+
+      // ---- No encontrados en censo ----
+      coordAffiliates
+        .filter((a) => a.crossStatus === 'not_found')
+        .forEach((a) => {
+          noEncontradosRows.push({
+            Coordinador: coordName,
+            'CC Afiliado': a.personCedula,
+            Nombre: `${a.person.firstName} ${a.person.lastName}`,
+            Teléfono: a.person.phone || '',
+            Líder: a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
+          })
+        })
+      const notCrossedCount = coordAffiliates.filter((a) => a.crossStatus === 'not_crossed').length
+      if (notCrossedCount > 0) {
+        noEncontradosRows.push({
+          Coordinador: coordName, 'CC Afiliado': '',
+          Nombre: `(+ ${notCrossedCount} aún sin cruzar — corre "Cruzar Censo")`, Teléfono: '', Líder: '',
+        })
+      }
+
+      // ---- Cruces (cruzado ingresado / no ingresado) ----
+      const claimsRes = await api.get(`/affiliates/claims/by-coordinator/${coord.personCedula}`)
+      claimsRes.data.ingresados.forEach((e) => {
+        cruceRows.push({
+          Coordinador: coordName, Tipo: 'Cruzado ingresado', Cédula: e.cedula, Nombre: e.name,
+          Detalle: `Líder ${e.leader?.name || '—'} — lo intentaron: ${e.otherLeaders.map((l) => l.name).join(', ')}`,
+        })
+      })
+      claimsRes.data.noIngresados.forEach((e) => {
+        cruceRows.push({
+          Coordinador: coordName, Tipo: 'Cruzado no ingresado', Cédula: e.cedula, Nombre: e.name,
+          Detalle: `Ya es de ${e.owner.name}${e.owner.coordinatorName ? ` (coordinador ${e.owner.coordinatorName})` : ''}`,
+        })
+      })
+    }
+
+    if (targetCoordinators.length > 1 && resumenRows.length > 0) {
+      const sum = (key) => resumenRows.filter((r) => r.Líder !== 'Subtotal').reduce((s, r) => s + r[key], 0)
       resumenRows.push({
-        Líder: 'TOTAL', 'CC Líder': '',
+        Coordinador: 'TOTAL GENERAL', Líder: '',
         Afiliados: sum('Afiliados'), 'En Censo': sum('En Censo'), 'No en Censo': sum('No en Censo'),
         Aprobados: sum('Aprobados'), Rechazados: sum('Rechazados'), 'Por validar': sum('Por validar'), 'Sin foto': sum('Sin foto'),
       })
     }
 
-    // ---- Por Localidad (solo Atlántico; resto a OTROS) ----
-    const localityMap = new Map()
-    let localityNotFound = 0
-    coordAffiliates.forEach((a) => {
-      if (a.crossStatus !== 'found') {
-        localityNotFound++
-        return
-      }
-      const key = isAtlantico(a.votingDepartment) ? (a.votingLocality || 'SIN LOCALIDAD') : OTHER_LABEL
-      localityMap.set(key, (localityMap.get(key) || 0) + 1)
-    })
-    const localidadRows = Array.from(localityMap.entries())
-      .map(([Localidad, Cantidad]) => ({ Localidad, Cantidad }))
-      .sort((a, b) => b.Cantidad - a.Cantidad)
-    if (localityNotFound > 0) localidadRows.push({ Localidad: '(No encontrados en censo)', Cantidad: localityNotFound })
+    const localidadRows = Array.from(localidadMap.values()).sort((a, b) => b.Cantidad - a.Cantidad)
+    const puestoRows = Array.from(puestoMap.values()).sort((a, b) => b.Cantidad - a.Cantidad)
 
-    // ---- Por Puesto de votación ----
-    const placeMap = new Map()
-    coordAffiliates.forEach((a) => {
-      if (a.crossStatus !== 'found' || !a.votingPlace) return
-      if (!placeMap.has(a.votingPlace)) {
-        placeMap.set(a.votingPlace, { Puesto: a.votingPlace, Municipio: a.votingMunicipality, Cantidad: 0 })
-      }
-      placeMap.get(a.votingPlace).Cantidad++
-    })
-    const puestoRows = Array.from(placeMap.values()).sort((a, b) => b.Cantidad - a.Cantidad)
-
-    // ---- No encontrados en censo ----
-    const noEncontradosRows = coordAffiliates
-      .filter((a) => a.crossStatus === 'not_found')
-      .map((a) => ({
-        'CC Afiliado': a.personCedula,
-        Nombre: `${a.person.firstName} ${a.person.lastName}`,
-        Teléfono: a.person.phone || '',
-        Líder: a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
-      }))
-    const notCrossedCount = coordAffiliates.filter((a) => a.crossStatus === 'not_crossed').length
-    if (notCrossedCount > 0) {
-      noEncontradosRows.push({
-        'CC Afiliado': '', Nombre: `(+ ${notCrossedCount} aún sin cruzar — corre "Cruzar Censo")`, Teléfono: '', Líder: '',
-      })
-    }
-
-    // ---- Cruces (cruzado ingresado / no ingresado) ----
-    const claimsRes = await api.get(`/affiliates/claims/by-coordinator/${coord.personCedula}`)
-    const cruceRows = [
-      ...claimsRes.data.ingresados.map((e) => ({
-        Tipo: 'Cruzado ingresado', Cédula: e.cedula, Nombre: e.name,
-        Detalle: `Líder ${e.leader?.name || '—'} — lo intentaron: ${e.otherLeaders.map((l) => l.name).join(', ')}`,
-      })),
-      ...claimsRes.data.noIngresados.map((e) => ({
-        Tipo: 'Cruzado no ingresado', Cédula: e.cedula, Nombre: e.name,
-        Detalle: `Ya es de ${e.owner.name}${e.owner.coordinatorName ? ` (coordinador ${e.owner.coordinatorName})` : ''}`,
-      })),
-    ]
-
-    // ---- Detalle completo de afiliados ----
-    const detalleRows = coordAffiliates.map((a) => ({
-      'CC Afiliado': a.personCedula,
-      Nombre: `${a.person.firstName} ${a.person.lastName}`,
-      Teléfono: a.person.phone || '',
-      Líder: a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
-      'Estado foto': a.photoStatus,
-      Censo: a.crossStatus,
-      Puesto: a.votingPlace || '',
-      Localidad: a.votingLocality || '',
-      Municipio: a.votingMunicipality || '',
-      Mesa: a.votingTable || '',
-    }))
+    // Con un solo coordinador, la columna "Coordinador" no aporta nada — se quita
+    const dropCoordCol = (rows) =>
+      targetCoordinators.length > 1
+        ? rows
+        : rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'Coordinador')))
 
     return [
-      { sheetName: 'Resumen', sectionTitle: `${coordName} — Resumen por líder`, rows: resumenRows },
-      { sheetName: 'Por Localidad', sectionTitle: `${coordName} — Por Localidad`, rows: localidadRows },
-      { sheetName: 'Por Puesto', sectionTitle: `${coordName} — Por Puesto de votación`, rows: puestoRows },
-      { sheetName: 'No encontrados', sectionTitle: `${coordName} — No encontrados en censo`, rows: noEncontradosRows },
-      { sheetName: 'Cruces', sectionTitle: `${coordName} — Cruzado ingresado / no ingresado`, rows: cruceRows },
-      { sheetName: 'Detalle afiliados', sectionTitle: `${coordName} — Todos los afiliados`, rows: detalleRows },
+      { sheetName: 'Resumen', sectionTitle: 'Resumen por líder', rows: dropCoordCol(resumenRows) },
+      { sheetName: 'Por Localidad', sectionTitle: 'Por Localidad', rows: dropCoordCol(localidadRows) },
+      { sheetName: 'Por Puesto', sectionTitle: 'Por Puesto de votación', rows: dropCoordCol(puestoRows) },
+      { sheetName: 'No encontrados', sectionTitle: 'No encontrados en censo', rows: dropCoordCol(noEncontradosRows) },
+      { sheetName: 'Cruces', sectionTitle: 'Cruzado ingresado / no ingresado', rows: dropCoordCol(cruceRows) },
     ]
   }
 
   async function handleDownload(kind) {
-    if (!selected) return
+    const targetCoordinators = coordinators.filter((c) => selected.has(c.personCedula))
+    if (targetCoordinators.length === 0) return
     setGenerating(true)
     setError('')
     try {
-      const sections = await buildSections(selected)
-      const coordName = `${selected.person.firstName} ${selected.person.lastName}`.replace(/\s+/g, '_')
-      const filename = `informe_${coordName}_${todayStamp()}`
+      const sections = await buildSections(targetCoordinators)
+      const label =
+        targetCoordinators.length === 1
+          ? `${targetCoordinators[0].person.firstName}_${targetCoordinators[0].person.lastName}`
+          : `${targetCoordinators.length}_coordinadores`
+      const filename = `informe_${label}_${todayStamp()}`
+      const title =
+        targetCoordinators.length === 1
+          ? `Informe general — ${targetCoordinators[0].person.firstName} ${targetCoordinators[0].person.lastName}`
+          : `Informe general — ${targetCoordinators.length} coordinadores`
       if (kind === 'excel') exportGroupedToExcel(sections, `${filename}.xlsx`)
-      else exportGroupedToPdf(`Informe general — ${selected.person.firstName} ${selected.person.lastName}`, sections, `${filename}.pdf`)
+      else exportGroupedToPdf(title, sections, `${filename}.pdf`)
     } catch {
       setError('No se pudo generar el informe completo')
     } finally {
@@ -182,8 +225,8 @@ function CoordinatorFullReport() {
     <div className="bg-white rounded-lg shadow p-4">
       <p className="font-medium text-gray-800 mb-1">Informe General por Coordinador</p>
       <p className="text-xs text-gray-500 mb-3">
-        Elige UN coordinador y baja todo lo suyo en un solo archivo: resumen, censo, localidad, puesto, no
-        encontrados y cruces — sin pasar pestaña por pestaña.
+        Elige uno, varios o todos los coordinadores y baja todo lo suyo en un solo archivo: resumen, censo,
+        localidad, puesto, no encontrados y cruces — sin pasar pestaña por pestaña.
       </p>
 
       <input
@@ -194,19 +237,22 @@ function CoordinatorFullReport() {
         className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
       />
 
+      <div className="flex justify-between items-center mb-2">
+        <p className="text-xs text-gray-500">{selected.size} seleccionados</p>
+        <button onClick={toggleAll} className="text-xs text-purple-600 hover:underline">
+          {filteredCoordinators.every((c) => selected.has(c.personCedula)) && filteredCoordinators.length > 0
+            ? 'Deseleccionar todos'
+            : 'Seleccionar todos'}
+        </button>
+      </div>
+
       <div className="max-h-56 overflow-y-auto space-y-1 mb-3 border border-gray-100 rounded p-2">
         {filteredCoordinators.map((c) => (
-          <label
-            key={c.personCedula}
-            className={`flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer ${
-              selectedCedula === c.personCedula ? 'bg-purple-50' : 'hover:bg-gray-50'
-            }`}
-          >
+          <label key={c.personCedula} className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-gray-50">
             <input
-              type="radio"
-              name="coordinatorFullReport"
-              checked={selectedCedula === c.personCedula}
-              onChange={() => setSelectedCedula(c.personCedula)}
+              type="checkbox"
+              checked={selected.has(c.personCedula)}
+              onChange={() => toggle(c.personCedula)}
               className="accent-purple-600"
             />
             <span className="text-gray-700">
@@ -222,14 +268,14 @@ function CoordinatorFullReport() {
       <div className="flex gap-2">
         <button
           onClick={() => handleDownload('excel')}
-          disabled={!selected || generating}
+          disabled={selected.size === 0 || generating}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
           {generating ? 'Generando...' : 'Descargar Excel (todo en hojas)'}
         </button>
         <button
           onClick={() => handleDownload('pdf')}
-          disabled={!selected || generating}
+          disabled={selected.size === 0 || generating}
           className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
         >
           {generating ? 'Generando...' : 'Descargar PDF (todo en páginas)'}

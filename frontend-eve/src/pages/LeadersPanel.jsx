@@ -219,7 +219,13 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
             value: selected.coordinatorCedula,
             options: allCoordinators.map((c) => ({ value: c.personCedula, label: `${c.person.firstName} ${c.person.lastName}` })),
           }}
-          extra={<ClaimsReport scope="leader" cedula={selected.personCedula} />}
+          extra={
+            <ClaimsReport
+              scope="leader"
+              cedula={selected.personCedula}
+              entityName={`${selected.person.firstName} ${selected.person.lastName}`}
+            />
+          }
           onClose={() => setSelected(null)}
           onSaved={() => {
             setSelected(null)

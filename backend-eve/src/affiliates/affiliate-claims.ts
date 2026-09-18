@@ -83,3 +83,53 @@ export function toIngresados(rows: IngresadoRow[]): IngresadoEntry[] {
   }
   return Array.from(byCedula.values());
 }
+
+// ---- Reporte del sistema completo (Informes → Cruces): una fila por intento,
+// con los dos lados a la vez (quién ganó y quién perdió), lista para exportar. ----
+
+export interface ClaimConflictRow {
+  cedula: string;
+  firstName: string;
+  lastName: string;
+  attemptedAt: string;
+  winnerCedula: string | null;
+  winnerFirstName: string | null;
+  winnerLastName: string | null;
+  winnerCoordinatorCedula: string | null;
+  winnerCoordinatorFirstName: string | null;
+  winnerCoordinatorLastName: string | null;
+  loserCedula: string;
+  loserFirstName: string | null;
+  loserLastName: string | null;
+  loserCoordinatorCedula: string | null;
+  loserCoordinatorFirstName: string | null;
+  loserCoordinatorLastName: string | null;
+}
+
+export interface ClaimConflict {
+  cedula: string;
+  name: string;
+  attemptedAt: string;
+  winner: { cedula: string | null; name: string; coordinatorCedula: string | null; coordinatorName: string };
+  loser: { cedula: string; name: string; coordinatorCedula: string | null; coordinatorName: string };
+}
+
+export function toClaimConflicts(rows: ClaimConflictRow[]): ClaimConflict[] {
+  return rows.map((r) => ({
+    cedula: r.cedula,
+    name: fullName(r.firstName, r.lastName),
+    attemptedAt: r.attemptedAt,
+    winner: {
+      cedula: r.winnerCedula,
+      name: fullName(r.winnerFirstName, r.winnerLastName),
+      coordinatorCedula: r.winnerCoordinatorCedula,
+      coordinatorName: fullName(r.winnerCoordinatorFirstName, r.winnerCoordinatorLastName),
+    },
+    loser: {
+      cedula: r.loserCedula,
+      name: fullName(r.loserFirstName, r.loserLastName),
+      coordinatorCedula: r.loserCoordinatorCedula,
+      coordinatorName: fullName(r.loserCoordinatorFirstName, r.loserCoordinatorLastName),
+    },
+  }));
+}

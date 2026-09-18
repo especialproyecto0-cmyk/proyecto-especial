@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // "Cruzado ingresado" (afiliados que este líder/coordinador se quedó, aunque
 // otro también lo intentó) y "Cruzado no ingresado" (cédulas que intentó y no
 // se quedó, porque ya eran de otro líder). Ver AffiliatesService.findClaimsForLeader
 // / findClaimsForCoordinator — la regla es que gana quien ingresó la cédula primero.
-function ClaimsReport({ scope, cedula }) {
+function ClaimsReport({ scope, cedula, entityName }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
 
@@ -23,12 +24,48 @@ function ClaimsReport({ scope, cedula }) {
   if (error) return <p className="text-sm text-red-600">{error}</p>
   if (!data) return <p className="text-sm text-gray-500">Cargando reporte de cruces...</p>
 
+  // Une las 2 listas en filas planas, con una columna "Tipo" — lo que se descarga
+  function buildRows() {
+    const ingresadas = data.ingresados.map((entry) => ({
+      Tipo: 'Cruzado ingresado',
+      Cédula: entry.cedula,
+      Nombre: entry.name,
+      Detalle: `Lo intentaron: ${entry.otherLeaders.map((l) => l.name).join(', ')}`,
+    }))
+    const noIngresadas = data.noIngresados.map((entry) => ({
+      Tipo: 'Cruzado no ingresado',
+      Cédula: entry.cedula,
+      Nombre: entry.name,
+      Detalle: `Ya es de ${entry.owner.name}${entry.owner.coordinatorName ? ` (coordinador ${entry.owner.coordinatorName})` : ''}`,
+    }))
+    return [...ingresadas, ...noIngresadas]
+  }
+
+  const fileBase = `cruces_${(entityName || cedula).replace(/\s+/g, '_')}_${todayStamp()}`
+
+  function handleDownloadExcel() {
+    exportToExcel(buildRows(), 'Cruces', `${fileBase}.xlsx`)
+  }
+
+  function handleDownloadPdf() {
+    exportToPdf(`Cruces — ${entityName || cedula}`, buildRows(), `${fileBase}.pdf`)
+  }
+
   if (data.ingresados.length === 0 && data.noIngresados.length === 0) {
     return <p className="text-sm text-gray-400">Sin cruces con otros líderes por ahora.</p>
   }
 
   return (
     <div className="space-y-4">
+      <div className="flex gap-2">
+        <button onClick={handleDownloadExcel} className="text-xs bg-purple-600 text-white px-3 py-1.5 rounded hover:bg-purple-700">
+          Descargar Excel
+        </button>
+        <button onClick={handleDownloadPdf} className="text-xs bg-gray-700 text-white px-3 py-1.5 rounded hover:bg-gray-800">
+          Descargar PDF
+        </button>
+      </div>
+
       <div>
         <p className="text-xs font-semibold text-green-700 mb-1">
           Cruzado ingresado ({data.ingresados.length})

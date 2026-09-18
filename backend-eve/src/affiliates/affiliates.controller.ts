@@ -80,6 +80,13 @@ export class AffiliatesController {
     return this.affiliatesService.findClaimsForCoordinator(coordinatorCedula);
   }
 
+  // GET /affiliates/claims — TODOS los cruces del sistema, para Informes
+  @Get('claims')
+  @Roles('admin')
+  findAllClaims() {
+    return this.affiliatesService.findAllClaims();
+  }
+
   @Post()
   @Roles('admin')
   async create(@Body() data: any) {

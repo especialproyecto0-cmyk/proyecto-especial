@@ -5,7 +5,7 @@ import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
-import { toNoIngresados, toIngresados, NoIngresadoRow, IngresadoRow } from './affiliate-claims.js';
+import { toNoIngresados, toIngresados, toClaimConflicts, NoIngresadoRow, IngresadoRow, ClaimConflictRow } from './affiliate-claims.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 
 interface CreateAffiliateInput {
@@ -404,6 +404,30 @@ export class AffiliatesService {
     );
 
     return { ingresados: toIngresados(ingresadosRows), noIngresados: toNoIngresados(noIngresadosRows) };
+  }
+
+  // Reporte del sistema completo, para Informes → Cruces: una fila por intento,
+  // con los dos lados a la vez (quién ganó y quién perdió), lista para exportar.
+  async findAllClaims() {
+    const rows: ClaimConflictRow[] = await this.affiliatesRepository.manager.query(
+      `SELECT aca."personCedula" AS cedula, p."firstName", p."lastName", aca."attemptedAt",
+              a."leaderCedula" AS "winnerCedula", lp."firstName" AS "winnerFirstName", lp."lastName" AS "winnerLastName",
+              l."coordinatorCedula" AS "winnerCoordinatorCedula", cp."firstName" AS "winnerCoordinatorFirstName", cp."lastName" AS "winnerCoordinatorLastName",
+              aca."attemptedLeaderCedula" AS "loserCedula", alp."firstName" AS "loserFirstName", alp."lastName" AS "loserLastName",
+              al."coordinatorCedula" AS "loserCoordinatorCedula", acp."firstName" AS "loserCoordinatorFirstName", acp."lastName" AS "loserCoordinatorLastName"
+         FROM affiliate_claim_attempts aca
+         JOIN persons p ON p.cedula = aca."personCedula"
+         JOIN affiliates a ON a."personCedula" = aca."personCedula"
+         LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+         LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+         JOIN leaders al ON al."personCedula" = aca."attemptedLeaderCedula"
+         JOIN persons alp ON alp.cedula = aca."attemptedLeaderCedula"
+         LEFT JOIN persons acp ON acp.cedula = al."coordinatorCedula"
+        ORDER BY aca."attemptedAt" DESC`,
+    );
+
+    return toClaimConflicts(rows);
   }
 
   // Editar datos y/o TRANSFERIR a otro líder (única forma de reasignar un

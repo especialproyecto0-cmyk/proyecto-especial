@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toNoIngresados, toIngresados } from './affiliate-claims.js';
+import { toNoIngresados, toIngresados, toClaimConflicts } from './affiliate-claims.js';
 
 describe('toNoIngresados', () => {
   it('arma el nombre completo del afiliado y del dueño actual', () => {
@@ -55,5 +55,23 @@ describe('toIngresados', () => {
       { cedula: '2', firstName: 'C', lastName: 'D', otherLeaderCedula: '9', otherLeaderFirstName: 'X', otherLeaderLastName: 'Y', attemptedAt: 't' },
     ]);
     expect(rows).toHaveLength(2);
+  });
+});
+
+describe('toClaimConflicts', () => {
+  it('arma los dos lados del conflicto con sus coordinadores', () => {
+    const [c] = toClaimConflicts([
+      {
+        cedula: '1', firstName: 'Juan', lastName: 'Pérez', attemptedAt: '2026-09-18T10:00:00.000Z',
+        winnerCedula: '10', winnerFirstName: 'Jorge', winnerLastName: 'Z',
+        winnerCoordinatorCedula: '100', winnerCoordinatorFirstName: 'Ana', winnerCoordinatorLastName: 'Ruiz',
+        loserCedula: '20', loserFirstName: 'Luisa', loserLastName: 'Gómez',
+        loserCoordinatorCedula: '200', loserCoordinatorFirstName: 'Pedro', loserCoordinatorLastName: 'Muñoz',
+      },
+    ]);
+
+    expect(c.name).toBe('Juan Pérez');
+    expect(c.winner).toEqual({ cedula: '10', name: 'Jorge Z', coordinatorCedula: '100', coordinatorName: 'Ana Ruiz' });
+    expect(c.loser).toEqual({ cedula: '20', name: 'Luisa Gómez', coordinatorCedula: '200', coordinatorName: 'Pedro Muñoz' });
   });
 });

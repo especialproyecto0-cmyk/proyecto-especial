@@ -254,7 +254,13 @@ function CoordinatorsPanel({ onViewLeaders }) {
             value: selected.groupCode,
             options: groups.map((g) => ({ value: g.code, label: g.name })),
           }}
-          extra={<ClaimsReport scope="coordinator" cedula={selected.personCedula} />}
+          extra={
+            <ClaimsReport
+              scope="coordinator"
+              cedula={selected.personCedula}
+              entityName={`${selected.person.firstName} ${selected.person.lastName}`}
+            />
+          }
           onClose={() => setSelected(null)}
           onSaved={() => {
             setSelected(null)

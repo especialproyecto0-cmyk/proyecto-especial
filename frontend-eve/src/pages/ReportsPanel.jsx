@@ -4,6 +4,7 @@ import CoordinatorsReport from './CoordinatorsReport.jsx'
 import LeadersReport from './LeadersReport.jsx'
 import CredentialsReport from './CredentialsReport.jsx'
 import ClaimsSystemReport from './ClaimsSystemReport.jsx'
+import CoordinatorFullReport from './CoordinatorFullReport.jsx'
 
 function ReportsPanel() {
     const [activeReport, setActiveReport] = useState('general')
@@ -13,6 +14,7 @@ function ReportsPanel() {
         { id: 'coordinators', label: 'Por Coordinador' },
         { id: 'leaders', label: 'Por Líder' },
         { id: 'claims', label: 'Cruces' },
+        { id: 'full-coordinator', label: 'Informe General por Coordinador' },
         { id: 'credentials', label: 'Credenciales' },
     ]
 
@@ -40,6 +42,7 @@ function ReportsPanel() {
             {activeReport === 'coordinators' && <CoordinatorsReport />}
             {activeReport === 'leaders' && <LeadersReport />}
             {activeReport === 'claims' && <ClaimsSystemReport />}
+            {activeReport === 'full-coordinator' && <CoordinatorFullReport />}
             {activeReport === 'credentials' && <CredentialsReport />}
         </div>
     )

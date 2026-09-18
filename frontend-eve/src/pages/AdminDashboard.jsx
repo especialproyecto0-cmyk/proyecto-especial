@@ -16,7 +16,6 @@ const AffiliatesSimpleUpload = lazy(() => import('./AffiliatesSimpleUpload.jsx')
 const CredentialsPanel = lazy(() => import('./CredentialsPanel.jsx'))
 const ReportsPanel = lazy(() => import('./ReportsPanel.jsx'))
 const CensusPanel = lazy(() => import('./CensusPanel.jsx'))
-const ElectoralPanel = lazy(() => import('./ElectoralPanel.jsx'))
 const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
@@ -47,7 +46,6 @@ function AdminDashboard({ user, onLogout }) {
     { id: 'credentials', label: 'Credenciales' },
     { id: 'reports', label: 'Informes' },
     { id: 'census', label: 'Censo Electoral' },
-    { id: 'electoral', label: 'Estadísticas Electorales' },
     { id: 'map', label: 'Mapa de planeación' },
     { id: 'uploads', label: 'Cargas' },
     { id: 'settings', label: 'Configuración' },
@@ -101,8 +99,6 @@ function AdminDashboard({ user, onLogout }) {
         {activeItem === 'reports' && <ReportsPanel />}
 
         {activeItem === 'census' && <CensusPanel />}
-
-        {activeItem === 'electoral' && <ElectoralPanel />}
 
         {activeItem === 'uploads' && (
           <div>

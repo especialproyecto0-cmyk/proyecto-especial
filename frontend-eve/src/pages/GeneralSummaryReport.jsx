@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from './reportUtils.js'
+import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Etiquetas del filtro, usadas tanto en pantalla como en el título/nombre del archivo exportado —
 // así al abrir el Excel o PDF después, queda claro qué se exportó sin tener que adivinar.

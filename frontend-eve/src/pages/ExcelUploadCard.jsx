@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
-import { setUploadBlocker } from './uploadBlockerStore.js'
+import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 
 // Componente reutilizable de carga con vista previa y validación de columnas.

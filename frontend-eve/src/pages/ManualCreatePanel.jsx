@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { allColombianCities } from './colombiaCities.js'
+import { allColombianCities } from '../utils/colombiaCities.js'
 
 function ManualCreatePanel() {
   const [activeType, setActiveType] = useState('group')

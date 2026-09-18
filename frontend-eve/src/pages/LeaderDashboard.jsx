@@ -3,9 +3,9 @@ import api from '../api/axios.js'
 import Header from './Header.jsx'
 import MapPlanner from './MapPlanner.jsx'
 import ViewTabs from './ViewTabs.jsx'
-import useHeartbeat from './useHeartBeat.js'
-import useCopyProtection from './useCopyProtection.js'
-import { uploadAffiliatePhoto } from './cloudinaryUpload.js'
+import useHeartbeat from '../hooks/useHeartBeat.js'
+import useCopyProtection from '../hooks/useCopyProtection.js'
+import { uploadAffiliatePhoto } from '../utils/cloudinaryUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 
 function LeaderDashboard({ user, onLogout }) {

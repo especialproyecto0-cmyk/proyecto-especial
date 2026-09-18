@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
-import { radiusFor, priorityTiers, photoTier, TIER, PHOTO_TIER_LABEL, groupByLocality, cleanLocality } from './mapEncoding.js'
+import { radiusFor, priorityTiers, photoTier, TIER, PHOTO_TIER_LABEL, groupByLocality, cleanLocality } from '../utils/mapEncoding.js'
 
 // Mapa de planeación: un círculo por puesto de votación, con los afiliados que votan ahí.
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { setUploadBlocker } from './uploadBlockerStore.js'
+import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 
 function CensusPanel() {

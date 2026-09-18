@@ -1,6 +1,6 @@
 import { useState, lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
-import useHeartbeat from './useHeartBeat.js'
+import useHeartbeat from '../hooks/useHeartBeat.js'
 
 // Cada sección del Admin se carga sola, solo cuando se abre. Antes estos 15
 // imports iban directo (sin lazy) y Vite los metía TODOS en el mismo bundle

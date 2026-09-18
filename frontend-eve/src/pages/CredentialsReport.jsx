@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from './reportUtils.js'
+import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Directorio de quién tiene acceso HOY — sin contraseñas, porque esas nunca quedan
 // guardadas en ningún lado después de generarse (por seguridad). Para repartir

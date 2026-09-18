@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { getUploadBlockerState, subscribeUploadBlocker } from './uploadBlockerStore.js'
+import { getUploadBlockerState, subscribeUploadBlocker } from '../utils/uploadBlockerStore.js'
 
 // Se "monta" sobre TODA la página (usando un portal a document.body), tapando
 // incluso el sidebar, para que no se pueda navegar a otra pestaña mientras

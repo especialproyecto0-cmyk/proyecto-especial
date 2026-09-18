@@ -3,8 +3,8 @@ import api from '../api/axios.js'
 import Header from './Header.jsx'
 import MapPlanner from './MapPlanner.jsx'
 import ViewTabs from './ViewTabs.jsx'
-import useHeartbeat from './useHeartBeat.js'
-import useCopyProtection from './useCopyProtection.js'
+import useHeartbeat from '../hooks/useHeartBeat.js'
+import useCopyProtection from '../hooks/useCopyProtection.js'
 
 function CoordinatorDashboard({ user, onLogout }) {
   useHeartbeat()

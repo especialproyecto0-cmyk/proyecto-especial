@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, todayStamp } from './reportUtils.js'
+import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
 
 const GROUP_LABELS = {
   place: 'Puesto de Votación',

@@ -1,11 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import EntityDetailModal from './EntityDetailModal.jsx'
+import ClaimsReport from './ClaimsReport.jsx'
 
 function CoordinatorsPanel({ onViewLeaders }) {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
+  const [groups, setGroups] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState(null)
 
   const [search, setSearch] = useState('')
   const [groupFilter, setGroupFilter] = useState('todos')
@@ -19,15 +23,17 @@ function CoordinatorsPanel({ onViewLeaders }) {
   async function loadData() {
     setLoading(true)
     try {
-      // 3 peticiones en paralelo, una sola vez, en vez de ir pidiendo líder por líder
-      const [coordsRes, leadersRes, affiliatesRes] = await Promise.all([
+      // 4 peticiones en paralelo, una sola vez, en vez de ir pidiendo líder por líder
+      const [coordsRes, leadersRes, affiliatesRes, groupsRes] = await Promise.all([
         api.get('/coordinators'),
         api.get('/leaders'),
         api.get('/affiliates'),
+        api.get('/groups'),
       ])
       setCoordinators(coordsRes.data)
       setLeaders(leadersRes.data)
       setAffiliates(affiliatesRes.data)
+      setGroups(groupsRes.data)
     } catch (err) {
       console.error('Error cargando datos', err)
     } finally {
@@ -183,10 +189,12 @@ function CoordinatorsPanel({ onViewLeaders }) {
               const counts = countsByCoordinator[c.personCedula] || { leaders: 0, affiliates: 0 }
               return (
                 <tr key={c.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                  <td className="px-4 py-3 text-gray-800">
+                  <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(c)}>
                     {c.person.firstName} {c.person.lastName}
                   </td>
-                  <td className="px-4 py-3 text-gray-600">{c.personCedula}</td>
+                  <td className="px-4 py-3 text-gray-600 cursor-pointer" onClick={() => setSelected(c)}>
+                    {c.personCedula}
+                  </td>
                   <td className="px-4 py-3 text-gray-600">{c.person.phone || '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.group?.name || c.groupCode || '—'}</td>
                   <td className="px-4 py-3">
@@ -211,6 +219,52 @@ function CoordinatorsPanel({ onViewLeaders }) {
 
       {sortedCoordinators.length === 0 && (
         <p className="text-center text-gray-400 py-8">No se encontraron coordinadores con ese filtro</p>
+      )}
+
+      {selected && (
+        <EntityDetailModal
+          title="Coordinador"
+          cedula={selected.personCedula}
+          endpoint="/coordinators"
+          initial={{
+            firstName: selected.person.firstName,
+            lastName: selected.person.lastName,
+            phone: selected.person.phone,
+            phone2: selected.person.phone2,
+            email: selected.person.email,
+            address: selected.person.address,
+            neighborhood: selected.person.neighborhood,
+            municipality: selected.person.municipality,
+            birthDate: selected.person.birthDate,
+          }}
+          fields={[
+            { key: 'firstName', label: 'Nombres' },
+            { key: 'lastName', label: 'Apellidos' },
+            { key: 'phone', label: 'Teléfono' },
+            { key: 'phone2', label: 'Teléfono 2' },
+            { key: 'email', label: 'Email' },
+            { key: 'address', label: 'Dirección' },
+            { key: 'neighborhood', label: 'Barrio' },
+            { key: 'municipality', label: 'Municipio' },
+            { key: 'birthDate', label: 'Fecha de nacimiento', type: 'date' },
+          ]}
+          parent={{
+            label: 'Grupo',
+            field: 'groupCode',
+            value: selected.groupCode,
+            options: groups.map((g) => ({ value: g.code, label: g.name })),
+          }}
+          extra={<ClaimsReport scope="coordinator" cedula={selected.personCedula} />}
+          onClose={() => setSelected(null)}
+          onSaved={() => {
+            setSelected(null)
+            loadData()
+          }}
+          onDeleted={() => {
+            setSelected(null)
+            loadData()
+          }}
+        />
       )}
     </div>
   )

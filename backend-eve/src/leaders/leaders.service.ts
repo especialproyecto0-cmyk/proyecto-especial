@@ -20,6 +20,19 @@ interface CreateLeaderInput {
   coordinatorCedula: string;
 }
 
+interface UpdateLeaderInput {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  phone2?: string;
+  email?: string;
+  address?: string;
+  neighborhood?: string;
+  municipality?: string;
+  birthDate?: string;
+  coordinatorCedula?: string; // presente = transferir a otro coordinador
+}
+
 const BATCH_SIZE = 2000;
 
 @Injectable()
@@ -243,5 +256,62 @@ export class LeadersService {
       where: { personCedula },
       relations: ['person'],
     });
+  }
+
+  // Editar datos y/o TRANSFERIR a otro coordinador
+  async update(personCedula: string, data: UpdateLeaderInput): Promise<Leader> {
+    const leader = await this.leadersRepository.findOneBy({ personCedula });
+    if (!leader) {
+      throw new BadRequestException(`No existe un líder con cédula "${personCedula}"`);
+    }
+
+    if (data.coordinatorCedula && data.coordinatorCedula !== leader.coordinatorCedula) {
+      const coordinator = await this.coordinatorsRepository.findOneBy({ personCedula: data.coordinatorCedula });
+      if (!coordinator) {
+        throw new BadRequestException(`El Coordinador con cédula "${data.coordinatorCedula}" no existe`);
+      }
+      leader.coordinatorCedula = data.coordinatorCedula;
+      await this.leadersRepository.save(leader);
+    }
+
+    const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
+    if (person) {
+      if (data.firstName) person.firstName = normalizeUpperRequired(data.firstName);
+      if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
+      if (data.phone !== undefined) person.phone = data.phone;
+      if (data.phone2 !== undefined) person.phone2 = data.phone2;
+      if (data.email !== undefined) person.email = data.email;
+      if (data.address !== undefined) person.address = normalizeUpper(data.address) ?? person.address;
+      if (data.neighborhood !== undefined) person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
+      if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
+      if (data.birthDate !== undefined) person.birthDate = data.birthDate;
+      await this.peopleRepository.save(person);
+    }
+
+    return this.leadersRepository.findOne({
+      where: { personCedula },
+      relations: ['person', 'coordinator', 'coordinator.person'],
+    }) as Promise<Leader>;
+  }
+
+  // No se deja borrar un líder con afiliados debajo — hay que reasignarlos o
+  // borrarlos primero, para no dejar afiliados "colgando" de un líder inexistente.
+  async remove(personCedula: string): Promise<void> {
+    const leader = await this.leadersRepository.findOneBy({ personCedula });
+    if (!leader) {
+      throw new BadRequestException(`No existe un líder con cédula "${personCedula}"`);
+    }
+
+    const [{ count }] = await this.leadersRepository.manager.query(
+      'SELECT count(*)::int AS count FROM affiliates WHERE "leaderCedula" = $1',
+      [personCedula],
+    );
+    if (count > 0) {
+      throw new BadRequestException(
+        `No se puede eliminar: este líder todavía tiene ${count} afiliado(s). Reasígnalos a otro líder o bórralos primero.`,
+      );
+    }
+
+    await this.leadersRepository.delete({ personCedula });
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
 import { GroupsService } from './groups.service.js';
 import { Group } from './group.entity.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
@@ -26,5 +26,17 @@ export class GroupsController {
   @Roles('admin')
   create(@Body() data: Partial<Group>) {
     return this.groupsService.create(data);
+  }
+
+  @Patch(':code')
+  @Roles('admin')
+  update(@Param('code') code: string, @Body() data: { name?: string }) {
+    return this.groupsService.update(code, data);
+  }
+
+  @Delete(':code')
+  @Roles('admin')
+  remove(@Param('code') code: string) {
+    return this.groupsService.remove(code);
   }
 }

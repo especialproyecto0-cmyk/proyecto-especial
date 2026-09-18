@@ -20,6 +20,19 @@ interface CreateCoordinatorInput {
   groupCode?: string;
 }
 
+interface UpdateCoordinatorInput {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  phone2?: string;
+  email?: string;
+  address?: string;
+  neighborhood?: string;
+  municipality?: string;
+  birthDate?: string;
+  groupCode?: string; // presente = transferir a otro grupo
+}
+
 const BATCH_SIZE = 2000; // filas por lote — bajo el límite de parámetros de Postgres, y un tamaño manejable
 
 @Injectable()
@@ -242,5 +255,62 @@ export class CoordinatorsService {
         isNew: !existingSet.has(row.cedula),
       });
     });
+  }
+
+  // Editar datos y/o TRANSFERIR a otro grupo
+  async update(personCedula: string, data: UpdateCoordinatorInput): Promise<Coordinator> {
+    const coordinator = await this.coordinatorsRepository.findOneBy({ personCedula });
+    if (!coordinator) {
+      throw new BadRequestException(`No existe un coordinador con cédula "${personCedula}"`);
+    }
+
+    if (data.groupCode && data.groupCode !== coordinator.groupCode) {
+      const group = await this.groupsRepository.findOneBy({ code: data.groupCode });
+      if (!group) {
+        throw new BadRequestException(`El Grupo "${data.groupCode}" no existe`);
+      }
+      coordinator.groupCode = data.groupCode;
+      await this.coordinatorsRepository.save(coordinator);
+    }
+
+    const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
+    if (person) {
+      if (data.firstName) person.firstName = normalizeUpperRequired(data.firstName);
+      if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
+      if (data.phone !== undefined) person.phone = data.phone;
+      if (data.phone2 !== undefined) person.phone2 = data.phone2;
+      if (data.email !== undefined) person.email = data.email;
+      if (data.address !== undefined) person.address = normalizeUpper(data.address) ?? person.address;
+      if (data.neighborhood !== undefined) person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
+      if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
+      if (data.birthDate !== undefined) person.birthDate = data.birthDate;
+      await this.peopleRepository.save(person);
+    }
+
+    return this.coordinatorsRepository.findOne({
+      where: { personCedula },
+      relations: ['person', 'group'],
+    }) as Promise<Coordinator>;
+  }
+
+  // No se deja borrar un coordinador con líderes debajo — hay que reasignarlos
+  // o borrarlos primero.
+  async remove(personCedula: string): Promise<void> {
+    const coordinator = await this.coordinatorsRepository.findOneBy({ personCedula });
+    if (!coordinator) {
+      throw new BadRequestException(`No existe un coordinador con cédula "${personCedula}"`);
+    }
+
+    const [{ count }] = await this.coordinatorsRepository.manager.query(
+      'SELECT count(*)::int AS count FROM leaders WHERE "coordinatorCedula" = $1',
+      [personCedula],
+    );
+    if (count > 0) {
+      throw new BadRequestException(
+        `No se puede eliminar: este coordinador todavía tiene ${count} líder(es). Reasígnalos a otro coordinador o bórralos primero.`,
+      );
+    }
+
+    await this.coordinatorsRepository.delete({ personCedula });
   }
 }

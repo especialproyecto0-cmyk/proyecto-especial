@@ -1,0 +1,140 @@
+import { useState } from 'react'
+import api from '../api/axios.js'
+
+// Modal genérico de "ver/editar/transferir/eliminar" para Grupos, Coordinadores,
+// Líderes y Afiliados — los 4 comparten la misma forma (una Persona + a quién
+// pertenecen), así que un solo componente sirve para los 4 en vez de repetir
+// el mismo formulario 4 veces.
+//
+// fields: [{ key, label, type? }] — type: 'text' (por defecto) | 'date'
+// parent: { label, field, value, options: [{value, label}] } — opcional; si viene,
+//   se muestra el selector de "transferir a otro X"
+// extra: nodo React opcional (ej. los reportes de cruce) que se muestra debajo del formulario
+function EntityDetailModal({ title, cedula, cedulaLabel = 'Cédula', initial, fields, parent, endpoint, onClose, onSaved, onDeleted, extra }) {
+  const [data, setData] = useState(initial)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  function updateField(key, value) {
+    setData((prev) => ({ ...prev, [key]: value }))
+  }
+
+  async function handleSave() {
+    setSaving(true)
+    setError('')
+    try {
+      await api.patch(`${endpoint}/${cedula}`, data)
+      onSaved?.()
+    } catch (err) {
+      setError(err.response?.data?.message || 'Error al guardar los cambios')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    setError('')
+    try {
+      await api.delete(`${endpoint}/${cedula}`)
+      onDeleted?.()
+    } catch (err) {
+      setError(err.response?.data?.message || 'Error al eliminar')
+      setConfirmingDelete(false)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-start justify-center z-50 overflow-y-auto py-8 px-4">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
+          <div>
+            <h3 className="font-bold text-gray-800">{title}</h3>
+            <p className="text-xs text-gray-500">
+              {cedulaLabel}: {cedula}
+            </p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">
+            ×
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
+
+          <div className="grid grid-cols-2 gap-3">
+            {fields.map((f) => (
+              <label key={f.key} className="text-xs text-gray-500">
+                {f.label}
+                <input
+                  type={f.type || 'text'}
+                  value={data[f.key] ?? ''}
+                  onChange={(e) => updateField(f.key, e.target.value)}
+                  className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+              </label>
+            ))}
+          </div>
+
+          {parent && (
+            <label className="block text-xs text-gray-500">
+              Transferir — {parent.label}
+              <select
+                value={data[parent.field] ?? parent.value}
+                onChange={(e) => updateField(parent.field, e.target.value)}
+                className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+              >
+                {parent.options.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {data[parent.field] && data[parent.field] !== parent.value && (
+                <span className="text-amber-600">Se moverá al guardar</span>
+              )}
+            </label>
+          )}
+
+          <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+            {!confirmingDelete ? (
+              <button onClick={() => setConfirmingDelete(true)} className="text-sm text-red-600 hover:text-red-700">
+                Eliminar
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600">¿Seguro?</span>
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="text-sm bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 disabled:opacity-50"
+                >
+                  {deleting ? 'Eliminando...' : 'Sí, eliminar'}
+                </button>
+                <button onClick={() => setConfirmingDelete(false)} className="text-sm text-gray-500">
+                  Cancelar
+                </button>
+              </div>
+            )}
+
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-purple-600 text-white px-4 py-1.5 rounded-md text-sm font-medium hover:bg-purple-700 disabled:opacity-50"
+            >
+              {saving ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          </div>
+        </div>
+
+        {extra && <div className="border-t border-gray-100 p-5">{extra}</div>}
+      </div>
+    </div>
+  )
+}
+
+export default EntityDetailModal

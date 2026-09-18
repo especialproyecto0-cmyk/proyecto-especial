@@ -1,19 +1,25 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import EntityDetailModal from './EntityDetailModal.jsx'
 
 function GroupsPanel() {
   const [groups, setGroups] = useState([])
   const [coordinators, setCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState(null)
 
   useEffect(() => {
-    Promise.all([api.get('/groups'), api.get('/coordinators')]).then(([groupsRes, coordsRes]) => {
+    loadData()
+  }, [])
+
+  function loadData() {
+    return Promise.all([api.get('/groups'), api.get('/coordinators')]).then(([groupsRes, coordsRes]) => {
       setGroups(groupsRes.data)
       setCoordinators(coordsRes.data)
       setLoading(false)
     })
-  }, [])
+  }
 
   const coordinatorCountByGroup = useMemo(() => {
     const counts = {}
@@ -58,7 +64,11 @@ function GroupsPanel() {
           </thead>
           <tbody>
             {filtered.map((g) => (
-              <tr key={g.code} className="border-t border-gray-100 hover:bg-gray-50">
+              <tr
+                key={g.code}
+                onClick={() => setSelected(g)}
+                className="border-t border-gray-100 hover:bg-gray-50 cursor-pointer"
+              >
                 <td className="px-4 py-3 text-gray-600">{g.code}</td>
                 <td className="px-4 py-3 text-gray-800">{g.name}</td>
                 <td className="px-4 py-3">
@@ -76,6 +86,26 @@ function GroupsPanel() {
         <p className="text-center text-gray-400 py-8">
           {groups.length === 0 ? 'No hay grupos creados todavía' : 'Nadie coincide con la búsqueda'}
         </p>
+      )}
+
+      {selected && (
+        <EntityDetailModal
+          title="Grupo"
+          cedula={selected.code}
+          cedulaLabel="Código"
+          endpoint="/groups"
+          initial={{ name: selected.name }}
+          fields={[{ key: 'name', label: 'Nombre' }]}
+          onClose={() => setSelected(null)}
+          onSaved={() => {
+            setSelected(null)
+            loadData()
+          }}
+          onDeleted={() => {
+            setSelected(null)
+            loadData()
+          }}
+        />
       )}
     </div>
   )

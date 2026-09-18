@@ -3,13 +3,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AffiliatesController } from './affiliates.controller.js';
 import { AffiliatesService } from './affiliates.service.js';
 import { Affiliate } from './affiliate.entity.js';
+import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Affiliate, Person, Leader]),
+    TypeOrmModule.forFeature([Affiliate, Person, Leader, AffiliateClaimAttempt]),
     AuthModule, // en vez de PassportModule directo, importamos AuthModule (que ya lo exporta)
   ],
   controllers: [AffiliatesController],

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { v2 as cloudinary } from 'cloudinary';
@@ -56,6 +56,28 @@ export class AffiliatesController {
     }
 
     return this.affiliatesService.findByLeader(leaderCedula);
+  }
+
+  // GET /affiliates/claims/by-leader/:leaderCedula — "Cruzado ingresado" / "Cruzado no ingresado" de UN líder
+  @Get('claims/by-leader/:leaderCedula')
+  @Roles('admin', 'coordinator', 'leader')
+  findClaimsForLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
+    const { role, personCedula } = req.user;
+    if (role === 'leader' && personCedula !== leaderCedula) {
+      throw new ForbiddenException('No puedes ver el reporte de otro líder');
+    }
+    return this.affiliatesService.findClaimsForLeader(leaderCedula);
+  }
+
+  // GET /affiliates/claims/by-coordinator/:coordinatorCedula — lo mismo, sumado sobre todos sus líderes
+  @Get('claims/by-coordinator/:coordinatorCedula')
+  @Roles('admin', 'coordinator')
+  findClaimsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
+    const { role, personCedula } = req.user;
+    if (role === 'coordinator' && personCedula !== coordinatorCedula) {
+      throw new ForbiddenException('No puedes ver el reporte de otro coordinador');
+    }
+    return this.affiliatesService.findClaimsForCoordinator(coordinatorCedula);
   }
 
   @Post()
@@ -245,5 +267,18 @@ export class AffiliatesController {
   @Roles('admin')
   reviewPhoto(@Param('cedula') cedula: string, @Body('decision') decision: 'approved' | 'rejected') {
     return this.affiliatesService.reviewPhoto(cedula, decision);
+  }
+
+  // Editar datos y/o transferir a otro líder (mismo endpoint: leaderCedula es opcional)
+  @Patch(':cedula')
+  @Roles('admin')
+  update(@Param('cedula') cedula: string, @Body() data: any) {
+    return this.affiliatesService.update(cedula, data);
+  }
+
+  @Delete(':cedula')
+  @Roles('admin')
+  remove(@Param('cedula') cedula: string) {
+    return this.affiliatesService.remove(cedula);
   }
 }

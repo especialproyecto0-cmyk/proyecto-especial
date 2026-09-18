@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import * as XLSX from 'xlsx';
@@ -92,5 +92,18 @@ export class CoordinatorsController {
     }));
 
     return this.coordinatorsService.bulkCreate(rows);
+  }
+
+  // Editar datos y/o transferir a otro grupo (mismo endpoint: groupCode es opcional)
+  @Patch(':cedula')
+  @Roles('admin')
+  update(@Param('cedula') cedula: string, @Body() data: any) {
+    return this.coordinatorsService.update(cedula, data);
+  }
+
+  @Delete(':cedula')
+  @Roles('admin')
+  remove(@Param('cedula') cedula: string) {
+    return this.coordinatorsService.remove(cedula);
   }
 }

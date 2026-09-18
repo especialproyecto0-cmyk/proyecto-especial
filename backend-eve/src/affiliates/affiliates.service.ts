@@ -4,6 +4,8 @@ import { In, Repository } from 'typeorm';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
+import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
+import { toNoIngresados, toIngresados, NoIngresadoRow, IngresadoRow } from './affiliate-claims.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 
 interface CreateAffiliateInput {
@@ -18,6 +20,17 @@ interface CreateAffiliateInput {
   leaderCedula: string;
 }
 
+interface UpdateAffiliateInput {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  neighborhood?: string;
+  municipality?: string;
+  leaderCedula?: string; // presente = transferir a otro líder
+}
+
 const BATCH_SIZE = 2000;
 
 @Injectable()
@@ -29,6 +42,8 @@ export class AffiliatesService {
     private readonly peopleRepository: Repository<Person>,
     @InjectRepository(Leader)
     private readonly leadersRepository: Repository<Leader>,
+    @InjectRepository(AffiliateClaimAttempt)
+    private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
   ) {}
 
   findAll(): Promise<Affiliate[]> {
@@ -61,7 +76,7 @@ export class AffiliatesService {
     return this.affiliatesRepository.find({ where: { personCedula: In(cedulas) } });
   }
 
-  // Alta manual de UNO solo — sin cambios
+  // Alta manual de UNO solo
   async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean }> {
     if (!data.leaderCedula) {
       throw new BadRequestException('Falta el Líder — todo Afiliado debe pertenecer a un Líder');
@@ -69,6 +84,19 @@ export class AffiliatesService {
     const leader = await this.leadersRepository.findOneBy({ personCedula: data.leaderCedula });
     if (!leader) {
       throw new BadRequestException(`El Líder con cédula "${data.leaderCedula}" no existe`);
+    }
+
+    // Si la cédula ya es afiliado de OTRO líder, gana quien la tenía primero: no
+    // se la quitamos. Queda el intento guardado para el reporte "Cruzado no
+    // ingresado" y se avisa por qué no entró, en vez de robársela en silencio.
+    const existingAffiliate = await this.affiliatesRepository.findOneBy({ personCedula: data.cedula });
+    if (existingAffiliate && existingAffiliate.leaderCedula !== data.leaderCedula) {
+      await this.claimAttemptsRepository.save(
+        this.claimAttemptsRepository.create({ personCedula: data.cedula, attemptedLeaderCedula: data.leaderCedula }),
+      );
+      throw new BadRequestException(
+        `Cruzado no ingresado: la cédula ${data.cedula} ya es afiliado de otro líder (cédula ${existingAffiliate.leaderCedula}) — se quedó con quien lo ingresó primero. Puedes verlo en el reporte de cruces de Organización.`,
+      );
     }
 
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
@@ -96,17 +124,15 @@ export class AffiliatesService {
       await this.peopleRepository.save(person);
     }
 
-    let affiliate = await this.affiliatesRepository.findOneBy({ personCedula: person.cedula });
-    const isNew = !affiliate;
-
-    if (affiliate) {
-      affiliate.leaderCedula = data.leaderCedula;
-    } else {
-      affiliate = this.affiliatesRepository.create({
+    // existingAffiliate, si existe, ya es de ESTE mismo líder (el caso contrario
+    // se descartó arriba) — no hay nada que reasignar, solo guardar.
+    const isNew = !existingAffiliate;
+    const affiliate =
+      existingAffiliate ??
+      this.affiliatesRepository.create({
         personCedula: person.cedula,
         leaderCedula: data.leaderCedula,
       });
-    }
 
     // Aquí NO se cruza contra el censo: hacerlo uno por uno marcaría 'not_found' a
     // todo afiliado nuevo y sería lentísimo con la base en la nube. El cruce va por
@@ -178,12 +204,26 @@ export class AffiliatesService {
 
     const cedulas = dedupedRows.map((r) => r.cedula);
 
+    // Dueño actual de cada cédula que ya era afiliado (si lo era) — con esto,
+    // no solo si existe, decidimos abajo quién se queda con cada una.
     const existing = await this.affiliatesRepository
       .createQueryBuilder('a')
-      .select('a.personCedula', 'personCedula')
+      .select(['a.personCedula AS "personCedula"', 'a.leaderCedula AS "leaderCedula"'])
       .where('a.personCedula IN (:...cedulas)', { cedulas })
       .getRawMany();
-    const existingSet = new Set(existing.map((e) => e.personCedula));
+    const ownerByCedula = new Map<string, string>(existing.map((e) => [e.personCedula, e.leaderCedula]));
+    const existingSet = new Set(ownerByCedula.keys());
+
+    // Primero gana: si la cédula ya es de OTRO líder, esta fila queda como
+    // intento perdido (se guarda en affiliate_claim_attempts) y NO toca la
+    // tabla affiliates. Si es nueva o ya era de este mismo líder, se guarda normal.
+    const rowsToUpsert: CreateAffiliateInput[] = [];
+    const claimConflicts: CreateAffiliateInput[] = [];
+    for (const row of dedupedRows) {
+      const owner = ownerByCedula.get(row.cedula);
+      if (owner && owner !== row.leaderCedula) claimConflicts.push(row);
+      else rowsToUpsert.push(row);
+    }
 
     const personValues: any[] = [];
     const personPlaceholders = dedupedRows.map((row, i) => {
@@ -215,31 +255,59 @@ export class AffiliatesService {
       personValues,
     );
 
-    const affiliateValues: any[] = [];
-    const affiliatePlaceholders = dedupedRows.map((row, i) => {
-      affiliateValues.push(row.cedula, row.leaderCedula);
-      return `($${i * 2 + 1}, $${i * 2 + 2})`;
-    });
-
     // Ojo: solo tocamos personCedula y leaderCedula — así NUNCA se pisan los
     // campos del cruce de censo ni el estado de la foto (photoStatus, crossStatus,
     // votingPlace, etc.) de un afiliado que ya existía, aunque se vuelva a subir
     // el mismo Excel de nuevo.
-    await this.affiliatesRepository.manager.query(
-      `INSERT INTO affiliates ("personCedula", "leaderCedula")
-       VALUES ${affiliatePlaceholders.join(', ')}
-       ON CONFLICT ("personCedula") DO UPDATE SET
-         "leaderCedula" = EXCLUDED."leaderCedula"`,
-      affiliateValues,
-    );
+    if (rowsToUpsert.length > 0) {
+      const affiliateValues: any[] = [];
+      const affiliatePlaceholders = rowsToUpsert.map((row, i) => {
+        affiliateValues.push(row.cedula, row.leaderCedula);
+        return `($${i * 2 + 1}, $${i * 2 + 2})`;
+      });
 
-    validRows.forEach((row) => {
+      await this.affiliatesRepository.manager.query(
+        `INSERT INTO affiliates ("personCedula", "leaderCedula")
+         VALUES ${affiliatePlaceholders.join(', ')}
+         ON CONFLICT ("personCedula") DO UPDATE SET
+           "leaderCedula" = EXCLUDED."leaderCedula"`,
+        affiliateValues,
+      );
+    }
+
+    // Los que perdieron el cruce quedan registrados — sin esto no hay de dónde
+    // sacar el reporte "Cruzado no ingresado" (ver affiliate-claims.ts).
+    if (claimConflicts.length > 0) {
+      const claimValues: any[] = [];
+      const claimPlaceholders = claimConflicts.map((row, i) => {
+        claimValues.push(row.cedula, row.leaderCedula);
+        return `($${i * 2 + 1}, $${i * 2 + 2})`;
+      });
+
+      await this.claimAttemptsRepository.manager.query(
+        `INSERT INTO affiliate_claim_attempts ("personCedula", "attemptedLeaderCedula")
+         VALUES ${claimPlaceholders.join(', ')}`,
+        claimValues,
+      );
+    }
+
+    rowsToUpsert.forEach((row) => {
       results.push({
         cedula: row.cedula,
         firstName: row.firstName,
         lastName: row.lastName,
         success: true,
         isNew: !existingSet.has(row.cedula),
+      });
+    });
+
+    claimConflicts.forEach((row) => {
+      results.push({
+        cedula: row.cedula,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        success: false,
+        message: `Cruzado no ingresado: ya es afiliado del líder con cédula ${ownerByCedula.get(row.cedula)} — se quedó con quien lo ingresó primero.`,
       });
     });
   }
@@ -266,5 +334,118 @@ export class AffiliatesService {
       where: { personCedula },
       relations: ['person'],
     });
+  }
+
+  // Reporte para la tarjeta de UN líder en Organización.
+  async findClaimsForLeader(leaderCedula: string) {
+    const noIngresadosRows: NoIngresadoRow[] = await this.affiliatesRepository.manager.query(
+      `SELECT aca."personCedula" AS cedula, p."firstName", p."lastName", aca."attemptedAt",
+              a."leaderCedula" AS "ownerCedula", lp."firstName" AS "ownerFirstName", lp."lastName" AS "ownerLastName",
+              cp."firstName" AS "ownerCoordinatorFirstName", cp."lastName" AS "ownerCoordinatorLastName"
+         FROM affiliate_claim_attempts aca
+         JOIN persons p ON p.cedula = aca."personCedula"
+         JOIN affiliates a ON a."personCedula" = aca."personCedula"
+         LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+         LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+        WHERE aca."attemptedLeaderCedula" = $1
+        ORDER BY aca."attemptedAt" DESC`,
+      [leaderCedula],
+    );
+
+    const ingresadosRows: IngresadoRow[] = await this.affiliatesRepository.manager.query(
+      `SELECT a."personCedula" AS cedula, p."firstName", p."lastName",
+              aca."attemptedLeaderCedula" AS "otherLeaderCedula",
+              olp."firstName" AS "otherLeaderFirstName", olp."lastName" AS "otherLeaderLastName", aca."attemptedAt"
+         FROM affiliates a
+         JOIN persons p ON p.cedula = a."personCedula"
+         JOIN affiliate_claim_attempts aca ON aca."personCedula" = a."personCedula"
+         LEFT JOIN persons olp ON olp.cedula = aca."attemptedLeaderCedula"
+        WHERE a."leaderCedula" = $1
+        ORDER BY p."lastName", aca."attemptedAt" DESC`,
+      [leaderCedula],
+    );
+
+    return { ingresados: toIngresados(ingresadosRows), noIngresados: toNoIngresados(noIngresadosRows) };
+  }
+
+  // Mismo reporte pero sumado sobre TODOS los líderes de un coordinador.
+  async findClaimsForCoordinator(coordinatorCedula: string) {
+    const noIngresadosRows: NoIngresadoRow[] = await this.affiliatesRepository.manager.query(
+      `SELECT aca."personCedula" AS cedula, p."firstName", p."lastName", aca."attemptedAt",
+              a."leaderCedula" AS "ownerCedula", lp."firstName" AS "ownerFirstName", lp."lastName" AS "ownerLastName",
+              cp."firstName" AS "ownerCoordinatorFirstName", cp."lastName" AS "ownerCoordinatorLastName"
+         FROM affiliate_claim_attempts aca
+         JOIN leaders al ON al."personCedula" = aca."attemptedLeaderCedula"
+         JOIN persons p ON p.cedula = aca."personCedula"
+         JOIN affiliates a ON a."personCedula" = aca."personCedula"
+         LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+         LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+        WHERE al."coordinatorCedula" = $1
+        ORDER BY aca."attemptedAt" DESC`,
+      [coordinatorCedula],
+    );
+
+    const ingresadosRows: IngresadoRow[] = await this.affiliatesRepository.manager.query(
+      `SELECT a."personCedula" AS cedula, p."firstName", p."lastName",
+              a."leaderCedula", lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName",
+              aca."attemptedLeaderCedula" AS "otherLeaderCedula",
+              olp."firstName" AS "otherLeaderFirstName", olp."lastName" AS "otherLeaderLastName", aca."attemptedAt"
+         FROM affiliates a
+         JOIN leaders l ON l."personCedula" = a."leaderCedula"
+         JOIN persons p ON p.cedula = a."personCedula"
+         JOIN persons lp ON lp.cedula = a."leaderCedula"
+         JOIN affiliate_claim_attempts aca ON aca."personCedula" = a."personCedula"
+         LEFT JOIN persons olp ON olp.cedula = aca."attemptedLeaderCedula"
+        WHERE l."coordinatorCedula" = $1
+        ORDER BY lp."lastName", p."lastName"`,
+      [coordinatorCedula],
+    );
+
+    return { ingresados: toIngresados(ingresadosRows), noIngresados: toNoIngresados(noIngresadosRows) };
+  }
+
+  // Editar datos y/o TRANSFERIR a otro líder (única forma de reasignar un
+  // afiliado ahora que la carga masiva ya no lo hace sola por detrás — ver create/processBatch).
+  async update(personCedula: string, data: UpdateAffiliateInput): Promise<Affiliate> {
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula });
+    if (!affiliate) {
+      throw new BadRequestException(`No existe un afiliado con cédula "${personCedula}"`);
+    }
+
+    if (data.leaderCedula && data.leaderCedula !== affiliate.leaderCedula) {
+      const leader = await this.leadersRepository.findOneBy({ personCedula: data.leaderCedula });
+      if (!leader) {
+        throw new BadRequestException(`El Líder con cédula "${data.leaderCedula}" no existe`);
+      }
+      affiliate.leaderCedula = data.leaderCedula;
+      await this.affiliatesRepository.save(affiliate);
+    }
+
+    const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
+    if (person) {
+      if (data.firstName) person.firstName = normalizeUpperRequired(data.firstName);
+      if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
+      if (data.phone !== undefined) person.phone = data.phone;
+      if (data.email !== undefined) person.email = data.email;
+      if (data.address !== undefined) person.address = normalizeUpper(data.address) ?? person.address;
+      if (data.neighborhood !== undefined) person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
+      if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
+      await this.peopleRepository.save(person);
+    }
+
+    return this.affiliatesRepository.findOne({ where: { personCedula }, relations: ['person'] }) as Promise<Affiliate>;
+  }
+
+  // Un afiliado no tiene nada "debajo" — se puede borrar directo. Limpiamos
+  // también su rastro en affiliate_claim_attempts, para no dejar filas huérfanas.
+  async remove(personCedula: string): Promise<void> {
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula });
+    if (!affiliate) {
+      throw new BadRequestException(`No existe un afiliado con cédula "${personCedula}"`);
+    }
+    await this.claimAttemptsRepository.delete({ personCedula });
+    await this.affiliatesRepository.delete({ personCedula });
   }
 }

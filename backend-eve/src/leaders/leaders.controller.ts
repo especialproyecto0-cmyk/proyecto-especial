@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, UseGuards, Req, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Req, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import * as XLSX from 'xlsx';
@@ -113,5 +113,18 @@ export class LeadersController {
   @Roles('admin')
   updateReviewStatus(@Param('cedula') cedula: string, @Body('reviewStatus') reviewStatus: any) {
     return this.leadersService.updateReviewStatus(cedula, reviewStatus);
+  }
+
+  // Editar datos y/o transferir a otro coordinador (mismo endpoint: coordinatorCedula es opcional)
+  @Patch(':cedula')
+  @Roles('admin')
+  update(@Param('cedula') cedula: string, @Body() data: any) {
+    return this.leadersService.update(cedula, data);
+  }
+
+  @Delete(':cedula')
+  @Roles('admin')
+  remove(@Param('cedula') cedula: string) {
+    return this.leadersService.remove(cedula);
   }
 }

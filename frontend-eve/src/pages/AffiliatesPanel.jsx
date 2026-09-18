@@ -1,10 +1,13 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import EntityDetailModal from './EntityDetailModal.jsx'
 
 function AffiliatesPanel({ initialLeaderFilter }) {
   const [affiliates, setAffiliates] = useState([])
   const [leadersByCedula, setLeadersByCedula] = useState({})
+  const [allLeaders, setAllLeaders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState(null)
 
   const [search, setSearch] = useState('')
   const [leaderFilter, setLeaderFilter] = useState(initialLeaderFilter || 'todos')
@@ -25,6 +28,7 @@ function AffiliatesPanel({ initialLeaderFilter }) {
     try {
       const [affiliatesRes, leadersRes] = await Promise.all([api.get('/affiliates'), api.get('/leaders')])
       setAffiliates(affiliatesRes.data)
+      setAllLeaders(leadersRes.data)
 
       const map = {}
       leadersRes.data.forEach((l) => {
@@ -143,10 +147,12 @@ function AffiliatesPanel({ initialLeaderFilter }) {
           <tbody>
             {sortedAffiliates.map((a) => (
               <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-800">
+                <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(a)}>
                   {a.person.firstName} {a.person.lastName}
                 </td>
-                <td className="px-4 py-3 text-gray-600">{a.personCedula}</td>
+                <td className="px-4 py-3 text-gray-600 cursor-pointer" onClick={() => setSelected(a)}>
+                  {a.personCedula}
+                </td>
                 <td className="px-4 py-3 text-gray-600">{a.person.phone || '—'}</td>
                 <td className="px-4 py-3 text-gray-600">{leadersByCedula[a.leaderCedula] || '—'}</td>
                 <td className="px-4 py-3">
@@ -160,6 +166,47 @@ function AffiliatesPanel({ initialLeaderFilter }) {
 
       {sortedAffiliates.length === 0 && (
         <p className="text-center text-gray-400 py-8">No se encontraron afiliados con ese filtro</p>
+      )}
+
+      {selected && (
+        <EntityDetailModal
+          title="Afiliado"
+          cedula={selected.personCedula}
+          endpoint="/affiliates"
+          initial={{
+            firstName: selected.person.firstName,
+            lastName: selected.person.lastName,
+            phone: selected.person.phone,
+            email: selected.person.email,
+            address: selected.person.address,
+            neighborhood: selected.person.neighborhood,
+            municipality: selected.person.municipality,
+          }}
+          fields={[
+            { key: 'firstName', label: 'Nombres' },
+            { key: 'lastName', label: 'Apellidos' },
+            { key: 'phone', label: 'Teléfono' },
+            { key: 'email', label: 'Email' },
+            { key: 'address', label: 'Dirección' },
+            { key: 'neighborhood', label: 'Barrio' },
+            { key: 'municipality', label: 'Municipio' },
+          ]}
+          parent={{
+            label: 'Líder',
+            field: 'leaderCedula',
+            value: selected.leaderCedula,
+            options: allLeaders.map((l) => ({ value: l.personCedula, label: `${l.person.firstName} ${l.person.lastName}` })),
+          }}
+          onClose={() => setSelected(null)}
+          onSaved={() => {
+            setSelected(null)
+            loadData()
+          }}
+          onDeleted={() => {
+            setSelected(null)
+            loadData()
+          }}
+        />
       )}
     </div>
   )

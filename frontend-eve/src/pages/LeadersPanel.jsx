@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import EntityDetailModal from './EntityDetailModal.jsx'
+import ClaimsReport from './ClaimsReport.jsx'
 
 // initialCoordinatorFilter: opcional — si viene de "ver líderes" de un coordinador puntual,
 // arranca ya filtrado por él
@@ -7,7 +9,9 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
   const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
   const [coordinatorsByCedula, setCoordinatorsByCedula] = useState({})
+  const [allCoordinators, setAllCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState(null)
 
   const [search, setSearch] = useState('')
   const [coordinatorFilter, setCoordinatorFilter] = useState(initialCoordinatorFilter || 'todos')
@@ -33,6 +37,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
       ])
       setLeaders(leadersRes.data)
       setAffiliates(affiliatesRes.data)
+      setAllCoordinators(coordsRes.data)
 
       const map = {}
       coordsRes.data.forEach((c) => {
@@ -155,10 +160,12 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
           <tbody>
             {sortedLeaders.map((l) => (
               <tr key={l.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-800">
+                <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(l)}>
                   {l.person.firstName} {l.person.lastName}
                 </td>
-                <td className="px-4 py-3 text-gray-600">{l.personCedula}</td>
+                <td className="px-4 py-3 text-gray-600 cursor-pointer" onClick={() => setSelected(l)}>
+                  {l.personCedula}
+                </td>
                 <td className="px-4 py-3 text-gray-600">{l.person.phone || '—'}</td>
                 <td className="px-4 py-3 text-gray-600">{coordinatorsByCedula[l.coordinatorCedula] || '—'}</td>
                 <td className="px-4 py-3">
@@ -177,6 +184,52 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
 
       {sortedLeaders.length === 0 && (
         <p className="text-center text-gray-400 py-8">No se encontraron líderes con ese filtro</p>
+      )}
+
+      {selected && (
+        <EntityDetailModal
+          title="Líder"
+          cedula={selected.personCedula}
+          endpoint="/leaders"
+          initial={{
+            firstName: selected.person.firstName,
+            lastName: selected.person.lastName,
+            phone: selected.person.phone,
+            phone2: selected.person.phone2,
+            email: selected.person.email,
+            address: selected.person.address,
+            neighborhood: selected.person.neighborhood,
+            municipality: selected.person.municipality,
+            birthDate: selected.person.birthDate,
+          }}
+          fields={[
+            { key: 'firstName', label: 'Nombres' },
+            { key: 'lastName', label: 'Apellidos' },
+            { key: 'phone', label: 'Teléfono' },
+            { key: 'phone2', label: 'Teléfono 2' },
+            { key: 'email', label: 'Email' },
+            { key: 'address', label: 'Dirección' },
+            { key: 'neighborhood', label: 'Barrio' },
+            { key: 'municipality', label: 'Municipio' },
+            { key: 'birthDate', label: 'Fecha de nacimiento', type: 'date' },
+          ]}
+          parent={{
+            label: 'Coordinador',
+            field: 'coordinatorCedula',
+            value: selected.coordinatorCedula,
+            options: allCoordinators.map((c) => ({ value: c.personCedula, label: `${c.person.firstName} ${c.person.lastName}` })),
+          }}
+          extra={<ClaimsReport scope="leader" cedula={selected.personCedula} />}
+          onClose={() => setSelected(null)}
+          onSaved={() => {
+            setSelected(null)
+            loadData()
+          }}
+          onDeleted={() => {
+            setSelected(null)
+            loadData()
+          }}
+        />
       )}
     </div>
   )

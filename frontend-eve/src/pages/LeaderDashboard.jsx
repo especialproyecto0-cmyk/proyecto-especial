@@ -8,7 +8,7 @@ import useCopyProtection from '../hooks/useCopyProtection.js'
 import { uploadAffiliatePhoto } from '../utils/cloudinaryUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 
-function LeaderDashboard({ user, onLogout }) {
+function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   useHeartbeat()
   useCopyProtection()
   const [affiliates, setAffiliates] = useState([])
@@ -77,7 +77,7 @@ function LeaderDashboard({ user, onLogout }) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="max-w-6xl mx-auto">
-          <Header title="Mis Afiliados" user={user} onLogout={onLogout} />
+          <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
           <ViewTabs view={view} onChange={setView} />
           <MapPlanner user={user} />
         </div>
@@ -88,7 +88,7 @@ function LeaderDashboard({ user, onLogout }) {
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
-        <Header title="Mis Afiliados" user={user} onLogout={onLogout} />
+        <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
         <ViewTabs view={view} onChange={setView} />
 
         {total > 0 && (

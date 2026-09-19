@@ -1,5 +1,7 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, Req, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
+import { JwtAuthGuard } from './jwt auth.guard.js';
+import type { UserRole } from '../users/user.entity.js';
 
 @Controller('auth')
 export class AuthController {
@@ -8,5 +10,14 @@ export class AuthController {
     @Post('login')
     login(@Body() body: { username: string; password: string }) {
         return this.authService.login(body.username, body.password);
+    }
+
+    // POST /auth/switch-role   body: { role: 'coordinator' | 'leader' }
+    // Para quien es Coordinador Y Líder con la misma cédula (una sola cuenta):
+    // pide un token nuevo para el otro rol, sin pedir otra contraseña.
+    @Post('switch-role')
+    @UseGuards(JwtAuthGuard)
+    switchRole(@Req() req: any, @Body('role') role: UserRole) {
+        return this.authService.switchRole(req.user, role);
     }
 }

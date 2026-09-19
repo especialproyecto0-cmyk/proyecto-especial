@@ -1,5 +1,6 @@
 import { useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
+import api from './api/axios.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -33,14 +34,28 @@ function App() {
     setUser(null)
   }
 
+  // Para quien es Coordinador Y Líder con la misma cuenta (ver Header.jsx): pide
+  // un token nuevo para el otro rol, sin cerrar sesión ni pedir otra contraseña.
+  async function handleSwitchRole(targetRole) {
+    try {
+      const response = await api.post('/auth/switch-role', { role: targetRole })
+      const { access_token, user: newUser } = response.data
+      localStorage.setItem('token', access_token)
+      localStorage.setItem('user', JSON.stringify(newUser))
+      setUser(newUser)
+    } catch {
+      alert('No se pudo cambiar de vista')
+    }
+  }
+
   if (!user) {
     return <Login onLoginSuccess={handleLoginSuccess} />
   }
 
   return (
     <Suspense fallback={<FullPageSpinner />}>
-      {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} />}
+      {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
+      {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
       {user.role === 'admin' && <AdminDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'reviewer' && <ReviewerDashboard user={user} onLogout={handleLogout} />}
       {!['leader', 'coordinator', 'admin', 'reviewer'].includes(user.role) && (

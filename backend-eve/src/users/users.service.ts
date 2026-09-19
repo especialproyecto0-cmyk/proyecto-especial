@@ -119,15 +119,24 @@ export class UsersService {
     };
   }
 
-  // Crea un Revisor de fotos: a diferencia de Coordinador/Líder, esta persona no
-  // viene de ningún Excel cargado — el Admin la escribe de una vez aquí mismo,
-  // así que primero hay que crear su Person (si no existe ya con esa cédula).
-  async createReviewer(firstName: string, lastName: string, personCedula: string) {
-    let person = await this.peopleRepository.findOneBy({ cedula: personCedula });
-    if (!person) {
-      person = this.peopleRepository.create({ cedula: personCedula, firstName, lastName });
-      await this.peopleRepository.save(person);
+  // Genera un id sintético que nunca choca con una cédula real (que es solo dígitos)
+  private generateSyntheticId(): string {
+    return `REV-${Math.floor(10_000_000 + Math.random() * 90_000_000)}`;
+  }
+
+  // Crea un Revisor de fotos: a diferencia de Coordinador/Líder, no hace falta
+  // su cédula real — el Admin solo lo ubica por el nombre, y son pocos. Con id
+  // real habría chocado con el "una cédula = una cuenta" de generateCredentials
+  // si esa misma persona ya es Coordinador o Líder; con uno sintético, su cuenta
+  // de Revisor queda totalmente aparte, aunque sea la misma persona.
+  async createReviewer(firstName: string, lastName: string) {
+    let personCedula = this.generateSyntheticId();
+    while (await this.peopleRepository.findOneBy({ cedula: personCedula })) {
+      personCedula = this.generateSyntheticId();
     }
+
+    const person = this.peopleRepository.create({ cedula: personCedula, firstName, lastName });
+    await this.peopleRepository.save(person);
 
     return this.generateCredentials(personCedula, 'reviewer');
   }

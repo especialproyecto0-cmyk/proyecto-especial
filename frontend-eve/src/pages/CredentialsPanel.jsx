@@ -45,8 +45,10 @@ function CredentialsPanel() {
 
   // Alta de un Revisor de fotos — a diferencia de Coordinador/Líder, esta persona
   // no viene de ningún Excel cargado, así que no hay "candidatos" para elegir:
-  // el Admin la escribe de una vez aquí.
-  const [reviewerForm, setReviewerForm] = useState({ firstName: '', lastName: '', personCedula: '' })
+  // el Admin la escribe de una vez aquí. Sin cédula: no hace falta (son pocos y
+  // se ubican por el nombre) y así, si esa misma persona ya es Coordinador o
+  // Líder en otra parte del sistema, esta cuenta nueva no choca con la suya.
+  const [reviewerForm, setReviewerForm] = useState({ firstName: '', lastName: '' })
   const [creatingReviewer, setCreatingReviewer] = useState(false)
 
   useEffect(() => {
@@ -198,14 +200,13 @@ function CredentialsPanel() {
     e.preventDefault()
     const firstName = reviewerForm.firstName.trim()
     const lastName = reviewerForm.lastName.trim()
-    const personCedula = reviewerForm.personCedula.trim()
-    if (!firstName || !lastName || !personCedula) return
+    if (!firstName || !lastName) return
 
     setCreatingReviewer(true)
     try {
-      const response = await api.post('/users/reviewers', { firstName, lastName, personCedula })
+      const response = await api.post('/users/reviewers', { firstName, lastName })
       setGenerated([{ ...response.data, success: true }])
-      setReviewerForm({ firstName: '', lastName: '', personCedula: '' })
+      setReviewerForm({ firstName: '', lastName: '' })
       loadData()
     } catch (err) {
       alert(err.response?.data?.message || 'Error al crear el revisor')
@@ -444,16 +445,6 @@ function CredentialsPanel() {
               type="text"
               value={reviewerForm.lastName}
               onChange={(e) => setReviewerForm((f) => ({ ...f, lastName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Cédula</label>
-            <input
-              type="text"
-              value={reviewerForm.personCedula}
-              onChange={(e) => setReviewerForm((f) => ({ ...f, personCedula: e.target.value }))}
               className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
               required
             />

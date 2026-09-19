@@ -28,13 +28,13 @@ export class UsersController {
     return this.usersService.bulkGenerateCredentials(candidates);
   }
 
-  // POST /users/reviewers   body: { firstName, lastName, personCedula }
-  // Crea un Revisor de fotos nuevo (persona + credenciales) desde cero — a
-  // diferencia de bulk-generate, aquí la persona todavía no existe en el sistema.
+  // POST /users/reviewers   body: { firstName, lastName }
+  // Crea un Revisor de fotos nuevo (persona + credenciales) desde cero — no pide
+  // cédula, se genera un id sintético (ver createReviewer en el service).
   @Post('reviewers')
   @Roles('admin')
-  createReviewer(@Body() body: { firstName: string; lastName: string; personCedula: string }) {
-    return this.usersService.createReviewer(body.firstName, body.lastName, body.personCedula);
+  createReviewer(@Body() body: { firstName: string; lastName: string }) {
+    return this.usersService.createReviewer(body.firstName, body.lastName);
   }
 
   // PATCH /users/heartbeat — el frontend lo llama cada ~30s mientras la página está

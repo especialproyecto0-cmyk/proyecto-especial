@@ -6,7 +6,7 @@ import ViewTabs from './ViewTabs.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
 
-function CoordinatorDashboard({ user, onLogout }) {
+function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
   useHeartbeat()
   useCopyProtection()
   const [leaders, setLeaders] = useState([])
@@ -87,7 +87,7 @@ function CoordinatorDashboard({ user, onLogout }) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="max-w-6xl mx-auto">
-          <Header title="Mis Líderes" user={user} onLogout={onLogout} />
+          <Header title="Mis Líderes" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
           <ViewTabs view={view} onChange={setView} />
           <MapPlanner user={user} />
         </div>
@@ -106,7 +106,7 @@ function CoordinatorDashboard({ user, onLogout }) {
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
-        <Header title="Mis Líderes" user={user} onLogout={onLogout} />
+        <Header title="Mis Líderes" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
         <ViewTabs view={view} onChange={setView} />
 
         <div className="flex gap-3 mb-4">

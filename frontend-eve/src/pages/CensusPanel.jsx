@@ -3,21 +3,58 @@ import api from '../api/axios.js'
 import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 
-function CensusPanel() {
+// Punto de partida: 'not_crossed' es el valor por defecto de TODO afiliado nuevo,
+// venga de Excel o de "Manual" — nadie lo pone a mano, así que contar cuántos
+// siguen así es exactamente "cuántos le faltan al último cruce".
+function CrossStatusChip({ stats }) {
+    if (!stats) return null
+    if (stats.total === 0) {
+        return <span className="text-xs px-2.5 py-1 rounded-full bg-gray-100 text-gray-500 font-medium">Sin afiliados todavía</span>
+    }
+    if (stats.pending === 0) {
+        return <span className="text-xs px-2.5 py-1 rounded-full bg-green-100 text-green-700 font-medium">✓ Todo cruzado</span>
+    }
+    return (
+        <span className="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">
+            ⚠ {stats.pending} sin cruzar
+        </span>
+    )
+}
+
+function CensusPanel({ onCountChange }) {
     const [status, setStatus] = useState(null)
     const [censoFile, setCensoFile] = useState(null)
     const [divipolFile, setDivipolFile] = useState(null)
     const [uploading, setUploading] = useState(false)
     const [crossing, setCrossing] = useState(false)
     const [crossResult, setCrossResult] = useState(null)
+    const [crossStats, setCrossStats] = useState(null) // { total, pending }
 
     useEffect(() => {
         loadStatus()
+        loadCrossStats()
+
+        // Refresco silencioso: si agregas afiliados desde otra pestaña del navegador
+        // (o alguien más lo hace), el indicador se pone al día solo.
+        const intervalId = setInterval(loadCrossStats, 30_000)
+        return () => clearInterval(intervalId)
     }, [])
 
     async function loadStatus() {
         const response = await api.get('/census/status')
         setStatus(response.data)
+    }
+
+    async function loadCrossStats() {
+        try {
+            const response = await api.get('/affiliates')
+            const total = response.data.length
+            const pending = response.data.filter((a) => a.crossStatus === 'not_crossed').length
+            setCrossStats({ total, pending })
+            onCountChange && onCountChange(pending)
+        } catch {
+            // silencioso — si falla un refresco puntual, el siguiente intervalo lo reintenta
+        }
     }
 
     async function handleUpload() {
@@ -37,7 +74,7 @@ function CensusPanel() {
             setCensoFile(null)
             setDivipolFile(null)
             loadStatus()
-        } catch (err) {
+        } catch {
             alert('Error al subir los archivos')
         } finally {
             setUploading(false)
@@ -53,6 +90,7 @@ function CensusPanel() {
         try {
             const response = await api.post('/census/cross')
             setCrossResult(response.data)
+            loadCrossStats() // no esperar los 30s del refresco silencioso — el chip debe cambiar de una vez
         } catch (err) {
             alert(err.response?.data?.message || 'Error al cruzar el censo')
         } finally {
@@ -73,7 +111,10 @@ function CensusPanel() {
         <div>
             <UploadBlockingOverlay />
 
-            <h2 className="text-lg font-bold text-gray-800 mb-1">Censo Electoral</h2>
+            <div className="flex items-center gap-3 mb-1">
+                <h2 className="text-lg font-bold text-gray-800">Censo Electoral</h2>
+                <CrossStatusChip stats={crossStats} />
+            </div>
             <p className="text-sm text-gray-600 mb-4">
                 Sube tu censo (.DBF) y el directorio de puestos (.DBF), y cruza a todos los afiliados con un botón.
             </p>
@@ -133,6 +174,13 @@ function CensusPanel() {
 
                 {!canCross && (
                     <p className="text-xs text-red-500 mt-2">Sube ambos archivos antes de cruzar.</p>
+                )}
+
+                {canCross && crossStats && crossStats.pending > 0 && (
+                    <p className="text-xs text-amber-600 mt-2">
+                        Hay {crossStats.pending} afiliado(s) nuevo(s) sin cruzar (agregados por Excel o a mano después del
+                        último cruce) — dale a "Cruzar Censo" para actualizarlos.
+                    </p>
                 )}
 
                 {crossResult && (

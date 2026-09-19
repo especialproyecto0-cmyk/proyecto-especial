@@ -34,6 +34,7 @@ function AdminDashboard({ user, onLogout }) {
   useHeartbeat()
   const [activeItem, setActiveItem] = useState('review')
   const [pendingCount, setPendingCount] = useState(0)
+  const [censusPendingCount, setCensusPendingCount] = useState(0)
   const [uploadsSubTab, setUploadsSubTab] = useState('excel')
   const [orgSubTab, setOrgSubTab] = useState('groups')
 
@@ -48,7 +49,7 @@ function AdminDashboard({ user, onLogout }) {
     { id: 'credentials', label: 'Credenciales' },
     { id: 'reports', label: 'Informes' },
     { id: 'graphs', label: 'Gráficas' },
-    { id: 'census', label: 'Censo Electoral' },
+    { id: 'census', label: 'Censo Electoral', badge: censusPendingCount },
     { id: 'map', label: 'Mapa de planeación' },
     { id: 'uploads', label: 'Cargas' },
     { id: 'settings', label: 'Configuración' },
@@ -103,7 +104,7 @@ function AdminDashboard({ user, onLogout }) {
 
         {activeItem === 'graphs' && <GraphsPanel />}
 
-        {activeItem === 'census' && <CensusPanel />}
+        {activeItem === 'census' && <CensusPanel onCountChange={setCensusPendingCount} />}
 
         {activeItem === 'uploads' && (
           <div>

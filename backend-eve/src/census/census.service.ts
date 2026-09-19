@@ -135,8 +135,8 @@ export class CensusService {
             const divipolKey = [censoEntry.depCode, censoEntry.munCode, censoEntry.zonCode, censoEntry.pueCode].join('-');
             const puesto = divipolIndex.get(divipolKey);
 
+            found++;
             if (puesto) {
-                found++;
                 return {
                     cedula: personCedula,
                     status: 'found',
@@ -151,8 +151,25 @@ export class CensusService {
                 };
             }
 
-            notFound++;
-            return { cedula: personCedula, status: 'not_found', dept: null, muni: null, zone: null, loc: null, place: null, addr: null, table: null, key: null };
+            // La cédula SÍ está en el censo (censoEntry existe) — la persona está
+            // registrada. Que no aparezca en divipol.dbf solo significa que no
+            // pudimos resolver el nombre del puesto (código sin match, archivo
+            // desactualizado, etc.), no que la persona no esté en el censo. Antes
+            // esto se contaba como "not_found" igual que una cédula inexistente,
+            // e inflaba el conteo de "no encontrados" frente a Elector (que sí
+            // los cuenta como válidos aunque queden "por verificar" el puesto).
+            return {
+                cedula: personCedula,
+                status: 'found',
+                dept: null,
+                muni: null,
+                zone: censoEntry.zonCode,
+                loc: null,
+                place: null,
+                addr: null,
+                table: String(censoEntry.mesa ?? ''),
+                key: null,
+            };
         });
 
         // Los puestos "derivados" (fuera del catálogo geocodificado, ver place-match.ts)

@@ -133,22 +133,8 @@ export class CoordinatorsService {
       : [];
     const validGroupCodes = new Set(existingGroups.map((g) => g.code));
 
-    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-      const batch = rows.slice(i, i + BATCH_SIZE);
-      await this.processBatch(batch, validGroupCodes, results);
-    }
-
-    return results;
-  }
-
-  private async processBatch(
-    batch: CreateCoordinatorInput[],
-    validGroupCodes: Set<string>,
-    results: any[],
-  ): Promise<void> {
     const validRows: CreateCoordinatorInput[] = [];
-
-    for (const row of batch) {
+    for (const row of rows) {
       if (!row.groupCode) {
         results.push({
           cedula: row.cedula,
@@ -170,15 +156,28 @@ export class CoordinatorsService {
       }
     }
 
-    if (validRows.length === 0) return;
-
-    // Si la misma cédula aparece más de una vez en este lote, Postgres no deja
-    // tocarla dos veces en el mismo INSERT — nos quedamos con la ÚLTIMA aparición.
+    // Si la misma cédula aparece más de una vez, nos quedamos con la ÚLTIMA
+    // aparición — SOBRE TODO EL ARCHIVO, no lote por lote (antes una repetida
+    // que caía en dos lotes de 2000 distintos no se detectaba como repetida
+    // entre sí, y se contaba como "actualizado" en vez de colapsarse en una sola).
     const dedupedRows = Array.from(
       validRows.reduce((map, row) => map.set(row.cedula, row), new Map<string, CreateCoordinatorInput>()).values(),
     );
 
-    const cedulas = dedupedRows.map((r) => r.cedula);
+    for (let i = 0; i < dedupedRows.length; i += BATCH_SIZE) {
+      const batch = dedupedRows.slice(i, i + BATCH_SIZE);
+      await this.processBatch(batch, results);
+    }
+
+    return results;
+  }
+
+  // batch ya viene sin grupo inválido y sin cédulas repetidas (bulkCreate lo
+  // resuelve una sola vez sobre TODO el archivo).
+  private async processBatch(batch: CreateCoordinatorInput[], results: any[]): Promise<void> {
+    if (batch.length === 0) return;
+
+    const cedulas = batch.map((r) => r.cedula);
 
     // 1) ¿Cuáles de estas cédulas YA eran coordinadores? (para saber isNew después)
     const existing = await this.coordinatorsRepository
@@ -190,7 +189,7 @@ export class CoordinatorsService {
 
     // 2) Upsert de Personas — TODO el lote en una sola consulta
     const personValues: any[] = [];
-    const personPlaceholders = dedupedRows.map((row, i) => {
+    const personPlaceholders = batch.map((row, i) => {
       const b = i * 10;
       personValues.push(
         row.cedula,
@@ -226,7 +225,7 @@ export class CoordinatorsService {
     // birthDate aparte: como es tipo 'date', un valor vacío ('' o undefined) puede
     // romper el INSERT si se manda como texto vacío — lo actualizamos solo para
     // las filas que sí traen fecha, en una segunda consulta liviana
-    const rowsWithBirthDate = dedupedRows.filter((r) => r.birthDate);
+    const rowsWithBirthDate = batch.filter((r) => r.birthDate);
     if (rowsWithBirthDate.length > 0) {
       const bdValues: any[] = [];
       const bdPlaceholders = rowsWithBirthDate.map((row, i) => {
@@ -243,7 +242,7 @@ export class CoordinatorsService {
 
     // 3) Upsert de Coordinadores — TODO el lote en una sola consulta
     const coordValues: any[] = [];
-    const coordPlaceholders = dedupedRows.map((row, i) => {
+    const coordPlaceholders = batch.map((row, i) => {
       coordValues.push(row.cedula, row.groupCode);
       return `($${i * 2 + 1}, $${i * 2 + 2})`;
     });
@@ -256,7 +255,7 @@ export class CoordinatorsService {
       coordValues,
     );
 
-    validRows.forEach((row) => {
+    batch.forEach((row) => {
       results.push({
         cedula: row.cedula,
         firstName: row.firstName,

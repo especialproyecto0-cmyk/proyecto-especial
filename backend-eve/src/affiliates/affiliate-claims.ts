@@ -48,16 +48,28 @@ export interface IngresadoEntry {
 const fullName = (first?: string | null, last?: string | null) => `${first ?? ''} ${last ?? ''}`.trim();
 
 export function toNoIngresados(rows: NoIngresadoRow[]): NoIngresadoEntry[] {
-  return rows.map((r) => ({
-    cedula: r.cedula,
-    name: fullName(r.firstName, r.lastName),
-    attemptedAt: r.attemptedAt,
-    owner: {
-      cedula: r.ownerCedula,
-      name: fullName(r.ownerFirstName, r.ownerLastName),
-      coordinatorName: r.ownerCoordinatorFirstName ? fullName(r.ownerCoordinatorFirstName, r.ownerCoordinatorLastName) : null,
-    },
-  }));
+  // Una cédula repetida varias veces en el mismo Excel (que caía en más de un
+  // lote de la carga masiva) podía quedar registrada como un intento perdido
+  // aparte por cada repetición — mismo afiliado, mismo dueño, mismo motivo,
+  // mostrado 2 o 3 veces. Se deja solo uno; como la consulta ya viene ordenada
+  // por fecha DESC, el primero que se ve por cédula es el intento más reciente.
+  const seen = new Set<string>();
+  const entries: NoIngresadoEntry[] = [];
+  for (const r of rows) {
+    if (seen.has(r.cedula)) continue;
+    seen.add(r.cedula);
+    entries.push({
+      cedula: r.cedula,
+      name: fullName(r.firstName, r.lastName),
+      attemptedAt: r.attemptedAt,
+      owner: {
+        cedula: r.ownerCedula,
+        name: fullName(r.ownerFirstName, r.ownerLastName),
+        coordinatorName: r.ownerCoordinatorFirstName ? fullName(r.ownerCoordinatorFirstName, r.ownerCoordinatorLastName) : null,
+      },
+    });
+  }
+  return entries;
 }
 
 // Un afiliado disputado puede tener más de un intento perdido en su contra
@@ -75,11 +87,17 @@ export function toIngresados(rows: IngresadoRow[]): IngresadoEntry[] {
       };
       byCedula.set(r.cedula, entry);
     }
-    entry.otherLeaders.push({
-      cedula: r.otherLeaderCedula,
-      name: fullName(r.otherLeaderFirstName, r.otherLeaderLastName),
-      attemptedAt: r.attemptedAt,
-    });
+    // El mismo líder puede haber intentado esta cédula más de una vez (la misma
+    // fila repetida en el Excel, cayendo en distintos lotes) — se cuenta como
+    // un solo intento, no uno por cada repetición idéntica.
+    const alreadyListed = entry.otherLeaders.some((l) => l.cedula === r.otherLeaderCedula);
+    if (!alreadyListed) {
+      entry.otherLeaders.push({
+        cedula: r.otherLeaderCedula,
+        name: fullName(r.otherLeaderFirstName, r.otherLeaderLastName),
+        attemptedAt: r.attemptedAt,
+      });
+    }
   }
   return Array.from(byCedula.values());
 }
@@ -115,21 +133,33 @@ export interface ClaimConflict {
 }
 
 export function toClaimConflicts(rows: ClaimConflictRow[]): ClaimConflict[] {
-  return rows.map((r) => ({
-    cedula: r.cedula,
-    name: fullName(r.firstName, r.lastName),
-    attemptedAt: r.attemptedAt,
-    winner: {
-      cedula: r.winnerCedula,
-      name: fullName(r.winnerFirstName, r.winnerLastName),
-      coordinatorCedula: r.winnerCoordinatorCedula,
-      coordinatorName: fullName(r.winnerCoordinatorFirstName, r.winnerCoordinatorLastName),
-    },
-    loser: {
-      cedula: r.loserCedula,
-      name: fullName(r.loserFirstName, r.loserLastName),
-      coordinatorCedula: r.loserCoordinatorCedula,
-      coordinatorName: fullName(r.loserCoordinatorFirstName, r.loserCoordinatorLastName),
-    },
-  }));
+  // Mismo afiliado + mismo líder perdedor repetido (fila duplicada en el Excel
+  // que cayó en dos lotes) es el mismo conflicto contado dos veces — se deja
+  // una sola fila; el orden ya viene DESC por fecha, así que la primera que
+  // se ve por esa pareja es la más reciente.
+  const seen = new Set<string>();
+  const conflicts: ClaimConflict[] = [];
+  for (const r of rows) {
+    const key = `${r.cedula}|${r.loserCedula}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    conflicts.push({
+      cedula: r.cedula,
+      name: fullName(r.firstName, r.lastName),
+      attemptedAt: r.attemptedAt,
+      winner: {
+        cedula: r.winnerCedula,
+        name: fullName(r.winnerFirstName, r.winnerLastName),
+        coordinatorCedula: r.winnerCoordinatorCedula,
+        coordinatorName: fullName(r.winnerCoordinatorFirstName, r.winnerCoordinatorLastName),
+      },
+      loser: {
+        cedula: r.loserCedula,
+        name: fullName(r.loserFirstName, r.loserLastName),
+        coordinatorCedula: r.loserCoordinatorCedula,
+        coordinatorName: fullName(r.loserCoordinatorFirstName, r.loserCoordinatorLastName),
+      },
+    });
+  }
+  return conflicts;
 }

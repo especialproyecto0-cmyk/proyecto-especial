@@ -129,22 +129,8 @@ export class LeadersService {
       : [];
     const validCoordCedulas = new Set(existingCoordinators.map((c) => c.personCedula));
 
-    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-      const batch = rows.slice(i, i + BATCH_SIZE);
-      await this.processBatch(batch, validCoordCedulas, results);
-    }
-
-    return results;
-  }
-
-  private async processBatch(
-    batch: CreateLeaderInput[],
-    validCoordCedulas: Set<string>,
-    results: any[],
-  ): Promise<void> {
     const validRows: CreateLeaderInput[] = [];
-
-    for (const row of batch) {
+    for (const row of rows) {
       if (!row.coordinatorCedula) {
         results.push({
           cedula: row.cedula,
@@ -166,15 +152,27 @@ export class LeadersService {
       }
     }
 
-    if (validRows.length === 0) return;
-
-    // Si la misma cédula aparece más de una vez en este lote, Postgres no deja
-    // tocarla dos veces en el mismo INSERT — nos quedamos con la ÚLTIMA aparición.
+    // Si la misma cédula aparece más de una vez, nos quedamos con la ÚLTIMA
+    // aparición — SOBRE TODO EL ARCHIVO, no lote por lote (ver el mismo comentario
+    // en coordinators.service.ts / affiliates.service.ts).
     const dedupedRows = Array.from(
       validRows.reduce((map, row) => map.set(row.cedula, row), new Map<string, CreateLeaderInput>()).values(),
     );
 
-    const cedulas = dedupedRows.map((r) => r.cedula);
+    for (let i = 0; i < dedupedRows.length; i += BATCH_SIZE) {
+      const batch = dedupedRows.slice(i, i + BATCH_SIZE);
+      await this.processBatch(batch, results);
+    }
+
+    return results;
+  }
+
+  // batch ya viene sin coordinador inválido y sin cédulas repetidas (bulkCreate
+  // lo resuelve una sola vez sobre TODO el archivo).
+  private async processBatch(batch: CreateLeaderInput[], results: any[]): Promise<void> {
+    if (batch.length === 0) return;
+
+    const cedulas = batch.map((r) => r.cedula);
 
     const existing = await this.leadersRepository
       .createQueryBuilder('l')
@@ -184,7 +182,7 @@ export class LeadersService {
     const existingSet = new Set(existing.map((e) => e.personCedula));
 
     const personValues: any[] = [];
-    const personPlaceholders = dedupedRows.map((row, i) => {
+    const personPlaceholders = batch.map((row, i) => {
       const b = i * 10;
       personValues.push(
         row.cedula,
@@ -217,7 +215,7 @@ export class LeadersService {
       personValues,
     );
 
-    const rowsWithBirthDate = dedupedRows.filter((r) => r.birthDate);
+    const rowsWithBirthDate = batch.filter((r) => r.birthDate);
     if (rowsWithBirthDate.length > 0) {
       const bdValues: any[] = [];
       const bdPlaceholders = rowsWithBirthDate.map((row, i) => {
@@ -233,7 +231,7 @@ export class LeadersService {
     }
 
     const leaderValues: any[] = [];
-    const leaderPlaceholders = dedupedRows.map((row, i) => {
+    const leaderPlaceholders = batch.map((row, i) => {
       leaderValues.push(row.cedula, row.coordinatorCedula);
       return `($${i * 2 + 1}, $${i * 2 + 2})`;
     });
@@ -246,7 +244,7 @@ export class LeadersService {
       leaderValues,
     );
 
-    validRows.forEach((row) => {
+    batch.forEach((row) => {
       results.push({
         cedula: row.cedula,
         firstName: row.firstName,

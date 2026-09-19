@@ -10,6 +10,7 @@ import DistributionReport from './DistributionReport.jsx'
 import CoordinatorLocalityReport from './CoordinatorLocalityReport.jsx'
 import CoordinatorVotingReport from './CoordinatorVotingReport.jsx'
 import NotFoundReport from './NotFoundReport.jsx'
+import CoordinatorTotalsReport from './CoordinatorTotalsReport.jsx'
 
 // Antes "Informes" y "Estadísticas Electorales" eran 2 pestañas distintas en el
 // sidebar, con reportes parecidos repartidos entre las dos (¿"Por Coordinador"
@@ -39,6 +40,7 @@ const CATEGORIES = [
     label: 'Censo y Votación',
     reports: [
       { id: 'summary', label: 'Resumen General', Component: GeneralSummaryReport },
+      { id: 'coordinatorTotals', label: 'Totales por Coordinador', Component: CoordinatorTotalsReport },
       { id: 'distribution', label: 'Distribución por Puesto', Component: DistributionReport },
       { id: 'locality', label: 'Coordinador por Localidad', Component: CoordinatorLocalityReport },
       { id: 'byCoordinatorVoting', label: 'Por Coordinador (dónde vota)', Component: CoordinatorVotingReport },

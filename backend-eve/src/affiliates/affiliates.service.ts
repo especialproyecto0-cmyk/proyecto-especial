@@ -207,22 +207,8 @@ export class AffiliatesService {
       : [];
     const validLeaderCedulas = new Set(existingLeaders.map((l) => l.personCedula));
 
-    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-      const batch = rows.slice(i, i + BATCH_SIZE);
-      await this.processBatch(batch, validLeaderCedulas, results);
-    }
-
-    return results;
-  }
-
-  private async processBatch(
-    batch: CreateAffiliateInput[],
-    validLeaderCedulas: Set<string>,
-    results: any[],
-  ): Promise<void> {
     const validRows: CreateAffiliateInput[] = [];
-
-    for (const row of batch) {
+    for (const row of rows) {
       if (!row.leaderCedula) {
         results.push({
           cedula: row.cedula,
@@ -244,17 +230,31 @@ export class AffiliatesService {
       }
     }
 
-    if (validRows.length === 0) return;
-
-    // Si la misma cédula aparece más de una vez en este lote (error de digitación
-    // o duplicado real en el Excel), Postgres no deja tocarla dos veces en el
-    // mismo INSERT — nos quedamos con la ÚLTIMA aparición, igual que habría
-    // pasado procesando fila por fila (la segunda simplemente sobrescribe a la primera)
+    // Si la misma cédula aparece más de una vez, nos quedamos con la ÚLTIMA
+    // aparición — SOBRE TODO EL ARCHIVO, no lote por lote. Antes esto se hacía
+    // por lote de a 2000: una cédula repetida que caía en dos lotes distintos
+    // no se detectaba como repetida entre sí, así que se procesaba dos veces —
+    // si ya era de otro líder, quedaba registrada DOS VECES como "cruzado no
+    // ingresado" en vez de una (el mismo cruce aparecía duplicado en el reporte).
     const dedupedRows = Array.from(
       validRows.reduce((map, row) => map.set(row.cedula, row), new Map<string, CreateAffiliateInput>()).values(),
     );
 
-    const cedulas = dedupedRows.map((r) => r.cedula);
+    for (let i = 0; i < dedupedRows.length; i += BATCH_SIZE) {
+      const batch = dedupedRows.slice(i, i + BATCH_SIZE);
+      await this.processBatch(batch, results);
+    }
+
+    return results;
+  }
+
+  // batch ya viene sin líderes inválidos y sin cédulas repetidas (bulkCreate lo
+  // resuelve una sola vez sobre TODO el archivo) — aquí solo falta cruzar contra
+  // lo que YA había en la base antes de esta carga.
+  private async processBatch(batch: CreateAffiliateInput[], results: any[]): Promise<void> {
+    if (batch.length === 0) return;
+
+    const cedulas = batch.map((r) => r.cedula);
 
     // Dueño actual de cada cédula que ya era afiliado (si lo era) — con esto,
     // no solo si existe, decidimos abajo quién se queda con cada una.
@@ -271,14 +271,14 @@ export class AffiliatesService {
     // tabla affiliates. Si es nueva o ya era de este mismo líder, se guarda normal.
     const rowsToUpsert: CreateAffiliateInput[] = [];
     const claimConflicts: CreateAffiliateInput[] = [];
-    for (const row of dedupedRows) {
+    for (const row of batch) {
       const owner = ownerByCedula.get(row.cedula);
       if (owner && owner !== row.leaderCedula) claimConflicts.push(row);
       else rowsToUpsert.push(row);
     }
 
     const personValues: any[] = [];
-    const personPlaceholders = dedupedRows.map((row, i) => {
+    const personPlaceholders = batch.map((row, i) => {
       const b = i * 10;
       personValues.push(
         row.cedula,
@@ -313,7 +313,7 @@ export class AffiliatesService {
 
     // birthDate aparte, igual que en coordinators/leaders.service.ts: como es
     // tipo 'date', un valor vacío puede romper el INSERT si se manda como texto vacío.
-    const rowsWithBirthDate = dedupedRows.filter((r) => r.birthDate);
+    const rowsWithBirthDate = batch.filter((r) => r.birthDate);
     if (rowsWithBirthDate.length > 0) {
       const bdValues: any[] = [];
       const bdPlaceholders = rowsWithBirthDate.map((row, i) => {

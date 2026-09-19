@@ -1,0 +1,178 @@
+import { useState, useEffect, useMemo } from 'react'
+import api from '../api/axios.js'
+import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
+
+// Mismas 3 opciones que ya usa el resto de Informes (ej. GeneralSummaryReport) —
+// equivalen a los filtros que trae Elector en sus propios reportes de censo.
+const CROSS_FILTER_LABELS = {
+  all: 'Todos los afiliados',
+  found: 'Coincide en el censo',
+  not_found: 'No coincide en el censo',
+}
+
+// Lista simple: un Coordinador por fila con su total — para comparar cifra a
+// cifra contra el "Consolidado por Coordinadores" de Elector, coordinador por
+// coordinador, en vez de tener que sumar a mano el reporte detallado por Líder.
+function CoordinatorTotalsReport() {
+  const [groups, setGroups] = useState([])
+  const [coordinators, setCoordinators] = useState([])
+  const [leaders, setLeaders] = useState([])
+  const [affiliates, setAffiliates] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const [crossFilter, setCrossFilter] = useState('all')
+  const [sortDesc, setSortDesc] = useState(true)
+
+  useEffect(() => {
+    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates')])
+      .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
+        setGroups(groupsRes.data)
+        setCoordinators(coordsRes.data)
+        setLeaders(leadersRes.data)
+        setAffiliates(affiliatesRes.data)
+      })
+      .finally(() => setLoading(false))
+  }, [])
+
+  const nameByGroupCode = useMemo(() => Object.fromEntries(groups.map((g) => [g.code, g.name])), [groups])
+
+  const rows = useMemo(() => {
+    let filteredCoords = coordinators
+    if (selectedGroup) filteredCoords = filteredCoords.filter((c) => c.groupCode === selectedGroup)
+
+    return filteredCoords
+      .map((coord) => {
+        const coordLeaderCedulas = new Set(
+          leaders.filter((l) => l.coordinatorCedula === coord.personCedula).map((l) => l.personCedula),
+        )
+        const coordAffiliates = affiliates.filter((a) => coordLeaderCedulas.has(a.leaderCedula))
+        const total = crossFilter === 'all' ? coordAffiliates.length : coordAffiliates.filter((a) => a.crossStatus === crossFilter).length
+
+        return {
+          cedula: coord.personCedula,
+          name: `${coord.person.firstName} ${coord.person.lastName}`,
+          groupName: nameByGroupCode[coord.groupCode] ?? coord.groupCode ?? '',
+          total,
+        }
+      })
+      .sort((a, b) => (sortDesc ? b.total - a.total : a.total - b.total))
+  }, [coordinators, leaders, affiliates, selectedGroup, crossFilter, nameByGroupCode, sortDesc])
+
+  const grandTotal = rows.reduce((sum, r) => sum + r.total, 0)
+
+  function buildExportRows() {
+    const exportRows = rows.map((r, i) => ({
+      Item: i + 1,
+      Cédula: r.cedula,
+      'Nombre del Coordinador': r.name,
+      Grupo: r.groupName,
+      Total: r.total,
+    }))
+    if (exportRows.length > 0) {
+      exportRows.push({ Item: '', Cédula: '', 'Nombre del Coordinador': 'TOTAL GENERAL', Grupo: '', Total: grandTotal })
+    }
+    return exportRows
+  }
+
+  function handleDownloadExcel() {
+    exportToExcel(buildExportRows(), 'Coordinadores', `totales_por_coordinador_${todayStamp()}.xlsx`)
+  }
+
+  function handleDownloadPdf() {
+    exportToPdf('Totales por Coordinador', buildExportRows(), `totales_por_coordinador_${todayStamp()}.pdf`)
+  }
+
+  if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+
+  return (
+    <div>
+      <div className="bg-white rounded-lg shadow p-4 mb-4">
+        <p className="font-medium text-gray-800 mb-1">Totales por Coordinador</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Un Coordinador por fila con su total de afiliados — filtra primero, igual que en Elector, y después exporta.
+        </p>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Grupo</label>
+            <select
+              value={selectedGroup}
+              onChange={(e) => setSelectedGroup(e.target.value)}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              <option value="">Todos</option>
+              {groups.map((g) => (
+                <option key={g.code} value={g.code}>{g.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex gap-4 text-sm mb-1.5">
+            {Object.entries(CROSS_FILTER_LABELS).map(([value, label]) => (
+              <label key={value} className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="crossFilter"
+                  checked={crossFilter === value}
+                  onChange={() => setCrossFilter(value)}
+                  className="accent-purple-600"
+                />
+                <span className="text-gray-700">{label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="flex justify-between items-center px-4 py-3 border-b border-gray-100">
+          <p className="text-sm text-gray-600">
+            {rows.length} coordinador{rows.length !== 1 ? 'es' : ''} · <span className="font-medium text-gray-800">{grandTotal} afiliados en total</span>
+          </p>
+          <div className="flex gap-2">
+            <button onClick={handleDownloadExcel} disabled={rows.length === 0} className="bg-purple-600 text-white text-xs px-3 py-1.5 rounded hover:bg-purple-700 disabled:opacity-50">
+              Descargar Excel
+            </button>
+            <button onClick={handleDownloadPdf} disabled={rows.length === 0} className="bg-gray-700 text-white text-xs px-3 py-1.5 rounded hover:bg-gray-800 disabled:opacity-50">
+              Descargar PDF
+            </button>
+          </div>
+        </div>
+
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="text-left px-4 py-2 font-medium text-gray-600">#</th>
+              <th className="text-left px-4 py-2 font-medium text-gray-600">Cédula</th>
+              <th className="text-left px-4 py-2 font-medium text-gray-600">Nombre del Coordinador</th>
+              <th className="text-left px-4 py-2 font-medium text-gray-600">Grupo</th>
+              <th
+                className="text-right px-4 py-2 font-medium text-gray-600 cursor-pointer select-none"
+                onClick={() => setSortDesc((v) => !v)}
+                title="Ordenar"
+              >
+                Total {sortDesc ? '↓' : '↑'}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.cedula} className="border-t border-gray-100">
+                <td className="px-4 py-2 text-gray-500">{i + 1}</td>
+                <td className="px-4 py-2 text-gray-600">{r.cedula}</td>
+                <td className="px-4 py-2 text-gray-800">{r.name}</td>
+                <td className="px-4 py-2 text-gray-600">{r.groupName}</td>
+                <td className="px-4 py-2 text-right font-medium text-gray-800">{r.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {rows.length === 0 && <p className="text-center text-gray-400 py-8">No hay coordinadores para ese filtro</p>}
+      </div>
+    </div>
+  )
+}
+
+export default CoordinatorTotalsReport

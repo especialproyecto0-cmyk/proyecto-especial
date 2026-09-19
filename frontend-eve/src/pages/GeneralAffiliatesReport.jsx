@@ -19,6 +19,11 @@ function GeneralAffiliatesReport() {
     return labels[status] || status
   }
 
+  function crossStatusLabel(status) {
+    const labels = { found: 'Encontrado en censo', not_found: 'No encontrado en censo', not_crossed: 'Sin cruzar' }
+    return labels[status] || status
+  }
+
   function formatDate(dateString) {
     if (!dateString) return ''
     return new Date(dateString).toLocaleString('es-CO')
@@ -26,7 +31,7 @@ function GeneralAffiliatesReport() {
 
   // ---- Todo junto: una sola tabla con TODOS los afiliados del sistema ----
   function buildCombinedRows() {
-    const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
+    const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0, found: 0, notFound: 0, notCrossed: 0 }
 
     const rows = affiliates.map((a, index) => {
       grand.total++
@@ -34,6 +39,9 @@ function GeneralAffiliatesReport() {
       if (a.photoStatus === 'rejected') grand.rejected++
       if (a.photoStatus === 'uploaded') grand.uploaded++
       if (a.photoStatus === 'pending') grand.noPhoto++
+      if (a.crossStatus === 'found') grand.found++
+      if (a.crossStatus === 'not_found') grand.notFound++
+      if (a.crossStatus === 'not_crossed') grand.notCrossed++
 
       return {
         '#': index + 1,
@@ -52,6 +60,7 @@ function GeneralAffiliatesReport() {
         'Estado de foto': statusLabel(a.photoStatus),
         'Fecha de subida': formatDate(a.uploadedAt),
         'Fecha de revisión': formatDate(a.reviewedAt),
+        'Estado en censo': crossStatusLabel(a.crossStatus),
         'Puesto de votación': a.votingPlace || '',
         Mesa: a.votingTable || '',
       }
@@ -73,6 +82,7 @@ function GeneralAffiliatesReport() {
         'Estado de foto': `${grand.total} afiliados`,
         'Fecha de subida': '',
         'Fecha de revisión': `${grand.approved} aprob. / ${grand.rejected} rech. / ${grand.uploaded} por validar / ${grand.noPhoto} sin foto`,
+        'Estado en censo': `${grand.found} en censo / ${grand.notFound} no en censo / ${grand.notCrossed} sin cruzar`,
         'Puesto de votación': '',
         Mesa: '',
       })
@@ -113,6 +123,7 @@ function GeneralAffiliatesReport() {
         'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
         Teléfono: a.person.phone || '',
         'Estado de foto': statusLabel(a.photoStatus),
+        'Estado en censo': crossStatusLabel(a.crossStatus),
       })
     })
 
@@ -127,6 +138,7 @@ function GeneralAffiliatesReport() {
           'Nombre Afiliado': 'TOTAL',
           Teléfono: '',
           'Estado de foto': `${entry.grand.approved} aprob. / ${entry.grand.rejected} rech. / ${entry.grand.uploaded} por validar / ${entry.grand.noPhoto} sin foto`,
+          'Estado en censo': '',
         })
       }
 

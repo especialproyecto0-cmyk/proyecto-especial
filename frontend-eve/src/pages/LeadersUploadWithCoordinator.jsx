@@ -4,7 +4,7 @@ import ExcelUploadCard from './ExcelUploadCard.jsx'
 
 // Dos formas de cargar Líderes, ambas respetando la jerarquía:
 // - "fixed": eliges UN Coordinador y todo el archivo va para él (Excel más simple, sin esa columna)
-// - "excel": el propio Excel trae la columna CC COORDINADOR fila por fila, así puedes
+// - "excel": el propio Excel trae la columna COORDINA fila por fila, así puedes
 //   subir Líderes de VARIOS Coordinadores distintos en un solo archivo
 function LeadersUploadWithCoordinator() {
     const [coordinators, setCoordinators] = useState([])
@@ -67,8 +67,8 @@ function LeadersUploadWithCoordinator() {
                         <ExcelUploadCard
                             title=""
                             endpoint="/leaders/bulk-upload"
-                            requiredColumns={['CC LIDER', 'NOMBRES', 'APELLIDOS']}
-                            optionalColumns={['TELEFONO', 'TELEFONO2', 'FECHA DE NACIMIENTO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL']}
+                            requiredColumns={['CEDULA', 'NOMBRES', 'APELLIDOS']}
+                            optionalColumns={['TELCELU', 'TELFIJO', 'FECNAC', 'DIRECCION', 'BARRIO', 'CIUDAD', 'EMAIL', 'SEXO']}
                             extraFields={{ coordinatorCedula: selectedCoordinator }}
                         />
                     ) : (
@@ -79,8 +79,8 @@ function LeadersUploadWithCoordinator() {
                 <ExcelUploadCard
                     title=""
                     endpoint="/leaders/bulk-upload"
-                    requiredColumns={['CC COORDINADOR', 'CC LIDER', 'NOMBRES', 'APELLIDOS']}
-                    optionalColumns={['TELEFONO', 'TELEFONO2', 'FECHA DE NACIMIENTO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL']}
+                    requiredColumns={['COORDINA', 'CEDULA', 'NOMBRES', 'APELLIDOS']}
+                    optionalColumns={['TELCELU', 'TELFIJO', 'FECNAC', 'DIRECCION', 'BARRIO', 'CIUDAD', 'EMAIL', 'SEXO']}
                 />
             )}
         </div>

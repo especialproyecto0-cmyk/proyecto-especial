@@ -6,22 +6,7 @@ import { CoordinatorsService } from './coordinators.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
-
-function parseExcelDate(value: any): string | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-
-  if (value instanceof Date) {
-    return value.toISOString().slice(0, 10);
-  }
-
-  if (typeof value === 'number') {
-    const utcDays = value - 25569;
-    const utcMs = utcDays * 86400 * 1000;
-    return new Date(utcMs).toISOString().slice(0, 10);
-  }
-
-  return String(value).trim();
-}
+import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 
 @Controller('coordinators')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -76,17 +61,22 @@ export class CoordinatorsController {
       return clean;
     });
 
+    // Mismos nombres de columna que Elector (CEDULA, TELCELU, TELFIJO, CIUDAD, FECNAC,
+    // SEXO...) — quien ya sabe armar el Excel de Elector no tiene que aprender nada
+    // nuevo para EVE. Los "??" con el nombre viejo son solo para no romper un Excel
+    // armado con el formato anterior de EVE, si alguien todavía tiene uno guardado.
     const rows = normalizedRows.map((row) => ({
-      cedula: String(row['CC COORDINADOR'] ?? '').trim(),
+      cedula: String(row['CEDULA'] ?? row['CC COORDINADOR'] ?? '').trim(),
       firstName: String(row['NOMBRES'] ?? '').trim(),
       lastName: String(row['APELLIDOS'] ?? '').trim(),
-      phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
-      phone2: row['TELEFONO2'] ? String(row['TELEFONO2']).trim() : undefined,
+      phone: row['TELCELU'] ?? row['TELEFONO'] ? String(row['TELCELU'] ?? row['TELEFONO']).trim() : undefined,
+      phone2: row['TELFIJO'] ?? row['TELEFONO2'] ? String(row['TELFIJO'] ?? row['TELEFONO2']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
       address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : (row['DIRRECION'] ? String(row['DIRRECION']).trim() : undefined),
       neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
-      municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
-      birthDate: parseExcelDate(row['FECHA DE NACIMIENTO']),
+      municipality: row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined,
+      sex: row['SEXO'] ? String(row['SEXO']).trim() : undefined,
+      birthDate: parseExcelDate(row['FECNAC'] ?? row['FECHA DE NACIMIENTO']),
       groupCode: fixedGroupCode || (row['GRUPO'] ? String(row['GRUPO']).trim() : undefined),
     }));
 

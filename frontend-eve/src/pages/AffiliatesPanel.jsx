@@ -209,19 +209,25 @@ function AffiliatesPanel({ initialLeaderFilter }) {
             firstName: selected.person.firstName,
             lastName: selected.person.lastName,
             phone: selected.person.phone,
+            phone2: selected.person.phone2,
             email: selected.person.email,
             address: selected.person.address,
             neighborhood: selected.person.neighborhood,
             municipality: selected.person.municipality,
+            birthDate: selected.person.birthDate,
+            sex: selected.person.sex,
           }}
           fields={[
             { key: 'firstName', label: 'Nombres' },
             { key: 'lastName', label: 'Apellidos' },
-            { key: 'phone', label: 'Teléfono' },
+            { key: 'phone', label: 'Teléfono celular' },
+            { key: 'phone2', label: 'Teléfono fijo' },
             { key: 'email', label: 'Email' },
             { key: 'address', label: 'Dirección' },
             { key: 'neighborhood', label: 'Barrio' },
-            { key: 'municipality', label: 'Municipio' },
+            { key: 'municipality', label: 'Ciudad' },
+            { key: 'sex', label: 'Sexo' },
+            { key: 'birthDate', label: 'Fecha de nacimiento', type: 'date' },
           ]}
           parent={{
             label: 'Líder',

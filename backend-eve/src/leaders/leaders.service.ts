@@ -17,6 +17,7 @@ interface CreateLeaderInput {
   neighborhood?: string;
   municipality?: string;
   birthDate?: string;
+  sex?: string;
   coordinatorCedula: string;
 }
 
@@ -30,6 +31,7 @@ interface UpdateLeaderInput {
   neighborhood?: string;
   municipality?: string;
   birthDate?: string;
+  sex?: string;
   coordinatorCedula?: string; // presente = transferir a otro coordinador
 }
 
@@ -82,6 +84,7 @@ export class LeadersService {
         neighborhood: normalizeUpper(data.neighborhood),
         municipality: normalizeUpper(data.municipality),
         birthDate: data.birthDate,
+        sex: normalizeUpper(data.sex),
       });
       await this.peopleRepository.save(person);
     } else {
@@ -94,6 +97,7 @@ export class LeadersService {
       person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate) person.birthDate = data.birthDate;
+      person.sex = normalizeUpper(data.sex) ?? person.sex;
       await this.peopleRepository.save(person);
     }
 
@@ -181,7 +185,7 @@ export class LeadersService {
 
     const personValues: any[] = [];
     const personPlaceholders = dedupedRows.map((row, i) => {
-      const b = i * 9;
+      const b = i * 10;
       personValues.push(
         row.cedula,
         normalizeUpperRequired(row.firstName),
@@ -192,12 +196,13 @@ export class LeadersService {
         normalizeUpper(row.address) ?? null,
         normalizeUpper(row.neighborhood) ?? null,
         normalizeUpper(row.municipality) ?? null,
+        normalizeUpper(row.sex) ?? null,
       );
-      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9})`;
+      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10})`;
     });
 
     await this.peopleRepository.manager.query(
-      `INSERT INTO persons (cedula, "firstName", "lastName", phone, phone2, email, address, neighborhood, municipality)
+      `INSERT INTO persons (cedula, "firstName", "lastName", phone, phone2, email, address, neighborhood, municipality, sex)
        VALUES ${personPlaceholders.join(', ')}
        ON CONFLICT (cedula) DO UPDATE SET
          "firstName" = EXCLUDED."firstName",
@@ -207,7 +212,8 @@ export class LeadersService {
          email = COALESCE(EXCLUDED.email, persons.email),
          address = COALESCE(EXCLUDED.address, persons.address),
          neighborhood = COALESCE(EXCLUDED.neighborhood, persons.neighborhood),
-         municipality = COALESCE(EXCLUDED.municipality, persons.municipality)`,
+         municipality = COALESCE(EXCLUDED.municipality, persons.municipality),
+         sex = COALESCE(EXCLUDED.sex, persons.sex)`,
       personValues,
     );
 
@@ -286,6 +292,7 @@ export class LeadersService {
       if (data.neighborhood !== undefined) person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate !== undefined) person.birthDate = data.birthDate;
+      if (data.sex !== undefined) person.sex = normalizeUpper(data.sex) ?? person.sex;
       await this.peopleRepository.save(person);
     }
 

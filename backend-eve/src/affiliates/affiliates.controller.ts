@@ -7,6 +7,7 @@ import { AffiliatesService } from './affiliates.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 
 // Lee una variable de entorno y falla con un mensaje claro si no existe —
 // así, si el .env está mal armado, te enteras al arrancar el backend, con un
@@ -138,18 +139,25 @@ export class AffiliatesController {
       return clean;
     });
 
+    // Mismos nombres de columna que Elector (CEDULA, LIDER, TELCELU, TELFIJO,
+    // CIUDAD, FECNAC, SEXO...) — ver el mismo comentario en coordinators.controller.ts.
+    // COORDINA puede venir en el Excel (Elector lo trae) pero no hace falta usarlo:
+    // el líder ya define su propio coordinador.
     const rows = normalizedRows.map((row) => ({
-      cedula: String(row['CC AFILIADO'] ?? '').trim(),
+      cedula: String(row['CEDULA'] ?? row['CC AFILIADO'] ?? '').trim(),
       firstName: String(row['NOMBRES'] ?? '').trim(),
       lastName: String(row['APELLIDOS'] ?? '').trim(),
-      phone: row['TELEFONO'] ? String(row['TELEFONO']).trim() : undefined,
+      phone: row['TELCELU'] ?? row['TELEFONO'] ? String(row['TELCELU'] ?? row['TELEFONO']).trim() : undefined,
+      phone2: row['TELFIJO'] ? String(row['TELFIJO']).trim() : undefined,
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
       address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : undefined,
       neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
-      municipality: row['MUNICIPIO'] ? String(row['MUNICIPIO']).trim() : undefined,
+      municipality: row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined,
+      sex: row['SEXO'] ? String(row['SEXO']).trim() : undefined,
+      birthDate: parseExcelDate(row['FECNAC']),
       // Si vino un leaderCedula fijo (modo "elegir líder"), lo usamos para TODAS las filas,
-      // sin importar si el Excel trae o no la columna CC LIDER
-      leaderCedula: fixedLeaderCedula || String(row['CC LIDER'] ?? '').trim(),
+      // sin importar si el Excel trae o no la columna LIDER
+      leaderCedula: fixedLeaderCedula || String(row['LIDER'] ?? row['CC LIDER'] ?? '').trim(),
     }));
 
     return this.affiliatesService.bulkCreate(rows);

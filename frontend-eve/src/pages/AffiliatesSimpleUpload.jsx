@@ -106,8 +106,8 @@ function AffiliatesSimpleUpload() {
         <ExcelUploadCard
           title=""
           endpoint="/affiliates/bulk-upload"
-          requiredColumns={['CC AFILIADO', 'NOMBRES', 'APELLIDOS']}
-          optionalColumns={['TELEFONO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL']}
+          requiredColumns={['CEDULA', 'NOMBRES', 'APELLIDOS']}
+          optionalColumns={['DIRECCION', 'BARRIO', 'CIUDAD', 'TELCELU', 'TELFIJO', 'EMAIL', 'SEXO', 'FECNAC']}
           extraFields={{ leaderCedula: selectedLeader }}
         />
       ) : (

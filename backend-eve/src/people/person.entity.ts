@@ -30,5 +30,8 @@ export class Person {
   municipality: string // Municipio de residencia (distinto del municipio de votación)
 
   @Column({ type: 'date', nullable: true })
-  birthDate: string // Fecha de nacimiento (FECHA DE NACIMIENTO)
+  birthDate: string // Fecha de nacimiento (FECNAC)
+
+  @Column({ nullable: true })
+  sex: string // Sexo (SEXO) — mismo formato de Excel que Elector, texto libre
 }

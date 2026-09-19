@@ -200,7 +200,7 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
           <p className="text-sm text-gray-500">Barrio: {affiliate.person.neighborhood}</p>
         )}
         {affiliate.person.municipality && (
-          <p className="text-sm text-gray-500">Municipio: {affiliate.person.municipality}</p>
+          <p className="text-sm text-gray-500">Ciudad: {affiliate.person.municipality}</p>
         )}
         {affiliate.votingPlace ? (
           <>

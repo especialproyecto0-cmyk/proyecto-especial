@@ -41,8 +41,8 @@ function CoordinatorsUploadWithGroup() {
                 <ExcelUploadCard
                     title=""
                     endpoint="/coordinators/bulk-upload"
-                    requiredColumns={['CC COORDINADOR', 'NOMBRES', 'APELLIDOS']}
-                    optionalColumns={['TELEFONO', 'TELEFONO2', 'FECHA DE NACIMIENTO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL']}
+                    requiredColumns={['CEDULA', 'NOMBRES', 'APELLIDOS']}
+                    optionalColumns={['TELCELU', 'TELFIJO', 'FECNAC', 'DIRECCION', 'BARRIO', 'CIUDAD', 'EMAIL', 'SEXO']}
                     extraFields={{ groupCode: selectedGroup }}
                 />
             ) : (

@@ -6,47 +6,53 @@ import { exportToExcel, todayStamp } from '../utils/reportUtils.js'
 // así el Excel que sale de aquí se puede volver a subir tal cual si hace falta.
 function coordinatorRow(c) {
   return {
-    'CC COORDINADOR': c.personCedula,
+    CEDULA: c.personCedula,
     NOMBRES: c.person?.firstName ?? '',
     APELLIDOS: c.person?.lastName ?? '',
-    TELEFONO: c.person?.phone ?? '',
-    TELEFONO2: c.person?.phone2 ?? '',
-    EMAIL: c.person?.email ?? '',
     DIRECCION: c.person?.address ?? '',
     BARRIO: c.person?.neighborhood ?? '',
-    MUNICIPIO: c.person?.municipality ?? '',
-    'FECHA DE NACIMIENTO': c.person?.birthDate ?? '',
+    CIUDAD: c.person?.municipality ?? '',
+    TELCELU: c.person?.phone ?? '',
+    TELFIJO: c.person?.phone2 ?? '',
+    EMAIL: c.person?.email ?? '',
+    SEXO: c.person?.sex ?? '',
     GRUPO: c.groupCode ?? '',
+    FECNAC: c.person?.birthDate ?? '',
   }
 }
 
 function leaderRow(l) {
   return {
-    'CC LIDER': l.personCedula,
+    COORDINA: l.coordinatorCedula ?? '',
+    CEDULA: l.personCedula,
     NOMBRES: l.person?.firstName ?? '',
     APELLIDOS: l.person?.lastName ?? '',
-    TELEFONO: l.person?.phone ?? '',
-    TELEFONO2: l.person?.phone2 ?? '',
-    EMAIL: l.person?.email ?? '',
     DIRECCION: l.person?.address ?? '',
     BARRIO: l.person?.neighborhood ?? '',
-    MUNICIPIO: l.person?.municipality ?? '',
-    'FECHA DE NACIMIENTO': l.person?.birthDate ?? '',
-    'CC COORDINADOR': l.coordinatorCedula ?? '',
+    CIUDAD: l.person?.municipality ?? '',
+    TELCELU: l.person?.phone ?? '',
+    TELFIJO: l.person?.phone2 ?? '',
+    EMAIL: l.person?.email ?? '',
+    SEXO: l.person?.sex ?? '',
+    FECNAC: l.person?.birthDate ?? '',
   }
 }
 
 function affiliateRow(a) {
   return {
-    'CC LIDER': a.leaderCedula,
-    'CC AFILIADO': a.personCedula,
+    COORDINA: a.leader?.coordinatorCedula ?? '',
+    LIDER: a.leaderCedula,
+    CEDULA: a.personCedula,
     NOMBRES: a.person?.firstName ?? '',
     APELLIDOS: a.person?.lastName ?? '',
-    TELEFONO: a.person?.phone ?? '',
     DIRECCION: a.person?.address ?? '',
     BARRIO: a.person?.neighborhood ?? '',
-    MUNICIPIO: a.person?.municipality ?? '',
+    CIUDAD: a.person?.municipality ?? '',
+    TELCELU: a.person?.phone ?? '',
+    TELFIJO: a.person?.phone2 ?? '',
     EMAIL: a.person?.email ?? '',
+    SEXO: a.person?.sex ?? '',
+    FECNAC: a.person?.birthDate ?? '',
   }
 }
 

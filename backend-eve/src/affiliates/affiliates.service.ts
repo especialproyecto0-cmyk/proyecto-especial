@@ -13,10 +13,13 @@ interface CreateAffiliateInput {
   firstName: string;
   lastName: string;
   phone?: string;
+  phone2?: string;
   email?: string;
   address?: string;
   neighborhood?: string;
   municipality?: string;
+  birthDate?: string;
+  sex?: string;
   leaderCedula: string;
 }
 
@@ -24,10 +27,13 @@ interface UpdateAffiliateInput {
   firstName?: string;
   lastName?: string;
   phone?: string;
+  phone2?: string;
   email?: string;
   address?: string;
   neighborhood?: string;
   municipality?: string;
+  birthDate?: string;
+  sex?: string;
   leaderCedula?: string; // presente = transferir a otro líder
 }
 
@@ -147,20 +153,26 @@ export class AffiliatesService {
         firstName: normalizeUpperRequired(data.firstName),
         lastName: normalizeUpperRequired(data.lastName),
         phone: data.phone,
+        phone2: data.phone2,
         email: data.email,
         address: normalizeUpper(data.address),
         neighborhood: normalizeUpper(data.neighborhood),
         municipality: normalizeUpper(data.municipality),
+        birthDate: data.birthDate,
+        sex: normalizeUpper(data.sex),
       });
       await this.peopleRepository.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
       if (data.phone) person.phone = data.phone;
+      if (data.phone2) person.phone2 = data.phone2;
       if (data.email) person.email = data.email;
       person.address = normalizeUpper(data.address) ?? person.address;
       person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
+      if (data.birthDate) person.birthDate = data.birthDate;
+      person.sex = normalizeUpper(data.sex) ?? person.sex;
       await this.peopleRepository.save(person);
     }
 
@@ -267,33 +279,54 @@ export class AffiliatesService {
 
     const personValues: any[] = [];
     const personPlaceholders = dedupedRows.map((row, i) => {
-      const b = i * 8;
+      const b = i * 10;
       personValues.push(
         row.cedula,
         normalizeUpperRequired(row.firstName),
         normalizeUpperRequired(row.lastName),
         row.phone ?? null,
+        row.phone2 ?? null,
         row.email ?? null,
         normalizeUpper(row.address) ?? null,
         normalizeUpper(row.neighborhood) ?? null,
         normalizeUpper(row.municipality) ?? null,
+        normalizeUpper(row.sex) ?? null,
       );
-      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8})`;
+      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10})`;
     });
 
     await this.peopleRepository.manager.query(
-      `INSERT INTO persons (cedula, "firstName", "lastName", phone, email, address, neighborhood, municipality)
+      `INSERT INTO persons (cedula, "firstName", "lastName", phone, phone2, email, address, neighborhood, municipality, sex)
        VALUES ${personPlaceholders.join(', ')}
        ON CONFLICT (cedula) DO UPDATE SET
          "firstName" = EXCLUDED."firstName",
          "lastName" = EXCLUDED."lastName",
          phone = COALESCE(EXCLUDED.phone, persons.phone),
+         phone2 = COALESCE(EXCLUDED.phone2, persons.phone2),
          email = COALESCE(EXCLUDED.email, persons.email),
          address = COALESCE(EXCLUDED.address, persons.address),
          neighborhood = COALESCE(EXCLUDED.neighborhood, persons.neighborhood),
-         municipality = COALESCE(EXCLUDED.municipality, persons.municipality)`,
+         municipality = COALESCE(EXCLUDED.municipality, persons.municipality),
+         sex = COALESCE(EXCLUDED.sex, persons.sex)`,
       personValues,
     );
+
+    // birthDate aparte, igual que en coordinators/leaders.service.ts: como es
+    // tipo 'date', un valor vacío puede romper el INSERT si se manda como texto vacío.
+    const rowsWithBirthDate = dedupedRows.filter((r) => r.birthDate);
+    if (rowsWithBirthDate.length > 0) {
+      const bdValues: any[] = [];
+      const bdPlaceholders = rowsWithBirthDate.map((row, i) => {
+        bdValues.push(row.cedula, row.birthDate);
+        return `($${i * 2 + 1}, $${i * 2 + 2}::date)`;
+      });
+      await this.peopleRepository.manager.query(
+        `UPDATE persons SET "birthDate" = v.bd
+         FROM (VALUES ${bdPlaceholders.join(', ')}) AS v(cedula, bd)
+         WHERE persons.cedula = v.cedula`,
+        bdValues,
+      );
+    }
 
     // Ojo: solo tocamos personCedula y leaderCedula — así NUNCA se pisan los
     // campos del cruce de censo ni el estado de la foto (photoStatus, crossStatus,
@@ -492,10 +525,13 @@ export class AffiliatesService {
       if (data.firstName) person.firstName = normalizeUpperRequired(data.firstName);
       if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
       if (data.phone !== undefined) person.phone = data.phone;
+      if (data.phone2 !== undefined) person.phone2 = data.phone2;
       if (data.email !== undefined) person.email = data.email;
       if (data.address !== undefined) person.address = normalizeUpper(data.address) ?? person.address;
       if (data.neighborhood !== undefined) person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
+      if (data.birthDate !== undefined) person.birthDate = data.birthDate;
+      if (data.sex !== undefined) person.sex = normalizeUpper(data.sex) ?? person.sex;
       await this.peopleRepository.save(person);
     }
 

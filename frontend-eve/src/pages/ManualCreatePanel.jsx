@@ -40,9 +40,9 @@ function ManualCreatePanel() {
 }
 
 // ---- Campos comunes de persona, reutilizados en Coordinador/Líder/Afiliado ----
-// showExtendedFields: Teléfono 2 y Fecha de Nacimiento solo aplican a Coordinador
-// y Líder — Afiliado no los pide, así que este componente no los muestra ahí.
-function PersonFields({ data, onChange, showExtendedFields = false }) {
+// Mismo set de campos para los 3 (antes Afiliado no pedía teléfono fijo, sexo
+// ni fecha de nacimiento) — para que sea igual sin importar qué se esté creando.
+function PersonFields({ data, onChange }) {
   return (
     <>
       <Field label="Cédula *" value={data.cedula} onChange={(v) => onChange('cedula', v)} />
@@ -50,24 +50,22 @@ function PersonFields({ data, onChange, showExtendedFields = false }) {
       <Field label="Apellidos *" value={data.lastName} onChange={(v) => onChange('lastName', v)} />
       <Field label="Dirección" value={data.address} onChange={(v) => onChange('address', v)} />
       <Field label="Barrio" value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
-      <MunicipioField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
-      <Field label="Teléfono" value={data.phone} onChange={(v) => onChange('phone', v)} />
-      {showExtendedFields && (
-        <>
-          <Field label="Teléfono 2" value={data.phone2} onChange={(v) => onChange('phone2', v)} />
-          <Field label="Fecha de Nacimiento" value={data.birthDate} onChange={(v) => onChange('birthDate', v)} type="date" />
-        </>
-      )}
+      <CiudadField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
+      <Field label="Teléfono celular" value={data.phone} onChange={(v) => onChange('phone', v)} />
+      <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} />
+      <Field label="Email" value={data.email} onChange={(v) => onChange('email', v)} type="email" />
+      <Field label="Sexo" value={data.sex} onChange={(v) => onChange('sex', v)} />
+      <Field label="Fecha de Nacimiento" value={data.birthDate} onChange={(v) => onChange('birthDate', v)} type="date" />
     </>
   )
 }
 
-// Campo con buscador (datalist) de los 1000+ municipios de Colombia — evita
-// errores de tipeo que romperían las estadísticas por municipio más adelante
-function MunicipioField({ value, onChange }) {
+// Campo con buscador (datalist) de las 1000+ ciudades de Colombia — evita
+// errores de tipeo que romperían las estadísticas por ciudad más adelante
+function CiudadField({ value, onChange }) {
   return (
     <div className="mb-3">
-      <label className="text-xs text-gray-500 block mb-1">Municipio</label>
+      <label className="text-xs text-gray-500 block mb-1">Ciudad</label>
       <input
         type="text"
         list="municipios-colombia"
@@ -195,6 +193,7 @@ function CoordinatorForm() {
     birthDate: '',
     email: '',
     address: '',
+    sex: '',
     groupCode: '',
   })
   const [saving, setSaving] = useState(false)
@@ -229,6 +228,7 @@ function CoordinatorForm() {
         birthDate: '',
         email: '',
         address: '',
+        sex: '',
         groupCode: data.groupCode,
       })
     } catch (err) {
@@ -242,7 +242,7 @@ function CoordinatorForm() {
 
   return (
     <div className="bg-white rounded-lg shadow p-4 max-w-md">
-      <PersonFields data={data} onChange={updateField} showExtendedFields />
+      <PersonFields data={data} onChange={updateField} />
 
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Grupo</label>
@@ -286,6 +286,7 @@ function LeaderForm() {
     birthDate: '',
     email: '',
     address: '',
+    sex: '',
     coordinatorCedula: '',
   })
   const [saving, setSaving] = useState(false)
@@ -320,6 +321,7 @@ function LeaderForm() {
         birthDate: '',
         email: '',
         address: '',
+        sex: '',
         coordinatorCedula: data.coordinatorCedula,
       })
     } catch (err) {
@@ -349,7 +351,7 @@ function LeaderForm() {
         </select>
       </div>
 
-      <PersonFields data={data} onChange={updateField} showExtendedFields />
+      <PersonFields data={data} onChange={updateField} />
 
       <button
         onClick={handleSubmit}
@@ -370,7 +372,20 @@ function AffiliateForm() {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
   const [coordinatorFilter, setCoordinatorFilter] = useState('')
-  const [data, setData] = useState({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', leaderCedula: '' })
+  const [data, setData] = useState({
+    cedula: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    phone2: '',
+    birthDate: '',
+    email: '',
+    address: '',
+    neighborhood: '',
+    municipality: '',
+    sex: '',
+    leaderCedula: '',
+  })
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
   const [warning, setWarning] = useState('')
@@ -399,7 +414,20 @@ function AffiliateForm() {
       const result = describeUpsertResult(response.data, 'Afiliado', `${data.firstName} ${data.lastName}`, data.cedula)
       if (result.kind === 'warning') setWarning(result.text)
       else setSuccess(result.text)
-      setData({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', leaderCedula: data.leaderCedula })
+      setData({
+        cedula: '',
+        firstName: '',
+        lastName: '',
+        phone: '',
+        phone2: '',
+        birthDate: '',
+        email: '',
+        address: '',
+        neighborhood: '',
+        municipality: '',
+        sex: '',
+        leaderCedula: data.leaderCedula,
+      })
     } catch (err) {
       // El backend ya explica claramente el caso más común (cédula que ya es
       // afiliado de OTRO líder) — ese mensaje se muestra tal cual.

@@ -147,8 +147,8 @@ function AdminDashboard({ user, onLogout }) {
                 <ExcelUploadCard
                   title="Cargar Afiliados — con jerarquía en el Excel"
                   endpoint="/affiliates/bulk-upload"
-                  requiredColumns={['CC LIDER', 'CC AFILIADO', 'NOMBRES', 'APELLIDOS']}
-                  optionalColumns={['CC COORDINADOR', 'TELEFONO', 'DIRECCION', 'BARRIO', 'MUNICIPIO', 'EMAIL', 'MESA ETC..']}
+                  requiredColumns={['LIDER', 'CEDULA', 'NOMBRES', 'APELLIDOS']}
+                  optionalColumns={['COORDINA', 'DIRECCION', 'BARRIO', 'CIUDAD', 'TELCELU', 'TELFIJO', 'EMAIL', 'SEXO', 'FECNAC']}
                 />
 
                 <AffiliatesSimpleUpload />

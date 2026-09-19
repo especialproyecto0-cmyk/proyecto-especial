@@ -52,6 +52,42 @@ export class AffiliatesService {
     });
   }
 
+  // Versión recortada de findAll() para Revisión de Fotos: solo los campos que
+  // esa pantalla realmente pinta (ver PhotoReviewPanel.jsx). Menos por
+  // rendimiento — es por no filtrar hacia el rol Revisor el teléfono, dirección,
+  // email, etc. de cada Líder/Coordinador (y de quien haya revisado antes),
+  // que ese rol no tiene por qué ver.
+  async findAllForReview() {
+    const affiliates = await this.affiliatesRepository.find({
+      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],
+    });
+
+    return affiliates.map((a) => ({
+      personCedula: a.personCedula,
+      person: { firstName: a.person.firstName, lastName: a.person.lastName, phone: a.person.phone, address: a.person.address },
+      photoPath: a.photoPath,
+      photoStatus: a.photoStatus,
+      votingPlace: a.votingPlace,
+      votingTable: a.votingTable,
+      reviewedAt: a.reviewedAt,
+      reviewedByPerson: a.reviewedByPerson
+        ? { firstName: a.reviewedByPerson.firstName, lastName: a.reviewedByPerson.lastName }
+        : null,
+      leader: a.leader
+        ? {
+            personCedula: a.leader.personCedula,
+            person: { firstName: a.leader.person.firstName, lastName: a.leader.person.lastName },
+            coordinator: a.leader.coordinator
+              ? {
+                  personCedula: a.leader.coordinator.personCedula,
+                  person: { firstName: a.leader.coordinator.person.firstName, lastName: a.leader.coordinator.person.lastName },
+                }
+              : null,
+          }
+        : null,
+    }));
+  }
+
   findByLeader(leaderCedula: string): Promise<Affiliate[]> {
     return this.affiliatesRepository.find({
       where: { leaderCedula },

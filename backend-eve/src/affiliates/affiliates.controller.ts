@@ -35,9 +35,21 @@ export class AffiliatesController {
   constructor(private readonly affiliatesService: AffiliatesService) {}
 
   @Get()
-  @Roles('admin', 'coordinator', 'reviewer')
+  @Roles('admin', 'coordinator')
   findAll() {
     return this.affiliatesService.findAll();
+  }
+
+  // GET /affiliates/for-review — para Revisión de Fotos (Admin Y Revisor). A
+  // diferencia de GET /affiliates (que trae la Persona completa de cada Líder/
+  // Coordinador — teléfono, dirección, email...), un Revisor solo necesita
+  // nombres para agrupar y comparar la foto. Dárselo por el endpoint general
+  // le regalaría el directorio completo de contactos de toda la organización,
+  // que el rol Revisor no debería poder ver (ver PhotoReviewPanel.jsx).
+  @Get('for-review')
+  @Roles('admin', 'reviewer')
+  findAllForReview() {
+    return this.affiliatesService.findAllForReview();
   }
 
   // GET /affiliates/pending-review — para el panel de Admin

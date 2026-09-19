@@ -27,8 +27,11 @@ function PhotoReviewPanel({ onCountChange }) {
     if (!silent) setLoading(true)
     try {
       // Traemos TODOS los afiliados (no solo los pendientes), para poder calcular
-      // estadísticas de aprobados/rechazados, no solo la cola de pendientes
-      const response = await api.get('/affiliates')
+      // estadísticas de aprobados/rechazados, no solo la cola de pendientes.
+      // for-review (no /affiliates) porque este panel también lo usa el rol
+      // Revisor — ese endpoint recorta teléfono/dirección/email de cada
+      // Líder/Coordinador, que un Revisor no debería poder ver.
+      const response = await api.get('/affiliates/for-review')
       setAffiliates(response.data)
 
       // Pedimos TODAS las URLs de fotos de un solo golpe (una sola petición),

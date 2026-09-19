@@ -36,9 +36,8 @@ export class CoordinatorsController {
 
   @Post()
   @Roles('admin')
-  async create(@Body() data: any) {
-    const { coordinator } = await this.coordinatorsService.create(data);
-    return coordinator;
+  create(@Body() data: any) {
+    return this.coordinatorsService.create(data);
   }
 
   @Post('bulk-upload')

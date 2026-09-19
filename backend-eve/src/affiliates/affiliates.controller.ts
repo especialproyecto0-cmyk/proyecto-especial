@@ -89,9 +89,8 @@ export class AffiliatesController {
 
   @Post()
   @Roles('admin')
-  async create(@Body() data: any) {
-    const { affiliate } = await this.affiliatesService.create(data);
-    return affiliate;
+  create(@Body() data: any) {
+    return this.affiliatesService.create(data);
   }
 
   @Post('bulk-upload')

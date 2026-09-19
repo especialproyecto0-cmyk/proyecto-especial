@@ -58,7 +58,7 @@ export class LeadersService {
   }
 
   // Alta manual de UNO solo — sin cambios
-  async create(data: CreateLeaderInput): Promise<{ leader: Leader; isNew: boolean }> {
+  async create(data: CreateLeaderInput): Promise<{ leader: Leader; isNew: boolean; personExisted: boolean }> {
     if (!data.coordinatorCedula) {
       throw new BadRequestException('Falta el Coordinador — todo Líder debe pertenecer a un Coordinador');
     }
@@ -68,6 +68,7 @@ export class LeadersService {
     }
 
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
+    const personExisted = !!person;
 
     if (!person) {
       person = this.peopleRepository.create({
@@ -109,7 +110,7 @@ export class LeadersService {
     }
 
     const saved = await this.leadersRepository.save(leader);
-    return { leader: saved, isNew };
+    return { leader: saved, isNew, personExisted };
   }
 
   // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en

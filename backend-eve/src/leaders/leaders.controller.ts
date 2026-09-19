@@ -48,9 +48,8 @@ export class LeadersController {
 
   @Post()
   @Roles('admin')
-  async create(@Body() data: any) {
-    const { leader } = await this.leadersService.create(data);
-    return leader;
+  create(@Body() data: any) {
+    return this.leadersService.create(data);
   }
 
   // POST /leaders/bulk-upload   (form-data, campo "file", opcionales "sheetName" y "coordinatorCedula")

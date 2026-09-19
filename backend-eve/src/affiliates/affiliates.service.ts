@@ -77,7 +77,7 @@ export class AffiliatesService {
   }
 
   // Alta manual de UNO solo
-  async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean }> {
+  async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean; personExisted: boolean }> {
     if (!data.leaderCedula) {
       throw new BadRequestException('Falta el Líder — todo Afiliado debe pertenecer a un Líder');
     }
@@ -100,6 +100,10 @@ export class AffiliatesService {
     }
 
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
+    // Si ya era Persona pero NO afiliado de este líder (el caso "de otro líder" ya
+    // se rechazó arriba), puede ser alguien nuevo para este rol, o un típo que
+    // pisa el nombre de alguien que ya era Líder/Coordinador con esa cédula.
+    const personExisted = !!person;
 
     if (!person) {
       person = this.peopleRepository.create({
@@ -140,7 +144,7 @@ export class AffiliatesService {
     // pone npm run import:puestos.
 
     const saved = await this.affiliatesRepository.save(affiliate);
-    return { affiliate: saved, isNew };
+    return { affiliate: saved, isNew, personExisted };
   }
 
   // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en

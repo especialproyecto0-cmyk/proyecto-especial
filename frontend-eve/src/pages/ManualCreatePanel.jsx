@@ -109,6 +109,31 @@ function ErrorMessage({ message }) {
   return <p className="text-sm text-red-500 mt-2">✗ {message}</p>
 }
 
+// Para "esto se guardó bien, pero probablemente no era lo que querías" — como
+// cuando la cédula que se escribió ya pertenecía a otra persona en el sistema.
+function WarningMessage({ message }) {
+  if (!message) return null
+  return <p className="text-sm text-amber-600 mt-2">⚠ {message}</p>
+}
+
+// coordinators/leaders/affiliates hacen upsert por cédula (para poder mover a
+// alguien de grupo/coordinador/líder sin duplicar), así que un "creado" genérico
+// puede en realidad ser: alguien nuevo, o una cédula que YA era otra persona en
+// el sistema y se le acaba de sobrescribir el nombre — eso último hay que
+// decirlo fuerte, porque casi siempre es un error de digitación.
+function describeUpsertResult({ isNew, personExisted }, roleLabel, name, cedula) {
+  if (isNew && !personExisted) {
+    return { kind: 'success', text: `${roleLabel} nuevo creado: ${name}` }
+  }
+  if (isNew && personExisted) {
+    return {
+      kind: 'warning',
+      text: `La cédula ${cedula} ya existía en el sistema con otro rol — se actualizaron sus datos y ahora también es ${roleLabel}: ${name}. Verifica que no sea un error de digitación.`,
+    }
+  }
+  return { kind: 'success', text: `Ya existía como ${roleLabel} — se actualizó su información: ${name}` }
+}
+
 // Convierte campos opcionales vacíos ("") en undefined, para que el backend
 // no intente buscar una relación (ej. un Grupo) con un código vacío
 function cleanPayload(data) {
@@ -174,6 +199,7 @@ function CoordinatorForm() {
   })
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
+  const [warning, setWarning] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -187,10 +213,13 @@ function CoordinatorForm() {
   async function handleSubmit() {
     setSaving(true)
     setSuccess('')
+    setWarning('')
     setError('')
     try {
-      await api.post('/coordinators', cleanPayload(data))
-      setSuccess(`Coordinador "${data.firstName} ${data.lastName}" creado`)
+      const response = await api.post('/coordinators', cleanPayload(data))
+      const result = describeUpsertResult(response.data, 'Coordinador', `${data.firstName} ${data.lastName}`, data.cedula)
+      if (result.kind === 'warning') setWarning(result.text)
+      else setSuccess(result.text)
       setData({
         cedula: '',
         firstName: '',
@@ -239,6 +268,7 @@ function CoordinatorForm() {
         {saving ? 'Creando...' : 'Crear Coordinador'}
       </button>
       <SuccessMessage message={success} />
+      <WarningMessage message={warning} />
       <ErrorMessage message={error} />
     </div>
   )
@@ -260,6 +290,7 @@ function LeaderForm() {
   })
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
+  const [warning, setWarning] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -273,10 +304,13 @@ function LeaderForm() {
   async function handleSubmit() {
     setSaving(true)
     setSuccess('')
+    setWarning('')
     setError('')
     try {
-      await api.post('/leaders', cleanPayload(data))
-      setSuccess(`Líder "${data.firstName} ${data.lastName}" creado`)
+      const response = await api.post('/leaders', cleanPayload(data))
+      const result = describeUpsertResult(response.data, 'Líder', `${data.firstName} ${data.lastName}`, data.cedula)
+      if (result.kind === 'warning') setWarning(result.text)
+      else setSuccess(result.text)
       setData({
         cedula: '',
         firstName: '',
@@ -325,6 +359,7 @@ function LeaderForm() {
         {saving ? 'Creando...' : 'Crear Líder'}
       </button>
       <SuccessMessage message={success} />
+      <WarningMessage message={warning} />
       <ErrorMessage message={error} />
     </div>
   )
@@ -338,6 +373,7 @@ function AffiliateForm() {
   const [data, setData] = useState({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', leaderCedula: '' })
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
+  const [warning, setWarning] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -356,12 +392,17 @@ function AffiliateForm() {
   async function handleSubmit() {
     setSaving(true)
     setSuccess('')
+    setWarning('')
     setError('')
     try {
-      await api.post('/affiliates', cleanPayload(data))
-      setSuccess(`Afiliado "${data.firstName} ${data.lastName}" creado`)
+      const response = await api.post('/affiliates', cleanPayload(data))
+      const result = describeUpsertResult(response.data, 'Afiliado', `${data.firstName} ${data.lastName}`, data.cedula)
+      if (result.kind === 'warning') setWarning(result.text)
+      else setSuccess(result.text)
       setData({ cedula: '', firstName: '', lastName: '', phone: '', email: '', address: '', leaderCedula: data.leaderCedula })
     } catch (err) {
+      // El backend ya explica claramente el caso más común (cédula que ya es
+      // afiliado de OTRO líder) — ese mensaje se muestra tal cual.
       setError(err.response?.data?.message || 'Error al crear el afiliado')
     } finally {
       setSaving(false)
@@ -417,6 +458,7 @@ function AffiliateForm() {
         {saving ? 'Creando...' : 'Crear Afiliado'}
       </button>
       <SuccessMessage message={success} />
+      <WarningMessage message={warning} />
       <ErrorMessage message={error} />
     </div>
   )

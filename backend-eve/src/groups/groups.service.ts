@@ -18,7 +18,15 @@ export class GroupsService {
     return this.groupsRepository.findOneBy({ code });
   }
 
-  create(data: Partial<Group>): Promise<Group> {
+  // Sin este chequeo, crear un Grupo con un código repetido tumbaba con un error
+  // crudo de Postgres (llave duplicada) en vez de decir con claridad qué pasó.
+  async create(data: Partial<Group>): Promise<Group> {
+    if (data.code) {
+      const existing = await this.groupsRepository.findOneBy({ code: data.code });
+      if (existing) {
+        throw new BadRequestException(`Ya existe un Grupo con el código "${data.code}" (${existing.name})`);
+      }
+    }
     const group = this.groupsRepository.create(data);
     return this.groupsRepository.save(group);
   }

@@ -19,6 +19,7 @@ const GraphsPanel = lazy(() => import('./GraphsPanel.jsx'))
 const CensusPanel = lazy(() => import('./CensusPanel.jsx'))
 const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
+const ExportPanel = lazy(() => import('./ExportPanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
 
 function PanelFallback() {
@@ -125,6 +126,14 @@ function AdminDashboard({ user, onLogout }) {
               >
                 Manual (uno por uno)
               </button>
+              <button
+                onClick={() => setUploadsSubTab('export')}
+                className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+                  uploadsSubTab === 'export' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Exportar
+              </button>
             </div>
 
             {uploadsSubTab === 'excel' && (
@@ -146,6 +155,8 @@ function AdminDashboard({ user, onLogout }) {
             )}
 
             {uploadsSubTab === 'manual' && <ManualCreatePanel />}
+
+            {uploadsSubTab === 'export' && <ExportPanel />}
           </div>
         )}
 

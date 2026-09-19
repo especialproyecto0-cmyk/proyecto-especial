@@ -51,7 +51,7 @@ export class CoordinatorsService {
   }
 
   // Alta manual de UNO solo — sin cambios, aquí no hay problema de rendimiento
-  async create(data: CreateCoordinatorInput): Promise<{ coordinator: Coordinator; isNew: boolean }> {
+  async create(data: CreateCoordinatorInput): Promise<{ coordinator: Coordinator; isNew: boolean; personExisted: boolean }> {
     if (!data.groupCode) {
       throw new BadRequestException('Falta el Grupo — todo Coordinador debe pertenecer a un Grupo');
     }
@@ -61,6 +61,10 @@ export class CoordinatorsService {
     }
 
     let person = await this.peopleRepository.findOneBy({ cedula: data.cedula });
+    // Si esta cédula ya era una Persona (aunque nunca hubiera sido Coordinador),
+    // el Admin la va a querer saber: puede ser un error de digitación de OTRA
+    // persona ya existente, cuyo nombre está a punto de sobrescribirse.
+    const personExisted = !!person;
 
     if (!person) {
       person = this.peopleRepository.create({
@@ -102,7 +106,7 @@ export class CoordinatorsService {
     }
 
     const saved = await this.coordinatorsRepository.save(coordinator);
-    return { coordinator: saved, isNew };
+    return { coordinator: saved, isNew, personExisted };
   }
 
   // ---- CARGA MASIVA: por LOTES, con SQL directo, en vez de fila por fila ----

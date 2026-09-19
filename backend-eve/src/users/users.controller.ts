@@ -28,11 +28,20 @@ export class UsersController {
     return this.usersService.bulkGenerateCredentials(candidates);
   }
 
+  // POST /users/reviewers   body: { firstName, lastName, personCedula }
+  // Crea un Revisor de fotos nuevo (persona + credenciales) desde cero — a
+  // diferencia de bulk-generate, aquí la persona todavía no existe en el sistema.
+  @Post('reviewers')
+  @Roles('admin')
+  createReviewer(@Body() body: { firstName: string; lastName: string; personCedula: string }) {
+    return this.usersService.createReviewer(body.firstName, body.lastName, body.personCedula);
+  }
+
   // PATCH /users/heartbeat — el frontend lo llama cada ~30s mientras la página está
   // abierta, para marcar "sigo aquí". Cualquier rol logueado puede llamarlo (es sobre
   // sí mismo, identificado por su propio token — no recibe ningún parámetro).
   @Patch('heartbeat')
-  @Roles('admin', 'coordinator', 'leader')
+  @Roles('admin', 'coordinator', 'leader', 'reviewer')
   heartbeat(@Req() req: any) {
     return this.usersService.touchLastSeen(req.user.personCedula);
   }

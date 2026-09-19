@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 
 function PhotoReviewPanel({ onCountChange }) {
@@ -7,7 +7,7 @@ function PhotoReviewPanel({ onCountChange }) {
   const [loading, setLoading] = useState(true)
   const [previewAffiliate, setPreviewAffiliate] = useState(null)
   const [search, setSearch] = useState('')
-  
+
   useEffect(() => {
     loadAffiliates()
 
@@ -50,13 +50,16 @@ function PhotoReviewPanel({ onCountChange }) {
 
   async function handleDecision(cedula, decision) {
     try {
-      await api.patch(`/affiliates/${cedula}/review`, { decision })
-      // Actualizamos ese afiliado en el estado local, sin recargar todo
+      const response = await api.patch(`/affiliates/${cedula}/review`, { decision })
+      const { photoStatus, reviewedAt, reviewedByPerson } = response.data
+      // Actualizamos ese afiliado en el estado local, sin recargar todo — tomamos
+      // photoStatus/reviewedAt/reviewedByPerson de la respuesta (no de "decision")
+      // para que "Aprobó/Rechazó X" aparezca de una vez, sin esperar el refresco de 15s
       setAffiliates((prev) =>
-        prev.map((a) => (a.personCedula === cedula ? { ...a, photoStatus: decision } : a)),
+        prev.map((a) => (a.personCedula === cedula ? { ...a, photoStatus, reviewedAt, reviewedByPerson } : a)),
       )
       setPreviewAffiliate(null) // si la decisión vino desde el modal, lo cerramos
-    } catch (err) {
+    } catch {
       alert('Error al procesar la decisión')
     }
   }
@@ -208,14 +211,38 @@ function PhotoReviewPanel({ onCountChange }) {
                 </button>
               </div>
             ) : (
-              <div className="flex justify-center">
+              <div className="flex flex-col items-center gap-1">
                 <StatusBadge status={previewAffiliate.photoStatus} />
+                <ReviewedBy affiliate={previewAffiliate} />
               </div>
             )}
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+function relativeTime(dateStr) {
+  const diffMin = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000)
+  if (diffMin < 1) return 'hace un momento'
+  if (diffMin < 60) return `hace ${diffMin} min`
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return `hace ${diffHours} h`
+  return `hace ${Math.floor(diffHours / 24)} d`
+}
+
+// Quién tomó la decisión — solo aparece si el afiliado ya viene con esa relación
+// cargada (reviewedByPerson) desde /affiliates, así que en fotos de antes de este
+// campo, o mientras no hay decisión tomada, simplemente no muestra nada.
+function ReviewedBy({ affiliate }) {
+  const verb = affiliate.photoStatus === 'approved' ? 'Aprobó' : affiliate.photoStatus === 'rejected' ? 'Rechazó' : null
+  if (!verb || !affiliate.reviewedByPerson) return null
+  return (
+    <span className="text-[10px] text-gray-400 whitespace-nowrap">
+      {verb} {affiliate.reviewedByPerson.firstName} {affiliate.reviewedByPerson.lastName}
+      {affiliate.reviewedAt && ` · ${relativeTime(affiliate.reviewedAt)}`}
+    </span>
   )
 }
 
@@ -377,7 +404,10 @@ function AffiliateRow({ affiliate, photoUrl, onDecision, onPreview }) {
           </button>
         </div>
       ) : (
-        <StatusBadge status={affiliate.photoStatus} />
+        <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
+          <StatusBadge status={affiliate.photoStatus} />
+          <ReviewedBy affiliate={affiliate} />
+        </div>
       )}
     </div>
   )

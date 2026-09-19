@@ -48,7 +48,7 @@ export class AffiliatesService {
 
   findAll(): Promise<Affiliate[]> {
     return this.affiliatesRepository.find({
-      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],
     });
   }
 
@@ -324,15 +324,15 @@ export class AffiliatesService {
     });
   }
 
-  async reviewPhoto(personCedula: string, decision: 'approved' | 'rejected'): Promise<Affiliate | null> {
+  async reviewPhoto(personCedula: string, decision: 'approved' | 'rejected', reviewedByCedula: string | null): Promise<Affiliate | null> {
     await this.affiliatesRepository.update(
       { personCedula },
-      { photoStatus: decision, reviewedAt: new Date() },
+      { photoStatus: decision, reviewedAt: new Date(), reviewedByCedula },
     );
 
     return this.affiliatesRepository.findOne({
       where: { personCedula },
-      relations: ['person'],
+      relations: ['person', 'reviewedByPerson'],
     });
   }
 

@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx'
 const LeaderDashboard = lazy(() => import('./pages/LeaderDashboard.jsx'))
 const CoordinatorDashboard = lazy(() => import('./pages/CoordinatorDashboard.jsx'))
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'))
+const ReviewerDashboard = lazy(() => import('./pages/ReviewerDashboard.jsx'))
 
 function FullPageSpinner() {
   return (
@@ -41,7 +42,8 @@ function App() {
       {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'admin' && <AdminDashboard user={user} onLogout={handleLogout} />}
-      {!['leader', 'coordinator', 'admin'].includes(user.role) && (
+      {user.role === 'reviewer' && <ReviewerDashboard user={user} onLogout={handleLogout} />}
+      {!['leader', 'coordinator', 'admin', 'reviewer'].includes(user.role) && (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
           <div className="text-center">
             <p className="text-gray-600">Rol no reconocido: {user.role}</p>

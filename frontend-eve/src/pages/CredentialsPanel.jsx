@@ -43,6 +43,12 @@ function CredentialsPanel() {
   // Selección para acciones en lote en "Usuarios con acceso"
   const [selectedUserCedulas, setSelectedUserCedulas] = useState(new Set())
 
+  // Alta de un Revisor de fotos — a diferencia de Coordinador/Líder, esta persona
+  // no viene de ningún Excel cargado, así que no hay "candidatos" para elegir:
+  // el Admin la escribe de una vez aquí.
+  const [reviewerForm, setReviewerForm] = useState({ firstName: '', lastName: '', personCedula: '' })
+  const [creatingReviewer, setCreatingReviewer] = useState(false)
+
   useEffect(() => {
     loadData()
 
@@ -76,7 +82,7 @@ function CredentialsPanel() {
     try {
       const usersRes = await api.get('/users')
       setUsers(usersRes.data)
-    } catch (err) {
+    } catch {
       // silencioso — si falla un refresco puntual, el siguiente lo intenta de nuevo
     }
   }
@@ -181,10 +187,30 @@ function CredentialsPanel() {
       setGenerated(response.data)
       setSelectedCedulas(new Set())
       loadData()
-    } catch (err) {
+    } catch {
       alert('Error al generar credenciales')
     } finally {
       setGenerating(false)
+    }
+  }
+
+  async function handleCreateReviewer(e) {
+    e.preventDefault()
+    const firstName = reviewerForm.firstName.trim()
+    const lastName = reviewerForm.lastName.trim()
+    const personCedula = reviewerForm.personCedula.trim()
+    if (!firstName || !lastName || !personCedula) return
+
+    setCreatingReviewer(true)
+    try {
+      const response = await api.post('/users/reviewers', { firstName, lastName, personCedula })
+      setGenerated([{ ...response.data, success: true }])
+      setReviewerForm({ firstName: '', lastName: '', personCedula: '' })
+      loadData()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al crear el revisor')
+    } finally {
+      setCreatingReviewer(false)
     }
   }
 
@@ -193,7 +219,7 @@ function CredentialsPanel() {
     try {
       await api.delete(`/users/by-cedula/${personCedula}`)
       loadData()
-    } catch (err) {
+    } catch {
       alert('Error al eliminar el acceso')
     }
   }
@@ -208,7 +234,7 @@ function CredentialsPanel() {
       )
       setSelectedUserCedulas(new Set())
       loadData()
-    } catch (err) {
+    } catch {
       alert('Error al eliminar algunas credenciales')
     }
   }
@@ -229,11 +255,19 @@ function CredentialsPanel() {
     }
   }
 
+  function roleLabel(role) {
+    if (role === 'coordinator') return 'Coordinador'
+    if (role === 'leader') return 'Líder'
+    if (role === 'reviewer') return 'Revisor'
+    if (role === 'admin') return 'Admin'
+    return '—'
+  }
+
   function generatedToRows() {
     return generated
       .filter((g) => g.success)
       .map((g) => ({
-        Rol: g.role === 'coordinator' ? 'Coordinador' : 'Líder',
+        Rol: roleLabel(g.role),
         Nombre: `${g.firstName} ${g.lastName}`,
         Cédula: g.personCedula,
         Usuario: g.username,
@@ -255,6 +289,9 @@ function CredentialsPanel() {
         const coordName = coordinatorNameByCedula[coordCedula]
         groupKey = coordCedula || 'sin-coordinador'
         groupLabel = coordName ? `Coordinador: ${coordName}` : 'Sin coordinador asignado'
+      } else if (g.role === 'reviewer') {
+        groupKey = 'revisores-nuevos'
+        groupLabel = 'Revisores de fotos (nuevos)'
       } else {
         groupKey = 'coordinadores-nuevos'
         groupLabel = 'Coordinadores (nuevos)'
@@ -265,7 +302,7 @@ function CredentialsPanel() {
       }
 
       groupMap.get(groupKey).rows.push({
-        Rol: g.role === 'coordinator' ? 'Coordinador' : 'Líder',
+        Rol: roleLabel(g.role),
         Nombre: `${g.firstName} ${g.lastName}`,
         Cédula: g.personCedula,
         Usuario: g.username,
@@ -372,9 +409,7 @@ function CredentialsPanel() {
                     <td className="px-3 py-2 text-gray-700">
                       {g.success ? `${g.firstName} ${g.lastName}` : g.personCedula}
                     </td>
-                    <td className="px-3 py-2 text-gray-600">
-                      {g.role === 'coordinator' ? 'Coordinador' : g.role === 'leader' ? 'Líder' : '—'}
-                    </td>
+                    <td className="px-3 py-2 text-gray-600">{roleLabel(g.role)}</td>
                     <td className="px-3 py-2 font-mono text-gray-800">{g.success ? g.username : '—'}</td>
                     <td className="px-3 py-2 font-mono text-gray-800">
                       {g.success ? g.password : <span className="text-red-500">{g.message}</span>}
@@ -386,6 +421,52 @@ function CredentialsPanel() {
           </div>
         </div>
       )}
+
+      <div className="bg-white rounded-lg shadow p-4 mb-4">
+        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Revisor de fotos</p>
+        <p className="text-xs text-gray-400 mb-3">
+          Solo puede entrar a aprobar/rechazar fotos — no ve censo, credenciales ni el resto de la organización.
+        </p>
+        <form onSubmit={handleCreateReviewer} className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
+            <input
+              type="text"
+              value={reviewerForm.firstName}
+              onChange={(e) => setReviewerForm((f) => ({ ...f, firstName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
+            <input
+              type="text"
+              value={reviewerForm.lastName}
+              onChange={(e) => setReviewerForm((f) => ({ ...f, lastName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Cédula</label>
+            <input
+              type="text"
+              value={reviewerForm.personCedula}
+              onChange={(e) => setReviewerForm((f) => ({ ...f, personCedula: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={creatingReviewer}
+            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {creatingReviewer ? 'Creando...' : 'Crear y generar credenciales'}
+          </button>
+        </form>
+      </div>
 
       {/* Filtro por Coordinador — afecta tanto la lista de Líderes sin credenciales como la tabla de Usuarios con acceso */}
       <div className="flex gap-2 mb-4">
@@ -500,9 +581,7 @@ function CredentialsPanel() {
                 </td>
                 <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{u.personCedula}</td>
                 <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">{u.username}</td>
-                <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                  {u.role === 'admin' ? 'Admin' : u.role === 'coordinator' ? 'Coordinador' : 'Líder'}
-                </td>
+                <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{roleLabel(u.role)}</td>
                 <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
                   {u.role === 'leader'
                     ? coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] || '—'

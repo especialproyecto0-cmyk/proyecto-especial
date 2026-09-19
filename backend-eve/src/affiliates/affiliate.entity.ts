@@ -81,6 +81,16 @@ export class Affiliate {
   @Column({ nullable: true })
   reviewedAt: Date
 
+  // Quién tomó la decisión (Admin o Revisor) — cédula de su propio User, para
+  // mostrar "Aprobado por X" sin adivinar. Nullable porque las fotos viejas,
+  // de antes de este campo, nunca lo van a tener.
+  @Column({ type: 'text', nullable: true })
+  reviewedByCedula: string | null
+
+  @ManyToOne(() => Person, { nullable: true })
+  @JoinColumn({ name: 'reviewedByCedula' })
+  reviewedByPerson: Person
+
   @CreateDateColumn()
   registeredAt: Date
 }

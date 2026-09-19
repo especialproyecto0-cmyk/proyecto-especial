@@ -35,7 +35,7 @@ export class AffiliatesController {
   constructor(private readonly affiliatesService: AffiliatesService) {}
 
   @Get()
-  @Roles('admin', 'coordinator')
+  @Roles('admin', 'coordinator', 'reviewer')
   findAll() {
     return this.affiliatesService.findAll();
   }
@@ -245,7 +245,7 @@ export class AffiliatesController {
   // esto es lo que hace que Revisión de Fotos cargue rápido aunque haya cientos
   // de fotos en pantalla.
   @Post('photo-urls')
-  @Roles('admin', 'leader')
+  @Roles('admin', 'leader', 'reviewer')
   async getPhotoUrls(@Body('cedulas') cedulas: string[], @Req() req: any) {
     const { role, personCedula } = req.user;
 
@@ -269,11 +269,11 @@ export class AffiliatesController {
     return { urls };
   }
 
-  // El Admin aprueba o rechaza: PATCH /affiliates/:cedula/review   body: { "decision": "approved" }
+  // El Admin o un Revisor aprueban o rechazan: PATCH /affiliates/:cedula/review   body: { "decision": "approved" }
   @Patch(':cedula/review')
-  @Roles('admin')
-  reviewPhoto(@Param('cedula') cedula: string, @Body('decision') decision: 'approved' | 'rejected') {
-    return this.affiliatesService.reviewPhoto(cedula, decision);
+  @Roles('admin', 'reviewer')
+  reviewPhoto(@Param('cedula') cedula: string, @Body('decision') decision: 'approved' | 'rejected', @Req() req: any) {
+    return this.affiliatesService.reviewPhoto(cedula, decision, req.user.personCedula);
   }
 
   // Editar datos y/o transferir a otro líder (mismo endpoint: leaderCedula es opcional)

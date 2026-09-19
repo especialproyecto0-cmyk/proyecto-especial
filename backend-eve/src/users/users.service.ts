@@ -119,6 +119,19 @@ export class UsersService {
     };
   }
 
+  // Crea un Revisor de fotos: a diferencia de Coordinador/Líder, esta persona no
+  // viene de ningún Excel cargado — el Admin la escribe de una vez aquí mismo,
+  // así que primero hay que crear su Person (si no existe ya con esa cédula).
+  async createReviewer(firstName: string, lastName: string, personCedula: string) {
+    let person = await this.peopleRepository.findOneBy({ cedula: personCedula });
+    if (!person) {
+      person = this.peopleRepository.create({ cedula: personCedula, firstName, lastName });
+      await this.peopleRepository.save(person);
+    }
+
+    return this.generateCredentials(personCedula, 'reviewer');
+  }
+
   // Genera credenciales para VARIAS personas de una vez
   async bulkGenerateCredentials(candidates: GenerateCredentialsInput[]) {
     const results: any[] = [];

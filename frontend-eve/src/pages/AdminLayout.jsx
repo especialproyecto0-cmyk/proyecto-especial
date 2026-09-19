@@ -1,6 +1,6 @@
 // Layout con menú lateral, pensado para crecer: agregar una sección nueva
 // en el futuro es solo sumar un item más a este array.
-function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children }) {
+function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children, subtitle = 'Panel de Admin' }) {
   const displayName = user.firstName ? `${user.firstName} ${user.lastName}` : user.username
 
   return (
@@ -9,7 +9,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
       <aside className="w-56 bg-white border-r border-gray-200 flex flex-col">
         <div className="p-4 border-b border-gray-100">
           <h1 className="text-lg font-bold text-gray-800">EVE</h1>
-          <p className="text-xs text-gray-500">Panel de Admin</p>
+          <p className="text-xs text-gray-500">{subtitle}</p>
         </div>
 
         <nav className="flex-1 p-2 space-y-1">

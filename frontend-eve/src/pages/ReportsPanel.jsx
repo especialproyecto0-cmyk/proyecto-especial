@@ -79,7 +79,7 @@ const CATEGORIES = [
       {
         id: 'campaignSummary',
         label: 'Totales de la Campaña',
-        description: 'Cifras puntuales de toda la operación: válidos en censo, dentro/fuera de Atlántico, en Barranquilla y por localidad. Filtrable por Grupo.',
+        description: 'Cifras puntuales de toda la operación: válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla y por localidad. Filtrable por Grupo.',
         Component: CampaignSummaryReport,
       },
       {

@@ -29,22 +29,45 @@ function slug(text) {
 // "Todos los grupos" para el total de la campaña completa.
 function CampaignSummaryReport() {
   const [groups, setGroups] = useState([])
+  const [coordinators, setCoordinators] = useState([])
   const [affiliates, setAffiliates] = useState([])
+  const [conflicts, setConflicts] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedGroup, setSelectedGroup] = useState('')
 
   useEffect(() => {
-    Promise.all([api.get('/groups'), api.get('/affiliates')]).then(([groupsRes, affiliatesRes]) => {
-      setGroups(groupsRes.data)
-      setAffiliates(affiliatesRes.data)
-      setLoading(false)
-    })
+    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/affiliates'), api.get('/affiliates/claims')]).then(
+      ([groupsRes, coordsRes, affiliatesRes, claimsRes]) => {
+        setGroups(groupsRes.data)
+        setCoordinators(coordsRes.data)
+        setAffiliates(affiliatesRes.data)
+        setConflicts(claimsRes.data)
+        setLoading(false)
+      },
+    )
   }, [])
+
+  const groupByCoordinatorCedula = useMemo(
+    () => new Map(coordinators.map((c) => [c.personCedula, c.groupCode])),
+    [coordinators],
+  )
 
   const scoped = useMemo(
     () => (selectedGroup ? affiliates.filter((a) => a.leader?.coordinator?.groupCode === selectedGroup) : affiliates),
     [affiliates, selectedGroup],
   )
+
+  // Un cruce "pertenece" al Grupo si CUALQUIERA de los dos lados (quien se
+  // quedó con la cédula, o quien la intentó y perdió) es de ese Grupo — mismo
+  // criterio que ya usa ClaimsSystemReport para su vista "por coordinador".
+  const scopedConflicts = useMemo(() => {
+    if (!selectedGroup) return conflicts
+    return conflicts.filter(
+      (c) =>
+        groupByCoordinatorCedula.get(c.winner.coordinatorCedula) === selectedGroup ||
+        groupByCoordinatorCedula.get(c.loser.coordinatorCedula) === selectedGroup,
+    )
+  }, [conflicts, selectedGroup, groupByCoordinatorCedula])
 
   const rows = useMemo(() => {
     const total = scoped.length
@@ -72,6 +95,7 @@ function CampaignSummaryReport() {
       { Concepto: 'Encontrados en el censo', Total: found.length },
       { Concepto: 'No encontrados en el censo', Total: notFound },
       { Concepto: 'Sin cruzar todavía', Total: notCrossed },
+      { Concepto: 'Cruces (cédula disputada entre líderes)', Total: scopedConflicts.length },
       { Concepto: 'En el departamento Atlántico', Total: inAtlantico.length },
       { Concepto: 'Fuera del departamento Atlántico', Total: outsideAtlantico },
       { Concepto: 'En la ciudad de Barranquilla', Total: inBarranquilla },
@@ -79,7 +103,7 @@ function CampaignSummaryReport() {
     ]
 
     return base.map((row, index) => ({ Item: index + 1, ...row }))
-  }, [scoped, selectedGroup])
+  }, [scoped, selectedGroup, scopedConflicts])
 
   const groupName = selectedGroup ? (groups.find((g) => g.code === selectedGroup)?.name ?? selectedGroup) : 'Todos los grupos'
 
@@ -97,7 +121,7 @@ function CampaignSummaryReport() {
     <div className="bg-white rounded-lg shadow p-4">
       <p className="font-medium text-gray-800 mb-1">Totales de la Campaña</p>
       <p className="text-xs text-gray-500 mb-3">
-        Cifras puntuales de toda la operación: cuántos, válidos en censo, dentro/fuera de Atlántico, en Barranquilla, y por localidad.
+        Cifras puntuales de toda la operación: cuántos, válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla, y por localidad.
       </p>
 
       <div className="mb-3 max-w-xs">

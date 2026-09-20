@@ -11,6 +11,7 @@ import CoordinatorLocalityReport from './CoordinatorLocalityReport.jsx'
 import CoordinatorVotingReport from './CoordinatorVotingReport.jsx'
 import NotFoundReport from './NotFoundReport.jsx'
 import CoordinatorTotalsReport from './CoordinatorTotalsReport.jsx'
+import CampaignSummaryReport from './CampaignSummaryReport.jsx'
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -75,6 +76,12 @@ const CATEGORIES = [
     Icon: ChartBarIcon,
     accent: 'purple',
     reports: [
+      {
+        id: 'campaignSummary',
+        label: 'Totales de la Campaña',
+        description: 'Cifras puntuales de toda la operación: válidos en censo, dentro/fuera de Atlántico, en Barranquilla y por localidad. Filtrable por Grupo.',
+        Component: CampaignSummaryReport,
+      },
       {
         id: 'summary',
         label: 'Resumen General',

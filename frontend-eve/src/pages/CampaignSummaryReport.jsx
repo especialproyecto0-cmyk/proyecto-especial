@@ -1,0 +1,158 @@
+import { useState, useEffect, useMemo } from 'react'
+import api from '../api/axios.js'
+import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
+
+// Mismo helper que ya usan CoordinatorFullReport/CoordinatorLocalityReport para
+// comparar "Atlántico" == "ATLANTICO" == "Atlantico" sin depender de tildes.
+function normalizeText(value) {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .trim()
+}
+function isAtlantico(dept) {
+  return normalizeText(dept).includes('ATLANTICO')
+}
+function isBarranquilla(muni) {
+  return normalizeText(muni).includes('BARRANQUILLA')
+}
+function slug(text) {
+  return normalizeText(text).replace(/[^A-Z0-9]+/g, '_').toLowerCase() || 'todos'
+}
+
+// La misma "planilla de totales" que ya usa Elector (resumen_general /
+// RESUMEN_GRUPO): un puñado de cifras puntuales de toda la operación —
+// cuántos ingresaron, cuántos válidos en censo, dentro/fuera de Atlántico, en
+// Barranquilla, y por localidad — en vez de una tabla fila por fila como los
+// demás informes. Se filtra por Grupo para verla de un solo equipo, o se deja
+// "Todos los grupos" para el total de la campaña completa.
+function CampaignSummaryReport() {
+  const [groups, setGroups] = useState([])
+  const [affiliates, setAffiliates] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [selectedGroup, setSelectedGroup] = useState('')
+
+  useEffect(() => {
+    Promise.all([api.get('/groups'), api.get('/affiliates')]).then(([groupsRes, affiliatesRes]) => {
+      setGroups(groupsRes.data)
+      setAffiliates(affiliatesRes.data)
+      setLoading(false)
+    })
+  }, [])
+
+  const scoped = useMemo(
+    () => (selectedGroup ? affiliates.filter((a) => a.leader?.coordinator?.groupCode === selectedGroup) : affiliates),
+    [affiliates, selectedGroup],
+  )
+
+  const rows = useMemo(() => {
+    const total = scoped.length
+    const found = scoped.filter((a) => a.crossStatus === 'found')
+    const notFound = scoped.filter((a) => a.crossStatus === 'not_found').length
+    const notCrossed = scoped.filter((a) => a.crossStatus === 'not_crossed').length
+    const inAtlantico = found.filter((a) => isAtlantico(a.votingDepartment))
+    const outsideAtlantico = found.length - inAtlantico.length
+    const inBarranquilla = inAtlantico.filter((a) => isBarranquilla(a.votingMunicipality)).length
+
+    // Por localidad, SOLO dentro de Atlántico (fuera de Atlántico no tiene
+    // localidades de Barranquilla) — incluye "SIN LOCALIDAD" para los que
+    // están en el censo pero cuyo puesto no se pudo resolver contra divipol.
+    const localityMap = new Map()
+    inAtlantico.forEach((a) => {
+      const key = a.votingLocality || 'SIN LOCALIDAD'
+      localityMap.set(key, (localityMap.get(key) || 0) + 1)
+    })
+    const localityRows = Array.from(localityMap.entries())
+      .map(([locality, count]) => ({ Concepto: `Localidad: ${locality}`, Total: count }))
+      .sort((a, b) => b.Total - a.Total)
+
+    const base = [
+      { Concepto: selectedGroup ? 'Total ingresados en este grupo' : 'Total ingresados al sistema', Total: total },
+      { Concepto: 'Encontrados en el censo', Total: found.length },
+      { Concepto: 'No encontrados en el censo', Total: notFound },
+      { Concepto: 'Sin cruzar todavía', Total: notCrossed },
+      { Concepto: 'En el departamento Atlántico', Total: inAtlantico.length },
+      { Concepto: 'Fuera del departamento Atlántico', Total: outsideAtlantico },
+      { Concepto: 'En la ciudad de Barranquilla', Total: inBarranquilla },
+      ...localityRows,
+    ]
+
+    return base.map((row, index) => ({ Item: index + 1, ...row }))
+  }, [scoped, selectedGroup])
+
+  const groupName = selectedGroup ? (groups.find((g) => g.code === selectedGroup)?.name ?? selectedGroup) : 'Todos los grupos'
+
+  function handleDownloadExcel() {
+    exportToExcel(rows, 'Resumen', `totales_campana_${slug(groupName)}_${todayStamp()}.xlsx`)
+  }
+
+  function handleDownloadPdf() {
+    exportToPdf(`Totales de la Campaña — ${groupName}`, rows, `totales_campana_${slug(groupName)}_${todayStamp()}.pdf`)
+  }
+
+  if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <p className="font-medium text-gray-800 mb-1">Totales de la Campaña</p>
+      <p className="text-xs text-gray-500 mb-3">
+        Cifras puntuales de toda la operación: cuántos, válidos en censo, dentro/fuera de Atlántico, en Barranquilla, y por localidad.
+      </p>
+
+      <div className="mb-3 max-w-xs">
+        <label className="block text-xs text-gray-500 mb-1">Grupo</label>
+        <select
+          value={selectedGroup}
+          onChange={(e) => setSelectedGroup(e.target.value)}
+          className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        >
+          <option value="">Todos los grupos</option>
+          {groups.map((g) => (
+            <option key={g.code} value={g.code}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex gap-2 mb-4">
+        <button
+          onClick={handleDownloadExcel}
+          disabled={rows.length === 0}
+          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+        >
+          Descargar Excel
+        </button>
+        <button
+          onClick={handleDownloadPdf}
+          disabled={rows.length === 0}
+          className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
+        >
+          Descargar PDF
+        </button>
+      </div>
+
+      <table className="w-full text-sm border border-gray-200 rounded overflow-hidden">
+        <thead className="bg-gray-50">
+          <tr>
+            <th className="text-left px-3 py-2 font-medium text-gray-600 w-12">#</th>
+            <th className="text-left px-3 py-2 font-medium text-gray-600">Concepto</th>
+            <th className="text-right px-3 py-2 font-medium text-gray-600 w-24">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.Item} className="border-t border-gray-100">
+              <td className="px-3 py-2 text-gray-500">{r.Item}</td>
+              <td className="px-3 py-2 text-gray-800">{r.Concepto}</td>
+              <td className="px-3 py-2 text-right font-medium text-gray-800">{r.Total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default CampaignSummaryReport

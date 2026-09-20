@@ -235,6 +235,7 @@ function AffiliatesPanel({ initialLeaderFilter }) {
             value: selected.leaderCedula,
             options: allLeaders.map((l) => ({ value: l.personCedula, label: `${l.person.firstName} ${l.person.lastName}` })),
           }}
+          extra={<VotingInfoBlock affiliate={selected} />}
           onClose={() => setSelected(null)}
           onSaved={() => {
             setSelected(null)
@@ -246,6 +247,38 @@ function AffiliatesPanel({ initialLeaderFilter }) {
           }}
         />
       )}
+    </div>
+  )
+}
+
+// Datos que llena el cruce contra el censo (CensusService) — puesto, mesa,
+// etc. Solo lectura a propósito: cambiarlos a mano no tendría sentido, salen
+// siempre del cruce, así que se muestran aparte de los campos editables.
+function VotingInfoBlock({ affiliate }) {
+  const statusLabels = { found: 'Encontrado en censo', not_found: 'No encontrado en censo', not_crossed: 'Sin cruzar todavía' }
+  const rows = [
+    { label: 'Estado en censo', value: statusLabels[affiliate.crossStatus] || affiliate.crossStatus },
+    { label: 'Departamento', value: affiliate.votingDepartment },
+    { label: 'Municipio', value: affiliate.votingMunicipality },
+    { label: 'Zona', value: affiliate.votingZone },
+    { label: 'Localidad', value: affiliate.votingLocality },
+    { label: 'Puesto de votación', value: affiliate.votingPlace },
+    { label: 'Dirección del puesto', value: affiliate.votingAddress },
+    { label: 'Mesa', value: affiliate.votingTable },
+  ]
+
+  return (
+    <div>
+      <p className="font-medium text-gray-800 mb-1">Censo y Votación</p>
+      <p className="text-xs text-gray-400 mb-3">Lo calcula el cruce contra el censo — no se puede editar a mano.</p>
+      <div className="grid grid-cols-2 gap-3">
+        {rows.map((r) => (
+          <div key={r.label}>
+            <p className="text-xs text-gray-500">{r.label}</p>
+            <p className="text-sm text-gray-800">{r.value || '—'}</p>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

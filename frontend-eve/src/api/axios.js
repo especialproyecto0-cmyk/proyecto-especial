@@ -2,9 +2,14 @@ import axios from 'axios'
 
 // Instancia de axios pre-configurada con la URL base del backend,
 // así en el resto del código solo escribimos api.get('/people') en vez de
-// axios.get('http://localhost:3000/people') cada vez
+// axios.get('http://localhost:3000/people') cada vez.
+//
+// VITE_API_URL es opcional — sin ella, se comporta exactamente igual que
+// antes (localhost:3000). Sirve para probar la app desde el celular por wifi:
+// se crea un frontend-eve/.env.local (nunca se sube a git) con
+// VITE_API_URL=http://<IP de tu PC en la red>:3000 y listo.
 const api = axios.create({
-  baseURL: 'http://localhost:3000',
+  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000',
 })
 
 // Interceptor: antes de CADA petición, si hay un token guardado,

@@ -17,10 +17,13 @@ async function bootstrap() {
   app.use(compression());
 
   // Habilita CORS: permite que el frontend (en otro puerto/origen) haga peticiones aquí.
-  // En desarrollo permitimos el puerto típico de Vite; en producción habría que
-  // restringirlo al dominio real donde viva el frontend
+  // Por defecto, solo el puerto típico de Vite en localhost — igual que antes.
+  // CORS_ORIGIN (opcional, lista separada por comas) permite agregar otros
+  // orígenes sin tocar código, por ejemplo para probar desde el celular por
+  // wifi: CORS_ORIGIN=http://localhost:5173,http://192.168.1.5:5173
+  const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((o) => o.trim());
   app.enableCors({
-    origin: 'http://localhost:5173',
+    origin: corsOrigins,
     credentials: true,
   });
 

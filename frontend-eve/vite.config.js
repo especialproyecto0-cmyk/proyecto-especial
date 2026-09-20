@@ -5,4 +5,10 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    // host: true expone el server en la red local (no solo localhost), para
+    // poder abrir la app desde el celular por wifi durante desarrollo —
+    // "npm run dev" imprime también la URL de red (ej. http://192.168.1.5:5173).
+    host: true,
+  },
 })

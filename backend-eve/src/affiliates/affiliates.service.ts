@@ -244,28 +244,102 @@ export class AffiliatesService {
       }
     }
 
-    // Si la misma cédula aparece más de una vez, nos quedamos con la ÚLTIMA
-    // aparición — SOBRE TODO EL ARCHIVO, no lote por lote. Antes esto se hacía
-    // por lote de a 2000: una cédula repetida que caía en dos lotes distintos
-    // no se detectaba como repetida entre sí, así que se procesaba dos veces —
-    // si ya era de otro líder, quedaba registrada DOS VECES como "cruzado no
-    // ingresado" en vez de una (el mismo cruce aparecía duplicado en el reporte).
-    const dedupedRows = Array.from(
-      validRows.reduce((map, row) => map.set(row.cedula, row), new Map<string, CreateAffiliateInput>()).values(),
-    );
+    // Si la misma cédula aparece más de una vez EN EL MISMO ARCHIVO, hay que
+    // distinguir dos casos — antes se trataban igual (quedarse con la ÚLTIMA
+    // aparición sin más) y eso escondía un cruce real: si Elector encuentra el
+    // afiliado repetido con el MISMO líder es "repetido" (dato redundante, se
+    // deja el más reciente); si aparece con OTRO líder es un "cruzado" — el
+    // mismo tipo de conflicto que ya se detectaba contra la base, pero como acá
+    // pasaba ANTES de tocar la base, se resolvía en silencio: el líder que
+    // perdía no quedaba en affiliate_claim_attempts ni en el reporte de Cruces,
+    // como si nunca hubiera intentado registrar a esa persona. Se confirmó
+    // comparando contra Elector: con un Excel ya sin filas idénticas duplicadas,
+    // Elector seguía reportando 32 "cruzados" (cédulas repetidas con líder
+    // distinto) mientras EVE mostraba 0 — los estaba descartando sin registrar.
+    //
+    // Regla: gana el líder que aparece PRIMERO en el archivo (misma idea de
+    // "primero gana" que ya se usa contra la base); los demás líderes que
+    // reclamen esa misma cédula quedan como intento perdido DENTRO del archivo.
+    const groupsByCedula = new Map<string, Map<string, CreateAffiliateInput>>(); // cedula -> (leaderCedula -> última fila de esa pareja)
+    const firstLeaderByCedula = new Map<string, string>(); // cedula -> líder de la PRIMERA aparición (ese gana)
+
+    for (const row of validRows) {
+      let leaderMap = groupsByCedula.get(row.cedula);
+      if (!leaderMap) {
+        leaderMap = new Map();
+        groupsByCedula.set(row.cedula, leaderMap);
+        firstLeaderByCedula.set(row.cedula, row.leaderCedula);
+      }
+      leaderMap.set(row.leaderCedula, row); // repetido con el MISMO líder: se queda con el más reciente
+    }
+
+    const dedupedRows: CreateAffiliateInput[] = [];
+    const inFileConflicts: CreateAffiliateInput[] = [];
+    for (const [cedula, leaderMap] of groupsByCedula) {
+      const winningLeader = firstLeaderByCedula.get(cedula)!;
+      dedupedRows.push(leaderMap.get(winningLeader)!);
+      for (const [leaderCedula, row] of leaderMap) {
+        if (leaderCedula !== winningLeader) inFileConflicts.push(row);
+      }
+    }
+
+    // cedula -> líder que finalmente se quedó con ella (puede ser el ganador
+    // dentro del archivo, o el dueño que ya existía en la base desde antes si
+    // processBatch lo detecta) — hace falta para saber, después, contra quién
+    // registrar los intentos que perdieron DENTRO del archivo.
+    const finalOwnerByCedula = new Map<string, string>();
 
     for (let i = 0; i < dedupedRows.length; i += BATCH_SIZE) {
       const batch = dedupedRows.slice(i, i + BATCH_SIZE);
-      await this.processBatch(batch, results);
+      await this.processBatch(batch, results, finalOwnerByCedula);
+    }
+
+    if (inFileConflicts.length > 0) {
+      await this.saveInFileConflicts(inFileConflicts, finalOwnerByCedula, results);
     }
 
     return results;
   }
 
+  // Los líderes que perdieron el cruce DENTRO del mismo archivo (ver bulkCreate)
+  // se registran igual que los que pierden contra la base — mismo formato de
+  // mensaje, misma tabla — así el reporte de Cruces no distingue de dónde vino
+  // el conflicto, que es justo lo que se quiere: para el usuario es el mismo caso.
+  private async saveInFileConflicts(
+    conflicts: CreateAffiliateInput[],
+    finalOwnerByCedula: Map<string, string>,
+    results: any[],
+  ): Promise<void> {
+    for (let i = 0; i < conflicts.length; i += BATCH_SIZE) {
+      const batch = conflicts.slice(i, i + BATCH_SIZE);
+      const claimValues: any[] = [];
+      const claimPlaceholders = batch.map((row, j) => {
+        claimValues.push(row.cedula, row.leaderCedula);
+        return `($${j * 2 + 1}, $${j * 2 + 2})`;
+      });
+
+      await this.claimAttemptsRepository.manager.query(
+        `INSERT INTO affiliate_claim_attempts ("personCedula", "attemptedLeaderCedula")
+         VALUES ${claimPlaceholders.join(', ')}`,
+        claimValues,
+      );
+
+      batch.forEach((row) => {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: `Cruzado no ingresado: ya es afiliado del líder con cédula ${finalOwnerByCedula.get(row.cedula)} — se quedó con quien lo ingresó primero.`,
+        });
+      });
+    }
+  }
+
   // batch ya viene sin líderes inválidos y sin cédulas repetidas (bulkCreate lo
   // resuelve una sola vez sobre TODO el archivo) — aquí solo falta cruzar contra
   // lo que YA había en la base antes de esta carga.
-  private async processBatch(batch: CreateAffiliateInput[], results: any[]): Promise<void> {
+  private async processBatch(batch: CreateAffiliateInput[], results: any[], finalOwnerByCedula: Map<string, string>): Promise<void> {
     if (batch.length === 0) return;
 
     const cedulas = batch.map((r) => r.cedula);
@@ -379,6 +453,7 @@ export class AffiliatesService {
     }
 
     rowsToUpsert.forEach((row) => {
+      finalOwnerByCedula.set(row.cedula, row.leaderCedula);
       results.push({
         cedula: row.cedula,
         firstName: row.firstName,
@@ -389,6 +464,7 @@ export class AffiliatesService {
     });
 
     claimConflicts.forEach((row) => {
+      finalOwnerByCedula.set(row.cedula, ownerByCedula.get(row.cedula)!);
       results.push({
         cedula: row.cedula,
         firstName: row.firstName,

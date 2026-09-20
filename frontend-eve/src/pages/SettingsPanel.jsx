@@ -67,14 +67,20 @@ function SettingsPanel() {
     const specialCode = prompt('Ingresa el código de seguridad para continuar:')
     if (specialCode === null) return
 
-    if (!confirm('¿Estás COMPLETAMENTE seguro? Se borrarán TODOS los Grupos, Coordinadores, Líderes y Afiliados. Esto NO se puede deshacer.'))
+    if (
+      !confirm(
+        '¿Estás COMPLETAMENTE seguro? Se borrarán TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces y las Personas sin credencial. Esto NO se puede deshacer.',
+      )
+    )
       return
 
     setWiping(true)
     try {
       const response = await api.delete('/system/wipe-all', { data: { specialCode } })
       const d = response.data.deleted
-      alert(`Listo. Se borraron: ${d.groups} grupos, ${d.coordinators} coordinadores, ${d.leaders} líderes, ${d.affiliates} afiliados.`)
+      alert(
+        `Listo. Se borraron: ${d.groups} grupos, ${d.coordinators} coordinadores, ${d.leaders} líderes, ${d.affiliates} afiliados, ${d.claimAttempts} cruces y ${d.persons} personas.`,
+      )
       setConfirmText('')
       window.location.reload()
     } catch (err) {
@@ -135,8 +141,9 @@ function SettingsPanel() {
       <div className="bg-white rounded-lg shadow p-4 border-2 border-red-300">
         <p className="font-medium text-red-700 mb-1">⚠ Borrar TODOS los datos</p>
         <p className="text-xs text-gray-500 mb-3">
-          Elimina TODOS los Grupos, Coordinadores, Líderes y Afiliados del sistema. Las credenciales (usuarios y
-          contraseñas) se conservan intactas. Esta acción es irreversible.
+          Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado
+          ingresado/no ingresado), y las Personas que no tengan una credencial de acceso. Las credenciales
+          (usuarios y contraseñas) se conservan intactas. Esta acción es irreversible.
         </p>
 
         <label className="text-xs text-gray-600 block mb-1">

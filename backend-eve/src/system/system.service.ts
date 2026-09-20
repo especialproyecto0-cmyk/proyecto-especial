@@ -2,22 +2,27 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
+import { Person } from '../people/person.entity.js';
 
 @Injectable()
 export class SystemService {
   constructor(
     @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
+    @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(Coordinator) private readonly coordinatorsRepository: Repository<Coordinator>,
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
+    @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
   ) { }
 
-  // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados).
-  // Las Personas y los Usuarios (credenciales) NO se tocan — la gente sigue
-  // pudiendo iniciar sesión, aunque no vean datos hasta que se recargue todo de nuevo.
+  // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
+  // historial de cruces de afiliados, y las Personas que no tengan credencial.
+  // Los Usuarios (credenciales) NUNCA se tocan — la gente sigue pudiendo iniciar
+  // sesión, aunque no vea datos hasta que se recargue todo de nuevo.
   async wipeAll(specialCode: string) {
     if (specialCode !== '189220') {
       throw new Error('Código de seguridad incorrecto');
@@ -28,6 +33,7 @@ export class SystemService {
     const leadersCount = await this.leadersRepository.count();
     const coordinatorsCount = await this.coordinatorsRepository.count();
     const groupsCount = await this.groupsRepository.count();
+    const claimAttemptsCount = await this.claimAttemptsRepository.count();
 
     // Usamos DELETE (no TRUNCATE / .clear()) porque en Postgres, TRUNCATE exige
     // que TODAS las tablas relacionadas se vacíen juntas en la misma instrucción,
@@ -37,12 +43,34 @@ export class SystemService {
     await this.coordinatorsRepository.createQueryBuilder().delete().from(Coordinator).execute();
     await this.groupsRepository.createQueryBuilder().delete().from(Group).execute();
 
+    // affiliate_claim_attempts es de solo inserción — nunca se limpia sola, así
+    // que sin este borrado una carga de prueba nueva se mezcla con el rastro de
+    // pruebas anteriores en el reporte de Cruces (se confirmó con Jorge: 675
+    // "cruces" acumulados de varias cargas, cuando la carga actual solo tenía
+    // unas pocas decenas — hacía la comparación contra Elector inservible).
+    await this.claimAttemptsRepository.createQueryBuilder().delete().from(AffiliateClaimAttempt).execute();
+
+    // Personas: se borran TODAS menos las que tienen una credencial de acceso
+    // (users.personCedula) — un Usuario apunta a su Persona con llave foránea,
+    // así que borrar esa fila rompería el login; además esas personas SÍ deben
+    // seguir existiendo para poder mostrar su nombre.
+    const personsCountBefore = await this.peopleRepository.count();
+    await this.peopleRepository
+      .createQueryBuilder()
+      .delete()
+      .from(Person)
+      .where(`cedula NOT IN (SELECT "personCedula" FROM users)`)
+      .execute();
+    const personsCountAfter = await this.peopleRepository.count();
+
     return {
       deleted: {
         affiliates: affiliatesCount,
         leaders: leadersCount,
         coordinators: coordinatorsCount,
         groups: groupsCount,
+        claimAttempts: claimAttemptsCount,
+        persons: personsCountBefore - personsCountAfter,
       },
     };
   }

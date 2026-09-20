@@ -5,6 +5,7 @@ import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 
 interface CreateLeaderInput {
   cedula: string;
@@ -61,6 +62,10 @@ export class LeadersService {
 
   // Alta manual de UNO solo — sin cambios
   async create(data: CreateLeaderInput): Promise<{ leader: Leader; isNew: boolean; personExisted: boolean }> {
+    const cedulaError = cedulaValidationError(data.cedula);
+    if (cedulaError) {
+      throw new BadRequestException(cedulaError);
+    }
     if (!data.coordinatorCedula) {
       throw new BadRequestException('Falta el Coordinador — todo Líder debe pertenecer a un Coordinador');
     }
@@ -131,7 +136,16 @@ export class LeadersService {
 
     const validRows: CreateLeaderInput[] = [];
     for (const row of rows) {
-      if (!row.coordinatorCedula) {
+      const cedulaError = cedulaValidationError(row.cedula);
+      if (cedulaError) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: cedulaError,
+        });
+      } else if (!row.coordinatorCedula) {
         results.push({
           cedula: row.cedula,
           firstName: row.firstName,

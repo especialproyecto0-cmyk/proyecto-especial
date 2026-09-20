@@ -5,6 +5,7 @@ import { Coordinator } from './coordinator.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 
 interface CreateCoordinatorInput {
   cedula: string;
@@ -54,6 +55,10 @@ export class CoordinatorsService {
 
   // Alta manual de UNO solo — sin cambios, aquí no hay problema de rendimiento
   async create(data: CreateCoordinatorInput): Promise<{ coordinator: Coordinator; isNew: boolean; personExisted: boolean }> {
+    const cedulaError = cedulaValidationError(data.cedula);
+    if (cedulaError) {
+      throw new BadRequestException(cedulaError);
+    }
     if (!data.groupCode) {
       throw new BadRequestException('Falta el Grupo — todo Coordinador debe pertenecer a un Grupo');
     }
@@ -135,7 +140,16 @@ export class CoordinatorsService {
 
     const validRows: CreateCoordinatorInput[] = [];
     for (const row of rows) {
-      if (!row.groupCode) {
+      const cedulaError = cedulaValidationError(row.cedula);
+      if (cedulaError) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: cedulaError,
+        });
+      } else if (!row.groupCode) {
         results.push({
           cedula: row.cedula,
           firstName: row.firstName,

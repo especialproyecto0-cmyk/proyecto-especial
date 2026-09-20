@@ -7,6 +7,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { toNoIngresados, toIngresados, toClaimConflicts, NoIngresadoRow, IngresadoRow, ClaimConflictRow } from './affiliate-claims.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -120,6 +121,10 @@ export class AffiliatesService {
 
   // Alta manual de UNO solo
   async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean; personExisted: boolean }> {
+    const cedulaError = cedulaValidationError(data.cedula);
+    if (cedulaError) {
+      throw new BadRequestException(cedulaError);
+    }
     if (!data.leaderCedula) {
       throw new BadRequestException('Falta el Líder — todo Afiliado debe pertenecer a un Líder');
     }
@@ -209,7 +214,16 @@ export class AffiliatesService {
 
     const validRows: CreateAffiliateInput[] = [];
     for (const row of rows) {
-      if (!row.leaderCedula) {
+      const cedulaError = cedulaValidationError(row.cedula);
+      if (cedulaError) {
+        results.push({
+          cedula: row.cedula,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          success: false,
+          message: cedulaError,
+        });
+      } else if (!row.leaderCedula) {
         results.push({
           cedula: row.cedula,
           firstName: row.firstName,

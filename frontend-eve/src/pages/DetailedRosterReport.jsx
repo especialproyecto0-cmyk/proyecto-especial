@@ -14,11 +14,6 @@ function fullName(person) {
   return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()
 }
 
-function crossStatusLabel(status) {
-  const labels = { found: 'Encontrado en censo', not_found: 'No encontrado en censo', not_crossed: 'Sin cruzar' }
-  return labels[status] || status || ''
-}
-
 // Detallado de Planillas: para imprimir/repartir en campo — un afiliado por
 // fila con TODO su dato de censo (departamento, municipio, zona, localidad,
 // puesto, mesa), filtrable por Coordinador, Líder, Departamento, Municipio y
@@ -147,20 +142,29 @@ function DetailedRosterReport() {
   }
 
   const filteredAffiliates = useMemo(() => {
-    return affiliates.filter((a) => {
-      if (selectedCoordinators.size > 0 && !selectedCoordinators.has(a.leader?.coordinatorCedula)) return false
-      if (selectedLeaders.size > 0 && !selectedLeaders.has(a.leaderCedula)) return false
-      if (selectedDepartment && a.votingDepartment !== selectedDepartment) return false
-      if (selectedMunicipality && a.votingMunicipality !== selectedMunicipality) return false
-      if (crossFilter !== 'all' && a.crossStatus !== crossFilter) return false
-      return true
-    })
+    return affiliates
+      .filter((a) => {
+        if (selectedCoordinators.size > 0 && !selectedCoordinators.has(a.leader?.coordinatorCedula)) return false
+        if (selectedLeaders.size > 0 && !selectedLeaders.has(a.leaderCedula)) return false
+        if (selectedDepartment && a.votingDepartment !== selectedDepartment) return false
+        if (selectedMunicipality && a.votingMunicipality !== selectedMunicipality) return false
+        if (crossFilter !== 'all' && a.crossStatus !== crossFilter) return false
+        return true
+      })
+      // Los encontrados en el censo primero, para que al imprimir se vea
+      // primero la gente con datos completos — los no encontrados quedan
+      // al final de cada hoja.
+      .sort((a, b) => (a.crossStatus === 'found' ? 0 : 1) - (b.crossStatus === 'found' ? 0 : 1))
   }, [affiliates, selectedCoordinators, selectedLeaders, selectedDepartment, selectedMunicipality, crossFilter])
 
   const leaderCount = new Set(filteredAffiliates.map((a) => a.leaderCedula)).size
   const coordinatorCount = new Set(filteredAffiliates.map((a) => a.leader?.coordinatorCedula).filter(Boolean)).size
 
   function affiliateRow(a) {
+    // Si no se cruzó con el censo, en vez de dejar las columnas de votación
+    // vacías se muestra un texto que lo diga — se ve más limpio que celdas
+    // en blanco.
+    const censusValue = (value) => (a.crossStatus === 'found' ? value || '' : value || 'No encontrado en censo')
     return {
       Cédula: a.personCedula,
       Nombre: fullName(a.person),
@@ -168,14 +172,13 @@ function DetailedRosterReport() {
       Dirección: a.person.address || '',
       Barrio: a.person.neighborhood || '',
       'Ciudad (residencia)': a.person.municipality || '',
-      'Departamento (votación)': a.votingDepartment || '',
-      'Municipio (votación)': a.votingMunicipality || '',
-      Zona: a.votingZone || '',
-      Localidad: a.votingLocality || '',
-      'Puesto de votación': a.votingPlace || '',
-      'Dirección del puesto': a.votingAddress || '',
-      Mesa: a.votingTable || '',
-      'Estado en censo': crossStatusLabel(a.crossStatus),
+      'Departamento (votación)': censusValue(a.votingDepartment),
+      'Municipio (votación)': censusValue(a.votingMunicipality),
+      Zona: censusValue(a.votingZone),
+      Localidad: censusValue(a.votingLocality),
+      'Puesto de votación': censusValue(a.votingPlace),
+      'Dirección del puesto': censusValue(a.votingAddress),
+      Mesa: censusValue(a.votingTable),
     }
   }
 
@@ -205,7 +208,8 @@ function DetailedRosterReport() {
           rows: [],
         })
       }
-      leaderMap.get(leaderCedula).rows.push(affiliateRow(a))
+      const entry = leaderMap.get(leaderCedula)
+      entry.rows.push({ '#': entry.rows.length + 1, ...affiliateRow(a) })
     })
 
     return Array.from(leaderMap.entries()).map(([leaderCedula, entry]) => ({

@@ -57,6 +57,8 @@ function GraphsPanel() {
 
   const [selectedGroup, setSelectedGroup] = useState('')
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
+  const [selectedDepartment, setSelectedDepartment] = useState('')
+  const [selectedMunicipality, setSelectedMunicipality] = useState('')
 
   // 'all': todo lo que subieron los líderes, haya cruzado o no. 'census': solo
   // los que sí aparecen en el censo — para ver la distribución real de votantes
@@ -79,24 +81,52 @@ function GraphsPanel() {
     setSelectedCoordinator('')
   }
 
+  function handleDepartmentChange(dept) {
+    setSelectedDepartment(dept)
+    setSelectedMunicipality('') // el municipio ya elegido puede no existir en el nuevo departamento
+  }
+
   const coordinatorOptions = useMemo(() => {
     if (!selectedGroup) return coordinators
     return coordinators.filter((c) => c.groupCode === selectedGroup)
   }, [coordinators, selectedGroup])
 
-  // Mismo patrón de cascada que el resto de Informes: Grupo -> Coordinador -> el
-  // conjunto de líderes (y por lo tanto de afiliados) que le corresponde a cada filtro.
+  // Departamento/Municipio de votación solo existen sobre afiliados ya cruzados
+  // contra el censo (los llena CensusService) — se arman a partir de TODOS los
+  // afiliados, no del filtro de Grupo/Coordinador, para que la lista de opciones
+  // no cambie de tamaño según qué más esté filtrado.
+  const departmentOptions = useMemo(() => {
+    const set = new Set(affiliates.map((a) => a.votingDepartment).filter(Boolean))
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [affiliates])
+
+  const municipalityOptions = useMemo(() => {
+    const pool = selectedDepartment ? affiliates.filter((a) => a.votingDepartment === selectedDepartment) : affiliates
+    const set = new Set(pool.map((a) => a.votingMunicipality).filter(Boolean))
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [affiliates, selectedDepartment])
+
+  // Mismo patrón de cascada que el resto de Informes: Grupo -> Coordinador, y por
+  // separado Departamento -> Municipio — el conjunto de líderes (y por lo tanto de
+  // afiliados) que le corresponde a cada combinación de filtros, todos a la vez.
   const filteredAffiliates = useMemo(() => {
-    let visibleCoordinators = coordinators
-    if (selectedGroup) visibleCoordinators = visibleCoordinators.filter((c) => c.groupCode === selectedGroup)
-    if (selectedCoordinator) visibleCoordinators = visibleCoordinators.filter((c) => c.personCedula === selectedCoordinator)
+    let result = affiliates
 
-    if (!selectedGroup && !selectedCoordinator) return affiliates
+    if (selectedGroup || selectedCoordinator) {
+      let visibleCoordinators = coordinators
+      if (selectedGroup) visibleCoordinators = visibleCoordinators.filter((c) => c.groupCode === selectedGroup)
+      if (selectedCoordinator) visibleCoordinators = visibleCoordinators.filter((c) => c.personCedula === selectedCoordinator)
 
-    const coordCedulas = new Set(visibleCoordinators.map((c) => c.personCedula))
-    const leaderCedulas = new Set(leaders.filter((l) => coordCedulas.has(l.coordinatorCedula)).map((l) => l.personCedula))
-    return affiliates.filter((a) => leaderCedulas.has(a.leaderCedula))
-  }, [affiliates, coordinators, leaders, selectedGroup, selectedCoordinator])
+      const coordCedulas = new Set(visibleCoordinators.map((c) => c.personCedula))
+      const leaderCedulas = new Set(leaders.filter((l) => coordCedulas.has(l.coordinatorCedula)).map((l) => l.personCedula))
+      result = result.filter((a) => leaderCedulas.has(a.leaderCedula))
+    }
+
+    if (selectedDepartment) result = result.filter((a) => a.votingDepartment === selectedDepartment)
+    if (selectedMunicipality) result = result.filter((a) => a.votingMunicipality === selectedMunicipality)
+
+    return result
+  }, [affiliates, coordinators, leaders, selectedGroup, selectedCoordinator, selectedDepartment, selectedMunicipality])
 
   // Panorama general: siempre sobre TODO lo que cumple el filtro de Grupo/Coordinador
   // de arriba, sin importar el toggle "Todos / Solo en el censo" — es precisamente
@@ -226,9 +256,40 @@ function GraphsPanel() {
             ))}
           </select>
         </div>
-        {(selectedGroup || selectedCoordinator) && (
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Departamento (votación)</label>
+          <select
+            value={selectedDepartment}
+            onChange={(e) => handleDepartmentChange(e.target.value)}
+            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="">Todos</option>
+            {departmentOptions.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Municipio (votación)</label>
+          <select
+            value={selectedMunicipality}
+            onChange={(e) => setSelectedMunicipality(e.target.value)}
+            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="">Todos</option>
+            {municipalityOptions.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+        </div>
+        {(selectedGroup || selectedCoordinator || selectedDepartment || selectedMunicipality) && (
           <button
-            onClick={() => { setSelectedGroup(''); setSelectedCoordinator('') }}
+            onClick={() => {
+              setSelectedGroup('')
+              setSelectedCoordinator('')
+              setSelectedDepartment('')
+              setSelectedMunicipality('')
+            }}
             className="text-xs text-purple-600 hover:text-purple-800 mb-1.5"
           >
             Limpiar filtros

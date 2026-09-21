@@ -111,4 +111,24 @@ export class SystemService {
 
     return { leaders: leaders.length, affiliates: affiliatesCount };
   }
+
+  // Borra un Líder puntual y todos sus Afiliados — mismo patrón que
+  // wipeCoordinator, un nivel más abajo. Tampoco toca Personas ni Usuarios.
+  async wipeLeader(leaderCedula: string) {
+    const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula });
+    const leaderResult = await this.leadersRepository.delete({ personCedula: leaderCedula });
+
+    return {
+      deleted: {
+        affiliates: affiliatesResult.affected || 0,
+        leaders: leaderResult.affected || 0,
+      },
+    };
+  }
+
+  // Cuánto se borraría de un líder, para mostrarlo ANTES de confirmar
+  async previewLeaderWipe(leaderCedula: string) {
+    const affiliatesCount = await this.affiliatesRepository.count({ where: { leaderCedula } });
+    return { affiliates: affiliatesCount };
+  }
 }

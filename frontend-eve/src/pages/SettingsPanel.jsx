@@ -8,10 +8,17 @@ function SettingsPanel() {
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [wiping, setWiping] = useState(false)
 
+  const [leaders, setLeaders] = useState([])
+  const [selectedLeader, setSelectedLeader] = useState('')
+  const [leaderPreview, setLeaderPreview] = useState(null)
+  const [loadingLeaderPreview, setLoadingLeaderPreview] = useState(false)
+  const [wipingLeader, setWipingLeader] = useState(false)
+
   const [confirmText, setConfirmText] = useState('')
 
   useEffect(() => {
     api.get('/coordinators').then((res) => setCoordinators(res.data))
+    api.get('/leaders').then((res) => setLeaders(res.data))
   }, [])
 
   async function handleCoordinatorSelect(cedula) {
@@ -23,7 +30,7 @@ function SettingsPanel() {
     try {
       const response = await api.get(`/system/wipe-coordinator/${cedula}/preview`)
       setPreview(response.data)
-    } catch (err) {
+    } catch {
       alert('Error al consultar qué se borraría')
     } finally {
       setLoadingPreview(false)
@@ -51,10 +58,48 @@ function SettingsPanel() {
       setPreview(null)
       const coordsRes = await api.get('/coordinators')
       setCoordinators(coordsRes.data)
-    } catch (err) {
+    } catch {
       alert('Error al borrar los datos')
     } finally {
       setWiping(false)
+    }
+  }
+
+  async function handleLeaderSelect(cedula) {
+    setSelectedLeader(cedula)
+    setLeaderPreview(null)
+    if (!cedula) return
+
+    setLoadingLeaderPreview(true)
+    try {
+      const response = await api.get(`/system/wipe-leader/${cedula}/preview`)
+      setLeaderPreview(response.data)
+    } catch {
+      alert('Error al consultar qué se borraría')
+    } finally {
+      setLoadingLeaderPreview(false)
+    }
+  }
+
+  async function handleWipeLeader() {
+    const leader = leaders.find((l) => l.personCedula === selectedLeader)
+    const leaderName = `${leader.person.firstName} ${leader.person.lastName}`
+
+    if (!confirm(`¿Borrar a ${leaderName} junto con sus ${leaderPreview.affiliates} afiliados? Esta acción no se puede deshacer.`))
+      return
+
+    setWipingLeader(true)
+    try {
+      const response = await api.delete(`/system/wipe-leader/${selectedLeader}`)
+      alert(`Listo. Se borraron: ${response.data.deleted.leaders} líder, ${response.data.deleted.affiliates} afiliados.`)
+      setSelectedLeader('')
+      setLeaderPreview(null)
+      const leadersRes = await api.get('/leaders')
+      setLeaders(leadersRes.data)
+    } catch {
+      alert('Error al borrar los datos')
+    } finally {
+      setWipingLeader(false)
     }
   }
 
@@ -134,6 +179,46 @@ function SettingsPanel() {
           className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
         >
           {wiping ? 'Borrando...' : 'Borrar este Coordinador y todo lo suyo'}
+        </button>
+      </div>
+
+      {/* Borrar un líder puntual */}
+      <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+        <p className="font-medium text-gray-800 mb-1">Borrar datos de un Líder específico</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Elimina a ese Líder y todos sus Afiliados. Sus credenciales de acceso NO se tocan — si quieres quitarles el
+          login también, hazlo en el panel de Credenciales.
+        </p>
+
+        <select
+          value={selectedLeader}
+          onChange={(e) => handleLeaderSelect(e.target.value)}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
+        >
+          <option value="">Selecciona un líder...</option>
+          {leaders.map((l) => (
+            <option key={l.personCedula} value={l.personCedula}>
+              {l.person.firstName} {l.person.lastName} (CC {l.personCedula})
+            </option>
+          ))}
+        </select>
+
+        {loadingLeaderPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
+
+        {leaderPreview && (
+          <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+            <p className="text-orange-800">
+              Se borrarán: <strong>{leaderPreview.affiliates}</strong> afiliados
+            </p>
+          </div>
+        )}
+
+        <button
+          onClick={handleWipeLeader}
+          disabled={!selectedLeader || wipingLeader}
+          className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+        >
+          {wipingLeader ? 'Borrando...' : 'Borrar este Líder y todo lo suyo'}
         </button>
       </div>
 

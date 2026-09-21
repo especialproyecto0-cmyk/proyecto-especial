@@ -29,4 +29,18 @@ export class SystemController {
   wipeCoordinator(@Param('cedula') cedula: string) {
     return this.systemService.wipeCoordinator(cedula);
   }
+
+  // GET /system/wipe-leader/:cedula/preview — cuánto se borraría, antes de confirmar
+  @Get('wipe-leader/:cedula/preview')
+  @Roles('admin')
+  previewLeaderWipe(@Param('cedula') cedula: string) {
+    return this.systemService.previewLeaderWipe(cedula);
+  }
+
+  // DELETE /system/wipe-leader/:cedula
+  @Delete('wipe-leader/:cedula')
+  @Roles('admin')
+  wipeLeader(@Param('cedula') cedula: string) {
+    return this.systemService.wipeLeader(cedula);
+  }
 }

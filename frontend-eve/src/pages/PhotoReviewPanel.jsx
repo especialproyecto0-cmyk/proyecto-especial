@@ -103,10 +103,12 @@ function PhotoReviewPanel({ onCountChange }) {
     groupedByCoordinator[coordCedula].leaders[leaderCedula].affiliates.push(affiliate)
   }
 
-  // Filtro por nombre de coordinador (clave para cuando hay muchos)
-  const filteredEntries = Object.entries(groupedByCoordinator).filter(([, data]) =>
-    search === '' || data.name.toLowerCase().includes(search.toLowerCase()),
-  )
+  // Filtro por nombre de coordinador (clave para cuando hay muchos), y orden
+  // alfabético — antes salían en el orden en que llegaban las fotos, que no
+  // tiene ninguna lógica para buscar a alguien puntual.
+  const filteredEntries = Object.entries(groupedByCoordinator)
+    .filter(([, data]) => search === '' || data.name.toLowerCase().includes(search.toLowerCase()))
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es'))
 
   return (
     <div>
@@ -311,7 +313,9 @@ function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
 
       {expanded && (
         <div className="px-4 pb-3 space-y-2">
-          {Object.entries(leaders).map(([leaderCedula, leaderData]) => (
+          {Object.entries(leaders)
+            .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es'))
+            .map(([leaderCedula, leaderData]) => (
             <LeaderGroup
               key={leaderCedula}
               name={leaderData.name}

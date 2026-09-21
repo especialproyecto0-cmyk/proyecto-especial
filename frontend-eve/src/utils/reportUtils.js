@@ -34,6 +34,7 @@ export function exportToPdf(title, rows, filename) {
         headStyles: { fillColor: [124, 58, 237], textColor: 255 }, // morado, a juego con el resto de la app
         alternateRowStyles: { fillColor: [248, 248, 248] },
         margin: { left: 40, right: 40 },
+        rowPageBreak: 'avoid', // si una fila alta no cabe entera, pasa completa a la página siguiente en vez de partirse a la mitad
     })
 
     doc.save(filename)
@@ -102,6 +103,7 @@ export function exportGroupedToPdf(title, groups, filename) {
                 headStyles: { fillColor: [124, 58, 237], textColor: 255 },
                 alternateRowStyles: { fillColor: [248, 248, 248] },
                 margin: { left: 40, right: 40 },
+                rowPageBreak: 'avoid', // si una fila alta no cabe entera, pasa completa a la página siguiente en vez de partirse a la mitad
                 didParseCell: (data) => {
                     // Si la fila contiene la palabra "TOTAL" en alguna celda, la resaltamos en negrita
                     if (data.row.section === 'body' && data.row.raw.includes('TOTAL')) {

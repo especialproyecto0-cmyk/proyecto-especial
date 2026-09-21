@@ -43,6 +43,12 @@ function CredentialsPanel() {
   // Selección para acciones en lote en "Usuarios con acceso"
   const [selectedUserCedulas, setSelectedUserCedulas] = useState(new Set())
 
+  // Confirmación "escribe para habilitar" del borrado masivo de TODAS las
+  // credenciales — mismo patrón que "Borrar TODO" en Configuración, porque
+  // esto también es irreversible y afecta a todo el mundo de una sola vez.
+  const [deleteAllConfirmText, setDeleteAllConfirmText] = useState('')
+  const [deletingAll, setDeletingAll] = useState(false)
+
   // Alta de un Revisor de fotos — a diferencia de Coordinador/Líder, esta persona
   // no viene de ningún Excel cargado, así que no hay "candidatos" para elegir:
   // el Admin la escribe de una vez aquí. Sin cédula: no hace falta (son pocos y
@@ -237,6 +243,29 @@ function CredentialsPanel() {
       loadData()
     } catch {
       alert('Error al eliminar algunas credenciales')
+    }
+  }
+
+  // Quita el acceso a TODO el mundo excepto Admin, sin importar el filtro/búsqueda
+  // actual de la tabla — a diferencia de handleBulkDeleteAccess, que solo borra lo
+  // seleccionado a mano.
+  async function handleDeleteAllAccess() {
+    if (deleteAllConfirmText !== 'BORRAR CREDENCIALES') return
+    const targets = users.filter((u) => u.role !== 'admin')
+    if (targets.length === 0) return
+    if (!confirm(`¿Quitar el acceso a las ${targets.length} credenciales que NO son de Admin? Esta acción no se puede deshacer.`))
+      return
+
+    setDeletingAll(true)
+    try {
+      await Promise.all(targets.map((u) => api.delete(`/users/by-cedula/${u.personCedula}`)))
+      setDeleteAllConfirmText('')
+      setSelectedUserCedulas(new Set())
+      loadData()
+    } catch {
+      alert('Error al eliminar algunas credenciales')
+    } finally {
+      setDeletingAll(false)
     }
   }
 
@@ -618,6 +647,34 @@ function CredentialsPanel() {
       {filteredUsers.length === 0 && (
         <p className="text-center text-gray-400 py-8">No se encontraron usuarios con ese filtro</p>
       )}
+
+      <div className="bg-white rounded-lg shadow p-4 mt-6 border-2 border-red-300">
+        <p className="font-medium text-red-700 mb-1">⚠ Borrar TODAS las credenciales</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Quita el acceso de TODOS los Coordinadores, Líderes y Revisores ({users.filter((u) => u.role !== 'admin').length} en
+          total) — la cuenta de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales
+          nuevas. Esta acción es irreversible.
+        </p>
+
+        <label className="text-xs text-gray-600 block mb-1">
+          Escribe <strong>BORRAR CREDENCIALES</strong> para habilitar el botón:
+        </label>
+        <input
+          type="text"
+          value={deleteAllConfirmText}
+          onChange={(e) => setDeleteAllConfirmText(e.target.value)}
+          className="w-full border border-red-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-red-400"
+          placeholder="BORRAR CREDENCIALES"
+        />
+
+        <button
+          onClick={handleDeleteAllAccess}
+          disabled={deleteAllConfirmText !== 'BORRAR CREDENCIALES' || deletingAll}
+          className="bg-red-600 text-white text-sm px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {deletingAll ? 'Borrando...' : 'Borrar todas las credenciales (menos Admin)'}
+        </button>
+      </div>
     </div>
   )
 }

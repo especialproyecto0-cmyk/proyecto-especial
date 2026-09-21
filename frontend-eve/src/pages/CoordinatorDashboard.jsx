@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import Header from './Header.jsx'
-import MapPlanner from './MapPlanner.jsx'
-import ViewTabs from './ViewTabs.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
 
@@ -12,7 +10,6 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
   const [leaders, setLeaders] = useState([])
   const [affiliatesByLeader, setAffiliatesByLeader] = useState({}) // { [cedulaLider]: [afiliados] }
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState('list') // 'list' | 'map'
   const [search, setSearch] = useState('')
 
   useEffect(() => {
@@ -83,18 +80,6 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
       ? leadersWithProgress.find((l) => l.pct === lowestPct)?.cedula
       : null
 
-  if (view === 'map') {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-6xl mx-auto">
-          <Header title="Mis Líderes" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
-          <ViewTabs view={view} onChange={setView} />
-          <MapPlanner user={user} />
-        </div>
-      </div>
-    )
-  }
-
   // Filtro por nombre o cédula — el resumen de arriba (líderes a cargo, afiliados
   // totales, progreso general) sigue siendo sobre TODOS, no solo los filtrados
   const filteredLeaders = leaders.filter((leader) => {
@@ -107,7 +92,6 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
         <Header title="Mis Líderes" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
-        <ViewTabs view={view} onChange={setView} />
 
         <div className="flex gap-3 mb-4">
           <div className="bg-white rounded-lg shadow p-4 flex-1 text-center">

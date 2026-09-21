@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import Header from './Header.jsx'
-import MapPlanner from './MapPlanner.jsx'
-import ViewTabs from './ViewTabs.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
 import { uploadAffiliatePhoto } from '../utils/cloudinaryUpload.js'
@@ -13,7 +11,6 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   useCopyProtection()
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState('list') // 'list' | 'map'
   const [search, setSearch] = useState('')
 
   useEffect(() => {
@@ -73,23 +70,10 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   }
   const colors = progressColors(percentage)
 
-  if (view === 'map') {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-6xl mx-auto">
-          <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
-          <ViewTabs view={view} onChange={setView} />
-          <MapPlanner user={user} />
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
         <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
-        <ViewTabs view={view} onChange={setView} />
 
         {total > 0 && (
           <div className="bg-white rounded-lg shadow p-4 mb-4">

@@ -16,10 +16,27 @@ function SettingsPanel() {
 
   const [confirmText, setConfirmText] = useState('')
 
+  const [settings, setSettings] = useState(null)
+  const [savingSettings, setSavingSettings] = useState(false)
+
   useEffect(() => {
     api.get('/coordinators').then((res) => setCoordinators(res.data))
     api.get('/leaders').then((res) => setLeaders(res.data))
+    api.get('/system/settings').then((res) => setSettings(res.data))
   }, [])
+
+  async function handleToggleHideNotFound() {
+    const next = !settings.hideNotFoundFromLeaders
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { hideNotFoundFromLeaders: next })
+      setSettings(response.data)
+    } catch {
+      alert('Error al guardar la configuración')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
 
   async function handleCoordinatorSelect(cedula) {
     setSelectedCoordinator(cedula)
@@ -141,6 +158,36 @@ function SettingsPanel() {
       <p className="text-sm text-gray-600 mb-4">
         Zona de administración de datos. Las credenciales (usuarios y contraseñas) nunca se tocan aquí.
       </p>
+
+      {/* Ocultar (sin borrar) afiliados sin censo, en las vistas de campo */}
+      <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="font-medium text-gray-800 mb-1">Ocultar a los Líderes los afiliados sin censo</p>
+            <p className="text-xs text-gray-500">
+              Con esto prendido, un Líder (y cada Líder dentro del panel de su Coordinador) deja de ver en su lista a
+              los afiliados que no aparecen en el censo — no tiene sentido movilizar a alguien que no tiene dónde
+              votar. No se borra nada: en Organización, Informes y Exportar siguen apareciendo siempre TODOS los
+              registros que ingresó cada Líder.
+            </p>
+          </div>
+          <button
+            role="switch"
+            aria-checked={settings?.hideNotFoundFromLeaders ?? false}
+            onClick={handleToggleHideNotFound}
+            disabled={!settings || savingSettings}
+            className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+              settings?.hideNotFoundFromLeaders ? 'bg-purple-600' : 'bg-gray-300'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                settings?.hideNotFoundFromLeaders ? 'translate-x-5' : ''
+              }`}
+            />
+          </button>
+        </div>
+      </div>
 
       {/* Borrar un coordinador puntual */}
       <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">

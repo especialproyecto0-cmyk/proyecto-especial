@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Patch, Body, Param, UseGuards } from '@nestjs/common';
 import { SystemService } from './system.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -42,5 +42,19 @@ export class SystemController {
   @Roles('admin')
   wipeLeader(@Param('cedula') cedula: string) {
     return this.systemService.wipeLeader(cedula);
+  }
+
+  // GET /system/settings — interruptores globales (hoy solo hideNotFoundFromLeaders)
+  @Get('settings')
+  @Roles('admin')
+  getSettings() {
+    return this.systemService.getSettings();
+  }
+
+  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean }
+  @Patch('settings')
+  @Roles('admin')
+  updateSettings(@Body() body: { hideNotFoundFromLeaders?: boolean }) {
+    return this.systemService.updateSettings(body);
   }
 }

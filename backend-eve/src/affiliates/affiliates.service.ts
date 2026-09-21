@@ -8,6 +8,7 @@ import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { toNoIngresados, toIngresados, toClaimConflicts, NoIngresadoRow, IngresadoRow, ClaimConflictRow } from './affiliate-claims.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
+import { SystemSetting } from '../system/system-setting.entity.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -51,6 +52,8 @@ export class AffiliatesService {
     private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(AffiliateClaimAttempt)
     private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
+    @InjectRepository(SystemSetting)
+    private readonly settingsRepository: Repository<SystemSetting>,
   ) {}
 
   findAll(): Promise<Affiliate[]> {
@@ -95,12 +98,25 @@ export class AffiliatesService {
     }));
   }
 
-  findByLeader(leaderCedula: string): Promise<Affiliate[]> {
-    return this.affiliatesRepository.find({
+  // "Mis afiliados" — la usa tanto el Líder viendo los suyos como el Coordinador
+  // viendo los de cada uno de sus líderes. Si el interruptor global
+  // hideNotFoundFromLeaders está prendido, los que no aparecen en el censo se
+  // quitan de esta vista (no se borran, solo se dejan de mostrar aquí) — Jorge
+  // pidió esto para el día de elecciones: no tiene caso movilizar a alguien que
+  // no tiene dónde votar. Organización, Informes y Exportar siguen mostrando
+  // TODOS los registros siempre, sin importar este interruptor.
+  async findByLeader(leaderCedula: string): Promise<Affiliate[]> {
+    const affiliates = await this.affiliatesRepository.find({
       where: { leaderCedula },
       relations: ['person'],
       order: { person: { firstName: 'ASC', lastName: 'ASC' } },
     });
+
+    const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    if (setting?.hideNotFoundFromLeaders) {
+      return affiliates.filter((a) => a.crossStatus !== 'not_found');
+    }
+    return affiliates;
   }
 
   findPendingReview(): Promise<Affiliate[]> {

@@ -7,6 +7,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
+import { SystemSetting } from './system-setting.entity.js';
 
 @Injectable()
 export class SystemService {
@@ -17,6 +18,7 @@ export class SystemService {
     @InjectRepository(Coordinator) private readonly coordinatorsRepository: Repository<Coordinator>,
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
+    @InjectRepository(SystemSetting) private readonly settingsRepository: Repository<SystemSetting>,
   ) { }
 
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
@@ -130,5 +132,21 @@ export class SystemService {
   async previewLeaderWipe(leaderCedula: string) {
     const affiliatesCount = await this.affiliatesRepository.count({ where: { leaderCedula } });
     return { affiliates: affiliatesCount };
+  }
+
+  // Fila única (id 1) con los interruptores globales — se crea sola con sus
+  // valores por defecto la primera vez que se pide, para no depender de un seed.
+  async getSettings(): Promise<SystemSetting> {
+    let setting = await this.settingsRepository.findOneBy({ id: 1 });
+    if (!setting) {
+      setting = await this.settingsRepository.save(this.settingsRepository.create({ id: 1 }));
+    }
+    return setting;
+  }
+
+  async updateSettings(patch: Partial<Pick<SystemSetting, 'hideNotFoundFromLeaders'>>): Promise<SystemSetting> {
+    const setting = await this.getSettings();
+    Object.assign(setting, patch);
+    return this.settingsRepository.save(setting);
   }
 }

@@ -12,6 +12,7 @@ import CoordinatorVotingReport from './CoordinatorVotingReport.jsx'
 import NotFoundReport from './NotFoundReport.jsx'
 import CoordinatorTotalsReport from './CoordinatorTotalsReport.jsx'
 import CampaignSummaryReport from './CampaignSummaryReport.jsx'
+import DetailedRosterReport from './DetailedRosterReport.jsx'
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -144,6 +145,12 @@ const CATEGORIES = [
         label: 'Por Líder',
         description: 'Lista completa de afiliados de cada líder, con su estado de verificación.',
         Component: LeadersReport,
+      },
+      {
+        id: 'detailedRoster',
+        label: 'Detallado de Planillas',
+        description: 'Un afiliado por fila con todo su dato de censo (puesto, mesa, localidad). Filtra por Coordinador, Líder, Departamento y Municipio — sale una hoja por Líder, lista para imprimir.',
+        Component: DetailedRosterReport,
       },
     ],
   },

@@ -1,0 +1,411 @@
+import { useState, useEffect, useMemo } from 'react'
+import api from '../api/axios.js'
+import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
+
+const CROSS_FILTER_LABELS = {
+  all: 'Todos',
+  found: 'Encontrados en el censo',
+  not_found: 'No encontrados en el censo',
+  not_crossed: 'Sin cruzar todavía',
+}
+
+function fullName(person) {
+  if (!person) return ''
+  return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()
+}
+
+function crossStatusLabel(status) {
+  const labels = { found: 'Encontrado en censo', not_found: 'No encontrado en censo', not_crossed: 'Sin cruzar' }
+  return labels[status] || status || ''
+}
+
+// Detallado de Planillas: para imprimir/repartir en campo — un afiliado por
+// fila con TODO su dato de censo (departamento, municipio, zona, localidad,
+// puesto, mesa), filtrable por Coordinador, Líder, Departamento, Municipio y
+// estado en censo, y exportado por defecto con una hoja/página POR LÍDER —
+// así al elegir un Coordinador salen automáticamente todos sus líderes
+// separados, sin tener que generar un reporte por cada uno a mano.
+function DetailedRosterReport() {
+  const [coordinators, setCoordinators] = useState([])
+  const [leaders, setLeaders] = useState([])
+  const [affiliates, setAffiliates] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const [coordinatorSearch, setCoordinatorSearch] = useState('')
+  const [leaderSearch, setLeaderSearch] = useState('')
+  const [selectedCoordinators, setSelectedCoordinators] = useState(new Set())
+  const [selectedLeaders, setSelectedLeaders] = useState(new Set())
+  const [selectedDepartment, setSelectedDepartment] = useState('')
+  const [selectedMunicipality, setSelectedMunicipality] = useState('')
+  const [crossFilter, setCrossFilter] = useState('all')
+  const [format, setFormat] = useState('byLeader')
+
+  useEffect(() => {
+    Promise.all([api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates')]).then(
+      ([coordsRes, leadersRes, affiliatesRes]) => {
+        setCoordinators(coordsRes.data)
+        setLeaders(leadersRes.data)
+        setAffiliates(affiliatesRes.data)
+        setLoading(false)
+      },
+    )
+  }, [])
+
+  const filteredCoordinators = coordinators.filter((c) => {
+    if (coordinatorSearch === '') return true
+    const name = fullName(c.person).toLowerCase()
+    return name.includes(coordinatorSearch.toLowerCase()) || c.personCedula.includes(coordinatorSearch)
+  })
+
+  // El Líder solo puede elegirse entre los que pertenecen a los Coordinadores
+  // ya elegidos — si no hay ninguno elegido, aparecen todos.
+  const leaderOptions = useMemo(() => {
+    if (selectedCoordinators.size === 0) return leaders
+    return leaders.filter((l) => selectedCoordinators.has(l.coordinatorCedula))
+  }, [leaders, selectedCoordinators])
+
+  const filteredLeaderOptions = leaderOptions.filter((l) => {
+    if (leaderSearch === '') return true
+    const name = fullName(l.person).toLowerCase()
+    return name.includes(leaderSearch.toLowerCase()) || l.personCedula.includes(leaderSearch)
+  })
+
+  // Si la nueva selección de Coordinadores deja a algún Líder ya elegido sin
+  // pertenecer a ninguno de ellos, se suelta junto con el cambio — si no,
+  // quedaría "seleccionado" pero invisible en la lista, sin forma de darse
+  // cuenta. Se hace en el mismo evento que cambia el Coordinador (no en un
+  // efecto aparte) para no encadenar un segundo render de más.
+  function pruneLeadersOutsideOf(newSelectedCoordinators) {
+    if (newSelectedCoordinators.size === 0) return
+    setSelectedLeaders((prev) => {
+      const visibleCedulas = new Set(
+        leaders.filter((l) => newSelectedCoordinators.has(l.coordinatorCedula)).map((l) => l.personCedula),
+      )
+      const next = new Set([...prev].filter((cedula) => visibleCedulas.has(cedula)))
+      return next.size === prev.size ? prev : next
+    })
+  }
+
+  const departmentOptions = useMemo(() => {
+    const set = new Set(affiliates.map((a) => a.votingDepartment).filter(Boolean))
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [affiliates])
+
+  const municipalityOptions = useMemo(() => {
+    const pool = selectedDepartment ? affiliates.filter((a) => a.votingDepartment === selectedDepartment) : affiliates
+    const set = new Set(pool.map((a) => a.votingMunicipality).filter(Boolean))
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [affiliates, selectedDepartment])
+
+  function toggleCoordinator(cedula) {
+    setSelectedCoordinators((prev) => {
+      const next = new Set(prev)
+      if (next.has(cedula)) next.delete(cedula)
+      else next.add(cedula)
+      pruneLeadersOutsideOf(next)
+      return next
+    })
+  }
+
+  function toggleAllCoordinators() {
+    setSelectedCoordinators((prev) => {
+      const next = new Set(prev)
+      const allSelected = filteredCoordinators.every((c) => next.has(c.personCedula))
+      filteredCoordinators.forEach((c) => {
+        if (allSelected) next.delete(c.personCedula)
+        else next.add(c.personCedula)
+      })
+      pruneLeadersOutsideOf(next)
+      return next
+    })
+  }
+
+  function toggleLeader(cedula) {
+    setSelectedLeaders((prev) => {
+      const next = new Set(prev)
+      if (next.has(cedula)) next.delete(cedula)
+      else next.add(cedula)
+      return next
+    })
+  }
+
+  function toggleAllLeaders() {
+    setSelectedLeaders((prev) => {
+      const next = new Set(prev)
+      const allSelected = filteredLeaderOptions.every((l) => next.has(l.personCedula))
+      filteredLeaderOptions.forEach((l) => {
+        if (allSelected) next.delete(l.personCedula)
+        else next.add(l.personCedula)
+      })
+      return next
+    })
+  }
+
+  function handleDepartmentChange(dept) {
+    setSelectedDepartment(dept)
+    setSelectedMunicipality('')
+  }
+
+  const filteredAffiliates = useMemo(() => {
+    return affiliates.filter((a) => {
+      if (selectedCoordinators.size > 0 && !selectedCoordinators.has(a.leader?.coordinatorCedula)) return false
+      if (selectedLeaders.size > 0 && !selectedLeaders.has(a.leaderCedula)) return false
+      if (selectedDepartment && a.votingDepartment !== selectedDepartment) return false
+      if (selectedMunicipality && a.votingMunicipality !== selectedMunicipality) return false
+      if (crossFilter !== 'all' && a.crossStatus !== crossFilter) return false
+      return true
+    })
+  }, [affiliates, selectedCoordinators, selectedLeaders, selectedDepartment, selectedMunicipality, crossFilter])
+
+  const leaderCount = new Set(filteredAffiliates.map((a) => a.leaderCedula)).size
+  const coordinatorCount = new Set(filteredAffiliates.map((a) => a.leader?.coordinatorCedula).filter(Boolean)).size
+
+  function affiliateRow(a) {
+    return {
+      Cédula: a.personCedula,
+      Nombre: fullName(a.person),
+      Teléfono: a.person.phone || '',
+      Dirección: a.person.address || '',
+      Barrio: a.person.neighborhood || '',
+      'Ciudad (residencia)': a.person.municipality || '',
+      'Departamento (votación)': a.votingDepartment || '',
+      'Municipio (votación)': a.votingMunicipality || '',
+      Zona: a.votingZone || '',
+      Localidad: a.votingLocality || '',
+      'Puesto de votación': a.votingPlace || '',
+      'Dirección del puesto': a.votingAddress || '',
+      Mesa: a.votingTable || '',
+      'Estado en censo': crossStatusLabel(a.crossStatus),
+    }
+  }
+
+  // ---- Todo junto: una sola tabla con el filtro actual completo ----
+  function buildCombinedRows() {
+    return filteredAffiliates.map((a, index) => ({
+      '#': index + 1,
+      'CC Coordinador': a.leader?.coordinatorCedula || '',
+      'Nombre Coordinador': fullName(a.leader?.coordinator?.person),
+      'CC Líder': a.leaderCedula || '',
+      'Nombre Líder': fullName(a.leader?.person),
+      ...affiliateRow(a),
+    }))
+  }
+
+  // ---- Por Líder: cada líder en su propia hoja/página ----
+  function buildGroups() {
+    const leaderMap = new Map() // cedula -> { leaderName, coordName, coordCedula, rows: [] }
+
+    filteredAffiliates.forEach((a) => {
+      const leaderCedula = a.leaderCedula || 'sin-lider'
+      if (!leaderMap.has(leaderCedula)) {
+        leaderMap.set(leaderCedula, {
+          leaderName: fullName(a.leader?.person) || 'Sin líder',
+          coordName: fullName(a.leader?.coordinator?.person) || 'Sin coordinador',
+          coordCedula: a.leader?.coordinatorCedula || '',
+          rows: [],
+        })
+      }
+      leaderMap.get(leaderCedula).rows.push(affiliateRow(a))
+    })
+
+    return Array.from(leaderMap.entries()).map(([leaderCedula, entry]) => ({
+      sheetName: `${entry.leaderName} ${leaderCedula.slice(-4)}`,
+      sectionTitle: `Líder: ${entry.leaderName} (CC ${leaderCedula}) — Coordinador: ${entry.coordName} (CC ${entry.coordCedula}) — ${entry.rows.length} afiliados`,
+      rows: entry.rows,
+    }))
+  }
+
+  function handleDownloadExcel() {
+    if (format === 'combined') {
+      exportToExcel(buildCombinedRows(), 'Detallado', `detallado_planillas_${todayStamp()}.xlsx`)
+    } else {
+      exportGroupedToExcel(buildGroups(), `detallado_planillas_${todayStamp()}.xlsx`)
+    }
+  }
+
+  function handleDownloadPdf() {
+    if (format === 'combined') {
+      exportToPdf('Detallado de Planillas', buildCombinedRows(), `detallado_planillas_${todayStamp()}.pdf`)
+    } else {
+      exportGroupedToPdf('Detallado de Planillas', buildGroups(), `detallado_planillas_${todayStamp()}.pdf`)
+    }
+  }
+
+  if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <p className="font-medium text-gray-800 mb-1">Detallado de Planillas</p>
+      <p className="text-xs text-gray-500 mb-3">
+        Un afiliado por fila con todo su dato de censo (puesto, mesa, localidad...). Filtra por Coordinador, Líder,
+        Departamento, Municipio y estado en censo — por defecto sale una hoja/página POR LÍDER, así al elegir un
+        Coordinador salen automáticamente todos los suyos separados.
+      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        <div>
+          <div className="flex justify-between items-center mb-1">
+            <label className="text-xs text-gray-500">Coordinador</label>
+            {filteredCoordinators.length > 0 && (
+              <button onClick={toggleAllCoordinators} className="text-xs text-purple-600 hover:underline">
+                {filteredCoordinators.every((c) => selectedCoordinators.has(c.personCedula))
+                  ? 'Deseleccionar todos'
+                  : 'Seleccionar todos'}
+              </button>
+            )}
+          </div>
+          <input
+            type="text"
+            placeholder="Buscar coordinador..."
+            value={coordinatorSearch}
+            onChange={(e) => setCoordinatorSearch(e.target.value)}
+            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+          />
+          <div className="max-h-40 overflow-y-auto space-y-1 border border-gray-100 rounded p-2">
+            {filteredCoordinators.map((c) => (
+              <label key={c.personCedula} className="flex items-center gap-2 text-sm py-0.5 cursor-pointer hover:bg-gray-50 rounded px-1">
+                <input
+                  type="checkbox"
+                  checked={selectedCoordinators.has(c.personCedula)}
+                  onChange={() => toggleCoordinator(c.personCedula)}
+                  className="accent-purple-600"
+                />
+                <span className="text-gray-700">{fullName(c.person)}</span>
+                <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
+              </label>
+            ))}
+            {filteredCoordinators.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}
+          </div>
+        </div>
+
+        <div>
+          <div className="flex justify-between items-center mb-1">
+            <label className="text-xs text-gray-500">
+              Líder {selectedCoordinators.size > 0 && <span className="text-gray-400">(de los coordinadores elegidos)</span>}
+            </label>
+            {filteredLeaderOptions.length > 0 && (
+              <button onClick={toggleAllLeaders} className="text-xs text-purple-600 hover:underline">
+                {filteredLeaderOptions.every((l) => selectedLeaders.has(l.personCedula))
+                  ? 'Deseleccionar todos'
+                  : 'Seleccionar todos'}
+              </button>
+            )}
+          </div>
+          <input
+            type="text"
+            placeholder="Buscar líder..."
+            value={leaderSearch}
+            onChange={(e) => setLeaderSearch(e.target.value)}
+            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+          />
+          <div className="max-h-40 overflow-y-auto space-y-1 border border-gray-100 rounded p-2">
+            {filteredLeaderOptions.map((l) => (
+              <label key={l.personCedula} className="flex items-center gap-2 text-sm py-0.5 cursor-pointer hover:bg-gray-50 rounded px-1">
+                <input
+                  type="checkbox"
+                  checked={selectedLeaders.has(l.personCedula)}
+                  onChange={() => toggleLeader(l.personCedula)}
+                  className="accent-purple-600"
+                />
+                <span className="text-gray-700">{fullName(l.person)}</span>
+                <span className="text-gray-400 text-xs">CC {l.personCedula}</span>
+              </label>
+            ))}
+            {filteredLeaderOptions.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3 mb-4">
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Departamento (votación)</label>
+          <select
+            value={selectedDepartment}
+            onChange={(e) => handleDepartmentChange(e.target.value)}
+            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="">Todos</option>
+            {departmentOptions.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Municipio (votación)</label>
+          <select
+            value={selectedMunicipality}
+            onChange={(e) => setSelectedMunicipality(e.target.value)}
+            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="">Todos</option>
+            {municipalityOptions.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Estado en censo</label>
+          <select
+            value={crossFilter}
+            onChange={(e) => setCrossFilter(e.target.value)}
+            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            {Object.entries(CROSS_FILTER_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </div>
+        {(selectedCoordinators.size > 0 || selectedLeaders.size > 0 || selectedDepartment || selectedMunicipality || crossFilter !== 'all') && (
+          <button
+            onClick={() => {
+              setSelectedCoordinators(new Set())
+              setSelectedLeaders(new Set())
+              setSelectedDepartment('')
+              setSelectedMunicipality('')
+              setCrossFilter('all')
+            }}
+            className="text-xs text-purple-600 hover:text-purple-800 mb-1.5"
+          >
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+
+      <p className="text-sm text-gray-600 mb-3">
+        <span className="font-medium text-gray-800">{filteredAffiliates.length}</span> afiliados en{' '}
+        <span className="font-medium text-gray-800">{leaderCount}</span> líder{leaderCount !== 1 ? 'es' : ''} de{' '}
+        <span className="font-medium text-gray-800">{coordinatorCount}</span> coordinador{coordinatorCount !== 1 ? 'es' : ''}
+      </p>
+
+      <div className="flex gap-4 mb-3 text-sm">
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="rosterFormat" checked={format === 'byLeader'} onChange={() => setFormat('byLeader')} className="accent-purple-600" />
+          <span className="text-gray-700">Por líder (hoja/página aparte)</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="rosterFormat" checked={format === 'combined'} onChange={() => setFormat('combined')} className="accent-purple-600" />
+          <span className="text-gray-700">Todo junto (una sola tabla)</span>
+        </label>
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          onClick={handleDownloadExcel}
+          disabled={filteredAffiliates.length === 0}
+          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+        >
+          Descargar Excel
+        </button>
+        <button
+          onClick={handleDownloadPdf}
+          disabled={filteredAffiliates.length === 0}
+          className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
+        >
+          Descargar PDF
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default DetailedRosterReport

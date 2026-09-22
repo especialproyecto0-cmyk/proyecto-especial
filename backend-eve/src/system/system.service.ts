@@ -9,6 +9,11 @@ import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
 
+export interface SystemSettingsResponse {
+  hideNotFoundFromLeaders: boolean;
+  clientMode: boolean;
+}
+
 @Injectable()
 export class SystemService {
   constructor(
@@ -136,17 +141,33 @@ export class SystemService {
 
   // Fila única (id 1) con los interruptores globales — se crea sola con sus
   // valores por defecto la primera vez que se pide, para no depender de un seed.
-  async getSettings(): Promise<SystemSetting> {
+  //
+  // clientMode NO vive en esta fila ni se guarda en la base: sale de la
+  // variable de entorno CLIENT_MODE de esta instalación (una por cliente).
+  // Así, el propio cliente (que entra como admin de su instalación) no puede
+  // desactivarlo desde la app — solo tú, cambiando la variable en Railway.
+  async getSettings(): Promise<SystemSettingsResponse> {
     let setting = await this.settingsRepository.findOneBy({ id: 1 });
     if (!setting) {
       setting = await this.settingsRepository.save(this.settingsRepository.create({ id: 1 }));
     }
-    return setting;
+    return this.toResponse(setting);
   }
 
-  async updateSettings(patch: Partial<Pick<SystemSetting, 'hideNotFoundFromLeaders'>>): Promise<SystemSetting> {
-    const setting = await this.getSettings();
+  async updateSettings(patch: Partial<Pick<SystemSetting, 'hideNotFoundFromLeaders'>>): Promise<SystemSettingsResponse> {
+    let setting = await this.settingsRepository.findOneBy({ id: 1 });
+    if (!setting) {
+      setting = this.settingsRepository.create({ id: 1 });
+    }
     Object.assign(setting, patch);
-    return this.settingsRepository.save(setting);
+    const saved = await this.settingsRepository.save(setting);
+    return this.toResponse(saved);
+  }
+
+  private toResponse(setting: SystemSetting): SystemSettingsResponse {
+    return {
+      hideNotFoundFromLeaders: setting.hideNotFoundFromLeaders,
+      clientMode: process.env.CLIENT_MODE === 'true',
+    };
   }
 }

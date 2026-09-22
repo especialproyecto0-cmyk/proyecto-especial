@@ -1,6 +1,7 @@
-import { useState, lazy, Suspense } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
+import api from '../api/axios.js'
 
 // Cada sección del Admin se carga sola, solo cuando se abre. Antes estos 15
 // imports iban directo (sin lazy) y Vite los metía TODOS en el mismo bundle
@@ -32,7 +33,13 @@ function PanelFallback() {
 
 function AdminDashboard({ user, onLogout }) {
   useHeartbeat()
-  const [activeItem, setActiveItem] = useState('review')
+  // clientMode (variable de entorno CLIENT_MODE de esta instalación, ver
+  // system.service.ts) le esconde a un cliente las herramientas que son solo
+  // tuyas — hasta que se sabe si aplica, no se decide ni la pestaña inicial
+  // ni el menú, para no mostrar "Revisión de Fotos" un instante y luego
+  // quitarla de encima.
+  const [clientMode, setClientMode] = useState(null)
+  const [activeItem, setActiveItem] = useState(null)
   const [pendingCount, setPendingCount] = useState(0)
   const [censusPendingCount, setCensusPendingCount] = useState(0)
   const [uploadsSubTab, setUploadsSubTab] = useState('excel')
@@ -43,13 +50,26 @@ function AdminDashboard({ user, onLogout }) {
   const [leadersFilter, setLeadersFilter] = useState(null)
   const [affiliatesFilter, setAffiliatesFilter] = useState(null)
 
+  useEffect(() => {
+    api
+      .get('/system/settings')
+      .then((res) => {
+        setClientMode(res.data.clientMode)
+        setActiveItem(res.data.clientMode ? 'organization' : 'review')
+      })
+      .catch(() => {
+        setClientMode(false)
+        setActiveItem('review')
+      })
+  }, [])
+
   const menuItems = [
-    { id: 'review', label: 'Revisión de Fotos', badge: pendingCount },
+    ...(!clientMode ? [{ id: 'review', label: 'Revisión de Fotos', badge: pendingCount }] : []),
     { id: 'organization', label: 'Organización' },
-    { id: 'credentials', label: 'Credenciales' },
+    ...(!clientMode ? [{ id: 'credentials', label: 'Credenciales' }] : []),
     { id: 'reports', label: 'Informes' },
     { id: 'graphs', label: 'Gráficas' },
-    { id: 'census', label: 'Censo Electoral', badge: censusPendingCount },
+    ...(!clientMode ? [{ id: 'census', label: 'Censo Electoral', badge: censusPendingCount }] : []),
     { id: 'map', label: 'Mapa de planeación' },
     { id: 'uploads', label: 'Cargas' },
     { id: 'settings', label: 'Configuración' },
@@ -73,6 +93,8 @@ function AdminDashboard({ user, onLogout }) {
     if (subTab === 'affiliates') setAffiliatesFilter(null)
     setOrgSubTab(subTab)
   }
+
+  if (activeItem === null) return <PanelFallback />
 
   return (
     <AdminLayout

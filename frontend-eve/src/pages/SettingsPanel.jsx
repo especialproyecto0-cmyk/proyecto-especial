@@ -159,144 +159,153 @@ function SettingsPanel() {
         Zona de administración de datos. Las credenciales (usuarios y contraseñas) nunca se tocan aquí.
       </p>
 
-      {/* Ocultar (sin borrar) afiliados sin censo, en las vistas de campo */}
-      <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="font-medium text-gray-800 mb-1">Ocultar a los Líderes los afiliados sin censo</p>
-            <p className="text-xs text-gray-500">
-              Con esto prendido, un Líder (y cada Líder dentro del panel de su Coordinador) deja de ver en su lista a
-              los afiliados que no aparecen en el censo — no tiene sentido movilizar a alguien que no tiene dónde
-              votar. No se borra nada: en Organización, Informes y Exportar siguen apareciendo siempre TODOS los
-              registros que ingresó cada Líder.
-            </p>
-          </div>
-          <button
-            role="switch"
-            aria-checked={settings?.hideNotFoundFromLeaders ?? false}
-            onClick={handleToggleHideNotFound}
-            disabled={!settings || savingSettings}
-            className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
-              settings?.hideNotFoundFromLeaders ? 'bg-purple-600' : 'bg-gray-300'
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                settings?.hideNotFoundFromLeaders ? 'translate-x-5' : ''
-              }`}
-            />
-          </button>
+      {settings?.clientMode ? (
+        <div className="bg-white rounded-lg shadow p-4 border border-gray-200 text-sm text-gray-500">
+          No hay opciones de configuración disponibles para esta cuenta.
         </div>
-      </div>
-
-      {/* Borrar un coordinador puntual */}
-      <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
-        <p className="font-medium text-gray-800 mb-1">Borrar datos de un Coordinador específico</p>
-        <p className="text-xs text-gray-500 mb-3">
-          Elimina a ese Coordinador, todos sus Líderes, y todos los Afiliados de esos Líderes. Sus credenciales de
-          acceso NO se tocan — si quieres quitarles el login también, hazlo en el panel de Credenciales.
-        </p>
-
-        <select
-          value={selectedCoordinator}
-          onChange={(e) => handleCoordinatorSelect(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
-        >
-          <option value="">Selecciona un coordinador...</option>
-          {coordinators.map((c) => (
-            <option key={c.personCedula} value={c.personCedula}>
-              {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
-            </option>
-          ))}
-        </select>
-
-        {loadingPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
-
-        {preview && (
-          <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
-            <p className="text-orange-800">
-              Se borrarán: <strong>{preview.leaders}</strong> líderes y <strong>{preview.affiliates}</strong> afiliados
-            </p>
+      ) : (
+        <>
+          {/* Ocultar (sin borrar) afiliados sin censo, en las vistas de campo */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="font-medium text-gray-800 mb-1">Ocultar a los Líderes los afiliados sin censo</p>
+                <p className="text-xs text-gray-500">
+                  Con esto prendido, un Líder (y cada Líder dentro del panel de su Coordinador) deja de ver en su
+                  lista a los afiliados que no aparecen en el censo — no tiene sentido movilizar a alguien que no
+                  tiene dónde votar. No se borra nada: en Organización, Informes y Exportar siguen apareciendo
+                  siempre TODOS los registros que ingresó cada Líder.
+                </p>
+              </div>
+              <button
+                role="switch"
+                aria-checked={settings?.hideNotFoundFromLeaders ?? false}
+                onClick={handleToggleHideNotFound}
+                disabled={!settings || savingSettings}
+                className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+                  settings?.hideNotFoundFromLeaders ? 'bg-purple-600' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                    settings?.hideNotFoundFromLeaders ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
           </div>
-        )}
 
-        <button
-          onClick={handleWipeCoordinator}
-          disabled={!selectedCoordinator || wiping}
-          className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
-        >
-          {wiping ? 'Borrando...' : 'Borrar este Coordinador y todo lo suyo'}
-        </button>
-      </div>
-
-      {/* Borrar un líder puntual */}
-      <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
-        <p className="font-medium text-gray-800 mb-1">Borrar datos de un Líder específico</p>
-        <p className="text-xs text-gray-500 mb-3">
-          Elimina a ese Líder y todos sus Afiliados. Sus credenciales de acceso NO se tocan — si quieres quitarles el
-          login también, hazlo en el panel de Credenciales.
-        </p>
-
-        <select
-          value={selectedLeader}
-          onChange={(e) => handleLeaderSelect(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
-        >
-          <option value="">Selecciona un líder...</option>
-          {leaders.map((l) => (
-            <option key={l.personCedula} value={l.personCedula}>
-              {l.person.firstName} {l.person.lastName} (CC {l.personCedula})
-            </option>
-          ))}
-        </select>
-
-        {loadingLeaderPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
-
-        {leaderPreview && (
-          <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
-            <p className="text-orange-800">
-              Se borrarán: <strong>{leaderPreview.affiliates}</strong> afiliados
+          {/* Borrar un coordinador puntual */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+            <p className="font-medium text-gray-800 mb-1">Borrar datos de un Coordinador específico</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Elimina a ese Coordinador, todos sus Líderes, y todos los Afiliados de esos Líderes. Sus credenciales
+              de acceso NO se tocan — si quieres quitarles el login también, hazlo en el panel de Credenciales.
             </p>
+
+            <select
+              value={selectedCoordinator}
+              onChange={(e) => handleCoordinatorSelect(e.target.value)}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
+            >
+              <option value="">Selecciona un coordinador...</option>
+              {coordinators.map((c) => (
+                <option key={c.personCedula} value={c.personCedula}>
+                  {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
+                </option>
+              ))}
+            </select>
+
+            {loadingPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
+
+            {preview && (
+              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                <p className="text-orange-800">
+                  Se borrarán: <strong>{preview.leaders}</strong> líderes y <strong>{preview.affiliates}</strong>{' '}
+                  afiliados
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleWipeCoordinator}
+              disabled={!selectedCoordinator || wiping}
+              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+            >
+              {wiping ? 'Borrando...' : 'Borrar este Coordinador y todo lo suyo'}
+            </button>
           </div>
-        )}
 
-        <button
-          onClick={handleWipeLeader}
-          disabled={!selectedLeader || wipingLeader}
-          className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
-        >
-          {wipingLeader ? 'Borrando...' : 'Borrar este Líder y todo lo suyo'}
-        </button>
-      </div>
+          {/* Borrar un líder puntual */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+            <p className="font-medium text-gray-800 mb-1">Borrar datos de un Líder específico</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Elimina a ese Líder y todos sus Afiliados. Sus credenciales de acceso NO se tocan — si quieres
+              quitarles el login también, hazlo en el panel de Credenciales.
+            </p>
 
-      {/* Borrar TODO */}
-      <div className="bg-white rounded-lg shadow p-4 border-2 border-red-300">
-        <p className="font-medium text-red-700 mb-1">⚠ Borrar TODOS los datos</p>
-        <p className="text-xs text-gray-500 mb-3">
-          Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado
-          ingresado/no ingresado), y las Personas que no tengan una credencial de acceso. Las credenciales
-          (usuarios y contraseñas) se conservan intactas. Esta acción es irreversible.
-        </p>
+            <select
+              value={selectedLeader}
+              onChange={(e) => handleLeaderSelect(e.target.value)}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
+            >
+              <option value="">Selecciona un líder...</option>
+              {leaders.map((l) => (
+                <option key={l.personCedula} value={l.personCedula}>
+                  {l.person.firstName} {l.person.lastName} (CC {l.personCedula})
+                </option>
+              ))}
+            </select>
 
-        <label className="text-xs text-gray-600 block mb-1">
-          Escribe <strong>BORRAR TODO</strong> para habilitar el botón:
-        </label>
-        <input
-          type="text"
-          value={confirmText}
-          onChange={(e) => setConfirmText(e.target.value)}
-          className="w-full border border-red-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-red-400"
-          placeholder="BORRAR TODO"
-        />
+            {loadingLeaderPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
 
-        <button
-          onClick={handleWipeAll}
-          disabled={confirmText !== 'BORRAR TODO' || wiping}
-          className="bg-red-600 text-white text-sm px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {wiping ? 'Borrando...' : 'Borrar todos los datos del sistema'}
-        </button>
-      </div>
+            {leaderPreview && (
+              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                <p className="text-orange-800">
+                  Se borrarán: <strong>{leaderPreview.affiliates}</strong> afiliados
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleWipeLeader}
+              disabled={!selectedLeader || wipingLeader}
+              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+            >
+              {wipingLeader ? 'Borrando...' : 'Borrar este Líder y todo lo suyo'}
+            </button>
+          </div>
+
+          {/* Borrar TODO */}
+          <div className="bg-white rounded-lg shadow p-4 border-2 border-red-300">
+            <p className="font-medium text-red-700 mb-1">⚠ Borrar TODOS los datos</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado
+              ingresado/no ingresado), y las Personas que no tengan una credencial de acceso. Las credenciales
+              (usuarios y contraseñas) se conservan intactas. Esta acción es irreversible.
+            </p>
+
+            <label className="text-xs text-gray-600 block mb-1">
+              Escribe <strong>BORRAR TODO</strong> para habilitar el botón:
+            </label>
+            <input
+              type="text"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              className="w-full border border-red-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-red-400"
+              placeholder="BORRAR TODO"
+            />
+
+            <button
+              onClick={handleWipeAll}
+              disabled={confirmText !== 'BORRAR TODO' || wiping}
+              className="bg-red-600 text-white text-sm px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {wiping ? 'Borrando...' : 'Borrar todos los datos del sistema'}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
+import type { Request, Response, NextFunction } from 'express';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { AppModule } from './app.module.js';
@@ -15,6 +16,19 @@ async function bootstrap() {
   // varios MB de JSON sin comprimir. gzip los deja en una fracción de eso,
   // sin tocar ni un endpoint: es solo el transporte.
   app.use(compression());
+
+  // Interruptor de "cuenta suspendida": para instalaciones de clientes que
+  // corren fuera de tu control directo, ACCOUNT_ACTIVE=false en las variables
+  // de entorno (ej. del dashboard de Railway) bloquea TODA la API al instante
+  // — incluido el login — sin tocar nada de la base de datos ni del código.
+  // Por defecto (variable ausente) la cuenta está activa, como siempre.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (process.env.ACCOUNT_ACTIVE === 'false') {
+      res.status(403).json({ message: 'Cuenta suspendida. Contacta a tu proveedor.' });
+      return;
+    }
+    next();
+  });
 
   // Habilita CORS: permite que el frontend (en otro puerto/origen) haga peticiones aquí.
   // Por defecto, solo el puerto típico de Vite en localhost — igual que antes.

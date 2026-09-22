@@ -22,7 +22,14 @@ function Login({ onLoginSuccess }) {
 
       onLoginSuccess(user) // avisamos al componente padre (App) que el login fue exitoso
     } catch (err) {
-      setError('Usuario o contraseña incorrectos')
+      // 403 solo lo manda el interruptor de cuenta suspendida (ver main.ts) —
+      // credenciales inválidas siempre dan 401. Se distingue para no dejar al
+      // cliente pensando que escribió mal la contraseña.
+      if (err.response?.status === 403 && err.response?.data?.message) {
+        setError(err.response.data.message)
+      } else {
+        setError('Usuario o contraseña incorrectos')
+      }
     } finally {
       setLoading(false)
     }

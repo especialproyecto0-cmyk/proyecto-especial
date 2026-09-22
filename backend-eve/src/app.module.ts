@@ -13,6 +13,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CensusModule } from './census/census.module.js';
 import { SystemModule } from './system/system.module.js';
 import { MapModule } from './map/map.module.js';
+import { ExternalCrossModule } from './external-cross/external-cross.module.js';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { MapModule } from './map/map.module.js';
     CensusModule,
     SystemModule,
     MapModule,
+    ExternalCrossModule,
   ],
   controllers: [AppController],
   providers: [AppService],

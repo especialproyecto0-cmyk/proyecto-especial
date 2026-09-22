@@ -1,35 +1,8 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { uploadPedagogyPhoto } from '../utils/cloudinaryUpload.js'
-
-const STATUS_OPTIONS = [
-  { value: 'ok', label: 'Seguro (todo bien)', color: 'bg-green-100 text-green-800 border-green-300' },
-  { value: 'revisit', label: 'Volver a verlo', color: 'bg-yellow-100 text-yellow-800 border-yellow-300' },
-  { value: 'flagged', label: 'Marcar para eliminar', color: 'bg-red-100 text-red-800 border-red-300' },
-]
-
-const STATUS_LABELS = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.value, s.label]))
-const STATUS_BADGE_CLASSES = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.value, s.color]))
-
-function fullName(person) {
-  if (!person) return ''
-  return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()
-}
-
-function StatusBadge({ status }) {
-  if (!status) {
-    return <span className="text-xs px-2 py-0.5 rounded-full border bg-gray-100 text-gray-500 border-gray-300">Sin visitar</span>
-  }
-  return (
-    <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STATUS_BADGE_CLASSES[status]}`}>
-      {STATUS_LABELS[status]}
-    </span>
-  )
-}
-
-function formatDate(dateString) {
-  return new Date(dateString).toLocaleString('es-CO')
-}
+import { STATUS_OPTIONS, fullName } from '../utils/pedagogyUtils.js'
+import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
 
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
 // asignados, y por cada uno deja ver el historial de visitas y agregar una
@@ -42,7 +15,6 @@ function PedagogyFieldPanel() {
 
   const [notes, setNotes] = useState([])
   const [loadingNotes, setLoadingNotes] = useState(false)
-  const [photoUrls, setPhotoUrls] = useState({}) // `${noteId}-${type}` -> url
 
   const [status, setStatus] = useState('ok')
   const [hasPublicity, setHasPublicity] = useState(null)
@@ -105,19 +77,19 @@ function PedagogyFieldPanel() {
     setNotes([])
   }
 
-  async function handleViewPhoto(noteId, type) {
-    const key = `${noteId}-${type}`
-    if (photoUrls[key]) return
-    const res = await api.get(`/pedagogy/notes/${noteId}/photo-url`, { params: { type } })
-    setPhotoUrls((prev) => ({ ...prev, [key]: res.data.url }))
-  }
-
+  // Una vez el POST de abajo responde bien, la nota YA quedó guardada en la
+  // base — de ahí en adelante (fotos, refrescar la lista) cualquier falla es
+  // solo cosmética. Antes, un error EN ESE TRAMO (típico en campo con mala
+  // señal) mostraba el mismo "Error al guardar la nota" de siempre y dejaba
+  // el formulario lleno invitando a tocar "Guardar" otra vez — eso creaba una
+  // nota DUPLICADA, porque la primera ya se había guardado de verdad.
   async function handleSaveNote() {
     if (!selectedLeader || !canSave) return
     setSaving(true)
     setSaveStage('saving')
     setError('')
 
+    let noteId
     try {
       const res = await api.post('/pedagogy/notes', {
         leaderCedula: selectedLeader.personCedula,
@@ -127,30 +99,46 @@ function PedagogyFieldPanel() {
         phoneCorrect,
         notes: observation.trim(),
       })
-      const noteId = res.data.id
-
-      // Las 2 fotos se comprimen y suben EN PARALELO (antes iban una tras otra,
-      // que en una conexión de campo lenta se sentía como que se quedaba pensando).
-      const uploads = []
-      if (leaderPhotoFile) uploads.push(uploadPedagogyPhoto(noteId, 'leader', leaderPhotoFile))
-      if (housePhotoFile) uploads.push(uploadPedagogyPhoto(noteId, 'house', housePhotoFile))
-      if (uploads.length > 0) {
-        setSaveStage('photos')
-        await Promise.all(uploads)
-      }
-
-      // Refresca el historial de este líder, y su badge tanto en el detalle como en la lista
-      const notesRes = await api.get(`/pedagogy/leaders/${selectedLeader.personCedula}/notes`)
-      setNotes(notesRes.data)
-      setSelectedLeader((prev) => ({ ...prev, pedagogyStatus: status }))
-      setLeaders((prev) => prev.map((l) => (l.personCedula === selectedLeader.personCedula ? { ...l, pedagogyStatus: status } : l)))
-      resetForm()
+      noteId = res.data.id
     } catch (err) {
       setError(err.response?.data?.message || 'Error al guardar la nota')
-    } finally {
       setSaving(false)
       setSaveStage('idle')
+      return
     }
+
+    // Las 2 fotos se comprimen y suben EN PARALELO (antes iban una tras otra,
+    // que en una conexión de campo lenta se sentía como que se quedaba pensando).
+    let photoError = false
+    const uploads = []
+    if (leaderPhotoFile) uploads.push(uploadPedagogyPhoto(noteId, 'leader', leaderPhotoFile))
+    if (housePhotoFile) uploads.push(uploadPedagogyPhoto(noteId, 'house', housePhotoFile))
+    if (uploads.length > 0) {
+      setSaveStage('photos')
+      try {
+        await Promise.all(uploads)
+      } catch {
+        photoError = true
+      }
+    }
+
+    // Refresca el historial de este líder, y su badge tanto en el detalle como en la lista
+    try {
+      const notesRes = await api.get(`/pedagogy/leaders/${selectedLeader.personCedula}/notes`)
+      setNotes(notesRes.data)
+    } catch {
+      // no es grave — se vuelve a cargar solo al reabrir este líder
+    }
+    setSelectedLeader((prev) => ({ ...prev, pedagogyStatus: status }))
+    setLeaders((prev) => prev.map((l) => (l.personCedula === selectedLeader.personCedula ? { ...l, pedagogyStatus: status } : l)))
+    resetForm()
+
+    if (photoError) {
+      setError('La nota se guardó, pero una foto no se pudo subir por la conexión — puedes agregarla en una nota nueva.')
+    }
+
+    setSaving(false)
+    setSaveStage('idle')
   }
 
   const filteredLeaders = leaders.filter((l) => {
@@ -281,49 +269,7 @@ function PedagogyFieldPanel() {
         </div>
 
         <p className="font-medium text-gray-800 mb-2">Historial de visitas</p>
-        {loadingNotes ? (
-          <p className="text-sm text-gray-500">Cargando...</p>
-        ) : notes.length === 0 ? (
-          <p className="text-sm text-gray-400">Todavía no hay visitas registradas a este líder.</p>
-        ) : (
-          <div className="space-y-3">
-            {notes.map((note) => (
-              <div key={note.id} className="border border-gray-200 rounded p-3">
-                <div className="flex items-center justify-between mb-1">
-                  <StatusBadge status={note.status} />
-                  <span className="text-xs text-gray-400">{formatDate(note.createdAt)}</span>
-                </div>
-                <p className="text-xs text-gray-500 mb-1">Visitado por: {fullName(note.reviewedByPerson)}</p>
-                <p className="text-xs text-gray-500 mb-1">
-                  Publicidad: {note.hasPublicity === null ? 'No registrado' : note.hasPublicity ? 'Sí' : 'No'} · Dirección correcta:{' '}
-                  {note.addressCorrect === null ? 'No registrado' : note.addressCorrect ? 'Sí' : 'No'} · Teléfono correcto:{' '}
-                  {note.phoneCorrect === null ? 'No registrado' : note.phoneCorrect ? 'Sí' : 'No'}
-                </p>
-                {note.notes && <p className="text-sm text-gray-700 mb-2">{note.notes}</p>}
-                <div className="flex gap-2">
-                  {note.leaderPhotoPath && (
-                    <button onClick={() => handleViewPhoto(note.id, 'leader')} className="text-xs text-purple-600 hover:underline">
-                      Ver foto del líder
-                    </button>
-                  )}
-                  {note.housePhotoPath && (
-                    <button onClick={() => handleViewPhoto(note.id, 'house')} className="text-xs text-purple-600 hover:underline">
-                      Ver foto de la casa
-                    </button>
-                  )}
-                </div>
-                <div className="flex gap-2 mt-2">
-                  {photoUrls[`${note.id}-leader`] && (
-                    <img src={photoUrls[`${note.id}-leader`]} alt="Líder" className="w-24 h-24 object-cover rounded border border-gray-200" />
-                  )}
-                  {photoUrls[`${note.id}-house`] && (
-                    <img src={photoUrls[`${note.id}-house`]} alt="Casa" className="w-24 h-24 object-cover rounded border border-gray-200" />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <NoteHistoryList notes={notes} loading={loadingNotes} />
       </div>
     )
   }

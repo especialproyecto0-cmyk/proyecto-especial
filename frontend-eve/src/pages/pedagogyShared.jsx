@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import api from '../api/axios.js'
+import { STATUS_LABELS, STATUS_BADGE_CLASSES, fullName, formatDate } from '../utils/pedagogyUtils.js'
+
+export function StatusBadge({ status }) {
+  if (!status) {
+    return <span className="text-xs px-2 py-0.5 rounded-full border bg-gray-100 text-gray-500 border-gray-300">Sin visitar</span>
+  }
+  return (
+    <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STATUS_BADGE_CLASSES[status]}`}>
+      {STATUS_LABELS[status]}
+    </span>
+  )
+}
+
+function yesNo(value) {
+  return value === null ? 'No registrado' : value ? 'Sí' : 'No'
+}
+
+// Lista del historial de visitas de un líder — al hacer clic en una nota se
+// abre un cuadro con todo el detalle, y las fotos se cargan solas (si en
+// esa visita se subió alguna). La usan tanto el panel del Pedagogo como el
+// de consulta del Admin, para no repetir esta pantalla dos veces.
+export function NoteHistoryList({ notes, loading }) {
+  const [openNote, setOpenNote] = useState(null)
+  const [photoUrls, setPhotoUrls] = useState({})
+  const [loadingPhotos, setLoadingPhotos] = useState(false)
+
+  async function openNoteDetail(note) {
+    setOpenNote(note)
+
+    const toFetch = []
+    if (note.leaderPhotoPath && !photoUrls[`${note.id}-leader`]) toFetch.push('leader')
+    if (note.housePhotoPath && !photoUrls[`${note.id}-house`]) toFetch.push('house')
+    if (toFetch.length === 0) return
+
+    setLoadingPhotos(true)
+    try {
+      const results = await Promise.all(
+        toFetch.map((type) => api.get(`/pedagogy/notes/${note.id}/photo-url`, { params: { type } })),
+      )
+      setPhotoUrls((prev) => {
+        const next = { ...prev }
+        toFetch.forEach((type, i) => {
+          next[`${note.id}-${type}`] = results[i].data.url
+        })
+        return next
+      })
+    } finally {
+      setLoadingPhotos(false)
+    }
+  }
+
+  if (loading) return <p className="text-sm text-gray-500">Cargando...</p>
+  if (notes.length === 0) return <p className="text-sm text-gray-400">Todavía no hay visitas registradas a este líder.</p>
+
+  return (
+    <>
+      <div className="space-y-2">
+        {notes.map((note) => (
+          <button
+            key={note.id}
+            onClick={() => openNoteDetail(note)}
+            className="w-full text-left border border-gray-200 rounded p-3 hover:bg-gray-50"
+          >
+            <div className="flex items-center justify-between mb-1">
+              <StatusBadge status={note.status} />
+              <span className="text-xs text-gray-400">{formatDate(note.createdAt)}</span>
+            </div>
+            <p className="text-xs text-gray-500">Visitado por: {fullName(note.reviewedByPerson)}</p>
+            {note.notes && <p className="text-sm text-gray-700 mt-1 truncate">{note.notes}</p>}
+          </button>
+        ))}
+      </div>
+
+      {openNote && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setOpenNote(null)}>
+          <div
+            className="bg-white rounded-lg p-4 max-w-lg w-full max-h-[85vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <StatusBadge status={openNote.status} />
+              <span className="text-xs text-gray-400">{formatDate(openNote.createdAt)}</span>
+            </div>
+            <p className="text-sm text-gray-500 mb-3">Visitado por: {fullName(openNote.reviewedByPerson)}</p>
+
+            <div className="bg-gray-50 rounded-md p-3 mb-3 text-sm space-y-1">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Publicidad</span>
+                <span className="text-gray-800 font-medium">{yesNo(openNote.hasPublicity)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Dirección correcta</span>
+                <span className="text-gray-800 font-medium">{yesNo(openNote.addressCorrect)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Teléfono correcto</span>
+                <span className="text-gray-800 font-medium">{yesNo(openNote.phoneCorrect)}</span>
+              </div>
+            </div>
+
+            {openNote.notes && <p className="text-sm text-gray-700 mb-3">{openNote.notes}</p>}
+
+            <p className="text-xs text-gray-500 mb-1">Fotos</p>
+            {!openNote.leaderPhotoPath && !openNote.housePhotoPath ? (
+              <p className="text-sm text-gray-400">No se subió ninguna foto en esta visita.</p>
+            ) : loadingPhotos ? (
+              <p className="text-sm text-gray-400">Cargando fotos...</p>
+            ) : (
+              <div className="flex gap-2">
+                {openNote.leaderPhotoPath && photoUrls[`${openNote.id}-leader`] && (
+                  <img src={photoUrls[`${openNote.id}-leader`]} alt="Líder" className="w-32 h-32 object-cover rounded border border-gray-200" />
+                )}
+                {openNote.housePhotoPath && photoUrls[`${openNote.id}-house`] && (
+                  <img src={photoUrls[`${openNote.id}-house`]} alt="Casa" className="w-32 h-32 object-cover rounded border border-gray-200" />
+                )}
+              </div>
+            )}
+
+            <button onClick={() => setOpenNote(null)} className="mt-4 text-sm text-purple-600 hover:underline">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

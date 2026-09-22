@@ -1,17 +1,47 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import { fullName } from '../utils/pedagogyUtils.js'
+import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
 
-function fullName(person) {
-  if (!person) return ''
-  return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()
+// El detalle de un líder (sus datos + su historial de notas) se ve igual sin
+// importar desde dónde se llegó — buscando un Coordinador, o desde las colas
+// de "marcados"/"pendientes" — así que es una sola vista compartida entre las 3.
+function LeaderNotesView({ leader, onBack }) {
+  const [notes, setNotes] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api.get(`/pedagogy/leaders/${leader.personCedula}/notes`).then((res) => {
+      setNotes(res.data)
+      setLoading(false)
+    })
+  }, [leader.personCedula])
+
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <button onClick={onBack} className="text-sm text-purple-600 hover:underline mb-3">
+        ← Volver
+      </button>
+      <div className="flex items-center justify-between mb-1">
+        <p className="font-medium text-gray-800">{fullName(leader.person)}</p>
+        <StatusBadge status={leader.pedagogyStatus} />
+      </div>
+      <p className="text-xs text-gray-500 mb-4">
+        CC {leader.personCedula} — Coordinador: {fullName(leader.coordinator?.person)}
+      </p>
+      <NoteHistoryList notes={notes} loading={loading} />
+    </div>
+  )
 }
 
-// Panel de Admin para Pedagogía: a quién le asignas qué Coordinadores, y las
+// Panel de Admin para Pedagogía: a quién le asignas qué Coordinadores, las
 // dos colas que salen de las notas de campo — líderes marcados para eliminar
 // (nunca se borran solos, quedan aquí para que decidas en Configuración) y
-// líderes pendientes de una segunda visita.
+// líderes pendientes de una segunda visita — y una consulta libre por
+// Coordinador, para ver qué se le ha hecho a él y a sus Líderes.
 function PedagogyAdminPanel() {
   const [tab, setTab] = useState('assignments')
+  const [viewingLeader, setViewingLeader] = useState(null)
 
   const [pedagogos, setPedagogos] = useState([])
   const [coordinators, setCoordinators] = useState([])
@@ -23,6 +53,16 @@ function PedagogyAdminPanel() {
   const [flagged, setFlagged] = useState([])
   const [revisit, setRevisit] = useState([])
   const [loading, setLoading] = useState(true)
+
+  const [lookupSearch, setLookupSearch] = useState('')
+  const [lookupCoordinator, setLookupCoordinator] = useState(null)
+  const [lookupLeaders, setLookupLeaders] = useState([])
+  const [loadingLookupLeaders, setLoadingLookupLeaders] = useState(false)
+
+  function selectTab(nextTab) {
+    setTab(nextTab)
+    setViewingLeader(null)
+  }
 
   useEffect(() => {
     Promise.all([
@@ -40,6 +80,18 @@ function PedagogyAdminPanel() {
       setLoading(false)
     })
   }, [])
+
+  async function handleSelectLookupCoordinator(coordinator) {
+    setLookupCoordinator(coordinator)
+    setLookupLeaders([])
+    setLoadingLookupLeaders(true)
+    try {
+      const res = await api.get(`/leaders/by-coordinator/${coordinator.personCedula}`)
+      setLookupLeaders(res.data)
+    } finally {
+      setLoadingLookupLeaders(false)
+    }
+  }
 
   async function handleAssign() {
     if (!selectedPedagogo || !selectedCoordinator) return
@@ -72,9 +124,9 @@ function PedagogyAdminPanel() {
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Pedagogía</h2>
 
-      <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
+      <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit flex-wrap">
         <button
-          onClick={() => setTab('assignments')}
+          onClick={() => selectTab('assignments')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'assignments' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
           }`}
@@ -82,7 +134,15 @@ function PedagogyAdminPanel() {
           Asignaciones
         </button>
         <button
-          onClick={() => setTab('flagged')}
+          onClick={() => selectTab('lookup')}
+          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+            tab === 'lookup' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Consultar por Coordinador
+        </button>
+        <button
+          onClick={() => selectTab('flagged')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'flagged' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
           }`}
@@ -90,7 +150,7 @@ function PedagogyAdminPanel() {
           Marcados para eliminar {flagged.length > 0 && <span className="text-red-600">({flagged.length})</span>}
         </button>
         <button
-          onClick={() => setTab('revisit')}
+          onClick={() => selectTab('revisit')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'revisit' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
           }`}
@@ -170,47 +230,142 @@ function PedagogyAdminPanel() {
         </div>
       )}
 
-      {tab === 'flagged' && (
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500 mb-3">
-            Estos líderes fueron marcados por un Pedagogo — no se borró nada automáticamente. Si decides eliminarlos,
-            hazlo desde Configuración.
-          </p>
-          {flagged.length === 0 ? (
-            <p className="text-sm text-gray-400">Ningún líder marcado por ahora</p>
-          ) : (
-            <div className="space-y-1">
-              {flagged.map((l) => (
-                <div key={l.personCedula} className="flex items-center justify-between px-3 py-2 rounded border border-red-100 bg-red-50">
-                  <div>
-                    <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-                    <p className="text-xs text-gray-500">CC {l.personCedula} — Coordinador: {fullName(l.coordinator?.person)}</p>
-                  </div>
+      {tab === 'lookup' && (
+        viewingLeader ? (
+          <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
+        ) : (
+          <div className="bg-white rounded-lg shadow p-4">
+            <p className="text-xs text-gray-500 mb-3">
+              Busca un Coordinador para ver qué se le ha hecho a él y a sus Líderes en Pedagogía.
+            </p>
+
+            {!lookupCoordinator ? (
+              <>
+                <input
+                  type="text"
+                  placeholder="Buscar coordinador..."
+                  value={lookupSearch}
+                  onChange={(e) => setLookupSearch(e.target.value)}
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <div className="space-y-1">
+                  {coordinators
+                    .filter((c) => {
+                      if (lookupSearch === '') return true
+                      const name = fullName(c.person).toLowerCase()
+                      return name.includes(lookupSearch.toLowerCase()) || c.personCedula.includes(lookupSearch)
+                    })
+                    .map((c) => (
+                      <button
+                        key={c.personCedula}
+                        onClick={() => handleSelectLookupCoordinator(c)}
+                        className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
+                      >
+                        <p className="text-sm text-gray-800">{fullName(c.person)}</p>
+                        <p className="text-xs text-gray-400">CC {c.personCedula}</p>
+                      </button>
+                    ))}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-sm font-medium text-gray-800">Coordinador: {fullName(lookupCoordinator.person)}</p>
+                  <button
+                    onClick={() => {
+                      setLookupCoordinator(null)
+                      setLookupLeaders([])
+                    }}
+                    className="text-xs text-purple-600 hover:underline"
+                  >
+                    Cambiar
+                  </button>
+                </div>
+
+                {loadingLookupLeaders ? (
+                  <p className="text-sm text-gray-500">Cargando...</p>
+                ) : lookupLeaders.length === 0 ? (
+                  <p className="text-sm text-gray-400">Este coordinador no tiene líderes.</p>
+                ) : (
+                  <div className="space-y-1">
+                    {lookupLeaders.map((l) => (
+                      <button
+                        key={l.personCedula}
+                        onClick={() => setViewingLeader(l)}
+                        className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
+                      >
+                        <div>
+                          <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                          <p className="text-xs text-gray-400">CC {l.personCedula}</p>
+                        </div>
+                        <StatusBadge status={l.pedagogyStatus} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )
+      )}
+
+      {tab === 'flagged' && (
+        viewingLeader ? (
+          <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
+        ) : (
+          <div className="bg-white rounded-lg shadow p-4">
+            <p className="text-xs text-gray-500 mb-3">
+              Estos líderes fueron marcados por un Pedagogo — no se borró nada automáticamente. Si decides eliminarlos,
+              hazlo desde Configuración.
+            </p>
+            {flagged.length === 0 ? (
+              <p className="text-sm text-gray-400">Ningún líder marcado por ahora</p>
+            ) : (
+              <div className="space-y-1">
+                {flagged.map((l) => (
+                  <button
+                    key={l.personCedula}
+                    onClick={() => setViewingLeader(l)}
+                    className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-red-100 bg-red-50 hover:bg-red-100"
+                  >
+                    <div>
+                      <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                      <p className="text-xs text-gray-500">CC {l.personCedula} — Coordinador: {fullName(l.coordinator?.person)}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )
       )}
 
       {tab === 'revisit' && (
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500 mb-3">Líderes que quedaron pendientes de una segunda visita.</p>
-          {revisit.length === 0 ? (
-            <p className="text-sm text-gray-400">Nadie pendiente por ahora</p>
-          ) : (
-            <div className="space-y-1">
-              {revisit.map((l) => (
-                <div key={l.personCedula} className="flex items-center justify-between px-3 py-2 rounded border border-yellow-100 bg-yellow-50">
-                  <div>
-                    <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-                    <p className="text-xs text-gray-500">CC {l.personCedula} — Coordinador: {fullName(l.coordinator?.person)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        viewingLeader ? (
+          <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
+        ) : (
+          <div className="bg-white rounded-lg shadow p-4">
+            <p className="text-xs text-gray-500 mb-3">Líderes que quedaron pendientes de una segunda visita.</p>
+            {revisit.length === 0 ? (
+              <p className="text-sm text-gray-400">Nadie pendiente por ahora</p>
+            ) : (
+              <div className="space-y-1">
+                {revisit.map((l) => (
+                  <button
+                    key={l.personCedula}
+                    onClick={() => setViewingLeader(l)}
+                    className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-yellow-100 bg-yellow-50 hover:bg-yellow-100"
+                  >
+                    <div>
+                      <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                      <p className="text-xs text-gray-500">CC {l.personCedula} — Coordinador: {fullName(l.coordinator?.person)}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )
       )}
     </div>
   )

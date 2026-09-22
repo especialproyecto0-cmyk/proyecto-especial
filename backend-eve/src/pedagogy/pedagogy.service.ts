@@ -208,4 +208,19 @@ export class PedagogyService {
     const result = await this.assignmentsRepository.delete(id);
     return { deleted: (result.affected ?? 0) > 0 };
   }
+
+  // Cuántas notas se borrarían de este líder, para mostrarlo ANTES de confirmar
+  async previewDeleteNotes(leaderCedula: string): Promise<{ notes: number }> {
+    const notes = await this.notesRepository.count({ where: { leaderCedula } });
+    return { notes };
+  }
+
+  // Borra TODAS las notas de Pedagogía de un líder puntual (no borra al líder
+  // ni sus afiliados, eso es otra herramienta) y le limpia el estado cacheado
+  // — mismo patrón que wipeLeader en system.service.ts, un nivel más específico.
+  async deleteNotesForLeader(leaderCedula: string): Promise<{ deleted: number }> {
+    const result = await this.notesRepository.delete({ leaderCedula });
+    await this.leadersRepository.update({ personCedula: leaderCedula }, { pedagogyStatus: null });
+    return { deleted: result.affected ?? 0 };
+  }
 }

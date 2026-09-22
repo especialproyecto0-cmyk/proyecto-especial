@@ -48,17 +48,26 @@ export async function uploadAffiliatePhoto(cedula, file) {
   return photoPath
 }
 
-// Mismo mecanismo que uploadAffiliatePhoto, pero para las fotos de una nota
-// de Pedagogía (foto del líder y foto de su casa) — cada nota puede tener las
-// dos, por eso recibe photoType ('leader' | 'house') además del id de la nota.
-export async function uploadPedagogyPhoto(noteId, photoType, file) {
+// Un solo intento de subir la foto de una nota de Pedagogía — separado de
+// uploadPedagogyPhoto (que sí reintenta) para poder loguear en qué paso
+// exacto falló: comprimir, pedir el permiso firmado, subir a Cloudinary, o
+// avisarle al backend que ya quedó lista. En campo, con señal débil,
+// cualquiera de esos pasos puede fallar solo — nunca es "la app", es la red.
+async function uploadPedagogyPhotoOnce(noteId, photoType, file) {
   const compressedFile = await imageCompression(file, {
     maxSizeMB: 0.4,
     maxWidthOrHeight: 1280,
     useWebWorker: true,
+  }).catch((err) => {
+    throw new Error(`No se pudo comprimir la imagen: ${err.message}`)
   })
 
-  const { data: sig } = await api.get(`/pedagogy/notes/${noteId}/upload-signature`, { params: { type: photoType } })
+  const sig = await api
+    .get(`/pedagogy/notes/${noteId}/upload-signature`, { params: { type: photoType } })
+    .then((res) => res.data)
+    .catch((err) => {
+      throw new Error(`No se pudo pedir permiso de subida al servidor: ${err.message}`)
+    })
 
   const formData = new FormData()
   formData.append('file', compressedFile)
@@ -73,15 +82,47 @@ export async function uploadPedagogyPhoto(noteId, photoType, file) {
   const cloudinaryResponse = await fetch(
     `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
     { method: 'POST', body: formData },
-  )
+  ).catch((err) => {
+    throw new Error(`No se pudo conectar con Cloudinary: ${err.message}`)
+  })
 
   if (!cloudinaryResponse.ok) {
-    throw new Error('Error al subir la foto a Cloudinary')
+    const body = await cloudinaryResponse.text().catch(() => '')
+    throw new Error(`Cloudinary rechazó la foto (${cloudinaryResponse.status}): ${body}`)
   }
 
   const photoPath = `${sig.folder}/${sig.publicId}`
 
-  await api.patch(`/pedagogy/notes/${noteId}/photo`, { type: photoType, photoPath })
+  await api.patch(`/pedagogy/notes/${noteId}/photo`, { type: photoType, photoPath }).catch((err) => {
+    throw new Error(`La foto subió, pero no se pudo confirmar en el servidor: ${err.message}`)
+  })
 
   return photoPath
+}
+
+// Mismo mecanismo que uploadAffiliatePhoto, pero para las fotos de una nota
+// de Pedagogía (foto del líder y foto de su casa) — cada nota puede tener las
+// dos, por eso recibe photoType ('leader' | 'house') además del id de la nota.
+//
+// Reintenta hasta 3 veces con una pequeña pausa entre cada una — en el campo,
+// con señal débil, la causa casi siempre es una caída momentánea de la
+// conexión (no una foto ni un archivo "malo"), y con eso solo suele bastar.
+// Cada intento fallido queda en la consola del navegador con el motivo exacto.
+export async function uploadPedagogyPhoto(noteId, photoType, file) {
+  const maxAttempts = 3
+  let lastError
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await uploadPedagogyPhotoOnce(noteId, photoType, file)
+    } catch (err) {
+      lastError = err
+      console.error(`[Pedagogía] Foto de ${photoType} — intento ${attempt}/${maxAttempts} falló:`, err.message)
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+      }
+    }
+  }
+
+  throw lastError
 }

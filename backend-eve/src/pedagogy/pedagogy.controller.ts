@@ -117,4 +117,19 @@ export class PedagogyController {
   unassign(@Param('id') id: string) {
     return this.pedagogyService.unassign(Number(id));
   }
+
+  // GET /pedagogy/leaders/:cedula/notes/preview-delete — cuántas notas se
+  // borrarían, para mostrarlo ANTES de confirmar (ver Configuración)
+  @Get('leaders/:cedula/notes/preview-delete')
+  @Roles('admin')
+  previewDeleteNotes(@Param('cedula') cedula: string) {
+    return this.pedagogyService.previewDeleteNotes(cedula);
+  }
+
+  // DELETE /pedagogy/leaders/:cedula/notes — borra TODAS las notas de ese líder
+  @Delete('leaders/:cedula/notes')
+  @Roles('admin')
+  deleteNotes(@Param('cedula') cedula: string) {
+    return this.pedagogyService.deleteNotesForLeader(cedula);
+  }
 }

@@ -14,6 +14,11 @@ function SettingsPanel() {
   const [loadingLeaderPreview, setLoadingLeaderPreview] = useState(false)
   const [wipingLeader, setWipingLeader] = useState(false)
 
+  const [selectedLeaderForNotes, setSelectedLeaderForNotes] = useState('')
+  const [notesPreview, setNotesPreview] = useState(null)
+  const [loadingNotesPreview, setLoadingNotesPreview] = useState(false)
+  const [deletingNotes, setDeletingNotes] = useState(false)
+
   const [confirmText, setConfirmText] = useState('')
 
   const [settings, setSettings] = useState(null)
@@ -117,6 +122,42 @@ function SettingsPanel() {
       alert('Error al borrar los datos')
     } finally {
       setWipingLeader(false)
+    }
+  }
+
+  async function handleLeaderForNotesSelect(cedula) {
+    setSelectedLeaderForNotes(cedula)
+    setNotesPreview(null)
+    if (!cedula) return
+
+    setLoadingNotesPreview(true)
+    try {
+      const response = await api.get(`/pedagogy/leaders/${cedula}/notes/preview-delete`)
+      setNotesPreview(response.data)
+    } catch {
+      alert('Error al consultar cuántas notas hay')
+    } finally {
+      setLoadingNotesPreview(false)
+    }
+  }
+
+  async function handleDeleteNotes() {
+    const leader = leaders.find((l) => l.personCedula === selectedLeaderForNotes)
+    const leaderName = `${leader.person.firstName} ${leader.person.lastName}`
+
+    if (!confirm(`¿Borrar las ${notesPreview.notes} notas de Pedagogía de ${leaderName}? Esta acción no se puede deshacer.`))
+      return
+
+    setDeletingNotes(true)
+    try {
+      const response = await api.delete(`/pedagogy/leaders/${selectedLeaderForNotes}/notes`)
+      alert(`Listo. Se borraron ${response.data.deleted} notas.`)
+      setSelectedLeaderForNotes('')
+      setNotesPreview(null)
+    } catch {
+      alert('Error al borrar las notas')
+    } finally {
+      setDeletingNotes(false)
     }
   }
 
@@ -277,6 +318,46 @@ function SettingsPanel() {
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
               {wipingLeader ? 'Borrando...' : 'Borrar este Líder y todo lo suyo'}
+            </button>
+          </div>
+
+          {/* Borrar las notas de Pedagogía de un líder puntual (no lo borra a él ni a sus afiliados) */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+            <p className="font-medium text-gray-800 mb-1">Borrar notas de Pedagogía de un Líder específico</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Elimina TODAS las visitas de campo (notas, y las fotos que tengan) registradas para ese Líder, y le
+              limpia el estado. No toca al Líder ni a sus Afiliados — eso es otra herramienta, aquí arriba.
+            </p>
+
+            <select
+              value={selectedLeaderForNotes}
+              onChange={(e) => handleLeaderForNotesSelect(e.target.value)}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
+            >
+              <option value="">Selecciona un líder...</option>
+              {leaders.map((l) => (
+                <option key={l.personCedula} value={l.personCedula}>
+                  {l.person.firstName} {l.person.lastName} (CC {l.personCedula})
+                </option>
+              ))}
+            </select>
+
+            {loadingNotesPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
+
+            {notesPreview && (
+              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                <p className="text-orange-800">
+                  Se borrarán: <strong>{notesPreview.notes}</strong> nota{notesPreview.notes !== 1 ? 's' : ''}
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleDeleteNotes}
+              disabled={!selectedLeaderForNotes || !notesPreview?.notes || deletingNotes}
+              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+            >
+              {deletingNotes ? 'Borrando...' : 'Borrar las notas de este Líder'}
             </button>
           </div>
 

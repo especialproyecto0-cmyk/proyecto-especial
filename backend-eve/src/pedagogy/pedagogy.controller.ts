@@ -132,4 +132,28 @@ export class PedagogyController {
   deleteNotes(@Param('cedula') cedula: string) {
     return this.pedagogyService.deleteNotesForLeader(cedula);
   }
+
+  // GET /pedagogy/pedagogos-locations — última ubicación conocida de cada
+  // Pedagogo, para el mapa de "dónde están" del Admin
+  @Get('pedagogos-locations')
+  @Roles('admin')
+  getPedagogoLocations() {
+    return this.pedagogyService.getPedagogoLocations();
+  }
+
+  // GET /pedagogy/geocode-status — cuántos Líderes con dirección ya tienen
+  // coordenadas, para mostrar progreso mientras corre la geocodificación
+  @Get('geocode-status')
+  @Roles('admin')
+  getGeocodeStatus() {
+    return this.pedagogyService.getGeocodeStatus();
+  }
+
+  // POST /pedagogy/geocode-leaders — arranca en segundo plano la
+  // geocodificación de los Líderes con dirección que aún no se han intentado
+  @Post('geocode-leaders')
+  @Roles('admin')
+  startGeocoding() {
+    return this.pedagogyService.startGeocodingLeaders();
+  }
 }

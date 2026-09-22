@@ -1,0 +1,189 @@
+import { useState, useEffect, useMemo } from 'react'
+import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
+import { fullName } from '../utils/pedagogyUtils.js'
+import { StatusBadge } from './pedagogyShared.jsx'
+
+const STATUS_COLOR = { ok: '#16a34a', revisit: '#ca8a04', flagged: '#dc2626' }
+const NO_STATUS_COLOR = '#9ca3af'
+const MY_LOCATION_COLOR = '#2563eb'
+
+const BARRANQUILLA = [10.98, -74.8]
+
+function colorFor(leader) {
+  return STATUS_COLOR[leader.pedagogyStatus] ?? NO_STATUS_COLOR
+}
+
+// Distancia aproximada en línea recta — de sobra para ordenar visitas dentro
+// de una ciudad, no hace falta la precisión de una fórmula geodésica real.
+function roughDistance(a, b) {
+  return Math.hypot(a.lat - b.lat, a.lng - b.lng)
+}
+
+// Orden sugerido de visita: "al más cercano primero" arrancando desde el
+// punto de partida — no es la ruta óptima perfecta (eso es un problema
+// difícil de verdad), pero para un puñado de paradas en la misma zona da un
+// recorrido razonable sin tener que pagar ni montar un servicio de rutas.
+function nearestNeighborOrder(start, points) {
+  const remaining = [...points]
+  const ordered = []
+  let current = start
+
+  while (remaining.length > 0) {
+    let nearestIndex = 0
+    let nearestDist = Infinity
+    remaining.forEach((p, i) => {
+      const d = roughDistance(current, p)
+      if (d < nearestDist) {
+        nearestDist = d
+        nearestIndex = i
+      }
+    })
+    const [next] = remaining.splice(nearestIndex, 1)
+    ordered.push(next)
+    current = next
+  }
+
+  return ordered
+}
+
+function googleMapsUrl(start, stops) {
+  const points = start ? [start, ...stops] : stops
+  if (points.length < 2) {
+    const only = points[0]
+    return `https://www.google.com/maps/search/?api=1&query=${only.lat},${only.lng}`
+  }
+  const origin = points[0]
+  const destination = points[points.length - 1]
+  const waypoints = points.slice(1, -1)
+  let url = `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${destination.lat},${destination.lng}&travelmode=driving`
+  if (waypoints.length > 0) {
+    url += `&waypoints=${waypoints.map((p) => `${p.lat},${p.lng}`).join('|')}`
+  }
+  return url
+}
+
+// Mapa del Pedagogo: dónde están sus líderes (color según el último estado
+// de pedagogía) y dónde está él — con un orden sugerido de visita para
+// gastar menos gasolina, y un botón que abre esa ruta directo en Google Maps.
+function PedagogyMap({ leaders, onOpenLeader, onBack }) {
+  const [myLocation, setMyLocation] = useState(null)
+  const [locationError, setLocationError] = useState(false)
+
+  useEffect(() => {
+    function handleSuccess(position) {
+      setMyLocation({ lat: position.coords.latitude, lng: position.coords.longitude })
+    }
+    function handleError() {
+      setLocationError(true)
+    }
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(handleSuccess, handleError, { maximumAge: 60_000, timeout: 10_000 })
+    } else {
+      Promise.resolve().then(handleError)
+    }
+  }, [])
+
+  const locatedLeaders = useMemo(
+    () => leaders.filter((l) => l.person?.lat != null && l.person?.lng != null),
+    [leaders],
+  )
+  const unlocatedCount = leaders.length - locatedLeaders.length
+
+  const suggestedOrder = useMemo(() => {
+    const points = locatedLeaders.map((l) => ({ leader: l, lat: l.person.lat, lng: l.person.lng }))
+    const start = myLocation ?? points[0]
+    if (!start) return []
+    return nearestNeighborOrder(start, points)
+  }, [locatedLeaders, myLocation])
+
+  const mapsUrl = useMemo(() => {
+    if (suggestedOrder.length === 0) return null
+    return googleMapsUrl(myLocation, suggestedOrder.map((p) => ({ lat: p.lat, lng: p.lng })))
+  }, [suggestedOrder, myLocation])
+
+  const center = myLocation ?? (locatedLeaders[0]?.person ? [locatedLeaders[0].person.lat, locatedLeaders[0].person.lng] : BARRANQUILLA)
+
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <button onClick={onBack} className="text-sm text-purple-600 hover:underline mb-3">
+        ← Volver a la lista
+      </button>
+
+      <p className="font-medium text-gray-800 mb-1">Mapa de tus líderes</p>
+      <p className="text-xs text-gray-500 mb-3">
+        {locatedLeaders.length} ubicado{locatedLeaders.length !== 1 ? 's' : ''} en el mapa
+        {unlocatedCount > 0 && ` · ${unlocatedCount} sin dirección geocodificada todavía`}
+        {locationError && ' · No se pudo obtener tu ubicación (revisa el permiso de ubicación del navegador)'}
+      </p>
+
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="flex-1 min-h-[360px] rounded-lg overflow-hidden border border-gray-200">
+          <MapContainer center={center} zoom={13} className="h-full w-full" style={{ minHeight: 360 }}>
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+
+            {myLocation && (
+              <CircleMarker center={[myLocation.lat, myLocation.lng]} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: MY_LOCATION_COLOR, fillOpacity: 1 }}>
+                <Popup>Tú estás aquí</Popup>
+              </CircleMarker>
+            )}
+
+            {locatedLeaders.map((leader) => (
+              <CircleMarker
+                key={leader.personCedula}
+                center={[leader.person.lat, leader.person.lng]}
+                radius={9}
+                pathOptions={{ color: '#fff', weight: 2, fillColor: colorFor(leader), fillOpacity: 0.9 }}
+              >
+                <Popup>
+                  <p className="font-medium text-gray-800 mb-1">{fullName(leader.person)}</p>
+                  <p className="text-xs text-gray-500 mb-2">{leader.person.address}</p>
+                  <StatusBadge status={leader.pedagogyStatus} />
+                  <button
+                    onClick={() => onOpenLeader(leader)}
+                    className="block mt-2 text-xs text-purple-600 hover:underline"
+                  >
+                    Ver historial / agregar nota
+                  </button>
+                </Popup>
+              </CircleMarker>
+            ))}
+          </MapContainer>
+        </div>
+
+        <div className="md:w-64 shrink-0">
+          <p className="text-xs font-medium text-gray-500 mb-2">Orden sugerido de visita</p>
+          {suggestedOrder.length === 0 ? (
+            <p className="text-sm text-gray-400">Ningún líder ubicado todavía.</p>
+          ) : (
+            <>
+              <ol className="space-y-1 mb-3">
+                {suggestedOrder.map((p, index) => (
+                  <li key={p.leader.personCedula} className="flex items-center gap-2 text-sm">
+                    <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-medium shrink-0">
+                      {index + 1}
+                    </span>
+                    <span className="text-gray-700 truncate">{fullName(p.leader.person)}</span>
+                  </li>
+                ))}
+              </ol>
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-center bg-purple-600 text-white text-sm px-3 py-2 rounded hover:bg-purple-700"
+              >
+                Abrir ruta en Google Maps
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default PedagogyMap

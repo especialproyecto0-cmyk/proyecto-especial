@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { uploadPedagogyPhoto } from '../utils/cloudinaryUpload.js'
 import { STATUS_OPTIONS, fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
+import PedagogyMap from './PedagogyMap.jsx'
 
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
 // asignados, y por cada uno deja ver el historial de visitas y agregar una
@@ -12,6 +13,7 @@ function PedagogyFieldPanel() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedLeader, setSelectedLeader] = useState(null)
+  const [showMap, setShowMap] = useState(false)
 
   const [notes, setNotes] = useState([])
   const [loadingNotes, setLoadingNotes] = useState(false)
@@ -40,6 +42,7 @@ function PedagogyFieldPanel() {
 
   async function openLeader(leader) {
     setSelectedLeader(leader)
+    setShowMap(false)
     resetForm()
     setLoadingNotes(true)
     try {
@@ -148,6 +151,10 @@ function PedagogyFieldPanel() {
   })
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+
+  if (showMap) {
+    return <PedagogyMap leaders={leaders} onOpenLeader={openLeader} onBack={() => setShowMap(false)} />
+  }
 
   if (selectedLeader) {
     return (
@@ -276,7 +283,17 @@ function PedagogyFieldPanel() {
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
-      <p className="font-medium text-gray-800 mb-1">Pedagogía — Líderes</p>
+      <div className="flex items-start justify-between gap-2 mb-1">
+        <p className="font-medium text-gray-800">Pedagogía — Líderes</p>
+        {leaders.length > 0 && (
+          <button
+            onClick={() => setShowMap(true)}
+            className="shrink-0 text-xs bg-purple-50 text-purple-700 px-3 py-1.5 rounded-full hover:bg-purple-100"
+          >
+            Ver mapa
+          </button>
+        )}
+      </div>
       <p className="text-xs text-gray-500 mb-3">
         Elige un líder para ver su historial de visitas o agregar una nota nueva. {leaders.length} líderes bajo tus coordinadores asignados.
       </p>

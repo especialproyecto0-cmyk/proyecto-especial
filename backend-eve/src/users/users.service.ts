@@ -209,8 +209,14 @@ export class UsersService {
   }
 
   // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend
-  async touchLastSeen(personCedula: string): Promise<{ ok: true }> {
-    await this.usersRepository.update({ personCedula }, { lastSeenAt: new Date() });
+  async touchLastSeen(personCedula: string, lat?: number, lng?: number): Promise<{ ok: true }> {
+    const patch: Partial<User> = { lastSeenAt: new Date() };
+    if (typeof lat === 'number' && typeof lng === 'number') {
+      patch.lat = lat;
+      patch.lng = lng;
+      patch.locationUpdatedAt = new Date();
+    }
+    await this.usersRepository.update({ personCedula }, patch);
     return { ok: true };
   }
 }

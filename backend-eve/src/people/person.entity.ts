@@ -34,4 +34,17 @@ export class Person {
 
   @Column({ nullable: true })
   sex: string // Sexo (SEXO) — mismo formato de Excel que Elector, texto libre
+
+  // Coordenadas de `address`, geocodificadas con Nominatim (ver PedagogyService.
+  // geocodeLeaderAddresses) — hoy solo se usan para ubicar Líderes en el mapa de
+  // Pedagogía, pero quedan aquí (no en Leader) porque le pertenecen a la dirección
+  // de la Persona, sin importar qué rol tenga.
+  @Column({ type: 'double precision', nullable: true })
+  lat: number | null
+
+  @Column({ type: 'double precision', nullable: true })
+  lng: number | null
+
+  @Column({ nullable: true })
+  geocodedAt: Date | null
 }

@@ -6,10 +6,11 @@ import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
+import { Person } from '../people/person.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([PedagogyNote, PedagogyAssignment, Leader, User]), AuthModule],
+  imports: [TypeOrmModule.forFeature([PedagogyNote, PedagogyAssignment, Leader, User, Person]), AuthModule],
   controllers: [PedagogyController],
   providers: [PedagogyService],
 })

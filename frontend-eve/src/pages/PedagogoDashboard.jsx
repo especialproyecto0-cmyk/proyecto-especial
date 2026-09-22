@@ -16,7 +16,9 @@ function PanelFallback() {
 // nota — sin ver censo, credenciales ni el resto de la organización, mismo
 // patrón que ReviewerDashboard (un solo item de menú, dashboard chiquito).
 function PedagogoDashboard({ user, onLogout }) {
-  useHeartbeat()
+  // Manda su ubicación junto con cada heartbeat, mientras tenga la app
+  // abierta — así el Admin puede ver en un mapa dónde está cada Pedagogo.
+  useHeartbeat({ withLocation: true })
 
   const menuItems = [{ id: 'pedagogy', label: 'Pedagogía' }]
 

@@ -5,7 +5,13 @@ import { Leader, PedagogyStatus } from '../leaders/leader.entity.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { User } from '../users/user.entity.js';
+import { Person } from '../people/person.entity.js';
 import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } from '../shared/cloudinary.util.js';
+
+// Política de uso de Nominatim (OpenStreetMap) público: máximo 1 solicitud
+// por segundo — mismo límite que ya respeta scripts/geocode-puestos.ts.
+const NOMINATIM_URL = process.env.NOMINATIM_URL ?? 'https://nominatim.openstreetmap.org';
+const NOMINATIM_MIN_INTERVAL_MS = 1100;
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -25,7 +31,14 @@ export class PedagogyService {
     @InjectRepository(PedagogyNote) private readonly notesRepository: Repository<PedagogyNote>,
     @InjectRepository(PedagogyAssignment) private readonly assignmentsRepository: Repository<PedagogyAssignment>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
   ) {}
+
+  // Estado del geocodificador en segundo plano — vive en memoria del proceso,
+  // no en la base: si el backend se reinicia a mitad de una corrida, el
+  // siguiente clic en "Geocodificar" simplemente retoma lo que quede pendiente.
+  private geocoding = false;
+  private lastNominatimRequestAt = 0;
 
   private async getAssignedCoordinatorCedulas(pedagogoCedula: string): Promise<string[]> {
     const assignments = await this.assignmentsRepository.find({ where: { pedagogoCedula } });
@@ -222,5 +235,90 @@ export class PedagogyService {
     const result = await this.notesRepository.delete({ leaderCedula });
     await this.leadersRepository.update({ personCedula: leaderCedula }, { pedagogyStatus: null });
     return { deleted: result.affected ?? 0 };
+  }
+
+  // ---- Mapa: ubicación de Líderes (geocodificada) y de Pedagogos (en vivo) ----
+
+  // Pedagogos con ubicación conocida (mandada junto con su heartbeat, ver
+  // useHeartbeat con withLocation) — para el mapa de "dónde están" del Admin.
+  async getPedagogoLocations(): Promise<User[]> {
+    return this.usersRepository
+      .createQueryBuilder('u')
+      .innerJoinAndSelect('u.person', 'p')
+      .where('u.role = :role', { role: 'pedagogo' })
+      .andWhere('u.lat IS NOT NULL')
+      .getMany();
+  }
+
+  private async geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
+    const wait = this.lastNominatimRequestAt + NOMINATIM_MIN_INTERVAL_MS - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.lastNominatimRequestAt = Date.now();
+
+    const contact = process.env.NOMINATIM_CONTACT;
+    const userAgent = `eve-backend-pedagogia/1.0${contact ? ` (${contact})` : ''}`;
+    const url = `${NOMINATIM_URL}/search?format=jsonv2&limit=1&countrycodes=co&q=${encodeURIComponent(query)}`;
+
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': userAgent, 'Accept-Language': 'es' } });
+      if (!res.ok) return null;
+      const results: Array<{ lat: string; lon: string }> = await res.json();
+      if (!results || results.length === 0) return null;
+      return { lat: Number(results[0].lat), lng: Number(results[0].lon) };
+    } catch {
+      return null;
+    }
+  }
+
+  // Cuántos Líderes con dirección ya tienen coordenadas / siguen sin intentar —
+  // para mostrar progreso en el panel de Admin mientras corre en segundo plano.
+  async getGeocodeStatus(): Promise<{ total: number; geocoded: number; pending: number }> {
+    const withAddress = this.leadersRepository
+      .createQueryBuilder('l')
+      .innerJoin('l.person', 'p')
+      .where('p.address IS NOT NULL')
+      .andWhere("p.address != ''");
+
+    const total = await withAddress.getCount();
+    const geocoded = await withAddress.clone().andWhere('p.lat IS NOT NULL').getCount();
+    const pending = await withAddress.clone().andWhere('p."geocodedAt" IS NULL').getCount();
+
+    return { total, geocoded, pending };
+  }
+
+  // Arranca (si no hay una corrida en curso) la geocodificación de todos los
+  // Líderes con dirección que nunca se han intentado — 1 solicitud por segundo,
+  // así que con cientos de líderes tarda minutos; por eso NO se espera aquí,
+  // el endpoint que llama esto responde de una vez y el Admin consulta el
+  // progreso con getGeocodeStatus().
+  async startGeocodingLeaders(): Promise<{ started: boolean }> {
+    if (this.geocoding) return { started: false };
+
+    this.geocoding = true;
+    this.runGeocoding()
+      .catch(() => {})
+      .finally(() => {
+        this.geocoding = false;
+      });
+    return { started: true };
+  }
+
+  private async runGeocoding(): Promise<void> {
+    const leaders = await this.leadersRepository
+      .createQueryBuilder('l')
+      .innerJoinAndSelect('l.person', 'p')
+      .where('p.address IS NOT NULL')
+      .andWhere("p.address != ''")
+      .andWhere('p."geocodedAt" IS NULL')
+      .getMany();
+
+    for (const leader of leaders) {
+      const query = [leader.person.address, leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
+      const coords = await this.geocodeAddress(query);
+      await this.peopleRepository.update(
+        { cedula: leader.personCedula },
+        { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date() },
+      );
+    }
   }
 }

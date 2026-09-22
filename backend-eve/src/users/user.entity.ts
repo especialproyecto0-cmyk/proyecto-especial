@@ -29,4 +29,16 @@ export class User {
     // minuto), consideramos que está "en línea" ahora mismo.
     @Column({ nullable: true })
     lastSeenAt: Date
+
+    // Última ubicación GPS mandada junto con el heartbeat — hoy solo la manda
+    // el rol Pedagogo (ver useHeartbeat con withLocation), para el mapa de
+    // Pedagogía del Admin. Se queda vacía si el navegador no dio permiso.
+    @Column({ type: 'double precision', nullable: true })
+    lat: number | null
+
+    @Column({ type: 'double precision', nullable: true })
+    lng: number | null
+
+    @Column({ nullable: true })
+    locationUpdatedAt: Date | null
 }

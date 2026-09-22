@@ -4,6 +4,11 @@ import { Coordinator } from '../coordinators/coordinator.entity.js'
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected'
 
+// Último estado de Pedagogía — se cachea aquí para no tener que calcular "la
+// nota más reciente" cada vez que se lista a los líderes (ver PedagogyNote,
+// que sí guarda el historial completo de visitas). null = nunca visitado.
+export type PedagogyStatus = 'ok' | 'revisit' | 'flagged'
+
 @Entity('leaders')
 export class Leader {
   @PrimaryColumn()
@@ -26,6 +31,11 @@ export class Leader {
   // Estado de revisión del Admin sobre este Líder como persona (no sobre sus afiliados)
   @Column({ default: 'pending' })
   reviewStatus: ReviewStatus
+
+  // Último resultado de Pedagogía (visita de campo a la casa del líder) — lo
+  // actualiza PedagogyService cada vez que se agrega una nota nueva.
+  @Column({ type: 'text', nullable: true })
+  pedagogyStatus: PedagogyStatus | null
 
   @CreateDateColumn()
   registeredAt: Date

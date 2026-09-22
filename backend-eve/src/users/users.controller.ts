@@ -37,11 +37,19 @@ export class UsersController {
     return this.usersService.createReviewer(body.firstName, body.lastName);
   }
 
+  // POST /users/pedagogos   body: { firstName, lastName }
+  // Crea un Pedagogo nuevo (persona + credenciales) — mismo patrón que un Revisor.
+  @Post('pedagogos')
+  @Roles('admin')
+  createPedagogo(@Body() body: { firstName: string; lastName: string }) {
+    return this.usersService.createPedagogo(body.firstName, body.lastName);
+  }
+
   // PATCH /users/heartbeat — el frontend lo llama cada ~30s mientras la página está
   // abierta, para marcar "sigo aquí". Cualquier rol logueado puede llamarlo (es sobre
   // sí mismo, identificado por su propio token — no recibe ningún parámetro).
   @Patch('heartbeat')
-  @Roles('admin', 'coordinator', 'leader', 'reviewer')
+  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo')
   heartbeat(@Req() req: any) {
     return this.usersService.touchLastSeen(req.user.personCedula);
   }

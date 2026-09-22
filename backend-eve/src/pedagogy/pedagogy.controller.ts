@@ -1,0 +1,112 @@
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { PedagogyService, PedagogyPhotoType } from './pedagogy.service.js';
+import { PedagogyStatus } from '../leaders/leader.entity.js';
+import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import { Roles } from '../auth/roles.decorator.js';
+
+function parsePhotoType(type: string): PedagogyPhotoType {
+  if (type !== 'leader' && type !== 'house') {
+    throw new BadRequestException('El tipo de foto debe ser "leader" o "house"');
+  }
+  return type;
+}
+
+@Controller('pedagogy')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class PedagogyController {
+  constructor(private readonly pedagogyService: PedagogyService) {}
+
+  // GET /pedagogy/my-leaders — el propio panel de campo del Pedagogo
+  @Get('my-leaders')
+  @Roles('pedagogo')
+  getMyLeaders(@Req() req: any) {
+    return this.pedagogyService.getMyLeaders(req.user.personCedula);
+  }
+
+  @Get('leaders/:cedula/notes')
+  @Roles('pedagogo', 'admin')
+  async getNotes(@Param('cedula') cedula: string, @Req() req: any) {
+    if (req.user.role === 'pedagogo') {
+      await this.pedagogyService.assertPedagogoCanAccessLeader(req.user.personCedula, cedula);
+    }
+    return this.pedagogyService.getNotesForLeader(cedula);
+  }
+
+  // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, notes? }
+  @Post('notes')
+  @Roles('pedagogo')
+  createNote(
+    @Body()
+    body: { leaderCedula: string; status: PedagogyStatus; hasPublicity?: boolean; addressCorrect?: boolean; notes?: string },
+    @Req() req: any,
+  ) {
+    return this.pedagogyService.createNote(req.user.personCedula, {
+      leaderCedula: body.leaderCedula,
+      status: body.status,
+      hasPublicity: body.hasPublicity ?? null,
+      addressCorrect: body.addressCorrect ?? null,
+      notes: body.notes ?? null,
+    });
+  }
+
+  // GET /pedagogy/notes/:id/upload-signature?type=leader|house
+  @Get('notes/:id/upload-signature')
+  @Roles('pedagogo')
+  getUploadSignature(@Param('id') id: string, @Query('type') type: string, @Req() req: any) {
+    return this.pedagogyService.getUploadSignature(Number(id), parsePhotoType(type), req.user.personCedula);
+  }
+
+  // PATCH /pedagogy/notes/:id/photo   body: { type: 'leader'|'house', photoPath }
+  @Patch('notes/:id/photo')
+  @Roles('pedagogo')
+  savePhoto(@Param('id') id: string, @Body() body: { type: string; photoPath: string }, @Req() req: any) {
+    return this.pedagogyService.savePhoto(Number(id), parsePhotoType(body.type), body.photoPath, req.user.personCedula);
+  }
+
+  // GET /pedagogy/notes/:id/photo-url?type=leader|house
+  @Get('notes/:id/photo-url')
+  @Roles('pedagogo', 'admin')
+  getPhotoUrl(@Param('id') id: string, @Query('type') type: string, @Req() req: any) {
+    return this.pedagogyService.getPhotoUrl(Number(id), parsePhotoType(type), req.user);
+  }
+
+  // ---- Solo Admin ----
+
+  @Get('flagged')
+  @Roles('admin')
+  getFlagged() {
+    return this.pedagogyService.getFlagged();
+  }
+
+  @Get('revisit')
+  @Roles('admin')
+  getRevisit() {
+    return this.pedagogyService.getRevisit();
+  }
+
+  @Get('pedagogos')
+  @Roles('admin')
+  getPedagogos() {
+    return this.pedagogyService.getPedagogos();
+  }
+
+  @Get('assignments')
+  @Roles('admin')
+  getAssignments() {
+    return this.pedagogyService.getAssignments();
+  }
+
+  // POST /pedagogy/assignments   body: { pedagogoCedula, coordinatorCedula }
+  @Post('assignments')
+  @Roles('admin')
+  assign(@Body() body: { pedagogoCedula: string; coordinatorCedula: string }) {
+    return this.pedagogyService.assign(body.pedagogoCedula, body.coordinatorCedula);
+  }
+
+  @Delete('assignments/:id')
+  @Roles('admin')
+  unassign(@Param('id') id: string) {
+    return this.pedagogyService.unassign(Number(id));
+  }
+}

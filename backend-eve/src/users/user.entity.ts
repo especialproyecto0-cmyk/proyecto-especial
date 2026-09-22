@@ -1,7 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn } from 'typeorm'
 import { Person } from '../people/person.entity.js'
 
-export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer'
+export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer' | 'pedagogo'
 
 @Entity('users')
 export class User {

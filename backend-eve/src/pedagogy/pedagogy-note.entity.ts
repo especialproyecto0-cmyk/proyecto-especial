@@ -1,0 +1,50 @@
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
+import { Leader } from '../leaders/leader.entity.js'
+import type { PedagogyStatus } from '../leaders/leader.entity.js'
+import { Person } from '../people/person.entity.js'
+
+// Una fila por cada visita de campo a un Líder — nunca se sobreescribe, así
+// queda el historial completo cuando toca "volver a verlo" varias veces.
+@Entity('pedagogy_notes')
+export class PedagogyNote {
+  @PrimaryGeneratedColumn()
+  id: number
+
+  @Column()
+  leaderCedula: string
+
+  @ManyToOne(() => Leader)
+  @JoinColumn({ name: 'leaderCedula' })
+  leader: Leader
+
+  // El Pedagogo que hizo la visita (su propia cédula sintética, ver createPedagogo)
+  @Column()
+  reviewedByCedula: string
+
+  @ManyToOne(() => Person)
+  @JoinColumn({ name: 'reviewedByCedula' })
+  reviewedByPerson: Person
+
+  @Column({ type: 'text' })
+  status: PedagogyStatus
+
+  @Column({ type: 'boolean', nullable: true })
+  hasPublicity: boolean | null
+
+  @Column({ type: 'boolean', nullable: true })
+  addressCorrect: boolean | null
+
+  @Column({ type: 'text', nullable: true })
+  notes: string | null
+
+  // Identificador de Cloudinary (no URL pública) — mismo esquema que
+  // Affiliate.photoPath, foto "authenticated" con URL firmada bajo demanda.
+  @Column({ type: 'text', nullable: true })
+  leaderPhotoPath: string | null
+
+  @Column({ type: 'text', nullable: true })
+  housePhotoPath: string | null
+
+  @CreateDateColumn()
+  createdAt: Date
+}

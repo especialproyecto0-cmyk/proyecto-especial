@@ -120,25 +120,36 @@ export class UsersService {
   }
 
   // Genera un id sintético que nunca choca con una cédula real (que es solo dígitos)
-  private generateSyntheticId(): string {
-    return `REV-${Math.floor(10_000_000 + Math.random() * 90_000_000)}`;
+  private generateSyntheticId(prefix: string): string {
+    return `${prefix}-${Math.floor(10_000_000 + Math.random() * 90_000_000)}`;
   }
 
-  // Crea un Revisor de fotos: a diferencia de Coordinador/Líder, no hace falta
-  // su cédula real — el Admin solo lo ubica por el nombre, y son pocos. Con id
-  // real habría chocado con el "una cédula = una cuenta" de generateCredentials
-  // si esa misma persona ya es Coordinador o Líder; con uno sintético, su cuenta
-  // de Revisor queda totalmente aparte, aunque sea la misma persona.
-  async createReviewer(firstName: string, lastName: string) {
-    let personCedula = this.generateSyntheticId();
+  // Crea una cuenta "de staff" (Revisor, Pedagogo...): a diferencia de
+  // Coordinador/Líder, no hace falta su cédula real — el Admin solo la ubica
+  // por el nombre, y son pocas. Con id real habría chocado con el "una cédula
+  // = una cuenta" de generateCredentials si esa misma persona ya es
+  // Coordinador o Líder; con uno sintético, su cuenta nueva queda totalmente
+  // aparte, aunque sea la misma persona.
+  private async createStaffAccount(firstName: string, lastName: string, role: UserRole, prefix: string) {
+    let personCedula = this.generateSyntheticId(prefix);
     while (await this.peopleRepository.findOneBy({ cedula: personCedula })) {
-      personCedula = this.generateSyntheticId();
+      personCedula = this.generateSyntheticId(prefix);
     }
 
     const person = this.peopleRepository.create({ cedula: personCedula, firstName, lastName });
     await this.peopleRepository.save(person);
 
-    return this.generateCredentials(personCedula, 'reviewer');
+    return this.generateCredentials(personCedula, role);
+  }
+
+  createReviewer(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'reviewer', 'REV');
+  }
+
+  // Pedagogo: visita a los líderes de campo (ver PedagogyModule) — mismo
+  // patrón de cuenta sintética que el Revisor.
+  createPedagogo(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'pedagogo', 'PED');
   }
 
   // Genera credenciales para VARIAS personas de una vez

@@ -1,34 +1,13 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import { v2 as cloudinary } from 'cloudinary';
 import * as XLSX from 'xlsx';
 import { AffiliatesService } from './affiliates.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
-
-// Lee una variable de entorno y falla con un mensaje claro si no existe —
-// así, si el .env está mal armado, te enteras al arrancar el backend, con un
-// error que dice exactamente qué falta, en vez de un error raro más adelante.
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Falta la variable de entorno ${name} — revisa tu archivo .env`);
-  }
-  return value;
-}
-
-const CLOUDINARY_CLOUD_NAME = requireEnv('CLOUDINARY_CLOUD_NAME');
-const CLOUDINARY_API_KEY = requireEnv('CLOUDINARY_API_KEY');
-const CLOUDINARY_API_SECRET = requireEnv('CLOUDINARY_API_SECRET');
-
-cloudinary.config({
-  cloud_name: CLOUDINARY_CLOUD_NAME,
-  api_key: CLOUDINARY_API_KEY,
-  api_secret: CLOUDINARY_API_SECRET,
-});
+import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } from '../shared/cloudinary.util.js';
 
 @Controller('affiliates')
 @UseGuards(JwtAuthGuard, RolesGuard)

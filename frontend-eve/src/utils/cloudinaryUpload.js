@@ -47,3 +47,41 @@ export async function uploadAffiliatePhoto(cedula, file) {
 
   return photoPath
 }
+
+// Mismo mecanismo que uploadAffiliatePhoto, pero para las fotos de una nota
+// de Pedagogía (foto del líder y foto de su casa) — cada nota puede tener las
+// dos, por eso recibe photoType ('leader' | 'house') además del id de la nota.
+export async function uploadPedagogyPhoto(noteId, photoType, file) {
+  const compressedFile = await imageCompression(file, {
+    maxSizeMB: 0.4,
+    maxWidthOrHeight: 1280,
+    useWebWorker: true,
+  })
+
+  const { data: sig } = await api.get(`/pedagogy/notes/${noteId}/upload-signature`, { params: { type: photoType } })
+
+  const formData = new FormData()
+  formData.append('file', compressedFile)
+  formData.append('api_key', sig.apiKey)
+  formData.append('timestamp', sig.timestamp)
+  formData.append('signature', sig.signature)
+  formData.append('folder', sig.folder)
+  formData.append('public_id', sig.publicId)
+  formData.append('type', sig.type)
+  formData.append('overwrite', 'true')
+
+  const cloudinaryResponse = await fetch(
+    `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
+    { method: 'POST', body: formData },
+  )
+
+  if (!cloudinaryResponse.ok) {
+    throw new Error('Error al subir la foto a Cloudinary')
+  }
+
+  const photoPath = `${sig.folder}/${sig.publicId}`
+
+  await api.patch(`/pedagogy/notes/${noteId}/photo`, { type: photoType, photoPath })
+
+  return photoPath
+}

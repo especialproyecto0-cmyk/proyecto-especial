@@ -14,6 +14,7 @@ import { CensusModule } from './census/census.module.js';
 import { SystemModule } from './system/system.module.js';
 import { MapModule } from './map/map.module.js';
 import { ExternalCrossModule } from './external-cross/external-cross.module.js';
+import { PedagogyModule } from './pedagogy/pedagogy.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { ExternalCrossModule } from './external-cross/external-cross.module.js';
     SystemModule,
     MapModule,
     ExternalCrossModule,
+    PedagogyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

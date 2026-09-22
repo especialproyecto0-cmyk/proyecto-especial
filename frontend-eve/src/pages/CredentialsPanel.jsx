@@ -57,6 +57,11 @@ function CredentialsPanel() {
   const [reviewerForm, setReviewerForm] = useState({ firstName: '', lastName: '' })
   const [creatingReviewer, setCreatingReviewer] = useState(false)
 
+  // Alta de un Pedagogo — mismo patrón que el Revisor de fotos (cuenta sintética,
+  // sin cédula real, se le asignan Coordinadores después en el panel de Pedagogía).
+  const [pedagogoForm, setPedagogoForm] = useState({ firstName: '', lastName: '' })
+  const [creatingPedagogo, setCreatingPedagogo] = useState(false)
+
   useEffect(() => {
     loadData()
 
@@ -221,6 +226,25 @@ function CredentialsPanel() {
     }
   }
 
+  async function handleCreatePedagogo(e) {
+    e.preventDefault()
+    const firstName = pedagogoForm.firstName.trim()
+    const lastName = pedagogoForm.lastName.trim()
+    if (!firstName || !lastName) return
+
+    setCreatingPedagogo(true)
+    try {
+      const response = await api.post('/users/pedagogos', { firstName, lastName })
+      setGenerated([{ ...response.data, success: true }])
+      setPedagogoForm({ firstName: '', lastName: '' })
+      loadData()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al crear el pedagogo')
+    } finally {
+      setCreatingPedagogo(false)
+    }
+  }
+
   async function handleDeleteAccess(personCedula, name) {
     if (!confirm(`¿Quitar el acceso de ${name}? Ya no podrá iniciar sesión.`)) return
     try {
@@ -289,6 +313,7 @@ function CredentialsPanel() {
     if (role === 'coordinator') return 'Coordinador'
     if (role === 'leader') return 'Líder'
     if (role === 'reviewer') return 'Revisor'
+    if (role === 'pedagogo') return 'Pedagogo'
     if (role === 'admin') return 'Admin'
     return '—'
   }
@@ -322,6 +347,9 @@ function CredentialsPanel() {
       } else if (g.role === 'reviewer') {
         groupKey = 'revisores-nuevos'
         groupLabel = 'Revisores de fotos (nuevos)'
+      } else if (g.role === 'pedagogo') {
+        groupKey = 'pedagogos-nuevos'
+        groupLabel = 'Pedagogos (nuevos)'
       } else {
         groupKey = 'coordinadores-nuevos'
         groupLabel = 'Coordinadores (nuevos)'
@@ -484,6 +512,42 @@ function CredentialsPanel() {
             className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {creatingReviewer ? 'Creando...' : 'Crear y generar credenciales'}
+          </button>
+        </form>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-4 mb-4">
+        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Pedagogo</p>
+        <p className="text-xs text-gray-400 mb-3">
+          Visita líderes de campo y deja notas de pedagogía — asígnale sus Coordinadores desde el panel de Pedagogía.
+        </p>
+        <form onSubmit={handleCreatePedagogo} className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
+            <input
+              type="text"
+              value={pedagogoForm.firstName}
+              onChange={(e) => setPedagogoForm((f) => ({ ...f, firstName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
+            <input
+              type="text"
+              value={pedagogoForm.lastName}
+              onChange={(e) => setPedagogoForm((f) => ({ ...f, lastName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={creatingPedagogo}
+            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {creatingPedagogo ? 'Creando...' : 'Crear y generar credenciales'}
           </button>
         </form>
       </div>
@@ -651,7 +715,7 @@ function CredentialsPanel() {
       <div className="bg-white rounded-lg shadow p-4 mt-6 border-2 border-red-300">
         <p className="font-medium text-red-700 mb-1">⚠ Borrar TODAS las credenciales</p>
         <p className="text-xs text-gray-500 mb-3">
-          Quita el acceso de TODOS los Coordinadores, Líderes y Revisores ({users.filter((u) => u.role !== 'admin').length} en
+          Quita el acceso de TODOS los Coordinadores, Líderes, Revisores y Pedagogos ({users.filter((u) => u.role !== 'admin').length} en
           total) — la cuenta de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales
           nuevas. Esta acción es irreversible.
         </p>

@@ -131,11 +131,11 @@ export class PedagogyService {
   // GET .../upload-signature — mismo patrón que affiliates.controller.ts:
   // permiso firmado y temporal para subir DIRECTO a Cloudinary desde el navegador.
   async getUploadSignature(noteId: number, photoType: PedagogyPhotoType, pedagogoCedula: string) {
-    await this.assertPedagogoOwnsNote(pedagogoCedula, noteId);
+    const note = await this.assertPedagogoOwnsNote(pedagogoCedula, noteId);
 
     const timestamp = Math.round(Date.now() / 1000);
     const folder = 'eve-pedagogia';
-    const publicId = `${noteId}-${photoType}`;
+    const publicId = `nota_${note.leaderCedula}_${noteId}-${photoType}`;
     const type = 'authenticated';
 
     const signature = cloudinary.utils.api_sign_request(

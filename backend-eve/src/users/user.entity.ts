@@ -39,6 +39,6 @@ export class User {
     @Column({ type: 'double precision', nullable: true })
     lng: number | null
 
-    @Column({ nullable: true })
+    @Column({ type: 'timestamp', nullable: true })
     locationUpdatedAt: Date | null
 }

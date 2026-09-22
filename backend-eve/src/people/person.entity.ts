@@ -45,6 +45,6 @@ export class Person {
   @Column({ type: 'double precision', nullable: true })
   lng: number | null
 
-  @Column({ nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   geocodedAt: Date | null
 }

@@ -141,19 +141,30 @@ export class PedagogyController {
     return this.pedagogyService.getPedagogoLocations();
   }
 
-  // GET /pedagogy/geocode-status — cuántos Líderes con dirección ya tienen
-  // coordenadas, para mostrar progreso mientras corre la geocodificación
+  // GET /pedagogy/geocode-status?coordinatorCedulas=aaa,bbb — cuántos Líderes
+  // con dirección ya tienen coordenadas, para mostrar progreso mientras corre
+  // la geocodificación. Sin coordinatorCedulas, cuenta sobre todos los líderes.
   @Get('geocode-status')
   @Roles('admin')
-  getGeocodeStatus() {
-    return this.pedagogyService.getGeocodeStatus();
+  getGeocodeStatus(@Query('coordinatorCedulas') coordinatorCedulas?: string) {
+    return this.pedagogyService.getGeocodeStatus(parseCoordinatorCedulas(coordinatorCedulas));
   }
 
   // POST /pedagogy/geocode-leaders — arranca en segundo plano la
-  // geocodificación de los Líderes con dirección que aún no se han intentado
+  // geocodificación de los Líderes con dirección que aún no se han intentado.
+  // body: { coordinatorCedulas?: string[] } — para acotar a uno o varios
+  // Coordinadores en vez de correr sobre todos los líderes.
   @Post('geocode-leaders')
   @Roles('admin')
-  startGeocoding() {
-    return this.pedagogyService.startGeocodingLeaders();
+  startGeocoding(@Body() body: { coordinatorCedulas?: string[] }) {
+    return this.pedagogyService.startGeocodingLeaders(body?.coordinatorCedulas);
   }
+}
+
+function parseCoordinatorCedulas(raw?: string): string[] | undefined {
+  if (!raw) return undefined;
+  return raw
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
 }

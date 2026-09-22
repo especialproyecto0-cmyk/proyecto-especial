@@ -20,36 +20,42 @@ function minutesAgo(dateString) {
 // Pestaña "Mapa": geocodificar las direcciones de los Líderes (para que
 // puedan ubicarse en el mapa del propio Pedagogo) y ver dónde está cada
 // Pedagogo ahora mismo (según su último heartbeat con ubicación).
-function PedagogyLocationsTab() {
+function PedagogyLocationsTab({ coordinators }) {
   const [status, setStatus] = useState(null) // { total, geocoded, pending }
   const [starting, setStarting] = useState(false)
   const [locations, setLocations] = useState([])
   const [loadingLocations, setLoadingLocations] = useState(true)
+  const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
 
   const pollingRef = useRef(null)
 
-  function loadStatus() {
-    api.get('/pedagogy/geocode-status').then((res) => setStatus(res.data))
+  function toggleCoordinator(cedula) {
+    setSelectedCoordinators((prev) => (prev.includes(cedula) ? prev.filter((c) => c !== cedula) : [...prev, cedula]))
+  }
+
+  function loadStatus(coordinatorCedulas) {
+    const params = coordinatorCedulas.length > 0 ? { coordinatorCedulas: coordinatorCedulas.join(',') } : {}
+    api.get('/pedagogy/geocode-status', { params }).then((res) => setStatus(res.data))
   }
 
   useEffect(() => {
-    loadStatus()
+    loadStatus(selectedCoordinators)
     return () => clearTimeout(pollingRef.current)
-  }, [])
+  }, [selectedCoordinators])
 
   // Mientras haya direcciones pendientes por intentar, seguimos preguntando
   // cada pocos segundos — así se ve avanzar sin que el Admin tenga que refrescar.
   useEffect(() => {
     if (!status || status.pending === 0) return
-    pollingRef.current = setTimeout(loadStatus, GEOCODE_POLL_MS)
+    pollingRef.current = setTimeout(() => loadStatus(selectedCoordinators), GEOCODE_POLL_MS)
     return () => clearTimeout(pollingRef.current)
-  }, [status])
+  }, [status, selectedCoordinators])
 
   async function handleStartGeocoding() {
     setStarting(true)
     try {
-      await api.post('/pedagogy/geocode-leaders')
-      loadStatus()
+      await api.post('/pedagogy/geocode-leaders', { coordinatorCedulas: selectedCoordinators })
+      loadStatus(selectedCoordinators)
     } finally {
       setStarting(false)
     }
@@ -80,9 +86,42 @@ function PedagogyLocationsTab() {
           muchos líderes puede tardar varios minutos.
         </p>
 
+        {coordinators.length > 1 && (
+          <div className="mb-3">
+            <p className="text-xs text-gray-500 mb-1">Acotar a Coordinador (opcional)</p>
+            <div className="flex flex-wrap gap-1.5">
+              {coordinators.map((c) => {
+                const active = selectedCoordinators.includes(c.personCedula)
+                return (
+                  <button
+                    key={c.personCedula}
+                    onClick={() => toggleCoordinator(c.personCedula)}
+                    className={`text-xs px-2.5 py-1 rounded-full border ${
+                      active
+                        ? 'bg-purple-600 text-white border-purple-600'
+                        : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400'
+                    }`}
+                  >
+                    {fullName(c.person)}
+                  </button>
+                )
+              })}
+              {selectedCoordinators.length > 0 && (
+                <button
+                  onClick={() => setSelectedCoordinators([])}
+                  className="text-xs px-2.5 py-1 rounded-full text-gray-400 hover:text-gray-600 underline"
+                >
+                  Ver todos
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {status && (
           <p className="text-sm text-gray-600 mb-3">
             <strong className="text-gray-800">{status.geocoded}</strong> de <strong className="text-gray-800">{status.total}</strong> líderes
+            {selectedCoordinators.length > 0 ? ' de los Coordinadores elegidos ' : ' '}
             con dirección ya ubicados
             {status.pending > 0 && <span className="text-purple-600"> — {status.pending} en camino...</span>}
           </p>
@@ -371,7 +410,7 @@ function PedagogyAdminPanel() {
         </div>
       )}
 
-      {tab === 'map' && <PedagogyLocationsTab />}
+      {tab === 'map' && <PedagogyLocationsTab coordinators={coordinators} />}
 
       {tab === 'lookup' && (
         viewingLeader ? (

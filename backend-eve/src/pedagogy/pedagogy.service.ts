@@ -272,12 +272,18 @@ export class PedagogyService {
 
   // Cuántos Líderes con dirección ya tienen coordenadas / siguen sin intentar —
   // para mostrar progreso en el panel de Admin mientras corre en segundo plano.
-  async getGeocodeStatus(): Promise<{ total: number; geocoded: number; pending: number }> {
+  // Con coordinatorCedulas se acota a los líderes de esos Coordinadores, para
+  // no tener que ubicar a todo el mundo cuando solo hace falta uno o varios.
+  async getGeocodeStatus(coordinatorCedulas?: string[]): Promise<{ total: number; geocoded: number; pending: number }> {
     const withAddress = this.leadersRepository
       .createQueryBuilder('l')
       .innerJoin('l.person', 'p')
       .where('p.address IS NOT NULL')
       .andWhere("p.address != ''");
+
+    if (coordinatorCedulas && coordinatorCedulas.length > 0) {
+      withAddress.andWhere('l.coordinatorCedula IN (:...coordinatorCedulas)', { coordinatorCedulas });
+    }
 
     const total = await withAddress.getCount();
     const geocoded = await withAddress.clone().andWhere('p.lat IS NOT NULL').getCount();
@@ -286,16 +292,17 @@ export class PedagogyService {
     return { total, geocoded, pending };
   }
 
-  // Arranca (si no hay una corrida en curso) la geocodificación de todos los
+  // Arranca (si no hay una corrida en curso) la geocodificación de los
   // Líderes con dirección que nunca se han intentado — 1 solicitud por segundo,
   // así que con cientos de líderes tarda minutos; por eso NO se espera aquí,
   // el endpoint que llama esto responde de una vez y el Admin consulta el
-  // progreso con getGeocodeStatus().
-  async startGeocodingLeaders(): Promise<{ started: boolean }> {
+  // progreso con getGeocodeStatus(). coordinatorCedulas acota a esos
+  // Coordinadores en vez de correr sobre todos los líderes.
+  async startGeocodingLeaders(coordinatorCedulas?: string[]): Promise<{ started: boolean }> {
     if (this.geocoding) return { started: false };
 
     this.geocoding = true;
-    this.runGeocoding()
+    this.runGeocoding(coordinatorCedulas)
       .catch(() => {})
       .finally(() => {
         this.geocoding = false;
@@ -303,14 +310,19 @@ export class PedagogyService {
     return { started: true };
   }
 
-  private async runGeocoding(): Promise<void> {
-    const leaders = await this.leadersRepository
+  private async runGeocoding(coordinatorCedulas?: string[]): Promise<void> {
+    const query = this.leadersRepository
       .createQueryBuilder('l')
       .innerJoinAndSelect('l.person', 'p')
       .where('p.address IS NOT NULL')
       .andWhere("p.address != ''")
-      .andWhere('p."geocodedAt" IS NULL')
-      .getMany();
+      .andWhere('p."geocodedAt" IS NULL');
+
+    if (coordinatorCedulas && coordinatorCedulas.length > 0) {
+      query.andWhere('l.coordinatorCedula IN (:...coordinatorCedulas)', { coordinatorCedulas });
+    }
+
+    const leaders = await query.getMany();
 
     for (const leader of leaders) {
       const query = [leader.person.address, leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');

@@ -140,7 +140,8 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
               >
                 <Popup>
                   <p className="font-medium text-gray-800 mb-1">{fullName(leader.person)}</p>
-                  <p className="text-xs text-gray-500 mb-2">{leader.person.address}</p>
+                  <p className="text-xs text-gray-500">{leader.person.address}</p>
+                  <p className="text-xs text-gray-500 mb-2">{leader.person.phone || 'Sin teléfono'}</p>
                   <StatusBadge status={leader.pedagogyStatus} />
                   <button
                     onClick={() => onOpenLeader(leader)}
@@ -160,13 +161,17 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
             <p className="text-sm text-gray-400">Ningún líder ubicado todavía.</p>
           ) : (
             <>
-              <ol className="space-y-1 mb-3">
+              <ol className="space-y-2 mb-3">
                 {suggestedOrder.map((p, index) => (
-                  <li key={p.leader.personCedula} className="flex items-center gap-2 text-sm">
-                    <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-medium shrink-0">
+                  <li key={p.leader.personCedula} className="flex items-start gap-2 text-sm">
+                    <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-medium shrink-0 mt-0.5">
                       {index + 1}
                     </span>
-                    <span className="text-gray-700 truncate">{fullName(p.leader.person)}</span>
+                    <div className="min-w-0">
+                      <p className="text-gray-700 truncate">{fullName(p.leader.person)}</p>
+                      <p className="text-xs text-gray-400 truncate">{p.leader.person.address}</p>
+                      <p className="text-xs text-gray-400 truncate">{p.leader.person.phone || 'Sin teléfono'}</p>
+                    </div>
                   </li>
                 ))}
               </ol>

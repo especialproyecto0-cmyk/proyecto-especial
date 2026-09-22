@@ -14,6 +14,7 @@ interface CreateNoteInput {
   status: PedagogyStatus;
   hasPublicity: boolean | null;
   addressCorrect: boolean | null;
+  phoneCorrect: boolean | null;
   notes: string | null;
 }
 
@@ -74,6 +75,14 @@ export class PedagogyService {
     if (!input.leaderCedula || !input.status) {
       throw new BadRequestException('Falta el líder o el estado de la nota');
     }
+    // Campos obligatorios — el frontend ya los exige, pero se valida también
+    // aquí para que no se pueda guardar una nota vacía saltándose el formulario.
+    if (input.hasPublicity === null || input.addressCorrect === null || input.phoneCorrect === null) {
+      throw new BadRequestException('Falta responder si tenía publicidad, si la dirección o el teléfono son correctos');
+    }
+    if (!input.notes || !input.notes.trim()) {
+      throw new BadRequestException('Falta la observación de la visita');
+    }
 
     await this.assertPedagogoCanAccessLeader(pedagogoCedula, input.leaderCedula);
 
@@ -81,9 +90,10 @@ export class PedagogyService {
       leaderCedula: input.leaderCedula,
       reviewedByCedula: pedagogoCedula,
       status: input.status,
-      hasPublicity: input.hasPublicity ?? null,
-      addressCorrect: input.addressCorrect ?? null,
-      notes: input.notes ?? null,
+      hasPublicity: input.hasPublicity,
+      addressCorrect: input.addressCorrect,
+      phoneCorrect: input.phoneCorrect,
+      notes: input.notes.trim(),
     });
     const saved = await this.notesRepository.save(note);
 

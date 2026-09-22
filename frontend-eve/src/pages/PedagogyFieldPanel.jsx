@@ -47,11 +47,17 @@ function PedagogyFieldPanel() {
   const [status, setStatus] = useState('ok')
   const [hasPublicity, setHasPublicity] = useState(null)
   const [addressCorrect, setAddressCorrect] = useState(null)
+  const [phoneCorrect, setPhoneCorrect] = useState(null)
   const [observation, setObservation] = useState('')
   const [leaderPhotoFile, setLeaderPhotoFile] = useState(null)
+  const [leaderPhotoPreview, setLeaderPhotoPreview] = useState(null)
   const [housePhotoFile, setHousePhotoFile] = useState(null)
+  const [housePhotoPreview, setHousePhotoPreview] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [saveStage, setSaveStage] = useState('idle') // 'idle' | 'saving' | 'photos'
   const [error, setError] = useState('')
+
+  const canSave = hasPublicity !== null && addressCorrect !== null && phoneCorrect !== null && observation.trim() !== ''
 
   useEffect(() => {
     api.get('/pedagogy/my-leaders').then((res) => {
@@ -76,10 +82,22 @@ function PedagogyFieldPanel() {
     setStatus('ok')
     setHasPublicity(null)
     setAddressCorrect(null)
+    setPhoneCorrect(null)
     setObservation('')
     setLeaderPhotoFile(null)
     setHousePhotoFile(null)
     setError('')
+    if (leaderPhotoPreview) URL.revokeObjectURL(leaderPhotoPreview)
+    if (housePhotoPreview) URL.revokeObjectURL(housePhotoPreview)
+    setLeaderPhotoPreview(null)
+    setHousePhotoPreview(null)
+  }
+
+  function handlePhotoChange(e, setFile, preview, setPreview) {
+    const file = e.target.files[0] ?? null
+    if (preview) URL.revokeObjectURL(preview)
+    setFile(file)
+    setPreview(file ? URL.createObjectURL(file) : null)
   }
 
   function closeLeader() {
@@ -95,8 +113,9 @@ function PedagogyFieldPanel() {
   }
 
   async function handleSaveNote() {
-    if (!selectedLeader) return
+    if (!selectedLeader || !canSave) return
     setSaving(true)
+    setSaveStage('saving')
     setError('')
 
     try {
@@ -105,12 +124,20 @@ function PedagogyFieldPanel() {
         status,
         hasPublicity,
         addressCorrect,
-        notes: observation.trim() || null,
+        phoneCorrect,
+        notes: observation.trim(),
       })
       const noteId = res.data.id
 
-      if (leaderPhotoFile) await uploadPedagogyPhoto(noteId, 'leader', leaderPhotoFile)
-      if (housePhotoFile) await uploadPedagogyPhoto(noteId, 'house', housePhotoFile)
+      // Las 2 fotos se comprimen y suben EN PARALELO (antes iban una tras otra,
+      // que en una conexión de campo lenta se sentía como que se quedaba pensando).
+      const uploads = []
+      if (leaderPhotoFile) uploads.push(uploadPedagogyPhoto(noteId, 'leader', leaderPhotoFile))
+      if (housePhotoFile) uploads.push(uploadPedagogyPhoto(noteId, 'house', housePhotoFile))
+      if (uploads.length > 0) {
+        setSaveStage('photos')
+        await Promise.all(uploads)
+      }
 
       // Refresca el historial de este líder, y su badge tanto en el detalle como en la lista
       const notesRes = await api.get(`/pedagogy/leaders/${selectedLeader.personCedula}/notes`)
@@ -122,6 +149,7 @@ function PedagogyFieldPanel() {
       setError(err.response?.data?.message || 'Error al guardar la nota')
     } finally {
       setSaving(false)
+      setSaveStage('idle')
     }
   }
 
@@ -166,9 +194,9 @@ function PedagogyFieldPanel() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
             <div>
-              <label className="text-xs text-gray-500 block mb-1">¿Tenía publicidad?</label>
+              <label className="text-xs text-gray-500 block mb-1">¿Tenía publicidad? *</label>
               <div className="flex gap-3 text-sm">
                 <label className="flex items-center gap-1 cursor-pointer">
                   <input type="radio" name="hasPublicity" checked={hasPublicity === true} onChange={() => setHasPublicity(true)} className="accent-purple-600" /> Sí
@@ -179,7 +207,7 @@ function PedagogyFieldPanel() {
               </div>
             </div>
             <div>
-              <label className="text-xs text-gray-500 block mb-1">¿La dirección registrada es correcta?</label>
+              <label className="text-xs text-gray-500 block mb-1">¿La dirección registrada es correcta? *</label>
               <div className="flex gap-3 text-sm">
                 <label className="flex items-center gap-1 cursor-pointer">
                   <input type="radio" name="addressCorrect" checked={addressCorrect === true} onChange={() => setAddressCorrect(true)} className="accent-purple-600" /> Sí
@@ -189,9 +217,20 @@ function PedagogyFieldPanel() {
                 </label>
               </div>
             </div>
+            <div>
+              <label className="text-xs text-gray-500 block mb-1">¿El número registrado es correcto? *</label>
+              <div className="flex gap-3 text-sm">
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" name="phoneCorrect" checked={phoneCorrect === true} onChange={() => setPhoneCorrect(true)} className="accent-purple-600" /> Sí
+                </label>
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" name="phoneCorrect" checked={phoneCorrect === false} onChange={() => setPhoneCorrect(false)} className="accent-purple-600" /> No
+                </label>
+              </div>
+            </div>
           </div>
 
-          <label className="text-xs text-gray-500 block mb-1">Observación</label>
+          <label className="text-xs text-gray-500 block mb-1">Observación *</label>
           <textarea
             value={observation}
             onChange={(e) => setObservation(e.target.value)}
@@ -203,22 +242,41 @@ function PedagogyFieldPanel() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             <div>
               <label className="text-xs text-gray-500 block mb-1">Foto del líder (opcional)</label>
-              <input type="file" accept="image/*" capture="environment" onChange={(e) => setLeaderPhotoFile(e.target.files[0] ?? null)} className="text-sm text-gray-600" />
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => handlePhotoChange(e, setLeaderPhotoFile, leaderPhotoPreview, setLeaderPhotoPreview)}
+                className="text-sm text-gray-600"
+              />
+              {leaderPhotoPreview && (
+                <img src={leaderPhotoPreview} alt="Vista previa del líder" className="w-24 h-24 object-cover rounded border border-gray-200 mt-2" />
+              )}
             </div>
             <div>
               <label className="text-xs text-gray-500 block mb-1">Foto de la casa (opcional)</label>
-              <input type="file" accept="image/*" capture="environment" onChange={(e) => setHousePhotoFile(e.target.files[0] ?? null)} className="text-sm text-gray-600" />
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => handlePhotoChange(e, setHousePhotoFile, housePhotoPreview, setHousePhotoPreview)}
+                className="text-sm text-gray-600"
+              />
+              {housePhotoPreview && (
+                <img src={housePhotoPreview} alt="Vista previa de la casa" className="w-24 h-24 object-cover rounded border border-gray-200 mt-2" />
+              )}
             </div>
           </div>
 
           {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
+          {!canSave && !saving && <p className="text-xs text-gray-400 mb-2">* Completa publicidad, dirección, teléfono y la observación para poder guardar.</p>}
 
           <button
             onClick={handleSaveNote}
-            disabled={saving}
-            className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+            disabled={saving || !canSave}
+            className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {saving ? 'Guardando...' : 'Guardar nota'}
+            {saveStage === 'photos' ? 'Optimizando y subiendo fotos...' : saving ? 'Guardando...' : 'Guardar nota'}
           </button>
         </div>
 
@@ -238,7 +296,8 @@ function PedagogyFieldPanel() {
                 <p className="text-xs text-gray-500 mb-1">Visitado por: {fullName(note.reviewedByPerson)}</p>
                 <p className="text-xs text-gray-500 mb-1">
                   Publicidad: {note.hasPublicity === null ? 'No registrado' : note.hasPublicity ? 'Sí' : 'No'} · Dirección correcta:{' '}
-                  {note.addressCorrect === null ? 'No registrado' : note.addressCorrect ? 'Sí' : 'No'}
+                  {note.addressCorrect === null ? 'No registrado' : note.addressCorrect ? 'Sí' : 'No'} · Teléfono correcto:{' '}
+                  {note.phoneCorrect === null ? 'No registrado' : note.phoneCorrect ? 'Sí' : 'No'}
                 </p>
                 {note.notes && <p className="text-sm text-gray-700 mb-2">{note.notes}</p>}
                 <div className="flex gap-2">

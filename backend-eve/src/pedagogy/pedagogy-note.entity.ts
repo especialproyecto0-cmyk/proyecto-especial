@@ -34,6 +34,9 @@ export class PedagogyNote {
   @Column({ type: 'boolean', nullable: true })
   addressCorrect: boolean | null
 
+  @Column({ type: 'boolean', nullable: true })
+  phoneCorrect: boolean | null
+
   @Column({ type: 'text', nullable: true })
   notes: string | null
 

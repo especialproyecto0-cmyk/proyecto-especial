@@ -33,12 +33,19 @@ export class PedagogyController {
     return this.pedagogyService.getNotesForLeader(cedula);
   }
 
-  // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, notes? }
+  // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, phoneCorrect?, notes? }
   @Post('notes')
   @Roles('pedagogo')
   createNote(
     @Body()
-    body: { leaderCedula: string; status: PedagogyStatus; hasPublicity?: boolean; addressCorrect?: boolean; notes?: string },
+    body: {
+      leaderCedula: string;
+      status: PedagogyStatus;
+      hasPublicity?: boolean;
+      addressCorrect?: boolean;
+      phoneCorrect?: boolean;
+      notes?: string;
+    },
     @Req() req: any,
   ) {
     return this.pedagogyService.createNote(req.user.personCedula, {
@@ -46,6 +53,7 @@ export class PedagogyController {
       status: body.status,
       hasPublicity: body.hasPublicity ?? null,
       addressCorrect: body.addressCorrect ?? null,
+      phoneCorrect: body.phoneCorrect ?? null,
       notes: body.notes ?? null,
     });
   }

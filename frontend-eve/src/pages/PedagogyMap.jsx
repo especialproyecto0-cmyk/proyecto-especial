@@ -68,6 +68,24 @@ function googleMapsUrl(start, stops) {
 function PedagogyMap({ leaders, onOpenLeader, onBack }) {
   const [myLocation, setMyLocation] = useState(null)
   const [locationError, setLocationError] = useState(false)
+  const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
+
+  const coordinatorOptions = useMemo(() => {
+    const byCedula = new Map()
+    leaders.forEach((l) => {
+      if (l.coordinator) byCedula.set(l.coordinatorCedula, fullName(l.coordinator.person))
+    })
+    return Array.from(byCedula, ([cedula, name]) => ({ cedula, name }))
+  }, [leaders])
+
+  function toggleCoordinator(cedula) {
+    setSelectedCoordinators((prev) => (prev.includes(cedula) ? prev.filter((c) => c !== cedula) : [...prev, cedula]))
+  }
+
+  const filteredLeaders = useMemo(() => {
+    if (selectedCoordinators.length === 0) return leaders
+    return leaders.filter((l) => selectedCoordinators.includes(l.coordinatorCedula))
+  }, [leaders, selectedCoordinators])
 
   useEffect(() => {
     function handleSuccess(position) {
@@ -85,10 +103,10 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
   }, [])
 
   const locatedLeaders = useMemo(
-    () => leaders.filter((l) => l.person?.lat != null && l.person?.lng != null),
-    [leaders],
+    () => filteredLeaders.filter((l) => l.person?.lat != null && l.person?.lng != null),
+    [filteredLeaders],
   )
-  const unlocatedCount = leaders.length - locatedLeaders.length
+  const unlocatedCount = filteredLeaders.length - locatedLeaders.length
 
   const suggestedOrder = useMemo(() => {
     const points = locatedLeaders.map((l) => ({ leader: l, lat: l.person.lat, lng: l.person.lng }))
@@ -116,6 +134,38 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
         {unlocatedCount > 0 && ` · ${unlocatedCount} sin dirección geocodificada todavía`}
         {locationError && ' · No se pudo obtener tu ubicación (revisa el permiso de ubicación del navegador)'}
       </p>
+
+      {coordinatorOptions.length > 1 && (
+        <div className="mb-3">
+          <p className="text-xs text-gray-500 mb-1">Filtrar por Coordinador</p>
+          <div className="flex flex-wrap gap-1.5">
+            {coordinatorOptions.map((c) => {
+              const active = selectedCoordinators.includes(c.cedula)
+              return (
+                <button
+                  key={c.cedula}
+                  onClick={() => toggleCoordinator(c.cedula)}
+                  className={`text-xs px-2.5 py-1 rounded-full border ${
+                    active
+                      ? 'bg-purple-600 text-white border-purple-600'
+                      : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400'
+                  }`}
+                >
+                  {c.name}
+                </button>
+              )
+            })}
+            {selectedCoordinators.length > 0 && (
+              <button
+                onClick={() => setSelectedCoordinators([])}
+                className="text-xs px-2.5 py-1 rounded-full text-gray-400 hover:text-gray-600 underline"
+              >
+                Ver todos
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col md:flex-row gap-4">
         <div className="flex-1 min-h-[360px] rounded-lg overflow-hidden border border-gray-200">

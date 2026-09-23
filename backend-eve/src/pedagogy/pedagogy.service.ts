@@ -237,6 +237,23 @@ export class PedagogyService {
     return { deleted: result.affected ?? 0 };
   }
 
+  // Cuántas notas se borrarían en total, de TODOS los líderes juntos.
+  async previewDeleteAllNotes(): Promise<{ notes: number }> {
+    const notes = await this.notesRepository.count();
+    return { notes };
+  }
+
+  // Borra TODAS las notas de Pedagogía de TODOS los líderes (no solo uno) y
+  // limpia el estado cacheado de todos — para empezar de cero con Pedagogía
+  // sin tocar la jerarquía (Líderes/Afiliados/Coordinadores), que es otra
+  // herramienta aparte.
+  async deleteAllNotes(): Promise<{ deleted: number }> {
+    const total = await this.notesRepository.count();
+    await this.notesRepository.createQueryBuilder().delete().from(PedagogyNote).execute();
+    await this.leadersRepository.createQueryBuilder().update(Leader).set({ pedagogyStatus: null }).execute();
+    return { deleted: total };
+  }
+
   // ---- Mapa: ubicación de Líderes (geocodificada) y de Pedagogos (en vivo) ----
 
   // Pedagogos con ubicación conocida (mandada junto con su heartbeat, ver

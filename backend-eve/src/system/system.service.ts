@@ -8,6 +8,8 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
+import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
+import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
 
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
@@ -24,6 +26,8 @@ export class SystemService {
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
     @InjectRepository(SystemSetting) private readonly settingsRepository: Repository<SystemSetting>,
+    @InjectRepository(PedagogyNote) private readonly pedagogyNotesRepository: Repository<PedagogyNote>,
+    @InjectRepository(PedagogyAssignment) private readonly pedagogyAssignmentsRepository: Repository<PedagogyAssignment>,
   ) { }
 
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
@@ -45,6 +49,12 @@ export class SystemService {
     // Usamos DELETE (no TRUNCATE / .clear()) porque en Postgres, TRUNCATE exige
     // que TODAS las tablas relacionadas se vacíen juntas en la misma instrucción,
     // aunque ya estén vacías — DELETE sí respeta el orden fila por fila, tabla por tabla.
+    //
+    // Las notas y asignaciones de Pedagogía apuntan a Líder/Coordinador con
+    // llave foránea (sin cascada) — sin borrarlas primero, borrar un Líder o
+    // Coordinador con notas revienta con un error de llave foránea.
+    await this.pedagogyNotesRepository.createQueryBuilder().delete().from(PedagogyNote).execute();
+    await this.pedagogyAssignmentsRepository.createQueryBuilder().delete().from(PedagogyAssignment).execute();
     await this.affiliatesRepository.createQueryBuilder().delete().from(Affiliate).execute();
     await this.leadersRepository.createQueryBuilder().delete().from(Leader).execute();
     await this.coordinatorsRepository.createQueryBuilder().delete().from(Coordinator).execute();
@@ -90,9 +100,14 @@ export class SystemService {
 
     let affiliatesDeleted = 0;
     for (const leaderCedula of leaderCedulas) {
+      // Las notas de Pedagogía apuntan al líder con llave foránea (sin
+      // cascada) — hay que borrarlas antes de poder borrar al líder.
+      await this.pedagogyNotesRepository.delete({ leaderCedula });
       const result = await this.affiliatesRepository.delete({ leaderCedula });
       affiliatesDeleted += result.affected || 0;
     }
+    // Igual con las asignaciones Pedagogo-Coordinador, antes de borrar al Coordinador.
+    await this.pedagogyAssignmentsRepository.delete({ coordinatorCedula });
 
     const leadersResult = await this.leadersRepository.delete({ coordinatorCedula });
     const coordinatorResult = await this.coordinatorsRepository.delete({ personCedula: coordinatorCedula });
@@ -122,6 +137,9 @@ export class SystemService {
   // Borra un Líder puntual y todos sus Afiliados — mismo patrón que
   // wipeCoordinator, un nivel más abajo. Tampoco toca Personas ni Usuarios.
   async wipeLeader(leaderCedula: string) {
+    // Igual que en wipeCoordinator: las notas de Pedagogía bloquean borrar
+    // al líder si no se borran primero (llave foránea sin cascada).
+    await this.pedagogyNotesRepository.delete({ leaderCedula });
     const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula });
     const leaderResult = await this.leadersRepository.delete({ personCedula: leaderCedula });
 

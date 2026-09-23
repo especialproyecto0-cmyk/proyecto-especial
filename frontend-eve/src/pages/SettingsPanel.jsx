@@ -1,6 +1,69 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 
+// El <select> nativo con cientos de líderes es difícil de buscar (el
+// "buscador" del navegador solo salta al que empieza igual que lo tecleado,
+// no filtra) — esto sí filtra de verdad, por nombre o por cédula, y muestra
+// una lista corta y manejable en vez de un desplegable larguísimo.
+function LeaderSearchSelect({ leaders, value, onChange }) {
+  const [search, setSearch] = useState('')
+  const selected = leaders.find((l) => l.personCedula === value)
+
+  if (selected) {
+    return (
+      <div className="mb-3 flex items-center justify-between gap-2 border border-gray-300 rounded px-3 py-2 text-sm bg-gray-50">
+        <span className="text-gray-800">
+          {selected.person.firstName} {selected.person.lastName} (CC {selected.personCedula})
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            onChange('')
+            setSearch('')
+          }}
+          className="text-xs text-purple-600 hover:underline shrink-0"
+        >
+          Cambiar
+        </button>
+      </div>
+    )
+  }
+
+  const filtered = leaders.filter((l) => {
+    if (search === '') return true
+    const name = `${l.person.firstName} ${l.person.lastName}`.toLowerCase()
+    return name.includes(search.toLowerCase()) || l.personCedula.includes(search)
+  })
+
+  return (
+    <div className="mb-3">
+      <input
+        type="text"
+        placeholder="Buscar líder por nombre o cédula..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-1 focus:outline-none focus:ring-2 focus:ring-orange-400"
+      />
+      <div className="max-h-48 overflow-y-auto border border-gray-200 rounded divide-y divide-gray-100">
+        {filtered.length === 0 ? (
+          <p className="text-sm text-gray-400 px-3 py-2">Nadie coincide</p>
+        ) : (
+          filtered.map((l) => (
+            <button
+              key={l.personCedula}
+              type="button"
+              onClick={() => onChange(l.personCedula)}
+              className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
+            >
+              {l.person.firstName} {l.person.lastName} <span className="text-gray-400">(CC {l.personCedula})</span>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
 function SettingsPanel() {
   const [coordinators, setCoordinators] = useState([])
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
@@ -19,6 +82,9 @@ function SettingsPanel() {
   const [loadingNotesPreview, setLoadingNotesPreview] = useState(false)
   const [deletingNotes, setDeletingNotes] = useState(false)
 
+  const [allNotesPreview, setAllNotesPreview] = useState(null)
+  const [deletingAllNotes, setDeletingAllNotes] = useState(false)
+
   const [confirmText, setConfirmText] = useState('')
 
   const [settings, setSettings] = useState(null)
@@ -28,6 +94,7 @@ function SettingsPanel() {
     api.get('/coordinators').then((res) => setCoordinators(res.data))
     api.get('/leaders').then((res) => setLeaders(res.data))
     api.get('/system/settings').then((res) => setSettings(res.data))
+    api.get('/pedagogy/notes/preview-delete-all').then((res) => setAllNotesPreview(res.data))
   }, [])
 
   async function handleToggleHideNotFound() {
@@ -154,10 +221,31 @@ function SettingsPanel() {
       alert(`Listo. Se borraron ${response.data.deleted} notas.`)
       setSelectedLeaderForNotes('')
       setNotesPreview(null)
+      setAllNotesPreview((prev) => (prev ? { notes: Math.max(0, prev.notes - response.data.deleted) } : prev))
     } catch {
       alert('Error al borrar las notas')
     } finally {
       setDeletingNotes(false)
+    }
+  }
+
+  async function handleDeleteAllNotes() {
+    if (
+      !confirm(
+        `¿Borrar TODAS las ${allNotesPreview.notes} notas de Pedagogía de TODOS los líderes? Esta acción no se puede deshacer.`,
+      )
+    )
+      return
+
+    setDeletingAllNotes(true)
+    try {
+      const response = await api.delete('/pedagogy/notes')
+      alert(`Listo. Se borraron ${response.data.deleted} notas.`)
+      setAllNotesPreview({ notes: 0 })
+    } catch {
+      alert('Error al borrar las notas')
+    } finally {
+      setDeletingAllNotes(false)
     }
   }
 
@@ -289,18 +377,7 @@ function SettingsPanel() {
               quitarles el login también, hazlo en el panel de Credenciales.
             </p>
 
-            <select
-              value={selectedLeader}
-              onChange={(e) => handleLeaderSelect(e.target.value)}
-              className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
-            >
-              <option value="">Selecciona un líder...</option>
-              {leaders.map((l) => (
-                <option key={l.personCedula} value={l.personCedula}>
-                  {l.person.firstName} {l.person.lastName} (CC {l.personCedula})
-                </option>
-              ))}
-            </select>
+            <LeaderSearchSelect leaders={leaders} value={selectedLeader} onChange={handleLeaderSelect} />
 
             {loadingLeaderPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
 
@@ -329,18 +406,7 @@ function SettingsPanel() {
               limpia el estado. No toca al Líder ni a sus Afiliados — eso es otra herramienta, aquí arriba.
             </p>
 
-            <select
-              value={selectedLeaderForNotes}
-              onChange={(e) => handleLeaderForNotesSelect(e.target.value)}
-              className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
-            >
-              <option value="">Selecciona un líder...</option>
-              {leaders.map((l) => (
-                <option key={l.personCedula} value={l.personCedula}>
-                  {l.person.firstName} {l.person.lastName} (CC {l.personCedula})
-                </option>
-              ))}
-            </select>
+            <LeaderSearchSelect leaders={leaders} value={selectedLeaderForNotes} onChange={handleLeaderForNotesSelect} />
 
             {loadingNotesPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
 
@@ -358,6 +424,33 @@ function SettingsPanel() {
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
               {deletingNotes ? 'Borrando...' : 'Borrar las notas de este Líder'}
+            </button>
+          </div>
+
+          {/* Borrar TODAS las notas de Pedagogía, de todos los líderes juntos */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+            <p className="font-medium text-gray-800 mb-1">Borrar TODAS las notas de Pedagogía</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Elimina TODAS las visitas de campo (notas, y las fotos que tengan) de TODOS los líderes juntos, y les
+              limpia el estado. No toca a los Líderes ni a sus Afiliados — eso es otra herramienta, aquí arriba. Útil
+              para empezar de cero con Pedagogía, o porque las notas existentes no dejan usar "Borrar TODOS los
+              datos" de abajo (las notas quedan ligadas al Líder).
+            </p>
+
+            {allNotesPreview && (
+              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                <p className="text-orange-800">
+                  Hay en total: <strong>{allNotesPreview.notes}</strong> nota{allNotesPreview.notes !== 1 ? 's' : ''}
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleDeleteAllNotes}
+              disabled={!allNotesPreview?.notes || deletingAllNotes}
+              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+            >
+              {deletingAllNotes ? 'Borrando...' : 'Borrar TODAS las notas de Pedagogía'}
             </button>
           </div>
 

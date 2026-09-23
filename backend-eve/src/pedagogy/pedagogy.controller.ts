@@ -133,6 +133,21 @@ export class PedagogyController {
     return this.pedagogyService.deleteNotesForLeader(cedula);
   }
 
+  // GET /pedagogy/notes/preview-delete-all — cuántas notas se borrarían en
+  // total, de TODOS los líderes (ver Configuración)
+  @Get('notes/preview-delete-all')
+  @Roles('admin')
+  previewDeleteAllNotes() {
+    return this.pedagogyService.previewDeleteAllNotes();
+  }
+
+  // DELETE /pedagogy/notes — borra TODAS las notas de Pedagogía de TODOS los líderes
+  @Delete('notes')
+  @Roles('admin')
+  deleteAllNotes() {
+    return this.pedagogyService.deleteAllNotes();
+  }
+
   // GET /pedagogy/pedagogos-locations — última ubicación conocida de cada
   // Pedagogo, para el mapa de "dónde están" del Admin
   @Get('pedagogos-locations')

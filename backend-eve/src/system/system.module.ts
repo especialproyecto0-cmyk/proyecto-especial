@@ -9,11 +9,23 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
+import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
+import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Affiliate, AffiliateClaimAttempt, Leader, Coordinator, Group, Person, SystemSetting]),
+    TypeOrmModule.forFeature([
+      Affiliate,
+      AffiliateClaimAttempt,
+      Leader,
+      Coordinator,
+      Group,
+      Person,
+      SystemSetting,
+      PedagogyNote,
+      PedagogyAssignment,
+    ]),
     AuthModule,
   ],
   controllers: [SystemController],

@@ -222,6 +222,30 @@ function GraphsPanel() {
 
   const timeSeries = useMemo(() => buildTimeSeries(scopedAffiliates), [scopedAffiliates])
 
+  // La Localidad que más se repite entre los afiliados (cruzados con censo) de
+  // cada Coordinador — su "zona fuerte" según dónde vota de verdad su gente,
+  // no según dónde vive ni dónde está asignado en la jerarquía.
+  const coordinatorDominantLocality = useMemo(() => {
+    const byCoord = new Map()
+    for (const a of scopedAffiliates) {
+      const coord = a.leader?.coordinator
+      if (!coord || !a.votingLocality) continue
+      if (!byCoord.has(coord.personCedula)) {
+        byCoord.set(coord.personCedula, { name: fullName(coord.person) ?? coord.personCedula, localities: new Map() })
+      }
+      const entry = byCoord.get(coord.personCedula)
+      entry.localities.set(a.votingLocality, (entry.localities.get(a.votingLocality) || 0) + 1)
+    }
+
+    return [...byCoord.values()]
+      .map(({ name, localities }) => {
+        const total = [...localities.values()].reduce((sum, c) => sum + c, 0)
+        const [locality, count] = [...localities.entries()].sort((a, b) => b[1] - a[1])[0]
+        return { name, locality, count, total }
+      })
+      .sort((a, b) => b.count - a.count)
+  }, [scopedAffiliates])
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   return (
@@ -372,6 +396,41 @@ function GraphsPanel() {
           <BarChartHorizontal title="Afiliados por Grupo" data={byGroup} color={CATEGORICAL[2]} />
           <BarChartHorizontal title="Afiliados por Municipio de votación" subtitle="Siempre sobre afiliados cruzados con el censo" data={byMunicipality} color={CATEGORICAL[6]} />
           <BarChartHorizontal title="Afiliados por Localidad" subtitle="Siempre sobre afiliados cruzados con el censo" data={byLocality} color={CATEGORICAL[4]} />
+        </div>
+
+        <div className="mt-4">
+          <h3 className="text-sm font-semibold text-gray-700">Localidad principal por Coordinador</h3>
+          <p className="text-xs text-gray-400 mb-2">
+            La Localidad donde más votan sus afiliados (cruzados con el censo) — su zona fuerte real, no la asignada.
+          </p>
+          {coordinatorDominantLocality.length === 0 ? (
+            <p className="text-sm text-gray-400 bg-white rounded-lg shadow p-4">
+              Ningún afiliado de este filtro tiene Localidad — hace falta cruzar el censo.
+            </p>
+          ) : (
+            <div className="bg-white rounded-lg shadow overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="text-left px-3 py-2 text-xs text-gray-500 font-medium">Coordinador</th>
+                    <th className="text-left px-3 py-2 text-xs text-gray-500 font-medium">Localidad principal</th>
+                    <th className="text-right px-3 py-2 text-xs text-gray-500 font-medium">Afiliados ahí</th>
+                    <th className="text-right px-3 py-2 text-xs text-gray-500 font-medium">% de su equipo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {coordinatorDominantLocality.map((row) => (
+                    <tr key={row.name} className="border-t border-gray-100">
+                      <td className="px-3 py-1.5 text-gray-800">{row.name}</td>
+                      <td className="px-3 py-1.5 text-gray-700">{row.locality}</td>
+                      <td className="px-3 py-1.5 text-right text-gray-700">{row.count}</td>
+                      <td className="px-3 py-1.5 text-right text-gray-500">{pct(row.count, row.total)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </div>

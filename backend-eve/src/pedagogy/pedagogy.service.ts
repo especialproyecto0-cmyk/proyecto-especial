@@ -12,6 +12,7 @@ import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD
 // por segundo — mismo límite que ya respeta scripts/geocode-puestos.ts.
 const NOMINATIM_URL = process.env.NOMINATIM_URL ?? 'https://nominatim.openstreetmap.org';
 const NOMINATIM_MIN_INTERVAL_MS = 1100;
+const NOMINATIM_REQUEST_TIMEOUT_MS = 8000;
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -259,14 +260,22 @@ export class PedagogyService {
     const userAgent = `eve-backend-pedagogia/1.0${contact ? ` (${contact})` : ''}`;
     const url = `${NOMINATIM_URL}/search?format=jsonv2&limit=1&countrycodes=co&q=${encodeURIComponent(query)}`;
 
+    // Sin esto, si Nominatim no responde (se cuelga la conexión), el fetch se
+    // queda esperando para siempre y congela toda la cola de geocodificación
+    // — con esto, a lo sumo se pierde este intento y sigue con el siguiente.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), NOMINATIM_REQUEST_TIMEOUT_MS);
+
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': userAgent, 'Accept-Language': 'es' } });
+      const res = await fetch(url, { headers: { 'User-Agent': userAgent, 'Accept-Language': 'es' }, signal: controller.signal });
       if (!res.ok) return null;
       const results: Array<{ lat: string; lon: string }> = await res.json();
       if (!results || results.length === 0) return null;
       return { lat: Number(results[0].lat), lng: Number(results[0].lon) };
     } catch {
       return null;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

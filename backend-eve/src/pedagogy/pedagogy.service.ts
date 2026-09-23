@@ -320,11 +320,11 @@ export class PedagogyService {
   }
 
   // Arranca (si no hay una corrida en curso) la geocodificación de los
-  // Líderes con dirección que nunca se han intentado — 1 solicitud por segundo,
-  // así que con cientos de líderes tarda minutos; por eso NO se espera aquí,
-  // el endpoint que llama esto responde de una vez y el Admin consulta el
-  // progreso con getGeocodeStatus(). coordinatorCedulas acota a esos
-  // Coordinadores en vez de correr sobre todos los líderes.
+  // Líderes con dirección que nunca se han intentado — puede tardar con
+  // cientos de líderes, por eso NO se espera aquí, el endpoint que llama esto
+  // responde de una vez y el Admin consulta el progreso con
+  // getGeocodeStatus(). coordinatorCedulas acota a esos Coordinadores en vez
+  // de correr sobre todos los líderes.
   async startGeocodingLeaders(coordinatorCedulas?: string[]): Promise<{ started: boolean }> {
     if (this.geocoding) return { started: false };
 
@@ -352,12 +352,19 @@ export class PedagogyService {
     const leaders = await query.getMany();
 
     for (const leader of leaders) {
-      const query = [leader.person.address, leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
-      const coords = await this.geocodeAddress(query);
-      await this.peopleRepository.update(
-        { cedula: leader.personCedula },
-        { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date() },
-      );
+      // Un tropezón puntual (ej. la base de datos se desconecta un segundo)
+      // no debe tumbar todo el lote — se salta este líder (queda pendiente
+      // para el próximo intento) y sigue con los demás.
+      try {
+        const query = [leader.person.address, leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
+        const coords = await this.geocodeAddress(query);
+        await this.peopleRepository.update(
+          { cedula: leader.personCedula },
+          { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date() },
+        );
+      } catch (err) {
+        console.warn(`No se pudo geocodificar al líder ${leader.personCedula}:`, err);
+      }
     }
   }
 }

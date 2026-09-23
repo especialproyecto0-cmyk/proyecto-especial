@@ -326,13 +326,18 @@ export class PedagogyService {
   // getGeocodeStatus(). coordinatorCedulas acota a esos Coordinadores en vez
   // de correr sobre todos los líderes.
   async startGeocodingLeaders(coordinatorCedulas?: string[]): Promise<{ started: boolean }> {
-    if (this.geocoding) return { started: false };
+    if (this.geocoding) {
+      console.warn('Geocodificación: ya hay una corrida en curso, se ignora este clic.');
+      return { started: false };
+    }
 
     this.geocoding = true;
+    console.warn(`Geocodificación: arrancando (coordinatorCedulas=${JSON.stringify(coordinatorCedulas ?? 'todos')})`);
     this.runGeocoding(coordinatorCedulas)
-      .catch(() => {})
+      .catch((err) => console.warn('Geocodificación: la corrida completa falló:', err))
       .finally(() => {
         this.geocoding = false;
+        console.warn('Geocodificación: terminó.');
       });
     return { started: true };
   }
@@ -350,6 +355,7 @@ export class PedagogyService {
     }
 
     const leaders = await query.getMany();
+    console.warn(`Geocodificación: encontró ${leaders.length} líder(es) por intentar.`);
 
     for (const leader of leaders) {
       // Un tropezón puntual (ej. la base de datos se desconecta un segundo)
@@ -358,6 +364,7 @@ export class PedagogyService {
       try {
         const query = [leader.person.address, leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
         const coords = await this.geocodeAddress(query);
+        console.warn(`Geocodificación: "${query}" -> ${coords ? `${coords.lat}, ${coords.lng}` : 'no encontrado'}`);
         await this.peopleRepository.update(
           { cedula: leader.personCedula },
           { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date() },

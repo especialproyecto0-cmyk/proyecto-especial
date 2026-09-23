@@ -478,7 +478,21 @@ function PlaceRow({ place, canCover, onSelect, onToggleCovered, color }) {
           Cubierto
         </label>
       </div>
+      <CoverageLine place={place} />
     </div>
+  )
+}
+
+// De cuántos votantes registrados en el censo para este puesto, cuántos son
+// nuestros afiliados — el % de cobertura real, no solo cuántos afiliados hay.
+// Sin dato de censo total para este puesto (nunca se resolvió contra
+// divipol.dbf), no se muestra nada — mejor callado que un % inventado.
+function CoverageLine({ place }) {
+  if (!place.registeredVoters) return null
+  return (
+    <p className="text-[11px] text-gray-400 mt-1">
+      {place.coveragePercent}% de cobertura ({place.count} de {place.registeredVoters} votantes registrados aquí)
+    </p>
   )
 }
 
@@ -503,10 +517,13 @@ function PlacePopup({ place, params }) {
   return (
     <div className="text-sm">
       <p className="font-semibold text-gray-800">{place.name}</p>
-      <p className="text-xs text-gray-500 mb-2">
+      <p className="text-xs text-gray-500">
         {place.address} · {place.municipality}
         {place.precision === 'calle' && ' · ubicación aproximada'}
       </p>
+      <div className="mb-2">
+        <CoverageLine place={place} />
+      </div>
       {error && <p className="text-xs text-red-600">No se pudo cargar la lista de afiliados</p>}
       {!error && affiliates === null && <p className="text-xs text-gray-500">Cargando {place.count} afiliados…</p>}
       {affiliates !== null && (

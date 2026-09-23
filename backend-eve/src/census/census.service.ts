@@ -90,17 +90,22 @@ export class CensusService {
         const censoRecords = await censoFile.readRecords();
 
         const censoIndex = new Map<string, any>();
+        // Total de votantes del censo por puesto (dep-mun-zon-pue), sin importar si
+        // son nuestros afiliados o no — es el denominador para el % de cobertura del
+        // mapa (ver Paso 3.5 más abajo).
+        const votersByDivipolKey = new Map<string, number>();
         for (const record of censoRecords) {
             const cedula = String(record.CENCED ?? '').trim();
             if (!cedula) continue;
 
-            censoIndex.set(cedula, {
-                depCode: this.normalizeCode(record.CENDEP, 2),
-                munCode: this.normalizeCode(record.CENMUN, 3),
-                zonCode: this.normalizeCode(record.CENZON, 2),
-                pueCode: this.normalizeCode(record.CENPUE, 2),
-                mesa: record.CENMESA,
-            });
+            const depCode = this.normalizeCode(record.CENDEP, 2);
+            const munCode = this.normalizeCode(record.CENMUN, 3);
+            const zonCode = this.normalizeCode(record.CENZON, 2);
+            const pueCode = this.normalizeCode(record.CENPUE, 2);
+            const divipolKey = [depCode, munCode, zonCode, pueCode].join('-');
+            votersByDivipolKey.set(divipolKey, (votersByDivipolKey.get(divipolKey) ?? 0) + 1);
+
+            censoIndex.set(cedula, { depCode, munCode, zonCode, pueCode, mesa: record.CENMESA });
         }
 
         // ---- Paso 3: traer SOLO las cédulas de los afiliados (consulta liviana,
@@ -195,6 +200,34 @@ export class CensusService {
                  VALUES ${placePlaceholders.join(', ')}
                  ON CONFLICT (key) DO NOTHING`,
                 placeValues,
+            );
+        }
+
+        // ---- Paso 4.5: total de votantes del censo por puesto (para el % de
+        // cobertura del mapa — afiliados nuestros / votantes totales ahí) — se
+        // resuelve cada puesto de divipol.dbf contra el mismo catálogo de arriba,
+        // y se guarda en los voting_places que ya existan (recién creados o del
+        // catálogo geocodificado; no crea puestos nuevos solo por esto). ----
+        const voterCountsByPlaceKey = new Map<string, number>();
+        for (const [divipolKey, puesto] of divipolIndex.entries()) {
+            const voters = votersByDivipolKey.get(divipolKey);
+            if (!voters) continue;
+            const placeKey = matchPlaceKey(catalog, puesto.municipalityName, puesto.placeName);
+            if (!placeKey) continue;
+            voterCountsByPlaceKey.set(placeKey, (voterCountsByPlaceKey.get(placeKey) ?? 0) + voters);
+        }
+        if (voterCountsByPlaceKey.size > 0) {
+            const rows = [...voterCountsByPlaceKey.entries()];
+            const voterValues: any[] = [];
+            const voterPlaceholders = rows.map(([key, count], i) => {
+                voterValues.push(key, count);
+                return `($${i * 2 + 1}, $${i * 2 + 2}::int)`;
+            });
+            await this.votingPlacesRepository.manager.query(
+                `UPDATE voting_places vp SET "registeredVoters" = v.count
+                 FROM (VALUES ${voterPlaceholders.join(', ')}) AS v(key, count)
+                 WHERE vp.key = v.key`,
+                voterValues,
             );
         }
 

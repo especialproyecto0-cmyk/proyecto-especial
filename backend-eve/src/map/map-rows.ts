@@ -34,6 +34,12 @@ export interface MapPlaceSummary extends MapPlaceInfo {
   count: number;
   // Afiliados de ese puesto con la foto ya aprobada, para pintar el avance.
   approved: number;
+  // Total de votantes que el censo registra en este puesto (no solo los
+  // nuestros) — null si el censo nunca se cruzó o no se pudo resolver este
+  // puesto contra divipol.dbf. coveragePercent es count/registeredVoters, o
+  // null si no hay con qué calcularlo.
+  registeredVoters: number | null;
+  coveragePercent: number | null;
 }
 
 // Un puesto que existe pero al que aún no se le sacó lat/lng.

@@ -74,4 +74,11 @@ export class VotingPlace {
 
   @Column({ nullable: true })
   geocodedAt: string
+
+  // Cuántos votantes tiene registrados el censo en este puesto en total (no
+  // solo nuestros afiliados) — lo llena CensusService en cada cruce, contando
+  // el censo.dbf agrupado por el mismo código dep-mun-zon-pue de este puesto.
+  // Sirve para calcular % de cobertura (afiliados / total de votantes aquí).
+  @Column({ type: 'int', nullable: true })
+  registeredVoters: number | null
 }

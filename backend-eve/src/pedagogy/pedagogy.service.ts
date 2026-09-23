@@ -264,12 +264,26 @@ export class PedagogyService {
 
     try {
       const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) return null;
-      const data: { status: string; results: Array<{ geometry: { location: { lat: number; lng: number } } }> } = await res.json();
-      if (data.status !== 'OK' || !data.results?.length) return null;
+      if (!res.ok) {
+        console.warn(`Geocoding HTTP ${res.status} para "${query}"`);
+        return null;
+      }
+      const data: { status: string; error_message?: string; results: Array<{ geometry: { location: { lat: number; lng: number } } }> } =
+        await res.json();
+      if (data.status !== 'OK') {
+        // ZERO_RESULTS es normal (no encontró la dirección); cualquier otro
+        // estado (REQUEST_DENIED, OVER_QUERY_LIMIT, etc.) sí es un problema
+        // de configuración — se deja en consola para poder diagnosticarlo.
+        if (data.status !== 'ZERO_RESULTS') {
+          console.warn(`Geocoding "${data.status}" para "${query}"${data.error_message ? `: ${data.error_message}` : ''}`);
+        }
+        return null;
+      }
+      if (!data.results.length) return null;
       const { lat, lng } = data.results[0].geometry.location;
       return { lat, lng };
-    } catch {
+    } catch (err) {
+      console.warn(`Geocoding falló para "${query}":`, err);
       return null;
     } finally {
       clearTimeout(timeoutId);

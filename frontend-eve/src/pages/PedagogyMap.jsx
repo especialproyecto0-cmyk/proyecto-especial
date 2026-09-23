@@ -142,11 +142,13 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
-      <button onClick={onBack} className="text-sm text-purple-600 hover:underline mb-3">
-        ← Volver a la lista
-      </button>
+      {onBack && (
+        <button onClick={onBack} className="text-sm text-purple-600 hover:underline mb-3">
+          ← Volver a la lista
+        </button>
+      )}
 
-      <p className="font-medium text-gray-800 mb-1">Mapa de tus líderes</p>
+      <p className="font-medium text-gray-800 mb-1">Mapa de líderes</p>
       <p className="text-xs text-gray-500 mb-3">
         {locatedLeaders.length} ubicado{locatedLeaders.length !== 1 ? 's' : ''} en el mapa
         {unlocatedCount > 0 && ` · ${unlocatedCount} sin dirección geocodificada todavía`}

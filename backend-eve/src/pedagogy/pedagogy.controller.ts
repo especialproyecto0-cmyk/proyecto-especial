@@ -156,6 +156,16 @@ export class PedagogyController {
     return this.pedagogyService.getPedagogoLocations();
   }
 
+  // GET /pedagogy/leaders-locations?coordinatorCedulas=aaa,bbb — todos los
+  // Líderes con dirección geocodificada, para que el Admin también pueda ver
+  // el mismo mapa de líderes que ve el Pedagogo (no solo dónde están los
+  // Pedagogos). Sin coordinatorCedulas, trae de todos los Coordinadores.
+  @Get('leaders-locations')
+  @Roles('admin')
+  getLeadersLocations(@Query('coordinatorCedulas') coordinatorCedulas?: string) {
+    return this.pedagogyService.getLeadersLocations(parseCoordinatorCedulas(coordinatorCedulas));
+  }
+
   // GET /pedagogy/geocode-status?coordinatorCedulas=aaa,bbb — cuántos Líderes
   // con dirección ya tienen coordenadas, para mostrar progreso mientras corre
   // la geocodificación. Sin coordinatorCedulas, cuenta sobre todos los líderes.

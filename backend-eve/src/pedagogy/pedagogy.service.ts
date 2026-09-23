@@ -76,6 +76,16 @@ export class PedagogyService {
     });
   }
 
+  // Mismo mapa que ve el Pedagogo (leaders + su dirección geocodificada), pero
+  // para el Admin: sin acotar a un Pedagogo puntual, opcionalmente por Coordinador.
+  async getLeadersLocations(coordinatorCedulas?: string[]): Promise<Leader[]> {
+    return this.leadersRepository.find({
+      where: coordinatorCedulas && coordinatorCedulas.length > 0 ? { coordinatorCedula: In(coordinatorCedulas) } : {},
+      relations: ['person', 'coordinator', 'coordinator.person'],
+      order: { person: { firstName: 'ASC', lastName: 'ASC' } },
+    });
+  }
+
   async getNotesForLeader(leaderCedula: string): Promise<PedagogyNote[]> {
     return this.notesRepository.find({
       where: { leaderCedula },

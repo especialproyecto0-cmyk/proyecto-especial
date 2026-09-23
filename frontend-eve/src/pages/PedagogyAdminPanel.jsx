@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
+import PedagogyMap from './PedagogyMap.jsx'
 
 const BARRANQUILLA = [10.98, -74.8]
 const PEDAGOGO_MARKER_COLOR = '#2563eb'
@@ -17,14 +18,18 @@ function minutesAgo(dateString) {
   return `hace ${minutes} minutos`
 }
 
-// Pestaña "Mapa": geocodificar las direcciones de los Líderes (para que
-// puedan ubicarse en el mapa del propio Pedagogo) y ver dónde está cada
-// Pedagogo ahora mismo (según su último heartbeat con ubicación).
-function PedagogyLocationsTab({ coordinators }) {
+// Pestaña "Mapa": geocodificar las direcciones de los Líderes, y un botón
+// para elegir qué ver — dónde está cada Pedagogo ahora mismo (según su
+// último heartbeat con ubicación), o el mismo mapa de Líderes que ve el
+// Pedagogo (con orden sugerido de visita).
+function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
   const [status, setStatus] = useState(null) // { total, geocoded, pending }
   const [starting, setStarting] = useState(false)
+  const [mapView, setMapView] = useState('pedagogos') // 'pedagogos' | 'leaders'
   const [locations, setLocations] = useState([])
   const [loadingLocations, setLoadingLocations] = useState(true)
+  const [leaders, setLeaders] = useState([])
+  const [loadingLeaders, setLoadingLeaders] = useState(true)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
 
   const pollingRef = useRef(null)
@@ -91,6 +96,20 @@ function PedagogyLocationsTab({ coordinators }) {
     const intervalId = setInterval(loadLocations, LOCATIONS_POLL_MS)
     return () => clearInterval(intervalId)
   }, [])
+
+  // El mapa de líderes se pide solo cuando de verdad se está viendo esa
+  // pestaña — no tiene caso pedirlo si el Admin solo quiere ver Pedagogos.
+  useEffect(() => {
+    if (mapView !== 'leaders') return
+    // setLoadingLeaders(true) va diferido a un microtask (no directo en el
+    // efecto) para no disparar un render de más en cada cambio de filtro.
+    Promise.resolve().then(() => setLoadingLeaders(true))
+    const params = selectedCoordinators.length > 0 ? { coordinatorCedulas: selectedCoordinators.join(',') } : {}
+    api
+      .get('/pedagogy/leaders-locations', { params })
+      .then((res) => setLeaders(res.data))
+      .finally(() => setLoadingLeaders(false))
+  }, [mapView, selectedCoordinators])
 
   const center = locations[0] ? [locations[0].lat, locations[0].lng] : BARRANQUILLA
 
@@ -166,41 +185,71 @@ function PedagogyLocationsTab({ coordinators }) {
         </button>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-4">
-        <p className="font-medium text-gray-800 mb-1">Dónde están los Pedagogos ahora</p>
-        <p className="text-xs text-gray-500 mb-3">
-          Solo se actualiza mientras el Pedagogo tiene la app abierta y con la pantalla prendida — no es rastreo
-          en segundo plano.
-        </p>
-
-        {loadingLocations ? (
-          <p className="text-sm text-gray-500">Cargando...</p>
-        ) : locations.length === 0 ? (
-          <p className="text-sm text-gray-400">Ningún Pedagogo ha compartido su ubicación todavía.</p>
-        ) : (
-          <div className="h-[420px] rounded-lg overflow-hidden border border-gray-200">
-            <MapContainer center={center} zoom={12} className="h-full w-full" style={{ minHeight: 420 }}>
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-              {locations.map((p) => (
-                <CircleMarker
-                  key={p.personCedula}
-                  center={[p.lat, p.lng]}
-                  radius={9}
-                  pathOptions={{ color: '#fff', weight: 2, fillColor: PEDAGOGO_MARKER_COLOR, fillOpacity: 0.9 }}
-                >
-                  <Popup>
-                    <p className="font-medium text-gray-800">{fullName(p.person)}</p>
-                    <p className="text-xs text-gray-500">Actualizado {minutesAgo(p.locationUpdatedAt)}</p>
-                  </Popup>
-                </CircleMarker>
-              ))}
-            </MapContainer>
-          </div>
-        )}
+      <div className="flex gap-1 bg-gray-200 rounded-lg p-1 w-fit">
+        <button
+          onClick={() => setMapView('pedagogos')}
+          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+            mapView === 'pedagogos' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Ver Pedagogos
+        </button>
+        <button
+          onClick={() => setMapView('leaders')}
+          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+            mapView === 'leaders' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Ver Líderes
+        </button>
       </div>
+
+      {mapView === 'pedagogos' && (
+        <div className="bg-white rounded-lg shadow p-4">
+          <p className="font-medium text-gray-800 mb-1">Dónde están los Pedagogos ahora</p>
+          <p className="text-xs text-gray-500 mb-3">
+            Solo se actualiza mientras el Pedagogo tiene la app abierta y con la pantalla prendida — no es rastreo
+            en segundo plano.
+          </p>
+
+          {loadingLocations ? (
+            <p className="text-sm text-gray-500">Cargando...</p>
+          ) : locations.length === 0 ? (
+            <p className="text-sm text-gray-400">Ningún Pedagogo ha compartido su ubicación todavía.</p>
+          ) : (
+            <div className="h-[420px] rounded-lg overflow-hidden border border-gray-200">
+              <MapContainer center={center} zoom={12} className="h-full w-full" style={{ minHeight: 420 }}>
+                <TileLayer
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                  url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                {locations.map((p) => (
+                  <CircleMarker
+                    key={p.personCedula}
+                    center={[p.lat, p.lng]}
+                    radius={9}
+                    pathOptions={{ color: '#fff', weight: 2, fillColor: PEDAGOGO_MARKER_COLOR, fillOpacity: 0.9 }}
+                  >
+                    <Popup>
+                      <p className="font-medium text-gray-800">{fullName(p.person)}</p>
+                      <p className="text-xs text-gray-500">Actualizado {minutesAgo(p.locationUpdatedAt)}</p>
+                    </Popup>
+                  </CircleMarker>
+                ))}
+              </MapContainer>
+            </div>
+          )}
+        </div>
+      )}
+
+      {mapView === 'leaders' &&
+        (loadingLeaders ? (
+          <div className="bg-white rounded-lg shadow p-4">
+            <p className="text-sm text-gray-500">Cargando...</p>
+          </div>
+        ) : (
+          <PedagogyMap leaders={leaders} onOpenLeader={onOpenLeader} />
+        ))}
     </div>
   )
 }
@@ -440,7 +489,13 @@ function PedagogyAdminPanel() {
         </div>
       )}
 
-      {tab === 'map' && <PedagogyLocationsTab coordinators={coordinators} />}
+      {tab === 'map' && (
+        viewingLeader ? (
+          <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
+        ) : (
+          <PedagogyLocationsTab coordinators={coordinators} onOpenLeader={setViewingLeader} />
+        )
+      )}
 
       {tab === 'lookup' && (
         viewingLeader ? (

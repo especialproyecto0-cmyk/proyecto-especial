@@ -115,38 +115,57 @@ function personDisplayName(entity) {
   return entity ? `${entity.person.firstName} ${entity.person.lastName}` : ''
 }
 
-// Vista previa en vivo de lo que se está por crear — para tener más control
-// de qué se está digitando (en vez de solo enterarse con el mensaje de éxito
-// o error al final), en particular con las relaciones (Coordinador, Líder).
-function PreviewTable({ rows }) {
+// Lista acumulada de lo que ya se agregó en esta sesión (no lo que se está
+// digitando ahora) — para poder ver de un vistazo, ej. "llevo 3 líderes de
+// este Coordinador", sin tener que llevar la cuenta de memoria. Se agrega
+// una fila cada vez que se guarda algo con éxito (nuevo o actualizado).
+function CreatedList({ title, columns, rows }) {
   return (
-    <div className="border border-purple-100 bg-purple-50/50 rounded-lg p-3">
-      <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-2">Vista previa</p>
-      <table className="w-full text-sm">
-        <tbody>
-          {rows.map(({ label, value }) => (
-            <tr key={label} className="border-t border-purple-100 first:border-t-0">
-              <td className="py-1 pr-2 text-gray-500 align-top whitespace-nowrap">{label}</td>
-              <td className={`py-1 ${value ? 'text-gray-800 font-medium' : 'text-gray-300 italic'}`}>{value || 'Sin completar'}</td>
+    <div className="border border-gray-200 rounded-lg overflow-hidden">
+      <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide px-3 pt-3 pb-2">
+        {title} {rows.length > 0 && `(${rows.length})`}
+      </p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-gray-400 px-3 pb-3">Todavía no has agregado nada en esta sesión.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-t border-gray-100">
+              <th className="text-left px-3 py-1.5 text-xs text-gray-400 font-medium">#</th>
+              {columns.map((c) => (
+                <th key={c} className="text-left px-3 py-1.5 text-xs text-gray-400 font-medium">
+                  {c}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={i} className="border-t border-gray-100">
+                <td className="px-3 py-1.5 text-gray-400">{i + 1}</td>
+                {row.map((cell, j) => (
+                  <td key={j} className="px-3 py-1.5 text-gray-700">
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }
 
-// Formulario a la izquierda, vista previa a la derecha (se queda a la vista
-// aunque se baje por el formulario) — en vez de todo apilado angosto en el
-// medio, dejando vacío el resto de la pantalla.
-function FormWithPreview({ previewRows, children }) {
+// Formulario a la izquierda, lista de lo agregado a la derecha (se queda a
+// la vista aunque se baje por el formulario) — en vez de todo apilado
+// angosto en el medio, dejando vacío el resto de la pantalla.
+function FormWithSidebar({ sidebar, children }) {
   return (
     <div className="max-w-4xl">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,28rem)_1fr] gap-6 items-start">
         <div className="bg-white rounded-lg shadow p-4">{children}</div>
-        <div className="lg:sticky lg:top-4">
-          <PreviewTable rows={previewRows} />
-        </div>
+        <div className="lg:sticky lg:top-4">{sidebar}</div>
       </div>
     </div>
   )
@@ -214,6 +233,7 @@ function cleanPayload(data) {
 // ---- GRUPO ----
 function GroupForm() {
   const [data, setData] = useState({ code: '', name: '' })
+  const [created, setCreated] = useState([])
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
   const [error, setError] = useState('')
@@ -225,6 +245,7 @@ function GroupForm() {
     try {
       await api.post('/groups', data)
       setSuccess(`Grupo "${data.name}" creado`)
+      setCreated((prev) => [...prev, [data.code, data.name]])
       setData({ code: '', name: '' })
     } catch (err) {
       setError(err.response?.data?.message || 'Error al crear el grupo')
@@ -234,7 +255,7 @@ function GroupForm() {
   }
 
   return (
-    <FormWithPreview previewRows={[{ label: 'Código', value: data.code }, { label: 'Nombre', value: data.name }]}>
+    <FormWithSidebar sidebar={<CreatedList title="Grupos agregados" columns={['Código', 'Nombre']} rows={created} />}>
       <Field label="Código *" value={data.code} onChange={(v) => setData({ ...data, code: v })} />
       <Field label="Nombre *" value={data.name} onChange={(v) => setData({ ...data, name: v })} />
       <button
@@ -246,7 +267,7 @@ function GroupForm() {
       </button>
       <SuccessMessage message={success} />
       <ErrorMessage message={error} />
-    </FormWithPreview>
+    </FormWithSidebar>
   )
 }
 
@@ -265,6 +286,7 @@ function CoordinatorForm() {
     sex: '',
     groupCode: '',
   })
+  const [created, setCreated] = useState([])
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
   const [warning, setWarning] = useState('')
@@ -288,6 +310,7 @@ function CoordinatorForm() {
       const result = describeUpsertResult(response.data, 'Coordinador', `${data.firstName} ${data.lastName}`, data.cedula)
       if (result.kind === 'warning') setWarning(result.text)
       else setSuccess(result.text)
+      setCreated((prev) => [...prev, [`${data.firstName} ${data.lastName}`, groupName || 'Sin grupo']])
       setData({
         cedula: '',
         firstName: '',
@@ -311,21 +334,7 @@ function CoordinatorForm() {
   const groupName = groups.find((g) => g.code === data.groupCode)?.name || ''
 
   return (
-    <FormWithPreview
-      previewRows={[
-        { label: 'Grupo', value: groupName },
-        { label: 'Cédula', value: data.cedula },
-        { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
-        { label: 'Dirección', value: data.address },
-        { label: 'Barrio', value: data.neighborhood },
-        { label: 'Ciudad', value: data.municipality },
-        { label: 'Teléfono', value: data.phone },
-        { label: 'Teléfono fijo', value: data.phone2 },
-        { label: 'Email', value: data.email },
-        { label: 'Sexo', value: data.sex },
-        { label: 'Fecha Nac.', value: data.birthDate },
-      ]}
-    >
+    <FormWithSidebar sidebar={<CreatedList title="Coordinadores agregados" columns={['Nombre', 'Grupo']} rows={created} />}>
       <PersonFields data={data} onChange={updateField} />
 
       <div className="mb-3">
@@ -354,7 +363,7 @@ function CoordinatorForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
-    </FormWithPreview>
+    </FormWithSidebar>
   )
 }
 
@@ -373,6 +382,7 @@ function LeaderForm() {
     sex: '',
     coordinatorCedula: '',
   })
+  const [created, setCreated] = useState([])
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
   const [warning, setWarning] = useState('')
@@ -396,6 +406,7 @@ function LeaderForm() {
       const result = describeUpsertResult(response.data, 'Líder', `${data.firstName} ${data.lastName}`, data.cedula)
       if (result.kind === 'warning') setWarning(result.text)
       else setSuccess(result.text)
+      setCreated((prev) => [...prev, [`${data.firstName} ${data.lastName}`, coordinatorName]])
       setData({
         cedula: '',
         firstName: '',
@@ -419,21 +430,7 @@ function LeaderForm() {
   const coordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === data.coordinatorCedula))
 
   return (
-    <FormWithPreview
-      previewRows={[
-        { label: 'Coordinador', value: coordinatorName },
-        { label: 'Cédula', value: data.cedula },
-        { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
-        { label: 'Dirección', value: data.address },
-        { label: 'Barrio', value: data.neighborhood },
-        { label: 'Ciudad', value: data.municipality },
-        { label: 'Teléfono', value: data.phone },
-        { label: 'Teléfono fijo', value: data.phone2 },
-        { label: 'Email', value: data.email },
-        { label: 'Sexo', value: data.sex },
-        { label: 'Fecha Nac.', value: data.birthDate },
-      ]}
-    >
+    <FormWithSidebar sidebar={<CreatedList title="Líderes agregados" columns={['Nombre', 'Coordinador']} rows={created} />}>
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Coordinador *</label>
         <select
@@ -462,7 +459,7 @@ function LeaderForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
-    </FormWithPreview>
+    </FormWithSidebar>
   )
 }
 
@@ -481,6 +478,7 @@ function AffiliateForm() {
     municipality: '',
     leaderCedula: '',
   })
+  const [created, setCreated] = useState([])
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
   const [warning, setWarning] = useState('')
@@ -499,6 +497,12 @@ function AffiliateForm() {
     ? leaders.filter((l) => l.coordinatorCedula === coordinatorFilter)
     : leaders
 
+  // El Coordinador real es el del Líder elegido (no el filtro, que solo
+  // acota la lista de Líderes) — eso es lo que hace falta ver, para saber
+  // bajo qué rama de la jerarquía va a quedar el afiliado.
+  const selectedLeader = leaders.find((l) => l.personCedula === data.leaderCedula)
+  const leaderCoordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === selectedLeader?.coordinatorCedula))
+
   async function handleSubmit() {
     setSaving(true)
     setSuccess('')
@@ -509,6 +513,7 @@ function AffiliateForm() {
       const result = describeUpsertResult(response.data, 'Afiliado', `${data.firstName} ${data.lastName}`, data.cedula)
       if (result.kind === 'warning') setWarning(result.text)
       else setSuccess(result.text)
+      setCreated((prev) => [...prev, [leaderCoordinatorName, personDisplayName(selectedLeader), `${data.firstName} ${data.lastName}`]])
       setData({
         cedula: '',
         firstName: '',
@@ -530,24 +535,9 @@ function AffiliateForm() {
 
   const canSubmit = data.cedula && data.firstName && data.lastName && data.leaderCedula
 
-  // El Coordinador real es el del Líder elegido (no el filtro, que solo
-  // acota la lista de Líderes) — eso es lo que hace falta ver en la vista
-  // previa para saber bajo qué rama de la jerarquía va a quedar el afiliado.
-  const selectedLeader = leaders.find((l) => l.personCedula === data.leaderCedula)
-  const leaderCoordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === selectedLeader?.coordinatorCedula))
-
   return (
-    <FormWithPreview
-      previewRows={[
-        { label: 'Coordinador', value: leaderCoordinatorName },
-        { label: 'Líder', value: personDisplayName(selectedLeader) },
-        { label: 'Cédula', value: data.cedula },
-        { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
-        { label: 'Dirección', value: data.address },
-        { label: 'Barrio', value: data.neighborhood },
-        { label: 'Ciudad', value: data.municipality },
-        { label: 'Teléfono', value: data.phone },
-      ]}
+    <FormWithSidebar
+      sidebar={<CreatedList title="Afiliados agregados" columns={['Coordinador', 'Líder', 'Afiliado']} rows={created} />}
     >
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Filtrar por Coordinador (opcional)</label>
@@ -596,7 +586,7 @@ function AffiliateForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
-    </FormWithPreview>
+    </FormWithSidebar>
   )
 }
 

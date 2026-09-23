@@ -8,6 +8,36 @@ import { CATEGORICAL, STATUS, pct, topNWithOther } from './charts/theme.js'
 
 const MONTH_NAMES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
+// Mismo nombre de Localidad -> mismo color, sin importar en qué tarjeta aparezca.
+function colorForLocality(name) {
+  let hash = 0
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0
+  return CATEGORICAL[hash % CATEGORICAL.length]
+}
+
+function CoordinatorLocalityCard({ name, locality, count, total, color }) {
+  const percent = pct(count, total)
+  return (
+    <div className="bg-white rounded-lg shadow p-4 flex flex-col gap-2">
+      <p className="font-medium text-gray-800 truncate" title={name}>
+        {name}
+      </p>
+      <span
+        className="self-start text-xs font-medium px-2 py-0.5 rounded-full"
+        style={{ backgroundColor: `${color}20`, color }}
+      >
+        {locality}
+      </span>
+      <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
+        <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: color }} />
+      </div>
+      <p className="text-xs text-gray-500">
+        {count} de {total} afiliados ({percent}%)
+      </p>
+    </div>
+  )
+}
+
 // Junta registeredAt por semana (lunes a lunes) si el rango cabe en ~6 meses,
 // o por mes si es más largo — con miles de afiliados subidos en tandas, una
 // serie diaria de 2 años se vuelve ilegible.
@@ -408,27 +438,10 @@ function GraphsPanel() {
               Ningún afiliado de este filtro tiene Localidad — hace falta cruzar el censo.
             </p>
           ) : (
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="text-left px-3 py-2 text-xs text-gray-500 font-medium">Coordinador</th>
-                    <th className="text-left px-3 py-2 text-xs text-gray-500 font-medium">Localidad principal</th>
-                    <th className="text-right px-3 py-2 text-xs text-gray-500 font-medium">Afiliados ahí</th>
-                    <th className="text-right px-3 py-2 text-xs text-gray-500 font-medium">% de su equipo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {coordinatorDominantLocality.map((row) => (
-                    <tr key={row.name} className="border-t border-gray-100">
-                      <td className="px-3 py-1.5 text-gray-800">{row.name}</td>
-                      <td className="px-3 py-1.5 text-gray-700">{row.locality}</td>
-                      <td className="px-3 py-1.5 text-right text-gray-700">{row.count}</td>
-                      <td className="px-3 py-1.5 text-right text-gray-500">{pct(row.count, row.total)}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {coordinatorDominantLocality.map((row) => (
+                <CoordinatorLocalityCard key={row.name} {...row} color={colorForLocality(row.locality)} />
+              ))}
             </div>
           )}
         </div>

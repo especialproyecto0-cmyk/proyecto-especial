@@ -15,25 +15,49 @@ function colorForLocality(name) {
   return CATEGORICAL[hash % CATEGORICAL.length]
 }
 
-function CoordinatorLocalityCard({ name, locality, count, total, color }) {
-  const percent = pct(count, total)
+// Desplegable por Localidad: el título se ve de una, y solo se abre la lista de
+// Coordinadores de esa zona al hacer click — para que no se vuelva ilegible con
+// muchos Coordinadores.
+function LocalityGroup({ locality, coordinators, color, expanded, onToggle }) {
   return (
-    <div className="bg-white rounded-lg shadow p-4 flex flex-col gap-2">
-      <p className="font-medium text-gray-800 truncate" title={name}>
-        {name}
-      </p>
-      <span
-        className="self-start text-xs font-medium px-2 py-0.5 rounded-full"
-        style={{ backgroundColor: `${color}20`, color }}
-      >
-        {locality}
-      </span>
-      <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: color }} />
-      </div>
-      <p className="text-xs text-gray-500">
-        {count} de {total} afiliados ({percent}%)
-      </p>
+    <div className="bg-white rounded-lg shadow overflow-hidden">
+      <button type="button" onClick={onToggle} className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-gray-50">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+          <span className="font-medium text-gray-800 truncate">{locality}</span>
+          <span className="text-xs text-gray-400 flex-shrink-0">
+            {coordinators.length} {coordinators.length === 1 ? 'coordinador' : 'coordinadores'}
+          </span>
+        </div>
+        <svg
+          className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      {expanded && (
+        <div className="border-t border-gray-100 divide-y divide-gray-50">
+          {coordinators.map((c) => {
+            const percent = pct(c.count, c.total)
+            return (
+              <div key={c.name} className="px-4 py-2.5">
+                <div className="flex items-center justify-between text-sm mb-1 gap-2">
+                  <span className="text-gray-700 truncate">{c.name}</span>
+                  <span className="text-gray-500 text-xs flex-shrink-0">
+                    {c.count} de {c.total} ({percent}%)
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: color }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -276,6 +300,29 @@ function GraphsPanel() {
       .sort((a, b) => b.count - a.count)
   }, [scopedAffiliates])
 
+  // Los mismos datos, agrupados por Localidad — para el desplegable: con muchos
+  // Coordinadores es más fácil ubicarse por zona que en una lista plana.
+  const localityGroups = useMemo(() => {
+    const byLocality = new Map()
+    for (const row of coordinatorDominantLocality) {
+      if (!byLocality.has(row.locality)) byLocality.set(row.locality, [])
+      byLocality.get(row.locality).push(row)
+    }
+    return [...byLocality.entries()]
+      .map(([locality, coordinators]) => ({ locality, coordinators: coordinators.sort((a, b) => b.count - a.count) }))
+      .sort((a, b) => b.coordinators.length - a.coordinators.length)
+  }, [coordinatorDominantLocality])
+
+  const [expandedLocalities, setExpandedLocalities] = useState(() => new Set())
+  function toggleLocality(locality) {
+    setExpandedLocalities((prev) => {
+      const next = new Set(prev)
+      if (next.has(locality)) next.delete(locality)
+      else next.add(locality)
+      return next
+    })
+  }
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   return (
@@ -438,9 +485,16 @@ function GraphsPanel() {
               Ningún afiliado de este filtro tiene Localidad — hace falta cruzar el censo.
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {coordinatorDominantLocality.map((row) => (
-                <CoordinatorLocalityCard key={row.name} {...row} color={colorForLocality(row.locality)} />
+            <div className="space-y-2">
+              {localityGroups.map((group) => (
+                <LocalityGroup
+                  key={group.locality}
+                  locality={group.locality}
+                  coordinators={group.coordinators}
+                  color={colorForLocality(group.locality)}
+                  expanded={expandedLocalities.has(group.locality)}
+                  onToggle={() => toggleLocality(group.locality)}
+                />
               ))}
             </div>
           )}

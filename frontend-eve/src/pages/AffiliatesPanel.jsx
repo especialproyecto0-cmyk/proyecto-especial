@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
+import { SortableHeader } from './tableShared.jsx'
 
 // Con hasta 40 mil afiliados, pintar una <tr> por cada uno cuelga el navegador
 // varios segundos (o más, en una PC lenta) — nadie se pone a hacer scroll por
@@ -22,13 +23,17 @@ function AffiliatesPanel({ initialLeaderFilter }) {
   const [sortField, setSortField] = useState('name')
   const [sortDirection, setSortDirection] = useState('asc')
 
+  // Si llegamos a este panel desde "ver afiliados" de otro líder, respetamos ese filtro.
+  // Ajuste durante el render (no en un efecto) para no disparar un re-render extra.
+  const [prevInitialLeaderFilter, setPrevInitialLeaderFilter] = useState(initialLeaderFilter)
+  if (initialLeaderFilter !== prevInitialLeaderFilter) {
+    setPrevInitialLeaderFilter(initialLeaderFilter)
+    if (initialLeaderFilter) setLeaderFilter(initialLeaderFilter)
+  }
+
   useEffect(() => {
     loadData()
   }, [])
-
-  useEffect(() => {
-    if (initialLeaderFilter) setLeaderFilter(initialLeaderFilter)
-  }, [initialLeaderFilter])
 
   async function loadData() {
     setLoading(true)
@@ -292,21 +297,6 @@ function PhotoStatusBadge({ status }) {
   }
   const { label, style } = config[status] || config.pending
   return <span className={`text-xs px-2 py-0.5 rounded font-medium ${style}`}>{label}</span>
-}
-
-function SortableHeader({ label, field, sortField, sortDirection, onSort }) {
-  const isActive = sortField === field
-  return (
-    <th
-      onClick={() => onSort(field)}
-      className="text-left px-4 py-3 font-medium text-gray-600 cursor-pointer select-none hover:bg-gray-100"
-    >
-      <span className="flex items-center gap-1">
-        {label}
-        {isActive && <span className="text-purple-600">{sortDirection === 'asc' ? '▲' : '▼'}</span>}
-      </span>
-    </th>
-  )
 }
 
 export default AffiliatesPanel

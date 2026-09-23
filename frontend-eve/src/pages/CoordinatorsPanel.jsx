@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
+import { SortableHeader, StatCard } from './tableShared.jsx'
 
 // Mismo criterio que Afiliados/Líderes: se muestran de a PAGE_SIZE.
 const PAGE_SIZE = 200
@@ -303,29 +304,4 @@ function CoordinatorsPanel({ onViewLeaders }) {
 }
 
 // Encabezado de tabla clicable, con flecha indicando la columna y dirección activa
-function SortableHeader({ label, field, sortField, sortDirection, onSort }) {
-  const isActive = sortField === field
-
-  return (
-    <th
-      onClick={() => onSort(field)}
-      className="text-left px-4 py-3 font-medium text-gray-600 cursor-pointer select-none hover:bg-gray-100"
-    >
-      <span className="flex items-center gap-1">
-        {label}
-        {isActive && <span className="text-purple-600">{sortDirection === 'asc' ? '▲' : '▼'}</span>}
-      </span>
-    </th>
-  )
-}
-
-function StatCard({ label, value }) {
-  return (
-    <div className="bg-white rounded-lg shadow p-4 text-center">
-      <p className="text-2xl font-bold text-gray-800">{value}</p>
-      <p className="text-xs text-gray-500">{label}</p>
-    </div>
-  )
-}
-
 export default CoordinatorsPanel

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
+import { SortableHeader, StatCard } from './tableShared.jsx'
 
 // Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
 // el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
@@ -23,14 +24,17 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
   const [sortField, setSortField] = useState('name')
   const [sortDirection, setSortDirection] = useState('asc')
 
+  // Si llegamos a este panel desde "ver líderes" de otro coordinador, respetamos ese filtro.
+  // Ajuste durante el render (no en un efecto) para no disparar un re-render extra.
+  const [prevInitialCoordinatorFilter, setPrevInitialCoordinatorFilter] = useState(initialCoordinatorFilter)
+  if (initialCoordinatorFilter !== prevInitialCoordinatorFilter) {
+    setPrevInitialCoordinatorFilter(initialCoordinatorFilter)
+    if (initialCoordinatorFilter) setCoordinatorFilter(initialCoordinatorFilter)
+  }
+
   useEffect(() => {
     loadData()
   }, [])
-
-  // Si llegamos a este panel desde "ver líderes" de otro coordinador, respetamos ese filtro
-  useEffect(() => {
-    if (initialCoordinatorFilter) setCoordinatorFilter(initialCoordinatorFilter)
-  }, [initialCoordinatorFilter])
 
   async function loadData() {
     setLoading(true)
@@ -265,30 +269,6 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
         />
       )}
     </div>
-  )
-}
-
-function StatCard({ label, value }) {
-  return (
-    <div className="bg-white rounded-lg shadow p-4 text-center">
-      <p className="text-2xl font-bold text-gray-800">{value}</p>
-      <p className="text-xs text-gray-500">{label}</p>
-    </div>
-  )
-}
-
-function SortableHeader({ label, field, sortField, sortDirection, onSort }) {
-  const isActive = sortField === field
-  return (
-    <th
-      onClick={() => onSort(field)}
-      className="text-left px-4 py-3 font-medium text-gray-600 cursor-pointer select-none hover:bg-gray-100"
-    >
-      <span className="flex items-center gap-1">
-        {label}
-        {isActive && <span className="text-purple-600">{sortDirection === 'asc' ? '▲' : '▼'}</span>}
-      </span>
-    </th>
   )
 }
 

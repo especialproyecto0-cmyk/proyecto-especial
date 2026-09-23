@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
+import { StatCard } from './tableShared.jsx'
 
 function GroupsPanel() {
   const [groups, setGroups] = useState([])
@@ -107,15 +108,6 @@ function GroupsPanel() {
           }}
         />
       )}
-    </div>
-  )
-}
-
-function StatCard({ label, value }) {
-  return (
-    <div className="bg-white rounded-lg shadow p-4 text-center">
-      <p className="text-2xl font-bold text-gray-800">{value}</p>
-      <p className="text-xs text-gray-500">{label}</p>
     </div>
   )
 }

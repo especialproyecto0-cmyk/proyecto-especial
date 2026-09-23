@@ -40,7 +40,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
       // Comprime la foto y la sube directo a Cloudinary (no pasa por nuestro backend)
       await uploadAffiliatePhoto(cedula, file)
       loadAffiliates({ silent: true })
-    } catch (err) {
+    } catch {
       alert('Error al subir la foto')
     }
   }

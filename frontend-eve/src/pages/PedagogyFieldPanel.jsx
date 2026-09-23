@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { uploadPedagogyPhoto } from '../utils/cloudinaryUpload.js'
 import { STATUS_OPTIONS, fullName } from '../utils/pedagogyUtils.js'
@@ -150,6 +150,20 @@ function PedagogyFieldPanel() {
     return name.includes(search.toLowerCase()) || l.personCedula.includes(search)
   })
 
+  // Agrupados por Coordinador — cuando hay varios, así se ve claro a cuál
+  // coordinador pertenece cada tanda de líderes (con solo uno, no hace
+  // falta el encabezado, es ruido de más).
+  const groupedByCoordinator = useMemo(() => {
+    const groups = new Map()
+    filteredLeaders.forEach((l) => {
+      const key = l.coordinatorCedula
+      if (!groups.has(key)) groups.set(key, { coordinator: l.coordinator, leaders: [] })
+      groups.get(key).leaders.push(l)
+    })
+    return Array.from(groups.values())
+  }, [filteredLeaders])
+  const showGroupHeaders = groupedByCoordinator.length > 1
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   if (showMap) {
@@ -234,7 +248,7 @@ function PedagogyFieldPanel() {
             placeholder="Cómo te fue con este líder..."
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+          <div className="grid grid-cols-1 gap-3 mb-3">
             <div>
               <label className="text-xs text-gray-500 block mb-1">Foto del líder (opcional)</label>
               <input
@@ -311,19 +325,33 @@ function PedagogyFieldPanel() {
           Todavía no tienes ningún coordinador asignado — pídele al Admin que te asigne uno en el panel de Pedagogía.
         </p>
       ) : (
-        <div className="space-y-1">
-          {filteredLeaders.map((l) => (
-            <button
-              key={l.personCedula}
-              onClick={() => openLeader(l)}
-              className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
-            >
-              <div>
-                <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-                <p className="text-xs text-gray-400">CC {l.personCedula} — Coordinador: {fullName(l.coordinator?.person)}</p>
+        <div className="space-y-4">
+          {groupedByCoordinator.map((group) => (
+            <div key={group.coordinator?.personCedula ?? 'sin-coordinador'}>
+              {showGroupHeaders && (
+                <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-1.5">
+                  {fullName(group.coordinator?.person) || 'Sin coordinador'}
+                </p>
+              )}
+              <div className="space-y-1">
+                {group.leaders.map((l) => (
+                  <button
+                    key={l.personCedula}
+                    onClick={() => openLeader(l)}
+                    className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
+                  >
+                    <div>
+                      <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                      <p className="text-xs text-gray-400">
+                        CC {l.personCedula}
+                        {!showGroupHeaders && ` — Coordinador: ${fullName(l.coordinator?.person)}`}
+                      </p>
+                    </div>
+                    <StatusBadge status={l.pedagogyStatus} />
+                  </button>
+                ))}
               </div>
-              <StatusBadge status={l.pedagogyStatus} />
-            </button>
+            </div>
           ))}
           {filteredLeaders.length === 0 && <p className="text-sm text-gray-400">Nadie coincide</p>}
         </div>

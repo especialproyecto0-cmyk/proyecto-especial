@@ -1,15 +1,33 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+
+const SIDEBAR_COLLAPSED_KEY = 'eve_sidebar_collapsed'
 
 // Layout con menú lateral, pensado para crecer: agregar una sección nueva
 // en el futuro es solo sumar un item más a este array.
 //
-// En pantallas grandes el menú queda fijo, como siempre. En celular se
-// esconde por defecto (no hay espacio para un menú de 224px de ancho fijo)
-// y se abre como un cajón con el botón ☰ — se cierra solo al elegir una
-// opción o al tocar afuera, como en cualquier app.
+// En pantallas grandes el menú queda fijo por defecto, pero se puede ocultar
+// con el botón de la flecha (queda guardado para la próxima vez que entres).
+// En celular se esconde por defecto (no hay espacio para un menú de 224px de
+// ancho fijo) y se abre como un cajón con el botón ☰ — se cierra solo al
+// elegir una opción o al tocar afuera, como en cualquier app.
 function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children, subtitle = 'Panel de Admin' }) {
   const displayName = user.firstName ? `${user.firstName} ${user.lastName}` : user.username
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, desktopCollapsed ? '1' : '0')
+    } catch {
+      // modo privado u otro bloqueo del navegador — no pasa nada, solo no se recuerda la próxima vez
+    }
+  }, [desktopCollapsed])
 
   function handleSelectItem(id) {
     onSelectItem(id)
@@ -23,15 +41,39 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
         <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setMobileMenuOpen(false)} />
       )}
 
-      {/* Sidebar — fijo en pantallas grandes (md+), cajón deslizante en celular */}
+      {/* Botón para volver a mostrar el menú en pantallas grandes, cuando está oculto */}
+      {desktopCollapsed && (
+        <button
+          onClick={() => setDesktopCollapsed(false)}
+          className="hidden md:flex fixed top-4 left-4 z-50 items-center justify-center w-8 h-8 bg-white border border-gray-200 rounded-full shadow hover:bg-gray-50 text-gray-500"
+          aria-label="Mostrar menú"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      )}
+
+      {/* Sidebar — fijo en pantallas grandes (md+, salvo que esté oculto), cajón deslizante en celular */}
       <aside
         className={`w-56 bg-white border-r border-gray-200 flex flex-col fixed md:static inset-y-0 left-0 z-50 transition-transform duration-200 md:transition-none ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        }`}
+        } ${desktopCollapsed ? 'md:hidden' : ''}`}
       >
-        <div className="p-4 border-b border-gray-100">
-          <h1 className="text-lg font-bold text-gray-800">EVE</h1>
-          <p className="text-xs text-gray-500">{subtitle}</p>
+        <div className="p-4 border-b border-gray-100 flex items-start justify-between gap-2">
+          <div>
+            <h1 className="text-lg font-bold text-gray-800">EVE</h1>
+            <p className="text-xs text-gray-500">{subtitle}</p>
+          </div>
+          <button
+            onClick={() => setDesktopCollapsed(true)}
+            className="hidden md:block text-gray-400 hover:text-gray-600 shrink-0"
+            aria-label="Ocultar menú"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
         </div>
 
         <nav className="flex-1 p-2 space-y-1 overflow-y-auto">

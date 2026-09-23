@@ -1,12 +1,12 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import * as XLSX from 'xlsx';
 import { AffiliatesService } from './affiliates.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
+import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } from '../shared/cloudinary.util.js';
 
 @Controller('affiliates')
@@ -97,26 +97,7 @@ export class AffiliatesController {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-
-    const targetSheetName = sheetName && workbook.SheetNames.includes(sheetName)
-      ? sheetName
-      : workbook.SheetNames[0];
-
-    if (sheetName && !workbook.SheetNames.includes(sheetName)) {
-      throw new BadRequestException(`La hoja "${sheetName}" no existe en este archivo`);
-    }
-
-    const sheet = workbook.Sheets[targetSheetName];
-    const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
-
-    const normalizedRows = rawRows.map((row) => {
-      const clean: any = {};
-      for (const key in row) {
-        clean[key.trim()] = row[key];
-      }
-      return clean;
-    });
+    const normalizedRows = parseExcelSheet(file.buffer, sheetName);
 
     // Mismos nombres de columna que Elector (CEDULA, LIDER, TELCELU, TELFIJO,
     // CIUDAD, FECNAC, SEXO...) — ver el mismo comentario en coordinators.controller.ts.

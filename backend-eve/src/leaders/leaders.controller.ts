@@ -1,12 +1,12 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Req, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import * as XLSX from 'xlsx';
 import { LeadersService } from './leaders.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
+import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 
 @Controller('leaders')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -52,28 +52,7 @@ export class LeadersController {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-
-    const targetSheetName = sheetName && workbook.SheetNames.includes(sheetName)
-      ? sheetName
-      : workbook.SheetNames[0];
-
-    if (sheetName && !workbook.SheetNames.includes(sheetName)) {
-      throw new BadRequestException(`La hoja "${sheetName}" no existe en este archivo`);
-    }
-
-    const sheet = workbook.Sheets[targetSheetName];
-    const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
-
-    // Quitamos espacios extra de los nombres de columna (ej. "CEDULA " -> "CEDULA"),
-    // por si el Excel trae inconsistencias de digitación
-    const normalizedRows = rawRows.map((row) => {
-      const clean: any = {};
-      for (const key in row) {
-        clean[key.trim()] = row[key];
-      }
-      return clean;
-    });
+    const normalizedRows = parseExcelSheet(file.buffer, sheetName);
 
     // Mismos nombres de columna que Elector (CEDULA, COORDINA, TELCELU, TELFIJO,
     // CIUDAD, FECNAC, SEXO...) — ver el mismo comentario en coordinators.controller.ts.

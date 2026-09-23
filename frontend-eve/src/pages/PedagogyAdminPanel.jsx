@@ -43,10 +43,13 @@ function PedagogyLocationsTab({ coordinators }) {
     return () => clearTimeout(pollingRef.current)
   }, [selectedCoordinators])
 
-  // Mientras haya direcciones pendientes por intentar, seguimos preguntando
-  // cada pocos segundos — así se ve avanzar sin que el Admin tenga que refrescar.
+  // Mientras el job siga corriendo de verdad, seguimos preguntando cada pocos
+  // segundos — así se ve avanzar sin que el Admin tenga que refrescar. OJO:
+  // esto se basa en "running" (el estado real del proceso), no en "pending"
+  // — si un intento anterior murió sin procesar nada, pending se queda alto
+  // para siempre, pero eso no debe hacer que sigamos preguntando por gusto.
   useEffect(() => {
-    if (!status || status.pending === 0) return
+    if (!status || !status.running) return
     pollingRef.current = setTimeout(() => loadStatus(selectedCoordinators), GEOCODE_POLL_MS)
     return () => clearTimeout(pollingRef.current)
   }, [status, selectedCoordinators])
@@ -122,16 +125,19 @@ function PedagogyLocationsTab({ coordinators }) {
             <strong className="text-gray-800">{status.geocoded}</strong> de <strong className="text-gray-800">{status.total}</strong> líderes
             {selectedCoordinators.length > 0 ? ' de los Coordinadores elegidos ' : ' '}
             con dirección ya ubicados
-            {status.pending > 0 && <span className="text-purple-600"> — {status.pending} en camino...</span>}
+            {status.running && <span className="text-purple-600"> — {status.pending} en camino...</span>}
+            {!status.running && status.pending > 0 && (
+              <span className="text-gray-400"> ({status.pending} sin intentar todavía)</span>
+            )}
           </p>
         )}
 
         <button
           onClick={handleStartGeocoding}
-          disabled={starting || status?.pending > 0}
+          disabled={starting || status?.running}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
-          {status?.pending > 0 ? 'Ubicando...' : starting ? 'Arrancando...' : 'Geocodificar direcciones nuevas'}
+          {status?.running ? 'Ubicando...' : starting ? 'Arrancando...' : 'Geocodificar direcciones nuevas'}
         </button>
       </div>
 

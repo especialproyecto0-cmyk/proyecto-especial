@@ -294,7 +294,14 @@ export class PedagogyService {
   // para mostrar progreso en el panel de Admin mientras corre en segundo plano.
   // Con coordinatorCedulas se acota a los líderes de esos Coordinadores, para
   // no tener que ubicar a todo el mundo cuando solo hace falta uno o varios.
-  async getGeocodeStatus(coordinatorCedulas?: string[]): Promise<{ total: number; geocoded: number; pending: number }> {
+  //
+  // "running" es el estado REAL del job (this.geocoding) — "pending > 0" NO
+  // significa que algo esté corriendo ahora mismo, solo que faltan direcciones
+  // por intentar. Si un intento anterior murió sin procesar nada (ej. por un
+  // corte de red), pending se queda en su valor viejo para siempre; usar solo
+  // eso para deshabilitar el botón dejaba el "Geocodificar" bloqueado sin
+  // forma de reintentar aunque ya no hubiera ningún job activo.
+  async getGeocodeStatus(coordinatorCedulas?: string[]): Promise<{ total: number; geocoded: number; pending: number; running: boolean }> {
     const withAddress = this.leadersRepository
       .createQueryBuilder('l')
       .innerJoin('l.person', 'p')
@@ -309,7 +316,7 @@ export class PedagogyService {
     const geocoded = await withAddress.clone().andWhere('p.lat IS NOT NULL').getCount();
     const pending = await withAddress.clone().andWhere('p."geocodedAt" IS NULL').getCount();
 
-    return { total, geocoded, pending };
+    return { total, geocoded, pending, running: this.geocoding };
   }
 
   // Arranca (si no hay una corrida en curso) la geocodificación de los

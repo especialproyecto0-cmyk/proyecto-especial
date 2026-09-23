@@ -1,6 +1,15 @@
 import imageCompression from 'browser-image-compression'
 import api from '../api/axios.js'
 
+// Por defecto, esta librería carga su propio Web Worker desde jsdelivr.net
+// (un CDN externo) en cada compresión — justo lo que NO se quiere en el
+// escenario para el que existe esta función: el Pedagogo subiendo fotos en
+// campo con señal débil, donde ese viaje a internet casi siempre falla antes
+// de caer al respaldo local. libURL apunta a una copia local en public/vendor
+// (copiada de node_modules/browser-image-compression/dist — si se actualiza
+// la versión del paquete, hay que volver a copiar el archivo).
+const COMPRESSION_LIB_URL = `${window.location.origin}/vendor/browser-image-compression.js`
+
 // Comprime la foto en el navegador y la manda DIRECTO a Cloudinary, como foto
 // "autenticada" (NO pública) — nadie puede verla con la URL a secas, hace falta
 // pedirle a nuestro backend una URL firmada cada vez (ver /affiliates/:cedula/photo-url).
@@ -16,6 +25,7 @@ export async function uploadAffiliatePhoto(cedula, file) {
     maxSizeMB: 0.4,
     maxWidthOrHeight: 1280,
     useWebWorker: true,
+    libURL: COMPRESSION_LIB_URL,
   })
 
   const { data: sig } = await api.get(`/affiliates/${cedula}/upload-signature`)
@@ -58,6 +68,7 @@ async function uploadPedagogyPhotoOnce(noteId, photoType, file) {
     maxSizeMB: 0.4,
     maxWidthOrHeight: 1280,
     useWebWorker: true,
+    libURL: COMPRESSION_LIB_URL,
   }).catch((err) => {
     throw new Error(`No se pudo comprimir la imagen: ${err.message}`)
   })

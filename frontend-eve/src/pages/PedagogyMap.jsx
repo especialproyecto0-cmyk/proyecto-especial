@@ -191,6 +191,7 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
                 <Popup>
                   <p className="font-medium text-gray-800 mb-1">{fullName(leader.person)}</p>
                   <p className="text-xs text-gray-500">{leader.person.address}</p>
+                  {leader.person.neighborhood && <p className="text-xs text-gray-500">Barrio {leader.person.neighborhood}</p>}
                   <p className="text-xs text-gray-500 mb-2">{leader.person.phone || 'Sin teléfono'}</p>
                   <StatusBadge status={leader.pedagogyStatus} />
                   <button
@@ -220,6 +221,9 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
                     <div className="min-w-0">
                       <p className="text-gray-700 truncate">{fullName(p.leader.person)}</p>
                       <p className="text-xs text-gray-400 truncate">{p.leader.person.address}</p>
+                      {p.leader.person.neighborhood && (
+                        <p className="text-xs text-gray-400 truncate">Barrio {p.leader.person.neighborhood}</p>
+                      )}
                       <p className="text-xs text-gray-400 truncate">{p.leader.person.phone || 'Sin teléfono'}</p>
                     </div>
                   </li>

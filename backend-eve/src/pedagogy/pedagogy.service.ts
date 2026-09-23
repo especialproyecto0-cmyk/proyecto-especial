@@ -301,7 +301,9 @@ export class PedagogyService {
   // corte de red), pending se queda en su valor viejo para siempre; usar solo
   // eso para deshabilitar el botón dejaba el "Geocodificar" bloqueado sin
   // forma de reintentar aunque ya no hubiera ningún job activo.
-  async getGeocodeStatus(coordinatorCedulas?: string[]): Promise<{ total: number; geocoded: number; pending: number; running: boolean }> {
+  async getGeocodeStatus(
+    coordinatorCedulas?: string[],
+  ): Promise<{ total: number; geocoded: number; pending: number; failed: number; running: boolean }> {
     const withAddress = this.leadersRepository
       .createQueryBuilder('l')
       .innerJoin('l.person', 'p')
@@ -315,8 +317,39 @@ export class PedagogyService {
     const total = await withAddress.getCount();
     const geocoded = await withAddress.clone().andWhere('p.lat IS NOT NULL').getCount();
     const pending = await withAddress.clone().andWhere('p."geocodedAt" IS NULL').getCount();
+    // Ya se intentaron y no dieron coordenadas — no se vuelven a tocar solas
+    // (para no martillar direcciones que de verdad no existen), pero si la
+    // falla fue nuestra (ej. la API mal configurada) sí hace falta poder
+    // reintentarlas a propósito, ver retryFailedGeocodes().
+    const failed = await withAddress.clone().andWhere('p.lat IS NULL').andWhere('p."geocodedAt" IS NOT NULL').getCount();
 
-    return { total, geocoded, pending, running: this.geocoding };
+    return { total, geocoded, pending, failed, running: this.geocoding };
+  }
+
+  // Limpia geocodedAt de los líderes que se intentaron y fallaron, para que
+  // vuelvan a contar como "pendientes" y el próximo "Geocodificar" los tome
+  // de nuevo — útil cuando la falla fue nuestra (clave/API mal configurada)
+  // y no de la dirección en sí.
+  async retryFailedGeocodes(coordinatorCedulas?: string[]): Promise<{ reset: number }> {
+    const query = this.leadersRepository
+      .createQueryBuilder('l')
+      .innerJoin('l.person', 'p')
+      .select('l.personCedula', 'personCedula')
+      .where('p.address IS NOT NULL')
+      .andWhere("p.address != ''")
+      .andWhere('p.lat IS NULL')
+      .andWhere('p."geocodedAt" IS NOT NULL');
+
+    if (coordinatorCedulas && coordinatorCedulas.length > 0) {
+      query.andWhere('l.coordinatorCedula IN (:...coordinatorCedulas)', { coordinatorCedulas });
+    }
+
+    const rows = await query.getRawMany<{ personCedula: string }>();
+    const cedulas = rows.map((r) => r.personCedula);
+    if (cedulas.length === 0) return { reset: 0 };
+
+    await this.peopleRepository.update({ cedula: In(cedulas) }, { geocodedAt: null });
+    return { reset: cedulas.length };
   }
 
   // Arranca (si no hay una corrida en curso) la geocodificación de los

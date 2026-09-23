@@ -64,6 +64,21 @@ function PedagogyLocationsTab({ coordinators }) {
     }
   }
 
+  // Los que ya se intentaron y no dieron coordenadas se quedan así para
+  // siempre (para no martillar direcciones que de verdad no existen) — pero
+  // si la falla fue nuestra (ej. la clave de Google mal configurada), hace
+  // falta esto para poder reintentarlos a propósito.
+  async function handleRetryFailed() {
+    setStarting(true)
+    try {
+      await api.post('/pedagogy/geocode-retry-failed', { coordinatorCedulas: selectedCoordinators })
+      await api.post('/pedagogy/geocode-leaders', { coordinatorCedulas: selectedCoordinators })
+      loadStatus(selectedCoordinators)
+    } finally {
+      setStarting(false)
+    }
+  }
+
   function loadLocations() {
     api
       .get('/pedagogy/pedagogos-locations')
@@ -129,6 +144,16 @@ function PedagogyLocationsTab({ coordinators }) {
             {!status.running && status.pending > 0 && (
               <span className="text-gray-400"> ({status.pending} sin intentar todavía)</span>
             )}
+          </p>
+        )}
+
+        {status && !status.running && status.failed > 0 && (
+          <p className="text-sm text-amber-700 bg-amber-50 rounded p-2 mb-3">
+            {status.failed} dirección{status.failed !== 1 ? 'es' : ''} no se {status.failed !== 1 ? 'pudieron' : 'pudo'} ubicar en un intento anterior
+            (puede haber sido un problema pasajero, no necesariamente la dirección).{' '}
+            <button onClick={handleRetryFailed} disabled={starting} className="underline font-medium disabled:opacity-50">
+              Reintentar
+            </button>
           </p>
         )}
 

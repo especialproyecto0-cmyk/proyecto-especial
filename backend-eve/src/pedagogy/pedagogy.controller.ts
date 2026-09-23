@@ -159,6 +159,16 @@ export class PedagogyController {
   startGeocoding(@Body() body: { coordinatorCedulas?: string[] }) {
     return this.pedagogyService.startGeocodingLeaders(body?.coordinatorCedulas);
   }
+
+  // POST /pedagogy/geocode-retry-failed — limpia el intento fallido de los
+  // líderes que no lograron ubicarse (útil cuando la falla fue nuestra, ej.
+  // la clave de Google mal configurada, no la dirección en sí), para que el
+  // próximo "geocode-leaders" los vuelva a tomar.
+  @Post('geocode-retry-failed')
+  @Roles('admin')
+  retryFailedGeocoding(@Body() body: { coordinatorCedulas?: string[] }) {
+    return this.pedagogyService.retryFailedGeocodes(body?.coordinatorCedulas);
+  }
 }
 
 function parseCoordinatorCedulas(raw?: string): string[] | undefined {

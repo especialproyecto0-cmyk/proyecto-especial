@@ -11,6 +11,7 @@ import PedagogyMap from './PedagogyMap.jsx'
 function PedagogyFieldPanel() {
   const [leaders, setLeaders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [search, setSearch] = useState('')
   const [selectedLeader, setSelectedLeader] = useState(null)
   const [showMap, setShowMap] = useState(false)
@@ -33,11 +34,30 @@ function PedagogyFieldPanel() {
 
   const canSave = hasPublicity !== null && addressCorrect !== null && phoneCorrect !== null && observation.trim() !== ''
 
+  function fetchLeaders() {
+    api
+      .get('/pedagogy/my-leaders')
+      .then((res) => {
+        setLeaders(res.data)
+        setLoading(false)
+      })
+      .catch(() => {
+        setLoadError(true)
+        setLoading(false)
+      })
+  }
+
+  // Para el botón "Reintentar": vuelve a poner loading/loadError en su estado
+  // inicial antes de pedir de nuevo (el mount ya arranca en ese estado, así
+  // que no hace falta resetearlo ahí — solo aquí, donde sí puede venir de un error).
+  function loadLeaders() {
+    setLoading(true)
+    setLoadError(false)
+    fetchLeaders()
+  }
+
   useEffect(() => {
-    api.get('/pedagogy/my-leaders').then((res) => {
-      setLeaders(res.data)
-      setLoading(false)
-    })
+    fetchLeaders()
   }, [])
 
   async function openLeader(leader) {
@@ -165,6 +185,17 @@ function PedagogyFieldPanel() {
   const showGroupHeaders = groupedByCoordinator.length > 1
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+
+  if (loadError) {
+    return (
+      <div className="p-4 text-center text-gray-500">
+        <p className="mb-2">No se pudo cargar tu lista de líderes. Revisa tu conexión.</p>
+        <button onClick={loadLeaders} className="text-purple-600 underline text-sm">
+          Reintentar
+        </button>
+      </div>
+    )
+  }
 
   if (showMap) {
     return <PedagogyMap leaders={leaders} onOpenLeader={openLeader} onBack={() => setShowMap(false)} />

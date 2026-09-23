@@ -23,6 +23,7 @@ function CrossStatusChip({ stats }) {
 
 function CensusPanel({ onCountChange }) {
     const [status, setStatus] = useState(null)
+    const [statusLoading, setStatusLoading] = useState(true)
     const [censoFile, setCensoFile] = useState(null)
     const [divipolFile, setDivipolFile] = useState(null)
     const [uploading, setUploading] = useState(false)
@@ -41,8 +42,12 @@ function CensusPanel({ onCountChange }) {
     }, [])
 
     async function loadStatus() {
-        const response = await api.get('/census/status')
-        setStatus(response.data)
+        try {
+            const response = await api.get('/census/status')
+            setStatus(response.data)
+        } finally {
+            setStatusLoading(false)
+        }
     }
 
     async function loadCrossStats() {
@@ -126,13 +131,13 @@ function CensusPanel({ onCountChange }) {
                     <div className="flex justify-between text-sm">
                         <span className="text-gray-600">Censo.DBF</span>
                         <span className={status?.censo?.exists ? 'text-green-600' : 'text-gray-400'}>
-                            {formatFileInfo(status?.censo)}
+                            {statusLoading ? 'Verificando...' : formatFileInfo(status?.censo)}
                         </span>
                     </div>
                     <div className="flex justify-between text-sm">
                         <span className="text-gray-600">divipol.DBF</span>
                         <span className={status?.divipol?.exists ? 'text-green-600' : 'text-gray-400'}>
-                            {formatFileInfo(status?.divipol)}
+                            {statusLoading ? 'Verificando...' : formatFileInfo(status?.divipol)}
                         </span>
                     </div>
                 </div>
@@ -172,7 +177,7 @@ function CensusPanel({ onCountChange }) {
                     {crossing ? 'Cruzando...' : 'Cruzar Censo'}
                 </button>
 
-                {!canCross && (
+                {!canCross && !statusLoading && (
                     <p className="text-xs text-red-500 mt-2">Sube ambos archivos antes de cruzar.</p>
                 )}
 

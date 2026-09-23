@@ -8,23 +8,9 @@ function PhotoReviewPanel({ onCountChange }) {
   const [previewAffiliate, setPreviewAffiliate] = useState(null)
   const [search, setSearch] = useState('')
 
-  useEffect(() => {
-    loadAffiliates()
-
-    // Refresco silencioso cada 15s: así si un Líder sube una foto nueva mientras
-    // el Admin tiene esta pantalla abierta, aparece sola en la cola sin tener
-    // que recargar la página a mano.
-    const intervalId = setInterval(() => loadAffiliates({ silent: true }), 15_000)
-    return () => clearInterval(intervalId)
-  }, [])
-
-  useEffect(() => {
-    const pendingCount = affiliates.filter((a) => a.photoStatus === 'uploaded').length
-    onCountChange && onCountChange(pendingCount)
-  }, [affiliates])
-
   async function loadAffiliates({ silent = false } = {}) {
-    if (!silent) setLoading(true)
+    // No hace falta poner loading=true aquí: el único llamado no silencioso es
+    // el del montaje, que ya arranca en loading=true por su useState inicial.
     try {
       // Traemos TODOS los afiliados (no solo los pendientes), para poder calcular
       // estadísticas de aprobados/rechazados, no solo la cola de pendientes.
@@ -50,6 +36,21 @@ function PhotoReviewPanel({ onCountChange }) {
       if (!silent) setLoading(false)
     }
   }
+
+  useEffect(() => {
+    loadAffiliates()
+
+    // Refresco silencioso cada 15s: así si un Líder sube una foto nueva mientras
+    // el Admin tiene esta pantalla abierta, aparece sola en la cola sin tener
+    // que recargar la página a mano.
+    const intervalId = setInterval(() => loadAffiliates({ silent: true }), 15_000)
+    return () => clearInterval(intervalId)
+  }, [])
+
+  useEffect(() => {
+    const pendingCount = affiliates.filter((a) => a.photoStatus === 'uploaded').length
+    onCountChange && onCountChange(pendingCount)
+  }, [affiliates])
 
   async function handleDecision(cedula, decision) {
     try {
@@ -78,7 +79,9 @@ function PhotoReviewPanel({ onCountChange }) {
   const uploaded = affiliates.filter((a) => a.photoStatus === 'uploaded').length
   const noPhoto = affiliates.filter((a) => a.photoStatus === 'pending').length
   const reviewedPct = total > 0 ? Math.round(((approved + rejected) / total) * 100) : 0
-  const reviewColors = progressColors(reviewedPct)
+  // Con 0 afiliados no hay nada "por revisar" — un 0% en rojo se lee como una
+  // alerta que no existe, así que ese caso se muestra en gris neutro aparte.
+  const reviewColors = total > 0 ? progressColors(reviewedPct) : { bar: 'bg-gray-300', text: 'text-gray-400' }
 
   // ---- Agrupamos: Coordinador -> Líder -> TODOS sus afiliados (no solo pendientes) ----
   const groupedByCoordinator = {}
@@ -144,7 +147,9 @@ function PhotoReviewPanel({ onCountChange }) {
       />
 
       {filteredEntries.length === 0 && (
-        <p className="text-center text-gray-400 py-8">No se encontraron coordinadores con ese nombre</p>
+        <p className="text-center text-gray-400 py-8">
+          {total === 0 ? 'Todavía no hay afiliados registrados' : 'No se encontraron coordinadores con ese nombre'}
+        </p>
       )}
 
       <div className="space-y-3">

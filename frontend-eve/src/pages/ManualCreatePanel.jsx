@@ -120,7 +120,7 @@ function personDisplayName(entity) {
 // o error al final), en particular con las relaciones (Coordinador, Líder).
 function PreviewTable({ rows }) {
   return (
-    <div className="mb-4 border border-purple-100 bg-purple-50/50 rounded-lg p-3">
+    <div className="border border-purple-100 bg-purple-50/50 rounded-lg p-3">
       <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-2">Vista previa</p>
       <table className="w-full text-sm">
         <tbody>
@@ -132,6 +132,22 @@ function PreviewTable({ rows }) {
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+// Formulario a la izquierda, vista previa a la derecha (se queda a la vista
+// aunque se baje por el formulario) — en vez de todo apilado angosto en el
+// medio, dejando vacío el resto de la pantalla.
+function FormWithPreview({ previewRows, children }) {
+  return (
+    <div className="max-w-4xl">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,28rem)_1fr] gap-6 items-start">
+        <div className="bg-white rounded-lg shadow p-4">{children}</div>
+        <div className="lg:sticky lg:top-4">
+          <PreviewTable rows={previewRows} />
+        </div>
+      </div>
     </div>
   )
 }
@@ -218,9 +234,7 @@ function GroupForm() {
   }
 
   return (
-    <div className="bg-white rounded-lg shadow p-4 max-w-md">
-      <PreviewTable rows={[{ label: 'Código', value: data.code }, { label: 'Nombre', value: data.name }]} />
-
+    <FormWithPreview previewRows={[{ label: 'Código', value: data.code }, { label: 'Nombre', value: data.name }]}>
       <Field label="Código *" value={data.code} onChange={(v) => setData({ ...data, code: v })} />
       <Field label="Nombre *" value={data.name} onChange={(v) => setData({ ...data, name: v })} />
       <button
@@ -232,7 +246,7 @@ function GroupForm() {
       </button>
       <SuccessMessage message={success} />
       <ErrorMessage message={error} />
-    </div>
+    </FormWithPreview>
   )
 }
 
@@ -297,23 +311,21 @@ function CoordinatorForm() {
   const groupName = groups.find((g) => g.code === data.groupCode)?.name || ''
 
   return (
-    <div className="bg-white rounded-lg shadow p-4 max-w-md">
-      <PreviewTable
-        rows={[
-          { label: 'Grupo', value: groupName },
-          { label: 'Cédula', value: data.cedula },
-          { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
-          { label: 'Dirección', value: data.address },
-          { label: 'Barrio', value: data.neighborhood },
-          { label: 'Ciudad', value: data.municipality },
-          { label: 'Teléfono', value: data.phone },
-          { label: 'Teléfono fijo', value: data.phone2 },
-          { label: 'Email', value: data.email },
-          { label: 'Sexo', value: data.sex },
-          { label: 'Fecha Nac.', value: data.birthDate },
-        ]}
-      />
-
+    <FormWithPreview
+      previewRows={[
+        { label: 'Grupo', value: groupName },
+        { label: 'Cédula', value: data.cedula },
+        { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
+        { label: 'Dirección', value: data.address },
+        { label: 'Barrio', value: data.neighborhood },
+        { label: 'Ciudad', value: data.municipality },
+        { label: 'Teléfono', value: data.phone },
+        { label: 'Teléfono fijo', value: data.phone2 },
+        { label: 'Email', value: data.email },
+        { label: 'Sexo', value: data.sex },
+        { label: 'Fecha Nac.', value: data.birthDate },
+      ]}
+    >
       <PersonFields data={data} onChange={updateField} />
 
       <div className="mb-3">
@@ -342,7 +354,7 @@ function CoordinatorForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
-    </div>
+    </FormWithPreview>
   )
 }
 
@@ -407,23 +419,21 @@ function LeaderForm() {
   const coordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === data.coordinatorCedula))
 
   return (
-    <div className="bg-white rounded-lg shadow p-4 max-w-md">
-      <PreviewTable
-        rows={[
-          { label: 'Coordinador', value: coordinatorName },
-          { label: 'Cédula', value: data.cedula },
-          { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
-          { label: 'Dirección', value: data.address },
-          { label: 'Barrio', value: data.neighborhood },
-          { label: 'Ciudad', value: data.municipality },
-          { label: 'Teléfono', value: data.phone },
-          { label: 'Teléfono fijo', value: data.phone2 },
-          { label: 'Email', value: data.email },
-          { label: 'Sexo', value: data.sex },
-          { label: 'Fecha Nac.', value: data.birthDate },
-        ]}
-      />
-
+    <FormWithPreview
+      previewRows={[
+        { label: 'Coordinador', value: coordinatorName },
+        { label: 'Cédula', value: data.cedula },
+        { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
+        { label: 'Dirección', value: data.address },
+        { label: 'Barrio', value: data.neighborhood },
+        { label: 'Ciudad', value: data.municipality },
+        { label: 'Teléfono', value: data.phone },
+        { label: 'Teléfono fijo', value: data.phone2 },
+        { label: 'Email', value: data.email },
+        { label: 'Sexo', value: data.sex },
+        { label: 'Fecha Nac.', value: data.birthDate },
+      ]}
+    >
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Coordinador *</label>
         <select
@@ -452,7 +462,7 @@ function LeaderForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
-    </div>
+    </FormWithPreview>
   )
 }
 
@@ -527,20 +537,18 @@ function AffiliateForm() {
   const leaderCoordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === selectedLeader?.coordinatorCedula))
 
   return (
-    <div className="bg-white rounded-lg shadow p-4 max-w-md">
-      <PreviewTable
-        rows={[
-          { label: 'Coordinador', value: leaderCoordinatorName },
-          { label: 'Líder', value: personDisplayName(selectedLeader) },
-          { label: 'Cédula', value: data.cedula },
-          { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
-          { label: 'Dirección', value: data.address },
-          { label: 'Barrio', value: data.neighborhood },
-          { label: 'Ciudad', value: data.municipality },
-          { label: 'Teléfono', value: data.phone },
-        ]}
-      />
-
+    <FormWithPreview
+      previewRows={[
+        { label: 'Coordinador', value: leaderCoordinatorName },
+        { label: 'Líder', value: personDisplayName(selectedLeader) },
+        { label: 'Cédula', value: data.cedula },
+        { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
+        { label: 'Dirección', value: data.address },
+        { label: 'Barrio', value: data.neighborhood },
+        { label: 'Ciudad', value: data.municipality },
+        { label: 'Teléfono', value: data.phone },
+      ]}
+    >
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Filtrar por Coordinador (opcional)</label>
         <select
@@ -588,7 +596,7 @@ function AffiliateForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
-    </div>
+    </FormWithPreview>
   )
 }
 

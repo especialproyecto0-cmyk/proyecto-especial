@@ -8,11 +8,11 @@ import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } from '../shared/cloudinary.util.js';
 
-// Política de uso de Nominatim (OpenStreetMap) público: máximo 1 solicitud
-// por segundo — mismo límite que ya respeta scripts/geocode-puestos.ts.
-const NOMINATIM_URL = process.env.NOMINATIM_URL ?? 'https://nominatim.openstreetmap.org';
-const NOMINATIM_MIN_INTERVAL_MS = 1100;
-const NOMINATIM_REQUEST_TIMEOUT_MS = 8000;
+// Geocoding API de Google Maps — a diferencia de Nominatim no hace falta ir
+// despacio (su límite por defecto es 50 solicitudes por segundo), y ubica
+// mejor las direcciones colombianas.
+const GOOGLE_GEOCODING_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
+const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -39,7 +39,6 @@ export class PedagogyService {
   // no en la base: si el backend se reinicia a mitad de una corrida, el
   // siguiente clic en "Geocodificar" simplemente retoma lo que quede pendiente.
   private geocoding = false;
-  private lastNominatimRequestAt = 0;
 
   private async getAssignedCoordinatorCedulas(pedagogoCedula: string): Promise<string[]> {
     const assignments = await this.assignmentsRepository.find({ where: { pedagogoCedula } });
@@ -252,26 +251,24 @@ export class PedagogyService {
   }
 
   private async geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
-    const wait = this.lastNominatimRequestAt + NOMINATIM_MIN_INTERVAL_MS - Date.now();
-    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    this.lastNominatimRequestAt = Date.now();
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    if (!apiKey) return null;
 
-    const contact = process.env.NOMINATIM_CONTACT;
-    const userAgent = `eve-backend-pedagogia/1.0${contact ? ` (${contact})` : ''}`;
-    const url = `${NOMINATIM_URL}/search?format=jsonv2&limit=1&countrycodes=co&q=${encodeURIComponent(query)}`;
+    const url = `${GOOGLE_GEOCODING_URL}?address=${encodeURIComponent(query)}&components=country:CO&key=${apiKey}`;
 
-    // Sin esto, si Nominatim no responde (se cuelga la conexión), el fetch se
-    // queda esperando para siempre y congela toda la cola de geocodificación
-    // — con esto, a lo sumo se pierde este intento y sigue con el siguiente.
+    // Sin esto, si Google no responde, el fetch se queda esperando para
+    // siempre y congela toda la cola de geocodificación — con esto, a lo
+    // sumo se pierde este intento y sigue con el siguiente.
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), NOMINATIM_REQUEST_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), GOOGLE_GEOCODING_TIMEOUT_MS);
 
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': userAgent, 'Accept-Language': 'es' }, signal: controller.signal });
+      const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) return null;
-      const results: Array<{ lat: string; lon: string }> = await res.json();
-      if (!results || results.length === 0) return null;
-      return { lat: Number(results[0].lat), lng: Number(results[0].lon) };
+      const data: { status: string; results: Array<{ geometry: { location: { lat: number; lng: number } } }> } = await res.json();
+      if (data.status !== 'OK' || !data.results?.length) return null;
+      const { lat, lng } = data.results[0].geometry.location;
+      return { lat, lng };
     } catch {
       return null;
     } finally {

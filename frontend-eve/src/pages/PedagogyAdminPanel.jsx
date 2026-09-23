@@ -82,8 +82,7 @@ function PedagogyLocationsTab({ coordinators }) {
         <p className="font-medium text-gray-800 mb-1">Ubicar Líderes en el mapa</p>
         <p className="text-xs text-gray-500 mb-3">
           Convierte la dirección registrada de cada Líder en un punto en el mapa (el que ve el Pedagogo en su propio
-          panel) — usa un servicio gratuito y va despacio a propósito (una dirección por segundo), así que con
-          muchos líderes puede tardar varios minutos.
+          panel).
         </p>
 
         {coordinators.length > 1 && (

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge } from './pedagogyShared.jsx'
@@ -6,6 +6,7 @@ import { StatusBadge } from './pedagogyShared.jsx'
 const STATUS_COLOR = { ok: '#16a34a', revisit: '#ca8a04', flagged: '#dc2626' }
 const NO_STATUS_COLOR = '#9ca3af'
 const MY_LOCATION_COLOR = '#2563eb'
+const SELECTED_RING_COLOR = '#7c3aed'
 
 const BARRANQUILLA = [10.98, -74.8]
 
@@ -69,6 +70,23 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
   const [myLocation, setMyLocation] = useState(null)
   const [locationError, setLocationError] = useState(false)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
+  const [selectedCedula, setSelectedCedula] = useState(null)
+
+  const mapRef = useRef(null)
+  const markerRefs = useRef({})
+
+  // Al hacer clic en un líder de la lista, el mapa se mueve hasta su pin,
+  // le hace zoom y le abre el globito — para identificar rápido cuál
+  // bolita del mapa es cuál persona.
+  function focusLeader(cedula) {
+    setSelectedCedula(cedula)
+    const marker = markerRefs.current[cedula]
+    const map = mapRef.current
+    if (marker && map) {
+      map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 15), { duration: 0.6 })
+      marker.openPopup()
+    }
+  }
 
   const coordinatorOptions = useMemo(() => {
     const byCedula = new Map()
@@ -169,7 +187,7 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
 
       <div className="flex flex-col md:flex-row gap-4">
         <div className="flex-1 min-h-[360px] rounded-lg overflow-hidden border border-gray-200">
-          <MapContainer center={center} zoom={13} className="h-full w-full" style={{ minHeight: 360 }}>
+          <MapContainer ref={mapRef} center={center} zoom={13} className="h-full w-full" style={{ minHeight: 360 }}>
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -181,28 +199,40 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
               </CircleMarker>
             )}
 
-            {locatedLeaders.map((leader) => (
-              <CircleMarker
-                key={leader.personCedula}
-                center={[leader.person.lat, leader.person.lng]}
-                radius={9}
-                pathOptions={{ color: '#fff', weight: 2, fillColor: colorFor(leader), fillOpacity: 0.9 }}
-              >
-                <Popup>
-                  <p className="font-medium text-gray-800 mb-1">{fullName(leader.person)}</p>
-                  <p className="text-xs text-gray-500">{leader.person.address}</p>
-                  {leader.person.neighborhood && <p className="text-xs text-gray-500">Barrio {leader.person.neighborhood}</p>}
-                  <p className="text-xs text-gray-500 mb-2">{leader.person.phone || 'Sin teléfono'}</p>
-                  <StatusBadge status={leader.pedagogyStatus} />
-                  <button
-                    onClick={() => onOpenLeader(leader)}
-                    className="block mt-2 text-xs text-purple-600 hover:underline"
-                  >
-                    Ver historial / agregar nota
-                  </button>
-                </Popup>
-              </CircleMarker>
-            ))}
+            {locatedLeaders.map((leader) => {
+              const isSelected = selectedCedula === leader.personCedula
+              return (
+                <CircleMarker
+                  key={leader.personCedula}
+                  ref={(el) => {
+                    if (el) markerRefs.current[leader.personCedula] = el
+                  }}
+                  center={[leader.person.lat, leader.person.lng]}
+                  radius={isSelected ? 13 : 9}
+                  pathOptions={{
+                    color: isSelected ? SELECTED_RING_COLOR : '#fff',
+                    weight: isSelected ? 4 : 2,
+                    fillColor: colorFor(leader),
+                    fillOpacity: 0.9,
+                  }}
+                  eventHandlers={{ click: () => setSelectedCedula(leader.personCedula) }}
+                >
+                  <Popup>
+                    <p className="font-medium text-gray-800 mb-1">{fullName(leader.person)}</p>
+                    <p className="text-xs text-gray-500">{leader.person.address}</p>
+                    {leader.person.neighborhood && <p className="text-xs text-gray-500">Barrio {leader.person.neighborhood}</p>}
+                    <p className="text-xs text-gray-500 mb-2">{leader.person.phone || 'Sin teléfono'}</p>
+                    <StatusBadge status={leader.pedagogyStatus} />
+                    <button
+                      onClick={() => onOpenLeader(leader)}
+                      className="block mt-2 text-xs text-purple-600 hover:underline"
+                    >
+                      Ver historial / agregar nota
+                    </button>
+                  </Popup>
+                </CircleMarker>
+              )
+            })}
           </MapContainer>
         </div>
 
@@ -213,21 +243,31 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
           ) : (
             <>
               <ol className="space-y-2 mb-3">
-                {suggestedOrder.map((p, index) => (
-                  <li key={p.leader.personCedula} className="flex items-start gap-2 text-sm">
-                    <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-medium shrink-0 mt-0.5">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-gray-700 truncate">{fullName(p.leader.person)}</p>
-                      <p className="text-xs text-gray-400 truncate">{p.leader.person.address}</p>
-                      {p.leader.person.neighborhood && (
-                        <p className="text-xs text-gray-400 truncate">Barrio {p.leader.person.neighborhood}</p>
-                      )}
-                      <p className="text-xs text-gray-400 truncate">{p.leader.person.phone || 'Sin teléfono'}</p>
-                    </div>
-                  </li>
-                ))}
+                {suggestedOrder.map((p, index) => {
+                  const isSelected = selectedCedula === p.leader.personCedula
+                  return (
+                    <li key={p.leader.personCedula}>
+                      <button
+                        onClick={() => focusLeader(p.leader.personCedula)}
+                        className={`w-full flex items-start gap-2 text-sm text-left rounded px-1.5 py-1 -mx-1.5 transition-colors ${
+                          isSelected ? 'bg-purple-50' : 'hover:bg-gray-50'
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-medium shrink-0 mt-0.5">
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-gray-700 truncate">{fullName(p.leader.person)}</p>
+                          <p className="text-xs text-gray-400 truncate">{p.leader.person.address}</p>
+                          {p.leader.person.neighborhood && (
+                            <p className="text-xs text-gray-400 truncate">Barrio {p.leader.person.neighborhood}</p>
+                          )}
+                          <p className="text-xs text-gray-400 truncate">{p.leader.person.phone || 'Sin teléfono'}</p>
+                        </div>
+                      </button>
+                    </li>
+                  )
+                })}
               </ol>
               <a
                 href={mapsUrl}

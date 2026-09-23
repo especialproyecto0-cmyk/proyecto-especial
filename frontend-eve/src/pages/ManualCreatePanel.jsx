@@ -40,9 +40,10 @@ function ManualCreatePanel() {
 }
 
 // ---- Campos comunes de persona, reutilizados en Coordinador/Líder/Afiliado ----
-// Mismo set de campos para los 3 (antes Afiliado no pedía teléfono fijo, sexo
-// ni fecha de nacimiento) — para que sea igual sin importar qué se esté creando.
-function PersonFields({ data, onChange }) {
+// omit deja fuera campos que no aplican para ese tipo (ej. Afiliado no pide
+// teléfono fijo, email, sexo ni fecha de nacimiento).
+function PersonFields({ data, onChange, omit = [] }) {
+  const show = (key) => !omit.includes(key)
   return (
     <>
       <Field label="Cédula *" value={data.cedula} onChange={(v) => onChange('cedula', v)} />
@@ -52,11 +53,37 @@ function PersonFields({ data, onChange }) {
       <Field label="Barrio" value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
       <CiudadField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
       <Field label="Teléfono celular" value={data.phone} onChange={(v) => onChange('phone', v)} />
-      <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} />
-      <Field label="Email" value={data.email} onChange={(v) => onChange('email', v)} type="email" />
-      <Field label="Sexo" value={data.sex} onChange={(v) => onChange('sex', v)} />
-      <Field label="Fecha de Nacimiento" value={data.birthDate} onChange={(v) => onChange('birthDate', v)} type="date" />
+      {show('phone2') && <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} />}
+      {show('email') && <Field label="Email" value={data.email} onChange={(v) => onChange('email', v)} type="email" />}
+      {show('sex') && <SexField value={data.sex} onChange={(v) => onChange('sex', v)} />}
+      {show('birthDate') && (
+        <Field label="Fecha de Nacimiento" value={data.birthDate} onChange={(v) => onChange('birthDate', v)} type="date" />
+      )}
     </>
+  )
+}
+
+// Botones rápidos en vez de texto libre — mismo valor ('M'/'F') que ya se usa
+// en el resto del sistema (ver Person.sex, formato del Excel de Censo).
+function SexField({ value, onChange }) {
+  return (
+    <div className="mb-3">
+      <label className="text-xs text-gray-500 block mb-1">Sexo</label>
+      <div className="flex gap-2">
+        {['M', 'F'].map((opt) => (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => onChange(value === opt ? '' : opt)}
+            className={`text-sm px-4 py-1.5 rounded-full border ${
+              value === opt ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400'
+            }`}
+          >
+            {opt}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -79,6 +106,32 @@ function CiudadField({ value, onChange }) {
           <option key={city} value={city} />
         ))}
       </datalist>
+    </div>
+  )
+}
+
+// Nombre de una fila de coordinators/leaders (que traen su Person anidado)
+function personDisplayName(entity) {
+  return entity ? `${entity.person.firstName} ${entity.person.lastName}` : ''
+}
+
+// Vista previa en vivo de lo que se está por crear — para tener más control
+// de qué se está digitando (en vez de solo enterarse con el mensaje de éxito
+// o error al final), en particular con las relaciones (Coordinador, Líder).
+function PreviewTable({ rows }) {
+  return (
+    <div className="mb-4 border border-purple-100 bg-purple-50/50 rounded-lg p-3">
+      <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-2">Vista previa</p>
+      <table className="w-full text-sm">
+        <tbody>
+          {rows.map(({ label, value }) => (
+            <tr key={label} className="border-t border-purple-100 first:border-t-0">
+              <td className="py-1 pr-2 text-gray-500 align-top whitespace-nowrap">{label}</td>
+              <td className={`py-1 ${value ? 'text-gray-800 font-medium' : 'text-gray-300 italic'}`}>{value || 'Sin completar'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -166,6 +219,8 @@ function GroupForm() {
 
   return (
     <div className="bg-white rounded-lg shadow p-4 max-w-md">
+      <PreviewTable rows={[{ label: 'Código', value: data.code }, { label: 'Nombre', value: data.name }]} />
+
       <Field label="Código *" value={data.code} onChange={(v) => setData({ ...data, code: v })} />
       <Field label="Nombre *" value={data.name} onChange={(v) => setData({ ...data, name: v })} />
       <button
@@ -239,9 +294,26 @@ function CoordinatorForm() {
   }
 
   const canSubmit = data.cedula && data.firstName && data.lastName
+  const groupName = groups.find((g) => g.code === data.groupCode)?.name || ''
 
   return (
     <div className="bg-white rounded-lg shadow p-4 max-w-md">
+      <PreviewTable
+        rows={[
+          { label: 'Grupo', value: groupName },
+          { label: 'Cédula', value: data.cedula },
+          { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
+          { label: 'Dirección', value: data.address },
+          { label: 'Barrio', value: data.neighborhood },
+          { label: 'Ciudad', value: data.municipality },
+          { label: 'Teléfono', value: data.phone },
+          { label: 'Teléfono fijo', value: data.phone2 },
+          { label: 'Email', value: data.email },
+          { label: 'Sexo', value: data.sex },
+          { label: 'Fecha Nac.', value: data.birthDate },
+        ]}
+      />
+
       <PersonFields data={data} onChange={updateField} />
 
       <div className="mb-3">
@@ -332,9 +404,26 @@ function LeaderForm() {
   }
 
   const canSubmit = data.cedula && data.firstName && data.lastName && data.coordinatorCedula
+  const coordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === data.coordinatorCedula))
 
   return (
     <div className="bg-white rounded-lg shadow p-4 max-w-md">
+      <PreviewTable
+        rows={[
+          { label: 'Coordinador', value: coordinatorName },
+          { label: 'Cédula', value: data.cedula },
+          { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
+          { label: 'Dirección', value: data.address },
+          { label: 'Barrio', value: data.neighborhood },
+          { label: 'Ciudad', value: data.municipality },
+          { label: 'Teléfono', value: data.phone },
+          { label: 'Teléfono fijo', value: data.phone2 },
+          { label: 'Email', value: data.email },
+          { label: 'Sexo', value: data.sex },
+          { label: 'Fecha Nac.', value: data.birthDate },
+        ]}
+      />
+
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Coordinador *</label>
         <select
@@ -367,7 +456,7 @@ function LeaderForm() {
   )
 }
 
-// ---- AFILIADO ---- (sin Teléfono 2 ni Fecha de Nacimiento — no aplica)
+// ---- AFILIADO ---- (sin Teléfono fijo, Email, Sexo ni Fecha de Nacimiento — no aplica)
 function AffiliateForm() {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
@@ -377,13 +466,9 @@ function AffiliateForm() {
     firstName: '',
     lastName: '',
     phone: '',
-    phone2: '',
-    birthDate: '',
-    email: '',
     address: '',
     neighborhood: '',
     municipality: '',
-    sex: '',
     leaderCedula: '',
   })
   const [saving, setSaving] = useState(false)
@@ -419,13 +504,9 @@ function AffiliateForm() {
         firstName: '',
         lastName: '',
         phone: '',
-        phone2: '',
-        birthDate: '',
-        email: '',
         address: '',
         neighborhood: '',
         municipality: '',
-        sex: '',
         leaderCedula: data.leaderCedula,
       })
     } catch (err) {
@@ -439,8 +520,27 @@ function AffiliateForm() {
 
   const canSubmit = data.cedula && data.firstName && data.lastName && data.leaderCedula
 
+  // El Coordinador real es el del Líder elegido (no el filtro, que solo
+  // acota la lista de Líderes) — eso es lo que hace falta ver en la vista
+  // previa para saber bajo qué rama de la jerarquía va a quedar el afiliado.
+  const selectedLeader = leaders.find((l) => l.personCedula === data.leaderCedula)
+  const leaderCoordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === selectedLeader?.coordinatorCedula))
+
   return (
     <div className="bg-white rounded-lg shadow p-4 max-w-md">
+      <PreviewTable
+        rows={[
+          { label: 'Coordinador', value: leaderCoordinatorName },
+          { label: 'Líder', value: personDisplayName(selectedLeader) },
+          { label: 'Cédula', value: data.cedula },
+          { label: 'Nombre', value: [data.firstName, data.lastName].filter(Boolean).join(' ') },
+          { label: 'Dirección', value: data.address },
+          { label: 'Barrio', value: data.neighborhood },
+          { label: 'Ciudad', value: data.municipality },
+          { label: 'Teléfono', value: data.phone },
+        ]}
+      />
+
       <div className="mb-3">
         <label className="text-xs text-gray-500 block mb-1">Filtrar por Coordinador (opcional)</label>
         <select
@@ -476,7 +576,7 @@ function AffiliateForm() {
         </select>
       </div>
 
-      <PersonFields data={data} onChange={updateField} />
+      <PersonFields data={data} onChange={updateField} omit={['phone2', 'email', 'sex', 'birthDate']} />
 
       <button
         onClick={handleSubmit}

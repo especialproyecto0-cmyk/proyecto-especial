@@ -66,7 +66,7 @@ function googleMapsUrl(start, stops) {
 // Mapa del Pedagogo: dónde están sus líderes (color según el último estado
 // de pedagogía) y dónde está él — con un orden sugerido de visita para
 // gastar menos gasolina, y un botón que abre esa ruta directo en Google Maps.
-function PedagogyMap({ leaders, onOpenLeader, onBack }) {
+function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true }) {
   const [myLocation, setMyLocation] = useState(null)
   const [locationError, setLocationError] = useState(false)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
@@ -119,6 +119,14 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
   }, [leaders, selectedCoordinators])
 
   useEffect(() => {
+    // El Admin ve este mismo mapa para consultar dónde están los líderes, no
+    // para ir a visitarlos — pedirle su ubicación no aporta nada, y en un
+    // computador de escritorio (sin GPS) el navegador suele calcularla por
+    // IP, que a veces da un resultado disparatado (a decenas de km de
+    // distancia) y terminaba usándose como centro del mapa y punto de
+    // partida del orden sugerido.
+    if (!useMyLocation) return
+
     function handleSuccess(position) {
       setMyLocation({ lat: position.coords.latitude, lng: position.coords.longitude })
     }
@@ -131,7 +139,7 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
     } else {
       Promise.resolve().then(handleError)
     }
-  }, [])
+  }, [useMyLocation])
 
   const locatedLeaders = useMemo(
     () => filteredLeaders.filter((l) => l.person?.lat != null && l.person?.lng != null),

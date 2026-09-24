@@ -228,7 +228,7 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
             <p className="text-sm text-gray-500">Cargando...</p>
           </div>
         ) : (
-          <PedagogyMap leaders={leaders} onOpenLeader={onOpenLeader} />
+          <PedagogyMap leaders={leaders} onOpenLeader={onOpenLeader} useMyLocation={false} />
         ))}
     </div>
   )

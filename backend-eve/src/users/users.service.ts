@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -58,19 +58,42 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
-  // Genera un username único a partir del nombre: "juan.perez", "juan.perez2" si ya existe, etc.
-  private async generateUniqueUsername(firstName: string, lastName: string): Promise<string> {
-    const base = `${firstName}.${lastName}`
+  // Base del username a partir del nombre: "juan.perez" — el sufijo numérico
+  // que lo hace único (si ya existe) lo resuelve cada llamador a su manera.
+  private usernameBase(firstName: string, lastName: string): string {
+    return `${firstName}.${lastName}`
       .toLowerCase()
       .trim()
       .replace(/\s+/g, '') // quita espacios internos (ej. "de la Rosa" -> "delarosa")
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, ''); // quita tildes (José -> jose)
+  }
 
+  // "juan.perez", "juan.perez2" si ya existe, etc. — contra la base de datos.
+  private async generateUniqueUsername(firstName: string, lastName: string): Promise<string> {
+    const base = this.usernameBase(firstName, lastName);
     let candidate = base;
     let suffix = 1;
 
     while (await this.usersRepository.findOneBy({ username: candidate })) {
+      suffix++;
+      candidate = `${base}${suffix}`;
+    }
+
+    return candidate;
+  }
+
+  // Misma idea, pero resuelta en memoria contra un Set — para
+  // bulkGenerateCredentials, donde consultar la base de datos un par de veces
+  // POR CANDIDATO (con cientos de ellos) era la causa real de la demora.
+  // `taken` se va actualizando según se asignan usernames, para que dos
+  // candidatos del mismo lote con nombres iguales tampoco choquen entre sí.
+  private pickUniqueUsername(firstName: string, lastName: string, taken: Set<string>): string {
+    const base = this.usernameBase(firstName, lastName);
+    let candidate = base;
+    let suffix = 1;
+
+    while (taken.has(candidate)) {
       suffix++;
       candidate = `${base}${suffix}`;
     }
@@ -152,20 +175,82 @@ export class UsersService {
     return this.createStaffAccount(firstName, lastName, 'pedagogo', 'PED');
   }
 
-  // Genera credenciales para VARIAS personas de una vez
+  // Genera credenciales para VARIAS personas de una vez. Antes hacía todo el
+  // trabajo de generateCredentials (~4 consultas + 1 hash) UNA POR UNA, en
+  // fila — con cientos de candidatos eso se sentía lento de verdad (cada
+  // consulta viaja hasta Railway). Acá se trae de un solo golpe lo que antes
+  // se pedía por candidato, y el hash (lo único que sí pesa CPU) corre en
+  // paralelo — el resultado sigue en el mismo orden que `candidates`.
   async bulkGenerateCredentials(candidates: GenerateCredentialsInput[]) {
-    const results: any[] = [];
+    const cedulas = candidates.map((c) => c.personCedula);
+
+    const [people, existingUsers, allUsers] = await Promise.all([
+      this.peopleRepository.find({ where: { cedula: In(cedulas) } }),
+      this.usersRepository.find({ where: { personCedula: In(cedulas) } }),
+      this.usersRepository.find({ select: ['username'] }),
+    ]);
+    const peopleByCedula = new Map(people.map((p) => [p.cedula, p]));
+    const alreadyHasAccount = new Set(existingUsers.map((u) => u.personCedula));
+    const takenUsernames = new Set(allUsers.map((u) => u.username));
+
+    interface Prepared {
+      candidate: GenerateCredentialsInput;
+      person: Person;
+      username: string;
+      plainPassword: string;
+    }
+    const outcomes = new Map<string, any>(); // personCedula -> resultado final
+    const prepared: Prepared[] = [];
 
     for (const candidate of candidates) {
-      try {
-        const generated = await this.generateCredentials(candidate.personCedula, candidate.role);
-        results.push({ ...generated, success: true });
-      } catch (err: any) {
-        results.push({ personCedula: candidate.personCedula, success: false, message: err.message });
+      const person = peopleByCedula.get(candidate.personCedula);
+      if (!person) {
+        outcomes.set(candidate.personCedula, {
+          personCedula: candidate.personCedula,
+          success: false,
+          message: `No existe una persona con cédula ${candidate.personCedula}`,
+        });
+        continue;
       }
+      if (alreadyHasAccount.has(candidate.personCedula)) {
+        outcomes.set(candidate.personCedula, {
+          personCedula: candidate.personCedula,
+          success: false,
+          message: 'Esta persona ya tiene credenciales',
+        });
+        continue;
+      }
+
+      const username = this.pickUniqueUsername(person.firstName, person.lastName, takenUsernames);
+      takenUsernames.add(username);
+      prepared.push({ candidate, person, username, plainPassword: this.generateRandomPassword() });
     }
 
-    return results;
+    const hashes = await Promise.all(prepared.map((p) => bcrypt.hash(p.plainPassword, 10)));
+
+    const newUsers = prepared.map((p, i) =>
+      this.usersRepository.create({
+        personCedula: p.candidate.personCedula,
+        username: p.username,
+        passwordHash: hashes[i],
+        role: p.candidate.role,
+      }),
+    );
+    if (newUsers.length > 0) await this.usersRepository.save(newUsers);
+
+    prepared.forEach((p) => {
+      outcomes.set(p.candidate.personCedula, {
+        personCedula: p.candidate.personCedula,
+        firstName: p.person.firstName,
+        lastName: p.person.lastName,
+        role: p.candidate.role,
+        username: p.username,
+        password: p.plainPassword,
+        success: true,
+      });
+    });
+
+    return candidates.map((c) => outcomes.get(c.personCedula));
   }
 
   // Elimina el acceso de una persona: ya no podrá iniciar sesión

@@ -219,8 +219,6 @@ function AffiliatesPanel({ initialLeaderFilter }) {
             address: selected.person.address,
             neighborhood: selected.person.neighborhood,
             municipality: selected.person.municipality,
-            birthDate: selected.person.birthDate,
-            sex: selected.person.sex,
           }}
           fields={[
             { key: 'firstName', label: 'Nombres' },
@@ -231,8 +229,6 @@ function AffiliatesPanel({ initialLeaderFilter }) {
             { key: 'address', label: 'Dirección' },
             { key: 'neighborhood', label: 'Barrio' },
             { key: 'municipality', label: 'Ciudad' },
-            { key: 'sex', label: 'Sexo' },
-            { key: 'birthDate', label: 'Fecha de nacimiento', type: 'date' },
           ]}
           parent={{
             label: 'Líder',

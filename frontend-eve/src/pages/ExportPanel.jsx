@@ -51,8 +51,6 @@ function affiliateRow(a) {
     TELCELU: a.person?.phone ?? '',
     TELFIJO: a.person?.phone2 ?? '',
     EMAIL: a.person?.email ?? '',
-    SEXO: a.person?.sex ?? '',
-    FECNAC: a.person?.birthDate ?? '',
   }
 }
 

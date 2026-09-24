@@ -54,6 +54,11 @@ function CoordinatorsReport() {
         const leaderAffiliates = affiliates.filter((a) => a.leaderCedula === leaderCedula)
         return {
             total: leaderAffiliates.length,
+            inCensus: leaderAffiliates.filter((a) => a.crossStatus === 'found').length,
+            // "Sin censo" junta both not_crossed (todavía no se ha cruzado) y
+            // not_found (se cruzó y no apareció) — lo que le importa al
+            // Coordinador es "cuáles no están confirmados todavía", no por qué.
+            notInCensus: leaderAffiliates.filter((a) => a.crossStatus !== 'found').length,
             approved: leaderAffiliates.filter((a) => a.photoStatus === 'approved').length,
             rejected: leaderAffiliates.filter((a) => a.photoStatus === 'rejected').length,
             uploaded: leaderAffiliates.filter((a) => a.photoStatus === 'uploaded').length,
@@ -66,7 +71,7 @@ function CoordinatorsReport() {
         const targetCoordinators = coordinators.filter((c) => selected.has(c.personCedula))
         const rows = []
         let counter = 0
-        const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
+        const grand = { total: 0, inCensus: 0, notInCensus: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
 
         targetCoordinators.forEach((coord) => {
             const coordName = `${coord.person.firstName} ${coord.person.lastName}`
@@ -76,6 +81,8 @@ function CoordinatorsReport() {
                 counter++
                 const s = leaderStats(leader.personCedula)
                 grand.total += s.total
+                grand.inCensus += s.inCensus
+                grand.notInCensus += s.notInCensus
                 grand.approved += s.approved
                 grand.rejected += s.rejected
                 grand.uploaded += s.uploaded
@@ -88,6 +95,8 @@ function CoordinatorsReport() {
                     'CC Líder': leader.personCedula,
                     'Nombre Líder': `${leader.person.firstName} ${leader.person.lastName}`,
                     'Total Afiliados': s.total,
+                    'En censo': s.inCensus,
+                    'Sin censo': s.notInCensus,
                     Aprobados: s.approved,
                     Rechazados: s.rejected,
                     'Por validar': s.uploaded,
@@ -104,6 +113,8 @@ function CoordinatorsReport() {
                 'CC Líder': '',
                 'Nombre Líder': 'TOTAL GENERAL',
                 'Total Afiliados': grand.total,
+                'En censo': grand.inCensus,
+                'Sin censo': grand.notInCensus,
                 Aprobados: grand.approved,
                 Rechazados: grand.rejected,
                 'Por validar': grand.uploaded,
@@ -122,11 +133,13 @@ function CoordinatorsReport() {
             const coordLeaders = leaders.filter((l) => l.coordinatorCedula === coord.personCedula)
             const coordName = `${coord.person.firstName} ${coord.person.lastName}`
 
-            const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
+            const grand = { total: 0, inCensus: 0, notInCensus: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
 
             const rows = coordLeaders.map((leader, index) => {
                 const s = leaderStats(leader.personCedula)
                 grand.total += s.total
+                grand.inCensus += s.inCensus
+                grand.notInCensus += s.notInCensus
                 grand.approved += s.approved
                 grand.rejected += s.rejected
                 grand.uploaded += s.uploaded
@@ -137,6 +150,8 @@ function CoordinatorsReport() {
                     'CC Líder': leader.personCedula,
                     'Nombre Líder': `${leader.person.firstName} ${leader.person.lastName}`,
                     'Total Afiliados': s.total,
+                    'En censo': s.inCensus,
+                    'Sin censo': s.notInCensus,
                     Aprobados: s.approved,
                     Rechazados: s.rejected,
                     'Por validar': s.uploaded,
@@ -150,6 +165,8 @@ function CoordinatorsReport() {
                     'CC Líder': '',
                     'Nombre Líder': 'TOTAL',
                     'Total Afiliados': grand.total,
+                    'En censo': grand.inCensus,
+                    'Sin censo': grand.notInCensus,
                     Aprobados: grand.approved,
                     Rechazados: grand.rejected,
                     'Por validar': grand.uploaded,

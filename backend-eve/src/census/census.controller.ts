@@ -28,6 +28,14 @@ export class CensusController {
         return this.censusService.getStatus();
     }
 
+    // GET /census/cross-stats — solo los conteos (total, pendientes por cruzar),
+    // para el chip "X sin cruzar" del panel — no manda los afiliados completos.
+    @Get('cross-stats')
+    @Roles('admin')
+    getCrossStats() {
+        return this.censusService.getCrossStats();
+    }
+
     // POST /census/upload   (form-data, campos "censoFile" y "divipolFile")
     // Siempre se guardan con el MISMO nombre, así "Cruzar" siempre usa la versión más reciente
     @Post('upload')

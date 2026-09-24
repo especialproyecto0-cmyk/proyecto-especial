@@ -52,11 +52,12 @@ function CensusPanel({ onCountChange }) {
 
     async function loadCrossStats() {
         try {
-            const response = await api.get('/affiliates')
-            const total = response.data.length
-            const pending = response.data.filter((a) => a.crossStatus === 'not_crossed').length
-            setCrossStats({ total, pending })
-            onCountChange && onCountChange(pending)
+            // Antes pedía TODOS los afiliados solo para contar — con miles de
+            // afiliados eso tardaba y el contador se sentía "atrasado" justo
+            // después de cruzar. cross-stats solo manda los dos números.
+            const { data } = await api.get('/census/cross-stats')
+            setCrossStats(data)
+            onCountChange && onCountChange(data.pending)
         } catch {
             // silencioso — si falla un refresco puntual, el siguiente intervalo lo reintenta
         }

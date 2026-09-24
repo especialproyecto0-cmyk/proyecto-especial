@@ -5,7 +5,7 @@ import { DBFFile } from 'dbffile';
 import { existsSync, statSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { Affiliate, CrossStatus } from '../affiliates/affiliate.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 
@@ -45,6 +45,18 @@ export class CensusService {
             censo: this.fileInfo(CENSO_PATH),
             divipol: this.fileInfo(DIVIPOL_PATH),
         };
+    }
+
+    // Antes el frontend pedía TODOS los afiliados solo para contar cuántos
+    // faltan por cruzar — con miles de afiliados eso tardaba segundos y hacía
+    // ver el contador "atrasado". Dos COUNT son casi instantáneos.
+    async getCrossStats(): Promise<{ total: number; pending: number }> {
+        const notCrossed: CrossStatus = 'not_crossed';
+        const [total, pending] = await Promise.all([
+            this.affiliatesRepository.count(),
+            this.affiliatesRepository.count({ where: { crossStatus: notCrossed } }),
+        ]);
+        return { total, pending };
     }
 
     private fileInfo(path: string) {

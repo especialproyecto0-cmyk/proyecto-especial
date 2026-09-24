@@ -23,11 +23,11 @@ export class SystemController {
     return this.systemService.previewCoordinatorWipe(cedula);
   }
 
-  // DELETE /system/wipe-coordinator/:cedula
+  // DELETE /system/wipe-coordinator/:cedula   body: { specialCode: "189220" }
   @Delete('wipe-coordinator/:cedula')
   @Roles('admin')
-  wipeCoordinator(@Param('cedula') cedula: string) {
-    return this.systemService.wipeCoordinator(cedula);
+  wipeCoordinator(@Param('cedula') cedula: string, @Body('specialCode') specialCode: string) {
+    return this.systemService.wipeCoordinator(cedula, specialCode);
   }
 
   // GET /system/wipe-leader/:cedula/preview — cuánto se borraría, antes de confirmar
@@ -37,11 +37,11 @@ export class SystemController {
     return this.systemService.previewLeaderWipe(cedula);
   }
 
-  // DELETE /system/wipe-leader/:cedula
+  // DELETE /system/wipe-leader/:cedula   body: { specialCode: "189220" }
   @Delete('wipe-leader/:cedula')
   @Roles('admin')
-  wipeLeader(@Param('cedula') cedula: string) {
-    return this.systemService.wipeLeader(cedula);
+  wipeLeader(@Param('cedula') cedula: string, @Body('specialCode') specialCode: string) {
+    return this.systemService.wipeLeader(cedula, specialCode);
   }
 
   // GET /system/settings — interruptores globales (hoy solo hideNotFoundFromLeaders)

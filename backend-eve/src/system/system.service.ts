@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
@@ -14,6 +14,19 @@ import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
   clientMode: boolean;
+}
+
+// Mismo código para las 3 acciones de borrado (todo, un Coordinador, un
+// Líder) — pedirlo solo en "wipe-all" dejaba los borrados puntuales sin esa
+// segunda traba, aunque también son irreversibles.
+const SECURITY_CODE = '189220';
+
+function assertSecurityCode(specialCode: string): void {
+  if (specialCode !== SECURITY_CODE) {
+    // BadRequestException (no Error) para que el mensaje de verdad le llegue
+    // al frontend — un Error normal, Nest lo esconde como "Internal server error".
+    throw new BadRequestException('Código de seguridad incorrecto');
+  }
 }
 
 @Injectable()
@@ -35,9 +48,7 @@ export class SystemService {
   // Los Usuarios (credenciales) NUNCA se tocan — la gente sigue pudiendo iniciar
   // sesión, aunque no vea datos hasta que se recargue todo de nuevo.
   async wipeAll(specialCode: string) {
-    if (specialCode !== '189220') {
-      throw new Error('Código de seguridad incorrecto');
-    }
+    assertSecurityCode(specialCode);
 
     // Orden importante: primero lo que depende de otras tablas, al final lo más "base"
     const affiliatesCount = await this.affiliatesRepository.count();
@@ -94,7 +105,9 @@ export class SystemService {
 
   // Borra un Coordinador puntual, en cascada: sus Líderes, y los Afiliados de esos Líderes.
   // Tampoco toca Personas ni Usuarios — si quieres quitarle también el acceso, usa el panel de Credenciales.
-  async wipeCoordinator(coordinatorCedula: string) {
+  async wipeCoordinator(coordinatorCedula: string, specialCode: string) {
+    assertSecurityCode(specialCode);
+
     const leaders = await this.leadersRepository.find({ where: { coordinatorCedula } });
     const leaderCedulas = leaders.map((l) => l.personCedula);
 
@@ -136,7 +149,9 @@ export class SystemService {
 
   // Borra un Líder puntual y todos sus Afiliados — mismo patrón que
   // wipeCoordinator, un nivel más abajo. Tampoco toca Personas ni Usuarios.
-  async wipeLeader(leaderCedula: string) {
+  async wipeLeader(leaderCedula: string, specialCode: string) {
+    assertSecurityCode(specialCode);
+
     // Igual que en wipeCoordinator: las notas de Pedagogía bloquean borrar
     // al líder si no se borran primero (llave foránea sin cascada).
     await this.pedagogyNotesRepository.delete({ leaderCedula });

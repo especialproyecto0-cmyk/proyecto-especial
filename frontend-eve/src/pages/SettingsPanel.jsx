@@ -88,13 +88,33 @@ function SettingsPanel() {
   const [confirmText, setConfirmText] = useState('')
 
   const [settings, setSettings] = useState(null)
+  const [settingsError, setSettingsError] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
 
+  function fetchSettings() {
+    api
+      .get('/system/settings')
+      .then((res) => setSettings(res.data))
+      .catch(() => setSettingsError(true))
+  }
+
+  // Para el botón "Reintentar": limpia el error antes de volver a pedir. El
+  // montaje inicial ya arranca con settingsError=false por su useState, así
+  // que ahí alcanza con fetchSettings directo (ver el efecto de abajo).
+  function loadSettings() {
+    setSettingsError(false)
+    fetchSettings()
+  }
+
   useEffect(() => {
-    api.get('/coordinators').then((res) => setCoordinators(res.data))
-    api.get('/leaders').then((res) => setLeaders(res.data))
-    api.get('/system/settings').then((res) => setSettings(res.data))
-    api.get('/pedagogy/notes/preview-delete-all').then((res) => setAllNotesPreview(res.data))
+    // Estas tres no bloquean nada si fallan (los selects/preview de abajo ya
+    // arrancan vacíos) — solo settings tiene su propio "Cargando..." que se
+    // quedaría pegado para siempre sin un catch, así que esa sí necesita
+    // poder reintentarse (ver loadSettings, usado por el botón de abajo).
+    api.get('/coordinators').then((res) => setCoordinators(res.data)).catch(() => {})
+    api.get('/leaders').then((res) => setLeaders(res.data)).catch(() => {})
+    api.get('/pedagogy/notes/preview-delete-all').then((res) => setAllNotesPreview(res.data)).catch(() => {})
+    fetchSettings()
   }, [])
 
   async function handleToggleHideNotFound() {
@@ -137,9 +157,12 @@ function SettingsPanel() {
     )
       return
 
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (specialCode === null) return
+
     setWiping(true)
     try {
-      const response = await api.delete(`/system/wipe-coordinator/${selectedCoordinator}`)
+      const response = await api.delete(`/system/wipe-coordinator/${selectedCoordinator}`, { data: { specialCode } })
       alert(
         `Listo. Se borraron: ${response.data.deleted.coordinators} coordinador, ${response.data.deleted.leaders} líderes, ${response.data.deleted.affiliates} afiliados.`,
       )
@@ -147,8 +170,8 @@ function SettingsPanel() {
       setPreview(null)
       const coordsRes = await api.get('/coordinators')
       setCoordinators(coordsRes.data)
-    } catch {
-      alert('Error al borrar los datos')
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al borrar los datos')
     } finally {
       setWiping(false)
     }
@@ -177,16 +200,19 @@ function SettingsPanel() {
     if (!confirm(`¿Borrar a ${leaderName} junto con sus ${leaderPreview.affiliates} afiliados? Esta acción no se puede deshacer.`))
       return
 
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (specialCode === null) return
+
     setWipingLeader(true)
     try {
-      const response = await api.delete(`/system/wipe-leader/${selectedLeader}`)
+      const response = await api.delete(`/system/wipe-leader/${selectedLeader}`, { data: { specialCode } })
       alert(`Listo. Se borraron: ${response.data.deleted.leaders} líder, ${response.data.deleted.affiliates} afiliados.`)
       setSelectedLeader('')
       setLeaderPreview(null)
       const leadersRes = await api.get('/leaders')
       setLeaders(leadersRes.data)
-    } catch {
-      alert('Error al borrar los datos')
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al borrar los datos')
     } finally {
       setWipingLeader(false)
     }
@@ -289,7 +315,16 @@ function SettingsPanel() {
       </p>
 
       {settings === null ? (
-        <p className="text-sm text-gray-500">Cargando...</p>
+        settingsError ? (
+          <p className="text-sm text-gray-500">
+            No se pudo cargar la configuración.{' '}
+            <button onClick={loadSettings} className="text-purple-600 underline">
+              Reintentar
+            </button>
+          </p>
+        ) : (
+          <p className="text-sm text-gray-500">Cargando...</p>
+        )
       ) : (
         <>
           {/* Ocultar (sin borrar) afiliados sin censo, en las vistas de campo — un

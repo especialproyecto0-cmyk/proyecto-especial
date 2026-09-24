@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
+import pg from 'pg';
 import type { Request, Response, NextFunction } from 'express';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -8,6 +9,15 @@ import { AppModule } from './app.module.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// Las columnas `timestamp` (sin zona horaria, ej. @CreateDateColumn) se llenan
+// con CURRENT_TIMESTAMP calculado POR POSTGRES — y Railway corre en UTC. Pero
+// "pg" (el driver), por defecto, interpreta esos valores leídos como si fueran
+// hora LOCAL de la PC donde corre este backend — con el backend corriendo en
+// Colombia (UTC-5), toda hora guardada salía corrida 5 horas al mostrarla
+// (ej. la hora de una nota de Pedagogía). 1114 es el OID de "timestamp" en
+// Postgres — esto le dice que las lea como lo que de verdad son: UTC.
+pg.types.setTypeParser(1114, (value: string) => new Date(value + 'Z'));
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);

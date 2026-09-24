@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import { fullName } from '../utils/pedagogyUtils.js'
-import { StatusBadge } from './pedagogyShared.jsx'
+import { StatusBadge, CoordinatorFilter } from './pedagogyShared.jsx'
 
 const STATUS_COLOR = { ok: '#16a34a', revisit: '#ca8a04', flagged: '#dc2626' }
 const NO_STATUS_COLOR = '#9ca3af'
@@ -96,6 +96,19 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
     return Array.from(byCedula, ([cedula, name]) => ({ cedula, name }))
   }, [leaders])
 
+  // Leaflet mide el tamaño de su contenedor una sola vez al montar. Los chips
+  // de "Filtrar por Coordinador" (arriba del mapa) pueden ocupar 1 o varias
+  // filas según cuántos Coordinadores haya — eso cambia la altura real del
+  // mapa DESPUÉS de que Leaflet ya midió, así que sin este aviso "mandaba
+  // para otro lado" al hacer flyTo (las coordenadas de pantalla quedaban mal
+  // calculadas). Con un solo Coordinador no hay chips, por eso no se notaba.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const id = setTimeout(() => map.invalidateSize(), 0)
+    return () => clearTimeout(id)
+  }, [coordinatorOptions.length, selectedCoordinators])
+
   function toggleCoordinator(cedula) {
     setSelectedCoordinators((prev) => (prev.includes(cedula) ? prev.filter((c) => c !== cedula) : [...prev, cedula]))
   }
@@ -158,32 +171,12 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
       {coordinatorOptions.length > 1 && (
         <div className="mb-3">
           <p className="text-xs text-gray-500 mb-1">Filtrar por Coordinador</p>
-          <div className="flex flex-wrap gap-1.5">
-            {coordinatorOptions.map((c) => {
-              const active = selectedCoordinators.includes(c.cedula)
-              return (
-                <button
-                  key={c.cedula}
-                  onClick={() => toggleCoordinator(c.cedula)}
-                  className={`text-xs px-2.5 py-1 rounded-full border ${
-                    active
-                      ? 'bg-purple-600 text-white border-purple-600'
-                      : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400'
-                  }`}
-                >
-                  {c.name}
-                </button>
-              )
-            })}
-            {selectedCoordinators.length > 0 && (
-              <button
-                onClick={() => setSelectedCoordinators([])}
-                className="text-xs px-2.5 py-1 rounded-full text-gray-400 hover:text-gray-600 underline"
-              >
-                Ver todos
-              </button>
-            )}
-          </div>
+          <CoordinatorFilter
+            options={coordinatorOptions}
+            selected={selectedCoordinators}
+            onToggle={toggleCoordinator}
+            onClear={() => setSelectedCoordinators([])}
+          />
         </div>
       )}
 
@@ -208,6 +201,7 @@ function PedagogyMap({ leaders, onOpenLeader, onBack }) {
                   key={leader.personCedula}
                   ref={(el) => {
                     if (el) markerRefs.current[leader.personCedula] = el
+                    else delete markerRefs.current[leader.personCedula]
                   }}
                   center={[leader.person.lat, leader.person.lng]}
                   radius={isSelected ? 13 : 9}

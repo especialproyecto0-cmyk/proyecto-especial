@@ -17,6 +17,78 @@ function yesNo(value) {
   return value === null ? 'No registrado' : value ? 'Sí' : 'No'
 }
 
+// Filtro por Coordinador con buscador — un desplegable en vez de una pared de
+// chips, que se vuelve intratable apenas hay unas cuantas decenas de
+// Coordinadores. Lo usan tanto el mapa de Líderes (PedagogyMap) como el panel
+// de Admin (geocodificación / ubicación de Pedagogos).
+export function CoordinatorFilter({ options, selected, onToggle, onClear }) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+
+  const filtered = options.filter((o) => search === '' || o.name.toLowerCase().includes(search.toLowerCase()))
+
+  const summary =
+    selected.length === 0
+      ? 'Todos los Coordinadores'
+      : selected.length === 1
+        ? (options.find((o) => o.cedula === selected[0])?.name ?? '1 Coordinador')
+        : `${selected.length} Coordinadores`
+
+  return (
+    <div className="relative inline-block">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 text-sm border border-gray-300 rounded px-3 py-1.5 bg-white hover:border-purple-400 text-gray-700"
+      >
+        {summary}
+        <span className="text-gray-400 text-xs">▾</span>
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute z-20 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-2">
+            <input
+              type="text"
+              autoFocus
+              placeholder="Buscar coordinador..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+            />
+            <div className="flex items-center justify-between mb-1 px-1">
+              <span className="text-xs text-gray-400">{selected.length} seleccionados</span>
+              {selected.length > 0 && (
+                <button type="button" onClick={onClear} className="text-xs text-purple-600 hover:underline">
+                  Ver todos
+                </button>
+              )}
+            </div>
+            <div className="max-h-56 overflow-y-auto divide-y divide-gray-100">
+              {filtered.length === 0 ? (
+                <p className="text-sm text-gray-400 px-2 py-2">Nadie coincide</p>
+              ) : (
+                filtered.map((o) => (
+                  <label key={o.cedula} className="flex items-center gap-2 px-2 py-1.5 text-sm cursor-pointer hover:bg-gray-50 rounded">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(o.cedula)}
+                      onChange={() => onToggle(o.cedula)}
+                      className="accent-purple-600 shrink-0"
+                    />
+                    <span className="text-gray-700 truncate">{o.name}</span>
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 // Lista del historial de visitas de un líder — al hacer clic en una nota se
 // abre un cuadro con todo el detalle, y las fotos se cargan solas (si en
 // esa visita se subió alguna). La usan tanto el panel del Pedagogo como el

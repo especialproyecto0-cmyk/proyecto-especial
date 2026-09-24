@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
-import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
+import { StatusBadge, NoteHistoryList, CoordinatorFilter } from './pedagogyShared.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 
 const BARRANQUILLA = [10.98, -74.8]
@@ -125,32 +125,12 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
         {coordinators.length > 1 && (
           <div className="mb-3">
             <p className="text-xs text-gray-500 mb-1">Acotar a Coordinador (opcional)</p>
-            <div className="flex flex-wrap gap-1.5">
-              {coordinators.map((c) => {
-                const active = selectedCoordinators.includes(c.personCedula)
-                return (
-                  <button
-                    key={c.personCedula}
-                    onClick={() => toggleCoordinator(c.personCedula)}
-                    className={`text-xs px-2.5 py-1 rounded-full border ${
-                      active
-                        ? 'bg-purple-600 text-white border-purple-600'
-                        : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400'
-                    }`}
-                  >
-                    {fullName(c.person)}
-                  </button>
-                )
-              })}
-              {selectedCoordinators.length > 0 && (
-                <button
-                  onClick={() => setSelectedCoordinators([])}
-                  className="text-xs px-2.5 py-1 rounded-full text-gray-400 hover:text-gray-600 underline"
-                >
-                  Ver todos
-                </button>
-              )}
-            </div>
+            <CoordinatorFilter
+              options={coordinators.map((c) => ({ cedula: c.personCedula, name: fullName(c.person) }))}
+              selected={selectedCoordinators}
+              onToggle={toggleCoordinator}
+              onClear={() => setSelectedCoordinators([])}
+            />
           </div>
         )}
 
@@ -310,9 +290,16 @@ function PedagogyAdminPanel() {
   const [lookupLeaders, setLookupLeaders] = useState([])
   const [loadingLookupLeaders, setLoadingLookupLeaders] = useState(false)
 
+  // Un cambio en otra sub-pestaña (ej. una nota nueva desde "Consultar por
+  // Coordinador") puede sacar o meter a alguien de estas dos colas — como
+  // Pedagogía entera se queda montada al cambiar de sub-pestaña (no se
+  // recarga toda la página), sin este refresco quedaban desactualizadas
+  // hasta recargar a mano.
   function selectTab(nextTab) {
     setTab(nextTab)
     setViewingLeader(null)
+    if (nextTab === 'flagged') api.get('/pedagogy/flagged').then((res) => setFlagged(res.data))
+    if (nextTab === 'revisit') api.get('/pedagogy/revisit').then((res) => setRevisit(res.data))
   }
 
   useEffect(() => {

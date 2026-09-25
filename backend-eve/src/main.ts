@@ -10,13 +10,19 @@ import { AppModule } from './app.module.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Las columnas `timestamp` (sin zona horaria, ej. @CreateDateColumn) se llenan
-// con CURRENT_TIMESTAMP calculado POR POSTGRES — y Railway corre en UTC. Pero
-// "pg" (el driver), por defecto, interpreta esos valores leídos como si fueran
-// hora LOCAL de la PC donde corre este backend — con el backend corriendo en
-// Colombia (UTC-5), toda hora guardada salía corrida 5 horas al mostrarla
-// (ej. la hora de una nota de Pedagogía). 1114 es el OID de "timestamp" en
-// Postgres — esto le dice que las lea como lo que de verdad son: UTC.
+// Columnas `timestamp` (sin zona horaria) se llenan de DOS formas distintas:
+// (a) CURRENT_TIMESTAMP calculado POR POSTGRES (ej. @CreateDateColumn) — en
+// UTC, porque Railway corre en UTC; (b) un new Date() puesto por este mismo
+// backend antes de guardar (ej. locationUpdatedAt del Pedagogo) — que "pg"
+// (el driver), por defecto, escribe en la hora LOCAL de la PC donde corre
+// este backend (Colombia, UTC-5), no en UTC. Sin parseInputDatesAsUTC, esas
+// dos formas quedan en zonas horarias distintas dentro de la MISMA columna.
+// parseInputDatesAsUTC hace que (b) también se escriba en UTC, y el
+// setTypeParser de abajo hace que TODA lectura se interprete como UTC — con
+// las dos juntas, toda hora guardada por este backend queda en UTC de
+// verdad, sin importar cuál de los dos caminos la puso ahí. 1114 es el OID de
+// "timestamp" en Postgres.
+pg.defaults.parseInputDatesAsUTC = true;
 pg.types.setTypeParser(1114, (value: string) => new Date(value + 'Z'));
 
 async function bootstrap() {

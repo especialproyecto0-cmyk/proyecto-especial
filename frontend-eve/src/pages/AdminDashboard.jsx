@@ -20,6 +20,7 @@ const GraphsPanel = lazy(() => import('./GraphsPanel.jsx'))
 const CensusPanel = lazy(() => import('./CensusPanel.jsx'))
 const ExternalCrossPanel = lazy(() => import('./ExternalCrossPanel.jsx'))
 const PedagogyAdminPanel = lazy(() => import('./PedagogyAdminPanel.jsx'))
+const AffiliatePedagogyAdminPanel = lazy(() => import('./AffiliatePedagogyAdminPanel.jsx'))
 const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
 const ExportPanel = lazy(() => import('./ExportPanel.jsx'))
@@ -74,6 +75,7 @@ function AdminDashboard({ user, onLogout }) {
     ...(!clientMode ? [{ id: 'census', label: 'Censo Electoral', badge: censusPendingCount }] : []),
     { id: 'externalCross', label: 'Comparar con otra Base de Datos' },
     { id: 'pedagogy', label: 'Pedagogía' },
+    { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
     { id: 'map', label: 'Mapa de planeación' },
     { id: 'uploads', label: 'Cargas' },
     { id: 'settings', label: 'Configuración' },
@@ -135,6 +137,8 @@ function AdminDashboard({ user, onLogout }) {
         {activeItem === 'externalCross' && <ExternalCrossPanel />}
 
         {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
+
+        {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel />}
 
         {activeItem === 'uploads' && (
           <div>

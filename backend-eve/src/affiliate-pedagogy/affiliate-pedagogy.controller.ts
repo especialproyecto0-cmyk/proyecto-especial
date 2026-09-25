@@ -1,0 +1,115 @@
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { AffiliatePedagogyService } from './affiliate-pedagogy.service.js';
+import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import { Roles } from '../auth/roles.decorator.js';
+
+function parseRoundId(raw: string | undefined): number {
+  const id = Number(raw);
+  if (!raw || Number.isNaN(id)) {
+    throw new BadRequestException('Falta la ronda');
+  }
+  return id;
+}
+
+@Controller('affiliate-pedagogy')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class AffiliatePedagogyController {
+  constructor(private readonly service: AffiliatePedagogyService) {}
+
+  // ---- Panel del Pedagogo ----
+
+  @Get('my-rounds')
+  @Roles('pedagogo')
+  getMyRounds(@Req() req: any) {
+    return this.service.getMyRounds(req.user.personCedula);
+  }
+
+  @Get('my-leaders')
+  @Roles('pedagogo')
+  getMyLeaders(@Query('roundId') roundId: string, @Req() req: any) {
+    return this.service.getMyLeaders(req.user.personCedula, parseRoundId(roundId));
+  }
+
+  @Get('leaders/:leaderCedula/affiliates')
+  @Roles('pedagogo', 'admin')
+  async getAffiliatesForLeader(@Param('leaderCedula') leaderCedula: string, @Query('roundId') roundId: string, @Req() req: any) {
+    const id = parseRoundId(roundId);
+    if (req.user.role === 'pedagogo') {
+      await this.service.assertPedagogoCanAccessLeaderInRound(req.user.personCedula, id, leaderCedula);
+    }
+    return this.service.getAffiliatesForLeader(leaderCedula, id);
+  }
+
+  @Get('affiliates/:cedula/upload-signature')
+  @Roles('pedagogo')
+  getUploadSignature(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
+    return this.service.getUploadSignature(cedula, parseRoundId(roundId), req.user.personCedula);
+  }
+
+  // PATCH /affiliate-pedagogy/affiliates/:cedula/photo   body: { roundId, photoPath }
+  @Patch('affiliates/:cedula/photo')
+  @Roles('pedagogo')
+  savePhoto(@Param('cedula') cedula: string, @Body() body: { roundId: number; photoPath: string }, @Req() req: any) {
+    return this.service.savePhoto(cedula, Number(body.roundId), body.photoPath, req.user.personCedula);
+  }
+
+  @Get('affiliates/:cedula/photo-url')
+  @Roles('pedagogo', 'admin')
+  getPhotoUrl(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
+    return this.service.getPhotoUrl(cedula, parseRoundId(roundId), req.user);
+  }
+
+  // ---- Solo Admin ----
+
+  @Get('rounds')
+  @Roles('admin')
+  getRounds() {
+    return this.service.getRounds();
+  }
+
+  // POST /affiliate-pedagogy/rounds   body: { name }
+  @Post('rounds')
+  @Roles('admin')
+  createRound(@Body('name') name: string) {
+    return this.service.createRound(name);
+  }
+
+  @Get('pedagogos')
+  @Roles('admin')
+  getPedagogos() {
+    return this.service.getPedagogos();
+  }
+
+  @Get('assignments')
+  @Roles('admin')
+  getAssignments(@Query('roundId') roundId: string) {
+    return this.service.getAssignments(parseRoundId(roundId));
+  }
+
+  // POST /affiliate-pedagogy/assignments   body: { roundId, pedagogoCedula, leaderCedula }
+  @Post('assignments')
+  @Roles('admin')
+  assign(@Body() body: { roundId: number; pedagogoCedula: string; leaderCedula: string }) {
+    return this.service.assign(Number(body.roundId), body.pedagogoCedula, body.leaderCedula);
+  }
+
+  @Delete('assignments/:id')
+  @Roles('admin')
+  unassign(@Param('id') id: string) {
+    return this.service.unassign(Number(id));
+  }
+
+  // GET /affiliate-pedagogy/affiliates/search?q=... — para buscar a un afiliado puntual y ver su historial
+  @Get('affiliates/search')
+  @Roles('admin')
+  searchAffiliates(@Query('q') q: string) {
+    return this.service.searchAffiliates(q ?? '');
+  }
+
+  @Get('affiliates/:cedula/history')
+  @Roles('admin')
+  getAffiliateHistory(@Param('cedula') cedula: string) {
+    return this.service.getAffiliateHistory(cedula);
+  }
+}

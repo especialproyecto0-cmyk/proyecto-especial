@@ -137,3 +137,74 @@ export async function uploadPedagogyPhoto(noteId, photoType, file) {
 
   throw lastError
 }
+
+// Un solo intento de subir la foto de una visita de Pedagogía de Afiliados —
+// mismo motivo que uploadPedagogyPhotoOnce (loguear en qué paso exacto falló).
+async function uploadAffiliatePedagogyPhotoOnce(cedula, roundId, file) {
+  const compressedFile = await imageCompression(file, {
+    maxSizeMB: 0.4,
+    maxWidthOrHeight: 1280,
+    useWebWorker: true,
+    libURL: COMPRESSION_LIB_URL,
+  }).catch((err) => {
+    throw new Error(`No se pudo comprimir la imagen: ${err.message}`)
+  })
+
+  const sig = await api
+    .get(`/affiliate-pedagogy/affiliates/${cedula}/upload-signature`, { params: { roundId } })
+    .then((res) => res.data)
+    .catch((err) => {
+      throw new Error(`No se pudo pedir permiso de subida al servidor: ${err.message}`)
+    })
+
+  const formData = new FormData()
+  formData.append('file', compressedFile)
+  formData.append('api_key', sig.apiKey)
+  formData.append('timestamp', sig.timestamp)
+  formData.append('signature', sig.signature)
+  formData.append('folder', sig.folder)
+  formData.append('public_id', sig.publicId)
+  formData.append('type', sig.type)
+  formData.append('overwrite', 'true')
+
+  const cloudinaryResponse = await fetch(
+    `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
+    { method: 'POST', body: formData },
+  ).catch((err) => {
+    throw new Error(`No se pudo conectar con Cloudinary: ${err.message}`)
+  })
+
+  if (!cloudinaryResponse.ok) {
+    const body = await cloudinaryResponse.text().catch(() => '')
+    throw new Error(`Cloudinary rechazó la foto (${cloudinaryResponse.status}): ${body}`)
+  }
+
+  const photoPath = `${sig.folder}/${sig.publicId}`
+
+  await api.patch(`/affiliate-pedagogy/affiliates/${cedula}/photo`, { roundId, photoPath }).catch((err) => {
+    throw new Error(`La foto subió, pero no se pudo confirmar en el servidor: ${err.message}`)
+  })
+
+  return photoPath
+}
+
+// Mismo mecanismo que uploadPedagogyPhoto, pero para Pedagogía de Afiliados:
+// una sola foto por afiliado, por ronda.
+export async function uploadAffiliatePedagogyPhoto(cedula, roundId, file) {
+  const maxAttempts = 3
+  let lastError
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await uploadAffiliatePedagogyPhotoOnce(cedula, roundId, file)
+    } catch (err) {
+      lastError = err
+      console.error(`[Pedagogía de Afiliados] Foto — intento ${attempt}/${maxAttempts} falló:`, err.message)
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+      }
+    }
+  }
+
+  throw lastError
+}

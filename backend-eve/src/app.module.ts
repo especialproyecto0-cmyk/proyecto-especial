@@ -15,6 +15,7 @@ import { SystemModule } from './system/system.module.js';
 import { MapModule } from './map/map.module.js';
 import { ExternalCrossModule } from './external-cross/external-cross.module.js';
 import { PedagogyModule } from './pedagogy/pedagogy.module.js';
+import { AffiliatePedagogyModule } from './affiliate-pedagogy/affiliate-pedagogy.module.js';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { PedagogyModule } from './pedagogy/pedagogy.module.js';
     MapModule,
     ExternalCrossModule,
     PedagogyModule,
+    AffiliatePedagogyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

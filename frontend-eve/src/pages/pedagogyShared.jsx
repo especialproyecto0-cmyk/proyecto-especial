@@ -47,8 +47,10 @@ export function CoordinatorFilter({ options, selected, onToggle, onClear }) {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-2">
+          {/* Leaflet pinta sus paneles/controles hasta z-index 1000 — sin superar
+              eso, el mapa de abajo tapaba este desplegable. */}
+          <div className="fixed inset-0 z-[1000]" onClick={() => setOpen(false)} />
+          <div className="absolute z-[1001] mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-2">
             <input
               type="text"
               autoFocus
@@ -84,6 +86,47 @@ export function CoordinatorFilter({ options, selected, onToggle, onClear }) {
             </div>
           </div>
         </>
+      )}
+    </div>
+  )
+}
+
+// Buscador para ubicar a alguien puntual en un mapa con muchos marcadores —
+// en vez de una lista completa (bolita por bolita) o un orden de visita que
+// el Admin no necesita, escribe un nombre y elige de los que coincidan.
+export function PersonSearchList({ items, selectedCedula, onSelect, placeholder = 'Buscar por nombre...' }) {
+  const [search, setSearch] = useState('')
+  const trimmed = search.trim().toLowerCase()
+  const matches = trimmed === '' ? [] : items.filter((it) => it.name.toLowerCase().includes(trimmed)).slice(0, 20)
+
+  return (
+    <div>
+      <input
+        type="text"
+        placeholder={placeholder}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+      />
+      {trimmed === '' ? (
+        <p className="text-sm text-gray-400">Escribe un nombre para ubicarlo en el mapa.</p>
+      ) : matches.length === 0 ? (
+        <p className="text-sm text-gray-400">Nadie coincide.</p>
+      ) : (
+        <div className="max-h-72 overflow-y-auto space-y-1">
+          {matches.map((it) => (
+            <button
+              key={it.cedula}
+              onClick={() => onSelect(it.cedula)}
+              className={`w-full text-left px-2 py-1.5 rounded text-sm transition-colors ${
+                selectedCedula === it.cedula ? 'bg-green-50 text-green-800 font-medium' : 'text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              {it.name}
+              {it.subtitle && <span className="block text-xs text-gray-400 truncate">{it.subtitle}</span>}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   )

@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import { fullName } from '../utils/pedagogyUtils.js'
-import { StatusBadge, CoordinatorFilter } from './pedagogyShared.jsx'
+import { StatusBadge, CoordinatorFilter, PersonSearchList } from './pedagogyShared.jsx'
 
 const STATUS_COLOR = { ok: '#16a34a', revisit: '#ca8a04', flagged: '#dc2626' }
 const NO_STATUS_COLOR = '#9ca3af'
 const MY_LOCATION_COLOR = '#2563eb'
-const SELECTED_RING_COLOR = '#7c3aed'
+const SELECTED_RING_COLOR = '#22c55e'
 
 const BARRANQUILLA = [10.98, -74.8]
 
@@ -66,7 +66,7 @@ function googleMapsUrl(start, stops) {
 // Mapa del Pedagogo: dónde están sus líderes (color según el último estado
 // de pedagogía) y dónde está él — con un orden sugerido de visita para
 // gastar menos gasolina, y un botón que abre esa ruta directo en Google Maps.
-function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true }) {
+function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, showSuggestedOrder = true }) {
   const [myLocation, setMyLocation] = useState(null)
   const [locationError, setLocationError] = useState(false)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
@@ -148,16 +148,24 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true }) {
   const unlocatedCount = filteredLeaders.length - locatedLeaders.length
 
   const suggestedOrder = useMemo(() => {
+    if (!showSuggestedOrder) return []
     const points = locatedLeaders.map((l) => ({ leader: l, lat: l.person.lat, lng: l.person.lng }))
     const start = myLocation ?? points[0]
     if (!start) return []
     return nearestNeighborOrder(start, points)
-  }, [locatedLeaders, myLocation])
+  }, [locatedLeaders, myLocation, showSuggestedOrder])
 
   const mapsUrl = useMemo(() => {
     if (suggestedOrder.length === 0) return null
     return googleMapsUrl(myLocation, suggestedOrder.map((p) => ({ lat: p.lat, lng: p.lng })))
   }, [suggestedOrder, myLocation])
+
+  // Para el buscador (Admin) — encontrar a alguien puntual sin tener que leer
+  // bolita por bolita, cuando hay demasiados líderes para eso.
+  const searchItems = useMemo(
+    () => locatedLeaders.map((l) => ({ cedula: l.personCedula, name: fullName(l.person), subtitle: l.person.address })),
+    [locatedLeaders],
+  )
 
   const center = myLocation ?? (locatedLeaders[0]?.person ? [locatedLeaders[0].person.lat, locatedLeaders[0].person.lng] : BARRANQUILLA)
 
@@ -212,10 +220,10 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true }) {
                     else delete markerRefs.current[leader.personCedula]
                   }}
                   center={[leader.person.lat, leader.person.lng]}
-                  radius={isSelected ? 13 : 9}
+                  radius={isSelected ? 16 : 9}
                   pathOptions={{
                     color: isSelected ? SELECTED_RING_COLOR : '#fff',
-                    weight: isSelected ? 4 : 2,
+                    weight: isSelected ? 5 : 2,
                     fillColor: colorFor(leader),
                     fillOpacity: 0.9,
                   }}
@@ -241,46 +249,55 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true }) {
         </div>
 
         <div className="md:w-64 shrink-0">
-          <p className="text-xs font-medium text-gray-500 mb-2">Orden sugerido de visita</p>
-          {suggestedOrder.length === 0 ? (
-            <p className="text-sm text-gray-400">Ningún líder ubicado todavía.</p>
+          {showSuggestedOrder ? (
+            <>
+              <p className="text-xs font-medium text-gray-500 mb-2">Orden sugerido de visita</p>
+              {suggestedOrder.length === 0 ? (
+                <p className="text-sm text-gray-400">Ningún líder ubicado todavía.</p>
+              ) : (
+                <>
+                  <ol className="space-y-2 mb-3">
+                    {suggestedOrder.map((p, index) => {
+                      const isSelected = selectedCedula === p.leader.personCedula
+                      return (
+                        <li key={p.leader.personCedula}>
+                          <button
+                            onClick={() => focusLeader(p.leader.personCedula)}
+                            className={`w-full flex items-start gap-2 text-sm text-left rounded px-1.5 py-1 -mx-1.5 transition-colors ${
+                              isSelected ? 'bg-green-50' : 'hover:bg-gray-50'
+                            }`}
+                          >
+                            <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-medium shrink-0 mt-0.5">
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-gray-700 truncate">{fullName(p.leader.person)}</p>
+                              <p className="text-xs text-gray-400 truncate">{p.leader.person.address}</p>
+                              {p.leader.person.neighborhood && (
+                                <p className="text-xs text-gray-400 truncate">Barrio {p.leader.person.neighborhood}</p>
+                              )}
+                              <p className="text-xs text-gray-400 truncate">{p.leader.person.phone || 'Sin teléfono'}</p>
+                            </div>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                  <a
+                    href={mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-center bg-purple-600 text-white text-sm px-3 py-2 rounded hover:bg-purple-700"
+                  >
+                    Abrir ruta en Google Maps
+                  </a>
+                </>
+              )}
+            </>
           ) : (
             <>
-              <ol className="space-y-2 mb-3">
-                {suggestedOrder.map((p, index) => {
-                  const isSelected = selectedCedula === p.leader.personCedula
-                  return (
-                    <li key={p.leader.personCedula}>
-                      <button
-                        onClick={() => focusLeader(p.leader.personCedula)}
-                        className={`w-full flex items-start gap-2 text-sm text-left rounded px-1.5 py-1 -mx-1.5 transition-colors ${
-                          isSelected ? 'bg-purple-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center justify-center font-medium shrink-0 mt-0.5">
-                          {index + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-gray-700 truncate">{fullName(p.leader.person)}</p>
-                          <p className="text-xs text-gray-400 truncate">{p.leader.person.address}</p>
-                          {p.leader.person.neighborhood && (
-                            <p className="text-xs text-gray-400 truncate">Barrio {p.leader.person.neighborhood}</p>
-                          )}
-                          <p className="text-xs text-gray-400 truncate">{p.leader.person.phone || 'Sin teléfono'}</p>
-                        </div>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block text-center bg-purple-600 text-white text-sm px-3 py-2 rounded hover:bg-purple-700"
-              >
-                Abrir ruta en Google Maps
-              </a>
+              <p className="text-xs font-medium text-gray-500 mb-2">Buscar líder</p>
+              <PersonSearchList items={searchItems} selectedCedula={selectedCedula} onSelect={focusLeader} />
             </>
           )}
         </div>

@@ -7,7 +7,6 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
-import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } from '../shared/cloudinary.util.js';
 
 @Controller('affiliates')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -148,6 +147,13 @@ export class AffiliatesController {
     const publicId = cedula;
     const type = 'authenticated'; // la foto NO queda pública — hace falta una URL firmada para verla
 
+    // Import perezoso (no arriba del archivo): cloudinary.util.ts exige sus
+    // variables de entorno apenas se importa — cargarlo solo aquí evita que
+    // instanciar este controlador en pruebas (sin esas variables) reviente
+    // por algo que ni siquiera se está usando (mismo motivo que en
+    // affiliates.service.ts).
+    const { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } = await import('../shared/cloudinary.util.js');
+
     const signature = cloudinary.utils.api_sign_request(
       { timestamp, folder, public_id: publicId, type, overwrite: true },
       CLOUDINARY_API_SECRET,
@@ -210,6 +216,7 @@ export class AffiliatesController {
       return { url: affiliate.photoPath };
     }
 
+    const { cloudinary } = await import('../shared/cloudinary.util.js');
     const url = cloudinary.url(affiliate.photoPath, {
       type: 'authenticated',
       sign_url: true,
@@ -235,6 +242,7 @@ export class AffiliatesController {
     const affiliates = await this.affiliatesService.findManyByCedulas(cedulas);
     const urls: Record<string, string> = {};
 
+    const { cloudinary } = await import('../shared/cloudinary.util.js');
     for (const affiliate of affiliates) {
       if (!affiliate.photoPath) continue;
       // Un Líder solo puede pedir las URLs de SUS propios afiliados

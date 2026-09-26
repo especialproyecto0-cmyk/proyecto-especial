@@ -82,12 +82,26 @@ export class SystemService {
     // (users.personCedula) — un Usuario apunta a su Persona con llave foránea,
     // así que borrar esa fila rompería el login; además esas personas SÍ deben
     // seguir existiendo para poder mostrar su nombre.
+    //
+    // TAMBIÉN hay que excluir a cualquier Persona que las tablas de historial
+    // "que sobrevive" (notas de Pedagogía, asignaciones Pedagogo-Coordinador,
+    // decisiones de Revisión de Fotos, y las de Pedagogía de Afiliados) sigan
+    // referenciando como "quién lo hizo" — esas SÍ tienen llave foránea real a
+    // persons (a propósito, para que ese dato quede permanente), así que borrar
+    // esa Persona reventaría con una violación de llave foránea si su Usuario ya
+    // no existe (ej. se le quitó el acceso a un Pedagogo, pero sus notas y
+    // asignaciones de antes se conservan). Bug real reportado por Jorge.
     const personsCountBefore = await this.peopleRepository.count();
     await this.peopleRepository
       .createQueryBuilder()
       .delete()
       .from(Person)
       .where(`cedula NOT IN (SELECT "personCedula" FROM users)`)
+      .andWhere(`cedula NOT IN (SELECT "reviewedByCedula" FROM pedagogy_notes)`)
+      .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM pedagogy_assignments)`)
+      .andWhere(`cedula NOT IN (SELECT "reviewedByCedula" FROM affiliate_photo_reviews)`)
+      .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_assignments)`)
+      .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_photos)`)
       .execute();
     const personsCountAfter = await this.peopleRepository.count();
 

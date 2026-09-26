@@ -160,6 +160,60 @@ export class AffiliatesService {
     return { deleted: count };
   }
 
+  // Mismo borrado definitivo de arriba, pero acotado a los afiliados de UN
+  // líder puntual — se busca por el líder ACTUAL de cada afiliado (la tabla
+  // de decisiones no guarda el líder, solo la cédula del afiliado).
+  async previewDeletePhotoReviewsForLeader(leaderCedula: string): Promise<{ count: number }> {
+    const count = await this.photoReviewsRepository
+      .createQueryBuilder('r')
+      .where(`r."affiliateCedula" IN (SELECT "personCedula" FROM affiliates WHERE "leaderCedula" = :leaderCedula)`, { leaderCedula })
+      .getCount();
+    return { count };
+  }
+
+  async deletePhotoReviewsForLeader(leaderCedula: string): Promise<{ deleted: number }> {
+    const result = await this.photoReviewsRepository
+      .createQueryBuilder()
+      .delete()
+      .from(AffiliatePhotoReview)
+      .where(`"affiliateCedula" IN (SELECT "personCedula" FROM affiliates WHERE "leaderCedula" = :leaderCedula)`, { leaderCedula })
+      .execute();
+    return { deleted: result.affected ?? 0 };
+  }
+
+  // Igual, acotado a TODOS los afiliados de todos los líderes de UN coordinador.
+  async previewDeletePhotoReviewsForCoordinator(coordinatorCedula: string): Promise<{ count: number }> {
+    const count = await this.photoReviewsRepository
+      .createQueryBuilder('r')
+      .where(
+        `r."affiliateCedula" IN (
+           SELECT a."personCedula" FROM affiliates a
+           INNER JOIN leaders l ON l."personCedula" = a."leaderCedula"
+           WHERE l."coordinatorCedula" = :coordinatorCedula
+         )`,
+        { coordinatorCedula },
+      )
+      .getCount();
+    return { count };
+  }
+
+  async deletePhotoReviewsForCoordinator(coordinatorCedula: string): Promise<{ deleted: number }> {
+    const result = await this.photoReviewsRepository
+      .createQueryBuilder()
+      .delete()
+      .from(AffiliatePhotoReview)
+      .where(
+        `"affiliateCedula" IN (
+           SELECT a."personCedula" FROM affiliates a
+           INNER JOIN leaders l ON l."personCedula" = a."leaderCedula"
+           WHERE l."coordinatorCedula" = :coordinatorCedula
+         )`,
+        { coordinatorCedula },
+      )
+      .execute();
+    return { deleted: result.affected ?? 0 };
+  }
+
   findAll(): Promise<Affiliate[]> {
     return this.affiliatesRepository.find({
       relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],

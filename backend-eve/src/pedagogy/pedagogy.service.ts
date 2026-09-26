@@ -232,6 +232,26 @@ export class PedagogyService {
     return { deleted: (result.affected ?? 0) > 0 };
   }
 
+  // Cuántas asignaciones Pedagogo-Coordinador se borrarían — TODAS, o solo las
+  // de un Coordinador puntual. Sobreviven a "Borrar TODO"/"Borrar Coordinador"
+  // a propósito (ver pedagogy-assignment.entity.ts); esto sí las borra de verdad.
+  async previewDeleteAssignments(coordinatorCedula?: string): Promise<{ assignments: number }> {
+    const assignments = coordinatorCedula
+      ? await this.assignmentsRepository.count({ where: { coordinatorCedula } })
+      : await this.assignmentsRepository.count();
+    return { assignments };
+  }
+
+  async deleteAssignments(coordinatorCedula?: string): Promise<{ deleted: number }> {
+    if (coordinatorCedula) {
+      const result = await this.assignmentsRepository.delete({ coordinatorCedula });
+      return { deleted: result.affected ?? 0 };
+    }
+    const total = await this.assignmentsRepository.count();
+    await this.assignmentsRepository.createQueryBuilder().delete().from(PedagogyAssignment).execute();
+    return { deleted: total };
+  }
+
   // Cuántas notas se borrarían de este líder, para mostrarlo ANTES de confirmar
   async previewDeleteNotes(leaderCedula: string): Promise<{ notes: number }> {
     const notes = await this.notesRepository.count({ where: { leaderCedula } });
@@ -244,6 +264,24 @@ export class PedagogyService {
   async deleteNotesForLeader(leaderCedula: string): Promise<{ deleted: number }> {
     const result = await this.notesRepository.delete({ leaderCedula });
     await this.leadersRepository.update({ personCedula: leaderCedula }, { pedagogyStatus: null });
+    return { deleted: result.affected ?? 0 };
+  }
+
+  // Cuántas notas se borrarían de TODOS los líderes de un Coordinador puntual.
+  async previewDeleteNotesForCoordinator(coordinatorCedula: string): Promise<{ notes: number }> {
+    const leaderCedulas = (await this.leadersRepository.find({ where: { coordinatorCedula } })).map((l) => l.personCedula);
+    if (leaderCedulas.length === 0) return { notes: 0 };
+    const notes = await this.notesRepository.count({ where: { leaderCedula: In(leaderCedulas) } });
+    return { notes };
+  }
+
+  // Borra las notas de TODOS los líderes de un Coordinador puntual — mismo
+  // patrón que deleteNotesForLeader, un nivel más arriba.
+  async deleteNotesForCoordinator(coordinatorCedula: string): Promise<{ deleted: number }> {
+    const leaderCedulas = (await this.leadersRepository.find({ where: { coordinatorCedula } })).map((l) => l.personCedula);
+    if (leaderCedulas.length === 0) return { deleted: 0 };
+    const result = await this.notesRepository.delete({ leaderCedula: In(leaderCedulas) });
+    await this.leadersRepository.update({ coordinatorCedula }, { pedagogyStatus: null });
     return { deleted: result.affected ?? 0 };
   }
 

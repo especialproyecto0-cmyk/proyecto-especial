@@ -8,7 +8,6 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
-import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
 
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
@@ -38,15 +37,15 @@ export class SystemService {
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
     @InjectRepository(SystemSetting) private readonly settingsRepository: Repository<SystemSetting>,
-    @InjectRepository(PedagogyAssignment) private readonly pedagogyAssignmentsRepository: Repository<PedagogyAssignment>,
   ) { }
 
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
   // historial de cruces de afiliados, y las Personas que no tengan credencial.
   // Los Usuarios (credenciales) NUNCA se tocan — la gente sigue pudiendo iniciar
   // sesión, aunque no vea datos hasta que se recargue todo de nuevo. Las notas
-  // de Pedagogía de Líderes (y sus fotos) TAMPOCO se tocan — sobreviven y se
-  // reconectan solas por cédula cuando se vuelve a subir el Excel.
+  // de Pedagogía de Líderes (y sus fotos), y las asignaciones Pedagogo-Coordinador,
+  // TAMPOCO se tocan — sobreviven y se reconectan solas por cédula cuando se
+  // vuelve a subir el Excel.
   async wipeAll(specialCode: string) {
     assertSecurityCode(specialCode);
 
@@ -61,16 +60,12 @@ export class SystemService {
     // que TODAS las tablas relacionadas se vacíen juntas en la misma instrucción,
     // aunque ya estén vacías — DELETE sí respeta el orden fila por fila, tabla por tabla.
     //
-    // Las notas de Pedagogía de Líderes (y sus fotos) NO se tocan acá a propósito
-    // — sobreviven a "Borrar TODO" (leaderCedula va suelto, sin llave foránea, ver
-    // pedagogy-note.entity.ts) y se reconectan solas si se vuelve a subir el
-    // Excel con la misma cédula. Para borrarlas de verdad existe una acción
-    // aparte en Configuración ("Borrar notas de Pedagogía").
-    //
-    // Las asignaciones Pedagogo-Coordinador sí apuntan al Coordinador con
-    // llave foránea (sin cascada) — sin borrarlas primero, borrar un
-    // Coordinador revienta con un error de llave foránea.
-    await this.pedagogyAssignmentsRepository.createQueryBuilder().delete().from(PedagogyAssignment).execute();
+    // Las notas de Pedagogía de Líderes (y sus fotos), y las asignaciones
+    // Pedagogo-Coordinador, NO se tocan acá a propósito — sobreviven a
+    // "Borrar TODO" (van sueltas, sin llave foránea, ver pedagogy-note.entity.ts
+    // y pedagogy-assignment.entity.ts) y se reconectan solas si se vuelve a
+    // subir el Excel con la misma cédula. Para borrarlas de verdad existen
+    // acciones aparte en Configuración.
     await this.affiliatesRepository.createQueryBuilder().delete().from(Affiliate).execute();
     await this.leadersRepository.createQueryBuilder().delete().from(Leader).execute();
     await this.coordinatorsRepository.createQueryBuilder().delete().from(Coordinator).execute();
@@ -121,11 +116,8 @@ export class SystemService {
       const result = await this.affiliatesRepository.delete({ leaderCedula });
       affiliatesDeleted += result.affected || 0;
     }
-    // Las asignaciones Pedagogo-Coordinador sí apuntan al Coordinador con llave
-    // foránea — hay que borrarlas antes de poder borrar al Coordinador. Las
-    // notas de Pedagogía de sus líderes NO se tocan (ver wipeAll).
-    await this.pedagogyAssignmentsRepository.delete({ coordinatorCedula });
-
+    // Las asignaciones Pedagogo-Coordinador de este coordinador (y las notas de
+    // Pedagogía de sus líderes) NO se tocan — sobreviven a propósito (ver wipeAll).
     const leadersResult = await this.leadersRepository.delete({ coordinatorCedula });
     const coordinatorResult = await this.coordinatorsRepository.delete({ personCedula: coordinatorCedula });
 

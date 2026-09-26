@@ -9,7 +9,6 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
-import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
@@ -22,7 +21,6 @@ import { AuthModule } from '../auth/auth.module.js';
       Group,
       Person,
       SystemSetting,
-      PedagogyAssignment,
     ]),
     AuthModule,
   ],

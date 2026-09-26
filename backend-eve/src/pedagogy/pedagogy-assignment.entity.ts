@@ -17,10 +17,14 @@ export class PedagogyAssignment {
   @JoinColumn({ name: 'pedagogoCedula' })
   pedagogo: Person
 
+  // Suelta (createForeignKeyConstraints: false) a propósito, igual que
+  // leaderCedula en pedagogy-note.entity.ts: sobrevive a "Borrar TODO"/"Borrar
+  // Coordinador" y se reconecta sola si ese coordinador se vuelve a subir con
+  // la misma cédula.
   @Column()
   coordinatorCedula: string
 
-  @ManyToOne(() => Coordinator)
+  @ManyToOne(() => Coordinator, { createForeignKeyConstraints: false })
   @JoinColumn({ name: 'coordinatorCedula' })
   coordinator: Coordinator
 

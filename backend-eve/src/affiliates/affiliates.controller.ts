@@ -273,6 +273,31 @@ export class AffiliatesController {
     return this.affiliatesService.deleteAllPhotoReviews();
   }
 
+  // Mismo borrado definitivo, acotado a un Líder o a un Coordinador puntual
+  @Get('photo-reviews/by-leader/:leaderCedula/preview-delete')
+  @Roles('admin')
+  previewDeletePhotoReviewsForLeader(@Param('leaderCedula') leaderCedula: string) {
+    return this.affiliatesService.previewDeletePhotoReviewsForLeader(leaderCedula);
+  }
+
+  @Delete('photo-reviews/by-leader/:leaderCedula')
+  @Roles('admin')
+  deletePhotoReviewsForLeader(@Param('leaderCedula') leaderCedula: string) {
+    return this.affiliatesService.deletePhotoReviewsForLeader(leaderCedula);
+  }
+
+  @Get('photo-reviews/by-coordinator/:coordinatorCedula/preview-delete')
+  @Roles('admin')
+  previewDeletePhotoReviewsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string) {
+    return this.affiliatesService.previewDeletePhotoReviewsForCoordinator(coordinatorCedula);
+  }
+
+  @Delete('photo-reviews/by-coordinator/:coordinatorCedula')
+  @Roles('admin')
+  deletePhotoReviewsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string) {
+    return this.affiliatesService.deletePhotoReviewsForCoordinator(coordinatorCedula);
+  }
+
   // Editar datos y/o transferir a otro líder (mismo endpoint: leaderCedula es opcional)
   @Patch(':cedula')
   @Roles('admin', 'supervisor')

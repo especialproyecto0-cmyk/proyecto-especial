@@ -118,6 +118,22 @@ export class PedagogyController {
     return this.pedagogyService.unassign(Number(id));
   }
 
+  // GET /pedagogy/assignments/preview-delete?coordinatorCedula= — cuántas
+  // asignaciones se borrarían: TODAS, o solo las de un Coordinador puntual
+  // (sin el query param). Sobreviven a "Borrar TODO"; esto sí las borra de verdad.
+  @Get('assignments/preview-delete')
+  @Roles('admin')
+  previewDeleteAssignments(@Query('coordinatorCedula') coordinatorCedula?: string) {
+    return this.pedagogyService.previewDeleteAssignments(coordinatorCedula || undefined);
+  }
+
+  // DELETE /pedagogy/assignments?coordinatorCedula=
+  @Delete('assignments')
+  @Roles('admin')
+  deleteAssignments(@Query('coordinatorCedula') coordinatorCedula?: string) {
+    return this.pedagogyService.deleteAssignments(coordinatorCedula || undefined);
+  }
+
   // GET /pedagogy/leaders/:cedula/notes/preview-delete — cuántas notas se
   // borrarían, para mostrarlo ANTES de confirmar (ver Configuración)
   @Get('leaders/:cedula/notes/preview-delete')
@@ -131,6 +147,21 @@ export class PedagogyController {
   @Roles('admin')
   deleteNotes(@Param('cedula') cedula: string) {
     return this.pedagogyService.deleteNotesForLeader(cedula);
+  }
+
+  // GET /pedagogy/coordinators/:cedula/notes/preview-delete — cuántas notas se
+  // borrarían de TODOS los líderes de ese Coordinador
+  @Get('coordinators/:cedula/notes/preview-delete')
+  @Roles('admin')
+  previewDeleteNotesForCoordinator(@Param('cedula') cedula: string) {
+    return this.pedagogyService.previewDeleteNotesForCoordinator(cedula);
+  }
+
+  // DELETE /pedagogy/coordinators/:cedula/notes
+  @Delete('coordinators/:cedula/notes')
+  @Roles('admin')
+  deleteNotesForCoordinator(@Param('cedula') cedula: string) {
+    return this.pedagogyService.deleteNotesForCoordinator(cedula);
   }
 
   // GET /pedagogy/notes/preview-delete-all — cuántas notas se borrarían en

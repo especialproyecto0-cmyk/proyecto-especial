@@ -7,12 +7,16 @@ import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
-import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } from '../shared/cloudinary.util.js';
 
 const SEARCH_LIMIT = 20;
 
-function photoUrl(photoPath: string): string {
-  return cloudinary.url(photoPath, { type: 'authenticated', sign_url: true, secure: true });
+// cloudinary.util.ts exige sus variables de entorno apenas se importa —
+// nunca se importa arriba del archivo a propósito (mismo motivo que en
+// affiliates.service.ts/controller.ts y pedagogy.service.ts), así que quien
+// llame a esto ya tuvo que resolver `../shared/cloudinary.util.js` con un
+// import perezoso y pasar el módulo aquí.
+function buildPhotoUrl(cloudinaryMod: any, photoPath: string): string {
+  return cloudinaryMod.url(photoPath, { type: 'authenticated', sign_url: true, secure: true });
 }
 
 function fullNameOf(person: { firstName: string; lastName: string } | null | undefined): string {
@@ -180,13 +184,14 @@ export class AffiliatePedagogyService {
     const photos = await this.photosRepository.find({ where: { roundId, affiliateCedula: In(cedulas) } });
     const photoByCedula = new Map(photos.map((p) => [p.affiliateCedula, p]));
 
+    const { cloudinary } = await import('../shared/cloudinary.util.js');
     return affiliates.map((a) => {
       const photo = photoByCedula.get(a.personCedula);
       return {
         personCedula: a.personCedula,
         person: { firstName: a.person.firstName, lastName: a.person.lastName },
         hasPhoto: !!photo,
-        photoUrl: photo ? photoUrl(photo.photoPath) : null,
+        photoUrl: photo ? buildPhotoUrl(cloudinary, photo.photoPath) : null,
         uploadedAt: photo?.uploadedAt ?? null,
       };
     });
@@ -207,6 +212,7 @@ export class AffiliatePedagogyService {
     const publicId = `afiliado_${affiliateCedula}_ronda${roundId}`;
     const type = 'authenticated';
 
+    const { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } = await import('../shared/cloudinary.util.js');
     const signature = cloudinary.utils.api_sign_request(
       { timestamp, folder, public_id: publicId, type, overwrite: true },
       CLOUDINARY_API_SECRET,
@@ -257,7 +263,8 @@ export class AffiliatePedagogyService {
     if (user.role === 'pedagogo_afiliados') {
       await this.assertPedagogoCanAccessLeaderInRound(user.personCedula, roundId, photo.leaderCedula);
     }
-    return { url: photoUrl(photo.photoPath) };
+    const { cloudinary } = await import('../shared/cloudinary.util.js');
+    return { url: buildPhotoUrl(cloudinary, photo.photoPath) };
   }
 
   // ---- Admin: historial completo de un afiliado, ronda por ronda ----
@@ -292,6 +299,7 @@ export class AffiliatePedagogyService {
       this.photosRepository.find({ where: { affiliateCedula }, relations: ['round', 'pedagogo'], order: { uploadedAt: 'ASC' } }),
     ]);
 
+    const { cloudinary } = await import('../shared/cloudinary.util.js');
     return {
       affiliate: affiliate
         ? {
@@ -308,7 +316,7 @@ export class AffiliatePedagogyService {
         roundName: p.round?.name ?? `Ronda ${p.roundId}`,
         pedagogoName: fullNameOf(p.pedagogo),
         uploadedAt: p.uploadedAt,
-        url: photoUrl(p.photoPath),
+        url: buildPhotoUrl(cloudinary, p.photoPath),
       })),
     };
   }

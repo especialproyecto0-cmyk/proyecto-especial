@@ -6,7 +6,6 @@ import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
-import { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } from '../shared/cloudinary.util.js';
 
 // Geocoding API de Google Maps — a diferencia de Nominatim no hace falta ir
 // despacio (su límite por defecto es 50 solicitudes por segundo), y ubica
@@ -148,6 +147,11 @@ export class PedagogyService {
     const publicId = `nota_${note.leaderCedula}_${noteId}-${photoType}`;
     const type = 'authenticated';
 
+    // Import perezoso (no arriba del archivo): cloudinary.util.ts exige sus
+    // variables de entorno apenas se importa — cargarlo solo aquí evita que
+    // instanciar este servicio en pruebas (sin esas variables) reviente por
+    // algo que ni siquiera se está usando (mismo motivo que en affiliates.service.ts).
+    const { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } = await import('../shared/cloudinary.util.js');
     const signature = cloudinary.utils.api_sign_request(
       { timestamp, folder, public_id: publicId, type, overwrite: true },
       CLOUDINARY_API_SECRET,
@@ -190,6 +194,7 @@ export class PedagogyService {
       throw new BadRequestException('Esta nota no tiene esa foto');
     }
 
+    const { cloudinary } = await import('../shared/cloudinary.util.js');
     const url = cloudinary.url(photoPath, { type: 'authenticated', sign_url: true, secure: true });
     return { url };
   }

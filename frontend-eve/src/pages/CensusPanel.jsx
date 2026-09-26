@@ -31,9 +31,15 @@ function CensusPanel({ onCountChange }) {
     const [crossResult, setCrossResult] = useState(null)
     const [crossStats, setCrossStats] = useState(null) // { total, pending }
 
+    const [extraCount, setExtraCount] = useState(null)
+    const [extraFile, setExtraFile] = useState(null)
+    const [uploadingExtra, setUploadingExtra] = useState(false)
+    const [extraResult, setExtraResult] = useState(null)
+
     useEffect(() => {
         loadStatus()
         loadCrossStats()
+        loadExtraCount()
 
         // Refresco silencioso: si agregas afiliados desde otra pestaña del navegador
         // (o alguien más lo hace), el indicador se pone al día solo.
@@ -60,6 +66,37 @@ function CensusPanel({ onCountChange }) {
             onCountChange && onCountChange(data.pending)
         } catch {
             // silencioso — si falla un refresco puntual, el siguiente intervalo lo reintenta
+        }
+    }
+
+    async function loadExtraCount() {
+        try {
+            const { data } = await api.get('/census/extra-records/count')
+            setExtraCount(data.count)
+        } catch {
+            // silencioso — no es crítico para el resto del panel
+        }
+    }
+
+    async function handleUploadExtra() {
+        if (!extraFile) return
+
+        setUploadingExtra(true)
+        setExtraResult(null)
+        const formData = new FormData()
+        formData.append('file', extraFile)
+
+        try {
+            const response = await api.post('/census/extra-records/upload', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            })
+            setExtraResult(response.data)
+            setExtraFile(null)
+            loadExtraCount()
+        } catch (err) {
+            alert(err.response?.data?.message || 'Error al subir los registros')
+        } finally {
+            setUploadingExtra(false)
         }
     }
 
@@ -194,6 +231,60 @@ function CensusPanel({ onCountChange }) {
                         <p className="text-gray-700">Total procesados: <strong>{crossResult.total}</strong></p>
                         <p className="text-green-600">Encontrados en el censo: <strong>{crossResult.found}</strong></p>
                         <p className="text-red-500">No encontrados: <strong>{crossResult.notFound}</strong></p>
+                        {crossResult.extraApplied > 0 && (
+                            <p className="text-purple-600">
+                                Registros a mano aplicados encima: <strong>{crossResult.extraApplied}</strong>
+                            </p>
+                        )}
+                    </div>
+                )}
+            </div>
+
+            <div className="bg-white rounded-lg shadow p-4 mt-4">
+                <p className="font-medium text-gray-800 mb-1">Alimentar el censo con registros a mano</p>
+                <p className="text-xs text-gray-500 mb-3">
+                    Para cédulas que el censo.DBF no trae (o trae con un puesto viejo): sube un Excel con las columnas{' '}
+                    <strong>CEDULA, DEPARTAMENTO, MUNICIPIO, PUESTO, DIRECCION, MESA</strong>. Se guardan aparte y el próximo
+                    "Cruzar Censo" los aplica — si la cédula no estaba en el censo oficial queda encontrada con ese puesto; si
+                    ya estaba, se lo reemplaza con el de este Excel. La localidad se intenta resolver sola contra tu
+                    divipol.DBF (por municipio + nombre del puesto); si no hay coincidencia, queda sin localidad.
+                </p>
+
+                {extraCount !== null && extraCount > 0 && (
+                    <p className="text-xs text-gray-500 mb-2">
+                        Ahora mismo hay <strong>{extraCount}</strong> registro{extraCount !== 1 ? 's' : ''} a mano guardado
+                        {extraCount !== 1 ? 's' : ''}.
+                    </p>
+                )}
+
+                <input
+                    type="file"
+                    accept=".xlsx,.xls"
+                    onChange={(e) => setExtraFile(e.target.files[0])}
+                    disabled={uploadingExtra}
+                    className="text-sm text-gray-600 mb-3 block"
+                />
+
+                <button
+                    onClick={handleUploadExtra}
+                    disabled={!extraFile || uploadingExtra}
+                    className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+                >
+                    {uploadingExtra ? 'Subiendo...' : 'Subir registros'}
+                </button>
+
+                {extraResult && (
+                    <div className="mt-3 bg-gray-50 rounded p-3 text-sm">
+                        <p className="text-gray-700">Guardados: <strong>{extraResult.saved}</strong></p>
+                        <p className="text-green-600">
+                            Con localidad resuelta: <strong>{extraResult.resolvedLocalities}</strong>
+                        </p>
+                        {extraResult.results.some((r) => !r.success) && (
+                            <p className="text-red-500">
+                                Con datos incompletos (no se guardaron): <strong>{extraResult.results.filter((r) => !r.success).length}</strong>
+                            </p>
+                        )}
+                        <p className="text-xs text-gray-500 mt-1">Dale a "Cruzar Censo" arriba para aplicarlos.</p>
                     </div>
                 )}
             </div>

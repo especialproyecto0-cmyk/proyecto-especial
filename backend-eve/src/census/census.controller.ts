@@ -1,6 +1,6 @@
-import { Controller, Get, Post, UseGuards, UseInterceptors, UploadedFiles, BadRequestException } from '@nestjs/common';
-import { FileFieldsInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
+import { Controller, Get, Post, UseGuards, UseInterceptors, UploadedFiles, UploadedFile, Body, BadRequestException } from '@nestjs/common';
+import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage, memoryStorage } from 'multer';
 import { existsSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -8,6 +8,7 @@ import { CensusService } from './census.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -73,5 +74,38 @@ export class CensusController {
     @Roles('admin')
     crossAffiliates() {
         return this.censusService.crossAffiliates();
+    }
+
+    // GET /census/extra-records/count — para mostrar cuántos registros "a
+    // mano" hay guardados en el panel de Censo Electoral
+    @Get('extra-records/count')
+    @Roles('admin')
+    getExtraRecordsCount() {
+        return this.censusService.getExtraRecordsCount();
+    }
+
+    // POST /census/extra-records/upload   (form-data, campo "file") — Excel con
+    // cédulas que el censo oficial no trae o trae desactualizadas: CEDULA,
+    // DEPARTAMENTO, MUNICIPIO, PUESTO, DIRECCION, MESA. Solo los guarda; el
+    // próximo "Cruzar Censo" es el que los aplica sobre los afiliados.
+    @Post('extra-records/upload')
+    @Roles('admin')
+    @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+    uploadExtraRecords(@UploadedFile() file: Express.Multer.File, @Body('sheetName') sheetName?: string) {
+        if (!file) {
+            throw new BadRequestException('No se recibió ningún archivo');
+        }
+
+        const normalizedRows = parseExcelSheet(file.buffer, sheetName);
+        const rows = normalizedRows.map((row) => ({
+            cedula: String(row['CEDULA'] ?? row['CC'] ?? '').trim(),
+            departmentName: String(row['DEPARTAMENTO'] ?? row['DEPTO'] ?? '').trim(),
+            municipalityName: String(row['MUNICIPIO'] ?? row['CIUDAD'] ?? '').trim(),
+            placeName: String(row['PUESTO'] ?? row['PUESTO DE VOTACION'] ?? '').trim(),
+            address: row['DIRECCION'] ?? row['DIRECCION PUESTO'] ?? null,
+            mesa: row['MESA'] ?? null,
+        }));
+
+        return this.censusService.uploadExtraRecords(rows);
     }
 }

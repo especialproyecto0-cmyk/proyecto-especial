@@ -7,6 +7,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { Affiliate, CrossStatus } from '../affiliates/affiliate.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
+import { CensusExtraRecord } from './census-extra-record.entity.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,6 +39,8 @@ export class CensusService {
         private readonly affiliatesRepository: Repository<Affiliate>,
         @InjectRepository(VotingPlace)
         private readonly votingPlacesRepository: Repository<VotingPlace>,
+        @InjectRepository(CensusExtraRecord)
+        private readonly extraRecordsRepository: Repository<CensusExtraRecord>,
     ) { }
 
     getStatus() {
@@ -59,6 +62,11 @@ export class CensusService {
         return { total, pending };
     }
 
+    // GET /census/extra-records/count — cuántos registros "a mano" hay guardados
+    async getExtraRecordsCount(): Promise<{ count: number }> {
+        return { count: await this.extraRecordsRepository.count() };
+    }
+
     private fileInfo(path: string) {
         if (!existsSync(path)) return { exists: false };
         const stats = statSync(path);
@@ -70,7 +78,15 @@ export class CensusService {
         return String(isNaN(num) ? 0 : num).padStart(width, '0');
     }
 
-    async crossAffiliates(): Promise<{ total: number; found: number; notFound: number }> {
+    // Igual que normalizeCode de arriba: `value: any` a propósito, para poder
+    // leer campos de un registro .dbf (siempre vienen tipados como `unknown`)
+    // sin que el linter se queje de un String(objeto) que en la práctica nunca pasa.
+    private dbfText(value: any): string | null {
+        if (value === null || value === undefined) return null;
+        return String(value);
+    }
+
+    async crossAffiliates(): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
         if (!existsSync(CENSO_PATH) || !existsSync(DIVIPOL_PATH)) {
             throw new BadRequestException('Faltan los archivos de censo. Súbelos primero.');
         }
@@ -136,6 +152,10 @@ export class CensusService {
             .select(['vp.key AS key', 'vp.municipality AS municipality', 'vp.name AS name'])
             .getRawMany();
 
+        // Registros extra subidos a mano (ver CensusExtraRecord) — se aplican
+        // más abajo, DESPUÉS del cruce oficial, y siempre ganan sobre él.
+        const extraRecords = await this.extraRecordsRepository.find();
+
         let found = 0;
         let notFound = 0;
 
@@ -188,6 +208,43 @@ export class CensusService {
                 key: null,
             };
         });
+
+        // ---- Paso 4.2: aplicar los registros "extra" subidos a mano (Excel,
+        // ver CensusExtraRecord) por encima del cruce oficial de arriba — si la
+        // cédula tiene un registro extra, ese manda sobre lo que haya salido
+        // del censo.dbf/divipol.dbf: si no estaba, queda encontrado con ese
+        // puesto; si ya estaba, se lo reemplaza (tal como lo pidió Jorge). La
+        // localidad se resuelve fresca contra el divipol.dbf ya cargado arriba
+        // (por nombre de municipio+puesto) — sin guardarla en el registro
+        // extra, para que si más adelante subes un divipol.dbf más completo,
+        // el próximo cruce la aproveche solo.
+        if (extraRecords.length > 0) {
+            const divipolByName = new Map<string, string | null>();
+            for (const record of divipolRecords) {
+                const key = `${normalizePlaceText(this.dbfText(record.DIVNOMMUN))}|${normalizePlaceText(this.dbfText(record.DIVNOMPUE))}`;
+                if (!divipolByName.has(key)) divipolByName.set(key, this.dbfText(record.DIVNOMLOC));
+            }
+
+            const extraIndex = new Map(extraRecords.map((r) => [r.cedula, r]));
+            for (const r of results) {
+                const extra = extraIndex.get(r.cedula);
+                if (!extra) continue;
+
+                if (r.status === 'not_found') {
+                    notFound--;
+                    found++;
+                }
+                r.status = 'found';
+                r.dept = extra.departmentName;
+                r.muni = extra.municipalityName;
+                r.place = extra.placeName;
+                r.addr = extra.address;
+                r.table = extra.mesa;
+                r.loc =
+                    divipolByName.get(`${normalizePlaceText(extra.municipalityName)}|${normalizePlaceText(extra.placeName)}`) ?? null;
+                r.key = matchPlaceKey(catalog, extra.municipalityName, extra.placeName);
+            }
+        }
 
         // Los puestos "derivados" (fuera del catálogo geocodificado, ver place-match.ts)
         // hay que crearlos en voting_places ANTES de enlazar — si no, la llave foránea
@@ -251,7 +308,7 @@ export class CensusService {
             await this.saveBatch(batch);
         }
 
-        return { total: affiliateRows.length, found, notFound };
+        return { total: affiliateRows.length, found, notFound, extraApplied: extraRecords.length };
     }
 
     private async saveBatch(batch: CrossResult[]): Promise<void> {
@@ -279,4 +336,82 @@ export class CensusService {
             values,
         );
     }
+
+    // Sube (o actualiza, si la cédula ya tenía uno) registros de censo "a
+    // mano" — ver CensusExtraRecord. No cruza a los afiliados de una vez; solo
+    // guarda los registros para que el próximo "Cruzar Censo" los aplique.
+    async uploadExtraRecords(rows: RawExtraRecordRow[]): Promise<{ results: ExtraRecordUploadResult[]; saved: number; resolvedLocalities: number }> {
+        const divipolByName = existsSync(DIVIPOL_PATH) ? await this.buildDivipolLocalityIndex() : new Map<string, string | null>();
+
+        const results: ExtraRecordUploadResult[] = [];
+        const validRows: Pick<CensusExtraRecord, 'cedula' | 'departmentName' | 'municipalityName' | 'placeName' | 'address' | 'mesa'>[] = [];
+
+        for (const row of rows) {
+            const cedula = String(row.cedula ?? '').trim();
+            const departmentName = String(row.departmentName ?? '').trim();
+            const municipalityName = String(row.municipalityName ?? '').trim();
+            const placeName = String(row.placeName ?? '').trim();
+
+            if (!cedula || !departmentName || !municipalityName || !placeName) {
+                results.push({
+                    cedula: cedula || null,
+                    success: false,
+                    message: 'Faltan datos obligatorios (cédula, departamento, municipio o puesto)',
+                });
+                continue;
+            }
+
+            const localityResolved = divipolByName.has(`${normalizePlaceText(municipalityName)}|${normalizePlaceText(placeName)}`);
+            results.push({ cedula, success: true, localityResolved });
+            validRows.push({
+                cedula,
+                departmentName,
+                municipalityName,
+                placeName,
+                address: row.address ? String(row.address).trim() : null,
+                mesa: row.mesa !== undefined && row.mesa !== null && String(row.mesa).trim() !== '' ? String(row.mesa).trim() : null,
+            });
+        }
+
+        if (validRows.length > 0) {
+            await this.extraRecordsRepository.upsert(validRows, ['cedula']);
+        }
+
+        return {
+            results,
+            saved: validRows.length,
+            resolvedLocalities: results.filter((r) => r.localityResolved).length,
+        };
+    }
+
+    // Municipio+puesto (normalizados) -> localidad, según divipol.dbf — usado
+    // solo para avisar en el momento de subir el Excel qué tan buena va a
+    // quedar la localidad; crossAffiliates() resuelve la suya de nuevo con el
+    // divipol.dbf que esté cargado EN ESE MOMENTO (puede ser otro más nuevo).
+    private async buildDivipolLocalityIndex(): Promise<Map<string, string | null>> {
+        const divipolFile = await DBFFile.open(DIVIPOL_PATH);
+        const divipolRecords = await divipolFile.readRecords();
+        const index = new Map<string, string | null>();
+        for (const record of divipolRecords) {
+            const key = `${normalizePlaceText(this.dbfText(record.DIVNOMMUN))}|${normalizePlaceText(this.dbfText(record.DIVNOMPUE))}`;
+            if (!index.has(key)) index.set(key, this.dbfText(record.DIVNOMLOC));
+        }
+        return index;
+    }
+}
+
+export interface RawExtraRecordRow {
+    cedula: string;
+    departmentName: string;
+    municipalityName: string;
+    placeName: string;
+    address?: string | null;
+    mesa?: string | null;
+}
+
+export interface ExtraRecordUploadResult {
+    cedula: string | null;
+    success: boolean;
+    message?: string;
+    localityResolved?: boolean;
 }

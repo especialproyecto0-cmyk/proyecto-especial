@@ -29,10 +29,10 @@ export class CensusExtraRecord {
   @Column()
   placeName: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'text', nullable: true })
   address: string | null;
 
-  @Column({ nullable: true })
+  @Column({ type: 'text', nullable: true })
   mesa: string | null;
 
   @CreateDateColumn()

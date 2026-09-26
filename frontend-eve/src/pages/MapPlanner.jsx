@@ -27,7 +27,10 @@ function MapPlanner({ user }) {
   const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos'
   const [zoom, setZoom] = useState(12)
 
-  const isAdmin = user.role === 'admin'
+  // Supervisor ve el mapa completo igual que Admin (ver map-scope.ts en el
+  // backend: cualquier rol que no sea 'leader'/'coordinator' cae en el alcance
+  // sin restricciones) — acá solo hace falta que la UI también lo trate igual.
+  const isAdmin = user.role === 'admin' || user.role === 'supervisor'
   const isLeader = user.role === 'leader'
 
   // Coordinadores solo los ve el admin; líderes los ve el admin (según coordinador) y el coordinador

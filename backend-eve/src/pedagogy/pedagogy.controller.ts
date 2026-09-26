@@ -25,7 +25,7 @@ export class PedagogyController {
   }
 
   @Get('leaders/:cedula/notes')
-  @Roles('pedagogo', 'admin')
+  @Roles('pedagogo', 'admin', 'supervisor')
   async getNotes(@Param('cedula') cedula: string, @Req() req: any) {
     if (req.user.role === 'pedagogo') {
       await this.pedagogyService.assertPedagogoCanAccessLeader(req.user.personCedula, cedula);
@@ -74,7 +74,7 @@ export class PedagogyController {
 
   // GET /pedagogy/notes/:id/photo-url?type=leader|house
   @Get('notes/:id/photo-url')
-  @Roles('pedagogo', 'admin')
+  @Roles('pedagogo', 'admin', 'supervisor')
   getPhotoUrl(@Param('id') id: string, @Query('type') type: string, @Req() req: any) {
     return this.pedagogyService.getPhotoUrl(Number(id), parsePhotoType(type), req.user);
   }
@@ -82,38 +82,38 @@ export class PedagogyController {
   // ---- Solo Admin ----
 
   @Get('flagged')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getFlagged() {
     return this.pedagogyService.getFlagged();
   }
 
   @Get('revisit')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getRevisit() {
     return this.pedagogyService.getRevisit();
   }
 
   @Get('pedagogos')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getPedagogos() {
     return this.pedagogyService.getPedagogos();
   }
 
   @Get('assignments')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getAssignments() {
     return this.pedagogyService.getAssignments();
   }
 
   // POST /pedagogy/assignments   body: { pedagogoCedula, coordinatorCedula }
   @Post('assignments')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   assign(@Body() body: { pedagogoCedula: string; coordinatorCedula: string }) {
     return this.pedagogyService.assign(body.pedagogoCedula, body.coordinatorCedula);
   }
 
   @Delete('assignments/:id')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   unassign(@Param('id') id: string) {
     return this.pedagogyService.unassign(Number(id));
   }
@@ -151,7 +151,7 @@ export class PedagogyController {
   // GET /pedagogy/pedagogos-locations — última ubicación conocida de cada
   // Pedagogo, para el mapa de "dónde están" del Admin
   @Get('pedagogos-locations')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getPedagogoLocations() {
     return this.pedagogyService.getPedagogoLocations();
   }
@@ -161,7 +161,7 @@ export class PedagogyController {
   // el mismo mapa de líderes que ve el Pedagogo (no solo dónde están los
   // Pedagogos). Sin coordinatorCedulas, trae de todos los Coordinadores.
   @Get('leaders-locations')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getLeadersLocations(@Query('coordinatorCedulas') coordinatorCedulas?: string) {
     return this.pedagogyService.getLeadersLocations(parseCoordinatorCedulas(coordinatorCedulas));
   }
@@ -170,7 +170,7 @@ export class PedagogyController {
   // con dirección ya tienen coordenadas, para mostrar progreso mientras corre
   // la geocodificación. Sin coordinatorCedulas, cuenta sobre todos los líderes.
   @Get('geocode-status')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getGeocodeStatus(@Query('coordinatorCedulas') coordinatorCedulas?: string) {
     return this.pedagogyService.getGeocodeStatus(parseCoordinatorCedulas(coordinatorCedulas));
   }
@@ -180,7 +180,7 @@ export class PedagogyController {
   // body: { coordinatorCedulas?: string[] } — para acotar a uno o varios
   // Coordinadores en vez de correr sobre todos los líderes.
   @Post('geocode-leaders')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   startGeocoding(@Body() body: { coordinatorCedulas?: string[] }) {
     return this.pedagogyService.startGeocodingLeaders(body?.coordinatorCedulas);
   }
@@ -190,7 +190,7 @@ export class PedagogyController {
   // la clave de Google mal configurada, no la dirección en sí), para que el
   // próximo "geocode-leaders" los vuelva a tomar.
   @Post('geocode-retry-failed')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   retryFailedGeocoding(@Body() body: { coordinatorCedulas?: string[] }) {
     return this.pedagogyService.retryFailedGeocodes(body?.coordinatorCedulas);
   }

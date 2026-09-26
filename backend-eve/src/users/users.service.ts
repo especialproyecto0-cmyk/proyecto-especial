@@ -182,6 +182,11 @@ export class UsersService {
     return this.createStaffAccount(firstName, lastName, 'pedagogo_afiliados', 'PEDA');
   }
 
+  // Supervisor: un "admin" recortado (ver UserRole) — mismo patrón de cuenta sintética.
+  createSupervisor(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'supervisor', 'SUP');
+  }
+
   // Genera credenciales para VARIAS personas de una vez. Antes hacía todo el
   // trabajo de generateCredentials (~4 consultas + 1 hash) UNA POR UNA, en
   // fila — con cientos de candidatos eso se sentía lento de verdad (cada

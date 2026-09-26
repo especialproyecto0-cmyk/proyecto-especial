@@ -71,6 +71,11 @@ function CredentialsPanel() {
   const [pedagogoAfiliadosForm, setPedagogoAfiliadosForm] = useState({ firstName: '', lastName: '' })
   const [creatingPedagogoAfiliados, setCreatingPedagogoAfiliados] = useState(false)
 
+  // Alta de un Supervisor — mismo patrón de cuenta sintética; un "admin"
+  // recortado (ver UserRole en el backend para qué sí y qué no puede ver).
+  const [supervisorForm, setSupervisorForm] = useState({ firstName: '', lastName: '' })
+  const [creatingSupervisor, setCreatingSupervisor] = useState(false)
+
   useEffect(() => {
     loadData()
 
@@ -275,6 +280,25 @@ function CredentialsPanel() {
     }
   }
 
+  async function handleCreateSupervisor(e) {
+    e.preventDefault()
+    const firstName = supervisorForm.firstName.trim()
+    const lastName = supervisorForm.lastName.trim()
+    if (!firstName || !lastName) return
+
+    setCreatingSupervisor(true)
+    try {
+      const response = await api.post('/users/supervisores', { firstName, lastName })
+      setGenerated([{ ...response.data, success: true }])
+      setSupervisorForm({ firstName: '', lastName: '' })
+      loadData()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al crear el supervisor')
+    } finally {
+      setCreatingSupervisor(false)
+    }
+  }
+
   async function handleDeleteAccess(personCedula, name) {
     if (!confirm(`¿Quitar el acceso de ${name}? Ya no podrá iniciar sesión.`)) return
     try {
@@ -345,6 +369,7 @@ function CredentialsPanel() {
     if (role === 'reviewer') return 'Revisor'
     if (role === 'pedagogo') return 'Pedagogo'
     if (role === 'pedagogo_afiliados') return 'Pedagogo de Afiliados'
+    if (role === 'supervisor') return 'Supervisor'
     if (role === 'admin') return 'Admin'
     return '—'
   }
@@ -384,6 +409,9 @@ function CredentialsPanel() {
       } else if (g.role === 'pedagogo_afiliados') {
         groupKey = 'pedagogos-afiliados-nuevos'
         groupLabel = 'Pedagogos de Afiliados (nuevos)'
+      } else if (g.role === 'supervisor') {
+        groupKey = 'supervisores-nuevos'
+        groupLabel = 'Supervisores (nuevos)'
       } else {
         groupKey = 'coordinadores-nuevos'
         groupLabel = 'Coordinadores (nuevos)'
@@ -622,6 +650,43 @@ function CredentialsPanel() {
         </form>
       </div>
 
+      <div className="bg-white rounded-lg shadow p-4 mb-4">
+        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Supervisor</p>
+        <p className="text-xs text-gray-400 mb-3">
+          Un "admin" recortado: ve y trabaja Organización, Informes (menos Credenciales), Gráficas, Comparar con otra Base de Datos, Pedagogía
+          (Líderes y Afiliados) y Mapa de planeación — sin Revisión de Fotos, Credenciales, Censo Electoral, Cargas ni Configuración.
+        </p>
+        <form onSubmit={handleCreateSupervisor} className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
+            <input
+              type="text"
+              value={supervisorForm.firstName}
+              onChange={(e) => setSupervisorForm((f) => ({ ...f, firstName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
+            <input
+              type="text"
+              value={supervisorForm.lastName}
+              onChange={(e) => setSupervisorForm((f) => ({ ...f, lastName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={creatingSupervisor}
+            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {creatingSupervisor ? 'Creando...' : 'Crear y generar credenciales'}
+          </button>
+        </form>
+      </div>
+
       {/* Filtro por Coordinador — afecta tanto la lista de Líderes sin credenciales como la tabla de Usuarios con acceso */}
       <div className="flex gap-2 mb-4">
         <select
@@ -691,6 +756,7 @@ function CredentialsPanel() {
           <option value="reviewer">Revisor</option>
           <option value="pedagogo">Pedagogo</option>
           <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
+          <option value="supervisor">Supervisor</option>
         </select>
         {selectedUserCedulas.size > 0 && (
           <button
@@ -798,7 +864,7 @@ function CredentialsPanel() {
       <div className="bg-white rounded-lg shadow p-4 mt-6 border-2 border-red-300">
         <p className="font-medium text-red-700 mb-1">⚠ Borrar TODAS las credenciales</p>
         <p className="text-xs text-gray-500 mb-3">
-          Quita el acceso de TODOS los Coordinadores, Líderes, Revisores y Pedagogos (de Líderes y de Afiliados) ({users.filter((u) => u.role !== 'admin').length} en
+          Quita el acceso de TODOS los Coordinadores, Líderes, Revisores, Pedagogos (de Líderes y de Afiliados) y Supervisores ({users.filter((u) => u.role !== 'admin').length} en
           total) — la cuenta de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales
           nuevas. Esta acción es irreversible.
         </p>

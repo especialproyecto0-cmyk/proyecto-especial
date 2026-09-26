@@ -32,7 +32,7 @@ export class AffiliatePedagogyController {
   }
 
   @Get('leaders/:leaderCedula/affiliates')
-  @Roles('pedagogo_afiliados', 'admin')
+  @Roles('pedagogo_afiliados', 'admin', 'supervisor')
   async getAffiliatesForLeader(@Param('leaderCedula') leaderCedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     const id = parseRoundId(roundId);
     if (req.user.role === 'pedagogo_afiliados') {
@@ -55,7 +55,7 @@ export class AffiliatePedagogyController {
   }
 
   @Get('affiliates/:cedula/photo-url')
-  @Roles('pedagogo_afiliados', 'admin')
+  @Roles('pedagogo_afiliados', 'admin', 'supervisor')
   getPhotoUrl(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     return this.service.getPhotoUrl(cedula, parseRoundId(roundId), req.user);
   }
@@ -63,33 +63,33 @@ export class AffiliatePedagogyController {
   // ---- Solo Admin ----
 
   @Get('rounds')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getRounds() {
     return this.service.getRounds();
   }
 
   // POST /affiliate-pedagogy/rounds   body: { name }
   @Post('rounds')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   createRound(@Body('name') name: string) {
     return this.service.createRound(name);
   }
 
   @Get('pedagogos')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getPedagogos() {
     return this.service.getPedagogos();
   }
 
   @Get('assignments')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getAssignments(@Query('roundId') roundId: string) {
     return this.service.getAssignments(parseRoundId(roundId));
   }
 
   // POST /affiliate-pedagogy/assignments   body: { roundId, pedagogoCedula, leaderCedula }
   @Post('assignments')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   assign(@Body() body: { roundId: number; pedagogoCedula: string; leaderCedula: string }) {
     return this.service.assign(Number(body.roundId), body.pedagogoCedula, body.leaderCedula);
   }
@@ -97,13 +97,13 @@ export class AffiliatePedagogyController {
   // POST /affiliate-pedagogy/assignments/bulk   body: { roundId, pedagogoCedula, leaderCedulas: [] }
   // Para "todos los líderes de este Coordinador" de una sola vez.
   @Post('assignments/bulk')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   bulkAssign(@Body() body: { roundId: number; pedagogoCedula: string; leaderCedulas: string[] }) {
     return this.service.bulkAssign(Number(body.roundId), body.pedagogoCedula, body.leaderCedulas ?? []);
   }
 
   @Delete('assignments/:id')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   unassign(@Param('id') id: string) {
     return this.service.unassign(Number(id));
   }
@@ -111,20 +111,20 @@ export class AffiliatePedagogyController {
   // GET /affiliate-pedagogy/progress — avance general agrupado por Coordinador
   // -> Líder -> Ronda, para revisar todo de un vistazo cuando hay muchos grupos
   @Get('progress')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getProgress() {
     return this.service.getProgress();
   }
 
   // GET /affiliate-pedagogy/affiliates/search?q=... — para buscar a un afiliado puntual y ver su historial
   @Get('affiliates/search')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   searchAffiliates(@Query('q') q: string) {
     return this.service.searchAffiliates(q ?? '');
   }
 
   @Get('affiliates/:cedula/history')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   getAffiliateHistory(@Param('cedula') cedula: string) {
     return this.service.getAffiliateHistory(cedula);
   }

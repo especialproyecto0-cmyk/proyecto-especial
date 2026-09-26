@@ -15,7 +15,7 @@ export class ExternalCrossController {
   // POST /external-cross   form-data: file (Excel con una lista de cédulas,
   // normalmente una sola columna, con o sin encabezado)
   @Post()
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   async cross(@UploadedFile() file: Express.Multer.File) {
     if (!file) {

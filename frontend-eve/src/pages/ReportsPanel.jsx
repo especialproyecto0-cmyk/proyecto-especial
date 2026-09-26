@@ -192,10 +192,6 @@ const CATEGORIES = [
   },
 ]
 
-const ALL_REPORTS = CATEGORIES.flatMap((cat) =>
-  cat.reports.map((r) => ({ ...r, categoryId: cat.id, categoryLabel: cat.label, accent: cat.accent, Icon: cat.Icon })),
-)
-
 function normalize(text) {
   return text
     .normalize('NFD')
@@ -246,13 +242,28 @@ function ReportCard({ report, active, onSelect }) {
   )
 }
 
-function ReportsPanel() {
-  const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].id)
-  const [activeReportId, setActiveReportId] = useState(CATEGORIES[0].reports[0].id)
+// hideReportIds: para el rol Supervisor (acceso a Informes, pero no a
+// Credenciales) — quita esos informes puntuales de las categorías, y la
+// categoría entera si se queda sin ninguno (ej. "Listados Maestros").
+function ReportsPanel({ hideReportIds = [] }) {
+  const categories = useMemo(() => {
+    if (hideReportIds.length === 0) return CATEGORIES
+    return CATEGORIES.map((cat) => ({ ...cat, reports: cat.reports.filter((r) => !hideReportIds.includes(r.id)) })).filter(
+      (cat) => cat.reports.length > 0,
+    )
+  }, [hideReportIds])
+  const allReports = useMemo(
+    () =>
+      categories.flatMap((cat) => cat.reports.map((r) => ({ ...r, categoryId: cat.id, categoryLabel: cat.label, accent: cat.accent, Icon: cat.Icon }))),
+    [categories],
+  )
+
+  const [activeCategory, setActiveCategory] = useState(categories[0].id)
+  const [activeReportId, setActiveReportId] = useState(categories[0].reports[0].id)
   const [search, setSearch] = useState('')
   const [recentIds, setRecentIds] = useState(loadRecent)
 
-  const activeReport = ALL_REPORTS.find((r) => r.id === activeReportId) || ALL_REPORTS[0]
+  const activeReport = allReports.find((r) => r.id === activeReportId) || allReports[0]
   const ActiveComponent = activeReport.Component
 
   // Con texto en el buscador, se busca en TODOS los informes sin importar
@@ -260,12 +271,12 @@ function ReportsPanel() {
   const searchResults = useMemo(() => {
     const q = normalize(search.trim())
     if (!q) return null
-    return ALL_REPORTS.filter(
+    return allReports.filter(
       (r) => normalize(r.label).includes(q) || normalize(r.description).includes(q) || normalize(r.categoryLabel).includes(q),
     )
-  }, [search])
+  }, [search, allReports])
 
-  const recentReports = useMemo(() => recentIds.map((id) => ALL_REPORTS.find((r) => r.id === id)).filter(Boolean), [recentIds])
+  const recentReports = useMemo(() => recentIds.map((id) => allReports.find((r) => r.id === id)).filter(Boolean), [recentIds, allReports])
 
   function selectReport(report) {
     setActiveReportId(report.id)
@@ -283,7 +294,7 @@ function ReportsPanel() {
     setActiveReportId(cat.reports[0].id)
   }
 
-  const category = CATEGORIES.find((c) => c.id === activeCategory) || CATEGORIES[0]
+  const category = categories.find((c) => c.id === activeCategory) || categories[0]
   const visibleReports =
     searchResults ??
     category.reports.map((r) => ({ ...r, categoryId: category.id, categoryLabel: category.label, accent: category.accent, Icon: category.Icon }))
@@ -325,7 +336,7 @@ function ReportsPanel() {
 
       {!search && (
         <div className="flex gap-1 mb-2 bg-gray-200 rounded-lg p-1 w-fit flex-wrap">
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const isActive = activeCategory === cat.id
             const isAlert = cat.accent === 'red'
             return (

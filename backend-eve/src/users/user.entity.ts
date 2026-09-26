@@ -4,7 +4,12 @@ import { Person } from '../people/person.entity.js'
 // pedagogo_afiliados es un rol totalmente aparte de pedagogo (Pedagogía de
 // Líderes) — cuenta y credenciales propias, aunque en la práctica sea la
 // misma persona, porque son paneles y accesos distintos.
-export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer' | 'pedagogo' | 'pedagogo_afiliados'
+//
+// supervisor: un "admin" recortado — ve y trabaja Organización, Informes,
+// Gráficas, Comparar con otra Base de Datos, Pedagogía (Líderes y Afiliados)
+// y Mapa de planeación, pero NUNCA Revisión de Fotos, Credenciales, Censo
+// Electoral, Cargas ni Configuración (eso sigue siendo solo de Admin).
+export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer' | 'pedagogo' | 'pedagogo_afiliados' | 'supervisor'
 
 @Entity('users')
 export class User {

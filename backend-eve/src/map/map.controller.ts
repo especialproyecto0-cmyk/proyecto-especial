@@ -54,7 +54,7 @@ export class MapController {
 
   // PATCH /map/voting-places/:key/covered   body: { "covered": true }
   @Patch('voting-places/:key/covered')
-  @Roles('admin', 'coordinator')
+  @Roles('admin', 'coordinator', 'supervisor')
   setCovered(@Param('key') key: string, @Body('covered') covered: unknown) {
     if (typeof covered !== 'boolean') throw new BadRequestException('covered debe ser true o false');
     return this.mapService.setCovered(key, covered);

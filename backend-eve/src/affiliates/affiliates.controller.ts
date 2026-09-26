@@ -15,7 +15,7 @@ export class AffiliatesController {
   constructor(private readonly affiliatesService: AffiliatesService) {}
 
   @Get()
-  @Roles('admin', 'coordinator')
+  @Roles('admin', 'coordinator', 'supervisor')
   findAll() {
     return this.affiliatesService.findAll();
   }
@@ -52,7 +52,7 @@ export class AffiliatesController {
 
   // GET /affiliates/claims/by-leader/:leaderCedula — "Cruzado ingresado" / "Cruzado no ingresado" de UN líder
   @Get('claims/by-leader/:leaderCedula')
-  @Roles('admin', 'coordinator', 'leader')
+  @Roles('admin', 'coordinator', 'leader', 'supervisor')
   findClaimsForLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
     if (role === 'leader' && personCedula !== leaderCedula) {
@@ -63,7 +63,7 @@ export class AffiliatesController {
 
   // GET /affiliates/claims/by-coordinator/:coordinatorCedula — lo mismo, sumado sobre todos sus líderes
   @Get('claims/by-coordinator/:coordinatorCedula')
-  @Roles('admin', 'coordinator')
+  @Roles('admin', 'coordinator', 'supervisor')
   findClaimsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
     if (role === 'coordinator' && personCedula !== coordinatorCedula) {
@@ -74,7 +74,7 @@ export class AffiliatesController {
 
   // GET /affiliates/claims — TODOS los cruces del sistema, para Informes
   @Get('claims')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   findAllClaims() {
     return this.affiliatesService.findAllClaims();
   }
@@ -257,13 +257,13 @@ export class AffiliatesController {
 
   // Editar datos y/o transferir a otro líder (mismo endpoint: leaderCedula es opcional)
   @Patch(':cedula')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   update(@Param('cedula') cedula: string, @Body() data: any) {
     return this.affiliatesService.update(cedula, data);
   }
 
   @Delete(':cedula')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   remove(@Param('cedula') cedula: string) {
     return this.affiliatesService.remove(cedula);
   }

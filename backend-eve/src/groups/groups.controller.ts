@@ -11,13 +11,13 @@ export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
 
   @Get()
-  @Roles('admin', 'coordinator')
+  @Roles('admin', 'coordinator', 'supervisor')
   findAll() {
     return this.groupsService.findAll();
   }
 
   @Get(':code')
-  @Roles('admin', 'coordinator')
+  @Roles('admin', 'coordinator', 'supervisor')
   findOne(@Param('code') code: string) {
     return this.groupsService.findOne(code);
   }
@@ -29,13 +29,13 @@ export class GroupsController {
   }
 
   @Patch(':code')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   update(@Param('code') code: string, @Body() data: { name?: string }) {
     return this.groupsService.update(code, data);
   }
 
   @Delete(':code')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   remove(@Param('code') code: string) {
     return this.groupsService.remove(code);
   }

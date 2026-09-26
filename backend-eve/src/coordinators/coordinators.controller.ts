@@ -14,7 +14,7 @@ export class CoordinatorsController {
   constructor(private readonly coordinatorsService: CoordinatorsService) {}
 
   @Get()
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   findAll() {
     return this.coordinatorsService.findAll();
   }
@@ -66,13 +66,13 @@ export class CoordinatorsController {
 
   // Editar datos y/o transferir a otro grupo (mismo endpoint: groupCode es opcional)
   @Patch(':cedula')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   update(@Param('cedula') cedula: string, @Body() data: any) {
     return this.coordinatorsService.update(cedula, data);
   }
 
   @Delete(':cedula')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   remove(@Param('cedula') cedula: string) {
     return this.coordinatorsService.remove(cedula);
   }

@@ -14,13 +14,13 @@ export class LeadersController {
   constructor(private readonly leadersService: LeadersService) {}
 
   @Get()
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   findAll() {
     return this.leadersService.findAll();
   }
 
   @Get('by-coordinator/:coordinatorCedula')
-  @Roles('admin', 'coordinator')
+  @Roles('admin', 'coordinator', 'supervisor')
   findByCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
 
@@ -76,20 +76,20 @@ export class LeadersController {
 
   // PATCH /leaders/:cedula/review-status   body: { "reviewStatus": "approved" }
   @Patch(':cedula/review-status')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   updateReviewStatus(@Param('cedula') cedula: string, @Body('reviewStatus') reviewStatus: any) {
     return this.leadersService.updateReviewStatus(cedula, reviewStatus);
   }
 
   // Editar datos y/o transferir a otro coordinador (mismo endpoint: coordinatorCedula es opcional)
   @Patch(':cedula')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   update(@Param('cedula') cedula: string, @Body() data: any) {
     return this.leadersService.update(cedula, data);
   }
 
   @Delete(':cedula')
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   remove(@Param('cedula') cedula: string) {
     return this.leadersService.remove(cedula);
   }

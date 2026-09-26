@@ -17,8 +17,14 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
     // tabla — mismo patrón que UsersModule ya usa con Person.
     TypeOrmModule.forFeature([Leader, Coordinator]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
+    // JWT_SECRET (opcional): en producción, cada instalación (la tuya y la de
+    // cada cliente) debe tener la suya propia en Railway, generada al azar —
+    // sin esto, cualquiera que vea el código podría fabricarse un token válido
+    // de admin para CUALQUIER instalación que corra sin su propia variable.
+    // Sin la variable (como en desarrollo local), sigue funcionando con esta
+    // clave fija de siempre, para no romper nada mientras tanto.
     JwtModule.register({
-      secret: 'eve-dev-secret-cambiar-en-produccion',
+      secret: process.env.JWT_SECRET ?? 'eve-dev-secret-cambiar-en-produccion',
       signOptions: { expiresIn: '8h' },
     }),
   ],

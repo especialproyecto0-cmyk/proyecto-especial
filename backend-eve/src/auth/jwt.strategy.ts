@@ -10,7 +10,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             // Busca el token en el header "Authorization: Bearer <token>"
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false, // si el token expiró, lo rechaza
-            secretOrKey: 'eve-dev-secret-cambiar-en-produccion', // debe ser IGUAL al de auth.module.ts
+            secretOrKey: process.env.JWT_SECRET ?? 'eve-dev-secret-cambiar-en-produccion', // debe ser IGUAL al de auth.module.ts
         });
     }
 

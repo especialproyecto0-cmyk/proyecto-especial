@@ -75,6 +75,22 @@ export class AffiliatePedagogyController {
     return this.service.createRound(name);
   }
 
+  // GET /affiliate-pedagogy/rounds/:id/preview-delete — cuántas asignaciones
+  // y fotos se perderían, para mostrarlo ANTES de confirmar el borrado
+  @Get('rounds/:id/preview-delete')
+  @Roles('admin', 'supervisor')
+  previewDeleteRound(@Param('id') id: string) {
+    return this.service.previewDeleteRound(Number(id));
+  }
+
+  // DELETE /affiliate-pedagogy/rounds/:id — borra la ronda completa (con sus
+  // asignaciones y fotos) para poder limpiar rondas de prueba o mal creadas
+  @Delete('rounds/:id')
+  @Roles('admin', 'supervisor')
+  deleteRound(@Param('id') id: string) {
+    return this.service.deleteRound(Number(id));
+  }
+
   @Get('pedagogos')
   @Roles('admin', 'supervisor')
   getPedagogos() {

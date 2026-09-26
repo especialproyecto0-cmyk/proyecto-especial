@@ -145,10 +145,11 @@ function AffiliateHistoryModal({ cedula, onClose }) {
   )
 }
 
-function RoundsTab({ rounds, onCreated }) {
+function RoundsTab({ rounds, onCreated, onDeleted }) {
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
+  const [deletingId, setDeletingId] = useState(null)
 
   async function handleCreate() {
     if (!name.trim()) return
@@ -162,6 +163,29 @@ function RoundsTab({ rounds, onCreated }) {
       setError(err.response?.data?.message || 'No se pudo crear la ronda')
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function handleDelete(round) {
+    setDeletingId(round.id)
+    try {
+      const { data: preview } = await api.get(`/affiliate-pedagogy/rounds/${round.id}/preview-delete`)
+      const detail =
+        preview.assignments === 0 && preview.photos === 0
+          ? 'Está vacía, no tiene asignaciones ni fotos.'
+          : `Se perderán ${preview.assignments} asignación(es) y ${preview.photos} foto(s) de esta ronda.`
+
+      if (!confirm(`¿Borrar la ronda "${round.name}"? ${detail} Esta acción no se puede deshacer.`)) {
+        setDeletingId(null)
+        return
+      }
+
+      await api.delete(`/affiliate-pedagogy/rounds/${round.id}`)
+      onDeleted(round.id)
+    } catch (err) {
+      alert(err.response?.data?.message || 'No se pudo borrar la ronda')
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -195,8 +219,15 @@ function RoundsTab({ rounds, onCreated }) {
       ) : (
         <div className="space-y-1">
           {rounds.map((r) => (
-            <div key={r.id} className="px-3 py-2 rounded border border-gray-100 text-sm text-gray-800">
-              {r.name}
+            <div key={r.id} className="flex items-center justify-between px-3 py-2 rounded border border-gray-100 text-sm text-gray-800">
+              <span>{r.name}</span>
+              <button
+                onClick={() => handleDelete(r)}
+                disabled={deletingId === r.id}
+                className="text-xs text-red-600 hover:underline disabled:opacity-50 shrink-0 ml-2"
+              >
+                {deletingId === r.id ? 'Borrando...' : 'Borrar'}
+              </button>
             </div>
           ))}
         </div>
@@ -905,6 +936,10 @@ function AffiliatePedagogyAdminPanel() {
     setRounds((prev) => [...prev, round])
   }
 
+  function handleRoundDeleted(roundId) {
+    setRounds((prev) => prev.filter((r) => r.id !== roundId))
+  }
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   return (
@@ -923,7 +958,7 @@ function AffiliatePedagogyAdminPanel() {
         ))}
       </div>
 
-      {tab === 'rounds' && <RoundsTab rounds={rounds} onCreated={handleRoundCreated} />}
+      {tab === 'rounds' && <RoundsTab rounds={rounds} onCreated={handleRoundCreated} onDeleted={handleRoundDeleted} />}
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'suggested' && <SuggestedTab />}
       {tab === 'progress' && <ProgressTab />}

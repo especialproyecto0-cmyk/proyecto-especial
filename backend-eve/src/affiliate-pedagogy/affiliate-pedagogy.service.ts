@@ -78,6 +78,33 @@ export class AffiliatePedagogyService {
     return this.roundsRepository.save(round);
   }
 
+  // Cuántas asignaciones y fotos se perderían si se borra esta ronda, para
+  // mostrarlo ANTES de confirmar (una ronda recién creada por error da 0 y 0).
+  async previewDeleteRound(id: number): Promise<{ assignments: number; photos: number }> {
+    const [assignments, photos] = await Promise.all([
+      this.assignmentsRepository.count({ where: { roundId: id } }),
+      this.photosRepository.count({ where: { roundId: id } }),
+    ]);
+    return { assignments, photos };
+  }
+
+  // Borra la ronda ENTERA — a diferencia de las notas/asignaciones de
+  // Pedagogía de Líderes, una ronda de Afiliados no tiene un mecanismo de
+  // "sobrevive y se reconecta sola": es la unidad completa, así que borrarla
+  // se lleva sus asignaciones y fotos con ella (round tiene llave foránea real
+  // desde ambas tablas, sin cascada — hay que borrarlas primero a mano).
+  async deleteRound(id: number): Promise<{ assignments: number; photos: number }> {
+    const round = await this.roundsRepository.findOneBy({ id });
+    if (!round) {
+      throw new NotFoundException('Ronda no encontrada');
+    }
+    const { assignments, photos } = await this.previewDeleteRound(id);
+    await this.photosRepository.delete({ roundId: id });
+    await this.assignmentsRepository.delete({ roundId: id });
+    await this.roundsRepository.delete({ id });
+    return { assignments, photos };
+  }
+
   // ---- Asignaciones Pedagogo <-> Líder, por ronda (Admin) ----
 
   getPedagogos(): Promise<User[]> {

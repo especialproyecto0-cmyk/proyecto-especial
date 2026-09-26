@@ -367,7 +367,7 @@ function CredentialsPanel() {
     if (role === 'coordinator') return 'Coordinador'
     if (role === 'leader') return 'Líder'
     if (role === 'reviewer') return 'Revisor'
-    if (role === 'pedagogo') return 'Pedagogo'
+    if (role === 'pedagogo') return 'Pedagogo de Líderes'
     if (role === 'pedagogo_afiliados') return 'Pedagogo de Afiliados'
     if (role === 'supervisor') return 'Supervisor'
     if (role === 'admin') return 'Admin'
@@ -579,7 +579,7 @@ function CredentialsPanel() {
       </div>
 
       <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Pedagogo</p>
+        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Pedagogo de Líderes</p>
         <p className="text-xs text-gray-400 mb-3">
           Visita líderes de campo y deja notas de pedagogía — asígnale sus Coordinadores desde el panel de Pedagogía.
         </p>
@@ -754,7 +754,7 @@ function CredentialsPanel() {
           <option value="coordinator">Coordinador</option>
           <option value="leader">Líder</option>
           <option value="reviewer">Revisor</option>
-          <option value="pedagogo">Pedagogo</option>
+          <option value="pedagogo">Pedagogo de Líderes</option>
           <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
           <option value="supervisor">Supervisor</option>
         </select>

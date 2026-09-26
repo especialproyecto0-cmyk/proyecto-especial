@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 
@@ -47,6 +48,8 @@ export class LeadersService {
     private readonly peopleRepository: Repository<Person>,
     @InjectRepository(Coordinator)
     private readonly coordinatorsRepository: Repository<Coordinator>,
+    @InjectRepository(PedagogyNote)
+    private readonly pedagogyNotesRepository: Repository<PedagogyNote>,
   ) {}
 
   findAll(): Promise<Leader[]> {
@@ -116,6 +119,16 @@ export class LeadersService {
         personCedula: person.cedula,
         coordinatorCedula: data.coordinatorCedula,
       });
+
+      // Si esta cédula ya tenía notas de Pedagogía (ej. se borró y se vuelve a
+      // crear el líder), reconecta el estado cacheado con la visita más
+      // reciente — si no, el líder "nuevo" saldría sin badge aunque tenga
+      // historial completo de antes.
+      const latestNote = await this.pedagogyNotesRepository.findOne({
+        where: { leaderCedula: person.cedula },
+        order: { createdAt: 'DESC' },
+      });
+      if (latestNote) leader.pedagogyStatus = latestNote.status;
     }
 
     const saved = await this.leadersRepository.save(leader);
@@ -257,6 +270,27 @@ export class LeadersService {
          "coordinatorCedula" = EXCLUDED."coordinatorCedula"`,
       leaderValues,
     );
+
+    // Reconecta el estado cacheado de Pedagogía en los líderes RECIÉN creados
+    // (no en los que ya existían, para no pisar su estado actual) que
+    // resultan tener notas de una vida anterior — ej. se borró la base y se
+    // volvió a subir el mismo Excel. Se toma la nota más reciente de cada
+    // cédula, igual que hace createNote() con una visita nueva.
+    const newCedulas = batch.map((r) => r.cedula).filter((cedula) => !existingSet.has(cedula));
+    if (newCedulas.length > 0) {
+      await this.leadersRepository.manager.query(
+        `UPDATE leaders l
+         SET "pedagogyStatus" = latest.status
+         FROM (
+           SELECT DISTINCT ON (n."leaderCedula") n."leaderCedula", n.status
+           FROM pedagogy_notes n
+           WHERE n."leaderCedula" = ANY($1)
+           ORDER BY n."leaderCedula", n."createdAt" DESC
+         ) latest
+         WHERE l."personCedula" = latest."leaderCedula"`,
+        [newCedulas],
+      );
+    }
 
     batch.forEach((row) => {
       results.push({

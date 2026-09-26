@@ -175,6 +175,13 @@ export class UsersService {
     return this.createStaffAccount(firstName, lastName, 'pedagogo', 'PED');
   }
 
+  // Pedagogo de Afiliados: sube la foto de cada afiliado por ronda (ver
+  // AffiliatePedagogyModule) — rol y credenciales totalmente aparte del
+  // Pedagogo de Líderes, aunque sea la misma persona en la vida real.
+  createPedagogoAfiliados(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'pedagogo_afiliados', 'PEDA');
+  }
+
   // Genera credenciales para VARIAS personas de una vez. Antes hacía todo el
   // trabajo de generateCredentials (~4 consultas + 1 hash) UNA POR UNA, en
   // fila — con cientos de candidatos eso se sentía lento de verdad (cada

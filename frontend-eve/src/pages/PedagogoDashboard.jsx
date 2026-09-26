@@ -3,7 +3,6 @@ import AdminLayout from './AdminLayout.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 
 const PedagogyFieldPanel = lazy(() => import('./PedagogyFieldPanel.jsx'))
-const AffiliatePedagogyFieldPanel = lazy(() => import('./AffiliatePedagogyFieldPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -53,7 +52,6 @@ function LocationRequired({ status, onRequest, onLogout }) {
 // patrón que ReviewerDashboard (un solo item de menú, dashboard chiquito).
 function PedagogoDashboard({ user, onLogout }) {
   const [locationStatus, setLocationStatus] = useState('checking')
-  const [activeItem, setActiveItem] = useState('pedagogy')
 
   useEffect(() => {
     function resolve(state) {
@@ -88,10 +86,7 @@ function PedagogoDashboard({ user, onLogout }) {
   // abierta — así el Admin puede ver en un mapa dónde está cada Pedagogo.
   useHeartbeat({ withLocation: locationStatus === 'granted' })
 
-  const menuItems = [
-    { id: 'pedagogy', label: 'Pedagogía' },
-    { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
-  ]
+  const menuItems = [{ id: 'pedagogy', label: 'Pedagogía Líderes' }]
 
   if (locationStatus === 'checking') {
     return <PanelFallback />
@@ -102,10 +97,9 @@ function PedagogoDashboard({ user, onLogout }) {
   }
 
   return (
-    <AdminLayout items={menuItems} activeItem={activeItem} onSelectItem={setActiveItem} user={user} onLogout={onLogout} subtitle="Panel de Pedagogo">
+    <AdminLayout items={menuItems} activeItem="pedagogy" onSelectItem={() => {}} user={user} onLogout={onLogout} subtitle="Panel de Pedagogo">
       <Suspense fallback={<PanelFallback />}>
-        {activeItem === 'pedagogy' && <PedagogyFieldPanel />}
-        {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyFieldPanel />}
+        <PedagogyFieldPanel />
       </Suspense>
     </AdminLayout>
   )

@@ -20,42 +20,42 @@ export class AffiliatePedagogyController {
   // ---- Panel del Pedagogo ----
 
   @Get('my-rounds')
-  @Roles('pedagogo')
+  @Roles('pedagogo_afiliados')
   getMyRounds(@Req() req: any) {
     return this.service.getMyRounds(req.user.personCedula);
   }
 
   @Get('my-leaders')
-  @Roles('pedagogo')
+  @Roles('pedagogo_afiliados')
   getMyLeaders(@Query('roundId') roundId: string, @Req() req: any) {
     return this.service.getMyLeaders(req.user.personCedula, parseRoundId(roundId));
   }
 
   @Get('leaders/:leaderCedula/affiliates')
-  @Roles('pedagogo', 'admin')
+  @Roles('pedagogo_afiliados', 'admin')
   async getAffiliatesForLeader(@Param('leaderCedula') leaderCedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     const id = parseRoundId(roundId);
-    if (req.user.role === 'pedagogo') {
+    if (req.user.role === 'pedagogo_afiliados') {
       await this.service.assertPedagogoCanAccessLeaderInRound(req.user.personCedula, id, leaderCedula);
     }
     return this.service.getAffiliatesForLeader(leaderCedula, id);
   }
 
   @Get('affiliates/:cedula/upload-signature')
-  @Roles('pedagogo')
+  @Roles('pedagogo_afiliados')
   getUploadSignature(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     return this.service.getUploadSignature(cedula, parseRoundId(roundId), req.user.personCedula);
   }
 
   // PATCH /affiliate-pedagogy/affiliates/:cedula/photo   body: { roundId, photoPath }
   @Patch('affiliates/:cedula/photo')
-  @Roles('pedagogo')
+  @Roles('pedagogo_afiliados')
   savePhoto(@Param('cedula') cedula: string, @Body() body: { roundId: number; photoPath: string }, @Req() req: any) {
     return this.service.savePhoto(cedula, Number(body.roundId), body.photoPath, req.user.personCedula);
   }
 
   @Get('affiliates/:cedula/photo-url')
-  @Roles('pedagogo', 'admin')
+  @Roles('pedagogo_afiliados', 'admin')
   getPhotoUrl(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     return this.service.getPhotoUrl(cedula, parseRoundId(roundId), req.user);
   }

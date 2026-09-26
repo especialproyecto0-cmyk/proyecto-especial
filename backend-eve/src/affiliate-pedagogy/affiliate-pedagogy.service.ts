@@ -43,7 +43,7 @@ export class AffiliatePedagogyService {
   // ---- Asignaciones Pedagogo <-> Líder, por ronda (Admin) ----
 
   getPedagogos(): Promise<User[]> {
-    return this.usersRepository.find({ where: { role: 'pedagogo' }, relations: ['person'] });
+    return this.usersRepository.find({ where: { role: 'pedagogo_afiliados' }, relations: ['person'] });
   }
 
   getAssignments(roundId: number): Promise<AffiliatePedagogyAssignment[]> {
@@ -199,7 +199,7 @@ export class AffiliatePedagogyService {
     if (!photo) {
       throw new NotFoundException('Esta ronda no tiene foto de este afiliado');
     }
-    if (user.role === 'pedagogo') {
+    if (user.role === 'pedagogo_afiliados') {
       await this.assertPedagogoCanAccessLeaderInRound(user.personCedula, roundId, photo.leaderCedula);
     }
     return { url: photoUrl(photo.photoPath) };

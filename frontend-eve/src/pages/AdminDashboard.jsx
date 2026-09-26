@@ -74,7 +74,7 @@ function AdminDashboard({ user, onLogout }) {
     { id: 'graphs', label: 'Gráficas' },
     ...(!clientMode ? [{ id: 'census', label: 'Censo Electoral', badge: censusPendingCount }] : []),
     { id: 'externalCross', label: 'Comparar con otra Base de Datos' },
-    { id: 'pedagogy', label: 'Pedagogía' },
+    { id: 'pedagogy', label: 'Pedagogía Líderes' },
     { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
     { id: 'map', label: 'Mapa de planeación' },
     { id: 'uploads', label: 'Cargas' },

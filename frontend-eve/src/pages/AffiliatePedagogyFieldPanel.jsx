@@ -19,12 +19,12 @@ function AffiliatePedagogyFieldPanel() {
 
   const [affiliates, setAffiliates] = useState([])
   const [loadingAffiliates, setLoadingAffiliates] = useState(false)
-  const [selectedAffiliate, setSelectedAffiliate] = useState(null)
 
-  const [photoFile, setPhotoFile] = useState(null)
-  const [photoPreview, setPhotoPreview] = useState(null)
-  const [uploading, setUploading] = useState(false)
-  const [error, setError] = useState('')
+  // Subida "de una vez": tocar la fila de un afiliado abre directo la cámara
+  // (o el selector de fotos) y, apenas se elige la foto, se sube sola — sin
+  // pantalla intermedia ni botón de "Guardar" aparte.
+  const [uploadingCedula, setUploadingCedula] = useState(null)
+  const [errorByCedula, setErrorByCedula] = useState({})
   const [search, setSearch] = useState('')
 
   function fetchRounds() {
@@ -64,7 +64,6 @@ function AffiliatePedagogyFieldPanel() {
 
   function openLeader(leader) {
     setSelectedLeader(leader)
-    setSelectedAffiliate(null)
     setLoadingAffiliates(true)
     api
       .get(`/affiliate-pedagogy/leaders/${leader.personCedula}/affiliates`, { params: { roundId } })
@@ -77,39 +76,24 @@ function AffiliatePedagogyFieldPanel() {
     setAffiliates([])
   }
 
-  function openAffiliate(affiliate) {
-    setSelectedAffiliate(affiliate)
-    setPhotoFile(null)
-    setError('')
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
-    setPhotoPreview(null)
-  }
-
-  function closeAffiliate() {
-    setSelectedAffiliate(null)
-  }
-
-  function handlePhotoChange(e) {
-    const file = e.target.files[0] ?? null
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
-    setPhotoFile(file)
-    setPhotoPreview(file ? URL.createObjectURL(file) : null)
-  }
-
-  async function handleUpload() {
-    if (!photoFile || !selectedAffiliate) return
-    setUploading(true)
-    setError('')
+  // Se dispara apenas se elige/toma la foto (el <input type=file> queda
+  // escondido dentro de un <label> que envuelve toda la fila del afiliado) —
+  // sin pantalla intermedia ni confirmación aparte.
+  async function handleCapture(affiliate, file) {
+    if (!file) return
+    setUploadingCedula(affiliate.personCedula)
+    setErrorByCedula((prev) => {
+      const next = { ...prev }
+      delete next[affiliate.personCedula]
+      return next
+    })
     try {
-      await uploadAffiliatePedagogyPhoto(selectedAffiliate.personCedula, roundId, photoFile)
-      setAffiliates((prev) =>
-        prev.map((a) => (a.personCedula === selectedAffiliate.personCedula ? { ...a, hasPhoto: true, photoUrl: photoPreview } : a)),
-      )
-      closeAffiliate()
+      await uploadAffiliatePedagogyPhoto(affiliate.personCedula, roundId, file)
+      setAffiliates((prev) => prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: true } : a)))
     } catch (err) {
-      setError(err.message || 'No se pudo subir la foto')
+      setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.message || 'No se pudo subir la foto' }))
     } finally {
-      setUploading(false)
+      setUploadingCedula(null)
     }
   }
 
@@ -162,44 +146,9 @@ function AffiliatePedagogyFieldPanel() {
 
   const currentRound = rounds.find((r) => r.id === roundId)
 
-  // Detalle de un afiliado: subir/reemplazar su foto de esta ronda
-  if (selectedAffiliate) {
-    return (
-      <div className="bg-white rounded-lg shadow p-4">
-        <button onClick={closeAffiliate} className="text-sm text-purple-600 hover:underline mb-3">
-          ← Volver a la lista
-        </button>
-
-        <p className="font-medium text-gray-800 mb-1">{fullName(selectedAffiliate.person)}</p>
-        <p className="text-xs text-gray-500 mb-4">CC {selectedAffiliate.personCedula} — {currentRound?.name}</p>
-
-        {selectedAffiliate.hasPhoto && !photoPreview && (
-          <div className="mb-3">
-            <p className="text-xs text-gray-500 mb-1">Ya tiene foto en esta ronda:</p>
-            {selectedAffiliate.photoUrl && (
-              <img src={selectedAffiliate.photoUrl} alt="Foto actual" className="w-32 h-32 object-cover rounded border border-gray-200" />
-            )}
-          </div>
-        )}
-
-        <label className="text-xs text-gray-500 block mb-1">{selectedAffiliate.hasPhoto ? 'Reemplazar foto' : 'Foto del afiliado'}</label>
-        <input type="file" accept="image/*" capture="environment" onChange={handlePhotoChange} className="text-sm text-gray-600 mb-2" />
-        {photoPreview && <img src={photoPreview} alt="Vista previa" className="w-32 h-32 object-cover rounded border border-gray-200 mb-2" />}
-
-        {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
-
-        <button
-          onClick={handleUpload}
-          disabled={!photoFile || uploading}
-          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {uploading ? 'Subiendo...' : 'Guardar foto'}
-        </button>
-      </div>
-    )
-  }
-
-  // Detalle de un líder: lista de sus afiliados, cédula + nombre + estado
+  // Detalle de un líder: lista de sus afiliados — tocar cualquier fila abre
+  // directo la cámara/selector de fotos y sube de una vez (sin pantalla
+  // intermedia); tocar una fila que ya tiene foto la reemplaza en esta ronda.
   if (selectedLeader) {
     return (
       <div className="bg-white rounded-lg shadow p-4">
@@ -216,23 +165,47 @@ function AffiliatePedagogyFieldPanel() {
           <p className="text-sm text-gray-400">Este líder no tiene afiliados registrados.</p>
         ) : (
           <div className="space-y-1">
-            {affiliates.map((a) => (
-              <button
-                key={a.personCedula}
-                onClick={() => openAffiliate(a)}
-                className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
-              >
-                <div>
-                  <p className="text-sm text-gray-800">{fullName(a.person)}</p>
-                  <p className="text-xs text-gray-400">CC {a.personCedula}</p>
-                </div>
-                {a.hasPhoto ? (
-                  <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300">Con foto</span>
-                ) : (
-                  <span className="text-xs px-2 py-0.5 rounded-full border bg-gray-100 text-gray-500 border-gray-300">Pendiente</span>
-                )}
-              </button>
-            ))}
+            {affiliates.map((a) => {
+              const isUploading = uploadingCedula === a.personCedula
+              return (
+                <label
+                  key={a.personCedula}
+                  className={`w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 ${
+                    isUploading ? 'opacity-60' : 'hover:bg-gray-50 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {a.hasPhoto && a.photoUrl && (
+                      <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded shrink-0 border border-gray-200" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
+                      <p className="text-xs text-gray-400">CC {a.personCedula}</p>
+                      {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
+                    </div>
+                  </div>
+                  {isUploading ? (
+                    <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
+                  ) : a.hasPhoto ? (
+                    <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
+                      Con foto
+                    </span>
+                  ) : (
+                    <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
+                      Tomar foto
+                    </span>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={isUploading}
+                    onChange={(e) => handleCapture(a, e.target.files[0])}
+                    className="hidden"
+                  />
+                </label>
+              )
+            })}
           </div>
         )}
       </div>

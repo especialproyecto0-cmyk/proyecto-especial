@@ -1,7 +1,10 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn } from 'typeorm'
 import { Person } from '../people/person.entity.js'
 
-export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer' | 'pedagogo'
+// pedagogo_afiliados es un rol totalmente aparte de pedagogo (Pedagogía de
+// Líderes) — cuenta y credenciales propias, aunque en la práctica sea la
+// misma persona, porque son paneles y accesos distintos.
+export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer' | 'pedagogo' | 'pedagogo_afiliados'
 
 @Entity('users')
 export class User {

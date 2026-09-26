@@ -45,12 +45,20 @@ export class UsersController {
     return this.usersService.createPedagogo(body.firstName, body.lastName);
   }
 
+  // POST /users/pedagogos-afiliados   body: { firstName, lastName }
+  // Crea un Pedagogo de Afiliados nuevo — rol aparte del Pedagogo de Líderes.
+  @Post('pedagogos-afiliados')
+  @Roles('admin')
+  createPedagogoAfiliados(@Body() body: { firstName: string; lastName: string }) {
+    return this.usersService.createPedagogoAfiliados(body.firstName, body.lastName);
+  }
+
   // PATCH /users/heartbeat   body opcional: { lat, lng } — el frontend lo llama cada
   // ~30s mientras la página está abierta, para marcar "sigo aquí". Cualquier rol
   // logueado puede llamarlo (es sobre sí mismo, identificado por su propio token).
   // Hoy solo el Pedagogo manda lat/lng (ver useHeartbeat), para el mapa de Pedagogía.
   @Patch('heartbeat')
-  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo')
+  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados')
   heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
     return this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng);
   }

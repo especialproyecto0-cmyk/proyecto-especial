@@ -85,6 +85,9 @@ function SettingsPanel() {
   const [allNotesPreview, setAllNotesPreview] = useState(null)
   const [deletingAllNotes, setDeletingAllNotes] = useState(false)
 
+  const [photoReviewsPreview, setPhotoReviewsPreview] = useState(null)
+  const [deletingPhotoReviews, setDeletingPhotoReviews] = useState(false)
+
   const [confirmText, setConfirmText] = useState('')
 
   const [settings, setSettings] = useState(null)
@@ -114,6 +117,7 @@ function SettingsPanel() {
     api.get('/coordinators').then((res) => setCoordinators(res.data)).catch(() => {})
     api.get('/leaders').then((res) => setLeaders(res.data)).catch(() => {})
     api.get('/pedagogy/notes/preview-delete-all').then((res) => setAllNotesPreview(res.data)).catch(() => {})
+    api.get('/affiliates/photo-reviews/preview-delete-all').then((res) => setPhotoReviewsPreview(res.data)).catch(() => {})
     fetchSettings()
   }, [])
 
@@ -272,6 +276,26 @@ function SettingsPanel() {
       alert('Error al borrar las notas')
     } finally {
       setDeletingAllNotes(false)
+    }
+  }
+
+  async function handleDeleteAllPhotoReviews() {
+    if (
+      !confirm(
+        `¿Borrar DEFINITIVAMENTE las ${photoReviewsPreview.count} decisiones de Revisión de Fotos guardadas? Después de esto, si se borra y se vuelve a subir un afiliado, su foto reconectada quedará pendiente de revisar de cero — no se puede deshacer.`,
+      )
+    )
+      return
+
+    setDeletingPhotoReviews(true)
+    try {
+      const response = await api.delete('/affiliates/photo-reviews')
+      alert(`Listo. Se borraron ${response.data.deleted} decisiones.`)
+      setPhotoReviewsPreview({ count: 0 })
+    } catch {
+      alert('Error al borrar el historial de aprobación de fotos')
+    } finally {
+      setDeletingPhotoReviews(false)
     }
   }
 
@@ -468,8 +492,9 @@ function SettingsPanel() {
             <p className="text-xs text-gray-500 mb-3">
               Elimina TODAS las visitas de campo (notas, y las fotos que tengan) de TODOS los líderes juntos, y les
               limpia el estado. No toca a los Líderes ni a sus Afiliados — eso es otra herramienta, aquí arriba. Útil
-              para empezar de cero con Pedagogía, o porque las notas existentes no dejan usar "Borrar TODOS los
-              datos" de abajo (las notas quedan ligadas al Líder).
+              para empezar de cero con Pedagogía. "Borrar TODOS los datos" (más abajo) ya NO borra estas notas —
+              sobreviven a propósito y se reconectan solas si vuelves a subir el mismo líder; usa este botón si
+              quieres borrarlas de verdad.
             </p>
 
             {allNotesPreview && (
@@ -486,6 +511,35 @@ function SettingsPanel() {
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
               {deletingAllNotes ? 'Borrando...' : 'Borrar TODAS las notas de Pedagogía'}
+            </button>
+          </div>
+
+          {/* Borrar DEFINITIVAMENTE el historial de aprobación de fotos de Afiliados */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+            <p className="font-medium text-gray-800 mb-1">Borrar historial de aprobación de fotos de Afiliados</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Cuando apruebas o rechazas la foto de un afiliado, esa decisión se guarda aparte para poder
+              reconectarla sola si más adelante borras y vuelves a subir ese afiliado con la misma cédula (así no
+              tienes que volver a aprobar lo que ya habías revisado). "Borrar TODOS los datos" (más abajo) NO borra
+              este historial — sobrevive a propósito. Usa este botón si de verdad quieres borrarlo para siempre: las
+              fotos que se reconecten después quedarán pendientes de revisar de cero.
+            </p>
+
+            {photoReviewsPreview && (
+              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                <p className="text-orange-800">
+                  Hay en total: <strong>{photoReviewsPreview.count}</strong> decisión{photoReviewsPreview.count !== 1 ? 'es' : ''} guardada
+                  {photoReviewsPreview.count !== 1 ? 's' : ''}
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleDeleteAllPhotoReviews}
+              disabled={!photoReviewsPreview?.count || deletingPhotoReviews}
+              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+            >
+              {deletingPhotoReviews ? 'Borrando...' : 'Borrar historial de aprobación de fotos'}
             </button>
           </div>
 

@@ -5,6 +5,7 @@ import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
+import { AffiliatePhotoReview } from './affiliate-photo-review.entity.js';
 import { toNoIngresados, toIngresados, toClaimConflicts, NoIngresadoRow, IngresadoRow, ClaimConflictRow } from './affiliate-claims.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
@@ -62,6 +63,8 @@ export class AffiliatesService {
     private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
     @InjectRepository(SystemSetting)
     private readonly settingsRepository: Repository<SystemSetting>,
+    @InjectRepository(AffiliatePhotoReview)
+    private readonly photoReviewsRepository: Repository<AffiliatePhotoReview>,
   ) {}
 
   // Reconecta por cédula: cuando un afiliado se crea (uno por uno o por
@@ -73,9 +76,11 @@ export class AffiliatesService {
   // carga de afiliados, que es lo importante — la reconexión se puede volver
   // a intentar después.
   //
-  // Se marca como "uploaded" (recién subida, pendiente de revisar) y no como
-  // aprobada, porque no sabemos si ya se había revisado antes de borrarse esa
-  // información junto con la fila del afiliado.
+  // Si ya había una decisión de Revisión de Fotos guardada para esa cédula
+  // (sobrevive a "Borrar TODO" a propósito — ver affiliate-photo-review.entity.ts),
+  // se restaura tal cual (aprobado sigue aprobado). Si no hay ninguna decisión
+  // guardada, queda "uploaded" (recién subida, pendiente de revisar) — no
+  // "aprobada" por defecto, porque no hay forma de saber si de verdad lo estaba.
   private async reconnectPhotosFromCloudinary(cedulas: string[]): Promise<void> {
     if (cedulas.length === 0) return;
 
@@ -95,23 +100,64 @@ export class AffiliatesService {
         if (found.length === 0) continue;
 
         const foundCedulas = found.map((r: { public_id: string }) => r.public_id.slice(AFFILIATE_PHOTO_FOLDER.length + 1));
-        const params: unknown[] = [];
-        const placeholders = foundCedulas.map((cedula: string, j: number) => {
-          params.push(cedula, `${AFFILIATE_PHOTO_FOLDER}/${cedula}`);
-          return `($${j * 2 + 1}, $${j * 2 + 2})`;
-        });
 
-        await this.affiliatesRepository.manager.query(
-          `UPDATE affiliates a
-           SET "photoPath" = v.photo_path, "photoStatus" = 'uploaded', "uploadedAt" = now()
-           FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, photo_path)
-           WHERE a."personCedula" = v.cedula`,
-          params,
-        );
+        const priorReviews = await this.photoReviewsRepository.findBy({ affiliateCedula: In(foundCedulas) });
+        const reviewByCedula = new Map(priorReviews.map((r) => [r.affiliateCedula, r]));
+
+        const withoutReview = foundCedulas.filter((cedula: string) => !reviewByCedula.has(cedula));
+        const withReview = foundCedulas.filter((cedula: string) => reviewByCedula.has(cedula));
+
+        if (withoutReview.length > 0) {
+          const params: unknown[] = [];
+          const placeholders = withoutReview.map((cedula: string, j: number) => {
+            params.push(cedula, `${AFFILIATE_PHOTO_FOLDER}/${cedula}`);
+            return `($${j * 2 + 1}, $${j * 2 + 2})`;
+          });
+
+          await this.affiliatesRepository.manager.query(
+            `UPDATE affiliates a
+             SET "photoPath" = v.photo_path, "photoStatus" = 'uploaded', "uploadedAt" = now()
+             FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, photo_path)
+             WHERE a."personCedula" = v.cedula`,
+            params,
+          );
+        }
+
+        for (const cedula of withReview) {
+          const review = reviewByCedula.get(cedula)!;
+          await this.affiliatesRepository.update(
+            { personCedula: cedula },
+            {
+              photoPath: `${AFFILIATE_PHOTO_FOLDER}/${cedula}`,
+              photoStatus: review.decision,
+              uploadedAt: new Date(),
+              reviewedAt: review.reviewedAt,
+              reviewedByCedula: review.reviewedByCedula,
+            },
+          );
+        }
       } catch (err) {
         console.warn('Reconectar fotos de Cloudinary: un lote falló, se sigue con el resto:', err);
       }
     }
+  }
+
+  // Cuántas decisiones de Revisión de Fotos hay guardadas para el chequeo de
+  // "¿es la misma persona?" al reconectar — para mostrarlo ANTES de confirmar
+  // el borrado definitivo (ver Configuración).
+  async previewDeleteAllPhotoReviews(): Promise<{ count: number }> {
+    const count = await this.photoReviewsRepository.count();
+    return { count };
+  }
+
+  // Borra DE VERDAD el historial de decisiones de Revisión de Fotos — a
+  // diferencia de "Borrar TODO" (que las conserva a propósito, para poder
+  // reconectar), esto sí las elimina para siempre. Después de esto, cualquier
+  // foto que se reconecte por Cloudinary queda pendiente de revisar de cero.
+  async deleteAllPhotoReviews(): Promise<{ deleted: number }> {
+    const count = await this.photoReviewsRepository.count();
+    await this.photoReviewsRepository.createQueryBuilder().delete().from(AffiliatePhotoReview).execute();
+    return { deleted: count };
   }
 
   findAll(): Promise<Affiliate[]> {
@@ -583,6 +629,22 @@ export class AffiliatesService {
       { personCedula },
       { photoStatus: decision, reviewedAt: new Date(), reviewedByCedula },
     );
+
+    // Guardado APARTE de la fila del afiliado (sobrevive a "Borrar TODO" a
+    // propósito) — así, si esta cédula se borra y se vuelve a subir más
+    // adelante, reconnectPhotosFromCloudinary() puede restaurar esta misma
+    // decisión en vez de dejarla pendiente de revisar otra vez.
+    if (reviewedByCedula) {
+      await this.photoReviewsRepository.manager.query(
+        `INSERT INTO affiliate_photo_reviews ("affiliateCedula", decision, "reviewedByCedula", "reviewedAt")
+         VALUES ($1, $2, $3, now())
+         ON CONFLICT ("affiliateCedula") DO UPDATE SET
+           decision = EXCLUDED.decision,
+           "reviewedByCedula" = EXCLUDED."reviewedByCedula",
+           "reviewedAt" = EXCLUDED."reviewedAt"`,
+        [personCedula, decision, reviewedByCedula],
+      );
+    }
 
     return this.affiliatesRepository.findOne({
       where: { personCedula },

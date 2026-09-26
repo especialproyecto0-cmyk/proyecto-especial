@@ -255,6 +255,24 @@ export class AffiliatesController {
     return this.affiliatesService.reviewPhoto(cedula, decision, req.user.personCedula);
   }
 
+  // GET /affiliates/photo-reviews/preview-delete-all — cuántas decisiones de
+  // Revisión de Fotos se borrarían, para mostrarlo ANTES de confirmar (ver
+  // Configuración). Van ANTES de las rutas :cedula de abajo — si no, "photo-reviews"
+  // se leería como si fuera una cédula.
+  @Get('photo-reviews/preview-delete-all')
+  @Roles('admin')
+  previewDeleteAllPhotoReviews() {
+    return this.affiliatesService.previewDeleteAllPhotoReviews();
+  }
+
+  // DELETE /affiliates/photo-reviews — borra DE VERDAD el historial de
+  // decisiones (a diferencia de "Borrar TODO", que las conserva a propósito)
+  @Delete('photo-reviews')
+  @Roles('admin')
+  deleteAllPhotoReviews() {
+    return this.affiliatesService.deleteAllPhotoReviews();
+  }
+
   // Editar datos y/o transferir a otro líder (mismo endpoint: leaderCedula es opcional)
   @Patch(':cedula')
   @Roles('admin', 'supervisor')

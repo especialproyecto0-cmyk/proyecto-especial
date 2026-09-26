@@ -1,18 +1,10 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { describe, it, expect } from 'vitest';
 import { LeadersController } from './leaders.controller.js';
+import { LeadersService } from './leaders.service.js';
 
 describe('LeadersController', () => {
-  let controller: LeadersController;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [LeadersController],
-    }).compile();
-
-    controller = module.get<LeadersController>(LeadersController);
-  });
-
   it('should be defined', () => {
+    const controller = new LeadersController({} as unknown as LeadersService);
     expect(controller).toBeDefined();
   });
 });

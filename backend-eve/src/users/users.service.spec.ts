@@ -1,18 +1,12 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { describe, it, expect } from 'vitest';
 import { UsersService } from './users.service.js';
+import { mockRepository } from '../../test/mock-repository.js';
+import { User } from './user.entity.js';
+import { Person } from '../people/person.entity.js';
 
 describe('UsersService', () => {
-  let service: UsersService;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [UsersService],
-    }).compile();
-
-    service = module.get<UsersService>(UsersService);
-  });
-
   it('should be defined', () => {
+    const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
     expect(service).toBeDefined();
   });
 });

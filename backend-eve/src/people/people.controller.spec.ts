@@ -1,18 +1,10 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { describe, it, expect } from 'vitest';
 import { PeopleController } from './people.controller.js';
+import { PeopleService } from './people.service.js';
 
 describe('PeopleController', () => {
-  let controller: PeopleController;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [PeopleController],
-    }).compile();
-
-    controller = module.get<PeopleController>(PeopleController);
-  });
-
   it('should be defined', () => {
+    const controller = new PeopleController({} as unknown as PeopleService);
     expect(controller).toBeDefined();
   });
 });

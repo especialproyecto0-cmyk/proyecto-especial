@@ -57,6 +57,7 @@ function CollapsibleGroup({ title, subtitle, defaultOpen = false, forceOpen = fa
 function AffiliateHistoryModal({ cedula, onClose }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [lightboxUrl, setLightboxUrl] = useState(null)
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -70,60 +71,76 @@ function AffiliateHistoryModal({ cedula, onClose }) {
   }, [cedula])
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-lg p-4 max-w-2xl w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-3">
-          <p className="font-medium text-gray-800">Historial del afiliado</p>
-          <button onClick={onClose} className="text-xs text-purple-600 hover:underline shrink-0 ml-2">
-            Cerrar
-          </button>
-        </div>
+    <>
+      <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={onClose}>
+        <div className="bg-white rounded-xl p-5 max-w-2xl w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between mb-4">
+            <p className="font-semibold text-gray-800 text-lg">Historial del afiliado</p>
+            <button onClick={onClose} className="text-sm text-purple-600 hover:underline shrink-0 ml-2">
+              Cerrar
+            </button>
+          </div>
 
-        {loading ? (
-          <p className="text-sm text-gray-500">Cargando...</p>
-        ) : !data ? (
-          <p className="text-sm text-gray-400">No se pudo cargar.</p>
-        ) : (
-          <>
-            <div className="bg-gray-50 rounded-md p-3 mb-4 text-sm space-y-0.5">
-              {data.affiliate ? (
-                <>
-                  <p className="text-gray-800 font-medium">
-                    {data.affiliate.firstName} {data.affiliate.lastName}
-                  </p>
-                  <p className="text-gray-500">CC {data.affiliate.personCedula}</p>
-                  <p className="text-gray-500">Tel: {data.affiliate.phone || 'Sin registrar'}</p>
-                  <p className="text-gray-500">
-                    Dirección: {data.affiliate.address || 'Sin registrar'}
-                    {data.affiliate.municipality ? `, ${data.affiliate.municipality}` : ''}
-                  </p>
-                </>
-              ) : (
-                <p className="text-gray-400">
-                  CC {cedula} — este afiliado ya no está en la base (se debió borrar y aún no se ha vuelto a subir el Excel).
-                </p>
-              )}
-            </div>
-
-            <p className="text-xs text-gray-500 mb-2">Foto por ronda:</p>
-            {data.history.length === 0 ? (
-              <p className="text-sm text-gray-400">Todavía no tiene ninguna foto registrada.</p>
-            ) : (
-              <div className="flex flex-wrap gap-3">
-                {data.history.map((h) => (
-                  <div key={h.roundId} className="text-center w-28">
-                    <img src={h.url} alt={h.roundName} className="w-28 h-28 object-cover rounded border border-gray-200 mb-1" />
-                    <p className="text-xs text-gray-700 font-medium truncate">{h.roundName}</p>
-                    <p className="text-xs text-gray-400 truncate">Pedagogo: {h.pedagogoName}</p>
-                    <p className="text-xs text-gray-400">{formatDate(h.uploadedAt)}</p>
+          {loading ? (
+            <p className="text-sm text-gray-500">Cargando...</p>
+          ) : !data ? (
+            <p className="text-sm text-gray-400">No se pudo cargar.</p>
+          ) : (
+            <>
+              <div className="bg-gray-50 rounded-lg p-4 mb-5 text-sm">
+                {data.affiliate ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                    <p className="text-gray-800 font-semibold text-base sm:col-span-2 mb-1">
+                      {data.affiliate.firstName} {data.affiliate.lastName}
+                    </p>
+                    <p className="text-gray-600">
+                      <span className="text-gray-400">CC:</span> {data.affiliate.personCedula}
+                    </p>
+                    <p className="text-gray-600">
+                      <span className="text-gray-400">Tel:</span> {data.affiliate.phone || 'Sin registrar'}
+                    </p>
+                    <p className="text-gray-600 sm:col-span-2">
+                      <span className="text-gray-400">Dirección:</span> {data.affiliate.address || 'Sin registrar'}
+                      {data.affiliate.municipality ? `, ${data.affiliate.municipality}` : ''}
+                    </p>
                   </div>
-                ))}
+                ) : (
+                  <p className="text-gray-400">
+                    CC {cedula} — este afiliado ya no está en la base (se debió borrar y aún no se ha vuelto a subir el Excel).
+                  </p>
+                )}
               </div>
-            )}
-          </>
-        )}
+
+              <p className="text-xs font-medium text-gray-500 mb-2">Foto por ronda (clic para verla en grande):</p>
+              {data.history.length === 0 ? (
+                <p className="text-sm text-gray-400">Todavía no tiene ninguna foto registrada.</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {data.history.map((h) => (
+                    <div key={h.roundId} className="border border-gray-200 rounded-lg overflow-hidden">
+                      <button onClick={() => setLightboxUrl(h.url)} className="block w-full">
+                        <img src={h.url} alt={h.roundName} className="w-full h-32 object-cover hover:opacity-80" />
+                      </button>
+                      <div className="p-2">
+                        <p className="text-sm text-gray-800 font-semibold">{h.roundName}</p>
+                        <p className="text-xs text-gray-500 break-words">Pedagogo: {h.pedagogoName}</p>
+                        <p className="text-xs text-gray-400">{formatDate(h.uploadedAt)}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+
+      {lightboxUrl && (
+        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[60] p-4" onClick={() => setLightboxUrl(null)}>
+          <img src={lightboxUrl} alt="" className="max-w-full max-h-full object-contain rounded" />
+        </div>
+      )}
+    </>
   )
 }
 

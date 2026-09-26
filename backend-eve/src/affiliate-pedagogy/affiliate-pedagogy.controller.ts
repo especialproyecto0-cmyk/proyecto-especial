@@ -128,4 +128,13 @@ export class AffiliatePedagogyController {
   getAffiliateHistory(@Param('cedula') cedula: string) {
     return this.service.getAffiliateHistory(cedula);
   }
+
+  // GET /affiliate-pedagogy/leaders-by-neighborhood?q=... — sugerido: qué
+  // líderes conviene agrupar en un mismo Pedagogo porque sus afiliados quedan
+  // en el mismo barrio (búsqueda parcial, el barrio es texto libre)
+  @Get('leaders-by-neighborhood')
+  @Roles('admin', 'supervisor')
+  suggestLeadersByNeighborhood(@Query('q') q: string) {
+    return this.service.suggestLeadersByNeighborhood(q ?? '');
+  }
 }

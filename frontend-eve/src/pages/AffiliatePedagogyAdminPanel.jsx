@@ -5,6 +5,7 @@ import { fullName, formatDate } from '../utils/pedagogyUtils.js'
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
   { id: 'assignments', label: 'Asignaciones' },
+  { id: 'suggested', label: 'Sugerido' },
   { id: 'progress', label: 'Progreso' },
   { id: 'history', label: 'Historial' },
 ]
@@ -632,6 +633,72 @@ function RoundProgressRow({ leaderCedula, row, onOpenAffiliate }) {
   )
 }
 
+// "Sugerido": no asigna nada solo — busca un barrio y muestra qué líderes
+// tienen ahí la mayoría de sus afiliados, para que TÚ decidas si conviene
+// agrupárselos a un mismo Pedagogo (le queda cerca moverse entre ellos). El
+// barrio es texto libre (viene del Excel, sin normalizar), así que la
+// búsqueda es por coincidencia parcial, no exacta — puede que un mismo barrio
+// escrito distinto en dos filas no empate.
+function SuggestedTab() {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState(null)
+  const [searching, setSearching] = useState(false)
+
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (trimmed === '') {
+      Promise.resolve().then(() => setResults(null))
+      return
+    }
+    Promise.resolve().then(() => setSearching(true))
+    const timeoutId = setTimeout(() => {
+      api
+        .get('/affiliate-pedagogy/leaders-by-neighborhood', { params: { q: trimmed } })
+        .then((res) => setResults(res.data))
+        .finally(() => setSearching(false))
+    }, 300)
+    return () => clearTimeout(timeoutId)
+  }, [query])
+
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <p className="font-medium text-gray-800 mb-1">Sugerido por barrio</p>
+      <p className="text-xs text-gray-500 mb-3">
+        Busca un barrio (ej. "Las Delicias") y te muestro qué líderes tienen ahí la mayoría de sus afiliados — para
+        que decidas si conviene asignárselos juntos a un mismo Pedagogo. Esto no asigna nada, solo sugiere.
+      </p>
+
+      <input
+        type="text"
+        placeholder="Buscar barrio..."
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
+      />
+
+      {query.trim() === '' ? (
+        <p className="text-sm text-gray-400">Escribe un barrio para ver la sugerencia.</p>
+      ) : searching ? (
+        <p className="text-sm text-gray-500">Buscando...</p>
+      ) : !results || results.length === 0 ? (
+        <p className="text-sm text-gray-400">Ningún líder tiene afiliados en un barrio que coincida.</p>
+      ) : (
+        <div className="space-y-1">
+          {results.map((r) => (
+            <div key={r.leaderCedula} className="flex items-center justify-between gap-3 px-3 py-2 rounded border border-gray-100">
+              <div className="min-w-0">
+                <p className="text-sm text-gray-800 truncate">{r.leaderName}</p>
+                <p className="text-xs text-gray-400 truncate">CC {r.leaderCedula} — Coordinador: {r.coordinatorName}</p>
+              </div>
+              <ProgressBar value={r.matching} total={r.total} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ProgressTab() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -858,6 +925,7 @@ function AffiliatePedagogyAdminPanel() {
 
       {tab === 'rounds' && <RoundsTab rounds={rounds} onCreated={handleRoundCreated} />}
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
+      {tab === 'suggested' && <SuggestedTab />}
       {tab === 'progress' && <ProgressTab />}
       {tab === 'history' && <HistoryTab />}
     </div>

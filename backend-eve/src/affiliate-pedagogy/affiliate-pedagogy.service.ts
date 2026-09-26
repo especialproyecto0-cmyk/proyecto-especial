@@ -36,6 +36,19 @@ export interface ProgressRow {
   withPhoto: number;
 }
 
+// "Sugerido": qué líderes conviene asignarle a un mismo Pedagogo porque la
+// mayoría de sus afiliados quedan en el mismo barrio (le queda fácil moverse
+// entre ellos) — es una AYUDA para decidir, no una asignación automática. El
+// barrio es texto libre (viene del Excel, sin normalizar), así que esto
+// busca por coincidencia parcial, no exacta.
+export interface NeighborhoodSuggestion {
+  leaderCedula: string;
+  leaderName: string;
+  coordinatorName: string;
+  matching: number;
+  total: number;
+}
+
 @Injectable()
 export class AffiliatePedagogyService {
   constructor(
@@ -350,6 +363,50 @@ export class AffiliatePedagogyService {
         pedagogoName: fullNameOf(a.pedagogo),
         totalAffiliates: totalByLeader.get(a.leaderCedula) ?? 0,
         withPhoto: photoCountByKey.get(`${a.roundId}-${a.leaderCedula}`) ?? 0,
+      };
+    });
+  }
+
+  // ---- Admin: sugerido de asignación por barrio ----
+  //
+  // "Estos 5 líderes tienen la mayoría de sus afiliados en tal barrio" — para
+  // decidir a mano a qué Pedagogo conviene agrupárselos (le queda cerca), sin
+  // asignar nada automático. Cuenta cuántos afiliados de cada líder coinciden
+  // con la búsqueda de barrio, y cuántos tiene en total, para ver de un
+  // vistazo si ese líder es "casi todo de ese barrio" o solo una minoría.
+  async suggestLeadersByNeighborhood(query: string): Promise<NeighborhoodSuggestion[]> {
+    const q = query.trim();
+    if (!q) return [];
+
+    const rows: Array<{ leaderCedula: string; matching: string; total: string }> = await this.affiliatesRepository.manager.query(
+      `SELECT a."leaderCedula" AS "leaderCedula",
+              COUNT(*) FILTER (WHERE p.neighborhood ILIKE $1) AS matching,
+              COUNT(*) AS total
+       FROM affiliates a
+       JOIN persons p ON p.cedula = a."personCedula"
+       GROUP BY a."leaderCedula"
+       HAVING COUNT(*) FILTER (WHERE p.neighborhood ILIKE $1) > 0
+       ORDER BY matching DESC
+       LIMIT 50`,
+      [`%${q}%`],
+    );
+    if (rows.length === 0) return [];
+
+    const leaderCedulas = rows.map((r) => r.leaderCedula);
+    const leaders = await this.leadersRepository.find({
+      where: { personCedula: In(leaderCedulas) },
+      relations: ['person', 'coordinator', 'coordinator.person'],
+    });
+    const leaderByCedula = new Map(leaders.map((l) => [l.personCedula, l]));
+
+    return rows.map((r) => {
+      const leader = leaderByCedula.get(r.leaderCedula);
+      return {
+        leaderCedula: r.leaderCedula,
+        leaderName: leader ? fullNameOf(leader.person) : r.leaderCedula,
+        coordinatorName: leader?.coordinator ? fullNameOf(leader.coordinator.person) : '—',
+        matching: Number(r.matching),
+        total: Number(r.total),
       };
     });
   }

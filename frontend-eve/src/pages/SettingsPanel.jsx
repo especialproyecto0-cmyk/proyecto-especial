@@ -64,6 +64,79 @@ function LeaderSearchSelect({ leaders, value, onChange }) {
   )
 }
 
+// Notas de Pedagogía, asignaciones Pedagogo-Coordinador y decisiones de
+// Revisión de Fotos sobreviven a "Borrar TODO" a propósito (se reconectan
+// solas por cédula) — esto arma la URL de preview/borrado correcta según qué
+// se quiere borrar y desde dónde. Función pura y fuera del componente para
+// que el useEffect que la usa no dependa de nada más que los 4 valores
+// primitivos que recibe.
+function getHistoryRequest(type, scope, coordinatorCedula, leaderCedula) {
+  if (scope === 'coordinator' && !coordinatorCedula) return null
+  if (scope === 'leader' && !leaderCedula) return null
+
+  if (type === 'notes') {
+    if (scope === 'all') return { previewUrl: '/pedagogy/notes/preview-delete-all', deleteUrl: '/pedagogy/notes' }
+    if (scope === 'coordinator')
+      return {
+        previewUrl: `/pedagogy/coordinators/${coordinatorCedula}/notes/preview-delete`,
+        deleteUrl: `/pedagogy/coordinators/${coordinatorCedula}/notes`,
+      }
+    return {
+      previewUrl: `/pedagogy/leaders/${leaderCedula}/notes/preview-delete`,
+      deleteUrl: `/pedagogy/leaders/${leaderCedula}/notes`,
+    }
+  }
+
+  if (type === 'assignments') {
+    // Asignaciones no tiene alcance "Un Líder" — son Pedagogo↔Coordinador.
+    if (scope === 'all') return { previewUrl: '/pedagogy/assignments/preview-delete', deleteUrl: '/pedagogy/assignments' }
+    return {
+      previewUrl: '/pedagogy/assignments/preview-delete',
+      deleteUrl: '/pedagogy/assignments',
+      params: { coordinatorCedula },
+    }
+  }
+
+  // type === 'photoReviews'
+  if (scope === 'all')
+    return { previewUrl: '/affiliates/photo-reviews/preview-delete-all', deleteUrl: '/affiliates/photo-reviews' }
+  if (scope === 'coordinator')
+    return {
+      previewUrl: `/affiliates/photo-reviews/by-coordinator/${coordinatorCedula}/preview-delete`,
+      deleteUrl: `/affiliates/photo-reviews/by-coordinator/${coordinatorCedula}`,
+    }
+  return {
+    previewUrl: `/affiliates/photo-reviews/by-leader/${leaderCedula}/preview-delete`,
+    deleteUrl: `/affiliates/photo-reviews/by-leader/${leaderCedula}`,
+  }
+}
+
+const HISTORY_TYPES = {
+  notes: { label: 'Notas de Pedagogía', singular: 'nota', plural: 'notas', countKey: 'notes' },
+  assignments: {
+    label: 'Asignaciones Pedagogo-Coordinador',
+    singular: 'asignación',
+    plural: 'asignaciones',
+    countKey: 'assignments',
+  },
+  photoReviews: {
+    label: 'Decisiones de Revisión de Fotos',
+    singular: 'decisión',
+    plural: 'decisiones',
+    countKey: 'count',
+  },
+}
+
+function coordinatorName(coordinators, cedula) {
+  const c = coordinators.find((x) => x.personCedula === cedula)
+  return c ? `${c.person.firstName} ${c.person.lastName}` : cedula
+}
+
+function leaderName(leaders, cedula) {
+  const l = leaders.find((x) => x.personCedula === cedula)
+  return l ? `${l.person.firstName} ${l.person.lastName}` : cedula
+}
+
 function SettingsPanel() {
   const [coordinators, setCoordinators] = useState([])
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
@@ -77,16 +150,13 @@ function SettingsPanel() {
   const [loadingLeaderPreview, setLoadingLeaderPreview] = useState(false)
   const [wipingLeader, setWipingLeader] = useState(false)
 
-  const [selectedLeaderForNotes, setSelectedLeaderForNotes] = useState('')
-  const [notesPreview, setNotesPreview] = useState(null)
-  const [loadingNotesPreview, setLoadingNotesPreview] = useState(false)
-  const [deletingNotes, setDeletingNotes] = useState(false)
-
-  const [allNotesPreview, setAllNotesPreview] = useState(null)
-  const [deletingAllNotes, setDeletingAllNotes] = useState(false)
-
-  const [photoReviewsPreview, setPhotoReviewsPreview] = useState(null)
-  const [deletingPhotoReviews, setDeletingPhotoReviews] = useState(false)
+  const [historyType, setHistoryType] = useState('notes')
+  const [historyScope, setHistoryScope] = useState('all')
+  const [historyCoordinator, setHistoryCoordinator] = useState('')
+  const [historyLeader, setHistoryLeader] = useState('')
+  const [historyPreview, setHistoryPreview] = useState(null)
+  const [loadingHistoryPreview, setLoadingHistoryPreview] = useState(false)
+  const [deletingHistory, setDeletingHistory] = useState(false)
 
   const [confirmText, setConfirmText] = useState('')
 
@@ -116,8 +186,6 @@ function SettingsPanel() {
     // poder reintentarse (ver loadSettings, usado por el botón de abajo).
     api.get('/coordinators').then((res) => setCoordinators(res.data)).catch(() => {})
     api.get('/leaders').then((res) => setLeaders(res.data)).catch(() => {})
-    api.get('/pedagogy/notes/preview-delete-all').then((res) => setAllNotesPreview(res.data)).catch(() => {})
-    api.get('/affiliates/photo-reviews/preview-delete-all').then((res) => setPhotoReviewsPreview(res.data)).catch(() => {})
     fetchSettings()
   }, [])
 
@@ -222,80 +290,59 @@ function SettingsPanel() {
     }
   }
 
-  async function handleLeaderForNotesSelect(cedula) {
-    setSelectedLeaderForNotes(cedula)
-    setNotesPreview(null)
-    if (!cedula) return
-
-    setLoadingNotesPreview(true)
-    try {
-      const response = await api.get(`/pedagogy/leaders/${cedula}/notes/preview-delete`)
-      setNotesPreview(response.data)
-    } catch {
-      alert('Error al consultar cuántas notas hay')
-    } finally {
-      setLoadingNotesPreview(false)
-    }
-  }
-
-  async function handleDeleteNotes() {
-    const leader = leaders.find((l) => l.personCedula === selectedLeaderForNotes)
-    const leaderName = `${leader.person.firstName} ${leader.person.lastName}`
-
-    if (!confirm(`¿Borrar las ${notesPreview.notes} notas de Pedagogía de ${leaderName}? Esta acción no se puede deshacer.`))
+  // ---- Borrar historial guardado (notas, asignaciones, decisiones de fotos) ----
+  useEffect(() => {
+    const req = getHistoryRequest(historyType, historyScope, historyCoordinator, historyLeader)
+    if (!req) {
+      Promise.resolve().then(() => setHistoryPreview(null))
       return
+    }
+    Promise.resolve().then(() => setLoadingHistoryPreview(true))
+    api
+      .get(req.previewUrl, { params: req.params })
+      .then((res) => setHistoryPreview(res.data))
+      .catch(() => setHistoryPreview(null))
+      .finally(() => setLoadingHistoryPreview(false))
+  }, [historyType, historyScope, historyCoordinator, historyLeader])
 
-    setDeletingNotes(true)
-    try {
-      const response = await api.delete(`/pedagogy/leaders/${selectedLeaderForNotes}/notes`)
-      alert(`Listo. Se borraron ${response.data.deleted} notas.`)
-      setSelectedLeaderForNotes('')
-      setNotesPreview(null)
-      setAllNotesPreview((prev) => (prev ? { notes: Math.max(0, prev.notes - response.data.deleted) } : prev))
-    } catch {
-      alert('Error al borrar las notas')
-    } finally {
-      setDeletingNotes(false)
+  function handleHistoryTypeChange(type) {
+    setHistoryType(type)
+    if (type === 'assignments' && historyScope === 'leader') {
+      setHistoryScope('all')
+      setHistoryLeader('')
     }
   }
 
-  async function handleDeleteAllNotes() {
+  async function handleDeleteHistory() {
+    const req = getHistoryRequest(historyType, historyScope, historyCoordinator, historyLeader)
+    const info = HISTORY_TYPES[historyType]
+    const count = historyPreview?.[info.countKey]
+    if (!req || !count) return
+
+    const scopeText =
+      historyScope === 'all'
+        ? 'TODO'
+        : historyScope === 'coordinator'
+          ? `Coordinador: ${coordinatorName(coordinators, historyCoordinator)}`
+          : `Líder: ${leaderName(leaders, historyLeader)}`
+
     if (
       !confirm(
-        `¿Borrar TODAS las ${allNotesPreview.notes} notas de Pedagogía de TODOS los líderes? Esta acción no se puede deshacer.`,
+        `¿Borrar ${count} ${count === 1 ? info.singular : info.plural} (${info.label})? Alcance: ${scopeText}. Esta acción no se puede deshacer.`,
       )
     )
       return
 
-    setDeletingAllNotes(true)
+    setDeletingHistory(true)
     try {
-      const response = await api.delete('/pedagogy/notes')
-      alert(`Listo. Se borraron ${response.data.deleted} notas.`)
-      setAllNotesPreview({ notes: 0 })
+      const response = await api.delete(req.deleteUrl, { params: req.params })
+      const deleted = response.data.deleted
+      alert(`Listo. Se borraron ${deleted} ${deleted === 1 ? info.singular : info.plural}.`)
+      setHistoryPreview({ [info.countKey]: 0 })
     } catch {
-      alert('Error al borrar las notas')
+      alert(`Error al borrar ${info.plural}`)
     } finally {
-      setDeletingAllNotes(false)
-    }
-  }
-
-  async function handleDeleteAllPhotoReviews() {
-    if (
-      !confirm(
-        `¿Borrar DEFINITIVAMENTE las ${photoReviewsPreview.count} decisiones de Revisión de Fotos guardadas? Después de esto, si se borra y se vuelve a subir un afiliado, su foto reconectada quedará pendiente de revisar de cero — no se puede deshacer.`,
-      )
-    )
-      return
-
-    setDeletingPhotoReviews(true)
-    try {
-      const response = await api.delete('/affiliates/photo-reviews')
-      alert(`Listo. Se borraron ${response.data.deleted} decisiones.`)
-      setPhotoReviewsPreview({ count: 0 })
-    } catch {
-      alert('Error al borrar el historial de aprobación de fotos')
-    } finally {
-      setDeletingPhotoReviews(false)
+      setDeletingHistory(false)
     }
   }
 
@@ -457,89 +504,86 @@ function SettingsPanel() {
             </button>
           </div>
 
-          {/* Borrar las notas de Pedagogía de un líder puntual (no lo borra a él ni a sus afiliados) */}
+          {/* Borrar historial guardado: notas de Pedagogía, asignaciones
+              Pedagogo-Coordinador y decisiones de Revisión de Fotos — las tres
+              sobreviven a "Borrar TODO" y a los borrados de Coordinador/Líder de
+              arriba a propósito (se reconectan solas por cédula). Aquí sí se
+              pueden borrar para siempre, con el alcance que se quiera. */}
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
-            <p className="font-medium text-gray-800 mb-1">Borrar notas de Pedagogía de un Líder específico</p>
+            <p className="font-medium text-gray-800 mb-1">Borrar historial guardado</p>
             <p className="text-xs text-gray-500 mb-3">
-              Elimina TODAS las visitas de campo (notas, y las fotos que tengan) registradas para ese Líder, y le
-              limpia el estado. No toca al Líder ni a sus Afiliados — eso es otra herramienta, aquí arriba.
+              Las notas de Pedagogía, las asignaciones Pedagogo-Coordinador y las decisiones de Revisión de Fotos
+              sobreviven a "Borrar TODOS los datos" (más abajo) y a los borrados de Coordinador/Líder de arriba, a
+              propósito, para reconectarse solas si vuelves a subir la misma cédula. Usa esto si de verdad quieres
+              borrar ese historial para siempre.
             </p>
 
-            <LeaderSearchSelect leaders={leaders} value={selectedLeaderForNotes} onChange={handleLeaderForNotesSelect} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              <div>
+                <label className="text-xs text-gray-600 block mb-1">¿Qué borrar?</label>
+                <select
+                  value={historyType}
+                  onChange={(e) => handleHistoryTypeChange(e.target.value)}
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                >
+                  <option value="notes">Notas de Pedagogía</option>
+                  <option value="assignments">Asignaciones Pedagogo-Coordinador</option>
+                  <option value="photoReviews">Decisiones de Revisión de Fotos</option>
+                </select>
+              </div>
 
-            {loadingNotesPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
+              <div>
+                <label className="text-xs text-gray-600 block mb-1">¿De dónde?</label>
+                <select
+                  value={historyScope}
+                  onChange={(e) => setHistoryScope(e.target.value)}
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                >
+                  <option value="all">Todo</option>
+                  <option value="coordinator">Un Coordinador</option>
+                  {historyType !== 'assignments' && <option value="leader">Un Líder</option>}
+                </select>
+              </div>
+            </div>
 
-            {notesPreview && (
+            {historyScope === 'coordinator' && (
+              <select
+                value={historyCoordinator}
+                onChange={(e) => setHistoryCoordinator(e.target.value)}
+                className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
+              >
+                <option value="">Selecciona un coordinador...</option>
+                {coordinators.map((c) => (
+                  <option key={c.personCedula} value={c.personCedula}>
+                    {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {historyScope === 'leader' && (
+              <LeaderSearchSelect leaders={leaders} value={historyLeader} onChange={setHistoryLeader} />
+            )}
+
+            {loadingHistoryPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
+
+            {historyPreview && (
               <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
                 <p className="text-orange-800">
-                  Se borrarán: <strong>{notesPreview.notes}</strong> nota{notesPreview.notes !== 1 ? 's' : ''}
+                  Hay: <strong>{historyPreview[HISTORY_TYPES[historyType].countKey]}</strong>{' '}
+                  {historyPreview[HISTORY_TYPES[historyType].countKey] === 1
+                    ? HISTORY_TYPES[historyType].singular
+                    : HISTORY_TYPES[historyType].plural}
                 </p>
               </div>
             )}
 
             <button
-              onClick={handleDeleteNotes}
-              disabled={!selectedLeaderForNotes || !notesPreview?.notes || deletingNotes}
+              onClick={handleDeleteHistory}
+              disabled={!historyPreview?.[HISTORY_TYPES[historyType].countKey] || deletingHistory}
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
-              {deletingNotes ? 'Borrando...' : 'Borrar las notas de este Líder'}
-            </button>
-          </div>
-
-          {/* Borrar TODAS las notas de Pedagogía, de todos los líderes juntos */}
-          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
-            <p className="font-medium text-gray-800 mb-1">Borrar TODAS las notas de Pedagogía</p>
-            <p className="text-xs text-gray-500 mb-3">
-              Elimina TODAS las visitas de campo (notas, y las fotos que tengan) de TODOS los líderes juntos, y les
-              limpia el estado. No toca a los Líderes ni a sus Afiliados — eso es otra herramienta, aquí arriba. Útil
-              para empezar de cero con Pedagogía. "Borrar TODOS los datos" (más abajo) ya NO borra estas notas —
-              sobreviven a propósito y se reconectan solas si vuelves a subir el mismo líder; usa este botón si
-              quieres borrarlas de verdad.
-            </p>
-
-            {allNotesPreview && (
-              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
-                <p className="text-orange-800">
-                  Hay en total: <strong>{allNotesPreview.notes}</strong> nota{allNotesPreview.notes !== 1 ? 's' : ''}
-                </p>
-              </div>
-            )}
-
-            <button
-              onClick={handleDeleteAllNotes}
-              disabled={!allNotesPreview?.notes || deletingAllNotes}
-              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
-            >
-              {deletingAllNotes ? 'Borrando...' : 'Borrar TODAS las notas de Pedagogía'}
-            </button>
-          </div>
-
-          {/* Borrar DEFINITIVAMENTE el historial de aprobación de fotos de Afiliados */}
-          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
-            <p className="font-medium text-gray-800 mb-1">Borrar historial de aprobación de fotos de Afiliados</p>
-            <p className="text-xs text-gray-500 mb-3">
-              Cuando apruebas o rechazas la foto de un afiliado, esa decisión se guarda aparte para poder
-              reconectarla sola si más adelante borras y vuelves a subir ese afiliado con la misma cédula (así no
-              tienes que volver a aprobar lo que ya habías revisado). "Borrar TODOS los datos" (más abajo) NO borra
-              este historial — sobrevive a propósito. Usa este botón si de verdad quieres borrarlo para siempre: las
-              fotos que se reconecten después quedarán pendientes de revisar de cero.
-            </p>
-
-            {photoReviewsPreview && (
-              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
-                <p className="text-orange-800">
-                  Hay en total: <strong>{photoReviewsPreview.count}</strong> decisión{photoReviewsPreview.count !== 1 ? 'es' : ''} guardada
-                  {photoReviewsPreview.count !== 1 ? 's' : ''}
-                </p>
-              </div>
-            )}
-
-            <button
-              onClick={handleDeleteAllPhotoReviews}
-              disabled={!photoReviewsPreview?.count || deletingPhotoReviews}
-              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
-            >
-              {deletingPhotoReviews ? 'Borrando...' : 'Borrar historial de aprobación de fotos'}
+              {deletingHistory ? 'Borrando...' : `Borrar ${HISTORY_TYPES[historyType].plural}`}
             </button>
           </div>
 

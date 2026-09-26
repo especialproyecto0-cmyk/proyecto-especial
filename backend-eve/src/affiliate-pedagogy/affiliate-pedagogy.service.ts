@@ -265,21 +265,39 @@ export class AffiliatePedagogyService {
     return rows.map((a) => ({ personCedula: a.personCedula, person: { firstName: a.person.firstName, lastName: a.person.lastName } }));
   }
 
-  async getAffiliateHistory(
-    affiliateCedula: string,
-  ): Promise<Array<{ roundId: number; roundName: string; uploadedAt: Date; url: string }>> {
-    const photos = await this.photosRepository.find({
-      where: { affiliateCedula },
-      relations: ['round'],
-      order: { uploadedAt: 'ASC' },
-    });
+  // Info básica del afiliado + su foto de CADA ronda (con quién la tomó) — para
+  // el chequeo rápido de "¿es la misma persona?" al revisar el Progreso.
+  // `affiliate` puede salir null si la base se borró y todavía no se ha vuelto
+  // a subir el Excel — el historial de fotos igual se muestra (sobrevive al
+  // borrado por diseño), solo que sin los datos de contacto por ahora.
+  async getAffiliateHistory(affiliateCedula: string): Promise<{
+    affiliate: { personCedula: string; firstName: string; lastName: string; phone: string | null; address: string | null; municipality: string | null } | null;
+    history: Array<{ roundId: number; roundName: string; pedagogoName: string; uploadedAt: Date; url: string }>;
+  }> {
+    const [affiliate, photos] = await Promise.all([
+      this.affiliatesRepository.findOne({ where: { personCedula: affiliateCedula }, relations: ['person'] }),
+      this.photosRepository.find({ where: { affiliateCedula }, relations: ['round', 'pedagogo'], order: { uploadedAt: 'ASC' } }),
+    ]);
 
-    return photos.map((p) => ({
-      roundId: p.roundId,
-      roundName: p.round?.name ?? `Ronda ${p.roundId}`,
-      uploadedAt: p.uploadedAt,
-      url: photoUrl(p.photoPath),
-    }));
+    return {
+      affiliate: affiliate
+        ? {
+            personCedula: affiliate.personCedula,
+            firstName: affiliate.person.firstName,
+            lastName: affiliate.person.lastName,
+            phone: affiliate.person.phone ?? null,
+            address: affiliate.person.address ?? null,
+            municipality: affiliate.person.municipality ?? null,
+          }
+        : null,
+      history: photos.map((p) => ({
+        roundId: p.roundId,
+        roundName: p.round?.name ?? `Ronda ${p.roundId}`,
+        pedagogoName: fullNameOf(p.pedagogo),
+        uploadedAt: p.uploadedAt,
+        url: photoUrl(p.photoPath),
+      })),
+    };
   }
 
   // ---- Admin: avance general, una fila por asignación (ronda + líder) ----

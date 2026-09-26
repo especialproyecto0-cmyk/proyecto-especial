@@ -50,6 +50,83 @@ function CollapsibleGroup({ title, subtitle, defaultOpen = false, forceOpen = fa
   )
 }
 
+// Historial completo de UN afiliado (info registrada + su foto de cada
+// ronda, con quién la tomó) — para el chequeo rápido de "¿es la misma
+// persona?". Se abre igual desde el buscador de Historial que desde un clic
+// en una foto del Progreso, así que vive en un solo lugar.
+function AffiliateHistoryModal({ cedula, onClose }) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      setLoading(true)
+      setData(null)
+    })
+    api
+      .get(`/affiliate-pedagogy/affiliates/${cedula}/history`)
+      .then((res) => setData(res.data))
+      .finally(() => setLoading(false))
+  }, [cedula])
+
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="bg-white rounded-lg p-4 max-w-2xl w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3">
+          <p className="font-medium text-gray-800">Historial del afiliado</p>
+          <button onClick={onClose} className="text-xs text-purple-600 hover:underline shrink-0 ml-2">
+            Cerrar
+          </button>
+        </div>
+
+        {loading ? (
+          <p className="text-sm text-gray-500">Cargando...</p>
+        ) : !data ? (
+          <p className="text-sm text-gray-400">No se pudo cargar.</p>
+        ) : (
+          <>
+            <div className="bg-gray-50 rounded-md p-3 mb-4 text-sm space-y-0.5">
+              {data.affiliate ? (
+                <>
+                  <p className="text-gray-800 font-medium">
+                    {data.affiliate.firstName} {data.affiliate.lastName}
+                  </p>
+                  <p className="text-gray-500">CC {data.affiliate.personCedula}</p>
+                  <p className="text-gray-500">Tel: {data.affiliate.phone || 'Sin registrar'}</p>
+                  <p className="text-gray-500">
+                    Dirección: {data.affiliate.address || 'Sin registrar'}
+                    {data.affiliate.municipality ? `, ${data.affiliate.municipality}` : ''}
+                  </p>
+                </>
+              ) : (
+                <p className="text-gray-400">
+                  CC {cedula} — este afiliado ya no está en la base (se debió borrar y aún no se ha vuelto a subir el Excel).
+                </p>
+              )}
+            </div>
+
+            <p className="text-xs text-gray-500 mb-2">Foto por ronda:</p>
+            {data.history.length === 0 ? (
+              <p className="text-sm text-gray-400">Todavía no tiene ninguna foto registrada.</p>
+            ) : (
+              <div className="flex flex-wrap gap-3">
+                {data.history.map((h) => (
+                  <div key={h.roundId} className="text-center w-28">
+                    <img src={h.url} alt={h.roundName} className="w-28 h-28 object-cover rounded border border-gray-200 mb-1" />
+                    <p className="text-xs text-gray-700 font-medium truncate">{h.roundName}</p>
+                    <p className="text-xs text-gray-400 truncate">Pedagogo: {h.pedagogoName}</p>
+                    <p className="text-xs text-gray-400">{formatDate(h.uploadedAt)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function RoundsTab({ rounds, onCreated }) {
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
@@ -479,8 +556,9 @@ function RoundSummaryCard({ summary }) {
 
 // Fila de una ronda dentro de un líder — al hacer clic despliega la lista de
 // SUS afiliados en esa ronda con la foto (o "sin foto"), pidiéndola solo la
-// primera vez que se abre.
-function RoundProgressRow({ leaderCedula, row }) {
+// primera vez que se abre. Tocar a un afiliado abre su historial completo
+// (onOpenAffiliate), para el chequeo rápido de "¿es la misma persona?".
+function RoundProgressRow({ leaderCedula, row, onOpenAffiliate }) {
   const [open, setOpen] = useState(false)
   const [affiliates, setAffiliates] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -513,7 +591,12 @@ function RoundProgressRow({ leaderCedula, row }) {
           ) : (
             <div className="flex flex-wrap gap-2 py-1 max-h-64 overflow-y-auto">
               {affiliates.map((a) => (
-                <div key={a.personCedula} className="w-16 text-center" title={fullName(a.person)}>
+                <button
+                  key={a.personCedula}
+                  onClick={() => onOpenAffiliate(a.personCedula)}
+                  className="w-16 text-center hover:opacity-80"
+                  title={`${fullName(a.person)} — ver historial`}
+                >
                   {a.photoUrl ? (
                     <img src={a.photoUrl} alt="" className="w-16 h-16 object-cover rounded border-2 border-green-300" />
                   ) : (
@@ -522,7 +605,7 @@ function RoundProgressRow({ leaderCedula, row }) {
                     </div>
                   )}
                   <p className="text-[10px] text-gray-500 truncate mt-0.5">{a.person.firstName}</p>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -538,6 +621,7 @@ function ProgressTab() {
   const [search, setSearch] = useState('')
   const [expandAll, setExpandAll] = useState(false)
   const [groupBy, setGroupBy] = useState('coordinator') // 'coordinator' | 'pedagogo'
+  const [openCedula, setOpenCedula] = useState(null)
 
   useEffect(() => {
     api
@@ -644,7 +728,7 @@ function ProgressTab() {
                     </p>
                     <div className="mt-1">
                       {l.rounds.map((r) => (
-                        <RoundProgressRow key={r.roundId} leaderCedula={l.leaderCedula} row={r} />
+                        <RoundProgressRow key={r.roundId} leaderCedula={l.leaderCedula} row={r} onOpenAffiliate={setOpenCedula} />
                       ))}
                     </div>
                   </div>
@@ -654,6 +738,8 @@ function ProgressTab() {
           </div>
         )}
       </div>
+
+      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} />}
     </div>
   )
 }
@@ -662,9 +748,7 @@ function HistoryTab() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
-  const [selected, setSelected] = useState(null)
-  const [history, setHistory] = useState([])
-  const [loadingHistory, setLoadingHistory] = useState(false)
+  const [openCedula, setOpenCedula] = useState(null)
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -682,19 +766,10 @@ function HistoryTab() {
     return () => clearTimeout(timeoutId)
   }, [query])
 
-  function openAffiliate(affiliate) {
-    setSelected(affiliate)
-    setLoadingHistory(true)
-    api
-      .get(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/history`)
-      .then((res) => setHistory(res.data))
-      .finally(() => setLoadingHistory(false))
-  }
-
   return (
     <div className="bg-white rounded-lg shadow p-4">
       <p className="font-medium text-gray-800 mb-1">Historial de un afiliado</p>
-      <p className="text-xs text-gray-500 mb-3">Busca a un afiliado para ver su foto de cada ronda.</p>
+      <p className="text-xs text-gray-500 mb-3">Busca a un afiliado para ver su foto de cada ronda y su información registrada.</p>
 
       <input
         type="text"
@@ -704,15 +779,15 @@ function HistoryTab() {
         className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
       />
 
-      {query.trim() !== '' && !selected && (
-        <div className="max-h-56 overflow-y-auto border border-gray-200 rounded divide-y divide-gray-100 mb-3">
+      {query.trim() !== '' && (
+        <div className="max-h-56 overflow-y-auto border border-gray-200 rounded divide-y divide-gray-100">
           {searching ? (
             <p className="text-sm text-gray-400 px-3 py-2">Buscando...</p>
           ) : results.length === 0 ? (
             <p className="text-sm text-gray-400 px-3 py-2">Nadie coincide</p>
           ) : (
             results.map((a) => (
-              <button key={a.personCedula} onClick={() => openAffiliate(a)} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50">
+              <button key={a.personCedula} onClick={() => setOpenCedula(a.personCedula)} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50">
                 {fullName(a.person)} — CC {a.personCedula}
               </button>
             ))
@@ -720,40 +795,7 @@ function HistoryTab() {
         </div>
       )}
 
-      {selected && (
-        <div className="border border-gray-200 rounded-lg p-3">
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-sm font-medium text-gray-800">
-              {fullName(selected.person)} — CC {selected.personCedula}
-            </p>
-            <button
-              onClick={() => {
-                setSelected(null)
-                setHistory([])
-              }}
-              className="text-xs text-purple-600 hover:underline shrink-0 ml-2"
-            >
-              Cerrar
-            </button>
-          </div>
-
-          {loadingHistory ? (
-            <p className="text-sm text-gray-500">Cargando...</p>
-          ) : history.length === 0 ? (
-            <p className="text-sm text-gray-400">Todavía no tiene ninguna foto registrada.</p>
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              {history.map((h) => (
-                <div key={h.roundId} className="text-center">
-                  <img src={h.url} alt={h.roundName} className="w-28 h-28 object-cover rounded border border-gray-200 mb-1" />
-                  <p className="text-xs text-gray-700 font-medium">{h.roundName}</p>
-                  <p className="text-xs text-gray-400">{formatDate(h.uploadedAt)}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} />}
     </div>
   )
 }

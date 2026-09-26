@@ -8,7 +8,6 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
-import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
 import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
 
 export interface SystemSettingsResponse {
@@ -39,14 +38,15 @@ export class SystemService {
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
     @InjectRepository(SystemSetting) private readonly settingsRepository: Repository<SystemSetting>,
-    @InjectRepository(PedagogyNote) private readonly pedagogyNotesRepository: Repository<PedagogyNote>,
     @InjectRepository(PedagogyAssignment) private readonly pedagogyAssignmentsRepository: Repository<PedagogyAssignment>,
   ) { }
 
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
   // historial de cruces de afiliados, y las Personas que no tengan credencial.
   // Los Usuarios (credenciales) NUNCA se tocan — la gente sigue pudiendo iniciar
-  // sesión, aunque no vea datos hasta que se recargue todo de nuevo.
+  // sesión, aunque no vea datos hasta que se recargue todo de nuevo. Las notas
+  // de Pedagogía de Líderes (y sus fotos) TAMPOCO se tocan — sobreviven y se
+  // reconectan solas por cédula cuando se vuelve a subir el Excel.
   async wipeAll(specialCode: string) {
     assertSecurityCode(specialCode);
 
@@ -61,10 +61,15 @@ export class SystemService {
     // que TODAS las tablas relacionadas se vacíen juntas en la misma instrucción,
     // aunque ya estén vacías — DELETE sí respeta el orden fila por fila, tabla por tabla.
     //
-    // Las notas y asignaciones de Pedagogía apuntan a Líder/Coordinador con
-    // llave foránea (sin cascada) — sin borrarlas primero, borrar un Líder o
-    // Coordinador con notas revienta con un error de llave foránea.
-    await this.pedagogyNotesRepository.createQueryBuilder().delete().from(PedagogyNote).execute();
+    // Las notas de Pedagogía de Líderes (y sus fotos) NO se tocan acá a propósito
+    // — sobreviven a "Borrar TODO" (leaderCedula va suelto, sin llave foránea, ver
+    // pedagogy-note.entity.ts) y se reconectan solas si se vuelve a subir el
+    // Excel con la misma cédula. Para borrarlas de verdad existe una acción
+    // aparte en Configuración ("Borrar notas de Pedagogía").
+    //
+    // Las asignaciones Pedagogo-Coordinador sí apuntan al Coordinador con
+    // llave foránea (sin cascada) — sin borrarlas primero, borrar un
+    // Coordinador revienta con un error de llave foránea.
     await this.pedagogyAssignmentsRepository.createQueryBuilder().delete().from(PedagogyAssignment).execute();
     await this.affiliatesRepository.createQueryBuilder().delete().from(Affiliate).execute();
     await this.leadersRepository.createQueryBuilder().delete().from(Leader).execute();
@@ -113,13 +118,12 @@ export class SystemService {
 
     let affiliatesDeleted = 0;
     for (const leaderCedula of leaderCedulas) {
-      // Las notas de Pedagogía apuntan al líder con llave foránea (sin
-      // cascada) — hay que borrarlas antes de poder borrar al líder.
-      await this.pedagogyNotesRepository.delete({ leaderCedula });
       const result = await this.affiliatesRepository.delete({ leaderCedula });
       affiliatesDeleted += result.affected || 0;
     }
-    // Igual con las asignaciones Pedagogo-Coordinador, antes de borrar al Coordinador.
+    // Las asignaciones Pedagogo-Coordinador sí apuntan al Coordinador con llave
+    // foránea — hay que borrarlas antes de poder borrar al Coordinador. Las
+    // notas de Pedagogía de sus líderes NO se tocan (ver wipeAll).
     await this.pedagogyAssignmentsRepository.delete({ coordinatorCedula });
 
     const leadersResult = await this.leadersRepository.delete({ coordinatorCedula });
@@ -148,13 +152,11 @@ export class SystemService {
   }
 
   // Borra un Líder puntual y todos sus Afiliados — mismo patrón que
-  // wipeCoordinator, un nivel más abajo. Tampoco toca Personas ni Usuarios.
+  // wipeCoordinator, un nivel más abajo. Tampoco toca Personas, Usuarios, ni
+  // sus notas de Pedagogía (ver wipeAll).
   async wipeLeader(leaderCedula: string, specialCode: string) {
     assertSecurityCode(specialCode);
 
-    // Igual que en wipeCoordinator: las notas de Pedagogía bloquean borrar
-    // al líder si no se borran primero (llave foránea sin cascada).
-    await this.pedagogyNotesRepository.delete({ leaderCedula });
     const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula });
     const leaderResult = await this.leadersRepository.delete({ personCedula: leaderCedula });
 

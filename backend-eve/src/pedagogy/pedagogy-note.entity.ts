@@ -10,10 +10,14 @@ export class PedagogyNote {
   @PrimaryGeneratedColumn()
   id: number
 
+  // Suelta (createForeignKeyConstraints: false) a propósito: "Borrar TODO"
+  // conserva estas notas (y sus fotos) aunque borre al líder, y si luego se
+  // vuelve a subir el Excel con la misma cédula, la nota se reconecta sola —
+  // sin esto, un DELETE del líder hubiera reventado por la llave foránea.
   @Column()
   leaderCedula: string
 
-  @ManyToOne(() => Leader)
+  @ManyToOne(() => Leader, { createForeignKeyConstraints: false })
   @JoinColumn({ name: 'leaderCedula' })
   leader: Leader
 

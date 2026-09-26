@@ -307,93 +307,217 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
   )
 }
 
+// Agrupa las filas planas de /affiliate-pedagogy/progress por la llave que
+// se le pida (Coordinador o Pedagogo) — misma data, dos formas de leerla,
+// porque un Pedagogo puede tener líderes de varios Coordinadores a la vez.
+function buildGroups(rows, keyOf, labelOf) {
+  const groups = new Map()
+  rows.forEach((r) => {
+    const key = keyOf(r)
+    if (!groups.has(key)) groups.set(key, { key, label: labelOf(r), leaders: new Map() })
+    const group = groups.get(key)
+    if (!group.leaders.has(r.leaderCedula)) {
+      group.leaders.set(r.leaderCedula, { leaderCedula: r.leaderCedula, leaderName: r.leaderName, totalAffiliates: r.totalAffiliates, rounds: [] })
+    }
+    group.leaders.get(r.leaderCedula).rounds.push(r)
+  })
+  return Array.from(groups.values())
+    .map((g) => ({ ...g, leaders: Array.from(g.leaders.values()) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+// Tarjeta resumen de UNA ronda — separadas por ronda (no una sola barra
+// mezclando todo) porque cada ronda es una vuelta completa aparte: mezclarlas
+// no diría nada útil si dos grupos están trabajando rondas distintas a la vez.
+function RoundSummaryCard({ summary }) {
+  return (
+    <div className="border border-gray-200 rounded-lg p-3">
+      <p className="text-sm font-medium text-gray-800 truncate mb-1">{summary.roundName}</p>
+      <p className="text-xs text-gray-400 mb-2">
+        {summary.pedagogos} pedagogo(s) · {summary.leaders} líder(es)
+      </p>
+      <ProgressBar value={summary.withPhoto} total={summary.total} />
+    </div>
+  )
+}
+
+// Fila de una ronda dentro de un líder — al hacer clic despliega la lista de
+// SUS afiliados en esa ronda con la foto (o "sin foto"), pidiéndola solo la
+// primera vez que se abre.
+function RoundProgressRow({ leaderCedula, row }) {
+  const [open, setOpen] = useState(false)
+  const [affiliates, setAffiliates] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  function toggle() {
+    if (!open && affiliates === null) {
+      setLoading(true)
+      api
+        .get(`/affiliate-pedagogy/leaders/${leaderCedula}/affiliates`, { params: { roundId: row.roundId } })
+        .then((res) => setAffiliates(res.data))
+        .finally(() => setLoading(false))
+    }
+    setOpen((v) => !v)
+  }
+
+  return (
+    <div>
+      <button onClick={toggle} className="w-full flex items-center gap-3 text-left px-1 py-1 rounded hover:bg-gray-50">
+        <span className="w-24 shrink-0 truncate text-xs text-gray-600">{row.roundName}</span>
+        <ProgressBar value={row.withPhoto} total={row.totalAffiliates} />
+        <span className="truncate flex-1 text-xs text-gray-400">Pedagogo: {row.pedagogoName}</span>
+        <span className="text-gray-400 text-xs shrink-0">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="mt-1 mb-2 ml-2 pl-3 border-l-2 border-gray-100">
+          {loading ? (
+            <p className="text-xs text-gray-400 py-1">Cargando afiliados...</p>
+          ) : affiliates.length === 0 ? (
+            <p className="text-xs text-gray-400 py-1">Este líder no tiene afiliados registrados.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2 py-1 max-h-64 overflow-y-auto">
+              {affiliates.map((a) => (
+                <div key={a.personCedula} className="w-16 text-center" title={fullName(a.person)}>
+                  {a.photoUrl ? (
+                    <img src={a.photoUrl} alt="" className="w-16 h-16 object-cover rounded border-2 border-green-300" />
+                  ) : (
+                    <div className="w-16 h-16 rounded bg-gray-100 border border-gray-200 flex items-center justify-center text-gray-300 text-[10px]">
+                      Sin foto
+                    </div>
+                  )}
+                  <p className="text-[10px] text-gray-500 truncate mt-0.5">{a.person.firstName}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ProgressTab() {
-  const [groups, setGroups] = useState([])
+  const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [expandAll, setExpandAll] = useState(false)
+  const [groupBy, setGroupBy] = useState('coordinator') // 'coordinator' | 'pedagogo'
 
   useEffect(() => {
     api
       .get('/affiliate-pedagogy/progress')
-      .then((res) => setGroups(res.data))
+      .then((res) => setRows(res.data))
       .finally(() => setLoading(false))
   }, [])
 
+  // Un tile por ronda — cuántos pedagogos/líderes participan y el avance
+  // total de afiliados con foto, para mostrar de entrada aunque haya muchos
+  // grupos trabajando (ideal para una vista tipo "así van todos" en vivo).
+  const roundSummaries = useMemo(() => {
+    const map = new Map()
+    rows.forEach((r) => {
+      if (!map.has(r.roundId)) {
+        map.set(r.roundId, { roundId: r.roundId, roundName: r.roundName, pedagogos: new Set(), leaders: 0, total: 0, withPhoto: 0 })
+      }
+      const s = map.get(r.roundId)
+      s.pedagogos.add(r.pedagogoCedula)
+      s.leaders += 1
+      s.total += r.totalAffiliates
+      s.withPhoto += r.withPhoto
+    })
+    return Array.from(map.values())
+      .map((s) => ({ ...s, pedagogos: s.pedagogos.size }))
+      .sort((a, b) => a.roundId - b.roundId)
+  }, [rows])
+
   const trimmed = search.trim().toLowerCase()
-  const filteredGroups = useMemo(() => {
-    if (trimmed === '') return groups
-    return groups
+  const groups = useMemo(() => {
+    const built =
+      groupBy === 'coordinator'
+        ? buildGroups(rows, (r) => r.coordinatorCedula, (r) => r.coordinatorName)
+        : buildGroups(rows, (r) => r.pedagogoCedula, (r) => r.pedagogoName)
+
+    if (trimmed === '') return built
+    return built
       .map((g) => ({
         ...g,
-        leaders: g.leaders.filter(
-          (l) => l.leaderName.toLowerCase().includes(trimmed) || l.leaderCedula.includes(trimmed) || g.coordinatorName.toLowerCase().includes(trimmed),
-        ),
+        leaders: g.leaders.filter((l) => l.leaderName.toLowerCase().includes(trimmed) || l.leaderCedula.includes(trimmed) || g.label.toLowerCase().includes(trimmed)),
       }))
       .filter((g) => g.leaders.length > 0)
-  }, [groups, trimmed])
+  }, [rows, groupBy, trimmed])
 
   if (loading) return <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-500">Cargando...</div>
 
+  if (rows.length === 0) {
+    return <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-400">Todavía no hay ninguna asignación creada.</div>
+  }
+
   return (
-    <div className="bg-white rounded-lg shadow p-4">
-      <div className="flex items-center justify-between mb-1">
-        <p className="font-medium text-gray-800">Avance por Coordinador y Líder</p>
-        {groups.length > 0 && (
-          <button onClick={() => setExpandAll((v) => !v)} className="text-xs text-purple-600 hover:underline shrink-0">
-            {expandAll ? 'Colapsar todo' : 'Expandir todo'}
-          </button>
+    <div className="space-y-4">
+      {roundSummaries.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {roundSummaries.map((s) => (
+            <RoundSummaryCard key={s.roundId} summary={s} />
+          ))}
+        </div>
+      )}
+
+      <div className="bg-white rounded-lg shadow p-4">
+        <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
+          <p className="font-medium text-gray-800">Avance por líder</p>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex text-xs rounded-full border border-gray-300 overflow-hidden">
+              <button
+                onClick={() => setGroupBy('coordinator')}
+                className={`px-3 py-1 ${groupBy === 'coordinator' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+              >
+                Por Coordinador
+              </button>
+              <button
+                onClick={() => setGroupBy('pedagogo')}
+                className={`px-3 py-1 ${groupBy === 'pedagogo' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+              >
+                Por Pedagogo
+              </button>
+            </div>
+            <button onClick={() => setExpandAll((v) => !v)} className="text-xs text-purple-600 hover:underline shrink-0">
+              {expandAll ? 'Colapsar todo' : 'Expandir todo'}
+            </button>
+          </div>
+        </div>
+        <p className="text-xs text-gray-500 mb-3">Toca la ronda de un líder para ver la foto de cada uno de sus afiliados.</p>
+
+        <input
+          type="text"
+          placeholder={groupBy === 'coordinator' ? 'Buscar coordinador o líder...' : 'Buscar pedagogo o líder...'}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+
+        {groups.length === 0 ? (
+          <p className="text-sm text-gray-400">Nadie coincide</p>
+        ) : (
+          <div className="space-y-2">
+            {groups.map((g) => (
+              <CollapsibleGroup key={g.key} title={g.label} subtitle={`${g.leaders.length} líder(es)`} forceOpen={expandAll || trimmed !== ''}>
+                {g.leaders.map((l) => (
+                  <div key={l.leaderCedula} className="px-2 py-2 rounded hover:bg-gray-50">
+                    <p className="text-sm text-gray-800">
+                      {l.leaderName} <span className="text-xs text-gray-400">CC {l.leaderCedula}</span>
+                    </p>
+                    <div className="mt-1">
+                      {l.rounds.map((r) => (
+                        <RoundProgressRow key={r.roundId} leaderCedula={l.leaderCedula} row={r} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </CollapsibleGroup>
+            ))}
+          </div>
         )}
       </div>
-      <p className="text-xs text-gray-500 mb-3">
-        Cuántos afiliados ya tienen foto, por ronda — de un vistazo, sin tener que revisar líder por líder.
-      </p>
-
-      {groups.length === 0 ? (
-        <p className="text-sm text-gray-400">Todavía no hay ninguna asignación creada.</p>
-      ) : (
-        <>
-          <input
-            type="text"
-            placeholder="Buscar coordinador o líder..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
-          />
-
-          {filteredGroups.length === 0 ? (
-            <p className="text-sm text-gray-400">Nadie coincide</p>
-          ) : (
-            <div className="space-y-2">
-              {filteredGroups.map((g) => (
-                <CollapsibleGroup
-                  key={g.coordinatorCedula}
-                  title={g.coordinatorName}
-                  subtitle={`${g.leaders.length} líder(es)`}
-                  forceOpen={expandAll || trimmed !== ''}
-                >
-                  {g.leaders.map((l) => (
-                    <div key={l.leaderCedula} className="px-2 py-2 rounded hover:bg-gray-50">
-                      <p className="text-sm text-gray-800">
-                        {l.leaderName} <span className="text-xs text-gray-400">CC {l.leaderCedula}</span>
-                      </p>
-                      <div className="mt-1 space-y-1">
-                        {l.rounds.map((r) => (
-                          <div key={r.roundId} className="flex items-center gap-3 text-xs text-gray-500">
-                            <span className="w-24 shrink-0 truncate">{r.roundName}</span>
-                            <ProgressBar value={r.withPhoto} total={l.totalAffiliates} />
-                            <span className="truncate">Pedagogo: {r.pedagogoName}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </CollapsibleGroup>
-              ))}
-            </div>
-          )}
-        </>
-      )}
     </div>
   )
 }

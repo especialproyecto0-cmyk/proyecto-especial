@@ -20,24 +20,20 @@ function fullNameOf(person: { firstName: string; lastName: string } | null | und
   return `${person.firstName} ${person.lastName}`.trim();
 }
 
-export interface ProgressRound {
+// Una fila por asignación (ronda + líder, que es única — ver @Unique en la
+// entidad) — plana a propósito: el frontend la agrupa como quiera (por
+// Coordinador o por Pedagogo) sin pedir dos formas distintas al backend.
+export interface ProgressRow {
   roundId: number;
   roundName: string;
-  pedagogoName: string;
-  withPhoto: number;
-}
-
-export interface ProgressLeader {
-  leaderCedula: string;
-  leaderName: string;
-  totalAffiliates: number;
-  rounds: ProgressRound[];
-}
-
-export interface ProgressCoordinator {
   coordinatorCedula: string;
   coordinatorName: string;
-  leaders: ProgressLeader[];
+  leaderCedula: string;
+  leaderName: string;
+  pedagogoCedula: string;
+  pedagogoName: string;
+  totalAffiliates: number;
+  withPhoto: number;
 }
 
 @Injectable()
@@ -265,13 +261,15 @@ export class AffiliatePedagogyService {
     }));
   }
 
-  // ---- Admin: avance general, agrupado por Coordinador -> Líder -> Ronda ----
+  // ---- Admin: avance general, una fila por asignación (ronda + líder) ----
   //
   // Pensado para revisar TODO de un vistazo cuando hay muchos grupos a la vez
   // (a diferencia del Historial, que es afiliado por afiliado) — por eso son
   // solo conteos (no listas de afiliados), y se arma con un puñado de
-  // consultas sin importar cuántos afiliados haya en total.
-  async getProgress(): Promise<ProgressCoordinator[]> {
+  // consultas sin importar cuántos afiliados haya en total. Plana a propósito
+  // (ver ProgressRow) para que el frontend la agrupe por Coordinador o por
+  // Pedagogo sin pedir dos endpoints distintos.
+  async getProgress(): Promise<ProgressRow[]> {
     const assignments = await this.assignmentsRepository.find({
       relations: ['round', 'pedagogo', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
       order: { createdAt: 'ASC' },
@@ -300,38 +298,20 @@ export class AffiliatePedagogyService {
       .getRawMany<{ roundId: number; leaderCedula: string; count: string }>();
     const photoCountByKey = new Map(photoCountsRaw.map((r) => [`${r.roundId}-${r.leaderCedula}`, Number(r.count)]));
 
-    const coordinators = new Map<string, { coordinatorCedula: string; coordinatorName: string; leaders: Map<string, ProgressLeader> }>();
-
-    for (const a of assignments) {
+    return assignments.map((a) => {
       const leader = a.leader;
-      const coordCedula = leader?.coordinatorCedula ?? 'sin-coordinador';
-      if (!coordinators.has(coordCedula)) {
-        coordinators.set(coordCedula, {
-          coordinatorCedula: coordCedula,
-          coordinatorName: leader?.coordinator ? fullNameOf(leader.coordinator.person) : 'Sin coordinador',
-          leaders: new Map(),
-        });
-      }
-      const coordEntry = coordinators.get(coordCedula)!;
-
-      if (!coordEntry.leaders.has(a.leaderCedula)) {
-        coordEntry.leaders.set(a.leaderCedula, {
-          leaderCedula: a.leaderCedula,
-          leaderName: leader ? fullNameOf(leader.person) : a.leaderCedula,
-          totalAffiliates: totalByLeader.get(a.leaderCedula) ?? 0,
-          rounds: [],
-        });
-      }
-      coordEntry.leaders.get(a.leaderCedula)!.rounds.push({
+      return {
         roundId: a.roundId,
         roundName: a.round?.name ?? `Ronda ${a.roundId}`,
+        coordinatorCedula: leader?.coordinatorCedula ?? 'sin-coordinador',
+        coordinatorName: leader?.coordinator ? fullNameOf(leader.coordinator.person) : 'Sin coordinador',
+        leaderCedula: a.leaderCedula,
+        leaderName: leader ? fullNameOf(leader.person) : a.leaderCedula,
+        pedagogoCedula: a.pedagogoCedula,
         pedagogoName: fullNameOf(a.pedagogo),
+        totalAffiliates: totalByLeader.get(a.leaderCedula) ?? 0,
         withPhoto: photoCountByKey.get(`${a.roundId}-${a.leaderCedula}`) ?? 0,
-      });
-    }
-
-    return Array.from(coordinators.values())
-      .map((c) => ({ coordinatorCedula: c.coordinatorCedula, coordinatorName: c.coordinatorName, leaders: Array.from(c.leaders.values()) }))
-      .sort((a, b) => a.coordinatorName.localeCompare(b.coordinatorName));
+      };
+    });
   }
 }

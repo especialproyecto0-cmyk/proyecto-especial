@@ -15,6 +15,31 @@ function photoUrl(photoPath: string): string {
   return cloudinary.url(photoPath, { type: 'authenticated', sign_url: true, secure: true });
 }
 
+function fullNameOf(person: { firstName: string; lastName: string } | null | undefined): string {
+  if (!person) return '—';
+  return `${person.firstName} ${person.lastName}`.trim();
+}
+
+export interface ProgressRound {
+  roundId: number;
+  roundName: string;
+  pedagogoName: string;
+  withPhoto: number;
+}
+
+export interface ProgressLeader {
+  leaderCedula: string;
+  leaderName: string;
+  totalAffiliates: number;
+  rounds: ProgressRound[];
+}
+
+export interface ProgressCoordinator {
+  coordinatorCedula: string;
+  coordinatorName: string;
+  leaders: ProgressLeader[];
+}
+
 @Injectable()
 export class AffiliatePedagogyService {
   constructor(
@@ -49,7 +74,7 @@ export class AffiliatePedagogyService {
   getAssignments(roundId: number): Promise<AffiliatePedagogyAssignment[]> {
     return this.assignmentsRepository.find({
       where: { roundId },
-      relations: ['pedagogo', 'leader', 'leader.person'],
+      relations: ['pedagogo', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
       order: { createdAt: 'DESC' },
     });
   }
@@ -238,5 +263,75 @@ export class AffiliatePedagogyService {
       uploadedAt: p.uploadedAt,
       url: photoUrl(p.photoPath),
     }));
+  }
+
+  // ---- Admin: avance general, agrupado por Coordinador -> Líder -> Ronda ----
+  //
+  // Pensado para revisar TODO de un vistazo cuando hay muchos grupos a la vez
+  // (a diferencia del Historial, que es afiliado por afiliado) — por eso son
+  // solo conteos (no listas de afiliados), y se arma con un puñado de
+  // consultas sin importar cuántos afiliados haya en total.
+  async getProgress(): Promise<ProgressCoordinator[]> {
+    const assignments = await this.assignmentsRepository.find({
+      relations: ['round', 'pedagogo', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+      order: { createdAt: 'ASC' },
+    });
+    if (assignments.length === 0) return [];
+
+    const leaderCedulas = [...new Set(assignments.map((a) => a.leaderCedula))];
+
+    const totalsRaw = await this.affiliatesRepository
+      .createQueryBuilder('a')
+      .select('a."leaderCedula"', 'leaderCedula')
+      .addSelect('COUNT(*)', 'count')
+      .where('a."leaderCedula" IN (:...leaderCedulas)', { leaderCedulas })
+      .groupBy('a."leaderCedula"')
+      .getRawMany<{ leaderCedula: string; count: string }>();
+    const totalByLeader = new Map(totalsRaw.map((r) => [r.leaderCedula, Number(r.count)]));
+
+    const photoCountsRaw = await this.photosRepository
+      .createQueryBuilder('p')
+      .select('p."roundId"', 'roundId')
+      .addSelect('p."leaderCedula"', 'leaderCedula')
+      .addSelect('COUNT(*)', 'count')
+      .where('p."leaderCedula" IN (:...leaderCedulas)', { leaderCedulas })
+      .groupBy('p."roundId"')
+      .addGroupBy('p."leaderCedula"')
+      .getRawMany<{ roundId: number; leaderCedula: string; count: string }>();
+    const photoCountByKey = new Map(photoCountsRaw.map((r) => [`${r.roundId}-${r.leaderCedula}`, Number(r.count)]));
+
+    const coordinators = new Map<string, { coordinatorCedula: string; coordinatorName: string; leaders: Map<string, ProgressLeader> }>();
+
+    for (const a of assignments) {
+      const leader = a.leader;
+      const coordCedula = leader?.coordinatorCedula ?? 'sin-coordinador';
+      if (!coordinators.has(coordCedula)) {
+        coordinators.set(coordCedula, {
+          coordinatorCedula: coordCedula,
+          coordinatorName: leader?.coordinator ? fullNameOf(leader.coordinator.person) : 'Sin coordinador',
+          leaders: new Map(),
+        });
+      }
+      const coordEntry = coordinators.get(coordCedula)!;
+
+      if (!coordEntry.leaders.has(a.leaderCedula)) {
+        coordEntry.leaders.set(a.leaderCedula, {
+          leaderCedula: a.leaderCedula,
+          leaderName: leader ? fullNameOf(leader.person) : a.leaderCedula,
+          totalAffiliates: totalByLeader.get(a.leaderCedula) ?? 0,
+          rounds: [],
+        });
+      }
+      coordEntry.leaders.get(a.leaderCedula)!.rounds.push({
+        roundId: a.roundId,
+        roundName: a.round?.name ?? `Ronda ${a.roundId}`,
+        pedagogoName: fullNameOf(a.pedagogo),
+        withPhoto: photoCountByKey.get(`${a.roundId}-${a.leaderCedula}`) ?? 0,
+      });
+    }
+
+    return Array.from(coordinators.values())
+      .map((c) => ({ coordinatorCedula: c.coordinatorCedula, coordinatorName: c.coordinatorName, leaders: Array.from(c.leaders.values()) }))
+      .sort((a, b) => a.coordinatorName.localeCompare(b.coordinatorName));
   }
 }

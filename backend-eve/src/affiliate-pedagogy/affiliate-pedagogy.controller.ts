@@ -100,6 +100,14 @@ export class AffiliatePedagogyController {
     return this.service.unassign(Number(id));
   }
 
+  // GET /affiliate-pedagogy/progress — avance general agrupado por Coordinador
+  // -> Líder -> Ronda, para revisar todo de un vistazo cuando hay muchos grupos
+  @Get('progress')
+  @Roles('admin')
+  getProgress() {
+    return this.service.getProgress();
+  }
+
   // GET /affiliate-pedagogy/affiliates/search?q=... — para buscar a un afiliado puntual y ver su historial
   @Get('affiliates/search')
   @Roles('admin')

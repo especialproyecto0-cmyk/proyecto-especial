@@ -5,8 +5,50 @@ import { fullName, formatDate } from '../utils/pedagogyUtils.js'
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
   { id: 'assignments', label: 'Asignaciones' },
+  { id: 'progress', label: 'Progreso' },
   { id: 'history', label: 'Historial' },
 ]
+
+// Barra de progreso chiquita — "12/40" con una barra al lado, en vez de solo
+// el número, para verlo de un vistazo cuando hay muchos líderes a la vez.
+function ProgressBar({ value, total }) {
+  const pct = total > 0 ? Math.round((value / total) * 100) : 0
+  const complete = total > 0 && value >= total
+  return (
+    <div className="flex items-center gap-2 min-w-[140px]">
+      <div className="flex-1 h-1.5 rounded-full bg-gray-200 overflow-hidden">
+        <div className={`h-full rounded-full ${complete ? 'bg-green-500' : 'bg-purple-500'}`} style={{ width: `${pct}%` }} />
+      </div>
+      <span className="text-xs text-gray-500 shrink-0 tabular-nums">
+        {value}/{total}
+      </span>
+    </div>
+  )
+}
+
+// Grupo colapsable por Coordinador — con muchos grupos a la vez, una sola
+// lista larga es difícil de revisar; acá cada Coordinador se puede cerrar o
+// abrir por separado (o forzarse abierto cuando hay una búsqueda activa).
+function CollapsibleGroup({ title, subtitle, defaultOpen = false, forceOpen = false, children }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const isOpen = forceOpen || open
+
+  return (
+    <div className="border border-gray-200 rounded-lg overflow-hidden">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 hover:bg-gray-100 text-left"
+      >
+        <span className="text-sm font-medium text-gray-800">{title}</span>
+        <span className="flex items-center gap-2 shrink-0 ml-2">
+          {subtitle && <span className="text-xs text-gray-500">{subtitle}</span>}
+          <span className="text-gray-400 text-xs">{isOpen ? '▾' : '▸'}</span>
+        </span>
+      </button>
+      {isOpen && <div className="p-2 space-y-1">{children}</div>}
+    </div>
+  )
+}
 
 function RoundsTab({ rounds, onCreated }) {
   const [name, setName] = useState('')
@@ -172,6 +214,19 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
     loadAssignments(roundId)
   }
 
+  // Agrupados por Coordinador — con muchos líderes asignados, una lista plana
+  // se vuelve confusa; así se puede cerrar el grupo de un coordinador que ya
+  // se revisó y quedarse solo con los que faltan.
+  const groupedByCoordinator = useMemo(() => {
+    const groups = new Map()
+    assignments.forEach((a) => {
+      const key = a.leader?.coordinatorCedula ?? 'sin-coordinador'
+      if (!groups.has(key)) groups.set(key, { label: fullName(a.leader?.coordinator?.person) || 'Sin coordinador', rows: [] })
+      groups.get(key).rows.push(a)
+    })
+    return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label))
+  }, [assignments])
+
   if (rounds.length === 0) {
     return <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-400">Primero crea una ronda en la pestaña "Rondas".</div>
   }
@@ -225,24 +280,119 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
         </button>
       </div>
 
-      <p className="text-sm text-gray-500 mb-2">Asignados en esta ronda:</p>
+      <p className="text-sm text-gray-500 mb-2">Asignados en esta ronda, por coordinador:</p>
       {loading ? (
         <p className="text-sm text-gray-500">Cargando...</p>
       ) : assignments.length === 0 ? (
         <p className="text-sm text-gray-400">Todavía no hay nadie asignado en esta ronda.</p>
       ) : (
-        <div className="space-y-1">
-          {assignments.map((a) => (
-            <div key={a.id} className="flex items-center justify-between px-3 py-2 rounded border border-gray-100 text-sm">
-              <span className="text-gray-800">
-                {fullName(a.leader?.person)} <span className="text-gray-400">(líder)</span> → {fullName(a.pedagogo)}
-              </span>
-              <button onClick={() => handleUnassign(a.id)} className="text-red-500 hover:underline text-xs shrink-0 ml-2">
-                Quitar
-              </button>
-            </div>
+        <div className="space-y-2">
+          {groupedByCoordinator.map((group) => (
+            <CollapsibleGroup key={group.label} title={group.label} subtitle={`${group.rows.length} líder(es)`}>
+              {group.rows.map((a) => (
+                <div key={a.id} className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-gray-50 text-sm">
+                  <span className="text-gray-800">
+                    {fullName(a.leader?.person)} <span className="text-gray-400">(líder)</span> → {fullName(a.pedagogo)}
+                  </span>
+                  <button onClick={() => handleUnassign(a.id)} className="text-red-500 hover:underline text-xs shrink-0 ml-2">
+                    Quitar
+                  </button>
+                </div>
+              ))}
+            </CollapsibleGroup>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+function ProgressTab() {
+  const [groups, setGroups] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [expandAll, setExpandAll] = useState(false)
+
+  useEffect(() => {
+    api
+      .get('/affiliate-pedagogy/progress')
+      .then((res) => setGroups(res.data))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const trimmed = search.trim().toLowerCase()
+  const filteredGroups = useMemo(() => {
+    if (trimmed === '') return groups
+    return groups
+      .map((g) => ({
+        ...g,
+        leaders: g.leaders.filter(
+          (l) => l.leaderName.toLowerCase().includes(trimmed) || l.leaderCedula.includes(trimmed) || g.coordinatorName.toLowerCase().includes(trimmed),
+        ),
+      }))
+      .filter((g) => g.leaders.length > 0)
+  }, [groups, trimmed])
+
+  if (loading) return <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-500">Cargando...</div>
+
+  return (
+    <div className="bg-white rounded-lg shadow p-4">
+      <div className="flex items-center justify-between mb-1">
+        <p className="font-medium text-gray-800">Avance por Coordinador y Líder</p>
+        {groups.length > 0 && (
+          <button onClick={() => setExpandAll((v) => !v)} className="text-xs text-purple-600 hover:underline shrink-0">
+            {expandAll ? 'Colapsar todo' : 'Expandir todo'}
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-gray-500 mb-3">
+        Cuántos afiliados ya tienen foto, por ronda — de un vistazo, sin tener que revisar líder por líder.
+      </p>
+
+      {groups.length === 0 ? (
+        <p className="text-sm text-gray-400">Todavía no hay ninguna asignación creada.</p>
+      ) : (
+        <>
+          <input
+            type="text"
+            placeholder="Buscar coordinador o líder..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
+          />
+
+          {filteredGroups.length === 0 ? (
+            <p className="text-sm text-gray-400">Nadie coincide</p>
+          ) : (
+            <div className="space-y-2">
+              {filteredGroups.map((g) => (
+                <CollapsibleGroup
+                  key={g.coordinatorCedula}
+                  title={g.coordinatorName}
+                  subtitle={`${g.leaders.length} líder(es)`}
+                  forceOpen={expandAll || trimmed !== ''}
+                >
+                  {g.leaders.map((l) => (
+                    <div key={l.leaderCedula} className="px-2 py-2 rounded hover:bg-gray-50">
+                      <p className="text-sm text-gray-800">
+                        {l.leaderName} <span className="text-xs text-gray-400">CC {l.leaderCedula}</span>
+                      </p>
+                      <div className="mt-1 space-y-1">
+                        {l.rounds.map((r) => (
+                          <div key={r.roundId} className="flex items-center gap-3 text-xs text-gray-500">
+                            <span className="w-24 shrink-0 truncate">{r.roundName}</span>
+                            <ProgressBar value={r.withPhoto} total={l.totalAffiliates} />
+                            <span className="truncate">Pedagogo: {r.pedagogoName}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </CollapsibleGroup>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -389,6 +539,7 @@ function AffiliatePedagogyAdminPanel() {
 
       {tab === 'rounds' && <RoundsTab rounds={rounds} onCreated={handleRoundCreated} />}
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
+      {tab === 'progress' && <ProgressTab />}
       {tab === 'history' && <HistoryTab />}
     </div>
   )

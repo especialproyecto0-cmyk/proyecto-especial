@@ -92,6 +92,27 @@ export class AffiliatePedagogyService {
     return { deleted: (result.affected ?? 0) > 0 };
   }
 
+  // Asigna VARIOS líderes de una sola vez a un mismo Pedagogo, en una ronda —
+  // para "todos los líderes de este Coordinador", en vez de uno por uno con
+  // el buscador. Los que ya estuvieran asignados en esta ronda se saltan en
+  // silencio (no revienta el lote completo por uno solo ya asignado).
+  async bulkAssign(roundId: number, pedagogoCedula: string, leaderCedulas: string[]): Promise<{ assigned: number; skipped: number }> {
+    if (!roundId || !pedagogoCedula || !leaderCedulas || leaderCedulas.length === 0) {
+      throw new BadRequestException('Falta la ronda, el pedagogo o los líderes');
+    }
+
+    const existing = await this.assignmentsRepository.find({ where: { roundId, leaderCedula: In(leaderCedulas) } });
+    const alreadyAssigned = new Set(existing.map((a) => a.leaderCedula));
+    const toCreate = leaderCedulas.filter((cedula) => !alreadyAssigned.has(cedula));
+
+    if (toCreate.length > 0) {
+      const rows = toCreate.map((leaderCedula) => this.assignmentsRepository.create({ roundId, pedagogoCedula, leaderCedula }));
+      await this.assignmentsRepository.save(rows);
+    }
+
+    return { assigned: toCreate.length, skipped: leaderCedulas.length - toCreate.length };
+  }
+
   // ---- Panel del Pedagogo ----
 
   // Rondas en las que este pedagogo tiene al menos una asignación — normalmente

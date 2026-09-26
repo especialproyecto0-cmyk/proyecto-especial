@@ -171,10 +171,19 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
   const [roundId, setRoundId] = useState(rounds[0]?.id ?? null)
   const [assignments, setAssignments] = useState([])
   const [loading, setLoading] = useState(false)
+  const [groupBy, setGroupBy] = useState('coordinator') // 'coordinator' | 'pedagogo'
+
+  const [addMode, setAddMode] = useState('single') // 'single' | 'bulk'
+
   const [pedagogoCedula, setPedagogoCedula] = useState('')
   const [leaderCedula, setLeaderCedula] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const [bulkPedagogoCedula, setBulkPedagogoCedula] = useState('')
+  const [bulkCoordinatorCedula, setBulkCoordinatorCedula] = useState('')
+  const [bulkError, setBulkError] = useState('')
+  const [bulkSaving, setBulkSaving] = useState(false)
 
   function loadAssignments(id) {
     if (!id) return
@@ -214,24 +223,63 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
     loadAssignments(roundId)
   }
 
-  // Agrupados por Coordinador — con muchos líderes asignados, una lista plana
-  // se vuelve confusa; así se puede cerrar el grupo de un coordinador que ya
-  // se revisó y quedarse solo con los que faltan.
-  const groupedByCoordinator = useMemo(() => {
+  // Distintos Coordinadores presentes entre TODOS los líderes — para "asignar
+  // todos los líderes de este Coordinador" sin tener que buscarlos uno a uno.
+  const coordinatorOptions = useMemo(() => {
+    const map = new Map()
+    leaders.forEach((l) => {
+      if (!map.has(l.coordinatorCedula)) map.set(l.coordinatorCedula, fullName(l.coordinator?.person) || 'Sin coordinador')
+    })
+    return Array.from(map.entries())
+      .map(([cedula, name]) => ({ cedula, name }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [leaders])
+
+  const assignedCedulas = assignments.map((a) => a.leaderCedula)
+
+  const bulkCandidates = useMemo(() => {
+    if (!bulkCoordinatorCedula) return []
+    return leaders.filter((l) => l.coordinatorCedula === bulkCoordinatorCedula && !assignedCedulas.includes(l.personCedula))
+  }, [leaders, bulkCoordinatorCedula, assignedCedulas])
+
+  async function handleBulkAssign() {
+    if (!roundId || !bulkPedagogoCedula || bulkCandidates.length === 0) return
+    setBulkSaving(true)
+    setBulkError('')
+    try {
+      await api.post('/affiliate-pedagogy/assignments/bulk', {
+        roundId,
+        pedagogoCedula: bulkPedagogoCedula,
+        leaderCedulas: bulkCandidates.map((l) => l.personCedula),
+      })
+      setBulkCoordinatorCedula('')
+      loadAssignments(roundId)
+    } catch (err) {
+      setBulkError(err.response?.data?.message || 'No se pudo asignar')
+    } finally {
+      setBulkSaving(false)
+    }
+  }
+
+  // Agrupados por Coordinador o por Pedagogo — con muchos líderes asignados,
+  // una lista plana se vuelve confusa, y un Pedagogo puede tener líderes de
+  // varios Coordinadores a la vez (de ahí la opción de verlo de las dos formas).
+  const groupedAssignments = useMemo(() => {
+    const keyOf = groupBy === 'coordinator' ? (a) => a.leader?.coordinatorCedula ?? 'sin-coordinador' : (a) => a.pedagogoCedula
+    const labelOf = groupBy === 'coordinator' ? (a) => fullName(a.leader?.coordinator?.person) || 'Sin coordinador' : (a) => fullName(a.pedagogo)
+
     const groups = new Map()
     assignments.forEach((a) => {
-      const key = a.leader?.coordinatorCedula ?? 'sin-coordinador'
-      if (!groups.has(key)) groups.set(key, { label: fullName(a.leader?.coordinator?.person) || 'Sin coordinador', rows: [] })
+      const key = keyOf(a)
+      if (!groups.has(key)) groups.set(key, { key, label: labelOf(a), rows: [] })
       groups.get(key).rows.push(a)
     })
     return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label))
-  }, [assignments])
+  }, [assignments, groupBy])
 
   if (rounds.length === 0) {
     return <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-400">Primero crea una ronda en la pestaña "Rondas".</div>
   }
-
-  const assignedCedulas = assignments.map((a) => a.leaderCedula)
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
@@ -250,45 +298,133 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
         ))}
       </select>
 
-      <div className="border border-gray-200 rounded-lg p-3 mb-4 space-y-3">
-        <div>
-          <label className="text-xs text-gray-500 block mb-1">Pedagogo</label>
-          <select
-            value={pedagogoCedula}
-            onChange={(e) => setPedagogoCedula(e.target.value)}
-            className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-          >
-            <option value="">Elige un pedagogo...</option>
-            {pedagogos.map((p) => (
-              <option key={p.personCedula} value={p.personCedula}>
-                {fullName(p.person)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="text-xs text-gray-500 block mb-1">Líder (completo, con todos sus afiliados)</label>
-          <LeaderPicker leaders={leaders} value={leaderCedula} onChange={setLeaderCedula} excludeCedulas={assignedCedulas} />
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex text-xs rounded-full border border-gray-300 overflow-hidden w-fit mb-3">
         <button
-          onClick={handleAssign}
-          disabled={saving || !pedagogoCedula || !leaderCedula}
-          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+          onClick={() => setAddMode('single')}
+          className={`px-3 py-1 ${addMode === 'single' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
         >
-          Asignar
+          Un líder
+        </button>
+        <button
+          onClick={() => setAddMode('bulk')}
+          className={`px-3 py-1 ${addMode === 'bulk' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+        >
+          Todo un coordinador
         </button>
       </div>
 
-      <p className="text-sm text-gray-500 mb-2">Asignados en esta ronda, por coordinador:</p>
+      {addMode === 'single' ? (
+        <div className="border border-gray-200 rounded-lg p-3 mb-4 space-y-3">
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">Pedagogo</label>
+            <select
+              value={pedagogoCedula}
+              onChange={(e) => setPedagogoCedula(e.target.value)}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              <option value="">Elige un pedagogo...</option>
+              {pedagogos.map((p) => (
+                <option key={p.personCedula} value={p.personCedula}>
+                  {fullName(p.person)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">Líder (completo, con todos sus afiliados)</label>
+            <LeaderPicker leaders={leaders} value={leaderCedula} onChange={setLeaderCedula} excludeCedulas={assignedCedulas} />
+          </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <button
+            onClick={handleAssign}
+            disabled={saving || !pedagogoCedula || !leaderCedula}
+            className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+          >
+            Asignar
+          </button>
+        </div>
+      ) : (
+        <div className="border border-gray-200 rounded-lg p-3 mb-4 space-y-3">
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">Pedagogo</label>
+            <select
+              value={bulkPedagogoCedula}
+              onChange={(e) => setBulkPedagogoCedula(e.target.value)}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              <option value="">Elige un pedagogo...</option>
+              {pedagogos.map((p) => (
+                <option key={p.personCedula} value={p.personCedula}>
+                  {fullName(p.person)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">Coordinador (todos sus líderes sin asignar en esta ronda)</label>
+            <select
+              value={bulkCoordinatorCedula}
+              onChange={(e) => setBulkCoordinatorCedula(e.target.value)}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              <option value="">Elige un coordinador...</option>
+              {coordinatorOptions.map((c) => (
+                <option key={c.cedula} value={c.cedula}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {bulkCoordinatorCedula &&
+            (bulkCandidates.length === 0 ? (
+              <p className="text-sm text-gray-400">Todos los líderes de este coordinador ya están asignados en esta ronda.</p>
+            ) : (
+              <div className="max-h-40 overflow-y-auto border border-gray-100 rounded divide-y divide-gray-100">
+                {bulkCandidates.map((l) => (
+                  <p key={l.personCedula} className="text-sm text-gray-700 px-2 py-1">
+                    {fullName(l.person)} — CC {l.personCedula}
+                  </p>
+                ))}
+              </div>
+            ))}
+
+          {bulkError && <p className="text-sm text-red-600">{bulkError}</p>}
+          <button
+            onClick={handleBulkAssign}
+            disabled={bulkSaving || !bulkPedagogoCedula || bulkCandidates.length === 0}
+            className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+          >
+            {bulkSaving ? 'Asignando...' : `Asignar los ${bulkCandidates.length} líder(es) de este coordinador`}
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
+        <p className="text-sm text-gray-500">Asignados en esta ronda:</p>
+        <div className="flex text-xs rounded-full border border-gray-300 overflow-hidden">
+          <button
+            onClick={() => setGroupBy('coordinator')}
+            className={`px-3 py-1 ${groupBy === 'coordinator' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+          >
+            Por Coordinador
+          </button>
+          <button
+            onClick={() => setGroupBy('pedagogo')}
+            className={`px-3 py-1 ${groupBy === 'pedagogo' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+          >
+            Por Pedagogo
+          </button>
+        </div>
+      </div>
       {loading ? (
         <p className="text-sm text-gray-500">Cargando...</p>
       ) : assignments.length === 0 ? (
         <p className="text-sm text-gray-400">Todavía no hay nadie asignado en esta ronda.</p>
       ) : (
         <div className="space-y-2">
-          {groupedByCoordinator.map((group) => (
-            <CollapsibleGroup key={group.label} title={group.label} subtitle={`${group.rows.length} líder(es)`}>
+          {groupedAssignments.map((group) => (
+            <CollapsibleGroup key={group.key} title={group.label} subtitle={`${group.rows.length} líder(es)`}>
               {group.rows.map((a) => (
                 <div key={a.id} className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-gray-50 text-sm">
                   <span className="text-gray-800">

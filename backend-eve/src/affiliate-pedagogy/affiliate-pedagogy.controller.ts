@@ -94,6 +94,14 @@ export class AffiliatePedagogyController {
     return this.service.assign(Number(body.roundId), body.pedagogoCedula, body.leaderCedula);
   }
 
+  // POST /affiliate-pedagogy/assignments/bulk   body: { roundId, pedagogoCedula, leaderCedulas: [] }
+  // Para "todos los líderes de este Coordinador" de una sola vez.
+  @Post('assignments/bulk')
+  @Roles('admin')
+  bulkAssign(@Body() body: { roundId: number; pedagogoCedula: string; leaderCedulas: string[] }) {
+    return this.service.bulkAssign(Number(body.roundId), body.pedagogoCedula, body.leaderCedulas ?? []);
+  }
+
   @Delete('assignments/:id')
   @Roles('admin')
   unassign(@Param('id') id: string) {

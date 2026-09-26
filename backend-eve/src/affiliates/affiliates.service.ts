@@ -41,6 +41,14 @@ interface UpdateAffiliateInput {
 
 const BATCH_SIZE = 2000;
 
+// Mismos valores que usa affiliates.controller.ts para el permiso de subida:
+// folder fijo + cédula como public_id — así una foto vieja en Cloudinary
+// siempre se puede volver a encontrar por cédula, aunque la fila del afiliado
+// se haya borrado y se vuelva a crear.
+const AFFILIATE_PHOTO_FOLDER = 'eve-afiliados';
+// Límite práctico por lote del lookup masivo de Cloudinary (resources_by_ids).
+const CLOUDINARY_LOOKUP_CHUNK = 100;
+
 @Injectable()
 export class AffiliatesService {
   constructor(
@@ -55,6 +63,56 @@ export class AffiliatesService {
     @InjectRepository(SystemSetting)
     private readonly settingsRepository: Repository<SystemSetting>,
   ) {}
+
+  // Reconecta por cédula: cuando un afiliado se crea (uno por uno o por
+  // Excel) y NO tenía fila antes, puede ser un afiliado de verdad nuevo, o uno
+  // que se borró (ej. "Borrar TODO") y se está volviendo a subir con la misma
+  // cédula — Cloudinary guarda la foto por fuera de esta base con el mismo
+  // public_id de siempre (carpeta + cédula), así que sigue estando ahí aunque
+  // la fila se haya borrado. Best-effort: si Cloudinary falla, no revienta la
+  // carga de afiliados, que es lo importante — la reconexión se puede volver
+  // a intentar después.
+  //
+  // Se marca como "uploaded" (recién subida, pendiente de revisar) y no como
+  // aprobada, porque no sabemos si ya se había revisado antes de borrarse esa
+  // información junto con la fila del afiliado.
+  private async reconnectPhotosFromCloudinary(cedulas: string[]): Promise<void> {
+    if (cedulas.length === 0) return;
+
+    // Import perezoso (no arriba del archivo): cloudinary.util.ts exige sus
+    // variables de entorno apenas se importa — cargarlo solo aquí, cuando de
+    // verdad hace falta, evita que instanciar este servicio en pruebas (sin
+    // esas variables) reviente por algo que ni siquiera se está usando.
+    const { cloudinary } = await import('../shared/cloudinary.util.js');
+
+    for (let i = 0; i < cedulas.length; i += CLOUDINARY_LOOKUP_CHUNK) {
+      const chunk = cedulas.slice(i, i + CLOUDINARY_LOOKUP_CHUNK);
+      const publicIds = chunk.map((cedula) => `${AFFILIATE_PHOTO_FOLDER}/${cedula}`);
+
+      try {
+        const response = await cloudinary.api.resources_by_ids(publicIds, { type: 'authenticated' });
+        const found: Array<{ public_id: string }> = response?.resources ?? [];
+        if (found.length === 0) continue;
+
+        const foundCedulas = found.map((r: { public_id: string }) => r.public_id.slice(AFFILIATE_PHOTO_FOLDER.length + 1));
+        const params: unknown[] = [];
+        const placeholders = foundCedulas.map((cedula: string, j: number) => {
+          params.push(cedula, `${AFFILIATE_PHOTO_FOLDER}/${cedula}`);
+          return `($${j * 2 + 1}, $${j * 2 + 2})`;
+        });
+
+        await this.affiliatesRepository.manager.query(
+          `UPDATE affiliates a
+           SET "photoPath" = v.photo_path, "photoStatus" = 'uploaded', "uploadedAt" = now()
+           FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, photo_path)
+           WHERE a."personCedula" = v.cedula`,
+          params,
+        );
+      } catch (err) {
+        console.warn('Reconectar fotos de Cloudinary: un lote falló, se sigue con el resto:', err);
+      }
+    }
+  }
 
   findAll(): Promise<Affiliate[]> {
     return this.affiliatesRepository.find({
@@ -213,6 +271,13 @@ export class AffiliatesService {
     // pone npm run import:puestos.
 
     const saved = await this.affiliatesRepository.save(affiliate);
+
+    if (isNew) {
+      await this.reconnectPhotosFromCloudinary([data.cedula]);
+      const reconnected = await this.affiliatesRepository.findOneBy({ personCedula: data.cedula });
+      return { affiliate: reconnected ?? saved, isNew, personExisted };
+    }
+
     return { affiliate: saved, isNew, personExisted };
   }
 
@@ -313,6 +378,16 @@ export class AffiliatesService {
     if (inFileConflicts.length > 0) {
       await this.saveInFileConflicts(inFileConflicts, finalOwnerByCedula, results);
     }
+
+    // Reconectar fotos por cédula EN SEGUNDO PLANO (sin esperar) — con una
+    // carga de 40 mil afiliados nuevos de verdad (instalación desde cero, sin
+    // fotos que reconectar todavía), esperar esto aquí demoraría la carga por
+    // gusto. Si el afiliado no tenía nada que reconectar, esto simplemente no
+    // encuentra nada en Cloudinary y no cambia nada.
+    const newCedulas = results.filter((r) => r.success && r.isNew).map((r) => r.cedula);
+    this.reconnectPhotosFromCloudinary(newCedulas).catch((err) => {
+      console.warn('Reconectar fotos de Cloudinary tras la carga masiva falló:', err);
+    });
 
     return results;
   }

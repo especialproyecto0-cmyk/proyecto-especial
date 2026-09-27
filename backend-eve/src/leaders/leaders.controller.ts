@@ -93,21 +93,4 @@ export class LeadersController {
   remove(@Param('cedula') cedula: string) {
     return this.leadersService.remove(cedula);
   }
-
-  // GET /leaders/self-affiliates/preview-backfill — cuántos líderes de ANTES
-  // de este cambio todavía no tienen su propio registro de Afiliado (ver
-  // ensureSelfAffiliate en el servicio) — para mostrarlo ANTES de aplicarlo.
-  @Get('self-affiliates/preview-backfill')
-  @Roles('admin')
-  previewSelfAffiliateBackfill() {
-    return this.leadersService.previewSelfAffiliateBackfill();
-  }
-
-  // POST /leaders/self-affiliates/backfill — les crea el afiliado propio a
-  // los líderes que les falte. Seguro de repetir (solo llena lo que falte).
-  @Post('self-affiliates/backfill')
-  @Roles('admin')
-  runSelfAffiliateBackfill() {
-    return this.leadersService.runSelfAffiliateBackfill();
-  }
 }

@@ -188,27 +188,4 @@ describe('LeadersService', () => {
     });
   });
 
-  describe('previewSelfAffiliateBackfill() / runSelfAffiliateBackfill()', () => {
-    it('previewSelfAffiliateBackfill cuenta los líderes sin afiliado propio', async () => {
-      const { service, leadersRepository } = buildService();
-      const managerQuery = vi.fn().mockResolvedValue([{ count: 5 }]);
-      (leadersRepository as any).manager = { query: managerQuery };
-
-      const result = await service.previewSelfAffiliateBackfill();
-      expect(result).toEqual({ count: 5 });
-      expect(managerQuery).toHaveBeenCalledWith(expect.stringContaining('NOT EXISTS'));
-    });
-
-    it('runSelfAffiliateBackfill inserta los que faltan y devuelve cuántos creó', async () => {
-      const { service, leadersRepository } = buildService();
-      const managerQuery = vi.fn().mockResolvedValue([{ count: 5 }]);
-      (leadersRepository as any).manager = { query: managerQuery };
-
-      const result = await service.runSelfAffiliateBackfill();
-      expect(result).toEqual({ created: 5 });
-      // primera llamada = el preview (cuenta), segunda = el INSERT real
-      expect(managerQuery).toHaveBeenCalledTimes(2);
-      expect(managerQuery.mock.calls[1][0]).toContain('INSERT INTO affiliates');
-    });
-  });
 });

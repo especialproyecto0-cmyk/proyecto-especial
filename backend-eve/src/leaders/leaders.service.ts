@@ -335,27 +335,6 @@ export class LeadersService {
     });
   }
 
-  // Backfill de una sola vez para los líderes que ya existían ANTES de este
-  // cambio (ver ensureSelfAffiliate) — Configuración lo expone con su
-  // preview correspondiente. Seguro de repetir: solo llena lo que falte.
-  async previewSelfAffiliateBackfill(): Promise<{ count: number }> {
-    const [{ count }] = await this.leadersRepository.manager.query(
-      `SELECT count(*)::int AS count FROM leaders l
-       WHERE NOT EXISTS (SELECT 1 FROM affiliates a WHERE a."personCedula" = l."personCedula")`,
-    );
-    return { count };
-  }
-
-  async runSelfAffiliateBackfill(): Promise<{ created: number }> {
-    const { count } = await this.previewSelfAffiliateBackfill();
-    await this.leadersRepository.manager.query(
-      `INSERT INTO affiliates ("personCedula", "leaderCedula")
-       SELECT l."personCedula", l."personCedula" FROM leaders l
-       WHERE NOT EXISTS (SELECT 1 FROM affiliates a WHERE a."personCedula" = l."personCedula")`,
-    );
-    return { created: count };
-  }
-
   async updateReviewStatus(personCedula: string, reviewStatus: 'pending' | 'approved' | 'rejected') {
     await this.leadersRepository.update({ personCedula }, { reviewStatus });
     return this.leadersRepository.findOne({

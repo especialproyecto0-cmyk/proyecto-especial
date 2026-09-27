@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 function CoordinatorVotingReport() {
   const [coordinators, setCoordinators] = useState([])
@@ -137,7 +136,8 @@ function CoordinatorVotingReport() {
     })
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToExcel(buildCombinedRows(), 'Por Coordinador', `votacion_por_coordinador_${todayStamp()}.xlsx`)
     } else {
@@ -145,7 +145,8 @@ function CoordinatorVotingReport() {
     }
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToPdf('Dónde Vota la Gente de Cada Coordinador', buildCombinedRows(), `votacion_por_coordinador_${todayStamp()}.pdf`)
     } else {

@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { fullName, formatDate } from '../utils/pedagogyUtils.js'
-import { exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -430,7 +429,7 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
   }, [assignments])
 
   // rosterFilter = 'todos', o la cédula de un Pedagogo puntual.
-  function handleDownloadRoster(format) {
+  async function handleDownloadRoster(format) {
     const roundName = rounds.find((r) => r.id === roundId)?.name ?? ''
     const groupsToInclude = rosterFilter === 'todos' ? rosterGroups : rosterGroups.filter((g) => g.pedagogoCedula === rosterFilter)
     const groups = groupsToInclude.map((g) => ({
@@ -439,10 +438,12 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
       rows: g.rows,
     }))
     const suffix = rosterFilter === 'todos' ? 'por-pedagogo-afiliados' : `afiliados-${groupsToInclude[0]?.sheetName || 'pedagogo'}`
-    const title = rosterFilter === 'todos' ? `Líderes por Pedagogo — ${roundName}` : `Líderes de ${groupsToInclude[0]?.pedagogoName} — ${roundName}`
     if (format === 'excel') {
+      const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
       exportGroupedToExcel(groups, `lideres-${suffix}-${todayStamp()}.xlsx`)
     } else {
+      const { exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+      const title = rosterFilter === 'todos' ? `Líderes por Pedagogo — ${roundName}` : `Líderes de ${groupsToInclude[0]?.pedagogoName} — ${roundName}`
       exportGroupedToPdf(title, groups, `lideres-${suffix}-${todayStamp()}.pdf`)
     }
   }

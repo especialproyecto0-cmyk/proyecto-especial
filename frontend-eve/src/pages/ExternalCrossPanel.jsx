@@ -1,6 +1,5 @@
 import { useState, useRef } from 'react'
 import api from '../api/axios.js'
-import { exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Comparar con otra Base de Datos: subes una lista de cédulas de un tercero
 // (normalmente una sola columna, con o sin encabezado) y se cruza contra TUS
@@ -80,11 +79,13 @@ function ExternalCrossPanel() {
     ]
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     exportGroupedToExcel(buildGroups(), `comparar_base_externa_${todayStamp()}.xlsx`)
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     exportGroupedToPdf('Comparar con otra Base de Datos', buildGroups(), `comparar_base_externa_${todayStamp()}.pdf`)
   }
 

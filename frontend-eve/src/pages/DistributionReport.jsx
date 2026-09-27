@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
 
 const GROUP_LABELS = {
   place: 'Puesto de Votación',
@@ -68,6 +67,16 @@ function DistributionReport() {
     }))
   }
 
+  async function handleDownloadExcel() {
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    exportToExcel(buildRows(), 'Distribución', `distribucion_${groupBy}_${todayStamp()}.xlsx`)
+  }
+
+  async function handleDownloadPdf() {
+    const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    exportToPdf('Distribución de Afiliados', buildRows(), `distribucion_${groupBy}_${todayStamp()}.pdf`)
+  }
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   const maxCount = filtered.length > 0 ? filtered[0].count : 1
@@ -118,14 +127,14 @@ function DistributionReport() {
 
         <div className="flex gap-2 mb-4">
           <button
-            onClick={() => exportToExcel(buildRows(), 'Distribución', `distribucion_${groupBy}_${todayStamp()}.xlsx`)}
+            onClick={handleDownloadExcel}
             disabled={filtered.length === 0}
             className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
           >
             Descargar Excel
           </button>
           <button
-            onClick={() => exportToPdf('Distribución de Afiliados', buildRows(), `distribucion_${groupBy}_${todayStamp()}.pdf`)}
+            onClick={handleDownloadPdf}
             disabled={filtered.length === 0}
             className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
           >

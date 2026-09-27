@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Directorio de quién tiene acceso HOY — sin contraseñas, porque esas nunca quedan
 // guardadas en ningún lado después de generarse (por seguridad). Para repartir
@@ -82,7 +81,8 @@ function CredentialsReport() {
         }))
     }
 
-    function handleDownloadExcel() {
+    async function handleDownloadExcel() {
+        const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
         if (format === 'combined') {
             exportToExcel(buildCombinedRows(), 'Credenciales', `reporte_credenciales_${todayStamp()}.xlsx`)
         } else {
@@ -90,7 +90,8 @@ function CredentialsReport() {
         }
     }
 
-    function handleDownloadPdf() {
+    async function handleDownloadPdf() {
+        const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
         if (format === 'combined') {
             exportToPdf('Reporte de Credenciales', buildCombinedRows(), `reporte_credenciales_${todayStamp()}.pdf`)
         } else {

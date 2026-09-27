@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportGroupedToExcel, todayStamp } from '../utils/reportUtils.js'
 
 // Mismas columnas que espera cada carga masiva (ver *.controller.ts de cada uno) —
 // así el Excel que sale de aquí se puede volver a subir tal cual si hace falta.
@@ -72,6 +71,7 @@ function ExportPanel() {
         return
       }
       const rows = response.data.map(spec.toRow)
+      const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
       exportToExcel(rows, spec.sheet, `${spec.id}_${todayStamp()}.xlsx`)
     } catch {
       alert(`Error al exportar ${spec.label.toLowerCase()}`)
@@ -94,6 +94,7 @@ function ExportPanel() {
         return
       }
       const groups = EXPORTS.map((spec, i) => ({ sheetName: spec.sheet, rows: responses[i].data.map(spec.toRow) }))
+      const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
       exportGroupedToExcel(groups, `todo_completo_${todayStamp()}.xlsx`)
     } catch {
       alert('Error al exportar todo')

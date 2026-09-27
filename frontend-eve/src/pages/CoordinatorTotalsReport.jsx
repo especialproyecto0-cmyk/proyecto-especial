@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Mismas 3 opciones que ya usa el resto de Informes (ej. GeneralSummaryReport) —
 // equivalen a los filtros que trae Elector en sus propios reportes de censo.
@@ -75,11 +74,13 @@ function CoordinatorTotalsReport() {
     return exportRows
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
     exportToExcel(buildExportRows(), 'Coordinadores', `totales_por_coordinador_${todayStamp()}.xlsx`)
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
     exportToPdf('Totales por Coordinador', buildExportRows(), `totales_por_coordinador_${todayStamp()}.pdf`)
   }
 

@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 function LeadersReport() {
   const [leaders, setLeaders] = useState([])
@@ -152,7 +151,8 @@ function LeadersReport() {
     })
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToExcel(buildCombinedRows(), 'Líderes', `reporte_lideres_${todayStamp()}.xlsx`)
     } else {
@@ -160,7 +160,8 @@ function LeadersReport() {
     }
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToPdf('Reporte por Líder', buildCombinedRows(), `reporte_lideres_${todayStamp()}.pdf`)
     } else {

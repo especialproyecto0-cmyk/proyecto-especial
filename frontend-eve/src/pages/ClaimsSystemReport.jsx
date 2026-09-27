@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Cruzado ingresado / no ingresado, a nivel de todo el sistema — misma idea que
 // la tarjeta de Organización, pero exportable en bloque. Cada intento ya trae
@@ -107,7 +106,8 @@ function ClaimsSystemReport() {
     })
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToExcel(buildCombinedRows(), 'Cruces', `reporte_cruces_${todayStamp()}.xlsx`)
     } else {
@@ -115,7 +115,8 @@ function ClaimsSystemReport() {
     }
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToPdf('Cruzado ingresado / no ingresado', buildCombinedRows(), `reporte_cruces_${todayStamp()}.pdf`)
     } else {

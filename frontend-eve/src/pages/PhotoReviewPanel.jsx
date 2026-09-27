@@ -38,6 +38,7 @@ function PhotoReviewPanel({ onCountChange }) {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await, no en el cuerpo síncrono del efecto)
     loadAffiliates()
 
     // Refresco silencioso cada 15s: así si un Líder sube una foto nueva mientras

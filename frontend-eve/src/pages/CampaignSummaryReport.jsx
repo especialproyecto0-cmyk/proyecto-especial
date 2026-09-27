@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Mismo helper que ya usan CoordinatorFullReport/CoordinatorLocalityReport para
 // comparar "Atlántico" == "ATLANTICO" == "Atlantico" sin depender de tildes.
@@ -107,11 +106,13 @@ function CampaignSummaryReport() {
 
   const groupName = selectedGroup ? (groups.find((g) => g.code === selectedGroup)?.name ?? selectedGroup) : 'Todos los grupos'
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
     exportToExcel(rows, 'Resumen', `totales_campana_${slug(groupName)}_${todayStamp()}.xlsx`)
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
     exportToPdf(`Totales de la Campaña — ${groupName}`, rows, `totales_campana_${slug(groupName)}_${todayStamp()}.pdf`)
   }
 

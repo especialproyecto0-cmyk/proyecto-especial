@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 function GeneralAffiliatesReport() {
   const [affiliates, setAffiliates] = useState([])
@@ -150,7 +149,8 @@ function GeneralAffiliatesReport() {
     })
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToExcel(buildCombinedRows(), 'Afiliados', `reporte_general_afiliados_${todayStamp()}.xlsx`)
     } else {
@@ -158,7 +158,8 @@ function GeneralAffiliatesReport() {
     }
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToPdf('Reporte General de Afiliados', buildCombinedRows(), `reporte_general_afiliados_${todayStamp()}.pdf`)
     } else {

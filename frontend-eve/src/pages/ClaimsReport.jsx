@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // "Cruzado ingresado" (afiliados que este líder/coordinador se quedó, aunque
 // otro también lo intentó) y "Cruzado no ingresado" (cédulas que intentó y no
@@ -41,14 +40,14 @@ function ClaimsReport({ scope, cedula, entityName }) {
     return [...ingresadas, ...noIngresadas]
   }
 
-  const fileBase = `cruces_${(entityName || cedula).replace(/\s+/g, '_')}_${todayStamp()}`
-
-  function handleDownloadExcel() {
-    exportToExcel(buildRows(), 'Cruces', `${fileBase}.xlsx`)
+  async function handleDownloadExcel() {
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    exportToExcel(buildRows(), 'Cruces', `cruces_${(entityName || cedula).replace(/\s+/g, '_')}_${todayStamp()}.xlsx`)
   }
 
-  function handleDownloadPdf() {
-    exportToPdf(`Cruces — ${entityName || cedula}`, buildRows(), `${fileBase}.pdf`)
+  async function handleDownloadPdf() {
+    const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    exportToPdf(`Cruces — ${entityName || cedula}`, buildRows(), `cruces_${(entityName || cedula).replace(/\s+/g, '_')}_${todayStamp()}.pdf`)
   }
 
   if (data.ingresados.length === 0 && data.noIngresados.length === 0) {

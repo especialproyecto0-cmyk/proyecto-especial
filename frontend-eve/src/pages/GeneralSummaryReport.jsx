@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 // Etiquetas del filtro, usadas tanto en pantalla como en el título/nombre del archivo exportado —
 // así al abrir el Excel o PDF después, queda claro qué se exportó sin tener que adivinar.
@@ -242,7 +241,8 @@ function GeneralSummaryReport() {
     })
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     const filename = `resumen_general_${crossFilter}_${todayStamp()}.xlsx`
     if (format === 'combined') {
       exportToExcel(buildCombinedRows(), 'Resumen General', filename)
@@ -251,7 +251,8 @@ function GeneralSummaryReport() {
     }
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     const filename = `resumen_general_${crossFilter}_${todayStamp()}.pdf`
     const title = `Resumen General — ${CROSS_FILTER_LABELS[crossFilter]}`
     if (format === 'combined') {

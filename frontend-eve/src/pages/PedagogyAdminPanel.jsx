@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
-import { exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 import { StatusBadge, NoteHistoryList, CoordinatorFilter, PersonSearchList } from './pedagogyShared.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 
@@ -421,8 +420,10 @@ function PedagogyAdminPanel() {
 
       const suffix = rosterFilter === 'todos' ? 'por-pedagogo' : pedagogosToInclude[0]?.username || 'pedagogo'
       if (format === 'excel') {
+        const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
         exportGroupedToExcel(groups, `lideres-${suffix}-${todayStamp()}.xlsx`)
       } else {
+        const { exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
         const title = rosterFilter === 'todos' ? 'Líderes por Pedagogo' : `Líderes de ${fullName(pedagogosToInclude[0]?.person)}`
         exportGroupedToPdf(title, groups, `lideres-${suffix}-${todayStamp()}.pdf`)
       }

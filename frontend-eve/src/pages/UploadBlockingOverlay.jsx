@@ -17,6 +17,7 @@ function UploadBlockingOverlay() {
     // pero confirma que el programa sigue vivo y no se "trabó" o se cayó.
     useEffect(() => {
         if (!state.active) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el contador para la próxima carga; el componente igual devuelve null mientras !active, así que el render extra no se ve
             setSeconds(0)
             return
         }

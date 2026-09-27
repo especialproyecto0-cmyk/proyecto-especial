@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, todayStamp } from '../utils/reportUtils.js'
 
 function NotFoundReport() {
   const [affiliates, setAffiliates] = useState([])
@@ -40,6 +39,16 @@ function NotFoundReport() {
     }))
   }
 
+  async function handleDownloadExcel() {
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    exportToExcel(buildRows(), 'No encontrados', `no_encontrados_censo_${todayStamp()}.xlsx`)
+  }
+
+  async function handleDownloadPdf() {
+    const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    exportToPdf('No Encontrados en el Censo', buildRows(), `no_encontrados_censo_${todayStamp()}.pdf`)
+  }
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   return (
@@ -61,14 +70,14 @@ function NotFoundReport() {
 
       <div className="flex gap-2 mb-4">
         <button
-          onClick={() => exportToExcel(buildRows(), 'No encontrados', `no_encontrados_censo_${todayStamp()}.xlsx`)}
+          onClick={handleDownloadExcel}
           disabled={filtered.length === 0}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
           Descargar Excel
         </button>
         <button
-          onClick={() => exportToPdf('No Encontrados en el Censo', buildRows(), `no_encontrados_censo_${todayStamp()}.pdf`)}
+          onClick={handleDownloadPdf}
           disabled={filtered.length === 0}
           className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
         >

@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 const CROSS_FILTER_LABELS = {
   all: 'Todos',
@@ -219,7 +218,8 @@ function DetailedRosterReport() {
     }))
   }
 
-  function handleDownloadExcel() {
+  async function handleDownloadExcel() {
+    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToExcel(buildCombinedRows(), 'Detallado', `detallado_planillas_${todayStamp()}.xlsx`)
     } else {
@@ -227,7 +227,8 @@ function DetailedRosterReport() {
     }
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
+    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
       exportToPdf('Detallado de Planillas', buildCombinedRows(), `detallado_planillas_${todayStamp()}.pdf`)
     } else {

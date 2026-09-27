@@ -12,16 +12,6 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 
-  useEffect(() => {
-    loadLeadersAndAffiliates()
-
-    // Refresco silencioso cada 15s: así si algo cambia del lado del Admin o de
-    // un Líder mientras el Coordinador tiene esta pantalla abierta, se entera
-    // solo, sin tener que recargar la página a mano.
-    const intervalId = setInterval(() => loadLeadersAndAffiliates({ silent: true }), 15_000)
-    return () => clearInterval(intervalId)
-  }, [])
-
   async function loadLeadersAndAffiliates({ silent = false } = {}) {
     if (!silent) setLoading(true)
     try {
@@ -51,6 +41,17 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
       if (!silent) setLoading(false)
     }
   }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await, no en el cuerpo síncrono del efecto)
+    loadLeadersAndAffiliates()
+
+    // Refresco silencioso cada 15s: así si algo cambia del lado del Admin o de
+    // un Líder mientras el Coordinador tiene esta pantalla abierta, se entera
+    // solo, sin tener que recargar la página a mano.
+    const intervalId = setInterval(() => loadLeadersAndAffiliates({ silent: true }), 15_000)
+    return () => clearInterval(intervalId)
+  }, [])
 
   if (loading) {
     return <div className="p-8 text-center text-gray-500">Cargando líderes...</div>

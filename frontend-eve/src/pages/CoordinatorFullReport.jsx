@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
-import { exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 const OTHER_LABEL = 'OTROS (fuera de Atlántico)'
 
@@ -201,6 +200,7 @@ function CoordinatorFullReport() {
     setError('')
     try {
       const sections = await buildSections(targetCoordinators)
+      const { exportGroupedToExcel, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
       const label =
         targetCoordinators.length === 1
           ? `${targetCoordinators[0].person.firstName}_${targetCoordinators[0].person.lastName}`

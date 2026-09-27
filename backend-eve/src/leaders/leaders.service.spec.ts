@@ -5,12 +5,14 @@ import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
 
 function buildService() {
   const leadersRepository = mockRepository<Leader>();
   const peopleRepository = mockRepository<Person>();
   const coordinatorsRepository = mockRepository<Coordinator>();
   const pedagogyNotesRepository = mockRepository<PedagogyNote>();
+  const affiliatesRepository = mockRepository<Affiliate>();
 
   // create() de TypeORM real solo arma el objeto (no lo guarda) — el mock
   // imita eso devolviendo tal cual lo que se le pasó, y save() lo "persiste"
@@ -23,9 +25,18 @@ function buildService() {
 
   vi.mocked(coordinatorsRepository.findOneBy).mockResolvedValue({ personCedula: 'coord-1' } as Coordinator);
 
-  const service = new LeadersService(leadersRepository, peopleRepository, coordinatorsRepository, pedagogyNotesRepository);
+  // ensureSelfAffiliate() usa affiliatesRepository.manager.query(...) — el
+  // mock de mockRepository() ya trae un manager.query de mentira por defecto.
 
-  return { service, leadersRepository, peopleRepository, coordinatorsRepository, pedagogyNotesRepository };
+  const service = new LeadersService(
+    leadersRepository,
+    peopleRepository,
+    coordinatorsRepository,
+    pedagogyNotesRepository,
+    affiliatesRepository,
+  );
+
+  return { service, leadersRepository, peopleRepository, coordinatorsRepository, pedagogyNotesRepository, affiliatesRepository };
 }
 
 const baseInput = {
@@ -131,6 +142,73 @@ describe('LeadersService', () => {
 
       const reconnectCall = managerQuery.mock.calls.find((call) => String(call[0]).includes('pedagogyStatus'));
       expect(reconnectCall).toBeUndefined();
+    });
+  });
+
+  // Confirmado contra las tablas reales de Elector: TODO líder es también su
+  // propio afiliado, de forma automática e incondicional — ver el hallazgo
+  // de la comparación Elector vs EVE para el coordinador Aymer.
+  describe('ensureSelfAffiliate() — cada Líder es también su propio Afiliado (como Elector)', () => {
+    it('create() de un líder nuevo también le crea su propio registro de afiliado', async () => {
+      const { service, peopleRepository, leadersRepository, affiliatesRepository } = buildService();
+      vi.mocked(peopleRepository.findOneBy).mockResolvedValue({ cedula: baseInput.cedula, firstName: 'X', lastName: 'Y' } as Person);
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue(null);
+
+      await service.create(baseInput);
+
+      expect(affiliatesRepository.manager.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO affiliates'), [
+        baseInput.cedula,
+      ]);
+    });
+  });
+
+  describe('remove()', () => {
+    it('no bloquea el borrado si el líder solo tiene su propio afiliado (se excluye del conteo)', async () => {
+      const { service, leadersRepository, affiliatesRepository } = buildService();
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue({ personCedula: baseInput.cedula } as Leader);
+      const managerQuery = vi.fn().mockResolvedValue([{ count: 0 }]);
+      (leadersRepository as any).manager = { query: managerQuery };
+
+      await service.remove(baseInput.cedula);
+
+      expect(managerQuery).toHaveBeenCalledWith(expect.stringContaining('"personCedula" != $1'), [baseInput.cedula]);
+      expect(affiliatesRepository.delete).toHaveBeenCalledWith({ personCedula: baseInput.cedula });
+      expect(leadersRepository.delete).toHaveBeenCalledWith({ personCedula: baseInput.cedula });
+    });
+
+    it('sigue bloqueando el borrado si el líder tiene OTROS afiliados de verdad', async () => {
+      const { service, leadersRepository, affiliatesRepository } = buildService();
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue({ personCedula: baseInput.cedula } as Leader);
+      const managerQuery = vi.fn().mockResolvedValue([{ count: 3 }]);
+      (leadersRepository as any).manager = { query: managerQuery };
+
+      await expect(service.remove(baseInput.cedula)).rejects.toThrow(/todavía tiene 3 afiliado/);
+      expect(affiliatesRepository.delete).not.toHaveBeenCalled();
+      expect(leadersRepository.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('previewSelfAffiliateBackfill() / runSelfAffiliateBackfill()', () => {
+    it('previewSelfAffiliateBackfill cuenta los líderes sin afiliado propio', async () => {
+      const { service, leadersRepository } = buildService();
+      const managerQuery = vi.fn().mockResolvedValue([{ count: 5 }]);
+      (leadersRepository as any).manager = { query: managerQuery };
+
+      const result = await service.previewSelfAffiliateBackfill();
+      expect(result).toEqual({ count: 5 });
+      expect(managerQuery).toHaveBeenCalledWith(expect.stringContaining('NOT EXISTS'));
+    });
+
+    it('runSelfAffiliateBackfill inserta los que faltan y devuelve cuántos creó', async () => {
+      const { service, leadersRepository } = buildService();
+      const managerQuery = vi.fn().mockResolvedValue([{ count: 5 }]);
+      (leadersRepository as any).manager = { query: managerQuery };
+
+      const result = await service.runSelfAffiliateBackfill();
+      expect(result).toEqual({ created: 5 });
+      // primera llamada = el preview (cuenta), segunda = el INSERT real
+      expect(managerQuery).toHaveBeenCalledTimes(2);
+      expect(managerQuery.mock.calls[1][0]).toContain('INSERT INTO affiliates');
     });
   });
 });

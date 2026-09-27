@@ -158,6 +158,9 @@ function SettingsPanel() {
   const [loadingHistoryPreview, setLoadingHistoryPreview] = useState(false)
   const [deletingHistory, setDeletingHistory] = useState(false)
 
+  const [selfAffiliatePreview, setSelfAffiliatePreview] = useState(null)
+  const [runningSelfAffiliateBackfill, setRunningSelfAffiliateBackfill] = useState(false)
+
   const [confirmText, setConfirmText] = useState('')
 
   const [settings, setSettings] = useState(null)
@@ -186,6 +189,7 @@ function SettingsPanel() {
     // poder reintentarse (ver loadSettings, usado por el botón de abajo).
     api.get('/coordinators').then((res) => setCoordinators(res.data)).catch(() => {})
     api.get('/leaders').then((res) => setLeaders(res.data)).catch(() => {})
+    api.get('/leaders/self-affiliates/preview-backfill').then((res) => setSelfAffiliatePreview(res.data)).catch(() => {})
     fetchSettings()
   }, [])
 
@@ -199,6 +203,27 @@ function SettingsPanel() {
       alert('Error al guardar la configuración')
     } finally {
       setSavingSettings(false)
+    }
+  }
+
+  async function handleRunSelfAffiliateBackfill() {
+    if (!selfAffiliatePreview?.count) return
+    if (
+      !confirm(
+        `¿Crear el afiliado propio de los ${selfAffiliatePreview.count} líder(es) que todavía no lo tienen? Esto no toca a los que ya lo tienen.`,
+      )
+    )
+      return
+
+    setRunningSelfAffiliateBackfill(true)
+    try {
+      const response = await api.post('/leaders/self-affiliates/backfill')
+      alert(`Listo. Se crearon ${response.data.created} afiliado(s) propio(s).`)
+      setSelfAffiliatePreview({ count: 0 })
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al crear los afiliados propios')
+    } finally {
+      setRunningSelfAffiliateBackfill(false)
     }
   }
 
@@ -433,6 +458,37 @@ function SettingsPanel() {
               </div>
             </div>
           )}
+
+          {/* Igualar con Elector: cada Líder es también su propio Afiliado —
+              confirmado contra las tablas reales de Elector, es automático e
+              incondicional ahí (100% de los líderes). Desde ahora EVE lo hace
+              solo con cada Líder nuevo (a mano o por Excel); este botón es
+              solo para ponerse al día con los que ya tenías cargados antes. */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-blue-200">
+            <p className="font-medium text-gray-800 mb-1">Igualar con Elector: cada Líder también es su propio Afiliado</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Así trabaja Elector: todo Líder se cuenta también como uno de sus propios afiliados (votante potencial),
+              sin que tengas que agregarlo a mano. Ya lo hacemos solo con cada Líder nuevo — este botón es para
+              ponerse al día con los que ya tenías cargados de antes. No toca a los líderes que ya tengan su propio
+              afiliado.
+            </p>
+
+            {selfAffiliatePreview && (
+              <div className="bg-blue-50 border border-blue-200 rounded p-3 mb-3 text-sm">
+                <p className="text-blue-800">
+                  Líderes sin su propio afiliado todavía: <strong>{selfAffiliatePreview.count}</strong>
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleRunSelfAffiliateBackfill}
+              disabled={!selfAffiliatePreview?.count || runningSelfAffiliateBackfill}
+              className="bg-blue-600 text-white text-sm px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
+            >
+              {runningSelfAffiliateBackfill ? 'Creando...' : 'Crear los que falten'}
+            </button>
+          </div>
 
           {/* Borrar un coordinador puntual */}
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">

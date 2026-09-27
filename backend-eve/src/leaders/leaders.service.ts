@@ -5,6 +5,7 @@ import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 
@@ -50,6 +51,8 @@ export class LeadersService {
     private readonly coordinatorsRepository: Repository<Coordinator>,
     @InjectRepository(PedagogyNote)
     private readonly pedagogyNotesRepository: Repository<PedagogyNote>,
+    @InjectRepository(Affiliate)
+    private readonly affiliatesRepository: Repository<Affiliate>,
   ) {}
 
   findAll(): Promise<Leader[]> {
@@ -132,7 +135,25 @@ export class LeadersService {
     }
 
     const saved = await this.leadersRepository.save(leader);
+
+    // Mismo comportamiento que Elector (confirmado contra sus tablas reales):
+    // TODO Líder es también su propio Afiliado, de forma automática e
+    // incondicional (no depende de si cruza o no contra el censo). No pisa
+    // nada si la cédula ya es afiliado de otro líder (gana quien la tenía
+    // primero, igual que en cualquier otro alta de afiliado) ni si ya tenía
+    // su propio registro.
+    await this.ensureSelfAffiliate(person.cedula);
+
     return { leader: saved, isNew, personExisted };
+  }
+
+  private async ensureSelfAffiliate(personCedula: string): Promise<void> {
+    await this.affiliatesRepository.manager.query(
+      `INSERT INTO affiliates ("personCedula", "leaderCedula")
+       VALUES ($1, $1)
+       ON CONFLICT ("personCedula") DO NOTHING`,
+      [personCedula],
+    );
   }
 
   // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en
@@ -292,6 +313,17 @@ export class LeadersService {
       );
     }
 
+    // Mismo comportamiento que Elector (ver ensureSelfAffiliate/create()) — acá
+    // por lote, para TODOS los líderes del batch (nuevos y ya existentes: es
+    // ON CONFLICT DO NOTHING, así que a los que ya tenían su propio afiliado
+    // no les pasa nada).
+    await this.leadersRepository.manager.query(
+      `INSERT INTO affiliates ("personCedula", "leaderCedula")
+       SELECT unnest($1::text[]), unnest($1::text[])
+       ON CONFLICT ("personCedula") DO NOTHING`,
+      [cedulas],
+    );
+
     batch.forEach((row) => {
       results.push({
         cedula: row.cedula,
@@ -301,6 +333,27 @@ export class LeadersService {
         isNew: !existingSet.has(row.cedula),
       });
     });
+  }
+
+  // Backfill de una sola vez para los líderes que ya existían ANTES de este
+  // cambio (ver ensureSelfAffiliate) — Configuración lo expone con su
+  // preview correspondiente. Seguro de repetir: solo llena lo que falte.
+  async previewSelfAffiliateBackfill(): Promise<{ count: number }> {
+    const [{ count }] = await this.leadersRepository.manager.query(
+      `SELECT count(*)::int AS count FROM leaders l
+       WHERE NOT EXISTS (SELECT 1 FROM affiliates a WHERE a."personCedula" = l."personCedula")`,
+    );
+    return { count };
+  }
+
+  async runSelfAffiliateBackfill(): Promise<{ created: number }> {
+    const { count } = await this.previewSelfAffiliateBackfill();
+    await this.leadersRepository.manager.query(
+      `INSERT INTO affiliates ("personCedula", "leaderCedula")
+       SELECT l."personCedula", l."personCedula" FROM leaders l
+       WHERE NOT EXISTS (SELECT 1 FROM affiliates a WHERE a."personCedula" = l."personCedula")`,
+    );
+    return { created: count };
   }
 
   async updateReviewStatus(personCedula: string, reviewStatus: 'pending' | 'approved' | 'rejected') {
@@ -350,6 +403,9 @@ export class LeadersService {
 
   // No se deja borrar un líder con afiliados debajo — hay que reasignarlos o
   // borrarlos primero, para no dejar afiliados "colgando" de un líder inexistente.
+  // Su propio afiliado (el auto-registro de ensureSelfAffiliate) NO cuenta para
+  // este chequeo — si no, ningún líder se podría borrar nunca, porque siempre
+  // tiene al menos ese uno.
   async remove(personCedula: string): Promise<void> {
     const leader = await this.leadersRepository.findOneBy({ personCedula });
     if (!leader) {
@@ -357,7 +413,7 @@ export class LeadersService {
     }
 
     const [{ count }] = await this.leadersRepository.manager.query(
-      'SELECT count(*)::int AS count FROM affiliates WHERE "leaderCedula" = $1',
+      'SELECT count(*)::int AS count FROM affiliates WHERE "leaderCedula" = $1 AND "personCedula" != $1',
       [personCedula],
     );
     if (count > 0) {
@@ -366,6 +422,9 @@ export class LeadersService {
       );
     }
 
+    // Se borra junto con su propio afiliado (si lo tenía) — si no, quedaría un
+    // afiliado huérfano apuntando a un líder que ya no existe.
+    await this.affiliatesRepository.delete({ personCedula });
     await this.leadersRepository.delete({ personCedula });
   }
 }

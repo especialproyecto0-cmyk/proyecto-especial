@@ -6,10 +6,11 @@ import { Leader } from './leader.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Leader, Person, Coordinator, PedagogyNote]), AuthModule],
+  imports: [TypeOrmModule.forFeature([Leader, Person, Coordinator, PedagogyNote, Affiliate]), AuthModule],
   controllers: [LeadersController],
   providers: [LeadersService],
 })

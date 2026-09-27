@@ -76,17 +76,21 @@ export class AffiliatePedagogyController {
   }
 
   // GET /affiliate-pedagogy/rounds/:id/preview-delete — cuántas asignaciones
-  // y fotos se perderían, para mostrarlo ANTES de confirmar el borrado
+  // y fotos se perderían, para mostrarlo ANTES de confirmar el borrado.
+  // Solo Admin (no Supervisor): es un borrado permanente, sin reconexión —
+  // mismo criterio que el resto de "borrado definitivo" en la app (notas,
+  // asignaciones de Pedagogía de Líderes, historial de Revisión de Fotos).
   @Get('rounds/:id/preview-delete')
-  @Roles('admin', 'supervisor')
+  @Roles('admin')
   previewDeleteRound(@Param('id') id: string) {
     return this.service.previewDeleteRound(Number(id));
   }
 
   // DELETE /affiliate-pedagogy/rounds/:id — borra la ronda completa (con sus
-  // asignaciones y fotos) para poder limpiar rondas de prueba o mal creadas
+  // asignaciones y fotos) para poder limpiar rondas de prueba o mal creadas.
+  // Solo Admin, mismo motivo de arriba.
   @Delete('rounds/:id')
-  @Roles('admin', 'supervisor')
+  @Roles('admin')
   deleteRound(@Param('id') id: string) {
     return this.service.deleteRound(Number(id));
   }

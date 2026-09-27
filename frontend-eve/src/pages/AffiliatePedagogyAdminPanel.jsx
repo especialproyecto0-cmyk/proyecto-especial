@@ -146,7 +146,7 @@ function AffiliateHistoryModal({ cedula, onClose }) {
   )
 }
 
-function RoundsTab({ rounds, onCreated, onDeleted }) {
+function RoundsTab({ rounds, onCreated, onDeleted, canDeleteRounds }) {
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
@@ -222,13 +222,15 @@ function RoundsTab({ rounds, onCreated, onDeleted }) {
           {rounds.map((r) => (
             <div key={r.id} className="flex items-center justify-between px-3 py-2 rounded border border-gray-100 text-sm text-gray-800">
               <span>{r.name}</span>
-              <button
-                onClick={() => handleDelete(r)}
-                disabled={deletingId === r.id}
-                className="text-xs text-red-600 hover:underline disabled:opacity-50 shrink-0 ml-2"
-              >
-                {deletingId === r.id ? 'Borrando...' : 'Borrar'}
-              </button>
+              {canDeleteRounds && (
+                <button
+                  onClick={() => handleDelete(r)}
+                  disabled={deletingId === r.id}
+                  className="text-xs text-red-600 hover:underline disabled:opacity-50 shrink-0 ml-2"
+                >
+                  {deletingId === r.id ? 'Borrando...' : 'Borrar'}
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -990,7 +992,10 @@ function HistoryTab() {
   )
 }
 
-function AffiliatePedagogyAdminPanel() {
+// canDeleteRounds=false para Supervisor: borrar una ronda es definitivo (sus
+// asignaciones y fotos no sobreviven, a diferencia del resto de "historial"
+// de la app) — mismo criterio que ya se usa en el backend (solo Admin).
+function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
   const [tab, setTab] = useState('rounds')
   const [rounds, setRounds] = useState([])
   const [pedagogos, setPedagogos] = useState([])
@@ -1033,7 +1038,9 @@ function AffiliatePedagogyAdminPanel() {
         ))}
       </div>
 
-      {tab === 'rounds' && <RoundsTab rounds={rounds} onCreated={handleRoundCreated} onDeleted={handleRoundDeleted} />}
+      {tab === 'rounds' && (
+        <RoundsTab rounds={rounds} onCreated={handleRoundCreated} onDeleted={handleRoundDeleted} canDeleteRounds={canDeleteRounds} />
+      )}
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'suggested' && <SuggestedTab />}
       {tab === 'progress' && <ProgressTab />}

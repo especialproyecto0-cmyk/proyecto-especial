@@ -82,7 +82,7 @@ function SupervisorDashboard({ user, onLogout }) {
 
         {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
 
-        {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel />}
+        {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel canDeleteRounds={false} />}
 
         {activeItem === 'map' && <MapPlanner user={user} />}
       </Suspense>

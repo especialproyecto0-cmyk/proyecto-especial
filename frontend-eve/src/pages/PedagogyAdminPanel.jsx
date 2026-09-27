@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
+import { exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 import { StatusBadge, NoteHistoryList, CoordinatorFilter, PersonSearchList } from './pedagogyShared.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 
@@ -318,6 +319,7 @@ function PedagogyAdminPanel() {
   const [selectedPedagogo, setSelectedPedagogo] = useState('')
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
   const [assigning, setAssigning] = useState(false)
+  const [downloadingRoster, setDownloadingRoster] = useState(false)
 
   const [flagged, setFlagged] = useState([])
   const [revisit, setRevisit] = useState([])
@@ -389,6 +391,43 @@ function PedagogyAdminPanel() {
     setAssignments((prev) => prev.filter((a) => a.id !== id))
   }
 
+  // Roster descargable: una hoja/página por Pedagogo, con los líderes que le
+  // tocaron y el contacto de su Coordinador por si hace falta ubicarlo.
+  async function handleDownloadRoster(format) {
+    setDownloadingRoster(true)
+    try {
+      const { data: roster } = await api.get('/pedagogy/assignments/roster')
+      const groups = pedagogos.map((p) => {
+        const rows = roster
+          .filter((r) => r.pedagogoCedula === p.personCedula)
+          .map((r) => ({
+            Líder: r.leaderName,
+            Cédula: r.leaderCedula,
+            Teléfono: r.leaderPhone || '—',
+            Email: r.leaderEmail || '—',
+            Dirección: r.leaderAddress || '—',
+            Coordinador: r.coordinatorName,
+            'Tel. Coordinador': r.coordinatorPhone || '—',
+          }))
+        return {
+          sheetName: fullName(p.person),
+          sectionTitle: `Pedagogo: ${fullName(p.person)} (${p.username})`,
+          rows,
+        }
+      })
+
+      if (format === 'excel') {
+        exportGroupedToExcel(groups, `lideres-por-pedagogo-${todayStamp()}.xlsx`)
+      } else {
+        exportGroupedToPdf('Líderes por Pedagogo', groups, `lideres-por-pedagogo-${todayStamp()}.pdf`)
+      }
+    } catch {
+      alert('Error al generar el archivo')
+    } finally {
+      setDownloadingRoster(false)
+    }
+  }
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   const assignmentsByPedagogo = pedagogos.map((p) => ({
@@ -445,10 +484,30 @@ function PedagogyAdminPanel() {
 
       {tab === 'assignments' && (
         <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500 mb-3">
-            Cada Pedagogo solo ve y puede evaluar a los Líderes de los Coordinadores que le asignes aquí.
-            {pedagogos.length === 0 && ' Todavía no has creado ningún Pedagogo — hazlo en el panel de Credenciales.'}
-          </p>
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <p className="text-xs text-gray-500">
+              Cada Pedagogo solo ve y puede evaluar a los Líderes de los Coordinadores que le asignes aquí.
+              {pedagogos.length === 0 && ' Todavía no has creado ningún Pedagogo — hazlo en el panel de Credenciales.'}
+            </p>
+            {assignments.length > 0 && (
+              <div className="flex gap-2 shrink-0">
+                <button
+                  onClick={() => handleDownloadRoster('excel')}
+                  disabled={downloadingRoster}
+                  className="text-xs bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 disabled:opacity-50 whitespace-nowrap"
+                >
+                  Descargar Excel
+                </button>
+                <button
+                  onClick={() => handleDownloadRoster('pdf')}
+                  disabled={downloadingRoster}
+                  className="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 disabled:opacity-50 whitespace-nowrap"
+                >
+                  Descargar PDF
+                </button>
+              </div>
+            )}
+          </div>
 
           {pedagogos.length > 0 && (
             <div className="flex flex-wrap items-end gap-2 mb-4">

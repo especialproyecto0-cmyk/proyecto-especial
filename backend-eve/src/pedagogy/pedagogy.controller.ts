@@ -105,6 +105,15 @@ export class PedagogyController {
     return this.pedagogyService.getAssignments();
   }
 
+  // GET /pedagogy/assignments/roster — una fila por cada líder que le tocó a
+  // cada Pedagogo, con el contacto de su Coordinador — para el botón
+  // "Descargar Excel/PDF" del tab de Asignaciones.
+  @Get('assignments/roster')
+  @Roles('admin', 'supervisor')
+  getPedagogoLeaderRoster() {
+    return this.pedagogyService.getPedagogoLeaderRoster();
+  }
+
   // POST /pedagogy/assignments   body: { pedagogoCedula, coordinatorCedula }
   @Post('assignments')
   @Roles('admin', 'supervisor')

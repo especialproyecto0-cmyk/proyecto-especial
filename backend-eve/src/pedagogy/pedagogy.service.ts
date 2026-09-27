@@ -24,6 +24,28 @@ interface CreateNoteInput {
   notes: string | null;
 }
 
+// Una fila por cada Líder que le tocó a un Pedagogo (a través de sus
+// Coordinadores asignados) — para el roster descargable de Configuración/
+// Asignaciones (ver getPedagogoLeaderRoster). El teléfono del Coordinador va
+// aparte, para contactarlo si hace falta.
+export interface PedagogoLeaderRosterRow {
+  pedagogoCedula: string;
+  pedagogoName: string;
+  leaderCedula: string;
+  leaderName: string;
+  leaderPhone: string | null;
+  leaderEmail: string | null;
+  leaderAddress: string | null;
+  coordinatorCedula: string;
+  coordinatorName: string;
+  coordinatorPhone: string | null;
+}
+
+function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
+  if (!person) return '—';
+  return `${person.firstName} ${person.lastName}`.trim();
+}
+
 @Injectable()
 export class PedagogyService {
   constructor(
@@ -221,6 +243,45 @@ export class PedagogyService {
 
   async getAssignments(): Promise<PedagogyAssignment[]> {
     return this.assignmentsRepository.find({ relations: ['pedagogo', 'coordinator', 'coordinator.person'] });
+  }
+
+  // Roster descargable (Excel/PDF, ver reportUtils.js en el frontend): para
+  // cada Pedagogo, TODOS los líderes de sus Coordinadores asignados, con su
+  // info básica y el contacto del Coordinador por si hace falta ubicarlo.
+  async getPedagogoLeaderRoster(): Promise<PedagogoLeaderRosterRow[]> {
+    const assignments = await this.assignmentsRepository.find({ relations: ['pedagogo', 'coordinator', 'coordinator.person'] });
+    if (assignments.length === 0) return [];
+
+    const coordinatorCedulas = [...new Set(assignments.map((a) => a.coordinatorCedula))];
+    const leaders = await this.leadersRepository.find({
+      where: { coordinatorCedula: In(coordinatorCedulas) },
+      relations: ['person'],
+    });
+    const leadersByCoordinator = new Map<string, Leader[]>();
+    for (const leader of leaders) {
+      if (!leadersByCoordinator.has(leader.coordinatorCedula)) leadersByCoordinator.set(leader.coordinatorCedula, []);
+      leadersByCoordinator.get(leader.coordinatorCedula)!.push(leader);
+    }
+
+    const rows: PedagogoLeaderRosterRow[] = [];
+    for (const a of assignments) {
+      const coordinatorLeaders = leadersByCoordinator.get(a.coordinatorCedula) ?? [];
+      for (const leader of coordinatorLeaders) {
+        rows.push({
+          pedagogoCedula: a.pedagogoCedula,
+          pedagogoName: fullName(a.pedagogo),
+          leaderCedula: leader.personCedula,
+          leaderName: fullName(leader.person),
+          leaderPhone: leader.person?.phone ?? null,
+          leaderEmail: leader.person?.email ?? null,
+          leaderAddress: leader.person?.address ?? null,
+          coordinatorCedula: a.coordinatorCedula,
+          coordinatorName: fullName(a.coordinator?.person),
+          coordinatorPhone: a.coordinator?.person?.phone ?? null,
+        });
+      }
+    }
+    return rows;
   }
 
   async assign(pedagogoCedula: string, coordinatorCedula: string): Promise<PedagogyAssignment> {

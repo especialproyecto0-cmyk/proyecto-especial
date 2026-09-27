@@ -134,4 +134,56 @@ describe('PedagogyService', () => {
       expect(leadersQb.set).toHaveBeenCalledWith({ pedagogyStatus: null });
     });
   });
+
+  describe('getPedagogoLeaderRoster()', () => {
+    it('arma una fila por cada líder de los coordinadores asignados a cada pedagogo', async () => {
+      const { service, assignmentsRepository, leadersRepository } = buildService();
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([
+        {
+          pedagogoCedula: 'ped-1',
+          coordinatorCedula: 'coord-1',
+          pedagogo: { firstName: 'Pedro', lastName: 'Gomez' },
+          coordinator: { person: { firstName: 'Carlos', lastName: 'Ruiz', phone: '3000000000' } },
+        } as any,
+      ]);
+      vi.mocked(leadersRepository.find).mockResolvedValue([
+        {
+          personCedula: 'lider-1',
+          coordinatorCedula: 'coord-1',
+          person: { firstName: 'Ana', lastName: 'Perez', phone: '3111111111', email: 'ana@x.com', address: 'Calle 1' },
+        } as any,
+      ]);
+
+      const rows = await service.getPedagogoLeaderRoster();
+
+      expect(rows).toEqual([
+        {
+          pedagogoCedula: 'ped-1',
+          pedagogoName: 'Pedro Gomez',
+          leaderCedula: 'lider-1',
+          leaderName: 'Ana Perez',
+          leaderPhone: '3111111111',
+          leaderEmail: 'ana@x.com',
+          leaderAddress: 'Calle 1',
+          coordinatorCedula: 'coord-1',
+          coordinatorName: 'Carlos Ruiz',
+          coordinatorPhone: '3000000000',
+        },
+      ]);
+
+      const findCall = vi.mocked(leadersRepository.find).mock.calls[0][0] as any;
+      expect(findCall.where.coordinatorCedula.value).toEqual(['coord-1']);
+      expect(findCall.relations).toEqual(['person']);
+    });
+
+    it('sin asignaciones, no consulta líderes y devuelve una lista vacía', async () => {
+      const { service, assignmentsRepository, leadersRepository } = buildService();
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([]);
+
+      const rows = await service.getPedagogoLeaderRoster();
+
+      expect(rows).toEqual([]);
+      expect(leadersRepository.find).not.toHaveBeenCalled();
+    });
+  });
 });

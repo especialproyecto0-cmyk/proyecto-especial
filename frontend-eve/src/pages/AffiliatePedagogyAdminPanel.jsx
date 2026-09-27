@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { fullName, formatDate } from '../utils/pedagogyUtils.js'
+import { exportGroupedToExcel, exportGroupedToPdf, todayStamp } from '../utils/reportUtils.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -403,6 +404,42 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
     return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label))
   }, [assignments, groupBy])
 
+  // Roster descargable (siempre por Pedagogo, sin importar el "Por
+  // Coordinador"/"Por Pedagogo" de arriba, que solo es para verlo en pantalla)
+  // — los líderes que le tocaron en esta ronda, con el contacto de su
+  // Coordinador por si hace falta ubicarlo.
+  const rosterGroups = useMemo(() => {
+    const map = new Map()
+    assignments.forEach((a) => {
+      const key = a.pedagogoCedula
+      if (!map.has(key)) map.set(key, { pedagogoName: fullName(a.pedagogo), rows: [] })
+      map.get(key).rows.push({
+        Líder: fullName(a.leader?.person),
+        Cédula: a.leaderCedula,
+        Teléfono: a.leader?.person?.phone || '—',
+        Email: a.leader?.person?.email || '—',
+        Dirección: a.leader?.person?.address || '—',
+        Coordinador: fullName(a.leader?.coordinator?.person),
+        'Tel. Coordinador': a.leader?.coordinator?.person?.phone || '—',
+      })
+    })
+    return Array.from(map.values()).sort((a, b) => a.pedagogoName.localeCompare(b.pedagogoName))
+  }, [assignments])
+
+  function handleDownloadRoster(format) {
+    const roundName = rounds.find((r) => r.id === roundId)?.name ?? ''
+    const groups = rosterGroups.map((g) => ({
+      sheetName: g.pedagogoName,
+      sectionTitle: `Pedagogo: ${g.pedagogoName} — Ronda: ${roundName}`,
+      rows: g.rows,
+    }))
+    if (format === 'excel') {
+      exportGroupedToExcel(groups, `lideres-por-pedagogo-afiliados-${todayStamp()}.xlsx`)
+    } else {
+      exportGroupedToPdf(`Líderes por Pedagogo — ${roundName}`, groups, `lideres-por-pedagogo-afiliados-${todayStamp()}.pdf`)
+    }
+  }
+
   if (rounds.length === 0) {
     return <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-400">Primero crea una ronda en la pestaña "Rondas".</div>
   }
@@ -528,19 +565,37 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
 
       <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
         <p className="text-sm text-gray-500">Asignados en esta ronda:</p>
-        <div className="flex text-xs rounded-full border border-gray-300 overflow-hidden">
-          <button
-            onClick={() => setGroupBy('coordinator')}
-            className={`px-3 py-1 ${groupBy === 'coordinator' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-          >
-            Por Coordinador
-          </button>
-          <button
-            onClick={() => setGroupBy('pedagogo')}
-            className={`px-3 py-1 ${groupBy === 'pedagogo' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-          >
-            Por Pedagogo
-          </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {assignments.length > 0 && (
+            <div className="flex gap-2">
+              <button
+                onClick={() => handleDownloadRoster('excel')}
+                className="text-xs bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 whitespace-nowrap"
+              >
+                Descargar Excel
+              </button>
+              <button
+                onClick={() => handleDownloadRoster('pdf')}
+                className="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 whitespace-nowrap"
+              >
+                Descargar PDF
+              </button>
+            </div>
+          )}
+          <div className="flex text-xs rounded-full border border-gray-300 overflow-hidden">
+            <button
+              onClick={() => setGroupBy('coordinator')}
+              className={`px-3 py-1 ${groupBy === 'coordinator' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+            >
+              Por Coordinador
+            </button>
+            <button
+              onClick={() => setGroupBy('pedagogo')}
+              className={`px-3 py-1 ${groupBy === 'pedagogo' ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+            >
+              Por Pedagogo
+            </button>
+          </div>
         </div>
       </div>
       {loading ? (

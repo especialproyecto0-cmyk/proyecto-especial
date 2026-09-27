@@ -320,6 +320,7 @@ function PedagogyAdminPanel() {
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
   const [assigning, setAssigning] = useState(false)
   const [downloadingRoster, setDownloadingRoster] = useState(false)
+  const [rosterFilter, setRosterFilter] = useState('todos')
 
   const [flagged, setFlagged] = useState([])
   const [revisit, setRevisit] = useState([])
@@ -393,11 +394,13 @@ function PedagogyAdminPanel() {
 
   // Roster descargable: una hoja/página por Pedagogo, con los líderes que le
   // tocaron y el contacto de su Coordinador por si hace falta ubicarlo.
+  // rosterFilter = 'todos', o la cédula de un Pedagogo puntual.
   async function handleDownloadRoster(format) {
     setDownloadingRoster(true)
     try {
       const { data: roster } = await api.get('/pedagogy/assignments/roster')
-      const groups = pedagogos.map((p) => {
+      const pedagogosToInclude = rosterFilter === 'todos' ? pedagogos : pedagogos.filter((p) => p.personCedula === rosterFilter)
+      const groups = pedagogosToInclude.map((p) => {
         const rows = roster
           .filter((r) => r.pedagogoCedula === p.personCedula)
           .map((r) => ({
@@ -416,10 +419,12 @@ function PedagogyAdminPanel() {
         }
       })
 
+      const suffix = rosterFilter === 'todos' ? 'por-pedagogo' : pedagogosToInclude[0]?.username || 'pedagogo'
       if (format === 'excel') {
-        exportGroupedToExcel(groups, `lideres-por-pedagogo-${todayStamp()}.xlsx`)
+        exportGroupedToExcel(groups, `lideres-${suffix}-${todayStamp()}.xlsx`)
       } else {
-        exportGroupedToPdf('Líderes por Pedagogo', groups, `lideres-por-pedagogo-${todayStamp()}.pdf`)
+        const title = rosterFilter === 'todos' ? 'Líderes por Pedagogo' : `Líderes de ${fullName(pedagogosToInclude[0]?.person)}`
+        exportGroupedToPdf(title, groups, `lideres-${suffix}-${todayStamp()}.pdf`)
       }
     } catch {
       alert('Error al generar el archivo')
@@ -484,26 +489,41 @@ function PedagogyAdminPanel() {
 
       {tab === 'assignments' && (
         <div className="bg-white rounded-lg shadow p-4">
-          <div className="flex items-start justify-between gap-3 mb-3">
-            <p className="text-xs text-gray-500">
+          <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
+            <p className="text-xs text-gray-500 max-w-md">
               Cada Pedagogo solo ve y puede evaluar a los Líderes de los Coordinadores que le asignes aquí.
               {pedagogos.length === 0 && ' Todavía no has creado ningún Pedagogo — hazlo en el panel de Credenciales.'}
             </p>
             {assignments.length > 0 && (
-              <div className="flex gap-2 shrink-0">
+              <div className="flex items-end gap-2 shrink-0">
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Descargar líderes de...</label>
+                  <select
+                    value={rosterFilter}
+                    onChange={(e) => setRosterFilter(e.target.value)}
+                    className="border border-gray-300 rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  >
+                    <option value="todos">Todos los Pedagogos</option>
+                    {pedagogos.map((p) => (
+                      <option key={p.personCedula} value={p.personCedula}>
+                        {fullName(p.person)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <button
                   onClick={() => handleDownloadRoster('excel')}
                   disabled={downloadingRoster}
                   className="text-xs bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 disabled:opacity-50 whitespace-nowrap"
                 >
-                  Descargar Excel
+                  Excel
                 </button>
                 <button
                   onClick={() => handleDownloadRoster('pdf')}
                   disabled={downloadingRoster}
                   className="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 disabled:opacity-50 whitespace-nowrap"
                 >
-                  Descargar PDF
+                  PDF
                 </button>
               </div>
             )}

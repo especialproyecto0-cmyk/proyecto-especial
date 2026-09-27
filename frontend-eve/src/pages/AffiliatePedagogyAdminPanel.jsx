@@ -299,6 +299,7 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
   const [assignments, setAssignments] = useState([])
   const [loading, setLoading] = useState(false)
   const [groupBy, setGroupBy] = useState('coordinator') // 'coordinator' | 'pedagogo'
+  const [rosterFilter, setRosterFilter] = useState('todos')
 
   const [addMode, setAddMode] = useState('single') // 'single' | 'bulk'
 
@@ -412,7 +413,7 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
     const map = new Map()
     assignments.forEach((a) => {
       const key = a.pedagogoCedula
-      if (!map.has(key)) map.set(key, { pedagogoName: fullName(a.pedagogo), rows: [] })
+      if (!map.has(key)) map.set(key, { pedagogoCedula: key, pedagogoName: fullName(a.pedagogo), rows: [] })
       map.get(key).rows.push({
         Líder: fullName(a.leader?.person),
         Cédula: a.leaderCedula,
@@ -426,17 +427,21 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
     return Array.from(map.values()).sort((a, b) => a.pedagogoName.localeCompare(b.pedagogoName))
   }, [assignments])
 
+  // rosterFilter = 'todos', o la cédula de un Pedagogo puntual.
   function handleDownloadRoster(format) {
     const roundName = rounds.find((r) => r.id === roundId)?.name ?? ''
-    const groups = rosterGroups.map((g) => ({
+    const groupsToInclude = rosterFilter === 'todos' ? rosterGroups : rosterGroups.filter((g) => g.pedagogoCedula === rosterFilter)
+    const groups = groupsToInclude.map((g) => ({
       sheetName: g.pedagogoName,
       sectionTitle: `Pedagogo: ${g.pedagogoName} — Ronda: ${roundName}`,
       rows: g.rows,
     }))
+    const suffix = rosterFilter === 'todos' ? 'por-pedagogo-afiliados' : `afiliados-${groupsToInclude[0]?.sheetName || 'pedagogo'}`
+    const title = rosterFilter === 'todos' ? `Líderes por Pedagogo — ${roundName}` : `Líderes de ${groupsToInclude[0]?.pedagogoName} — ${roundName}`
     if (format === 'excel') {
-      exportGroupedToExcel(groups, `lideres-por-pedagogo-afiliados-${todayStamp()}.xlsx`)
+      exportGroupedToExcel(groups, `lideres-${suffix}-${todayStamp()}.xlsx`)
     } else {
-      exportGroupedToPdf(`Líderes por Pedagogo — ${roundName}`, groups, `lideres-por-pedagogo-afiliados-${todayStamp()}.pdf`)
+      exportGroupedToPdf(title, groups, `lideres-${suffix}-${todayStamp()}.pdf`)
     }
   }
 
@@ -567,18 +572,33 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
         <p className="text-sm text-gray-500">Asignados en esta ronda:</p>
         <div className="flex items-center gap-2 flex-wrap">
           {assignments.length > 0 && (
-            <div className="flex gap-2">
+            <div className="flex items-end gap-2">
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Descargar líderes de...</label>
+                <select
+                  value={rosterFilter}
+                  onChange={(e) => setRosterFilter(e.target.value)}
+                  className="border border-gray-300 rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
+                >
+                  <option value="todos">Todos los Pedagogos</option>
+                  {rosterGroups.map((g) => (
+                    <option key={g.pedagogoCedula} value={g.pedagogoCedula}>
+                      {g.pedagogoName}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 onClick={() => handleDownloadRoster('excel')}
                 className="text-xs bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 whitespace-nowrap"
               >
-                Descargar Excel
+                Excel
               </button>
               <button
                 onClick={() => handleDownloadRoster('pdf')}
                 className="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 whitespace-nowrap"
               >
-                Descargar PDF
+                PDF
               </button>
             </div>
           )}

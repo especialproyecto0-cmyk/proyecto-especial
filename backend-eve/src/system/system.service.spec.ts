@@ -83,5 +83,16 @@ describe('SystemService', () => {
       }
       expect(personsQb.execute).toHaveBeenCalledTimes(1);
     });
+
+    // Pedido explícito de Jorge: cada geocodificación cuesta plata real (API
+    // de Google Maps), así que quien ya se geocodificó sobrevive a "Borrar
+    // TODO" — si se vuelve a subir la misma cédula, la carga masiva se
+    // reconecta sola con esas coordenadas en vez de volver a pagar por ellas.
+    it('al borrar Personas huérfanas, excluye a quien ya se geocodificó', async () => {
+      const { service, personsQb } = buildService();
+      await service.wipeAll('189220');
+
+      expect(personsQb.andWhere).toHaveBeenCalledWith(expect.stringContaining('"geocodedAt" IS NULL'));
+    });
   });
 });

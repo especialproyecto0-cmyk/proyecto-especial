@@ -91,6 +91,15 @@ export class SystemService {
     // esa Persona reventaría con una violación de llave foránea si su Usuario ya
     // no existe (ej. se le quitó el acceso a un Pedagogo, pero sus notas y
     // asignaciones de antes se conservan). Bug real reportado por Jorge.
+    //
+    // Y a quien YA se geocodificó (Transporte/Pedagogía) — pedido explícito
+    // de Jorge: cada geocodificación cuesta dinero real (API de Google Maps),
+    // así que esa Persona sobrevive a "Borrar TODO" con sus coordenadas
+    // intactas, y si se vuelve a subir la misma cédula con la MISMA
+    // dirección, el upsert de la carga masiva se reconecta solo (no toca
+    // lat/lng/geocodedAt/geocodedAddress) — no hace falta volver a pagar por
+    // consultarla. Si la dirección sí cambió, el chequeo de
+    // NEEDS_GEOCODING_SQL ya la vuelve a tomar en el próximo "Calcular".
     const personsCountBefore = await this.peopleRepository.count();
     await this.peopleRepository
       .createQueryBuilder()
@@ -102,6 +111,7 @@ export class SystemService {
       .andWhere(`cedula NOT IN (SELECT "reviewedByCedula" FROM affiliate_photo_reviews)`)
       .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_assignments)`)
       .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_photos)`)
+      .andWhere(`"geocodedAt" IS NULL`)
       .execute();
     const personsCountAfter = await this.peopleRepository.count();
 

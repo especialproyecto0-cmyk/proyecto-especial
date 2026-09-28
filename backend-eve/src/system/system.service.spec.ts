@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { In } from 'typeorm';
 import { SystemService } from './system.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
@@ -19,6 +20,21 @@ function fluentDeleteBuilder() {
     andWhere: vi.fn().mockReturnThis(),
     execute: vi.fn().mockResolvedValue({}),
   };
+}
+
+// Para orphanedGeocodedPersonsQuery() (where/andWhere/select/getCount/getRawMany)
+// — forma distinta a fluentDeleteBuilder, así que se sobreescribe el mock de
+// peopleRepository.createQueryBuilder puntualmente en cada prueba que lo necesite.
+function fluentSelectBuilder() {
+  const qb: Record<string, ReturnType<typeof vi.fn>> = {
+    where: vi.fn(),
+    andWhere: vi.fn(),
+    select: vi.fn(),
+    getCount: vi.fn(),
+    getRawMany: vi.fn(),
+  };
+  for (const key of ['where', 'andWhere', 'select']) qb[key].mockReturnValue(qb);
+  return qb;
 }
 
 function buildService() {
@@ -49,7 +65,7 @@ function buildService() {
     settingsRepository,
   );
 
-  return { service, personsQb };
+  return { service, personsQb, peopleRepository };
 }
 
 describe('SystemService', () => {
@@ -93,6 +109,40 @@ describe('SystemService', () => {
       await service.wipeAll('189220');
 
       expect(personsQb.andWhere).toHaveBeenCalledWith(expect.stringContaining('"geocodedAt" IS NULL'));
+    });
+  });
+
+  describe('purga de Personas geocodificadas huérfanas', () => {
+    it('previewPurgeOrphanedGeocodedPersons cuenta cuántas hay', async () => {
+      const { service, peopleRepository } = buildService();
+      const qb = fluentSelectBuilder();
+      qb.getCount.mockResolvedValue(5);
+      vi.mocked(peopleRepository.createQueryBuilder).mockReturnValue(qb as any);
+
+      const result = await service.previewPurgeOrphanedGeocodedPersons();
+      expect(result).toEqual({ persons: 5 });
+    });
+
+    it('purgeOrphanedGeocodedPersons sin huérfanas no borra nada', async () => {
+      const { service, peopleRepository } = buildService();
+      const qb = fluentSelectBuilder();
+      qb.getRawMany.mockResolvedValue([]);
+      vi.mocked(peopleRepository.createQueryBuilder).mockReturnValue(qb as any);
+
+      const result = await service.purgeOrphanedGeocodedPersons();
+      expect(result).toEqual({ deleted: 0 });
+      expect(peopleRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('purgeOrphanedGeocodedPersons borra las cédulas huérfanas encontradas', async () => {
+      const { service, peopleRepository } = buildService();
+      const qb = fluentSelectBuilder();
+      qb.getRawMany.mockResolvedValue([{ cedula: 'a' }, { cedula: 'b' }]);
+      vi.mocked(peopleRepository.createQueryBuilder).mockReturnValue(qb as any);
+
+      const result = await service.purgeOrphanedGeocodedPersons();
+      expect(result).toEqual({ deleted: 2 });
+      expect(peopleRepository.delete).toHaveBeenCalledWith({ cedula: In(['a', 'b']) });
     });
   });
 });

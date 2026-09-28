@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -220,5 +220,40 @@ export class SystemService {
       hideNotFoundFromLeaders: setting.hideNotFoundFromLeaders,
       clientMode: process.env.CLIENT_MODE === 'true',
     };
+  }
+
+  // Personas geocodificadas (Transporte/Pedagogía) que sobrevivieron a
+  // "Borrar TODO" o a un borrado de Coordinador/Líder a propósito (ver
+  // wipeAll/wipeCoordinator/wipeLeader), pero que nunca se volvieron a subir
+  // — no son Afiliado, Líder ni Coordinador de nadie hoy, ni aparecen en
+  // ningún historial que sobreviva. A diferencia de esos borrados, ESTE sí es
+  // definitivo: si nadie las está usando, no hay con qué reconectarlas después.
+  private orphanedGeocodedPersonsQuery() {
+    return this.peopleRepository
+      .createQueryBuilder('p')
+      .where('p."geocodedAt" IS NOT NULL')
+      .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM users)')
+      .andWhere('p.cedula NOT IN (SELECT "reviewedByCedula" FROM pedagogy_notes)')
+      .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM pedagogy_assignments)')
+      .andWhere('p.cedula NOT IN (SELECT "reviewedByCedula" FROM affiliate_photo_reviews)')
+      .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_assignments)')
+      .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_photos)')
+      .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM affiliates)')
+      .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM leaders)')
+      .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM coordinators)');
+  }
+
+  async previewPurgeOrphanedGeocodedPersons(): Promise<{ persons: number }> {
+    const persons = await this.orphanedGeocodedPersonsQuery().getCount();
+    return { persons };
+  }
+
+  async purgeOrphanedGeocodedPersons(): Promise<{ deleted: number }> {
+    const rows = await this.orphanedGeocodedPersonsQuery().select('p.cedula', 'cedula').getRawMany<{ cedula: string }>();
+    const cedulas = rows.map((r) => r.cedula);
+    if (cedulas.length === 0) return { deleted: 0 };
+
+    await this.peopleRepository.delete({ cedula: In(cedulas) });
+    return { deleted: cedulas.length };
   }
 }

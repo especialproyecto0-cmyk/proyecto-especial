@@ -97,6 +97,12 @@ function getHistoryRequest(type, scope, coordinatorCedula, leaderCedula) {
     }
   }
 
+  if (type === 'orphanedPersons') {
+    // Sin alcance (nunca "Un Coordinador" ni "Un Líder") — por definición, una
+    // Persona huérfana ya no pertenece a ninguno.
+    return { previewUrl: '/system/orphaned-persons/preview-delete', deleteUrl: '/system/orphaned-persons' }
+  }
+
   // type === 'photoReviews'
   if (scope === 'all')
     return { previewUrl: '/affiliates/photo-reviews/preview-delete-all', deleteUrl: '/affiliates/photo-reviews' }
@@ -124,6 +130,12 @@ const HISTORY_TYPES = {
     singular: 'decisión',
     plural: 'decisiones',
     countKey: 'count',
+  },
+  orphanedPersons: {
+    label: 'Personas geocodificadas sin usar',
+    singular: 'persona',
+    plural: 'personas',
+    countKey: 'persons',
   },
 }
 
@@ -309,6 +321,13 @@ function SettingsPanel() {
     setHistoryType(type)
     if (type === 'assignments' && historyScope === 'leader') {
       setHistoryScope('all')
+      setHistoryLeader('')
+    }
+    // Personas huérfanas no tiene alcance — por definición ya no son de
+    // ningún Coordinador ni Líder.
+    if (type === 'orphanedPersons' && historyScope !== 'all') {
+      setHistoryScope('all')
+      setHistoryCoordinator('')
       setHistoryLeader('')
     }
   }
@@ -505,17 +524,19 @@ function SettingsPanel() {
           </div>
 
           {/* Borrar historial guardado: notas de Pedagogía, asignaciones
-              Pedagogo-Coordinador y decisiones de Revisión de Fotos — las tres
-              sobreviven a "Borrar TODO" y a los borrados de Coordinador/Líder de
-              arriba a propósito (se reconectan solas por cédula). Aquí sí se
-              pueden borrar para siempre, con el alcance que se quiera. */}
+              Pedagogo-Coordinador, decisiones de Revisión de Fotos y Personas
+              geocodificadas sin usar — las cuatro sobreviven a "Borrar TODO" y
+              a los borrados de Coordinador/Líder de arriba a propósito (las
+              tres primeras se reconectan solas por cédula; las Personas
+              geocodificadas igual, si se vuelven a subir con la misma
+              dirección). Aquí sí se pueden borrar para siempre. */}
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
             <p className="font-medium text-gray-800 mb-1">Borrar historial guardado</p>
             <p className="text-xs text-gray-500 mb-3">
-              Las notas de Pedagogía, las asignaciones Pedagogo-Coordinador y las decisiones de Revisión de Fotos
-              sobreviven a "Borrar TODOS los datos" (más abajo) y a los borrados de Coordinador/Líder de arriba, a
-              propósito, para reconectarse solas si vuelves a subir la misma cédula. Usa esto si de verdad quieres
-              borrar ese historial para siempre.
+              Las notas de Pedagogía, las asignaciones Pedagogo-Coordinador, las decisiones de Revisión de Fotos y las
+              Personas ya geocodificadas sobreviven a "Borrar TODOS los datos" (más abajo) y a los borrados de
+              Coordinador/Líder de arriba, a propósito, para reconectarse solas si vuelves a subir la misma cédula.
+              Usa esto si de verdad quieres borrar algo de eso para siempre.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
@@ -529,22 +550,32 @@ function SettingsPanel() {
                   <option value="notes">Notas de Pedagogía</option>
                   <option value="assignments">Asignaciones Pedagogo-Coordinador</option>
                   <option value="photoReviews">Decisiones de Revisión de Fotos</option>
+                  <option value="orphanedPersons">Personas geocodificadas sin usar</option>
                 </select>
               </div>
 
-              <div>
-                <label className="text-xs text-gray-600 block mb-1">¿De dónde?</label>
-                <select
-                  value={historyScope}
-                  onChange={(e) => setHistoryScope(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
-                >
-                  <option value="all">Todo</option>
-                  <option value="coordinator">Un Coordinador</option>
-                  {historyType !== 'assignments' && <option value="leader">Un Líder</option>}
-                </select>
-              </div>
+              {historyType !== 'orphanedPersons' && (
+                <div>
+                  <label className="text-xs text-gray-600 block mb-1">¿De dónde?</label>
+                  <select
+                    value={historyScope}
+                    onChange={(e) => setHistoryScope(e.target.value)}
+                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  >
+                    <option value="all">Todo</option>
+                    <option value="coordinator">Un Coordinador</option>
+                    {historyType !== 'assignments' && <option value="leader">Un Líder</option>}
+                  </select>
+                </div>
+              )}
             </div>
+
+            {historyType === 'orphanedPersons' && (
+              <p className="text-xs text-gray-400 mb-3">
+                Personas que ya no son Afiliado, Líder ni Coordinador de nadie (por eso no tiene alcance: por
+                definición ya no pertenecen a ningún Coordinador o Líder).
+              </p>
+            )}
 
             {historyScope === 'coordinator' && (
               <select

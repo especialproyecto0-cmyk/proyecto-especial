@@ -44,6 +44,22 @@ export class SystemController {
     return this.systemService.wipeLeader(cedula, specialCode);
   }
 
+  // GET /system/orphaned-persons/preview-delete — cuántas Personas
+  // geocodificadas quedaron sin usar (sobrevivieron a un borrado a
+  // propósito, pero nunca se volvieron a subir), antes de purgarlas para siempre.
+  @Get('orphaned-persons/preview-delete')
+  @Roles('admin')
+  previewPurgeOrphanedGeocodedPersons() {
+    return this.systemService.previewPurgeOrphanedGeocodedPersons();
+  }
+
+  // DELETE /system/orphaned-persons — borra para siempre esas Personas huérfanas.
+  @Delete('orphaned-persons')
+  @Roles('admin')
+  purgeOrphanedGeocodedPersons() {
+    return this.systemService.purgeOrphanedGeocodedPersons();
+  }
+
   // GET /system/settings — interruptores globales (hoy solo hideNotFoundFromLeaders)
   @Get('settings')
   @Roles('admin')

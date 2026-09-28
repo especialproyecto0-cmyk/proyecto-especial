@@ -1,0 +1,183 @@
+import { describe, it, expect, vi } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { In } from 'typeorm';
+import { TransportService } from './transport.service.js';
+import { mockRepository } from '../../test/mock-repository.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { Person } from '../people/person.entity.js';
+
+// Query builder "de mentira" encadenable — cada método de encadenado se
+// devuelve a sí mismo, y clone() devuelve el MISMO objeto (no una copia
+// independiente) porque para las pruebas de getGeocodeStatus solo importa
+// el orden en que se resuelven los getCount(), no aislar cada clon.
+function fluentQueryBuilder() {
+  const qb: Record<string, ReturnType<typeof vi.fn>> = {
+    innerJoin: vi.fn(),
+    innerJoinAndSelect: vi.fn(),
+    leftJoinAndSelect: vi.fn(),
+    where: vi.fn(),
+    andWhere: vi.fn(),
+    orderBy: vi.fn(),
+    addOrderBy: vi.fn(),
+    select: vi.fn(),
+    clone: vi.fn(),
+    getMany: vi.fn(),
+    getCount: vi.fn(),
+    getRawMany: vi.fn(),
+  };
+  for (const key of ['innerJoin', 'innerJoinAndSelect', 'leftJoinAndSelect', 'where', 'andWhere', 'orderBy', 'addOrderBy', 'select']) {
+    qb[key].mockReturnValue(qb);
+  }
+  qb.clone.mockReturnValue(qb);
+  return qb;
+}
+
+function buildService() {
+  const affiliatesRepository = mockRepository<Affiliate>();
+  const peopleRepository = mockRepository<Person>();
+  const service = new TransportService(affiliatesRepository, peopleRepository);
+  return { service, affiliatesRepository, peopleRepository };
+}
+
+describe('TransportService', () => {
+  it('should be defined', () => {
+    const { service } = buildService();
+    expect(service).toBeDefined();
+  });
+
+  describe('scope inválido', () => {
+    it('rechaza un scope que no sea "leader" ni "coordinator"', async () => {
+      const { service } = buildService();
+      // @ts-expect-error probamos justo el caso inválido
+      await expect(service.getTransportReport('bogus', 'x')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('getTransportReport()', () => {
+    it('filtra por leaderCedula cuando scope es "leader"', async () => {
+      const { service, affiliatesRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      qb.getMany.mockResolvedValue([]);
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+
+      await service.getTransportReport('leader', 'lider-1');
+
+      expect(qb.where).toHaveBeenCalledWith('a.leaderCedula = :cedula', { cedula: 'lider-1' });
+    });
+
+    it('filtra por coordinatorCedula del líder cuando scope es "coordinator"', async () => {
+      const { service, affiliatesRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      qb.getMany.mockResolvedValue([]);
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+
+      await service.getTransportReport('coordinator', 'coord-1');
+
+      expect(qb.where).toHaveBeenCalledWith('l.coordinatorCedula = :cedula', { cedula: 'coord-1' });
+    });
+
+    it('calcula la distancia cuando la casa y el puesto tienen coordenadas, y la deja en null si falta alguna', async () => {
+      const { service, affiliatesRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      qb.getMany.mockResolvedValue([
+        {
+          personCedula: 'af-1',
+          person: { firstName: 'Ana', lastName: 'Perez', address: 'Calle 1', neighborhood: 'Centro', municipality: 'Barranquilla', lat: 10.98, lng: -74.8 },
+          votingPlace: 'Colegio X',
+          votingAddress: 'Calle 2',
+          votingPlaceRef: { lat: 10.99, lng: -74.81 },
+        },
+        {
+          personCedula: 'af-2',
+          person: { firstName: 'Luis', lastName: 'Gomez', address: 'Calle 3', neighborhood: null, municipality: 'Barranquilla', lat: null, lng: null },
+          votingPlace: 'Colegio Y',
+          votingAddress: 'Calle 4',
+          votingPlaceRef: { lat: 10.99, lng: -74.81 },
+        },
+        {
+          personCedula: 'af-3',
+          person: { firstName: 'Rosa', lastName: 'Diaz', address: 'Calle 5', neighborhood: null, municipality: 'Barranquilla', lat: 10.98, lng: -74.8 },
+          votingPlace: 'Colegio Z',
+          votingAddress: 'Calle 6',
+          votingPlaceRef: null,
+        },
+      ] as never);
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+
+      const rows = await service.getTransportReport('leader', 'lider-1');
+
+      expect(rows[0].homeGeocoded).toBe(true);
+      expect(rows[0].votingPlaceGeocoded).toBe(true);
+      expect(rows[0].distanceMeters).toBeGreaterThan(0);
+
+      expect(rows[1].homeGeocoded).toBe(false);
+      expect(rows[1].distanceMeters).toBeNull();
+
+      expect(rows[2].votingPlaceGeocoded).toBe(false);
+      expect(rows[2].distanceMeters).toBeNull();
+    });
+  });
+
+  describe('getGeocodeStatus()', () => {
+    it('devuelve los 4 conteos en el orden total/geocoded/pending/failed, y "running" del estado interno', async () => {
+      const { service, affiliatesRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      qb.getCount
+        .mockResolvedValueOnce(10) // total
+        .mockResolvedValueOnce(6) // geocoded
+        .mockResolvedValueOnce(3) // pending
+        .mockResolvedValueOnce(1); // failed
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+
+      const status = await service.getGeocodeStatus('coordinator', 'coord-1');
+
+      expect(status).toEqual({ total: 10, geocoded: 6, pending: 3, failed: 1, running: false });
+    });
+  });
+
+  describe('retryFailedGeocodes()', () => {
+    it('sin fallidos, no actualiza nada', async () => {
+      const { service, affiliatesRepository, peopleRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      qb.getRawMany.mockResolvedValue([]);
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+
+      const result = await service.retryFailedGeocodes('leader', 'lider-1');
+
+      expect(result).toEqual({ reset: 0 });
+      expect(peopleRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('con fallidos, limpia el geocodedAt de esas cédulas', async () => {
+      const { service, affiliatesRepository, peopleRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      qb.getRawMany.mockResolvedValue([{ personCedula: 'af-1' }, { personCedula: 'af-2' }]);
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+
+      const result = await service.retryFailedGeocodes('leader', 'lider-1');
+
+      expect(result).toEqual({ reset: 2 });
+      const [criteria, patch] = vi.mocked(peopleRepository.update).mock.calls[0];
+      expect((criteria as { cedula: ReturnType<typeof In> }).cedula).toEqual(In(['af-1', 'af-2']));
+      expect(patch).toEqual({ geocodedAt: null });
+    });
+  });
+
+  describe('startGeocoding()', () => {
+    it('no deja arrancar una segunda corrida mientras la primera sigue en curso', async () => {
+      const { service, affiliatesRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      let resolveGetMany!: (rows: unknown[]) => void;
+      qb.getMany.mockReturnValue(new Promise((resolve) => { resolveGetMany = resolve; }));
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+
+      const first = await service.startGeocoding('leader', 'lider-1');
+      expect(first).toEqual({ started: true });
+
+      const second = await service.startGeocoding('leader', 'lider-1');
+      expect(second).toEqual({ started: false });
+
+      resolveGetMany([]);
+    });
+  });
+});

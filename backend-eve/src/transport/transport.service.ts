@@ -1,0 +1,184 @@
+import { Injectable, BadRequestException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { Person } from '../people/person.entity.js';
+import { geocodeAddress, distanceMeters } from '../shared/google-geocoding.util.js';
+
+export type TransportScope = 'leader' | 'coordinator';
+
+export interface TransportRow {
+  personCedula: string;
+  name: string;
+  address: string | null;
+  neighborhood: string | null;
+  municipality: string | null;
+  homeGeocoded: boolean;
+  votingPlace: string | null;
+  votingAddress: string | null;
+  votingPlaceGeocoded: boolean;
+  distanceMeters: number | null;
+}
+
+export interface GeocodeStatus {
+  total: number;
+  geocoded: number;
+  pending: number;
+  failed: number;
+  running: boolean;
+}
+
+function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
+  if (!person) return '—';
+  return `${person.firstName} ${person.lastName}`.trim();
+}
+
+// Piloto de "¿necesita transporte?": compara la casa de cada Afiliado contra
+// su puesto de votación (ya geocodificado por geocode-puestos.ts) y calcula
+// la distancia en línea recta. A propósito NO corre sobre todos los
+// afiliados de una — se pide siempre un Líder o Coordinador puntual, para que
+// el Admin controle cuántas llamadas a la API de Google Maps se hacen.
+@Injectable()
+export class TransportService {
+  constructor(
+    @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
+    @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
+  ) {}
+
+  // Igual que en Pedagogía: vive en memoria del proceso, no en la base — si
+  // el backend se reinicia a mitad de una corrida, el siguiente clic en
+  // "Calcular" simplemente retoma lo que quede pendiente.
+  private geocoding = false;
+
+  private scopedQuery(scope: TransportScope, cedula: string): SelectQueryBuilder<Affiliate> {
+    if (scope !== 'leader' && scope !== 'coordinator') {
+      throw new BadRequestException('scope debe ser "leader" o "coordinator"');
+    }
+
+    const qb = this.affiliatesRepository.createQueryBuilder('a').innerJoin('a.leader', 'l');
+    if (scope === 'leader') {
+      qb.where('a.leaderCedula = :cedula', { cedula });
+    } else {
+      qb.where('l.coordinatorCedula = :cedula', { cedula });
+    }
+    return qb;
+  }
+
+  async getTransportReport(scope: TransportScope, cedula: string): Promise<TransportRow[]> {
+    const affiliates = await this.scopedQuery(scope, cedula)
+      .innerJoinAndSelect('a.person', 'p')
+      .leftJoinAndSelect('a.votingPlaceRef', 'vp')
+      .orderBy('p.firstName', 'ASC')
+      .addOrderBy('p.lastName', 'ASC')
+      .getMany();
+
+    return affiliates.map((a) => {
+      const home = a.person.lat != null && a.person.lng != null ? { lat: a.person.lat, lng: a.person.lng } : null;
+      const votingPoint =
+        a.votingPlaceRef?.lat != null && a.votingPlaceRef?.lng != null
+          ? { lat: a.votingPlaceRef.lat, lng: a.votingPlaceRef.lng }
+          : null;
+
+      return {
+        personCedula: a.personCedula,
+        name: fullName(a.person),
+        address: a.person.address ?? null,
+        neighborhood: a.person.neighborhood ?? null,
+        municipality: a.person.municipality ?? null,
+        homeGeocoded: home !== null,
+        votingPlace: a.votingPlace ?? null,
+        votingAddress: a.votingAddress ?? null,
+        votingPlaceGeocoded: votingPoint !== null,
+        distanceMeters: home && votingPoint ? distanceMeters(home.lat, home.lng, votingPoint.lat, votingPoint.lng) : null,
+      };
+    });
+  }
+
+  // "running" es el estado REAL del job (this.geocoding) — "pending > 0" NO
+  // significa que algo esté corriendo ahora mismo, solo que faltan
+  // direcciones por intentar (mismo criterio que Pedagogía).
+  async getGeocodeStatus(scope: TransportScope, cedula: string): Promise<GeocodeStatus> {
+    const withAddress = this.scopedQuery(scope, cedula)
+      .innerJoin('a.person', 'p')
+      .andWhere('p.address IS NOT NULL')
+      .andWhere("p.address != ''");
+
+    const total = await withAddress.getCount();
+    const geocoded = await withAddress.clone().andWhere('p.lat IS NOT NULL').getCount();
+    const pending = await withAddress.clone().andWhere('p."geocodedAt" IS NULL').getCount();
+    // Ya se intentaron y no dieron coordenadas — no se vuelven a tocar solas
+    // (para no martillar direcciones que de verdad no existen), pero si la
+    // falla fue nuestra (ej. la API mal configurada) sí se puede reintentar
+    // a propósito con retryFailedGeocodes().
+    const failed = await withAddress.clone().andWhere('p.lat IS NULL').andWhere('p."geocodedAt" IS NOT NULL').getCount();
+
+    return { total, geocoded, pending, failed, running: this.geocoding };
+  }
+
+  async retryFailedGeocodes(scope: TransportScope, cedula: string): Promise<{ reset: number }> {
+    const rows = await this.scopedQuery(scope, cedula)
+      .innerJoin('a.person', 'p')
+      .select('a.personCedula', 'personCedula')
+      .andWhere('p.address IS NOT NULL')
+      .andWhere("p.address != ''")
+      .andWhere('p.lat IS NULL')
+      .andWhere('p."geocodedAt" IS NOT NULL')
+      .getRawMany<{ personCedula: string }>();
+
+    const cedulas = rows.map((r) => r.personCedula);
+    if (cedulas.length === 0) return { reset: 0 };
+
+    await this.peopleRepository.update({ cedula: In(cedulas) }, { geocodedAt: null });
+    return { reset: cedulas.length };
+  }
+
+  // Arranca (si no hay una corrida en curso) la geocodificación de los
+  // Afiliados de este Líder/Coordinador con dirección que nunca se han
+  // intentado — no se espera aquí, el endpoint responde de una vez y el
+  // Admin consulta el progreso con getGeocodeStatus().
+  async startGeocoding(scope: TransportScope, cedula: string): Promise<{ started: boolean }> {
+    if (this.geocoding) {
+      console.warn('Transporte: ya hay una corrida en curso, se ignora este clic.');
+      return { started: false };
+    }
+
+    this.geocoding = true;
+    console.warn(`Transporte: arrancando geocodificación (scope=${scope}, cedula=${cedula})`);
+    this.runGeocoding(scope, cedula)
+      .catch((err) => console.warn('Transporte: la corrida completa falló:', err))
+      .finally(() => {
+        this.geocoding = false;
+        console.warn('Transporte: terminó.');
+      });
+    return { started: true };
+  }
+
+  private async runGeocoding(scope: TransportScope, cedula: string): Promise<void> {
+    const affiliates = await this.scopedQuery(scope, cedula)
+      .innerJoinAndSelect('a.person', 'p')
+      .andWhere('p.address IS NOT NULL')
+      .andWhere("p.address != ''")
+      .andWhere('p."geocodedAt" IS NULL')
+      .getMany();
+
+    console.warn(`Transporte: encontró ${affiliates.length} afiliado(s) por intentar.`);
+
+    for (const affiliate of affiliates) {
+      // Un tropezón puntual no debe tumbar todo el lote — se salta este
+      // afiliado (queda pendiente para el próximo intento) y sigue con los demás.
+      try {
+        const query = [affiliate.person.address, affiliate.person.neighborhood, affiliate.person.municipality, 'Colombia']
+          .filter(Boolean)
+          .join(', ');
+        const coords = await geocodeAddress(query);
+        console.warn(`Transporte: "${query}" -> ${coords ? `${coords.lat}, ${coords.lng}` : 'no encontrado'}`);
+        await this.peopleRepository.update(
+          { cedula: affiliate.personCedula },
+          { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date() },
+        );
+      } catch (err) {
+        console.warn(`Transporte: no se pudo geocodificar al afiliado ${affiliate.personCedula}:`, err);
+      }
+    }
+  }
+}

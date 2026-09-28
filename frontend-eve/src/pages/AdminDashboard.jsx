@@ -25,6 +25,7 @@ const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
 const ExportPanel = lazy(() => import('./ExportPanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
+const TransportPanel = lazy(() => import('./TransportPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -77,6 +78,7 @@ function AdminDashboard({ user, onLogout }) {
     { id: 'pedagogy', label: 'Pedagogía Líderes' },
     { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
     { id: 'map', label: 'Mapa de planeación' },
+    ...(!clientMode ? [{ id: 'transport', label: 'Transporte' }] : []),
     { id: 'uploads', label: 'Cargas' },
     { id: 'settings', label: 'Configuración' },
   ]
@@ -139,6 +141,8 @@ function AdminDashboard({ user, onLogout }) {
         {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
 
         {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel />}
+
+        {activeItem === 'transport' && <TransportPanel />}
 
         {activeItem === 'uploads' && (
           <div>

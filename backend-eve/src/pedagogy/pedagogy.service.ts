@@ -6,12 +6,7 @@ import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
-
-// Geocoding API de Google Maps — a diferencia de Nominatim no hace falta ir
-// despacio (su límite por defecto es 50 solicitudes por segundo), y ubica
-// mejor las direcciones colombianas.
-const GOOGLE_GEOCODING_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
-const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
+import { geocodeAddress } from '../shared/google-geocoding.util.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -381,46 +376,6 @@ export class PedagogyService {
       .getMany();
   }
 
-  private async geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (!apiKey) return null;
-
-    const url = `${GOOGLE_GEOCODING_URL}?address=${encodeURIComponent(query)}&components=country:CO&key=${apiKey}`;
-
-    // Sin esto, si Google no responde, el fetch se queda esperando para
-    // siempre y congela toda la cola de geocodificación — con esto, a lo
-    // sumo se pierde este intento y sigue con el siguiente.
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), GOOGLE_GEOCODING_TIMEOUT_MS);
-
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) {
-        console.warn(`Geocoding HTTP ${res.status} para "${query}"`);
-        return null;
-      }
-      const data: { status: string; error_message?: string; results: Array<{ geometry: { location: { lat: number; lng: number } } }> } =
-        await res.json();
-      if (data.status !== 'OK') {
-        // ZERO_RESULTS es normal (no encontró la dirección); cualquier otro
-        // estado (REQUEST_DENIED, OVER_QUERY_LIMIT, etc.) sí es un problema
-        // de configuración — se deja en consola para poder diagnosticarlo.
-        if (data.status !== 'ZERO_RESULTS') {
-          console.warn(`Geocoding "${data.status}" para "${query}"${data.error_message ? `: ${data.error_message}` : ''}`);
-        }
-        return null;
-      }
-      if (!data.results.length) return null;
-      const { lat, lng } = data.results[0].geometry.location;
-      return { lat, lng };
-    } catch (err) {
-      console.warn(`Geocoding falló para "${query}":`, err);
-      return null;
-    } finally {
-      clearTimeout(timeoutId);
-    }
-  }
-
   // Cuántos Líderes con dirección ya tienen coordenadas / siguen sin intentar —
   // para mostrar progreso en el panel de Admin mientras corre en segundo plano.
   // Con coordinatorCedulas se acota a los líderes de esos Coordinadores, para
@@ -527,7 +482,7 @@ export class PedagogyService {
       // para el próximo intento) y sigue con los demás.
       try {
         const query = [leader.person.address, leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
-        const coords = await this.geocodeAddress(query);
+        const coords = await geocodeAddress(query);
         console.warn(`Geocodificación: "${query}" -> ${coords ? `${coords.lat}, ${coords.lng}` : 'no encontrado'}`);
         await this.peopleRepository.update(
           { cedula: leader.personCedula },

@@ -1,0 +1,62 @@
+// Geocoding API de Google Maps — a diferencia de Nominatim no hace falta ir
+// despacio (su límite por defecto es 50 solicitudes por segundo), y ubica
+// mejor las direcciones colombianas. Lo usan tanto Pedagogía (geocodificar
+// Líderes) como Transporte (geocodificar Afiliados) — misma llamada, mismo
+// manejo de errores, así que vive en un solo lugar.
+const GOOGLE_GEOCODING_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
+const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
+
+export async function geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) return null;
+
+  const url = `${GOOGLE_GEOCODING_URL}?address=${encodeURIComponent(query)}&components=country:CO&key=${apiKey}`;
+
+  // Sin esto, si Google no responde, el fetch se queda esperando para
+  // siempre y congela toda la cola de geocodificación — con esto, a lo
+  // sumo se pierde este intento y sigue con el siguiente.
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), GOOGLE_GEOCODING_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      console.warn(`Geocoding HTTP ${res.status} para "${query}"`);
+      return null;
+    }
+    const data: { status: string; error_message?: string; results: Array<{ geometry: { location: { lat: number; lng: number } } }> } =
+      await res.json();
+    if (data.status !== 'OK') {
+      // ZERO_RESULTS es normal (no encontró la dirección); cualquier otro
+      // estado (REQUEST_DENIED, OVER_QUERY_LIMIT, etc.) sí es un problema
+      // de configuración — se deja en consola para poder diagnosticarlo.
+      if (data.status !== 'ZERO_RESULTS') {
+        console.warn(`Geocoding "${data.status}" para "${query}"${data.error_message ? `: ${data.error_message}` : ''}`);
+      }
+      return null;
+    }
+    if (!data.results.length) return null;
+    const { lat, lng } = data.results[0].geometry.location;
+    return { lat, lng };
+  } catch (err) {
+    console.warn(`Geocoding falló para "${query}":`, err);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+// Distancia en línea recta entre dos coordenadas (fórmula de Haversine) — de
+// sobra para decidir "necesita transporte sí/no", no hace falta la distancia
+// real en carro/a pie.
+const EARTH_RADIUS_METERS = 6_371_000;
+
+export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return EARTH_RADIUS_METERS * c;
+}

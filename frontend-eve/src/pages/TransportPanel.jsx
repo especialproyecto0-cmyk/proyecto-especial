@@ -109,8 +109,8 @@ function TransportPanel() {
       loadReport()
     }
     return () => clearTimeout(pollingRef.current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo debe reaccionar a que cambie "running", no a loadStatus/loadReport
-  }, [status?.running])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se dispara a propósito en cada actualización de status (no solo cuando cambia running), para que el polling se siga reprogramando mientras dure la corrida
+  }, [status])
 
   async function handleCalculate() {
     setStarting(true)

@@ -4,6 +4,7 @@ import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { geocodeAddress, distanceMeters } from '../shared/google-geocoding.util.js';
+import { normalizeAddress } from '../scripts/normalize-address.js';
 
 export type TransportScope = 'leader' | 'coordinator';
 
@@ -191,7 +192,12 @@ export class TransportService {
       // Un tropezón puntual no debe tumbar todo el lote — se salta este
       // afiliado (queda pendiente para el próximo intento) y sigue con los demás.
       try {
-        const query = [affiliate.person.address, affiliate.person.neighborhood, affiliate.person.municipality, 'Colombia']
+        // normalizeAddress() SOLO transforma lo que se le manda a Google a
+        // geocodificar (ej. "CRA 8E #36B-75 TORRE 3" -> "Carrera 8E 36B-75")
+        // — nunca toca lo que queda guardado en persons.address, que sigue
+        // completo tal cual se subió (torre/piso/apto incluido) para que lo
+        // vean los informes.
+        const query = [normalizeAddress(affiliate.person.address), affiliate.person.neighborhood, affiliate.person.municipality, 'Colombia']
           .filter(Boolean)
           .join(', ');
         const coords = await geocodeAddress(query);

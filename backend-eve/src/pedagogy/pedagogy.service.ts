@@ -7,6 +7,7 @@ import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { geocodeAddress } from '../shared/google-geocoding.util.js';
+import { normalizeAddress } from '../scripts/normalize-address.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -481,7 +482,9 @@ export class PedagogyService {
       // no debe tumbar todo el lote — se salta este líder (queda pendiente
       // para el próximo intento) y sigue con los demás.
       try {
-        const query = [leader.person.address, leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
+        // normalizeAddress() SOLO transforma lo que se le manda a Google —
+        // nunca toca persons.address, que sigue guardado completo tal cual se subió.
+        const query = [normalizeAddress(leader.person.address), leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
         const coords = await geocodeAddress(query);
         console.warn(`Geocodificación: "${query}" -> ${coords ? `${coords.lat}, ${coords.lng}` : 'no encontrado'}`);
         await this.peopleRepository.update(

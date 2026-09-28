@@ -30,18 +30,51 @@ function formatDistance(meters) {
 // sin geocodificar, o puesto de votación todavía sin ubicar) antes de decidir
 // necesita/no necesita — así el "sin calcular" no se confunde con "no
 // necesita", que es una respuesta completamente distinta.
+const ESTADO_OPTIONS = [
+  { value: '', label: 'Todos' },
+  { value: 'needs', label: 'Necesita transporte' },
+  { value: 'no_needs', label: 'No necesita' },
+  { value: 'no_place', label: 'Puesto sin ubicar' },
+  { value: 'no_home', label: 'Dirección sin calcular' },
+]
+
+// personCedula de una fila: 'needs' | 'no_needs' | 'no_place' | 'no_home' —
+// mismo criterio que TransportBadge, factorizado para poder filtrar por Estado.
+function estadoValue(row, thresholdMeters) {
+  if (!row.votingPlaceGeocoded) return 'no_place'
+  if (!row.homeGeocoded) return 'no_home'
+  return row.distanceMeters > thresholdMeters ? 'needs' : 'no_needs'
+}
+
+// Bandera de cada afiliado: primero se explica si falta algún dato (dirección
+// sin geocodificar, o puesto de votación todavía sin ubicar) antes de decidir
+// necesita/no necesita — así el "sin calcular" no se confunde con "no
+// necesita", que es una respuesta completamente distinta. whitespace-nowrap
+// para que nunca se corte a media palabra dentro de la pastilla.
 function TransportBadge({ row, thresholdMeters }) {
-  if (!row.votingPlaceGeocoded) {
-    return <span className="text-xs px-2 py-0.5 rounded-full border bg-gray-100 text-gray-500 border-gray-300">Puesto sin ubicar</span>
+  const estado = estadoValue(row, thresholdMeters)
+  if (estado === 'no_place') {
+    return (
+      <span className="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap bg-gray-100 text-gray-500 border-gray-300">
+        Puesto sin ubicar
+      </span>
+    )
   }
-  if (!row.homeGeocoded) {
-    return <span className="text-xs px-2 py-0.5 rounded-full border bg-gray-100 text-gray-500 border-gray-300">Dirección sin calcular</span>
+  if (estado === 'no_home') {
+    return (
+      <span className="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap bg-gray-100 text-gray-500 border-gray-300">
+        Dirección sin calcular
+      </span>
+    )
   }
-  const needsTransport = row.distanceMeters > thresholdMeters
-  return needsTransport ? (
-    <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-red-50 text-red-700 border-red-200">Necesita transporte</span>
+  return estado === 'needs' ? (
+    <span className="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap font-medium bg-red-50 text-red-700 border-red-200">
+      Necesita transporte
+    </span>
   ) : (
-    <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-50 text-green-700 border-green-200">No necesita</span>
+    <span className="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap font-medium bg-green-50 text-green-700 border-green-200">
+      No necesita
+    </span>
   )
 }
 
@@ -67,6 +100,14 @@ function TransportPanel() {
   const [leaderFilterCedula, setLeaderFilterCedula] = useState(null) // solo aplica con scope "coordinator"
   const [page, setPage] = useState(1)
   const [showDiagram, setShowDiagram] = useState(false)
+
+  // Filtros de la tabla (uno por columna) — acotan solo lo que se ve en la
+  // tabla/paginación, no las tarjetas de arriba (esas siguen mostrando el
+  // total real del Líder/Coordinador elegido, como referencia).
+  const [nameFilter, setNameFilter] = useState('')
+  const [addressFilter, setAddressFilter] = useState('')
+  const [placeFilter, setPlaceFilter] = useState('')
+  const [estadoFilter, setEstadoFilter] = useState('')
 
   const pollingRef = useRef(null)
 
@@ -138,28 +179,36 @@ function TransportPanel() {
     }
   }
 
+  function resetTableFilters() {
+    setNameFilter('')
+    setAddressFilter('')
+    setPlaceFilter('')
+    setEstadoFilter('')
+    setPage(1)
+  }
+
   function handleSelectScope(newScope) {
     setScope(newScope)
     setSelectedCedula(null)
     setStatus(null)
     setReport([])
     setLeaderFilterCedula(null)
-    setPage(1)
     setShowDiagram(false)
+    resetTableFilters()
   }
 
   function selectTarget(cedula) {
     setSelectedCedula(cedula)
     setLeaderFilterCedula(null)
-    setPage(1)
     setShowDiagram(false)
+    resetTableFilters()
   }
 
   function clearTarget() {
     setSelectedCedula(null)
     setLeaderFilterCedula(null)
-    setPage(1)
     setShowDiagram(false)
+    resetTableFilters()
   }
 
   function handleLeaderFilterChange(cedula) {
@@ -199,9 +248,19 @@ function TransportPanel() {
   const needsPct = pct(needsTransport.length, calculable.length)
   const noPct = pct(noTransport.length, calculable.length)
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ROWS_PER_PAGE))
+  // Filtros por columna de la tabla — se aplican SOBRE filteredRows (que ya
+  // viene acotado por el Líder elegido arriba, si aplica).
+  const visibleRows = filteredRows.filter((r) => {
+    if (nameFilter && !r.name.toLowerCase().includes(nameFilter.toLowerCase())) return false
+    if (addressFilter && !(r.address || '').toLowerCase().includes(addressFilter.toLowerCase())) return false
+    if (placeFilter && !(r.votingPlace || '').toLowerCase().includes(placeFilter.toLowerCase())) return false
+    if (estadoFilter && estadoValue(r, thresholdMeters) !== estadoFilter) return false
+    return true
+  })
+
+  const totalPages = Math.max(1, Math.ceil(visibleRows.length / ROWS_PER_PAGE))
   const currentPage = Math.min(page, totalPages)
-  const pagedRows = filteredRows.slice((currentPage - 1) * ROWS_PER_PAGE, currentPage * ROWS_PER_PAGE)
+  const pagedRows = visibleRows.slice((currentPage - 1) * ROWS_PER_PAGE, currentPage * ROWS_PER_PAGE)
 
   // Resumen por Líder para el diagrama — a propósito sobre TODO el reporte
   // (no sobre filteredRows), porque la idea es comparar entre líderes aunque
@@ -397,29 +456,95 @@ function TransportPanel() {
                       <th className="text-right px-4 py-2 font-medium text-gray-600">Distancia</th>
                       <th className="text-left px-4 py-2 font-medium text-gray-600">Estado</th>
                     </tr>
+                    <tr className="border-t border-gray-100">
+                      <th className="px-4 pb-2 font-normal">
+                        <input
+                          type="text"
+                          value={nameFilter}
+                          onChange={(e) => {
+                            setNameFilter(e.target.value)
+                            setPage(1)
+                          }}
+                          placeholder="Filtrar..."
+                          className="w-full text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-purple-400"
+                        />
+                      </th>
+                      <th className="px-4 pb-2 font-normal">
+                        <input
+                          type="text"
+                          value={addressFilter}
+                          onChange={(e) => {
+                            setAddressFilter(e.target.value)
+                            setPage(1)
+                          }}
+                          placeholder="Filtrar..."
+                          className="w-full text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-purple-400"
+                        />
+                      </th>
+                      <th className="px-4 pb-2 font-normal">
+                        <input
+                          type="text"
+                          value={placeFilter}
+                          onChange={(e) => {
+                            setPlaceFilter(e.target.value)
+                            setPage(1)
+                          }}
+                          placeholder="Filtrar..."
+                          className="w-full text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-purple-400"
+                        />
+                      </th>
+                      <th className="px-4 pb-2"></th>
+                      <th className="px-4 pb-2 font-normal">
+                        <select
+                          value={estadoFilter}
+                          onChange={(e) => {
+                            setEstadoFilter(e.target.value)
+                            setPage(1)
+                          }}
+                          className="w-full text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-purple-400"
+                        >
+                          {ESTADO_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </th>
+                    </tr>
                   </thead>
                   <tbody>
-                    {pagedRows.map((r) => (
-                      <tr key={r.personCedula} className="border-t border-gray-100">
-                        <td className="px-4 py-2 text-gray-800">{r.name}</td>
-                        <td className="px-4 py-2 text-gray-600">
-                          {r.address || '—'}
-                          {r.neighborhood && <span className="text-gray-400"> · {r.neighborhood}</span>}
-                        </td>
-                        <td className="px-4 py-2 text-gray-600">{r.votingPlace || '—'}</td>
-                        <td className="px-4 py-2 text-right text-gray-700">{formatDistance(r.distanceMeters)}</td>
-                        <td className="px-4 py-2">
-                          <TransportBadge row={r} thresholdMeters={thresholdMeters} />
+                    {pagedRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-6 text-center text-gray-400">
+                          Nadie coincide con esos filtros
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      pagedRows.map((r) => (
+                        <tr key={r.personCedula} className="border-t border-gray-100">
+                          <td className="px-4 py-2 text-gray-800">{r.name}</td>
+                          <td className="px-4 py-2 text-gray-600">
+                            {r.address || '—'}
+                            {r.neighborhood && <span className="text-gray-400"> · {r.neighborhood}</span>}
+                          </td>
+                          <td className="px-4 py-2 text-gray-600">
+                            {r.votingPlace || '—'}
+                            {r.votingAddress && <span className="block text-xs text-gray-400">{r.votingAddress}</span>}
+                          </td>
+                          <td className="px-4 py-2 text-right text-gray-700">{formatDistance(r.distanceMeters)}</td>
+                          <td className="px-4 py-2">
+                            <TransportBadge row={r} thresholdMeters={thresholdMeters} />
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
 
-                {filteredRows.length > ROWS_PER_PAGE && (
+                {visibleRows.length > ROWS_PER_PAGE && (
                   <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 text-sm text-gray-600">
                     <span>
-                      Página {currentPage} de {totalPages} ({filteredRows.length} registros)
+                      Página {currentPage} de {totalPages} ({visibleRows.length} registros)
                     </span>
                     <div className="flex gap-2">
                       <button

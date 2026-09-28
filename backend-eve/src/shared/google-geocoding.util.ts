@@ -51,6 +51,12 @@ export async function geocodeAddress(query: string): Promise<{ lat: number; lng:
 // real en carro/a pie.
 const EARTH_RADIUS_METERS = 6_371_000;
 
+// Fragmento SQL (alias de Person siempre "p") para detectar si a una Persona
+// le falta geocodificar su dirección, o si la dirección cambió DESPUÉS del
+// último intento — en ambos casos hay que (re)geocodificarla. Lo usan igual
+// Pedagogía (Líderes) y Transporte (Afiliados), por eso vive acá.
+export const NEEDS_GEOCODING_SQL = '(p."geocodedAt" IS NULL OR p."geocodedAddress" IS DISTINCT FROM p.address)';
+
 export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);

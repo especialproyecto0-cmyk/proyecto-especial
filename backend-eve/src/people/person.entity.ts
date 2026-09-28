@@ -47,4 +47,11 @@ export class Person {
 
   @Column({ type: 'timestamp', nullable: true })
   geocodedAt: Date | null
+
+  // La dirección que de verdad se geocodificó la última vez — para poder
+  // detectar si `address` cambió DESPUÉS de ese intento (ej. alguien corrigió
+  // una dirección mal escrita) y así saber que hay que volver a ubicarla, en
+  // vez de quedarnos con una coordenada vieja apuntando a la dirección anterior.
+  @Column({ type: 'text', nullable: true })
+  geocodedAddress: string | null
 }

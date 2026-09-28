@@ -127,13 +127,13 @@ describe('TransportService', () => {
   });
 
   describe('getGeocodeStatus()', () => {
-    it('devuelve los 4 conteos en el orden total/geocoded/pending/failed, y "running" del estado interno', async () => {
+    it('devuelve los 4 conteos en el orden total/pending/geocoded/failed, y "running" del estado interno', async () => {
       const { service, affiliatesRepository } = buildService();
       const qb = fluentQueryBuilder();
       qb.getCount
         .mockResolvedValueOnce(10) // total
-        .mockResolvedValueOnce(6) // geocoded
         .mockResolvedValueOnce(3) // pending
+        .mockResolvedValueOnce(6) // geocoded
         .mockResolvedValueOnce(1); // failed
       vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
 

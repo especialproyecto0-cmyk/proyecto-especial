@@ -6,7 +6,7 @@ import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
-import { geocodeAddress } from '../shared/google-geocoding.util.js';
+import { geocodeAddress, NEEDS_GEOCODING_SQL } from '../shared/google-geocoding.util.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
@@ -402,13 +402,17 @@ export class PedagogyService {
     }
 
     const total = await withAddress.getCount();
-    const geocoded = await withAddress.clone().andWhere('p.lat IS NOT NULL').getCount();
-    const pending = await withAddress.clone().andWhere('p."geocodedAt" IS NULL').getCount();
-    // Ya se intentaron y no dieron coordenadas — no se vuelven a tocar solas
-    // (para no martillar direcciones que de verdad no existen), pero si la
-    // falla fue nuestra (ej. la API mal configurada) sí hace falta poder
-    // reintentarlas a propósito, ver retryFailedGeocodes().
-    const failed = await withAddress.clone().andWhere('p.lat IS NULL').andWhere('p."geocodedAt" IS NOT NULL').getCount();
+    // "pending" incluye tanto los que nunca se han intentado como los que
+    // cambiaron de dirección DESPUÉS del último intento (ver NEEDS_GEOCODING_SQL)
+    // — esos últimos se vuelven a tomar solos en el próximo "Geocodificar", sin
+    // que haga falta "Reintentar fallidos".
+    const pending = await withAddress.clone().andWhere(NEEDS_GEOCODING_SQL).getCount();
+    const geocoded = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NOT NULL').getCount();
+    // Ya se intentaron CON LA DIRECCIÓN ACTUAL y no dieron coordenadas — no se
+    // vuelven a tocar solas (para no martillar direcciones que de verdad no
+    // existen), pero si la falla fue nuestra (ej. la API mal configurada) sí
+    // hace falta poder reintentarlas a propósito, ver retryFailedGeocodes().
+    const failed = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NULL').getCount();
 
     return { total, geocoded, pending, failed, running: this.geocoding };
   }
@@ -425,7 +429,7 @@ export class PedagogyService {
       .where('p.address IS NOT NULL')
       .andWhere("p.address != ''")
       .andWhere('p.lat IS NULL')
-      .andWhere('p."geocodedAt" IS NOT NULL');
+      .andWhere(`NOT ${NEEDS_GEOCODING_SQL}`);
 
     if (coordinatorCedulas && coordinatorCedulas.length > 0) {
       query.andWhere('l.coordinatorCedula IN (:...coordinatorCedulas)', { coordinatorCedulas });
@@ -468,7 +472,7 @@ export class PedagogyService {
       .innerJoinAndSelect('l.person', 'p')
       .where('p.address IS NOT NULL')
       .andWhere("p.address != ''")
-      .andWhere('p."geocodedAt" IS NULL');
+      .andWhere(NEEDS_GEOCODING_SQL);
 
     if (coordinatorCedulas && coordinatorCedulas.length > 0) {
       query.andWhere('l.coordinatorCedula IN (:...coordinatorCedulas)', { coordinatorCedulas });
@@ -489,7 +493,7 @@ export class PedagogyService {
         console.warn(`Geocodificación: "${query}" -> ${coords ? `${coords.lat}, ${coords.lng}` : 'no encontrado'}`);
         await this.peopleRepository.update(
           { cedula: leader.personCedula },
-          { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date() },
+          { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: leader.person.address },
         );
       } catch (err) {
         console.warn(`No se pudo geocodificar al líder ${leader.personCedula}:`, err);

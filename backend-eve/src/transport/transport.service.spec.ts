@@ -73,7 +73,7 @@ describe('TransportService', () => {
 
       await service.getTransportReport('coordinator', 'coord-1');
 
-      expect(qb.where).toHaveBeenCalledWith('l.coordinatorCedula = :cedula', { cedula: 'coord-1' });
+      expect(qb.where).toHaveBeenCalledWith('leader.coordinatorCedula = :cedula', { cedula: 'coord-1' });
     });
 
     it('calcula la distancia cuando la casa y el puesto tienen coordenadas, y la deja en null si falta alguna', async () => {
@@ -82,6 +82,8 @@ describe('TransportService', () => {
       qb.getMany.mockResolvedValue([
         {
           personCedula: 'af-1',
+          leaderCedula: 'lider-1',
+          leader: { person: { firstName: 'Juan', lastName: 'Torres' } },
           person: { firstName: 'Ana', lastName: 'Perez', address: 'Calle 1', neighborhood: 'Centro', municipality: 'Barranquilla', lat: 10.98, lng: -74.8 },
           votingPlace: 'Colegio X',
           votingAddress: 'Calle 2',
@@ -89,6 +91,8 @@ describe('TransportService', () => {
         },
         {
           personCedula: 'af-2',
+          leaderCedula: 'lider-1',
+          leader: { person: { firstName: 'Juan', lastName: 'Torres' } },
           person: { firstName: 'Luis', lastName: 'Gomez', address: 'Calle 3', neighborhood: null, municipality: 'Barranquilla', lat: null, lng: null },
           votingPlace: 'Colegio Y',
           votingAddress: 'Calle 4',
@@ -96,6 +100,8 @@ describe('TransportService', () => {
         },
         {
           personCedula: 'af-3',
+          leaderCedula: 'lider-1',
+          leader: { person: { firstName: 'Juan', lastName: 'Torres' } },
           person: { firstName: 'Rosa', lastName: 'Diaz', address: 'Calle 5', neighborhood: null, municipality: 'Barranquilla', lat: 10.98, lng: -74.8 },
           votingPlace: 'Colegio Z',
           votingAddress: 'Calle 6',
@@ -109,6 +115,8 @@ describe('TransportService', () => {
       expect(rows[0].homeGeocoded).toBe(true);
       expect(rows[0].votingPlaceGeocoded).toBe(true);
       expect(rows[0].distanceMeters).toBeGreaterThan(0);
+      expect(rows[0].leaderCedula).toBe('lider-1');
+      expect(rows[0].leaderName).toBe('Juan Torres');
 
       expect(rows[1].homeGeocoded).toBe(false);
       expect(rows[1].distanceMeters).toBeNull();

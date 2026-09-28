@@ -18,6 +18,10 @@ export interface TransportRow {
   votingAddress: string | null;
   votingPlaceGeocoded: boolean;
   distanceMeters: number | null;
+  // Solo tienen sentido cuando scope es "coordinator" (con scope "leader" es
+  // siempre el mismo) — el frontend los usa para el filtro y el diagrama por Líder.
+  leaderCedula: string;
+  leaderName: string;
 }
 
 export interface GeocodeStatus {
@@ -50,10 +54,16 @@ export class TransportService {
   // "Calcular" simplemente retoma lo que quede pendiente.
   private geocoding = false;
 
-  private scopedQuery(scope: TransportScope, cedula: string): SelectQueryBuilder<Affiliate> {
+  private validateScope(scope: TransportScope): void {
     if (scope !== 'leader' && scope !== 'coordinator') {
       throw new BadRequestException('scope debe ser "leader" o "coordinator"');
     }
+  }
+
+  // Para getGeocodeStatus/retryFailedGeocodes/runGeocoding, que solo necesitan
+  // el join de Líder para FILTRAR (cuando scope es "coordinator"), sin traer sus datos.
+  private scopedQuery(scope: TransportScope, cedula: string): SelectQueryBuilder<Affiliate> {
+    this.validateScope(scope);
 
     const qb = this.affiliatesRepository.createQueryBuilder('a').innerJoin('a.leader', 'l');
     if (scope === 'leader') {
@@ -65,12 +75,24 @@ export class TransportService {
   }
 
   async getTransportReport(scope: TransportScope, cedula: string): Promise<TransportRow[]> {
-    const affiliates = await this.scopedQuery(scope, cedula)
+    this.validateScope(scope);
+
+    // Aparte de scopedQuery() porque este SÍ necesita los datos del Líder
+    // (nombre) para cada fila, no solo usarlo para filtrar.
+    const qb = this.affiliatesRepository
+      .createQueryBuilder('a')
       .innerJoinAndSelect('a.person', 'p')
-      .leftJoinAndSelect('a.votingPlaceRef', 'vp')
-      .orderBy('p.firstName', 'ASC')
-      .addOrderBy('p.lastName', 'ASC')
-      .getMany();
+      .innerJoinAndSelect('a.leader', 'leader')
+      .innerJoinAndSelect('leader.person', 'leaderPerson')
+      .leftJoinAndSelect('a.votingPlaceRef', 'vp');
+
+    if (scope === 'leader') {
+      qb.where('a.leaderCedula = :cedula', { cedula });
+    } else {
+      qb.where('leader.coordinatorCedula = :cedula', { cedula });
+    }
+
+    const affiliates = await qb.orderBy('leaderPerson.firstName', 'ASC').addOrderBy('p.firstName', 'ASC').addOrderBy('p.lastName', 'ASC').getMany();
 
     return affiliates.map((a) => {
       const home = a.person.lat != null && a.person.lng != null ? { lat: a.person.lat, lng: a.person.lng } : null;
@@ -90,6 +112,8 @@ export class TransportService {
         votingAddress: a.votingAddress ?? null,
         votingPlaceGeocoded: votingPoint !== null,
         distanceMeters: home && votingPoint ? distanceMeters(home.lat, home.lng, votingPoint.lat, votingPoint.lng) : null,
+        leaderCedula: a.leaderCedula,
+        leaderName: fullName(a.leader.person),
       };
     });
   }

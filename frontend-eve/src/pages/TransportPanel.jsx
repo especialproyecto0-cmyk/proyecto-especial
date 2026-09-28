@@ -2,9 +2,11 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import api from '../api/axios.js'
 import { PersonSearchList } from './pedagogyShared.jsx'
 import StatTile from './charts/StatTile.jsx'
+import BarChartHorizontal from './charts/BarChartHorizontal.jsx'
 import { STATUS, pct } from './charts/theme.js'
 
 const GEOCODE_POLL_MS = 4_000
+const ROWS_PER_PAGE = 100
 
 const THRESHOLDS = [
   { label: '500 m', meters: 500 },
@@ -62,6 +64,9 @@ function TransportPanel() {
   const [report, setReport] = useState([])
   const [loadingReport, setLoadingReport] = useState(false)
   const [thresholdMeters, setThresholdMeters] = useState(1000)
+  const [leaderFilterCedula, setLeaderFilterCedula] = useState(null) // solo aplica con scope "coordinator"
+  const [page, setPage] = useState(1)
+  const [showDiagram, setShowDiagram] = useState(false)
 
   const pollingRef = useRef(null)
 
@@ -138,6 +143,28 @@ function TransportPanel() {
     setSelectedCedula(null)
     setStatus(null)
     setReport([])
+    setLeaderFilterCedula(null)
+    setPage(1)
+    setShowDiagram(false)
+  }
+
+  function selectTarget(cedula) {
+    setSelectedCedula(cedula)
+    setLeaderFilterCedula(null)
+    setPage(1)
+    setShowDiagram(false)
+  }
+
+  function clearTarget() {
+    setSelectedCedula(null)
+    setLeaderFilterCedula(null)
+    setPage(1)
+    setShowDiagram(false)
+  }
+
+  function handleLeaderFilterChange(cedula) {
+    setLeaderFilterCedula(cedula)
+    setPage(1)
   }
 
   const searchItems = useMemo(() => {
@@ -151,11 +178,50 @@ function TransportPanel() {
 
   const selectedLabel = searchItems.find((it) => it.cedula === selectedCedula)?.name
 
-  const calculable = report.filter((r) => r.homeGeocoded && r.votingPlaceGeocoded)
+  // Opciones del desplegable "Filtrar por Líder" — solo los líderes que de
+  // verdad aparecen en el reporte de este Coordinador (no todos los del sistema).
+  const leaderOptions = useMemo(() => {
+    if (scope !== 'coordinator') return []
+    const map = new Map()
+    report.forEach((r) => {
+      if (!map.has(r.leaderCedula)) map.set(r.leaderCedula, r.leaderName)
+    })
+    return Array.from(map.entries())
+      .map(([cedula, name]) => ({ cedula, name }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [report, scope])
+
+  const filteredRows = leaderFilterCedula ? report.filter((r) => r.leaderCedula === leaderFilterCedula) : report
+
+  const calculable = filteredRows.filter((r) => r.homeGeocoded && r.votingPlaceGeocoded)
   const needsTransport = calculable.filter((r) => r.distanceMeters > thresholdMeters)
   const noTransport = calculable.filter((r) => r.distanceMeters <= thresholdMeters)
   const needsPct = pct(needsTransport.length, calculable.length)
   const noPct = pct(noTransport.length, calculable.length)
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ROWS_PER_PAGE))
+  const currentPage = Math.min(page, totalPages)
+  const pagedRows = filteredRows.slice((currentPage - 1) * ROWS_PER_PAGE, currentPage * ROWS_PER_PAGE)
+
+  // Resumen por Líder para el diagrama — a propósito sobre TODO el reporte
+  // (no sobre filteredRows), porque la idea es comparar entre líderes aunque
+  // la tabla de arriba esté filtrada a uno solo.
+  const perLeaderStats = useMemo(() => {
+    if (scope !== 'coordinator') return []
+    const map = new Map()
+    report.forEach((r) => {
+      if (!map.has(r.leaderCedula)) map.set(r.leaderCedula, { leaderName: r.leaderName, needs: 0, noNeeds: 0 })
+      if (r.homeGeocoded && r.votingPlaceGeocoded) {
+        const entry = map.get(r.leaderCedula)
+        if (r.distanceMeters > thresholdMeters) entry.needs++
+        else entry.noNeeds++
+      }
+    })
+    return Array.from(map.values())
+  }, [report, scope, thresholdMeters])
+
+  const needsByLeaderData = [...perLeaderStats].sort((a, b) => b.needs - a.needs).map((l) => ({ label: l.leaderName, value: l.needs }))
+  const noNeedsByLeaderData = [...perLeaderStats].sort((a, b) => b.noNeeds - a.noNeeds).map((l) => ({ label: l.leaderName, value: l.noNeeds }))
 
   return (
     <div className="space-y-4">
@@ -192,16 +258,34 @@ function TransportPanel() {
           <PersonSearchList
             items={searchItems}
             selectedCedula={selectedCedula}
-            onSelect={setSelectedCedula}
+            onSelect={selectTarget}
             placeholder={scope === 'leader' ? 'Buscar líder por nombre...' : 'Buscar coordinador por nombre...'}
           />
         ) : (
           <p className="text-sm text-gray-700">
             {scope === 'leader' ? 'Líder' : 'Coordinador'}: <strong>{selectedLabel}</strong>{' '}
-            <button onClick={() => setSelectedCedula(null)} className="text-xs text-purple-600 hover:underline ml-1">
+            <button onClick={clearTarget} className="text-xs text-purple-600 hover:underline ml-1">
               Cambiar
             </button>
           </p>
+        )}
+
+        {scope === 'coordinator' && selectedCedula && leaderOptions.length > 0 && (
+          <div className="mt-3">
+            <label className="block text-xs text-gray-500 mb-1">Filtrar por Líder de este Coordinador</label>
+            <select
+              value={leaderFilterCedula ?? ''}
+              onChange={(e) => handleLeaderFilterChange(e.target.value || null)}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              <option value="">Todos los líderes</option>
+              {leaderOptions.map((l) => (
+                <option key={l.cedula} value={l.cedula}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
 
@@ -255,6 +339,22 @@ function TransportPanel() {
             </div>
           </div>
 
+          {scope === 'coordinator' && report.length > 0 && (
+            <div className="bg-white rounded-lg shadow p-4 flex items-center justify-between gap-3">
+              <p className="text-sm text-gray-700">Resumen gráfico de todos los líderes de este Coordinador</p>
+              <button onClick={() => setShowDiagram((v) => !v)} className="text-sm text-purple-600 hover:underline font-medium shrink-0">
+                {showDiagram ? 'Ocultar diagrama' : 'Ver diagrama'}
+              </button>
+            </div>
+          )}
+
+          {showDiagram && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <BarChartHorizontal title="Necesitan transporte, por Líder" data={needsByLeaderData} color={STATUS.critical} />
+              <BarChartHorizontal title="No necesitan, por Líder" data={noNeedsByLeaderData} color={STATUS.good} />
+            </div>
+          )}
+
           {loadingReport ? (
             <p className="text-sm text-gray-500 text-center py-4">Cargando...</p>
           ) : report.length === 0 ? (
@@ -262,7 +362,7 @@ function TransportPanel() {
           ) : (
             <>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatTile label="afiliados" value={report.length} />
+                <StatTile label="afiliados" value={filteredRows.length} />
                 <StatTile
                   label="necesitan transporte"
                   value={needsTransport.length}
@@ -275,7 +375,7 @@ function TransportPanel() {
                   detail={calculable.length > 0 ? `${noPct}% de los calculados` : undefined}
                   accent={STATUS.good}
                 />
-                <StatTile label="sin datos suficientes" value={report.length - calculable.length} accent={STATUS.muted} />
+                <StatTile label="sin datos suficientes" value={filteredRows.length - calculable.length} accent={STATUS.muted} />
               </div>
 
               {calculable.length > 0 && (
@@ -299,7 +399,7 @@ function TransportPanel() {
                     </tr>
                   </thead>
                   <tbody>
-                    {report.map((r) => (
+                    {pagedRows.map((r) => (
                       <tr key={r.personCedula} className="border-t border-gray-100">
                         <td className="px-4 py-2 text-gray-800">{r.name}</td>
                         <td className="px-4 py-2 text-gray-600">
@@ -315,6 +415,30 @@ function TransportPanel() {
                     ))}
                   </tbody>
                 </table>
+
+                {filteredRows.length > ROWS_PER_PAGE && (
+                  <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 text-sm text-gray-600">
+                    <span>
+                      Página {currentPage} de {totalPages} ({filteredRows.length} registros)
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage <= 1}
+                        className="px-3 py-1 rounded border border-gray-300 disabled:opacity-40 hover:bg-gray-50"
+                      >
+                        Anterior
+                      </button>
+                      <button
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage >= totalPages}
+                        className="px-3 py-1 rounded border border-gray-300 disabled:opacity-40 hover:bg-gray-50"
+                      >
+                        Siguiente
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           )}

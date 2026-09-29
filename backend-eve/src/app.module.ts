@@ -31,8 +31,13 @@ import { TransportModule } from './transport/transport.module.js';
       // Sube el número de conexiones simultáneas que se pueden abrir a la vez.
       // Necesario para que las cargas masivas (que ahora procesan 20 filas en
       // paralelo) tengan suficientes conexiones disponibles y no se queden
-      // esperando en fila entre ellas mismas.
-      extra: { max: 25 },
+      // esperando en fila entre ellas mismas. Subido de 25 a 60 tras la
+      // prueba de carga de Transporte/fotos: con 25, ~1000 peticiones
+      // concurrentes hacían fila hasta agotar el tiempo de espera (confirmado
+      // con Jorge: el Postgres real permite hasta 500 — 60 deja margen de
+      // sobra incluso corriendo varias réplicas del backend a la vez, cada
+      // una con su propio grupo de conexiones).
+      extra: { max: 60 },
     }),
     PeopleModule,
     GroupsModule,

@@ -213,6 +213,13 @@ export class UsersService {
     }
     const outcomes = new Map<string, any>(); // personCedula -> resultado final
     const prepared: Prepared[] = [];
+    // Alguien como Adriana (Coordinadora Y Líder, misma cédula) puede venir
+    // dos veces EN EL MISMO lote (una candidatura por rol) — pero el sistema
+    // exige "una cédula = un User" (ver auth.service.ts). alreadyHasAccount
+    // solo ve cuentas que YA existían ANTES de este lote, así que sin
+    // seenInBatch las dos pasarían de largo y el INSERT reventaría contra esa
+    // restricción a mitad de lote, tumbando el lote entero.
+    const seenInBatch = new Set<string>();
 
     for (const candidate of candidates) {
       const person = peopleByCedula.get(candidate.personCedula);
@@ -224,7 +231,7 @@ export class UsersService {
         });
         continue;
       }
-      if (alreadyHasAccount.has(candidate.personCedula)) {
+      if (alreadyHasAccount.has(candidate.personCedula) || seenInBatch.has(candidate.personCedula)) {
         outcomes.set(candidate.personCedula, {
           personCedula: candidate.personCedula,
           success: false,
@@ -232,6 +239,7 @@ export class UsersService {
         });
         continue;
       }
+      seenInBatch.add(candidate.personCedula);
 
       const username = this.pickUniqueUsername(person.firstName, person.lastName, takenUsernames);
       takenUsernames.add(username);

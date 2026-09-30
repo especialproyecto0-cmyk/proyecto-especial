@@ -20,7 +20,11 @@ export class CensusRecord {
   @Column() zonCode: string;
   @Column() pueCode: string;
 
-  @Column({ nullable: true })
+  // `type: 'text'` explícito a propósito: con un tipo unión (`string | null`)
+  // TypeORM no puede adivinar solo la columna de Postgres a partir del tipo
+  // de TypeScript (llega como "Object" genérico) y revienta al arrancar con
+  // DataTypeNotSupportedError — mismo patrón ya usado en Person.geocodedAddress.
+  @Column({ type: 'text', nullable: true })
   mesa: string | null;
 
   // Marca de qué corrida de importación dejó esta fila. Al final de cada

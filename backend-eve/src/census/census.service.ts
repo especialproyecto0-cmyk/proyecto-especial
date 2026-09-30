@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { DBFFile } from 'dbffile';
 import { existsSync, statSync } from 'fs';
 import { join, dirname } from 'path';
@@ -8,7 +8,9 @@ import { fileURLToPath } from 'url';
 import { Affiliate, CrossStatus } from '../affiliates/affiliate.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { CensusExtraRecord } from './census-extra-record.entity.js';
+import { CensusRecord } from './census-record.entity.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
+import { readDbfRecords } from '../scripts/dbf.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -41,13 +43,104 @@ export class CensusService {
         private readonly votingPlacesRepository: Repository<VotingPlace>,
         @InjectRepository(CensusExtraRecord)
         private readonly extraRecordsRepository: Repository<CensusExtraRecord>,
+        @InjectRepository(CensusRecord)
+        private readonly censusRecordsRepository: Repository<CensusRecord>,
     ) { }
 
-    getStatus() {
+    async getStatus() {
         return {
             censo: this.fileInfo(CENSO_PATH),
             divipol: this.fileInfo(DIVIPOL_PATH),
+            // Lo que de verdad usa "Cruzar Censo" hoy — el archivo censo.dbf
+            // puede seguir ahí sin que eso signifique que ya se importó.
+            censoRecordsInDb: await this.censusRecordsRepository.count(),
         };
+    }
+
+    // Vive en memoria del proceso, no en la base — si el backend se
+    // reinicia a mitad de una importación, el siguiente "Subir archivo(s)"
+    // simplemente la vuelve a correr completa (mismo patrón que Transporte/
+    // Pedagogía con su geocodificación).
+    private importingCenso = false;
+    private censoImportProgress = { imported: 0, total: 0 };
+
+    async getCensoImportStatus(): Promise<{ running: boolean; imported: number; total: number; recordsInDb: number }> {
+        return {
+            running: this.importingCenso,
+            imported: this.censoImportProgress.imported,
+            total: this.censoImportProgress.total,
+            recordsInDb: await this.censusRecordsRepository.count(),
+        };
+    }
+
+    // Arranca (si no hay una corrida en curso) la importación de censo.dbf a
+    // la tabla census_records — no se espera aquí, el endpoint responde de
+    // una vez y el panel consulta el progreso con getCensoImportStatus().
+    startCensoImport(): { started: boolean } {
+        if (this.importingCenso) {
+            console.warn('Censo: ya hay una importación en curso, se ignora este intento.');
+            return { started: false };
+        }
+        if (!existsSync(CENSO_PATH)) {
+            return { started: false };
+        }
+
+        this.importingCenso = true;
+        console.warn('Censo: arrancando importación de censo.dbf a la base de datos.');
+        this.importCensoToDb()
+            .catch((err) => console.warn('Censo: la importación a la base de datos falló:', err))
+            .finally(() => {
+                this.importingCenso = false;
+                console.warn('Censo: importación terminada.');
+            });
+        return { started: true };
+    }
+
+    // Lee censo.dbf POR LOTES (readDbfRecords ya lee el archivo en bloques,
+    // nunca las ~2 millones de filas completas a la vez) y las sube a
+    // Postgres con upsert — así "Cruzar Censo" nunca vuelve a tener que abrir
+    // el .dbf entero. Al final borra lo que haya quedado de una importación
+    // ANTERIOR (marcada con otro importRunId): así una cédula que salió del
+    // censo nuevo desaparece también de aquí, sin necesitar un TRUNCATE que
+    // deje la tabla vacía mientras se está importando.
+    private async importCensoToDb(): Promise<void> {
+        const runId = `${Date.now()}`;
+        this.censoImportProgress = { imported: 0, total: (await DBFFile.open(CENSO_PATH)).recordCount };
+
+        const BATCH_SIZE = 5000;
+        let batch: CensusRecord[] = [];
+
+        for (const record of readDbfRecords(CENSO_PATH)) {
+            const cedula = String(record.CENCED ?? '').trim();
+            if (!cedula) continue;
+
+            batch.push({
+                cedula,
+                depCode: this.normalizeCode(record.CENDEP, 2),
+                munCode: this.normalizeCode(record.CENMUN, 3),
+                zonCode: this.normalizeCode(record.CENZON, 2),
+                pueCode: this.normalizeCode(record.CENPUE, 2),
+                mesa: record.CENMESA != null ? String(record.CENMESA) : null,
+                importRunId: runId,
+            } as CensusRecord);
+
+            if (batch.length >= BATCH_SIZE) {
+                await this.censusRecordsRepository.upsert(batch, ['cedula']);
+                this.censoImportProgress.imported += batch.length;
+                batch = [];
+            }
+        }
+        if (batch.length > 0) {
+            await this.censusRecordsRepository.upsert(batch, ['cedula']);
+            this.censoImportProgress.imported += batch.length;
+        }
+
+        const { affected } = await this.censusRecordsRepository
+            .createQueryBuilder()
+            .delete()
+            .where('"importRunId" != :runId', { runId })
+            .execute();
+        console.warn(`Censo: importación completa — ${this.censoImportProgress.imported} registros, ${affected ?? 0} de una corrida anterior eliminados.`);
     }
 
     // Antes el frontend pedía TODOS los afiliados solo para contar cuántos
@@ -87,8 +180,14 @@ export class CensusService {
     }
 
     async crossAffiliates(): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
-        if (!existsSync(CENSO_PATH) || !existsSync(DIVIPOL_PATH)) {
-            throw new BadRequestException('Faltan los archivos de censo. Súbelos primero.');
+        if (!existsSync(DIVIPOL_PATH)) {
+            throw new BadRequestException('Falta el archivo divipol.DBF. Súbelo primero.');
+        }
+        const censoRecordsCount = await this.censusRecordsRepository.count();
+        if (censoRecordsCount === 0) {
+            throw new BadRequestException(
+                'No hay censo importado en la base de datos. Sube Censo.DBF desde el panel, o corre "npm run import:censo" desde tu PC.',
+            );
         }
 
         // ---- Paso 1: armar el índice de puestos de votación (divipol.dbf) ----
@@ -113,35 +212,31 @@ export class CensusService {
             });
         }
 
-        // ---- Paso 2: armar el índice del censo (censo.dbf) ----
-        const censoFile = await DBFFile.open(CENSO_PATH);
-        const censoRecords = await censoFile.readRecords();
-
-        const censoIndex = new Map<string, any>();
-        // Total de votantes del censo por puesto (dep-mun-zon-pue), sin importar si
-        // son nuestros afiliados o no — es el denominador para el % de cobertura del
-        // mapa (ver Paso 3.5 más abajo).
-        const votersByDivipolKey = new Map<string, number>();
-        for (const record of censoRecords) {
-            const cedula = String(record.CENCED ?? '').trim();
-            if (!cedula) continue;
-
-            const depCode = this.normalizeCode(record.CENDEP, 2);
-            const munCode = this.normalizeCode(record.CENMUN, 3);
-            const zonCode = this.normalizeCode(record.CENZON, 2);
-            const pueCode = this.normalizeCode(record.CENPUE, 2);
-            const divipolKey = [depCode, munCode, zonCode, pueCode].join('-');
-            votersByDivipolKey.set(divipolKey, (votersByDivipolKey.get(divipolKey) ?? 0) + 1);
-
-            censoIndex.set(cedula, { depCode, munCode, zonCode, pueCode, mesa: record.CENMESA });
-        }
-
         // ---- Paso 3: traer SOLO las cédulas de los afiliados (consulta liviana,
         // no traemos toda la fila de cada uno, solo lo necesario para cruzar) ----
         const affiliateRows = await this.affiliatesRepository
             .createQueryBuilder('a')
             .select('a.personCedula', 'personCedula')
             .getRawMany();
+
+        // ---- Paso 2: armar el índice del censo — YA NO se abre censo.dbf aquí
+        // (con ~2 millones de filas, cargarlas todas en memoria de Node revienta
+        // la RAM del servidor). census_records vive en Postgres (ver
+        // startCensoImport/importCensoToDb más arriba, o `npm run import:censo`),
+        // así que solo se traen las filas de LOS AFILIADOS (miles, no millones) —
+        // el conteo total por puesto (para el % de cobertura del mapa) lo calcula
+        // Postgres solo, con un GROUP BY, sin traer ni una fila cruda a Node. ----
+        const affiliateCedulas: string[] = affiliateRows.map((r) => r.personCedula);
+        const censoRows = affiliateCedulas.length > 0 ? await this.censusRecordsRepository.findBy({ cedula: In(affiliateCedulas) }) : [];
+        const censoIndex = new Map(censoRows.map((r) => [r.cedula, r]));
+
+        const voterCountRows: Array<{ depCode: string; munCode: string; zonCode: string; pueCode: string; cnt: string }> =
+            await this.censusRecordsRepository.manager.query(
+                `SELECT "depCode", "munCode", "zonCode", "pueCode", COUNT(*)::text AS cnt
+                 FROM census_records
+                 GROUP BY "depCode", "munCode", "zonCode", "pueCode"`,
+            );
+        const votersByDivipolKey = new Map(voterCountRows.map((r) => [[r.depCode, r.munCode, r.zonCode, r.pueCode].join('-'), Number(r.cnt)]));
 
         // Catálogo de puestos ya geocodificados, para enlazar cada afiliado con su
         // voting_places al mismo tiempo que se cruza — antes esto lo hacía aparte

@@ -1,40 +1,64 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { existsSync } from 'fs';
+import { existsSync, statSync } from 'fs';
 import { DBFFile } from 'dbffile';
 import { CensusService } from './census.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { CensusExtraRecord } from './census-extra-record.entity.js';
+import { CensusRecord } from './census-record.entity.js';
+import { readDbfRecords } from '../scripts/dbf.js';
 
 // census.service.ts nunca toca archivos de verdad en las pruebas — se
-// mockean 'fs' (existsSync) y 'dbffile' (DBFFile.open) completos.
+// mockean 'fs' (existsSync), 'dbffile' (DBFFile.open, solo para divipol.dbf
+// ahora) y el generador de lectura de censo.dbf por lotes.
 vi.mock('fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('fs')>();
   return { ...actual, existsSync: vi.fn(), statSync: vi.fn() };
 });
 vi.mock('dbffile', () => ({ DBFFile: { open: vi.fn() } }));
+vi.mock('../scripts/dbf.js', () => ({ readDbfRecords: vi.fn() }));
 
 function fluentSelectBuilder(rows: any[]) {
   return { select: vi.fn().mockReturnThis(), getRawMany: vi.fn().mockResolvedValue(rows) };
 }
 
-function buildService(options: { affiliateRows: any[]; catalog?: any[]; extraRecords?: any[] }) {
+function buildService(options: {
+  affiliateRows: any[];
+  catalog?: any[];
+  extraRecords?: any[];
+  censusRecords?: any[];
+  voterCounts?: any[];
+}) {
   const affiliatesRepository = mockRepository<Affiliate>();
   const votingPlacesRepository = mockRepository<VotingPlace>();
   const extraRecordsRepository = mockRepository<CensusExtraRecord>();
+  const censusRecordsRepository = mockRepository<CensusRecord>();
 
   vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(fluentSelectBuilder(options.affiliateRows) as any);
   vi.mocked(votingPlacesRepository.createQueryBuilder).mockReturnValue(fluentSelectBuilder(options.catalog ?? []) as any);
   vi.mocked(extraRecordsRepository.find).mockResolvedValue(options.extraRecords ?? []);
+  // count() > 0 por defecto: la mayoría de las pruebas asumen que el censo
+  // YA está importado — el caso "sin censo importado" se prueba aparte.
+  vi.mocked(censusRecordsRepository.count).mockResolvedValue(options.censusRecords?.length ?? 1);
+  vi.mocked(censusRecordsRepository.findBy).mockResolvedValue(options.censusRecords ?? []);
 
   const affiliatesManagerQuery = vi.fn().mockResolvedValue(undefined);
   (affiliatesRepository as any).manager = { query: affiliatesManagerQuery };
   const votingPlacesManagerQuery = vi.fn().mockResolvedValue(undefined);
   (votingPlacesRepository as any).manager = { query: votingPlacesManagerQuery };
+  const censusRecordsManagerQuery = vi.fn().mockResolvedValue(options.voterCounts ?? []);
+  (censusRecordsRepository as any).manager = { query: censusRecordsManagerQuery };
 
-  const service = new CensusService(affiliatesRepository, votingPlacesRepository, extraRecordsRepository);
-  return { service, affiliatesManagerQuery, votingPlacesManagerQuery, extraRecordsRepository };
+  const service = new CensusService(affiliatesRepository, votingPlacesRepository, extraRecordsRepository, censusRecordsRepository);
+  return {
+    service,
+    affiliatesManagerQuery,
+    votingPlacesManagerQuery,
+    extraRecordsRepository,
+    censusRecordsRepository,
+    censusRecordsManagerQuery,
+  };
 }
 
 describe('CensusService', () => {
@@ -62,19 +86,17 @@ describe('CensusService', () => {
         DIVNOMDEP: 'ATLANTICO', DIVNOMMUN: 'BARRANQUILLA', DIVNOMPUE: 'PUESTO NUEVO', DIVDIRPUE: 'CALLE NUEVA', DIVNOMLOC: 'SUR',
       },
     ];
-    // Solo A100 está en el censo oficial (puesto=1, mesa 5). A999 y A555 NO
-    // aparecen — normalmente saldrían "no encontrados".
-    const censoRecords = [{ CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 }];
+    // Solo A100 está en el censo oficial (puesto=1, mesa 5), YA IMPORTADO en
+    // census_records (ya no se lee censo.dbf en crossAffiliates). A999 y A555
+    // NO aparecen — normalmente saldrían "no encontrados".
+    const censusRecords = [{ cedula: 'A100', depCode: '01', munCode: '001', zonCode: '01', pueCode: '01', mesa: '5' }];
 
-    function mockDbfFiles() {
-      vi.mocked(DBFFile.open).mockImplementation(async (path: any) => {
-        const records = String(path).endsWith('divipol.dbf') ? divipolRecords : censoRecords;
-        return { readRecords: vi.fn().mockResolvedValue(records) } as any;
-      });
+    function mockDivipolFile() {
+      vi.mocked(DBFFile.open).mockResolvedValue({ readRecords: vi.fn().mockResolvedValue(divipolRecords) } as any);
     }
 
     it('reemplaza el puesto oficial y agrega cédulas que el censo no traía, según los registros extra', async () => {
-      mockDbfFiles();
+      mockDivipolFile();
       const extraRecords = [
         // A100 SÍ estaba en el censo oficial (PUESTO OFICIAL) — este registro
         // extra debe reemplazarlo por PUESTO NUEVO (y resolverle localidad SUR).
@@ -86,6 +108,7 @@ describe('CensusService', () => {
       const { service, affiliatesManagerQuery } = buildService({
         affiliateRows: [{ personCedula: 'A100' }, { personCedula: 'A999' }, { personCedula: 'A555' }],
         extraRecords,
+        censusRecords,
       });
 
       const summary = await service.crossAffiliates();
@@ -110,10 +133,11 @@ describe('CensusService', () => {
     });
 
     it('sin registros extra, el cruce oficial funciona igual que siempre (no rompe nada)', async () => {
-      mockDbfFiles();
+      mockDivipolFile();
       const { service, affiliatesManagerQuery } = buildService({
         affiliateRows: [{ personCedula: 'A100' }, { personCedula: 'A555' }],
         extraRecords: [],
+        censusRecords,
       });
 
       const summary = await service.crossAffiliates();
@@ -124,6 +148,92 @@ describe('CensusService', () => {
         'A100', 'ATLANTICO', 'BARRANQUILLA', '01', 'NORTE', 'PUESTO OFICIAL', 'CALLE OFICIAL', '5', 'found', 'X|BARRANQUILLA|PUESTO OFICIAL',
         'A555', null, null, null, null, null, null, null, 'not_found', null,
       ]);
+    });
+  });
+
+  describe('crossAffiliates() — sin censo importado en la base de datos', () => {
+    it('rechaza con un mensaje claro en vez de intentar cruzar contra una tabla vacía', async () => {
+      const { service } = buildService({ affiliateRows: [], censusRecords: [] });
+      await expect(service.crossAffiliates()).rejects.toThrow('No hay censo importado en la base de datos');
+    });
+  });
+
+  describe('getStatus()', () => {
+    it('incluye cuántos registros de censo hay ya importados en la base de datos', async () => {
+      vi.mocked(statSync).mockReturnValue({ size: 0, mtime: new Date() } as never);
+      const { service, censusRecordsRepository } = buildService({ affiliateRows: [], censusRecords: [{}, {}, {}] });
+      vi.mocked(censusRecordsRepository.count).mockResolvedValue(3);
+
+      const status = await service.getStatus();
+
+      expect(status.censoRecordsInDb).toBe(3);
+    });
+  });
+
+  describe('importación de censo.dbf a la base de datos', () => {
+    it('startCensoImport() no deja arrancar una segunda corrida mientras la primera sigue en curso', async () => {
+      let resolveOpen!: (value: { recordCount: number }) => void;
+      vi.mocked(DBFFile.open).mockReturnValue(new Promise((resolve) => { resolveOpen = resolve as never; }) as never);
+      vi.mocked(readDbfRecords).mockReturnValue([] as never);
+
+      const { service, censusRecordsRepository } = buildService({ affiliateRows: [] });
+      vi.mocked(censusRecordsRepository.upsert).mockResolvedValue({} as never);
+      vi.mocked(censusRecordsRepository.createQueryBuilder).mockReturnValue({
+        delete: vi.fn().mockReturnValue({ where: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue({ affected: 0 }) }),
+      } as never);
+
+      const first = service.startCensoImport();
+      expect(first).toEqual({ started: true });
+
+      const second = service.startCensoImport();
+      expect(second).toEqual({ started: false });
+
+      resolveOpen({ recordCount: 0 });
+    });
+
+    it('no arranca si censo.dbf no se ha subido', () => {
+      vi.mocked(existsSync).mockReturnValue(false);
+      const { service } = buildService({ affiliateRows: [] });
+
+      expect(service.startCensoImport()).toEqual({ started: false });
+    });
+
+    it('importa las filas con cédula, descarta las que no traen cédula, y borra lo que quedó de una corrida anterior', async () => {
+      vi.mocked(DBFFile.open).mockResolvedValue({ recordCount: 3 } as never);
+      vi.mocked(readDbfRecords).mockReturnValue([
+        { CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 },
+        { CENCED: 'A200', CENDEP: 3, CENMUN: 1, CENZON: 2, CENPUE: 10, CENMESA: '' },
+        { CENCED: '', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 2, CENMESA: 3 }, // sin cédula: se descarta
+      ] as never);
+
+      const { service, censusRecordsRepository } = buildService({ affiliateRows: [] });
+      vi.mocked(censusRecordsRepository.upsert).mockResolvedValue({} as never);
+      const deleteExecute = vi.fn().mockResolvedValue({ affected: 12 });
+      const deleteWhere = vi.fn().mockReturnValue({ execute: deleteExecute });
+      vi.mocked(censusRecordsRepository.createQueryBuilder).mockReturnValue({ delete: vi.fn().mockReturnValue({ where: deleteWhere }) } as never);
+
+      // importCensoToDb es privado y se llama solo (fire-and-forget) desde
+      // startCensoImport — se invoca directo para poder esperar a que termine
+      // y revisar el resultado de forma determinística.
+      await (service as unknown as { importCensoToDb(): Promise<void> }).importCensoToDb();
+
+      expect(censusRecordsRepository.upsert).toHaveBeenCalledTimes(1);
+      const [rows, conflictCols] = vi.mocked(censusRecordsRepository.upsert).mock.calls[0];
+      expect(conflictCols).toEqual(['cedula']);
+      expect(rows).toHaveLength(2); // la fila sin cédula no entra
+      expect(rows).toEqual([
+        expect.objectContaining({ cedula: 'A100', depCode: '01', munCode: '001', zonCode: '01', pueCode: '01', mesa: '5' }),
+        expect.objectContaining({ cedula: 'A200', depCode: '03', munCode: '001', zonCode: '02', pueCode: '10', mesa: '' }),
+      ]);
+      // Ambas filas de esta corrida comparten el mismo importRunId.
+      expect((rows[0] as CensusRecord).importRunId).toBe((rows[1] as CensusRecord).importRunId);
+
+      expect(deleteWhere).toHaveBeenCalledWith('"importRunId" != :runId', { runId: (rows[0] as CensusRecord).importRunId });
+
+      const status = await service.getCensoImportStatus();
+      expect(status.running).toBe(false);
+      expect(status.imported).toBe(2);
+      expect(status.total).toBe(3);
     });
   });
 

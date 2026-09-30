@@ -63,10 +63,26 @@ export class CensusController {
         if (!files.censoFile && !files.divipolFile) {
             throw new BadRequestException('No se recibió ningún archivo');
         }
+        // Censo.DBF llega a disco (diskStorage, streamed) — de ahí la importación
+        // a census_records corre en segundo plano, en lotes (ver
+        // CensusService.startCensoImport). El panel consulta el progreso con
+        // GET /census/censo-import-status.
+        if (files.censoFile) {
+            this.censusService.startCensoImport();
+        }
         return {
             censoUploaded: !!files.censoFile,
             divipolUploaded: !!files.divipolFile,
         };
+    }
+
+    // GET /census/censo-import-status — progreso de la importación de
+    // censo.dbf a la base de datos (arrancada al subir el archivo, o por
+    // `npm run import:censo` desde tu PC, que no pasa por aquí).
+    @Get('censo-import-status')
+    @Roles('admin')
+    getCensoImportStatus() {
+        return this.censusService.getCensoImportStatus();
     }
 
     // POST /census/cross — cruza TODOS los afiliados contra los archivos ya subidos

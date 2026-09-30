@@ -40,12 +40,51 @@ function CensusPanel({ onCountChange }) {
         loadStatus()
         loadCrossStats()
         loadExtraCount()
+        resumeCensoImportIfRunning()
 
         // Refresco silencioso: si agregas afiliados desde otra pestaña del navegador
         // (o alguien más lo hace), el indicador se pone al día solo.
         const intervalId = setInterval(loadCrossStats, 30_000)
         return () => clearInterval(intervalId)
     }, [])
+
+    // Si recargaste la página (o la abriste en otra pestaña) mientras la
+    // importación seguía corriendo en el servidor, esto retoma la pantalla de
+    // progreso en vez de dejarte creyendo que no está pasando nada.
+    async function resumeCensoImportIfRunning() {
+        try {
+            const { data } = await api.get('/census/censo-import-status')
+            if (data.running) pollCensoImport()
+        } catch {
+            // silencioso — se puede revisar de nuevo con la próxima recarga
+        }
+    }
+
+    // Censo.DBF llega al servidor por diskStorage (streamed, no revienta la
+    // RAM), pero la importación a census_records corre en segundo plano ahí
+    // mismo (backend/CensusService.startCensoImport) — este ciclo consulta el
+    // progreso cada 2s y mantiene la pantalla de bloqueo hasta que termine.
+    async function pollCensoImport() {
+        setUploadBlocker(true, 'Importando el censo a la base de datos...')
+        for (;;) {
+            let data
+            try {
+                const response = await api.get('/census/censo-import-status')
+                data = response.data
+            } catch {
+                break // si falla la consulta no nos quedamos pegados bloqueando la pantalla
+            }
+            if (!data.running) {
+                loadStatus() // refresca "Censo en la base de datos" con el conteo final
+                break
+            }
+            const importedLabel = data.imported.toLocaleString('es-CO')
+            const totalLabel = data.total ? ` de ${data.total.toLocaleString('es-CO')}` : ''
+            setUploadBlocker(true, `Importando el censo a la base de datos... ${importedLabel}${totalLabel} registros.`)
+            await new Promise((resolve) => setTimeout(resolve, 2000))
+        }
+        setUploadBlocker(false)
+    }
 
     async function loadStatus() {
         try {
@@ -103,6 +142,8 @@ function CensusPanel({ onCountChange }) {
     async function handleUpload() {
         if (!censoFile && !divipolFile) return
 
+        const includesCenso = !!censoFile
+        let pollingStarted = false
         setUploading(true)
         setUploadBlocker(true, 'Subiendo archivo(s) del censo... son archivos grandes, puede tardar un poco.')
 
@@ -117,11 +158,19 @@ function CensusPanel({ onCountChange }) {
             setCensoFile(null)
             setDivipolFile(null)
             loadStatus()
+
+            // Subir censo.dbf arranca su importación a la base de datos en el
+            // servidor (ver census.controller.ts) — nos quedamos mostrando el
+            // progreso hasta que termine, en vez de soltar la pantalla ya.
+            if (includesCenso) {
+                pollingStarted = true
+                await pollCensoImport()
+            }
         } catch {
             alert('Error al subir los archivos')
         } finally {
             setUploading(false)
-            setUploadBlocker(false)
+            if (!pollingStarted) setUploadBlocker(false)
         }
     }
 
@@ -148,7 +197,9 @@ function CensusPanel({ onCountChange }) {
         return `${sizeMb} MB — actualizado ${new Date(info.updatedAt).toLocaleString('es-CO')}`
     }
 
-    const canCross = status?.censo?.exists && status?.divipol?.exists
+    // "Cruzar Censo" ya no lee censo.dbf directamente — necesita que ya esté
+    // importado en census_records (ver census.service.ts), no solo subido.
+    const canCross = (status?.censoRecordsInDb ?? 0) > 0 && status?.divipol?.exists
 
     return (
         <div>
@@ -176,6 +227,16 @@ function CensusPanel({ onCountChange }) {
                         <span className="text-gray-600">divipol.DBF</span>
                         <span className={status?.divipol?.exists ? 'text-green-600' : 'text-gray-400'}>
                             {statusLoading ? 'Verificando...' : formatFileInfo(status?.divipol)}
+                        </span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Censo en la base de datos</span>
+                        <span className={status?.censoRecordsInDb > 0 ? 'text-green-600' : 'text-gray-400'}>
+                            {statusLoading
+                                ? 'Verificando...'
+                                : status?.censoRecordsInDb > 0
+                                    ? `${status.censoRecordsInDb.toLocaleString('es-CO')} registros`
+                                    : 'Sin importar'}
                         </span>
                     </div>
                 </div>
@@ -216,7 +277,9 @@ function CensusPanel({ onCountChange }) {
                 </button>
 
                 {!canCross && !statusLoading && (
-                    <p className="text-xs text-red-500 mt-2">Sube ambos archivos antes de cruzar.</p>
+                    <p className="text-xs text-red-500 mt-2">
+                        Sube divipol.DBF y Censo.DBF (o corre "npm run import:censo" desde tu PC) antes de cruzar.
+                    </p>
                 )}
 
                 {canCross && crossStats && crossStats.pending > 0 && (

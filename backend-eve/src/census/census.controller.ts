@@ -85,6 +85,21 @@ export class CensusController {
         return this.censusService.getCensoImportStatus();
     }
 
+    // POST /census/censo-reimport — repite la importación a census_records
+    // usando el censo.dbf que YA está en el servidor, sin tener que volver a
+    // seleccionarlo y subirlo. Hace falta porque la importación filtra solo
+    // las cédulas que son afiliados EN ESE MOMENTO — un afiliado agregado
+    // después no queda en census_records hasta que se reimporte.
+    @Post('censo-reimport')
+    @Roles('admin')
+    reimportCenso() {
+        const { started } = this.censusService.startCensoImport();
+        if (!started && !existsSync(join(CENSUS_DIR, 'censo.dbf'))) {
+            throw new BadRequestException('No hay ningún Censo.DBF subido todavía.');
+        }
+        return { started };
+    }
+
     // POST /census/cross — cruza TODOS los afiliados contra los archivos ya subidos
     @Post('cross')
     @Roles('admin')

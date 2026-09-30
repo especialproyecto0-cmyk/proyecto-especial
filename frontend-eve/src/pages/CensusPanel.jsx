@@ -31,6 +31,8 @@ function CensusPanel({ onCountChange }) {
     const [crossResult, setCrossResult] = useState(null)
     const [crossStats, setCrossStats] = useState(null) // { total, pending }
 
+    const [reimporting, setReimporting] = useState(false)
+
     const [extraCount, setExtraCount] = useState(null)
     const [extraFile, setExtraFile] = useState(null)
     const [uploadingExtra, setUploadingExtra] = useState(false)
@@ -84,6 +86,23 @@ function CensusPanel({ onCountChange }) {
             await new Promise((resolve) => setTimeout(resolve, 2000))
         }
         setUploadBlocker(false)
+    }
+
+    // La importación solo guarda cédulas que YA son afiliados en ese momento
+    // (ver census.service.ts) — un afiliado agregado después de la última
+    // importación no queda en census_records hasta reimportar. Esto repite
+    // la importación con el censo.dbf que ya está en el servidor, sin tener
+    // que volver a seleccionarlo y subirlo.
+    async function handleReimportCenso() {
+        setReimporting(true)
+        try {
+            const { data } = await api.post('/census/censo-reimport')
+            if (data.started) await pollCensoImport()
+        } catch (err) {
+            alert(err.response?.data?.message || 'Error al reimportar el censo')
+        } finally {
+            setReimporting(false)
+        }
     }
 
     async function loadStatus() {
@@ -268,13 +287,23 @@ function CensusPanel({ onCountChange }) {
                     que actualices los archivos.
                 </p>
 
-                <button
-                    onClick={handleCross}
-                    disabled={!canCross || crossing}
-                    className="bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
-                >
-                    {crossing ? 'Cruzando...' : 'Cruzar Censo'}
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                        onClick={handleCross}
+                        disabled={!canCross || crossing}
+                        className="bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
+                    >
+                        {crossing ? 'Cruzando...' : 'Cruzar Censo'}
+                    </button>
+                    <button
+                        onClick={handleReimportCenso}
+                        disabled={!status?.censo?.exists || reimporting}
+                        className="border border-purple-600 text-purple-600 text-sm px-4 py-2 rounded hover:bg-purple-50 disabled:opacity-50 disabled:border-gray-300 disabled:text-gray-400"
+                        title="Repite la importación del censo a la base de datos, para traer afiliados agregados después de la última importación"
+                    >
+                        {reimporting ? 'Reimportando...' : 'Reimportar censo'}
+                    </button>
+                </div>
 
                 {!canCross && !statusLoading && (
                     <p className="text-xs text-red-500 mt-2">
@@ -284,8 +313,9 @@ function CensusPanel({ onCountChange }) {
 
                 {canCross && crossStats && crossStats.pending > 0 && (
                     <p className="text-xs text-amber-600 mt-2">
-                        Hay {crossStats.pending} afiliado(s) nuevo(s) sin cruzar (agregados por Excel o a mano después del
-                        último cruce) — dale a "Cruzar Censo" para actualizarlos.
+                        Hay {crossStats.pending} afiliado(s) nuevo(s) sin cruzar. Si los agregaste DESPUÉS de la última vez que
+                        subiste o importaste el censo, dale primero a "Reimportar censo" (así entran a la base de datos) y
+                        luego a "Cruzar Censo".
                     </p>
                 )}
 

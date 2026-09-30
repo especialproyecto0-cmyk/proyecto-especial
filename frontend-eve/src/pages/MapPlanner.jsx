@@ -1,7 +1,19 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
-import { radiusFor, priorityTiers, photoTier, TIER, PHOTO_TIER_LABEL, groupByLocality, cleanLocality } from '../utils/mapEncoding.js'
+import {
+  radiusFor,
+  priorityTiers,
+  photoTier,
+  TIER,
+  PHOTO_TIER_LABEL,
+  uploadedTier,
+  UPLOADED_TIER_LABEL,
+  activityTier,
+  ACTIVITY_TIER,
+  groupByLocality,
+  cleanLocality,
+} from '../utils/mapEncoding.js'
 
 // Mapa de planeación: un círculo por puesto de votación, con los afiliados que votan ahí.
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).
@@ -24,7 +36,7 @@ function MapPlanner({ user }) {
   const [search, setSearch] = useState('')
   const [showUnlocated, setShowUnlocated] = useState(false)
   const [flyTarget, setFlyTarget] = useState(null)
-  const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos'
+  const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos' | 'uploaded' | 'activity'
   const [zoom, setZoom] = useState(12)
 
   // Supervisor ve el mapa completo igual que Admin (ver map-scope.ts en el
@@ -121,7 +133,12 @@ function MapPlanner({ user }) {
   const localities = useMemo(() => groupByLocality(visiblePlaces), [visiblePlaces])
 
   const colorOf = useCallback(
-    (place) => TIER[colorBy === 'photos' ? photoTier(place) : tiers.get(place.key) ?? 'baja'].color,
+    (place) => {
+      if (colorBy === 'activity') return ACTIVITY_TIER[activityTier(place)].color
+      if (colorBy === 'uploaded') return TIER[uploadedTier(place)].color
+      if (colorBy === 'photos') return TIER[photoTier(place)].color
+      return TIER[tiers.get(place.key) ?? 'baja'].color
+    },
     [colorBy, tiers],
   )
 
@@ -197,7 +214,9 @@ function MapPlanner({ user }) {
                 className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
               >
                 <option value="priority">Prioridad (concentración)</option>
-                <option value="photos">Avance de fotos</option>
+                <option value="photos">Avance de fotos aprobadas</option>
+                <option value="uploaded">Avance de fotos subidas</option>
+                <option value="activity">Actividad reciente</option>
               </select>
             </div>
 
@@ -210,7 +229,7 @@ function MapPlanner({ user }) {
             </button>
           </div>
 
-          {data && <Legend colorBy={colorBy} showLocalities={showLocalities} allPhotosZero={data.places.every((p) => p.approved === 0)} />}
+          {data && <Legend colorBy={colorBy} showLocalities={showLocalities} places={data.places} />}
 
           {loading && <p className="text-sm text-gray-500 text-center">Cargando...</p>}
           {error && <p className="text-sm text-red-600 text-center">{error}</p>}
@@ -498,11 +517,23 @@ function UnlocatedList({ kind, total, params, title, titleClass, render }) {
 // La leyenda no es decorativa: sin ella el color sería un código privado. Cuando
 // el canal elegido no tiene variación todavía (fotos: hoy 19 aprobadas de 33.271)
 // se dice, en vez de mostrar 159 círculos del mismo tono sin explicación.
-function Legend({ colorBy, showLocalities, allPhotosZero }) {
+function Legend({ colorBy, showLocalities, places }) {
   const rows =
-    colorBy === 'photos'
-      ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: TIER[k].color, ...PHOTO_TIER_LABEL[k] }))
-      : ['alta', 'media', 'baja'].map((k) => ({ key: k, ...TIER[k] }))
+    colorBy === 'activity'
+      ? ['caliente', 'tibia', 'fria'].map((k) => ({ key: k, ...ACTIVITY_TIER[k] }))
+      : colorBy === 'uploaded'
+        ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: TIER[k].color, ...UPLOADED_TIER_LABEL[k] }))
+        : colorBy === 'photos'
+          ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: TIER[k].color, ...PHOTO_TIER_LABEL[k] }))
+          : ['alta', 'media', 'baja'].map((k) => ({ key: k, ...TIER[k] }))
+
+  // Con un avance acumulado (aprobadas/subidas) en cero, todos los puestos
+  // salen del mismo tono y el mapa se ve como si algo estuviera roto — mejor
+  // decirlo. "Actividad reciente" en cambio es normal que esté casi toda fría
+  // la mayor parte del tiempo, así que esa no necesita la misma advertencia.
+  const showAllZeroHint =
+    (colorBy === 'photos' && places.every((p) => p.approved === 0)) ||
+    (colorBy === 'uploaded' && places.every((p) => p.uploaded === 0))
 
   return (
     <div className="bg-white rounded-lg shadow p-3 text-xs space-y-2">
@@ -522,8 +553,10 @@ function Legend({ colorBy, showLocalities, allPhotosZero }) {
               </div>
             ))}
           </div>
-          {colorBy === 'photos' && allPhotosZero && (
-            <p className="text-amber-700">Ningún puesto tiene fotos aprobadas todavía, así que todos salen del mismo tono.</p>
+          {showAllZeroHint && (
+            <p className="text-amber-700">
+              Ningún puesto tiene fotos {colorBy === 'uploaded' ? 'subidas' : 'aprobadas'} todavía, así que todos salen del mismo tono.
+            </p>
           )}
           <div className="pt-1 border-t border-gray-100 space-y-1 text-gray-500">
             <p>El tamaño del círculo es la cantidad de afiliados.</p>

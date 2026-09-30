@@ -66,6 +66,39 @@ export const PHOTO_TIER_LABEL = {
   baja:  { label: '0-32 %',   hint: 'fotos aprobadas' },
 }
 
+// --- Color por avance de SUBIDA (distinto de "aprobadas": cuenta también las
+// que están por revisar o fueron rechazadas — mide qué tanto han subido los
+// líderes, no qué tanto ya se revisó) --------------------------------------
+export function uploadedTier(place) {
+  if (!place.count) return 'baja'
+  const share = place.uploaded / place.count
+  if (share >= 0.66) return 'alta'
+  if (share >= 0.33) return 'media'
+  return 'baja'
+}
+
+export const UPLOADED_TIER_LABEL = {
+  alta:  { label: '66-100 %', hint: 'fotos ya subidas' },
+  media: { label: '33-65 %',  hint: 'fotos ya subidas' },
+  baja:  { label: '0-32 %',   hint: 'fotos ya subidas' },
+}
+
+// --- Color por actividad reciente --------------------------------------------
+// "Caliente" = varias fotos en los últimos 30 min; "tibia" = alguna; "fría" =
+// nada. A diferencia de los otros dos (que miden avance acumulado), esto es
+// un mapa de calor de lo que está pasando AHORA MISMO.
+export const ACTIVITY_TIER = {
+  caliente: { color: '#dc2626', label: 'Muy activo',    hint: '5+ fotos en los últimos 30 min' },
+  tibia:    { color: '#f59e0b', label: 'Activo',        hint: 'con fotos en los últimos 30 min' },
+  fria:     { color: '#d1d5db', label: 'Sin actividad', hint: 'nada en los últimos 30 min' },
+}
+
+export function activityTier(place) {
+  if (!place.recentUploads) return 'fria'
+  if (place.recentUploads >= 5) return 'caliente'
+  return 'tibia'
+}
+
 // --- Agrupación por localidad ----------------------------------------------
 
 // Al alejar, 159 círculos son ruido. Las localidades son la división que ya usa

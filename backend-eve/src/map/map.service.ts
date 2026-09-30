@@ -80,12 +80,24 @@ export class MapService {
     const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
 
     const places = await this.query<
-      MapPlaceSummary & { count: string | number; approved: string | number; registeredVoters: string | number | null }
+      MapPlaceSummary & {
+        count: string | number;
+        approved: string | number;
+        uploaded: string | number;
+        recentUploads: string | number;
+        registeredVoters: string | number | null;
+      }
     >(
       `SELECT vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision, vp.covered,
               vp."registeredVoters",
               count(*)::int AS count,
-              count(*) FILTER (WHERE a."photoStatus" = 'approved')::int AS approved
+              count(*) FILTER (WHERE a."photoStatus" = 'approved')::int AS approved,
+              -- Ya tiene foto, esté aprobada, por revisar o rechazada — a diferencia
+              -- de "approved", esto mide avance de SUBIDA, no de revisión.
+              count(*) FILTER (WHERE a."photoStatus" != 'pending')::int AS uploaded,
+              -- Para "Actividad reciente": cuántas se subieron en los últimos 30 min,
+              -- así se ve en el mapa dónde está pasando algo AHORA MISMO.
+              count(*) FILTER (WHERE a."uploadedAt" > NOW() - INTERVAL '30 minutes')::int AS "recentUploads"
          FROM affiliates a
          ${leaderJoin}
          JOIN voting_places vp ON vp.key = a."votingPlaceKey"
@@ -115,6 +127,8 @@ export class MapService {
           ...p,
           count,
           approved: Number(p.approved),
+          uploaded: Number(p.uploaded),
+          recentUploads: Number(p.recentUploads),
           covered: !!p.covered,
           registeredVoters,
           coveragePercent: registeredVoters ? Math.round((count / registeredVoters) * 1000) / 10 : null,

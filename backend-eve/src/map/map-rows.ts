@@ -35,6 +35,11 @@ export interface MapPlaceSummary extends MapPlaceInfo {
   count: number;
   // Afiliados de ese puesto con la foto ya aprobada, para pintar el avance.
   approved: number;
+  // Ya tiene foto (aprobada, por revisar o rechazada) — avance de SUBIDA, no
+  // de revisión; distinto de "approved".
+  uploaded: number;
+  // Fotos subidas en los últimos 30 minutos — para "Actividad reciente".
+  recentUploads: number;
   // Total de votantes que el censo registra en este puesto (no solo los
   // nuestros) — null si el censo nunca se cruzó o no se pudo resolver este
   // puesto contra divipol.dbf. coveragePercent es count/registeredVoters, o

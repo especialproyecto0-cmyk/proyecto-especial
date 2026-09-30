@@ -995,10 +995,10 @@ function HistoryTab() {
 }
 
 // "Marcados para eliminar" — el Pedagogo los marca en campo, el Admin los
-// filtra, los descarga en Excel (su fuente de verdad), y confirma quién de
-// verdad se elimina volviendo a subir ESE MISMO archivo (ya editado a mano:
-// borró las filas de quien NO va a eliminar) — sin un botón de "eliminar"
-// aparte en la app, todo dentro del mismo flujo de Excel que ya usa Jorge.
+// filtra y los descarga en Excel. La eliminación de verdad NO pasa por la
+// app: Jorge la hace a mano en su Excel de carga de afiliados (por eso no
+// hay ningún botón de "eliminar" aquí) — esta lista es solo su referencia
+// para saber a quién quitar de ahí.
 function FlaggedTab({ rounds, pedagogos, leaders }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1006,9 +1006,6 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
   const [coordinatorCedula, setCoordinatorCedula] = useState('')
   const [leaderCedula, setLeaderCedula] = useState('')
   const [pedagogoCedula, setPedagogoCedula] = useState('')
-  const [uploading, setUploading] = useState(false)
-  const [uploadResult, setUploadResult] = useState(null)
-  const [uploadError, setUploadError] = useState('')
 
   const coordinators = useMemo(() => {
     const map = new Map()
@@ -1068,36 +1065,13 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
     exportToExcel(exportRows, 'Marcados para eliminar', filename)
   }
 
-  async function handleUpload(e) {
-    const file = e.target.files[0]
-    if (!file) return
-    setUploading(true)
-    setUploadResult(null)
-    setUploadError('')
-    const formData = new FormData()
-    formData.append('file', file)
-    try {
-      const res = await api.post('/affiliate-pedagogy/flagged/confirm-delete', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      setUploadResult(res.data)
-      loadRows()
-    } catch (err) {
-      setUploadError(err.response?.data?.message || 'No se pudo procesar el archivo')
-    } finally {
-      setUploading(false)
-      e.target.value = ''
-    }
-  }
-
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-lg shadow p-4">
         <p className="font-medium text-gray-800 mb-1">Marcados para eliminar</p>
         <p className="text-xs text-gray-500 mb-3">
           Los Pedagogos marcan aquí a los afiliados que hay que eliminar (falleció, se mudó, no quiere participar...).
-          No se borra nada solo: descarga el Excel, revísalo, borra ahí las filas de quien NO vas a eliminar, y vuelve a
-          subir ese mismo archivo para confirmar — solo se elimina lo que quede en el archivo Y siga marcado.
+          Descarga el Excel y quítalos de tu Excel de carga de afiliados — la eliminación real se hace ahí, como siempre.
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
@@ -1195,36 +1169,6 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4">
-        <p className="font-medium text-gray-800 mb-1">Confirmar eliminación</p>
-        <p className="text-xs text-gray-500 mb-3">
-          Sube el mismo Excel que descargaste arriba, después de borrar en él las filas de quien NO vas a eliminar — solo
-          se elimina de verdad quien quede en el archivo Y siga marcado por un Pedagogo.
-        </p>
-        <input type="file" accept=".xlsx,.xls" onChange={handleUpload} disabled={uploading} className="text-sm text-gray-600" />
-        {uploading && <p className="text-xs text-purple-600 mt-2">Procesando...</p>}
-        {uploadError && <p className="text-xs text-red-600 mt-2">{uploadError}</p>}
-        {uploadResult && (
-          <div className="mt-2 bg-gray-50 rounded p-3 text-sm">
-            <p className="text-green-700">
-              Eliminados: <strong>{uploadResult.deleted}</strong>
-            </p>
-            {uploadResult.skipped.length > 0 && (
-              <div className="mt-1">
-                <p className="text-amber-700">No se eliminaron ({uploadResult.skipped.length}):</p>
-                <ul className="text-xs text-gray-500 list-disc list-inside">
-                  {uploadResult.skipped.map((s) => (
-                    <li key={s.cedula}>
-                      CC {s.cedula} — {s.reason}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </div>
         )}
       </div>

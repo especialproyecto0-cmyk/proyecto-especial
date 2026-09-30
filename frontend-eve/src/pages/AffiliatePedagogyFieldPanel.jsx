@@ -227,41 +227,55 @@ function AffiliatePedagogyFieldPanel() {
               const isFlagging = flaggingCedula === a.personCedula
               return (
                 <div key={a.personCedula} className="rounded border border-gray-100">
-                  <label
-                    className={`w-full flex items-center justify-between text-left px-3 py-2 ${
-                      isUploading ? 'opacity-60' : 'hover:bg-gray-50 cursor-pointer'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      {a.hasPhoto && a.photoUrl && (
-                        <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded shrink-0 border border-gray-200" />
-                      )}
+                  {a.flagReason ? (
+                    // Marcado para eliminar: no tiene sentido tomarle foto, así que
+                    // ni se muestra la opción — fila fija, no es un botón de nada.
+                    <div className="w-full flex items-center justify-between px-3 py-2 opacity-75">
                       <div className="min-w-0">
                         <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
                         <p className="text-xs text-gray-400">CC {a.personCedula}</p>
-                        {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
                       </div>
+                      <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-red-100 text-red-700 border-red-300 shrink-0 ml-2">
+                        🚩 Para eliminar
+                      </span>
                     </div>
-                    {isUploading ? (
-                      <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
-                    ) : a.hasPhoto ? (
-                      <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
-                        Con foto
-                      </span>
-                    ) : (
-                      <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
-                        Tomar foto
-                      </span>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      disabled={isUploading}
-                      onChange={(e) => handleCapture(a, e.target.files[0])}
-                      className="hidden"
-                    />
-                  </label>
+                  ) : (
+                    <label
+                      className={`w-full flex items-center justify-between text-left px-3 py-2 ${
+                        isUploading ? 'opacity-60' : 'hover:bg-gray-50 cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {a.hasPhoto && a.photoUrl && (
+                          <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded shrink-0 border border-gray-200" />
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
+                          <p className="text-xs text-gray-400">CC {a.personCedula}</p>
+                          {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
+                        </div>
+                      </div>
+                      {isUploading ? (
+                        <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
+                      ) : a.hasPhoto ? (
+                        <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
+                          Con foto
+                        </span>
+                      ) : (
+                        <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
+                          Tomar foto
+                        </span>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        disabled={isUploading}
+                        onChange={(e) => handleCapture(a, e.target.files[0])}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
 
                   {/* Marcar para eliminar — acción aparte, no toca la foto. */}
                   {!isFlagging && a.flagReason && (

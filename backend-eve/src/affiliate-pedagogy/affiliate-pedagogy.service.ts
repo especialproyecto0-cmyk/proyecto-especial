@@ -5,7 +5,6 @@ import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
 import { Affiliate, PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
-import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
 
@@ -65,7 +64,6 @@ export class AffiliatePedagogyService {
     @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
-    @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
   ) {}
 
   // ---- Rondas (Admin) ----
@@ -240,8 +238,9 @@ export class AffiliatePedagogyService {
 
   // ---- Marcar/desmarcar "para eliminar" (Pedagogo, en campo) ----
   //
-  // NO borra nada — deja la marca para que el Admin la revise, descargue en
-  // Excel y decida ahí (ver getFlaggedAffiliates/confirmDeletions más abajo).
+  // NO borra nada — deja la marca para que el Admin la revise y la descargue
+  // en Excel (ver getFlaggedAffiliates). La eliminación real la hace Jorge a
+  // mano en su Excel de carga de afiliados, fuera de la app.
   async flagAffiliate(
     affiliateCedula: string,
     roundId: number,
@@ -295,8 +294,8 @@ export class AffiliatePedagogyService {
   // ---- Admin: la lista de "marcados para eliminar" (filtrable) ----
   //
   // Fila plana Afiliado-Líder-Coordinador-Pedagogo-Motivo, para que el Admin
-  // la vea en pantalla, la filtre como quiera y la descargue en Excel — Jorge
-  // decide ahí, en SU Excel, a quién de verdad eliminar (ver confirmDeletions).
+  // la vea en pantalla, la filtre como quiera y la descargue en Excel — la
+  // usa como referencia para quitar a esa gente de su Excel de carga.
   async getFlaggedAffiliates(filters: {
     roundId?: number;
     leaderCedula?: string;
@@ -376,41 +375,6 @@ export class AffiliatePedagogyService {
     }
     await this.clearFlag(affiliateCedula);
     return { cleared: true };
-  }
-
-  // ---- Admin: confirmar eliminación (desde el Excel que Jorge re-sube) ----
-  //
-  // Solo borra cédulas que de verdad estén marcadas por un Pedagogo — si el
-  // archivo trae una cédula que no está marcada (o no existe), se salta y se
-  // reporta, nunca se borra por error. Un afiliado no tiene nada "debajo" (ver
-  // affiliates.service.ts remove()): se puede borrar directo, limpiando su
-  // rastro en affiliate_claim_attempts.
-  async confirmDeletions(cedulas: string[]): Promise<{ deleted: number; skipped: Array<{ cedula: string; reason: string }> }> {
-    const unique = [...new Set(cedulas.map((c) => String(c ?? '').trim()).filter(Boolean))];
-    if (unique.length === 0) return { deleted: 0, skipped: [] };
-
-    const affiliates = await this.affiliatesRepository.find({ where: { personCedula: In(unique) } });
-    const byCedula = new Map(affiliates.map((a) => [a.personCedula, a]));
-
-    const toDelete: string[] = [];
-    const skipped: Array<{ cedula: string; reason: string }> = [];
-    for (const cedula of unique) {
-      const affiliate = byCedula.get(cedula);
-      if (!affiliate) {
-        skipped.push({ cedula, reason: 'No existe un afiliado con esa cédula' });
-      } else if (!affiliate.pedagogyFlagReason) {
-        skipped.push({ cedula, reason: 'No está marcado para eliminar por ningún Pedagogo' });
-      } else {
-        toDelete.push(cedula);
-      }
-    }
-
-    if (toDelete.length > 0) {
-      await this.claimAttemptsRepository.delete({ personCedula: In(toDelete) });
-      await this.affiliatesRepository.delete({ personCedula: In(toDelete) });
-    }
-
-    return { deleted: toDelete.length, skipped };
   }
 
   // GET .../upload-signature — mismo patrón que affiliates.controller.ts y

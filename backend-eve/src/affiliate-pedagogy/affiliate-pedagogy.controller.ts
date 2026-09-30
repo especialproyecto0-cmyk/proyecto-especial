@@ -1,12 +1,9 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
 import { AffiliatePedagogyService } from './affiliate-pedagogy.service.js';
 import { PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
-import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 
 function parseRoundId(raw: string | undefined): number {
   const id = Number(raw);
@@ -65,7 +62,8 @@ export class AffiliatePedagogyController {
   }
 
   // PATCH /affiliate-pedagogy/affiliates/:cedula/flag   body: { roundId, reason, comment? }
-  // Marca al afiliado "para eliminar" — no borra nada, ver getFlaggedAffiliates/confirmDeletions.
+  // Marca al afiliado "para eliminar" — no borra nada (ver getFlaggedAffiliates:
+  // la eliminación real la hace Jorge a mano en su Excel de carga de afiliados).
   @Patch('affiliates/:cedula/flag')
   @Roles('pedagogo_afiliados')
   flagAffiliate(@Param('cedula') cedula: string, @Body() body: { roundId: number; reason: PedagogyFlagReason; comment?: string }, @Req() req: any) {
@@ -202,23 +200,5 @@ export class AffiliatePedagogyController {
   @Roles('admin')
   adminClearFlag(@Param('cedula') cedula: string) {
     return this.service.adminClearFlag(cedula);
-  }
-
-  // POST /affiliate-pedagogy/flagged/confirm-delete   (form-data, campo "file")
-  // El Excel que Jorge descargó de "Marcados para eliminar", editado a mano
-  // (quitó las filas de quien NO se va a eliminar) y vuelto a subir tal cual
-  // — mismo flujo de siempre (Excel es la fuente de verdad), sin un botón de
-  // "eliminar" aparte en la app. Solo borra cédulas que de verdad estén
-  // marcadas; lo demás se reporta, nunca se borra por accidente.
-  @Post('flagged/confirm-delete')
-  @Roles('admin')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  async confirmDeletions(@UploadedFile() file: Express.Multer.File) {
-    if (!file) {
-      throw new BadRequestException('No se recibió ningún archivo');
-    }
-    const rows = parseExcelSheet(file.buffer);
-    const cedulas = rows.map((row) => String(row['CEDULA'] ?? row['Cédula'] ?? row['CC'] ?? '').trim()).filter(Boolean);
-    return this.service.confirmDeletions(cedulas);
   }
 }

@@ -342,6 +342,16 @@ function PedagogyAdminPanel() {
     if (nextTab === 'revisit') api.get('/pedagogy/revisit').then((res) => setRevisit(res.data))
   }
 
+  async function handleExportFlagged() {
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    const rows = flagged.map((l) => ({
+      Cédula: l.personCedula,
+      Nombre: fullName(l.person),
+      Coordinador: fullName(l.coordinator?.person),
+    }))
+    exportToExcel(rows, 'Marcados para eliminar', `lideres-marcados-eliminar-${todayStamp()}.xlsx`)
+  }
+
   useEffect(() => {
     Promise.all([
       api.get('/pedagogy/pedagogos'),
@@ -690,6 +700,11 @@ function PedagogyAdminPanel() {
               Estos líderes fueron marcados por un Pedagogo — no se borró nada automáticamente. Si decides eliminarlos,
               hazlo desde Configuración.
             </p>
+            {flagged.length > 0 && (
+              <button onClick={handleExportFlagged} className="text-xs text-purple-600 hover:underline mb-3">
+                Descargar Excel
+              </button>
+            )}
             {flagged.length === 0 ? (
               <p className="text-sm text-gray-400">Ningún líder marcado por ahora</p>
             ) : (

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { uploadAffiliatePedagogyPhoto } from '../utils/cloudinaryUpload.js'
-import { fullName } from '../utils/pedagogyUtils.js'
+import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 
 // Panel de campo de Pedagogía de Afiliados — completamente separado del de
 // Líderes. Acá no hay notas ni preguntas: por cada afiliado del líder que le
@@ -26,6 +26,16 @@ function AffiliatePedagogyFieldPanel() {
   const [uploadingCedula, setUploadingCedula] = useState(null)
   const [errorByCedula, setErrorByCedula] = useState({})
   const [search, setSearch] = useState('')
+
+  // "Marcar para eliminar" — un formulario chiquito que se abre debajo de la
+  // fila del afiliado, sin tapar el botón de tomar foto (son acciones
+  // independientes). No borra nada: solo deja la marca para que el Admin la
+  // revise en su Excel (ver AffiliatePedagogyAdminPanel).
+  const [flaggingCedula, setFlaggingCedula] = useState(null)
+  const [flagReason, setFlagReason] = useState('')
+  const [flagComment, setFlagComment] = useState('')
+  const [savingFlag, setSavingFlag] = useState(false)
+  const [flagError, setFlagError] = useState('')
 
   function fetchRounds() {
     api
@@ -94,6 +104,53 @@ function AffiliatePedagogyFieldPanel() {
       setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.message || 'No se pudo subir la foto' }))
     } finally {
       setUploadingCedula(null)
+    }
+  }
+
+  function openFlagForm(affiliate) {
+    setFlaggingCedula(affiliate.personCedula)
+    setFlagReason(affiliate.flagReason || '')
+    setFlagComment(affiliate.flagComment || '')
+    setFlagError('')
+  }
+
+  function closeFlagForm() {
+    setFlaggingCedula(null)
+  }
+
+  async function handleSaveFlag(affiliate) {
+    if (!flagReason) return
+    setSavingFlag(true)
+    setFlagError('')
+    try {
+      await api.patch(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/flag`, {
+        roundId,
+        reason: flagReason,
+        comment: flagComment,
+      })
+      setAffiliates((prev) =>
+        prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, flagReason, flagComment: flagComment.trim() || null } : a)),
+      )
+      setFlaggingCedula(null)
+    } catch (err) {
+      setFlagError(err.response?.data?.message || 'No se pudo marcar')
+    } finally {
+      setSavingFlag(false)
+    }
+  }
+
+  async function handleUnflag(affiliate) {
+    setSavingFlag(true)
+    setFlagError('')
+    try {
+      await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/flag`)
+      setAffiliates((prev) =>
+        prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, flagReason: null, flagComment: null } : a)),
+      )
+    } catch (err) {
+      setFlagError(err.response?.data?.message || 'No se pudo desmarcar')
+    } finally {
+      setSavingFlag(false)
     }
   }
 
@@ -167,43 +224,100 @@ function AffiliatePedagogyFieldPanel() {
           <div className="space-y-1">
             {affiliates.map((a) => {
               const isUploading = uploadingCedula === a.personCedula
+              const isFlagging = flaggingCedula === a.personCedula
               return (
-                <label
-                  key={a.personCedula}
-                  className={`w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 ${
-                    isUploading ? 'opacity-60' : 'hover:bg-gray-50 cursor-pointer'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {a.hasPhoto && a.photoUrl && (
-                      <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded shrink-0 border border-gray-200" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
-                      <p className="text-xs text-gray-400">CC {a.personCedula}</p>
-                      {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
+                <div key={a.personCedula} className="rounded border border-gray-100">
+                  <label
+                    className={`w-full flex items-center justify-between text-left px-3 py-2 ${
+                      isUploading ? 'opacity-60' : 'hover:bg-gray-50 cursor-pointer'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {a.hasPhoto && a.photoUrl && (
+                        <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded shrink-0 border border-gray-200" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
+                        <p className="text-xs text-gray-400">CC {a.personCedula}</p>
+                        {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
+                      </div>
                     </div>
-                  </div>
-                  {isUploading ? (
-                    <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
-                  ) : a.hasPhoto ? (
-                    <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
-                      Con foto
-                    </span>
-                  ) : (
-                    <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
-                      Tomar foto
-                    </span>
+                    {isUploading ? (
+                      <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
+                    ) : a.hasPhoto ? (
+                      <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
+                        Con foto
+                      </span>
+                    ) : (
+                      <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
+                        Tomar foto
+                      </span>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={isUploading}
+                      onChange={(e) => handleCapture(a, e.target.files[0])}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {/* Marcar para eliminar — acción aparte, no toca la foto. */}
+                  {!isFlagging && a.flagReason && (
+                    <div className="flex items-center justify-between px-3 pb-2 -mt-1">
+                      <span className="text-xs text-red-600">🚩 Para eliminar: {AFFILIATE_FLAG_REASON_LABEL[a.flagReason] ?? a.flagReason}</span>
+                      <button onClick={() => handleUnflag(a)} disabled={savingFlag} className="text-xs text-gray-400 hover:underline shrink-0 ml-2">
+                        Quitar marca
+                      </button>
+                    </div>
                   )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    disabled={isUploading}
-                    onChange={(e) => handleCapture(a, e.target.files[0])}
-                    className="hidden"
-                  />
-                </label>
+                  {!isFlagging && !a.flagReason && (
+                    <div className="px-3 pb-2 -mt-1">
+                      <button onClick={() => openFlagForm(a)} className="text-xs text-red-600 hover:underline">
+                        Marcar para eliminar
+                      </button>
+                    </div>
+                  )}
+                  {isFlagging && (
+                    <div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-2">
+                      <select
+                        value={flagReason}
+                        onChange={(e) => setFlagReason(e.target.value)}
+                        className="w-full text-xs border border-gray-300 rounded px-2 py-1.5"
+                      >
+                        <option value="">Elige un motivo...</option>
+                        {AFFILIATE_FLAG_REASONS.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                      {flagReason === 'otro' && (
+                        <input
+                          type="text"
+                          placeholder="Explica brevemente"
+                          value={flagComment}
+                          onChange={(e) => setFlagComment(e.target.value)}
+                          className="w-full text-xs border border-gray-300 rounded px-2 py-1.5"
+                        />
+                      )}
+                      {flagError && <p className="text-xs text-red-600">{flagError}</p>}
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleSaveFlag(a)}
+                          disabled={!flagReason || savingFlag}
+                          className="text-xs bg-red-600 text-white px-3 py-1 rounded disabled:opacity-50"
+                        >
+                          {savingFlag ? 'Guardando...' : 'Marcar'}
+                        </button>
+                        <button onClick={closeFlagForm} className="text-xs text-gray-500">
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )
             })}
           </div>

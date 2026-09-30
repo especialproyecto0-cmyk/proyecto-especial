@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { fullName, formatDate } from '../utils/pedagogyUtils.js'
+import { fullName, formatDate, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
   { id: 'assignments', label: 'Asignaciones' },
   { id: 'suggested', label: 'Sugerido' },
   { id: 'progress', label: 'Progreso' },
+  { id: 'flagged', label: 'Marcados para eliminar' },
   { id: 'history', label: 'Historial' },
 ]
 
@@ -993,6 +994,244 @@ function HistoryTab() {
   )
 }
 
+// "Marcados para eliminar" — el Pedagogo los marca en campo, el Admin los
+// filtra, los descarga en Excel (su fuente de verdad), y confirma quién de
+// verdad se elimina volviendo a subir ESE MISMO archivo (ya editado a mano:
+// borró las filas de quien NO va a eliminar) — sin un botón de "eliminar"
+// aparte en la app, todo dentro del mismo flujo de Excel que ya usa Jorge.
+function FlaggedTab({ rounds, pedagogos, leaders }) {
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [roundId, setRoundId] = useState('')
+  const [coordinatorCedula, setCoordinatorCedula] = useState('')
+  const [leaderCedula, setLeaderCedula] = useState('')
+  const [pedagogoCedula, setPedagogoCedula] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [uploadResult, setUploadResult] = useState(null)
+  const [uploadError, setUploadError] = useState('')
+
+  const coordinators = useMemo(() => {
+    const map = new Map()
+    leaders.forEach((l) => {
+      if (!map.has(l.coordinatorCedula)) map.set(l.coordinatorCedula, fullName(l.coordinator?.person) || 'Sin coordinador')
+    })
+    return Array.from(map.entries()).map(([cedula, name]) => ({ cedula, name }))
+  }, [leaders])
+
+  const leadersForFilter = useMemo(
+    () => (coordinatorCedula ? leaders.filter((l) => l.coordinatorCedula === coordinatorCedula) : leaders),
+    [leaders, coordinatorCedula],
+  )
+
+  function loadRows() {
+    setLoading(true)
+    const params = {}
+    if (roundId) params.roundId = roundId
+    if (coordinatorCedula) params.coordinatorCedula = coordinatorCedula
+    if (leaderCedula) params.leaderCedula = leaderCedula
+    if (pedagogoCedula) params.pedagogoCedula = pedagogoCedula
+    api
+      .get('/affiliate-pedagogy/flagged', { params })
+      .then((res) => setRows(res.data))
+      .finally(() => setLoading(false))
+  }
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reconsulta al cambiar cualquier filtro, como el resto de paneles con filtros
+  useEffect(loadRows, [roundId, coordinatorCedula, leaderCedula, pedagogoCedula])
+
+  async function handleClearFlag(cedula) {
+    if (!confirm('¿Quitar la marca de este afiliado? No se borra nada, solo sale de esta lista.')) return
+    await api.delete(`/affiliate-pedagogy/flagged/${cedula}`)
+    setRows((prev) => prev.filter((r) => r.personCedula !== cedula))
+  }
+
+  async function handleExport() {
+    if (rows.length === 0) return
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    const exportRows = rows.map((r) => ({
+      CEDULA: r.personCedula,
+      Nombre: `${r.firstName} ${r.lastName}`.trim(),
+      Líder: r.leaderName,
+      Coordinador: r.coordinatorName,
+      Motivo: AFFILIATE_FLAG_REASON_LABEL[r.reason] ?? r.reason,
+      Comentario: r.comment ?? '',
+      'Marcado por': r.flaggedByName,
+      Ronda: r.roundName,
+      Fecha: formatDate(r.flaggedAt),
+    }))
+
+    const pedagogoLabel = pedagogoCedula ? fullName(pedagogos.find((p) => p.personCedula === pedagogoCedula)?.person).replace(/\s+/g, '') : null
+    const roundLabel = roundId ? rounds.find((r) => r.id === Number(roundId))?.name.replace(/\s+/g, '') : null
+    const parts = ['Eliminacion', roundLabel, pedagogoLabel].filter(Boolean)
+    const filename = `${parts.join('_')}_${todayStamp()}.xlsx`
+
+    exportToExcel(exportRows, 'Marcados para eliminar', filename)
+  }
+
+  async function handleUpload(e) {
+    const file = e.target.files[0]
+    if (!file) return
+    setUploading(true)
+    setUploadResult(null)
+    setUploadError('')
+    const formData = new FormData()
+    formData.append('file', file)
+    try {
+      const res = await api.post('/affiliate-pedagogy/flagged/confirm-delete', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      setUploadResult(res.data)
+      loadRows()
+    } catch (err) {
+      setUploadError(err.response?.data?.message || 'No se pudo procesar el archivo')
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-lg shadow p-4">
+        <p className="font-medium text-gray-800 mb-1">Marcados para eliminar</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Los Pedagogos marcan aquí a los afiliados que hay que eliminar (falleció, se mudó, no quiere participar...).
+          No se borra nada solo: descarga el Excel, revísalo, borra ahí las filas de quien NO vas a eliminar, y vuelve a
+          subir ese mismo archivo para confirmar — solo se elimina lo que quede en el archivo Y siga marcado.
+        </p>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+          <select value={roundId} onChange={(e) => setRoundId(e.target.value)} className="text-sm border border-gray-300 rounded px-2 py-1.5">
+            <option value="">Todas las rondas</option>
+            {rounds.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={pedagogoCedula}
+            onChange={(e) => setPedagogoCedula(e.target.value)}
+            className="text-sm border border-gray-300 rounded px-2 py-1.5"
+          >
+            <option value="">Todos los pedagogos</option>
+            {pedagogos.map((p) => (
+              <option key={p.personCedula} value={p.personCedula}>
+                {fullName(p.person)}
+              </option>
+            ))}
+          </select>
+          <select
+            value={coordinatorCedula}
+            onChange={(e) => {
+              setCoordinatorCedula(e.target.value)
+              setLeaderCedula('')
+            }}
+            className="text-sm border border-gray-300 rounded px-2 py-1.5"
+          >
+            <option value="">Todos los coordinadores</option>
+            {coordinators.map((c) => (
+              <option key={c.cedula} value={c.cedula}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select value={leaderCedula} onChange={(e) => setLeaderCedula(e.target.value)} className="text-sm border border-gray-300 rounded px-2 py-1.5">
+            <option value="">Todos los líderes</option>
+            {leadersForFilter.map((l) => (
+              <option key={l.personCedula} value={l.personCedula}>
+                {fullName(l.person)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          onClick={handleExport}
+          disabled={rows.length === 0}
+          className="text-sm bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5 mb-3"
+        >
+          Descargar Excel ({rows.length})
+        </button>
+
+        {loading ? (
+          <p className="text-sm text-gray-500">Cargando...</p>
+        ) : rows.length === 0 ? (
+          <p className="text-sm text-gray-400">Nadie marcado con estos filtros.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-gray-500 text-xs border-b border-gray-200">
+                  <th className="pb-1 pr-2 font-medium">Afiliado</th>
+                  <th className="pb-1 pr-2 font-medium">Líder</th>
+                  <th className="pb-1 pr-2 font-medium">Coordinador</th>
+                  <th className="pb-1 pr-2 font-medium">Motivo</th>
+                  <th className="pb-1 pr-2 font-medium">Marcado por</th>
+                  <th className="pb-1 pr-2 font-medium">Fecha</th>
+                  <th className="pb-1"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.personCedula} className="border-b border-gray-100">
+                    <td className="py-1.5 pr-2 text-gray-800">
+                      {r.firstName} {r.lastName} <span className="text-xs text-gray-400">CC {r.personCedula}</span>
+                    </td>
+                    <td className="py-1.5 pr-2 text-gray-600">{r.leaderName}</td>
+                    <td className="py-1.5 pr-2 text-gray-600">{r.coordinatorName}</td>
+                    <td className="py-1.5 pr-2 text-gray-600">
+                      {AFFILIATE_FLAG_REASON_LABEL[r.reason] ?? r.reason}
+                      {r.comment && <span className="text-xs text-gray-400"> — {r.comment}</span>}
+                    </td>
+                    <td className="py-1.5 pr-2 text-gray-600">{r.flaggedByName}</td>
+                    <td className="py-1.5 pr-2 text-gray-400 text-xs">{formatDate(r.flaggedAt)}</td>
+                    <td className="py-1.5 text-right">
+                      <button onClick={() => handleClearFlag(r.personCedula)} className="text-xs text-gray-400 hover:underline">
+                        Quitar marca
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-4">
+        <p className="font-medium text-gray-800 mb-1">Confirmar eliminación</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Sube el mismo Excel que descargaste arriba, después de borrar en él las filas de quien NO vas a eliminar — solo
+          se elimina de verdad quien quede en el archivo Y siga marcado por un Pedagogo.
+        </p>
+        <input type="file" accept=".xlsx,.xls" onChange={handleUpload} disabled={uploading} className="text-sm text-gray-600" />
+        {uploading && <p className="text-xs text-purple-600 mt-2">Procesando...</p>}
+        {uploadError && <p className="text-xs text-red-600 mt-2">{uploadError}</p>}
+        {uploadResult && (
+          <div className="mt-2 bg-gray-50 rounded p-3 text-sm">
+            <p className="text-green-700">
+              Eliminados: <strong>{uploadResult.deleted}</strong>
+            </p>
+            {uploadResult.skipped.length > 0 && (
+              <div className="mt-1">
+                <p className="text-amber-700">No se eliminaron ({uploadResult.skipped.length}):</p>
+                <ul className="text-xs text-gray-500 list-disc list-inside">
+                  {uploadResult.skipped.map((s) => (
+                    <li key={s.cedula}>
+                      CC {s.cedula} — {s.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // canDeleteRounds=false para Supervisor: borrar una ronda es definitivo (sus
 // asignaciones y fotos no sobreviven, a diferencia del resto de "historial"
 // de la app) — mismo criterio que ya se usa en el backend (solo Admin).
@@ -1045,6 +1284,7 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'suggested' && <SuggestedTab />}
       {tab === 'progress' && <ProgressTab />}
+      {tab === 'flagged' && <FlaggedTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'history' && <HistoryTab />}
     </div>
   )

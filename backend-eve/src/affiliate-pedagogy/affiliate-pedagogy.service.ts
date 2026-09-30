@@ -4,9 +4,12 @@ import { In, Repository } from 'typeorm';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
-import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { Affiliate, PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
+
+const FLAG_REASONS: PedagogyFlagReason[] = ['fallecio', 'no_vive_aqui', 'otro_compromiso', 'no_ubicado', 'otro'];
 
 const SEARCH_LIMIT = 20;
 
@@ -62,6 +65,7 @@ export class AffiliatePedagogyService {
     @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
   ) {}
 
   // ---- Rondas (Admin) ----
@@ -198,7 +202,15 @@ export class AffiliatePedagogyService {
   // pidió Jorge: un pedagogo en la Ronda 2 arranca en blanco para cada afiliado,
   // sin ver nada de lo que se hizo en la Ronda 1.
   async getAffiliatesForLeader(leaderCedula: string, roundId: number): Promise<
-    Array<{ personCedula: string; person: { firstName: string; lastName: string }; hasPhoto: boolean; photoUrl: string | null; uploadedAt: Date | null }>
+    Array<{
+      personCedula: string;
+      person: { firstName: string; lastName: string };
+      hasPhoto: boolean;
+      photoUrl: string | null;
+      uploadedAt: Date | null;
+      flagReason: PedagogyFlagReason | null;
+      flagComment: string | null;
+    }>
   > {
     const affiliates = await this.affiliatesRepository.find({
       where: { leaderCedula },
@@ -220,8 +232,185 @@ export class AffiliatePedagogyService {
         hasPhoto: !!photo,
         photoUrl: photo ? buildPhotoUrl(cloudinary, photo.photoPath) : null,
         uploadedAt: photo?.uploadedAt ?? null,
+        flagReason: a.pedagogyFlagReason,
+        flagComment: a.pedagogyFlagComment,
       };
     });
+  }
+
+  // ---- Marcar/desmarcar "para eliminar" (Pedagogo, en campo) ----
+  //
+  // NO borra nada — deja la marca para que el Admin la revise, descargue en
+  // Excel y decida ahí (ver getFlaggedAffiliates/confirmDeletions más abajo).
+  async flagAffiliate(
+    affiliateCedula: string,
+    roundId: number,
+    pedagogoCedula: string,
+    reason: PedagogyFlagReason,
+    comment: string | null,
+  ): Promise<{ flagged: true }> {
+    if (!FLAG_REASONS.includes(reason)) {
+      throw new BadRequestException('Motivo inválido');
+    }
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
+    if (!affiliate) {
+      throw new NotFoundException('Afiliado no encontrado');
+    }
+    await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
+
+    await this.affiliatesRepository.update(affiliateCedula, {
+      pedagogyFlagReason: reason,
+      pedagogyFlagComment: comment?.trim() || null,
+      pedagogyFlaggedAt: new Date(),
+      pedagogyFlaggedByCedula: pedagogoCedula,
+      pedagogyFlaggedRoundId: roundId,
+    });
+    return { flagged: true };
+  }
+
+  // El mismo Pedagogo puede deshacer su propia marca (un toque sin querer, se
+  // arrepintió, etc.) — nadie más puede desmarcar desde el panel de campo.
+  async unflagAffiliate(affiliateCedula: string, pedagogoCedula: string): Promise<{ unflagged: true }> {
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
+    if (!affiliate) {
+      throw new NotFoundException('Afiliado no encontrado');
+    }
+    if (affiliate.pedagogyFlaggedByCedula !== pedagogoCedula) {
+      throw new ForbiddenException('Solo el Pedagogo que lo marcó puede desmarcarlo');
+    }
+    await this.clearFlag(affiliateCedula);
+    return { unflagged: true };
+  }
+
+  private async clearFlag(affiliateCedula: string): Promise<void> {
+    await this.affiliatesRepository.update(affiliateCedula, {
+      pedagogyFlagReason: null,
+      pedagogyFlagComment: null,
+      pedagogyFlaggedAt: null,
+      pedagogyFlaggedByCedula: null,
+      pedagogyFlaggedRoundId: null,
+    });
+  }
+
+  // ---- Admin: la lista de "marcados para eliminar" (filtrable) ----
+  //
+  // Fila plana Afiliado-Líder-Coordinador-Pedagogo-Motivo, para que el Admin
+  // la vea en pantalla, la filtre como quiera y la descargue en Excel — Jorge
+  // decide ahí, en SU Excel, a quién de verdad eliminar (ver confirmDeletions).
+  async getFlaggedAffiliates(filters: {
+    roundId?: number;
+    leaderCedula?: string;
+    coordinatorCedula?: string;
+    pedagogoCedula?: string;
+  }): Promise<
+    Array<{
+      personCedula: string;
+      firstName: string;
+      lastName: string;
+      leaderCedula: string;
+      leaderName: string;
+      coordinatorCedula: string;
+      coordinatorName: string;
+      reason: PedagogyFlagReason;
+      comment: string | null;
+      flaggedAt: Date;
+      flaggedByCedula: string;
+      flaggedByName: string;
+      roundId: number | null;
+      roundName: string;
+    }>
+  > {
+    const qb = this.affiliatesRepository
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.person', 'p')
+      .innerJoinAndSelect('a.leader', 'leader')
+      .innerJoinAndSelect('leader.person', 'leaderPerson')
+      .leftJoinAndSelect('leader.coordinator', 'coordinator')
+      .leftJoinAndSelect('coordinator.person', 'coordinatorPerson')
+      .where('a."pedagogyFlagReason" IS NOT NULL');
+
+    if (filters.roundId) qb.andWhere('a."pedagogyFlaggedRoundId" = :roundId', { roundId: filters.roundId });
+    if (filters.leaderCedula) qb.andWhere('a."leaderCedula" = :leaderCedula', { leaderCedula: filters.leaderCedula });
+    if (filters.coordinatorCedula) qb.andWhere('leader."coordinatorCedula" = :coordinatorCedula', { coordinatorCedula: filters.coordinatorCedula });
+    // Quién lo marcó ES, por construcción, el Pedagogo asignado a ese líder en
+    // esa ronda (assertPedagogoCanAccessLeaderInRound lo exige) — así que
+    // filtrar por esto es exactamente "el territorio de tal Pedagogo".
+    if (filters.pedagogoCedula) qb.andWhere('a."pedagogyFlaggedByCedula" = :pedagogoCedula', { pedagogoCedula: filters.pedagogoCedula });
+
+    const affiliates = await qb.orderBy('a."pedagogyFlaggedAt"', 'DESC').getMany();
+    if (affiliates.length === 0) return [];
+
+    const pedagogoCedulas = [...new Set(affiliates.map((a) => a.pedagogyFlaggedByCedula).filter((c): c is string => !!c))];
+    const roundIds = [...new Set(affiliates.map((a) => a.pedagogyFlaggedRoundId).filter((id): id is number => id != null))];
+    const [pedagogos, rounds] = await Promise.all([
+      pedagogoCedulas.length > 0 ? this.usersRepository.find({ where: { personCedula: In(pedagogoCedulas) }, relations: ['person'] }) : [],
+      roundIds.length > 0 ? this.roundsRepository.findBy({ id: In(roundIds) }) : [],
+    ]);
+    const pedagogoByCedula = new Map(pedagogos.map((u) => [u.personCedula, u]));
+    const roundById = new Map(rounds.map((r) => [r.id, r]));
+
+    return affiliates.map((a) => ({
+      personCedula: a.personCedula,
+      firstName: a.person.firstName,
+      lastName: a.person.lastName,
+      leaderCedula: a.leaderCedula,
+      leaderName: fullNameOf(a.leader?.person),
+      coordinatorCedula: a.leader?.coordinatorCedula ?? '',
+      coordinatorName: a.leader?.coordinator ? fullNameOf(a.leader.coordinator.person) : 'Sin coordinador',
+      reason: a.pedagogyFlagReason as PedagogyFlagReason,
+      comment: a.pedagogyFlagComment,
+      flaggedAt: a.pedagogyFlaggedAt as Date,
+      flaggedByCedula: a.pedagogyFlaggedByCedula ?? '',
+      flaggedByName: a.pedagogyFlaggedByCedula ? fullNameOf(pedagogoByCedula.get(a.pedagogyFlaggedByCedula)?.person) : '—',
+      roundId: a.pedagogyFlaggedRoundId,
+      roundName: a.pedagogyFlaggedRoundId != null ? roundById.get(a.pedagogyFlaggedRoundId)?.name ?? `Ronda ${a.pedagogyFlaggedRoundId}` : '—',
+    }));
+  }
+
+  // Admin: quita la marca sin borrar a nadie — "no, a este no lo voy a
+  // eliminar" — para que no se quede para siempre en la lista de marcados.
+  async adminClearFlag(affiliateCedula: string): Promise<{ cleared: true }> {
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
+    if (!affiliate) {
+      throw new NotFoundException('Afiliado no encontrado');
+    }
+    await this.clearFlag(affiliateCedula);
+    return { cleared: true };
+  }
+
+  // ---- Admin: confirmar eliminación (desde el Excel que Jorge re-sube) ----
+  //
+  // Solo borra cédulas que de verdad estén marcadas por un Pedagogo — si el
+  // archivo trae una cédula que no está marcada (o no existe), se salta y se
+  // reporta, nunca se borra por error. Un afiliado no tiene nada "debajo" (ver
+  // affiliates.service.ts remove()): se puede borrar directo, limpiando su
+  // rastro en affiliate_claim_attempts.
+  async confirmDeletions(cedulas: string[]): Promise<{ deleted: number; skipped: Array<{ cedula: string; reason: string }> }> {
+    const unique = [...new Set(cedulas.map((c) => String(c ?? '').trim()).filter(Boolean))];
+    if (unique.length === 0) return { deleted: 0, skipped: [] };
+
+    const affiliates = await this.affiliatesRepository.find({ where: { personCedula: In(unique) } });
+    const byCedula = new Map(affiliates.map((a) => [a.personCedula, a]));
+
+    const toDelete: string[] = [];
+    const skipped: Array<{ cedula: string; reason: string }> = [];
+    for (const cedula of unique) {
+      const affiliate = byCedula.get(cedula);
+      if (!affiliate) {
+        skipped.push({ cedula, reason: 'No existe un afiliado con esa cédula' });
+      } else if (!affiliate.pedagogyFlagReason) {
+        skipped.push({ cedula, reason: 'No está marcado para eliminar por ningún Pedagogo' });
+      } else {
+        toDelete.push(cedula);
+      }
+    }
+
+    if (toDelete.length > 0) {
+      await this.claimAttemptsRepository.delete({ personCedula: In(toDelete) });
+      await this.affiliatesRepository.delete({ personCedula: In(toDelete) });
+    }
+
+    return { deleted: toDelete.length, skipped };
   }
 
   // GET .../upload-signature — mismo patrón que affiliates.controller.ts y

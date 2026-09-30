@@ -6,6 +6,12 @@ import { VotingPlace } from '../voting-places/voting-place.entity.js'
 export type PhotoStatus = 'pending' | 'uploaded' | 'approved' | 'rejected'
 export type CrossStatus = 'not_crossed' | 'found' | 'not_found'
 
+// Motivo por el que un Pedagogo de Afiliados marcó a alguien para eliminar en
+// campo (falleció, se mudó, ya no quiere participar...) — ver AffiliatePedagogyService.
+// Estructurado a propósito (no nota libre) para que el Admin pueda ver el
+// panorama de un vistazo, filtrar y exportar sin tener que leer una por una.
+export type PedagogyFlagReason = 'fallecio' | 'no_vive_aqui' | 'otro_compromiso' | 'no_ubicado' | 'otro'
+
 @Entity('affiliates')
 export class Affiliate {
   @PrimaryColumn()
@@ -93,4 +99,23 @@ export class Affiliate {
 
   @CreateDateColumn()
   registeredAt: Date
+
+  // Marca de "para eliminar" que deja un Pedagogo de Afiliados en campo — NO
+  // borra nada solo; es la lista que el Admin descarga, revisa en su Excel y
+  // decide qué de verdad eliminar (ver AffiliatePedagogyService.confirmDeletions).
+  // Los 5 campos van o vienen juntos (null = sin marcar).
+  @Column({ type: 'text', nullable: true })
+  pedagogyFlagReason: PedagogyFlagReason | null
+
+  @Column({ type: 'text', nullable: true })
+  pedagogyFlagComment: string | null
+
+  @Column({ type: 'timestamp', nullable: true })
+  pedagogyFlaggedAt: Date | null
+
+  @Column({ type: 'text', nullable: true })
+  pedagogyFlaggedByCedula: string | null
+
+  @Column({ type: 'int', nullable: true })
+  pedagogyFlaggedRoundId: number | null
 }

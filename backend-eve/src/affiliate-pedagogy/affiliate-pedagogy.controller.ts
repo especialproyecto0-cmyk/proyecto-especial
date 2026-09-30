@@ -1,8 +1,12 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { AffiliatePedagogyService } from './affiliate-pedagogy.service.js';
+import { PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 
 function parseRoundId(raw: string | undefined): number {
   const id = Number(raw);
@@ -58,6 +62,21 @@ export class AffiliatePedagogyController {
   @Roles('pedagogo_afiliados', 'admin', 'supervisor')
   getPhotoUrl(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     return this.service.getPhotoUrl(cedula, parseRoundId(roundId), req.user);
+  }
+
+  // PATCH /affiliate-pedagogy/affiliates/:cedula/flag   body: { roundId, reason, comment? }
+  // Marca al afiliado "para eliminar" — no borra nada, ver getFlaggedAffiliates/confirmDeletions.
+  @Patch('affiliates/:cedula/flag')
+  @Roles('pedagogo_afiliados')
+  flagAffiliate(@Param('cedula') cedula: string, @Body() body: { roundId: number; reason: PedagogyFlagReason; comment?: string }, @Req() req: any) {
+    return this.service.flagAffiliate(cedula, Number(body.roundId), req.user.personCedula, body.reason, body.comment ?? null);
+  }
+
+  // DELETE /affiliate-pedagogy/affiliates/:cedula/flag — el mismo Pedagogo deshace su marca
+  @Delete('affiliates/:cedula/flag')
+  @Roles('pedagogo_afiliados')
+  unflagAffiliate(@Param('cedula') cedula: string, @Req() req: any) {
+    return this.service.unflagAffiliate(cedula, req.user.personCedula);
   }
 
   // ---- Solo Admin ----
@@ -156,5 +175,50 @@ export class AffiliatePedagogyController {
   @Roles('admin', 'supervisor')
   suggestLeadersByNeighborhood(@Query('q') q: string) {
     return this.service.suggestLeadersByNeighborhood(q ?? '');
+  }
+
+  // GET /affiliate-pedagogy/flagged?roundId=&leaderCedula=&coordinatorCedula=&pedagogoCedula=
+  // La lista de "marcados para eliminar" — el Admin la filtra y descarga como
+  // quiera; el frontend arma el Excel con estas mismas filas.
+  @Get('flagged')
+  @Roles('admin', 'supervisor')
+  getFlaggedAffiliates(
+    @Query('roundId') roundId?: string,
+    @Query('leaderCedula') leaderCedula?: string,
+    @Query('coordinatorCedula') coordinatorCedula?: string,
+    @Query('pedagogoCedula') pedagogoCedula?: string,
+  ) {
+    return this.service.getFlaggedAffiliates({
+      roundId: roundId ? Number(roundId) : undefined,
+      leaderCedula: leaderCedula || undefined,
+      coordinatorCedula: coordinatorCedula || undefined,
+      pedagogoCedula: pedagogoCedula || undefined,
+    });
+  }
+
+  // DELETE /affiliate-pedagogy/flagged/:cedula — quita la marca sin borrar a
+  // nadie ("no, a este no lo voy a eliminar"). Solo Admin.
+  @Delete('flagged/:cedula')
+  @Roles('admin')
+  adminClearFlag(@Param('cedula') cedula: string) {
+    return this.service.adminClearFlag(cedula);
+  }
+
+  // POST /affiliate-pedagogy/flagged/confirm-delete   (form-data, campo "file")
+  // El Excel que Jorge descargó de "Marcados para eliminar", editado a mano
+  // (quitó las filas de quien NO se va a eliminar) y vuelto a subir tal cual
+  // — mismo flujo de siempre (Excel es la fuente de verdad), sin un botón de
+  // "eliminar" aparte en la app. Solo borra cédulas que de verdad estén
+  // marcadas; lo demás se reporta, nunca se borra por accidente.
+  @Post('flagged/confirm-delete')
+  @Roles('admin')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  async confirmDeletions(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('No se recibió ningún archivo');
+    }
+    const rows = parseExcelSheet(file.buffer);
+    const cedulas = rows.map((row) => String(row['CEDULA'] ?? row['Cédula'] ?? row['CC'] ?? '').trim()).filter(Boolean);
+    return this.service.confirmDeletions(cedulas);
   }
 }

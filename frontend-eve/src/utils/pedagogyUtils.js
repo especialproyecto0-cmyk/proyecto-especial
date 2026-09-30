@@ -7,6 +7,20 @@ export const STATUS_OPTIONS = [
 export const STATUS_LABELS = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.value, s.label]))
 export const STATUS_BADGE_CLASSES = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.value, s.color]))
 
+// Motivos para marcar a un AFILIADO "para eliminar" en Pedagogía de Afiliados
+// — estructurado a propósito (no nota libre), para que el Admin filtre y
+// entienda el panorama sin leer caso por caso. Mismos valores que
+// PedagogyFlagReason en affiliate.entity.ts.
+export const AFFILIATE_FLAG_REASONS = [
+  { value: 'fallecio', label: 'Falleció' },
+  { value: 'no_vive_aqui', label: 'No vive en la ciudad / no vive ahí' },
+  { value: 'otro_compromiso', label: 'Otro compromiso / no quiere participar' },
+  { value: 'no_ubicado', label: 'No se pudo ubicar' },
+  { value: 'otro', label: 'Otro' },
+]
+
+export const AFFILIATE_FLAG_REASON_LABEL = Object.fromEntries(AFFILIATE_FLAG_REASONS.map((r) => [r.value, r.label]))
+
 export function fullName(person) {
   if (!person) return ''
   return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()

@@ -13,11 +13,26 @@
 //
 // Variables opcionales:
 //   CENSO_PATH=../Censo.DBF   ruta al archivo (por defecto la raíz del repo)
+//   CENSO_FULL=true           importa TODO el censo (2 millones de filas),
+//                             no solo tus afiliados actuales (ver abajo)
 //
 // Requiere DATABASE_URL en tu .env, apuntando a la MISMA base de datos que
 // usa el backend desplegado — la tabla census_records ya debe existir (la
 // crea sola el backend, con synchronize, la primera vez que arranca con este
 // código desplegado).
+//
+// Por defecto SOLO importa las cédulas que ya son afiliados tuyos (no las 2
+// millones del censo completo) — con un plan gratis de Railway, el disco de
+// Postgres no aguanta el censo completo (ver el error real: "No space left
+// on device" a mitad de un cargue completo). Es temporal, para poder mostrar
+// el cruce funcionando de verdad con tus afiliados reales mientras consigues
+// financiación para un plan con más disco — en ese momento, corre con
+// CENSO_FULL=true para traer el censo completo.
+//
+// OJO: con el censo recortado así, el "% de cobertura" del mapa (afiliados
+// tuyos / total de votantes en ese puesto) va a salir mal — el total que ve
+// ahí es solo tus afiliados, no el electorado real de cada puesto. Eso se
+// arregla solo el día que importes con CENSO_FULL=true.
 
 import 'dotenv/config';
 import { existsSync } from 'fs';
@@ -73,6 +88,14 @@ async function main(): Promise<void> {
   const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
   await client.connect();
 
+  const importFull = process.env.CENSO_FULL === 'true';
+  let affiliateCedulas: Set<string> | null = null;
+  if (!importFull) {
+    const { rows } = await client.query<{ personCedula: string }>('SELECT "personCedula" FROM affiliates');
+    affiliateCedulas = new Set(rows.map((r) => r.personCedula));
+    console.log(`Filtrando solo tus ${affiliateCedulas.size} afiliado(s) actuales (CENSO_FULL=true para traer el censo completo).`);
+  }
+
   // Marca esta corrida: al final se borra todo lo que haya quedado de una
   // corrida ANTERIOR (otro importRunId) — así una cédula que salió del censo
   // nuevo desaparece también de la tabla, sin necesitar un TRUNCATE que la
@@ -86,6 +109,7 @@ async function main(): Promise<void> {
     for (const record of readDbfRecords(CENSO_PATH)) {
       const cedula = String(record.CENCED ?? '').trim();
       if (!cedula) continue;
+      if (affiliateCedulas && !affiliateCedulas.has(cedula)) continue;
 
       batch.push({
         cedula,

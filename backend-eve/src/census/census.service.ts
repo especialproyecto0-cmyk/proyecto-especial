@@ -103,9 +103,25 @@ export class CensusService {
     // ANTERIOR (marcada con otro importRunId): así una cédula que salió del
     // censo nuevo desaparece también de aquí, sin necesitar un TRUNCATE que
     // deje la tabla vacía mientras se está importando.
+    //
+    // Por defecto SOLO importa cédulas que ya son afiliados — con un plan
+    // gratis de Railway, el disco de Postgres no aguanta el censo nacional
+    // completo (2 millones de filas revientan el disco a mitad de camino).
+    // Es temporal: CENSO_FULL=true (variable de entorno en Railway) trae el
+    // censo completo el día que haya un plan con más disco. Con el censo
+    // recortado así, el "% de cobertura" del mapa sale mal (el total que ve
+    // ahí es solo los afiliados, no el electorado real de cada puesto) hasta
+    // que se importe completo.
     private async importCensoToDb(): Promise<void> {
         const runId = `${Date.now()}`;
         this.censoImportProgress = { imported: 0, total: (await DBFFile.open(CENSO_PATH)).recordCount };
+
+        let affiliateCedulas: Set<string> | null = null;
+        if (process.env.CENSO_FULL !== 'true') {
+            const affiliateRows = await this.affiliatesRepository.createQueryBuilder('a').select('a.personCedula', 'personCedula').getRawMany();
+            affiliateCedulas = new Set(affiliateRows.map((r) => r.personCedula));
+            console.warn(`Censo: filtrando solo ${affiliateCedulas.size} afiliado(s) actuales (CENSO_FULL=true para el censo completo).`);
+        }
 
         const BATCH_SIZE = 5000;
         let batch: CensusRecord[] = [];
@@ -113,6 +129,7 @@ export class CensusService {
         for (const record of readDbfRecords(CENSO_PATH)) {
             const cedula = String(record.CENCED ?? '').trim();
             if (!cedula) continue;
+            if (affiliateCedulas && !affiliateCedulas.has(cedula)) continue;
 
             batch.push({
                 cedula,

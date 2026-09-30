@@ -206,7 +206,11 @@ describe('CensusService', () => {
         { CENCED: '', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 2, CENMESA: 3 }, // sin cédula: se descarta
       ] as never);
 
-      const { service, censusRecordsRepository } = buildService({ affiliateRows: [] });
+      // Por defecto (sin CENSO_FULL=true) solo entran cédulas que ya son
+      // afiliados — A100 y A200 lo son, así que ambas pasan el filtro.
+      const { service, censusRecordsRepository } = buildService({
+        affiliateRows: [{ personCedula: 'A100' }, { personCedula: 'A200' }],
+      });
       vi.mocked(censusRecordsRepository.upsert).mockResolvedValue({} as never);
       const deleteExecute = vi.fn().mockResolvedValue({ affected: 12 });
       const deleteWhere = vi.fn().mockReturnValue({ execute: deleteExecute });
@@ -234,6 +238,26 @@ describe('CensusService', () => {
       expect(status.running).toBe(false);
       expect(status.imported).toBe(2);
       expect(status.total).toBe(3);
+    });
+
+    it('sin CENSO_FULL, descarta cédulas del censo que no son afiliados (para no llenar el disco de un plan gratis)', async () => {
+      vi.mocked(DBFFile.open).mockResolvedValue({ recordCount: 2 } as never);
+      vi.mocked(readDbfRecords).mockReturnValue([
+        { CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 }, // afiliado
+        { CENCED: 'X999', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 }, // NO es afiliado
+      ] as never);
+
+      const { service, censusRecordsRepository } = buildService({ affiliateRows: [{ personCedula: 'A100' }] });
+      vi.mocked(censusRecordsRepository.upsert).mockResolvedValue({} as never);
+      vi.mocked(censusRecordsRepository.createQueryBuilder).mockReturnValue({
+        delete: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue({ affected: 0 }) }) }),
+      } as never);
+
+      await (service as unknown as { importCensoToDb(): Promise<void> }).importCensoToDb();
+
+      const [rows] = vi.mocked(censusRecordsRepository.upsert).mock.calls[0];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ cedula: 'A100' });
     });
   });
 

@@ -12,6 +12,7 @@ export interface MapAffiliate {
   phone: string | null;
   mesa: number | null;
   photoStatus: string;
+  uploadedAt: string | null;
   leader: { cedula: string; name: string } | null;
   coordinator: { cedula: string; name: string } | null;
 }
@@ -60,6 +61,7 @@ export interface AffiliateSqlRow {
   phone: string | null;
   mesa: number | null;
   photoStatus: string;
+  uploadedAt: Date | string | null;
   leaderCedula: string | null;
   leaderFirstName: string | null;
   leaderLastName: string | null;
@@ -78,6 +80,7 @@ export function toMapAffiliate(row: AffiliateSqlRow): MapAffiliate {
     phone: row.phone ?? null,
     mesa: row.mesa ?? null,
     photoStatus: row.photoStatus,
+    uploadedAt: row.uploadedAt ? new Date(row.uploadedAt).toISOString() : null,
     leader: row.leaderCedula ? { cedula: row.leaderCedula, name: fullName(row.leaderFirstName, row.leaderLastName) } : null,
     coordinator: row.coordinatorCedula
       ? { cedula: row.coordinatorCedula, name: fullName(row.coordinatorFirstName, row.coordinatorLastName) }

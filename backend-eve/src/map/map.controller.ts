@@ -52,6 +52,18 @@ export class MapController {
     );
   }
 
+  // GET /map/recent-uploads?limit=20 — las últimas fotos subidas, para el
+  // panel de "Actividad en vivo" (se consulta cada pocos segundos).
+  @Get('recent-uploads')
+  recentUploads(
+    @Req() req: any,
+    @Query('limit') limit?: string,
+    @Query('coordinatorCedula') coordinatorCedula?: string,
+    @Query('leaderCedula') leaderCedula?: string,
+  ) {
+    return this.mapService.getRecentPhotoUploads(req.user, { coordinatorCedula, leaderCedula }, Number(limit) || 15);
+  }
+
   // PATCH /map/voting-places/:key/covered   body: { "covered": true }
   @Patch('voting-places/:key/covered')
   @Roles('admin', 'coordinator', 'supervisor')

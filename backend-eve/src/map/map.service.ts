@@ -40,7 +40,7 @@ const AFFILIATE_JOINS = `
 
 const AFFILIATE_COLUMNS = `
   a."personCedula" AS cedula, p."firstName", p."lastName", p.phone,
-  ${MESA_SQL} AS mesa, a."photoStatus",
+  ${MESA_SQL} AS mesa, a."photoStatus", a."uploadedAt",
   a."leaderCedula", lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName",
   l."coordinatorCedula", cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName"`;
 
@@ -144,6 +144,26 @@ export class MapService {
         WHERE a."votingPlaceKey" = $1${filter.sql}
         ORDER BY ${MESA_SQL} NULLS LAST, p."lastName", p."firstName"`,
       [key, ...filter.params],
+    );
+    return rows.map(toMapAffiliate);
+  }
+
+  // Las últimas fotos subidas — para el panel de "Actividad en vivo" del mapa
+  // (el panel lo consulta cada pocos segundos). Mismo alcance por rol que el
+  // resto del mapa: un líder solo ve las suyas, un coordinador las de su equipo.
+  async getRecentPhotoUploads(user: MapUser, query: MapQuery, limit: number): Promise<MapAffiliate[]> {
+    const scope = await this.scopeFor(user, query);
+    const filter = scopeFilter(scope);
+    const page = Math.min(Math.max(limit, 1), 50);
+
+    const rows = await this.query<AffiliateSqlRow>(
+      `SELECT ${AFFILIATE_COLUMNS}
+         FROM affiliates a
+         ${AFFILIATE_JOINS}
+        WHERE a."uploadedAt" IS NOT NULL${filter.sql}
+        ORDER BY a."uploadedAt" DESC
+        LIMIT ${page}`,
+      filter.params,
     );
     return rows.map(toMapAffiliate);
   }

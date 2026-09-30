@@ -138,6 +138,8 @@ function MapPlanner({ user }) {
         <aside className="md:w-80 shrink-0 flex flex-col gap-3 md:overflow-y-auto">
           {data && <Summary summary={data.summary} />}
 
+          <RecentUploadsFeed params={params} />
+
           <div className="bg-white rounded-lg shadow p-3 space-y-2">
             {isAdmin && (
               <select
@@ -329,6 +331,83 @@ function MapPlanner({ user }) {
           </MapContainer>
         </div>
       </div>
+    </div>
+  )
+}
+
+const UPLOAD_STATUS_DOT = { uploaded: 'bg-amber-400', approved: 'bg-green-500', rejected: 'bg-red-500' }
+const UPLOAD_STATUS_LABEL = { uploaded: 'por revisar', approved: 'aprobada', rejected: 'rechazada' }
+
+function relativeTime(dateStr) {
+  const diffMin = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000)
+  if (diffMin < 1) return 'hace un momento'
+  if (diffMin < 60) return `hace ${diffMin} min`
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return `hace ${diffHours} h`
+  return `hace ${Math.floor(diffHours / 24)} d`
+}
+
+function initials(firstName, lastName) {
+  return `${firstName?.[0] ?? ''}${lastName?.[0] ?? ''}`.toUpperCase() || '?'
+}
+
+// Ticker de las últimas fotos subidas — solo para que el panel se sienta "vivo"
+// mientras los líderes van subiendo fotos el día importante. Se refresca solo
+// cada 8s; respeta el mismo filtro de coordinador/líder que el resto del mapa.
+function RecentUploadsFeed({ params }) {
+  const [uploads, setUploads] = useState([])
+  const [loaded, setLoaded] = useState(false)
+  const paramsKey = JSON.stringify(params)
+
+  useEffect(() => {
+    let cancelled = false
+    function poll() {
+      api
+        .get('/map/recent-uploads', { params: { ...params, limit: 8 } })
+        .then((res) => {
+          if (!cancelled) {
+            setUploads(res.data)
+            setLoaded(true)
+          }
+        })
+        .catch(() => {})
+    }
+    poll()
+    const intervalId = setInterval(poll, 8_000)
+    return () => {
+      cancelled = true
+      clearInterval(intervalId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- paramsKey representa a params; se repite el poll cuando cambian los filtros
+  }, [paramsKey])
+
+  if (loaded && uploads.length === 0) return null
+
+  return (
+    <div className="bg-white rounded-lg shadow p-3">
+      <div className="flex items-center gap-1.5 mb-2">
+        <span className="relative flex h-2 w-2">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+        </span>
+        <p className="text-xs font-semibold text-gray-700">Actividad en vivo</p>
+      </div>
+      <ul className="space-y-2 max-h-56 overflow-y-auto">
+        {uploads.map((a) => (
+          <li key={a.cedula} className="flex items-center gap-2 text-xs">
+            <span className="shrink-0 w-6 h-6 rounded-full bg-purple-100 text-purple-700 font-semibold flex items-center justify-center text-[10px]">
+              {initials(a.firstName, a.lastName)}
+            </span>
+            <span className="flex-grow min-w-0">
+              <span className="block text-gray-800 truncate">{a.firstName} {a.lastName}</span>
+              <span className="block text-gray-400 truncate">
+                {a.leader ? `Líder: ${a.leader.name} · ` : ''}{relativeTime(a.uploadedAt)}
+              </span>
+            </span>
+            <span className={`shrink-0 w-2 h-2 rounded-full ${UPLOAD_STATUS_DOT[a.photoStatus] ?? 'bg-gray-300'}`} title={UPLOAD_STATUS_LABEL[a.photoStatus] ?? a.photoStatus}></span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

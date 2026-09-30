@@ -594,6 +594,7 @@ function PlaceRow({ place, canCover, onSelect, onToggleCovered, color }) {
         </label>
       </div>
       <CoverageLine place={place} />
+      <PhotoProgressLine place={place} />
     </div>
   )
 }
@@ -607,6 +608,18 @@ function CoverageLine({ place }) {
   return (
     <p className="text-[11px] text-gray-400 mt-1">
       {place.coveragePercent}% de cobertura ({place.count} de {place.registeredVoters} votantes registrados aquí)
+    </p>
+  )
+}
+
+// La comparativa que pidió Jorge: de los afiliados registrados en este puesto,
+// cuántos ya tienen foto subida — y de esas, cuántas ya están aprobadas.
+function PhotoProgressLine({ place }) {
+  if (!place.count) return null
+  return (
+    <p className="text-[11px] text-gray-400 mt-0.5">
+      {place.uploaded} de {place.count} foto{place.count === 1 ? '' : 's'} subida{place.uploaded === 1 ? '' : 's'}
+      {place.approved > 0 && ` (${place.approved} aprobada${place.approved === 1 ? '' : 's'})`}
     </p>
   )
 }
@@ -638,6 +651,7 @@ function PlacePopup({ place, params }) {
       </p>
       <div className="mb-2">
         <CoverageLine place={place} />
+        <PhotoProgressLine place={place} />
       </div>
       {error && <p className="text-xs text-red-600">No se pudo cargar la lista de afiliados</p>}
       {!error && affiliates === null && <p className="text-xs text-gray-500">Cargando {place.count} afiliados…</p>}

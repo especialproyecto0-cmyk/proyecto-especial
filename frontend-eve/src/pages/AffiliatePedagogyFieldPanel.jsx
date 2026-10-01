@@ -160,6 +160,18 @@ function AffiliatePedagogyFieldPanel() {
     return name.includes(search.toLowerCase()) || l.personCedula.includes(search)
   })
 
+  // Agrupados por Coordinador — ya vienen ordenados así desde el backend
+  // (getMyLeaders ordena por nombre de coordinador y luego de líder).
+  const leaderGroups = []
+  for (const l of filteredLeaders) {
+    const last = leaderGroups[leaderGroups.length - 1]
+    if (last && last.coordinatorCedula === l.coordinatorCedula) {
+      last.leaders.push(l)
+    } else {
+      leaderGroups.push({ coordinatorCedula: l.coordinatorCedula, coordinator: l.coordinator, leaders: [l] })
+    }
+  }
+
   if (loadingRounds) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   if (loadError) {
@@ -269,7 +281,6 @@ function AffiliatePedagogyFieldPanel() {
                       <input
                         type="file"
                         accept="image/*"
-                        capture="environment"
                         disabled={isUploading}
                         onChange={(e) => handleCapture(a, e.target.files[0])}
                         className="hidden"
@@ -277,7 +288,8 @@ function AffiliatePedagogyFieldPanel() {
                     </label>
                   )}
 
-                  {/* Marcar para eliminar — acción aparte, no toca la foto. */}
+                  {/* Marcar para eliminar — acción aparte, no toca la foto. Si ya
+                      tiene foto no tiene sentido marcarlo para eliminar. */}
                   {!isFlagging && a.flagReason && (
                     <div className="flex items-center justify-between px-3 pb-2 -mt-1">
                       <span className="text-xs text-red-600">🚩 Para eliminar: {AFFILIATE_FLAG_REASON_LABEL[a.flagReason] ?? a.flagReason}</span>
@@ -286,7 +298,12 @@ function AffiliatePedagogyFieldPanel() {
                       </button>
                     </div>
                   )}
-                  {!isFlagging && !a.flagReason && (
+                  {!isFlagging && !a.flagReason && a.hasPhoto && (
+                    <div className="px-3 pb-2 -mt-1">
+                      <span className="text-xs text-gray-400">Ya tiene foto — no se puede marcar para eliminar</span>
+                    </div>
+                  )}
+                  {!isFlagging && !a.flagReason && !a.hasPhoto && (
                     <div className="px-3 pb-2 -mt-1">
                       <button onClick={() => openFlagForm(a)} className="text-xs text-red-600 hover:underline">
                         Marcar para eliminar
@@ -368,16 +385,27 @@ function AffiliatePedagogyFieldPanel() {
       ) : filteredLeaders.length === 0 ? (
         <p className="text-sm text-gray-400">Nadie coincide</p>
       ) : (
-        <div className="space-y-1">
-          {filteredLeaders.map((l) => (
-            <button
-              key={l.personCedula}
-              onClick={() => openLeader(l)}
-              className="w-full text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
-            >
-              <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-              <p className="text-xs text-gray-400">CC {l.personCedula}</p>
-            </button>
+        <div className="space-y-4">
+          {leaderGroups.map((group) => (
+            <div key={group.coordinatorCedula}>
+              <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-1 px-1">
+                Coordinador: {fullName(group.coordinator?.person)} — CC {group.coordinatorCedula}
+              </p>
+              <div className="space-y-1">
+                {group.leaders.map((l) => (
+                  <button
+                    key={l.personCedula}
+                    onClick={() => openLeader(l)}
+                    className="w-full text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
+                  >
+                    <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                    <p className="text-xs text-gray-400">CC {l.personCedula}</p>
+                    {l.person?.phone && <p className="text-xs text-gray-400">Tel: {l.person.phone}</p>}
+                    {l.person?.address && <p className="text-xs text-gray-400">Dir: {l.person.address}</p>}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       )}

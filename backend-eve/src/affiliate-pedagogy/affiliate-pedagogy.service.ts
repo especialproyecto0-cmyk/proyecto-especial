@@ -180,8 +180,8 @@ export class AffiliatePedagogyService {
 
     return this.leadersRepository.find({
       where: { personCedula: In(leaderCedulas) },
-      relations: ['person'],
-      order: { person: { firstName: 'ASC', lastName: 'ASC' } },
+      relations: ['person', 'coordinator', 'coordinator.person'],
+      order: { coordinator: { person: { firstName: 'ASC' } }, person: { firstName: 'ASC', lastName: 'ASC' } },
     });
   }
 
@@ -256,6 +256,11 @@ export class AffiliatePedagogyService {
       throw new NotFoundException('Afiliado no encontrado');
     }
     await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
+
+    const hasPhotoThisRound = await this.photosRepository.existsBy({ roundId, affiliateCedula });
+    if (hasPhotoThisRound) {
+      throw new BadRequestException('Ya tiene foto en esta ronda — no se puede marcar para eliminar');
+    }
 
     await this.affiliatesRepository.update(affiliateCedula, {
       pedagogyFlagReason: reason,
@@ -418,6 +423,10 @@ export class AffiliatePedagogyService {
       throw new NotFoundException('Afiliado no encontrado');
     }
     await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
+
+    if (affiliate.pedagogyFlagReason) {
+      throw new BadRequestException('Está marcado para eliminar — no se le puede subir foto');
+    }
 
     const existing = await this.photosRepository.findOneBy({ roundId, affiliateCedula });
     if (existing) {

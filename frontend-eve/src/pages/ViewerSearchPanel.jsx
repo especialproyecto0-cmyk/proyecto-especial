@@ -224,24 +224,26 @@ function BirthdayCalendar() {
               Nadie cumple años en {MONTH_NAMES[viewMonth - 1]} (o no tiene fecha de nacimiento registrada).
             </p>
           ) : (
-            <div className="space-y-1">
+            <div className="divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
               {birthdaysThisMonth.map((b) => {
                 const isToday = isCurrentMonth && b.day === today.getDate()
                 return (
                   <button
                     key={`${b.role}-${b.cedula}`}
                     onClick={() => setSelectedBirthday(b)}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded text-sm text-left hover:bg-gray-50 ${isToday ? 'bg-pink-50' : ''}`}
+                    className={`w-full flex flex-col gap-1 px-3 py-2 text-left hover:bg-gray-50 ${isToday ? 'bg-pink-50' : ''}`}
                   >
-                    <span className="text-gray-800 flex items-center gap-1.5">
-                      {b.name}
+                    <span className="text-sm text-gray-800 font-medium">{b.name}</span>
+                    <span className="flex items-center justify-between">
                       <span
-                        className={`text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0 ${ROLE_BADGE[b.role === 'Líder' ? 'leader' : 'coordinator'].className}`}
+                        className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${ROLE_BADGE[b.role === 'Líder' ? 'leader' : 'coordinator'].className}`}
                       >
                         {b.role}
                       </span>
+                      <span className={`text-xs ${isToday ? 'text-pink-600 font-semibold' : 'text-gray-500'}`}>
+                        {isToday ? '¡Hoy!' : `Día ${b.day}`}
+                      </span>
                     </span>
-                    <span className={isToday ? 'text-pink-600 font-medium' : 'text-gray-500'}>{isToday ? '¡Hoy!' : `Día ${b.day}`}</span>
                   </button>
                 )
               })}

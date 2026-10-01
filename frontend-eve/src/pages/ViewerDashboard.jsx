@@ -13,6 +13,7 @@ import useHeartbeat from '../hooks/useHeartBeat.js'
 // cómodo para hojear que el de pestañas de acciones del Admin; Transporte y
 // el Mapa de planeación son los mismos de siempre, con su única acción que
 // cuesta dinero (calcular distancias / marcar "Cubierto") escondida.
+const ViewerSearchPanel = lazy(() => import('./ViewerSearchPanel.jsx'))
 const OrganizationPanel = lazy(() => import('./OrganizationPanel.jsx'))
 const ReportsPanel = lazy(() => import('./ReportsPanel.jsx'))
 const GraphsPanel = lazy(() => import('./GraphsPanel.jsx'))
@@ -30,6 +31,7 @@ function PanelFallback() {
 }
 
 const MENU_ITEMS = [
+  { id: 'search', label: 'Buscar' },
   { id: 'organization', label: 'Organización' },
   { id: 'reports', label: 'Informes' },
   { id: 'graphs', label: 'Gráficas' },
@@ -42,7 +44,7 @@ const MENU_ITEMS = [
 function ViewerDashboard({ user, onLogout }) {
   useHeartbeat()
 
-  const [activeItem, setActiveItem] = useState('organization')
+  const [activeItem, setActiveItem] = useState('search')
   const [orgSubTab, setOrgSubTab] = useState('groups')
   const [leadersFilter, setLeadersFilter] = useState(null)
   const [affiliatesFilter, setAffiliatesFilter] = useState(null)
@@ -75,6 +77,8 @@ function ViewerDashboard({ user, onLogout }) {
       subtitle="Panel de Consulta"
     >
       <Suspense fallback={<PanelFallback />}>
+        {activeItem === 'search' && <ViewerSearchPanel />}
+
         {activeItem === 'organization' && (
           <OrganizationPanel
             subTab={orgSubTab}

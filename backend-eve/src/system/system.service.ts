@@ -85,7 +85,8 @@ export class SystemService {
     //
     // TAMBIÉN hay que excluir a cualquier Persona que las tablas de historial
     // "que sobrevive" (notas de Pedagogía, asignaciones Pedagogo-Coordinador,
-    // decisiones de Revisión de Fotos, y las de Pedagogía de Afiliados) sigan
+    // decisiones de Revisión de Fotos, las de Pedagogía de Afiliados, y las
+    // marcas "para eliminar" de Pedagogía de Afiliados) sigan
     // referenciando como "quién lo hizo" — esas SÍ tienen llave foránea real a
     // persons (a propósito, para que ese dato quede permanente), así que borrar
     // esa Persona reventaría con una violación de llave foránea si su Usuario ya
@@ -111,6 +112,7 @@ export class SystemService {
       .andWhere(`cedula NOT IN (SELECT "reviewedByCedula" FROM affiliate_photo_reviews)`)
       .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_assignments)`)
       .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_photos)`)
+      .andWhere(`cedula NOT IN (SELECT "flaggedByCedula" FROM affiliate_pedagogy_flags)`)
       .andWhere(`"geocodedAt" IS NULL`)
       .execute();
     const personsCountAfter = await this.peopleRepository.count();
@@ -190,6 +192,47 @@ export class SystemService {
     return { affiliates: affiliatesCount };
   }
 
+  // Borra EXACTAMENTE las cédulas de Afiliado que mandes — alternativa
+  // quirúrgica a wipeAll/wipeCoordinator/wipeLeader para cuando solo quieres
+  // sacar a un grupo puntual (ej. la lista de "marcados para eliminar" de
+  // Pedagogía de Afiliados), sin tocar al resto de la base. Mismo código de
+  // seguridad que las demás acciones de borrado.
+  async previewWipeAffiliatesByCedulas(cedulas: string[]): Promise<{ found: number; notFound: number }> {
+    if (cedulas.length === 0) return { found: 0, notFound: 0 };
+    const found = await this.affiliatesRepository.count({ where: { personCedula: In(cedulas) } });
+    return { found, notFound: cedulas.length - found };
+  }
+
+  async wipeAffiliatesByCedulas(cedulas: string[], specialCode: string): Promise<{ deleted: number }> {
+    assertSecurityCode(specialCode);
+    if (cedulas.length === 0) return { deleted: 0 };
+
+    const result = await this.affiliatesRepository.delete({ personCedula: In(cedulas) });
+    // Mismo rastro que deja AffiliatesService.remove() para una sola cédula.
+    await this.claimAttemptsRepository.delete({ personCedula: In(cedulas) });
+    return { deleted: result.affected ?? 0 };
+  }
+
+  // Mismo patrón, un nivel más arriba: borra los Líderes de esa lista de
+  // cédulas Y sus Afiliados (igual que wipeLeader, pero para varios a la vez).
+  async previewWipeLeadersByCedulas(cedulas: string[]): Promise<{ leaders: number; affiliates: number }> {
+    if (cedulas.length === 0) return { leaders: 0, affiliates: 0 };
+    const [leaders, affiliates] = await Promise.all([
+      this.leadersRepository.count({ where: { personCedula: In(cedulas) } }),
+      this.affiliatesRepository.count({ where: { leaderCedula: In(cedulas) } }),
+    ]);
+    return { leaders, affiliates };
+  }
+
+  async wipeLeadersByCedulas(cedulas: string[], specialCode: string): Promise<{ leaders: number; affiliates: number }> {
+    assertSecurityCode(specialCode);
+    if (cedulas.length === 0) return { leaders: 0, affiliates: 0 };
+
+    const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula: In(cedulas) });
+    const leadersResult = await this.leadersRepository.delete({ personCedula: In(cedulas) });
+    return { leaders: leadersResult.affected ?? 0, affiliates: affiliatesResult.affected ?? 0 };
+  }
+
   // Fila única (id 1) con los interruptores globales — se crea sola con sus
   // valores por defecto la primera vez que se pide, para no depender de un seed.
   //
@@ -238,6 +281,7 @@ export class SystemService {
       .andWhere('p.cedula NOT IN (SELECT "reviewedByCedula" FROM affiliate_photo_reviews)')
       .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_assignments)')
       .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_photos)')
+      .andWhere('p.cedula NOT IN (SELECT "flaggedByCedula" FROM affiliate_pedagogy_flags)')
       .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM affiliates)')
       .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM leaders)')
       .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM coordinators)');

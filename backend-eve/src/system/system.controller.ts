@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Patch, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Patch, Post, Body, Param, UseGuards } from '@nestjs/common';
 import { SystemService } from './system.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -42,6 +42,34 @@ export class SystemController {
   @Roles('admin')
   wipeLeader(@Param('cedula') cedula: string, @Body('specialCode') specialCode: string) {
     return this.systemService.wipeLeader(cedula, specialCode);
+  }
+
+  // POST /system/wipe-affiliates-by-cedulas/preview   body: { cedulas: [...] }
+  @Post('wipe-affiliates-by-cedulas/preview')
+  @Roles('admin')
+  previewWipeAffiliatesByCedulas(@Body('cedulas') cedulas: string[]) {
+    return this.systemService.previewWipeAffiliatesByCedulas(cedulas ?? []);
+  }
+
+  // DELETE /system/wipe-affiliates-by-cedulas   body: { cedulas: [...], specialCode: "189220" }
+  @Delete('wipe-affiliates-by-cedulas')
+  @Roles('admin')
+  wipeAffiliatesByCedulas(@Body() body: { cedulas: string[]; specialCode: string }) {
+    return this.systemService.wipeAffiliatesByCedulas(body.cedulas ?? [], body.specialCode);
+  }
+
+  // POST /system/wipe-leaders-by-cedulas/preview   body: { cedulas: [...] }
+  @Post('wipe-leaders-by-cedulas/preview')
+  @Roles('admin')
+  previewWipeLeadersByCedulas(@Body('cedulas') cedulas: string[]) {
+    return this.systemService.previewWipeLeadersByCedulas(cedulas ?? []);
+  }
+
+  // DELETE /system/wipe-leaders-by-cedulas   body: { cedulas: [...], specialCode: "189220" }
+  @Delete('wipe-leaders-by-cedulas')
+  @Roles('admin')
+  wipeLeadersByCedulas(@Body() body: { cedulas: string[]; specialCode: string }) {
+    return this.systemService.wipeLeadersByCedulas(body.cedulas ?? [], body.specialCode);
   }
 
   // GET /system/orphaned-persons/preview-delete — cuántas Personas

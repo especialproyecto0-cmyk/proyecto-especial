@@ -6,6 +6,7 @@ import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { AffiliatePhotoReview } from './affiliate-photo-review.entity.js';
+import { AffiliatePedagogyFlag } from '../affiliate-pedagogy/affiliate-pedagogy-flag.entity.js';
 import { toNoIngresados, toIngresados, toClaimConflicts, NoIngresadoRow, IngresadoRow, ClaimConflictRow } from './affiliate-claims.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
@@ -65,6 +66,8 @@ export class AffiliatesService {
     private readonly settingsRepository: Repository<SystemSetting>,
     @InjectRepository(AffiliatePhotoReview)
     private readonly photoReviewsRepository: Repository<AffiliatePhotoReview>,
+    @InjectRepository(AffiliatePedagogyFlag)
+    private readonly pedagogyFlagsRepository: Repository<AffiliatePedagogyFlag>,
   ) {}
 
   // Reconecta por cédula: cuando un afiliado se crea (uno por uno o por
@@ -139,6 +142,31 @@ export class AffiliatesService {
       } catch (err) {
         console.warn('Reconectar fotos de Cloudinary: un lote falló, se sigue con el resto:', err);
       }
+    }
+  }
+
+  // Reconecta la marca de "para eliminar" de Pedagogía de Afiliados — mismo
+  // motivo que reconnectPhotosFromCloudinary: affiliate_pedagogy_flags
+  // sobrevive aunque el Afiliado se borre (uno por uno, "Borrar TODO", o por
+  // cédula — ver SystemService), así que si esa cédula se vuelve a subir, la
+  // marca se restaura sola en vez de nacer "sin marca". Volumen chico
+  // (afiliados marcados son decenas, no miles), así que un UPDATE por fila
+  // alcanza sin necesitar el mismo batching en SQL de arriba.
+  private async reconnectPedagogyFlags(cedulas: string[]): Promise<void> {
+    if (cedulas.length === 0) return;
+
+    const flags = await this.pedagogyFlagsRepository.findBy({ affiliateCedula: In(cedulas) });
+    for (const flag of flags) {
+      await this.affiliatesRepository.update(
+        { personCedula: flag.affiliateCedula },
+        {
+          pedagogyFlagReason: flag.reason,
+          pedagogyFlagComment: flag.comment,
+          pedagogyFlaggedAt: flag.flaggedAt,
+          pedagogyFlaggedByCedula: flag.flaggedByCedula,
+          pedagogyFlaggedRoundId: flag.flaggedRoundId,
+        },
+      );
     }
   }
 
@@ -374,6 +402,7 @@ export class AffiliatesService {
 
     if (isNew) {
       await this.reconnectPhotosFromCloudinary([data.cedula]);
+      await this.reconnectPedagogyFlags([data.cedula]);
       const reconnected = await this.affiliatesRepository.findOneBy({ personCedula: data.cedula });
       return { affiliate: reconnected ?? saved, isNew, personExisted };
     }
@@ -487,6 +516,9 @@ export class AffiliatesService {
     const newCedulas = results.filter((r) => r.success && r.isNew).map((r) => r.cedula);
     this.reconnectPhotosFromCloudinary(newCedulas).catch((err) => {
       console.warn('Reconectar fotos de Cloudinary tras la carga masiva falló:', err);
+    });
+    this.reconnectPedagogyFlags(newCedulas).catch((err) => {
+      console.warn('Reconectar marcas de Pedagogía de Afiliados tras la carga masiva falló:', err);
     });
 
     return results;

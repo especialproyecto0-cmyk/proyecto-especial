@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
+import { AffiliatePedagogyFlag } from './affiliate-pedagogy-flag.entity.js';
 import { Affiliate, PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
@@ -61,6 +62,7 @@ export class AffiliatePedagogyService {
     @InjectRepository(AffiliatePedagogyRound) private readonly roundsRepository: Repository<AffiliatePedagogyRound>,
     @InjectRepository(AffiliatePedagogyAssignment) private readonly assignmentsRepository: Repository<AffiliatePedagogyAssignment>,
     @InjectRepository(AffiliatePedagogyPhoto) private readonly photosRepository: Repository<AffiliatePedagogyPhoto>,
+    @InjectRepository(AffiliatePedagogyFlag) private readonly flagsRepository: Repository<AffiliatePedagogyFlag>,
     @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
@@ -294,13 +296,22 @@ export class AffiliatePedagogyService {
       throw new BadRequestException('Ya tiene foto en esta ronda — no se puede marcar para eliminar');
     }
 
+    const flaggedAt = new Date();
+    const trimmedComment = comment?.trim() || null;
     await this.affiliatesRepository.update(affiliateCedula, {
       pedagogyFlagReason: reason,
-      pedagogyFlagComment: comment?.trim() || null,
-      pedagogyFlaggedAt: new Date(),
+      pedagogyFlagComment: trimmedComment,
+      pedagogyFlaggedAt: flaggedAt,
       pedagogyFlaggedByCedula: pedagogoCedula,
       pedagogyFlaggedRoundId: roundId,
     });
+    // Espejo en affiliate_pedagogy_flags (ver esa entidad) — sobrevive si el
+    // Afiliado se borra, para que la marca se reconecte sola si esa cédula se
+    // vuelve a subir (AffiliatesService.reconnectPedagogyFlags).
+    await this.flagsRepository.upsert(
+      { affiliateCedula, reason, comment: trimmedComment, flaggedAt, flaggedByCedula: pedagogoCedula, flaggedRoundId: roundId },
+      ['affiliateCedula'],
+    );
     return { flagged: true };
   }
 
@@ -326,6 +337,9 @@ export class AffiliatePedagogyService {
       pedagogyFlaggedByCedula: null,
       pedagogyFlaggedRoundId: null,
     });
+    // Se quita también el espejo — si no, una futura reconexión (ver
+    // flagAffiliate) resucitaría una marca que ya se había quitado a propósito.
+    await this.flagsRepository.delete({ affiliateCedula });
   }
 
   // ---- Admin: la lista de "marcados para eliminar" (filtrable) ----

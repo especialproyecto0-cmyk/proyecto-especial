@@ -149,6 +149,12 @@ function leaderName(leaders, cedula) {
   return l ? `${l.person.firstName} ${l.person.lastName}` : cedula
 }
 
+// "1234567, 7654321" o una por línea — lo que Jorge pegue desde su Excel o
+// escriba a mano — se queda solo con tokens de puros dígitos, sin repetidos.
+function parseCedulaList(text) {
+  return [...new Set(text.split(/[\s,;]+/).map((c) => c.trim()).filter((c) => /^\d+$/.test(c)))]
+}
+
 function SettingsPanel() {
   const [coordinators, setCoordinators] = useState([])
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
@@ -161,6 +167,18 @@ function SettingsPanel() {
   const [leaderPreview, setLeaderPreview] = useState(null)
   const [loadingLeaderPreview, setLoadingLeaderPreview] = useState(false)
   const [wipingLeader, setWipingLeader] = useState(false)
+
+  // Borrar por lista de cédulas (Afiliados y Líderes) — alternativa quirúrgica
+  // a "Borrar TODO": solo toca exactamente las cédulas que se pegan acá.
+  const [affiliateCedulasText, setAffiliateCedulasText] = useState('')
+  const [affiliateCedulasPreview, setAffiliateCedulasPreview] = useState(null)
+  const [loadingAffiliateCedulasPreview, setLoadingAffiliateCedulasPreview] = useState(false)
+  const [wipingAffiliatesByCedulas, setWipingAffiliatesByCedulas] = useState(false)
+
+  const [leaderCedulasText, setLeaderCedulasText] = useState('')
+  const [leaderCedulasPreview, setLeaderCedulasPreview] = useState(null)
+  const [loadingLeaderCedulasPreview, setLoadingLeaderCedulasPreview] = useState(false)
+  const [wipingLeadersByCedulas, setWipingLeadersByCedulas] = useState(false)
 
   const [historyType, setHistoryType] = useState('notes')
   const [historyScope, setHistoryScope] = useState('all')
@@ -299,6 +317,90 @@ function SettingsPanel() {
       alert(err.response?.data?.message || 'Error al borrar los datos')
     } finally {
       setWipingLeader(false)
+    }
+  }
+
+  async function handlePreviewAffiliatesByCedulas() {
+    const cedulas = parseCedulaList(affiliateCedulasText)
+    setAffiliateCedulasPreview(null)
+    if (cedulas.length === 0) return
+
+    setLoadingAffiliateCedulasPreview(true)
+    try {
+      const response = await api.post('/system/wipe-affiliates-by-cedulas/preview', { cedulas })
+      setAffiliateCedulasPreview({ ...response.data, cedulas })
+    } catch {
+      alert('Error al consultar qué se borraría')
+    } finally {
+      setLoadingAffiliateCedulasPreview(false)
+    }
+  }
+
+  async function handleWipeAffiliatesByCedulas() {
+    if (!affiliateCedulasPreview) return
+    const { cedulas, found, notFound } = affiliateCedulasPreview
+
+    if (
+      !confirm(
+        `¿Borrar ${found} afiliado(s) de esta lista${notFound > 0 ? ` (${notFound} cédula(s) no encontrada(s), se ignoran)` : ''}? Esta acción no se puede deshacer.`,
+      )
+    )
+      return
+
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (specialCode === null) return
+
+    setWipingAffiliatesByCedulas(true)
+    try {
+      const response = await api.delete('/system/wipe-affiliates-by-cedulas', { data: { cedulas, specialCode } })
+      alert(`Listo. Se borraron ${response.data.deleted} afiliado(s).`)
+      setAffiliateCedulasText('')
+      setAffiliateCedulasPreview(null)
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al borrar los datos')
+    } finally {
+      setWipingAffiliatesByCedulas(false)
+    }
+  }
+
+  async function handlePreviewLeadersByCedulas() {
+    const cedulas = parseCedulaList(leaderCedulasText)
+    setLeaderCedulasPreview(null)
+    if (cedulas.length === 0) return
+
+    setLoadingLeaderCedulasPreview(true)
+    try {
+      const response = await api.post('/system/wipe-leaders-by-cedulas/preview', { cedulas })
+      setLeaderCedulasPreview({ ...response.data, cedulas })
+    } catch {
+      alert('Error al consultar qué se borraría')
+    } finally {
+      setLoadingLeaderCedulasPreview(false)
+    }
+  }
+
+  async function handleWipeLeadersByCedulas() {
+    if (!leaderCedulasPreview) return
+    const { cedulas, leaders: leaderCount, affiliates: affiliateCount } = leaderCedulasPreview
+
+    if (!confirm(`¿Borrar ${leaderCount} líder(es) de esta lista junto con sus ${affiliateCount} afiliado(s)? Esta acción no se puede deshacer.`))
+      return
+
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (specialCode === null) return
+
+    setWipingLeadersByCedulas(true)
+    try {
+      const response = await api.delete('/system/wipe-leaders-by-cedulas', { data: { cedulas, specialCode } })
+      alert(`Listo. Se borraron: ${response.data.leaders} líder(es), ${response.data.affiliates} afiliado(s).`)
+      setLeaderCedulasText('')
+      setLeaderCedulasPreview(null)
+      const leadersRes = await api.get('/leaders')
+      setLeaders(leadersRes.data)
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al borrar los datos')
+    } finally {
+      setWipingLeadersByCedulas(false)
     }
   }
 
@@ -520,6 +622,99 @@ function SettingsPanel() {
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
               {wipingLeader ? 'Borrando...' : 'Borrar este Líder y todo lo suyo'}
+            </button>
+          </div>
+
+          {/* Borrar Afiliados por lista de cédulas */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+            <p className="font-medium text-gray-800 mb-1">Borrar Afiliados por lista de cédulas</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Pega las cédulas que ya no te interesan (una por línea, o separadas por comas) — solo se borran ESAS, el
+              resto de la base no se toca. Útil para limpiar, por ejemplo, la lista de "marcados para eliminar" de
+              Pedagogía de Afiliados.
+            </p>
+
+            <textarea
+              value={affiliateCedulasText}
+              onChange={(e) => {
+                setAffiliateCedulasText(e.target.value)
+                setAffiliateCedulasPreview(null)
+              }}
+              placeholder={'1234567\n7654321\n...'}
+              rows={4}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 font-mono focus:outline-none focus:ring-2 focus:ring-orange-400"
+            />
+
+            <button
+              onClick={handlePreviewAffiliatesByCedulas}
+              disabled={loadingAffiliateCedulasPreview}
+              className="text-sm text-orange-700 border border-orange-300 px-3 py-1.5 rounded hover:bg-orange-50 disabled:opacity-50 mb-3 block"
+            >
+              {loadingAffiliateCedulasPreview ? 'Consultando...' : 'Consultar'}
+            </button>
+
+            {affiliateCedulasPreview && (
+              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                <p className="text-orange-800">
+                  Se borrarán: <strong>{affiliateCedulasPreview.found}</strong> afiliado(s)
+                  {affiliateCedulasPreview.notFound > 0 && (
+                    <> — {affiliateCedulasPreview.notFound} cédula(s) de la lista no son afiliados y se ignoran</>
+                  )}
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleWipeAffiliatesByCedulas}
+              disabled={!affiliateCedulasPreview || affiliateCedulasPreview.found === 0 || wipingAffiliatesByCedulas}
+              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+            >
+              {wipingAffiliatesByCedulas ? 'Borrando...' : 'Borrar estos Afiliados'}
+            </button>
+          </div>
+
+          {/* Borrar Líderes por lista de cédulas */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+            <p className="font-medium text-gray-800 mb-1">Borrar Líderes por lista de cédulas</p>
+            <p className="text-xs text-gray-500 mb-3">
+              Pega las cédulas de los líderes que ya no te interesan — se borran junto con TODOS sus afiliados (igual
+              que borrar un líder uno por uno arriba, pero varios de una vez).
+            </p>
+
+            <textarea
+              value={leaderCedulasText}
+              onChange={(e) => {
+                setLeaderCedulasText(e.target.value)
+                setLeaderCedulasPreview(null)
+              }}
+              placeholder={'1234567\n7654321\n...'}
+              rows={4}
+              className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 font-mono focus:outline-none focus:ring-2 focus:ring-orange-400"
+            />
+
+            <button
+              onClick={handlePreviewLeadersByCedulas}
+              disabled={loadingLeaderCedulasPreview}
+              className="text-sm text-orange-700 border border-orange-300 px-3 py-1.5 rounded hover:bg-orange-50 disabled:opacity-50 mb-3 block"
+            >
+              {loadingLeaderCedulasPreview ? 'Consultando...' : 'Consultar'}
+            </button>
+
+            {leaderCedulasPreview && (
+              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                <p className="text-orange-800">
+                  Se borrarán: <strong>{leaderCedulasPreview.leaders}</strong> líder(es) y{' '}
+                  <strong>{leaderCedulasPreview.affiliates}</strong> afiliado(s)
+                </p>
+              </div>
+            )}
+
+            <button
+              onClick={handleWipeLeadersByCedulas}
+              disabled={!leaderCedulasPreview || leaderCedulasPreview.leaders === 0 || wipingLeadersByCedulas}
+              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+            >
+              {wipingLeadersByCedulas ? 'Borrando...' : 'Borrar estos Líderes'}
             </button>
           </div>
 

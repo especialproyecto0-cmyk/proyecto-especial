@@ -25,6 +25,56 @@ function parseBirthDate(birthDate) {
   return { month, day }
 }
 
+// Tarjeta con el detalle de quien cumple años — coordinador, grupo,
+// dirección, y el teléfono como link "tel:" para poder llamar de una vez
+// desde el celular. Se arma con los datos que /leaders y /coordinators ya
+// traen, sin pedirle nada más al backend.
+function BirthdayDetailModal({ birthday, onClose }) {
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl p-5 max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3 gap-2">
+          <p className="font-semibold text-gray-800 text-lg">{birthday.name}</p>
+          <button onClick={onClose} className="text-sm text-purple-600 hover:underline shrink-0">
+            Cerrar
+          </button>
+        </div>
+        <span
+          className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium mb-3 ${ROLE_BADGE[birthday.role === 'Líder' ? 'leader' : 'coordinator'].className}`}
+        >
+          {birthday.role}
+        </span>
+        <div className="space-y-1.5 text-sm">
+          <p className="text-gray-600">
+            <span className="text-gray-400">Cédula:</span> {birthday.cedula}
+          </p>
+          <p className="text-gray-600">
+            <span className="text-gray-400">Celular:</span>{' '}
+            {birthday.phone ? (
+              <a href={`tel:${birthday.phone}`} className="text-purple-600 font-medium hover:underline">
+                {birthday.phone}
+              </a>
+            ) : (
+              'No registrado'
+            )}
+          </p>
+          <p className="text-gray-600">
+            <span className="text-gray-400">Dirección:</span> {birthday.address || 'No registrada'}
+          </p>
+          {birthday.role === 'Líder' && (
+            <p className="text-gray-600">
+              <span className="text-gray-400">Coordinador:</span> {birthday.coordinatorName}
+            </p>
+          )}
+          <p className="text-gray-600">
+            <span className="text-gray-400">Grupo:</span> {birthday.groupName ?? 'Sin grupo'}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Calendario del mes con un puntico en los días que alguien cumple años —
 // usa datos que /leaders y /coordinators ya traen (birthDate de cada
 // Persona), sin necesidad de ningún endpoint nuevo.
@@ -32,6 +82,7 @@ function BirthdayCalendar() {
   const [leaders, setLeaders] = useState([])
   const [coordinators, setCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selectedBirthday, setSelectedBirthday] = useState(null)
 
   const today = useMemo(() => new Date(), [])
   const [viewMonth, setViewMonth] = useState(today.getMonth() + 1)
@@ -45,18 +96,40 @@ function BirthdayCalendar() {
     })
   }, [])
 
+  const coordinatorsById = useMemo(() => new Map(coordinators.map((c) => [c.personCedula, c])), [coordinators])
+
   const birthdays = useMemo(() => {
     const list = []
     for (const l of leaders) {
       const parsed = parseBirthDate(l.person?.birthDate)
-      if (parsed) list.push({ cedula: l.personCedula, name: fullName(l.person), role: 'Líder', ...parsed })
+      if (!parsed) continue
+      const coordinator = coordinatorsById.get(l.coordinatorCedula)
+      list.push({
+        cedula: l.personCedula,
+        name: fullName(l.person),
+        role: 'Líder',
+        phone: l.person?.phone,
+        address: l.person?.address,
+        coordinatorName: fullName(l.coordinator?.person),
+        groupName: coordinator?.group?.name ?? null,
+        ...parsed,
+      })
     }
     for (const c of coordinators) {
       const parsed = parseBirthDate(c.person?.birthDate)
-      if (parsed) list.push({ cedula: c.personCedula, name: fullName(c.person), role: 'Coordinador', ...parsed })
+      if (!parsed) continue
+      list.push({
+        cedula: c.personCedula,
+        name: fullName(c.person),
+        role: 'Coordinador',
+        phone: c.person?.phone,
+        address: c.person?.address,
+        groupName: c.group?.name ?? null,
+        ...parsed,
+      })
     }
     return list
-  }, [leaders, coordinators])
+  }, [leaders, coordinators, coordinatorsById])
 
   const isCurrentMonth = viewMonth === today.getMonth() + 1 && viewYear === today.getFullYear()
   const birthdaysThisMonth = birthdays.filter((b) => b.month === viewMonth).sort((a, b) => a.day - b.day)
@@ -145,21 +218,24 @@ function BirthdayCalendar() {
               {birthdaysThisMonth.map((b) => {
                 const isToday = isCurrentMonth && b.day === today.getDate()
                 return (
-                  <div
+                  <button
                     key={`${b.role}-${b.cedula}`}
-                    className={`flex items-center justify-between px-3 py-1.5 rounded text-sm ${isToday ? 'bg-pink-50' : ''}`}
+                    onClick={() => setSelectedBirthday(b)}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded text-sm text-left hover:bg-gray-50 ${isToday ? 'bg-pink-50' : ''}`}
                   >
                     <span className="text-gray-800">
                       {b.name} <span className="text-xs text-gray-400">({b.role})</span>
                     </span>
                     <span className={isToday ? 'text-pink-600 font-medium' : 'text-gray-500'}>{isToday ? '¡Hoy!' : `Día ${b.day}`}</span>
-                  </div>
+                  </button>
                 )
               })}
             </div>
           )}
         </>
       )}
+
+      {selectedBirthday && <BirthdayDetailModal birthday={selectedBirthday} onClose={() => setSelectedBirthday(null)} />}
     </div>
   )
 }
@@ -175,7 +251,14 @@ function ResultCard({ result }) {
       </div>
       <p className="text-xs text-gray-400 mb-2">
         CC {p.cedula}
-        {p.phone && ` — Tel: ${p.phone}`}
+        {p.phone && (
+          <>
+            {' — Tel: '}
+            <a href={`tel:${p.phone}`} className="text-purple-600 font-medium hover:underline">
+              {p.phone}
+            </a>
+          </>
+        )}
         {p.address && ` — ${p.address}`}
       </p>
 

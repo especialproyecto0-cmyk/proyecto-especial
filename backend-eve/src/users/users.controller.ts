@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Req, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service.js';
+import { UserRole } from './user.entity.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -26,6 +27,15 @@ export class UsersController {
   @Roles('admin')
   bulkGenerate(@Body('candidates') candidates: any[]) {
     return this.usersService.bulkGenerateCredentials(candidates);
+  }
+
+  // POST /users/staff/bulk-generate   body: { role, people: [{ firstName, lastName }, ...] }
+  // Carga masiva de un Excel de Nombres/Apellidos para las 4 cuentas de staff
+  // (Revisor, Pedagogo de Líderes, Pedagogo de Afiliados, Supervisor).
+  @Post('staff/bulk-generate')
+  @Roles('admin')
+  bulkCreateStaff(@Body() body: { role: UserRole; people: Array<{ firstName: string; lastName: string }> }) {
+    return this.usersService.bulkCreateStaffAccounts(body.role, body.people ?? []);
   }
 
   // POST /users/reviewers   body: { firstName, lastName }

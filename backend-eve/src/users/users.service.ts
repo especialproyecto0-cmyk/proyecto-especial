@@ -17,6 +17,18 @@ interface GenerateCredentialsInput {
   role: UserRole;
 }
 
+// Para las 4 cuentas de "staff" (sin cédula real, ver createStaffAccount): el
+// username lleva el rol en vez del apellido — "jorge.pafiliados" en vez de
+// "jorge.perez" — para que se note a simple vista qué rol es cada cuenta,
+// sobre todo porque esa misma persona puede tener OTRO login aparte como
+// Líder/Coordinador con su cédula real.
+const STAFF_ROLE_USERNAME_TAG: Partial<Record<UserRole, string>> = {
+  reviewer: 'revisor',
+  pedagogo: 'plideres',
+  pedagogo_afiliados: 'pafiliados',
+  supervisor: 'supervisor',
+};
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -58,10 +70,8 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
-  // Base del username a partir del nombre: "juan.perez" — el sufijo numérico
-  // que lo hace único (si ya existe) lo resuelve cada llamador a su manera.
-  private usernameBase(firstName: string, lastName: string): string {
-    return `${firstName}.${lastName}`
+  private normalizeUsernamePart(raw: string): string {
+    return raw
       .toLowerCase()
       .trim()
       .replace(/\s+/g, '') // quita espacios internos (ej. "de la Rosa" -> "delarosa")
@@ -69,9 +79,20 @@ export class UsersService {
       .replace(/[\u0300-\u036f]/g, ''); // quita tildes (José -> jose)
   }
 
+  // Base del username a partir del nombre: "juan.perez" — el sufijo numérico
+  // que lo hace único (si ya existe) lo resuelve cada llamador a su manera.
+  private usernameBase(firstName: string, lastName: string): string {
+    return this.normalizeUsernamePart(`${firstName}.${lastName}`);
+  }
+
+  // Para las 4 cuentas de staff (ver STAFF_ROLE_USERNAME_TAG): "jorge.pafiliados".
+  private staffUsernameBase(firstName: string, role: UserRole): string {
+    const tag = STAFF_ROLE_USERNAME_TAG[role] ?? role;
+    return this.normalizeUsernamePart(`${firstName}.${tag}`);
+  }
+
   // "juan.perez", "juan.perez2" si ya existe, etc. — contra la base de datos.
-  private async generateUniqueUsername(firstName: string, lastName: string): Promise<string> {
-    const base = this.usernameBase(firstName, lastName);
+  private async generateUniqueUsername(base: string): Promise<string> {
     let candidate = base;
     let suffix = 1;
 
@@ -88,8 +109,7 @@ export class UsersService {
   // POR CANDIDATO (con cientos de ellos) era la causa real de la demora.
   // `taken` se va actualizando según se asignan usernames, para que dos
   // candidatos del mismo lote con nombres iguales tampoco choquen entre sí.
-  private pickUniqueUsername(firstName: string, lastName: string, taken: Set<string>): string {
-    const base = this.usernameBase(firstName, lastName);
+  private pickUniqueUsername(base: string, taken: Set<string>): string {
     let candidate = base;
     let suffix = 1;
 
@@ -124,7 +144,10 @@ export class UsersService {
       throw new Error('Esta persona ya tiene credenciales');
     }
 
-    const username = await this.generateUniqueUsername(person.firstName, person.lastName);
+    const usernameBase = STAFF_ROLE_USERNAME_TAG[role]
+      ? this.staffUsernameBase(person.firstName, role)
+      : this.usernameBase(person.firstName, person.lastName);
+    const username = await this.generateUniqueUsername(usernameBase);
     const plainPassword = this.generateRandomPassword();
     const passwordHash = await bcrypt.hash(plainPassword, 10);
 
@@ -187,6 +210,43 @@ export class UsersService {
     return this.createStaffAccount(firstName, lastName, 'supervisor', 'SUP');
   }
 
+  // Carga masiva de cuentas de staff (Revisor, Pedagogo de Líderes, Pedagogo
+  // de Afiliados, Supervisor) desde un Excel de Nombres/Apellidos — mismo
+  // patrón de cuenta sintética que crearlas una por una, solo que de varias de
+  // un golpe. A diferencia de bulkGenerateCredentials (pensado para cientos de
+  // personas YA existentes en el censo), acá el volumen es chico — decenas, no
+  // cientos — así que no hace falta la misma optimización en memoria: un
+  // await por fila es suficiente y mantiene el código simple.
+  async bulkCreateStaffAccounts(role: UserRole, people: Array<{ firstName: string; lastName: string }>) {
+    const creators: Partial<Record<UserRole, (firstName: string, lastName: string) => Promise<any>>> = {
+      reviewer: (firstName, lastName) => this.createReviewer(firstName, lastName),
+      pedagogo: (firstName, lastName) => this.createPedagogo(firstName, lastName),
+      pedagogo_afiliados: (firstName, lastName) => this.createPedagogoAfiliados(firstName, lastName),
+      supervisor: (firstName, lastName) => this.createSupervisor(firstName, lastName),
+    };
+    const creator = creators[role];
+    if (!creator) {
+      throw new Error('Rol inválido para carga masiva de staff');
+    }
+
+    const results: any[] = [];
+    for (const row of people) {
+      const firstName = (row.firstName ?? '').trim();
+      const lastName = (row.lastName ?? '').trim();
+      if (!firstName || !lastName) {
+        results.push({ firstName, lastName, role, success: false, message: 'Falta el nombre o el apellido' });
+        continue;
+      }
+      try {
+        const created = await creator(firstName, lastName);
+        results.push({ ...created, success: true });
+      } catch (err) {
+        results.push({ firstName, lastName, role, success: false, message: err instanceof Error ? err.message : 'Error al crear la cuenta' });
+      }
+    }
+    return results;
+  }
+
   // Genera credenciales para VARIAS personas de una vez. Antes hacía todo el
   // trabajo de generateCredentials (~4 consultas + 1 hash) UNA POR UNA, en
   // fila — con cientos de candidatos eso se sentía lento de verdad (cada
@@ -241,7 +301,7 @@ export class UsersService {
       }
       seenInBatch.add(candidate.personCedula);
 
-      const username = this.pickUniqueUsername(person.firstName, person.lastName, takenUsernames);
+      const username = this.pickUniqueUsername(this.usernameBase(person.firstName, person.lastName), takenUsernames);
       takenUsernames.add(username);
       prepared.push({ candidate, person, username, plainPassword: this.generateRandomPassword() });
     }

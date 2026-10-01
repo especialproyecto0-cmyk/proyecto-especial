@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
@@ -74,6 +75,17 @@ function CredentialsPanel() {
   // recortado (ver UserRole en el backend para qué sí y qué no puede ver).
   const [supervisorForm, setSupervisorForm] = useState({ firstName: '', lastName: '' })
   const [creatingSupervisor, setCreatingSupervisor] = useState(false)
+
+  // Carga masiva de staff: un Excel de NOMBRES/APELLIDOS crea varias cuentas
+  // del mismo rol de una sola vez — mismas 4 cuentas de arriba, un golpe nada
+  // más. Se parsea en el navegador (igual que ExcelUploadCard) y se manda ya
+  // como JSON, no como archivo: el backend no necesita leer el Excel, solo
+  // crear las cuentas.
+  const [staffBulkRole, setStaffBulkRole] = useState('reviewer')
+  const [staffBulkRows, setStaffBulkRows] = useState([])
+  const [staffBulkFileName, setStaffBulkFileName] = useState('')
+  const [staffBulkUploading, setStaffBulkUploading] = useState(false)
+  const [staffBulkError, setStaffBulkError] = useState('')
 
   useEffect(() => {
     loadData()
@@ -295,6 +307,54 @@ function CredentialsPanel() {
       alert(err.response?.data?.message || 'Error al crear el supervisor')
     } finally {
       setCreatingSupervisor(false)
+    }
+  }
+
+  function handleStaffBulkFile(e) {
+    const file = e.target.files[0]
+    if (!file) return
+
+    setStaffBulkError('')
+    setStaffBulkRows([])
+    setStaffBulkFileName(file.name)
+
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const wb = XLSX.read(event.target.result, { type: 'array' })
+      const sheet = wb.Sheets[wb.SheetNames[0]]
+      const rawRows = XLSX.utils.sheet_to_json(sheet)
+
+      const rows = rawRows
+        .map((row) => {
+          const clean = {}
+          for (const key in row) clean[key.trim().toUpperCase()] = row[key]
+          return { firstName: String(clean.NOMBRES ?? '').trim(), lastName: String(clean.APELLIDOS ?? '').trim() }
+        })
+        .filter((r) => r.firstName || r.lastName)
+
+      if (rows.length === 0) {
+        setStaffBulkError('No se encontraron las columnas NOMBRES/APELLIDOS con datos en ese archivo')
+      }
+      setStaffBulkRows(rows)
+    }
+    reader.readAsArrayBuffer(file)
+  }
+
+  async function handleStaffBulkGenerate() {
+    if (staffBulkRows.length === 0) return
+
+    setStaffBulkUploading(true)
+    setStaffBulkError('')
+    try {
+      const response = await api.post('/users/staff/bulk-generate', { role: staffBulkRole, people: staffBulkRows })
+      setGenerated(response.data)
+      setStaffBulkRows([])
+      setStaffBulkFileName('')
+      loadData()
+    } catch (err) {
+      setStaffBulkError(err.response?.data?.message || 'Error al generar las credenciales')
+    } finally {
+      setStaffBulkUploading(false)
     }
   }
 
@@ -528,7 +588,7 @@ function CredentialsPanel() {
                 {generated.map((g, i) => (
                   <tr key={i} className="border-t border-gray-100">
                     <td className="px-3 py-2 text-gray-700">
-                      {g.success ? `${g.firstName} ${g.lastName}` : g.personCedula}
+                      {g.success ? `${g.firstName} ${g.lastName}` : g.personCedula || `${g.firstName ?? ''} ${g.lastName ?? ''}`.trim() || '—'}
                     </td>
                     <td className="px-3 py-2 text-gray-600">{roleLabel(g.role)}</td>
                     <td className="px-3 py-2 font-mono text-gray-800">{g.success ? g.username : '—'}</td>
@@ -686,6 +746,61 @@ function CredentialsPanel() {
             {creatingSupervisor ? 'Creando...' : 'Crear y generar credenciales'}
           </button>
         </form>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-4 mb-4">
+        <p className="text-sm font-medium text-gray-700 mb-1">Carga masiva de staff</p>
+        <p className="text-xs text-gray-400 mb-3">
+          Sube un Excel con las columnas <span className="text-green-700">NOMBRES</span> y{' '}
+          <span className="text-green-700">APELLIDOS</span> para crear de un golpe varias cuentas del mismo rol (Revisor, Pedagogo de
+          Líderes, Pedagogo de Afiliados o Supervisor) — mismo patrón que crearlas una por una arriba.
+        </p>
+
+        <div className="flex flex-wrap items-end gap-2 mb-2">
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Rol</label>
+            <select
+              value={staffBulkRole}
+              onChange={(e) => setStaffBulkRole(e.target.value)}
+              disabled={staffBulkUploading}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              <option value="reviewer">Revisor de fotos</option>
+              <option value="pedagogo">Pedagogo de Líderes</option>
+              <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
+              <option value="supervisor">Supervisor</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Excel (NOMBRES, APELLIDOS)</label>
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleStaffBulkFile}
+              disabled={staffBulkUploading}
+              className="text-sm text-gray-600"
+            />
+          </div>
+        </div>
+
+        {staffBulkError && <p className="text-xs text-red-600 mb-2">{staffBulkError}</p>}
+
+        {staffBulkRows.length > 0 && (
+          <div className="bg-green-50 border border-green-200 rounded p-3 mb-2">
+            <p className="text-sm text-green-700 font-medium">
+              ✓ {staffBulkFileName} — {staffBulkRows.length} persona{staffBulkRows.length !== 1 ? 's' : ''} detectada
+              {staffBulkRows.length !== 1 ? 's' : ''}
+            </p>
+          </div>
+        )}
+
+        <button
+          onClick={handleStaffBulkGenerate}
+          disabled={staffBulkRows.length === 0 || staffBulkUploading}
+          className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {staffBulkUploading ? 'Creando...' : `Crear ${staffBulkRows.length || ''} cuenta${staffBulkRows.length === 1 ? '' : 's'} y generar credenciales`}
+        </button>
       </div>
 
       {/* Filtro por Coordinador — afecta tanto la lista de Líderes sin credenciales como la tabla de Usuarios con acceso */}

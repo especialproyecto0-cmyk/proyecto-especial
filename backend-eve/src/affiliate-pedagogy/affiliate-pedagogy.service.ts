@@ -1,6 +1,6 @@
-import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
@@ -58,7 +58,7 @@ export interface NeighborhoodSuggestion {
 }
 
 @Injectable()
-export class AffiliatePedagogyService {
+export class AffiliatePedagogyService implements OnModuleInit {
   constructor(
     @InjectRepository(AffiliatePedagogyRound) private readonly roundsRepository: Repository<AffiliatePedagogyRound>,
     @InjectRepository(AffiliatePedagogyAssignment) private readonly assignmentsRepository: Repository<AffiliatePedagogyAssignment>,
@@ -69,6 +69,29 @@ export class AffiliatePedagogyService {
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
   ) {}
+
+  // Rellena affiliate_pedagogy_flags con quien ya estuviera marcado ANTES de
+  // que esta tabla existiera (esas marcas se guardaron solo en las columnas de
+  // Affiliate, sin espejo — si se hubieran borrado antes de este arranque, ya
+  // no hay nada que reconectar, pero para todo lo que SIGUE marcado ahora
+  // mismo esto les arma el espejo que les faltaba). Se corre en cada arranque
+  // — es barato (solo los marcados) e inofensivo repetirlo (upsert).
+  async onModuleInit(): Promise<void> {
+    const flaggedNow = await this.affiliatesRepository.find({ where: { pedagogyFlagReason: Not(IsNull()) } });
+    if (flaggedNow.length === 0) return;
+
+    await this.flagsRepository.upsert(
+      flaggedNow.map((a) => ({
+        affiliateCedula: a.personCedula,
+        reason: a.pedagogyFlagReason as PedagogyFlagReason,
+        comment: a.pedagogyFlagComment,
+        flaggedAt: a.pedagogyFlaggedAt as Date,
+        flaggedByCedula: a.pedagogyFlaggedByCedula as string,
+        flaggedRoundId: a.pedagogyFlaggedRoundId,
+      })),
+      ['affiliateCedula'],
+    );
+  }
 
   // ---- Rondas (Admin) ----
 

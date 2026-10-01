@@ -61,6 +61,9 @@ function BirthdayDetailModal({ birthday, onClose }) {
           <p className="text-gray-600">
             <span className="text-gray-400">Dirección:</span> {birthday.address || 'No registrada'}
           </p>
+          <p className="text-gray-600">
+            <span className="text-gray-400">Barrio:</span> {birthday.neighborhood || 'No registrado'}
+          </p>
           {birthday.role === 'Líder' && (
             <p className="text-gray-600">
               <span className="text-gray-400">Coordinador:</span> {birthday.coordinatorName}
@@ -110,6 +113,7 @@ function BirthdayCalendar() {
         role: 'Líder',
         phone: l.person?.phone,
         address: l.person?.address,
+        neighborhood: l.person?.neighborhood,
         coordinatorName: fullName(l.coordinator?.person),
         groupName: coordinator?.group?.name ?? null,
         ...parsed,
@@ -124,6 +128,7 @@ function BirthdayCalendar() {
         role: 'Coordinador',
         phone: c.person?.phone,
         address: c.person?.address,
+        neighborhood: c.person?.neighborhood,
         groupName: c.group?.name ?? null,
         ...parsed,
       })
@@ -260,6 +265,7 @@ function ResultCard({ result }) {
           </>
         )}
         {p.address && ` — ${p.address}`}
+        {p.neighborhood && ` (${p.neighborhood})`}
       </p>
 
       {result.type === 'coordinator' && (

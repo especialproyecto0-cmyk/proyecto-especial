@@ -137,7 +137,12 @@ function BirthdayCalendar() {
   }, [leaders, coordinators, coordinatorsById])
 
   const isCurrentMonth = viewMonth === today.getMonth() + 1 && viewYear === today.getFullYear()
-  const birthdaysThisMonth = birthdays.filter((b) => b.month === viewMonth).sort((a, b) => a.day - b.day)
+  // Un Coordinador pesa más que un Líder — si el mismo día tiene a alguien
+  // con los dos roles (la misma persona puede ser Coordinador y Líder a la
+  // vez), el de Coordinador sale primero.
+  const birthdaysThisMonth = birthdays
+    .filter((b) => b.month === viewMonth)
+    .sort((a, b) => a.day - b.day || (a.role === b.role ? 0 : a.role === 'Coordinador' ? -1 : 1))
   const birthdaysByDay = new Map()
   for (const b of birthdaysThisMonth) {
     if (!birthdaysByDay.has(b.day)) birthdaysByDay.set(b.day, [])
@@ -228,8 +233,13 @@ function BirthdayCalendar() {
                     onClick={() => setSelectedBirthday(b)}
                     className={`w-full flex items-center justify-between px-3 py-1.5 rounded text-sm text-left hover:bg-gray-50 ${isToday ? 'bg-pink-50' : ''}`}
                   >
-                    <span className="text-gray-800">
-                      {b.name} <span className="text-xs text-gray-400">({b.role})</span>
+                    <span className="text-gray-800 flex items-center gap-1.5">
+                      {b.name}
+                      <span
+                        className={`text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0 ${ROLE_BADGE[b.role === 'Líder' ? 'leader' : 'coordinator'].className}`}
+                      >
+                        {b.role}
+                      </span>
                     </span>
                     <span className={isToday ? 'text-pink-600 font-medium' : 'text-gray-500'}>{isToday ? '¡Hoy!' : `Día ${b.day}`}</span>
                   </button>

@@ -6,6 +6,7 @@ import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.ent
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
 import { AffiliatePedagogyFlag } from './affiliate-pedagogy-flag.entity.js';
 import { Affiliate, PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
 
@@ -64,6 +65,7 @@ export class AffiliatePedagogyService {
     @InjectRepository(AffiliatePedagogyPhoto) private readonly photosRepository: Repository<AffiliatePedagogyPhoto>,
     @InjectRepository(AffiliatePedagogyFlag) private readonly flagsRepository: Repository<AffiliatePedagogyFlag>,
     @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
+    @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
   ) {}
@@ -426,6 +428,38 @@ export class AffiliatePedagogyService {
     }
     await this.clearFlag(affiliateCedula);
     return { cleared: true };
+  }
+
+  // El Admin descarga la lista de marcados (getFlaggedAffiliates), decide a
+  // quién SÍ quiere eliminar dejándolo en ese mismo Excel (y quita del
+  // archivo a quien no), y lo vuelve a subir: quien SIGUE en el archivo se
+  // borra; a quien el Admin quitó del archivo no se le toca nada — sigue como
+  // sugerencia pendiente para la próxima vez. Mismos filtros que la lista que
+  // se descargó, para no comparar contra marcados de otro pedagogo/ronda que
+  // no tienen nada que ver con lo que el Admin estaba revisando.
+  async confirmDeletions(
+    filters: { roundId?: number; leaderCedula?: string; coordinatorCedula?: string; pedagogoCedula?: string },
+    uploadedCedulas: string[],
+  ): Promise<{
+    deleted: Array<{ personCedula: string; name: string }>;
+    stillPending: Array<{ personCedula: string; name: string }>;
+  }> {
+    const flagged = await this.getFlaggedAffiliates(filters);
+    const uploadedSet = new Set(uploadedCedulas);
+
+    const toDelete = flagged.filter((f) => uploadedSet.has(f.personCedula));
+    const stillPending = flagged.filter((f) => !uploadedSet.has(f.personCedula));
+
+    for (const f of toDelete) {
+      // Mismo rastro que deja AffiliatesService.remove() para una sola cédula.
+      await this.claimAttemptsRepository.delete({ personCedula: f.personCedula });
+      await this.affiliatesRepository.delete({ personCedula: f.personCedula });
+    }
+
+    return {
+      deleted: toDelete.map((f) => ({ personCedula: f.personCedula, name: `${f.firstName} ${f.lastName}`.trim() })),
+      stillPending: stillPending.map((f) => ({ personCedula: f.personCedula, name: `${f.firstName} ${f.lastName}`.trim() })),
+    };
   }
 
   // GET .../upload-signature — mismo patrón que affiliates.controller.ts y

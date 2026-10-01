@@ -7,13 +7,23 @@ import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.ent
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
 import { AffiliatePedagogyFlag } from './affiliate-pedagogy-flag.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AffiliatePedagogyRound, AffiliatePedagogyAssignment, AffiliatePedagogyPhoto, AffiliatePedagogyFlag, Affiliate, Leader, User]),
+    TypeOrmModule.forFeature([
+      AffiliatePedagogyRound,
+      AffiliatePedagogyAssignment,
+      AffiliatePedagogyPhoto,
+      AffiliatePedagogyFlag,
+      Affiliate,
+      AffiliateClaimAttempt,
+      Leader,
+      User,
+    ]),
     AuthModule,
   ],
   controllers: [AffiliatePedagogyController],

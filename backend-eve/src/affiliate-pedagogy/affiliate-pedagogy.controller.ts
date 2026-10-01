@@ -1,6 +1,23 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { AffiliatePedagogyService } from './affiliate-pedagogy.service.js';
 import { PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
+import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -200,6 +217,38 @@ export class AffiliatePedagogyController {
       coordinatorCedula: coordinatorCedula || undefined,
       pedagogoCedula: pedagogoCedula || undefined,
     });
+  }
+
+  // POST /affiliate-pedagogy/flagged/confirm-delete?roundId=&leaderCedula=&coordinatorCedula=&pedagogoCedula=   multipart: file
+  // El Admin descarga la lista de arriba, deja en el Excel a quienes SÍ quiere
+  // eliminar (y quita a quienes no) y lo vuelve a subir aquí: quien SIGUE en
+  // el archivo se borra; a quien el Admin quitó del archivo no se le toca
+  // nada — sigue como sugerencia pendiente. Mismos filtros que GET flagged,
+  // para comparar solo contra lo que el Admin tenía filtrado cuando lo bajó.
+  @Post('flagged/confirm-delete')
+  @Roles('admin')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  confirmDeletions(
+    @UploadedFile() file: Express.Multer.File,
+    @Query('roundId') roundId?: string,
+    @Query('leaderCedula') leaderCedula?: string,
+    @Query('coordinatorCedula') coordinatorCedula?: string,
+    @Query('pedagogoCedula') pedagogoCedula?: string,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Falta el archivo');
+    }
+    const rows = parseExcelSheet(file.buffer);
+    const cedulas = rows.map((r) => String(r.CEDULA ?? '').trim()).filter(Boolean);
+    return this.service.confirmDeletions(
+      {
+        roundId: roundId ? Number(roundId) : undefined,
+        leaderCedula: leaderCedula || undefined,
+        coordinatorCedula: coordinatorCedula || undefined,
+        pedagogoCedula: pedagogoCedula || undefined,
+      },
+      cedulas,
+    );
   }
 
   // DELETE /affiliate-pedagogy/flagged/:cedula — quita la marca sin borrar a

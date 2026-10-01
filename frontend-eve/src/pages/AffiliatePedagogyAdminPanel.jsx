@@ -1007,6 +1007,12 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
   const [leaderCedula, setLeaderCedula] = useState('')
   const [pedagogoCedula, setPedagogoCedula] = useState('')
 
+  // Confirmar eliminación subiendo el mismo Excel que se descarga abajo —
+  // quien sigue en el archivo se borra, a quien se quitó no se le toca nada.
+  const [confirmFile, setConfirmFile] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+  const [confirmResult, setConfirmResult] = useState(null)
+
   const coordinators = useMemo(() => {
     const map = new Map()
     leaders.forEach((l) => {
@@ -1065,13 +1071,43 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
     exportToExcel(exportRows, 'Marcados para eliminar', filename)
   }
 
+  async function handleConfirmDeletions() {
+    if (!confirmFile) return
+
+    const formData = new FormData()
+    formData.append('file', confirmFile)
+
+    const params = {}
+    if (roundId) params.roundId = roundId
+    if (coordinatorCedula) params.coordinatorCedula = coordinatorCedula
+    if (leaderCedula) params.leaderCedula = leaderCedula
+    if (pedagogoCedula) params.pedagogoCedula = pedagogoCedula
+
+    setConfirming(true)
+    setConfirmResult(null)
+    try {
+      const response = await api.post('/affiliate-pedagogy/flagged/confirm-delete', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        params,
+      })
+      setConfirmResult(response.data)
+      setConfirmFile(null)
+      loadRows()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al confirmar la eliminación')
+    } finally {
+      setConfirming(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-lg shadow p-4">
         <p className="font-medium text-gray-800 mb-1">Marcados para eliminar</p>
         <p className="text-xs text-gray-500 mb-3">
           Los Pedagogos marcan aquí a los afiliados que hay que eliminar (falleció, se mudó, no quiere participar...).
-          Descarga el Excel y quítalos de tu Excel de carga de afiliados — la eliminación real se hace ahí, como siempre.
+          Descarga el Excel, deja en el archivo a quien SÍ quieres eliminar (quita a quien no) y vuelve a subirlo para
+          confirmar — quien siga en el archivo se borra, el resto queda pendiente para la próxima vez.
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
@@ -1127,6 +1163,44 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
         >
           Descargar Excel ({rows.length})
         </button>
+
+        <div className="bg-red-50 border border-red-200 rounded p-3 mb-3">
+          <p className="text-sm font-medium text-red-800 mb-1">Confirmar eliminación</p>
+          <p className="text-xs text-red-600 mb-2">
+            Sube el mismo Excel (editado) para confirmar — esto SÍ elimina de verdad a quien siga en el archivo.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={(e) => {
+                setConfirmFile(e.target.files[0] ?? null)
+                setConfirmResult(null)
+              }}
+              disabled={confirming}
+              className="text-sm text-gray-600"
+            />
+            <button
+              onClick={handleConfirmDeletions}
+              disabled={!confirmFile || confirming}
+              className="text-sm bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5"
+            >
+              {confirming ? 'Confirmando...' : 'Confirmar eliminación'}
+            </button>
+          </div>
+
+          {confirmResult && (
+            <div className="mt-2 text-sm">
+              <p className="text-green-700">✓ Se eliminaron {confirmResult.deleted.length} afiliado(s)</p>
+              {confirmResult.stillPending.length > 0 && (
+                <p className="text-gray-600">
+                  No estaban en el archivo que subiste, así que se quedaron {confirmResult.stillPending.length} como
+                  sugerencia pendiente: {confirmResult.stillPending.map((p) => p.name).join(', ')}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
 
         {loading ? (
           <p className="text-sm text-gray-500">Cargando...</p>

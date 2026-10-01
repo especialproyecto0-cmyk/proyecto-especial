@@ -24,8 +24,13 @@ function AffiliatePedagogyFieldPanel() {
   // (o el selector de fotos) y, apenas se elige la foto, se sube sola — sin
   // pantalla intermedia ni botón de "Guardar" aparte.
   const [uploadingCedula, setUploadingCedula] = useState(null)
+  const [removingCedula, setRemovingCedula] = useState(null)
   const [errorByCedula, setErrorByCedula] = useState({})
   const [search, setSearch] = useState('')
+
+  // Grupos de Coordinador colapsados/expandidos en la lista de líderes — con
+  // una búsqueda activa siempre se muestran todos, sin importar este estado.
+  const [expandedCoordinators, setExpandedCoordinators] = useState({})
 
   // "Marcar para eliminar" — un formulario chiquito que se abre debajo de la
   // fila del afiliado, sin tapar el botón de tomar foto (son acciones
@@ -78,6 +83,7 @@ function AffiliatePedagogyFieldPanel() {
     api
       .get(`/affiliate-pedagogy/leaders/${leader.personCedula}/affiliates`, { params: { roundId } })
       .then((res) => setAffiliates(res.data))
+      .catch(() => setAffiliates([]))
       .finally(() => setLoadingAffiliates(false))
   }
 
@@ -154,10 +160,33 @@ function AffiliatePedagogyFieldPanel() {
     }
   }
 
+  // Por si se equivocó de persona al tomar la foto — la quita y la fila vuelve
+  // a quedar en blanco, lista para tomarla de nuevo.
+  async function handleRemovePhoto(affiliate) {
+    if (!confirm('¿Quitar esta foto? El afiliado queda sin foto en esta ronda.')) return
+    setRemovingCedula(affiliate.personCedula)
+    try {
+      await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/photo`, { params: { roundId } })
+      setAffiliates((prev) => prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: false, photoUrl: null } : a)))
+    } catch (err) {
+      setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.response?.data?.message || 'No se pudo quitar la foto' }))
+    } finally {
+      setRemovingCedula(null)
+    }
+  }
+
+  function toggleCoordinator(coordinatorCedula) {
+    setExpandedCoordinators((prev) => ({ ...prev, [coordinatorCedula]: !prev[coordinatorCedula] }))
+  }
+
   const filteredLeaders = leaders.filter((l) => {
     if (search === '') return true
-    const name = fullName(l.person).toLowerCase()
-    return name.includes(search.toLowerCase()) || l.personCedula.includes(search)
+    const q = search.toLowerCase()
+    const leaderName = fullName(l.person).toLowerCase()
+    const coordinatorName = fullName(l.coordinator?.person).toLowerCase()
+    return (
+      leaderName.includes(q) || l.personCedula.includes(search) || coordinatorName.includes(q) || l.coordinatorCedula.includes(search)
+    )
   })
 
   // Agrupados por Coordinador — ya vienen ordenados así desde el backend
@@ -299,8 +328,15 @@ function AffiliatePedagogyFieldPanel() {
                     </div>
                   )}
                   {!isFlagging && !a.flagReason && a.hasPhoto && (
-                    <div className="px-3 pb-2 -mt-1">
+                    <div className="flex items-center justify-between px-3 pb-2 -mt-1">
                       <span className="text-xs text-gray-400">Ya tiene foto — no se puede marcar para eliminar</span>
+                      <button
+                        onClick={() => handleRemovePhoto(a)}
+                        disabled={removingCedula === a.personCedula}
+                        className="text-xs text-gray-500 hover:underline shrink-0 ml-2 disabled:opacity-50"
+                      >
+                        {removingCedula === a.personCedula ? 'Quitando...' : 'Quitar foto'}
+                      </button>
                     </div>
                   )}
                   {!isFlagging && !a.flagReason && !a.hasPhoto && (
@@ -372,7 +408,7 @@ function AffiliatePedagogyFieldPanel() {
 
       <input
         type="text"
-        placeholder="Buscar líder..."
+        placeholder="Buscar líder o coordinador..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
@@ -385,28 +421,44 @@ function AffiliatePedagogyFieldPanel() {
       ) : filteredLeaders.length === 0 ? (
         <p className="text-sm text-gray-400">Nadie coincide</p>
       ) : (
-        <div className="space-y-4">
-          {leaderGroups.map((group) => (
-            <div key={group.coordinatorCedula}>
-              <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-1 px-1">
-                Coordinador: {fullName(group.coordinator?.person)} — CC {group.coordinatorCedula}
-              </p>
-              <div className="space-y-1">
-                {group.leaders.map((l) => (
-                  <button
-                    key={l.personCedula}
-                    onClick={() => openLeader(l)}
-                    className="w-full text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
-                  >
-                    <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-                    <p className="text-xs text-gray-400">CC {l.personCedula}</p>
-                    {l.person?.phone && <p className="text-xs text-gray-400">Tel: {l.person.phone}</p>}
-                    {l.person?.address && <p className="text-xs text-gray-400">Dir: {l.person.address}</p>}
-                  </button>
-                ))}
+        <div className="space-y-2">
+          {leaderGroups.map((group) => {
+            const isExpanded = search !== '' || !!expandedCoordinators[group.coordinatorCedula]
+            return (
+              <div key={group.coordinatorCedula} className="border border-gray-100 rounded">
+                <button
+                  onClick={() => toggleCoordinator(group.coordinatorCedula)}
+                  className="w-full text-left px-3 py-2 bg-purple-50 rounded flex items-center justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide truncate">
+                      Coordinador: {fullName(group.coordinator?.person) || '—'} — CC {group.coordinatorCedula}
+                    </p>
+                    {group.coordinator?.person?.phone && <p className="text-xs text-purple-500">Tel: {group.coordinator.person.phone}</p>}
+                  </div>
+                  <span className="text-xs text-purple-600 shrink-0 ml-2">
+                    {group.leaders.length} líder(es) {isExpanded ? '▾' : '▸'}
+                  </span>
+                </button>
+                {isExpanded && (
+                  <div className="space-y-1 p-1">
+                    {group.leaders.map((l) => (
+                      <button
+                        key={l.personCedula}
+                        onClick={() => openLeader(l)}
+                        className="w-full text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
+                      >
+                        <p className="text-sm text-gray-800">{fullName(l.person)}</p>
+                        <p className="text-xs text-gray-400">CC {l.personCedula}</p>
+                        {l.person?.phone && <p className="text-xs text-gray-400">Tel: {l.person.phone}</p>}
+                        {l.person?.address && <p className="text-xs text-gray-400">Dir: {l.person.address}</p>}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

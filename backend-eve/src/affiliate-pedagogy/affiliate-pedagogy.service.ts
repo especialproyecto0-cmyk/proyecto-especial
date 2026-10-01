@@ -173,25 +173,57 @@ export class AffiliatePedagogyService {
     return rounds.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }
 
+  // Para cada líder, la ronda más nueva en la que tiene CUALQUIER asignación
+  // (sin importar el pedagogo) — los ids de ronda son un serial autoincremental,
+  // así que "más grande" siempre es "más reciente". Sirve para bloquear una
+  // ronda vieja de un líder ya movido a una ronda más nueva: nadie debe poder
+  // entrar ahí a copiar o manipular lo que ya se hizo.
+  private async getMaxRoundIdByLeader(leaderCedulas: string[]): Promise<Map<string, number>> {
+    const assignments = await this.assignmentsRepository.find({ where: { leaderCedula: In(leaderCedulas) } });
+    const maxByLeader = new Map<string, number>();
+    for (const a of assignments) {
+      maxByLeader.set(a.leaderCedula, Math.max(maxByLeader.get(a.leaderCedula) ?? 0, a.roundId));
+    }
+    return maxByLeader;
+  }
+
   async getMyLeaders(pedagogoCedula: string, roundId: number): Promise<Leader[]> {
     const assignments = await this.assignmentsRepository.find({ where: { pedagogoCedula, roundId } });
     const leaderCedulas = assignments.map((a) => a.leaderCedula);
     if (leaderCedulas.length === 0) return [];
 
-    return this.leadersRepository.find({
-      where: { personCedula: In(leaderCedulas) },
+    // Un líder ya movido a una ronda más nueva ni aparece en esta ronda vieja.
+    const maxRoundIdByLeader = await this.getMaxRoundIdByLeader(leaderCedulas);
+    const visibleLeaderCedulas = leaderCedulas.filter((cedula) => (maxRoundIdByLeader.get(cedula) ?? roundId) <= roundId);
+    if (visibleLeaderCedulas.length === 0) return [];
+
+    const leaders = await this.leadersRepository.find({
+      where: { personCedula: In(visibleLeaderCedulas) },
       relations: ['person', 'coordinator', 'coordinator.person'],
-      order: { coordinator: { person: { firstName: 'ASC' } }, person: { firstName: 'ASC', lastName: 'ASC' } },
+    });
+    // Ordenado en memoria (no con `order` de TypeORM sobre relaciones anidadas
+    // con el mismo nombre de propiedad "person" en dos niveles — eso traía mal
+    // el nombre del coordinador en el front) — el volumen es chico (líderes de
+    // un solo pedagogo), así que no pesa nada.
+    return leaders.sort((a, b) => {
+      const coordCompare = fullNameOf(a.coordinator?.person).localeCompare(fullNameOf(b.coordinator?.person));
+      return coordCompare !== 0 ? coordCompare : fullNameOf(a.person).localeCompare(fullNameOf(b.person));
     });
   }
 
   // Verifica que este líder esté asignado a este pedagogo EN esta ronda — sin
   // esto, cualquier pedagogo podría subir fotos de afiliados de cualquier
-  // líder con solo saber su cédula, o ver el avance de una ronda ajena.
+  // líder con solo saber su cédula, o ver el avance de una ronda ajena. También
+  // bloquea una ronda ya superada por una más nueva del mismo líder (ver
+  // getMaxRoundIdByLeader) para que nadie pueda tocar una ronda vieja.
   async assertPedagogoCanAccessLeaderInRound(pedagogoCedula: string, roundId: number, leaderCedula: string): Promise<void> {
     const assigned = await this.assignmentsRepository.existsBy({ pedagogoCedula, roundId, leaderCedula });
     if (!assigned) {
       throw new ForbiddenException('Ese líder no está asignado a ti en esta ronda');
+    }
+    const maxRoundId = (await this.getMaxRoundIdByLeader([leaderCedula])).get(leaderCedula) ?? roundId;
+    if (roundId < maxRoundId) {
+      throw new ForbiddenException('Este líder ya pasó a una ronda más nueva — esta ronda quedó bloqueada');
     }
   }
 
@@ -442,6 +474,28 @@ export class AffiliatePedagogyService {
       await this.photosRepository.save(photo);
     }
     return { saved: true };
+  }
+
+  // Por si el Pedagogo se equivocó de persona al tomar la foto — la quita y la
+  // fila vuelve a quedar en blanco en esta ronda, lista para tomarla de nuevo.
+  // Solo el mismo Pedagogo que la subió puede quitarla (mismo criterio que
+  // unflagAffiliate).
+  async removePhoto(affiliateCedula: string, roundId: number, pedagogoCedula: string): Promise<{ removed: true }> {
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
+    if (!affiliate) {
+      throw new NotFoundException('Afiliado no encontrado');
+    }
+    await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
+
+    const photo = await this.photosRepository.findOneBy({ roundId, affiliateCedula });
+    if (!photo) {
+      throw new NotFoundException('No hay foto para quitar en esta ronda');
+    }
+    if (photo.pedagogoCedula !== pedagogoCedula) {
+      throw new ForbiddenException('Solo el Pedagogo que la subió puede quitarla');
+    }
+    await this.photosRepository.delete(photo.id);
+    return { removed: true };
   }
 
   async getPhotoUrl(affiliateCedula: string, roundId: number, user: { role: string; personCedula: string }): Promise<{ url: string }> {

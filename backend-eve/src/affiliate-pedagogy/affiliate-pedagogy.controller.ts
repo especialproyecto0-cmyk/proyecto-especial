@@ -55,6 +55,14 @@ export class AffiliatePedagogyController {
     return this.service.savePhoto(cedula, Number(body.roundId), body.photoPath, req.user.personCedula);
   }
 
+  // DELETE /affiliate-pedagogy/affiliates/:cedula/photo?roundId= — por si el
+  // Pedagogo se equivocó de persona al tomar la foto.
+  @Delete('affiliates/:cedula/photo')
+  @Roles('pedagogo_afiliados')
+  removePhoto(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
+    return this.service.removePhoto(cedula, parseRoundId(roundId), req.user.personCedula);
+  }
+
   @Get('affiliates/:cedula/photo-url')
   @Roles('pedagogo_afiliados', 'admin', 'supervisor')
   getPhotoUrl(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {

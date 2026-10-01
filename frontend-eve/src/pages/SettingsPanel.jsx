@@ -232,6 +232,19 @@ function SettingsPanel() {
     }
   }
 
+  async function handleToggleRequireLocation() {
+    const next = !settings.requireLocation
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { requireLocation: next })
+      setSettings(response.data)
+    } catch {
+      alert('Error al guardar la configuración')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
   async function handleCoordinatorSelect(cedula) {
     setSelectedCoordinator(cedula)
     setPreview(null)
@@ -554,6 +567,38 @@ function SettingsPanel() {
               </div>
             </div>
           )}
+
+          {/* Exigir ubicación a los Pedagogos (de Líderes y de Afiliados) antes de
+              dejarlos entrar a su panel — para que salgan en el mapa de "dónde
+              están" del Admin. Si algún Pedagogo tiene problemas activando el
+              permiso en su celular, aquí se puede apagar sin bloquear a nadie. */}
+          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="font-medium text-gray-800 mb-1">Exigir ubicación a los Pedagogos</p>
+                <p className="text-xs text-gray-500">
+                  Con esto prendido, ni el Pedagogo de Líderes ni el de Afiliados pueden entrar a su panel sin antes
+                  dar permiso de ubicación — así aparecen en el mapa de "dónde están" (Pedagogía → Mapa). Si lo
+                  apagas, entran sin que se les pida nada; simplemente no van a salir en ese mapa.
+                </p>
+              </div>
+              <button
+                role="switch"
+                aria-checked={settings.requireLocation ?? false}
+                onClick={handleToggleRequireLocation}
+                disabled={savingSettings}
+                className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+                  settings.requireLocation ? 'bg-purple-600' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                    settings.requireLocation ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
 
           {/* Borrar un coordinador puntual */}
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">

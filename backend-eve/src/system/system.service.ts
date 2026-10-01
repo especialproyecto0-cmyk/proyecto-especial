@@ -11,6 +11,7 @@ import { SystemSetting } from './system-setting.entity.js';
 
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
+  requireLocation: boolean;
   clientMode: boolean;
 }
 
@@ -248,7 +249,7 @@ export class SystemService {
     return this.toResponse(setting);
   }
 
-  async updateSettings(patch: Partial<Pick<SystemSetting, 'hideNotFoundFromLeaders'>>): Promise<SystemSettingsResponse> {
+  async updateSettings(patch: Partial<Pick<SystemSetting, 'hideNotFoundFromLeaders' | 'requireLocation'>>): Promise<SystemSettingsResponse> {
     let setting = await this.settingsRepository.findOneBy({ id: 1 });
     if (!setting) {
       setting = this.settingsRepository.create({ id: 1 });
@@ -261,6 +262,7 @@ export class SystemService {
   private toResponse(setting: SystemSetting): SystemSettingsResponse {
     return {
       hideNotFoundFromLeaders: setting.hideNotFoundFromLeaders,
+      requireLocation: setting.requireLocation,
       clientMode: process.env.CLIENT_MODE === 'true',
     };
   }

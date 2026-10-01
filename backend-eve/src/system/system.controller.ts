@@ -88,17 +88,20 @@ export class SystemController {
     return this.systemService.purgeOrphanedGeocodedPersons();
   }
 
-  // GET /system/settings — interruptores globales (hoy solo hideNotFoundFromLeaders)
+  // GET /system/settings — interruptores globales. Pedagogo y Pedagogo de
+  // Afiliados también pueden leerlos (no solo Admin): necesitan saber
+  // requireLocation para decidir si les toca pedir permiso de ubicación antes
+  // de dejarlos entrar a su panel (ver LocationGate.jsx en el frontend).
   @Get('settings')
-  @Roles('admin')
+  @Roles('admin', 'pedagogo', 'pedagogo_afiliados')
   getSettings() {
     return this.systemService.getSettings();
   }
 
-  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean }
+  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean, requireLocation?: boolean }
   @Patch('settings')
   @Roles('admin')
-  updateSettings(@Body() body: { hideNotFoundFromLeaders?: boolean }) {
+  updateSettings(@Body() body: { hideNotFoundFromLeaders?: boolean; requireLocation?: boolean }) {
     return this.systemService.updateSettings(body);
   }
 }

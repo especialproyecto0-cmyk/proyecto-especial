@@ -1,12 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { fullName, formatDate, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
+import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
   { id: 'assignments', label: 'Asignaciones' },
   { id: 'suggested', label: 'Sugerido' },
   { id: 'progress', label: 'Progreso' },
+  { id: 'map', label: 'Mapa' },
   { id: 'flagged', label: 'Marcados para eliminar' },
   { id: 'history', label: 'Historial' },
 ]
@@ -1302,6 +1304,7 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'suggested' && <SuggestedTab />}
       {tab === 'progress' && <ProgressTab />}
+      {tab === 'map' && <PedagogoLocationsMap endpoint="/affiliate-pedagogy/pedagogos-locations" title="Dónde están los Pedagogos de Afiliados ahora" />}
       {tab === 'flagged' && <FlaggedTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'history' && <HistoryTab />}
     </div>

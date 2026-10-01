@@ -1,8 +1,8 @@
 import { Entity, PrimaryColumn, Column } from 'typeorm';
 
 // Una sola fila (id fijo en 1) con los interruptores globales del sistema —
-// se arma así, en vez de una tabla clave-valor genérica, porque hoy solo hay
-// UNA bandera; si aparecen más adelante, ahí sí se justifica generalizar.
+// se arma así, en vez de una tabla clave-valor genérica, porque son pocas
+// banderas; si siguen apareciendo muchas más, ahí sí se justifica generalizar.
 @Entity('system_settings')
 export class SystemSetting {
   @PrimaryColumn({ default: 1 })
@@ -16,4 +16,13 @@ export class SystemSetting {
   // TODOS los registros que ingresó cada líder, sin excepción.
   @Column({ default: false })
   hideNotFoundFromLeaders: boolean;
+
+  // Si está en true, Pedagogo de Líderes y Pedagogo de Afiliados NO pueden
+  // entrar a su panel sin antes dar permiso de ubicación (ver LocationGate.jsx
+  // en el frontend) — así el Admin los ve en el mapa de "dónde están". En
+  // false, entran sin que se les pida nada; simplemente no van a aparecer en
+  // ese mapa. Por defecto en true porque así funcionaba ya Pedagogía de
+  // Líderes antes de que existiera este interruptor.
+  @Column({ default: true })
+  requireLocation: boolean;
 }

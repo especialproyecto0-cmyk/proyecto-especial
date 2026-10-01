@@ -143,6 +143,14 @@ export class AffiliatePedagogyController {
     return this.service.getPedagogos();
   }
 
+  // GET /affiliate-pedagogy/pedagogos-locations — última ubicación conocida
+  // de cada Pedagogo de Afiliados, para el mapa de "dónde están" del Admin.
+  @Get('pedagogos-locations')
+  @Roles('admin', 'supervisor')
+  getPedagogoLocations() {
+    return this.service.getPedagogoLocations();
+  }
+
   @Get('assignments')
   @Roles('admin', 'supervisor')
   getAssignments(@Query('roundId') roundId: string) {

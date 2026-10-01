@@ -1,23 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
-import { StatusBadge, NoteHistoryList, CoordinatorFilter, PersonSearchList } from './pedagogyShared.jsx'
+import { StatusBadge, NoteHistoryList, CoordinatorFilter } from './pedagogyShared.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
+import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 
-const BARRANQUILLA = [10.98, -74.8]
-const PEDAGOGO_MARKER_COLOR = '#2563eb'
-const PEDAGOGO_SELECTED_COLOR = '#22c55e'
-const LOCATIONS_POLL_MS = 20_000
 const GEOCODE_POLL_MS = 4_000
-
-function minutesAgo(dateString) {
-  const diffMs = Date.now() - new Date(dateString).getTime()
-  const minutes = Math.round(diffMs / 60_000)
-  if (minutes < 1) return 'hace un momento'
-  if (minutes === 1) return 'hace 1 minuto'
-  return `hace ${minutes} minutos`
-}
 
 // Pestaña "Mapa": geocodificar las direcciones de los Líderes, y un botón
 // para elegir qué ver — dónde está cada Pedagogo ahora mismo (según su
@@ -27,26 +15,11 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
   const [status, setStatus] = useState(null) // { total, geocoded, pending }
   const [starting, setStarting] = useState(false)
   const [mapView, setMapView] = useState('pedagogos') // 'pedagogos' | 'leaders'
-  const [locations, setLocations] = useState([])
-  const [loadingLocations, setLoadingLocations] = useState(true)
   const [leaders, setLeaders] = useState([])
   const [loadingLeaders, setLoadingLeaders] = useState(true)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
-  const [selectedPedagogoCedula, setSelectedPedagogoCedula] = useState(null)
 
   const pollingRef = useRef(null)
-  const pedagogoMapRef = useRef(null)
-  const pedagogoMarkerRefs = useRef({})
-
-  function focusPedagogo(cedula) {
-    setSelectedPedagogoCedula(cedula)
-    const marker = pedagogoMarkerRefs.current[cedula]
-    const map = pedagogoMapRef.current
-    if (marker && map) {
-      map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 15), { duration: 0.6 })
-      marker.openPopup()
-    }
-  }
 
   function toggleCoordinator(cedula) {
     setSelectedCoordinators((prev) => (prev.includes(cedula) ? prev.filter((c) => c !== cedula) : [...prev, cedula]))
@@ -98,19 +71,6 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
     }
   }
 
-  function loadLocations() {
-    api
-      .get('/pedagogy/pedagogos-locations')
-      .then((res) => setLocations(res.data))
-      .finally(() => setLoadingLocations(false))
-  }
-
-  useEffect(() => {
-    loadLocations()
-    const intervalId = setInterval(loadLocations, LOCATIONS_POLL_MS)
-    return () => clearInterval(intervalId)
-  }, [])
-
   // El mapa de líderes se pide solo cuando de verdad se está viendo esa
   // pestaña — no tiene caso pedirlo si el Admin solo quiere ver Pedagogos.
   useEffect(() => {
@@ -124,13 +84,6 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
       .then((res) => setLeaders(res.data))
       .finally(() => setLoadingLeaders(false))
   }, [mapView, selectedCoordinators])
-
-  const center = locations[0] ? [locations[0].lat, locations[0].lng] : BARRANQUILLA
-  const pedagogoSearchItems = locations.map((p) => ({
-    cedula: p.personCedula,
-    name: fullName(p.person),
-    subtitle: `Actualizado ${minutesAgo(p.locationUpdatedAt)}`,
-  }))
 
   return (
     <div className="space-y-4">
@@ -203,62 +156,7 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
         </button>
       </div>
 
-      {mapView === 'pedagogos' && (
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="font-medium text-gray-800 mb-1">Dónde están los Pedagogos ahora</p>
-          <p className="text-xs text-gray-500 mb-3">
-            Solo se actualiza mientras el Pedagogo tiene la app abierta y con la pantalla prendida — no es rastreo
-            en segundo plano.
-          </p>
-
-          {loadingLocations ? (
-            <p className="text-sm text-gray-500">Cargando...</p>
-          ) : locations.length === 0 ? (
-            <p className="text-sm text-gray-400">Ningún Pedagogo ha compartido su ubicación todavía.</p>
-          ) : (
-            <div className="flex flex-col md:flex-row gap-4">
-              <div className="flex-1 h-[420px] rounded-lg overflow-hidden border border-gray-200">
-                <MapContainer ref={pedagogoMapRef} center={center} zoom={12} className="h-full w-full" style={{ minHeight: 420 }}>
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  />
-                  {locations.map((p) => {
-                    const isSelected = selectedPedagogoCedula === p.personCedula
-                    return (
-                      <CircleMarker
-                        key={p.personCedula}
-                        ref={(el) => {
-                          if (el) pedagogoMarkerRefs.current[p.personCedula] = el
-                          else delete pedagogoMarkerRefs.current[p.personCedula]
-                        }}
-                        center={[p.lat, p.lng]}
-                        radius={isSelected ? 16 : 9}
-                        pathOptions={{
-                          color: isSelected ? PEDAGOGO_SELECTED_COLOR : '#fff',
-                          weight: isSelected ? 5 : 2,
-                          fillColor: PEDAGOGO_MARKER_COLOR,
-                          fillOpacity: 0.9,
-                        }}
-                        eventHandlers={{ click: () => setSelectedPedagogoCedula(p.personCedula) }}
-                      >
-                        <Popup>
-                          <p className="font-medium text-gray-800">{fullName(p.person)}</p>
-                          <p className="text-xs text-gray-500">Actualizado {minutesAgo(p.locationUpdatedAt)}</p>
-                        </Popup>
-                      </CircleMarker>
-                    )
-                  })}
-                </MapContainer>
-              </div>
-              <div className="md:w-64 shrink-0">
-                <p className="text-xs font-medium text-gray-500 mb-2">Buscar Pedagogo</p>
-                <PersonSearchList items={pedagogoSearchItems} selectedCedula={selectedPedagogoCedula} onSelect={focusPedagogo} />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {mapView === 'pedagogos' && <PedagogoLocationsMap endpoint="/pedagogy/pedagogos-locations" />}
 
       {mapView === 'leaders' &&
         (loadingLeaders ? (

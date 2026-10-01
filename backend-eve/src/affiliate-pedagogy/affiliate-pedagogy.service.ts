@@ -140,6 +140,21 @@ export class AffiliatePedagogyService implements OnModuleInit {
     return this.usersRepository.find({ where: { role: 'pedagogo_afiliados' }, relations: ['person'] });
   }
 
+  // Pedagogos de Afiliados con ubicación conocida (mandada junto con su
+  // heartbeat, ver useHeartbeat con withLocation) — para el mapa de "dónde
+  // están" del Admin. Mismo patrón que PedagogyService.getPedagogoLocations,
+  // pero para este otro rol — trae lastSeenAt de una vez (ya viene en el User
+  // completo) para que el mapa pueda mostrar en línea/desconectado sin pedir
+  // nada aparte.
+  async getPedagogoLocations(): Promise<User[]> {
+    return this.usersRepository
+      .createQueryBuilder('u')
+      .innerJoinAndSelect('u.person', 'p')
+      .where('u.role = :role', { role: 'pedagogo_afiliados' })
+      .andWhere('u.lat IS NOT NULL')
+      .getMany();
+  }
+
   getAssignments(roundId: number): Promise<AffiliatePedagogyAssignment[]> {
     return this.assignmentsRepository.find({
       where: { roundId },

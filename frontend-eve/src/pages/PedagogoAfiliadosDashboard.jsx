@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
-import useHeartbeat from '../hooks/useHeartBeat.js'
+import LocationGate from './LocationGate.jsx'
 
 const AffiliatePedagogyFieldPanel = lazy(() => import('./AffiliatePedagogyFieldPanel.jsx'))
 
@@ -15,26 +15,28 @@ function PanelFallback() {
 // El rol Pedagogo de Afiliados solo existe para esto: subir la foto de cada
 // afiliado de sus líderes asignados, ronda por ronda — credenciales y panel
 // totalmente aparte del Pedagogo de Líderes (PedagogoDashboard), aunque en la
-// vida real sea la misma persona. A diferencia de ese panel, este no depende
-// de la ubicación (no hay mapa acá), así que no hace falta pedir permiso.
+// vida real sea la misma persona. Mismo LocationGate que ese panel — así
+// también aparece en el mapa de "dónde están" del Admin (ver
+// AffiliatePedagogyAdminPanel.jsx, pestaña Mapa), cuando el interruptor
+// "Exigir ubicación" de Configuración está prendido.
 function PedagogoAfiliadosDashboard({ user, onLogout }) {
-  useHeartbeat()
-
   const menuItems = [{ id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' }]
 
   return (
-    <AdminLayout
-      items={menuItems}
-      activeItem="affiliatePedagogy"
-      onSelectItem={() => {}}
-      user={user}
-      onLogout={onLogout}
-      subtitle="Panel de Pedagogo de Afiliados"
-    >
-      <Suspense fallback={<PanelFallback />}>
-        <AffiliatePedagogyFieldPanel />
-      </Suspense>
-    </AdminLayout>
+    <LocationGate onLogout={onLogout}>
+      <AdminLayout
+        items={menuItems}
+        activeItem="affiliatePedagogy"
+        onSelectItem={() => {}}
+        user={user}
+        onLogout={onLogout}
+        subtitle="Panel de Pedagogo de Afiliados"
+      >
+        <Suspense fallback={<PanelFallback />}>
+          <AffiliatePedagogyFieldPanel />
+        </Suspense>
+      </AdminLayout>
+    </LocationGate>
   )
 }
 

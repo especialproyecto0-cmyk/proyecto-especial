@@ -9,7 +9,7 @@ import { Person } from '../people/person.entity.js'
 // Gráficas, Comparar con otra Base de Datos, Pedagogía (Líderes y Afiliados)
 // y Mapa de planeación, pero NUNCA Revisión de Fotos, Credenciales, Censo
 // Electoral, Cargas ni Configuración (eso sigue siendo solo de Admin).
-export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer' | 'pedagogo' | 'pedagogo_afiliados' | 'supervisor'
+export type UserRole = 'admin' | 'coordinator' | 'leader' | 'reviewer' | 'pedagogo' | 'pedagogo_afiliados' | 'supervisor' | 'viewer'
 
 @Entity('users')
 export class User {

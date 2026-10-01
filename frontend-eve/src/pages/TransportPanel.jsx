@@ -85,7 +85,11 @@ function TransportBadge({ row, thresholdMeters }) {
 // El umbral de distancia es ajustable sin volver a gastar ninguna llamada:
 // la distancia se guarda una sola vez, y cambiar el umbral solo cambia el
 // filtro en pantalla.
-function TransportPanel() {
+// readOnly=true (el Visor): esconde "Calcular distancias"/"Reintentar" — ese
+// cálculo cuesta dinero real (API de Google Maps) y lo dispara Jorge a
+// propósito, nadie más. El resto de la pantalla (reporte, filtros, umbral,
+// diagrama) sigue igual, es consulta pura.
+function TransportPanel({ readOnly = false }) {
   const [scope, setScope] = useState('leader') // 'leader' | 'coordinator'
   const [leaders, setLeaders] = useState([])
   const [coordinators, setCoordinators] = useState([])
@@ -362,7 +366,7 @@ function TransportPanel() {
               </p>
             )}
 
-            {status && !status.running && status.failed > 0 && (
+            {status && !status.running && status.failed > 0 && !readOnly && (
               <p className="text-sm text-amber-700 bg-amber-50 rounded p-2 mb-3">
                 {status.failed} dirección{status.failed !== 1 ? 'es' : ''} no se {status.failed !== 1 ? 'pudieron' : 'pudo'} ubicar en un intento
                 anterior (puede haber sido un problema pasajero, no necesariamente la dirección).{' '}
@@ -372,13 +376,15 @@ function TransportPanel() {
               </p>
             )}
 
-            <button
-              onClick={handleCalculate}
-              disabled={starting || status?.running}
-              className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-            >
-              {status?.running ? 'Calculando...' : starting ? 'Arrancando...' : 'Calcular distancias'}
-            </button>
+            {!readOnly && (
+              <button
+                onClick={handleCalculate}
+                disabled={starting || status?.running}
+                className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+              >
+                {status?.running ? 'Calculando...' : starting ? 'Arrancando...' : 'Calcular distancias'}
+              </button>
+            )}
           </div>
 
           <div className="bg-white rounded-lg shadow p-4">

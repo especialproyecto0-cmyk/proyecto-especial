@@ -20,29 +20,35 @@ function parseCedula(raw: string | undefined): string {
 
 // Piloto de "¿necesita transporte?" — solo Admin por ahora, mientras se prueba
 // con un Líder/Coordinador puntual antes de pensar en hacerlo para todos.
+// Visor SÍ puede consultar (ver el reporte y el estado), pero nunca disparar
+// un cálculo de distancias — eso cuesta dinero real (API de Google Maps) y lo
+// dispara Jorge a propósito, por eso esos dos POST se quedan admin-only.
 @Controller('transport')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin')
 export class TransportController {
   constructor(private readonly service: TransportService) {}
 
   @Get('report')
+  @Roles('admin', 'viewer')
   getReport(@Query('scope') scope: string, @Query('cedula') cedula: string) {
     return this.service.getTransportReport(parseScope(scope), parseCedula(cedula));
   }
 
   @Get('geocode-status')
+  @Roles('admin', 'viewer')
   getGeocodeStatus(@Query('scope') scope: string, @Query('cedula') cedula: string) {
     return this.service.getGeocodeStatus(parseScope(scope), parseCedula(cedula));
   }
 
   // POST /transport/geocode   body: { scope, cedula }
   @Post('geocode')
+  @Roles('admin')
   startGeocoding(@Body() body: { scope?: string; cedula?: string }) {
     return this.service.startGeocoding(parseScope(body?.scope), parseCedula(body?.cedula));
   }
 
   @Post('geocode-retry-failed')
+  @Roles('admin')
   retryFailed(@Body() body: { scope?: string; cedula?: string }) {
     return this.service.retryFailedGeocodes(parseScope(body?.scope), parseCedula(body?.cedula));
   }

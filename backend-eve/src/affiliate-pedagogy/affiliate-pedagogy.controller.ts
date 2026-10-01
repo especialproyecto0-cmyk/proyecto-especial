@@ -50,7 +50,7 @@ export class AffiliatePedagogyController {
   }
 
   @Get('leaders/:leaderCedula/affiliates')
-  @Roles('pedagogo_afiliados', 'admin', 'supervisor')
+  @Roles('pedagogo_afiliados', 'admin', 'supervisor', 'viewer')
   async getAffiliatesForLeader(@Param('leaderCedula') leaderCedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     const id = parseRoundId(roundId);
     if (req.user.role === 'pedagogo_afiliados') {
@@ -81,7 +81,7 @@ export class AffiliatePedagogyController {
   }
 
   @Get('affiliates/:cedula/photo-url')
-  @Roles('pedagogo_afiliados', 'admin', 'supervisor')
+  @Roles('pedagogo_afiliados', 'admin', 'supervisor', 'viewer')
   getPhotoUrl(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
     return this.service.getPhotoUrl(cedula, parseRoundId(roundId), req.user);
   }
@@ -105,7 +105,7 @@ export class AffiliatePedagogyController {
   // ---- Solo Admin ----
 
   @Get('rounds')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getRounds() {
     return this.service.getRounds();
   }
@@ -138,7 +138,7 @@ export class AffiliatePedagogyController {
   }
 
   @Get('pedagogos')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getPedagogos() {
     return this.service.getPedagogos();
   }
@@ -146,13 +146,13 @@ export class AffiliatePedagogyController {
   // GET /affiliate-pedagogy/pedagogos-locations — última ubicación conocida
   // de cada Pedagogo de Afiliados, para el mapa de "dónde están" del Admin.
   @Get('pedagogos-locations')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getPedagogoLocations() {
     return this.service.getPedagogoLocations();
   }
 
   @Get('assignments')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getAssignments(@Query('roundId') roundId: string) {
     return this.service.getAssignments(parseRoundId(roundId));
   }
@@ -181,20 +181,20 @@ export class AffiliatePedagogyController {
   // GET /affiliate-pedagogy/progress — avance general agrupado por Coordinador
   // -> Líder -> Ronda, para revisar todo de un vistazo cuando hay muchos grupos
   @Get('progress')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getProgress() {
     return this.service.getProgress();
   }
 
   // GET /affiliate-pedagogy/affiliates/search?q=... — para buscar a un afiliado puntual y ver su historial
   @Get('affiliates/search')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   searchAffiliates(@Query('q') q: string) {
     return this.service.searchAffiliates(q ?? '');
   }
 
   @Get('affiliates/:cedula/history')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getAffiliateHistory(@Param('cedula') cedula: string) {
     return this.service.getAffiliateHistory(cedula);
   }
@@ -203,7 +203,7 @@ export class AffiliatePedagogyController {
   // líderes conviene agrupar en un mismo Pedagogo porque sus afiliados quedan
   // en el mismo barrio (búsqueda parcial, el barrio es texto libre)
   @Get('leaders-by-neighborhood')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   suggestLeadersByNeighborhood(@Query('q') q: string) {
     return this.service.suggestLeadersByNeighborhood(q ?? '');
   }
@@ -212,7 +212,7 @@ export class AffiliatePedagogyController {
   // La lista de "marcados para eliminar" — el Admin la filtra y descarga como
   // quiera; el frontend arma el Excel con estas mismas filas.
   @Get('flagged')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getFlaggedAffiliates(
     @Query('roundId') roundId?: string,
     @Query('leaderCedula') leaderCedula?: string,

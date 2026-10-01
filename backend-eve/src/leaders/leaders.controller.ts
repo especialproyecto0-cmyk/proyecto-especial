@@ -14,13 +14,13 @@ export class LeadersController {
   constructor(private readonly leadersService: LeadersService) {}
 
   @Get()
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   findAll() {
     return this.leadersService.findAll();
   }
 
   @Get('by-coordinator/:coordinatorCedula')
-  @Roles('admin', 'coordinator', 'supervisor')
+  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
   findByCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
 

@@ -25,7 +25,7 @@ export class PedagogyController {
   }
 
   @Get('leaders/:cedula/notes')
-  @Roles('pedagogo', 'admin', 'supervisor')
+  @Roles('pedagogo', 'admin', 'supervisor', 'viewer')
   async getNotes(@Param('cedula') cedula: string, @Req() req: any) {
     if (req.user.role === 'pedagogo') {
       await this.pedagogyService.assertPedagogoCanAccessLeader(req.user.personCedula, cedula);
@@ -74,7 +74,7 @@ export class PedagogyController {
 
   // GET /pedagogy/notes/:id/photo-url?type=leader|house
   @Get('notes/:id/photo-url')
-  @Roles('pedagogo', 'admin', 'supervisor')
+  @Roles('pedagogo', 'admin', 'supervisor', 'viewer')
   getPhotoUrl(@Param('id') id: string, @Query('type') type: string, @Req() req: any) {
     return this.pedagogyService.getPhotoUrl(Number(id), parsePhotoType(type), req.user);
   }
@@ -82,25 +82,25 @@ export class PedagogyController {
   // ---- Solo Admin ----
 
   @Get('flagged')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getFlagged() {
     return this.pedagogyService.getFlagged();
   }
 
   @Get('revisit')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getRevisit() {
     return this.pedagogyService.getRevisit();
   }
 
   @Get('pedagogos')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getPedagogos() {
     return this.pedagogyService.getPedagogos();
   }
 
   @Get('assignments')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getAssignments() {
     return this.pedagogyService.getAssignments();
   }
@@ -109,7 +109,7 @@ export class PedagogyController {
   // cada Pedagogo, con el contacto de su Coordinador — para el botón
   // "Descargar Excel/PDF" del tab de Asignaciones.
   @Get('assignments/roster')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getPedagogoLeaderRoster() {
     return this.pedagogyService.getPedagogoLeaderRoster();
   }
@@ -191,7 +191,7 @@ export class PedagogyController {
   // GET /pedagogy/pedagogos-locations — última ubicación conocida de cada
   // Pedagogo, para el mapa de "dónde están" del Admin
   @Get('pedagogos-locations')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getPedagogoLocations() {
     return this.pedagogyService.getPedagogoLocations();
   }
@@ -201,7 +201,7 @@ export class PedagogyController {
   // el mismo mapa de líderes que ve el Pedagogo (no solo dónde están los
   // Pedagogos). Sin coordinatorCedulas, trae de todos los Coordinadores.
   @Get('leaders-locations')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getLeadersLocations(@Query('coordinatorCedulas') coordinatorCedulas?: string) {
     return this.pedagogyService.getLeadersLocations(parseCoordinatorCedulas(coordinatorCedulas));
   }
@@ -210,7 +210,7 @@ export class PedagogyController {
   // con dirección ya tienen coordenadas, para mostrar progreso mientras corre
   // la geocodificación. Sin coordinatorCedulas, cuenta sobre todos los líderes.
   @Get('geocode-status')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   getGeocodeStatus(@Query('coordinatorCedulas') coordinatorCedulas?: string) {
     return this.pedagogyService.getGeocodeStatus(parseCoordinatorCedulas(coordinatorCedulas));
   }

@@ -58,7 +58,7 @@ function CollapsibleGroup({ title, subtitle, defaultOpen = false, forceOpen = fa
 // ronda, con quién la tomó) — para el chequeo rápido de "¿es la misma
 // persona?". Se abre igual desde el buscador de Historial que desde un clic
 // en una foto del Progreso, así que vive en un solo lugar.
-function AffiliateHistoryModal({ cedula, onClose }) {
+export function AffiliateHistoryModal({ cedula, onClose }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [lightboxUrl, setLightboxUrl] = useState(null)
@@ -811,7 +811,7 @@ function SuggestedTab() {
   )
 }
 
-function ProgressTab() {
+export function ProgressTab() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -940,7 +940,7 @@ function ProgressTab() {
   )
 }
 
-function HistoryTab() {
+export function HistoryTab() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)

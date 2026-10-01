@@ -39,11 +39,14 @@ function MapPlanner({ user }) {
   const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos' | 'uploaded' | 'activity'
   const [zoom, setZoom] = useState(12)
 
-  // Supervisor ve el mapa completo igual que Admin (ver map-scope.ts en el
-  // backend: cualquier rol que no sea 'leader'/'coordinator' cae en el alcance
-  // sin restricciones) — acá solo hace falta que la UI también lo trate igual.
-  const isAdmin = user.role === 'admin' || user.role === 'supervisor'
+  // Supervisor y Visor ven el mapa completo igual que Admin (ver map-scope.ts
+  // en el backend: cualquier rol que no sea 'leader'/'coordinator' cae en el
+  // alcance sin restricciones) — acá solo hace falta que la UI también los
+  // trate igual para los filtros. El Visor SÍ ve y filtra todo, pero no puede
+  // tocar el checkbox "Cubierto" (ver canCover más abajo) — eso es acción, no consulta.
+  const isAdmin = user.role === 'admin' || user.role === 'supervisor' || user.role === 'viewer'
   const isLeader = user.role === 'leader'
+  const isViewer = user.role === 'viewer'
 
   // Coordinadores solo los ve el admin; líderes los ve el admin (según coordinador) y el coordinador
   useEffect(() => {
@@ -241,7 +244,7 @@ function MapPlanner({ user }) {
                   key={place.key}
                   place={place}
                   color={colorOf(place)}
-                  canCover={!isLeader}
+                  canCover={!isLeader && !isViewer}
                   onSelect={() => setFlyTarget({ lat: place.lat, lng: place.lng, at: Date.now() })}
                   onToggleCovered={() => toggleCovered(place)}
                 />

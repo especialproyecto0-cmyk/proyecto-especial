@@ -71,12 +71,20 @@ export class UsersController {
     return this.usersService.createSupervisor(body.firstName, body.lastName);
   }
 
+  // POST /users/visores   body: { firstName, lastName }
+  // Crea un Visor nuevo — solo consulta, no puede actuar en nada (ver UserRole).
+  @Post('visores')
+  @Roles('admin')
+  createViewer(@Body() body: { firstName: string; lastName: string }) {
+    return this.usersService.createViewer(body.firstName, body.lastName);
+  }
+
   // PATCH /users/heartbeat   body opcional: { lat, lng } — el frontend lo llama cada
   // ~30s mientras la página está abierta, para marcar "sigo aquí". Cualquier rol
   // logueado puede llamarlo (es sobre sí mismo, identificado por su propio token).
   // Hoy solo el Pedagogo manda lat/lng (ver useHeartbeat), para el mapa de Pedagogía.
   @Patch('heartbeat')
-  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor')
+  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer')
   heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
     return this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng);
   }

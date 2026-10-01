@@ -14,7 +14,7 @@ export class CoordinatorsController {
   constructor(private readonly coordinatorsService: CoordinatorsService) {}
 
   @Get()
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   findAll() {
     return this.coordinatorsService.findAll();
   }

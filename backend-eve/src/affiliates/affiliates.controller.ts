@@ -14,7 +14,7 @@ export class AffiliatesController {
   constructor(private readonly affiliatesService: AffiliatesService) {}
 
   @Get()
-  @Roles('admin', 'coordinator', 'supervisor')
+  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
   findAll() {
     return this.affiliatesService.findAll();
   }
@@ -51,7 +51,7 @@ export class AffiliatesController {
 
   // GET /affiliates/claims/by-leader/:leaderCedula — "Cruzado ingresado" / "Cruzado no ingresado" de UN líder
   @Get('claims/by-leader/:leaderCedula')
-  @Roles('admin', 'coordinator', 'leader', 'supervisor')
+  @Roles('admin', 'coordinator', 'leader', 'supervisor', 'viewer')
   findClaimsForLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
     if (role === 'leader' && personCedula !== leaderCedula) {
@@ -62,7 +62,7 @@ export class AffiliatesController {
 
   // GET /affiliates/claims/by-coordinator/:coordinatorCedula — lo mismo, sumado sobre todos sus líderes
   @Get('claims/by-coordinator/:coordinatorCedula')
-  @Roles('admin', 'coordinator', 'supervisor')
+  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
   findClaimsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
     if (role === 'coordinator' && personCedula !== coordinatorCedula) {
@@ -73,7 +73,7 @@ export class AffiliatesController {
 
   // GET /affiliates/claims — TODOS los cruces del sistema, para Informes
   @Get('claims')
-  @Roles('admin', 'supervisor')
+  @Roles('admin', 'supervisor', 'viewer')
   findAllClaims() {
     return this.affiliatesService.findAllClaims();
   }

@@ -11,13 +11,13 @@ export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
 
   @Get()
-  @Roles('admin', 'coordinator', 'supervisor')
+  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
   findAll() {
     return this.groupsService.findAll();
   }
 
   @Get(':code')
-  @Roles('admin', 'coordinator', 'supervisor')
+  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
   findOne(@Param('code') code: string) {
     return this.groupsService.findOne(code);
   }

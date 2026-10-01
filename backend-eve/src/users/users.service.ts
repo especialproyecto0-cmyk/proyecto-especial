@@ -17,7 +17,7 @@ interface GenerateCredentialsInput {
   role: UserRole;
 }
 
-// Para las 4 cuentas de "staff" (sin cédula real, ver createStaffAccount): el
+// Para las 5 cuentas de "staff" (sin cédula real, ver createStaffAccount): el
 // username lleva el rol en vez del apellido — "jorge.pafiliados" en vez de
 // "jorge.perez" — para que se note a simple vista qué rol es cada cuenta,
 // sobre todo porque esa misma persona puede tener OTRO login aparte como
@@ -27,6 +27,7 @@ const STAFF_ROLE_USERNAME_TAG: Partial<Record<UserRole, string>> = {
   pedagogo: 'plideres',
   pedagogo_afiliados: 'pafiliados',
   supervisor: 'supervisor',
+  viewer: 'visor',
 };
 
 @Injectable()
@@ -210,19 +211,30 @@ export class UsersService {
     return this.createStaffAccount(firstName, lastName, 'supervisor', 'SUP');
   }
 
+  // Visor: solo consulta — ve Organización, Informes, Gráficas, Pedagogía
+  // (Líderes y Afiliados), Mapa de planeación y Transporte, pero no puede
+  // crear, marcar, asignar ni borrar NADA (ni calcular distancias en
+  // Transporte) — a diferencia de Supervisor, que sí puede actuar en varias
+  // de esas mismas pantallas. El candado real está en el backend: este rol
+  // nunca se agrega a un endpoint que escriba, solo a los que consultan.
+  createViewer(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'viewer', 'VIS');
+  }
+
   // Carga masiva de cuentas de staff (Revisor, Pedagogo de Líderes, Pedagogo
-  // de Afiliados, Supervisor) desde un Excel de Nombres/Apellidos — mismo
-  // patrón de cuenta sintética que crearlas una por una, solo que de varias de
-  // un golpe. A diferencia de bulkGenerateCredentials (pensado para cientos de
-  // personas YA existentes en el censo), acá el volumen es chico — decenas, no
-  // cientos — así que no hace falta la misma optimización en memoria: un
-  // await por fila es suficiente y mantiene el código simple.
+  // de Afiliados, Supervisor, Visor) desde un Excel de Nombres/Apellidos —
+  // mismo patrón de cuenta sintética que crearlas una por una, solo que de
+  // varias de un golpe. A diferencia de bulkGenerateCredentials (pensado para
+  // cientos de personas YA existentes en el censo), acá el volumen es chico —
+  // decenas, no cientos — así que no hace falta la misma optimización en
+  // memoria: un await por fila es suficiente y mantiene el código simple.
   async bulkCreateStaffAccounts(role: UserRole, people: Array<{ firstName: string; lastName: string }>) {
     const creators: Partial<Record<UserRole, (firstName: string, lastName: string) => Promise<any>>> = {
       reviewer: (firstName, lastName) => this.createReviewer(firstName, lastName),
       pedagogo: (firstName, lastName) => this.createPedagogo(firstName, lastName),
       pedagogo_afiliados: (firstName, lastName) => this.createPedagogoAfiliados(firstName, lastName),
       supervisor: (firstName, lastName) => this.createSupervisor(firstName, lastName),
+      viewer: (firstName, lastName) => this.createViewer(firstName, lastName),
     };
     const creator = creators[role];
     if (!creator) {

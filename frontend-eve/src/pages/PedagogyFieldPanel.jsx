@@ -5,6 +5,11 @@ import { STATUS_OPTIONS, fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 
+// Mismo formato de dirección colombiano en todas partes — así la corrección
+// que anota el Pedagogo en campo sale siempre igual (ej. "Calle 45 #23-10,
+// Apto 301"), en vez de que cada quien la escriba a su manera.
+const VIA_TYPES = ['Calle', 'Carrera', 'Diagonal', 'Transversal', 'Avenida']
+
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
 // asignados, y por cada uno deja ver el historial de visitas y agregar una
 // nota nueva (con fotos opcionales del líder y de su casa).
@@ -22,7 +27,13 @@ function PedagogyFieldPanel() {
   const [status, setStatus] = useState('ok')
   const [hasPublicity, setHasPublicity] = useState(null)
   const [addressCorrect, setAddressCorrect] = useState(null)
+  const [viaType, setViaType] = useState('Calle')
+  const [viaNumber, setViaNumber] = useState('')
+  const [crossNumber, setCrossNumber] = useState('')
+  const [finalNumber, setFinalNumber] = useState('')
+  const [addressComplement, setAddressComplement] = useState('')
   const [phoneCorrect, setPhoneCorrect] = useState(null)
+  const [suggestedPhone, setSuggestedPhone] = useState('')
   const [observation, setObservation] = useState('')
   const [leaderPhotoFile, setLeaderPhotoFile] = useState(null)
   const [leaderPhotoPreview, setLeaderPhotoPreview] = useState(null)
@@ -36,7 +47,23 @@ function PedagogyFieldPanel() {
   // Guardar, y esto da una última oportunidad de darse cuenta.
   const [showConfirm, setShowConfirm] = useState(false)
 
-  const canSave = hasPublicity !== null && addressCorrect !== null && phoneCorrect !== null && observation.trim() !== ''
+  // Cuando dice "No" en dirección o teléfono, hace falta la corrección — si no,
+  // no habría nada que aplicar después desde "Correcciones" en Admin.
+  function buildSuggestedAddress() {
+    if (!viaNumber.trim() || !crossNumber.trim() || !finalNumber.trim()) return ''
+    const base = `${viaType} ${viaNumber.trim()} #${crossNumber.trim()}-${finalNumber.trim()}`
+    return addressComplement.trim() ? `${base}, ${addressComplement.trim()}` : base
+  }
+  const addressCorrectionReady = addressCorrect !== false || buildSuggestedAddress() !== ''
+  const phoneCorrectionReady = phoneCorrect !== false || suggestedPhone.trim() !== ''
+
+  const canSave =
+    hasPublicity !== null &&
+    addressCorrect !== null &&
+    phoneCorrect !== null &&
+    observation.trim() !== '' &&
+    addressCorrectionReady &&
+    phoneCorrectionReady
 
   function fetchLeaders() {
     api
@@ -81,7 +108,13 @@ function PedagogyFieldPanel() {
     setStatus('ok')
     setHasPublicity(null)
     setAddressCorrect(null)
+    setViaType('Calle')
+    setViaNumber('')
+    setCrossNumber('')
+    setFinalNumber('')
+    setAddressComplement('')
     setPhoneCorrect(null)
+    setSuggestedPhone('')
     setObservation('')
     setLeaderPhotoFile(null)
     setHousePhotoFile(null)
@@ -124,7 +157,9 @@ function PedagogyFieldPanel() {
         status,
         hasPublicity,
         addressCorrect,
+        suggestedAddress: addressCorrect === false ? buildSuggestedAddress() : undefined,
         phoneCorrect,
+        suggestedPhone: phoneCorrect === false ? suggestedPhone.trim() : undefined,
         notes: observation.trim(),
       })
       noteId = res.data.id
@@ -275,6 +310,77 @@ function PedagogyFieldPanel() {
             </div>
           </div>
 
+          {addressCorrect === false && (
+            <div className="border border-orange-200 bg-orange-50 rounded-md p-3 mb-3">
+              <p className="text-xs text-orange-700 font-medium mb-2">¿Cuál es la dirección correcta? *</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                <select
+                  value={viaType}
+                  onChange={(e) => setViaType(e.target.value)}
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                >
+                  {VIA_TYPES.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={viaNumber}
+                  onChange={(e) => setViaNumber(e.target.value)}
+                  placeholder="N° vía (ej. 45)"
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={crossNumber}
+                  onChange={(e) => setCrossNumber(e.target.value)}
+                  placeholder="N° cruce (ej. 23)"
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={finalNumber}
+                  onChange={(e) => setFinalNumber(e.target.value)}
+                  placeholder="N° final (ej. 10)"
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+              </div>
+              <input
+                type="text"
+                value={addressComplement}
+                onChange={(e) => setAddressComplement(e.target.value)}
+                placeholder="Complemento (opcional) — Apto, Barrio, referencia..."
+                className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+              />
+              {buildSuggestedAddress() ? (
+                <p className="text-xs text-orange-700">
+                  Queda así: <span className="font-medium">{buildSuggestedAddress()}</span>
+                </p>
+              ) : (
+                <p className="text-xs text-orange-500">Completa vía, N° de vía, N° de cruce y N° final.</p>
+              )}
+            </div>
+          )}
+
+          {phoneCorrect === false && (
+            <div className="border border-orange-200 bg-orange-50 rounded-md p-3 mb-3">
+              <label className="text-xs text-orange-700 font-medium block mb-2">¿Cuál es el número correcto? *</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={suggestedPhone}
+                onChange={(e) => setSuggestedPhone(e.target.value)}
+                placeholder="Número de celular correcto"
+                className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              />
+            </div>
+          )}
+
           <label className="text-xs text-gray-500 block mb-1">Observación *</label>
           <textarea
             value={observation}
@@ -318,7 +424,12 @@ function PedagogyFieldPanel() {
           </div>
 
           {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
-          {!canSave && !saving && <p className="text-xs text-gray-400 mb-2">* Completa publicidad, dirección, teléfono y la observación para poder guardar.</p>}
+          {!canSave && !saving && (
+            <p className="text-xs text-gray-400 mb-2">
+              * Completa publicidad, dirección, teléfono y la observación (y la corrección, si marcaste "No" en dirección o teléfono)
+              para poder guardar.
+            </p>
+          )}
 
           <button
             onClick={() => setShowConfirm(true)}

@@ -33,7 +33,7 @@ export class PedagogyController {
     return this.pedagogyService.getNotesForLeader(cedula);
   }
 
-  // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, phoneCorrect?, notes? }
+  // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, suggestedAddress?, phoneCorrect?, suggestedPhone?, notes? }
   @Post('notes')
   @Roles('pedagogo')
   createNote(
@@ -43,7 +43,9 @@ export class PedagogyController {
       status: PedagogyStatus;
       hasPublicity?: boolean;
       addressCorrect?: boolean;
+      suggestedAddress?: string;
       phoneCorrect?: boolean;
+      suggestedPhone?: string;
       notes?: string;
     },
     @Req() req: any,
@@ -53,9 +55,25 @@ export class PedagogyController {
       status: body.status,
       hasPublicity: body.hasPublicity ?? null,
       addressCorrect: body.addressCorrect ?? null,
+      suggestedAddress: body.suggestedAddress ?? null,
       phoneCorrect: body.phoneCorrect ?? null,
+      suggestedPhone: body.suggestedPhone ?? null,
       notes: body.notes ?? null,
     });
+  }
+
+  // GET /pedagogy/corrections/pending — para Admin: correcciones sugeridas sin aplicar
+  @Get('corrections/pending')
+  @Roles('admin')
+  getPendingCorrections() {
+    return this.pedagogyService.getPendingCorrections();
+  }
+
+  // POST /pedagogy/corrections/apply   body: { items: [{ noteId, field: 'address'|'phone' }] }
+  @Post('corrections/apply')
+  @Roles('admin')
+  applyCorrections(@Body() body: { items: Array<{ noteId: number; field: 'address' | 'phone' }> }) {
+    return this.pedagogyService.applyCorrections(body.items ?? []);
   }
 
   // GET /pedagogy/notes/:id/upload-signature?type=leader|house

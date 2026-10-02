@@ -16,8 +16,24 @@ interface CreateNoteInput {
   status: PedagogyStatus;
   hasPublicity: boolean | null;
   addressCorrect: boolean | null;
+  suggestedAddress: string | null;
   phoneCorrect: boolean | null;
+  suggestedPhone: string | null;
   notes: string | null;
+}
+
+// Una corrección sugerida pendiente de aplicar — para "Correcciones" en el
+// panel de Admin. Un mismo noteId puede traer dirección Y teléfono a la vez
+// (el Pedagogo encontró las dos mal en la misma visita).
+export interface PendingCorrection {
+  noteId: number;
+  leaderCedula: string;
+  leaderName: string;
+  coordinatorName: string;
+  reportedBy: string;
+  createdAt: Date;
+  addressCorrection: { previous: string | null; suggested: string } | null;
+  phoneCorrection: { previous: string | null; suggested: string } | null;
 }
 
 // Una fila por cada Líder que le tocó a un Pedagogo (a través de sus
@@ -123,6 +139,14 @@ export class PedagogyService {
     if (!input.notes || !input.notes.trim()) {
       throw new BadRequestException('Falta la observación de la visita');
     }
+    // Si dijo que la dirección o el teléfono están mal, hace falta la corrección —
+    // si no, "Correcciones" en Admin no tendría nada que aplicar para esa visita.
+    if (input.addressCorrect === false && !input.suggestedAddress?.trim()) {
+      throw new BadRequestException('Falta la dirección corregida');
+    }
+    if (input.phoneCorrect === false && !input.suggestedPhone?.trim()) {
+      throw new BadRequestException('Falta el teléfono corregido');
+    }
 
     await this.assertPedagogoCanAccessLeader(pedagogoCedula, input.leaderCedula);
 
@@ -132,7 +156,9 @@ export class PedagogyService {
       status: input.status,
       hasPublicity: input.hasPublicity,
       addressCorrect: input.addressCorrect,
+      suggestedAddress: input.addressCorrect === false ? input.suggestedAddress?.trim() || null : null,
       phoneCorrect: input.phoneCorrect,
+      suggestedPhone: input.phoneCorrect === false ? input.suggestedPhone?.trim() || null : null,
       notes: input.notes.trim(),
     });
     const saved = await this.notesRepository.save(note);
@@ -499,5 +525,68 @@ export class PedagogyService {
         console.warn(`No se pudo geocodificar al líder ${leader.personCedula}:`, err);
       }
     }
+  }
+
+  // GET /pedagogy/corrections/pending — para Admin: todas las correcciones de
+  // dirección/teléfono que un Pedagogo sugirió en una visita y todavía no se
+  // aplicaron a la Persona real.
+  async getPendingCorrections(): Promise<PendingCorrection[]> {
+    const notes = await this.notesRepository.find({
+      where: [
+        { addressCorrect: false, addressCorrectionApplied: false },
+        { phoneCorrect: false, phoneCorrectionApplied: false },
+      ],
+      relations: ['leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],
+      order: { createdAt: 'DESC' },
+    });
+
+    return notes
+      .filter(
+        (n) =>
+          (n.addressCorrect === false && !n.addressCorrectionApplied && n.suggestedAddress) ||
+          (n.phoneCorrect === false && !n.phoneCorrectionApplied && n.suggestedPhone),
+      )
+      .map((n) => ({
+        noteId: n.id,
+        leaderCedula: n.leaderCedula,
+        leaderName: fullName(n.leader?.person),
+        coordinatorName: fullName(n.leader?.coordinator?.person),
+        reportedBy: fullName(n.reviewedByPerson),
+        createdAt: n.createdAt,
+        addressCorrection:
+          n.addressCorrect === false && !n.addressCorrectionApplied && n.suggestedAddress
+            ? { previous: n.leader?.person?.address ?? null, suggested: n.suggestedAddress }
+            : null,
+        phoneCorrection:
+          n.phoneCorrect === false && !n.phoneCorrectionApplied && n.suggestedPhone
+            ? { previous: n.leader?.person?.phone ?? null, suggested: n.suggestedPhone }
+            : null,
+      }));
+  }
+
+  // POST /pedagogy/corrections/apply — actualiza la Persona real con la
+  // corrección sugerida y marca esa corrección como aplicada (la nota en sí
+  // nunca se edita ni se borra, solo deja de salir como "pendiente").
+  async applyCorrections(items: Array<{ noteId: number; field: 'address' | 'phone' }>): Promise<{ applied: number }> {
+    let applied = 0;
+    for (const item of items) {
+      const note = await this.notesRepository.findOneBy({ id: item.noteId });
+      if (!note) continue;
+
+      if (item.field === 'address') {
+        if (note.addressCorrect !== false || note.addressCorrectionApplied || !note.suggestedAddress) continue;
+        await this.peopleRepository.update({ cedula: note.leaderCedula }, { address: note.suggestedAddress });
+        note.addressCorrectionApplied = true;
+        await this.notesRepository.save(note);
+        applied++;
+      } else if (item.field === 'phone') {
+        if (note.phoneCorrect !== false || note.phoneCorrectionApplied || !note.suggestedPhone) continue;
+        await this.peopleRepository.update({ cedula: note.leaderCedula }, { phone: note.suggestedPhone });
+        note.phoneCorrectionApplied = true;
+        await this.notesRepository.save(note);
+        applied++;
+      }
+    }
+    return { applied };
   }
 }

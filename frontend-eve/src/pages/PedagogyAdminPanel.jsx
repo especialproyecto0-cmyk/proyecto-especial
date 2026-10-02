@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
-import { fullName } from '../utils/pedagogyUtils.js'
+import { fullName, formatDate } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList, CoordinatorFilter } from './pedagogyShared.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
@@ -223,6 +223,10 @@ function PedagogyAdminPanel() {
   const [revisit, setRevisit] = useState([])
   const [loading, setLoading] = useState(true)
 
+  const [corrections, setCorrections] = useState([])
+  const [selectedCorrections, setSelectedCorrections] = useState(new Set())
+  const [applyingCorrections, setApplyingCorrections] = useState(false)
+
   const [lookupSearch, setLookupSearch] = useState('')
   const [lookupCoordinator, setLookupCoordinator] = useState(null)
   const [lookupLeaders, setLookupLeaders] = useState([])
@@ -238,6 +242,86 @@ function PedagogyAdminPanel() {
     setViewingLeader(null)
     if (nextTab === 'flagged') api.get('/pedagogy/flagged').then((res) => setFlagged(res.data))
     if (nextTab === 'revisit') api.get('/pedagogy/revisit').then((res) => setRevisit(res.data))
+    if (nextTab === 'corrections') {
+      api.get('/pedagogy/corrections/pending').then((res) => {
+        setCorrections(res.data)
+        setSelectedCorrections(new Set(correctionKeys(res.data)))
+      })
+    }
+  }
+
+  // Todas las correcciones marcadas, de entrada — el Admin desmarca las que
+  // no quiere aplicar, en vez de tener que marcar una por una.
+  function correctionKeys(list) {
+    const keys = []
+    for (const c of list) {
+      if (c.addressCorrection) keys.push(`${c.noteId}-address`)
+      if (c.phoneCorrection) keys.push(`${c.noteId}-phone`)
+    }
+    return keys
+  }
+
+  function toggleCorrection(key) {
+    setSelectedCorrections((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  async function handleApplyCorrections() {
+    const items = [...selectedCorrections].map((key) => {
+      const [noteId, field] = key.split('-')
+      return { noteId: Number(noteId), field }
+    })
+    if (items.length === 0) return
+    if (!confirm(`¿Aplicar ${items.length} corrección(es) a la base de datos? Esto actualiza la dirección/teléfono real del líder.`)) return
+
+    setApplyingCorrections(true)
+    try {
+      const res = await api.post('/pedagogy/corrections/apply', { items })
+      alert(`Listo. Se aplicaron ${res.data.applied} corrección(es).`)
+      const refreshed = await api.get('/pedagogy/corrections/pending')
+      setCorrections(refreshed.data)
+      setSelectedCorrections(new Set(correctionKeys(refreshed.data)))
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al aplicar las correcciones')
+    } finally {
+      setApplyingCorrections(false)
+    }
+  }
+
+  async function handleExportCorrections() {
+    const rows = []
+    for (const c of corrections) {
+      if (c.addressCorrection) {
+        rows.push({
+          Líder: c.leaderName,
+          Cédula: c.leaderCedula,
+          Coordinador: c.coordinatorName,
+          Campo: 'Dirección',
+          Anterior: c.addressCorrection.previous || '—',
+          Sugerido: c.addressCorrection.suggested,
+          'Reportado por': c.reportedBy,
+          Fecha: formatDate(c.createdAt),
+        })
+      }
+      if (c.phoneCorrection) {
+        rows.push({
+          Líder: c.leaderName,
+          Cédula: c.leaderCedula,
+          Coordinador: c.coordinatorName,
+          Campo: 'Teléfono',
+          Anterior: c.phoneCorrection.previous || '—',
+          Sugerido: c.phoneCorrection.suggested,
+          'Reportado por': c.reportedBy,
+          Fecha: formatDate(c.createdAt),
+        })
+      }
+    }
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    exportToExcel(rows, 'Correcciones', `correcciones-pedagogia-${todayStamp()}.xlsx`)
   }
 
   async function handleExportFlagged() {
@@ -257,12 +341,15 @@ function PedagogyAdminPanel() {
       api.get('/pedagogy/assignments'),
       api.get('/pedagogy/flagged'),
       api.get('/pedagogy/revisit'),
-    ]).then(([pedagogosRes, coordsRes, assignmentsRes, flaggedRes, revisitRes]) => {
+      api.get('/pedagogy/corrections/pending'),
+    ]).then(([pedagogosRes, coordsRes, assignmentsRes, flaggedRes, revisitRes, correctionsRes]) => {
       setPedagogos(pedagogosRes.data)
       setCoordinators(coordsRes.data)
       setAssignments(assignmentsRes.data)
       setFlagged(flaggedRes.data)
       setRevisit(revisitRes.data)
+      setCorrections(correctionsRes.data)
+      setSelectedCorrections(new Set(correctionKeys(correctionsRes.data)))
       setLoading(false)
     })
   }, [])
@@ -349,6 +436,8 @@ function PedagogyAdminPanel() {
     assignments: assignments.filter((a) => a.pedagogoCedula === p.personCedula),
   }))
 
+  const correctionItemCount = corrections.reduce((sum, c) => sum + (c.addressCorrection ? 1 : 0) + (c.phoneCorrection ? 1 : 0), 0)
+
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Pedagogía</h2>
@@ -393,6 +482,14 @@ function PedagogyAdminPanel() {
           }`}
         >
           Pendientes por volver a ver {revisit.length > 0 && <span className="text-yellow-600">({revisit.length})</span>}
+        </button>
+        <button
+          onClick={() => selectTab('corrections')}
+          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+            tab === 'corrections' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Correcciones {correctionItemCount > 0 && <span className="text-orange-600">({correctionItemCount})</span>}
         </button>
       </div>
 
@@ -651,6 +748,79 @@ function PedagogyAdminPanel() {
             )}
           </div>
         )
+      )}
+
+      {tab === 'corrections' && (
+        <div className="bg-white rounded-lg shadow p-4">
+          <p className="text-xs text-gray-500 mb-3">
+            Direcciones y teléfonos que un Pedagogo corrigió en una visita de campo — revisa y decide cuáles aplicar a la base real.
+          </p>
+
+          {corrections.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 mb-3">
+              <button onClick={handleExportCorrections} className="text-xs text-purple-600 hover:underline">
+                Descargar Excel
+              </button>
+              <button
+                onClick={handleApplyCorrections}
+                disabled={selectedCorrections.size === 0 || applyingCorrections}
+                className="text-xs bg-orange-600 text-white px-3 py-1.5 rounded hover:bg-orange-700 disabled:opacity-50"
+              >
+                {applyingCorrections ? 'Aplicando...' : `Aplicar seleccionadas a la base (${selectedCorrections.size})`}
+              </button>
+            </div>
+          )}
+
+          {corrections.length === 0 ? (
+            <p className="text-sm text-gray-400">No hay correcciones pendientes por ahora.</p>
+          ) : (
+            <div className="space-y-2">
+              {corrections.map((c) => (
+                <div key={c.noteId} className="border border-gray-200 rounded-lg p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-medium text-gray-800">{c.leaderName}</p>
+                    <p className="text-xs text-gray-400">{formatDate(c.createdAt)}</p>
+                  </div>
+                  <p className="text-xs text-gray-500 mb-2">
+                    CC {c.leaderCedula} — Coordinador: {c.coordinatorName} — Reportó: {c.reportedBy}
+                  </p>
+
+                  {c.addressCorrection && (
+                    <label className="flex items-start gap-2 text-sm bg-orange-50 border border-orange-200 rounded p-2 mb-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedCorrections.has(`${c.noteId}-address`)}
+                        onChange={() => toggleCorrection(`${c.noteId}-address`)}
+                        className="accent-orange-600 mt-0.5"
+                      />
+                      <span>
+                        <span className="font-medium text-orange-800">Dirección</span> —{' '}
+                        <span className="text-gray-500 line-through">{c.addressCorrection.previous || 'Sin registrar'}</span>{' '}
+                        → <span className="text-gray-800 font-medium">{c.addressCorrection.suggested}</span>
+                      </span>
+                    </label>
+                  )}
+
+                  {c.phoneCorrection && (
+                    <label className="flex items-start gap-2 text-sm bg-orange-50 border border-orange-200 rounded p-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedCorrections.has(`${c.noteId}-phone`)}
+                        onChange={() => toggleCorrection(`${c.noteId}-phone`)}
+                        className="accent-orange-600 mt-0.5"
+                      />
+                      <span>
+                        <span className="font-medium text-orange-800">Teléfono</span> —{' '}
+                        <span className="text-gray-500 line-through">{c.phoneCorrection.previous || 'Sin registrar'}</span>{' '}
+                        → <span className="text-gray-800 font-medium">{c.phoneCorrection.suggested}</span>
+                      </span>
+                    </label>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

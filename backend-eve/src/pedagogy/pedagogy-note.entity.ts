@@ -38,8 +38,26 @@ export class PedagogyNote {
   @Column({ type: 'boolean', nullable: true })
   addressCorrect: boolean | null
 
+  // La corrección que anotó el Pedagogo cuando addressCorrect/phoneCorrect
+  // dieron "No" — se arma en el celular con un formulario guiado (vía,
+  // número, cruce, complemento) para que siempre quede en el mismo formato,
+  // nunca texto libre. *Applied marca si el Admin ya la aplicó a la Persona
+  // real (ver PedagogyService.applyCorrections) — una vez aplicada, deja de
+  // salir en "Correcciones pendientes" pero la nota en sí nunca se toca.
+  @Column({ type: 'text', nullable: true })
+  suggestedAddress: string | null
+
+  @Column({ type: 'boolean', default: false })
+  addressCorrectionApplied: boolean
+
   @Column({ type: 'boolean', nullable: true })
   phoneCorrect: boolean | null
+
+  @Column({ type: 'text', nullable: true })
+  suggestedPhone: string | null
+
+  @Column({ type: 'boolean', default: false })
+  phoneCorrectionApplied: boolean
 
   @Column({ type: 'text', nullable: true })
   notes: string | null

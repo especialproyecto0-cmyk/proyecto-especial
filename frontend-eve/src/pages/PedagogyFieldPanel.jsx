@@ -31,6 +31,10 @@ function PedagogyFieldPanel() {
   const [saving, setSaving] = useState(false)
   const [saveStage, setSaveStage] = useState('idle') // 'idle' | 'saving' | 'photos'
   const [error, setError] = useState('')
+  // Antes de guardar, se confirma qué estado quedó elegido — a veces se
+  // olvida cambiar de "Seguro (todo bien)" a otra cosa antes de tocar
+  // Guardar, y esto da una última oportunidad de darse cuenta.
+  const [showConfirm, setShowConfirm] = useState(false)
 
   const canSave = hasPublicity !== null && addressCorrect !== null && phoneCorrect !== null && observation.trim() !== ''
 
@@ -86,6 +90,7 @@ function PedagogyFieldPanel() {
     if (housePhotoPreview) URL.revokeObjectURL(housePhotoPreview)
     setLeaderPhotoPreview(null)
     setHousePhotoPreview(null)
+    setShowConfirm(false)
   }
 
   function handlePhotoChange(e, setFile, preview, setPreview) {
@@ -285,12 +290,14 @@ function PedagogyFieldPanel() {
               <input
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={(e) => handlePhotoChange(e, setLeaderPhotoFile, leaderPhotoPreview, setLeaderPhotoPreview)}
                 className="text-sm text-gray-600"
               />
               {leaderPhotoPreview && (
-                <img src={leaderPhotoPreview} alt="Vista previa del líder" className="w-24 h-24 object-cover rounded border border-gray-200 mt-2" />
+                <div className="flex items-center gap-2 mt-2">
+                  <img src={leaderPhotoPreview} alt="Vista previa del líder" className="w-24 h-24 object-cover rounded border border-gray-200" />
+                  <span className="text-xs text-gray-400">Para cambiarla, elige otra foto arriba</span>
+                </div>
               )}
             </div>
             <div>
@@ -298,12 +305,14 @@ function PedagogyFieldPanel() {
               <input
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={(e) => handlePhotoChange(e, setHousePhotoFile, housePhotoPreview, setHousePhotoPreview)}
                 className="text-sm text-gray-600"
               />
               {housePhotoPreview && (
-                <img src={housePhotoPreview} alt="Vista previa de la casa" className="w-24 h-24 object-cover rounded border border-gray-200 mt-2" />
+                <div className="flex items-center gap-2 mt-2">
+                  <img src={housePhotoPreview} alt="Vista previa de la casa" className="w-24 h-24 object-cover rounded border border-gray-200" />
+                  <span className="text-xs text-gray-400">Para cambiarla, elige otra foto arriba</span>
+                </div>
               )}
             </div>
           </div>
@@ -312,7 +321,7 @@ function PedagogyFieldPanel() {
           {!canSave && !saving && <p className="text-xs text-gray-400 mb-2">* Completa publicidad, dirección, teléfono y la observación para poder guardar.</p>}
 
           <button
-            onClick={handleSaveNote}
+            onClick={() => setShowConfirm(true)}
             disabled={saving || !canSave}
             className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
@@ -322,6 +331,35 @@ function PedagogyFieldPanel() {
 
         <p className="font-medium text-gray-800 mb-2">Historial de visitas</p>
         <NoteHistoryList notes={notes} loading={loadingNotes} />
+
+        {showConfirm && (
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setShowConfirm(false)}>
+            <div className="bg-white rounded-xl p-5 max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
+              <p className="font-semibold text-gray-800 mb-2">Confirmar nota</p>
+              <p className="text-sm text-gray-600 mb-5">
+                Este líder quedó marcado como{' '}
+                <span className="font-semibold">{STATUS_OPTIONS.find((o) => o.value === status)?.label}</span>. ¿Estás seguro?
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowConfirm(false)}
+                  className="flex-1 text-sm px-4 py-2 rounded border border-gray-300 text-gray-600 hover:bg-gray-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={() => {
+                    setShowConfirm(false)
+                    handleSaveNote()
+                  }}
+                  className="flex-1 bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700"
+                >
+                  Enviar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     )
   }

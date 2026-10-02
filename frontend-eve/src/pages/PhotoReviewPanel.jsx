@@ -287,9 +287,9 @@ function statsFor(affiliates) {
 // "name" es el orden alfabético de siempre.
 const LEADER_SORT_OPTIONS = [
   { value: 'name', label: 'Nombre (A-Z)' },
-  { value: 'approved_desc', label: 'Mayor aprobados' },
-  { value: 'rejected_desc', label: 'Mayor rechazados' },
-  { value: 'uploaded_desc', label: 'Mayor por validar' },
+  { value: 'approved_desc', label: 'Más aprobados primero' },
+  { value: 'rejected_desc', label: 'Más rechazados primero' },
+  { value: 'uploaded_desc', label: 'Más por validar primero' },
 ]
 
 function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {

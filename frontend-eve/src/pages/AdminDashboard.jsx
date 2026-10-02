@@ -21,6 +21,7 @@ const CensusPanel = lazy(() => import('./CensusPanel.jsx'))
 const ExternalCrossPanel = lazy(() => import('./ExternalCrossPanel.jsx'))
 const PedagogyAdminPanel = lazy(() => import('./PedagogyAdminPanel.jsx'))
 const AffiliatePedagogyAdminPanel = lazy(() => import('./AffiliatePedagogyAdminPanel.jsx'))
+const CallsAdminPanel = lazy(() => import('./CallsAdminPanel.jsx'))
 const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
 const ExportPanel = lazy(() => import('./ExportPanel.jsx'))
@@ -77,6 +78,7 @@ function AdminDashboard({ user, onLogout }) {
     { id: 'externalCross', label: 'Comparar con otra Base de Datos' },
     { id: 'pedagogy', label: 'Pedagogía Líderes' },
     { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
+    { id: 'calls', label: 'Llamadas' },
     { id: 'map', label: 'Mapa de planeación' },
     ...(!clientMode ? [{ id: 'transport', label: 'Transporte' }] : []),
     { id: 'uploads', label: 'Cargas' },
@@ -141,6 +143,8 @@ function AdminDashboard({ user, onLogout }) {
         {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
 
         {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel />}
+
+        {activeItem === 'calls' && <CallsAdminPanel />}
 
         {activeItem === 'transport' && <TransportPanel />}
 

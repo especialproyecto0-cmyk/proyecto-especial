@@ -18,6 +18,7 @@ import { PedagogyModule } from './pedagogy/pedagogy.module.js';
 import { AffiliatePedagogyModule } from './affiliate-pedagogy/affiliate-pedagogy.module.js';
 import { TransportModule } from './transport/transport.module.js';
 import { LookupModule } from './lookup/lookup.module.js';
+import { CallsModule } from './calls/calls.module.js';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { LookupModule } from './lookup/lookup.module.js';
     AffiliatePedagogyModule,
     TransportModule,
     LookupModule,
+    CallsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

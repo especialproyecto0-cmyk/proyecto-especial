@@ -12,6 +12,7 @@ const PedagogoDashboard = lazy(() => import('./pages/PedagogoDashboard.jsx'))
 const PedagogoAfiliadosDashboard = lazy(() => import('./pages/PedagogoAfiliadosDashboard.jsx'))
 const SupervisorDashboard = lazy(() => import('./pages/SupervisorDashboard.jsx'))
 const ViewerDashboard = lazy(() => import('./pages/ViewerDashboard.jsx'))
+const LlamadorDashboard = lazy(() => import('./pages/LlamadorDashboard.jsx'))
 
 function FullPageSpinner() {
   return (
@@ -66,7 +67,10 @@ function App() {
       {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'supervisor' && <SupervisorDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'viewer' && <ViewerDashboard user={user} onLogout={handleLogout} />}
-      {!['leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer'].includes(user.role) && (
+      {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
+      {!['leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
+        user.role,
+      ) && (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
           <div className="text-center">
             <p className="text-gray-600">Rol no reconocido: {user.role}</p>

@@ -81,6 +81,11 @@ function CredentialsPanel() {
   const [viewerForm, setViewerForm] = useState({ firstName: '', lastName: '' })
   const [creatingViewer, setCreatingViewer] = useState(false)
 
+  // Alta de un Llamador — mismo patrón de cuenta sintética; sin asignación,
+  // solo busca y registra llamadas a Afiliados (ver CallsAdminPanel).
+  const [llamadorForm, setLlamadorForm] = useState({ firstName: '', lastName: '' })
+  const [creatingLlamador, setCreatingLlamador] = useState(false)
+
   // Carga masiva de staff: un Excel de NOMBRES/APELLIDOS crea varias cuentas
   // del mismo rol de una sola vez — mismas 4 cuentas de arriba, un golpe nada
   // más. Se parsea en el navegador (igual que ExcelUploadCard) y se manda ya
@@ -334,6 +339,25 @@ function CredentialsPanel() {
     }
   }
 
+  async function handleCreateLlamador(e) {
+    e.preventDefault()
+    const firstName = llamadorForm.firstName.trim()
+    const lastName = llamadorForm.lastName.trim()
+    if (!firstName || !lastName) return
+
+    setCreatingLlamador(true)
+    try {
+      const response = await api.post('/users/llamadores', { firstName, lastName })
+      setGenerated([{ ...response.data, success: true }])
+      setLlamadorForm({ firstName: '', lastName: '' })
+      loadData()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al crear el llamador')
+    } finally {
+      setCreatingLlamador(false)
+    }
+  }
+
   function handleStaffBulkFile(e) {
     const file = e.target.files[0]
     if (!file) return
@@ -454,6 +478,7 @@ function CredentialsPanel() {
     if (role === 'pedagogo_afiliados') return 'Pedagogo de Afiliados'
     if (role === 'supervisor') return 'Supervisor'
     if (role === 'viewer') return 'Visor'
+    if (role === 'llamador') return 'Llamador'
     if (role === 'admin') return 'Admin'
     return '—'
   }
@@ -499,6 +524,9 @@ function CredentialsPanel() {
       } else if (g.role === 'viewer') {
         groupKey = 'visores-nuevos'
         groupLabel = 'Visores (nuevos)'
+      } else if (g.role === 'llamador') {
+        groupKey = 'llamadores-nuevos'
+        groupLabel = 'Llamadores (nuevos)'
       } else {
         groupKey = 'coordinadores-nuevos'
         groupLabel = 'Coordinadores (nuevos)'
@@ -816,11 +844,48 @@ function CredentialsPanel() {
       </div>
 
       <div className="bg-white rounded-lg shadow p-4 mb-4">
+        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Llamador</p>
+        <p className="text-xs text-gray-400 mb-3">
+          Busca Afiliados libremente (sin asignación) y registra el resultado de cada llamada — no ve nada más del sistema. El historial
+          de llamadas, con quién llamó cada una, se revisa desde "Llamadas" en el menú del Admin.
+        </p>
+        <form onSubmit={handleCreateLlamador} className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
+            <input
+              type="text"
+              value={llamadorForm.firstName}
+              onChange={(e) => setLlamadorForm((f) => ({ ...f, firstName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
+            <input
+              type="text"
+              value={llamadorForm.lastName}
+              onChange={(e) => setLlamadorForm((f) => ({ ...f, lastName: e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={creatingLlamador}
+            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {creatingLlamador ? 'Creando...' : 'Crear y generar credenciales'}
+          </button>
+        </form>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-4 mb-4">
         <p className="text-sm font-medium text-gray-700 mb-1">Carga masiva de staff</p>
         <p className="text-xs text-gray-400 mb-3">
           Sube un Excel con las columnas <span className="text-green-700">NOMBRES</span> y{' '}
           <span className="text-green-700">APELLIDOS</span> para crear de un golpe varias cuentas del mismo rol (Revisor, Pedagogo de
-          Líderes, Pedagogo de Afiliados, Supervisor o Visor) — mismo patrón que crearlas una por una arriba.
+          Líderes, Pedagogo de Afiliados, Supervisor, Visor o Llamador) — mismo patrón que crearlas una por una arriba.
         </p>
 
         <div className="flex flex-wrap items-end gap-2 mb-2">
@@ -837,6 +902,7 @@ function CredentialsPanel() {
               <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
               <option value="supervisor">Supervisor</option>
               <option value="viewer">Visor</option>
+              <option value="llamador">Llamador</option>
             </select>
           </div>
           <div>
@@ -942,6 +1008,7 @@ function CredentialsPanel() {
           <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
           <option value="supervisor">Supervisor</option>
           <option value="viewer">Visor</option>
+          <option value="llamador">Llamador</option>
         </select>
         {selectedUserCedulas.size > 0 && (
           <button
@@ -1049,7 +1116,8 @@ function CredentialsPanel() {
       <div className="bg-white rounded-lg shadow p-4 mt-6 border-2 border-red-300">
         <p className="font-medium text-red-700 mb-1">⚠ Borrar TODAS las credenciales</p>
         <p className="text-xs text-gray-500 mb-3">
-          Quita el acceso de TODOS los Coordinadores, Líderes, Revisores, Pedagogos (de Líderes y de Afiliados), Supervisores y Visores ({users.filter((u) => u.role !== 'admin').length} en
+          Quita el acceso de TODOS los Coordinadores, Líderes, Revisores, Pedagogos (de Líderes y de Afiliados), Supervisores, Visores y
+          Llamadores ({users.filter((u) => u.role !== 'admin').length} en
           total) — la cuenta de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales
           nuevas. Esta acción es irreversible.
         </p>

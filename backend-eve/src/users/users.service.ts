@@ -28,6 +28,7 @@ const STAFF_ROLE_USERNAME_TAG: Partial<Record<UserRole, string>> = {
   pedagogo_afiliados: 'pafiliados',
   supervisor: 'supervisor',
   viewer: 'visor',
+  llamador: 'llamador',
 };
 
 @Injectable()
@@ -221,6 +222,13 @@ export class UsersService {
     return this.createStaffAccount(firstName, lastName, 'viewer', 'VIS');
   }
 
+  // Llamador: solo registra llamadas a Afiliados (ver CallsService) — sin
+  // asignación, busca y llama a quien quiera. No puede ver nada más del
+  // sistema (ni Organización, ni Pedagogía, ni Mapa).
+  createLlamador(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'llamador', 'LLA');
+  }
+
   // Carga masiva de cuentas de staff (Revisor, Pedagogo de Líderes, Pedagogo
   // de Afiliados, Supervisor, Visor) desde un Excel de Nombres/Apellidos —
   // mismo patrón de cuenta sintética que crearlas una por una, solo que de
@@ -235,6 +243,7 @@ export class UsersService {
       pedagogo_afiliados: (firstName, lastName) => this.createPedagogoAfiliados(firstName, lastName),
       supervisor: (firstName, lastName) => this.createSupervisor(firstName, lastName),
       viewer: (firstName, lastName) => this.createViewer(firstName, lastName),
+      llamador: (firstName, lastName) => this.createLlamador(firstName, lastName),
     };
     const creator = creators[role];
     if (!creator) {

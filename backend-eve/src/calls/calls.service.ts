@@ -1,0 +1,221 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In, Between } from 'typeorm';
+import { CallLog, CallResult, CALL_RESULTS, CALL_RESULT_LABELS } from './call-log.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { normalizeUpper } from '../shared/normalize.util.js';
+
+function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
+  return person ? `${person.firstName} ${person.lastName}` : 'Sin asignar';
+}
+
+interface LastCallRow {
+  personCedula: string;
+  result: CallResult;
+  calledAt: Date;
+  callerFirstName: string;
+  callerLastName: string;
+}
+
+export interface CallFilters {
+  result?: CallResult;
+  callerCedula?: string;
+  coordinatorCedula?: string;
+  leaderCedula?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// Label (como viene en un Excel) -> código interno — para la carga masiva,
+// donde la columna RESULTADO trae texto en español, no el código.
+const CALL_RESULT_BY_LABEL: Record<string, CallResult> = Object.fromEntries(
+  CALL_RESULTS.map((code) => [normalizeUpper(CALL_RESULT_LABELS[code]), code]),
+);
+
+@Injectable()
+export class CallsService {
+  constructor(
+    @InjectRepository(CallLog)
+    private readonly callsRepository: Repository<CallLog>,
+    @InjectRepository(Affiliate)
+    private readonly affiliatesRepository: Repository<Affiliate>,
+  ) {}
+
+  // Lista completa de Afiliados para el panel del Llamador, con su última
+  // llamada (si tiene) para pintar el estado, y la cadena Líder/Coordinador
+  // para los filtros — se trae todo de una vez (igual que ExportPanel/
+  // AffiliatesPanel, hasta 40 mil filas) y el filtrado es del lado del navegador.
+  async listAffiliatesForCalling() {
+    const affiliates = await this.affiliatesRepository.find({
+      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+    });
+
+    const lastCallRows: LastCallRow[] = await this.callsRepository.query(`
+      SELECT DISTINCT ON (cl."personCedula") cl."personCedula", cl.result, cl."calledAt",
+             p."firstName" AS "callerFirstName", p."lastName" AS "callerLastName"
+        FROM call_logs cl
+        JOIN persons p ON p.cedula = cl."callerCedula"
+       ORDER BY cl."personCedula", cl."calledAt" DESC
+    `);
+    const lastCallByCedula = new Map(lastCallRows.map((r) => [r.personCedula, r]));
+
+    return affiliates.map((a) => {
+      const lastCall = lastCallByCedula.get(a.personCedula);
+      return {
+        personCedula: a.personCedula,
+        person: a.person,
+        leaderCedula: a.leaderCedula,
+        leaderName: fullName(a.leader?.person),
+        coordinatorCedula: a.leader?.coordinatorCedula ?? null,
+        coordinatorName: fullName(a.leader?.coordinator?.person),
+        lastCall: lastCall
+          ? { result: lastCall.result, calledAt: lastCall.calledAt, callerName: `${lastCall.callerFirstName} ${lastCall.callerLastName}` }
+          : null,
+      };
+    });
+  }
+
+  getHistory(personCedula: string) {
+    return this.callsRepository.find({
+      where: { personCedula },
+      relations: ['caller'],
+      order: { calledAt: 'DESC' },
+    });
+  }
+
+  async registerCall(
+    personCedula: string,
+    callerCedula: string,
+    result: CallResult,
+    note: string | null,
+    callbackAt: string | null,
+  ): Promise<CallLog> {
+    if (!CALL_RESULTS.includes(result)) {
+      throw new BadRequestException('Resultado de llamada inválido');
+    }
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula });
+    if (!affiliate) {
+      throw new NotFoundException('Ese afiliado no existe');
+    }
+
+    const call = this.callsRepository.create({
+      personCedula,
+      callerCedula,
+      result,
+      note: note?.trim() || null,
+      callbackAt: callbackAt ? new Date(callbackAt) : null,
+    });
+    return this.callsRepository.save(call);
+  }
+
+  // Para Admin: historial completo con filtros — trae también la cadena
+  // Líder/Coordinador ACTUAL de cada cédula (puede venir vacía si el Afiliado
+  // ya no existe) para poder filtrar y mostrarla en la tabla.
+  async findAll(filters: CallFilters) {
+    const where: Record<string, unknown> = {};
+    if (filters.result) where.result = filters.result;
+    if (filters.callerCedula) where.callerCedula = filters.callerCedula;
+    if (filters.dateFrom && filters.dateTo) {
+      where.calledAt = Between(new Date(filters.dateFrom), new Date(`${filters.dateTo}T23:59:59`));
+    }
+
+    const calls = await this.callsRepository.find({
+      where,
+      relations: ['person', 'caller'],
+      order: { calledAt: 'DESC' },
+    });
+
+    const cedulas = [...new Set(calls.map((c) => c.personCedula))];
+    const affiliates = cedulas.length
+      ? await this.affiliatesRepository.find({
+          where: { personCedula: In(cedulas) },
+          relations: ['leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+        })
+      : [];
+    const affiliateByCedula = new Map(affiliates.map((a) => [a.personCedula, a]));
+
+    let rows = calls.map((c) => {
+      const affiliate = affiliateByCedula.get(c.personCedula);
+      return {
+        id: c.id,
+        personCedula: c.personCedula,
+        affiliateName: fullName(c.person),
+        affiliatePhone: c.person?.phone ?? null,
+        result: c.result,
+        note: c.note,
+        callbackAt: c.callbackAt,
+        calledAt: c.calledAt,
+        callerName: fullName(c.caller),
+        callerCedula: c.callerCedula,
+        leaderCedula: affiliate?.leaderCedula ?? null,
+        leaderName: affiliate ? fullName(affiliate.leader?.person) : null,
+        coordinatorCedula: affiliate?.leader?.coordinatorCedula ?? null,
+        coordinatorName: affiliate ? fullName(affiliate.leader?.coordinator?.person) : null,
+      };
+    });
+
+    if (filters.coordinatorCedula) rows = rows.filter((r) => r.coordinatorCedula === filters.coordinatorCedula);
+    if (filters.leaderCedula) rows = rows.filter((r) => r.leaderCedula === filters.leaderCedula);
+
+    return rows;
+  }
+
+  async remove(id: number): Promise<void> {
+    const result = await this.callsRepository.delete(id);
+    if (result.affected === 0) {
+      throw new NotFoundException('Ese registro de llamada no existe');
+    }
+  }
+
+  // Carga masiva desde Excel — para resultados de llamadas hechas por fuera
+  // del sistema. Igual dinámica que una llamada registrada a mano: nunca
+  // actualiza, cada fila es una llamada nueva en el historial.
+  async bulkImport(
+    rows: Array<{ personCedula: string; resultRaw: string; note?: string }>,
+    callerCedula: string,
+  ): Promise<Array<{ cedula: string; firstName?: string; lastName?: string; success: boolean; isNew?: boolean; message?: string }>> {
+    const results: Array<{ cedula: string; firstName?: string; lastName?: string; success: boolean; isNew?: boolean; message?: string }> = [];
+
+    const cedulas = [...new Set(rows.map((r) => r.personCedula))];
+    const affiliates = cedulas.length
+      ? await this.affiliatesRepository.find({ where: { personCedula: In(cedulas) }, relations: ['person'] })
+      : [];
+    const affiliateByCedula = new Map(affiliates.map((a) => [a.personCedula, a]));
+
+    for (const row of rows) {
+      const affiliate = affiliateByCedula.get(row.personCedula);
+      if (!affiliate) {
+        results.push({ cedula: row.personCedula, success: false, message: 'No existe un afiliado con esa cédula' });
+        continue;
+      }
+
+      const normalized = normalizeUpper(row.resultRaw) ?? '';
+      const resultCode = CALL_RESULTS.includes(normalized.toLowerCase() as CallResult)
+        ? (normalized.toLowerCase() as CallResult)
+        : CALL_RESULT_BY_LABEL[normalized];
+
+      if (!resultCode) {
+        results.push({
+          cedula: row.personCedula,
+          firstName: affiliate.person.firstName,
+          lastName: affiliate.person.lastName,
+          success: false,
+          message: `Resultado "${row.resultRaw}" no se reconoce`,
+        });
+        continue;
+      }
+
+      await this.callsRepository.save(
+        this.callsRepository.create({
+          personCedula: row.personCedula,
+          callerCedula,
+          result: resultCode,
+          note: row.note?.trim() || null,
+        }),
+      );
+      results.push({ cedula: row.personCedula, firstName: affiliate.person.firstName, lastName: affiliate.person.lastName, success: true, isNew: true });
+    }
+
+    return results;
+  }
+}

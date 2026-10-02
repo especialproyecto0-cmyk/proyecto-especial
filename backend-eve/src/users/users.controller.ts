@@ -79,12 +79,20 @@ export class UsersController {
     return this.usersService.createViewer(body.firstName, body.lastName);
   }
 
+  // POST /users/llamadores   body: { firstName, lastName }
+  // Crea un Llamador nuevo — solo registra llamadas a Afiliados (ver UserRole).
+  @Post('llamadores')
+  @Roles('admin')
+  createLlamador(@Body() body: { firstName: string; lastName: string }) {
+    return this.usersService.createLlamador(body.firstName, body.lastName);
+  }
+
   // PATCH /users/heartbeat   body opcional: { lat, lng } — el frontend lo llama cada
   // ~30s mientras la página está abierta, para marcar "sigo aquí". Cualquier rol
   // logueado puede llamarlo (es sobre sí mismo, identificado por su propio token).
   // Hoy solo el Pedagogo manda lat/lng (ver useHeartbeat), para el mapa de Pedagogía.
   @Patch('heartbeat')
-  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer')
+  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador')
   heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
     return this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng);
   }

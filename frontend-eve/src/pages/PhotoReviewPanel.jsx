@@ -283,13 +283,42 @@ function statsFor(affiliates) {
   return { total, approved, rejected, uploaded, noPhoto, reviewedPct }
 }
 
+// Mismo orden que los contadores de MiniStat (Aprobados, Rechazados, Por validar) —
+// "name" es el orden alfabético de siempre.
+const LEADER_SORT_OPTIONS = [
+  { value: 'name', label: 'Nombre (A-Z)' },
+  { value: 'approved_desc', label: 'Mayor aprobados' },
+  { value: 'rejected_desc', label: 'Mayor rechazados' },
+  { value: 'uploaded_desc', label: 'Mayor por validar' },
+]
+
 function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
   const [expanded, setExpanded] = useState(false) // cerrado por defecto: con muchos coordinadores, evita saturar
+  const [leaderSearch, setLeaderSearch] = useState('')
+  const [leaderSort, setLeaderSort] = useState('name')
 
   const allAffiliates = Object.values(leaders).flatMap((l) => l.affiliates)
   const stats = statsFor(allAffiliates)
   const colors = progressColors(stats.reviewedPct)
   const needsAttention = stats.uploaded > 0 // tiene fotos esperando revisión ahora mismo
+
+  // Stats de cada líder calculadas una sola vez acá, para poder buscar y
+  // ordenar sin recalcularlas de nuevo en cada criterio.
+  const leaderEntries = Object.entries(leaders).map(([cedula, data]) => ({
+    cedula,
+    name: data.name,
+    affiliates: data.affiliates,
+    stats: statsFor(data.affiliates),
+  }))
+
+  const visibleLeaders = leaderEntries
+    .filter((l) => leaderSearch === '' || l.name.toLowerCase().includes(leaderSearch.toLowerCase()))
+    .sort((a, b) => {
+      if (leaderSort === 'approved_desc') return b.stats.approved - a.stats.approved
+      if (leaderSort === 'rejected_desc') return b.stats.rejected - a.stats.rejected
+      if (leaderSort === 'uploaded_desc') return b.stats.uploaded - a.stats.uploaded
+      return a.name.localeCompare(b.name, 'es')
+    })
 
   return (
     <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -319,13 +348,34 @@ function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
 
       {expanded && (
         <div className="px-4 pb-3 space-y-2">
-          {Object.entries(leaders)
-            .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es'))
-            .map(([leaderCedula, leaderData]) => (
+          <div className="flex flex-wrap gap-2 mb-1">
+            <input
+              type="text"
+              placeholder="Buscar líder..."
+              value={leaderSearch}
+              onChange={(e) => setLeaderSearch(e.target.value)}
+              className="flex-1 min-w-40 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            />
+            <select
+              value={leaderSort}
+              onChange={(e) => setLeaderSort(e.target.value)}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              {LEADER_SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {visibleLeaders.length === 0 && <p className="text-sm text-gray-400 py-2">Ningún líder coincide con esa búsqueda</p>}
+
+          {visibleLeaders.map((l) => (
             <LeaderGroup
-              key={leaderCedula}
-              name={leaderData.name}
-              affiliates={leaderData.affiliates}
+              key={l.cedula}
+              name={l.name}
+              affiliates={l.affiliates}
               photoUrls={photoUrls}
               onDecision={onDecision}
               onPreview={onPreview}

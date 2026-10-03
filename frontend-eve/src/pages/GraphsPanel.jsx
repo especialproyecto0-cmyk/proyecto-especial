@@ -5,6 +5,9 @@ import BarChartHorizontal from './charts/BarChartHorizontal.jsx'
 import StackedStatusBar from './charts/StackedStatusBar.jsx'
 import TimeSeriesChart from './charts/TimeSeriesChart.jsx'
 import { CATEGORICAL, STATUS, pct, topNWithOther } from './charts/theme.js'
+import { countByPerson, topPeopleWithOther } from '../utils/chartData.js'
+import { usePersonDetail } from '../hooks/personDetailContext.js'
+import PersonLink from './PersonLink.jsx'
 
 const MONTH_NAMES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -43,9 +46,11 @@ function LocalityGroup({ locality, coordinators, color, expanded, onToggle }) {
           {coordinators.map((c) => {
             const percent = pct(c.count, c.total)
             return (
-              <div key={c.name} className="px-4 py-2.5">
+              <div key={c.cedula} className="px-4 py-2.5">
                 <div className="flex items-center justify-between text-sm mb-1 gap-2">
-                  <span className="text-gray-700 truncate">{c.name}</span>
+                  <PersonLink cedula={c.cedula} className="truncate">
+                    {c.name}
+                  </PersonLink>
                   <span className="text-gray-500 text-xs flex-shrink-0">
                     {c.count} de {c.total} ({percent}%)
                   </span>
@@ -103,6 +108,8 @@ function fullName(person) {
 }
 
 function GraphsPanel() {
+  const personDetail = usePersonDetail()
+  const openPersonFromChart = personDetail ? (d) => personDetail.openPerson(d.id) : undefined
   const [groups, setGroups] = useState([])
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
@@ -227,23 +234,23 @@ function GraphsPanel() {
     ]
   }, [filteredAffiliates])
 
-  const byCoordinator = useMemo(() => {
-    const counts = {}
-    for (const a of scopedAffiliates) {
-      const name = fullName(a.leader?.coordinator?.person)
-      if (name) counts[name] = (counts[name] || 0) + 1
-    }
-    return topNWithOther(counts, 10)
-  }, [scopedAffiliates])
+  // Por cédula, no por nombre: dos homónimos son dos barras distintas, y cada
+  // barra sabe a qué ficha llevar al tocarla.
+  const byCoordinator = useMemo(
+    () =>
+      topPeopleWithOther(
+        countByPerson(scopedAffiliates, (a) =>
+          a.leader?.coordinatorCedula ? { cedula: a.leader.coordinatorCedula, name: fullName(a.leader.coordinator?.person) } : null,
+        ),
+        10,
+      ),
+    [scopedAffiliates],
+  )
 
-  const byLeader = useMemo(() => {
-    const counts = {}
-    for (const a of scopedAffiliates) {
-      const name = fullName(a.leader?.person)
-      if (name) counts[name] = (counts[name] || 0) + 1
-    }
-    return topNWithOther(counts, 10)
-  }, [scopedAffiliates])
+  const byLeader = useMemo(
+    () => topPeopleWithOther(countByPerson(scopedAffiliates, (a) => (a.leaderCedula ? { cedula: a.leaderCedula, name: fullName(a.leader?.person) } : null)), 10),
+    [scopedAffiliates],
+  )
 
   const byGroup = useMemo(() => {
     const nameByCode = Object.fromEntries(groups.map((g) => [g.code, g.name]))
@@ -285,17 +292,17 @@ function GraphsPanel() {
       const coord = a.leader?.coordinator
       if (!coord || !a.votingLocality) continue
       if (!byCoord.has(coord.personCedula)) {
-        byCoord.set(coord.personCedula, { name: fullName(coord.person) ?? coord.personCedula, localities: new Map() })
+        byCoord.set(coord.personCedula, { cedula: coord.personCedula, name: fullName(coord.person) ?? coord.personCedula, localities: new Map() })
       }
       const entry = byCoord.get(coord.personCedula)
       entry.localities.set(a.votingLocality, (entry.localities.get(a.votingLocality) || 0) + 1)
     }
 
     return [...byCoord.values()]
-      .map(({ name, localities }) => {
+      .map(({ cedula, name, localities }) => {
         const total = [...localities.values()].reduce((sum, c) => sum + c, 0)
         const [locality, count] = [...localities.entries()].sort((a, b) => b[1] - a[1])[0]
-        return { name, locality, count, total }
+        return { cedula, name, locality, count, total }
       })
       .sort((a, b) => b.count - a.count)
   }, [scopedAffiliates])
@@ -468,8 +475,20 @@ function GraphsPanel() {
             />
           </div>
 
-          <BarChartHorizontal title="Afiliados por Coordinador" subtitle="Top 10, el resto se agrupa en Otros" data={byCoordinator} color={CATEGORICAL[0]} />
-          <BarChartHorizontal title="Afiliados por Líder" subtitle="Top 10, el resto se agrupa en Otros" data={byLeader} color={CATEGORICAL[1]} />
+          <BarChartHorizontal
+            title="Afiliados por Coordinador"
+            subtitle={personDetail ? 'Top 10 — toca un nombre para ver su ficha' : 'Top 10, el resto se agrupa en Otros'}
+            data={byCoordinator}
+            color={CATEGORICAL[0]}
+            onSelect={openPersonFromChart}
+          />
+          <BarChartHorizontal
+            title="Afiliados por Líder"
+            subtitle={personDetail ? 'Top 10 — toca un nombre para ver su ficha' : 'Top 10, el resto se agrupa en Otros'}
+            data={byLeader}
+            color={CATEGORICAL[1]}
+            onSelect={openPersonFromChart}
+          />
           <BarChartHorizontal title="Afiliados por Grupo" data={byGroup} color={CATEGORICAL[2]} />
           <BarChartHorizontal title="Afiliados por Municipio de votación" subtitle="Siempre sobre afiliados cruzados con el censo" data={byMunicipality} color={CATEGORICAL[6]} />
           <BarChartHorizontal title="Afiliados por Localidad" subtitle="Siempre sobre afiliados cruzados con el censo" data={byLocality} color={CATEGORICAL[4]} />

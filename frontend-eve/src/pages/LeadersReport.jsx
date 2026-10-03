@@ -1,11 +1,25 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
 
 function LeadersReport() {
-  const [leaders, setLeaders] = useState([])
-  const [affiliates, setAffiliates] = useState([])
-  const [coordinators, setCoordinators] = useState([])
+  const [allLeaders, setLeaders] = useState([])
+  const [allAffiliates, setAffiliates] = useState([])
+  const [allCoordinators, setCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
+  const [groupCode, setGroupCode] = useState('')
+
+  const { coordinators, leaders, affiliates } = useMemo(
+    () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
+    [allCoordinators, allLeaders, allAffiliates, groupCode],
+  )
+
+  function handleGroupChange(code) {
+    setGroupCode(code)
+    setCoordinatorFilter('todos')
+    setSelected(new Set())
+  }
 
   const [search, setSearch] = useState('')
   const [coordinatorFilter, setCoordinatorFilter] = useState('todos')
@@ -176,13 +190,14 @@ function LeadersReport() {
       <p className="font-medium text-gray-800 mb-1">Reporte por Líder</p>
       <p className="text-xs text-gray-500 mb-3">Lista completa de afiliados de cada líder, con su estado de verificación.</p>
 
-      <div className="flex gap-2 mb-2">
+      <div className="flex flex-wrap gap-2 mb-2">
+        <GroupSelect value={groupCode} onChange={handleGroupChange} />
         <input
           type="text"
           placeholder="Buscar líder..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         />
         <select
           value={coordinatorFilter}

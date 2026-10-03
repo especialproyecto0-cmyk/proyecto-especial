@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
 
 const CROSS_FILTER_LABELS = {
   all: 'Todos',
@@ -20,10 +22,16 @@ function fullName(person) {
 // así al elegir un Coordinador salen automáticamente todos sus líderes
 // separados, sin tener que generar un reporte por cada uno a mano.
 function DetailedRosterReport() {
-  const [coordinators, setCoordinators] = useState([])
-  const [leaders, setLeaders] = useState([])
-  const [affiliates, setAffiliates] = useState([])
+  const [allCoordinators, setCoordinators] = useState([])
+  const [allLeaders, setLeaders] = useState([])
+  const [allAffiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [groupCode, setGroupCode] = useState('')
+
+  const { coordinators, leaders, affiliates } = useMemo(
+    () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
+    [allCoordinators, allLeaders, allAffiliates, groupCode],
+  )
 
   const [coordinatorSearch, setCoordinatorSearch] = useState('')
   const [leaderSearch, setLeaderSearch] = useState('')
@@ -133,6 +141,16 @@ function DetailedRosterReport() {
       })
       return next
     })
+  }
+
+  // Un grupo nuevo deja por fuera a los Coordinadores/Líderes elegidos de
+  // otro grupo — se sueltan de una vez para que no queden "elegidos" sin verse.
+  function handleGroupChange(code) {
+    setGroupCode(code)
+    setSelectedCoordinators(new Set())
+    setSelectedLeaders(new Set())
+    setSelectedDepartment('')
+    setSelectedMunicipality('')
   }
 
   function handleDepartmentChange(dept) {
@@ -322,6 +340,7 @@ function DetailedRosterReport() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3 mb-4">
+        <GroupSelect label="Grupo" value={groupCode} onChange={handleGroupChange} className="!py-1.5 !px-2" />
         <div>
           <label className="block text-xs text-gray-500 mb-1">Departamento (votación)</label>
           <select
@@ -360,9 +379,10 @@ function DetailedRosterReport() {
             ))}
           </select>
         </div>
-        {(selectedCoordinators.size > 0 || selectedLeaders.size > 0 || selectedDepartment || selectedMunicipality || crossFilter !== 'all') && (
+        {(groupCode || selectedCoordinators.size > 0 || selectedLeaders.size > 0 || selectedDepartment || selectedMunicipality || crossFilter !== 'all') && (
           <button
             onClick={() => {
+              setGroupCode('')
               setSelectedCoordinators(new Set())
               setSelectedLeaders(new Set())
               setSelectedDepartment('')

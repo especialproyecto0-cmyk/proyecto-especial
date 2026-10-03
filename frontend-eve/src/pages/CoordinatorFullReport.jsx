@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
 
 const OTHER_LABEL = 'OTROS (fuera de Atlántico)'
 
@@ -22,7 +24,7 @@ function isAtlantico(departmentName) {
 // cada uno. Reusa exportGroupedToExcel/exportGroupedToPdf: cada sección de
 // abajo es una hoja de Excel o una página de PDF.
 function CoordinatorFullReport() {
-  const [coordinators, setCoordinators] = useState([])
+  const [allCoordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
@@ -30,6 +32,14 @@ function CoordinatorFullReport() {
   const [selected, setSelected] = useState(new Set())
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
+  const [groupCode, setGroupCode] = useState('')
+
+  const coordinators = useMemo(() => scopeByGroup({ coordinators: allCoordinators }, groupCode).coordinators, [allCoordinators, groupCode])
+
+  function handleGroupChange(code) {
+    setGroupCode(code)
+    setSelected(new Set())
+  }
 
   useEffect(() => {
     Promise.all([api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates')]).then(
@@ -109,13 +119,14 @@ function CoordinatorFullReport() {
       // ---- Por Localidad (solo Atlántico; resto a OTROS) ----
       coordAffiliates.forEach((a) => {
         if (a.crossStatus !== 'found') {
-          const key = `${coordName}||(No encontrados en censo)`
-          if (!localidadMap.has(key)) localidadMap.set(key, { Coordinador: coordName, Localidad: '(No encontrados en censo)', Cantidad: 0 })
+          const label = '(Sin censo: no encontrados o sin cruzar)'
+          const key = `${coord.personCedula}||${label}`
+          if (!localidadMap.has(key)) localidadMap.set(key, { Coordinador: coordName, Localidad: label, Cantidad: 0 })
           localidadMap.get(key).Cantidad++
           return
         }
         const locality = isAtlantico(a.votingDepartment) ? (a.votingLocality || 'SIN LOCALIDAD') : OTHER_LABEL
-        const key = `${coordName}||${locality}`
+        const key = `${coord.personCedula}||${locality}`
         if (!localidadMap.has(key)) localidadMap.set(key, { Coordinador: coordName, Localidad: locality, Cantidad: 0 })
         localidadMap.get(key).Cantidad++
       })
@@ -123,7 +134,7 @@ function CoordinatorFullReport() {
       // ---- Por Puesto de votación ----
       coordAffiliates.forEach((a) => {
         if (a.crossStatus !== 'found' || !a.votingPlace) return
-        const key = `${coordName}||${a.votingPlace}`
+        const key = `${coord.personCedula}||${a.votingMunicipality ?? ''}||${a.votingPlace}`
         if (!puestoMap.has(key)) {
           puestoMap.set(key, { Coordinador: coordName, Puesto: a.votingPlace, Municipio: a.votingMunicipality, Cantidad: 0 })
         }
@@ -229,13 +240,16 @@ function CoordinatorFullReport() {
         localidad, puesto, no encontrados y cruces — sin pasar pestaña por pestaña.
       </p>
 
-      <input
-        type="text"
-        placeholder="Buscar coordinador..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
-      />
+      <div className="flex flex-wrap gap-2 mb-2">
+        <GroupSelect value={groupCode} onChange={handleGroupChange} />
+        <input
+          type="text"
+          placeholder="Buscar coordinador..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+      </div>
 
       <div className="flex justify-between items-center mb-2">
         <p className="text-xs text-gray-500">{selected.size} seleccionados</p>

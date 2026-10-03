@@ -1,11 +1,24 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
 
 function CoordinatorsReport() {
-    const [coordinators, setCoordinators] = useState([])
-    const [leaders, setLeaders] = useState([])
-    const [affiliates, setAffiliates] = useState([])
+    const [allCoordinators, setCoordinators] = useState([])
+    const [allLeaders, setLeaders] = useState([])
+    const [allAffiliates, setAffiliates] = useState([])
     const [loading, setLoading] = useState(true)
+    const [groupCode, setGroupCode] = useState('')
+
+    const { coordinators, leaders, affiliates } = useMemo(
+        () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
+        [allCoordinators, allLeaders, allAffiliates, groupCode],
+    )
+
+    function handleGroupChange(code) {
+        setGroupCode(code)
+        setSelected(new Set())
+    }
 
     const [search, setSearch] = useState('')
     const [selected, setSelected] = useState(new Set())
@@ -209,13 +222,16 @@ function CoordinatorsReport() {
                     Sus Líderes y cuántos afiliados tiene cada uno, con el desglose de verificación.
                 </p>
 
-                <input
-                    type="text"
-                    placeholder="Buscar coordinador..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
+                <div className="flex flex-wrap gap-2 mb-2">
+                    <GroupSelect value={groupCode} onChange={handleGroupChange} />
+                    <input
+                        type="text"
+                        placeholder="Buscar coordinador..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                    />
+                </div>
 
                 <div className="flex justify-between items-center mb-2">
                     <p className="text-xs text-gray-500">{selected.size} seleccionados</p>

@@ -1,10 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 
 function GeneralAffiliatesReport() {
-  const [affiliates, setAffiliates] = useState([])
+  const [allAffiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [format, setFormat] = useState('combined')
+  const [groupCode, setGroupCode] = useState('')
+  const [groups, setGroups] = useState([])
+
+  const affiliates = useMemo(() => scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates, [allAffiliates, groupCode])
 
   useEffect(() => {
     api.get('/affiliates').then((res) => {
@@ -73,14 +79,14 @@ function GeneralAffiliatesReport() {
         'CC Líder': '',
         'Nombre Líder': '',
         'CC Afiliado': '',
-        'Nombre Afiliado': 'TOTAL GENERAL',
+        'Nombre Afiliado': `TOTAL GENERAL: ${grand.total} afiliados`,
         Teléfono: '',
         Dirección: '',
         Barrio: '',
         'Ciudad (residencia)': '',
-        'Estado de foto': `${grand.total} afiliados`,
+        'Estado de foto': `${grand.approved} aprob. / ${grand.rejected} rech. / ${grand.uploaded} por validar / ${grand.noPhoto} sin foto`,
         'Fecha de subida': '',
-        'Fecha de revisión': `${grand.approved} aprob. / ${grand.rejected} rech. / ${grand.uploaded} por validar / ${grand.noPhoto} sin foto`,
+        'Fecha de revisión': '',
         'Estado en censo': `${grand.found} en censo / ${grand.notFound} no en censo / ${grand.notCrossed} sin cruzar`,
         'Puesto de votación': '',
         Mesa: '',
@@ -104,7 +110,7 @@ function GeneralAffiliatesReport() {
           coordName,
           coordCedula,
           rows: [],
-          grand: { approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 },
+          grand: { approved: 0, rejected: 0, uploaded: 0, noPhoto: 0, found: 0, notFound: 0, notCrossed: 0 },
         })
       }
 
@@ -113,6 +119,9 @@ function GeneralAffiliatesReport() {
       if (a.photoStatus === 'rejected') entry.grand.rejected++
       if (a.photoStatus === 'uploaded') entry.grand.uploaded++
       if (a.photoStatus === 'pending') entry.grand.noPhoto++
+      if (a.crossStatus === 'found') entry.grand.found++
+      if (a.crossStatus === 'not_found') entry.grand.notFound++
+      if (a.crossStatus === 'not_crossed') entry.grand.notCrossed++
 
       entry.rows.push({
         '#': entry.rows.length + 1,
@@ -137,7 +146,7 @@ function GeneralAffiliatesReport() {
           'Nombre Afiliado': 'TOTAL',
           Teléfono: '',
           'Estado de foto': `${entry.grand.approved} aprob. / ${entry.grand.rejected} rech. / ${entry.grand.uploaded} por validar / ${entry.grand.noPhoto} sin foto`,
-          'Estado en censo': '',
+          'Estado en censo': `${entry.grand.found} en censo / ${entry.grand.notFound} no en censo / ${entry.grand.notCrossed} sin cruzar`,
         })
       }
 
@@ -161,9 +170,9 @@ function GeneralAffiliatesReport() {
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
-      exportToPdf('Reporte General de Afiliados', buildCombinedRows(), `reporte_general_afiliados_${todayStamp()}.pdf`)
+      exportToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, buildCombinedRows(), `reporte_general_afiliados_${todayStamp()}.pdf`)
     } else {
-      exportGroupedToPdf('Reporte General de Afiliados', buildGroups(), `reporte_general_afiliados_${todayStamp()}.pdf`)
+      exportGroupedToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, buildGroups(), `reporte_general_afiliados_${todayStamp()}.pdf`)
     }
   }
 
@@ -174,8 +183,12 @@ function GeneralAffiliatesReport() {
       <p className="font-medium text-gray-800 mb-1">Reporte general de Afiliados</p>
       <p className="text-xs text-gray-500 mb-3">
         La cadena completa (Coordinador → Líder → Afiliado) con todos sus datos y estado de verificación.{' '}
-        {affiliates.length} afiliados en el sistema.
+        {affiliates.length} afiliados{groupCode ? ' en este grupo' : ' en el sistema'}.
       </p>
+
+      <div className="mb-3">
+        <GroupSelect value={groupCode} onChange={setGroupCode} onGroupsLoaded={setGroups} />
+      </div>
 
       <div className="flex gap-4 mb-3 text-sm">
         <label className="flex items-center gap-1.5 cursor-pointer">

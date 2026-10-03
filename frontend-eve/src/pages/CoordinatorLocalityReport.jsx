@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
 
 const OTHER_LABEL = 'OTROS (fuera de Atlántico)'
 
@@ -20,9 +22,17 @@ function isAtlantico(departmentName) {
 // Cuántos afiliados de cada Coordinador quedaron en cada Localidad del Atlántico.
 // Todo lo que caiga fuera de Atlántico se agrupa en "OTROS", ya que solo interesa el detalle local.
 function CoordinatorLocalityReport() {
-  const [coordinators, setCoordinators] = useState([])
+  const [allCoordinators, setCoordinators] = useState([])
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [groupCode, setGroupCode] = useState('')
+
+  const coordinators = useMemo(() => scopeByGroup({ coordinators: allCoordinators }, groupCode).coordinators, [allCoordinators, groupCode])
+
+  function handleGroupChange(code) {
+    setGroupCode(code)
+    setSelected(new Set())
+  }
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(new Set())
   const [format, setFormat] = useState('combined')
@@ -84,7 +94,7 @@ function CoordinatorLocalityReport() {
     return Array.from(map.entries())
       .map(([locality, count]) => ({ locality, count }))
       .sort((a, b) => b.count - a.count)
-      .concat(notFound > 0 ? [{ locality: '(No encontrados en censo)', count: notFound }] : [])
+      .concat(notFound > 0 ? [{ locality: '(Sin censo: no encontrados o sin cruzar)', count: notFound }] : [])
   }
 
   function buildCombinedRows() {
@@ -123,6 +133,9 @@ function CoordinatorLocalityReport() {
         Localidad: d.locality,
         Cantidad: d.count,
       }))
+      if (rows.length > 0) {
+        rows.push({ '#': '', Localidad: 'TOTAL', Cantidad: dist.reduce((sum, d) => sum + d.count, 0) })
+      }
 
       return {
         sheetName: `${coordName} ${coord.personCedula.slice(-4)}`,
@@ -159,13 +172,16 @@ function CoordinatorLocalityReport() {
         Elige uno, varios o todos los coordinadores. Solo se detalla Atlántico — todo lo demás cae en "{OTHER_LABEL}".
       </p>
 
-      <input
-        type="text"
-        placeholder="Buscar coordinador..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
-      />
+      <div className="flex flex-wrap gap-2 mb-2">
+        <GroupSelect value={groupCode} onChange={handleGroupChange} />
+        <input
+          type="text"
+          placeholder="Buscar coordinador..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+      </div>
 
       <div className="flex justify-between items-center mb-2">
         <p className="text-xs text-gray-500">{selected.size} seleccionados</p>

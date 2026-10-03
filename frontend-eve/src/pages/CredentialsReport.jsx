@@ -1,15 +1,28 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
+import { roleLabel, isStructureRole } from '../utils/roles.js'
 
 // Directorio de quién tiene acceso HOY — sin contraseñas, porque esas nunca quedan
 // guardadas en ningún lado después de generarse (por seguridad). Para repartir
 // contraseñas recién creadas, usa el panel "Credenciales" al momento de generarlas.
 function CredentialsReport() {
-    const [users, setUsers] = useState([])
+    const [allUsers, setUsers] = useState([])
     const [leaders, setLeaders] = useState([])
     const [coordinators, setCoordinators] = useState([])
     const [loading, setLoading] = useState(true)
     const [format, setFormat] = useState('combined')
+    const [groupCode, setGroupCode] = useState('')
+
+    // Con un grupo elegido solo quedan sus Coordinadores y Líderes — el equipo
+    // de apoyo (Admin, Revisores, Pedagogos...) no pertenece a ningún grupo.
+    const users = useMemo(() => {
+        if (!groupCode) return allUsers
+        const scoped = scopeByGroup({ coordinators, leaders }, groupCode)
+        const inGroup = new Set([...scoped.coordinators, ...scoped.leaders].map((p) => p.personCedula))
+        return allUsers.filter((u) => isStructureRole(u.role) && inGroup.has(u.personCedula))
+    }, [allUsers, coordinators, leaders, groupCode])
 
     useEffect(() => {
         Promise.all([api.get('/users'), api.get('/leaders'), api.get('/coordinators')]).then(
@@ -21,10 +34,6 @@ function CredentialsReport() {
             },
         )
     }, [])
-
-    function roleLabel(role) {
-        return role === 'admin' ? 'Admin' : role === 'coordinator' ? 'Coordinador' : 'Líder'
-    }
 
     function coordinatorNameForUser(user) {
         if (user.role !== 'leader') return ''
@@ -44,7 +53,8 @@ function CredentialsReport() {
         }))
     }
 
-    // Agrupa: Líderes van bajo la hoja/página de SU coordinador; Coordinadores y Admin van juntos aparte
+    // Agrupa: Líderes van bajo la hoja/página de SU coordinador; Coordinadores
+    // aparte; y el equipo de apoyo (Admin, Revisores, Pedagogos...) en otra.
     function buildGroups() {
         const groupMap = new Map()
 
@@ -56,9 +66,12 @@ function CredentialsReport() {
                 const coord = coordinators.find((c) => c.personCedula === leader?.coordinatorCedula)
                 groupKey = coord?.personCedula || 'sin-coordinador'
                 groupLabel = coord ? `Coordinador: ${coord.person.firstName} ${coord.person.lastName}` : 'Sin coordinador asignado'
+            } else if (u.role === 'coordinator') {
+                groupKey = 'coordinadores'
+                groupLabel = 'Coordinadores'
             } else {
-                groupKey = 'admin-coordinadores'
-                groupLabel = 'Coordinadores y Admin'
+                groupKey = 'equipo-apoyo'
+                groupLabel = 'Equipo de apoyo'
             }
 
             if (!groupMap.has(groupKey)) {
@@ -75,7 +88,7 @@ function CredentialsReport() {
         })
 
         return Array.from(groupMap.entries()).map(([key, { label, rows }]) => ({
-            sheetName: `${label} ${key.slice(-4)}`,
+            sheetName: key.startsWith('coordinadores') || key === 'equipo-apoyo' ? label : `${label} ${key.slice(-4)}`,
             sectionTitle: `${label} — ${rows.length} persona${rows.length !== 1 ? 's' : ''}`,
             rows,
         }))
@@ -108,6 +121,10 @@ function CredentialsReport() {
                 Directorio de quién tiene acceso hoy — sin contraseñas (esas solo se muestran una vez, al generarlas o
                 restablecerlas, en el panel "Credenciales"). {users.length} usuarios con acceso.
             </p>
+
+            <div className="mb-3">
+                <GroupSelect value={groupCode} onChange={setGroupCode} />
+            </div>
 
             <div className="flex gap-4 mb-3 text-sm">
                 <label className="flex items-center gap-1.5 cursor-pointer">

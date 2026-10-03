@@ -1,10 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 
 function NotFoundReport() {
-  const [affiliates, setAffiliates] = useState([])
+  const [allAffiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [groupCode, setGroupCode] = useState('')
+  const [groups, setGroups] = useState([])
+
+  const affiliates = useMemo(() => scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates, [allAffiliates, groupCode])
 
   useEffect(() => {
     api.get('/affiliates').then((res) => {
@@ -46,7 +52,7 @@ function NotFoundReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    exportToPdf('No Encontrados en el Censo', buildRows(), `no_encontrados_censo_${todayStamp()}.pdf`)
+    exportToPdf(`No Encontrados en el Censo — ${groupLabel(groups, groupCode)}`, buildRows(), `no_encontrados_censo_${todayStamp()}.pdf`)
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
@@ -60,13 +66,16 @@ function NotFoundReport() {
         {notCrossed.length > 0 && ` · ${notCrossed.length} aún no se han cruzado (corre "Cruzar Censo" de nuevo)`}.
       </p>
 
-      <input
-        type="text"
-        placeholder="Buscar por nombre o cédula..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
-      />
+      <div className="flex flex-wrap gap-2 mb-3">
+        <GroupSelect value={groupCode} onChange={setGroupCode} onGroupsLoaded={setGroups} />
+        <input
+          type="text"
+          placeholder="Buscar por nombre o cédula..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+      </div>
 
       <div className="flex gap-2 mb-4">
         <button
@@ -118,7 +127,11 @@ function NotFoundReport() {
 
       {filtered.length === 0 && (
         <p className="text-center text-gray-400 py-8">
-          {notFound.length === 0 ? '🎉 Todos los afiliados están en el censo' : 'Nadie coincide con la búsqueda'}
+          {notFound.length > 0
+            ? 'Nadie coincide con la búsqueda'
+            : notCrossed.length > 0
+              ? 'Ninguno de los ya cruzados quedó sin encontrar — falta cruzar a los demás'
+              : 'Todos los afiliados están en el censo'}
         </p>
       )}
     </div>

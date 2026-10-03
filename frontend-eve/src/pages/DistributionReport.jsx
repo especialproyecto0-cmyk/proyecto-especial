@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
+import { buildDistribution } from '../utils/distribution.js'
 
 const GROUP_LABELS = {
   place: 'Puesto de Votación',
@@ -9,8 +12,10 @@ const GROUP_LABELS = {
 }
 
 function DistributionReport() {
-  const [affiliates, setAffiliates] = useState([])
+  const [allAffiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [groupCode, setGroupCode] = useState('')
+  const [groups, setGroups] = useState([])
   const [search, setSearch] = useState('')
   const [groupBy, setGroupBy] = useState('place') // 'place' | 'municipality' | 'zone' | 'locality'
 
@@ -21,36 +26,9 @@ function DistributionReport() {
     })
   }, [])
 
-  const found = affiliates.filter((a) => a.crossStatus === 'found')
-
-  // Qué campo del afiliado usar como llave de agrupación, según el botón elegido
-  function keyFor(affiliate) {
-    if (groupBy === 'place') return affiliate.votingPlace
-    if (groupBy === 'municipality') return affiliate.votingMunicipality
-    if (groupBy === 'zone') return affiliate.votingZone
-    if (groupBy === 'locality') return affiliate.votingLocality
-  }
-
-  const distribution = useMemo(() => {
-    const map = new Map()
-
-    found.forEach((a) => {
-      const key = keyFor(a)
-      if (!key) return
-
-      if (!map.has(key)) {
-        map.set(key, {
-          name: groupBy === 'zone' ? `Zona ${key}` : key,
-          municipality: a.votingMunicipality,
-          department: a.votingDepartment,
-          count: 0,
-        })
-      }
-      map.get(key).count++
-    })
-
-    return Array.from(map.values()).sort((a, b) => b.count - a.count)
-  }, [found, groupBy])
+  const affiliates = useMemo(() => scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates, [allAffiliates, groupCode])
+  const foundCount = useMemo(() => affiliates.filter((a) => a.crossStatus === 'found').length, [affiliates])
+  const distribution = useMemo(() => buildDistribution(affiliates, groupBy), [affiliates, groupBy])
 
   const filtered = distribution.filter(
     (d) => search === '' || d.name.toLowerCase().includes(search.toLowerCase()),
@@ -74,7 +52,7 @@ function DistributionReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    exportToPdf('Distribución de Afiliados', buildRows(), `distribucion_${groupBy}_${todayStamp()}.pdf`)
+    exportToPdf(`Distribución de Afiliados — ${groupLabel(groups, groupCode)}`, buildRows(), `distribucion_${groupBy}_${todayStamp()}.pdf`)
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
@@ -86,7 +64,7 @@ function DistributionReport() {
       <div className="bg-white rounded-lg shadow p-4 mb-4">
         <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
           <p className="text-sm text-gray-600">
-            {found.length} de {affiliates.length} afiliados con cruce exitoso, agrupados en {distribution.length}{' '}
+            {foundCount} de {affiliates.length} afiliados con cruce exitoso, agrupados en {distribution.length}{' '}
             {groupBy === 'place' ? 'puestos' : groupBy === 'municipality' ? 'municipios' : groupBy === 'zone' ? 'zonas' : 'localidades'}
           </p>
           <div className="flex gap-1 bg-gray-100 rounded-lg p-1 flex-wrap">
@@ -117,13 +95,16 @@ function DistributionReport() {
           </div>
         </div>
 
-        <input
-          type="text"
-          placeholder={`Buscar ${GROUP_LABELS[groupBy].toLowerCase()}...`}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
-        />
+        <div className="flex flex-wrap gap-2 mb-3">
+          <GroupSelect value={groupCode} onChange={setGroupCode} onGroupsLoaded={setGroups} />
+          <input
+            type="text"
+            placeholder={`Buscar ${GROUP_LABELS[groupBy].toLowerCase()}...`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          />
+        </div>
 
         <div className="flex gap-2 mb-4">
           <button
@@ -143,10 +124,13 @@ function DistributionReport() {
         </div>
 
         <div className="space-y-2 max-h-96 overflow-y-auto">
-          {filtered.map((d, i) => (
-            <div key={i} className="text-sm">
+          {filtered.map((d) => (
+            <div key={d.key} className="text-sm">
               <div className="flex justify-between mb-1">
-                <span className="text-gray-700 truncate pr-2">{d.name}</span>
+                <span className="text-gray-700 truncate pr-2">
+                  {d.name}
+                  {groupBy !== 'municipality' && d.municipality && <span className="text-gray-400"> — {d.municipality}</span>}
+                </span>
                 <span className="text-gray-500 font-medium flex-shrink-0">{d.count}</span>
               </div>
               <div className="w-full bg-gray-100 rounded-full h-2">

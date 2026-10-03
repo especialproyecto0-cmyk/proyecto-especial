@@ -1,0 +1,23 @@
+// Un solo lugar con el nombre visible de cada rol (mismos códigos que UserRole
+// en backend-eve/src/users/user.entity.ts). Si se agrega un rol, va aquí.
+export const ROLE_LABELS = {
+  admin: 'Admin',
+  coordinator: 'Coordinador',
+  leader: 'Líder',
+  reviewer: 'Revisor',
+  pedagogo: 'Pedagogo de Líderes',
+  pedagogo_afiliados: 'Pedagogo de Afiliados',
+  supervisor: 'Supervisor',
+  viewer: 'Visor',
+  llamador: 'Llamador',
+}
+
+export function roleLabel(role) {
+  return ROLE_LABELS[role] ?? '—'
+}
+
+// Coordinadores y Líderes son la estructura de la campaña; todo lo demás es
+// equipo de apoyo (cuentas sintéticas, sin grupo).
+export function isStructureRole(role) {
+  return role === 'coordinator' || role === 'leader'
+}

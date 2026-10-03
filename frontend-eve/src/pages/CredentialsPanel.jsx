@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
+import { roleLabel } from '../utils/roles.js'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
 // El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
@@ -468,19 +469,6 @@ function CredentialsPanel() {
     } catch (err) {
       alert(err.response?.data?.message || 'Error al restablecer la contraseña')
     }
-  }
-
-  function roleLabel(role) {
-    if (role === 'coordinator') return 'Coordinador'
-    if (role === 'leader') return 'Líder'
-    if (role === 'reviewer') return 'Revisor'
-    if (role === 'pedagogo') return 'Pedagogo de Líderes'
-    if (role === 'pedagogo_afiliados') return 'Pedagogo de Afiliados'
-    if (role === 'supervisor') return 'Supervisor'
-    if (role === 'viewer') return 'Visor'
-    if (role === 'llamador') return 'Llamador'
-    if (role === 'admin') return 'Admin'
-    return '—'
   }
 
   function generatedToRows() {

@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
 
 // Cruzado ingresado / no ingresado, a nivel de todo el sistema — misma idea que
 // la tarjeta de Organización, pero exportable en bloque. Cada intento ya trae
@@ -7,9 +9,23 @@ import api from '../api/axios.js'
 // "por coordinador" muestra las filas donde ESE coordinador aparece en
 // cualquiera de los dos lados: sus ingresados Y sus no ingresados juntos.
 function ClaimsSystemReport() {
-  const [conflicts, setConflicts] = useState([])
-  const [coordinators, setCoordinators] = useState([])
+  const [allConflicts, setConflicts] = useState([])
+  const [allCoordinators, setCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
+  const [groupCode, setGroupCode] = useState('')
+
+  const coordinators = useMemo(() => scopeByGroup({ coordinators: allCoordinators }, groupCode).coordinators, [allCoordinators, groupCode])
+  // Un cruce cae en el grupo si CUALQUIERA de sus dos lados es de un coordinador del grupo.
+  const conflicts = useMemo(() => {
+    if (!groupCode) return allConflicts
+    const inGroup = new Set(coordinators.map((c) => c.personCedula))
+    return allConflicts.filter((c) => inGroup.has(c.winner.coordinatorCedula) || inGroup.has(c.loser.coordinatorCedula))
+  }, [allConflicts, coordinators, groupCode])
+
+  function handleGroupChange(code) {
+    setGroupCode(code)
+    setSelected(new Set())
+  }
 
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(new Set())
@@ -131,16 +147,19 @@ function ClaimsSystemReport() {
       <div className="bg-white rounded-lg shadow p-4 mb-4">
         <p className="font-medium text-gray-800 mb-1">Cruzado ingresado / no ingresado</p>
         <p className="text-xs text-gray-500 mb-3">
-          Cédulas que más de un líder intentó subir: quién se la quedó (entró primero) y quién no. {conflicts.length} cruces en total en el sistema.
+          Cédulas que más de un líder intentó subir: quién se la quedó (entró primero) y quién no. {conflicts.length} cruces en total{groupCode ? ' en este grupo' : ' en el sistema'}.
         </p>
 
-        <input
-          type="text"
-          placeholder="Buscar coordinador..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
-        />
+        <div className="flex flex-wrap gap-2 mb-2">
+          <GroupSelect value={groupCode} onChange={handleGroupChange} />
+          <input
+            type="text"
+            placeholder="Buscar coordinador..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          />
+        </div>
 
         <div className="flex justify-between items-center mb-2">
           <p className="text-xs text-gray-500">{selected.size} seleccionados</p>

@@ -1,10 +1,20 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import GroupSelect from './GroupSelect.jsx'
+import { scopeByGroup } from '../utils/groupScope.js'
 
 function CoordinatorVotingReport() {
-  const [coordinators, setCoordinators] = useState([])
+  const [allCoordinators, setCoordinators] = useState([])
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [groupCode, setGroupCode] = useState('')
+
+  const coordinators = useMemo(() => scopeByGroup({ coordinators: allCoordinators }, groupCode).coordinators, [allCoordinators, groupCode])
+
+  function handleGroupChange(code) {
+    setGroupCode(code)
+    setSelected(new Set())
+  }
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(new Set())
   const [format, setFormat] = useState('combined')
@@ -59,8 +69,9 @@ function CoordinatorVotingReport() {
         notFound++
         return
       }
-      const key = a.votingPlace || 'Sin puesto'
-      if (!map.has(key)) map.set(key, { place: key, municipality: a.votingMunicipality, count: 0 })
+      const place = a.votingPlace || 'Sin puesto'
+      const key = `${a.votingMunicipality ?? ''}|${place}`
+      if (!map.has(key)) map.set(key, { place, municipality: a.votingMunicipality, count: 0 })
       map.get(key).count++
     })
 
@@ -95,7 +106,7 @@ function CoordinatorVotingReport() {
           '#': counter,
           'CC Coordinador': coord.personCedula,
           'Nombre Coordinador': coordName,
-          'Puesto de Votación': '(No encontrados en censo)',
+          'Puesto de Votación': '(Sin censo: no encontrados o sin cruzar)',
           Municipio: '',
           Cantidad: notFound,
         })
@@ -122,7 +133,7 @@ function CoordinatorVotingReport() {
       if (notFound > 0) {
         rows.push({
           '#': rows.length + 1,
-          'Puesto de Votación': '(No encontrados en censo)',
+          'Puesto de Votación': '(Sin censo: no encontrados o sin cruzar)',
           Municipio: '',
           Cantidad: notFound,
         })
@@ -163,13 +174,16 @@ function CoordinatorVotingReport() {
         Elige uno, varios o todos los coordinadores, y ve cómo se distribuyen sus afiliados por puesto de votación.
       </p>
 
-      <input
-        type="text"
-        placeholder="Buscar coordinador..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
-      />
+      <div className="flex flex-wrap gap-2 mb-2">
+        <GroupSelect value={groupCode} onChange={handleGroupChange} />
+        <input
+          type="text"
+          placeholder="Buscar coordinador..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+        />
+      </div>
 
       <div className="flex justify-between items-center mb-2">
         <p className="text-xs text-gray-500">{selected.size} seleccionados</p>

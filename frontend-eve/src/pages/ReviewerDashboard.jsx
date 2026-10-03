@@ -14,7 +14,7 @@ function PanelFallback() {
 
 // El rol Revisor solo existe para esto: aprobar/rechazar fotos, sin ver censo,
 // credenciales ni el resto de la organización — por eso un solo item de menú,
-// en vez de reusar AdminDashboard completo con casi todo bloqueado por rol.
+// en vez de reusar el dashboard del Admin (StaffDashboard) con casi todo bloqueado por rol.
 function ReviewerDashboard({ user, onLogout }) {
   useHeartbeat()
   const [pendingCount, setPendingCount] = useState(0)

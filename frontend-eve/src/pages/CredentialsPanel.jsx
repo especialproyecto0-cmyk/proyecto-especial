@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
 import { roleLabel } from '../utils/roles.js'
 import PersonLink from './PersonLink.jsx'
+import StaffAccountForm from './StaffAccountForm.jsx'
+import { STAFF_ROLES } from '../utils/staffRoles.js'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
 // El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
@@ -54,39 +56,8 @@ function CredentialsPanel() {
   const [deleteAllConfirmText, setDeleteAllConfirmText] = useState('')
   const [deletingAll, setDeletingAll] = useState(false)
 
-  // Alta de un Revisor de fotos — a diferencia de Coordinador/Líder, esta persona
-  // no viene de ningún Excel cargado, así que no hay "candidatos" para elegir:
-  // el Admin la escribe de una vez aquí. Sin cédula: no hace falta (son pocos y
-  // se ubican por el nombre) y así, si esa misma persona ya es Coordinador o
-  // Líder en otra parte del sistema, esta cuenta nueva no choca con la suya.
-  const [reviewerForm, setReviewerForm] = useState({ firstName: '', lastName: '' })
-  const [creatingReviewer, setCreatingReviewer] = useState(false)
-
-  // Alta de un Pedagogo — mismo patrón que el Revisor de fotos (cuenta sintética,
-  // sin cédula real, se le asignan Coordinadores después en el panel de Pedagogía).
-  const [pedagogoForm, setPedagogoForm] = useState({ firstName: '', lastName: '' })
-  const [creatingPedagogo, setCreatingPedagogo] = useState(false)
-
-  // Alta de un Pedagogo de Afiliados — rol y credenciales totalmente aparte
-  // del Pedagogo de Líderes, aunque sea la misma persona en la vida real (se
-  // le asignan líderes después en el panel de Pedagogía de Afiliados).
-  const [pedagogoAfiliadosForm, setPedagogoAfiliadosForm] = useState({ firstName: '', lastName: '' })
-  const [creatingPedagogoAfiliados, setCreatingPedagogoAfiliados] = useState(false)
-
-  // Alta de un Supervisor — mismo patrón de cuenta sintética; un "admin"
-  // recortado (ver UserRole en el backend para qué sí y qué no puede ver).
-  const [supervisorForm, setSupervisorForm] = useState({ firstName: '', lastName: '' })
-  const [creatingSupervisor, setCreatingSupervisor] = useState(false)
-
-  // Alta de un Visor — mismo patrón de cuenta sintética; solo consulta, no
-  // puede crear, asignar, marcar ni borrar nada en ninguna pantalla.
-  const [viewerForm, setViewerForm] = useState({ firstName: '', lastName: '' })
-  const [creatingViewer, setCreatingViewer] = useState(false)
-
-  // Alta de un Llamador — mismo patrón de cuenta sintética; sin asignación,
-  // solo busca y registra llamadas a Afiliados (ver CallsAdminPanel).
-  const [llamadorForm, setLlamadorForm] = useState({ firstName: '', lastName: '' })
-  const [creatingLlamador, setCreatingLlamador] = useState(false)
+  // Rol elegido en "Crear una cuenta de staff" (ver StaffAccountForm).
+  const [staffRoleChoice, setStaffRoleChoice] = useState(STAFF_ROLES[0].role)
 
   // Carga masiva de staff: un Excel de NOMBRES/APELLIDOS crea varias cuentas
   // del mismo rol de una sola vez — mismas 4 cuentas de arriba, un golpe nada
@@ -243,120 +214,6 @@ function CredentialsPanel() {
       alert('Error al generar credenciales')
     } finally {
       setGenerating(false)
-    }
-  }
-
-  async function handleCreateReviewer(e) {
-    e.preventDefault()
-    const firstName = reviewerForm.firstName.trim()
-    const lastName = reviewerForm.lastName.trim()
-    if (!firstName || !lastName) return
-
-    setCreatingReviewer(true)
-    try {
-      const response = await api.post('/users/reviewers', { firstName, lastName })
-      setGenerated([{ ...response.data, success: true }])
-      setReviewerForm({ firstName: '', lastName: '' })
-      loadData()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al crear el revisor')
-    } finally {
-      setCreatingReviewer(false)
-    }
-  }
-
-  async function handleCreatePedagogo(e) {
-    e.preventDefault()
-    const firstName = pedagogoForm.firstName.trim()
-    const lastName = pedagogoForm.lastName.trim()
-    if (!firstName || !lastName) return
-
-    setCreatingPedagogo(true)
-    try {
-      const response = await api.post('/users/pedagogos', { firstName, lastName })
-      setGenerated([{ ...response.data, success: true }])
-      setPedagogoForm({ firstName: '', lastName: '' })
-      loadData()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al crear el pedagogo')
-    } finally {
-      setCreatingPedagogo(false)
-    }
-  }
-
-  async function handleCreatePedagogoAfiliados(e) {
-    e.preventDefault()
-    const firstName = pedagogoAfiliadosForm.firstName.trim()
-    const lastName = pedagogoAfiliadosForm.lastName.trim()
-    if (!firstName || !lastName) return
-
-    setCreatingPedagogoAfiliados(true)
-    try {
-      const response = await api.post('/users/pedagogos-afiliados', { firstName, lastName })
-      setGenerated([{ ...response.data, success: true }])
-      setPedagogoAfiliadosForm({ firstName: '', lastName: '' })
-      loadData()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al crear el pedagogo de afiliados')
-    } finally {
-      setCreatingPedagogoAfiliados(false)
-    }
-  }
-
-  async function handleCreateSupervisor(e) {
-    e.preventDefault()
-    const firstName = supervisorForm.firstName.trim()
-    const lastName = supervisorForm.lastName.trim()
-    if (!firstName || !lastName) return
-
-    setCreatingSupervisor(true)
-    try {
-      const response = await api.post('/users/supervisores', { firstName, lastName })
-      setGenerated([{ ...response.data, success: true }])
-      setSupervisorForm({ firstName: '', lastName: '' })
-      loadData()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al crear el supervisor')
-    } finally {
-      setCreatingSupervisor(false)
-    }
-  }
-
-  async function handleCreateViewer(e) {
-    e.preventDefault()
-    const firstName = viewerForm.firstName.trim()
-    const lastName = viewerForm.lastName.trim()
-    if (!firstName || !lastName) return
-
-    setCreatingViewer(true)
-    try {
-      const response = await api.post('/users/visores', { firstName, lastName })
-      setGenerated([{ ...response.data, success: true }])
-      setViewerForm({ firstName: '', lastName: '' })
-      loadData()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al crear el visor')
-    } finally {
-      setCreatingViewer(false)
-    }
-  }
-
-  async function handleCreateLlamador(e) {
-    e.preventDefault()
-    const firstName = llamadorForm.firstName.trim()
-    const lastName = llamadorForm.lastName.trim()
-    if (!firstName || !lastName) return
-
-    setCreatingLlamador(true)
-    try {
-      const response = await api.post('/users/llamadores', { firstName, lastName })
-      setGenerated([{ ...response.data, success: true }])
-      setLlamadorForm({ firstName: '', lastName: '' })
-      loadData()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al crear el llamador')
-    } finally {
-      setCreatingLlamador(false)
     }
   }
 
@@ -648,233 +505,21 @@ function CredentialsPanel() {
         </div>
       )}
 
-      <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Revisor de fotos</p>
-        <p className="text-xs text-gray-400 mb-3">
-          Solo puede entrar a aprobar/rechazar fotos — no ve censo, credenciales ni el resto de la organización.
-        </p>
-        <form onSubmit={handleCreateReviewer} className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
-            <input
-              type="text"
-              value={reviewerForm.firstName}
-              onChange={(e) => setReviewerForm((f) => ({ ...f, firstName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
-            <input
-              type="text"
-              value={reviewerForm.lastName}
-              onChange={(e) => setReviewerForm((f) => ({ ...f, lastName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={creatingReviewer}
-            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {creatingReviewer ? 'Creando...' : 'Crear y generar credenciales'}
-          </button>
-        </form>
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Pedagogo de Líderes</p>
-        <p className="text-xs text-gray-400 mb-3">
-          Visita líderes de campo y deja notas de pedagogía — asígnale sus Coordinadores desde el panel de Pedagogía.
-        </p>
-        <form onSubmit={handleCreatePedagogo} className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
-            <input
-              type="text"
-              value={pedagogoForm.firstName}
-              onChange={(e) => setPedagogoForm((f) => ({ ...f, firstName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
-            <input
-              type="text"
-              value={pedagogoForm.lastName}
-              onChange={(e) => setPedagogoForm((f) => ({ ...f, lastName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={creatingPedagogo}
-            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {creatingPedagogo ? 'Creando...' : 'Crear y generar credenciales'}
-          </button>
-        </form>
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Pedagogo de Afiliados</p>
-        <p className="text-xs text-gray-400 mb-3">
-          Rol y credenciales aparte del Pedagogo de Líderes — sube la foto de cada afiliado por ronda, asígnale sus líderes desde el panel de Pedagogía de Afiliados.
-        </p>
-        <form onSubmit={handleCreatePedagogoAfiliados} className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
-            <input
-              type="text"
-              value={pedagogoAfiliadosForm.firstName}
-              onChange={(e) => setPedagogoAfiliadosForm((f) => ({ ...f, firstName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
-            <input
-              type="text"
-              value={pedagogoAfiliadosForm.lastName}
-              onChange={(e) => setPedagogoAfiliadosForm((f) => ({ ...f, lastName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={creatingPedagogoAfiliados}
-            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {creatingPedagogoAfiliados ? 'Creando...' : 'Crear y generar credenciales'}
-          </button>
-        </form>
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Supervisor</p>
-        <p className="text-xs text-gray-400 mb-3">
-          Un "admin" recortado: ve y trabaja Organización, Informes (menos Credenciales), Gráficas, Comparar con otra Base de Datos, Pedagogía
-          (Líderes y Afiliados) y Mapa de planeación — sin Revisión de Fotos, Credenciales, Censo Electoral, Cargas ni Configuración.
-        </p>
-        <form onSubmit={handleCreateSupervisor} className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
-            <input
-              type="text"
-              value={supervisorForm.firstName}
-              onChange={(e) => setSupervisorForm((f) => ({ ...f, firstName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
-            <input
-              type="text"
-              value={supervisorForm.lastName}
-              onChange={(e) => setSupervisorForm((f) => ({ ...f, lastName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={creatingSupervisor}
-            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {creatingSupervisor ? 'Creando...' : 'Crear y generar credenciales'}
-          </button>
-        </form>
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Visor</p>
-        <p className="text-xs text-gray-400 mb-3">
-          Solo consulta: ve Organización, Informes (menos Credenciales), Gráficas, Pedagogía (Líderes y Afiliados), Mapa de planeación y
-          Transporte — pero no puede crear, asignar, marcar, borrar ni calcular nada en ninguna de esas pantallas (ni Pedagogía ni
-          Transporte dejan que dispare un cálculo que cueste dinero). Sin Revisión de Fotos, Credenciales, Censo Electoral, Cargas ni
-          Configuración, igual que Supervisor.
-        </p>
-        <form onSubmit={handleCreateViewer} className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
-            <input
-              type="text"
-              value={viewerForm.firstName}
-              onChange={(e) => setViewerForm((f) => ({ ...f, firstName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
-            <input
-              type="text"
-              value={viewerForm.lastName}
-              onChange={(e) => setViewerForm((f) => ({ ...f, lastName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={creatingViewer}
-            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {creatingViewer ? 'Creando...' : 'Crear y generar credenciales'}
-          </button>
-        </form>
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <p className="text-sm font-medium text-gray-700 mb-1">Crear un Llamador</p>
-        <p className="text-xs text-gray-400 mb-3">
-          Busca Afiliados libremente (sin asignación) y registra el resultado de cada llamada — no ve nada más del sistema. El historial
-          de llamadas, con quién llamó cada una, se revisa desde "Llamadas" en el menú del Admin.
-        </p>
-        <form onSubmit={handleCreateLlamador} className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Nombres</label>
-            <input
-              type="text"
-              value={llamadorForm.firstName}
-              onChange={(e) => setLlamadorForm((f) => ({ ...f, firstName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Apellidos</label>
-            <input
-              type="text"
-              value={llamadorForm.lastName}
-              onChange={(e) => setLlamadorForm((f) => ({ ...f, lastName: e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={creatingLlamador}
-            className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {creatingLlamador ? 'Creando...' : 'Crear y generar credenciales'}
-          </button>
-        </form>
-      </div>
+      <StaffAccountForm
+        role={staffRoleChoice}
+        onRoleChange={setStaffRoleChoice}
+        onCreated={(account) => {
+          setGenerated([{ ...account, success: true }])
+          loadData()
+        }}
+      />
 
       <div className="bg-white rounded-lg shadow p-4 mb-4">
         <p className="text-sm font-medium text-gray-700 mb-1">Carga masiva de staff</p>
         <p className="text-xs text-gray-400 mb-3">
           Sube un Excel con las columnas <span className="text-green-700">NOMBRES</span> y{' '}
           <span className="text-green-700">APELLIDOS</span> para crear de un golpe varias cuentas del mismo rol (Revisor, Pedagogo de
-          Líderes, Pedagogo de Afiliados, Supervisor, Visor o Llamador) — mismo patrón que crearlas una por una arriba.
+          Líderes, Pedagogo de Afiliados, Supervisor, Visor o Llamador) — igual que crearlas una por una arriba.
         </p>
 
         <div className="flex flex-wrap items-end gap-2 mb-2">
@@ -886,12 +531,11 @@ function CredentialsPanel() {
               disabled={staffBulkUploading}
               className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
             >
-              <option value="reviewer">Revisor de fotos</option>
-              <option value="pedagogo">Pedagogo de Líderes</option>
-              <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
-              <option value="supervisor">Supervisor</option>
-              <option value="viewer">Visor</option>
-              <option value="llamador">Llamador</option>
+              {STAFF_ROLES.map((r) => (
+                <option key={r.role} value={r.role}>
+                  {r.label}
+                </option>
+              ))}
             </select>
           </div>
           <div>

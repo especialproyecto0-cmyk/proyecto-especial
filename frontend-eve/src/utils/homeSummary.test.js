@@ -10,8 +10,8 @@ const summary = {
   calls: { total: 15, affiliatesCalled: 9, confirmed: 4 },
 }
 
-const ADMIN = ['home', 'review', 'census', 'pedagogy', 'affiliatePedagogy', 'calls']
-const SUPERVISOR = ['home', 'pedagogy', 'affiliatePedagogy']
+const ADMIN = ['home', 'review', 'census', 'pedagogy', 'calls']
+const SUPERVISOR = ['home', 'pedagogy']
 
 describe('pendingActions', () => {
   it('Admin: todo lo que tenga algo pendiente, en orden de urgencia, sin los que están en 0', () => {
@@ -20,6 +20,12 @@ describe('pendingActions', () => {
 
   it('nunca ofrece ir a una pantalla que el rol no tiene (Supervisor no revisa fotos ni cruza censo)', () => {
     expect(pendingActions(summary, SUPERVISOR).map((a) => a.target)).toEqual(['pedagogy', 'pedagogy'])
+  })
+
+  it('lo de Pedagogía abre la pestaña que corresponde (Líderes o Afiliados)', () => {
+    const withAffiliates = { ...summary, affiliatePedagogy: { flagged: 3 } }
+    const subs = Object.fromEntries(pendingActions(withAffiliates, ADMIN).map((a) => [a.id, a.sub]))
+    expect(subs).toMatchObject({ leadersFlagged: 'leaders', leadersRevisit: 'leaders', affiliatesFlagged: 'affiliates', photos: null })
   })
 
   it('singular y plural bien escritos', () => {

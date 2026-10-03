@@ -53,8 +53,7 @@ export const ITEM_SLUGS = {
   graphs: 'graficas',
   census: 'censo',
   externalCross: 'comparar',
-  pedagogy: 'pedagogia-lideres',
-  affiliatePedagogy: 'pedagogia-afiliados',
+  pedagogy: 'pedagogia',
   calls: 'llamadas',
   map: 'mapa',
   transport: 'transporte',
@@ -65,6 +64,14 @@ export const ITEM_SLUGS = {
 export const SUB_SLUGS = {
   organization: { groups: 'grupos', coordinators: 'coordinadores', leaders: 'lideres', affiliates: 'afiliados' },
   uploads: { excel: 'excel', manual: 'manual', export: 'exportar' },
+  pedagogy: { leaders: 'lideres', affiliates: 'afiliados' },
+}
+
+// URLs de antes de juntar las dos Pedagogías en una sola opción del menú —
+// un link guardado o compartido sigue llevando al mismo lugar.
+const LEGACY_PATHS = {
+  'pedagogia-lideres': { item: 'pedagogy', sub: 'leaders' },
+  'pedagogia-afiliados': { item: 'pedagogy', sub: 'affiliates' },
 }
 
 const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k]))
@@ -74,6 +81,7 @@ const SUB_BY_SLUG = Object.fromEntries(Object.entries(SUB_SLUGS).map(([item, sub
 // De la URL a la pantalla: { item, sub } — null en lo que no se reconozca, y
 // el que llama decide la pantalla por defecto (depende del rol).
 export function screenFromPath(path) {
+  if (LEGACY_PATHS[path[0]]) return LEGACY_PATHS[path[0]]
   const item = ITEM_BY_SLUG[path[0]] ?? null
   const sub = item && SUB_BY_SLUG[item] ? (SUB_BY_SLUG[item][path[1]] ?? null) : null
   return { item, sub }

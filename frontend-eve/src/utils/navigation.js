@@ -18,8 +18,8 @@ const NAV = [
   { id: 'reports', label: 'Informes', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'graphs', label: 'Gráficas', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
 
-  { id: 'pedagogy', label: 'Pedagogía de líderes', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
-  { id: 'affiliatePedagogy', label: 'Pedagogía de afiliados', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
+  // Líderes y Afiliados como pestañas de una misma opción (antes eran dos).
+  { id: 'pedagogy', label: 'Pedagogía', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin'] },
   { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], hiddenInClientMode: true },
   { id: 'map', label: 'Mapa de planeación', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },

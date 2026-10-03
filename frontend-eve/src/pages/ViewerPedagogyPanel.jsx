@@ -62,7 +62,7 @@ function LeaderQueueList({ leaders, emptyMessage, onOpen }) {
   )
 }
 
-// Vista de consulta para el Visor (ver AdminLayout/ViewerDashboard) — mismos
+// Vista de consulta para el Visor (ver PedagogyModule/StaffDashboard) — mismos
 // datos que PedagogyAdminPanel, pero en una sola página para hojear, sin
 // pestañas de acciones (nada de asignar, marcar ni borrar aquí; eso tampoco
 // lo deja hacer el backend así se intente).

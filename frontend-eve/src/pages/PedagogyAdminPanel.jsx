@@ -444,7 +444,7 @@ function PedagogyAdminPanel() {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-gray-800 mb-4">Pedagogía</h2>
+      <h2 className="text-lg font-bold text-gray-800 mb-4">Pedagogía de Líderes</h2>
 
       <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit flex-wrap">
         <button

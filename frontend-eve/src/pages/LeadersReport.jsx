@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
-import { FichaLink } from './PersonLink.jsx'
+import PersonPicker from './PersonPicker.jsx'
 
 function LeadersReport() {
   const [allLeaders, setLeaders] = useState([])
@@ -46,26 +46,7 @@ function LeadersReport() {
       return fullName.includes(search.toLowerCase()) || l.personCedula.includes(search)
     })
 
-  function toggle(cedula) {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(cedula)) next.delete(cedula)
-      else next.add(cedula)
-      return next
-    })
-  }
 
-  function toggleAll() {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      const allSelected = filteredLeaders.every((l) => next.has(l.personCedula))
-      filteredLeaders.forEach((l) => {
-        if (allSelected) next.delete(l.personCedula)
-        else next.add(l.personCedula)
-      })
-      return next
-    })
-  }
 
   function statusLabel(status) {
     const labels = { pending: 'Sin foto', uploaded: 'Por validar', approved: 'Aprobado', rejected: 'Rechazado' }
@@ -214,32 +195,7 @@ function LeadersReport() {
         </select>
       </div>
 
-      <div className="flex justify-between items-center mb-2">
-        <p className="text-xs text-gray-500">{selected.size} seleccionados</p>
-        <button onClick={toggleAll} className="text-xs text-purple-600 hover:underline">
-          {filteredLeaders.every((l) => selected.has(l.personCedula)) && filteredLeaders.length > 0
-            ? 'Deseleccionar todos'
-            : 'Seleccionar todos'}
-        </button>
-      </div>
-
-      <div className="max-h-48 overflow-y-auto space-y-1 mb-3 border border-gray-100 rounded p-2">
-        {filteredLeaders.map((l) => (
-          <label key={l.personCedula} className="flex items-center gap-2 text-sm py-1 cursor-pointer hover:bg-gray-50 rounded px-1">
-            <input
-              type="checkbox"
-              checked={selected.has(l.personCedula)}
-              onChange={() => toggle(l.personCedula)}
-              className="accent-purple-600"
-            />
-            <span className="text-gray-700">
-              {l.person.firstName} {l.person.lastName}
-            </span>
-            <span className="text-gray-400 text-xs">CC {l.personCedula}</span>
-            <FichaLink cedula={l.personCedula} />
-          </label>
-        ))}
-      </div>
+      <PersonPicker people={filteredLeaders} selected={selected} onChange={setSelected} />
 
       <div className="flex gap-4 mb-3 text-sm">
         <label className="flex items-center gap-1.5 cursor-pointer">

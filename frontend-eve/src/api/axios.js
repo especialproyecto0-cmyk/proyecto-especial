@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { shouldInvalidateCache } from './apiCache.js'
 
 // Instancia de axios pre-configurada con la URL base del backend,
 // así en el resto del código solo escribimos api.get('/people') en vez de
@@ -59,9 +60,12 @@ api.interceptors.response.use(
 //
 // Cualquier cambio real (crear/editar/borrar/transferir/cargar/cruzar) limpia
 // el caché entero: es más simple y seguro que llevar la cuenta de qué
-// endpoint pudo afectar qué lista.
+// endpoint pudo afectar qué lista. Antes solo lo limpiaban 6 rutas, y otras
+// que también cambian estas listas se quedaban por fuera — ej. "confirmar
+// borrado" de Pedagogía de Afiliados (borra afiliados) o "aplicar
+// correcciones" de Pedagogía (cambia direcciones y teléfonos): Organización
+// seguía mostrando lo viejo hasta 30s. Ver shouldInvalidateCache en apiCache.js.
 const CACHEABLE_PATHS = new Set(['/affiliates', '/leaders', '/coordinators', '/groups'])
-const INVALIDATES_ON = ['/affiliates', '/leaders', '/coordinators', '/groups', '/census', '/system']
 const CACHE_TTL_MS = 30_000
 const getCache = new Map() // path -> { promise, timestamp }
 
@@ -86,9 +90,7 @@ export function invalidateApiCache() {
 
 api.interceptors.response.use((response) => {
   const { method, url } = response.config
-  if (method !== 'get' && INVALIDATES_ON.some((prefix) => url?.startsWith(prefix))) {
-    getCache.clear()
-  }
+  if (shouldInvalidateCache(method, url)) getCache.clear()
   return response
 })
 

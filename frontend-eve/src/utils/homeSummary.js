@@ -24,6 +24,7 @@ export function pendingActions(summary, allowedIds) {
       count: summary.leaderPedagogy.flagged,
       label: (n) => `${n === 1 ? 'líder marcado' : 'líderes marcados'} para eliminar en Pedagogía`,
       target: 'pedagogy',
+      sub: 'leaders',
       cta: 'Ver marcados',
     },
     {
@@ -31,19 +32,21 @@ export function pendingActions(summary, allowedIds) {
       count: summary.leaderPedagogy.revisit,
       label: (n) => `${n === 1 ? 'líder' : 'líderes'} para volver a ver en Pedagogía`,
       target: 'pedagogy',
+      sub: 'leaders',
       cta: 'Ver pendientes',
     },
     {
       id: 'affiliatesFlagged',
       count: summary.affiliatePedagogy.flagged,
       label: (n) => `${n === 1 ? 'afiliado marcado' : 'afiliados marcados'} para eliminar en Pedagogía`,
-      target: 'affiliatePedagogy',
+      target: 'pedagogy',
+      sub: 'affiliates',
       cta: 'Ver marcados',
     },
   ]
   return actions
     .filter((a) => a.count > 0 && allowedIds.includes(a.target))
-    .map((a) => ({ id: a.id, count: a.count, text: a.label(a.count), target: a.target, cta: a.cta }))
+    .map((a) => ({ id: a.id, count: a.count, text: a.label(a.count), target: a.target, sub: a.sub ?? null, cta: a.cta }))
 }
 
 export function percentOf(part, total) {

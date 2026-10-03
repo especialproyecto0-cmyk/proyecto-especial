@@ -6,12 +6,11 @@ import api from './api/axios.js'
 // va a hacer login no descarga de una vez el código de los otros dos roles.
 const LeaderDashboard = lazy(() => import('./pages/LeaderDashboard.jsx'))
 const CoordinatorDashboard = lazy(() => import('./pages/CoordinatorDashboard.jsx'))
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'))
+// Admin, Supervisor y Visor comparten dashboard (ver StaffDashboard.jsx).
+const StaffDashboard = lazy(() => import('./pages/StaffDashboard.jsx'))
 const ReviewerDashboard = lazy(() => import('./pages/ReviewerDashboard.jsx'))
 const PedagogoDashboard = lazy(() => import('./pages/PedagogoDashboard.jsx'))
 const PedagogoAfiliadosDashboard = lazy(() => import('./pages/PedagogoAfiliadosDashboard.jsx'))
-const SupervisorDashboard = lazy(() => import('./pages/SupervisorDashboard.jsx'))
-const ViewerDashboard = lazy(() => import('./pages/ViewerDashboard.jsx'))
 const LlamadorDashboard = lazy(() => import('./pages/LlamadorDashboard.jsx'))
 
 function FullPageSpinner() {
@@ -61,12 +60,10 @@ function App() {
     <Suspense fallback={<FullPageSpinner />}>
       {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
       {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
-      {user.role === 'admin' && <AdminDashboard user={user} onLogout={handleLogout} />}
+      {['admin', 'supervisor', 'viewer'].includes(user.role) && <StaffDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'reviewer' && <ReviewerDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'pedagogo' && <PedagogoDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'supervisor' && <SupervisorDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'viewer' && <ViewerDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
       {!['leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
         user.role,

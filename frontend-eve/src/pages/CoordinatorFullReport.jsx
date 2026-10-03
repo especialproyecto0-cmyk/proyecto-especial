@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
-import { FichaLink } from './PersonLink.jsx'
+import PersonPicker from './PersonPicker.jsx'
 
 const OTHER_LABEL = 'OTROS (fuera de Atlántico)'
 
@@ -59,26 +59,7 @@ function CoordinatorFullReport() {
     return fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
   })
 
-  function toggle(cedula) {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(cedula)) next.delete(cedula)
-      else next.add(cedula)
-      return next
-    })
-  }
 
-  function toggleAll() {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      const allSelected = filteredCoordinators.every((c) => next.has(c.personCedula))
-      filteredCoordinators.forEach((c) => {
-        if (allSelected) next.delete(c.personCedula)
-        else next.add(c.personCedula)
-      })
-      return next
-    })
-  }
 
   async function buildSections(targetCoordinators) {
     const resumenRows = []
@@ -252,32 +233,7 @@ function CoordinatorFullReport() {
         />
       </div>
 
-      <div className="flex justify-between items-center mb-2">
-        <p className="text-xs text-gray-500">{selected.size} seleccionados</p>
-        <button onClick={toggleAll} className="text-xs text-purple-600 hover:underline">
-          {filteredCoordinators.every((c) => selected.has(c.personCedula)) && filteredCoordinators.length > 0
-            ? 'Deseleccionar todos'
-            : 'Seleccionar todos'}
-        </button>
-      </div>
-
-      <div className="max-h-56 overflow-y-auto space-y-1 mb-3 border border-gray-100 rounded p-2">
-        {filteredCoordinators.map((c) => (
-          <label key={c.personCedula} className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-gray-50">
-            <input
-              type="checkbox"
-              checked={selected.has(c.personCedula)}
-              onChange={() => toggle(c.personCedula)}
-              className="accent-purple-600"
-            />
-            <span className="text-gray-700">
-              {c.person.firstName} {c.person.lastName}
-            </span>
-            <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
-            <FichaLink cedula={c.personCedula} />
-          </label>
-        ))}
-      </div>
+      <PersonPicker people={filteredCoordinators} selected={selected} onChange={setSelected} listClassName="max-h-56" />
 
       {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
 

@@ -4,11 +4,11 @@ import { menuFor } from './navigation.js'
 const ids = (items) => items.map((i) => i.id)
 
 describe('menuFor', () => {
-  it('Admin ve las 16 opciones (las 15 de antes + Inicio), sin perder ninguna', () => {
+  it('Admin ve 15 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una', () => {
     expect(ids(menuFor('admin')).sort()).toEqual(
       [
         'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross',
-        'pedagogy', 'affiliatePedagogy', 'calls', 'map', 'transport', 'uploads', 'settings',
+        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'settings',
       ].sort(),
     )
   })
@@ -20,13 +20,13 @@ describe('menuFor', () => {
 
   it('Supervisor: lo mismo que tenía antes, más Inicio — nunca Fotos, Credenciales, Censo, Cargas ni Configuración', () => {
     expect(ids(menuFor('supervisor')).sort()).toEqual(
-      ['home', 'organization', 'search', 'reports', 'graphs', 'externalCross', 'pedagogy', 'affiliatePedagogy', 'map'].sort(),
+      ['home', 'organization', 'search', 'reports', 'graphs', 'externalCross', 'pedagogy', 'map'].sort(),
     )
   })
 
   it('Visor: lo mismo que tenía antes, más Inicio', () => {
     expect(ids(menuFor('viewer')).sort()).toEqual(
-      ['home', 'search', 'organization', 'reports', 'graphs', 'pedagogy', 'affiliatePedagogy', 'map', 'transport'].sort(),
+      ['home', 'search', 'organization', 'reports', 'graphs', 'pedagogy', 'map', 'transport'].sort(),
     )
   })
 

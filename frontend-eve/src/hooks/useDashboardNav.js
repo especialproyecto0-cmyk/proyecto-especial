@@ -29,7 +29,7 @@ export default function useDashboardNav(allowedIds) {
   return {
     activeItem,
     query: route.query,
-    selectItem: (id) => go(id),
+    selectItem: (id, targetSub = null) => go(id, targetSub),
     orgSubTab: activeItem === 'organization' ? (sub ?? 'groups') : 'groups',
     // Cambiar de sub-pestaña a mano limpia el filtro heredado de un drill-down
     selectOrgSubTab: (subTab) => go('organization', subTab),
@@ -39,5 +39,7 @@ export default function useDashboardNav(allowedIds) {
     goToAffiliates: (leaderCedula) => go('organization', 'affiliates', { lider: leaderCedula }),
     uploadsSubTab: activeItem === 'uploads' ? (sub ?? 'excel') : 'excel',
     selectUploadsSubTab: (subTab) => go('uploads', subTab),
+    pedagogySubTab: activeItem === 'pedagogy' ? (sub ?? 'leaders') : 'leaders',
+    selectPedagogySubTab: (subTab) => go('pedagogy', subTab),
   }
 }

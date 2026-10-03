@@ -6,10 +6,10 @@ import { STATUS, formatInt } from './charts/theme.js'
 import { pendingActions, percentOf } from '../utils/homeSummary.js'
 import { STATUS_LABELS } from '../utils/pedagogyUtils.js'
 
-function ModuleLink({ target, allowedIds, onNavigate, children }) {
+function ModuleLink({ target, sub = null, allowedIds, onNavigate, children }) {
   if (!allowedIds.includes(target)) return null
   return (
-    <button type="button" onClick={() => onNavigate(target)} className="text-xs text-purple-700 hover:text-purple-900 hover:underline">
+    <button type="button" onClick={() => onNavigate(target, sub)} className="text-xs text-purple-700 hover:text-purple-900 hover:underline">
       {children} →
     </button>
   )
@@ -21,6 +21,7 @@ function ModuleLink({ target, allowedIds, onNavigate, children }) {
 // del menú (fotos por validar, censo) solo aparecían después de abrir ese módulo.
 //
 // allowedIds: pantallas del menú de este rol — los atajos solo llevan ahí.
+// onNavigate(id, sub?): ir a una pantalla (y sub-pestaña) del menú.
 // onSummary: le pasa las cifras al dashboard (para los avisos del menú).
 function HomePanel({ allowedIds, onNavigate, onSummary }) {
   const [summary, setSummary] = useState(null)
@@ -81,7 +82,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => onNavigate(p.target)}
+                  onClick={() => onNavigate(p.target, p.sub)}
                   className="text-xs bg-purple-600 text-white px-3 py-1 rounded-md hover:bg-purple-700"
                 >
                   {p.cta}
@@ -146,10 +147,10 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
             ]}
           />
           <div className="flex gap-3 mt-1 px-1">
-            <ModuleLink target="pedagogy" allowedIds={allowedIds} onNavigate={onNavigate}>
+            <ModuleLink target="pedagogy" sub="leaders" allowedIds={allowedIds} onNavigate={onNavigate}>
               Pedagogía de líderes
             </ModuleLink>
-            <ModuleLink target="affiliatePedagogy" allowedIds={allowedIds} onNavigate={onNavigate}>
+            <ModuleLink target="pedagogy" sub="affiliates" allowedIds={allowedIds} onNavigate={onNavigate}>
               Pedagogía de afiliados ({formatInt(affiliatePedagogy.flagged)} marcados)
             </ModuleLink>
           </div>

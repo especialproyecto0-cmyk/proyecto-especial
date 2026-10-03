@@ -49,4 +49,10 @@ describe('screenFromPath / pathForScreen', () => {
     expect(screenFromPath(['organizacion', 'no-existe'])).toEqual({ item: 'organization', sub: null })
     expect(screenFromPath([])).toEqual({ item: null, sub: null })
   })
+  it('Pedagogía: una sola pantalla con Líderes | Afiliados, y los links viejos siguen sirviendo', () => {
+    expect(pathForScreen('pedagogy', 'affiliates')).toEqual(['pedagogia', 'afiliados'])
+    expect(screenFromPath(['pedagogia', 'lideres'])).toEqual({ item: 'pedagogy', sub: 'leaders' })
+    expect(screenFromPath(['pedagogia-lideres'])).toEqual({ item: 'pedagogy', sub: 'leaders' })
+    expect(screenFromPath(['pedagogia-afiliados'])).toEqual({ item: 'pedagogy', sub: 'affiliates' })
+  })
 })

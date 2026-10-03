@@ -249,6 +249,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
             field: 'coordinatorCedula',
             value: selected.coordinatorCedula,
             options: allCoordinators.map((c) => ({ value: c.personCedula, label: `${c.person.firstName} ${c.person.lastName}` })),
+            moveHint: '— con todos sus afiliados',
           }}
           extra={
             <ClaimsReport

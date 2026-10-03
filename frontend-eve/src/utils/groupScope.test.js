@@ -53,6 +53,19 @@ describe('scopeByGroup', () => {
   })
 })
 
+describe('transferir un coordinador de grupo', () => {
+  it('sus líderes y afiliados se van con él, sin tocar nada más', () => {
+    // Lo que devuelve el backend después de mover C2 de G2 a G1: solo cambia
+    // el groupCode del coordinador — líderes y afiliados no guardan grupo propio.
+    const moved = coordinators.map((c) => (c.personCedula === 'C2' ? { ...c, groupCode: 'G1' } : c))
+    const scoped = scopeByGroup({ coordinators: moved, leaders, affiliates }, 'G1')
+    expect(scoped.coordinators.map((c) => c.personCedula)).toEqual(['C1', 'C2'])
+    expect(scoped.leaders.map((l) => l.personCedula)).toEqual(['L1', 'L2'])
+    expect(scoped.affiliates.map((a) => a.personCedula)).toEqual(['A1', 'A2'])
+    expect(scopeByGroup({ coordinators: moved, leaders, affiliates }, 'G2').affiliates).toEqual([])
+  })
+})
+
 describe('helpers', () => {
   it('leaderGroupCode / affiliateGroupCode', () => {
     expect(leaderGroupCode(leaders[0])).toBe('G1')

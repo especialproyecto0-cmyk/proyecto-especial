@@ -7,8 +7,9 @@ import api from '../api/axios.js'
 // el mismo formulario 4 veces.
 //
 // fields: [{ key, label, type? }] — type: 'text' (por defecto) | 'date'
-// parent: { label, field, value, options: [{value, label}] } — opcional; si viene,
-//   se muestra el selector de "transferir a otro X"
+// parent: { label, field, value, options: [{value, label}], moveHint? } — opcional;
+//   si viene, se muestra el selector de "transferir a otro X". moveHint explica qué
+//   se mueve junto (ej. "con todos sus líderes y afiliados")
 // extra: nodo React opcional (ej. los reportes de cruce) que se muestra debajo del formulario
 function EntityDetailModal({ title, cedula, cedulaLabel = 'Cédula', initial, fields, parent, endpoint, onClose, onSaved, onDeleted, extra }) {
   const [data, setData] = useState(initial)
@@ -84,10 +85,17 @@ function EntityDetailModal({ title, cedula, cedulaLabel = 'Cédula', initial, fi
             <label className="block text-xs text-gray-500">
               Transferir — {parent.label}
               <select
-                value={data[parent.field] ?? parent.value}
+                value={data[parent.field] ?? parent.value ?? ''}
                 onChange={(e) => updateField(parent.field, e.target.value)}
                 className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
               >
+                {/* Sin esto, alguien sin grupo/coordinador asignado se veía como si
+                    estuviera en la primera opción de la lista, sin estarlo. */}
+                {!parent.value && (
+                  <option value="" disabled>
+                    — Sin {parent.label.toLowerCase()} asignado —
+                  </option>
+                )}
                 {parent.options.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -95,7 +103,7 @@ function EntityDetailModal({ title, cedula, cedulaLabel = 'Cédula', initial, fi
                 ))}
               </select>
               {data[parent.field] && data[parent.field] !== parent.value && (
-                <span className="text-amber-600">Se moverá al guardar</span>
+                <span className="text-amber-600">Se moverá al guardar{parent.moveHint ? ` ${parent.moveHint}` : ''}</span>
               )}
             </label>
           )}

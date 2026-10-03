@@ -280,6 +280,7 @@ function CoordinatorsPanel({ onViewLeaders }) {
             field: 'groupCode',
             value: selected.groupCode,
             options: groups.map((g) => ({ value: g.code, label: g.name })),
+            moveHint: '— con todos sus líderes y afiliados',
           }}
           extra={
             <ClaimsReport

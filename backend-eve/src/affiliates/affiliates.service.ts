@@ -342,6 +342,12 @@ export class AffiliatesService {
   // pidió esto para el día de elecciones: no tiene caso movilizar a alguien que
   // no tiene dónde votar. Organización, Informes y Exportar siguen mostrando
   // TODOS los registros siempre, sin importar este interruptor.
+  // ¿Ese líder es de ese coordinador? (para que un Coordinador solo vea a su gente)
+  async leaderBelongsToCoordinator(leaderCedula: string, coordinatorCedula: string): Promise<boolean> {
+    const leader = await this.leadersRepository.findOneBy({ personCedula: leaderCedula });
+    return leader?.coordinatorCedula === coordinatorCedula;
+  }
+
   async findByLeader(leaderCedula: string): Promise<Affiliate[]> {
     const affiliates = await this.affiliatesRepository.find({
       where: { leaderCedula },

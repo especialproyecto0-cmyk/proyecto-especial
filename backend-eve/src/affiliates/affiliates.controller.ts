@@ -71,12 +71,21 @@ export class AffiliatesController {
     return this.affiliatesService.findPendingReview();
   }
 
+  // GET /affiliates/by-leader/:leaderCedula — los afiliados de un líder, con
+  // teléfono y dirección. Antes no tenía @Roles: cualquier usuario con sesión
+  // (Revisor, Pedagogo, Llamador...) podía pedir los de cualquier líder, y un
+  // Coordinador los de líderes ajenos. Ahora: el Líder solo los suyos, el
+  // Coordinador solo los de SUS líderes, y Admin/Supervisor/Visor todos.
   @Get('by-leader/:leaderCedula')
-  findByLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
+  @Roles('admin', 'coordinator', 'leader', 'supervisor', 'viewer')
+  async findByLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
 
     if (role === 'leader' && personCedula !== leaderCedula) {
       throw new ForbiddenException('No puedes ver los afiliados de otro líder');
+    }
+    if (role === 'coordinator' && !(await this.affiliatesService.leaderBelongsToCoordinator(leaderCedula, personCedula))) {
+      throw new ForbiddenException('No puedes ver los afiliados de un líder que no es tuyo');
     }
 
     return this.affiliatesService.findByLeader(leaderCedula);

@@ -51,4 +51,32 @@ describe('AffiliatesController', () => {
       for (const role of ['supervisor', 'viewer', 'coordinator', 'leader', 'pedagogo', 'llamador']) expect(canAccess(handler, role)).toBe(false);
     }
   });
+
+  describe('GET /affiliates/by-leader/:cedula (afiliados con teléfono y dirección)', () => {
+    const service = {
+      findByLeader: vi.fn().mockResolvedValue([]),
+      leaderBelongsToCoordinator: vi.fn(async (leader: string, coordinator: string) => leader === '2001' && coordinator === '1001'),
+    };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService);
+    const as = (role: string, personCedula: string) => ({ user: { role, personCedula } });
+
+    it('solo Admin, Supervisor, Visor, Coordinador y Líder — nunca Revisor, Pedagogos ni Llamador', () => {
+      for (const role of ['admin', 'supervisor', 'viewer', 'coordinator', 'leader']) expect(canAccess(AffiliatesController.prototype.findByLeader, role)).toBe(true);
+      for (const role of ['reviewer', 'pedagogo', 'pedagogo_afiliados', 'llamador']) expect(canAccess(AffiliatesController.prototype.findByLeader, role)).toBe(false);
+    });
+
+    it('el Líder solo los suyos', async () => {
+      await expect(controller.findByLeader('2001', as('leader', '2001'))).resolves.toEqual([]);
+      await expect(controller.findByLeader('2002', as('leader', '2001'))).rejects.toThrow('otro líder');
+    });
+
+    it('el Coordinador solo los de sus líderes', async () => {
+      await expect(controller.findByLeader('2001', as('coordinator', '1001'))).resolves.toEqual([]);
+      await expect(controller.findByLeader('2001', as('coordinator', '1999'))).rejects.toThrow('no es tuyo');
+    });
+
+    it('Admin, Supervisor y Visor ven cualquiera', async () => {
+      for (const role of ['admin', 'supervisor', 'viewer']) await expect(controller.findByLeader('2050', as(role, 'x'))).resolves.toEqual([]);
+    });
+  });
 });

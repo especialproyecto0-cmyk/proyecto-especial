@@ -160,6 +160,37 @@ describe('LeadersService', () => {
         baseInput.cedula,
       ]);
     });
+
+    it('no pisa a quien ya tenía esa cédula como afiliado (ON CONFLICT DO NOTHING)', async () => {
+      const { service, peopleRepository, leadersRepository, affiliatesRepository } = buildService();
+      vi.mocked(peopleRepository.findOneBy).mockResolvedValue({ cedula: baseInput.cedula, firstName: 'X', lastName: 'Y' } as Person);
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue(null);
+
+      await service.create(baseInput);
+
+      const [sql] = vi.mocked(affiliatesRepository.manager.query).mock.calls[0];
+      expect(sql).toContain('ON CONFLICT ("personCedula") DO NOTHING');
+    });
+
+    it('la carga masiva también deja a cada líder del lote como su propio afiliado', async () => {
+      const { service, leadersRepository, coordinatorsRepository } = buildService();
+      vi.mocked(coordinatorsRepository.find).mockResolvedValue([{ personCedula: 'coord-1' } as Coordinator]);
+      vi.mocked(leadersRepository.createQueryBuilder).mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        getRawMany: vi.fn().mockResolvedValue([]),
+      } as any);
+      const managerQuery = vi.fn().mockResolvedValue(undefined);
+      (leadersRepository as any).manager = { query: managerQuery };
+
+      await service.bulkCreate([
+        { cedula: '1111111111', firstName: 'A', lastName: 'B', coordinatorCedula: 'coord-1' },
+        { cedula: '2222222222', firstName: 'C', lastName: 'D', coordinatorCedula: 'coord-1' },
+      ]);
+
+      const selfAffiliateCall = managerQuery.mock.calls.find((call) => String(call[0]).includes('INSERT INTO affiliates'));
+      expect(selfAffiliateCall![1]).toEqual([['1111111111', '2222222222']]);
+    });
   });
 
   describe('remove()', () => {
@@ -172,8 +203,21 @@ describe('LeadersService', () => {
       await service.remove(baseInput.cedula);
 
       expect(managerQuery).toHaveBeenCalledWith(expect.stringContaining('"personCedula" != $1'), [baseInput.cedula]);
-      expect(affiliatesRepository.delete).toHaveBeenCalledWith({ personCedula: baseInput.cedula });
+      expect(affiliatesRepository.delete).toHaveBeenCalledWith({ personCedula: baseInput.cedula, leaderCedula: baseInput.cedula });
       expect(leadersRepository.delete).toHaveBeenCalledWith({ personCedula: baseInput.cedula });
+    });
+
+    it('no borra el registro de afiliado de su cédula si ese afiliado es de OTRO líder', async () => {
+      const { service, leadersRepository, affiliatesRepository } = buildService();
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue({ personCedula: baseInput.cedula } as Leader);
+      (leadersRepository as any).manager = { query: vi.fn().mockResolvedValue([{ count: 0 }]) };
+
+      await service.remove(baseInput.cedula);
+
+      // El filtro por leaderCedula = su propia cédula es lo que protege al
+      // afiliado del otro líder: un delete solo por personCedula lo borraba.
+      const [criteria] = vi.mocked(affiliatesRepository.delete).mock.calls[0];
+      expect(criteria).toEqual({ personCedula: baseInput.cedula, leaderCedula: baseInput.cedula });
     });
 
     it('sigue bloqueando el borrado si el líder tiene OTROS afiliados de verdad', async () => {

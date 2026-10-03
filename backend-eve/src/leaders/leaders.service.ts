@@ -402,8 +402,11 @@ export class LeadersService {
     }
 
     // Se borra junto con su propio afiliado (si lo tenía) — si no, quedaría un
-    // afiliado huérfano apuntando a un líder que ya no existe.
-    await this.affiliatesRepository.delete({ personCedula });
+    // afiliado huérfano apuntando a un líder que ya no existe. SOLO el suyo
+    // propio (leaderCedula = su cédula): si su cédula era afiliado de OTRO
+    // líder (ensureSelfAffiliate no pisa a quien la tenía primero), ese
+    // afiliado es del otro líder y no se toca.
+    await this.affiliatesRepository.delete({ personCedula, leaderCedula: personCedula });
     await this.leadersRepository.delete({ personCedula });
   }
 }

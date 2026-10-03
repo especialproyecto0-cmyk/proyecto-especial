@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import api from '../api/axios.js'
 import { fullName, formatDate } from '../utils/pedagogyUtils.js'
 import { CALL_RESULT_OPTIONS, CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
@@ -160,80 +160,109 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
   )
 }
 
+// Antes bajaba los 40 mil afiliados (~20 MB) para buscar en el teléfono; ahora
+// el servidor busca y filtra (GET /calls/affiliates/page) y llega de a
+// PAGE_SIZE, con "Cargar más". Se ve y se usa igual.
 function LlamadorCallPanel() {
-  const [affiliates, setAffiliates] = useState([])
+  const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
+  const [options, setOptions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [searching, setSearching] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('todos')
   const [coordinatorFilter, setCoordinatorFilter] = useState('todos')
   const [leaderFilter, setLeaderFilter] = useState('todos')
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selected, setSelected] = useState(null)
+  const requestId = useRef(0)
 
   useEffect(() => {
-    api.get('/calls/affiliates').then((res) => {
-      setAffiliates(res.data)
-      setLoading(false)
-    })
+    api
+      .get('/calls/affiliates/filter-options')
+      .then((res) => setOptions(res.data))
+      .catch(() => {})
+      .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => clearTimeout(id)
+  }, [search])
+
+  const pageParams = useCallback(
+    (offset) => ({ search: debouncedSearch, status: statusFilter, coordinatorCedula: coordinatorFilter, leaderCedula: leaderFilter, limit: PAGE_SIZE, offset }),
+    [debouncedSearch, statusFilter, coordinatorFilter, leaderFilter],
+  )
+
+  // Primera página cada vez que cambia un filtro (requestId descarta respuestas viejas)
+  useEffect(() => {
+    const id = ++requestId.current
+    Promise.resolve().then(() => {
+      setSearching(true)
+      setError('')
+    })
+    api
+      .get('/calls/affiliates/page', { params: pageParams(0) })
+      .then((res) => {
+        if (id !== requestId.current) return
+        setRows(res.data.rows)
+        setTotal(res.data.total)
+      })
+      .catch(() => id === requestId.current && setError('No se pudo cargar la lista. Revisa tu conexión e intenta de nuevo.'))
+      .finally(() => id === requestId.current && setSearching(false))
+  }, [pageParams])
+
+  async function loadMore() {
+    const id = requestId.current
+    setLoadingMore(true)
+    try {
+      const res = await api.get('/calls/affiliates/page', { params: pageParams(rows.length) })
+      if (id === requestId.current) setRows((prev) => [...prev, ...res.data.rows])
+    } catch {
+      setError('No se pudo cargar más. Intenta de nuevo.')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   const coordinatorOptions = useMemo(() => {
     const map = new Map()
-    for (const a of affiliates) {
-      if (a.coordinatorCedula) map.set(a.coordinatorCedula, a.coordinatorName)
-    }
+    for (const o of options) if (o.coordinatorCedula) map.set(o.coordinatorCedula, o.coordinatorName)
     return [...map.entries()].sort((x, y) => x[1].localeCompare(y[1]))
-  }, [affiliates])
+  }, [options])
 
   const leaderOptions = useMemo(() => {
     const map = new Map()
-    for (const a of affiliates) {
-      if (coordinatorFilter !== 'todos' && a.coordinatorCedula !== coordinatorFilter) continue
-      map.set(a.leaderCedula, a.leaderName)
+    for (const o of options) {
+      if (coordinatorFilter !== 'todos' && o.coordinatorCedula !== coordinatorFilter) continue
+      map.set(o.leaderCedula, o.leaderName)
     }
     return [...map.entries()].sort((x, y) => x[1].localeCompare(y[1]))
-  }, [affiliates, coordinatorFilter])
+  }, [options, coordinatorFilter])
 
   function updateCoordinatorFilter(value) {
     setCoordinatorFilter(value)
     setLeaderFilter('todos')
-    setVisibleCount(PAGE_SIZE)
   }
 
-  function handleSearchChange(value) {
-    setSearch(value)
-    setVisibleCount(PAGE_SIZE)
-  }
+  const handleSearchChange = setSearch
+  const handleStatusChange = setStatusFilter
+  const handleLeaderChange = setLeaderFilter
 
-  function handleStatusChange(value) {
-    setStatusFilter(value)
-    setVisibleCount(PAGE_SIZE)
-  }
-
-  function handleLeaderChange(value) {
-    setLeaderFilter(value)
-    setVisibleCount(PAGE_SIZE)
-  }
-
-  const filtered = affiliates.filter((a) => {
-    const term = search.trim().toLowerCase()
-    const matchesSearch =
-      term === '' ||
-      fullName(a.person).toLowerCase().includes(term) ||
-      a.personCedula.includes(term) ||
-      (a.person.phone ?? '').includes(term) ||
-      (a.person.neighborhood ?? '').toLowerCase().includes(term)
-    const matchesStatus =
-      statusFilter === 'todos' ? true : statusFilter === 'sin_llamar' ? !a.lastCall : a.lastCall?.result === statusFilter
-    const matchesCoordinator = coordinatorFilter === 'todos' || a.coordinatorCedula === coordinatorFilter
-    const matchesLeader = leaderFilter === 'todos' || a.leaderCedula === leaderFilter
-    return matchesSearch && matchesStatus && matchesCoordinator && matchesLeader
-  })
-
-  const visible = filtered.slice(0, visibleCount)
-
+  // Al registrar una llamada, se actualiza esa fila sin recargar la lista. Si
+  // con su nuevo estado ya no cumple el filtro (ej. estaba en "Sin llamar"),
+  // sale de la lista, igual que antes.
   function handleRegistered(personCedula, lastCall) {
-    setAffiliates((prev) => prev.map((a) => (a.personCedula === personCedula ? { ...a, lastCall } : a)))
+    const stillMatches = statusFilter === 'todos' || statusFilter === lastCall.result
+    if (stillMatches) {
+      setRows((prev) => prev.map((a) => (a.personCedula === personCedula ? { ...a, lastCall } : a)))
+    } else {
+      setRows((prev) => prev.filter((a) => a.personCedula !== personCedula))
+      setTotal((t) => Math.max(t - 1, 0))
+    }
     setSelected((prev) => (prev && prev.personCedula === personCedula ? { ...prev, lastCall } : prev))
   }
 
@@ -293,14 +322,15 @@ function LlamadorCallPanel() {
             ))}
           </select>
         </div>
-        <p className="text-xs text-gray-400">{filtered.length} afiliado(s) encontrados</p>
+        <p className="text-xs text-gray-400">{searching ? 'Buscando…' : `${total} afiliado(s) encontrados`}</p>
+        {error && <p className="text-sm text-red-600 mt-1">{error}</p>}
       </div>
 
-      <div className="divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden bg-white">
-        {visible.length === 0 ? (
+      <div className={`divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden bg-white ${searching ? 'opacity-60' : ''}`}>
+        {rows.length === 0 && !searching ? (
           <p className="text-sm text-gray-400 p-4">Nadie coincide con ese filtro.</p>
         ) : (
-          visible.map((a) => (
+          rows.map((a) => (
             <button
               key={a.personCedula}
               onClick={() => setSelected(a)}
@@ -318,12 +348,9 @@ function LlamadorCallPanel() {
         )}
       </div>
 
-      {visibleCount < filtered.length && (
-        <button
-          onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-          className="w-full text-sm text-purple-600 hover:underline py-2"
-        >
-          Cargar más ({filtered.length - visibleCount} restantes)
+      {!searching && rows.length < total && (
+        <button onClick={loadMore} disabled={loadingMore} className="w-full text-sm text-purple-600 hover:underline py-2 disabled:opacity-60">
+          {loadingMore ? 'Cargando…' : `Cargar más (${total - rows.length} restantes)`}
         </button>
       )}
 

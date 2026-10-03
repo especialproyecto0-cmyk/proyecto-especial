@@ -15,6 +15,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { CallsService } from './calls.service.js';
+import { parseCallingPageQuery } from './calling-page.js';
 import type { CallResult } from './call-log.entity.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -32,6 +33,21 @@ export class CallsController {
   @Roles('admin', 'llamador')
   listAffiliates() {
     return this.callsService.listAffiliatesForCalling();
+  }
+
+  // GET /calls/affiliates/page?search=&status=&coordinatorCedula=&leaderCedula=&limit=&offset=
+  // La misma lista, por páginas y filtrada en el servidor (ver calling-page.ts).
+  @Get('affiliates/page')
+  @Roles('admin', 'llamador')
+  listAffiliatesPage(@Query() query: Record<string, unknown>) {
+    return this.callsService.listAffiliatesPage(parseCallingPageQuery(query));
+  }
+
+  // GET /calls/affiliates/filter-options — coordinadores y líderes para los filtros.
+  @Get('affiliates/filter-options')
+  @Roles('admin', 'llamador')
+  filterOptions() {
+    return this.callsService.callingFilterOptions();
   }
 
   @Get('affiliates/:cedula/history')

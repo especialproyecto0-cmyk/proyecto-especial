@@ -4,6 +4,7 @@ import { Repository, In, Between } from 'typeorm';
 import { CallLog, CallResult, CALL_RESULTS, CALL_RESULT_LABELS } from './call-log.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { normalizeUpper } from '../shared/normalize.util.js';
+import { callingWhere, CALLING_FROM, toCallingAffiliate, type CallingPageQuery, type CallingRow } from './calling-page.js';
 
 function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
   return person ? `${person.firstName} ${person.lastName}` : 'Sin asignar';
@@ -45,6 +46,46 @@ export class CallsService {
   // llamada (si tiene) para pintar el estado, y la cadena Líder/Coordinador
   // para los filtros — se trae todo de una vez (igual que ExportPanel/
   // AffiliatesPanel, hasta 40 mil filas) y el filtrado es del lado del navegador.
+  // Panel del Llamador por páginas (ver calling-page.ts).
+  async listAffiliatesPage(q: CallingPageQuery) {
+    const where = callingWhere(q);
+    const n = where.params.length;
+    const [rows, [{ total }]] = await Promise.all([
+      this.callsRepository.query(
+        `SELECT a."personCedula", p."firstName", p."lastName", p.phone, p.address, p.neighborhood,
+                a."leaderCedula", lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName",
+                l."coordinatorCedula", cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName",
+                lc.result, lc."calledAt", lc."callerFirstName", lc."callerLastName"
+           ${CALLING_FROM}
+           ${where.sql}
+          ORDER BY lower(p."firstName" || ' ' || p."lastName") COLLATE "C", a."personCedula"
+          LIMIT $${n + 1} OFFSET $${n + 2}`,
+        [...where.params, q.limit, q.offset],
+      ) as Promise<CallingRow[]>,
+      this.callsRepository.query(`SELECT count(*)::int AS total ${CALLING_FROM} ${where.sql}`, where.params) as Promise<{ total: number }[]>,
+    ]);
+    return { rows: rows.map(toCallingAffiliate), total };
+  }
+
+  // Opciones de los filtros del Llamador: coordinadores y líderes que tienen
+  // afiliados (lo que antes se sacaba de recorrer la lista completa).
+  async callingFilterOptions() {
+    const rows: { leaderCedula: string; leaderName: string; coordinatorCedula: string | null; coordinatorName: string | null }[] =
+      await this.callsRepository.query(`
+        SELECT DISTINCT a."leaderCedula", lp."firstName" || ' ' || lp."lastName" AS "leaderName",
+               l."coordinatorCedula", cp."firstName" || ' ' || cp."lastName" AS "coordinatorName"
+          FROM affiliates a
+          LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+          LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+          LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`);
+    return rows.map((r) => ({
+      leaderCedula: r.leaderCedula,
+      leaderName: r.leaderName ?? 'Sin asignar',
+      coordinatorCedula: r.coordinatorCedula,
+      coordinatorName: r.coordinatorName ?? 'Sin asignar',
+    }));
+  }
+
   async listAffiliatesForCalling() {
     const affiliates = await this.affiliatesRepository.find({
       relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],

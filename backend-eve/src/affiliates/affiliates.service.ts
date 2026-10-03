@@ -11,6 +11,7 @@ import { toNoIngresados, toIngresados, toClaimConflicts, NoIngresadoRow, Ingresa
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
+import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -240,6 +241,44 @@ export class AffiliatesService {
       )
       .execute();
     return { deleted: result.affected ?? 0 };
+  }
+
+  // Organización › Afiliados por páginas (ver affiliate-page.ts). Devuelve la
+  // página pedida, cuántos coinciden con el filtro y cuántos hay en total.
+  async findPage(query: AffiliatePageQuery): Promise<{ rows: Affiliate[]; total: number; grandTotal: number }> {
+    const qb = this.affiliatesRepository
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.person', 'p')
+      .leftJoin('a.leader', 'l')
+      .leftJoin('l.person', 'lp');
+
+    if (query.search) {
+      qb.andWhere(`((p."firstName" || ' ' || p."lastName") ILIKE :like OR a."personCedula" ILIKE :like)`, {
+        like: `%${query.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+      });
+    }
+    if (query.leaderCedula) qb.andWhere('a."leaderCedula" = :leaderCedula', { leaderCedula: query.leaderCedula });
+    if (query.photoStatus) qb.andWhere('a."photoStatus" = :photoStatus', { photoStatus: query.photoStatus });
+
+    orderByFor(query.sort).forEach((expr, i) => {
+      // La cédula (desempate) siempre ascendente, para que el orden sea estable
+      const dir = i === 0 ? query.dir : 'ASC';
+      if (i === 0) qb.orderBy(expr, dir);
+      else qb.addOrderBy(expr, dir);
+    });
+
+    const [[rows, total], grandTotal] = await Promise.all([
+      qb.offset(query.offset).limit(query.limit).getManyAndCount(),
+      this.affiliatesRepository.count(),
+    ]);
+    return { rows, total, grandTotal };
+  }
+
+  // Cuántos afiliados tiene cada líder, por estado de censo y de foto — para
+  // las tablas de Líderes y Coordinadores sin bajar los 40 mil afiliados.
+  async countsByLeader(): Promise<LeaderAffiliateCounts[]> {
+    const rows: Record<string, string | number>[] = await this.affiliatesRepository.manager.query(COUNTS_BY_LEADER_SQL);
+    return rows.map(toLeaderCounts);
   }
 
   findAll(): Promise<Affiliate[]> {

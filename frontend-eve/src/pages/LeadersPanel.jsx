@@ -14,7 +14,9 @@ const PAGE_SIZE = 200
 // arranca ya filtrado por él
 function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = false }) {
   const [leaders, setLeaders] = useState([])
-  const [affiliates, setAffiliates] = useState([])
+  // Afiliados por líder, contados en el servidor (antes se bajaban los 40 mil
+  // afiliados solo para contarlos aquí).
+  const [affiliateCounts, setAffiliateCounts] = useState([])
   const [coordinatorsByCedula, setCoordinatorsByCedula] = useState({})
   const [allCoordinators, setAllCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
@@ -44,13 +46,13 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
   async function loadData() {
     setLoading(true)
     try {
-      const [leadersRes, affiliatesRes, coordsRes] = await Promise.all([
+      const [leadersRes, countsRes, coordsRes] = await Promise.all([
         api.get('/leaders'),
-        api.get('/affiliates'),
+        api.get('/affiliates/counts-by-leader'),
         api.get('/coordinators'),
       ])
       setLeaders(leadersRes.data)
-      setAffiliates(affiliatesRes.data)
+      setAffiliateCounts(countsRes.data)
       setAllCoordinators(coordsRes.data)
 
       const map = {}
@@ -65,13 +67,10 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
     }
   }
 
-  const affiliateCountByLeader = useMemo(() => {
-    const counts = {}
-    affiliates.forEach((a) => {
-      counts[a.leaderCedula] = (counts[a.leaderCedula] || 0) + 1
-    })
-    return counts
-  }, [affiliates])
+  const affiliateCountByLeader = useMemo(
+    () => Object.fromEntries(affiliateCounts.map((c) => [c.leaderCedula, c.total])),
+    [affiliateCounts],
+  )
 
   const uniqueCoordinators = useMemo(() => {
     const set = new Map()

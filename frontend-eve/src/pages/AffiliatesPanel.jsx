@@ -1,29 +1,39 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import { SortableHeader, EditButton } from './tableShared.jsx'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
-// Con hasta 40 mil afiliados, pintar una <tr> por cada uno cuelga el navegador
-// varios segundos (o más, en una PC lenta) — nadie se pone a hacer scroll por
-// 40 mil filas de todas formas, para eso está el buscador. Se muestran de a
-// PAGE_SIZE, con un botón para traer más.
+// Con hasta 40 mil afiliados, la pantalla ya no los baja todos: antes pedía
+// GET /affiliates entero (~70 MB, 15 s en un celular) para mostrar 200 filas.
+// Ahora la búsqueda, los filtros y el orden los hace el servidor
+// (GET /affiliates/page) y llegan de a PAGE_SIZE, con "Ver más" para traer la
+// siguiente página. Se ve y se usa igual que antes.
 const PAGE_SIZE = 200
+const SEARCH_DELAY_MS = 300
 
 function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
-  const [affiliates, setAffiliates] = useState([])
+  const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
+  const [grandTotal, setGrandTotal] = useState(0)
   const [leadersByCedula, setLeadersByCedula] = useState({})
   const [allLeaders, setAllLeaders] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [leaderCedulasWithAffiliates, setLeaderCedulasWithAffiliates] = useState([])
+  const [loadingLeaders, setLoadingLeaders] = useState(true)
+  const [searching, setSearching] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState('')
   const [selected, setSelected] = useState(null)
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [reloadToken, setReloadToken] = useState(0)
 
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [leaderFilter, setLeaderFilter] = useState(initialLeaderFilter || 'todos')
   const [statusFilter, setStatusFilter] = useState('todos')
   const [sortField, setSortField] = useState('name')
   const [sortDirection, setSortDirection] = useState('asc')
+  const requestId = useRef(0)
 
   // Si llegamos a este panel desde "ver afiliados" de otro líder, respetamos ese filtro.
   // Ajuste durante el render (no en un efecto) para no disparar un re-render extra.
@@ -33,68 +43,94 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
     if (initialLeaderFilter) setLeaderFilter(initialLeaderFilter)
   }
 
-  useEffect(() => {
-    loadData()
-    // Si se edita o borra a alguien desde su ficha, la tabla se pone al día sola.
-    window.addEventListener(DATA_CHANGED_EVENT, loadData)
-    return () => window.removeEventListener(DATA_CHANGED_EVENT, loadData)
+  // Nombres de líderes (para la columna y el filtro) y cuáles tienen afiliados —
+  // lo mismo que antes salía de recorrer los 40 mil afiliados.
+  const loadLeaders = useCallback(async () => {
+    try {
+      const [leadersRes, countsRes] = await Promise.all([api.get('/leaders'), api.get('/affiliates/counts-by-leader')])
+      setAllLeaders(leadersRes.data)
+      setLeadersByCedula(Object.fromEntries(leadersRes.data.map((l) => [l.personCedula, `${l.person.firstName} ${l.person.lastName}`])))
+      setLeaderCedulasWithAffiliates(countsRes.data.filter((c) => c.total > 0).map((c) => c.leaderCedula))
+    } catch (err) {
+      console.error('Error cargando líderes', err)
+    } finally {
+      setLoadingLeaders(false)
+    }
   }, [])
 
-  async function loadData() {
-    setLoading(true)
-    try {
-      const [affiliatesRes, leadersRes] = await Promise.all([api.get('/affiliates'), api.get('/leaders')])
-      setAffiliates(affiliatesRes.data)
-      setAllLeaders(leadersRes.data)
+  // Recargar todo (después de editar/borrar, o si se edita desde la ficha)
+  const reloadAll = useCallback(() => {
+    loadLeaders()
+    setReloadToken((t) => t + 1)
+  }, [loadLeaders])
 
-      const map = {}
-      leadersRes.data.forEach((l) => {
-        map[l.personCedula] = `${l.person.firstName} ${l.person.lastName}`
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async (los setState llegan después del await)
+    loadLeaders()
+    window.addEventListener(DATA_CHANGED_EVENT, reloadAll)
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, reloadAll)
+  }, [loadLeaders, reloadAll])
+
+  // El servidor busca cuando se deja de escribir un momento, no con cada letra.
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DELAY_MS)
+    return () => clearTimeout(id)
+  }, [search])
+
+  const pageParams = useCallback(
+    (offset) => ({
+      search: debouncedSearch,
+      leaderCedula: leaderFilter,
+      photoStatus: statusFilter === 'todos' ? '' : statusFilter,
+      sort: sortField,
+      dir: sortDirection,
+      limit: PAGE_SIZE,
+      offset,
+    }),
+    [debouncedSearch, leaderFilter, statusFilter, sortField, sortDirection],
+  )
+
+  // Primera página cada vez que cambia un filtro o el orden. requestId descarta
+  // respuestas viejas que lleguen tarde (ej. escribir rápido en el buscador).
+  useEffect(() => {
+    const id = ++requestId.current
+    Promise.resolve().then(() => {
+      setSearching(true)
+      setError('')
+    })
+    api
+      .get('/affiliates/page', { params: pageParams(0) })
+      .then((res) => {
+        if (id !== requestId.current) return
+        setRows(res.data.rows)
+        setTotal(res.data.total)
+        setGrandTotal(res.data.grandTotal)
       })
-      setLeadersByCedula(map)
-    } catch (err) {
-      console.error('Error cargando afiliados', err)
+      .catch(() => id === requestId.current && setError('No se pudieron cargar los afiliados. Intenta de nuevo.'))
+      .finally(() => id === requestId.current && setSearching(false))
+  }, [pageParams, reloadToken])
+
+  async function loadMore() {
+    const id = requestId.current
+    setLoadingMore(true)
+    try {
+      const res = await api.get('/affiliates/page', { params: pageParams(rows.length) })
+      if (id === requestId.current) setRows((prev) => [...prev, ...res.data.rows])
+    } catch {
+      setError('No se pudo traer la siguiente página. Intenta de nuevo.')
     } finally {
-      setLoading(false)
+      setLoadingMore(false)
     }
   }
 
-  const uniqueLeaders = useMemo(() => {
-    const set = new Map()
-    affiliates.forEach((a) => {
-      const name = leadersByCedula[a.leaderCedula]
-      if (name) set.set(a.leaderCedula, name)
-    })
-    return Array.from(set.entries())
-  }, [affiliates, leadersByCedula])
-
-  const filteredAffiliates = affiliates.filter((a) => {
-    const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
-    const matchesSearch = search === '' || fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
-    const matchesLeader = leaderFilter === 'todos' || a.leaderCedula === leaderFilter
-    const matchesStatus = statusFilter === 'todos' || a.photoStatus === statusFilter
-    return matchesSearch && matchesLeader && matchesStatus
-  })
-
-  const sortedAffiliates = [...filteredAffiliates].sort((a, b) => {
-    let valueA, valueB
-    if (sortField === 'name') {
-      valueA = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
-      valueB = `${b.person.firstName} ${b.person.lastName}`.toLowerCase()
-    } else if (sortField === 'cedula') {
-      valueA = a.personCedula
-      valueB = b.personCedula
-    } else if (sortField === 'leader') {
-      valueA = (leadersByCedula[a.leaderCedula] || '').toLowerCase()
-      valueB = (leadersByCedula[b.leaderCedula] || '').toLowerCase()
-    } else if (sortField === 'status') {
-      valueA = a.photoStatus
-      valueB = b.photoStatus
-    }
-    if (valueA < valueB) return sortDirection === 'asc' ? -1 : 1
-    if (valueA > valueB) return sortDirection === 'asc' ? 1 : -1
-    return 0
-  })
+  const uniqueLeaders = useMemo(
+    () =>
+      leaderCedulasWithAffiliates
+        .filter((cedula) => leadersByCedula[cedula])
+        .map((cedula) => [cedula, leadersByCedula[cedula]])
+        .sort((x, y) => x[1].localeCompare(y[1], 'es')),
+    [leaderCedulasWithAffiliates, leadersByCedula],
+  )
 
   function handleSort(field) {
     if (sortField === field) {
@@ -103,25 +139,14 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
       setSortField(field)
       setSortDirection('asc')
     }
-    setVisibleCount(PAGE_SIZE) // vuelve a la página 1 al reordenar
   }
 
-  // Cada filtro vuelve a la página 1 al cambiar — si no, uno podría quedar "en
-  // la página 30" de una búsqueda que ahora solo tiene 3 resultados
-  function updateSearch(value) {
-    setSearch(value)
-    setVisibleCount(PAGE_SIZE)
-  }
-  function updateLeaderFilter(value) {
-    setLeaderFilter(value)
-    setVisibleCount(PAGE_SIZE)
-  }
-  function updateStatusFilter(value) {
-    setStatusFilter(value)
-    setVisibleCount(PAGE_SIZE)
-  }
+  // Cada filtro vuelve a la página 1 al cambiar (lo hace solo el efecto de arriba)
+  const updateSearch = setSearch
+  const updateLeaderFilter = setLeaderFilter
+  const updateStatusFilter = setStatusFilter
 
-  if (loading) {
+  if (loadingLeaders) {
     return <div className="p-4 text-center text-gray-500">Cargando afiliados...</div>
   }
 
@@ -163,10 +188,11 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
-        Mostrando {Math.min(visibleCount, sortedAffiliates.length)} de {sortedAffiliates.length} filtrados ({affiliates.length} en total)
+        {searching ? 'Buscando…' : `Mostrando ${rows.length} de ${total} filtrados (${grandTotal} en total)`}
       </p>
+      {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-2">{error}</p>}
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className={`bg-white rounded-lg shadow overflow-hidden transition-opacity ${searching ? 'opacity-60' : ''}`}>
         <table className="w-full text-sm">
           <thead className="bg-gray-50">
             <tr>
@@ -179,7 +205,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
             </tr>
           </thead>
           <tbody>
-            {sortedAffiliates.slice(0, visibleCount).map((a) => (
+            {rows.map((a) => (
               <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
                 <td className="px-4 py-3 text-gray-800">
                   <PersonLink cedula={a.personCedula}>
@@ -205,16 +231,17 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
         </table>
       </div>
 
-      {sortedAffiliates.length === 0 && (
+      {!searching && rows.length === 0 && !error && (
         <p className="text-center text-gray-400 py-8">No se encontraron afiliados con ese filtro</p>
       )}
 
-      {visibleCount < sortedAffiliates.length && (
+      {!searching && rows.length < total && (
         <button
-          onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
-          className="mt-3 w-full text-sm text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg py-2"
+          onClick={loadMore}
+          disabled={loadingMore}
+          className="mt-3 w-full text-sm text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg py-2 disabled:opacity-60"
         >
-          Ver más ({sortedAffiliates.length - visibleCount} restantes)
+          {loadingMore ? 'Cargando…' : `Ver más (${total - rows.length} restantes)`}
         </button>
       )}
 
@@ -230,11 +257,11 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
           onClose={() => setSelected(null)}
           onSaved={() => {
             setSelected(null)
-            loadData()
+            reloadAll()
           }}
           onDeleted={() => {
             setSelected(null)
-            loadData()
+            reloadAll()
           }}
         />
       )}

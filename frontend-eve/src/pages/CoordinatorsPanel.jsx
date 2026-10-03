@@ -12,7 +12,9 @@ const PAGE_SIZE = 200
 function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
-  const [affiliates, setAffiliates] = useState([])
+  // Afiliados por líder, contados en el servidor (antes se bajaban los 40 mil
+  // afiliados solo para sumarlos por coordinador aquí).
+  const [affiliateCounts, setAffiliateCounts] = useState([])
   const [groups, setGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
@@ -34,15 +36,15 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
     setLoading(true)
     try {
       // 4 peticiones en paralelo, una sola vez, en vez de ir pidiendo líder por líder
-      const [coordsRes, leadersRes, affiliatesRes, groupsRes] = await Promise.all([
+      const [coordsRes, leadersRes, countsRes, groupsRes] = await Promise.all([
         api.get('/coordinators'),
         api.get('/leaders'),
-        api.get('/affiliates'),
+        api.get('/affiliates/counts-by-leader'),
         api.get('/groups'),
       ])
       setCoordinators(coordsRes.data)
       setLeaders(leadersRes.data)
-      setAffiliates(affiliatesRes.data)
+      setAffiliateCounts(countsRes.data)
       setGroups(groupsRes.data)
     } catch (err) {
       console.error('Error cargando datos', err)
@@ -69,12 +71,12 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
     leaders.forEach((l) => {
       if (counts[l.coordinatorCedula]) counts[l.coordinatorCedula].leaders++
     })
-    affiliates.forEach((a) => {
-      const coordCedula = coordinatorByLeaderCedula[a.leaderCedula]
-      if (coordCedula && counts[coordCedula]) counts[coordCedula].affiliates++
+    affiliateCounts.forEach((c) => {
+      const coordCedula = coordinatorByLeaderCedula[c.leaderCedula]
+      if (coordCedula && counts[coordCedula]) counts[coordCedula].affiliates += c.total
     })
     return counts
-  }, [coordinators, leaders, affiliates, coordinatorByLeaderCedula])
+  }, [coordinators, leaders, affiliateCounts, coordinatorByLeaderCedula])
 
   // Lista de grupos únicos, para el filtro
   const uniqueGroups = useMemo(() => {

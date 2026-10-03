@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { AffiliatesService } from './affiliates.service.js';
+import { parseAffiliatePageQuery } from './affiliate-page.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -17,6 +18,22 @@ export class AffiliatesController {
   @Roles('admin', 'coordinator', 'supervisor', 'viewer')
   findAll() {
     return this.affiliatesService.findAll();
+  }
+
+  // GET /affiliates/page?search=&leaderCedula=&photoStatus=&sort=&dir=&limit=&offset=
+  // Organización › Afiliados por páginas (ver affiliate-page.ts).
+  @Get('page')
+  @Roles('admin', 'supervisor', 'viewer')
+  findPage(@Query() query: Record<string, unknown>) {
+    return this.affiliatesService.findPage(parseAffiliatePageQuery(query));
+  }
+
+  // GET /affiliates/counts-by-leader — cuántos afiliados tiene cada líder, por
+  // estado de censo y de foto (tablas de Líderes y Coordinadores).
+  @Get('counts-by-leader')
+  @Roles('admin', 'supervisor', 'viewer')
+  countsByLeader() {
+    return this.affiliatesService.countsByLeader();
   }
 
   // GET /affiliates/for-review — para Revisión de Fotos (Admin Y Revisor). A

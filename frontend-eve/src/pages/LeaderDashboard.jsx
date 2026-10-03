@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import Header from './Header.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { uploadAffiliatePhoto } from '../utils/cloudinaryUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 
@@ -15,13 +16,13 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
 
   useEffect(() => {
     loadAffiliates()
-
-    // Refresco silencioso cada 15s: así si el Admin aprueba/rechaza una foto
-    // mientras el Líder tiene esta pantalla abierta, se entera solo, sin tener
-    // que recargar la página a mano (antes se quedaba con datos viejos).
-    const intervalId = setInterval(() => loadAffiliates({ silent: true }), 15_000)
-    return () => clearInterval(intervalId)
   }, [])
+
+  // Refresco silencioso cada 15s: así si el Admin aprueba/rechaza una foto
+  // mientras el Líder tiene esta pantalla abierta, se entera solo, sin tener
+  // que recargar la página a mano (antes se quedaba con datos viejos).
+  // Se pausa con el celular bloqueado y se pone al día al volver.
+  useVisibleInterval(() => loadAffiliates({ silent: true }), 15_000)
 
   async function loadAffiliates({ silent = false } = {}) {
     if (!silent) setLoading(true)

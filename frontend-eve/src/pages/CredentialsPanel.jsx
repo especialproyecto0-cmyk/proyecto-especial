@@ -5,6 +5,7 @@ import { roleLabel } from '../utils/roles.js'
 import PersonLink from './PersonLink.jsx'
 import StaffAccountForm from './StaffAccountForm.jsx'
 import { STAFF_ROLES } from '../utils/staffRoles.js'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
 // El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
@@ -72,12 +73,11 @@ function CredentialsPanel() {
 
   useEffect(() => {
     loadData()
-
-    // Refresco silencioso cada 30s (sin tocar "loading"), solo para que el estado
-    // en línea/desconectado se vaya actualizando mientras tienes esta pantalla abierta
-    const intervalId = setInterval(refreshUsersOnly, 30_000)
-    return () => clearInterval(intervalId)
   }, [])
+
+  // Refresco silencioso cada 30s (sin tocar "loading"), solo para que el estado
+  // en línea/desconectado se vaya actualizando mientras tienes esta pantalla abierta
+  useVisibleInterval(refreshUsersOnly, 30_000)
 
   async function loadData() {
     setLoading(true)

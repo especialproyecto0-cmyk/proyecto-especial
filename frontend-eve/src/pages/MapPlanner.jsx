@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
 import PersonLink from './PersonLink.jsx'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import {
   radiusFor,
   priorityTiers,
@@ -419,28 +420,30 @@ function RecentUploadsFeed({ params }) {
   const [uploads, setUploads] = useState([])
   const [loaded, setLoaded] = useState(false)
   const paramsKey = JSON.stringify(params)
+  // Sube cada vez que cambian los filtros: una respuesta que llega tarde con
+  // los filtros viejos se descarta (no pisa a la nueva).
+  const generation = useRef(0)
+
+  function poll() {
+    const gen = generation.current
+    api
+      .get('/map/recent-uploads', { params: { ...params, limit: 8 } })
+      .then((res) => {
+        if (gen === generation.current) {
+          setUploads(res.data)
+          setLoaded(true)
+        }
+      })
+      .catch(() => {})
+  }
 
   useEffect(() => {
-    let cancelled = false
-    function poll() {
-      api
-        .get('/map/recent-uploads', { params: { ...params, limit: 8 } })
-        .then((res) => {
-          if (!cancelled) {
-            setUploads(res.data)
-            setLoaded(true)
-          }
-        })
-        .catch(() => {})
-    }
+    generation.current += 1
     poll()
-    const intervalId = setInterval(poll, 8_000)
-    return () => {
-      cancelled = true
-      clearInterval(intervalId)
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- paramsKey representa a params; se repite el poll cuando cambian los filtros
   }, [paramsKey])
+
+  useVisibleInterval(poll, 8_000)
 
   if (loaded && uploads.length === 0) return null
 

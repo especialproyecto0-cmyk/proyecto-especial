@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 
 // Punto de partida: 'not_crossed' es el valor por defecto de TODO afiliado nuevo,
 // venga de Excel o de "Manual" — nadie lo pone a mano, así que contar cuántos
@@ -43,12 +44,11 @@ function CensusPanel({ onCountChange }) {
         loadCrossStats()
         loadExtraCount()
         resumeCensoImportIfRunning()
-
-        // Refresco silencioso: si agregas afiliados desde otra pestaña del navegador
-        // (o alguien más lo hace), el indicador se pone al día solo.
-        const intervalId = setInterval(loadCrossStats, 30_000)
-        return () => clearInterval(intervalId)
     }, [])
+
+    // Refresco silencioso: si agregas afiliados desde otra pestaña del navegador
+    // (o alguien más lo hace), el indicador se pone al día solo.
+    useVisibleInterval(loadCrossStats, 30_000)
 
     // Si recargaste la página (o la abriste en otra pestaña) mientras la
     // importación seguía corriendo en el servidor, esto retoma la pantalla de

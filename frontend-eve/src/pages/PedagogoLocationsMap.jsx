@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { PersonSearchList } from './pedagogyShared.jsx'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 
 const BARRANQUILLA = [10.98, -74.8]
 const ONLINE_COLOR = '#22c55e' // verde — mismo criterio que CredentialsPanel.jsx
@@ -47,17 +48,17 @@ function PedagogoLocationsMap({ endpoint, title = 'Dónde están los Pedagogos a
     }
   }
 
+  function load() {
+    api
+      .get(endpoint)
+      .then((res) => setLocations(res.data))
+      .finally(() => setLoading(false))
+  }
   useEffect(() => {
-    function load() {
-      api
-        .get(endpoint)
-        .then((res) => setLocations(res.data))
-        .finally(() => setLoading(false))
-    }
     load()
-    const intervalId = setInterval(load, LOCATIONS_POLL_MS)
-    return () => clearInterval(intervalId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load solo depende de endpoint
   }, [endpoint])
+  useVisibleInterval(load, LOCATIONS_POLL_MS)
 
   const center = locations[0] ? [locations[0].lat, locations[0].lng] : BARRANQUILLA
   const searchItems = locations.map((p) => ({

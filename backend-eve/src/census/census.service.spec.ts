@@ -82,7 +82,7 @@ describe('CensusService', () => {
         DIVNOMDEP: 'ATLANTICO', DIVNOMMUN: 'BARRANQUILLA', DIVNOMPUE: 'PUESTO OFICIAL', DIVDIRPUE: 'CALLE OFICIAL', DIVNOMLOC: 'NORTE',
       },
       {
-        DIVDEP: 1, DIVMUN: 1, DIVZON: 1, DIVPUE: 2,
+        DIVDEP: 1, DIVMUN: 1, DIVZON: 3, DIVPUE: 2,
         DIVNOMDEP: 'ATLANTICO', DIVNOMMUN: 'BARRANQUILLA', DIVNOMPUE: 'PUESTO NUEVO', DIVDIRPUE: 'CALLE NUEVA', DIVNOMLOC: 'SUR',
       },
     ];
@@ -121,15 +121,47 @@ describe('CensusService', () => {
       const [, values] = affiliatesManagerQuery.mock.calls[0];
       expect(values).toEqual([
         // A100: reemplazado por el registro extra — dept/muni/place/addr/mesa
-        // del Excel, localidad SUR resuelta por nombre, zona SIN TOCAR (sigue
-        // siendo la del cruce oficial).
-        'A100', 'ATLANTICO', 'BARRANQUILLA', '01', 'SUR', 'PUESTO NUEVO', 'CALLE NUEVA', '9', 'found', 'X|BARRANQUILLA|PUESTO NUEVO',
+        // del Excel, localidad SUR y zona 03 resueltas por nombre contra
+        // divipol (NO la zona 01 del puesto oficial viejo).
+        'A100', 'ATLANTICO', 'BARRANQUILLA', '03', 'SUR', 'PUESTO NUEVO', 'CALLE NUEVA', '9', 'found', 'X|BARRANQUILLA|PUESTO NUEVO',
         // A999: no estaba en el censo oficial (zona null) — el registro extra
         // lo vuelve "encontrado", pero su puesto no está en divipol => sin localidad.
         'A999', 'ATLANTICO', 'BARRANQUILLA', null, null, 'PUESTO A MANO', 'CALLE A MANO', '1', 'found', 'X|BARRANQUILLA|PUESTO A MANO',
         // A555: sin censo oficial y sin registro extra — sigue "no encontrado" tal cual.
         'A555', null, null, null, null, null, null, null, 'not_found', null,
       ]);
+    });
+
+    it('un registro extra a un puesto que divipol no conoce no arrastra la zona del puesto oficial viejo', async () => {
+      mockDivipolFile();
+      const { service, affiliatesManagerQuery } = buildService({
+        affiliateRows: [{ personCedula: 'A100' }],
+        extraRecords: [
+          { cedula: 'A100', departmentName: 'ATLANTICO', municipalityName: 'BARRANQUILLA', placeName: 'PUESTO A MANO', address: null, mesa: null },
+        ],
+        censusRecords,
+      });
+
+      await service.crossAffiliates();
+
+      const [, values] = affiliatesManagerQuery.mock.calls[0];
+      expect(values).toEqual(['A100', 'ATLANTICO', 'BARRANQUILLA', null, null, 'PUESTO A MANO', null, null, 'found', 'X|BARRANQUILLA|PUESTO A MANO']);
+    });
+
+    it('extraApplied cuenta solo los registros que cayeron sobre un afiliado, no todos los guardados', async () => {
+      mockDivipolFile();
+      const { service } = buildService({
+        affiliateRows: [{ personCedula: 'A100' }],
+        extraRecords: [
+          { cedula: 'A100', departmentName: 'ATLANTICO', municipalityName: 'BARRANQUILLA', placeName: 'PUESTO NUEVO', address: null, mesa: '1' },
+          // No es afiliado (todavía) — queda guardado, pero no se aplica a nadie.
+          { cedula: 'NO-AFILIADO', departmentName: 'ATLANTICO', municipalityName: 'BARRANQUILLA', placeName: 'PUESTO NUEVO', address: null, mesa: '2' },
+        ],
+        censusRecords,
+      });
+
+      const summary = await service.crossAffiliates();
+      expect(summary).toEqual({ total: 1, found: 1, notFound: 0, extraApplied: 1 });
     });
 
     it('sin registros extra, el cruce oficial funciona igual que siempre (no rompe nada)', async () => {

@@ -330,11 +330,17 @@ export class CensusService {
         // (por nombre de municipio+puesto) — sin guardarla en el registro
         // extra, para que si más adelante subes un divipol.dbf más completo,
         // el próximo cruce la aproveche solo.
+        let extraApplied = 0;
         if (extraRecords.length > 0) {
-            const divipolByName = new Map<string, string | null>();
+            // Localidad Y zona salen de divipol.dbf por nombre — el registro a
+            // mano no trae zona, y dejar la del censo oficial (de OTRO puesto,
+            // el viejo) mezclaba datos de dos puestos distintos en el afiliado.
+            const divipolByName = new Map<string, { loc: string | null; zone: string }>();
             for (const record of divipolRecords) {
                 const key = `${normalizePlaceText(this.dbfText(record.DIVNOMMUN))}|${normalizePlaceText(this.dbfText(record.DIVNOMPUE))}`;
-                if (!divipolByName.has(key)) divipolByName.set(key, this.dbfText(record.DIVNOMLOC));
+                if (!divipolByName.has(key)) {
+                    divipolByName.set(key, { loc: this.dbfText(record.DIVNOMLOC), zone: this.normalizeCode(record.DIVZON, 2) });
+                }
             }
 
             const extraIndex = new Map(extraRecords.map((r) => [r.cedula, r]));
@@ -346,15 +352,17 @@ export class CensusService {
                     notFound--;
                     found++;
                 }
+                const divipolMatch = divipolByName.get(`${normalizePlaceText(extra.municipalityName)}|${normalizePlaceText(extra.placeName)}`);
                 r.status = 'found';
                 r.dept = extra.departmentName;
                 r.muni = extra.municipalityName;
                 r.place = extra.placeName;
                 r.addr = extra.address;
                 r.table = extra.mesa;
-                r.loc =
-                    divipolByName.get(`${normalizePlaceText(extra.municipalityName)}|${normalizePlaceText(extra.placeName)}`) ?? null;
+                r.loc = divipolMatch?.loc ?? null;
+                r.zone = divipolMatch?.zone ?? null;
                 r.key = matchPlaceKey(catalog, extra.municipalityName, extra.placeName);
+                extraApplied++;
             }
         }
 
@@ -420,7 +428,9 @@ export class CensusService {
             await this.saveBatch(batch);
         }
 
-        return { total: affiliateRows.length, found, notFound, extraApplied: extraRecords.length };
+        // Solo los que de verdad cayeron sobre un afiliado — un registro a mano
+        // de alguien que (todavía) no es afiliado queda guardado pero no se aplica.
+        return { total: affiliateRows.length, found, notFound, extraApplied };
     }
 
     private async saveBatch(batch: CrossResult[]): Promise<void> {

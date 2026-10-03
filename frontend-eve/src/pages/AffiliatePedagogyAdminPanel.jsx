@@ -1297,7 +1297,7 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
 
   return (
     <div>
-      <div className="flex gap-2 mb-4">
+      <div className="flex gap-2 mb-4 overflow-x-auto pb-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         {TABS.map((t) => (
           <button
             key={t.id}

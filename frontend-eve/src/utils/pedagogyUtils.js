@@ -7,6 +7,15 @@ export const STATUS_OPTIONS = [
 export const STATUS_LABELS = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.value, s.label]))
 export const STATUS_BADGE_CLASSES = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.value, s.color]))
 
+// Filtros rápidos por estado de Pedagogía (ver utils/showMore.js): los que
+// faltan por visitar primero, que es lo que el Pedagogo busca en campo.
+export const PEDAGOGY_STATUS_CHIPS = [
+  { id: 'unvisited', label: 'Sin visitar', match: (l) => !l.pedagogyStatus },
+  { id: 'revisit', label: 'Volver a verlo', match: (l) => l.pedagogyStatus === 'revisit' },
+  { id: 'flagged', label: 'Para eliminar', match: (l) => l.pedagogyStatus === 'flagged' },
+  { id: 'ok', label: 'Seguros', match: (l) => l.pedagogyStatus === 'ok' },
+]
+
 // Motivos para marcar a un AFILIADO "para eliminar" en Pedagogía de Afiliados
 // — estructurado a propósito (no nota libre), para que el Admin filtre y
 // entienda el panorama sin leer caso por caso. Mismos valores que

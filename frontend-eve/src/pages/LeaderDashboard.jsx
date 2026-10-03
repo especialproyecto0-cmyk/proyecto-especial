@@ -4,6 +4,9 @@ import Header from './Header.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { chipOptions, applyChip } from '../utils/showMore.js'
+import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { uploadAffiliatePhoto } from '../utils/cloudinaryUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 
@@ -13,6 +16,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   const [affiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [chip, setChip] = useState('all')
 
   useEffect(() => {
     loadAffiliates()
@@ -46,10 +50,6 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
     }
   }
 
-  if (loading) {
-    return <div className="p-8 text-center text-gray-500">Cargando afiliados...</div>
-  }
-
   const uploadedCount = affiliates.filter((a) => a.photoStatus !== 'pending').length
   const total = affiliates.length
   const percentage = total > 0 ? Math.round((uploadedCount / total) * 100) : 0
@@ -57,11 +57,20 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   // Filtro por nombre o cédula — el progreso de arriba sigue siendo sobre TODOS
   // los afiliados (no solo los filtrados), así el Líder ve su avance real aunque
   // esté buscando a alguien puntual
-  const filteredAffiliates = affiliates.filter((a) => {
+  const searchedAffiliates = affiliates.filter((a) => {
     if (search === '') return true
     const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
     return fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
   })
+  // Filtros por estado de la foto ("¿a quién le falta?") y la lista de a 20
+  // con "Ver más", para no bajar por 50+ tarjetas.
+  const chips = chipOptions(searchedAffiliates, PHOTO_CHIPS, chip)
+  const filteredAffiliates = applyChip(searchedAffiliates, PHOTO_CHIPS, chip)
+  const { visible: visibleAffiliates, remaining, showMore } = useShowMore(filteredAffiliates, `${search}|${chip}`)
+
+  if (loading) {
+    return <div className="p-8 text-center text-gray-500">Cargando afiliados...</div>
+  }
 
   // Colores según qué tan avanzado va el progreso
   function progressColors(pct) {
@@ -72,7 +81,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   const colors = progressColors(percentage)
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
       <div className="max-w-2xl mx-auto">
         <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
 
@@ -100,8 +109,10 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
           className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
         />
 
+        <FilterChips options={chips} active={chip} onSelect={setChip} className="mb-3" />
+
         <div className="space-y-3">
-          {filteredAffiliates.map((affiliate) => (
+          {visibleAffiliates.map((affiliate) => (
             <AffiliateCard
               key={affiliate.personCedula}
               affiliate={affiliate}
@@ -109,18 +120,26 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
             />
           ))}
         </div>
+        <ShowMoreButton remaining={remaining} onClick={showMore} />
 
         {affiliates.length === 0 && (
           <p className="text-center text-gray-500 mt-8">No tienes afiliados asignados todavía</p>
         )}
 
         {affiliates.length > 0 && filteredAffiliates.length === 0 && (
-          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda</p>
+          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda o filtro</p>
         )}
       </div>
     </div>
   )
 }
+
+const PHOTO_CHIPS = [
+  { id: 'pending', label: 'Sin foto', match: (a) => a.photoStatus === 'pending' },
+  { id: 'uploaded', label: 'Por validar', match: (a) => a.photoStatus === 'uploaded' },
+  { id: 'rejected', label: 'Rechazados', match: (a) => a.photoStatus === 'rejected' },
+  { id: 'approved', label: 'Validados', match: (a) => a.photoStatus === 'approved' },
+]
 
 // Etiqueta visual según la fase del proceso de verificación
 function PhotoStatusBadge({ status }) {
@@ -169,8 +188,10 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
   const canChangePhoto = affiliate.photoStatus !== 'approved'
 
   return (
-    <div className={`rounded-lg shadow p-4 flex justify-between items-center border ${cardBackground(affiliate.photoStatus)}`}>
-      <div>
+    <div
+      className={`rounded-lg shadow p-4 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center border ${cardBackground(affiliate.photoStatus)}`}
+    >
+      <div className="min-w-0">
         <p className="font-medium text-gray-800">
           {affiliate.person.firstName} {affiliate.person.lastName}
         </p>
@@ -188,16 +209,16 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
           <p className="text-sm text-gray-500">Ciudad: {affiliate.person.municipality}</p>
         )}
         {affiliate.votingPlace ? (
-          <>
-            <p className="text-sm text-gray-500">Puesto: {affiliate.votingPlace}</p>
-            {affiliate.votingTable && <p className="text-sm text-gray-500">Mesa: {affiliate.votingTable}</p>}
-          </>
+          <p className="text-sm text-gray-500">
+            Puesto: {affiliate.votingPlace}
+            {affiliate.votingTable && ` · Mesa: ${affiliate.votingTable}`}
+          </p>
         ) : (
           <p className="text-sm text-gray-400">Puesto de votación: pendiente de cruce</p>
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 shrink-0">
         {hasPhoto && (
           <AuthenticatedPhoto
             cedula={affiliate.personCedula}

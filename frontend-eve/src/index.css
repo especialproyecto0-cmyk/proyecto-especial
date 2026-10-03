@@ -12,3 +12,15 @@ body {
 .leaflet-container {
   isolation: isolate;
 }
+
+/* iPhone (Safari) hace zoom solo al tocar un campo con letra de menos de 16px
+   y no vuelve a alejarse: la pantalla queda corrida y hay que pellizcar para
+   volver. En el celular los campos van a 16px; en computador quedan igual.
+   (Va fuera de las capas de Tailwind para ganarle a text-sm/text-xs.) */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

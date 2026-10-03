@@ -4,10 +4,10 @@ import { STATUS_LABELS, STATUS_BADGE_CLASSES, fullName, formatDate } from '../ut
 
 export function StatusBadge({ status }) {
   if (!status) {
-    return <span className="text-xs px-2 py-0.5 rounded-full border bg-gray-100 text-gray-500 border-gray-300">Sin visitar</span>
+    return <span className="shrink-0 whitespace-nowrap text-xs px-2 py-0.5 rounded-full border bg-gray-100 text-gray-500 border-gray-300">Sin visitar</span>
   }
   return (
-    <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STATUS_BADGE_CLASSES[status]}`}>
+    <span className={`shrink-0 whitespace-nowrap text-xs px-2 py-0.5 rounded-full border font-medium ${STATUS_BADGE_CLASSES[status]}`}>
       {STATUS_LABELS[status]}
     </span>
   )

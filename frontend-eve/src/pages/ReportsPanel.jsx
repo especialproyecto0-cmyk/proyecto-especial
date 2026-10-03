@@ -300,7 +300,7 @@ function ReportsPanel({ hideReportIds = [] }) {
       )}
 
       {!search && (
-        <div className="flex gap-1 mb-2 bg-gray-200 rounded-lg p-1 w-fit flex-wrap">
+        <div className="flex gap-1 mb-2 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           {categories.map((cat) => {
             const isActive = activeCategory === cat.id
             const isAlert = cat.accent === 'red'

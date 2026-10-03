@@ -4,6 +4,9 @@ import Header from './Header.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { chipOptions, applyChip } from '../utils/showMore.js'
+import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 
 function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
   useHeartbeat()
@@ -16,6 +19,7 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
   const [progressByLeader, setProgressByLeader] = useState({})
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [chip, setChip] = useState('all')
 
   const loadLeadersAndProgress = useCallback(async () => {
     try {
@@ -45,10 +49,6 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
     setRefreshTick((t) => t + 1)
   }, 15_000)
 
-  if (loading) {
-    return <div className="p-8 text-center text-gray-500">Cargando líderes...</div>
-  }
-
   // Progreso GLOBAL: suma de todos los afiliados de todos los líderes
   const progressList = Object.values(progressByLeader)
   const globalUploaded = progressList.reduce((sum, p) => sum + p.uploaded, 0)
@@ -73,14 +73,24 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
 
   // Filtro por nombre o cédula — el resumen de arriba (líderes a cargo, afiliados
   // totales, progreso general) sigue siendo sobre TODOS, no solo los filtrados
-  const filteredLeaders = leaders.filter((leader) => {
+  const searchedLeaders = leaders.filter((leader) => {
     if (search === '') return true
     const fullName = `${leader.person.firstName} ${leader.person.lastName}`.toLowerCase()
     return fullName.includes(search.toLowerCase()) || leader.personCedula.includes(search)
   })
+  // Filtros rápidos por avance (con 100 líderes, encontrar a los que van
+  // atrasados sin bajar por toda la lista), y la lista de a 20 con "Ver más".
+  const chipDefs = leaderProgressChips(progressByLeader)
+  const chips = chipOptions(searchedLeaders, chipDefs, chip)
+  const filteredLeaders = applyChip(searchedLeaders, chipDefs, chip)
+  const { visible: visibleLeaders, remaining, showMore } = useShowMore(filteredLeaders, `${search}|${chip}`)
+
+  if (loading) {
+    return <div className="p-8 text-center text-gray-500">Cargando líderes...</div>
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
       <div className="max-w-2xl mx-auto">
         <Header title="Mis Líderes" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
 
@@ -119,8 +129,10 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
           className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
         />
 
+        <FilterChips options={chips} active={chip} onSelect={setChip} className="mb-3" />
+
         <div className="space-y-3">
-          {filteredLeaders.map((leader) => (
+          {visibleLeaders.map((leader) => (
             <LeaderCard
               key={leader.personCedula}
               leader={leader}
@@ -130,17 +142,28 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
             />
           ))}
         </div>
+        <ShowMoreButton remaining={remaining} onClick={showMore} />
 
         {leaders.length === 0 && (
           <p className="text-center text-gray-500 mt-8">No tienes líderes asignados todavía</p>
         )}
 
         {leaders.length > 0 && filteredLeaders.length === 0 && (
-          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda</p>
+          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda o filtro</p>
         )}
       </div>
     </div>
   )
+}
+
+function leaderProgressChips(progressByLeader) {
+  const progressOf = (leader) => progressByLeader[leader.personCedula] || { total: 0, uploaded: 0 }
+  return [
+    { id: 'notStarted', label: 'Sin empezar', match: (l) => progressOf(l).total > 0 && progressOf(l).uploaded === 0 },
+    { id: 'halfway', label: 'A medias', match: (l) => progressOf(l).uploaded > 0 && progressOf(l).uploaded < progressOf(l).total },
+    { id: 'done', label: 'Completos', match: (l) => progressOf(l).total > 0 && progressOf(l).uploaded >= progressOf(l).total },
+    { id: 'empty', label: 'Sin afiliados', match: (l) => progressOf(l).total === 0 },
+  ]
 }
 
 // Misma lógica de colores que usamos en la pantalla del Líder, para que sea consistente

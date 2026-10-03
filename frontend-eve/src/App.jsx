@@ -1,6 +1,7 @@
 import { useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
 import api from './api/axios.js'
+import BackToTop from './pages/BackToTop.jsx'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -65,6 +66,7 @@ function App() {
       {user.role === 'pedagogo' && <PedagogoDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
+      <BackToTop />
       {!['leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
         user.role,
       ) && (

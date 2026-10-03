@@ -2,6 +2,16 @@ import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { uploadAffiliatePedagogyPhoto } from '../utils/cloudinaryUpload.js'
 import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { chipOptions, applyChip } from '../utils/showMore.js'
+import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+
+// Filtros de los afiliados de un líder: a quién le falta la foto en esta ronda.
+const AFFILIATE_CHIPS = [
+  { id: 'missing', label: 'Sin foto', match: (a) => !a.hasPhoto && !a.flagReason },
+  { id: 'done', label: 'Con foto', match: (a) => a.hasPhoto && !a.flagReason },
+  { id: 'flagged', label: 'Para eliminar', match: (a) => !!a.flagReason },
+]
 
 // Panel de campo de Pedagogía de Afiliados — completamente separado del de
 // Líderes. Acá no hay notas ni preguntas: por cada afiliado del líder que le
@@ -27,6 +37,7 @@ function AffiliatePedagogyFieldPanel() {
   const [removingCedula, setRemovingCedula] = useState(null)
   const [errorByCedula, setErrorByCedula] = useState({})
   const [search, setSearch] = useState('')
+  const [affiliateChip, setAffiliateChip] = useState('all')
 
   // Grupos de Coordinador colapsados/expandidos en la lista de líderes — con
   // una búsqueda activa siempre se muestran todos, sin importar este estado.
@@ -79,6 +90,7 @@ function AffiliatePedagogyFieldPanel() {
 
   function openLeader(leader) {
     setSelectedLeader(leader)
+    setAffiliateChip('all')
     setLoadingAffiliates(true)
     api
       .get(`/affiliate-pedagogy/leaders/${leader.personCedula}/affiliates`, { params: { roundId } })
@@ -201,6 +213,14 @@ function AffiliatePedagogyFieldPanel() {
     }
   }
 
+  const affiliateChips = chipOptions(affiliates, AFFILIATE_CHIPS, affiliateChip)
+  const shownAffiliates = applyChip(affiliates, AFFILIATE_CHIPS, affiliateChip)
+  const {
+    visible: visibleAffiliates,
+    remaining: remainingAffiliates,
+    showMore: showMoreAffiliates,
+  } = useShowMore(shownAffiliates, `${selectedLeader?.personCedula}|${affiliateChip}`)
+
   if (loadingRounds) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   if (loadError) {
@@ -263,7 +283,8 @@ function AffiliatePedagogyFieldPanel() {
           <p className="text-sm text-gray-400">Este líder no tiene afiliados registrados.</p>
         ) : (
           <div className="space-y-1">
-            {affiliates.map((a) => {
+            <FilterChips options={affiliateChips} active={affiliateChip} onSelect={setAffiliateChip} className="mb-2" />
+            {visibleAffiliates.map((a) => {
               const isUploading = uploadingCedula === a.personCedula
               const isFlagging = flaggingCedula === a.personCedula
               return (
@@ -387,6 +408,8 @@ function AffiliatePedagogyFieldPanel() {
                 </div>
               )
             })}
+            {shownAffiliates.length === 0 && <p className="text-sm text-gray-400">Nadie en este filtro.</p>}
+            <ShowMoreButton remaining={remainingAffiliates} onClick={showMoreAffiliates} />
           </div>
         )}
       </div>

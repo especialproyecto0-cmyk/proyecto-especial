@@ -1,8 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { uploadPedagogyPhoto } from '../utils/cloudinaryUpload.js'
-import { STATUS_OPTIONS, fullName } from '../utils/pedagogyUtils.js'
+import { STATUS_OPTIONS, PEDAGOGY_STATUS_CHIPS, fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
+import useShowMore from '../hooks/useShowMore.js'
+import { chipOptions, applyChip } from '../utils/showMore.js'
+import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 
 // Mismo formato de dirección colombiano en todas partes — así la corrección
@@ -18,6 +21,7 @@ function PedagogyFieldPanel() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [search, setSearch] = useState('')
+  const [chip, setChip] = useState('all')
   const [selectedLeader, setSelectedLeader] = useState(null)
   const [showMap, setShowMap] = useState(false)
 
@@ -204,25 +208,32 @@ function PedagogyFieldPanel() {
     setSaveStage('idle')
   }
 
-  const filteredLeaders = leaders.filter((l) => {
+  const searchedLeaders = leaders.filter((l) => {
     if (search === '') return true
     const name = fullName(l.person).toLowerCase()
     return name.includes(search.toLowerCase()) || l.personCedula.includes(search)
   })
+  // Filtros por estado (ej. "Sin visitar") y la lista de a 20 con "Ver más":
+  // con 100 líderes ya no hay que bajar 11 pantallas para encontrar a alguien.
+  const chips = chipOptions(searchedLeaders, PEDAGOGY_STATUS_CHIPS, chip)
+  const filteredLeaders = applyChip(searchedLeaders, PEDAGOGY_STATUS_CHIPS, chip)
+  const { visible: visibleLeaders, remaining, showMore } = useShowMore(filteredLeaders, `${search}|${chip}`)
 
   // Agrupados por Coordinador — cuando hay varios, así se ve claro a cuál
   // coordinador pertenece cada tanda de líderes (con solo uno, no hace
   // falta el encabezado, es ruido de más).
   const groupedByCoordinator = useMemo(() => {
     const groups = new Map()
-    filteredLeaders.forEach((l) => {
+    visibleLeaders.forEach((l) => {
       const key = l.coordinatorCedula
       if (!groups.has(key)) groups.set(key, { coordinator: l.coordinator, leaders: [] })
       groups.get(key).leaders.push(l)
     })
     return Array.from(groups.values())
-  }, [filteredLeaders])
-  const showGroupHeaders = groupedByCoordinator.length > 1
+  }, [visibleLeaders])
+  // Encabezados por coordinador si el Pedagogo tiene más de uno (aunque en la
+  // parte que se ve ahora solo aparezca uno).
+  const showGroupHeaders = new Set(leaders.map((l) => l.coordinatorCedula)).size > 1
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
@@ -499,6 +510,7 @@ function PedagogyFieldPanel() {
         onChange={(e) => setSearch(e.target.value)}
         className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
       />
+      <FilterChips options={chips} active={chip} onSelect={setChip} className="mb-3" />
 
       {leaders.length === 0 ? (
         <p className="text-sm text-gray-400">
@@ -534,6 +546,7 @@ function PedagogyFieldPanel() {
             </div>
           ))}
           {filteredLeaders.length === 0 && <p className="text-sm text-gray-400">Nadie coincide</p>}
+          <ShowMoreButton remaining={remaining} onClick={showMore} />
         </div>
       )}
     </div>

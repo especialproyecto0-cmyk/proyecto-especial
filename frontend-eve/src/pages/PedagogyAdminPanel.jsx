@@ -454,7 +454,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Pedagogía de Líderes</h2>
 
-      <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit flex-wrap">
+      <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <button
           onClick={() => selectTab('assignments')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${

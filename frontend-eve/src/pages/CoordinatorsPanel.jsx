@@ -2,12 +2,13 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
-import { SortableHeader, StatCard, EditButton } from './tableShared.jsx'
+import { SortableHeader, StatCard, EditButton, MobileSortBar, MobileRowCard } from './tableShared.jsx'
+import { pageSizeForScreen } from '../utils/screen.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
 // Mismo criterio que Afiliados/Líderes: se muestran de a PAGE_SIZE.
-const PAGE_SIZE = 200
+const PAGE_SIZE = pageSizeForScreen(200)
 
 function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
   const [coordinators, setCoordinators] = useState([])
@@ -169,7 +170,7 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
       </div>
 
       {/* Buscador y filtro */}
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-col sm:flex-row gap-2 mb-4">
         <input
           type="text"
           placeholder="Buscar por nombre o cédula..."
@@ -195,7 +196,51 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
         Mostrando {Math.min(visibleCount, sortedCoordinators.length)} de {sortedCoordinators.length} filtrados ({coordinators.length} en total)
       </p>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <MobileSortBar
+        fields={[
+          { field: 'name', label: 'Nombre' },
+          { field: 'cedula', label: 'Cédula' },
+          { field: 'group', label: 'Grupo' },
+          { field: 'leaders', label: 'Líderes' },
+          { field: 'affiliates', label: 'Afiliados' },
+        ]}
+        sortField={sortField}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+      />
+      <div className="md:hidden space-y-2">
+        {sortedCoordinators.slice(0, visibleCount).map((c) => {
+          const counts = countsByCoordinator[c.personCedula] || { leaders: 0, affiliates: 0 }
+          return (
+            <MobileRowCard
+              key={c.personCedula}
+              title={
+                <PersonLink cedula={c.personCedula}>
+                  {c.person.firstName} {c.person.lastName}
+                </PersonLink>
+              }
+              action={!readOnly && <EditButton onClick={() => setSelected(c)} />}
+            >
+              <p>
+                CC {c.personCedula}
+                {c.person.phone && ` · Tel ${c.person.phone}`}
+              </p>
+              <p>Grupo: {c.group?.name || c.groupCode || '—'}</p>
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  onClick={() => onViewLeaders(c.personCedula)}
+                  className="bg-purple-100 text-purple-700 px-3 py-1.5 rounded text-sm font-medium hover:bg-purple-200"
+                >
+                  {counts.leaders} líderes — ver →
+                </button>
+                <span className="bg-blue-100 text-blue-700 px-3 py-1.5 rounded text-sm font-medium">{counts.affiliates} afiliados</span>
+              </div>
+            </MobileRowCard>
+          )
+        })}
+      </div>
+
+      <div className="hidden md:block bg-white rounded-lg shadow overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50">
             <tr>

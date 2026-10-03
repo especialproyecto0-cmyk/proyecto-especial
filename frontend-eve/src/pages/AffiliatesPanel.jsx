@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
-import { SortableHeader, EditButton } from './tableShared.jsx'
+import { SortableHeader, EditButton, MobileSortBar, MobileRowCard } from './tableShared.jsx'
+import { pageSizeForScreen } from '../utils/screen.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
@@ -10,7 +11,7 @@ import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../
 // Ahora la búsqueda, los filtros y el orden los hace el servidor
 // (GET /affiliates/page) y llegan de a PAGE_SIZE, con "Ver más" para traer la
 // siguiente página. Se ve y se usa igual que antes.
-const PAGE_SIZE = 200
+const PAGE_SIZE = pageSizeForScreen(200)
 const SEARCH_DELAY_MS = 300
 
 function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
@@ -154,13 +155,13 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Afiliados</h2>
 
-      <div className="flex gap-2 mb-4 flex-wrap">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 mb-4">
         <input
           type="text"
           placeholder="Buscar por nombre o cédula..."
           value={search}
           onChange={(e) => updateSearch(e.target.value)}
-          className="flex-1 min-w-40 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          className="sm:flex-1 sm:min-w-40 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         />
         <select
           value={leaderFilter}
@@ -192,7 +193,41 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
       </p>
       {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-2">{error}</p>}
 
-      <div className={`bg-white rounded-lg shadow overflow-hidden transition-opacity ${searching ? 'opacity-60' : ''}`}>
+      <MobileSortBar
+        fields={[
+          { field: 'name', label: 'Nombre' },
+          { field: 'cedula', label: 'Cédula' },
+          { field: 'leader', label: 'Líder' },
+          { field: 'status', label: 'Estado' },
+        ]}
+        sortField={sortField}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+      />
+      <div className={`md:hidden space-y-2 transition-opacity ${searching ? 'opacity-60' : ''}`}>
+        {rows.map((a) => (
+          <MobileRowCard
+            key={a.personCedula}
+            title={
+              <PersonLink cedula={a.personCedula}>
+                {a.person.firstName} {a.person.lastName}
+              </PersonLink>
+            }
+            action={!readOnly && <EditButton onClick={() => setSelected(a)} />}
+          >
+            <p>
+              CC {a.personCedula}
+              {a.person.phone && ` · Tel ${a.person.phone}`}
+            </p>
+            <p>
+              Líder: {leadersByCedula[a.leaderCedula] ? <PersonLink cedula={a.leaderCedula}>{leadersByCedula[a.leaderCedula]}</PersonLink> : '—'}
+            </p>
+            <PhotoStatusBadge status={a.photoStatus} />
+          </MobileRowCard>
+        ))}
+      </div>
+
+      <div className={`hidden md:block bg-white rounded-lg shadow overflow-hidden transition-opacity ${searching ? 'opacity-60' : ''}`}>
         <table className="w-full text-sm">
           <thead className="bg-gray-50">
             <tr>

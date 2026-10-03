@@ -2,13 +2,14 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
-import { SortableHeader, StatCard, EditButton } from './tableShared.jsx'
+import { SortableHeader, StatCard, EditButton, MobileSortBar, MobileRowCard } from './tableShared.jsx'
+import { pageSizeForScreen } from '../utils/screen.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
 // Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
 // el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
-const PAGE_SIZE = 200
+const PAGE_SIZE = pageSizeForScreen(200)
 
 // initialCoordinatorFilter: opcional — si viene de "ver líderes" de un coordinador puntual,
 // arranca ya filtrado por él
@@ -144,7 +145,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
         />
       </div>
 
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-col sm:flex-row gap-2 mb-4">
         <input
           type="text"
           placeholder="Buscar por nombre o cédula..."
@@ -170,7 +171,51 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
         Mostrando {Math.min(visibleCount, sortedLeaders.length)} de {sortedLeaders.length} filtrados ({leaders.length} en total)
       </p>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <MobileSortBar
+        fields={[
+          { field: 'name', label: 'Nombre' },
+          { field: 'cedula', label: 'Cédula' },
+          { field: 'coordinator', label: 'Coordinador' },
+          { field: 'affiliates', label: 'Afiliados' },
+        ]}
+        sortField={sortField}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+      />
+      <div className="md:hidden space-y-2">
+        {sortedLeaders.slice(0, visibleCount).map((l) => (
+          <MobileRowCard
+            key={l.personCedula}
+            title={
+              <PersonLink cedula={l.personCedula}>
+                {l.person.firstName} {l.person.lastName}
+              </PersonLink>
+            }
+            action={!readOnly && <EditButton onClick={() => setSelected(l)} />}
+          >
+            <p>
+              CC {l.personCedula}
+              {l.person.phone && ` · Tel ${l.person.phone}`}
+            </p>
+            <p>
+              Coordinador:{' '}
+              {coordinatorsByCedula[l.coordinatorCedula] ? (
+                <PersonLink cedula={l.coordinatorCedula}>{coordinatorsByCedula[l.coordinatorCedula]}</PersonLink>
+              ) : (
+                '—'
+              )}
+            </p>
+            <button
+              onClick={() => onViewAffiliates(l.personCedula, `${l.person.firstName} ${l.person.lastName}`)}
+              className="bg-blue-100 text-blue-700 px-3 py-1.5 rounded text-sm font-medium hover:bg-blue-200"
+            >
+              {affiliateCountByLeader[l.personCedula] || 0} afiliados — ver →
+            </button>
+          </MobileRowCard>
+        ))}
+      </div>
+
+      <div className="hidden md:block bg-white rounded-lg shadow overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50">
             <tr>

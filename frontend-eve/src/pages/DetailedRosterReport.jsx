@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import { FichaLink } from './PersonLink.jsx'
@@ -44,7 +45,7 @@ function DetailedRosterReport() {
   const [format, setFormat] = useState('byLeader')
 
   useEffect(() => {
-    Promise.all([api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates')]).then(
+    Promise.all([api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)]).then(
       ([coordsRes, leadersRes, affiliatesRes]) => {
         setCoordinators(coordsRes.data)
         setLeaders(leadersRes.data)

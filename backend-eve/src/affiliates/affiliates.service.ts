@@ -13,6 +13,7 @@ import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
 import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
+import { REPORT_COLUMNS, REPORT_DATA_SQL, toReportRow } from './affiliate-report-data.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -280,6 +281,12 @@ export class AffiliatesService {
   async countsByLeader(): Promise<LeaderAffiliateCounts[]> {
     const rows: Record<string, string | number>[] = await this.affiliatesRepository.manager.query(COUNTS_BY_LEADER_SQL);
     return rows.map(toLeaderCounts);
+  }
+
+  // Informes y Gráficas: tabla compacta de afiliados (ver affiliate-report-data.ts).
+  async reportData(): Promise<{ columns: readonly string[]; rows: unknown[][] }> {
+    const rows: Record<string, unknown>[] = await this.affiliatesRepository.manager.query(REPORT_DATA_SQL);
+    return { columns: REPORT_COLUMNS, rows: rows.map(toReportRow) };
   }
 
   findAll(): Promise<Affiliate[]> {

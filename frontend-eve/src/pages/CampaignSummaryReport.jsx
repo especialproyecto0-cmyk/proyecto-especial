@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 
 // Mismo helper que ya usan CoordinatorFullReport/CoordinatorLocalityReport para
 // comparar "Atlántico" == "ATLANTICO" == "Atlantico" sin depender de tildes.
@@ -35,7 +36,7 @@ function CampaignSummaryReport() {
   const [selectedGroup, setSelectedGroup] = useState('')
 
   useEffect(() => {
-    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/affiliates'), api.get('/affiliates/claims')]).then(
+    Promise.all([api.get('/groups'), api.get('/coordinators'), getReportAffiliates(api), api.get('/affiliates/claims')]).then(
       ([groupsRes, coordsRes, affiliatesRes, claimsRes]) => {
         setGroups(groupsRes.data)
         setCoordinators(coordsRes.data)

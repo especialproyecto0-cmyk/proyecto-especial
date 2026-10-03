@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 import { buildDistribution } from '../utils/distribution.js'
@@ -20,7 +21,7 @@ function DistributionReport() {
   const [groupBy, setGroupBy] = useState('place') // 'place' | 'municipality' | 'zone' | 'locality'
 
   useEffect(() => {
-    api.get('/affiliates').then((res) => {
+    getReportAffiliates(api).then((res) => {
       setAffiliates(res.data)
       setLoading(false)
     })

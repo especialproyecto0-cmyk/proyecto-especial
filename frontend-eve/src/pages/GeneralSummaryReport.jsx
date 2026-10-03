@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 import PersonLink from './PersonLink.jsx'
 
 // Etiquetas del filtro, usadas tanto en pantalla como en el título/nombre del archivo exportado —
@@ -36,7 +37,7 @@ function GeneralSummaryReport() {
       api.get('/groups'),
       api.get('/coordinators'),
       api.get('/leaders'),
-      api.get('/affiliates'),
+      getReportAffiliates(api),
     ])
       .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
         setGroups(groupsRes.data)

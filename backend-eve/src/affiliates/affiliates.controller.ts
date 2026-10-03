@@ -28,6 +28,15 @@ export class AffiliatesController {
     return this.affiliatesService.findPage(parseAffiliatePageQuery(query));
   }
 
+  // GET /affiliates/report-data — afiliados en tabla compacta para Informes y
+  // Gráficas (ver affiliate-report-data.ts). Mismos roles que GET /affiliates
+  // en esas pantallas.
+  @Get('report-data')
+  @Roles('admin', 'supervisor', 'viewer')
+  reportData() {
+    return this.affiliatesService.reportData();
+  }
+
   // GET /affiliates/counts-by-leader — cuántos afiliados tiene cada líder, por
   // estado de censo y de foto (tablas de Líderes y Coordinadores).
   @Get('counts-by-leader')

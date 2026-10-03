@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
@@ -21,7 +22,7 @@ function CoordinatorVotingReport() {
   const [format, setFormat] = useState('combined')
 
   useEffect(() => {
-    Promise.all([api.get('/coordinators'), api.get('/affiliates')]).then(([coordsRes, affiliatesRes]) => {
+    Promise.all([api.get('/coordinators'), getReportAffiliates(api)]).then(([coordsRes, affiliatesRes]) => {
       setCoordinators(coordsRes.data)
       setAffiliates(affiliatesRes.data)
       setLoading(false)

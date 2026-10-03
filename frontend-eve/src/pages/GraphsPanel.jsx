@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 import StatTile from './charts/StatTile.jsx'
 import BarChartHorizontal from './charts/BarChartHorizontal.jsx'
 import StackedStatusBar from './charts/StackedStatusBar.jsx'
@@ -127,7 +128,7 @@ function GraphsPanel() {
   const [scope, setScope] = useState('all')
 
   useEffect(() => {
-    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates')])
+    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)])
       .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
         setGroups(groupsRes.data)
         setCoordinators(coordsRes.data)

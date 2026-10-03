@@ -79,4 +79,9 @@ describe('AffiliatesController', () => {
       for (const role of ['admin', 'supervisor', 'viewer']) await expect(controller.findByLeader('2050', as(role, 'x'))).resolves.toEqual([]);
     });
   });
+
+  it('datos de Informes/Gráficas: mismos roles que esas pantallas (Admin, Supervisor, Visor)', () => {
+    for (const role of ['admin', 'supervisor', 'viewer']) expect(canAccess(AffiliatesController.prototype.reportData, role)).toBe(true);
+    for (const role of ['coordinator', 'leader', 'reviewer', 'pedagogo', 'llamador']) expect(canAccess(AffiliatesController.prototype.reportData, role)).toBe(false);
+  });
 });

@@ -1,0 +1,43 @@
+// Afiliados para Informes y Gráficas, con la MISMA forma que antes daba
+// GET /affiliates (a.person.*, a.leader.person.*, a.leader.coordinator.person.*),
+// para que la lógica de cada informe — y lo que exporta a Excel — no cambie.
+//
+// Antes cada informe bajaba GET /affiliates entero (~69 MB con 40 mil
+// afiliados, porque el líder y el coordinador completos venían repetidos en
+// cada uno). Ahora llega GET /affiliates/report-data: una tabla compacta
+// (columnas una vez, filas solo con valores), y el líder/coordinador de cada
+// afiliado se toma de las listas de líderes y coordinadores, que se cargan una
+// sola vez y se comparten (el mismo objeto para todos sus afiliados).
+
+// { columns: ['personCedula', ..., 'person.firstName', ...], rows: [[...], ...] }
+// leaders: GET /leaders (con person y coordinator.person)
+export function hydrateAffiliates(reportData, leaders) {
+  const leaderByCedula = new Map(leaders.map((l) => [l.personCedula, l]))
+  const fields = reportData.columns.map((c) => (c.startsWith('person.') ? { person: true, key: c.slice(7) } : { person: false, key: c }))
+  return reportData.rows.map((row) => {
+    const affiliate = {}
+    const person = {}
+    fields.forEach((f, i) => {
+      if (f.person) person[f.key] = row[i]
+      else affiliate[f.key] = row[i]
+    })
+    person.cedula = affiliate.personCedula
+    affiliate.person = person
+    affiliate.leader = leaderByCedula.get(affiliate.leaderCedula) ?? null
+    return affiliate
+  })
+}
+
+// Mientras la respuesta sea la misma (el caché de api.get la comparte 30 s),
+// no se vuelve a armar: saltar entre informes no rehace 40 mil objetos.
+const hydrated = new WeakMap()
+
+// Igual que api.get('/affiliates'): resuelve a { data: [afiliados] }.
+export async function getReportAffiliates(api) {
+  const [reportRes, leadersRes] = await Promise.all([api.get('/affiliates/report-data'), api.get('/leaders')])
+  const cached = hydrated.get(reportRes.data)
+  if (cached && cached.leaders === leadersRes.data) return { data: cached.affiliates }
+  const affiliates = hydrateAffiliates(reportRes.data, leadersRes.data)
+  hydrated.set(reportRes.data, { leaders: leadersRes.data, affiliates })
+  return { data: affiliates }
+}

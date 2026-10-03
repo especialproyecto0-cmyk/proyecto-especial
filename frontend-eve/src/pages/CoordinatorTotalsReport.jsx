@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 import PersonLink from './PersonLink.jsx'
 
 // Mismas 3 opciones que ya usa el resto de Informes (ej. GeneralSummaryReport) —
@@ -25,7 +26,7 @@ function CoordinatorTotalsReport() {
   const [sortDesc, setSortDesc] = useState(true)
 
   useEffect(() => {
-    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates')])
+    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)])
       .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
         setGroups(groupsRes.data)
         setCoordinators(coordsRes.data)

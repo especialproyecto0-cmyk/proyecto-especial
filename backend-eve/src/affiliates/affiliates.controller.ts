@@ -66,6 +66,18 @@ export class AffiliatesController {
     return this.affiliatesService.findByLeader(leaderCedula);
   }
 
+  // GET /affiliates/progress/by-coordinator/:coordinatorCedula — avance de fotos
+  // de cada líder del coordinador, en una sola petición (panel del Coordinador).
+  @Get('progress/by-coordinator/:coordinatorCedula')
+  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
+  progressForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string, @Req() req: any) {
+    const { role, personCedula } = req.user;
+    if (role === 'coordinator' && personCedula !== coordinatorCedula) {
+      throw new ForbiddenException('No puedes ver el avance de otro coordinador');
+    }
+    return this.affiliatesService.progressForCoordinator(coordinatorCedula);
+  }
+
   // GET /affiliates/claims/by-leader/:leaderCedula — "Cruzado ingresado" / "Cruzado no ingresado" de UN líder
   @Get('claims/by-leader/:leaderCedula')
   @Roles('admin', 'coordinator', 'leader', 'supervisor', 'viewer')

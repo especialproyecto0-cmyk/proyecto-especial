@@ -1,75 +1,65 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axios.js'
 import Header from './Header.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 
 function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
   useHeartbeat()
   useCopyProtection()
   const [leaders, setLeaders] = useState([])
-  const [affiliatesByLeader, setAffiliatesByLeader] = useState({}) // { [cedulaLider]: [afiliados] }
+  // Avance de cada líder ({ total, uploaded }), contado en el servidor en una
+  // sola petición. Antes se pedían los afiliados de CADA líder por separado
+  // (100 líderes = 101 peticiones) y se repetía todo cada 15 s: ~400 peticiones
+  // y 10 MB por minuto con la pantalla quieta.
+  const [progressByLeader, setProgressByLeader] = useState({})
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 
-  async function loadLeadersAndAffiliates({ silent = false } = {}) {
-    if (!silent) setLoading(true)
+  const loadLeadersAndProgress = useCallback(async () => {
     try {
-      const leadersResponse = await api.get(`/leaders/by-coordinator/${user.personCedula}`)
-      const loadedLeaders = leadersResponse.data
-      setLeaders(loadedLeaders)
-
-      // Cargamos los afiliados de TODOS los líderes de una vez (en paralelo),
-      // así ya los tenemos listos tanto para el progreso global como para cada desplegable
-      const results = await Promise.all(
-        loadedLeaders.map((leader) =>
-          api.get(`/affiliates/by-leader/${leader.personCedula}`).then((res) => ({
-            cedula: leader.personCedula,
-            affiliates: res.data,
-          })),
-        ),
-      )
-
-      const map = {}
-      results.forEach((r) => {
-        map[r.cedula] = r.affiliates
-      })
-      setAffiliatesByLeader(map)
+      const [leadersResponse, progressResponse] = await Promise.all([
+        api.get(`/leaders/by-coordinator/${user.personCedula}`),
+        api.get(`/affiliates/progress/by-coordinator/${user.personCedula}`),
+      ])
+      setLeaders(leadersResponse.data)
+      setProgressByLeader(Object.fromEntries(progressResponse.data.map((p) => [p.leaderCedula, p])))
     } catch (err) {
-      console.error('Error cargando líderes/afiliados', err)
+      console.error('Error cargando líderes', err)
     } finally {
-      if (!silent) setLoading(false)
+      setLoading(false)
     }
-  }
+  }, [user.personCedula])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await, no en el cuerpo síncrono del efecto)
-    loadLeadersAndAffiliates()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await)
+    loadLeadersAndProgress()
+  }, [loadLeadersAndProgress])
 
-    // Refresco silencioso cada 15s: así si algo cambia del lado del Admin o de
-    // un Líder mientras el Coordinador tiene esta pantalla abierta, se entera
-    // solo, sin tener que recargar la página a mano.
-    const intervalId = setInterval(() => loadLeadersAndAffiliates({ silent: true }), 15_000)
-    return () => clearInterval(intervalId)
-  }, [])
+  // Refresco cada 15 s (pausado con la pantalla apagada): si algo cambia del
+  // lado del Admin o de un Líder, el Coordinador se entera solo.
+  const [refreshTick, setRefreshTick] = useState(0)
+  useVisibleInterval(() => {
+    loadLeadersAndProgress()
+    setRefreshTick((t) => t + 1)
+  }, 15_000)
 
   if (loading) {
     return <div className="p-8 text-center text-gray-500">Cargando líderes...</div>
   }
 
   // Progreso GLOBAL: suma de todos los afiliados de todos los líderes
-  const allAffiliates = Object.values(affiliatesByLeader).flat()
-  const globalUploaded = allAffiliates.filter((a) => a.photoStatus !== 'pending').length
-  const globalTotal = allAffiliates.length
+  const progressList = Object.values(progressByLeader)
+  const globalUploaded = progressList.reduce((sum, p) => sum + p.uploaded, 0)
+  const globalTotal = progressList.reduce((sum, p) => sum + p.total, 0)
   const globalPercentage = globalTotal > 0 ? Math.round((globalUploaded / globalTotal) * 100) : 0
   const globalColors = progressColors(globalPercentage)
 
   // Detectamos cuál líder va peor, para resaltarlo — solo entre los que sí tienen afiliados asignados
   const leadersWithProgress = leaders
     .map((leader) => {
-      const affs = affiliatesByLeader[leader.personCedula] || []
-      const total = affs.length
-      const uploaded = affs.filter((a) => a.photoStatus !== 'pending').length
+      const { total = 0, uploaded = 0 } = progressByLeader[leader.personCedula] || {}
       const pct = total > 0 ? (uploaded / total) * 100 : null
       return { cedula: leader.personCedula, pct }
     })
@@ -134,7 +124,8 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
             <LeaderCard
               key={leader.personCedula}
               leader={leader}
-              affiliates={affiliatesByLeader[leader.personCedula] || []}
+              progress={progressByLeader[leader.personCedula] || { total: 0, uploaded: 0 }}
+              refreshTick={refreshTick}
               isLowest={leader.personCedula === lowestCedula}
             />
           ))}
@@ -159,11 +150,25 @@ function progressColors(pct) {
   return { bar: 'bg-red-500', text: 'text-red-600' }
 }
 
-function LeaderCard({ leader, affiliates, isLowest }) {
+// Los afiliados de un líder se piden al desplegar su tarjeta (y se ponen al
+// día con cada refresco mientras siga desplegada), no los de todos al entrar.
+function LeaderCard({ leader, progress, refreshTick, isLowest }) {
   const [expanded, setExpanded] = useState(false)
+  const [affiliates, setAffiliates] = useState(null)
 
-  const uploaded = affiliates.filter((a) => a.photoStatus !== 'pending').length
-  const total = affiliates.length
+  useEffect(() => {
+    if (!expanded) return
+    let cancelled = false
+    api
+      .get(`/affiliates/by-leader/${leader.personCedula}`)
+      .then((res) => !cancelled && setAffiliates(res.data))
+      .catch(() => !cancelled && setAffiliates((prev) => prev ?? []))
+    return () => {
+      cancelled = true
+    }
+  }, [expanded, refreshTick, leader.personCedula])
+
+  const { uploaded, total } = progress
   const percentage = total > 0 ? Math.round((uploaded / total) * 100) : 0
   const colors = progressColors(percentage)
 
@@ -210,10 +215,11 @@ function LeaderCard({ leader, affiliates, isLowest }) {
 
       {expanded && (
         <div className="mt-3 pt-3 border-t border-gray-100 space-y-2">
-          {affiliates.length === 0 && (
+          {affiliates === null && <p className="text-sm text-gray-400">Cargando afiliados...</p>}
+          {affiliates?.length === 0 && (
             <p className="text-sm text-gray-400">Este líder no tiene afiliados todavía</p>
           )}
-          {affiliates.map((affiliate) => (
+          {affiliates?.map((affiliate) => (
             <div key={affiliate.personCedula} className="flex justify-between items-center text-sm">
               <div>
                 <span className="text-gray-700">

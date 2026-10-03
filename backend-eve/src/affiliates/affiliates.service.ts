@@ -344,6 +344,27 @@ export class AffiliatesService {
     return affiliates;
   }
 
+  // Panel del Coordinador: cuántos afiliados tiene cada uno de sus líderes y
+  // cuántos ya tienen foto, en UNA consulta. Antes el panel pedía los afiliados
+  // de cada líder por separado (100 líderes = 101 peticiones, cada 15 s). Misma
+  // regla que findByLeader: si "ocultar a los líderes los sin censo" está
+  // prendido, esos no cuentan.
+  async progressForCoordinator(coordinatorCedula: string): Promise<{ leaderCedula: string; total: number; uploaded: number }[]> {
+    const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    const hideNotFound = setting?.hideNotFoundFromLeaders ? `AND a."crossStatus" <> 'not_found'` : '';
+    const rows: { leaderCedula: string; total: string; uploaded: string }[] = await this.affiliatesRepository.manager.query(
+      `SELECT a."leaderCedula" AS "leaderCedula",
+              COUNT(*) AS total,
+              COUNT(*) FILTER (WHERE a."photoStatus" <> 'pending') AS uploaded
+         FROM affiliates a
+         JOIN leaders l ON l."personCedula" = a."leaderCedula"
+        WHERE l."coordinatorCedula" = $1 ${hideNotFound}
+        GROUP BY a."leaderCedula"`,
+      [coordinatorCedula],
+    );
+    return rows.map((r) => ({ leaderCedula: r.leaderCedula, total: Number(r.total), uploaded: Number(r.uploaded) }));
+  }
+
   findPendingReview(): Promise<Affiliate[]> {
     return this.affiliatesRepository.find({
       where: { photoStatus: 'uploaded' },

@@ -34,4 +34,14 @@ describe('AffiliatesController', () => {
       for (const role of ['coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'llamador']) expect(canAccess(handler, role)).toBe(false);
     }
   });
+
+  it('el avance por coordinador: un coordinador solo ve el suyo', async () => {
+    const service = { progressForCoordinator: vi.fn().mockResolvedValue([]) };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService);
+    await controller.progressForCoordinator('1001', { user: { role: 'coordinator', personCedula: '1001' } });
+    expect(service.progressForCoordinator).toHaveBeenCalledWith('1001');
+    expect(() => controller.progressForCoordinator('9999', { user: { role: 'coordinator', personCedula: '1001' } })).toThrow('otro coordinador');
+    for (const role of ['admin', 'coordinator', 'supervisor', 'viewer']) expect(canAccess(AffiliatesController.prototype.progressForCoordinator, role)).toBe(true);
+    for (const role of ['leader', 'reviewer', 'pedagogo', 'llamador']) expect(canAccess(AffiliatesController.prototype.progressForCoordinator, role)).toBe(false);
+  });
 });

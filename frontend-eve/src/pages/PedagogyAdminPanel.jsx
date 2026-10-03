@@ -6,7 +6,9 @@ import PedagogyMap from './PedagogyMap.jsx'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import PersonLink from './PersonLink.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
+import useActiveTabInView from '../hooks/useActiveTabInView.js'
 import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
+import { PedagogoAssignmentsList, LeaderList, CoordinatorPickList } from './pedagogyLists.jsx'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -219,6 +221,7 @@ function LeaderNotesView({ leader, onBack }) {
 function PedagogyAdminPanel({ canApplyCorrections = true }) {
   const [urlTab, setTab] = useUrlTab('vista', LEADER_PEDAGOGY_TABS, 'assignments')
   const tab = urlTab === 'corrections' && !canApplyCorrections ? 'assignments' : urlTab
+  const tabRowRef = useActiveTabInView(tab)
   const [viewingLeader, setViewingLeader] = useState(null)
 
   const [pedagogos, setPedagogos] = useState([])
@@ -238,7 +241,6 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
   const [selectedCorrections, setSelectedCorrections] = useState(new Set())
   const [applyingCorrections, setApplyingCorrections] = useState(false)
 
-  const [lookupSearch, setLookupSearch] = useState('')
   const [lookupCoordinator, setLookupCoordinator] = useState(null)
   const [lookupLeaders, setLookupLeaders] = useState([])
   const [loadingLookupLeaders, setLoadingLookupLeaders] = useState(false)
@@ -443,19 +445,15 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
-  const assignmentsByPedagogo = pedagogos.map((p) => ({
-    pedagogo: p,
-    assignments: assignments.filter((a) => a.pedagogoCedula === p.personCedula),
-  }))
-
   const correctionItemCount = corrections.reduce((sum, c) => sum + (c.addressCorrection ? 1 : 0) + (c.phoneCorrection ? 1 : 0), 0)
 
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Pedagogía de Líderes</h2>
 
-      <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+      <div ref={tabRowRef} className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <button
+          data-active={tab === 'assignments'}
           onClick={() => selectTab('assignments')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'assignments' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
@@ -464,6 +462,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           Asignaciones
         </button>
         <button
+          data-active={tab === 'lookup'}
           onClick={() => selectTab('lookup')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'lookup' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
@@ -472,6 +471,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           Consultar por Coordinador
         </button>
         <button
+          data-active={tab === 'map'}
           onClick={() => selectTab('map')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'map' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
@@ -480,6 +480,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           Mapa
         </button>
         <button
+          data-active={tab === 'flagged'}
           onClick={() => selectTab('flagged')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'flagged' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
@@ -488,6 +489,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           Marcados para eliminar {flagged.length > 0 && <span className="text-red-600">({flagged.length})</span>}
         </button>
         <button
+          data-active={tab === 'revisit'}
           onClick={() => selectTab('revisit')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
             tab === 'revisit' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
@@ -497,7 +499,8 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
         </button>
         {canApplyCorrections && (
           <button
-            onClick={() => selectTab('corrections')}
+            data-active={tab === 'corrections'}
+          onClick={() => selectTab('corrections')}
             className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
               tab === 'corrections' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
             }`}
@@ -591,25 +594,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
             </div>
           )}
 
-          <div className="space-y-3">
-            {assignmentsByPedagogo.map(({ pedagogo, assignments: pedagogoAssignments }) => (
-              <div key={pedagogo.personCedula} className="border border-gray-200 rounded p-3">
-                <p className="text-sm font-medium text-gray-800 mb-1">{fullName(pedagogo.person)} <span className="text-gray-400 font-normal">({pedagogo.username})</span></p>
-                {pedagogoAssignments.length === 0 ? (
-                  <p className="text-xs text-gray-400">Sin coordinadores asignados</p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {pedagogoAssignments.map((a) => (
-                      <span key={a.id} className="flex items-center gap-1 text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-full">
-                        <PersonLink cedula={a.coordinatorCedula}>{fullName(a.coordinator?.person)}</PersonLink>
-                        <button onClick={() => handleUnassign(a.id)} className="text-purple-400 hover:text-purple-700">×</button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          <PedagogoAssignmentsList pedagogos={pedagogos} assignments={assignments} onUnassign={handleUnassign} showUsername />
         </div>
       )}
 
@@ -631,33 +616,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
             </p>
 
             {!lookupCoordinator ? (
-              <>
-                <input
-                  type="text"
-                  placeholder="Buscar coordinador..."
-                  value={lookupSearch}
-                  onChange={(e) => setLookupSearch(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-                <div className="space-y-1">
-                  {coordinators
-                    .filter((c) => {
-                      if (lookupSearch === '') return true
-                      const name = fullName(c.person).toLowerCase()
-                      return name.includes(lookupSearch.toLowerCase()) || c.personCedula.includes(lookupSearch)
-                    })
-                    .map((c) => (
-                      <button
-                        key={c.personCedula}
-                        onClick={() => handleSelectLookupCoordinator(c)}
-                        className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
-                      >
-                        <p className="text-sm text-gray-800">{fullName(c.person)}</p>
-                        <p className="text-xs text-gray-400">CC {c.personCedula}</p>
-                      </button>
-                    ))}
-                </div>
-              </>
+              <CoordinatorPickList coordinators={coordinators} onPick={handleSelectLookupCoordinator} />
             ) : (
               <>
                 <div className="flex items-center justify-between mb-3">
@@ -678,24 +637,8 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
 
                 {loadingLookupLeaders ? (
                   <p className="text-sm text-gray-500">Cargando...</p>
-                ) : lookupLeaders.length === 0 ? (
-                  <p className="text-sm text-gray-400">Este coordinador no tiene líderes.</p>
                 ) : (
-                  <div className="space-y-1">
-                    {lookupLeaders.map((l) => (
-                      <button
-                        key={l.personCedula}
-                        onClick={() => setViewingLeader(l)}
-                        className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-gray-100 hover:bg-gray-50"
-                      >
-                        <div>
-                          <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-                          <p className="text-xs text-gray-400">CC {l.personCedula}</p>
-                        </div>
-                        <StatusBadge status={l.pedagogyStatus} />
-                      </button>
-                    ))}
-                  </div>
+                  <LeaderList leaders={lookupLeaders} emptyMessage="Este coordinador no tiene líderes." onOpen={setViewingLeader} withStatus />
                 )}
               </>
             )}
@@ -717,24 +660,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
                 Descargar Excel
               </button>
             )}
-            {flagged.length === 0 ? (
-              <p className="text-sm text-gray-400">Ningún líder marcado por ahora</p>
-            ) : (
-              <div className="space-y-1">
-                {flagged.map((l) => (
-                  <button
-                    key={l.personCedula}
-                    onClick={() => setViewingLeader(l)}
-                    className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-red-100 bg-red-50 hover:bg-red-100"
-                  >
-                    <div>
-                      <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-                      <p className="text-xs text-gray-500">CC {l.personCedula} — Coordinador: {fullName(l.coordinator?.person)}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+            <LeaderList leaders={flagged} emptyMessage="Ningún líder marcado por ahora" onOpen={setViewingLeader} tone="red" showCoordinator />
           </div>
         )
       )}
@@ -745,24 +671,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
         ) : (
           <div className="bg-white rounded-lg shadow p-4">
             <p className="text-xs text-gray-500 mb-3">Líderes que quedaron pendientes de una segunda visita.</p>
-            {revisit.length === 0 ? (
-              <p className="text-sm text-gray-400">Nadie pendiente por ahora</p>
-            ) : (
-              <div className="space-y-1">
-                {revisit.map((l) => (
-                  <button
-                    key={l.personCedula}
-                    onClick={() => setViewingLeader(l)}
-                    className="w-full flex items-center justify-between text-left px-3 py-2 rounded border border-yellow-100 bg-yellow-50 hover:bg-yellow-100"
-                  >
-                    <div>
-                      <p className="text-sm text-gray-800">{fullName(l.person)}</p>
-                      <p className="text-xs text-gray-500">CC {l.personCedula} — Coordinador: {fullName(l.coordinator?.person)}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+            <LeaderList leaders={revisit} emptyMessage="Nadie pendiente por ahora" onOpen={setViewingLeader} tone="yellow" showCoordinator />
           </div>
         )
       )}

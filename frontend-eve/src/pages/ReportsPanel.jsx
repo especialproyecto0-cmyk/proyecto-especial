@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import GeneralAffiliatesReport from './GeneralAffiliatesReport.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
+import useActiveTabInView from '../hooks/useActiveTabInView.js'
 import { REPORT_CATALOG } from '../utils/reportCatalog.js'
 import { GUIDE_SCOPES, GUIDE_NEEDS, guideResults } from '../utils/reportGuide.js'
 import CredentialsReport from './CredentialsReport.jsx'
@@ -230,6 +231,7 @@ function ReportsPanel({ hideReportIds = [] }) {
   const activeReport = allReports.find((r) => r.id === activeReportId) || allReports[0]
   const ActiveComponent = activeReport.Component
   const activeCategory = activeReport.categoryId
+  const categoryRowRef = useActiveTabInView(activeCategory)
 
   // Con texto en el buscador, se busca en TODOS los informes sin importar
   // categoría — así no hay que saber de antemano en qué categoría vive.
@@ -300,13 +302,14 @@ function ReportsPanel({ hideReportIds = [] }) {
       )}
 
       {!search && (
-        <div className="flex gap-1 mb-2 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+        <div ref={categoryRowRef} className="flex gap-1 mb-2 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           {categories.map((cat) => {
             const isActive = activeCategory === cat.id
             const isAlert = cat.accent === 'red'
             return (
               <button
                 key={cat.id}
+                data-active={isActive}
                 onClick={() => selectCategory(cat)}
                 className={`flex items-center gap-1.5 text-sm px-4 py-1.5 rounded-md transition-colors ${
                   isActive

@@ -3,10 +3,12 @@ import api from '../api/axios.js'
 import { formatDate } from '../utils/pedagogyUtils.js'
 import { CALL_RESULT_OPTIONS, CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
 import PersonLink from './PersonLink.jsx'
+import useIsPhone from '../hooks/useIsPhone.js'
+import { pageSizeForScreen } from '../utils/screen.js'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = pageSizeForScreen(50)
 
 function CallResultBadge({ result }) {
   return <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${CALL_RESULT_CLASS[result]}`}>{CALL_RESULT_LABEL[result]}</span>
@@ -23,6 +25,7 @@ function CallsHistoryTab() {
   const [dateTo, setDateTo] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [downloading, setDownloading] = useState(false)
+  const phone = useIsPhone()
 
   function loadCalls() {
     setLoading(true)
@@ -183,6 +186,44 @@ function CallsHistoryTab() {
 
       {loading ? (
         <p className="text-sm text-gray-500 text-center py-8">Cargando...</p>
+      ) : phone ? (
+        // Celular: tarjetas (la tabla de 7 columnas se cortaba a los lados)
+        <div className="space-y-2">
+          {visible.map((c) => (
+            <div key={c.id} className="bg-white rounded-lg shadow px-4 py-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <PersonLink cedula={c.personCedula} className="font-medium">
+                    {c.affiliateName}
+                  </PersonLink>
+                  <p className="text-xs text-gray-400">CC {c.personCedula}</p>
+                </div>
+                <CallResultBadge result={c.result} />
+              </div>
+              {c.note && <p className="text-sm text-gray-600 mt-1">{c.note}</p>}
+              <p className="text-xs text-gray-500 mt-1">
+                {c.leaderName ? <PersonLink cedula={c.leaderCedula}>{c.leaderName}</PersonLink> : 'Sin afiliado'}
+                {c.coordinatorName && (
+                  <>
+                    {' · '}
+                    <PersonLink cedula={c.coordinatorCedula} className="text-gray-500">
+                      {c.coordinatorName}
+                    </PersonLink>
+                  </>
+                )}
+              </p>
+              <div className="flex items-center justify-between gap-2 mt-1">
+                <p className="text-xs text-gray-400">
+                  {c.callerName} · {formatDate(c.calledAt)}
+                </p>
+                <button onClick={() => handleDelete(c.id)} className="text-sm text-red-600 border border-red-200 rounded px-3 py-1">
+                  Borrar
+                </button>
+              </div>
+            </div>
+          ))}
+          {visible.length === 0 && <p className="text-sm text-gray-400 text-center py-8">No hay llamadas con ese filtro</p>}
+        </div>
       ) : (
         <div className="bg-white rounded-lg shadow overflow-x-auto">
           <table className="w-full text-sm">

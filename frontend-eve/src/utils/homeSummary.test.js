@@ -26,6 +26,8 @@ describe('pendingActions', () => {
     const withAffiliates = { ...summary, affiliatePedagogy: { flagged: 3 } }
     const subs = Object.fromEntries(pendingActions(withAffiliates, ADMIN).map((a) => [a.id, a.sub]))
     expect(subs).toMatchObject({ leadersFlagged: 'leaders', leadersRevisit: 'leaders', affiliatesFlagged: 'affiliates', photos: null })
+    const views = Object.fromEntries(pendingActions(withAffiliates, ADMIN).map((a) => [a.id, a.view]))
+    expect(views).toMatchObject({ leadersFlagged: 'marcados', leadersRevisit: 'volver-a-ver', affiliatesFlagged: 'marcados', photos: null })
   })
 
   it('singular y plural bien escritos', () => {

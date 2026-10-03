@@ -1,5 +1,6 @@
 // Qué hay por hacer, sacado de las cifras de GET /lookup/summary — solo lo
 // que tenga algo pendiente (> 0) y lleve a una pantalla que este rol tenga.
+// view: la pestaña interna a abrir (?vista=, ver PedagogyAdminPanel/AffiliatePedagogyAdminPanel).
 // Ordenado por urgencia: primero lo que bloquea a otros (fotos esperando
 // validación, gente sin cruzar), después lo de campo.
 export function pendingActions(summary, allowedIds) {
@@ -25,6 +26,7 @@ export function pendingActions(summary, allowedIds) {
       label: (n) => `${n === 1 ? 'líder marcado' : 'líderes marcados'} para eliminar en Pedagogía`,
       target: 'pedagogy',
       sub: 'leaders',
+      view: 'marcados',
       cta: 'Ver marcados',
     },
     {
@@ -33,6 +35,7 @@ export function pendingActions(summary, allowedIds) {
       label: (n) => `${n === 1 ? 'líder' : 'líderes'} para volver a ver en Pedagogía`,
       target: 'pedagogy',
       sub: 'leaders',
+      view: 'volver-a-ver',
       cta: 'Ver pendientes',
     },
     {
@@ -41,12 +44,21 @@ export function pendingActions(summary, allowedIds) {
       label: (n) => `${n === 1 ? 'afiliado marcado' : 'afiliados marcados'} para eliminar en Pedagogía`,
       target: 'pedagogy',
       sub: 'affiliates',
+      view: 'marcados',
       cta: 'Ver marcados',
     },
   ]
   return actions
     .filter((a) => a.count > 0 && allowedIds.includes(a.target))
-    .map((a) => ({ id: a.id, count: a.count, text: a.label(a.count), target: a.target, sub: a.sub ?? null, cta: a.cta }))
+    .map((a) => ({
+      id: a.id,
+      count: a.count,
+      text: a.label(a.count),
+      target: a.target,
+      sub: a.sub ?? null,
+      view: a.view ?? null,
+      cta: a.cta,
+    }))
 }
 
 export function percentOf(part, total) {

@@ -21,7 +21,7 @@ function ModuleLink({ target, sub = null, allowedIds, onNavigate, children }) {
 // del menú (fotos por validar, censo) solo aparecían después de abrir ese módulo.
 //
 // allowedIds: pantallas del menú de este rol — los atajos solo llevan ahí.
-// onNavigate(id, sub?): ir a una pantalla (y sub-pestaña) del menú.
+// onNavigate(id, sub?, query?): ir a una pantalla (sub-pestaña, vista) del menú.
 // onSummary: le pasa las cifras al dashboard (para los avisos del menú).
 function HomePanel({ allowedIds, onNavigate, onSummary }) {
   const [summary, setSummary] = useState(null)
@@ -82,7 +82,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => onNavigate(p.target, p.sub)}
+                  onClick={() => onNavigate(p.target, p.sub, p.view ? { vista: p.view } : {})}
                   className="text-xs bg-purple-600 text-white px-3 py-1 rounded-md hover:bg-purple-700"
                 >
                   {p.cta}

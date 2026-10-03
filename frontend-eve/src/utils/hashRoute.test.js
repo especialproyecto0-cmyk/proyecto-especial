@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseHash, formatHash, parseFichaStack, screenFromPath, pathForScreen, ITEM_SLUGS } from './hashRoute.js'
+import { parseHash, formatHash, parseFichaStack, screenFromPath, pathForScreen, ITEM_SLUGS, tabFromQuery } from './hashRoute.js'
 
 describe('parseHash / formatHash', () => {
   it('ida y vuelta con ruta, filtro y ficha', () => {
@@ -54,5 +54,16 @@ describe('screenFromPath / pathForScreen', () => {
     expect(screenFromPath(['pedagogia', 'lideres'])).toEqual({ item: 'pedagogy', sub: 'leaders' })
     expect(screenFromPath(['pedagogia-lideres'])).toEqual({ item: 'pedagogy', sub: 'leaders' })
     expect(screenFromPath(['pedagogia-afiliados'])).toEqual({ item: 'pedagogy', sub: 'affiliates' })
+  })
+})
+
+describe('tabFromQuery', () => {
+  const slugs = { assignments: 'asignaciones', flagged: 'marcados' }
+  it('de la palabra de la URL a la pestaña interna', () => {
+    expect(tabFromQuery('marcados', slugs, 'assignments')).toBe('flagged')
+  })
+  it('sin parámetro o con uno desconocido, la de por defecto', () => {
+    expect(tabFromQuery(undefined, slugs, 'assignments')).toBe('assignments')
+    expect(tabFromQuery('no-existe', slugs, 'assignments')).toBe('assignments')
   })
 })

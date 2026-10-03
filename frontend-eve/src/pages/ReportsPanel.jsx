@@ -1,5 +1,8 @@
 import { useState, useMemo } from 'react'
 import GeneralAffiliatesReport from './GeneralAffiliatesReport.jsx'
+import useUrlTab from '../hooks/useUrlTab.js'
+import { REPORT_CATALOG } from '../utils/reportCatalog.js'
+import { GUIDE_SCOPES, GUIDE_NEEDS, guideResults } from '../utils/reportGuide.js'
 import CredentialsReport from './CredentialsReport.jsx'
 import CoordinatorsReport from './CoordinatorsReport.jsx'
 import LeadersReport from './LeadersReport.jsx'
@@ -64,133 +67,35 @@ function SearchIcon(props) {
   )
 }
 
-// Reorganizado con la misma lógica que usa Elector para sus 84 informes: agrupar
-// por QUÉ TIPO de informe es (totales agregados, listado persona por persona,
-// catálogo simple, o algo para corregir datos) en vez de por en qué pantalla
-// vieja vivía. Cada informe trae una descripción de una línea — se busca por
-// nombre Y por esa descripción, para encontrar el informe sin saber su nombre exacto.
-const CATEGORIES = [
-  {
-    id: 'totals',
-    label: 'Totales y Consolidados',
-    hint: 'Cifras agregadas — cuántos, no quiénes',
-    Icon: ChartBarIcon,
-    accent: 'purple',
-    reports: [
-      {
-        id: 'campaignSummary',
-        label: 'Totales de la Campaña',
-        description: 'Cifras puntuales de toda la operación: válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla y por localidad. Filtrable por Grupo.',
-        Component: CampaignSummaryReport,
-      },
-      {
-        id: 'summary',
-        label: 'Resumen General',
-        description: 'Cada Coordinador con sus Líderes y afiliados, y cuántos coinciden en el censo.',
-        Component: GeneralSummaryReport,
-      },
-      {
-        id: 'coordinatorTotals',
-        label: 'Totales por Coordinador',
-        description: 'Un Coordinador por fila con su total de afiliados — filtra primero y después exporta.',
-        Component: CoordinatorTotalsReport,
-      },
-      {
-        id: 'coordinators',
-        label: 'Por Coordinador',
-        description: 'Sus Líderes y cuántos afiliados tiene cada uno, con el desglose de verificación.',
-        Component: CoordinatorsReport,
-      },
-      {
-        id: 'fullCoordinator',
-        label: 'Informe General por Coordinador',
-        description: 'Resumen, censo, localidad, puesto, no encontrados y cruces de uno o varios coordinadores en un solo archivo.',
-        Component: CoordinatorFullReport,
-      },
-      {
-        id: 'distribution',
-        label: 'Distribución por Puesto',
-        description: 'Cuántos afiliados hay en cada puesto de votación, municipio, zona o localidad.',
-        Component: DistributionReport,
-      },
-      {
-        id: 'locality',
-        label: 'Coordinador por Localidad',
-        description: 'Los afiliados de cada Coordinador, agrupados por localidad de votación.',
-        Component: CoordinatorLocalityReport,
-      },
-      {
-        id: 'byCoordinatorVoting',
-        label: 'Por Coordinador (dónde vota)',
-        description: 'Cómo se distribuyen los afiliados de cada Coordinador por puesto de votación.',
-        Component: CoordinatorVotingReport,
-      },
-    ],
-  },
-  {
-    id: 'detailed',
-    label: 'Listados Detallados',
-    hint: 'Persona por persona',
-    Icon: ListIcon,
-    accent: 'purple',
-    reports: [
-      {
-        id: 'affiliates',
-        label: 'General de Afiliados',
-        description: 'La cadena completa Coordinador → Líder → Afiliado, con todos sus datos y estado de verificación.',
-        Component: GeneralAffiliatesReport,
-      },
-      {
-        id: 'leaders',
-        label: 'Por Líder',
-        description: 'Lista completa de afiliados de cada líder, con su estado de verificación.',
-        Component: LeadersReport,
-      },
-      {
-        id: 'detailedRoster',
-        label: 'Detallado de Planillas',
-        description: 'Un afiliado por fila con todo su dato de censo (puesto, mesa, localidad). Filtra por Coordinador, Líder, Departamento y Municipio — sale una hoja por Líder, lista para imprimir.',
-        Component: DetailedRosterReport,
-      },
-    ],
-  },
-  {
-    id: 'master',
-    label: 'Listados Maestros',
-    hint: 'Catálogos simples',
-    Icon: IdCardIcon,
-    accent: 'purple',
-    reports: [
-      {
-        id: 'credentials',
-        label: 'Credenciales',
-        description: 'Quién tiene acceso hoy al sistema y con qué rol (sin contraseñas).',
-        Component: CredentialsReport,
-      },
-    ],
-  },
-  {
-    id: 'quality',
-    label: 'Calidad de Datos',
-    hint: 'Para corregir problemas, no para reportar avance',
-    Icon: AlertTriangleIcon,
-    accent: 'red',
-    reports: [
-      {
-        id: 'claims',
-        label: 'Cruces',
-        description: 'Cédulas que más de un líder intentó subir: quién se la quedó y quién no.',
-        Component: ClaimsSystemReport,
-      },
-      {
-        id: 'notfound',
-        label: 'No encontrados en censo',
-        description: 'Afiliados cuya cédula no cruzó contra el censo — puede ser un error de digitación.',
-        Component: NotFoundReport,
-      },
-    ],
-  },
-]
+const CATEGORY_ICONS = {
+  totals: ChartBarIcon,
+  detailed: ListIcon,
+  master: IdCardIcon,
+  quality: AlertTriangleIcon,
+}
+
+const REPORT_COMPONENTS = {
+  campaignSummary: CampaignSummaryReport,
+  summary: GeneralSummaryReport,
+  coordinatorTotals: CoordinatorTotalsReport,
+  coordinators: CoordinatorsReport,
+  fullCoordinator: CoordinatorFullReport,
+  distribution: DistributionReport,
+  locality: CoordinatorLocalityReport,
+  byCoordinatorVoting: CoordinatorVotingReport,
+  affiliates: GeneralAffiliatesReport,
+  leaders: LeadersReport,
+  detailedRoster: DetailedRosterReport,
+  credentials: CredentialsReport,
+  claims: ClaimsSystemReport,
+  notfound: NotFoundReport,
+}
+
+const CATEGORIES = REPORT_CATALOG.map((cat) => ({
+  ...cat,
+  Icon: CATEGORY_ICONS[cat.id],
+  reports: cat.reports.map((r) => ({ ...r, Component: REPORT_COMPONENTS[r.id] })),
+}))
 
 function normalize(text) {
   return text
@@ -242,6 +147,62 @@ function ReportCard({ report, active, onSelect }) {
   )
 }
 
+function Chip({ active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
+        active ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-200 hover:border-purple-300'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+// "¿Qué informe necesito?" — dos preguntas que sugieren cuál de los informes
+// existentes usar (ver utils/reportGuide.js). No cambia ningún informe.
+function ReportGuide({ allReports, activeReportId, onSelect }) {
+  const [scope, setScope] = useState(null)
+  const [need, setNeed] = useState(null)
+  const availableIds = allReports.map((r) => r.id)
+  const suggestions = guideResults(scope, need, availableIds).map((id) => allReports.find((r) => r.id === id))
+
+  return (
+    <section className="bg-purple-50/60 border border-purple-100 rounded-lg p-3 mb-4">
+      <p className="text-sm font-medium text-gray-800 mb-2">¿Qué informe necesito?</p>
+      <div className="flex flex-wrap items-center gap-1.5 mb-2">
+        <span className="text-xs text-gray-500 w-24 shrink-0">¿De quién?</span>
+        {GUIDE_SCOPES.map((o) => (
+          <Chip key={o.id} active={scope === o.id} onClick={() => setScope(scope === o.id ? null : o.id)}>
+            {o.label}
+          </Chip>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-gray-500 w-24 shrink-0">¿Qué necesitas?</span>
+        {GUIDE_NEEDS.map((o) => (
+          <Chip key={o.id} active={need === o.id} onClick={() => setNeed(need === o.id ? null : o.id)}>
+            {o.label}
+          </Chip>
+        ))}
+      </div>
+      {suggestions.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs text-gray-500 mb-1.5">Te sirve{suggestions.length > 1 ? 'n' : ''}:</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {suggestions.map((r) => (
+              <ReportCard key={r.id} report={r} active={activeReportId === r.id} onSelect={onSelect} />
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 // hideReportIds: para el rol Supervisor (acceso a Informes, pero no a
 // Credenciales) — quita esos informes puntuales de las categorías, y la
 // categoría entera si se queda sin ninguno (ej. "Listados Maestros").
@@ -258,13 +219,17 @@ function ReportsPanel({ hideReportIds = [] }) {
     [categories],
   )
 
-  const [activeCategory, setActiveCategory] = useState(categories[0].id)
-  const [activeReportId, setActiveReportId] = useState(categories[0].reports[0].id)
+  // El informe abierto vive en la URL (#/informes?informe=cruces): Atrás vuelve
+  // al informe anterior, y recargar o compartir el link abre el mismo. La
+  // categoría se deduce del informe.
+  const reportSlugs = useMemo(() => Object.fromEntries(allReports.map((r) => [r.id, r.slug])), [allReports])
+  const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id)
   const [search, setSearch] = useState('')
   const [recentIds, setRecentIds] = useState(loadRecent)
 
   const activeReport = allReports.find((r) => r.id === activeReportId) || allReports[0]
   const ActiveComponent = activeReport.Component
+  const activeCategory = activeReport.categoryId
 
   // Con texto en el buscador, se busca en TODOS los informes sin importar
   // categoría — así no hay que saber de antemano en qué categoría vive.
@@ -280,7 +245,6 @@ function ReportsPanel({ hideReportIds = [] }) {
 
   function selectReport(report) {
     setActiveReportId(report.id)
-    setActiveCategory(report.categoryId)
     setSearch('')
     setRecentIds((prev) => {
       const next = [report.id, ...prev.filter((id) => id !== report.id)].slice(0, MAX_RECENT)
@@ -290,7 +254,6 @@ function ReportsPanel({ hideReportIds = [] }) {
   }
 
   function selectCategory(cat) {
-    setActiveCategory(cat.id)
     setActiveReportId(cat.reports[0].id)
   }
 
@@ -315,6 +278,8 @@ function ReportsPanel({ hideReportIds = [] }) {
         />
       </div>
 
+      {!search && <ReportGuide allReports={allReports} activeReportId={activeReport.id} onSelect={selectReport} />}
+
       {!search && recentReports.length > 0 && (
         <div className="mb-4">
           <p className="text-xs font-medium text-gray-500 mb-1.5">Usados recientemente</p>
@@ -324,7 +289,7 @@ function ReportsPanel({ hideReportIds = [] }) {
                 key={r.id}
                 onClick={() => selectReport(r)}
                 className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
-                  activeReportId === r.id ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-200 hover:border-purple-300'
+                  activeReport.id === r.id ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-200 hover:border-purple-300'
                 }`}
               >
                 {r.label}
@@ -365,7 +330,7 @@ function ReportsPanel({ hideReportIds = [] }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-4">
         {visibleReports.map((r) => (
-          <ReportCard key={r.id} report={r} active={activeReportId === r.id} onSelect={selectReport} />
+          <ReportCard key={r.id} report={r} active={activeReport.id === r.id} onSelect={selectReport} />
         ))}
         {searchResults && searchResults.length === 0 && (
           <p className="text-sm text-gray-400 col-span-full py-4 text-center">No hay informes que coincidan con "{search}"</p>

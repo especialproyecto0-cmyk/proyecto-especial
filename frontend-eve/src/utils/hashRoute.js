@@ -92,3 +92,10 @@ export function pathForScreen(item, sub) {
   if (sub && SUB_SLUGS[item]?.[sub]) path.push(SUB_SLUGS[item][sub])
   return path
 }
+
+// Pestañas internas de una pantalla en la URL (ej. ?vista=marcados): slugs es
+// { idInterno: 'palabra-en-la-url' }. Lo que no se reconozca → la de por defecto.
+export function tabFromQuery(value, slugs, defaultId) {
+  const found = Object.entries(slugs).find(([, slug]) => slug === value)
+  return found ? found[0] : defaultId
+}

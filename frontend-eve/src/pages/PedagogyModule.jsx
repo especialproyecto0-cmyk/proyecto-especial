@@ -15,7 +15,7 @@ const TABS = [
 // (antes eran dos opciones sueltas del menú). Cada pestaña es el mismo panel
 // de siempre: el de trabajo para Admin/Supervisor, y el de consulta para el
 // Visor (con su formato propio, más cómodo para hojear).
-// Supervisor no puede borrar rondas de Afiliados.
+// Supervisor no puede borrar rondas de Afiliados ni aplicar Correcciones.
 function PedagogyModule({ role, subTab, onSelectSubTab }) {
   const readOnly = role === 'viewer'
   return (
@@ -25,7 +25,7 @@ function PedagogyModule({ role, subTab, onSelectSubTab }) {
       <SubTabs tabs={TABS} active={subTab} onSelect={onSelectSubTab} />
 
       <Suspense fallback={null}>
-        {subTab === 'leaders' && (readOnly ? <ViewerPedagogyPanel /> : <PedagogyAdminPanel />)}
+        {subTab === 'leaders' && (readOnly ? <ViewerPedagogyPanel /> : <PedagogyAdminPanel canApplyCorrections={role === 'admin'} />)}
         {subTab === 'affiliates' &&
           (readOnly ? <ViewerAffiliatePedagogyPanel /> : <AffiliatePedagogyAdminPanel canDeleteRounds={role === 'admin'} />)}
       </Suspense>

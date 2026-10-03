@@ -3,6 +3,8 @@ import api from '../api/axios.js'
 import { fullName, formatDate, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import PersonLink from './PersonLink.jsx'
+import useUrlTab from '../hooks/useUrlTab.js'
+import { AFFILIATE_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -1267,7 +1269,7 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
 // asignaciones y fotos no sobreviven, a diferencia del resto de "historial"
 // de la app) — mismo criterio que ya se usa en el backend (solo Admin).
 function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
-  const [tab, setTab] = useState('rounds')
+  const [tab, setTab] = useUrlTab('vista', AFFILIATE_PEDAGOGY_TABS, 'rounds')
   const [rounds, setRounds] = useState([])
   const [pedagogos, setPedagogos] = useState([])
   const [leaders, setLeaders] = useState([])

@@ -5,6 +5,8 @@ import { StatusBadge, NoteHistoryList, CoordinatorFilter } from './pedagogyShare
 import PedagogyMap from './PedagogyMap.jsx'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import PersonLink from './PersonLink.jsx'
+import useUrlTab from '../hooks/useUrlTab.js'
+import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -210,8 +212,13 @@ function LeaderNotesView({ leader, onBack }) {
 // (nunca se borran solos, quedan aquí para que decidas en Configuración) y
 // líderes pendientes de una segunda visita — y una consulta libre por
 // Coordinador, para ver qué se le ha hecho a él y a sus Líderes.
-function PedagogyAdminPanel() {
-  const [tab, setTab] = useState('assignments')
+//
+// canApplyCorrections: solo el Admin ve y aplica Correcciones (el backend las
+// tiene solo para admin). Antes el panel las pedía también para el Supervisor:
+// el servidor respondía 403 y la pantalla se quedaba en "Cargando...".
+function PedagogyAdminPanel({ canApplyCorrections = true }) {
+  const [urlTab, setTab] = useUrlTab('vista', LEADER_PEDAGOGY_TABS, 'assignments')
+  const tab = urlTab === 'corrections' && !canApplyCorrections ? 'assignments' : urlTab
   const [viewingLeader, setViewingLeader] = useState(null)
 
   const [pedagogos, setPedagogos] = useState([])
@@ -246,7 +253,7 @@ function PedagogyAdminPanel() {
     setViewingLeader(null)
     if (nextTab === 'flagged') api.get('/pedagogy/flagged').then((res) => setFlagged(res.data))
     if (nextTab === 'revisit') api.get('/pedagogy/revisit').then((res) => setRevisit(res.data))
-    if (nextTab === 'corrections') {
+    if (nextTab === 'corrections' && canApplyCorrections) {
       api.get('/pedagogy/corrections/pending').then((res) => {
         setCorrections(res.data)
         setSelectedCorrections(new Set(correctionKeys(res.data)))
@@ -345,7 +352,8 @@ function PedagogyAdminPanel() {
       api.get('/pedagogy/assignments'),
       api.get('/pedagogy/flagged'),
       api.get('/pedagogy/revisit'),
-      api.get('/pedagogy/corrections/pending'),
+      // Si falla (o no corresponde a este rol), el resto del panel carga igual.
+      canApplyCorrections ? api.get('/pedagogy/corrections/pending').catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
     ]).then(([pedagogosRes, coordsRes, assignmentsRes, flaggedRes, revisitRes, correctionsRes]) => {
       setPedagogos(pedagogosRes.data)
       setCoordinators(coordsRes.data)
@@ -356,7 +364,7 @@ function PedagogyAdminPanel() {
       setSelectedCorrections(new Set(correctionKeys(correctionsRes.data)))
       setLoading(false)
     })
-  }, [])
+  }, [canApplyCorrections])
 
   async function handleSelectLookupCoordinator(coordinator) {
     setLookupCoordinator(coordinator)
@@ -487,14 +495,16 @@ function PedagogyAdminPanel() {
         >
           Pendientes por volver a ver {revisit.length > 0 && <span className="text-yellow-600">({revisit.length})</span>}
         </button>
-        <button
-          onClick={() => selectTab('corrections')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'corrections' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Correcciones {correctionItemCount > 0 && <span className="text-orange-600">({correctionItemCount})</span>}
-        </button>
+        {canApplyCorrections && (
+          <button
+            onClick={() => selectTab('corrections')}
+            className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+              tab === 'corrections' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            Correcciones {correctionItemCount > 0 && <span className="text-orange-600">({correctionItemCount})</span>}
+          </button>
+        )}
       </div>
 
       {tab === 'assignments' && (

@@ -29,7 +29,7 @@ export default function useDashboardNav(allowedIds) {
   return {
     activeItem,
     query: route.query,
-    selectItem: (id, targetSub = null) => go(id, targetSub),
+    selectItem: (id, targetSub = null, query = {}) => go(id, targetSub, query),
     orgSubTab: activeItem === 'organization' ? (sub ?? 'groups') : 'groups',
     // Cambiar de sub-pestaña a mano limpia el filtro heredado de un drill-down
     selectOrgSubTab: (subTab) => go('organization', subTab),

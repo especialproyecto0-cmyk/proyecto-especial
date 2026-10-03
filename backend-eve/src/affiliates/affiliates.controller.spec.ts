@@ -44,4 +44,11 @@ describe('AffiliatesController', () => {
     for (const role of ['admin', 'coordinator', 'supervisor', 'viewer']) expect(canAccess(AffiliatesController.prototype.progressForCoordinator, role)).toBe(true);
     for (const role of ['leader', 'reviewer', 'pedagogo', 'llamador']) expect(canAccess(AffiliatesController.prototype.progressForCoordinator, role)).toBe(false);
   });
+
+  it('Revisión de Fotos (resumen y fotos por líder): solo Admin y Revisor', () => {
+    for (const handler of [AffiliatesController.prototype.reviewSummary, AffiliatesController.prototype.findForReviewByLeader]) {
+      for (const role of ['admin', 'reviewer']) expect(canAccess(handler, role)).toBe(true);
+      for (const role of ['supervisor', 'viewer', 'coordinator', 'leader', 'pedagogo', 'llamador']) expect(canAccess(handler, role)).toBe(false);
+    }
+  });
 });

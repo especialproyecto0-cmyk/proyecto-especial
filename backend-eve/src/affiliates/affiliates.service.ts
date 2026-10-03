@@ -12,6 +12,7 @@ import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
+import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -296,31 +297,42 @@ export class AffiliatesService {
     const affiliates = await this.affiliatesRepository.find({
       relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],
     });
+    return affiliates.map(toReviewRow);
+  }
 
-    return affiliates.map((a) => ({
-      personCedula: a.personCedula,
-      person: { firstName: a.person.firstName, lastName: a.person.lastName, phone: a.person.phone, address: a.person.address },
-      photoPath: a.photoPath,
-      photoStatus: a.photoStatus,
-      votingPlace: a.votingPlace,
-      votingTable: a.votingTable,
-      reviewedAt: a.reviewedAt,
-      reviewedByPerson: a.reviewedByPerson
-        ? { firstName: a.reviewedByPerson.firstName, lastName: a.reviewedByPerson.lastName }
-        : null,
-      leader: a.leader
-        ? {
-            personCedula: a.leader.personCedula,
-            person: { firstName: a.leader.person.firstName, lastName: a.leader.person.lastName },
-            coordinator: a.leader.coordinator
-              ? {
-                  personCedula: a.leader.coordinator.personCedula,
-                  person: { firstName: a.leader.coordinator.person.firstName, lastName: a.leader.coordinator.person.lastName },
-                }
-              : null,
-          }
-        : null,
-    }));
+  // Revisión de Fotos, de UN líder (se pide al desplegarlo). Antes la pantalla
+  // bajaba a todos los afiliados (findAllForReview, ~18 MB con 40 mil) cada 15 s.
+  async findForReviewByLeader(leaderCedula: string) {
+    const affiliates = await this.affiliatesRepository.find({
+      where: { leaderCedula },
+      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person', 'reviewedByPerson'],
+      order: { person: { firstName: 'ASC', lastName: 'ASC' } },
+    });
+    return affiliates.map(toReviewRow);
+  }
+
+  // Revisión de Fotos: avance de cada líder (aprobadas, rechazadas, por
+  // validar, sin foto) con solo los NOMBRES de líder y coordinador — lo que la
+  // pantalla necesita para pintar los grupos y los porcentajes sin bajar a
+  // nadie. Mismas reglas de agrupación que antes ("Sin coordinador").
+  async reviewSummary() {
+    const rows: Record<string, string | null>[] = await this.affiliatesRepository.manager.query(`
+      SELECT a."leaderCedula" AS "leaderCedula",
+             lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName",
+             l."coordinatorCedula" AS "coordinatorCedula",
+             cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName",
+             COUNT(*) AS total,
+             COUNT(*) FILTER (WHERE a."photoStatus" = 'approved') AS approved,
+             COUNT(*) FILTER (WHERE a."photoStatus" = 'rejected') AS rejected,
+             COUNT(*) FILTER (WHERE a."photoStatus" = 'uploaded') AS uploaded,
+             COUNT(*) FILTER (WHERE a."photoStatus" = 'pending') AS "noPhoto"
+        FROM affiliates a
+        LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+        LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+        LEFT JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
+        LEFT JOIN persons cp ON cp.cedula = c."personCedula"
+       GROUP BY a."leaderCedula", lp."firstName", lp."lastName", l."coordinatorCedula", cp."firstName", cp."lastName"`);
+    return rows.map(toReviewSummaryRow);
   }
 
   // "Mis afiliados" — la usa tanto el Líder viendo los suyos como el Coordinador

@@ -48,6 +48,22 @@ export class AffiliatesController {
     return this.affiliatesService.findAllForReview();
   }
 
+  // GET /affiliates/review-summary — avance de fotos por líder (solo nombres),
+  // para pintar Revisión de Fotos sin bajar a todos los afiliados.
+  @Get('review-summary')
+  @Roles('admin', 'reviewer')
+  reviewSummary() {
+    return this.affiliatesService.reviewSummary();
+  }
+
+  // GET /affiliates/for-review/by-leader/:leaderCedula — las fotos de UN líder,
+  // al desplegarlo en Revisión de Fotos.
+  @Get('for-review/by-leader/:leaderCedula')
+  @Roles('admin', 'reviewer')
+  findForReviewByLeader(@Param('leaderCedula') leaderCedula: string) {
+    return this.affiliatesService.findForReviewByLeader(leaderCedula);
+  }
+
   // GET /affiliates/pending-review — para el panel de Admin
   @Get('pending-review')
   @Roles('admin')

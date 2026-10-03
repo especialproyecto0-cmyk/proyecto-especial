@@ -1,70 +1,62 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axios.js'
 import PersonLink, { FichaLink } from './PersonLink.jsx'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 
+// Antes bajaba a TODOS los afiliados (~18 MB con 40 mil) y pedía firmar la URL
+// de TODAS las fotos, y lo repetía cada 15 s. Ahora:
+// - el avance de cada líder (aprobadas, rechazadas, por validar, sin foto) llega
+//   en una consulta liviana (GET /affiliates/review-summary), con lo que se
+//   pintan los grupos y los porcentajes igual que antes;
+// - las fotos de un líder se piden al desplegarlo (ver LeaderGroup), y solo se
+//   firman las URLs de esas fotos.
 function PhotoReviewPanel({ onCountChange }) {
-  const [affiliates, setAffiliates] = useState([])
-  const [photoUrls, setPhotoUrls] = useState({}) // { [cedula]: url } — todas pedidas de un solo golpe
+  const [summary, setSummary] = useState([])
   const [loading, setLoading] = useState(true)
-  const [previewAffiliate, setPreviewAffiliate] = useState(null)
+  const [preview, setPreview] = useState(null) // { affiliate, photoUrl }
   const [search, setSearch] = useState('')
+  // Decisiones tomadas en esta sesión (cédula → estado nuevo), para que la fila
+  // cambie de una vez sin esperar a que se vuelva a pedir la lista del líder.
+  const [decisions, setDecisions] = useState({})
+  const [refreshTick, setRefreshTick] = useState(0)
 
-  async function loadAffiliates({ silent = false } = {}) {
-    // No hace falta poner loading=true aquí: el único llamado no silencioso es
-    // el del montaje, que ya arranca en loading=true por su useState inicial.
+  const loadSummary = useCallback(async () => {
     try {
-      // Traemos TODOS los afiliados (no solo los pendientes), para poder calcular
-      // estadísticas de aprobados/rechazados, no solo la cola de pendientes.
-      // for-review (no /affiliates) porque este panel también lo usa el rol
-      // Revisor — ese endpoint recorta teléfono/dirección/email de cada
-      // Líder/Coordinador, que un Revisor no debería poder ver.
-      const response = await api.get('/affiliates/for-review')
-      setAffiliates(response.data)
-
-      // Pedimos TODAS las URLs de fotos de un solo golpe (una sola petición),
-      // en vez de una petición por cada foto — esto es lo que hace que la
-      // pantalla cargue rápido aunque haya cientos de fotos.
-      const cedulasWithPhoto = response.data.filter((a) => a.photoPath).map((a) => a.personCedula)
-      if (cedulasWithPhoto.length > 0) {
-        const urlsRes = await api.post('/affiliates/photo-urls', { cedulas: cedulasWithPhoto })
-        setPhotoUrls(urlsRes.data.urls)
-      } else {
-        setPhotoUrls({})
-      }
+      const response = await api.get('/affiliates/review-summary')
+      setSummary(response.data)
     } catch (err) {
-      console.error('Error cargando afiliados', err)
+      console.error('Error cargando el avance de fotos', err)
     } finally {
-      if (!silent) setLoading(false)
+      setLoading(false)
     }
-  }
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await, no en el cuerpo síncrono del efecto)
-    loadAffiliates()
-
-    // Refresco silencioso cada 15s: así si un Líder sube una foto nueva mientras
-    // el Admin tiene esta pantalla abierta, aparece sola en la cola sin tener
-    // que recargar la página a mano.
-    const intervalId = setInterval(() => loadAffiliates({ silent: true }), 15_000)
-    return () => clearInterval(intervalId)
   }, [])
 
   useEffect(() => {
-    const pendingCount = affiliates.filter((a) => a.photoStatus === 'uploaded').length
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await)
+    loadSummary()
+  }, [loadSummary])
+
+  // Refresco cada 15 s (pausado con la pantalla apagada): si un Líder sube una
+  // foto nueva, aparece sola. Los líderes desplegados se ponen al día también.
+  useVisibleInterval(() => {
+    loadSummary()
+    setRefreshTick((t) => t + 1)
+  }, 15_000)
+
+  const pendingCount = summary.reduce((sum, r) => sum + r.uploaded, 0)
+  useEffect(() => {
     onCountChange && onCountChange(pendingCount)
-  }, [affiliates])
+  }, [pendingCount, onCountChange])
 
   async function handleDecision(cedula, decision) {
     try {
       const response = await api.patch(`/affiliates/${cedula}/review`, { decision })
       const { photoStatus, reviewedAt, reviewedByPerson } = response.data
-      // Actualizamos ese afiliado en el estado local, sin recargar todo — tomamos
-      // photoStatus/reviewedAt/reviewedByPerson de la respuesta (no de "decision")
-      // para que "Aprobó/Rechazó X" aparezca de una vez, sin esperar el refresco de 15s
-      setAffiliates((prev) =>
-        prev.map((a) => (a.personCedula === cedula ? { ...a, photoStatus, reviewedAt, reviewedByPerson } : a)),
-      )
-      setPreviewAffiliate(null) // si la decisión vino desde el modal, lo cerramos
+      // La fila cambia de una vez (photoStatus/reviewedAt/reviewedByPerson de la
+      // respuesta, para que "Aprobó/Rechazó X" aparezca sin esperar el refresco)
+      setDecisions((prev) => ({ ...prev, [cedula]: { photoStatus, reviewedAt, reviewedByPerson } }))
+      setPreview(null) // si la decisión vino desde el modal, lo cerramos
+      loadSummary() // y los porcentajes se ponen al día
     } catch {
       alert('Error al procesar la decisión')
     }
@@ -75,37 +67,17 @@ function PhotoReviewPanel({ onCountChange }) {
   }
 
   // ---- Estadísticas globales ----
-  const total = affiliates.length
-  const approved = affiliates.filter((a) => a.photoStatus === 'approved').length
-  const rejected = affiliates.filter((a) => a.photoStatus === 'rejected').length
-  const uploaded = affiliates.filter((a) => a.photoStatus === 'uploaded').length
-  const noPhoto = affiliates.filter((a) => a.photoStatus === 'pending').length
-  const reviewedPct = total > 0 ? Math.round(((approved + rejected) / total) * 100) : 0
+  const { total, approved, rejected, uploaded, noPhoto, reviewedPct } = sumStats(summary)
   // Con 0 afiliados no hay nada "por revisar" — un 0% en rojo se lee como una
   // alerta que no existe, así que ese caso se muestra en gris neutro aparte.
   const reviewColors = total > 0 ? progressColors(reviewedPct) : { bar: 'bg-gray-300', text: 'text-gray-400' }
 
-  // ---- Agrupamos: Coordinador -> Líder -> TODOS sus afiliados (no solo pendientes) ----
+  // ---- Agrupamos: Coordinador -> Líder (con su avance) ----
   const groupedByCoordinator = {}
-  for (const affiliate of affiliates) {
-    const coordinator = affiliate.leader?.coordinator
-    const coordCedula = coordinator?.personCedula || 'sin-coordinador'
-    const coordName = coordinator?.person
-      ? `${coordinator.person.firstName} ${coordinator.person.lastName}`
-      : 'Sin coordinador'
-
-    const leaderCedula = affiliate.leader?.personCedula || 'sin-lider'
-    const leaderName = affiliate.leader?.person
-      ? `${affiliate.leader.person.firstName} ${affiliate.leader.person.lastName}`
-      : 'Sin líder'
-
-    if (!groupedByCoordinator[coordCedula]) {
-      groupedByCoordinator[coordCedula] = { name: coordName, leaders: {} }
-    }
-    if (!groupedByCoordinator[coordCedula].leaders[leaderCedula]) {
-      groupedByCoordinator[coordCedula].leaders[leaderCedula] = { name: leaderName, affiliates: [] }
-    }
-    groupedByCoordinator[coordCedula].leaders[leaderCedula].affiliates.push(affiliate)
+  for (const row of summary) {
+    const coordCedula = row.coordinatorCedula || 'sin-coordinador'
+    if (!groupedByCoordinator[coordCedula]) groupedByCoordinator[coordCedula] = { name: row.coordinatorName, leaders: {} }
+    groupedByCoordinator[coordCedula].leaders[row.leaderCedula] = { name: row.leaderName, stats: sumStats([row]) }
   }
 
   // Filtro por nombre de coordinador (clave para cuando hay muchos), y orden
@@ -114,6 +86,8 @@ function PhotoReviewPanel({ onCountChange }) {
   const filteredEntries = Object.entries(groupedByCoordinator)
     .filter(([, data]) => search === '' || data.name.toLowerCase().includes(search.toLowerCase()))
     .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es'))
+
+  const previewAffiliateView = preview ? { ...preview.affiliate, ...decisions[preview.affiliate.personCedula] } : null
 
   return (
     <div>
@@ -161,65 +135,66 @@ function PhotoReviewPanel({ onCountChange }) {
             cedula={coordCedula}
             name={coordData.name}
             leaders={coordData.leaders}
-            photoUrls={photoUrls}
+            decisions={decisions}
+            refreshTick={refreshTick}
             onDecision={handleDecision}
-            onPreview={setPreviewAffiliate}
+            onPreview={(affiliate, photoUrl) => setPreview({ affiliate, photoUrl })}
           />
         ))}
       </div>
 
-      {previewAffiliate && (
+      {preview && (
         <div
           className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
-          onClick={() => setPreviewAffiliate(null)}
+          onClick={() => setPreview(null)}
         >
           <div
             className="bg-white rounded-lg p-4 max-w-lg w-full"
             onClick={(e) => e.stopPropagation()} // evita que clic DENTRO de la tarjeta cierre el modal
           >
             <img
-              src={photoUrls[previewAffiliate.personCedula]}
+              src={preview.photoUrl}
               alt="Vista previa"
               className="max-w-full max-h-[60vh] mx-auto rounded-lg mb-4"
             />
 
             <p className="font-medium text-gray-800 text-center">
-              <PersonLink cedula={previewAffiliate.personCedula}>
-                {previewAffiliate.person.firstName} {previewAffiliate.person.lastName}
+              <PersonLink cedula={previewAffiliateView.personCedula}>
+                {previewAffiliateView.person.firstName} {previewAffiliateView.person.lastName}
               </PersonLink>
             </p>
-            <p className="text-sm text-gray-500 text-center mb-3">CC {previewAffiliate.personCedula}</p>
+            <p className="text-sm text-gray-500 text-center mb-3">CC {previewAffiliateView.personCedula}</p>
 
             {/* Datos a comparar contra lo que se ve en la foto/volante */}
             <div className="bg-gray-50 rounded-md p-3 mb-4 text-sm space-y-1">
               <div className="flex justify-between">
                 <span className="text-gray-500">Teléfono</span>
-                <span className="text-gray-800 font-medium">{previewAffiliate.person.phone || 'No registrado'}</span>
+                <span className="text-gray-800 font-medium">{previewAffiliateView.person.phone || 'No registrado'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Dirección</span>
-                <span className="text-gray-800 font-medium">{previewAffiliate.person.address || 'No registrada'}</span>
+                <span className="text-gray-800 font-medium">{previewAffiliateView.person.address || 'No registrada'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Puesto de votación</span>
-                <span className="text-gray-800 font-medium">{previewAffiliate.votingPlace || 'Pendiente de cruce'}</span>
+                <span className="text-gray-800 font-medium">{previewAffiliateView.votingPlace || 'Pendiente de cruce'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Mesa</span>
-                <span className="text-gray-800 font-medium">{previewAffiliate.votingTable || 'Pendiente de cruce'}</span>
+                <span className="text-gray-800 font-medium">{previewAffiliateView.votingTable || 'Pendiente de cruce'}</span>
               </div>
             </div>
 
-            {previewAffiliate.photoStatus === 'uploaded' ? (
+            {previewAffiliateView.photoStatus === 'uploaded' ? (
               <div className="flex gap-2 justify-center">
                 <button
-                  onClick={() => handleDecision(previewAffiliate.personCedula, 'approved')}
+                  onClick={() => handleDecision(previewAffiliateView.personCedula, 'approved')}
                   className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700"
                 >
                   ✓ Aprobar
                 </button>
                 <button
-                  onClick={() => handleDecision(previewAffiliate.personCedula, 'rejected')}
+                  onClick={() => handleDecision(previewAffiliateView.personCedula, 'rejected')}
                   className="bg-red-600 text-white px-6 py-2 rounded hover:bg-red-700"
                 >
                   ✗ Rechazar
@@ -227,8 +202,8 @@ function PhotoReviewPanel({ onCountChange }) {
               </div>
             ) : (
               <div className="flex flex-col items-center gap-1">
-                <StatusBadge status={previewAffiliate.photoStatus} />
-                <ReviewedBy affiliate={previewAffiliate} />
+                <StatusBadge status={previewAffiliateView.photoStatus} />
+                <ReviewedBy affiliate={previewAffiliateView} />
               </div>
             )}
           </div>
@@ -276,13 +251,14 @@ function MiniStat({ label, value, color }) {
   )
 }
 
-// Calcula el desglose de estados dentro de un conjunto de afiliados
-function statsFor(affiliates) {
-  const total = affiliates.length
-  const approved = affiliates.filter((a) => a.photoStatus === 'approved').length
-  const rejected = affiliates.filter((a) => a.photoStatus === 'rejected').length
-  const uploaded = affiliates.filter((a) => a.photoStatus === 'uploaded').length
-  const noPhoto = affiliates.filter((a) => a.photoStatus === 'pending').length
+// Suma el desglose de estados de varias filas del resumen (un líder, un
+// coordinador o todos) — mismos números que antes salían de contar afiliados.
+function sumStats(rows) {
+  const total = rows.reduce((s, r) => s + r.total, 0)
+  const approved = rows.reduce((s, r) => s + r.approved, 0)
+  const rejected = rows.reduce((s, r) => s + r.rejected, 0)
+  const uploaded = rows.reduce((s, r) => s + r.uploaded, 0)
+  const noPhoto = rows.reduce((s, r) => s + r.noPhoto, 0)
   const reviewedPct = total > 0 ? Math.round(((approved + rejected) / total) * 100) : 0
   return { total, approved, rejected, uploaded, noPhoto, reviewedPct }
 }
@@ -296,13 +272,12 @@ const LEADER_SORT_OPTIONS = [
   { value: 'uploaded_desc', label: 'Más por validar primero' },
 ]
 
-function CoordinatorGroup({ cedula, name, leaders, photoUrls, onDecision, onPreview }) {
+function CoordinatorGroup({ cedula, name, leaders, decisions, refreshTick, onDecision, onPreview }) {
   const [expanded, setExpanded] = useState(false) // cerrado por defecto: con muchos coordinadores, evita saturar
   const [leaderSearch, setLeaderSearch] = useState('')
   const [leaderSort, setLeaderSort] = useState('name')
 
-  const allAffiliates = Object.values(leaders).flatMap((l) => l.affiliates)
-  const stats = statsFor(allAffiliates)
+  const stats = sumStats(Object.values(leaders).map((l) => l.stats))
   const colors = progressColors(stats.reviewedPct)
   const needsAttention = stats.uploaded > 0 // tiene fotos esperando revisión ahora mismo
 
@@ -311,8 +286,7 @@ function CoordinatorGroup({ cedula, name, leaders, photoUrls, onDecision, onPrev
   const leaderEntries = Object.entries(leaders).map(([cedula, data]) => ({
     cedula,
     name: data.name,
-    affiliates: data.affiliates,
-    stats: statsFor(data.affiliates),
+    stats: data.stats,
   }))
 
   const visibleLeaders = leaderEntries
@@ -383,8 +357,9 @@ function CoordinatorGroup({ cedula, name, leaders, photoUrls, onDecision, onPrev
               key={l.cedula}
               cedula={l.cedula}
               name={l.name}
-              affiliates={l.affiliates}
-              photoUrls={photoUrls}
+              stats={l.stats}
+              decisions={decisions}
+              refreshTick={refreshTick}
               onDecision={onDecision}
               onPreview={onPreview}
             />
@@ -395,10 +370,32 @@ function CoordinatorGroup({ cedula, name, leaders, photoUrls, onDecision, onPrev
   )
 }
 
-function LeaderGroup({ cedula, name, affiliates, photoUrls, onDecision, onPreview }) {
+// Las fotos de un líder se piden al desplegarlo (y se ponen al día con cada
+// refresco mientras siga desplegado); solo se firman las URLs de sus fotos.
+function LeaderGroup({ cedula, name, stats, decisions, refreshTick, onDecision, onPreview }) {
   const [expanded, setExpanded] = useState(false)
-  const stats = statsFor(affiliates)
+  const [affiliates, setAffiliates] = useState(null)
+  const [photoUrls, setPhotoUrls] = useState({})
   const colors = progressColors(stats.reviewedPct)
+
+  useEffect(() => {
+    if (!expanded) return
+    let cancelled = false
+    api
+      .get(`/affiliates/for-review/by-leader/${cedula}`)
+      .then(async (res) => {
+        if (cancelled) return
+        setAffiliates(res.data)
+        const withPhoto = res.data.filter((a) => a.photoPath).map((a) => a.personCedula)
+        if (withPhoto.length === 0) return
+        const urls = await api.post('/affiliates/photo-urls', { cedulas: withPhoto })
+        if (!cancelled) setPhotoUrls(urls.data.urls)
+      })
+      .catch(() => !cancelled && setAffiliates((prev) => prev ?? []))
+    return () => {
+      cancelled = true
+    }
+  }, [expanded, refreshTick, cedula])
 
   return (
     <div className="border border-gray-100 rounded-md">
@@ -426,10 +423,11 @@ function LeaderGroup({ cedula, name, affiliates, photoUrls, onDecision, onPrevie
           <div className="flex">
             <FichaLink cedula={cedula === 'sin-lider' ? null : cedula}>ficha del líder ›</FichaLink>
           </div>
-          {affiliates.map((affiliate) => (
+          {affiliates === null && <p className="text-sm text-gray-400 px-1">Cargando fotos...</p>}
+          {affiliates?.map((affiliate) => (
             <AffiliateRow
               key={affiliate.personCedula}
-              affiliate={affiliate}
+              affiliate={{ ...affiliate, ...decisions[affiliate.personCedula] }}
               photoUrl={photoUrls[affiliate.personCedula]}
               onDecision={onDecision}
               onPreview={onPreview}
@@ -448,7 +446,7 @@ function AffiliateRow({ affiliate, photoUrl, onDecision, onPreview }) {
         <img
           src={photoUrl}
           alt="Foto"
-          onClick={() => onPreview(affiliate)}
+          onClick={() => onPreview(affiliate, photoUrl)}
           className="w-12 h-12 rounded object-cover border border-gray-200 cursor-pointer hover:opacity-80 flex-shrink-0"
         />
       ) : (

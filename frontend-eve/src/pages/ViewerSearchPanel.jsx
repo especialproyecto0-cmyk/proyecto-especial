@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
+import { usePersonDetail } from '../hooks/personDetailContext.js'
+import PersonLink from './PersonLink.jsx'
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -30,6 +32,7 @@ function parseBirthDate(birthDate) {
 // desde el celular. Se arma con los datos que /leaders y /coordinators ya
 // traen, sin pedirle nada más al backend.
 function BirthdayDetailModal({ birthday, onClose }) {
+  const personDetail = usePersonDetail()
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={onClose}>
       <div className="bg-white rounded-xl p-5 max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
@@ -73,6 +76,17 @@ function BirthdayDetailModal({ birthday, onClose }) {
             <span className="text-gray-400">Grupo:</span> {birthday.groupName ?? 'Sin grupo'}
           </p>
         </div>
+        {personDetail && (
+          <button
+            onClick={() => {
+              onClose()
+              personDetail.openPerson(birthday.cedula)
+            }}
+            className="mt-4 w-full text-sm bg-purple-50 text-purple-700 rounded-lg py-2 hover:bg-purple-100"
+          >
+            Ver ficha completa
+          </button>
+        )}
       </div>
     </div>
   )
@@ -263,7 +277,9 @@ function ResultCard({ result }) {
   return (
     <div className="border border-gray-200 rounded-lg p-3">
       <div className="flex items-center justify-between mb-1 gap-2">
-        <p className="font-medium text-gray-800">{fullName(p)}</p>
+        <PersonLink cedula={p.cedula} className="font-medium">
+          {fullName(p)}
+        </PersonLink>
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${badge.className}`}>{badge.label}</span>
       </div>
       <p className="text-xs text-gray-400 mb-2">

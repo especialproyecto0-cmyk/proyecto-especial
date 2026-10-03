@@ -1,0 +1,413 @@
+import { useState, useEffect, useRef } from 'react'
+import api from '../api/axios.js'
+import PersonLink from './PersonLink.jsx'
+import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
+import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
+import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch } from '../utils/personDetail.js'
+
+const LIST_PAGE = 50
+
+function Badge({ className, children }) {
+  return <span className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${className}`}>{children}</span>
+}
+
+function StatTile({ label, value, hint }) {
+  return (
+    <div className="bg-gray-50 rounded-lg px-3 py-2">
+      <p className="text-lg font-bold text-gray-800 leading-tight">{value}</p>
+      <p className="text-xs text-gray-500">{label}</p>
+      {hint && <p className="text-[11px] text-gray-400">{hint}</p>}
+    </div>
+  )
+}
+
+function Field({ label, children }) {
+  if (children === null || children === undefined || children === '') return null
+  return (
+    <div>
+      <p className="text-[11px] uppercase tracking-wide text-gray-400">{label}</p>
+      <p className="text-sm text-gray-800 break-words">{children}</p>
+    </div>
+  )
+}
+
+function SectionTitle({ children, right }) {
+  return (
+    <div className="flex items-center justify-between gap-2 mb-2">
+      <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">{children}</h4>
+      {right}
+    </div>
+  )
+}
+
+// Grupo › Coordinador › Líder, cada eslabón navegable.
+function Chain({ group, coordinator, leader }) {
+  const parts = []
+  if (group) parts.push(<span key="g" className="text-gray-700">{group.name}</span>)
+  if (coordinator) parts.push(<PersonLink key="c" cedula={coordinator.cedula}>{coordinator.name}</PersonLink>)
+  if (leader) parts.push(<PersonLink key="l" cedula={leader.cedula}>{leader.name}</PersonLink>)
+  if (parts.length === 0) return null
+  return (
+    <p className="text-sm flex flex-wrap items-center gap-1">
+      {parts.map((p, i) => (
+        <span key={i} className="flex items-center gap-1">
+          {i > 0 && <span className="text-gray-300">›</span>}
+          {p}
+        </span>
+      ))}
+    </p>
+  )
+}
+
+function PersonCard({ detail }) {
+  const p = detail.person
+  const age = ageFrom(p.birthDate)
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
+        <div>
+          <h3 className="text-lg font-bold text-gray-900">{personName(p)}</h3>
+          <p className="text-xs text-gray-500">CC {p.cedula}</p>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {rolesOf(detail).map((r) => (
+            <Badge key={r} className="bg-purple-100 text-purple-700">
+              {r}
+            </Badge>
+          ))}
+          {rolesOf(detail).length === 0 && <Badge className="bg-gray-100 text-gray-600">Sin rol en la campaña</Badge>}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <Field label="Celular">
+          {p.phone ? (
+            <a href={`tel:${p.phone}`} className="text-purple-700 hover:underline">
+              {p.phone}
+            </a>
+          ) : null}
+        </Field>
+        <Field label="Teléfono fijo">{p.phone2}</Field>
+        <Field label="Email">{p.email}</Field>
+        <Field label="Dirección">{p.address}</Field>
+        <Field label="Barrio">{p.neighborhood}</Field>
+        <Field label="Ciudad">{p.municipality}</Field>
+        <Field label="Nacimiento">{p.birthDate ? `${formatBirthDate(p.birthDate)}${age !== null ? ` (${age} años)` : ''}` : null}</Field>
+        <Field label="Sexo">{p.sex}</Field>
+      </div>
+    </div>
+  )
+}
+
+function SearchBox({ value, onChange, placeholder }) {
+  return (
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+    />
+  )
+}
+
+function CoordinatorSection({ data }) {
+  const [search, setSearch] = useState('')
+  const [visible, setVisible] = useState(LIST_PAGE)
+  const t = data.totals
+  const leaders = data.leaders.filter((l) => matchesSearch(l, search))
+
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-4">
+      <SectionTitle>Como Coordinador</SectionTitle>
+      {data.group && <p className="text-sm text-gray-600 mb-3">Grupo: <span className="font-medium text-gray-800">{data.group.name}</span></p>}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+        <StatTile label="Líderes" value={t.leaders} />
+        <StatTile label="Afiliados" value={t.affiliates} />
+        <StatTile label="En censo" value={`${percent(t.inCensus, t.affiliates)}%`} hint={`${t.inCensus} de ${t.affiliates}`} />
+        <StatTile label="Fotos aprobadas" value={t.photoApproved} hint={t.photoPending > 0 ? `${t.photoPending} por validar` : null} />
+      </div>
+
+      <SectionTitle>Sus líderes</SectionTitle>
+      {data.leaders.length > 8 && <SearchBox value={search} onChange={(v) => { setSearch(v); setVisible(LIST_PAGE) }} placeholder="Buscar líder por nombre o cédula..." />}
+      {data.leaders.length === 0 ? (
+        <p className="text-sm text-gray-400">Todavía no tiene líderes.</p>
+      ) : (
+        <div className="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+          {leaders.slice(0, visible).map((l) => (
+            <div key={l.cedula} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <div className="min-w-0">
+                <PersonLink cedula={l.cedula} className="text-sm font-medium">
+                  {l.name}
+                </PersonLink>
+                <p className="text-xs text-gray-400">
+                  CC {l.cedula}
+                  {l.phone ? ` · ${l.phone}` : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-500">
+                <span>
+                  <span className="font-semibold text-gray-700">{l.counts.affiliates}</span> afiliados
+                </span>
+                <span>{percent(l.counts.inCensus, l.counts.affiliates)}% en censo</span>
+                {l.pedagogyStatus && <Badge className={STATUS_BADGE_CLASSES[l.pedagogyStatus]}>{STATUS_LABELS[l.pedagogyStatus]}</Badge>}
+              </div>
+            </div>
+          ))}
+          {leaders.length === 0 && <p className="text-sm text-gray-400 px-3 py-2">Ningún líder coincide.</p>}
+        </div>
+      )}
+      {leaders.length > visible && (
+        <button onClick={() => setVisible((v) => v + LIST_PAGE)} className="mt-2 text-sm text-purple-700 hover:underline">
+          Ver más ({leaders.length - visible} restantes)
+        </button>
+      )}
+    </div>
+  )
+}
+
+const CROSS_FILTERS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'found', label: 'En censo' },
+  { value: 'not_found', label: 'No encontrados' },
+  { value: 'not_crossed', label: 'Sin cruzar' },
+]
+
+function LeaderSection({ data }) {
+  const [search, setSearch] = useState('')
+  const [crossFilter, setCrossFilter] = useState('all')
+  const [visible, setVisible] = useState(LIST_PAGE)
+  const t = data.totals
+  const affiliates = data.affiliates.filter((a) => matchesSearch(a, search) && (crossFilter === 'all' || a.crossStatus === crossFilter))
+
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-4">
+      <SectionTitle right={data.pedagogyStatus && <Badge className={STATUS_BADGE_CLASSES[data.pedagogyStatus]}>Pedagogía: {STATUS_LABELS[data.pedagogyStatus]}</Badge>}>
+        Como Líder
+      </SectionTitle>
+      <div className="mb-3">
+        <Chain group={data.group} coordinator={data.coordinator} />
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+        <StatTile label="Afiliados" value={t.affiliates} />
+        <StatTile label="En censo" value={`${percent(t.inCensus, t.affiliates)}%`} hint={`${t.inCensus} de ${t.affiliates}`} />
+        <StatTile label="No encontrados" value={t.notFound} hint={t.notCrossed > 0 ? `${t.notCrossed} sin cruzar` : null} />
+        <StatTile label="Fotos aprobadas" value={t.photoApproved} hint={t.photoPending > 0 ? `${t.photoPending} por validar` : null} />
+      </div>
+
+      <SectionTitle>Sus afiliados</SectionTitle>
+      {data.affiliates.length > 0 && (
+        <>
+          {data.affiliates.length > 8 && <SearchBox value={search} onChange={(v) => { setSearch(v); setVisible(LIST_PAGE) }} placeholder="Buscar afiliado por nombre o cédula..." />}
+          <div className="flex flex-wrap gap-1 mb-2">
+            {CROSS_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                onClick={() => {
+                  setCrossFilter(f.value)
+                  setVisible(LIST_PAGE)
+                }}
+                className={`text-xs px-2.5 py-1 rounded-full border ${crossFilter === f.value ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-200 hover:border-purple-300'}`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {data.affiliates.length === 0 ? (
+        <p className="text-sm text-gray-400">Todavía no tiene afiliados.</p>
+      ) : (
+        <div className="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+          {affiliates.slice(0, visible).map((a) => (
+            <div key={a.cedula} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <div className="min-w-0">
+                <PersonLink cedula={a.cedula} className="text-sm font-medium">
+                  {a.name}
+                </PersonLink>
+                {a.isSelf && <span className="ml-1 text-xs text-gray-400">(él mismo)</span>}
+                <p className="text-xs text-gray-400">
+                  CC {a.cedula}
+                  {a.votingPlace ? ` · ${a.votingPlace}${a.votingTable ? `, mesa ${a.votingTable}` : ''}` : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Badge className={CROSS_STATUS[a.crossStatus]?.className}>{CROSS_STATUS[a.crossStatus]?.label}</Badge>
+                <Badge className={PHOTO_STATUS[a.photoStatus]?.className}>{PHOTO_STATUS[a.photoStatus]?.label}</Badge>
+              </div>
+            </div>
+          ))}
+          {affiliates.length === 0 && <p className="text-sm text-gray-400 px-3 py-2">Ningún afiliado coincide.</p>}
+        </div>
+      )}
+      {affiliates.length > visible && (
+        <button onClick={() => setVisible((v) => v + LIST_PAGE)} className="mt-2 text-sm text-purple-700 hover:underline">
+          Ver más ({affiliates.length - visible} restantes)
+        </button>
+      )}
+    </div>
+  )
+}
+
+function AffiliateSection({ data, alsoLeader }) {
+  const cross = CROSS_STATUS[data.crossStatus]
+  const photo = PHOTO_STATUS[data.photoStatus]
+  const hasVotingData = data.votingPlace || data.votingMunicipality || data.votingTable
+
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-4">
+      <SectionTitle>{alsoLeader ? 'Dónde vota' : 'Como Afiliado'}</SectionTitle>
+      {!alsoLeader && (
+        <div className="mb-3">
+          <Chain group={data.group} coordinator={data.coordinator} leader={data.leader} />
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-1 mb-3">
+        {cross && <Badge className={cross.className}>{cross.label}</Badge>}
+        {photo && <Badge className={photo.className}>{photo.label}</Badge>}
+        {data.pedagogyFlagReason && (
+          <Badge className="bg-red-100 text-red-700">Marcado para eliminar: {AFFILIATE_FLAG_REASON_LABEL[data.pedagogyFlagReason] ?? data.pedagogyFlagReason}</Badge>
+        )}
+      </div>
+
+      {hasVotingData ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
+          <Field label="Puesto de votación">{data.votingPlace}</Field>
+          <Field label="Mesa">{data.votingTable}</Field>
+          <Field label="Dirección del puesto">{data.votingAddress}</Field>
+          <Field label="Localidad">{data.votingLocality}</Field>
+          <Field label="Zona">{data.votingZone}</Field>
+          <Field label="Municipio">{data.votingMunicipality}</Field>
+          <Field label="Departamento">{data.votingDepartment}</Field>
+        </div>
+      ) : (
+        <p className="text-sm text-gray-400 mb-3">
+          {data.crossStatus === 'not_crossed' ? 'Todavía no se ha cruzado contra el censo.' : 'No apareció en el censo — sin puesto de votación.'}
+        </p>
+      )}
+
+      {!alsoLeader && (
+        <div className="border-t border-gray-100 pt-3 grid grid-cols-2 gap-3">
+          <Field label="Registrado">{data.registeredAt ? formatDate(data.registeredAt) : null}</Field>
+          <Field label="Llamadas">
+            {data.calls.total === 0 ? (
+              'Nadie lo ha llamado todavía'
+            ) : (
+              <span className="flex flex-wrap items-center gap-1">
+                {data.calls.total} — última:
+                <Badge className={CALL_RESULT_CLASS[data.calls.last.result]}>{CALL_RESULT_LABEL[data.calls.last.result]}</Badge>
+                <span className="text-xs text-gray-400">
+                  {formatDate(data.calls.last.calledAt)}
+                  {data.calls.last.callerName ? ` por ${data.calls.last.callerName}` : ''}
+                </span>
+              </span>
+            )}
+          </Field>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Ficha de consulta (solo lectura) — se abre encima de cualquier pantalla
+// desde PersonDetailProvider. stack es el camino recorrido (cédulas); la
+// última es la que se muestra.
+function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
+  const current = stack[stack.length - 1]
+  const [loaded, setLoaded] = useState({ cedula: null, data: null, error: null })
+  const [names, setNames] = useState({})
+  const cache = useRef(new Map())
+
+  useEffect(() => {
+    let cancelled = false
+    const cached = cache.current.get(current)
+    const request = cached ? Promise.resolve(cached) : api.get(`/lookup/person/${current}`).then((res) => res.data)
+    request
+      .then((data) => {
+        cache.current.set(current, data)
+        if (cancelled) return
+        setLoaded({ cedula: current, data, error: null })
+        setNames((prev) => ({ ...prev, [current]: personName(data.person) }))
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setLoaded({
+          cedula: current,
+          data: null,
+          error: err.response?.status === 404 ? 'No encontramos a nadie con esta cédula.' : 'No se pudo cargar la ficha. Intenta de nuevo.',
+        })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [current])
+
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const loading = loaded.cedula !== current
+  const detail = loading ? null : loaded.data
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-[1100] flex justify-end" onClick={onClose}>
+      <div className="bg-gray-50 w-full max-w-3xl h-full overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-2 z-10">
+          {stack.length > 1 && (
+            <button onClick={onBack} className="text-sm text-purple-700 hover:text-purple-900 shrink-0">
+              ← Atrás
+            </button>
+          )}
+          <nav className="flex-1 min-w-0 flex items-center gap-1 text-sm overflow-x-auto whitespace-nowrap">
+            {stack.map((cedula, i) => {
+              const isLast = i === stack.length - 1
+              const label = names[cedula] || cedula
+              return (
+                <span key={`${cedula}-${i}`} className="flex items-center gap-1">
+                  {i > 0 && <span className="text-gray-300">›</span>}
+                  {isLast ? (
+                    <span className="font-semibold text-gray-800">{label}</span>
+                  ) : (
+                    <button onClick={() => onJump(i)} className="text-gray-500 hover:text-purple-700 hover:underline">
+                      {label}
+                    </button>
+                  )}
+                </span>
+              )
+            })}
+          </nav>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl leading-none shrink-0" aria-label="Cerrar">
+            ×
+          </button>
+        </div>
+
+        <div className="p-4 space-y-4">
+          <p className="text-xs text-gray-400">Ficha de consulta — aquí solo se mira; para editar, usa Organización.</p>
+
+          {loading && (
+            <div className="flex justify-center py-16">
+              <div className="animate-spin h-8 w-8 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+            </div>
+          )}
+
+          {!loading && loaded.error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">{loaded.error}</p>}
+
+          {detail && (
+            <>
+              <PersonCard detail={detail} />
+              {detail.coordinator && <CoordinatorSection key={`c-${current}`} data={detail.coordinator} />}
+              {detail.leader && <LeaderSection key={`l-${current}`} data={detail.leader} />}
+              {detail.affiliate && <AffiliateSection data={detail.affiliate} alsoLeader={!!detail.leader && detail.affiliate.isSelf} />}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default PersonDetailPanel

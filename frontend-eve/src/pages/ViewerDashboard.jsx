@@ -1,5 +1,6 @@
 import { useState, lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
+import PersonDetailProvider from './PersonDetailProvider.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 
 // El rol Visor es de SOLO consulta — no puede crear, asignar, marcar, borrar
@@ -76,32 +77,34 @@ function ViewerDashboard({ user, onLogout }) {
       onLogout={onLogout}
       subtitle="Panel de Consulta"
     >
-      <Suspense fallback={<PanelFallback />}>
-        {activeItem === 'search' && <ViewerSearchPanel />}
+      <PersonDetailProvider>
+        <Suspense fallback={<PanelFallback />}>
+          {activeItem === 'search' && <ViewerSearchPanel />}
 
-        {activeItem === 'organization' && (
-          <OrganizationPanel
-            subTab={orgSubTab}
-            onSelectSubTab={handleSelectOrgSubTab}
-            leadersFilter={leadersFilter}
-            affiliatesFilter={affiliatesFilter}
-            onViewLeaders={goToLeaders}
-            onViewAffiliates={goToAffiliates}
-          />
-        )}
+          {activeItem === 'organization' && (
+            <OrganizationPanel
+              subTab={orgSubTab}
+              onSelectSubTab={handleSelectOrgSubTab}
+              leadersFilter={leadersFilter}
+              affiliatesFilter={affiliatesFilter}
+              onViewLeaders={goToLeaders}
+              onViewAffiliates={goToAffiliates}
+            />
+          )}
 
-        {activeItem === 'reports' && <ReportsPanel hideReportIds={['credentials']} />}
+          {activeItem === 'reports' && <ReportsPanel hideReportIds={['credentials']} />}
 
-        {activeItem === 'graphs' && <GraphsPanel />}
+          {activeItem === 'graphs' && <GraphsPanel />}
 
-        {activeItem === 'pedagogy' && <ViewerPedagogyPanel />}
+          {activeItem === 'pedagogy' && <ViewerPedagogyPanel />}
 
-        {activeItem === 'affiliatePedagogy' && <ViewerAffiliatePedagogyPanel />}
+          {activeItem === 'affiliatePedagogy' && <ViewerAffiliatePedagogyPanel />}
 
-        {activeItem === 'map' && <MapPlanner user={user} />}
+          {activeItem === 'map' && <MapPlanner user={user} />}
 
-        {activeItem === 'transport' && <TransportPanel readOnly />}
-      </Suspense>
+          {activeItem === 'transport' && <TransportPanel readOnly />}
+        </Suspense>
+      </PersonDetailProvider>
     </AdminLayout>
   )
 }

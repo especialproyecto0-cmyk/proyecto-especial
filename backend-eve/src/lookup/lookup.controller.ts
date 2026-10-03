@@ -1,5 +1,6 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { LookupService } from './lookup.service.js';
+import { PersonDetailService } from './person-detail.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -7,7 +8,10 @@ import { Roles } from '../auth/roles.decorator.js';
 @Controller('lookup')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class LookupController {
-  constructor(private readonly lookupService: LookupService) {}
+  constructor(
+    private readonly lookupService: LookupService,
+    private readonly personDetailService: PersonDetailService,
+  ) {}
 
   // GET /lookup/search?q=...  — busca por cédula, nombre, teléfono, email,
   // dirección o barrio en Afiliados/Líderes/Coordinadores, y devuelve de una
@@ -16,5 +20,14 @@ export class LookupController {
   @Roles('admin', 'supervisor', 'viewer')
   search(@Query('q') q: string) {
     return this.lookupService.search(q);
+  }
+
+  // GET /lookup/person/:cedula — ficha de consulta (solo lectura) de una
+  // cédula: sus datos, y según sea Coordinador/Líder/Afiliado, su cadena
+  // hacia arriba y lo que tiene debajo, para navegar en cascada.
+  @Get('person/:cedula')
+  @Roles('admin', 'supervisor', 'viewer')
+  getPersonDetail(@Param('cedula') cedula: string) {
+    return this.personDetailService.getDetail(cedula);
   }
 }

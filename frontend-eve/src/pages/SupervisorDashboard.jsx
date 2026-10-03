@@ -1,5 +1,6 @@
 import { useState, lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
+import PersonDetailProvider from './PersonDetailProvider.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 
 // El rol Supervisor es un "admin" recortado: Organización, Informes,
@@ -9,6 +10,7 @@ import useHeartbeat from '../hooks/useHeartBeat.js'
 // componentes que usa AdminDashboard, en un dashboard aparte para no mezclar
 // el menú/roles de ambos.
 const OrganizationPanel = lazy(() => import('./OrganizationPanel.jsx'))
+const ViewerSearchPanel = lazy(() => import('./ViewerSearchPanel.jsx'))
 const ReportsPanel = lazy(() => import('./ReportsPanel.jsx'))
 const GraphsPanel = lazy(() => import('./GraphsPanel.jsx'))
 const ExternalCrossPanel = lazy(() => import('./ExternalCrossPanel.jsx'))
@@ -26,6 +28,7 @@ function PanelFallback() {
 
 const MENU_ITEMS = [
   { id: 'organization', label: 'Organización' },
+  { id: 'search', label: 'Buscar' },
   { id: 'reports', label: 'Informes' },
   { id: 'graphs', label: 'Gráficas' },
   { id: 'externalCross', label: 'Comparar con otra Base de Datos' },
@@ -62,30 +65,34 @@ function SupervisorDashboard({ user, onLogout }) {
 
   return (
     <AdminLayout items={MENU_ITEMS} activeItem={activeItem} onSelectItem={setActiveItem} user={user} onLogout={onLogout}>
-      <Suspense fallback={<PanelFallback />}>
-        {activeItem === 'organization' && (
-          <OrganizationPanel
-            subTab={orgSubTab}
-            onSelectSubTab={handleSelectOrgSubTab}
-            leadersFilter={leadersFilter}
-            affiliatesFilter={affiliatesFilter}
-            onViewLeaders={goToLeaders}
-            onViewAffiliates={goToAffiliates}
-          />
-        )}
+      <PersonDetailProvider>
+        <Suspense fallback={<PanelFallback />}>
+          {activeItem === 'search' && <ViewerSearchPanel />}
 
-        {activeItem === 'reports' && <ReportsPanel hideReportIds={['credentials']} />}
+          {activeItem === 'organization' && (
+            <OrganizationPanel
+              subTab={orgSubTab}
+              onSelectSubTab={handleSelectOrgSubTab}
+              leadersFilter={leadersFilter}
+              affiliatesFilter={affiliatesFilter}
+              onViewLeaders={goToLeaders}
+              onViewAffiliates={goToAffiliates}
+            />
+          )}
 
-        {activeItem === 'graphs' && <GraphsPanel />}
+          {activeItem === 'reports' && <ReportsPanel hideReportIds={['credentials']} />}
 
-        {activeItem === 'externalCross' && <ExternalCrossPanel />}
+          {activeItem === 'graphs' && <GraphsPanel />}
 
-        {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
+          {activeItem === 'externalCross' && <ExternalCrossPanel />}
 
-        {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel canDeleteRounds={false} />}
+          {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
 
-        {activeItem === 'map' && <MapPlanner user={user} />}
-      </Suspense>
+          {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel canDeleteRounds={false} />}
+
+          {activeItem === 'map' && <MapPlanner user={user} />}
+        </Suspense>
+      </PersonDetailProvider>
     </AdminLayout>
   )
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
+import PersonDetailProvider from './PersonDetailProvider.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import api from '../api/axios.js'
 
@@ -10,6 +11,7 @@ import api from '../api/axios.js'
 // Medido: ese bundle único pesaba 1.5 MB (470 KB gzip) antes de este cambio.
 const PhotoReviewPanel = lazy(() => import('./PhotoReviewPanel.jsx'))
 const OrganizationPanel = lazy(() => import('./OrganizationPanel.jsx'))
+const ViewerSearchPanel = lazy(() => import('./ViewerSearchPanel.jsx'))
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 const CoordinatorsUploadWithGroup = lazy(() => import('./CoordinatorsUploadWithGroup.jsx'))
 const LeadersUploadWithCoordinator = lazy(() => import('./LeadersUploadWithCoordinator.jsx'))
@@ -71,6 +73,7 @@ function AdminDashboard({ user, onLogout }) {
   const menuItems = [
     ...(!clientMode ? [{ id: 'review', label: 'Revisión de Fotos', badge: pendingCount }] : []),
     { id: 'organization', label: 'Organización' },
+    { id: 'search', label: 'Buscar' },
     ...(!clientMode ? [{ id: 'credentials', label: 'Credenciales' }] : []),
     { id: 'reports', label: 'Informes' },
     { id: 'graphs', label: 'Gráficas' },
@@ -114,97 +117,101 @@ function AdminDashboard({ user, onLogout }) {
       user={user}
       onLogout={onLogout}
     >
-      <Suspense fallback={<PanelFallback />}>
-        {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPendingCount} />}
+      <PersonDetailProvider>
+        <Suspense fallback={<PanelFallback />}>
+          {activeItem === 'search' && <ViewerSearchPanel />}
 
-        {activeItem === 'organization' && (
-          <OrganizationPanel
-            subTab={orgSubTab}
-            onSelectSubTab={handleSelectOrgSubTab}
-            leadersFilter={leadersFilter}
-            affiliatesFilter={affiliatesFilter}
-            onViewLeaders={goToLeaders}
-            onViewAffiliates={goToAffiliates}
-          />
-        )}
+          {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPendingCount} />}
 
-        {activeItem === 'credentials' && <CredentialsPanel />}
+          {activeItem === 'organization' && (
+            <OrganizationPanel
+              subTab={orgSubTab}
+              onSelectSubTab={handleSelectOrgSubTab}
+              leadersFilter={leadersFilter}
+              affiliatesFilter={affiliatesFilter}
+              onViewLeaders={goToLeaders}
+              onViewAffiliates={goToAffiliates}
+            />
+          )}
 
-        {activeItem === 'map' && <MapPlanner user={user} />}
+          {activeItem === 'credentials' && <CredentialsPanel />}
 
-        {activeItem === 'reports' && <ReportsPanel />}
+          {activeItem === 'map' && <MapPlanner user={user} />}
 
-        {activeItem === 'graphs' && <GraphsPanel />}
+          {activeItem === 'reports' && <ReportsPanel />}
 
-        {activeItem === 'census' && <CensusPanel onCountChange={setCensusPendingCount} />}
+          {activeItem === 'graphs' && <GraphsPanel />}
 
-        {activeItem === 'externalCross' && <ExternalCrossPanel />}
+          {activeItem === 'census' && <CensusPanel onCountChange={setCensusPendingCount} />}
 
-        {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
+          {activeItem === 'externalCross' && <ExternalCrossPanel />}
 
-        {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel />}
+          {activeItem === 'pedagogy' && <PedagogyAdminPanel />}
 
-        {activeItem === 'calls' && <CallsAdminPanel />}
+          {activeItem === 'affiliatePedagogy' && <AffiliatePedagogyAdminPanel />}
 
-        {activeItem === 'transport' && <TransportPanel />}
+          {activeItem === 'calls' && <CallsAdminPanel />}
 
-        {activeItem === 'uploads' && (
-          <div>
-            <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas masivas</h2>
+          {activeItem === 'transport' && <TransportPanel />}
 
-            <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
-              <button
-                onClick={() => setUploadsSubTab('excel')}
-                className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                  uploadsSubTab === 'excel' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                Por Excel
-              </button>
-              <button
-                onClick={() => setUploadsSubTab('manual')}
-                className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                  uploadsSubTab === 'manual' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                Manual (uno por uno)
-              </button>
-              <button
-                onClick={() => setUploadsSubTab('export')}
-                className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                  uploadsSubTab === 'export' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                Exportar
-              </button>
-            </div>
+          {activeItem === 'uploads' && (
+            <div>
+              <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas masivas</h2>
 
-            {uploadsSubTab === 'excel' && (
-              <div className="space-y-4">
-                {/* Estos 2 ahora exigen elegir el Grupo/Coordinador ANTES de subir el archivo,
-                    igual que en Elector — así es imposible subir sin la jerarquía completa */}
-                <CoordinatorsUploadWithGroup />
-                <LeadersUploadWithCoordinator />
-
-                <ExcelUploadCard
-                  title="Cargar Afiliados — con jerarquía en el Excel"
-                  endpoint="/affiliates/bulk-upload"
-                  requiredColumns={['LIDER', 'CEDULA', 'NOMBRES', 'APELLIDOS']}
-                  optionalColumns={['COORDINA', 'DIRECCION', 'BARRIO', 'CIUDAD', 'TELCELU', 'TELFIJO', 'EMAIL', 'SEXO', 'FECNAC']}
-                />
-
-                <AffiliatesSimpleUpload />
+              <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
+                <button
+                  onClick={() => setUploadsSubTab('excel')}
+                  className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+                    uploadsSubTab === 'excel' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  Por Excel
+                </button>
+                <button
+                  onClick={() => setUploadsSubTab('manual')}
+                  className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+                    uploadsSubTab === 'manual' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  Manual (uno por uno)
+                </button>
+                <button
+                  onClick={() => setUploadsSubTab('export')}
+                  className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+                    uploadsSubTab === 'export' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  Exportar
+                </button>
               </div>
-            )}
 
-            {uploadsSubTab === 'manual' && <ManualCreatePanel />}
+              {uploadsSubTab === 'excel' && (
+                <div className="space-y-4">
+                  {/* Estos 2 ahora exigen elegir el Grupo/Coordinador ANTES de subir el archivo,
+                      igual que en Elector — así es imposible subir sin la jerarquía completa */}
+                  <CoordinatorsUploadWithGroup />
+                  <LeadersUploadWithCoordinator />
 
-            {uploadsSubTab === 'export' && <ExportPanel />}
-          </div>
-        )}
+                  <ExcelUploadCard
+                    title="Cargar Afiliados — con jerarquía en el Excel"
+                    endpoint="/affiliates/bulk-upload"
+                    requiredColumns={['LIDER', 'CEDULA', 'NOMBRES', 'APELLIDOS']}
+                    optionalColumns={['COORDINA', 'DIRECCION', 'BARRIO', 'CIUDAD', 'TELCELU', 'TELFIJO', 'EMAIL', 'SEXO', 'FECNAC']}
+                  />
 
-        {activeItem === 'settings' && <SettingsPanel />}
-      </Suspense>
+                  <AffiliatesSimpleUpload />
+                </div>
+              )}
+
+              {uploadsSubTab === 'manual' && <ManualCreatePanel />}
+
+              {uploadsSubTab === 'export' && <ExportPanel />}
+            </div>
+          )}
+
+          {activeItem === 'settings' && <SettingsPanel />}
+        </Suspense>
+      </PersonDetailProvider>
     </AdminLayout>
   )
 }

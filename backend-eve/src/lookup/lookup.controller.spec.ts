@@ -1,0 +1,46 @@
+import { describe, it, expect, vi } from 'vitest';
+import { Reflector } from '@nestjs/core';
+import type { ExecutionContext } from '@nestjs/common';
+import { LookupController } from './lookup.controller.js';
+import { LookupService } from './lookup.service.js';
+import { PersonDetailService } from './person-detail.service.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+
+// Pasa el RolesGuard REAL contra los @Roles(...) del controlador — así se
+// prueba la regla de verdad (quién puede abrir una ficha), no una copia.
+function canAccess(handler: (...args: never[]) => unknown, role: string): boolean {
+  const guard = new RolesGuard(new Reflector());
+  const context = {
+    getHandler: () => handler,
+    switchToHttp: () => ({ getRequest: () => ({ user: { role } }) }),
+  } as unknown as ExecutionContext;
+  return guard.canActivate(context);
+}
+
+describe('LookupController', () => {
+  const personDetailService = { getDetail: vi.fn().mockResolvedValue({ person: { cedula: '1' } }) };
+  const controller = new LookupController({} as LookupService, personDetailService as unknown as PersonDetailService);
+
+  it('GET /lookup/person/:cedula delega en PersonDetailService con la cédula de la ruta', async () => {
+    await controller.getPersonDetail('123');
+    expect(personDetailService.getDetail).toHaveBeenCalledWith('123');
+  });
+
+  it('la ficha de consulta la pueden abrir Admin, Supervisor y Visor', () => {
+    for (const role of ['admin', 'supervisor', 'viewer']) {
+      expect(canAccess(LookupController.prototype.getPersonDetail, role)).toBe(true);
+    }
+  });
+
+  it('nadie más puede abrirla (trae teléfonos y direcciones de toda la organización)', () => {
+    for (const role of ['coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'llamador']) {
+      expect(canAccess(LookupController.prototype.getPersonDetail, role)).toBe(false);
+    }
+  });
+
+  it('el buscador general tiene exactamente los mismos permisos que la ficha', () => {
+    for (const role of ['admin', 'supervisor', 'viewer', 'leader', 'llamador']) {
+      expect(canAccess(LookupController.prototype.search, role)).toBe(canAccess(LookupController.prototype.getPersonDetail, role));
+    }
+  });
+});

@@ -6,7 +6,10 @@ import AffiliatesPanel from './AffiliatesPanel.jsx'
 // Este panel se controla desde AFUERA (AdminDashboard), no con estado propio,
 // para que el drill-down (Coordinador -> Líder -> Afiliado) pueda cambiar
 // de sub-pestaña y de filtro al mismo tiempo desde otro panel
-function OrganizationPanel({ subTab, onSelectSubTab, leadersFilter, affiliatesFilter, onViewLeaders, onViewAffiliates }) {
+// readOnly (Visor): las tablas se ven igual, cada nombre abre su ficha, pero
+// sin "Editar" — antes el Visor abría el formulario de edición y el servidor
+// le rechazaba el guardado.
+function OrganizationPanel({ subTab, onSelectSubTab, leadersFilter, affiliatesFilter, onViewLeaders, onViewAffiliates, readOnly = false }) {
   const tabs = [
     { id: 'groups', label: 'Grupos' },
     { id: 'coordinators', label: 'Coordinadores' },
@@ -33,10 +36,10 @@ function OrganizationPanel({ subTab, onSelectSubTab, leadersFilter, affiliatesFi
         ))}
       </div>
 
-      {subTab === 'groups' && <GroupsPanel />}
-      {subTab === 'coordinators' && <CoordinatorsPanel onViewLeaders={onViewLeaders} />}
-      {subTab === 'leaders' && <LeadersPanel initialCoordinatorFilter={leadersFilter} onViewAffiliates={onViewAffiliates} />}
-      {subTab === 'affiliates' && <AffiliatesPanel initialLeaderFilter={affiliatesFilter} />}
+      {subTab === 'groups' && <GroupsPanel readOnly={readOnly} />}
+      {subTab === 'coordinators' && <CoordinatorsPanel onViewLeaders={onViewLeaders} readOnly={readOnly} />}
+      {subTab === 'leaders' && <LeadersPanel initialCoordinatorFilter={leadersFilter} onViewAffiliates={onViewAffiliates} readOnly={readOnly} />}
+      {subTab === 'affiliates' && <AffiliatesPanel initialLeaderFilter={affiliatesFilter} readOnly={readOnly} />}
     </div>
   )
 }

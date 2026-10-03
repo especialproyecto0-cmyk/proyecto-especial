@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import { StatCard } from './tableShared.jsx'
 
-function GroupsPanel() {
+function GroupsPanel({ readOnly = false }) {
   const [groups, setGroups] = useState([])
   const [coordinators, setCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
@@ -67,8 +67,8 @@ function GroupsPanel() {
             {filtered.map((g) => (
               <tr
                 key={g.code}
-                onClick={() => setSelected(g)}
-                className="border-t border-gray-100 hover:bg-gray-50 cursor-pointer"
+                onClick={readOnly ? undefined : () => setSelected(g)}
+                className={`border-t border-gray-100 hover:bg-gray-50 ${readOnly ? '' : 'cursor-pointer'}`}
               >
                 <td className="px-4 py-3 text-gray-600">{g.code}</td>
                 <td className="px-4 py-3 text-gray-800">{g.name}</td>

@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList, PersonSearchList } from './pedagogyShared.jsx'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
+import PersonLink from './PersonLink.jsx'
 
 // Mismo detalle de un líder que usa PedagogyAdminPanel (notas + estado) — se
 // repite acá, chiquito, en vez de exportarlo desde ese archivo, para que esta
@@ -24,11 +25,14 @@ function LeaderNotesView({ leader, onBack }) {
         ← Volver
       </button>
       <div className="flex items-center justify-between mb-1">
-        <p className="font-medium text-gray-800">{fullName(leader.person)}</p>
+        <PersonLink cedula={leader.personCedula} className="font-medium">
+          {fullName(leader.person)}
+        </PersonLink>
         <StatusBadge status={leader.pedagogyStatus} />
       </div>
       <p className="text-xs text-gray-500 mb-4">
-        CC {leader.personCedula} — Coordinador: {fullName(leader.coordinator?.person)}
+        CC {leader.personCedula} — Coordinador:{' '}
+        <PersonLink cedula={leader.coordinatorCedula}>{fullName(leader.coordinator?.person)}</PersonLink>
       </p>
       <NoteHistoryList notes={notes} loading={loading} />
     </div>
@@ -142,7 +146,7 @@ function ViewerPedagogyPanel() {
                   <div className="flex flex-wrap gap-1.5">
                     {pedagogoAssignments.map((a) => (
                       <span key={a.id} className="text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-full">
-                        {fullName(a.coordinator?.person)}
+                        <PersonLink cedula={a.coordinatorCedula}>{fullName(a.coordinator?.person)}</PersonLink>
                       </span>
                     ))}
                   </div>
@@ -162,7 +166,10 @@ function ViewerPedagogyPanel() {
         ) : (
           <>
             <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-medium text-gray-800">Coordinador: {fullName(lookupCoordinator.person)}</p>
+              <p className="text-sm font-medium text-gray-800">
+                  Coordinador:{' '}
+                  <PersonLink cedula={lookupCoordinator.personCedula}>{fullName(lookupCoordinator.person)}</PersonLink>
+                </p>
               <button
                 onClick={() => {
                   setLookupCoordinator(null)

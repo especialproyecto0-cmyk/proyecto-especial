@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import PersonLink from './PersonLink.jsx'
 
 // Mismas 3 opciones que ya usa el resto de Informes (ej. GeneralSummaryReport) —
 // equivalen a los filtros que trae Elector en sus propios reportes de censo.
@@ -162,7 +163,9 @@ function CoordinatorTotalsReport() {
               <tr key={r.cedula} className="border-t border-gray-100">
                 <td className="px-4 py-2 text-gray-500">{i + 1}</td>
                 <td className="px-4 py-2 text-gray-600">{r.cedula}</td>
-                <td className="px-4 py-2 text-gray-800">{r.name}</td>
+                <td className="px-4 py-2 text-gray-800">
+                  <PersonLink cedula={r.cedula}>{r.name}</PersonLink>
+                </td>
                 <td className="px-4 py-2 text-gray-600">{r.groupName}</td>
                 <td className="px-4 py-2 text-right font-medium text-gray-800">{r.total}</td>
               </tr>

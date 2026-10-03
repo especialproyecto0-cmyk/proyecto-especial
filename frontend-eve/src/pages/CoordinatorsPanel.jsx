@@ -2,12 +2,13 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
-import { SortableHeader, StatCard } from './tableShared.jsx'
+import { SortableHeader, StatCard, EditButton } from './tableShared.jsx'
+import PersonLink from './PersonLink.jsx'
 
 // Mismo criterio que Afiliados/Líderes: se muestran de a PAGE_SIZE.
 const PAGE_SIZE = 200
 
-function CoordinatorsPanel({ onViewLeaders }) {
+function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
@@ -198,6 +199,7 @@ function CoordinatorsPanel({ onViewLeaders }) {
               <SortableHeader label="Grupo" field="group" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
               <SortableHeader label="Líderes" field="leaders" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
               <SortableHeader label="Afiliados" field="affiliates" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              {!readOnly && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody>
@@ -205,12 +207,12 @@ function CoordinatorsPanel({ onViewLeaders }) {
               const counts = countsByCoordinator[c.personCedula] || { leaders: 0, affiliates: 0 }
               return (
                 <tr key={c.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                  <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(c)}>
-                    {c.person.firstName} {c.person.lastName}
+                  <td className="px-4 py-3 text-gray-800">
+                    <PersonLink cedula={c.personCedula}>
+                      {c.person.firstName} {c.person.lastName}
+                    </PersonLink>
                   </td>
-                  <td className="px-4 py-3 text-gray-600 cursor-pointer" onClick={() => setSelected(c)}>
-                    {c.personCedula}
-                  </td>
+                  <td className="px-4 py-3 text-gray-600">{c.personCedula}</td>
                   <td className="px-4 py-3 text-gray-600">{c.person.phone || '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.group?.name || c.groupCode || '—'}</td>
                   <td className="px-4 py-3">
@@ -226,6 +228,11 @@ function CoordinatorsPanel({ onViewLeaders }) {
                       {counts.affiliates}
                     </span>
                   </td>
+                  {!readOnly && (
+                    <td className="px-4 py-3 text-right">
+                      <EditButton onClick={() => setSelected(c)} />
+                    </td>
+                  )}
                 </tr>
               )
             })}
@@ -246,7 +253,7 @@ function CoordinatorsPanel({ onViewLeaders }) {
         </button>
       )}
 
-      {selected && (
+      {selected && !readOnly && (
         <EntityDetailModal
           title="Coordinador"
           cedula={selected.personCedula}

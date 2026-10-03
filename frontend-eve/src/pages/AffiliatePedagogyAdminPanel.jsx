@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { fullName, formatDate, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
+import PersonLink from './PersonLink.jsx'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -95,7 +96,9 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
                 {data.affiliate ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
                     <p className="text-gray-800 font-semibold text-base sm:col-span-2 mb-1">
-                      {data.affiliate.firstName} {data.affiliate.lastName}
+                      <PersonLink cedula={data.affiliate.personCedula}>
+                        {data.affiliate.firstName} {data.affiliate.lastName}
+                      </PersonLink>
                     </p>
                     <p className="text-gray-600">
                       <span className="text-gray-400">CC:</span> {data.affiliate.personCedula}
@@ -635,7 +638,8 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
               {group.rows.map((a) => (
                 <div key={a.id} className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-gray-50 text-sm">
                   <span className="text-gray-800">
-                    {fullName(a.leader?.person)} <span className="text-gray-400">(líder)</span> → {fullName(a.pedagogo)}
+                    <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink> <span className="text-gray-400">(líder)</span> →{' '}
+                    {fullName(a.pedagogo)}
                   </span>
                   <button onClick={() => handleUnassign(a.id)} className="text-red-500 hover:underline text-xs shrink-0 ml-2">
                     Quitar
@@ -1226,10 +1230,17 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
                 {rows.map((r) => (
                   <tr key={r.personCedula} className="border-b border-gray-100">
                     <td className="py-1.5 pr-2 text-gray-800">
-                      {r.firstName} {r.lastName} <span className="text-xs text-gray-400">CC {r.personCedula}</span>
+                      <PersonLink cedula={r.personCedula}>
+                        {r.firstName} {r.lastName}
+                      </PersonLink>{' '}
+                      <span className="text-xs text-gray-400">CC {r.personCedula}</span>
                     </td>
-                    <td className="py-1.5 pr-2 text-gray-600">{r.leaderName}</td>
-                    <td className="py-1.5 pr-2 text-gray-600">{r.coordinatorName}</td>
+                    <td className="py-1.5 pr-2 text-gray-600">
+                      <PersonLink cedula={r.leaderCedula}>{r.leaderName}</PersonLink>
+                    </td>
+                    <td className="py-1.5 pr-2 text-gray-600">
+                      <PersonLink cedula={r.coordinatorCedula}>{r.coordinatorName}</PersonLink>
+                    </td>
                     <td className="py-1.5 pr-2 text-gray-600">
                       {AFFILIATE_FLAG_REASON_LABEL[r.reason] ?? r.reason}
                       {r.comment && <span className="text-xs text-gray-400"> — {r.comment}</span>}

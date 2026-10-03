@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import PersonLink from './PersonLink.jsx'
 
 // Etiquetas del filtro, usadas tanto en pantalla como en el título/nombre del archivo exportado —
 // así al abrir el Excel o PDF después, queda claro qué se exportó sin tener que adivinar.
@@ -369,9 +370,9 @@ function GeneralSummaryReport() {
         {report.map((group) => (
           <div key={group.coordinator.personCedula} className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="bg-gray-50 px-3 py-2 flex justify-between items-center">
-              <p className="text-sm font-medium text-gray-800">
+              <PersonLink cedula={group.coordinator.personCedula} className="text-sm font-medium">
                 {group.coordinator.person.firstName} {group.coordinator.person.lastName}
-              </p>
+              </PersonLink>
               <p className="text-xs text-gray-500">
                 {pick(group.coordTotal, group.coordFound, group.coordNotFound)}{' '}
                 {crossFilter === 'all' ? 'afiliados' : crossFilter === 'found' ? 'en censo' : 'sin censo'}
@@ -382,7 +383,9 @@ function GeneralSummaryReport() {
                 {group.leaderRows.map((lr) => (
                   <tr key={lr.leader.personCedula} className="border-t border-gray-100">
                     <td className="px-3 py-1.5 text-gray-700">
-                      {lr.leader.person.firstName} {lr.leader.person.lastName}
+                      <PersonLink cedula={lr.leader.personCedula}>
+                        {lr.leader.person.firstName} {lr.leader.person.lastName}
+                      </PersonLink>
                     </td>
                     <td className="px-3 py-1.5 text-right text-gray-500 text-xs">
                       {crossFilter === 'all' ? (

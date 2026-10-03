@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
+import { FichaLink } from './PersonLink.jsx'
 
 function LeadersReport() {
   const [allLeaders, setLeaders] = useState([])
@@ -235,6 +236,7 @@ function LeadersReport() {
               {l.person.firstName} {l.person.lastName}
             </span>
             <span className="text-gray-400 text-xs">CC {l.personCedula}</span>
+            <FichaLink cedula={l.personCedula} />
           </label>
         ))}
       </div>

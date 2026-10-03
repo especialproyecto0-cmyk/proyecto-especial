@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
 import { roleLabel } from '../utils/roles.js'
+import PersonLink from './PersonLink.jsx'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
 // El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
@@ -1050,7 +1051,9 @@ function CredentialsPanel() {
                   )}
                 </td>
                 <td className="px-4 py-3 text-gray-800 whitespace-nowrap">
-                  {u.person?.firstName} {u.person?.lastName}
+                  <PersonLink cedula={u.personCedula}>
+                    {u.person?.firstName} {u.person?.lastName}
+                  </PersonLink>
                 </td>
                 <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{u.personCedula}</td>
                 <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">{u.username}</td>

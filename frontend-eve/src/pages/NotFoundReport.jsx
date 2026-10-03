@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
+import PersonLink from './PersonLink.jsx'
 
 function NotFoundReport() {
   const [allAffiliates, setAffiliates] = useState([])
@@ -108,16 +109,28 @@ function NotFoundReport() {
             {filtered.map((a) => (
               <tr key={a.personCedula} className="border-t border-gray-100">
                 <td className="px-3 py-2 text-gray-800">
-                  {a.person.firstName} {a.person.lastName}
+                  <PersonLink cedula={a.personCedula}>
+                    {a.person.firstName} {a.person.lastName}
+                  </PersonLink>
                 </td>
                 <td className="px-3 py-2 text-gray-600">{a.personCedula}</td>
                 <td className="px-3 py-2 text-gray-600">
-                  {a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '—'}
+                  {a.leader?.person ? (
+                    <PersonLink cedula={a.leaderCedula}>
+                      {a.leader.person.firstName} {a.leader.person.lastName}
+                    </PersonLink>
+                  ) : (
+                    '—'
+                  )}
                 </td>
                 <td className="px-3 py-2 text-gray-600">
-                  {a.leader?.coordinator?.person
-                    ? `${a.leader.coordinator.person.firstName} ${a.leader.coordinator.person.lastName}`
-                    : '—'}
+                  {a.leader?.coordinator?.person ? (
+                    <PersonLink cedula={a.leader.coordinatorCedula}>
+                      {a.leader.coordinator.person.firstName} {a.leader.coordinator.person.lastName}
+                    </PersonLink>
+                  ) : (
+                    '—'
+                  )}
                 </td>
               </tr>
             ))}

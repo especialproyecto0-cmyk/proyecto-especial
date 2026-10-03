@@ -4,6 +4,7 @@ import { PersonSearchList } from './pedagogyShared.jsx'
 import StatTile from './charts/StatTile.jsx'
 import BarChartHorizontal from './charts/BarChartHorizontal.jsx'
 import { STATUS, pct } from './charts/theme.js'
+import PersonLink from './PersonLink.jsx'
 
 const GEOCODE_POLL_MS = 4_000
 const ROWS_PER_PAGE = 100
@@ -326,7 +327,10 @@ function TransportPanel({ readOnly = false }) {
           />
         ) : (
           <p className="text-sm text-gray-700">
-            {scope === 'leader' ? 'Líder' : 'Coordinador'}: <strong>{selectedLabel}</strong>{' '}
+            {scope === 'leader' ? 'Líder' : 'Coordinador'}:{' '}
+            <strong>
+              <PersonLink cedula={selectedCedula}>{selectedLabel}</PersonLink>
+            </strong>{' '}
             <button onClick={clearTarget} className="text-xs text-purple-600 hover:underline ml-1">
               Cambiar
             </button>
@@ -528,7 +532,9 @@ function TransportPanel({ readOnly = false }) {
                     ) : (
                       pagedRows.map((r) => (
                         <tr key={r.personCedula} className="border-t border-gray-100">
-                          <td className="px-4 py-2 text-gray-800">{r.name}</td>
+                          <td className="px-4 py-2 text-gray-800">
+                            <PersonLink cedula={r.personCedula}>{r.name}</PersonLink>
+                          </td>
                           <td className="px-4 py-2 text-gray-600">
                             {r.address || '—'}
                             {r.neighborhood && <span className="text-gray-400"> · {r.neighborhood}</span>}

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
+import { FichaLink } from './PersonLink.jsx'
 
 const CROSS_FILTER_LABELS = {
   all: 'Todos',
@@ -295,6 +296,7 @@ function DetailedRosterReport() {
                 />
                 <span className="text-gray-700">{fullName(c.person)}</span>
                 <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
+                <FichaLink cedula={c.personCedula} />
               </label>
             ))}
             {filteredCoordinators.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}
@@ -332,6 +334,7 @@ function DetailedRosterReport() {
                 />
                 <span className="text-gray-700">{fullName(l.person)}</span>
                 <span className="text-gray-400 text-xs">CC {l.personCedula}</span>
+                <FichaLink cedula={l.personCedula} />
               </label>
             ))}
             {filteredLeaderOptions.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
+import { FichaLink } from './PersonLink.jsx'
 
 const OTHER_LABEL = 'OTROS (fuera de Atlántico)'
 
@@ -273,6 +274,7 @@ function CoordinatorFullReport() {
               {c.person.firstName} {c.person.lastName}
             </span>
             <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
+            <FichaLink cedula={c.personCedula} />
           </label>
         ))}
       </div>

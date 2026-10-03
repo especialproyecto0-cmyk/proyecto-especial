@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
+import { FichaLink } from './PersonLink.jsx'
 
 // Cruzado ingresado / no ingresado, a nivel de todo el sistema — misma idea que
 // la tarjeta de Organización, pero exportable en bloque. Cada intento ya trae
@@ -183,6 +184,7 @@ function ClaimsSystemReport() {
                 {c.person.firstName} {c.person.lastName}
               </span>
               <span className="text-gray-400 text-xs">CC {c.personCedula} · {conflictsFor(c.personCedula).length} cruces</span>
+              <FichaLink cedula={c.personCedula} />
             </label>
           ))}
         </div>

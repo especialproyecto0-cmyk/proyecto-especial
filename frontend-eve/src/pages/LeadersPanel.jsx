@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
-import { SortableHeader, StatCard } from './tableShared.jsx'
+import { SortableHeader, StatCard, EditButton } from './tableShared.jsx'
+import PersonLink from './PersonLink.jsx'
 
 // Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
 // el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
@@ -10,7 +11,7 @@ const PAGE_SIZE = 200
 
 // initialCoordinatorFilter: opcional — si viene de "ver líderes" de un coordinador puntual,
 // arranca ya filtrado por él
-function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
+function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = false }) {
   const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
   const [coordinatorsByCedula, setCoordinatorsByCedula] = useState({})
@@ -175,19 +176,26 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
               <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
               <SortableHeader label="Coordinador" field="coordinator" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
               <SortableHeader label="Afiliados" field="affiliates" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              {!readOnly && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody>
             {sortedLeaders.slice(0, visibleCount).map((l) => (
               <tr key={l.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(l)}>
-                  {l.person.firstName} {l.person.lastName}
+                <td className="px-4 py-3 text-gray-800">
+                  <PersonLink cedula={l.personCedula}>
+                    {l.person.firstName} {l.person.lastName}
+                  </PersonLink>
                 </td>
-                <td className="px-4 py-3 text-gray-600 cursor-pointer" onClick={() => setSelected(l)}>
-                  {l.personCedula}
-                </td>
+                <td className="px-4 py-3 text-gray-600">{l.personCedula}</td>
                 <td className="px-4 py-3 text-gray-600">{l.person.phone || '—'}</td>
-                <td className="px-4 py-3 text-gray-600">{coordinatorsByCedula[l.coordinatorCedula] || '—'}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {coordinatorsByCedula[l.coordinatorCedula] ? (
+                    <PersonLink cedula={l.coordinatorCedula}>{coordinatorsByCedula[l.coordinatorCedula]}</PersonLink>
+                  ) : (
+                    '—'
+                  )}
+                </td>
                 <td className="px-4 py-3">
                   <button
                     onClick={() => onViewAffiliates(l.personCedula, `${l.person.firstName} ${l.person.lastName}`)}
@@ -196,6 +204,11 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
                     {affiliateCountByLeader[l.personCedula] || 0} ver →
                   </button>
                 </td>
+                {!readOnly && (
+                  <td className="px-4 py-3 text-right">
+                    <EditButton onClick={() => setSelected(l)} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -215,7 +228,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates }) {
         </button>
       )}
 
-      {selected && (
+      {selected && !readOnly && (
         <EntityDetailModal
           title="Líder"
           cedula={selected.personCedula}

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import PersonLink, { FichaLink } from './PersonLink.jsx'
 
 function PhotoReviewPanel({ onCountChange }) {
   const [affiliates, setAffiliates] = useState([])
@@ -157,6 +158,7 @@ function PhotoReviewPanel({ onCountChange }) {
         {filteredEntries.map(([coordCedula, coordData]) => (
           <CoordinatorGroup
             key={coordCedula}
+            cedula={coordCedula}
             name={coordData.name}
             leaders={coordData.leaders}
             photoUrls={photoUrls}
@@ -182,7 +184,9 @@ function PhotoReviewPanel({ onCountChange }) {
             />
 
             <p className="font-medium text-gray-800 text-center">
-              {previewAffiliate.person.firstName} {previewAffiliate.person.lastName}
+              <PersonLink cedula={previewAffiliate.personCedula}>
+                {previewAffiliate.person.firstName} {previewAffiliate.person.lastName}
+              </PersonLink>
             </p>
             <p className="text-sm text-gray-500 text-center mb-3">CC {previewAffiliate.personCedula}</p>
 
@@ -292,7 +296,7 @@ const LEADER_SORT_OPTIONS = [
   { value: 'uploaded_desc', label: 'Más por validar primero' },
 ]
 
-function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
+function CoordinatorGroup({ cedula, name, leaders, photoUrls, onDecision, onPreview }) {
   const [expanded, setExpanded] = useState(false) // cerrado por defecto: con muchos coordinadores, evita saturar
   const [leaderSearch, setLeaderSearch] = useState('')
   const [leaderSort, setLeaderSort] = useState('name')
@@ -348,6 +352,9 @@ function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
 
       {expanded && (
         <div className="px-4 pb-3 space-y-2">
+          <div className="flex">
+            <FichaLink cedula={cedula === 'sin-coordinador' ? null : cedula}>ficha del coordinador ›</FichaLink>
+          </div>
           <div className="flex flex-wrap gap-2 mb-1">
             <input
               type="text"
@@ -374,6 +381,7 @@ function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
           {visibleLeaders.map((l) => (
             <LeaderGroup
               key={l.cedula}
+              cedula={l.cedula}
               name={l.name}
               affiliates={l.affiliates}
               photoUrls={photoUrls}
@@ -387,7 +395,7 @@ function CoordinatorGroup({ name, leaders, photoUrls, onDecision, onPreview }) {
   )
 }
 
-function LeaderGroup({ name, affiliates, photoUrls, onDecision, onPreview }) {
+function LeaderGroup({ cedula, name, affiliates, photoUrls, onDecision, onPreview }) {
   const [expanded, setExpanded] = useState(false)
   const stats = statsFor(affiliates)
   const colors = progressColors(stats.reviewedPct)
@@ -415,6 +423,9 @@ function LeaderGroup({ name, affiliates, photoUrls, onDecision, onPreview }) {
 
       {expanded && (
         <div className="p-2 space-y-2">
+          <div className="flex">
+            <FichaLink cedula={cedula === 'sin-lider' ? null : cedula}>ficha del líder ›</FichaLink>
+          </div>
           {affiliates.map((affiliate) => (
             <AffiliateRow
               key={affiliate.personCedula}
@@ -445,9 +456,9 @@ function AffiliateRow({ affiliate, photoUrl, onDecision, onPreview }) {
       )}
 
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-gray-800">
+        <PersonLink cedula={affiliate.personCedula} className="text-sm font-medium">
           {affiliate.person.firstName} {affiliate.person.lastName}
-        </p>
+        </PersonLink>
         <p className="text-xs text-gray-500">CC {affiliate.personCedula}</p>
       </div>
 

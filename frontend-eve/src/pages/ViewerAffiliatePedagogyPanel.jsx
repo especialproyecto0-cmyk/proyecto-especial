@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { fullName, formatDate, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import { ProgressTab, HistoryTab } from './AffiliatePedagogyAdminPanel.jsx'
+import PersonLink from './PersonLink.jsx'
 
 // Vista de consulta para el Visor — mismos datos que AffiliatePedagogyAdminPanel,
 // reutilizando sus dos pestañas que ya eran 100% de solo lectura (Progreso e
@@ -103,7 +104,8 @@ function ViewerAffiliatePedagogyPanel() {
                   <div className="flex flex-wrap gap-1.5">
                     {pedagogoAssignments.map((a) => (
                       <span key={a.id} className="text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-full">
-                        {fullName(a.leader?.person)} <span className="text-purple-400">({fullName(a.leader?.coordinator?.person)})</span>
+                        <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink>{' '}
+                        <span className="text-purple-400">({fullName(a.leader?.coordinator?.person)})</span>
                       </span>
                     ))}
                   </div>
@@ -158,10 +160,17 @@ function ViewerAffiliatePedagogyPanel() {
                 {flagged.map((r) => (
                   <tr key={r.personCedula} className="border-b border-gray-100">
                     <td className="py-1.5 pr-2 text-gray-800">
-                      {r.firstName} {r.lastName} <span className="text-xs text-gray-400">CC {r.personCedula}</span>
+                      <PersonLink cedula={r.personCedula}>
+                        {r.firstName} {r.lastName}
+                      </PersonLink>{' '}
+                      <span className="text-xs text-gray-400">CC {r.personCedula}</span>
                     </td>
-                    <td className="py-1.5 pr-2 text-gray-600">{r.leaderName}</td>
-                    <td className="py-1.5 pr-2 text-gray-600">{r.coordinatorName}</td>
+                    <td className="py-1.5 pr-2 text-gray-600">
+                      <PersonLink cedula={r.leaderCedula}>{r.leaderName}</PersonLink>
+                    </td>
+                    <td className="py-1.5 pr-2 text-gray-600">
+                      <PersonLink cedula={r.coordinatorCedula}>{r.coordinatorName}</PersonLink>
+                    </td>
                     <td className="py-1.5 pr-2 text-gray-600">
                       {AFFILIATE_FLAG_REASON_LABEL[r.reason] ?? r.reason}
                       {r.comment && <span className="text-xs text-gray-400"> — {r.comment}</span>}

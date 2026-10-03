@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
+import PersonLink from './PersonLink.jsx'
 import {
   radiusFor,
   priorityTiers,
@@ -277,7 +278,9 @@ function MapPlanner({ user }) {
                     titleClass="text-amber-700"
                     render={(a) => (
                       <>
-                        {a.firstName} {a.lastName}{' '}
+                        <PersonLink cedula={a.cedula}>
+                          {a.firstName} {a.lastName}
+                        </PersonLink>{' '}
                         <span className="text-gray-400">
                           · {a.place?.name}, {a.place?.municipality} · mesa {a.mesa ?? '—'}
                         </span>
@@ -293,7 +296,10 @@ function MapPlanner({ user }) {
                     titleClass="text-red-700"
                     render={(a) => (
                       <>
-                        {a.firstName} {a.lastName} <span className="text-gray-400">· {a.cedula}</span>
+                        <PersonLink cedula={a.cedula}>
+                          {a.firstName} {a.lastName}
+                        </PersonLink>{' '}
+                        <span className="text-gray-400">· {a.cedula}</span>
                       </>
                     )}
                   />
@@ -421,7 +427,9 @@ function RecentUploadsFeed({ params }) {
               {initials(a.firstName, a.lastName)}
             </span>
             <span className="flex-grow min-w-0">
-              <span className="block text-gray-800 truncate">{a.firstName} {a.lastName}</span>
+              <PersonLink cedula={a.cedula} className="block truncate">
+                {a.firstName} {a.lastName}
+              </PersonLink>
               <span className="block text-gray-400 truncate">
                 {a.leader ? `Líder: ${a.leader.name} · ` : ''}{relativeTime(a.uploadedAt)}
               </span>
@@ -672,10 +680,12 @@ function PlacePopup({ place, params }) {
               {affiliates.map((a) => (
                 <tr key={a.cedula} className="border-t border-gray-100">
                   <td className="pr-2 py-0.5 text-gray-800">
-                    {a.firstName} {a.lastName}
+                    <PersonLink cedula={a.cedula}>
+                      {a.firstName} {a.lastName}
+                    </PersonLink>
                   </td>
                   <td className="pr-2 py-0.5 text-gray-700">{a.mesa ?? '—'}</td>
-                  <td className="py-0.5 text-gray-500">{a.leader?.name ?? '—'}</td>
+                  <td className="py-0.5 text-gray-500">{a.leader ? <PersonLink cedula={a.leader.cedula}>{a.leader.name}</PersonLink> : '—'}</td>
                 </tr>
               ))}
             </tbody>

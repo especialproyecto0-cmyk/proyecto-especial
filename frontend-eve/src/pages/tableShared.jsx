@@ -25,3 +25,18 @@ export function StatCard({ label, value }) {
     </div>
   )
 }
+
+// Acción "Editar" de una fila de Organización. El nombre de la persona abre su
+// ficha de consulta (PersonLink); editar/transferir/eliminar es aparte, para que
+// mirar no sea lo mismo que abrir un formulario.
+export function EditButton({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-xs text-gray-600 border border-gray-200 rounded px-2 py-0.5 hover:bg-gray-100 hover:text-gray-800"
+    >
+      Editar
+    </button>
+  )
+}

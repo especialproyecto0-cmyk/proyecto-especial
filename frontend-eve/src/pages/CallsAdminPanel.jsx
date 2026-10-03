@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import api from '../api/axios.js'
 import { formatDate } from '../utils/pedagogyUtils.js'
 import { CALL_RESULT_OPTIONS, CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
+import PersonLink from './PersonLink.jsx'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 
@@ -200,7 +201,7 @@ function CallsHistoryTab() {
               {visible.map((c) => (
                 <tr key={c.id} className="border-b border-gray-100">
                   <td className="px-3 py-2 text-gray-800">
-                    {c.affiliateName}
+                    <PersonLink cedula={c.personCedula}>{c.affiliateName}</PersonLink>
                     <span className="block text-xs text-gray-400">CC {c.personCedula}</span>
                   </td>
                   <td className="px-3 py-2">
@@ -210,8 +211,14 @@ function CallsHistoryTab() {
                     {c.note ?? '—'}
                   </td>
                   <td className="px-3 py-2 text-gray-600 text-xs">
-                    {c.leaderName ?? 'Sin afiliado'}
-                    <span className="block text-gray-400">{c.coordinatorName}</span>
+                    {c.leaderName ? <PersonLink cedula={c.leaderCedula}>{c.leaderName}</PersonLink> : 'Sin afiliado'}
+                    {c.coordinatorName && (
+                      <span className="block">
+                        <PersonLink cedula={c.coordinatorCedula} className="text-gray-500">
+                          {c.coordinatorName}
+                        </PersonLink>
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-gray-600">{c.callerName}</td>
                   <td className="px-3 py-2 text-gray-400 text-xs">{formatDate(c.calledAt)}</td>

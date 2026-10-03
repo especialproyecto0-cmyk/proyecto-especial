@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
 import PersonLink from './PersonLink.jsx'
+import ClaimsReport from './ClaimsReport.jsx'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
 import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
 import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch } from '../utils/personDetail.js'
@@ -110,7 +111,26 @@ function SearchBox({ value, onChange, placeholder }) {
   )
 }
 
-function CoordinatorSection({ data }) {
+// Cruces con otros líderes (el mismo reporte que antes solo se veía en el
+// modal de editar de Organización) — se carga al abrirlo, no con la ficha, para
+// no pedirlo en cada persona que se hojea.
+function ClaimsSection({ scope, cedula, name }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-4 border-t border-gray-100 pt-3">
+      <button onClick={() => setOpen((v) => !v)} className="text-sm font-medium text-purple-700 hover:text-purple-900">
+        {open ? '▾' : '▸'} Cruces con otros líderes
+      </button>
+      {open && (
+        <div className="mt-3">
+          <ClaimsReport scope={scope} cedula={cedula} entityName={name} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CoordinatorSection({ data, cedula, name }) {
   const [search, setSearch] = useState('')
   const [visible, setVisible] = useState(LIST_PAGE)
   const t = data.totals
@@ -161,6 +181,7 @@ function CoordinatorSection({ data }) {
           Ver más ({leaders.length - visible} restantes)
         </button>
       )}
+      <ClaimsSection scope="coordinator" cedula={cedula} name={name} />
     </div>
   )
 }
@@ -172,7 +193,7 @@ const CROSS_FILTERS = [
   { value: 'not_crossed', label: 'Sin cruzar' },
 ]
 
-function LeaderSection({ data }) {
+function LeaderSection({ data, cedula, name }) {
   const [search, setSearch] = useState('')
   const [crossFilter, setCrossFilter] = useState('all')
   const [visible, setVisible] = useState(LIST_PAGE)
@@ -244,6 +265,7 @@ function LeaderSection({ data }) {
           Ver más ({affiliates.length - visible} restantes)
         </button>
       )}
+      <ClaimsSection scope="leader" cedula={cedula} name={name} />
     </div>
   )
 }
@@ -386,7 +408,7 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
         </div>
 
         <div className="p-4 space-y-4">
-          <p className="text-xs text-gray-400">Ficha de consulta — aquí solo se mira; para editar, usa Organización.</p>
+          <p className="text-xs text-gray-400">Ficha de consulta — aquí solo se mira; para editar, usa el botón Editar en Organización.</p>
 
           {loading && (
             <div className="flex justify-center py-16">
@@ -399,8 +421,8 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
           {detail && (
             <>
               <PersonCard detail={detail} />
-              {detail.coordinator && <CoordinatorSection key={`c-${current}`} data={detail.coordinator} />}
-              {detail.leader && <LeaderSection key={`l-${current}`} data={detail.leader} />}
+              {detail.coordinator && <CoordinatorSection key={`c-${current}`} data={detail.coordinator} cedula={current} name={personName(detail.person)} />}
+              {detail.leader && <LeaderSection key={`l-${current}`} data={detail.leader} cedula={current} name={personName(detail.person)} />}
               {detail.affiliate && <AffiliateSection data={detail.affiliate} alsoLeader={!!detail.leader && detail.affiliate.isSelf} />}
             </>
           )}

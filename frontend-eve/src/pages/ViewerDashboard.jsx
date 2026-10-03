@@ -89,6 +89,7 @@ function ViewerDashboard({ user, onLogout }) {
               affiliatesFilter={affiliatesFilter}
               onViewLeaders={goToLeaders}
               onViewAffiliates={goToAffiliates}
+              readOnly
             />
           )}
 

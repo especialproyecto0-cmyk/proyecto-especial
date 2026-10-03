@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
-import { SortableHeader } from './tableShared.jsx'
+import { SortableHeader, EditButton } from './tableShared.jsx'
+import PersonLink from './PersonLink.jsx'
 
 // Con hasta 40 mil afiliados, pintar una <tr> por cada uno cuelga el navegador
 // varios segundos (o más, en una PC lenta) — nadie se pone a hacer scroll por
@@ -9,7 +10,7 @@ import { SortableHeader } from './tableShared.jsx'
 // PAGE_SIZE, con un botón para traer más.
 const PAGE_SIZE = 200
 
-function AffiliatesPanel({ initialLeaderFilter }) {
+function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
   const [affiliates, setAffiliates] = useState([])
   const [leadersByCedula, setLeadersByCedula] = useState({})
   const [allLeaders, setAllLeaders] = useState([])
@@ -170,22 +171,30 @@ function AffiliatesPanel({ initialLeaderFilter }) {
               <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
               <SortableHeader label="Líder" field="leader" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
               <SortableHeader label="Estado" field="status" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+              {!readOnly && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody>
             {sortedAffiliates.slice(0, visibleCount).map((a) => (
               <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-800 cursor-pointer" onClick={() => setSelected(a)}>
-                  {a.person.firstName} {a.person.lastName}
+                <td className="px-4 py-3 text-gray-800">
+                  <PersonLink cedula={a.personCedula}>
+                    {a.person.firstName} {a.person.lastName}
+                  </PersonLink>
                 </td>
-                <td className="px-4 py-3 text-gray-600 cursor-pointer" onClick={() => setSelected(a)}>
-                  {a.personCedula}
-                </td>
+                <td className="px-4 py-3 text-gray-600">{a.personCedula}</td>
                 <td className="px-4 py-3 text-gray-600">{a.person.phone || '—'}</td>
-                <td className="px-4 py-3 text-gray-600">{leadersByCedula[a.leaderCedula] || '—'}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {leadersByCedula[a.leaderCedula] ? <PersonLink cedula={a.leaderCedula}>{leadersByCedula[a.leaderCedula]}</PersonLink> : '—'}
+                </td>
                 <td className="px-4 py-3">
                   <PhotoStatusBadge status={a.photoStatus} />
                 </td>
+                {!readOnly && (
+                  <td className="px-4 py-3 text-right">
+                    <EditButton onClick={() => setSelected(a)} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -205,7 +214,7 @@ function AffiliatesPanel({ initialLeaderFilter }) {
         </button>
       )}
 
-      {selected && (
+      {selected && !readOnly && (
         <EntityDetailModal
           title="Afiliado"
           cedula={selected.personCedula}

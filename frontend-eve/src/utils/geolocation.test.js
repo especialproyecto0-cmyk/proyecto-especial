@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { classifyGeoError, freshCoords, MAX_POSITION_AGE_MS } from './geolocation.js'
+import { classifyGeoError, locationFailureState, freshCoords, MAX_POSITION_AGE_MS } from './geolocation.js'
 
 describe('classifyGeoError', () => {
   it('solo el código 1 es permiso negado', () => {
@@ -10,6 +10,15 @@ describe('classifyGeoError', () => {
     expect(classifyGeoError({ code: 2 })).toBe('unavailable')
     expect(classifyGeoError({ code: 3 })).toBe('unavailable')
     expect(classifyGeoError(undefined)).toBe('unavailable')
+  })
+})
+
+describe('locationFailureState', () => {
+  it('distingue permiso negado, GPS que no respondió, y falla al guardar en el backend', () => {
+    expect(locationFailureState({ code: 1 })).toBe('denied')
+    expect(locationFailureState({ code: 3 })).toBe('unavailable')
+    expect(locationFailureState({ isAxiosError: true, code: 'ERR_NETWORK' })).toBe('save_failed')
+    expect(locationFailureState({ response: { status: 500 } })).toBe('save_failed')
   })
 })
 

@@ -9,6 +9,14 @@ export function classifyGeoError(error) {
   return error?.code === 1 ? 'denied' : 'unavailable'
 }
 
+// Por qué no se pudo dejar guardada la ubicación al entrar (ver LocationGate):
+// el error puede venir del GPS (code 1-3) o de la petición que la guarda en el
+// backend (error de axios: trae `response` o `isAxiosError`).
+export function locationFailureState(error) {
+  if (error?.isAxiosError || error?.response) return 'save_failed'
+  return classifyGeoError(error)
+}
+
 // La última posición conocida solo se manda si es reciente — una de hace una
 // hora pintaría al Pedagogo donde ya no está.
 export const MAX_POSITION_AGE_MS = 5 * 60_000

@@ -36,6 +36,9 @@ function MapPlanner({ user }) {
   const [leaderFilter, setLeaderFilter] = useState('')
   const [search, setSearch] = useState('')
   const [showUnlocated, setShowUnlocated] = useState(false)
+  // Celular: los filtros (salvo el buscador) se esconden tras un botón, para
+  // que la lista de puestos quede cerca del mapa. En computador siempre se ven.
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [flyTarget, setFlyTarget] = useState(null)
   const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos' | 'uploaded' | 'activity'
   const [zoom, setZoom] = useState(12)
@@ -152,94 +155,124 @@ function MapPlanner({ user }) {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-gray-800 mb-4">Mapa de planeación</h2>
+      <h2 className="text-lg font-bold text-gray-800 mb-2 md:mb-4">Mapa de planeación</h2>
 
-      <div className="flex flex-col md:flex-row gap-4 md:h-[calc(100vh-9rem)]">
+      {/* En computador: panel a la izquierda y mapa a la derecha. En celular,
+          como una app: la pantalla se reparte entre el mapa ARRIBA (siempre a
+          la vista) y la lista de puestos debajo, que se desplaza por dentro.
+          Antes el mapa quedaba al final de todo (después del resumen, la
+          actividad, los filtros y la lista entera), y al tocar un puesto el
+          mapa se movía fuera de la pantalla. 10.5rem = las dos barras de arriba
+          + el título; dvh = el alto real visible en Safari (sin la barra de
+          direcciones). El orden en celular lo dan las clases order-*. */}
+      <div className="flex flex-col md:flex-row gap-3 md:gap-4 h-[calc(100dvh-10.5rem)] min-h-[480px] md:min-h-0 md:h-[calc(100vh-9rem)]">
         {/* Panel izquierdo */}
-        <aside className="md:w-80 shrink-0 flex flex-col gap-3 md:overflow-y-auto">
-          {data && <Summary summary={data.summary} />}
-
-          <RecentUploadsFeed params={params} />
-
-          <div className="bg-white rounded-lg shadow p-3 space-y-2">
-            {isAdmin && (
-              <select
-                id="map-coordinator-filter"
-                value={coordinatorFilter}
-                onChange={(e) => {
-                  setCoordinatorFilter(e.target.value)
-                  setLeaderFilter('')
-                }}
-                className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
-              >
-                <option value="">Todos los coordinadores</option>
-                {coordinators.map((c) => (
-                  <option key={c.personCedula} value={c.personCedula}>
-                    {c.person?.firstName} {c.person?.lastName}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {!isLeader && (
-              <select
-                id="map-leader-filter"
-                value={leaderFilter}
-                onChange={(e) => setLeaderFilter(e.target.value)}
-                disabled={isAdmin && !coordinatorFilter}
-                className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5 disabled:bg-gray-50 disabled:text-gray-400"
-              >
-                <option value="">{isAdmin && !coordinatorFilter ? 'Elige un coordinador para filtrar por líder' : 'Todos los líderes'}</option>
-                {leaders.map((l) => (
-                  <option key={l.personCedula} value={l.personCedula}>
-                    {l.person?.firstName} {l.person?.lastName}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <input
-              id="map-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar puesto o dirección"
-              className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
-            />
-
-            <div>
-              <label htmlFor="map-color-by" className="block text-[11px] font-medium text-gray-500 mb-1">
-                Colorear por
-              </label>
-              <select
-                id="map-color-by"
-                value={colorBy}
-                onChange={(e) => setColorBy(e.target.value)}
-                className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
-              >
-                <option value="priority">Prioridad (concentración)</option>
-                <option value="photos">Avance de fotos aprobadas</option>
-                <option value="uploaded">Avance de fotos subidas</option>
-                <option value="activity">Actividad reciente</option>
-              </select>
+        <aside className="flex-1 min-h-0 md:flex-none md:w-80 shrink-0 flex flex-col gap-3 overflow-y-auto">
+          {data && (
+            <div className="order-5 md:order-none">
+              <Summary summary={data.summary} />
             </div>
+          )}
 
-            <button
-              onClick={exportExcel}
-              disabled={!data}
-              className="w-full text-sm bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5"
-            >
-              Exportar Excel
-            </button>
+          <div className="order-6 md:order-none">
+            <RecentUploadsFeed params={params} />
           </div>
 
-          {data && <Legend colorBy={colorBy} showLocalities={showLocalities} places={data.places} />}
+          <div className="order-1 md:order-none bg-white rounded-lg shadow p-3 space-y-2">
+            <div className="flex gap-2 md:block">
+              <input
+                id="map-search"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar puesto o dirección"
+                className="flex-1 min-w-0 w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+              />
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((v) => !v)}
+                aria-expanded={filtersOpen}
+                className="md:hidden shrink-0 text-sm border border-gray-300 rounded-md px-3 py-1.5 text-gray-700"
+              >
+                Filtros {filtersOpen ? '▲' : '▼'}
+              </button>
+            </div>
 
-          {loading && <p className="text-sm text-gray-500 text-center">Cargando...</p>}
-          {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+            <div className={`${filtersOpen ? 'block' : 'hidden'} md:block space-y-2`}>
+              {isAdmin && (
+                <select
+                  id="map-coordinator-filter"
+                  value={coordinatorFilter}
+                  onChange={(e) => {
+                    setCoordinatorFilter(e.target.value)
+                    setLeaderFilter('')
+                  }}
+                  className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+                >
+                  <option value="">Todos los coordinadores</option>
+                  {coordinators.map((c) => (
+                    <option key={c.personCedula} value={c.personCedula}>
+                      {c.person?.firstName} {c.person?.lastName}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {!isLeader && (
+                <select
+                  id="map-leader-filter"
+                  value={leaderFilter}
+                  onChange={(e) => setLeaderFilter(e.target.value)}
+                  disabled={isAdmin && !coordinatorFilter}
+                  className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5 disabled:bg-gray-50 disabled:text-gray-400"
+                >
+                  <option value="">{isAdmin && !coordinatorFilter ? 'Elige un coordinador para filtrar por líder' : 'Todos los líderes'}</option>
+                  {leaders.map((l) => (
+                    <option key={l.personCedula} value={l.personCedula}>
+                      {l.person?.firstName} {l.person?.lastName}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div>
+                <label htmlFor="map-color-by" className="block text-[11px] font-medium text-gray-500 mb-1">
+                  Colorear por
+                </label>
+                <select
+                  id="map-color-by"
+                  value={colorBy}
+                  onChange={(e) => setColorBy(e.target.value)}
+                  className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+                >
+                  <option value="priority">Prioridad (concentración)</option>
+                  <option value="photos">Avance de fotos aprobadas</option>
+                  <option value="uploaded">Avance de fotos subidas</option>
+                  <option value="activity">Actividad reciente</option>
+                </select>
+              </div>
+
+              <button
+                onClick={exportExcel}
+                disabled={!data}
+                className="w-full text-sm bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5"
+              >
+                Exportar Excel
+              </button>
+            </div>
+          </div>
 
           {data && (
-            <div className="space-y-2">
+            <div className="order-4 md:order-none">
+              <Legend colorBy={colorBy} showLocalities={showLocalities} places={data.places} />
+            </div>
+          )}
+
+          {loading && <p className="order-2 md:order-none text-sm text-gray-500 text-center">Cargando...</p>}
+          {error && <p className="order-2 md:order-none text-sm text-red-600 text-center">{error}</p>}
+
+          {data && (
+            <div className="order-2 md:order-none space-y-2">
               {visiblePlaces.map((place) => (
                 <PlaceRow
                   key={place.key}
@@ -259,7 +292,7 @@ function MapPlanner({ user }) {
           )}
 
           {data && data.unlocated.noCensus + data.unlocated.noCoordinates > 0 && (
-            <div className="bg-white rounded-lg shadow">
+            <div className="order-3 md:order-none bg-white rounded-lg shadow">
               <button
                 onClick={() => setShowUnlocated((v) => !v)}
                 className="w-full flex justify-between items-center px-3 py-2 text-sm font-medium text-gray-700"
@@ -309,9 +342,9 @@ function MapPlanner({ user }) {
           )}
         </aside>
 
-        {/* Mapa */}
-        <div className="flex-1 min-h-[420px] rounded-lg overflow-hidden shadow bg-white">
-          <MapContainer center={BARRANQUILLA} zoom={12} className="h-full w-full" style={{ minHeight: 420 }}>
+        {/* Mapa — en celular primero, con la mitad de la pantalla; la lista va en la otra mitad. */}
+        <div className="order-first md:order-none shrink-0 h-1/2 min-h-[240px] md:h-auto md:flex-1 md:min-h-[420px] rounded-lg overflow-hidden shadow bg-white">
+          <MapContainer center={BARRANQUILLA} zoom={12} className="h-full w-full">
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

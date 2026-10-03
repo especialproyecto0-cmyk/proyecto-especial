@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
+import { classifyGeoError } from '../utils/geolocation.js'
 
 function PanelFallback() {
   return (
@@ -136,12 +137,17 @@ function LocationGate({ onLogout, children }) {
       .catch(() => setLocationStatus('needed'))
   }, [settings])
 
+  // Solo un permiso negado de verdad bloquea la entrada. Si el permiso está
+  // pero el GPS no respondió a tiempo (pasa en iPhone, sobre todo bajo techo),
+  // se deja entrar: el seguimiento del heartbeat sigue intentando por detrás.
+  // Antes cualquier error caía en "Bloqueaste el permiso", aunque Safari sí
+  // lo tuviera.
   function requestLocation() {
     setLocationStatus('requesting')
     navigator.geolocation.getCurrentPosition(
       () => setLocationStatus('granted'),
-      () => setLocationStatus('denied'),
-      { timeout: 10_000, maximumAge: 60_000 },
+      (error) => setLocationStatus(classifyGeoError(error) === 'denied' ? 'denied' : 'granted'),
+      { timeout: 20_000, maximumAge: 60_000 },
     )
   }
 

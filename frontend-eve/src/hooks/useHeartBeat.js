@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import api from '../api/axios.js'
+import { freshCoords } from '../utils/geolocation.js'
 
 const HEARTBEAT_INTERVAL_MS = 30_000 // cada 30 segundos
 
@@ -9,33 +10,56 @@ const HEARTBEAT_INTERVAL_MS = 30_000 // cada 30 segundos
 // quién está "en línea" ahora mismo (ver CredentialsPanel.jsx).
 //
 // withLocation: true (hoy solo lo usa el Pedagogo) — además manda su
-// ubicación GPS actual con cada heartbeat, para el mapa de Pedagogía del
-// Admin. Si el navegador no da permiso o falla, igual manda el heartbeat
-// normal, sin ubicación — nunca bloquea el "sigo aquí" por esto.
+// ubicación GPS con cada heartbeat, para el mapa de Pedagogía del Admin. Si
+// el navegador no da permiso o falla, igual manda el heartbeat normal, sin
+// ubicación — nunca bloquea el "sigo aquí" por esto.
+//
+// La ubicación se sigue con watchPosition (el aparato avisa cada vez que
+// tiene una posición nueva) y el heartbeat manda la última conocida. Antes
+// se pedía de cero con getCurrentPosition cada 30s y 10s de espera: en
+// iPhone/Safari esa espera se vencía seguido, el heartbeat salía sin
+// ubicación, y el Admin nunca veía al Pedagogo en el mapa.
 function useHeartbeat({ withLocation = false } = {}) {
   useEffect(() => {
-    function send() {
-      if (!withLocation || !navigator.geolocation) {
-        api.patch('/users/heartbeat').catch(() => {})
-        return
-      }
+    let lastPosition = null
+    let watchId = null
 
-      navigator.geolocation.getCurrentPosition(
+    if (withLocation && navigator.geolocation) {
+      watchId = navigator.geolocation.watchPosition(
         (position) => {
-          api
-            .patch('/users/heartbeat', { lat: position.coords.latitude, lng: position.coords.longitude })
-            .catch(() => {})
+          const isFirst = lastPosition === null
+          lastPosition = position
+          // La primera posición se manda de una vez — no tiene sentido esperar
+          // hasta 30s para que el Admin vea dónde está.
+          if (isFirst) send()
         },
         () => {
-          api.patch('/users/heartbeat').catch(() => {})
+          // Error puntual (sin señal, timeout): se queda con la última que
+          // tenga; si es vieja, freshCoords() la descarta solo.
         },
-        { maximumAge: 60_000, timeout: 10_000 },
+        { maximumAge: 60_000, timeout: 30_000 },
       )
+    }
+
+    function send() {
+      const coords = withLocation ? freshCoords(lastPosition) : null
+      api.patch('/users/heartbeat', coords ?? undefined).catch(() => {})
+    }
+
+    // Safari pausa los timers con la pantalla bloqueada o en otra app — al
+    // volver, se manda de una vez en vez de esperar al siguiente turno.
+    function onVisible() {
+      if (document.visibilityState === 'visible') send()
     }
 
     send() // el primero, de una vez, sin esperar 30s
     const intervalId = setInterval(send, HEARTBEAT_INTERVAL_MS)
-    return () => clearInterval(intervalId)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', onVisible)
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId)
+    }
   }, [withLocation])
 }
 

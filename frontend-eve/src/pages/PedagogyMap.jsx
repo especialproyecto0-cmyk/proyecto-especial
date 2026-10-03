@@ -135,7 +135,7 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
     }
 
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(handleSuccess, handleError, { maximumAge: 60_000, timeout: 10_000 })
+      navigator.geolocation.getCurrentPosition(handleSuccess, handleError, { maximumAge: 60_000, timeout: 20_000 })
     } else {
       Promise.resolve().then(handleError)
     }

@@ -4,3 +4,11 @@ body {
   margin: 0;
 }
  
+/* Leaflet (los mapas) pinta sus capas con z-index de 400 a 1000. Sin esto
+   compiten con el resto de la app y el mapa queda ENCIMA del menú lateral del
+   celular (z-50) y de otros paneles. "isolation: isolate" encierra esos
+   números dentro del mapa: por dentro siguen funcionando igual (popups,
+   botones de zoom), pero hacia afuera el mapa es una capa normal. */
+.leaflet-container {
+  isolation: isolate;
+}

@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import { SortableHeader, EditButton, MobileSortBar, MobileRowCard } from './tableShared.jsx'
 import { pageSizeForScreen } from '../utils/screen.js'
+import useIsPhone from '../hooks/useIsPhone.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
@@ -35,6 +36,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
   const [sortField, setSortField] = useState('name')
   const [sortDirection, setSortDirection] = useState('asc')
   const requestId = useRef(0)
+  const phone = useIsPhone()
 
   // Si llegamos a este panel desde "ver afiliados" de otro líder, respetamos ese filtro.
   // Ajuste durante el render (no en un efecto) para no disparar un re-render extra.
@@ -115,7 +117,9 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
     const id = requestId.current
     setLoadingMore(true)
     try {
-      const res = await api.get('/affiliates/page', { params: pageParams(rows.length) })
+      const res = await api.get('/affiliates/page', {
+        params: pageParams(rows.length),
+      })
       if (id === requestId.current) setRows((prev) => [...prev, ...res.data.rows])
     } catch {
       setError('No se pudo traer la siguiente página. Intenta de nuevo.')
@@ -204,67 +208,76 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
         sortDirection={sortDirection}
         onSort={handleSort}
       />
-      <div className={`md:hidden space-y-2 transition-opacity ${searching ? 'opacity-60' : ''}`}>
-        {rows.map((a) => (
-          <MobileRowCard
-            key={a.personCedula}
-            title={
-              <PersonLink cedula={a.personCedula}>
-                {a.person.firstName} {a.person.lastName}
-              </PersonLink>
-            }
-            action={!readOnly && <EditButton onClick={() => setSelected(a)} />}
-          >
-            <p>
-              CC {a.personCedula}
-              {a.person.phone && ` · Tel ${a.person.phone}`}
-            </p>
-            <p>
-              Líder: {leadersByCedula[a.leaderCedula] ? <PersonLink cedula={a.leaderCedula}>{leadersByCedula[a.leaderCedula]}</PersonLink> : '—'}
-            </p>
-            <PhotoStatusBadge status={a.photoStatus} />
-          </MobileRowCard>
-        ))}
-      </div>
+      {phone && (
+        <div className={`space-y-2 transition-opacity ${searching ? 'opacity-60' : ''}`}>
+          {rows.map((a) => (
+            <MobileRowCard
+              key={a.personCedula}
+              title={
+                <PersonLink cedula={a.personCedula}>
+                  {a.person.firstName} {a.person.lastName}
+                </PersonLink>
+              }
+              action={!readOnly && <EditButton onClick={() => setSelected(a)} />}
+            >
+              <p>
+                CC {a.personCedula}
+                {a.person.phone && ` · Tel ${a.person.phone}`}
+              </p>
+              <p>
+                Líder:{' '}
+                {leadersByCedula[a.leaderCedula] ? <PersonLink cedula={a.leaderCedula}>{leadersByCedula[a.leaderCedula]}</PersonLink> : '—'}
+              </p>
+              <PhotoStatusBadge status={a.photoStatus} />
+            </MobileRowCard>
+          ))}
+        </div>
+      )}
 
-      <div className={`hidden md:block bg-white rounded-lg shadow overflow-hidden transition-opacity ${searching ? 'opacity-60' : ''}`}>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
-              <SortableHeader label="Líder" field="leader" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <SortableHeader label="Estado" field="status" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              {!readOnly && <th className="px-4 py-3" />}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((a) => (
-              <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-800">
-                  <PersonLink cedula={a.personCedula}>
-                    {a.person.firstName} {a.person.lastName}
-                  </PersonLink>
-                </td>
-                <td className="px-4 py-3 text-gray-600">{a.personCedula}</td>
-                <td className="px-4 py-3 text-gray-600">{a.person.phone || '—'}</td>
-                <td className="px-4 py-3 text-gray-600">
-                  {leadersByCedula[a.leaderCedula] ? <PersonLink cedula={a.leaderCedula}>{leadersByCedula[a.leaderCedula]}</PersonLink> : '—'}
-                </td>
-                <td className="px-4 py-3">
-                  <PhotoStatusBadge status={a.photoStatus} />
-                </td>
-                {!readOnly && (
-                  <td className="px-4 py-3 text-right">
-                    <EditButton onClick={() => setSelected(a)} />
-                  </td>
-                )}
+      {!phone && (
+        <div className={`bg-white rounded-lg shadow overflow-hidden transition-opacity ${searching ? 'opacity-60' : ''}`}>
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50">
+              <tr>
+                <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
+                <SortableHeader label="Líder" field="leader" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <SortableHeader label="Estado" field="status" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                {!readOnly && <th className="px-4 py-3" />}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {rows.map((a) => (
+                <tr key={a.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
+                  <td className="px-4 py-3 text-gray-800">
+                    <PersonLink cedula={a.personCedula}>
+                      {a.person.firstName} {a.person.lastName}
+                    </PersonLink>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">{a.personCedula}</td>
+                  <td className="px-4 py-3 text-gray-600">{a.person.phone || '—'}</td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {leadersByCedula[a.leaderCedula] ? (
+                      <PersonLink cedula={a.leaderCedula}>{leadersByCedula[a.leaderCedula]}</PersonLink>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <PhotoStatusBadge status={a.photoStatus} />
+                  </td>
+                  {!readOnly && (
+                    <td className="px-4 py-3 text-right">
+                      <EditButton onClick={() => setSelected(a)} />
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {!searching && rows.length === 0 && !error && (
         <p className="text-center text-gray-400 py-8">No se encontraron afiliados con ese filtro</p>
@@ -308,9 +321,16 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
 // etc. Solo lectura a propósito: cambiarlos a mano no tendría sentido, salen
 // siempre del cruce, así que se muestran aparte de los campos editables.
 function VotingInfoBlock({ affiliate }) {
-  const statusLabels = { found: 'Encontrado en censo', not_found: 'No encontrado en censo', not_crossed: 'Sin cruzar todavía' }
+  const statusLabels = {
+    found: 'Encontrado en censo',
+    not_found: 'No encontrado en censo',
+    not_crossed: 'Sin cruzar todavía',
+  }
   const rows = [
-    { label: 'Estado en censo', value: statusLabels[affiliate.crossStatus] || affiliate.crossStatus },
+    {
+      label: 'Estado en censo',
+      value: statusLabels[affiliate.crossStatus] || affiliate.crossStatus,
+    },
     { label: 'Departamento', value: affiliate.votingDepartment },
     { label: 'Municipio', value: affiliate.votingMunicipality },
     { label: 'Zona', value: affiliate.votingZone },

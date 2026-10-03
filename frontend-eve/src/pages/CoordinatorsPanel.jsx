@@ -4,6 +4,7 @@ import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
 import { SortableHeader, StatCard, EditButton, MobileSortBar, MobileRowCard } from './tableShared.jsx'
 import { pageSizeForScreen } from '../utils/screen.js'
+import useIsPhone from '../hooks/useIsPhone.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
@@ -20,6 +21,7 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const phone = useIsPhone()
 
   const [search, setSearch] = useState('')
   const [groupFilter, setGroupFilter] = useState('todos')
@@ -91,8 +93,7 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
   // Aplicamos búsqueda + filtro de grupo
   const filteredCoordinators = coordinators.filter((c) => {
     const fullName = `${c.person.firstName} ${c.person.lastName}`.toLowerCase()
-    const matchesSearch =
-      search === '' || fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
+    const matchesSearch = search === '' || fullName.includes(search.toLowerCase()) || c.personCedula.includes(search)
     const matchesGroup = groupFilter === 'todos' || c.groupCode === groupFilter
     return matchesSearch && matchesGroup
   })
@@ -149,14 +150,8 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
   }
 
   // Totales según lo que está FILTRADO ahora mismo (búsqueda + grupo), no el total global del sistema
-  const filteredTotalLeaders = filteredCoordinators.reduce(
-    (sum, c) => sum + (countsByCoordinator[c.personCedula]?.leaders || 0),
-    0,
-  )
-  const filteredTotalAffiliates = filteredCoordinators.reduce(
-    (sum, c) => sum + (countsByCoordinator[c.personCedula]?.affiliates || 0),
-    0,
-  )
+  const filteredTotalLeaders = filteredCoordinators.reduce((sum, c) => sum + (countsByCoordinator[c.personCedula]?.leaders || 0), 0)
+  const filteredTotalAffiliates = filteredCoordinators.reduce((sum, c) => sum + (countsByCoordinator[c.personCedula]?.affiliates || 0), 0)
 
   return (
     <div>
@@ -193,7 +188,8 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
-        Mostrando {Math.min(visibleCount, sortedCoordinators.length)} de {sortedCoordinators.length} filtrados ({coordinators.length} en total)
+        Mostrando {Math.min(visibleCount, sortedCoordinators.length)} de {sortedCoordinators.length} filtrados ({coordinators.length} en
+        total)
       </p>
 
       <MobileSortBar
@@ -208,92 +204,104 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
         sortDirection={sortDirection}
         onSort={handleSort}
       />
-      <div className="md:hidden space-y-2">
-        {sortedCoordinators.slice(0, visibleCount).map((c) => {
-          const counts = countsByCoordinator[c.personCedula] || { leaders: 0, affiliates: 0 }
-          return (
-            <MobileRowCard
-              key={c.personCedula}
-              title={
-                <PersonLink cedula={c.personCedula}>
-                  {c.person.firstName} {c.person.lastName}
-                </PersonLink>
-              }
-              action={!readOnly && <EditButton onClick={() => setSelected(c)} />}
-            >
-              <p>
-                CC {c.personCedula}
-                {c.person.phone && ` · Tel ${c.person.phone}`}
-              </p>
-              <p>Grupo: {c.group?.name || c.groupCode || '—'}</p>
-              <div className="flex items-center gap-2 pt-0.5">
-                <button
-                  onClick={() => onViewLeaders(c.personCedula)}
-                  className="bg-purple-100 text-purple-700 px-3 py-1.5 rounded text-sm font-medium hover:bg-purple-200"
-                >
-                  {counts.leaders} líderes — ver →
-                </button>
-                <span className="bg-blue-100 text-blue-700 px-3 py-1.5 rounded text-sm font-medium">{counts.affiliates} afiliados</span>
-              </div>
-            </MobileRowCard>
-          )
-        })}
-      </div>
-
-      <div className="hidden md:block bg-white rounded-lg shadow overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
-              <SortableHeader label="Grupo" field="group" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <SortableHeader label="Líderes" field="leaders" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <SortableHeader label="Afiliados" field="affiliates" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              {!readOnly && <th className="px-4 py-3" />}
-            </tr>
-          </thead>
-          <tbody>
-            {sortedCoordinators.slice(0, visibleCount).map((c) => {
-              const counts = countsByCoordinator[c.personCedula] || { leaders: 0, affiliates: 0 }
-              return (
-                <tr key={c.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                  <td className="px-4 py-3 text-gray-800">
-                    <PersonLink cedula={c.personCedula}>
-                      {c.person.firstName} {c.person.lastName}
-                    </PersonLink>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">{c.personCedula}</td>
-                  <td className="px-4 py-3 text-gray-600">{c.person.phone || '—'}</td>
-                  <td className="px-4 py-3 text-gray-600">{c.group?.name || c.groupCode || '—'}</td>
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => onViewLeaders(c.personCedula)}
-                      className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-xs font-medium hover:bg-purple-200"
-                    >
-                      {counts.leaders} ver →
-                    </button>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-medium">
-                      {counts.affiliates}
-                    </span>
-                  </td>
-                  {!readOnly && (
-                    <td className="px-4 py-3 text-right">
-                      <EditButton onClick={() => setSelected(c)} />
-                    </td>
-                  )}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {sortedCoordinators.length === 0 && (
-        <p className="text-center text-gray-400 py-8">No se encontraron coordinadores con ese filtro</p>
+      {phone && (
+        <div className="space-y-2">
+          {sortedCoordinators.slice(0, visibleCount).map((c) => {
+            const counts = countsByCoordinator[c.personCedula] || {
+              leaders: 0,
+              affiliates: 0,
+            }
+            return (
+              <MobileRowCard
+                key={c.personCedula}
+                title={
+                  <PersonLink cedula={c.personCedula}>
+                    {c.person.firstName} {c.person.lastName}
+                  </PersonLink>
+                }
+                action={!readOnly && <EditButton onClick={() => setSelected(c)} />}
+              >
+                <p>
+                  CC {c.personCedula}
+                  {c.person.phone && ` · Tel ${c.person.phone}`}
+                </p>
+                <p>Grupo: {c.group?.name || c.groupCode || '—'}</p>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <button
+                    onClick={() => onViewLeaders(c.personCedula)}
+                    className="bg-purple-100 text-purple-700 px-3 py-1.5 rounded text-sm font-medium hover:bg-purple-200"
+                  >
+                    {counts.leaders} líderes — ver →
+                  </button>
+                  <span className="bg-blue-100 text-blue-700 px-3 py-1.5 rounded text-sm font-medium">{counts.affiliates} afiliados</span>
+                </div>
+              </MobileRowCard>
+            )
+          })}
+        </div>
       )}
+
+      {!phone && (
+        <div className="bg-white rounded-lg shadow overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50">
+              <tr>
+                <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
+                <SortableHeader label="Grupo" field="group" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <SortableHeader label="Líderes" field="leaders" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <SortableHeader
+                  label="Afiliados"
+                  field="affiliates"
+                  sortField={sortField}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                />
+                {!readOnly && <th className="px-4 py-3" />}
+              </tr>
+            </thead>
+            <tbody>
+              {sortedCoordinators.slice(0, visibleCount).map((c) => {
+                const counts = countsByCoordinator[c.personCedula] || {
+                  leaders: 0,
+                  affiliates: 0,
+                }
+                return (
+                  <tr key={c.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
+                    <td className="px-4 py-3 text-gray-800">
+                      <PersonLink cedula={c.personCedula}>
+                        {c.person.firstName} {c.person.lastName}
+                      </PersonLink>
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">{c.personCedula}</td>
+                    <td className="px-4 py-3 text-gray-600">{c.person.phone || '—'}</td>
+                    <td className="px-4 py-3 text-gray-600">{c.group?.name || c.groupCode || '—'}</td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => onViewLeaders(c.personCedula)}
+                        className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-xs font-medium hover:bg-purple-200"
+                      >
+                        {counts.leaders} ver →
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-medium">{counts.affiliates}</span>
+                    </td>
+                    {!readOnly && (
+                      <td className="px-4 py-3 text-right">
+                        <EditButton onClick={() => setSelected(c)} />
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {sortedCoordinators.length === 0 && <p className="text-center text-gray-400 py-8">No se encontraron coordinadores con ese filtro</p>}
 
       {visibleCount < sortedCoordinators.length && (
         <button

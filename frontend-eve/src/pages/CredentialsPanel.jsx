@@ -6,6 +6,10 @@ import PersonLink from './PersonLink.jsx'
 import StaffAccountForm from './StaffAccountForm.jsx'
 import { STAFF_ROLES } from '../utils/staffRoles.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { ShowMoreButton } from './ListControls.jsx'
+import { PHONE_PAGE_SIZE } from '../utils/screen.js'
+import useIsPhone from '../hooks/useIsPhone.js'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
 // El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
@@ -82,11 +86,7 @@ function CredentialsPanel() {
   async function loadData() {
     setLoading(true)
     try {
-      const [coordsRes, leadersRes, usersRes] = await Promise.all([
-        api.get('/coordinators'),
-        api.get('/leaders'),
-        api.get('/users'),
-      ])
+      const [coordsRes, leadersRes, usersRes] = await Promise.all([api.get('/coordinators'), api.get('/leaders'), api.get('/users')])
       setCoordinators(coordsRes.data)
       setLeaders(leadersRes.data)
       setUsers(usersRes.data)
@@ -235,7 +235,10 @@ function CredentialsPanel() {
         .map((row) => {
           const clean = {}
           for (const key in row) clean[key.trim().toUpperCase()] = row[key]
-          return { firstName: String(clean.NOMBRES ?? '').trim(), lastName: String(clean.APELLIDOS ?? '').trim() }
+          return {
+            firstName: String(clean.NOMBRES ?? '').trim(),
+            lastName: String(clean.APELLIDOS ?? '').trim(),
+          }
         })
         .filter((r) => r.firstName || r.lastName)
 
@@ -253,7 +256,10 @@ function CredentialsPanel() {
     setStaffBulkUploading(true)
     setStaffBulkError('')
     try {
-      const response = await api.post('/users/staff/bulk-generate', { role: staffBulkRole, people: staffBulkRows })
+      const response = await api.post('/users/staff/bulk-generate', {
+        role: staffBulkRole,
+        people: staffBulkRows,
+      })
       setGenerated(response.data)
       setStaffBulkRows([])
       setStaffBulkFileName('')
@@ -280,9 +286,7 @@ function CredentialsPanel() {
     if (!confirm(`¿Quitar el acceso a ${selectedUserCedulas.size} persona(s)? No podrán volver a iniciar sesión.`)) return
 
     try {
-      await Promise.all(
-        Array.from(selectedUserCedulas).map((cedula) => api.delete(`/users/by-cedula/${cedula}`)),
-      )
+      await Promise.all(Array.from(selectedUserCedulas).map((cedula) => api.delete(`/users/by-cedula/${cedula}`)))
       setSelectedUserCedulas(new Set())
       loadData()
     } catch {
@@ -297,8 +301,7 @@ function CredentialsPanel() {
     if (deleteAllConfirmText !== 'BORRAR CREDENCIALES') return
     const targets = users.filter((u) => u.role !== 'admin')
     if (targets.length === 0) return
-    if (!confirm(`¿Quitar el acceso a las ${targets.length} credenciales que NO son de Admin? Esta acción no se puede deshacer.`))
-      return
+    if (!confirm(`¿Quitar el acceso a las ${targets.length} credenciales que NO son de Admin? Esta acción no se puede deshacer.`)) return
 
     setDeletingAll(true)
     try {
@@ -418,6 +421,18 @@ function CredentialsPanel() {
     setGenerated(null)
   }
 
+  const phone = useIsPhone()
+  // En el celular, la lista de usuarios va como tarjetas y de a 30 (con más de
+  // mil cuentas eran decenas de pantallas); en computador la tabla sigue igual.
+  const {
+    visible: phoneUsers,
+    remaining: phoneUsersRemaining,
+    showMore: showMorePhoneUsers,
+  } = useShowMore(filteredUsers, `${coordinatorSearch}|${roleFilter}|${coordinatorFilterForLeaders}`, PHONE_PAGE_SIZE)
+  const selectableFilteredUsers = filteredUsers.filter((u) => u.role !== 'admin')
+  const allFilteredSelected =
+    selectableFilteredUsers.length > 0 && selectableFilteredUsers.every((u) => selectedUserCedulas.has(u.personCedula))
+
   if (loading) {
     return <div className="p-4 text-center text-gray-500">Cargando...</div>
   }
@@ -432,9 +447,7 @@ function CredentialsPanel() {
       {generated && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
           <div className="flex justify-between items-center mb-2">
-            <p className="text-sm font-medium text-yellow-800">
-              ⚠ Guarda esto ahora — las contraseñas no se pueden volver a ver después
-            </p>
+            <p className="text-sm font-medium text-yellow-800">⚠ Guarda esto ahora — las contraseñas no se pueden volver a ver después</p>
             <button
               onClick={() => setGenerated(null)}
               className="text-yellow-700 text-xs px-2 py-1.5 rounded hover:bg-yellow-100"
@@ -490,7 +503,9 @@ function CredentialsPanel() {
                 {generated.map((g, i) => (
                   <tr key={i} className="border-t border-gray-100">
                     <td className="px-3 py-2 text-gray-700">
-                      {g.success ? `${g.firstName} ${g.lastName}` : g.personCedula || `${g.firstName ?? ''} ${g.lastName ?? ''}`.trim() || '—'}
+                      {g.success
+                        ? `${g.firstName} ${g.lastName}`
+                        : g.personCedula || `${g.firstName ?? ''} ${g.lastName ?? ''}`.trim() || '—'}
                     </td>
                     <td className="px-3 py-2 text-gray-600">{roleLabel(g.role)}</td>
                     <td className="px-3 py-2 font-mono text-gray-800">{g.success ? g.username : '—'}</td>
@@ -517,9 +532,9 @@ function CredentialsPanel() {
       <div className="bg-white rounded-lg shadow p-4 mb-4">
         <p className="text-sm font-medium text-gray-700 mb-1">Carga masiva de staff</p>
         <p className="text-xs text-gray-400 mb-3">
-          Sube un Excel con las columnas <span className="text-green-700">NOMBRES</span> y{' '}
-          <span className="text-green-700">APELLIDOS</span> para crear de un golpe varias cuentas del mismo rol (Revisor, Pedagogo de
-          Líderes, Pedagogo de Afiliados, Supervisor, Visor o Llamador) — igual que crearlas una por una arriba.
+          Sube un Excel con las columnas <span className="text-green-700">NOMBRES</span> y <span className="text-green-700">APELLIDOS</span>{' '}
+          para crear de un golpe varias cuentas del mismo rol (Revisor, Pedagogo de Líderes, Pedagogo de Afiliados, Supervisor, Visor o
+          Llamador) — igual que crearlas una por una arriba.
         </p>
 
         <div className="flex flex-wrap items-end gap-2 mb-2">
@@ -555,7 +570,8 @@ function CredentialsPanel() {
         {staffBulkRows.length > 0 && (
           <div className="bg-green-50 border border-green-200 rounded p-3 mb-2">
             <p className="text-sm text-green-700 font-medium">
-              ✓ {staffBulkFileName} — {staffBulkRows.length} persona{staffBulkRows.length !== 1 ? 's' : ''} detectada
+              ✓ {staffBulkFileName} — {staffBulkRows.length} persona
+              {staffBulkRows.length !== 1 ? 's' : ''} detectada
               {staffBulkRows.length !== 1 ? 's' : ''}
             </p>
           </div>
@@ -566,12 +582,14 @@ function CredentialsPanel() {
           disabled={staffBulkRows.length === 0 || staffBulkUploading}
           className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {staffBulkUploading ? 'Creando...' : `Crear ${staffBulkRows.length || ''} cuenta${staffBulkRows.length === 1 ? '' : 's'} y generar credenciales`}
+          {staffBulkUploading
+            ? 'Creando...'
+            : `Crear ${staffBulkRows.length || ''} cuenta${staffBulkRows.length === 1 ? '' : 's'} y generar credenciales`}
         </button>
       </div>
 
       {/* Filtro por Coordinador — afecta tanto la lista de Líderes sin credenciales como la tabla de Usuarios con acceso */}
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-col sm:flex-row gap-2 mb-4">
         <select
           value={coordinatorFilterForLeaders}
           onChange={(e) => setCoordinatorFilterForLeaders(e.target.value)}
@@ -584,9 +602,7 @@ function CredentialsPanel() {
             </option>
           ))}
         </select>
-        <p className="text-xs text-gray-400 self-center">
-          Filtra los líderes (arriba y abajo) por su coordinador
-        </p>
+        <p className="text-xs text-gray-400 sm:self-center">Filtra los líderes (arriba y abajo) por su coordinador</p>
       </div>
 
       <CandidateSection
@@ -619,13 +635,13 @@ function CredentialsPanel() {
 
       <h3 className="text-md font-bold text-gray-800 mb-3">Usuarios con acceso</h3>
 
-      <div className="flex gap-2 mb-3">
+      <div className="flex flex-col sm:flex-row gap-2 mb-3">
         <input
           type="text"
           placeholder="Buscar por nombre, cédula o usuario..."
           value={coordinatorSearch}
           onChange={(e) => setCoordinatorSearch(e.target.value)}
-          className="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          className="sm:flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
         />
         <select
           value={roleFilter}
@@ -644,117 +660,185 @@ function CredentialsPanel() {
           <option value="llamador">Llamador</option>
         </select>
         {selectedUserCedulas.size > 0 && (
-          <button
-            onClick={handleBulkDeleteAccess}
-            className="bg-red-600 text-white text-sm px-3 py-2 rounded hover:bg-red-700"
-          >
+          <button onClick={handleBulkDeleteAccess} className="bg-red-600 text-white text-sm px-3 py-2 rounded hover:bg-red-700">
             Eliminar acceso ({selectedUserCedulas.size})
           </button>
         )}
       </div>
 
       <p className="text-xs text-gray-500 mb-2">
-        Mostrando {filteredUsers.length} de {users.length} · <span className="text-green-600 font-medium">{onlineCount} en línea ahora</span>
+        Mostrando {filteredUsers.length} de {users.length} ·{' '}
+        <span className="text-green-600 font-medium">{onlineCount} en línea ahora</span>
       </p>
 
-      <div className="bg-white rounded-lg shadow overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-4 py-3">
-                <input
-                  type="checkbox"
-                  onChange={toggleSelectAllUsers}
-                  checked={
-                    filteredUsers.filter((u) => u.role !== 'admin').length > 0 &&
-                    filteredUsers.filter((u) => u.role !== 'admin').every((u) => selectedUserCedulas.has(u.personCedula))
-                  }
-                  className="accent-purple-600"
-                />
-              </th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Nombre</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Cédula</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Usuario</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Rol</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Coordinador</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Estado</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredUsers.map((u) => (
-              <tr key={u.id} className="border-t border-gray-100 hover:bg-gray-50">
-                <td className="px-4 py-3">
-                  {u.role !== 'admin' && (
+      {/* Celular: tarjetas */}
+      {phone && (
+        <div>
+          {selectableFilteredUsers.length > 0 && (
+            <label className="flex items-center gap-2 text-sm text-gray-600 mb-2 px-1">
+              <input type="checkbox" onChange={toggleSelectAllUsers} checked={allFilteredSelected} className="accent-purple-600 w-5 h-5" />
+              Seleccionar todos los filtrados ({selectableFilteredUsers.length})
+            </label>
+          )}
+          <div className="space-y-2">
+            {phoneUsers.map((u) => (
+              <div key={u.id} className="bg-white rounded-lg shadow px-4 py-3">
+                <div className="flex items-start gap-3">
+                  {u.role !== 'admin' ? (
                     <input
                       type="checkbox"
                       checked={selectedUserCedulas.has(u.personCedula)}
                       onChange={() => toggleUserSelection(u.personCedula)}
-                      className="accent-purple-600"
+                      className="accent-purple-600 w-5 h-5 mt-0.5 shrink-0"
+                      aria-label="Seleccionar"
                     />
-                  )}
-                </td>
-                <td className="px-4 py-3 text-gray-800 whitespace-nowrap">
-                  <PersonLink cedula={u.personCedula}>
-                    {u.person?.firstName} {u.person?.lastName}
-                  </PersonLink>
-                </td>
-                <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{u.personCedula}</td>
-                <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">{u.username}</td>
-                <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{roleLabel(u.role)}</td>
-                <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
-                  {u.role === 'leader'
-                    ? coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] || '—'
-                    : '—'}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  {isOnline(u) ? (
-                    <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium">
-                      <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                      En línea
-                    </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-gray-400 text-xs" title={formatLastSeen(u.lastSeenAt)}>
-                      <span className="w-2 h-2 rounded-full bg-gray-300"></span>
-                      {formatLastSeen(u.lastSeenAt)}
-                    </span>
+                    <span className="w-5 shrink-0" />
                   )}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex gap-3">
-                    <button
-                      onClick={() => handleResetPassword(u.personCedula, u.role)}
-                      className="text-blue-600 text-xs hover:underline"
-                    >
-                      Restablecer
-                    </button>
-                    {u.role !== 'admin' && (
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <PersonLink cedula={u.personCedula} className="font-medium">
+                        {u.person?.firstName} {u.person?.lastName}
+                      </PersonLink>
+                      {isOnline(u) ? (
+                        <span className="shrink-0 inline-flex items-center gap-1 text-green-600 text-xs font-medium">
+                          <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                          En línea
+                        </span>
+                      ) : (
+                        <span className="shrink-0 inline-flex items-center gap-1 text-gray-400 text-xs">
+                          <span className="w-2 h-2 rounded-full bg-gray-300"></span>
+                          {formatLastSeen(u.lastSeenAt)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-gray-600">
+                      CC {u.personCedula} · <span className="font-mono text-gray-700">{u.username}</span>
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      {roleLabel(u.role)}
+                      {u.role === 'leader' &&
+                        coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] &&
+                        ` · Coord. ${coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]]}`}
+                    </p>
+                    <div className="flex gap-2 mt-2">
                       <button
-                        onClick={() => handleDeleteAccess(u.personCedula, `${u.person?.firstName} ${u.person?.lastName}`)}
-                        className="text-red-600 text-xs hover:underline"
+                        onClick={() => handleResetPassword(u.personCedula, u.role)}
+                        className="text-blue-700 text-sm border border-blue-200 rounded px-3 py-1.5"
                       >
-                        Eliminar
+                        Restablecer
                       </button>
-                    )}
+                      {u.role !== 'admin' && (
+                        <button
+                          onClick={() => handleDeleteAccess(u.personCedula, `${u.person?.firstName} ${u.person?.lastName}`)}
+                          className="text-red-700 text-sm border border-red-200 rounded px-3 py-1.5"
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </td>
-              </tr>
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </div>
-
-      {filteredUsers.length === 0 && (
-        <p className="text-center text-gray-400 py-8">No se encontraron usuarios con ese filtro</p>
+          </div>
+          <ShowMoreButton remaining={phoneUsersRemaining} onClick={showMorePhoneUsers} />
+        </div>
       )}
+
+      {/* Computador: tabla */}
+      {!phone && (
+        <div className="bg-white rounded-lg shadow overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-4 py-3">
+                  <input
+                    type="checkbox"
+                    onChange={toggleSelectAllUsers}
+                    checked={
+                      filteredUsers.filter((u) => u.role !== 'admin').length > 0 &&
+                      filteredUsers.filter((u) => u.role !== 'admin').every((u) => selectedUserCedulas.has(u.personCedula))
+                    }
+                    className="accent-purple-600"
+                  />
+                </th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Nombre</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Cédula</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Usuario</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Rol</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Coordinador</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Estado</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredUsers.map((u) => (
+                <tr key={u.id} className="border-t border-gray-100 hover:bg-gray-50">
+                  <td className="px-4 py-3">
+                    {u.role !== 'admin' && (
+                      <input
+                        type="checkbox"
+                        checked={selectedUserCedulas.has(u.personCedula)}
+                        onChange={() => toggleUserSelection(u.personCedula)}
+                        className="accent-purple-600"
+                      />
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-gray-800 whitespace-nowrap">
+                    <PersonLink cedula={u.personCedula}>
+                      {u.person?.firstName} {u.person?.lastName}
+                    </PersonLink>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{u.personCedula}</td>
+                  <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">{u.username}</td>
+                  <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{roleLabel(u.role)}</td>
+                  <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
+                    {u.role === 'leader' ? coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] || '—' : '—'}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {isOnline(u) ? (
+                      <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium">
+                        <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                        En línea
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-gray-400 text-xs" title={formatLastSeen(u.lastSeenAt)}>
+                        <span className="w-2 h-2 rounded-full bg-gray-300"></span>
+                        {formatLastSeen(u.lastSeenAt)}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <div className="flex gap-3">
+                      <button onClick={() => handleResetPassword(u.personCedula, u.role)} className="text-blue-600 text-xs hover:underline">
+                        Restablecer
+                      </button>
+                      {u.role !== 'admin' && (
+                        <button
+                          onClick={() => handleDeleteAccess(u.personCedula, `${u.person?.firstName} ${u.person?.lastName}`)}
+                          className="text-red-600 text-xs hover:underline"
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {filteredUsers.length === 0 && <p className="text-center text-gray-400 py-8">No se encontraron usuarios con ese filtro</p>}
 
       <div className="bg-white rounded-lg shadow p-4 mt-6 border-2 border-red-300">
         <p className="font-medium text-red-700 mb-1">⚠ Borrar TODAS las credenciales</p>
         <p className="text-xs text-gray-500 mb-3">
           Quita el acceso de TODOS los Coordinadores, Líderes, Revisores, Pedagogos (de Líderes y de Afiliados), Supervisores, Visores y
-          Llamadores ({users.filter((u) => u.role !== 'admin').length} en
-          total) — la cuenta de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales
-          nuevas. Esta acción es irreversible.
+          Llamadores ({users.filter((u) => u.role !== 'admin').length} en total) — la cuenta de Admin nunca se toca. Nadie más va a poder
+          iniciar sesión hasta que generes credenciales nuevas. Esta acción es irreversible.
         </p>
 
         <label className="text-xs text-gray-600 block mb-1">
@@ -807,9 +891,7 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
       )}
 
       {candidates.length === 0 ? (
-        <p className="text-xs text-gray-400">
-          {hasSearch ? 'Nadie coincide con ese filtro' : 'Todos ya tienen credenciales ✓'}
-        </p>
+        <p className="text-xs text-gray-400">{hasSearch ? 'Nadie coincide con ese filtro' : 'Todos ya tienen credenciales ✓'}</p>
       ) : (
         <div className="max-h-48 overflow-y-auto space-y-1">
           {candidates.map((c) => (

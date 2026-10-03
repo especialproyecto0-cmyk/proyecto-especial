@@ -2,6 +2,15 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axios.js'
 import PersonLink, { FichaLink } from './PersonLink.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { chipOptions, applyChip } from '../utils/showMore.js'
+import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+
+// Filtro rápido de coordinadores: los que tienen fotos esperando revisión.
+const COORDINATOR_CHIPS = [
+  { id: 'pending', label: 'Con fotos por validar', match: ([, data]) => data.stats.uploaded > 0 },
+  { id: 'clear', label: 'Al día', match: ([, data]) => data.stats.uploaded === 0 },
+]
 
 // Antes bajaba a TODOS los afiliados (~18 MB con 40 mil) y pedía firmar la URL
 // de TODAS las fotos, y lo repetía cada 15 s. Ahora:
@@ -15,6 +24,7 @@ function PhotoReviewPanel({ onCountChange }) {
   const [loading, setLoading] = useState(true)
   const [preview, setPreview] = useState(null) // { affiliate, photoUrl }
   const [search, setSearch] = useState('')
+  const [chip, setChip] = useState('all')
   // Decisiones tomadas en esta sesión (cédula → estado nuevo), para que la fila
   // cambie de una vez sin esperar a que se vuelva a pedir la lista del líder.
   const [decisions, setDecisions] = useState({})
@@ -62,10 +72,6 @@ function PhotoReviewPanel({ onCountChange }) {
     }
   }
 
-  if (loading) {
-    return <div className="p-4 text-center text-gray-500">Cargando...</div>
-  }
-
   // ---- Estadísticas globales ----
   const { total, approved, rejected, uploaded, noPhoto, reviewedPct } = sumStats(summary)
   // Con 0 afiliados no hay nada "por revisar" — un 0% en rojo se lee como una
@@ -83,9 +89,18 @@ function PhotoReviewPanel({ onCountChange }) {
   // Filtro por nombre de coordinador (clave para cuando hay muchos), y orden
   // alfabético — antes salían en el orden en que llegaban las fotos, que no
   // tiene ninguna lógica para buscar a alguien puntual.
-  const filteredEntries = Object.entries(groupedByCoordinator)
+  for (const data of Object.values(groupedByCoordinator)) data.stats = sumStats(Object.values(data.leaders).map((l) => l.stats))
+  const searchedEntries = Object.entries(groupedByCoordinator)
     .filter(([, data]) => search === '' || data.name.toLowerCase().includes(search.toLowerCase()))
     .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es'))
+  // Con cientos de coordinadores: filtro "con fotos por validar" y de a 20.
+  const chips = chipOptions(searchedEntries, COORDINATOR_CHIPS, chip)
+  const filteredEntries = applyChip(searchedEntries, COORDINATOR_CHIPS, chip)
+  const { visible: visibleEntries, remaining, showMore } = useShowMore(filteredEntries, `${search}|${chip}`)
+
+  if (loading) {
+    return <div className="p-4 text-center text-gray-500">Cargando...</div>
+  }
 
   const previewAffiliateView = preview ? { ...preview.affiliate, ...decisions[preview.affiliate.personCedula] } : null
 
@@ -119,17 +134,18 @@ function PhotoReviewPanel({ onCountChange }) {
         placeholder="Buscar coordinador..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400"
+        className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
       />
+      <FilterChips options={chips} active={chip} onSelect={setChip} className="mb-3" />
 
       {filteredEntries.length === 0 && (
         <p className="text-center text-gray-400 py-8">
-          {total === 0 ? 'Todavía no hay afiliados registrados' : 'No se encontraron coordinadores con ese nombre'}
+          {total === 0 ? 'Todavía no hay afiliados registrados' : 'No se encontraron coordinadores con ese nombre o filtro'}
         </p>
       )}
 
       <div className="space-y-3">
-        {filteredEntries.map(([coordCedula, coordData]) => (
+        {visibleEntries.map(([coordCedula, coordData]) => (
           <CoordinatorGroup
             key={coordCedula}
             cedula={coordCedula}
@@ -142,6 +158,7 @@ function PhotoReviewPanel({ onCountChange }) {
           />
         ))}
       </div>
+      <ShowMoreButton remaining={remaining} onClick={showMore} />
 
       {preview && (
         <div
@@ -297,6 +314,7 @@ function CoordinatorGroup({ cedula, name, leaders, decisions, refreshTick, onDec
       if (leaderSort === 'uploaded_desc') return b.stats.uploaded - a.stats.uploaded
       return a.name.localeCompare(b.name, 'es')
     })
+  const { visible: shownLeaders, remaining, showMore } = useShowMore(visibleLeaders, `${leaderSearch}|${leaderSort}`)
 
   return (
     <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -329,13 +347,13 @@ function CoordinatorGroup({ cedula, name, leaders, decisions, refreshTick, onDec
           <div className="flex">
             <FichaLink cedula={cedula === 'sin-coordinador' ? null : cedula}>ficha del coordinador ›</FichaLink>
           </div>
-          <div className="flex flex-wrap gap-2 mb-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 mb-1">
             <input
               type="text"
               placeholder="Buscar líder..."
               value={leaderSearch}
               onChange={(e) => setLeaderSearch(e.target.value)}
-              className="flex-1 min-w-40 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              className="sm:flex-1 sm:min-w-40 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
             />
             <select
               value={leaderSort}
@@ -352,7 +370,7 @@ function CoordinatorGroup({ cedula, name, leaders, decisions, refreshTick, onDec
 
           {visibleLeaders.length === 0 && <p className="text-sm text-gray-400 py-2">Ningún líder coincide con esa búsqueda</p>}
 
-          {visibleLeaders.map((l) => (
+          {shownLeaders.map((l) => (
             <LeaderGroup
               key={l.cedula}
               cedula={l.cedula}
@@ -364,6 +382,7 @@ function CoordinatorGroup({ cedula, name, leaders, decisions, refreshTick, onDec
               onPreview={onPreview}
             />
           ))}
+          <ShowMoreButton remaining={remaining} onClick={showMore} />
         </div>
       )}
     </div>

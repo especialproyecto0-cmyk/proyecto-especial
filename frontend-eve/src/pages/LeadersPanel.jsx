@@ -4,6 +4,7 @@ import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
 import { SortableHeader, StatCard, EditButton, MobileSortBar, MobileRowCard } from './tableShared.jsx'
 import { pageSizeForScreen } from '../utils/screen.js'
+import useIsPhone from '../hooks/useIsPhone.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
@@ -23,6 +24,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const phone = useIsPhone()
 
   const [search, setSearch] = useState('')
   const [coordinatorFilter, setCoordinatorFilter] = useState(initialCoordinatorFilter || 'todos')
@@ -68,10 +70,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
     }
   }
 
-  const affiliateCountByLeader = useMemo(
-    () => Object.fromEntries(affiliateCounts.map((c) => [c.leaderCedula, c.total])),
-    [affiliateCounts],
-  )
+  const affiliateCountByLeader = useMemo(() => Object.fromEntries(affiliateCounts.map((c) => [c.leaderCedula, c.total])), [affiliateCounts])
 
   const uniqueCoordinators = useMemo(() => {
     const set = new Map()
@@ -182,90 +181,104 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
         sortDirection={sortDirection}
         onSort={handleSort}
       />
-      <div className="md:hidden space-y-2">
-        {sortedLeaders.slice(0, visibleCount).map((l) => (
-          <MobileRowCard
-            key={l.personCedula}
-            title={
-              <PersonLink cedula={l.personCedula}>
-                {l.person.firstName} {l.person.lastName}
-              </PersonLink>
-            }
-            action={!readOnly && <EditButton onClick={() => setSelected(l)} />}
-          >
-            <p>
-              CC {l.personCedula}
-              {l.person.phone && ` · Tel ${l.person.phone}`}
-            </p>
-            <p>
-              Coordinador:{' '}
-              {coordinatorsByCedula[l.coordinatorCedula] ? (
-                <PersonLink cedula={l.coordinatorCedula}>{coordinatorsByCedula[l.coordinatorCedula]}</PersonLink>
-              ) : (
-                '—'
-              )}
-            </p>
-            <button
-              onClick={() => onViewAffiliates(l.personCedula, `${l.person.firstName} ${l.person.lastName}`)}
-              className="bg-blue-100 text-blue-700 px-3 py-1.5 rounded text-sm font-medium hover:bg-blue-200"
+      {phone && (
+        <div className="space-y-2">
+          {sortedLeaders.slice(0, visibleCount).map((l) => (
+            <MobileRowCard
+              key={l.personCedula}
+              title={
+                <PersonLink cedula={l.personCedula}>
+                  {l.person.firstName} {l.person.lastName}
+                </PersonLink>
+              }
+              action={!readOnly && <EditButton onClick={() => setSelected(l)} />}
             >
-              {affiliateCountByLeader[l.personCedula] || 0} afiliados — ver →
-            </button>
-          </MobileRowCard>
-        ))}
-      </div>
-
-      <div className="hidden md:block bg-white rounded-lg shadow overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
-              <SortableHeader label="Coordinador" field="coordinator" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              <SortableHeader label="Afiliados" field="affiliates" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-              {!readOnly && <th className="px-4 py-3" />}
-            </tr>
-          </thead>
-          <tbody>
-            {sortedLeaders.slice(0, visibleCount).map((l) => (
-              <tr key={l.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-800">
-                  <PersonLink cedula={l.personCedula}>
-                    {l.person.firstName} {l.person.lastName}
-                  </PersonLink>
-                </td>
-                <td className="px-4 py-3 text-gray-600">{l.personCedula}</td>
-                <td className="px-4 py-3 text-gray-600">{l.person.phone || '—'}</td>
-                <td className="px-4 py-3 text-gray-600">
-                  {coordinatorsByCedula[l.coordinatorCedula] ? (
-                    <PersonLink cedula={l.coordinatorCedula}>{coordinatorsByCedula[l.coordinatorCedula]}</PersonLink>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <button
-                    onClick={() => onViewAffiliates(l.personCedula, `${l.person.firstName} ${l.person.lastName}`)}
-                    className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-medium hover:bg-blue-200"
-                  >
-                    {affiliateCountByLeader[l.personCedula] || 0} ver →
-                  </button>
-                </td>
-                {!readOnly && (
-                  <td className="px-4 py-3 text-right">
-                    <EditButton onClick={() => setSelected(l)} />
-                  </td>
+              <p>
+                CC {l.personCedula}
+                {l.person.phone && ` · Tel ${l.person.phone}`}
+              </p>
+              <p>
+                Coordinador:{' '}
+                {coordinatorsByCedula[l.coordinatorCedula] ? (
+                  <PersonLink cedula={l.coordinatorCedula}>{coordinatorsByCedula[l.coordinatorCedula]}</PersonLink>
+                ) : (
+                  '—'
                 )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {sortedLeaders.length === 0 && (
-        <p className="text-center text-gray-400 py-8">No se encontraron líderes con ese filtro</p>
+              </p>
+              <button
+                onClick={() => onViewAffiliates(l.personCedula, `${l.person.firstName} ${l.person.lastName}`)}
+                className="bg-blue-100 text-blue-700 px-3 py-1.5 rounded text-sm font-medium hover:bg-blue-200"
+              >
+                {affiliateCountByLeader[l.personCedula] || 0} afiliados — ver →
+              </button>
+            </MobileRowCard>
+          ))}
+        </div>
       )}
+
+      {!phone && (
+        <div className="bg-white rounded-lg shadow overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50">
+              <tr>
+                <SortableHeader label="Nombre" field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
+                <SortableHeader
+                  label="Coordinador"
+                  field="coordinator"
+                  sortField={sortField}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                />
+                <SortableHeader
+                  label="Afiliados"
+                  field="affiliates"
+                  sortField={sortField}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                />
+                {!readOnly && <th className="px-4 py-3" />}
+              </tr>
+            </thead>
+            <tbody>
+              {sortedLeaders.slice(0, visibleCount).map((l) => (
+                <tr key={l.personCedula} className="border-t border-gray-100 hover:bg-gray-50">
+                  <td className="px-4 py-3 text-gray-800">
+                    <PersonLink cedula={l.personCedula}>
+                      {l.person.firstName} {l.person.lastName}
+                    </PersonLink>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">{l.personCedula}</td>
+                  <td className="px-4 py-3 text-gray-600">{l.person.phone || '—'}</td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {coordinatorsByCedula[l.coordinatorCedula] ? (
+                      <PersonLink cedula={l.coordinatorCedula}>{coordinatorsByCedula[l.coordinatorCedula]}</PersonLink>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={() => onViewAffiliates(l.personCedula, `${l.person.firstName} ${l.person.lastName}`)}
+                      className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-medium hover:bg-blue-200"
+                    >
+                      {affiliateCountByLeader[l.personCedula] || 0} ver →
+                    </button>
+                  </td>
+                  {!readOnly && (
+                    <td className="px-4 py-3 text-right">
+                      <EditButton onClick={() => setSelected(l)} />
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {sortedLeaders.length === 0 && <p className="text-center text-gray-400 py-8">No se encontraron líderes con ese filtro</p>}
 
       {visibleCount < sortedLeaders.length && (
         <button

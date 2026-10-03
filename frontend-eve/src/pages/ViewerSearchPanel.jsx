@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import PersonLink from './PersonLink.jsx'
+import useHashRoute from '../hooks/useHashRoute.js'
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -322,8 +323,15 @@ function ResultCard({ result }) {
 // barrio) — pensado para "consulta tal número" sin tener que saber de
 // antemano si es Afiliado, Líder o Coordinador; el resultado ya trae toda
 // la cadena (ver LookupService en el backend).
-function GeneralSearch() {
-  const [query, setQuery] = useState('')
+// initialQuery: lo que se escribió en el buscador de arriba antes de darle
+// Enter (llega por la URL, ?q=...) — se vuelve a aplicar si cambia.
+function GeneralSearch({ initialQuery = '' }) {
+  const [query, setQuery] = useState(initialQuery)
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery)
+  if (initialQuery !== prevInitialQuery) {
+    setPrevInitialQuery(initialQuery)
+    setQuery(initialQuery)
+  }
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
@@ -377,6 +385,7 @@ function GeneralSearch() {
 }
 
 function ViewerSearchPanel() {
+  const route = useHashRoute()
   return (
     <div className="space-y-4">
       <div>
@@ -384,7 +393,7 @@ function ViewerSearchPanel() {
         <p className="text-sm text-gray-500">Consulta cualquier dato de un Afiliado, Líder o Coordinador, y mira quién cumple años este mes.</p>
       </div>
 
-      <GeneralSearch />
+      <GeneralSearch initialQuery={route.query.q ?? ''} />
       <BirthdayCalendar />
     </div>
   )

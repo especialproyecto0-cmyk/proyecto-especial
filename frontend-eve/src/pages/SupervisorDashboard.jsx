@@ -1,6 +1,9 @@
-import { useState, lazy, Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
 import PersonDetailProvider from './PersonDetailProvider.jsx'
+import QuickSearch from './QuickSearch.jsx'
+import useDashboardNav from '../hooks/useDashboardNav.js'
+import { menuFor } from '../utils/navigation.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 
 // El rol Supervisor es un "admin" recortado: Organización, Informes,
@@ -9,6 +12,7 @@ import useHeartbeat from '../hooks/useHeartBeat.js'
 // Electoral, Cargas ni Configuración (eso sigue siendo solo de Admin). Mismos
 // componentes que usa AdminDashboard, en un dashboard aparte para no mezclar
 // el menú/roles de ambos.
+const HomePanel = lazy(() => import('./HomePanel.jsx'))
 const OrganizationPanel = lazy(() => import('./OrganizationPanel.jsx'))
 const ViewerSearchPanel = lazy(() => import('./ViewerSearchPanel.jsx'))
 const ReportsPanel = lazy(() => import('./ReportsPanel.jsx'))
@@ -26,57 +30,36 @@ function PanelFallback() {
   )
 }
 
-const MENU_ITEMS = [
-  { id: 'organization', label: 'Organización' },
-  { id: 'search', label: 'Buscar' },
-  { id: 'reports', label: 'Informes' },
-  { id: 'graphs', label: 'Gráficas' },
-  { id: 'externalCross', label: 'Comparar con otra Base de Datos' },
-  { id: 'pedagogy', label: 'Pedagogía Líderes' },
-  { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
-  { id: 'map', label: 'Mapa de planeación' },
-]
-
 function SupervisorDashboard({ user, onLogout }) {
   useHeartbeat()
 
-  const [activeItem, setActiveItem] = useState('organization')
-  const [orgSubTab, setOrgSubTab] = useState('groups')
-  const [leadersFilter, setLeadersFilter] = useState(null)
-  const [affiliatesFilter, setAffiliatesFilter] = useState(null)
-
-  function goToLeaders(coordinatorCedula) {
-    setLeadersFilter(coordinatorCedula)
-    setOrgSubTab('leaders')
-    setActiveItem('organization')
-  }
-
-  function goToAffiliates(leaderCedula) {
-    setAffiliatesFilter(leaderCedula)
-    setOrgSubTab('affiliates')
-    setActiveItem('organization')
-  }
-
-  function handleSelectOrgSubTab(subTab) {
-    if (subTab === 'leaders') setLeadersFilter(null)
-    if (subTab === 'affiliates') setAffiliatesFilter(null)
-    setOrgSubTab(subTab)
-  }
+  const menuItems = menuFor('supervisor')
+  const nav = useDashboardNav(menuItems.map((i) => i.id))
+  const { activeItem } = nav
 
   return (
-    <AdminLayout items={MENU_ITEMS} activeItem={activeItem} onSelectItem={setActiveItem} user={user} onLogout={onLogout}>
-      <PersonDetailProvider>
+    <PersonDetailProvider canEdit>
+      <AdminLayout
+        items={menuItems}
+        activeItem={activeItem}
+        onSelectItem={nav.selectItem}
+        user={user}
+        onLogout={onLogout}
+        topBar={<QuickSearch />}
+      >
         <Suspense fallback={<PanelFallback />}>
+          {activeItem === 'home' && <HomePanel allowedIds={menuItems.map((i) => i.id)} onNavigate={nav.selectItem} />}
+
           {activeItem === 'search' && <ViewerSearchPanel />}
 
           {activeItem === 'organization' && (
             <OrganizationPanel
-              subTab={orgSubTab}
-              onSelectSubTab={handleSelectOrgSubTab}
-              leadersFilter={leadersFilter}
-              affiliatesFilter={affiliatesFilter}
-              onViewLeaders={goToLeaders}
-              onViewAffiliates={goToAffiliates}
+              subTab={nav.orgSubTab}
+              onSelectSubTab={nav.selectOrgSubTab}
+              leadersFilter={nav.leadersFilter}
+              affiliatesFilter={nav.affiliatesFilter}
+              onViewLeaders={nav.goToLeaders}
+              onViewAffiliates={nav.goToAffiliates}
             />
           )}
 
@@ -92,8 +75,8 @@ function SupervisorDashboard({ user, onLogout }) {
 
           {activeItem === 'map' && <MapPlanner user={user} />}
         </Suspense>
-      </PersonDetailProvider>
-    </AdminLayout>
+      </AdminLayout>
+    </PersonDetailProvider>
   )
 }
 

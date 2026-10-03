@@ -11,7 +11,22 @@ import api from '../api/axios.js'
 //   si viene, se muestra el selector de "transferir a otro X". moveHint explica qué
 //   se mueve junto (ej. "con todos sus líderes y afiliados")
 // extra: nodo React opcional (ej. los reportes de cruce) que se muestra debajo del formulario
-function EntityDetailModal({ title, cedula, cedulaLabel = 'Cédula', initial, fields, parent, endpoint, onClose, onSaved, onDeleted, extra }) {
+// zIndexClass: por defecto queda debajo de la ficha (así un nombre dentro del
+// modal abre la ficha encima); desde la ficha se abre por encima de ella.
+function EntityDetailModal({
+  title,
+  cedula,
+  cedulaLabel = 'Cédula',
+  initial,
+  fields,
+  parent,
+  endpoint,
+  onClose,
+  onSaved,
+  onDeleted,
+  extra,
+  zIndexClass = 'z-50',
+}) {
   const [data, setData] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -50,7 +65,10 @@ function EntityDetailModal({ title, cedula, cedulaLabel = 'Cédula', initial, fi
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-start justify-center z-50 overflow-y-auto py-8 px-4">
+    <div
+      data-modal="entity-edit"
+      className={`fixed inset-0 bg-black/40 flex items-start justify-center ${zIndexClass} overflow-y-auto py-8 px-4`}
+    >
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
           <div>

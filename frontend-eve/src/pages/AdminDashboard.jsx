@@ -1,6 +1,9 @@
-import { useState, useEffect, lazy, Suspense } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
 import PersonDetailProvider from './PersonDetailProvider.jsx'
+import QuickSearch from './QuickSearch.jsx'
+import useDashboardNav from '../hooks/useDashboardNav.js'
+import { menuFor } from '../utils/navigation.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import api from '../api/axios.js'
 
@@ -9,6 +12,7 @@ import api from '../api/axios.js'
 // que Login — un leader que solo sube una foto se bajaba y ejecutaba también
 // jspdf, xlsx, leaflet y html2canvas, que solo usan Informes/Censo/Mapa.
 // Medido: ese bundle único pesaba 1.5 MB (470 KB gzip) antes de este cambio.
+const HomePanel = lazy(() => import('./HomePanel.jsx'))
 const PhotoReviewPanel = lazy(() => import('./PhotoReviewPanel.jsx'))
 const OrganizationPanel = lazy(() => import('./OrganizationPanel.jsx'))
 const ViewerSearchPanel = lazy(() => import('./ViewerSearchPanel.jsx'))
@@ -42,95 +46,63 @@ function AdminDashboard({ user, onLogout }) {
   useHeartbeat()
   // clientMode (variable de entorno CLIENT_MODE de esta instalación, ver
   // system.service.ts) le esconde a un cliente las herramientas que son solo
-  // tuyas — hasta que se sabe si aplica, no se decide ni la pestaña inicial
-  // ni el menú, para no mostrar "Revisión de Fotos" un instante y luego
-  // quitarla de encima.
+  // tuyas — hasta que se sabe si aplica, no se arma el menú ni se decide la
+  // pantalla, para no mostrar "Revisión de fotos" un instante y luego quitarla.
   const [clientMode, setClientMode] = useState(null)
-  const [activeItem, setActiveItem] = useState(null)
   const [pendingCount, setPendingCount] = useState(0)
   const [censusPendingCount, setCensusPendingCount] = useState(0)
-  const [uploadsSubTab, setUploadsSubTab] = useState('excel')
-  const [orgSubTab, setOrgSubTab] = useState('groups')
 
-  // Filtros que "viajan" entre paneles cuando navegas desde un drill-down
-  // (ej. clic en "ver líderes" de un coordinador puntual)
-  const [leadersFilter, setLeadersFilter] = useState(null)
-  const [affiliatesFilter, setAffiliatesFilter] = useState(null)
+  const updateBadges = useCallback((summary) => {
+    setPendingCount(summary.photos.uploaded)
+    setCensusPendingCount(summary.census.notCrossed)
+  }, [])
 
   useEffect(() => {
     api
       .get('/system/settings')
-      .then((res) => {
-        setClientMode(res.data.clientMode)
-        setActiveItem(res.data.clientMode ? 'organization' : 'review')
-      })
-      .catch(() => {
-        setClientMode(false)
-        setActiveItem('review')
-      })
-  }, [])
+      .then((res) => setClientMode(res.data.clientMode))
+      .catch(() => setClientMode(false))
+    // Los avisos del menú (fotos por validar, sin cruzar) desde que se entra,
+    // no solo después de abrir esos módulos.
+    api
+      .get('/lookup/summary')
+      .then((res) => updateBadges(res.data))
+      .catch(() => {})
+  }, [updateBadges])
 
-  const menuItems = [
-    ...(!clientMode ? [{ id: 'review', label: 'Revisión de Fotos', badge: pendingCount }] : []),
-    { id: 'organization', label: 'Organización' },
-    { id: 'search', label: 'Buscar' },
-    ...(!clientMode ? [{ id: 'credentials', label: 'Credenciales' }] : []),
-    { id: 'reports', label: 'Informes' },
-    { id: 'graphs', label: 'Gráficas' },
-    ...(!clientMode ? [{ id: 'census', label: 'Censo Electoral', badge: censusPendingCount }] : []),
-    { id: 'externalCross', label: 'Comparar con otra Base de Datos' },
-    { id: 'pedagogy', label: 'Pedagogía Líderes' },
-    { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
-    { id: 'calls', label: 'Llamadas' },
-    { id: 'map', label: 'Mapa de planeación' },
-    ...(!clientMode ? [{ id: 'transport', label: 'Transporte' }] : []),
-    { id: 'uploads', label: 'Cargas' },
-    { id: 'settings', label: 'Configuración' },
-  ]
-
-  function goToLeaders(coordinatorCedula) {
-    setLeadersFilter(coordinatorCedula)
-    setOrgSubTab('leaders')
-    setActiveItem('organization')
-  }
-
-  function goToAffiliates(leaderCedula) {
-    setAffiliatesFilter(leaderCedula)
-    setOrgSubTab('affiliates')
-    setActiveItem('organization')
-  }
-
-  // Al cambiar de sub-pestaña manualmente (no por drill-down), limpiamos el filtro heredado
-  function handleSelectOrgSubTab(subTab) {
-    if (subTab === 'leaders') setLeadersFilter(null)
-    if (subTab === 'affiliates') setAffiliatesFilter(null)
-    setOrgSubTab(subTab)
-  }
+  const menuItems = clientMode === null ? [] : menuFor('admin', { clientMode, badges: { photos: pendingCount, census: censusPendingCount } })
+  const nav = useDashboardNav(clientMode === null ? null : menuItems.map((i) => i.id))
+  const { activeItem } = nav
 
   if (activeItem === null) return <PanelFallback />
 
   return (
-    <AdminLayout
-      items={menuItems}
-      activeItem={activeItem}
-      onSelectItem={setActiveItem}
-      user={user}
-      onLogout={onLogout}
-    >
-      <PersonDetailProvider>
+    <PersonDetailProvider canEdit>
+      <AdminLayout
+        items={menuItems}
+        activeItem={activeItem}
+        onSelectItem={nav.selectItem}
+        user={user}
+        onLogout={onLogout}
+        topBar={<QuickSearch />}
+      >
         <Suspense fallback={<PanelFallback />}>
+          {activeItem === 'home' && (
+            <HomePanel allowedIds={menuItems.map((i) => i.id)} onNavigate={nav.selectItem} onSummary={updateBadges} />
+          )}
+
           {activeItem === 'search' && <ViewerSearchPanel />}
 
           {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPendingCount} />}
 
           {activeItem === 'organization' && (
             <OrganizationPanel
-              subTab={orgSubTab}
-              onSelectSubTab={handleSelectOrgSubTab}
-              leadersFilter={leadersFilter}
-              affiliatesFilter={affiliatesFilter}
-              onViewLeaders={goToLeaders}
-              onViewAffiliates={goToAffiliates}
+              subTab={nav.orgSubTab}
+              onSelectSubTab={nav.selectOrgSubTab}
+              leadersFilter={nav.leadersFilter}
+              affiliatesFilter={nav.affiliatesFilter}
+              onViewLeaders={nav.goToLeaders}
+              onViewAffiliates={nav.goToAffiliates}
             />
           )}
 
@@ -156,36 +128,36 @@ function AdminDashboard({ user, onLogout }) {
 
           {activeItem === 'uploads' && (
             <div>
-              <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas masivas</h2>
+              <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas y exportes</h2>
 
               <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
                 <button
-                  onClick={() => setUploadsSubTab('excel')}
+                  onClick={() => nav.selectUploadsSubTab('excel')}
                   className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                    uploadsSubTab === 'excel' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                    nav.uploadsSubTab === 'excel' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
                   Por Excel
                 </button>
                 <button
-                  onClick={() => setUploadsSubTab('manual')}
+                  onClick={() => nav.selectUploadsSubTab('manual')}
                   className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                    uploadsSubTab === 'manual' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                    nav.uploadsSubTab === 'manual' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
                   Manual (uno por uno)
                 </button>
                 <button
-                  onClick={() => setUploadsSubTab('export')}
+                  onClick={() => nav.selectUploadsSubTab('export')}
                   className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-                    uploadsSubTab === 'export' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+                    nav.uploadsSubTab === 'export' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
                   Exportar
                 </button>
               </div>
 
-              {uploadsSubTab === 'excel' && (
+              {nav.uploadsSubTab === 'excel' && (
                 <div className="space-y-4">
                   {/* Estos 2 ahora exigen elegir el Grupo/Coordinador ANTES de subir el archivo,
                       igual que en Elector — así es imposible subir sin la jerarquía completa */}
@@ -203,16 +175,16 @@ function AdminDashboard({ user, onLogout }) {
                 </div>
               )}
 
-              {uploadsSubTab === 'manual' && <ManualCreatePanel />}
+              {nav.uploadsSubTab === 'manual' && <ManualCreatePanel />}
 
-              {uploadsSubTab === 'export' && <ExportPanel />}
+              {nav.uploadsSubTab === 'export' && <ExportPanel />}
             </div>
           )}
 
           {activeItem === 'settings' && <SettingsPanel />}
         </Suspense>
-      </PersonDetailProvider>
-    </AdminLayout>
+      </AdminLayout>
+    </PersonDetailProvider>
   )
 }
 export default AdminDashboard

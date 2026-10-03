@@ -1,0 +1,86 @@
+// Rutas en la URL (después del #) — sin librería de router: la app ya decide
+// qué pantalla pintar con estado propio, esto solo la refleja en la URL para
+// que "Atrás" del navegador funcione, recargar no te saque de donde estabas,
+// y se pueda mandar el link de una pantalla (o de una ficha) a otra persona.
+//
+// Forma: #/organizacion/lideres?coordinador=123&ficha=1001,2001
+//   path  → ['organizacion', 'lideres']
+//   query → { coordinador: '123', ficha: '1001,2001' }
+
+export function parseHash(hash) {
+  const raw = (hash || '').replace(/^#/, '')
+  const [pathPart, queryPart = ''] = raw.split('?')
+  const path = pathPart.split('/').filter(Boolean).map(safeDecode)
+  const query = {}
+  for (const pair of queryPart.split('&')) {
+    if (!pair) continue
+    const [key, value = ''] = pair.split('=')
+    if (key) query[safeDecode(key)] = safeDecode(value)
+  }
+  return { path, query }
+}
+
+export function formatHash({ path = [], query = {} }) {
+  const pathPart = path.filter(Boolean).map(encodeURIComponent).join('/')
+  const queryPart = Object.entries(query)
+    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('&')
+  return `#/${pathPart}${queryPart ? `?${queryPart}` : ''}`
+}
+
+function safeDecode(value) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+// Las cédulas de la ficha abierta (en cascada) viajan juntas en ?ficha=a,b,c
+export function parseFichaStack(value) {
+  return (value || '').split(',').map((c) => c.trim()).filter(Boolean)
+}
+
+// Pantallas del menú: id interno ↔ palabra en la URL (en español, la ve el usuario).
+export const ITEM_SLUGS = {
+  home: 'inicio',
+  review: 'fotos',
+  organization: 'organizacion',
+  search: 'buscar',
+  credentials: 'credenciales',
+  reports: 'informes',
+  graphs: 'graficas',
+  census: 'censo',
+  externalCross: 'comparar',
+  pedagogy: 'pedagogia-lideres',
+  affiliatePedagogy: 'pedagogia-afiliados',
+  calls: 'llamadas',
+  map: 'mapa',
+  transport: 'transporte',
+  uploads: 'cargas',
+  settings: 'configuracion',
+}
+
+export const SUB_SLUGS = {
+  organization: { groups: 'grupos', coordinators: 'coordinadores', leaders: 'lideres', affiliates: 'afiliados' },
+  uploads: { excel: 'excel', manual: 'manual', export: 'exportar' },
+}
+
+const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k]))
+const ITEM_BY_SLUG = invert(ITEM_SLUGS)
+const SUB_BY_SLUG = Object.fromEntries(Object.entries(SUB_SLUGS).map(([item, subs]) => [item, invert(subs)]))
+
+// De la URL a la pantalla: { item, sub } — null en lo que no se reconozca, y
+// el que llama decide la pantalla por defecto (depende del rol).
+export function screenFromPath(path) {
+  const item = ITEM_BY_SLUG[path[0]] ?? null
+  const sub = item && SUB_BY_SLUG[item] ? (SUB_BY_SLUG[item][path[1]] ?? null) : null
+  return { item, sub }
+}
+
+export function pathForScreen(item, sub) {
+  const path = [ITEM_SLUGS[item] ?? item]
+  if (sub && SUB_SLUGS[item]?.[sub]) path.push(SUB_SLUGS[item][sub])
+  return path
+}

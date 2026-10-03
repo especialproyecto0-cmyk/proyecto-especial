@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { LookupService } from './lookup.service.js';
 import { PersonDetailService } from './person-detail.service.js';
+import { SummaryService } from './summary.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -11,7 +12,16 @@ export class LookupController {
   constructor(
     private readonly lookupService: LookupService,
     private readonly personDetailService: PersonDetailService,
+    private readonly summaryService: SummaryService,
   ) {}
+
+  // GET /lookup/summary — cifras de toda la campaña para la pantalla de
+  // Inicio (solo conteos, de solo lectura — por eso también el Visor).
+  @Get('summary')
+  @Roles('admin', 'supervisor', 'viewer')
+  getSummary() {
+    return this.summaryService.getSummary();
+  }
 
   // GET /lookup/search?q=...  — busca por cédula, nombre, teléfono, email,
   // dirección o barrio en Afiliados/Líderes/Coordinadores, y devuelve de una

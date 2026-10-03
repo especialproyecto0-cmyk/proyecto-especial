@@ -1,0 +1,48 @@
+import { describe, it, expect } from 'vitest'
+import { menuFor } from './navigation.js'
+
+const ids = (items) => items.map((i) => i.id)
+
+describe('menuFor', () => {
+  it('Admin ve las 16 opciones (las 15 de antes + Inicio), sin perder ninguna', () => {
+    expect(ids(menuFor('admin')).sort()).toEqual(
+      [
+        'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross',
+        'pedagogy', 'affiliatePedagogy', 'calls', 'map', 'transport', 'uploads', 'settings',
+      ].sort(),
+    )
+  })
+
+  it('en modo cliente se esconden las mismas 4 herramientas de antes', () => {
+    const hidden = ids(menuFor('admin')).filter((id) => !ids(menuFor('admin', { clientMode: true })).includes(id))
+    expect(hidden.sort()).toEqual(['census', 'credentials', 'review', 'transport'])
+  })
+
+  it('Supervisor: lo mismo que tenía antes, más Inicio — nunca Fotos, Credenciales, Censo, Cargas ni Configuración', () => {
+    expect(ids(menuFor('supervisor')).sort()).toEqual(
+      ['home', 'organization', 'search', 'reports', 'graphs', 'externalCross', 'pedagogy', 'affiliatePedagogy', 'map'].sort(),
+    )
+  })
+
+  it('Visor: lo mismo que tenía antes, más Inicio', () => {
+    expect(ids(menuFor('viewer')).sort()).toEqual(
+      ['home', 'search', 'organization', 'reports', 'graphs', 'pedagogy', 'affiliatePedagogy', 'map', 'transport'].sort(),
+    )
+  })
+
+  it('las opciones de una misma sección quedan juntas (los títulos de sección se pintan una sola vez)', () => {
+    const sections = menuFor('admin').map((i) => i.section ?? '')
+    const firstSeen = new Map()
+    sections.forEach((s, i) => {
+      if (!firstSeen.has(s)) firstSeen.set(s, i)
+      else expect(sections[i - 1]).toBe(s)
+    })
+  })
+
+  it('los contadores salen en la opción que les toca', () => {
+    const menu = menuFor('admin', { badges: { photos: 5, census: 2 } })
+    expect(menu.find((i) => i.id === 'review').badge).toBe(5)
+    expect(menu.find((i) => i.id === 'census').badge).toBe(2)
+    expect(menu.find((i) => i.id === 'reports').badge).toBe(0)
+  })
+})

@@ -1,0 +1,186 @@
+import { useState, useEffect } from 'react'
+import api from '../api/axios.js'
+import StatTile from './charts/StatTile.jsx'
+import StackedStatusBar from './charts/StackedStatusBar.jsx'
+import { STATUS, formatInt } from './charts/theme.js'
+import { pendingActions, percentOf } from '../utils/homeSummary.js'
+import { STATUS_LABELS } from '../utils/pedagogyUtils.js'
+
+function ModuleLink({ target, allowedIds, onNavigate, children }) {
+  if (!allowedIds.includes(target)) return null
+  return (
+    <button type="button" onClick={() => onNavigate(target)} className="text-xs text-purple-700 hover:text-purple-900 hover:underline">
+      {children} →
+    </button>
+  )
+}
+
+// Pantalla de entrada de Admin, Supervisor y Visor: cómo va la campaña y qué
+// hay por hacer, con un atajo a cada módulo. Antes el Admin entraba directo a
+// Revisión de Fotos (y el Visor a Buscar) sin ver el panorama, y los avisos
+// del menú (fotos por validar, censo) solo aparecían después de abrir ese módulo.
+//
+// allowedIds: pantallas del menú de este rol — los atajos solo llevan ahí.
+// onSummary: le pasa las cifras al dashboard (para los avisos del menú).
+function HomePanel({ allowedIds, onNavigate, onSummary }) {
+  const [summary, setSummary] = useState(null)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get('/lookup/summary')
+      .then((res) => {
+        if (cancelled) return
+        setSummary(res.data)
+        onSummary?.(res.data)
+      })
+      .catch(() => !cancelled && setError(true))
+    return () => {
+      cancelled = true
+    }
+  }, [onSummary])
+
+  if (error) return <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">No se pudieron cargar las cifras. Recarga la página para intentar de nuevo.</p>
+  if (!summary) {
+    return (
+      <div className="flex justify-center py-16">
+        <div className="animate-spin h-8 w-8 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+      </div>
+    )
+  }
+
+  const { structure, census, photos, leaderPedagogy, affiliatePedagogy, calls } = summary
+  const pending = pendingActions(summary, allowedIds)
+  const crossed = census.found + census.notFound
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-lg font-bold text-gray-800">Inicio</h2>
+        <p className="text-sm text-gray-500">Cómo va la campaña y qué queda por hacer.</p>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatTile label="afiliados" value={structure.affiliates} detail={`${percentOf(census.found, structure.affiliates)}% ya en el censo`} />
+        <StatTile label="líderes" value={structure.leaders} />
+        <StatTile label="coordinadores" value={structure.coordinators} />
+        <StatTile label="grupos" value={structure.groups} />
+      </div>
+
+      <section className="bg-white rounded-lg shadow p-4">
+        <h3 className="text-sm font-semibold text-gray-800 mb-2">Pendientes</h3>
+        {pending.length === 0 ? (
+          <p className="text-sm text-gray-500">Nada pendiente por ahora.</p>
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {pending.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="text-sm text-gray-700">
+                  <span className="font-semibold text-gray-900">{formatInt(p.count)}</span> {p.text}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(p.target)}
+                  className="text-xs bg-purple-600 text-white px-3 py-1 rounded-md hover:bg-purple-700"
+                >
+                  {p.cta}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="grid md:grid-cols-2 gap-3">
+        <div>
+          <StackedStatusBar
+            title="Censo"
+            subtitle={crossed > 0 ? `${percentOf(census.found, crossed)}% de los ya cruzados está en el censo` : 'Todavía no se ha cruzado nadie'}
+            segments={[
+              { label: 'En censo', value: census.found, color: STATUS.good },
+              { label: 'No encontrado', value: census.notFound, color: STATUS.critical },
+              { label: 'Sin cruzar', value: census.notCrossed, color: STATUS.muted },
+            ]}
+          />
+          <div className="flex gap-3 mt-1 px-1">
+            <ModuleLink target="census" allowedIds={allowedIds} onNavigate={onNavigate}>
+              Censo electoral
+            </ModuleLink>
+            <ModuleLink target="reports" allowedIds={allowedIds} onNavigate={onNavigate}>
+              Informes
+            </ModuleLink>
+          </div>
+        </div>
+
+        <div>
+          <StackedStatusBar
+            title="Fotos"
+            subtitle="Verificación fotográfica de los afiliados"
+            segments={[
+              { label: 'Aprobada', value: photos.approved, color: STATUS.good },
+              { label: 'Por validar', value: photos.uploaded, color: STATUS.warning },
+              { label: 'Rechazada', value: photos.rejected, color: STATUS.critical },
+              { label: 'Sin subir', value: photos.pending, color: STATUS.muted },
+            ]}
+          />
+          <div className="flex gap-3 mt-1 px-1">
+            <ModuleLink target="review" allowedIds={allowedIds} onNavigate={onNavigate}>
+              Revisión de fotos
+            </ModuleLink>
+            <ModuleLink target="graphs" allowedIds={allowedIds} onNavigate={onNavigate}>
+              Gráficas
+            </ModuleLink>
+          </div>
+        </div>
+
+        <div>
+          <StackedStatusBar
+            title="Pedagogía de líderes"
+            subtitle="Resultado de la última visita a cada líder"
+            segments={[
+              { label: STATUS_LABELS.ok, value: leaderPedagogy.ok, color: STATUS.good },
+              { label: STATUS_LABELS.revisit, value: leaderPedagogy.revisit, color: STATUS.warning },
+              { label: 'Marcado para eliminar', value: leaderPedagogy.flagged, color: STATUS.critical },
+              { label: 'Sin visitar', value: leaderPedagogy.notVisited, color: STATUS.muted },
+            ]}
+          />
+          <div className="flex gap-3 mt-1 px-1">
+            <ModuleLink target="pedagogy" allowedIds={allowedIds} onNavigate={onNavigate}>
+              Pedagogía de líderes
+            </ModuleLink>
+            <ModuleLink target="affiliatePedagogy" allowedIds={allowedIds} onNavigate={onNavigate}>
+              Pedagogía de afiliados ({formatInt(affiliatePedagogy.flagged)} marcados)
+            </ModuleLink>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-4">
+          <h3 className="text-sm font-semibold text-gray-800">Llamadas</h3>
+          <p className="text-xs text-gray-400 mb-3">Contacto telefónico con los afiliados</p>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <p className="text-xl font-semibold text-gray-900">{formatInt(calls.total)}</p>
+              <p className="text-xs text-gray-500">llamadas hechas</p>
+            </div>
+            <div>
+              <p className="text-xl font-semibold text-gray-900">{formatInt(calls.affiliatesCalled)}</p>
+              <p className="text-xs text-gray-500">{percentOf(calls.affiliatesCalled, structure.affiliates)}% de los afiliados</p>
+            </div>
+            <div>
+              <p className="text-xl font-semibold text-gray-900">{formatInt(calls.confirmed)}</p>
+              <p className="text-xs text-gray-500">confirmados</p>
+            </div>
+          </div>
+          <div className="mt-3">
+            <ModuleLink target="calls" allowedIds={allowedIds} onNavigate={onNavigate}>
+              Llamadas
+            </ModuleLink>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default HomePanel

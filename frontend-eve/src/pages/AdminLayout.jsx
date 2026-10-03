@@ -10,7 +10,10 @@ const SIDEBAR_COLLAPSED_KEY = 'eve_sidebar_collapsed'
 // En celular se esconde por defecto (no hay espacio para un menú de 224px de
 // ancho fijo) y se abre como un cajón con el botón ☰ — se cierra solo al
 // elegir una opción o al tocar afuera, como en cualquier app.
-function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children, subtitle = 'Panel de Admin' }) {
+// items: [{ id, label, section?, badge? }] (ver utils/navigation.js) — el
+// título de cada sección se pinta una vez, arriba de su primera opción.
+// topBar: opcional, va fijo arriba del contenido (hoy, el buscador de personas).
+function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children, topBar = null, subtitle = 'Panel de Admin' }) {
   const displayName = user.firstName ? `${user.firstName} ${user.lastName}` : user.username
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
@@ -76,24 +79,25 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           </button>
         </div>
 
-        <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-          {items.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => handleSelectItem(item.id)}
-              className={`w-full text-left text-sm px-3 py-2 rounded-md transition-colors flex items-center justify-between ${
-                activeItem === item.id
-                  ? 'bg-purple-50 text-purple-700 font-medium'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              <span>{item.label}</span>
-              {item.badge > 0 && (
-                <span className="bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-full min-w-5 text-center">
-                  {item.badge}
-                </span>
+        <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
+          {items.map((item, i) => (
+            <div key={item.id}>
+              {item.section && item.section !== items[i - 1]?.section && (
+                <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{item.section}</p>
               )}
-            </button>
+              <button
+                onClick={() => handleSelectItem(item.id)}
+                aria-current={activeItem === item.id ? 'page' : undefined}
+                className={`w-full text-left text-sm px-3 py-1.5 rounded-md transition-colors flex items-center justify-between ${
+                  activeItem === item.id ? 'bg-purple-50 text-purple-700 font-medium' : 'text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                <span>{item.label}</span>
+                {item.badge > 0 && (
+                  <span className="bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-full min-w-5 text-center">{item.badge}</span>
+                )}
+              </button>
+            </div>
           ))}
         </nav>
 
@@ -116,7 +120,13 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           <h1 className="text-base font-bold text-gray-800">EVE</h1>
         </div>
 
-        <main className="flex-1 p-6 overflow-y-auto">
+        {topBar && (
+          <div className={`bg-white border-b border-gray-200 px-4 md:px-6 py-2 flex items-center ${desktopCollapsed ? 'md:pl-16' : ''}`}>
+            {topBar}
+          </div>
+        )}
+
+        <main className="flex-1 p-4 md:p-6 overflow-y-auto">
           <div className="max-w-6xl mx-auto">{children}</div>
         </main>
       </div>

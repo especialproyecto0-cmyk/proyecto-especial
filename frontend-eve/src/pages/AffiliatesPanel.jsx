@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import EntityDetailModal from './EntityDetailModal.jsx'
 import { SortableHeader, EditButton } from './tableShared.jsx'
 import PersonLink from './PersonLink.jsx'
+import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
 // Con hasta 40 mil afiliados, pintar una <tr> por cada uno cuelga el navegador
 // varios segundos (o más, en una PC lenta) — nadie se pone a hacer scroll por
@@ -34,6 +35,9 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
 
   useEffect(() => {
     loadData()
+    // Si se edita o borra a alguien desde su ficha, la tabla se pone al día sola.
+    window.addEventListener(DATA_CHANGED_EVENT, loadData)
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, loadData)
   }, [])
 
   async function loadData() {
@@ -216,35 +220,12 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
 
       {selected && !readOnly && (
         <EntityDetailModal
-          title="Afiliado"
+          title={ENTITY_EDIT.affiliate.title}
           cedula={selected.personCedula}
-          endpoint="/affiliates"
-          initial={{
-            firstName: selected.person.firstName,
-            lastName: selected.person.lastName,
-            phone: selected.person.phone,
-            phone2: selected.person.phone2,
-            email: selected.person.email,
-            address: selected.person.address,
-            neighborhood: selected.person.neighborhood,
-            municipality: selected.person.municipality,
-          }}
-          fields={[
-            { key: 'firstName', label: 'Nombres' },
-            { key: 'lastName', label: 'Apellidos' },
-            { key: 'phone', label: 'Teléfono celular' },
-            { key: 'phone2', label: 'Teléfono fijo' },
-            { key: 'email', label: 'Email' },
-            { key: 'address', label: 'Dirección' },
-            { key: 'neighborhood', label: 'Barrio' },
-            { key: 'municipality', label: 'Ciudad' },
-          ]}
-          parent={{
-            label: 'Líder',
-            field: 'leaderCedula',
-            value: selected.leaderCedula,
-            options: allLeaders.map((l) => ({ value: l.personCedula, label: `${l.person.firstName} ${l.person.lastName}` })),
-          }}
+          endpoint={ENTITY_EDIT.affiliate.endpoint}
+          initial={initialValues('affiliate', selected.person)}
+          fields={ENTITY_EDIT.affiliate.fields}
+          parent={parentProps('affiliate', selected.leaderCedula, allLeaders)}
           extra={<VotingInfoBlock affiliate={selected} />}
           onClose={() => setSelected(null)}
           onSaved={() => {

@@ -4,6 +4,7 @@ import EntityDetailModal from './EntityDetailModal.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
 import { SortableHeader, StatCard, EditButton } from './tableShared.jsx'
 import PersonLink from './PersonLink.jsx'
+import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
 // Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
 // el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
@@ -35,6 +36,9 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
 
   useEffect(() => {
     loadData()
+    // Si se edita o borra a alguien desde su ficha, la tabla se pone al día sola.
+    window.addEventListener(DATA_CHANGED_EVENT, loadData)
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, loadData)
   }, [])
 
   async function loadData() {
@@ -230,40 +234,12 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
 
       {selected && !readOnly && (
         <EntityDetailModal
-          title="Líder"
+          title={ENTITY_EDIT.leader.title}
           cedula={selected.personCedula}
-          endpoint="/leaders"
-          initial={{
-            firstName: selected.person.firstName,
-            lastName: selected.person.lastName,
-            phone: selected.person.phone,
-            phone2: selected.person.phone2,
-            email: selected.person.email,
-            address: selected.person.address,
-            neighborhood: selected.person.neighborhood,
-            municipality: selected.person.municipality,
-            birthDate: selected.person.birthDate,
-            sex: selected.person.sex,
-          }}
-          fields={[
-            { key: 'firstName', label: 'Nombres' },
-            { key: 'lastName', label: 'Apellidos' },
-            { key: 'phone', label: 'Teléfono celular' },
-            { key: 'phone2', label: 'Teléfono fijo' },
-            { key: 'email', label: 'Email' },
-            { key: 'address', label: 'Dirección' },
-            { key: 'neighborhood', label: 'Barrio' },
-            { key: 'municipality', label: 'Ciudad' },
-            { key: 'sex', label: 'Sexo' },
-            { key: 'birthDate', label: 'Fecha de nacimiento', type: 'date' },
-          ]}
-          parent={{
-            label: 'Coordinador',
-            field: 'coordinatorCedula',
-            value: selected.coordinatorCedula,
-            options: allCoordinators.map((c) => ({ value: c.personCedula, label: `${c.person.firstName} ${c.person.lastName}` })),
-            moveHint: '— con todos sus afiliados',
-          }}
+          endpoint={ENTITY_EDIT.leader.endpoint}
+          initial={initialValues('leader', selected.person)}
+          fields={ENTITY_EDIT.leader.fields}
+          parent={parentProps('leader', selected.coordinatorCedula, allCoordinators)}
           extra={
             <ClaimsReport
               scope="leader"

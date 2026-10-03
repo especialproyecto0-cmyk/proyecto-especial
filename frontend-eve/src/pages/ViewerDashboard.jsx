@@ -1,6 +1,9 @@
-import { useState, lazy, Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import AdminLayout from './AdminLayout.jsx'
 import PersonDetailProvider from './PersonDetailProvider.jsx'
+import QuickSearch from './QuickSearch.jsx'
+import useDashboardNav from '../hooks/useDashboardNav.js'
+import { menuFor } from '../utils/navigation.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 
 // El rol Visor es de SOLO consulta — no puede crear, asignar, marcar, borrar
@@ -14,6 +17,7 @@ import useHeartbeat from '../hooks/useHeartBeat.js'
 // cómodo para hojear que el de pestañas de acciones del Admin; Transporte y
 // el Mapa de planeación son los mismos de siempre, con su única acción que
 // cuesta dinero (calcular distancias / marcar "Cubierto") escondida.
+const HomePanel = lazy(() => import('./HomePanel.jsx'))
 const ViewerSearchPanel = lazy(() => import('./ViewerSearchPanel.jsx'))
 const OrganizationPanel = lazy(() => import('./OrganizationPanel.jsx'))
 const ReportsPanel = lazy(() => import('./ReportsPanel.jsx'))
@@ -31,64 +35,36 @@ function PanelFallback() {
   )
 }
 
-const MENU_ITEMS = [
-  { id: 'search', label: 'Buscar' },
-  { id: 'organization', label: 'Organización' },
-  { id: 'reports', label: 'Informes' },
-  { id: 'graphs', label: 'Gráficas' },
-  { id: 'pedagogy', label: 'Pedagogía Líderes' },
-  { id: 'affiliatePedagogy', label: 'Pedagogía de Afiliados' },
-  { id: 'map', label: 'Mapa de planeación' },
-  { id: 'transport', label: 'Transporte' },
-]
-
 function ViewerDashboard({ user, onLogout }) {
   useHeartbeat()
 
-  const [activeItem, setActiveItem] = useState('search')
-  const [orgSubTab, setOrgSubTab] = useState('groups')
-  const [leadersFilter, setLeadersFilter] = useState(null)
-  const [affiliatesFilter, setAffiliatesFilter] = useState(null)
-
-  function goToLeaders(coordinatorCedula) {
-    setLeadersFilter(coordinatorCedula)
-    setOrgSubTab('leaders')
-    setActiveItem('organization')
-  }
-
-  function goToAffiliates(leaderCedula) {
-    setAffiliatesFilter(leaderCedula)
-    setOrgSubTab('affiliates')
-    setActiveItem('organization')
-  }
-
-  function handleSelectOrgSubTab(subTab) {
-    if (subTab === 'leaders') setLeadersFilter(null)
-    if (subTab === 'affiliates') setAffiliatesFilter(null)
-    setOrgSubTab(subTab)
-  }
+  const menuItems = menuFor('viewer')
+  const nav = useDashboardNav(menuItems.map((i) => i.id))
+  const { activeItem } = nav
 
   return (
-    <AdminLayout
-      items={MENU_ITEMS}
-      activeItem={activeItem}
-      onSelectItem={setActiveItem}
-      user={user}
-      onLogout={onLogout}
-      subtitle="Panel de Consulta"
-    >
-      <PersonDetailProvider>
+    <PersonDetailProvider>
+      <AdminLayout
+        items={menuItems}
+        activeItem={activeItem}
+        onSelectItem={nav.selectItem}
+        user={user}
+        onLogout={onLogout}
+        subtitle="Panel de Consulta"
+        topBar={<QuickSearch />}
+      >
         <Suspense fallback={<PanelFallback />}>
+          {activeItem === 'home' && <HomePanel allowedIds={menuItems.map((i) => i.id)} onNavigate={nav.selectItem} />}
           {activeItem === 'search' && <ViewerSearchPanel />}
 
           {activeItem === 'organization' && (
             <OrganizationPanel
-              subTab={orgSubTab}
-              onSelectSubTab={handleSelectOrgSubTab}
-              leadersFilter={leadersFilter}
-              affiliatesFilter={affiliatesFilter}
-              onViewLeaders={goToLeaders}
-              onViewAffiliates={goToAffiliates}
+              subTab={nav.orgSubTab}
+              onSelectSubTab={nav.selectOrgSubTab}
+              leadersFilter={nav.leadersFilter}
+              affiliatesFilter={nav.affiliatesFilter}
+              onViewLeaders={nav.goToLeaders}
+              onViewAffiliates={nav.goToAffiliates}
               readOnly
             />
           )}
@@ -105,8 +81,8 @@ function ViewerDashboard({ user, onLogout }) {
 
           {activeItem === 'transport' && <TransportPanel readOnly />}
         </Suspense>
-      </PersonDetailProvider>
-    </AdminLayout>
+      </AdminLayout>
+    </PersonDetailProvider>
   )
 }
 

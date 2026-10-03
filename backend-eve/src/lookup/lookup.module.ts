@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LookupController } from './lookup.controller.js';
 import { LookupService } from './lookup.service.js';
 import { PersonDetailService } from './person-detail.service.js';
+import { SummaryService } from './summary.service.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -13,6 +14,6 @@ import { AuthModule } from '../auth/auth.module.js';
 @Module({
   imports: [TypeOrmModule.forFeature([Person, Coordinator, Leader, Affiliate, CallLog]), AuthModule],
   controllers: [LookupController],
-  providers: [LookupService, PersonDetailService],
+  providers: [LookupService, PersonDetailService, SummaryService],
 })
 export class LookupModule {}

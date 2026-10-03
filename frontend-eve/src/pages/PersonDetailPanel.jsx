@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
 import PersonLink from './PersonLink.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
+import PersonEditButton from './PersonEditButton.jsx'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
 import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
 import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch } from '../utils/personDetail.js'
@@ -60,7 +61,7 @@ function Chain({ group, coordinator, leader }) {
   )
 }
 
-function PersonCard({ detail }) {
+function PersonCard({ detail, actions }) {
   const p = detail.person
   const age = ageFrom(p.birthDate)
   return (
@@ -79,6 +80,7 @@ function PersonCard({ detail }) {
           {rolesOf(detail).length === 0 && <Badge className="bg-gray-100 text-gray-600">Sin rol en la campaña</Badge>}
         </div>
       </div>
+      {actions && <div className="mb-3">{actions}</div>}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Field label="Celular">
           {p.phone ? (
@@ -334,11 +336,21 @@ function AffiliateSection({ data, alsoLeader }) {
 // Ficha de consulta (solo lectura) — se abre encima de cualquier pantalla
 // desde PersonDetailProvider. stack es el camino recorrido (cédulas); la
 // última es la que se muestra.
-function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
+// canEdit: Admin y Supervisor ven "Editar" en la ficha (el Visor no).
+function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) {
   const current = stack[stack.length - 1]
   const [loaded, setLoaded] = useState({ cedula: null, data: null, error: null })
   const [names, setNames] = useState({})
+  const [version, setVersion] = useState(0)
   const cache = useRef(new Map())
+
+  // Después de editar: se olvida todo lo guardado (una transferencia cambia
+  // también la ficha del coordinador/líder de antes y del de ahora) y se
+  // vuelve a pedir la ficha actual.
+  function reload() {
+    cache.current.clear()
+    setVersion((v) => v + 1)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -348,13 +360,14 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
       .then((data) => {
         cache.current.set(current, data)
         if (cancelled) return
-        setLoaded({ cedula: current, data, error: null })
+        setLoaded({ cedula: current, version, data, error: null })
         setNames((prev) => ({ ...prev, [current]: personName(data.person) }))
       })
       .catch((err) => {
         if (cancelled) return
         setLoaded({
           cedula: current,
+          version,
           data: null,
           error: err.response?.status === 404 ? 'No encontramos a nadie con esta cédula.' : 'No se pudo cargar la ficha. Intenta de nuevo.',
         })
@@ -362,17 +375,19 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
     return () => {
       cancelled = true
     }
-  }, [current])
+  }, [current, version])
 
   useEffect(() => {
     function onKey(e) {
-      if (e.key === 'Escape') onClose()
+      // Con el formulario de Editar abierto encima, Escape no cierra la ficha
+      // (se perdería lo que se estaba escribiendo).
+      if (e.key === 'Escape' && !document.querySelector('[data-modal="entity-edit"].z-\\[1200\\]')) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const loading = loaded.cedula !== current
+  const loading = loaded.cedula !== current || loaded.version !== version
   const detail = loading ? null : loaded.data
 
   return (
@@ -408,7 +423,7 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
         </div>
 
         <div className="p-4 space-y-4">
-          <p className="text-xs text-gray-400">Ficha de consulta — aquí solo se mira; para editar, usa el botón Editar en Organización.</p>
+          <p className="text-xs text-gray-400">{canEdit ? 'Ficha de la persona — para cambiar sus datos o transferirla, usa Editar.' : 'Ficha de consulta — aquí solo se mira.'}</p>
 
           {loading && (
             <div className="flex justify-center py-16">
@@ -420,7 +435,10 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose }) {
 
           {detail && (
             <>
-              <PersonCard detail={detail} />
+              <PersonCard
+                detail={detail}
+                actions={canEdit ? <PersonEditButton key={current} detail={detail} onSaved={reload} onDeleted={reload} /> : null}
+              />
               {detail.coordinator && <CoordinatorSection key={`c-${current}`} data={detail.coordinator} cedula={current} name={personName(detail.person)} />}
               {detail.leader && <LeaderSection key={`l-${current}`} data={detail.leader} cedula={current} name={personName(detail.person)} />}
               {detail.affiliate && <AffiliateSection data={detail.affiliate} alsoLeader={!!detail.leader && detail.affiliate.isSelf} />}

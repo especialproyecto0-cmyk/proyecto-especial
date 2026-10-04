@@ -3,6 +3,8 @@ import api from '../api/axios.js'
 import { enterCampaignSession, reloadAtHome } from '../utils/platformSession.js'
 import SubTabs from './SubTabs.jsx'
 import CensusPanel from './CensusPanel.jsx'
+import PlatformCompare from './PlatformCompare.jsx'
+import PlatformIntegrate from './PlatformIntegrate.jsx'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -14,6 +16,8 @@ const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: 
 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
+  { id: 'compare', label: 'Cruzar' },
+  { id: 'integrate', label: 'Integrar' },
   { id: 'census', label: 'Censo nacional' },
 ]
 
@@ -97,6 +101,8 @@ function PlatformDashboard({ user, onLogout }) {
         <SubTabs tabs={TABS} active={tab} onSelect={setTab} />
 
         {tab === 'census' && <CensusPanel platform />}
+        {tab === 'compare' && <PlatformCompare />}
+        {tab === 'integrate' && <PlatformIntegrate onIntegrated={load} />}
 
         {tab === 'campaigns' && (
           <>

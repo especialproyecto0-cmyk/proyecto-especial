@@ -1,15 +1,19 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { PlatformService } from './platform.service.js';
+import { CampaignOpsService } from './campaign-ops.service.js';
 import type { CreateCampaignInput } from './platform.service.js';
 
 // Rutas solo del Super Admin.
 @Controller('platform')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class PlatformController {
-  constructor(private readonly platformService: PlatformService) {}
+  constructor(
+    private readonly platformService: PlatformService,
+    private readonly campaignOps: CampaignOpsService,
+  ) {}
 
   @Get('campaigns')
   @Roles('superadmin')
@@ -47,6 +51,34 @@ export class PlatformController {
   @Roles('superadmin')
   crossAllCampaigns() {
     return this.platformService.crossAllCampaigns();
+  }
+
+  // ---- Entre campañas: cruzar e integrar ----
+
+  @Get('compare/matrix')
+  @Roles('superadmin')
+  overlapMatrix() {
+    return this.campaignOps.overlapMatrix();
+  }
+
+  // GET /platform/compare?a=1&b=2
+  @Get('compare')
+  @Roles('superadmin')
+  compare(@Query('a', ParseIntPipe) a: number, @Query('b', ParseIntPipe) b: number) {
+    return this.campaignOps.compare(a, b);
+  }
+
+  // POST /platform/integrate/preview  { sourceId, destinationId } — no escribe nada
+  @Post('integrate/preview')
+  @Roles('superadmin')
+  previewIntegration(@Body() body: { sourceId: number; destinationId: number }) {
+    return this.campaignOps.previewIntegration(Number(body.sourceId), Number(body.destinationId));
+  }
+
+  @Post('integrate')
+  @Roles('superadmin')
+  integrate(@Body() body: { sourceId: number; destinationId: number }) {
+    return this.campaignOps.integrate(Number(body.sourceId), Number(body.destinationId));
   }
 
   @Post('campaigns/:id/enter')

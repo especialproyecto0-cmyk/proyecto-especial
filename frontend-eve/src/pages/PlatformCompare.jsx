@@ -1,0 +1,214 @@
+import { useState, useEffect } from 'react'
+import api from '../api/axios.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { ShowMoreButton } from './ListControls.jsx'
+
+const pct = (part, total) => (total > 0 ? Math.round((part / total) * 1000) / 10 : 0)
+const fmt = (n) => n.toLocaleString('es-CO')
+
+// Super Admin: cuánta gente tienen en común dos campañas (ej. el Edil Carlos
+// contra la Edil Luisa) y quiénes son. Arriba, el traslape de todas contra todas.
+function PlatformCompare() {
+  const [matrix, setMatrix] = useState(null)
+  const [aId, setAId] = useState('')
+  const [bId, setBId] = useState('')
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    api
+      .get('/platform/compare/matrix')
+      .then((res) => setMatrix(res.data))
+      .catch(() => setError('No se pudo cargar el traslape entre campañas'))
+  }, [])
+
+  async function handleCompare() {
+    setLoading(true)
+    setError('')
+    setResult(null)
+    setSearch('')
+    try {
+      const res = await api.get('/platform/compare', { params: { a: aId, b: bId } })
+      setResult(res.data)
+    } catch (err) {
+      setError(err.response?.data?.message ?? 'No se pudo cruzar')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleExport() {
+    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    const rows = result.rows.map((r) => ({
+      Cédula: r.cedula,
+      [`Nombre en ${result.a.name}`]: r.nameA ?? '',
+      [`Líder en ${result.a.name}`]: r.leaderA ?? '',
+      [`Coordinador en ${result.a.name}`]: r.coordinatorA ?? '',
+      [`Nombre en ${result.b.name}`]: r.nameB ?? '',
+      [`Líder en ${result.b.name}`]: r.leaderB ?? '',
+      [`Coordinador en ${result.b.name}`]: r.coordinatorB ?? '',
+      'Puesto de votación': r.votingPlace ?? '',
+      Mesa: r.votingTable ?? '',
+    }))
+    exportToExcel(rows, 'Coincidencias', `cruce_${result.a.name}_vs_${result.b.name}_${todayStamp()}.xlsx`.replace(/\s+/g, '_'))
+  }
+
+  const q = search.trim().toLowerCase()
+  const filtered = !result
+    ? []
+    : q
+      ? result.rows.filter(
+          (r) => r.cedula.includes(q) || (r.nameA ?? '').toLowerCase().includes(q) || (r.nameB ?? '').toLowerCase().includes(q),
+        )
+      : result.rows
+  const { visible, remaining, showMore } = useShowMore(filtered, `${result?.a.id}|${result?.b.id}|${q}`, 30)
+
+  const campaigns = matrix?.campaigns ?? []
+  const sharedOf = (x, y) => matrix?.pairs.find((p) => (p.a === x && p.b === y) || (p.a === y && p.b === x))?.shared ?? 0
+  const selectClass =
+    'w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400'
+
+  return (
+    <div className="space-y-4">
+      {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
+
+      {campaigns.length > 1 && (
+        <div className="bg-white rounded-lg shadow p-4">
+          <p className="font-medium text-gray-800 mb-1">Traslape entre campañas</p>
+          <p className="text-xs text-gray-500 mb-3">Cuántas cédulas de afiliados tiene cada campaña en común con las demás.</p>
+          <div className="overflow-x-auto">
+            <table className="text-sm min-w-full">
+              <thead>
+                <tr>
+                  <th className="text-left font-medium text-gray-500 px-2 py-1"></th>
+                  {campaigns.map((c) => (
+                    <th key={c.id} className="font-medium text-gray-600 px-2 py-1 whitespace-nowrap text-right">
+                      {c.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {campaigns.map((row) => (
+                  <tr key={row.id} className="border-t border-gray-100">
+                    <th className="text-left font-medium text-gray-700 px-2 py-1 whitespace-nowrap">
+                      {row.name} <span className="text-gray-400 font-normal">({fmt(row.total)})</span>
+                    </th>
+                    {campaigns.map((col) => (
+                      <td key={col.id} className="px-2 py-1 text-right tabular-nums">
+                        {row.id === col.id ? <span className="text-gray-300">—</span> : fmt(sharedOf(row.id, col.id))}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white rounded-lg shadow p-4">
+        <p className="font-medium text-gray-800 mb-1">Cruzar dos campañas</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Quiénes están en las dos bases, con su líder y coordinador en cada una. Ninguna campaña ve esto.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto] gap-2 items-center">
+          <select value={aId} onChange={(e) => setAId(e.target.value)} className={selectClass} aria-label="Campaña A">
+            <option value="">Campaña A...</option>
+            {campaigns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-sm text-gray-400 text-center">contra</span>
+          <select value={bId} onChange={(e) => setBId(e.target.value)} className={selectClass} aria-label="Campaña B">
+            <option value="">Campaña B...</option>
+            {campaigns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleCompare}
+            disabled={!aId || !bId || aId === bId || loading}
+            className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+          >
+            {loading ? 'Cruzando...' : 'Cruzar'}
+          </button>
+        </div>
+      </div>
+
+      {result && (
+        <div className="bg-white rounded-lg shadow p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div className="rounded-lg border border-gray-100 p-3 text-center">
+              <p className="text-2xl font-bold text-purple-700">{fmt(result.shared)}</p>
+              <p className="text-xs text-gray-500">en las dos campañas</p>
+            </div>
+            <div className="rounded-lg border border-gray-100 p-3 text-center">
+              <p className="text-2xl font-bold text-gray-800">{pct(result.shared, result.a.total)}%</p>
+              <p className="text-xs text-gray-500">
+                de {result.a.name} ({fmt(result.a.total)})
+              </p>
+            </div>
+            <div className="rounded-lg border border-gray-100 p-3 text-center">
+              <p className="text-2xl font-bold text-gray-800">{pct(result.shared, result.b.total)}%</p>
+              <p className="text-xs text-gray-500">
+                de {result.b.name} ({fmt(result.b.total)})
+              </p>
+            </div>
+          </div>
+
+          {result.shared > 0 && (
+            <>
+              <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar por cédula o nombre..."
+                  className="sm:flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <button onClick={handleExport} className="bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700">
+                  Descargar Excel
+                </button>
+              </div>
+              <div className="space-y-2">
+                {visible.map((r) => (
+                  <div key={r.cedula} className="border border-gray-100 rounded p-3 text-sm">
+                    <p className="font-medium text-gray-800">
+                      {r.nameA ?? r.nameB} <span className="text-gray-400 font-normal">CC {r.cedula}</span>
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-1 text-xs text-gray-600">
+                      <p>
+                        <span className="text-gray-400">{result.a.name}:</span> líder {r.leaderA ?? '—'} · coord. {r.coordinatorA ?? '—'}
+                      </p>
+                      <p>
+                        <span className="text-gray-400">{result.b.name}:</span> líder {r.leaderB ?? '—'} · coord. {r.coordinatorB ?? '—'}
+                      </p>
+                    </div>
+                    {r.votingPlace && (
+                      <p className="text-xs text-gray-400 mt-1">
+                        {r.votingPlace}
+                        {r.votingTable ? `, mesa ${r.votingTable}` : ''}
+                      </p>
+                    )}
+                  </div>
+                ))}
+                {filtered.length === 0 && <p className="text-sm text-gray-400">Nadie coincide con esa búsqueda.</p>}
+              </div>
+              <ShowMoreButton remaining={remaining} onClick={showMore} />
+            </>
+          )}
+          {result.shared === 0 && <p className="text-sm text-gray-500">Estas dos campañas no tienen ningún afiliado en común.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default PlatformCompare

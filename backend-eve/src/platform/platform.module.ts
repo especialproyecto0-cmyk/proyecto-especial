@@ -6,10 +6,11 @@ import { CensusModule } from '../census/census.module.js';
 import { User } from '../users/user.entity.js';
 import { PlatformController } from './platform.controller.js';
 import { PlatformService } from './platform.service.js';
+import { CampaignOpsService } from './campaign-ops.service.js';
 
 @Module({
   imports: [TenantDbModule.forFeature([User]), AuthModule, UsersModule, CensusModule],
   controllers: [PlatformController],
-  providers: [PlatformService],
+  providers: [PlatformService, CampaignOpsService],
 })
 export class PlatformModule {}

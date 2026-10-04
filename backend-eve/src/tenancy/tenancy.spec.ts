@@ -192,6 +192,10 @@ describe('roles: el Super Admin solo entra a sus rutas', () => {
       PlatformController.prototype.resetCampaignAdminPassword,
       PlatformController.prototype.censusCrossStats,
       PlatformController.prototype.crossAllCampaigns,
+      PlatformController.prototype.overlapMatrix,
+      PlatformController.prototype.compare,
+      PlatformController.prototype.previewIntegration,
+      PlatformController.prototype.integrate,
     ]) {
       expect(canAccess(handler, 'superadmin')).toBe(true);
       for (const role of ['admin', 'supervisor', 'viewer', 'coordinator', 'leader']) expect(canAccess(handler, role)).toBe(false);

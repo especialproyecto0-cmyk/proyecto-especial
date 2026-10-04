@@ -14,7 +14,7 @@ import { AuthModule } from '../auth/auth.module.js';
 @Module({
     imports: [TenantDbModule.forFeature([Affiliate, VotingPlace, CensusExtraRecord, CensusRecord]), AuthModule],
     controllers: [CensusController],
-    exports: [CensusService],
+    exports: [CensusService, AutoCrossService],
     providers: [CensusService, AutoCrossService, { provide: APP_INTERCEPTOR, useClass: AutoCrossInterceptor }],
 })
 export class CensusModule { }

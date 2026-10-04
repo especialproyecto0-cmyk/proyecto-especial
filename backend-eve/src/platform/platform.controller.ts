@@ -61,11 +61,30 @@ export class PlatformController {
     return this.campaignOps.overlapMatrix();
   }
 
-  // GET /platform/compare?a=1&b=2
+  // GET /platform/compare?a=1&b=2  (opcional: &scopeA=coordinator:123&scopeB=leader:456)
   @Get('compare')
   @Roles('superadmin')
-  compare(@Query('a', ParseIntPipe) a: number, @Query('b', ParseIntPipe) b: number) {
-    return this.campaignOps.compare(a, b);
+  compare(
+    @Query('a', ParseIntPipe) a: number,
+    @Query('b', ParseIntPipe) b: number,
+    @Query('scopeA') scopeA?: string,
+    @Query('scopeB') scopeB?: string,
+  ) {
+    return this.campaignOps.compare(a, b, scopeA, scopeB);
+  }
+
+  // Grupos, coordinadores y líderes de una campaña (para elegir en Cruzar e Integrar).
+  @Get('campaigns/:id/structure')
+  @Roles('superadmin')
+  structure(@Param('id', ParseIntPipe) id: number) {
+    return this.campaignOps.structure(id);
+  }
+
+  // GET /platform/campaigns/:id/people?q=  — buscar personas de su estructura
+  @Get('campaigns/:id/people')
+  @Roles('superadmin')
+  searchPeople(@Param('id', ParseIntPipe) id: number, @Query('q') q?: string) {
+    return this.campaignOps.searchPeople(id, q ?? '');
   }
 
   // POST /platform/integrate/preview  { sourceId, destinationId } — no escribe nada
@@ -79,6 +98,19 @@ export class PlatformController {
   @Roles('superadmin')
   integrate(@Body() body: { sourceId: number; destinationId: number }) {
     return this.campaignOps.integrate(Number(body.sourceId), Number(body.destinationId));
+  }
+
+  // Integrar específico — { sourceId, destinationId, cedulas, as, target, withStructure, force }
+  @Post('integrate/selected/preview')
+  @Roles('superadmin')
+  previewSelected(@Body() body: Record<string, unknown>) {
+    return this.campaignOps.previewSelected(body);
+  }
+
+  @Post('integrate/selected')
+  @Roles('superadmin')
+  integrateSelected(@Body() body: Record<string, unknown>) {
+    return this.campaignOps.integrateSelected(body);
   }
 
   @Post('campaigns/:id/enter')

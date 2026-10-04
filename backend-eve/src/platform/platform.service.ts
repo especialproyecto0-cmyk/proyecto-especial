@@ -9,6 +9,7 @@ import { CAMPAIGN_TYPES, CampaignType } from '../tenancy/campaign.entity.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { campaignInfo } from '../auth/auth.service.js';
 import { CensusService } from '../census/census.service.js';
+import { campaignResponsibles } from './campaign-responsibles.js';
 
 export interface CreateCampaignInput {
   name?: string;
@@ -44,12 +45,14 @@ export class PlatformService {
                   (SELECT count(*)::int FROM ${s}.users) AS users`;
       })
       .join(' UNION ALL ');
-    const rows: Array<{ id: number; coordinators: number; leaders: number; affiliates: number; users: number }> = await this.main.query(counts);
+    const [rows, responsibles]: [Array<{ id: number; coordinators: number; leaders: number; affiliates: number; users: number }>, Awaited<ReturnType<typeof campaignResponsibles>>] =
+      await Promise.all([this.main.query(counts), campaignResponsibles(this.main, campaigns)]);
     const byId = new Map(rows.map((r) => [Number(r.id), r]));
     return campaigns.map((c) => {
       const r = byId.get(c.id);
       return {
         ...campaignInfo(c),
+        responsible: responsibles.get(c.id) ?? null,
         active: c.active,
         createdAt: c.createdAt,
         coordinators: r?.coordinators ?? 0,

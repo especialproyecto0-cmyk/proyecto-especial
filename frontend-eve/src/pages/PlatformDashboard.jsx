@@ -254,6 +254,11 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
             </span>
             {!c.active && <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">Suspendida</span>}
           </div>
+          {c.responsible && (
+            <p className="text-xs text-gray-400 mt-0.5">
+              Responsable: {c.responsible.name ?? '—'} · usuario <span className="font-mono text-gray-600">{c.responsible.username}</span>
+            </p>
+          )}
           <p className="text-sm text-gray-500 mt-1">
             {count(c.coordinators, 'coordinador', 'coordinadores')} · {count(c.leaders, 'líder', 'líderes')} ·{' '}
             {count(c.affiliates, 'afiliado', 'afiliados')} · {count(c.users, 'usuario', 'usuarios')}

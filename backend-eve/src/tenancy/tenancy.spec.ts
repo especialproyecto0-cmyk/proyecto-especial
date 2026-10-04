@@ -183,20 +183,12 @@ describe('roles: el Super Admin solo entra a sus rutas', () => {
     return guard.canActivate(context);
   }
 
-  it('rutas de plataforma: solo superadmin', () => {
-    for (const handler of [
-      PlatformController.prototype.listCampaigns,
-      PlatformController.prototype.createCampaign,
-      PlatformController.prototype.enterCampaign,
-      PlatformController.prototype.updateCampaign,
-      PlatformController.prototype.resetCampaignAdminPassword,
-      PlatformController.prototype.censusCrossStats,
-      PlatformController.prototype.crossAllCampaigns,
-      PlatformController.prototype.overlapMatrix,
-      PlatformController.prototype.compare,
-      PlatformController.prototype.previewIntegration,
-      PlatformController.prototype.integrate,
-    ]) {
+  it('rutas de plataforma: TODAS solo superadmin', () => {
+    const handlers = Object.getOwnPropertyNames(PlatformController.prototype)
+      .filter((name) => name !== 'constructor')
+      .map((name) => (PlatformController.prototype as unknown as Record<string, () => unknown>)[name]);
+    expect(handlers.length).toBeGreaterThanOrEqual(15);
+    for (const handler of handlers) {
       expect(canAccess(handler, 'superadmin')).toBe(true);
       for (const role of ['admin', 'supervisor', 'viewer', 'coordinator', 'leader']) expect(canAccess(handler, role)).toBe(false);
     }

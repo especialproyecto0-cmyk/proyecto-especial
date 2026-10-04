@@ -21,7 +21,13 @@ export class AutoCrossService {
   // Llamar dentro de la petición (con su campaña activa).
   scheduleForCurrentCampaign(): void {
     const campaignId = this.tenancy.currentCampaignId();
-    if (campaignId === undefined || this.tenancy.findCampaign(campaignId)?.type !== 'edil') return;
+    if (campaignId !== undefined) this.schedule(campaignId);
+  }
+
+  // Desde fuera de una petición de la campaña (ej. el Super Admin integró
+  // gente en ella). Solo las Edil: las demás cruzan desde su pantalla.
+  schedule(campaignId: number): void {
+    if (this.tenancy.findCampaign(campaignId)?.type !== 'edil') return;
     if (this.running.has(campaignId)) {
       this.again.add(campaignId);
       return;

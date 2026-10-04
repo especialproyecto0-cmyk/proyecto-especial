@@ -1,19 +1,24 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import { campaignOptionLabel } from '../utils/platformItems.js'
+import PlatformIntegrateSelected from './PlatformIntegrateSelected.jsx'
 
 const fmt = (n) => n.toLocaleString('es-CO')
 
-// Super Admin: copiar la estructura de una campaña (ej. un Edil) dentro de
-// otra (ej. su Concejal). Primero una vista previa — no escribe nada — y
-// luego, si se confirma, la integración de verdad. Es una copia: el origen
-// sigue igual y se puede repetir más adelante (solo entra lo nuevo).
+const MODES = [
+  { id: 'all', label: 'Toda la campaña' },
+  { id: 'selected', label: 'Personas específicas' },
+]
+
+// Super Admin: copiar gente de una campaña (ej. un Edil) dentro de otra (ej.
+// su Concejal) — toda su estructura de una vez, o personas puntuales donde tú
+// digas. Siempre con vista previa primero, y siempre es una copia: el origen
+// sigue igual.
 function PlatformIntegrate({ onIntegrated }) {
   const [campaigns, setCampaigns] = useState([])
   const [sourceId, setSourceId] = useState('')
   const [destinationId, setDestinationId] = useState('')
-  const [preview, setPreview] = useState(null)
-  const [done, setDone] = useState(null)
-  const [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState('all')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -23,20 +28,104 @@ function PlatformIntegrate({ onIntegrated }) {
       .catch(() => setError('No se pudieron cargar las campañas'))
   }, [])
 
-  function choose(setter) {
-    return (e) => {
-      setter(e.target.value)
-      setPreview(null)
-      setDone(null)
-    }
+  const source = campaigns.find((c) => String(c.id) === sourceId)
+  const destination = campaigns.find((c) => String(c.id) === destinationId)
+  const ready = source && destination && source.id !== destination.id
+  const selectClass =
+    'w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400'
+
+  function handleIntegrated() {
+    api
+      .get('/platform/campaigns')
+      .then((res) => setCampaigns(res.data))
+      .catch(() => {})
+    onIntegrated?.()
   }
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-lg shadow p-4">
+        <p className="font-medium text-gray-800 mb-1">Integrar una campaña en otra</p>
+        <p className="text-xs text-gray-500 mb-3">
+          Es una copia: el origen no cambia. Lo que el destino ya tiene no se mueve (salvo que tú lo pidas en «Personas específicas»): si un
+          afiliado ya es de otro líder, gana quien lo tenía primero y queda en el reporte de Cruces. De las personas que ya existen solo se
+          rellenan los datos vacíos. Fotos, pedagogía, llamadas y usuarios no se copian.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-start mb-3">
+          <div>
+            <select value={sourceId} onChange={(e) => setSourceId(e.target.value)} className={selectClass} aria-label="Origen">
+              <option value="">Origen (de dónde sale)...</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {campaignOptionLabel(c, `${fmt(c.affiliates)} afiliados`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span className="text-sm text-gray-400 text-center sm:pt-2">dentro de</span>
+          <div>
+            <select value={destinationId} onChange={(e) => setDestinationId(e.target.value)} className={selectClass} aria-label="Destino">
+              <option value="">Destino (a dónde entra)...</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {campaignOptionLabel(c, `${fmt(c.affiliates)} afiliados`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="inline-flex rounded-lg bg-gray-100 p-1" role="radiogroup" aria-label="Qué integrar">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === m.id}
+              onClick={() => setMode(m.id)}
+              className={`text-sm px-3 py-1.5 rounded-md ${mode === m.id ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {source && destination && source.id === destination.id && (
+          <p className="text-xs text-amber-700 mt-2">El origen y el destino tienen que ser campañas distintas.</p>
+        )}
+        {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mt-3">{error}</p>}
+      </div>
+
+      {ready && mode === 'all' && (
+        <IntegrateAll key={`${source.id}-${destination.id}`} source={source} destination={destination} onIntegrated={handleIntegrated} />
+      )}
+      {ready && mode === 'selected' && (
+        <PlatformIntegrateSelected
+          key={`${source.id}-${destination.id}`}
+          source={source}
+          destination={destination}
+          onIntegrated={handleIntegrated}
+        />
+      )}
+    </div>
+  )
+}
+
+// Toda la estructura del origen, como un Grupo nuevo con su nombre.
+function IntegrateAll({ source, destination, onIntegrated }) {
+  const [preview, setPreview] = useState(null)
+  const [done, setDone] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const ids = { sourceId: source.id, destinationId: destination.id }
 
   async function handlePreview() {
     setBusy(true)
     setError('')
     setDone(null)
     try {
-      const res = await api.post('/platform/integrate/preview', { sourceId: Number(sourceId), destinationId: Number(destinationId) })
+      const res = await api.post('/platform/integrate/preview', ids)
       setPreview(res.data)
     } catch (err) {
       setError(err.response?.data?.message ?? 'No se pudo calcular la vista previa')
@@ -48,14 +137,14 @@ function PlatformIntegrate({ onIntegrated }) {
   async function handleIntegrate() {
     if (
       !window.confirm(
-        `¿Integrar «${preview.source.name}» dentro de «${preview.destination.name}»? Se agrega a la base de «${preview.destination.name}»; «${preview.source.name}» no cambia.`,
+        `¿Integrar «${source.name}» dentro de «${destination.name}»? Se agrega a la base de «${destination.name}»; «${source.name}» no cambia.`,
       )
     )
       return
     setBusy(true)
     setError('')
     try {
-      const res = await api.post('/platform/integrate', { sourceId: Number(sourceId), destinationId: Number(destinationId) })
+      const res = await api.post('/platform/integrate', ids)
       setDone(res.data)
       setPreview(null)
       onIntegrated?.()
@@ -66,41 +155,18 @@ function PlatformIntegrate({ onIntegrated }) {
     }
   }
 
-  const selectClass =
-    'w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400'
   const summary = preview ?? done
 
   return (
-    <div className="space-y-4">
+    <>
       <div className="bg-white rounded-lg shadow p-4">
-        <p className="font-medium text-gray-800 mb-1">Integrar una campaña en otra</p>
-        <p className="text-xs text-gray-500 mb-3">
-          Copia los coordinadores, líderes y afiliados del origen dentro del destino, como un Grupo nuevo con el nombre del origen. Lo que
-          el destino ya tiene no se mueve: si un afiliado ya es de otro líder, gana quien lo tenía primero y queda en el reporte de Cruces.
-          De las personas que ya existen solo se rellenan los datos vacíos. Fotos, pedagogía, llamadas y usuarios no se copian.
+        <p className="text-sm text-gray-600 mb-3">
+          Copia todos los coordinadores, líderes y afiliados de «{source.name}» dentro de «{destination.name}», en un Grupo nuevo llamado «
+          {source.name}». Repetirla más adelante solo agrega lo nuevo.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-center mb-3">
-          <select value={sourceId} onChange={choose(setSourceId)} className={selectClass} aria-label="Origen">
-            <option value="">Origen (de dónde sale)...</option>
-            {campaigns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({fmt(c.affiliates)} afiliados)
-              </option>
-            ))}
-          </select>
-          <span className="text-sm text-gray-400 text-center">dentro de</span>
-          <select value={destinationId} onChange={choose(setDestinationId)} className={selectClass} aria-label="Destino">
-            <option value="">Destino (a dónde entra)...</option>
-            {campaigns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({fmt(c.affiliates)} afiliados)
-              </option>
-            ))}
-          </select>
-        </div>
         <button
           onClick={handlePreview}
-          disabled={!sourceId || !destinationId || sourceId === destinationId || busy}
+          disabled={busy}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
           {busy && !preview ? 'Calculando...' : 'Ver qué pasaría'}
@@ -154,7 +220,7 @@ function PlatformIntegrate({ onIntegrated }) {
           )}
         </div>
       )}
-    </div>
+    </>
   )
 }
 

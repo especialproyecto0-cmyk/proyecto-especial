@@ -416,8 +416,8 @@ function CensusPanel({ onCountChange, platform = false }) {
                     <p className="font-medium text-gray-800 mb-1">Alimentar el censo con registros a mano</p>
                     <p className="text-xs text-gray-500 mb-3">
                         Para cédulas que el censo.DBF no trae (o trae con un puesto viejo): sube un Excel con las columnas{' '}
-                        <strong>CEDULA, DEPARTAMENTO, MUNICIPIO, PUESTO, DIRECCION, MESA</strong>. Se guardan aparte y el próximo "Cruzar
-                        Censo" los aplica — si la cédula no estaba en el censo oficial queda encontrada con ese puesto; si ya estaba, se lo
+                        <strong>CEDULA, DEPARTAMENTO, MUNICIPIO, PUESTO, DIRECCION, MESA</strong>. Se guardan aparte y el próximo "Cruzar todas las
+                        campañas" los aplica — si la cédula no estaba en el censo oficial queda encontrada con ese puesto; si ya estaba, se lo
                         reemplaza con el de este Excel. La localidad se intenta resolver sola contra tu divipol.DBF (por municipio + nombre
                         del puesto); si no hay coincidencia, queda sin localidad.
                     </p>

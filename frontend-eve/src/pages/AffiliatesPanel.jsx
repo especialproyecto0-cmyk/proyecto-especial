@@ -4,6 +4,7 @@ import EntityDetailModal from './EntityDetailModal.jsx'
 import { SortableHeader, EditButton, MobileSortBar, MobileRowCard } from './tableShared.jsx'
 import { pageSizeForScreen } from '../utils/screen.js'
 import useIsPhone from '../hooks/useIsPhone.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
 
@@ -36,6 +37,8 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
   const [sortField, setSortField] = useState('name')
   const [sortDirection, setSortDirection] = useState('asc')
   const requestId = useRef(0)
+  // Una campaña Edil no tiene fotos: sin columna ni filtro de estado de foto.
+  const hasPhotos = useCampaignHas('photos')
   const phone = useIsPhone()
 
   // Si llegamos a este panel desde "ver afiliados" de otro líder, respetamos ese filtro.
@@ -179,17 +182,19 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
             </option>
           ))}
         </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => updateStatusFilter(e.target.value)}
-          className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-        >
-          <option value="todos">Todos los estados</option>
-          <option value="pending">Sin foto</option>
-          <option value="uploaded">Por validar</option>
-          <option value="approved">Validado</option>
-          <option value="rejected">Rechazado</option>
-        </select>
+        {hasPhotos && (
+          <select
+            value={statusFilter}
+            onChange={(e) => updateStatusFilter(e.target.value)}
+            className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            <option value="todos">Todos los estados</option>
+            <option value="pending">Sin foto</option>
+            <option value="uploaded">Por validar</option>
+            <option value="approved">Validado</option>
+            <option value="rejected">Rechazado</option>
+          </select>
+        )}
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
@@ -202,7 +207,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
           { field: 'name', label: 'Nombre' },
           { field: 'cedula', label: 'Cédula' },
           { field: 'leader', label: 'Líder' },
-          { field: 'status', label: 'Estado' },
+          ...(hasPhotos ? [{ field: 'status', label: 'Estado' }] : []),
         ]}
         sortField={sortField}
         sortDirection={sortDirection}
@@ -228,7 +233,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
                 Líder:{' '}
                 {leadersByCedula[a.leaderCedula] ? <PersonLink cedula={a.leaderCedula}>{leadersByCedula[a.leaderCedula]}</PersonLink> : '—'}
               </p>
-              <PhotoStatusBadge status={a.photoStatus} />
+              {hasPhotos && <PhotoStatusBadge status={a.photoStatus} />}
             </MobileRowCard>
           ))}
         </div>
@@ -243,7 +248,9 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
                 <SortableHeader label="Cédula" field="cedula" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Teléfono</th>
                 <SortableHeader label="Líder" field="leader" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
-                <SortableHeader label="Estado" field="status" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                {hasPhotos && (
+                  <SortableHeader label="Estado" field="status" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} />
+                )}
                 {!readOnly && <th className="px-4 py-3" />}
               </tr>
             </thead>
@@ -264,9 +271,11 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
                       '—'
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    <PhotoStatusBadge status={a.photoStatus} />
-                  </td>
+                  {hasPhotos && (
+                    <td className="px-4 py-3">
+                      <PhotoStatusBadge status={a.photoStatus} />
+                    </td>
+                  )}
                   {!readOnly && (
                     <td className="px-4 py-3 text-right">
                       <EditButton onClick={() => setSelected(a)} />

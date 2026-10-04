@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { jwtSecret } from '../auth/jwt-secret.js';
 import { TenancyService } from './tenancy.service.js';
+import { isRouteAllowedForCampaign } from './campaign-features.js';
 
 // Cada petición con token corre "dentro" de su campaña (ver TenancyService.run):
 // el token dice cuál es (cid). Los tokens de antes de las campañas no traen
@@ -29,6 +30,10 @@ export function tenantMiddleware(tenancy: TenancyService) {
     const campaign = tenancy.findCampaign(campaignId);
     if (!campaign) {
       res.status(401).json({ message: 'Tu campaña ya no existe. Vuelve a iniciar sesión.' });
+      return;
+    }
+    if (!isRouteAllowedForCampaign(campaign.type, req.method, req.path)) {
+      res.status(403).json({ message: 'Esta función no está incluida en tu campaña.' });
       return;
     }
     tenancy.run(campaignId, () => next()).catch(next);

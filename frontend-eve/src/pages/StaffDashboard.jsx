@@ -5,6 +5,8 @@ import QuickSearch from './QuickSearch.jsx'
 import useDashboardNav from '../hooks/useDashboardNav.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import { menuFor } from '../utils/navigation.js'
+import { campaignHas } from '../utils/campaignFeatures.js'
+import { CampaignContext } from '../hooks/campaignContext.js'
 import api from '../api/axios.js'
 
 // Cada sección se carga sola, solo cuando se abre — así un rol no se baja
@@ -54,6 +56,10 @@ function StaffDashboard({ user, onLogout }) {
   // Para Admin, hasta saber si aplica el modo cliente no se arma el menú ni se
   // decide la pantalla (para no mostrar un instante algo que luego se esconde).
   const [clientMode, setClientMode] = useState(isAdmin ? null : false)
+  // Tipo de campaña (Concejal: todo; Edil: módulos limitados, ver
+  // utils/campaignFeatures.js). Viene con el login, y el Admin lo confirma con
+  // el servidor junto con el modo cliente (por si su sesión es de antes).
+  const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
   const [badges, setBadges] = useState({ photos: 0, census: 0 })
 
   const updateBadges = useCallback((summary) => {
@@ -66,7 +72,10 @@ function StaffDashboard({ user, onLogout }) {
     if (!isAdmin) return
     api
       .get('/system/settings')
-      .then((res) => setClientMode(res.data.clientMode))
+      .then((res) => {
+        if (res.data.campaignType) setCampaignType(res.data.campaignType)
+        setClientMode(res.data.clientMode)
+      })
       .catch(() => setClientMode(false))
     // Los avisos del menú (fotos por validar, sin cruzar) desde que se entra.
     api
@@ -75,68 +84,78 @@ function StaffDashboard({ user, onLogout }) {
       .catch(() => {})
   }, [isAdmin, updateBadges])
 
-  const menuItems = clientMode === null ? [] : menuFor(role, { clientMode, badges: isAdmin ? badges : {} })
+  const menuItems = clientMode === null ? [] : menuFor(role, { clientMode, badges: isAdmin ? badges : {}, campaignType })
   const nav = useDashboardNav(clientMode === null ? null : menuItems.map((i) => i.id))
   const { activeItem } = nav
 
   if (activeItem === null) return <PanelFallback />
 
   return (
-    <PersonDetailProvider canEdit={!readOnly}>
-      <AdminLayout
-        items={menuItems}
-        activeItem={activeItem}
-        onSelectItem={nav.selectItem}
-        user={user}
-        onLogout={onLogout}
-        subtitle={SUBTITLES[role]}
-        topBar={<QuickSearch />}
-      >
-        <Suspense fallback={<PanelFallback />}>
-          {activeItem === 'home' && (
-            <HomePanel allowedIds={menuItems.map((i) => i.id)} onNavigate={nav.selectItem} onSummary={isAdmin ? updateBadges : undefined} />
-          )}
+    <CampaignContext.Provider value={campaignType}>
+      <PersonDetailProvider canEdit={!readOnly}>
+        <AdminLayout
+          items={menuItems}
+          activeItem={activeItem}
+          onSelectItem={nav.selectItem}
+          user={user}
+          onLogout={onLogout}
+          subtitle={campaignType === 'edil' && user.campaign?.name ? user.campaign.name : SUBTITLES[role]}
+          topBar={<QuickSearch />}
+        >
+          <Suspense fallback={<PanelFallback />}>
+            {activeItem === 'home' && (
+              <HomePanel
+                allowedIds={menuItems.map((i) => i.id)}
+                onNavigate={nav.selectItem}
+                onSummary={isAdmin ? updateBadges : undefined}
+              />
+            )}
 
-          {activeItem === 'search' && <ViewerSearchPanel />}
+            {activeItem === 'search' && <ViewerSearchPanel />}
 
-          {activeItem === 'organization' && (
-            <OrganizationPanel
-              subTab={nav.orgSubTab}
-              onSelectSubTab={nav.selectOrgSubTab}
-              leadersFilter={nav.leadersFilter}
-              affiliatesFilter={nav.affiliatesFilter}
-              onViewLeaders={nav.goToLeaders}
-              onViewAffiliates={nav.goToAffiliates}
-              readOnly={readOnly}
-            />
-          )}
+            {activeItem === 'organization' && (
+              <OrganizationPanel
+                subTab={nav.orgSubTab}
+                onSelectSubTab={nav.selectOrgSubTab}
+                leadersFilter={nav.leadersFilter}
+                affiliatesFilter={nav.affiliatesFilter}
+                onViewLeaders={nav.goToLeaders}
+                onViewAffiliates={nav.goToAffiliates}
+                readOnly={readOnly}
+              />
+            )}
 
-          {activeItem === 'uploads' && <UploadsPanel subTab={nav.uploadsSubTab} onSelectSubTab={nav.selectUploadsSubTab} />}
+            {activeItem === 'uploads' && <UploadsPanel subTab={nav.uploadsSubTab} onSelectSubTab={nav.selectUploadsSubTab} />}
 
-          {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPhotoBadge} />}
+            {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPhotoBadge} />}
 
-          {activeItem === 'census' && <CensusPanel onCountChange={setCensusBadge} />}
+            {activeItem === 'census' && <CensusPanel onCountChange={setCensusBadge} />}
 
-          {activeItem === 'externalCross' && <ExternalCrossPanel />}
+            {activeItem === 'externalCross' && <ExternalCrossPanel />}
 
-          {activeItem === 'reports' && <ReportsPanel hideReportIds={isAdmin ? undefined : ['credentials']} />}
+            {activeItem === 'reports' && (
+              <ReportsPanel hideReportIds={isAdmin && campaignHas(campaignType, 'credentials') ? undefined : ['credentials']} />
+            )}
 
-          {activeItem === 'graphs' && <GraphsPanel />}
+            {activeItem === 'graphs' && <GraphsPanel />}
 
-          {activeItem === 'pedagogy' && <PedagogyModule role={role} subTab={nav.pedagogySubTab} onSelectSubTab={nav.selectPedagogySubTab} />}
+            {activeItem === 'pedagogy' && (
+              <PedagogyModule role={role} subTab={nav.pedagogySubTab} onSelectSubTab={nav.selectPedagogySubTab} />
+            )}
 
-          {activeItem === 'calls' && <CallsAdminPanel />}
+            {activeItem === 'calls' && <CallsAdminPanel />}
 
-          {activeItem === 'transport' && <TransportPanel readOnly={readOnly} />}
+            {activeItem === 'transport' && <TransportPanel readOnly={readOnly} />}
 
-          {activeItem === 'map' && <MapPlanner user={user} />}
+            {activeItem === 'map' && <MapPlanner user={user} />}
 
-          {activeItem === 'credentials' && <CredentialsPanel />}
+            {activeItem === 'credentials' && <CredentialsPanel />}
 
-          {activeItem === 'settings' && <SettingsPanel />}
-        </Suspense>
-      </AdminLayout>
-    </PersonDetailProvider>
+            {activeItem === 'settings' && <SettingsPanel />}
+          </Suspense>
+        </AdminLayout>
+      </PersonDetailProvider>
+    </CampaignContext.Provider>
   )
 }
 

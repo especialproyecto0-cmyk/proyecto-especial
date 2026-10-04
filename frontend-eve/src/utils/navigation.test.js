@@ -45,4 +45,13 @@ describe('menuFor', () => {
     expect(menu.find((i) => i.id === 'census').badge).toBe(2)
     expect(menu.find((i) => i.id === 'reports').badge).toBe(0)
   })
+
+  it('campaña Edil: solo cargar su información y ver lo relacionado con el censo', () => {
+    const ids = menuFor('admin', { campaignType: 'edil' }).map((i) => i.id)
+    expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'reports', 'graphs', 'map', 'settings'])
+  })
+
+  it('campaña Concejal (o sesión sin tipo): el menú de siempre', () => {
+    expect(menuFor('admin', { campaignType: 'concejal' })).toEqual(menuFor('admin'))
+  })
 })

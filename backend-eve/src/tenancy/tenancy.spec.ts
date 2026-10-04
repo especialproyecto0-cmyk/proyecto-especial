@@ -124,7 +124,7 @@ describe('middleware: cada petición corre en la campaña de su token', () => {
   const jwt = new JwtService({ secret: jwtSecret() });
   const tenancy = {
     defaultCampaignId: () => 1,
-    findCampaign: (id: number) => (id === 1 || id === 2 ? { id } : undefined),
+    findCampaign: (id: number) => (id === 1 || id === 2 ? { id, type: 'concejal' } : undefined),
     run: vi.fn((id: number, fn: () => void) => {
       fn();
       return Promise.resolve();

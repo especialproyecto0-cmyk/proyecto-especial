@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
+import { PHOTO_COLUMNS, omitColumnsInGroups } from '../utils/photoColumns.js'
 import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
@@ -26,6 +28,8 @@ function isAtlantico(departmentName) {
 // cada uno. Reusa exportGroupedToExcel/exportGroupedToPdf: cada sección de
 // abajo es una hoja de Excel o una página de PDF.
 function CoordinatorFullReport() {
+  // Campaña Edil: sin fotos, así que sin sus columnas (ver utils/photoColumns.js).
+  const hiddenColumns = useCampaignHas('photos') ? [] : PHOTO_COLUMNS
   const [allCoordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
@@ -193,7 +197,7 @@ function CoordinatorFullReport() {
     setGenerating(true)
     setError('')
     try {
-      const sections = await buildSections(targetCoordinators)
+      const sections = omitColumnsInGroups(await buildSections(targetCoordinators), hiddenColumns)
       const { exportGroupedToExcel, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
       const label =
         targetCoordinators.length === 1

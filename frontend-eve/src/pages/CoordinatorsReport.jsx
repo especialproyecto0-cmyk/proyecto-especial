@@ -1,11 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
+import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoColumns.js'
 import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
 
 function CoordinatorsReport() {
+  // Campaña Edil: sin fotos, así que sin sus columnas (ver utils/photoColumns.js).
+  const hiddenColumns = useCampaignHas('photos') ? [] : PHOTO_COLUMNS
     const [allCoordinators, setCoordinators] = useState([])
     const [allLeaders, setLeaders] = useState([])
     const [allAffiliates, setAffiliates] = useState([])
@@ -180,18 +184,18 @@ function CoordinatorsReport() {
     async function handleDownloadExcel() {
         const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
         if (format === 'combined') {
-            exportToExcel(buildCombinedRows(), 'Coordinadores', `reporte_coordinadores_${todayStamp()}.xlsx`)
+            exportToExcel(omitColumns(buildCombinedRows(), hiddenColumns), 'Coordinadores', `reporte_coordinadores_${todayStamp()}.xlsx`)
         } else {
-            exportGroupedToExcel(buildGroups(), `reporte_coordinadores_${todayStamp()}.xlsx`)
+            exportGroupedToExcel(omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_coordinadores_${todayStamp()}.xlsx`)
         }
     }
 
     async function handleDownloadPdf() {
         const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
         if (format === 'combined') {
-            exportToPdf('Reporte por Coordinador', buildCombinedRows(), `reporte_coordinadores_${todayStamp()}.pdf`)
+            exportToPdf('Reporte por Coordinador', omitColumns(buildCombinedRows(), hiddenColumns), `reporte_coordinadores_${todayStamp()}.pdf`)
         } else {
-            exportGroupedToPdf('Reporte por Coordinador', buildGroups(), `reporte_coordinadores_${todayStamp()}.pdf`)
+            exportGroupedToPdf('Reporte por Coordinador', omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_coordinadores_${todayStamp()}.pdf`)
         }
     }
 

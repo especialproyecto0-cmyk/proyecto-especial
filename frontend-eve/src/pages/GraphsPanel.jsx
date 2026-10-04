@@ -9,6 +9,7 @@ import { CATEGORICAL, STATUS, pct, topNWithOther } from './charts/theme.js'
 import { countByPerson, topPeopleWithOther } from '../utils/chartData.js'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import PersonLink from './PersonLink.jsx'
+import { useCampaignHas } from '../hooks/campaignContext.js'
 
 const MONTH_NAMES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -109,6 +110,7 @@ function fullName(person) {
 }
 
 function GraphsPanel() {
+  const hasPhotos = useCampaignHas('photos') // una campaña Edil no tiene fotos
   const personDetail = usePersonDetail()
   const openPersonFromChart = personDetail ? (d) => personDetail.openPerson(d.id) : undefined
   const [groups, setGroups] = useState([])
@@ -336,7 +338,7 @@ function GraphsPanel() {
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-1">Gráficas</h2>
-      <p className="text-sm text-gray-600 mb-4">Vista visual de la organización: censo, fotos, distribución y crecimiento de afiliados.</p>
+      <p className="text-sm text-gray-600 mb-4">Vista visual de la organización: censo{hasPhotos ? ', fotos' : ''}, distribución y crecimiento de afiliados.</p>
 
       <div className="flex flex-wrap items-end gap-3 mb-4 bg-white rounded-lg shadow p-3">
         <div>
@@ -410,7 +412,7 @@ function GraphsPanel() {
         <h3 className="text-sm font-semibold text-gray-700">Panorama general</h3>
         <p className="text-xs text-gray-400 mb-2">Sobre el total de afiliados del filtro de arriba — no cambia con la vista de abajo.</p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+        <div className={`grid grid-cols-1 gap-3 mb-3 ${hasPhotos ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
           <StatTile label="afiliados" value={overallStats.total} />
           <StatTile
             label="cruzados en censo"
@@ -418,17 +420,19 @@ function GraphsPanel() {
             detail={`${overallStats.found} de ${overallStats.total}`}
             accent={STATUS.good}
           />
-          <StatTile
-            label="fotos aprobadas"
-            value={`${pct(overallStats.approved, overallStats.total)}%`}
-            detail={`${overallStats.approved} de ${overallStats.total}`}
-            accent={STATUS.good}
-          />
+          {hasPhotos && (
+            <StatTile
+              label="fotos aprobadas"
+              value={`${pct(overallStats.approved, overallStats.total)}%`}
+              detail={`${overallStats.approved} de ${overallStats.total}`}
+              accent={STATUS.good}
+            />
+          )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className={`grid grid-cols-1 gap-4 ${hasPhotos ? 'lg:grid-cols-2' : ''}`}>
           <StackedStatusBar title="Estado del censo" subtitle="Resultado del último cruce contra el censo electoral" segments={censusSegments} />
-          <StackedStatusBar title="Estado de fotos" subtitle="Avance de la verificación fotográfica" segments={photoSegments} />
+          {hasPhotos && <StackedStatusBar title="Estado de fotos" subtitle="Avance de la verificación fotográfica" segments={photoSegments} />}
         </div>
       </div>
 

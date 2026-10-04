@@ -1,0 +1,60 @@
+import type { CampaignType } from './campaign.entity.js';
+
+// Qué puede usar cada tipo de campaña, decidido EN EL SERVIDOR (esconder el
+// menú no basta: alguien podría llamar la API directo).
+//
+// Concejal: todo, como EVE de siempre.
+// Edil: una LISTA BLANCA — solo cargar su información (organización, cargas,
+// exportes) y ver lo relacionado con el censo (informes, gráficas, mapa por
+// prioridad, buscar y cumpleaños), más los borrados de Configuración. Nada de
+// fotos, credenciales, pedagogía, llamadas, transporte, censo (lo maneja el
+// Super Admin) ni comparar bases. Cualquier ruta nueva que se agregue queda
+// cerrada para el Edil hasta que se ponga aquí a propósito.
+const SEG = '[^/]+';
+const EDIL_ROUTES: Array<[string, RegExp]> = [
+  ['GET', /^\/$/],
+
+  // Organización (y lo que leen Informes, Gráficas, Exportes y la ficha)
+  ['GET', new RegExp(`^/affiliates(/page|/counts-by-leader|/report-data|/claims(/by-(leader|coordinator)/${SEG})?|/by-leader/${SEG})?$`)],
+  ['POST', /^\/affiliates(\/bulk-upload)?$/],
+  ['PATCH', new RegExp(`^/affiliates/${SEG}$`)],
+  ['DELETE', new RegExp(`^/affiliates/(?!photo-reviews$)${SEG}$`)],
+  ['GET', new RegExp(`^/leaders(/by-coordinator/${SEG})?$`)],
+  ['POST', /^\/leaders(\/bulk-upload)?$/],
+  ['PATCH', new RegExp(`^/leaders/${SEG}$`)],
+  ['DELETE', new RegExp(`^/leaders/${SEG}$`)],
+  ['GET', /^\/coordinators$/],
+  ['POST', /^\/coordinators(\/bulk-upload)?$/],
+  ['PATCH', new RegExp(`^/coordinators/${SEG}$`)],
+  ['DELETE', new RegExp(`^/coordinators/${SEG}$`)],
+  ['GET', new RegExp(`^/groups(/${SEG})?$`)],
+  ['POST', /^\/groups$/],
+  ['PATCH', new RegExp(`^/groups/${SEG}$`)],
+  ['DELETE', new RegExp(`^/groups/${SEG}$`)],
+
+  // Buscar, cumpleaños, ficha e Inicio
+  ['GET', new RegExp(`^/lookup/(search|summary|person/${SEG})$`)],
+
+  // Mapa de planeación (solo la vista de prioridad — los colores por fotos
+  // salen de los mismos datos, pero el Edil no tiene fotos que mostrar)
+  ['GET', new RegExp(`^/map/(voting-places(/${SEG}/affiliates)?|unlocated/${SEG}|export\\.xlsx)$`)],
+  ['PATCH', new RegExp(`^/map/voting-places/${SEG}/covered$`)],
+
+  // Configuración: solo leer los interruptores (los usa el panel) y borrar
+  ['GET', /^\/system\/settings$/],
+  ['GET', new RegExp(`^/system/wipe-(coordinator|leader)/${SEG}/preview$`)],
+  ['POST', /^\/system\/wipe-(affiliates|leaders)-by-cedulas\/preview$/],
+  ['DELETE', new RegExp(`^/system/(wipe-all|wipe-(coordinator|leader)/${SEG}|wipe-(affiliates|leaders)-by-cedulas)$`)],
+
+  // "En línea" del propio usuario
+  ['PATCH', /^\/users\/heartbeat$/],
+];
+
+export function isRouteAllowedForCampaign(type: CampaignType, method: string, path: string): boolean {
+  if (type !== 'edil') return true;
+  let m = method.toUpperCase();
+  if (m === 'OPTIONS') return true; // preflight de CORS: no ejecuta nada
+  if (m === 'HEAD') m = 'GET'; // Express responde HEAD con la ruta GET
+  const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  return EDIL_ROUTES.some(([routeMethod, pattern]) => routeMethod === m && pattern.test(clean));
+}

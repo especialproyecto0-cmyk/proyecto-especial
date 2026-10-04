@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { DBFFile } from 'dbffile';
@@ -11,6 +11,7 @@ import { CensusExtraRecord } from './census-extra-record.entity.js';
 import { CensusRecord } from './census-record.entity.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 import { readDbfRecords } from '../scripts/dbf.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -45,6 +46,7 @@ export class CensusService {
         private readonly extraRecordsRepository: Repository<CensusExtraRecord>,
         @InjectRepository(CensusRecord)
         private readonly censusRecordsRepository: Repository<CensusRecord>,
+        @Optional() private readonly tenancy?: TenancyService,
     ) { }
 
     async getStatus() {
@@ -118,8 +120,15 @@ export class CensusService {
 
         let affiliateCedulas: Set<string> | null = null;
         if (process.env.CENSO_FULL !== 'true') {
-            const affiliateRows = await this.affiliatesRepository.createQueryBuilder('a').select('a.personCedula', 'personCedula').getRawMany();
-            affiliateCedulas = new Set(affiliateRows.map((r) => r.personCedula));
+            // El censo es uno solo para TODAS las campañas: se guardan las
+            // cédulas de los afiliados de cada una, no solo de la que importa.
+            affiliateCedulas = new Set<string>();
+            const collect = async () => {
+                const rows = await this.affiliatesRepository.createQueryBuilder('a').select('a.personCedula', 'personCedula').getRawMany();
+                rows.forEach((r) => affiliateCedulas!.add(r.personCedula));
+            };
+            if (this.tenancy) await this.tenancy.forEachCampaign(collect);
+            else await collect();
             console.warn(`Censo: filtrando solo ${affiliateCedulas.size} afiliado(s) actuales (CENSO_FULL=true para el censo completo).`);
         }
 
@@ -196,7 +205,10 @@ export class CensusService {
         return String(value);
     }
 
-    async crossAffiliates(): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
+    // skipVoterCounts: el cruce automático de una campaña Edil (después de cada
+    // carga) no recalcula los votantes por puesto — eso es del censo, igual
+    // para todas, y ya lo deja hecho el cruce completo.
+    async crossAffiliates(options: { skipVoterCounts?: boolean } = {}): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
         if (!existsSync(DIVIPOL_PATH)) {
             throw new BadRequestException('Falta el archivo divipol.DBF. Súbelo primero.');
         }
@@ -247,8 +259,9 @@ export class CensusService {
         const censoRows = affiliateCedulas.length > 0 ? await this.censusRecordsRepository.findBy({ cedula: In(affiliateCedulas) }) : [];
         const censoIndex = new Map(censoRows.map((r) => [r.cedula, r]));
 
-        const voterCountRows: Array<{ depCode: string; munCode: string; zonCode: string; pueCode: string; cnt: string }> =
-            await this.censusRecordsRepository.manager.query(
+        const voterCountRows: Array<{ depCode: string; munCode: string; zonCode: string; pueCode: string; cnt: string }> = options.skipVoterCounts
+            ? []
+            : await this.censusRecordsRepository.manager.query(
                 `SELECT "depCode", "munCode", "zonCode", "pueCode", COUNT(*)::text AS cnt
                  FROM census_records
                  GROUP BY "depCode", "munCode", "zonCode", "pueCode"`,
@@ -405,7 +418,7 @@ export class CensusService {
             if (!placeKey) continue;
             voterCountsByPlaceKey.set(placeKey, (voterCountsByPlaceKey.get(placeKey) ?? 0) + voters);
         }
-        if (voterCountsByPlaceKey.size > 0) {
+        if (voterCountsByPlaceKey.size > 0 && !options.skipVoterCounts) {
             const rows = [...voterCountsByPlaceKey.entries()];
             const voterValues: any[] = [];
             const voterPlaceholders = rows.map(([key, count], i) => {

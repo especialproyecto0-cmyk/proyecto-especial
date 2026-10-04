@@ -1,11 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
+import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoColumns.js'
 import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
 
 function LeadersReport() {
+  // Campaña Edil: sin fotos, así que sin sus columnas (ver utils/photoColumns.js).
+  const hiddenColumns = useCampaignHas('photos') ? [] : [...PHOTO_COLUMNS, 'Estado']
   const [allLeaders, setLeaders] = useState([])
   const [allAffiliates, setAffiliates] = useState([])
   const [allCoordinators, setCoordinators] = useState([])
@@ -151,18 +155,18 @@ function LeadersReport() {
   async function handleDownloadExcel() {
     const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
-      exportToExcel(buildCombinedRows(), 'Líderes', `reporte_lideres_${todayStamp()}.xlsx`)
+      exportToExcel(omitColumns(buildCombinedRows(), hiddenColumns), 'Líderes', `reporte_lideres_${todayStamp()}.xlsx`)
     } else {
-      exportGroupedToExcel(buildGroups(), `reporte_lideres_${todayStamp()}.xlsx`)
+      exportGroupedToExcel(omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_lideres_${todayStamp()}.xlsx`)
     }
   }
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
-      exportToPdf('Reporte por Líder', buildCombinedRows(), `reporte_lideres_${todayStamp()}.pdf`)
+      exportToPdf('Reporte por Líder', omitColumns(buildCombinedRows(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`)
     } else {
-      exportGroupedToPdf('Reporte por Líder', buildGroups(), `reporte_lideres_${todayStamp()}.pdf`)
+      exportGroupedToPdf('Reporte por Líder', omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`)
     }
   }
 

@@ -1,0 +1,99 @@
+import { describe, it, expect } from 'vitest';
+import { isRouteAllowedForCampaign } from './campaign-features.js';
+
+const edil = (method: string, path: string) => isRouteAllowedForCampaign('edil', method, path);
+
+describe('qué puede usar una campaña Edil (en el servidor)', () => {
+  it('Concejal: todo', () => {
+    for (const [m, p] of [['GET', '/users'], ['POST', '/census/cross'], ['GET', '/affiliates/for-review'], ['POST', '/pedagogy/notes']])
+      expect(isRouteAllowedForCampaign('concejal', m, p)).toBe(true);
+  });
+
+  it('Edil: organización, cargas, exportes, informes, gráficas, buscar y ficha', () => {
+    const allowed = [
+      ['GET', '/affiliates'],
+      ['GET', '/affiliates/page'],
+      ['GET', '/affiliates/report-data'],
+      ['GET', '/affiliates/counts-by-leader'],
+      ['GET', '/affiliates/claims'],
+      ['GET', '/affiliates/claims/by-leader/123'],
+      ['GET', '/affiliates/by-leader/123'],
+      ['POST', '/affiliates'],
+      ['POST', '/affiliates/bulk-upload'],
+      ['PATCH', '/affiliates/123'],
+      ['DELETE', '/affiliates/123'],
+      ['GET', '/leaders'],
+      ['GET', '/leaders/by-coordinator/9'],
+      ['POST', '/leaders/bulk-upload'],
+      ['PATCH', '/leaders/9'],
+      ['GET', '/coordinators'],
+      ['POST', '/coordinators/bulk-upload'],
+      ['GET', '/groups'],
+      ['POST', '/groups'],
+      ['GET', '/lookup/search'],
+      ['GET', '/lookup/summary'],
+      ['GET', '/lookup/person/123'],
+      ['PATCH', '/users/heartbeat'],
+    ];
+    for (const [m, p] of allowed) expect(edil(m, p), `${m} ${p}`).toBe(true);
+  });
+
+  it('Edil: mapa por prioridad y los borrados de Configuración', () => {
+    for (const [m, p] of [
+      ['GET', '/map/voting-places'],
+      ['GET', '/map/voting-places/SC11/affiliates'],
+      ['GET', '/map/unlocated/noCensus'],
+      ['GET', '/map/export.xlsx'],
+      ['PATCH', '/map/voting-places/SC11/covered'],
+      ['GET', '/system/settings'],
+      ['DELETE', '/system/wipe-all'],
+      ['DELETE', '/system/wipe-coordinator/1'],
+      ['GET', '/system/wipe-leader/1/preview'],
+      ['POST', '/system/wipe-affiliates-by-cedulas/preview'],
+      ['DELETE', '/system/wipe-leaders-by-cedulas'],
+    ])
+      expect(edil(m, p), `${m} ${p}`).toBe(true);
+  });
+
+  it('Edil: nada de fotos, credenciales, pedagogía, llamadas, transporte, censo ni comparar', () => {
+    const denied = [
+      ['GET', '/affiliates/123/upload-signature'],
+      ['GET', '/affiliates/123/photo-url'],
+      ['POST', '/affiliates/photo-urls'],
+      ['PATCH', '/affiliates/123/review'],
+      ['PATCH', '/affiliates/123/upload-photo'],
+      ['GET', '/affiliates/for-review'],
+      ['GET', '/affiliates/review-summary'],
+      ['DELETE', '/affiliates/photo-reviews'],
+      ['PATCH', '/leaders/9/review-status'],
+      ['GET', '/users'],
+      ['POST', '/users/bulk-generate'],
+      ['POST', '/users/visores'],
+      ['DELETE', '/users/by-cedula/1'],
+      ['GET', '/pedagogy/pedagogos'],
+      ['GET', '/affiliate-pedagogy/rounds'],
+      ['GET', '/calls'],
+      ['POST', '/calls/bulk-upload'],
+      ['GET', '/transport/report'],
+      ['POST', '/census/cross'],
+      ['POST', '/census/upload'],
+      ['GET', '/census/status'],
+      ['POST', '/external-cross'],
+      ['GET', '/map/recent-uploads'],
+      ['PATCH', '/system/settings'],
+      ['DELETE', '/system/orphaned-persons'],
+      ['GET', '/people'],
+      ['GET', '/platform/campaigns'],
+      ['GET', '/algo-nuevo'],
+    ];
+    for (const [m, p] of denied) expect(edil(m, p), `${m} ${p}`).toBe(false);
+  });
+
+  it('HEAD cuenta como GET; OPTIONS (CORS) pasa; la barra final no cambia nada', () => {
+    expect(edil('HEAD', '/users')).toBe(false);
+    expect(edil('HEAD', '/leaders')).toBe(true);
+    expect(edil('OPTIONS', '/users')).toBe(true);
+    expect(edil('GET', '/leaders/')).toBe(true);
+    expect(edil('GET', '/users/')).toBe(false);
+  });
+});

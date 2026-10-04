@@ -5,6 +5,7 @@ import StackedStatusBar from './charts/StackedStatusBar.jsx'
 import { STATUS, formatInt } from './charts/theme.js'
 import { pendingActions, percentOf } from '../utils/homeSummary.js'
 import { STATUS_LABELS } from '../utils/pedagogyUtils.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
 
 function ModuleLink({ target, sub = null, allowedIds, onNavigate, children }) {
   if (!allowedIds.includes(target)) return null
@@ -24,6 +25,10 @@ function ModuleLink({ target, sub = null, allowedIds, onNavigate, children }) {
 // onNavigate(id, sub?, query?): ir a una pantalla (sub-pestaña, vista) del menú.
 // onSummary: le pasa las cifras al dashboard (para los avisos del menú).
 function HomePanel({ allowedIds, onNavigate, onSummary }) {
+  // Una campaña Edil no tiene fotos, pedagogía ni llamadas: esas tarjetas no van.
+  const hasPhotos = useCampaignHas('photos')
+  const hasPedagogy = useCampaignHas('pedagogy')
+  const hasCalls = useCampaignHas('calls')
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(false)
 
@@ -42,7 +47,12 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
     }
   }, [onSummary])
 
-  if (error) return <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">No se pudieron cargar las cifras. Recarga la página para intentar de nuevo.</p>
+  if (error)
+    return (
+      <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">
+        No se pudieron cargar las cifras. Recarga la página para intentar de nuevo.
+      </p>
+    )
   if (!summary) {
     return (
       <div className="flex justify-center py-16">
@@ -63,7 +73,11 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile label="afiliados" value={structure.affiliates} detail={`${percentOf(census.found, structure.affiliates)}% ya en el censo`} />
+        <StatTile
+          label="afiliados"
+          value={structure.affiliates}
+          detail={`${percentOf(census.found, structure.affiliates)}% ya en el censo`}
+        />
         <StatTile label="líderes" value={structure.leaders} />
         <StatTile label="coordinadores" value={structure.coordinators} />
         <StatTile label="grupos" value={structure.groups} />
@@ -97,7 +111,9 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
         <div>
           <StackedStatusBar
             title="Censo"
-            subtitle={crossed > 0 ? `${percentOf(census.found, crossed)}% de los ya cruzados está en el censo` : 'Todavía no se ha cruzado nadie'}
+            subtitle={
+              crossed > 0 ? `${percentOf(census.found, crossed)}% de los ya cruzados está en el censo` : 'Todavía no se ha cruzado nadie'
+            }
             segments={[
               { label: 'En censo', value: census.found, color: STATUS.good },
               { label: 'No encontrado', value: census.notFound, color: STATUS.critical },
@@ -114,71 +130,77 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
           </div>
         </div>
 
-        <div>
-          <StackedStatusBar
-            title="Fotos"
-            subtitle="Verificación fotográfica de los afiliados"
-            segments={[
-              { label: 'Aprobada', value: photos.approved, color: STATUS.good },
-              { label: 'Por validar', value: photos.uploaded, color: STATUS.warning },
-              { label: 'Rechazada', value: photos.rejected, color: STATUS.critical },
-              { label: 'Sin subir', value: photos.pending, color: STATUS.muted },
-            ]}
-          />
-          <div className="flex gap-3 mt-1 px-1">
-            <ModuleLink target="review" allowedIds={allowedIds} onNavigate={onNavigate}>
-              Revisión de fotos
-            </ModuleLink>
-            <ModuleLink target="graphs" allowedIds={allowedIds} onNavigate={onNavigate}>
-              Gráficas
-            </ModuleLink>
+        {hasPhotos && (
+          <div>
+            <StackedStatusBar
+              title="Fotos"
+              subtitle="Verificación fotográfica de los afiliados"
+              segments={[
+                { label: 'Aprobada', value: photos.approved, color: STATUS.good },
+                { label: 'Por validar', value: photos.uploaded, color: STATUS.warning },
+                { label: 'Rechazada', value: photos.rejected, color: STATUS.critical },
+                { label: 'Sin subir', value: photos.pending, color: STATUS.muted },
+              ]}
+            />
+            <div className="flex gap-3 mt-1 px-1">
+              <ModuleLink target="review" allowedIds={allowedIds} onNavigate={onNavigate}>
+                Revisión de fotos
+              </ModuleLink>
+              <ModuleLink target="graphs" allowedIds={allowedIds} onNavigate={onNavigate}>
+                Gráficas
+              </ModuleLink>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div>
-          <StackedStatusBar
-            title="Pedagogía de líderes"
-            subtitle="Resultado de la última visita a cada líder"
-            segments={[
-              { label: STATUS_LABELS.ok, value: leaderPedagogy.ok, color: STATUS.good },
-              { label: STATUS_LABELS.revisit, value: leaderPedagogy.revisit, color: STATUS.warning },
-              { label: 'Marcado para eliminar', value: leaderPedagogy.flagged, color: STATUS.critical },
-              { label: 'Sin visitar', value: leaderPedagogy.notVisited, color: STATUS.muted },
-            ]}
-          />
-          <div className="flex gap-3 mt-1 px-1">
-            <ModuleLink target="pedagogy" sub="leaders" allowedIds={allowedIds} onNavigate={onNavigate}>
-              Pedagogía de líderes
-            </ModuleLink>
-            <ModuleLink target="pedagogy" sub="affiliates" allowedIds={allowedIds} onNavigate={onNavigate}>
-              Pedagogía de afiliados ({formatInt(affiliatePedagogy.flagged)} marcados)
-            </ModuleLink>
+        {hasPedagogy && (
+          <div>
+            <StackedStatusBar
+              title="Pedagogía de líderes"
+              subtitle="Resultado de la última visita a cada líder"
+              segments={[
+                { label: STATUS_LABELS.ok, value: leaderPedagogy.ok, color: STATUS.good },
+                { label: STATUS_LABELS.revisit, value: leaderPedagogy.revisit, color: STATUS.warning },
+                { label: 'Marcado para eliminar', value: leaderPedagogy.flagged, color: STATUS.critical },
+                { label: 'Sin visitar', value: leaderPedagogy.notVisited, color: STATUS.muted },
+              ]}
+            />
+            <div className="flex gap-3 mt-1 px-1">
+              <ModuleLink target="pedagogy" sub="leaders" allowedIds={allowedIds} onNavigate={onNavigate}>
+                Pedagogía de líderes
+              </ModuleLink>
+              <ModuleLink target="pedagogy" sub="affiliates" allowedIds={allowedIds} onNavigate={onNavigate}>
+                Pedagogía de afiliados ({formatInt(affiliatePedagogy.flagged)} marcados)
+              </ModuleLink>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="bg-white rounded-lg shadow p-4">
-          <h3 className="text-sm font-semibold text-gray-800">Llamadas</h3>
-          <p className="text-xs text-gray-400 mb-3">Contacto telefónico con los afiliados</p>
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <p className="text-xl font-semibold text-gray-900">{formatInt(calls.total)}</p>
-              <p className="text-xs text-gray-500">llamadas hechas</p>
+        {hasCalls && (
+          <div className="bg-white rounded-lg shadow p-4">
+            <h3 className="text-sm font-semibold text-gray-800">Llamadas</h3>
+            <p className="text-xs text-gray-400 mb-3">Contacto telefónico con los afiliados</p>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <p className="text-xl font-semibold text-gray-900">{formatInt(calls.total)}</p>
+                <p className="text-xs text-gray-500">llamadas hechas</p>
+              </div>
+              <div>
+                <p className="text-xl font-semibold text-gray-900">{formatInt(calls.affiliatesCalled)}</p>
+                <p className="text-xs text-gray-500">{percentOf(calls.affiliatesCalled, structure.affiliates)}% de los afiliados</p>
+              </div>
+              <div>
+                <p className="text-xl font-semibold text-gray-900">{formatInt(calls.confirmed)}</p>
+                <p className="text-xs text-gray-500">confirmados</p>
+              </div>
             </div>
-            <div>
-              <p className="text-xl font-semibold text-gray-900">{formatInt(calls.affiliatesCalled)}</p>
-              <p className="text-xs text-gray-500">{percentOf(calls.affiliatesCalled, structure.affiliates)}% de los afiliados</p>
-            </div>
-            <div>
-              <p className="text-xl font-semibold text-gray-900">{formatInt(calls.confirmed)}</p>
-              <p className="text-xs text-gray-500">confirmados</p>
+            <div className="mt-3">
+              <ModuleLink target="calls" allowedIds={allowedIds} onNavigate={onNavigate}>
+                Llamadas
+              </ModuleLink>
             </div>
           </div>
-          <div className="mt-3">
-            <ModuleLink target="calls" allowedIds={allowedIds} onNavigate={onNavigate}>
-              Llamadas
-            </ModuleLink>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   )

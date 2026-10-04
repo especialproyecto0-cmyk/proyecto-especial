@@ -1,9 +1,14 @@
+import { campaignHas } from './campaignFeatures.js'
+
 // Menú lateral de Admin, Supervisor y Visor en UN solo lugar, agrupado por
 // lo que el usuario quiere hacer (no por cómo se fue construyendo la app).
 // Antes cada dashboard tenía su propia lista suelta de 8 a 15 opciones.
 //
 // roles: quién la ve. hiddenInClientMode: herramientas que son solo tuyas y
 // se le esconden a un cliente (variable CLIENT_MODE, ver system.service.ts).
+// feature: el módulo al que pertenece — una campaña que no lo tiene (ej. Edil
+// sin fotos) no ve la opción (ver utils/campaignFeatures.js).
+
 const NAV = [
   { id: 'home', label: 'Inicio', roles: ['admin', 'supervisor', 'viewer'] },
 
@@ -11,26 +16,28 @@ const NAV = [
   { id: 'search', label: 'Buscar y cumpleaños', section: 'Personas', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'uploads', label: 'Cargas y exportes', section: 'Personas', roles: ['admin'] },
 
-  { id: 'review', label: 'Revisión de fotos', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'photos' },
-  { id: 'census', label: 'Censo electoral', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'census' },
-  { id: 'externalCross', label: 'Comparar base externa', section: 'Validación', roles: ['admin', 'supervisor'] },
+  { id: 'review', label: 'Revisión de fotos', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'photos', feature: 'photos' },
+  { id: 'census', label: 'Censo electoral', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'census', feature: 'census' },
+  { id: 'externalCross', label: 'Comparar base externa', section: 'Validación', roles: ['admin', 'supervisor'], feature: 'externalCross' },
 
   { id: 'reports', label: 'Informes', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'graphs', label: 'Gráficas', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
 
   // Líderes y Afiliados como pestañas de una misma opción (antes eran dos).
-  { id: 'pedagogy', label: 'Pedagogía', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
-  { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin'] },
-  { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], hiddenInClientMode: true },
+  { id: 'pedagogy', label: 'Pedagogía', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'], feature: 'pedagogy' },
+  { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin'], feature: 'calls' },
+  { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], hiddenInClientMode: true, feature: 'transport' },
   { id: 'map', label: 'Mapa de planeación', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
 
-  { id: 'credentials', label: 'Credenciales', section: 'Administración', roles: ['admin'], hiddenInClientMode: true },
+  { id: 'credentials', label: 'Credenciales', section: 'Administración', roles: ['admin'], hiddenInClientMode: true, feature: 'credentials' },
   { id: 'settings', label: 'Configuración', section: 'Administración', roles: ['admin'] },
 ]
 
 // badges: { photos: n, census: n } — números para mostrar junto a la opción.
-export function menuFor(role, { clientMode = false, badges = {} } = {}) {
-  return NAV.filter((item) => item.roles.includes(role) && !(clientMode && item.hiddenInClientMode)).map(
+export function menuFor(role, { clientMode = false, badges = {}, campaignType = 'concejal' } = {}) {
+  return NAV.filter(
+    (item) => item.roles.includes(role) && !(clientMode && item.hiddenInClientMode) && campaignHas(campaignType, item.feature),
+  ).map(
     ({ id, label, section, badge }) => ({ id, label, section, badge: badge ? (badges[badge] ?? 0) : 0 }),
   )
 }

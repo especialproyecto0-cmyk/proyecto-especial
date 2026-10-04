@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, useMap, useMapEv
 import api from '../api/axios.js'
 import PersonLink from './PersonLink.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
 import {
   radiusFor,
   priorityTiers,
@@ -42,6 +43,10 @@ function MapPlanner({ user }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [flyTarget, setFlyTarget] = useState(null)
   const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos' | 'uploaded' | 'activity'
+  // Una campaña Edil solo ve el mapa por Prioridad (concentración): sin fotos
+  // (ni sus colores, ni las últimas subidas). Ver utils/campaignFeatures.js.
+  const hasPhotos = useCampaignHas('photos')
+  const hasColorModes = useCampaignHas('mapColorModes')
   const [zoom, setZoom] = useState(12)
 
   // Supervisor y Visor ven el mapa completo igual que Admin (ver map-scope.ts
@@ -55,7 +60,11 @@ function MapPlanner({ user }) {
 
   // Coordinadores solo los ve el admin; líderes los ve el admin (según coordinador) y el coordinador
   useEffect(() => {
-    if (isAdmin) api.get('/coordinators').then((res) => setCoordinators(res.data)).catch(() => {})
+    if (isAdmin)
+      api
+        .get('/coordinators')
+        .then((res) => setCoordinators(res.data))
+        .catch(() => {})
   }, [isAdmin])
 
   const leadersCoordinator = isAdmin ? coordinatorFilter || null : user.role === 'coordinator' ? user.personCedula : null
@@ -92,7 +101,7 @@ function MapPlanner({ user }) {
   }, [params, paramsKey])
 
   const loading = !result || result.key !== paramsKey
-  const error = !loading ? result.error ?? null : null
+  const error = !loading ? (result.error ?? null) : null
   // Mientras llegan los nuevos filtros seguimos mostrando el mapa anterior, para no parpadear
   const data = result?.data ?? null
 
@@ -129,7 +138,10 @@ function MapPlanner({ user }) {
     const term = search.trim().toLowerCase()
     if (!term) return data.places
     return data.places.filter(
-      (p) => p.name.toLowerCase().includes(term) || (p.address || '').toLowerCase().includes(term) || (p.municipality || '').toLowerCase().includes(term),
+      (p) =>
+        p.name.toLowerCase().includes(term) ||
+        (p.address || '').toLowerCase().includes(term) ||
+        (p.municipality || '').toLowerCase().includes(term),
     )
   }, [data, search])
 
@@ -175,9 +187,11 @@ function MapPlanner({ user }) {
             </div>
           )}
 
-          <div className="order-6 md:order-none">
-            <RecentUploadsFeed params={params} />
-          </div>
+          {hasPhotos && (
+            <div className="order-6 md:order-none">
+              <RecentUploadsFeed params={params} />
+            </div>
+          )}
 
           <div className="order-1 md:order-none bg-white rounded-lg shadow p-3 space-y-2">
             <div className="flex gap-2 md:block">
@@ -227,7 +241,9 @@ function MapPlanner({ user }) {
                   disabled={isAdmin && !coordinatorFilter}
                   className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5 disabled:bg-gray-50 disabled:text-gray-400"
                 >
-                  <option value="">{isAdmin && !coordinatorFilter ? 'Elige un coordinador para filtrar por líder' : 'Todos los líderes'}</option>
+                  <option value="">
+                    {isAdmin && !coordinatorFilter ? 'Elige un coordinador para filtrar por líder' : 'Todos los líderes'}
+                  </option>
                   {leaders.map((l) => (
                     <option key={l.personCedula} value={l.personCedula}>
                       {l.person?.firstName} {l.person?.lastName}
@@ -236,22 +252,24 @@ function MapPlanner({ user }) {
                 </select>
               )}
 
-              <div>
-                <label htmlFor="map-color-by" className="block text-[11px] font-medium text-gray-500 mb-1">
-                  Colorear por
-                </label>
-                <select
-                  id="map-color-by"
-                  value={colorBy}
-                  onChange={(e) => setColorBy(e.target.value)}
-                  className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
-                >
-                  <option value="priority">Prioridad (concentración)</option>
-                  <option value="photos">Avance de fotos aprobadas</option>
-                  <option value="uploaded">Avance de fotos subidas</option>
-                  <option value="activity">Actividad reciente</option>
-                </select>
-              </div>
+              {hasColorModes && (
+                <div>
+                  <label htmlFor="map-color-by" className="block text-[11px] font-medium text-gray-500 mb-1">
+                    Colorear por
+                  </label>
+                  <select
+                    id="map-color-by"
+                    value={colorBy}
+                    onChange={(e) => setColorBy(e.target.value)}
+                    className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+                  >
+                    <option value="priority">Prioridad (concentración)</option>
+                    <option value="photos">Avance de fotos aprobadas</option>
+                    <option value="uploaded">Avance de fotos subidas</option>
+                    <option value="activity">Actividad reciente</option>
+                  </select>
+                </div>
+              )}
 
               <button
                 onClick={exportExcel}
@@ -467,10 +485,14 @@ function RecentUploadsFeed({ params }) {
                 {a.firstName} {a.lastName}
               </PersonLink>
               <span className="block text-gray-400 truncate">
-                {a.leader ? `Líder: ${a.leader.name} · ` : ''}{relativeTime(a.uploadedAt)}
+                {a.leader ? `Líder: ${a.leader.name} · ` : ''}
+                {relativeTime(a.uploadedAt)}
               </span>
             </span>
-            <span className={`shrink-0 w-2 h-2 rounded-full ${UPLOAD_STATUS_DOT[a.photoStatus] ?? 'bg-gray-300'}`} title={UPLOAD_STATUS_LABEL[a.photoStatus] ?? a.photoStatus}></span>
+            <span
+              className={`shrink-0 w-2 h-2 rounded-full ${UPLOAD_STATUS_DOT[a.photoStatus] ?? 'bg-gray-300'}`}
+              title={UPLOAD_STATUS_LABEL[a.photoStatus] ?? a.photoStatus}
+            ></span>
           </li>
         ))}
       </ul>
@@ -579,8 +601,7 @@ function Legend({ colorBy, showLocalities, places }) {
   // decirlo. "Actividad reciente" en cambio es normal que esté casi toda fría
   // la mayor parte del tiempo, así que esa no necesita la misma advertencia.
   const showAllZeroHint =
-    (colorBy === 'photos' && places.every((p) => p.approved === 0)) ||
-    (colorBy === 'uploaded' && places.every((p) => p.uploaded === 0))
+    (colorBy === 'photos' && places.every((p) => p.approved === 0)) || (colorBy === 'uploaded' && places.every((p) => p.uploaded === 0))
 
   return (
     <div className="bg-white rounded-lg shadow p-3 text-xs space-y-2">
@@ -628,9 +649,14 @@ function PlaceRow({ place, canCover, onSelect, onToggleCovered, color }) {
       </button>
       <div className="flex items-center justify-between mt-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-purple-700">{place.count} afiliado{place.count === 1 ? '' : 's'}</span>
+          <span className="text-xs font-semibold text-purple-700">
+            {place.count} afiliado{place.count === 1 ? '' : 's'}
+          </span>
           {place.precision === 'calle' && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700" title="Ubicación aproximada: solo se encontró la calle">
+            <span
+              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700"
+              title="Ubicación aproximada: solo se encontró la calle"
+            >
               aprox.
             </span>
           )}
@@ -662,7 +688,8 @@ function CoverageLine({ place }) {
 // La comparativa que pidió Jorge: de los afiliados registrados en este puesto,
 // cuántos ya tienen foto subida — y de esas, cuántas ya están aprobadas.
 function PhotoProgressLine({ place }) {
-  if (!place.count) return null
+  const hasPhotos = useCampaignHas('photos')
+  if (!place.count || !hasPhotos) return null
   return (
     <p className="text-[11px] text-gray-400 mt-0.5">
       {place.uploaded} de {place.count} foto{place.count === 1 ? '' : 's'} subida{place.uploaded === 1 ? '' : 's'}
@@ -721,7 +748,9 @@ function PlacePopup({ place, params }) {
                     </PersonLink>
                   </td>
                   <td className="pr-2 py-0.5 text-gray-700">{a.mesa ?? '—'}</td>
-                  <td className="py-0.5 text-gray-500">{a.leader ? <PersonLink cedula={a.leader.cedula}>{a.leader.name}</PersonLink> : '—'}</td>
+                  <td className="py-0.5 text-gray-500">
+                    {a.leader ? <PersonLink cedula={a.leader.cedula}>{a.leader.name}</PersonLink> : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>

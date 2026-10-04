@@ -1,10 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
+import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoColumns.js'
 import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 
 function GeneralAffiliatesReport() {
+  // Campaña Edil: sin fotos, así que sin sus columnas (ver utils/photoColumns.js).
+  const hiddenColumns = useCampaignHas('photos') ? [] : PHOTO_COLUMNS
   const [allAffiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [format, setFormat] = useState('combined')
@@ -162,18 +166,18 @@ function GeneralAffiliatesReport() {
   async function handleDownloadExcel() {
     const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
-      exportToExcel(buildCombinedRows(), 'Afiliados', `reporte_general_afiliados_${todayStamp()}.xlsx`)
+      exportToExcel(omitColumns(buildCombinedRows(), hiddenColumns), 'Afiliados', `reporte_general_afiliados_${todayStamp()}.xlsx`)
     } else {
-      exportGroupedToExcel(buildGroups(), `reporte_general_afiliados_${todayStamp()}.xlsx`)
+      exportGroupedToExcel(omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.xlsx`)
     }
   }
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
-      exportToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, buildCombinedRows(), `reporte_general_afiliados_${todayStamp()}.pdf`)
+      exportToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumns(buildCombinedRows(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`)
     } else {
-      exportGroupedToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, buildGroups(), `reporte_general_afiliados_${todayStamp()}.pdf`)
+      exportGroupedToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`)
     }
   }
 

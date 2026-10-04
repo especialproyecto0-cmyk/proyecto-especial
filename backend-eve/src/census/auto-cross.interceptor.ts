@@ -1,0 +1,18 @@
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { tap } from 'rxjs';
+import { AutoCrossService } from './auto-cross.service.js';
+
+// Las cargas que meten afiliados nuevos (uno por uno o por Excel; un Líder
+// también queda como afiliado de sí mismo). Ver AutoCrossService.
+const LOADS_AFFILIATES = /^\/(affiliates|leaders|coordinators)(\/bulk-upload)?$/;
+
+@Injectable()
+export class AutoCrossInterceptor implements NestInterceptor {
+  constructor(private readonly autoCross: AutoCrossService) {}
+
+  intercept(context: ExecutionContext, next: CallHandler) {
+    const req = context.switchToHttp().getRequest();
+    if (req?.method !== 'POST' || !LOADS_AFFILIATES.test(req.path ?? '')) return next.handle();
+    return next.handle().pipe(tap(() => this.autoCross.scheduleForCurrentCampaign()));
+  }
+}

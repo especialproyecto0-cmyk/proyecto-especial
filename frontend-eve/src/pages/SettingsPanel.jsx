@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import { useCampaignHas } from '../hooks/campaignContext.js'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
 // "buscador" del navegador solo salta al que empieza igual que lo tecleado,
@@ -104,8 +105,7 @@ function getHistoryRequest(type, scope, coordinatorCedula, leaderCedula) {
   }
 
   // type === 'photoReviews'
-  if (scope === 'all')
-    return { previewUrl: '/affiliates/photo-reviews/preview-delete-all', deleteUrl: '/affiliates/photo-reviews' }
+  if (scope === 'all') return { previewUrl: '/affiliates/photo-reviews/preview-delete-all', deleteUrl: '/affiliates/photo-reviews' }
   if (scope === 'coordinator')
     return {
       previewUrl: `/affiliates/photo-reviews/by-coordinator/${coordinatorCedula}/preview-delete`,
@@ -152,10 +152,21 @@ function leaderName(leaders, cedula) {
 // "1234567, 7654321" o una por línea — lo que Jorge pegue desde su Excel o
 // escriba a mano — se queda solo con tokens de puros dígitos, sin repetidos.
 function parseCedulaList(text) {
-  return [...new Set(text.split(/[\s,;]+/).map((c) => c.trim()).filter((c) => /^\d+$/.test(c)))]
+  return [
+    ...new Set(
+      text
+        .split(/[\s,;]+/)
+        .map((c) => c.trim())
+        .filter((c) => /^\d+$/.test(c)),
+    ),
+  ]
 }
 
 function SettingsPanel() {
+  // Una campaña Edil solo tiene los borrados de su información: sin los
+  // interruptores (son de Pedagogos y Líderes, que no tiene) ni el historial
+  // de Pedagogía y fotos (ver utils/campaignFeatures.js).
+  const hasToggles = useCampaignHas('settingsToggles')
   const [coordinators, setCoordinators] = useState([])
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
   const [preview, setPreview] = useState(null)
@@ -214,8 +225,14 @@ function SettingsPanel() {
     // arrancan vacíos) — solo settings tiene su propio "Cargando..." que se
     // quedaría pegado para siempre sin un catch, así que esa sí necesita
     // poder reintentarse (ver loadSettings, usado por el botón de abajo).
-    api.get('/coordinators').then((res) => setCoordinators(res.data)).catch(() => {})
-    api.get('/leaders').then((res) => setLeaders(res.data)).catch(() => {})
+    api
+      .get('/coordinators')
+      .then((res) => setCoordinators(res.data))
+      .catch(() => {})
+    api
+      .get('/leaders')
+      .then((res) => setLeaders(res.data))
+      .catch(() => {})
     fetchSettings()
   }, [])
 
@@ -312,8 +329,7 @@ function SettingsPanel() {
     const leader = leaders.find((l) => l.personCedula === selectedLeader)
     const leaderName = `${leader.person.firstName} ${leader.person.lastName}`
 
-    if (!confirm(`¿Borrar a ${leaderName} junto con sus ${leaderPreview.affiliates} afiliados? Esta acción no se puede deshacer.`))
-      return
+    if (!confirm(`¿Borrar a ${leaderName} junto con sus ${leaderPreview.affiliates} afiliados? Esta acción no se puede deshacer.`)) return
 
     const specialCode = prompt('Ingresa el código de seguridad para continuar:')
     if (specialCode === null) return
@@ -396,7 +412,11 @@ function SettingsPanel() {
     if (!leaderCedulasPreview) return
     const { cedulas, leaders: leaderCount, affiliates: affiliateCount } = leaderCedulasPreview
 
-    if (!confirm(`¿Borrar ${leaderCount} líder(es) de esta lista junto con sus ${affiliateCount} afiliado(s)? Esta acción no se puede deshacer.`))
+    if (
+      !confirm(
+        `¿Borrar ${leaderCount} líder(es) de esta lista junto con sus ${affiliateCount} afiliado(s)? Esta acción no se puede deshacer.`,
+      )
+    )
       return
 
     const specialCode = prompt('Ingresa el código de seguridad para continuar:')
@@ -537,16 +557,15 @@ function SettingsPanel() {
               así que en modo cliente este interruptor no le sirve de nada. Los
               borrados de abajo SÍ se dejan siempre disponibles: son la forma que
               tiene un cliente de reiniciar sus propios datos cuando quiera. */}
-          {!settings.clientMode && (
+          {!settings.clientMode && hasToggles && (
             <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="font-medium text-gray-800 mb-1">Ocultar a los Líderes los afiliados sin censo</p>
                   <p className="text-xs text-gray-500">
-                    Con esto prendido, un Líder (y cada Líder dentro del panel de su Coordinador) deja de ver en su
-                    lista a los afiliados que no aparecen en el censo — no tiene sentido movilizar a alguien que no
-                    tiene dónde votar. No se borra nada: en Organización, Informes y Exportar siguen apareciendo
-                    siempre TODOS los registros que ingresó cada Líder.
+                    Con esto prendido, un Líder (y cada Líder dentro del panel de su Coordinador) deja de ver en su lista a los afiliados
+                    que no aparecen en el censo — no tiene sentido movilizar a alguien que no tiene dónde votar. No se borra nada: en
+                    Organización, Informes y Exportar siguen apareciendo siempre TODOS los registros que ingresó cada Líder.
                   </p>
                 </div>
                 <button
@@ -572,40 +591,42 @@ function SettingsPanel() {
               dejarlos entrar a su panel — para que salgan en el mapa de "dónde
               están" del Admin. Si algún Pedagogo tiene problemas activando el
               permiso en su celular, aquí se puede apagar sin bloquear a nadie. */}
-          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-medium text-gray-800 mb-1">Exigir ubicación a los Pedagogos</p>
-                <p className="text-xs text-gray-500">
-                  Con esto prendido, ni el Pedagogo de Líderes ni el de Afiliados pueden entrar a su panel sin antes
-                  dar permiso de ubicación — así aparecen en el mapa de "dónde están" (Pedagogía → Mapa). Si lo
-                  apagas, entran sin que se les pida nada; simplemente no van a salir en ese mapa.
-                </p>
-              </div>
-              <button
-                role="switch"
-                aria-checked={settings.requireLocation ?? false}
-                onClick={handleToggleRequireLocation}
-                disabled={savingSettings}
-                className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
-                  settings.requireLocation ? 'bg-purple-600' : 'bg-gray-300'
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                    settings.requireLocation ? 'translate-x-5' : ''
+          {hasToggles && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-medium text-gray-800 mb-1">Exigir ubicación a los Pedagogos</p>
+                  <p className="text-xs text-gray-500">
+                    Con esto prendido, ni el Pedagogo de Líderes ni el de Afiliados pueden entrar a su panel sin antes dar permiso de
+                    ubicación — así aparecen en el mapa de "dónde están" (Pedagogía → Mapa). Si lo apagas, entran sin que se les pida nada;
+                    simplemente no van a salir en ese mapa.
+                  </p>
+                </div>
+                <button
+                  role="switch"
+                  aria-checked={settings.requireLocation ?? false}
+                  onClick={handleToggleRequireLocation}
+                  disabled={savingSettings}
+                  className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+                    settings.requireLocation ? 'bg-purple-600' : 'bg-gray-300'
                   }`}
-                />
-              </button>
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                      settings.requireLocation ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Borrar un coordinador puntual */}
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
             <p className="font-medium text-gray-800 mb-1">Borrar datos de un Coordinador específico</p>
             <p className="text-xs text-gray-500 mb-3">
-              Elimina a ese Coordinador, todos sus Líderes, y todos los Afiliados de esos Líderes. Sus credenciales
-              de acceso NO se tocan — si quieres quitarles el login también, hazlo en el panel de Credenciales.
+              Elimina a ese Coordinador, todos sus Líderes, y todos los Afiliados de esos Líderes. Sus credenciales de acceso NO se tocan —
+              si quieres quitarles el login también, hazlo en el panel de Credenciales.
             </p>
 
             <select
@@ -626,8 +647,7 @@ function SettingsPanel() {
             {preview && (
               <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
                 <p className="text-orange-800">
-                  Se borrarán: <strong>{preview.leaders}</strong> líderes y <strong>{preview.affiliates}</strong>{' '}
-                  afiliados
+                  Se borrarán: <strong>{preview.leaders}</strong> líderes y <strong>{preview.affiliates}</strong> afiliados
                 </p>
               </div>
             )}
@@ -645,8 +665,8 @@ function SettingsPanel() {
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
             <p className="font-medium text-gray-800 mb-1">Borrar datos de un Líder específico</p>
             <p className="text-xs text-gray-500 mb-3">
-              Elimina a ese Líder y todos sus Afiliados. Sus credenciales de acceso NO se tocan — si quieres
-              quitarles el login también, hazlo en el panel de Credenciales.
+              Elimina a ese Líder y todos sus Afiliados. Sus credenciales de acceso NO se tocan — si quieres quitarles el login también,
+              hazlo en el panel de Credenciales.
             </p>
 
             <LeaderSearchSelect leaders={leaders} value={selectedLeader} onChange={handleLeaderSelect} />
@@ -674,9 +694,8 @@ function SettingsPanel() {
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
             <p className="font-medium text-gray-800 mb-1">Borrar Afiliados por lista de cédulas</p>
             <p className="text-xs text-gray-500 mb-3">
-              Pega las cédulas que ya no te interesan (una por línea, o separadas por comas) — solo se borran ESAS, el
-              resto de la base no se toca. Útil para limpiar, por ejemplo, la lista de "marcados para eliminar" de
-              Pedagogía de Afiliados.
+              Pega las cédulas que ya no te interesan (una por línea, o separadas por comas) — solo se borran ESAS, el resto de la base no
+              se toca. Útil para limpiar, por ejemplo, la lista de "marcados para eliminar" de Pedagogía de Afiliados.
             </p>
 
             <textarea
@@ -722,8 +741,8 @@ function SettingsPanel() {
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
             <p className="font-medium text-gray-800 mb-1">Borrar Líderes por lista de cédulas</p>
             <p className="text-xs text-gray-500 mb-3">
-              Pega las cédulas de los líderes que ya no te interesan — se borran junto con TODOS sus afiliados (igual
-              que borrar un líder uno por uno arriba, pero varios de una vez).
+              Pega las cédulas de los líderes que ya no te interesan — se borran junto con TODOS sus afiliados (igual que borrar un líder
+              uno por uno arriba, pero varios de una vez).
             </p>
 
             <textarea
@@ -770,101 +789,101 @@ function SettingsPanel() {
               tres primeras se reconectan solas por cédula; las Personas
               geocodificadas igual, si se vuelven a subir con la misma
               dirección). Aquí sí se pueden borrar para siempre. */}
-          <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
-            <p className="font-medium text-gray-800 mb-1">Borrar historial guardado</p>
-            <p className="text-xs text-gray-500 mb-3">
-              Las notas de Pedagogía, las asignaciones Pedagogo-Coordinador, las decisiones de Revisión de Fotos y las
-              Personas ya geocodificadas sobreviven a "Borrar TODOS los datos" (más abajo) y a los borrados de
-              Coordinador/Líder de arriba, a propósito, para reconectarse solas si vuelves a subir la misma cédula.
-              Usa esto si de verdad quieres borrar algo de eso para siempre.
-            </p>
+          {hasToggles && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
+              <p className="font-medium text-gray-800 mb-1">Borrar historial guardado</p>
+              <p className="text-xs text-gray-500 mb-3">
+                Las notas de Pedagogía, las asignaciones Pedagogo-Coordinador, las decisiones de Revisión de Fotos y las Personas ya
+                geocodificadas sobreviven a "Borrar TODOS los datos" (más abajo) y a los borrados de Coordinador/Líder de arriba, a
+                propósito, para reconectarse solas si vuelves a subir la misma cédula. Usa esto si de verdad quieres borrar algo de eso para
+                siempre.
+              </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              <div>
-                <label className="text-xs text-gray-600 block mb-1">¿Qué borrar?</label>
-                <select
-                  value={historyType}
-                  onChange={(e) => handleHistoryTypeChange(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
-                >
-                  <option value="notes">Notas de Pedagogía</option>
-                  <option value="assignments">Asignaciones Pedagogo-Coordinador</option>
-                  <option value="photoReviews">Decisiones de Revisión de Fotos</option>
-                  <option value="orphanedPersons">Personas geocodificadas sin usar</option>
-                </select>
-              </div>
-
-              {historyType !== 'orphanedPersons' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                 <div>
-                  <label className="text-xs text-gray-600 block mb-1">¿De dónde?</label>
+                  <label className="text-xs text-gray-600 block mb-1">¿Qué borrar?</label>
                   <select
-                    value={historyScope}
-                    onChange={(e) => setHistoryScope(e.target.value)}
+                    value={historyType}
+                    onChange={(e) => handleHistoryTypeChange(e.target.value)}
                     className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
                   >
-                    <option value="all">Todo</option>
-                    <option value="coordinator">Un Coordinador</option>
-                    {historyType !== 'assignments' && <option value="leader">Un Líder</option>}
+                    <option value="notes">Notas de Pedagogía</option>
+                    <option value="assignments">Asignaciones Pedagogo-Coordinador</option>
+                    <option value="photoReviews">Decisiones de Revisión de Fotos</option>
+                    <option value="orphanedPersons">Personas geocodificadas sin usar</option>
                   </select>
                 </div>
-              )}
-            </div>
 
-            {historyType === 'orphanedPersons' && (
-              <p className="text-xs text-gray-400 mb-3">
-                Personas que ya no son Afiliado, Líder ni Coordinador de nadie (por eso no tiene alcance: por
-                definición ya no pertenecen a ningún Coordinador o Líder).
-              </p>
-            )}
-
-            {historyScope === 'coordinator' && (
-              <select
-                value={historyCoordinator}
-                onChange={(e) => setHistoryCoordinator(e.target.value)}
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
-              >
-                <option value="">Selecciona un coordinador...</option>
-                {coordinators.map((c) => (
-                  <option key={c.personCedula} value={c.personCedula}>
-                    {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {historyScope === 'leader' && (
-              <LeaderSearchSelect leaders={leaders} value={historyLeader} onChange={setHistoryLeader} />
-            )}
-
-            {loadingHistoryPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
-
-            {historyPreview && (
-              <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
-                <p className="text-orange-800">
-                  Hay: <strong>{historyPreview[HISTORY_TYPES[historyType].countKey]}</strong>{' '}
-                  {historyPreview[HISTORY_TYPES[historyType].countKey] === 1
-                    ? HISTORY_TYPES[historyType].singular
-                    : HISTORY_TYPES[historyType].plural}
-                </p>
+                {historyType !== 'orphanedPersons' && (
+                  <div>
+                    <label className="text-xs text-gray-600 block mb-1">¿De dónde?</label>
+                    <select
+                      value={historyScope}
+                      onChange={(e) => setHistoryScope(e.target.value)}
+                      className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                    >
+                      <option value="all">Todo</option>
+                      <option value="coordinator">Un Coordinador</option>
+                      {historyType !== 'assignments' && <option value="leader">Un Líder</option>}
+                    </select>
+                  </div>
+                )}
               </div>
-            )}
 
-            <button
-              onClick={handleDeleteHistory}
-              disabled={!historyPreview?.[HISTORY_TYPES[historyType].countKey] || deletingHistory}
-              className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
-            >
-              {deletingHistory ? 'Borrando...' : `Borrar ${HISTORY_TYPES[historyType].plural}`}
-            </button>
-          </div>
+              {historyType === 'orphanedPersons' && (
+                <p className="text-xs text-gray-400 mb-3">
+                  Personas que ya no son Afiliado, Líder ni Coordinador de nadie (por eso no tiene alcance: por definición ya no pertenecen
+                  a ningún Coordinador o Líder).
+                </p>
+              )}
+
+              {historyScope === 'coordinator' && (
+                <select
+                  value={historyCoordinator}
+                  onChange={(e) => setHistoryCoordinator(e.target.value)}
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                >
+                  <option value="">Selecciona un coordinador...</option>
+                  {coordinators.map((c) => (
+                    <option key={c.personCedula} value={c.personCedula}>
+                      {c.person.firstName} {c.person.lastName} (CC {c.personCedula})
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {historyScope === 'leader' && <LeaderSearchSelect leaders={leaders} value={historyLeader} onChange={setHistoryLeader} />}
+
+              {loadingHistoryPreview && <p className="text-sm text-gray-500 mb-2">Consultando...</p>}
+
+              {historyPreview && (
+                <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
+                  <p className="text-orange-800">
+                    Hay: <strong>{historyPreview[HISTORY_TYPES[historyType].countKey]}</strong>{' '}
+                    {historyPreview[HISTORY_TYPES[historyType].countKey] === 1
+                      ? HISTORY_TYPES[historyType].singular
+                      : HISTORY_TYPES[historyType].plural}
+                  </p>
+                </div>
+              )}
+
+              <button
+                onClick={handleDeleteHistory}
+                disabled={!historyPreview?.[HISTORY_TYPES[historyType].countKey] || deletingHistory}
+                className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
+              >
+                {deletingHistory ? 'Borrando...' : `Borrar ${HISTORY_TYPES[historyType].plural}`}
+              </button>
+            </div>
+          )}
 
           {/* Borrar TODO */}
           <div className="bg-white rounded-lg shadow p-4 border-2 border-red-300">
             <p className="font-medium text-red-700 mb-1">⚠ Borrar TODOS los datos</p>
             <p className="text-xs text-gray-500 mb-3">
-              Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado
-              ingresado/no ingresado), y las Personas que no tengan una credencial de acceso. Las credenciales
-              (usuarios y contraseñas) se conservan intactas. Esta acción es irreversible.
+              Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado ingresado/no ingresado), y las
+              Personas que no tengan una credencial de acceso. Las credenciales (usuarios y contraseñas) se conservan intactas. Esta acción
+              es irreversible.
             </p>
 
             <label className="text-xs text-gray-600 block mb-1">

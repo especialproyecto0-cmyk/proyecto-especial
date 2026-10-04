@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
@@ -8,11 +8,15 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import type { CampaignType } from '../tenancy/campaign.entity.js';
 
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
   requireLocation: boolean;
   clientMode: boolean;
+  // Tipo de la campaña de quien pregunta (decide su menú, ver campaign-features.ts).
+  campaignType: CampaignType;
 }
 
 // Mismo código para las 3 acciones de borrado (todo, un Coordinador, un
@@ -38,6 +42,7 @@ export class SystemService {
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
     @InjectRepository(SystemSetting) private readonly settingsRepository: Repository<SystemSetting>,
+    @Optional() private readonly tenancy?: TenancyService,
   ) { }
 
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
@@ -264,6 +269,7 @@ export class SystemService {
       hideNotFoundFromLeaders: setting.hideNotFoundFromLeaders,
       requireLocation: setting.requireLocation,
       clientMode: process.env.CLIENT_MODE === 'true',
+      campaignType: this.tenancy?.findCampaign(this.tenancy.currentCampaignId() ?? -1)?.type ?? 'concejal',
     };
   }
 

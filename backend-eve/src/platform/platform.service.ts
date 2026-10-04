@@ -92,7 +92,8 @@ export class PlatformService {
       patch.type = body.type as CampaignType;
     }
     if (body.active !== undefined) patch.active = Boolean(body.active);
-    return campaignInfo(await this.tenancy.updateCampaign(id, patch));
+    const campaign = await this.tenancy.updateCampaign(id, patch);
+    return { ...campaignInfo(campaign), active: campaign.active };
   }
 
   // Contraseña nueva para el responsable (el primer Admin) de una campaña —

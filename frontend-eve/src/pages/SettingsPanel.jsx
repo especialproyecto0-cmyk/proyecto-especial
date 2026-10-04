@@ -167,6 +167,8 @@ function SettingsPanel() {
   // interruptores (son de Pedagogos y Líderes, que no tiene) ni el historial
   // de Pedagogía y fotos (ver utils/campaignFeatures.js).
   const hasToggles = useCampaignHas('settingsToggles')
+  const hasCredentials = useCampaignHas('credentials')
+  const hasPedagogy = useCampaignHas('pedagogy')
   const [coordinators, setCoordinators] = useState([])
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
   const [preview, setPreview] = useState(null)
@@ -625,8 +627,9 @@ function SettingsPanel() {
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
             <p className="font-medium text-gray-800 mb-1">Borrar datos de un Coordinador específico</p>
             <p className="text-xs text-gray-500 mb-3">
-              Elimina a ese Coordinador, todos sus Líderes, y todos los Afiliados de esos Líderes. Sus credenciales de acceso NO se tocan —
-              si quieres quitarles el login también, hazlo en el panel de Credenciales.
+              Elimina a ese Coordinador, todos sus Líderes, y todos los Afiliados de esos Líderes.
+              {hasCredentials &&
+                ' Sus credenciales de acceso NO se tocan — si quieres quitarles el login también, hazlo en el panel de Credenciales.'}
             </p>
 
             <select
@@ -665,8 +668,9 @@ function SettingsPanel() {
           <div className="bg-white rounded-lg shadow p-4 mb-4 border border-orange-200">
             <p className="font-medium text-gray-800 mb-1">Borrar datos de un Líder específico</p>
             <p className="text-xs text-gray-500 mb-3">
-              Elimina a ese Líder y todos sus Afiliados. Sus credenciales de acceso NO se tocan — si quieres quitarles el login también,
-              hazlo en el panel de Credenciales.
+              Elimina a ese Líder y todos sus Afiliados.
+              {hasCredentials &&
+                ' Sus credenciales de acceso NO se tocan — si quieres quitarles el login también, hazlo en el panel de Credenciales.'}
             </p>
 
             <LeaderSearchSelect leaders={leaders} value={selectedLeader} onChange={handleLeaderSelect} />
@@ -695,7 +699,8 @@ function SettingsPanel() {
             <p className="font-medium text-gray-800 mb-1">Borrar Afiliados por lista de cédulas</p>
             <p className="text-xs text-gray-500 mb-3">
               Pega las cédulas que ya no te interesan (una por línea, o separadas por comas) — solo se borran ESAS, el resto de la base no
-              se toca. Útil para limpiar, por ejemplo, la lista de "marcados para eliminar" de Pedagogía de Afiliados.
+              se toca.
+              {hasPedagogy && ' Útil para limpiar, por ejemplo, la lista de "marcados para eliminar" de Pedagogía de Afiliados.'}
             </p>
 
             <textarea

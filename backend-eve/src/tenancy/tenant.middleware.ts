@@ -1,0 +1,36 @@
+import type { Request, Response, NextFunction } from 'express';
+import { JwtService } from '@nestjs/jwt';
+import { jwtSecret } from '../auth/jwt-secret.js';
+import { TenancyService } from './tenancy.service.js';
+
+// Cada petición con token corre "dentro" de su campaña (ver TenancyService.run):
+// el token dice cuál es (cid). Los tokens de antes de las campañas no traen
+// cid → son de la campaña de siempre (la primera). El token se verifica aquí
+// solo para saber la campaña; quién es y qué puede hacer lo sigue decidiendo
+// el guard de siempre (JwtAuthGuard + RolesGuard).
+// Sin token (ej. el login) o con un token del Super Admin, no hay campaña
+// activa: esas rutas no tocan datos de ninguna campaña directamente.
+export function tenantMiddleware(tenancy: TenancyService) {
+  const jwt = new JwtService({ secret: jwtSecret() });
+  return (req: Request, res: Response, next: NextFunction) => {
+    const header = req.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
+    if (!token) return next();
+
+    let payload: { role?: string; cid?: number } | null = null;
+    try {
+      payload = jwt.verify(token);
+    } catch {
+      return next(); // token inválido o vencido: el guard responde 401
+    }
+    if (!payload || payload.role === 'superadmin') return next();
+
+    const campaignId = Number(payload.cid ?? tenancy.defaultCampaignId());
+    const campaign = tenancy.findCampaign(campaignId);
+    if (!campaign) {
+      res.status(401).json({ message: 'Tu campaña ya no existe. Vuelve a iniciar sesión.' });
+      return;
+    }
+    tenancy.run(campaignId, () => next()).catch(next);
+  };
+}

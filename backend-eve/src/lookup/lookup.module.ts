@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
 import { LookupController } from './lookup.controller.js';
 import { LookupService } from './lookup.service.js';
 import { PersonDetailService } from './person-detail.service.js';
@@ -12,7 +12,7 @@ import { CallLog } from '../calls/call-log.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Person, Coordinator, Leader, Affiliate, CallLog]), AuthModule],
+  imports: [TenantDbModule.forFeature([Person, Coordinator, Leader, Affiliate, CallLog]), AuthModule],
   controllers: [LookupController],
   providers: [LookupService, PersonDetailService, SummaryService],
 })

@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
 
 interface CreateUserInput {
   personCedula: string;
@@ -38,6 +39,9 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
     @InjectRepository(Person)
     private readonly peopleRepository: Repository<Person>,
+    // Los nombres de usuario son únicos entre TODAS las campañas (el login
+    // encuentra la campaña por el usuario) — ver TenancyService.
+    @Optional() private readonly tenancy?: TenancyService,
   ) {}
 
   findAll(): Promise<User[]> {
@@ -98,7 +102,7 @@ export class UsersService {
     let candidate = base;
     let suffix = 1;
 
-    while (await this.usersRepository.findOneBy({ username: candidate })) {
+    while ((await this.usersRepository.findOneBy({ username: candidate })) || (await this.tenancy?.isUsernameTakenElsewhere(candidate))) {
       suffix++;
       candidate = `${base}${suffix}`;
     }
@@ -188,6 +192,11 @@ export class UsersService {
     await this.peopleRepository.save(person);
 
     return this.generateCredentials(personCedula, role);
+  }
+
+  // Admin de una campaña nueva (lo crea el Super Admin, ver PlatformService).
+  createCampaignAdmin(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'admin', 'ADM');
   }
 
   createReviewer(firstName: string, lastName: string) {
@@ -285,6 +294,7 @@ export class UsersService {
     const peopleByCedula = new Map(people.map((p) => [p.cedula, p]));
     const alreadyHasAccount = new Set(existingUsers.map((u) => u.personCedula));
     const takenUsernames = new Set(allUsers.map((u) => u.username));
+    for (const username of (await this.tenancy?.usernamesTakenElsewhere()) ?? []) takenUsernames.add(username);
 
     interface Prepared {
       candidate: GenerateCredentialsInput;

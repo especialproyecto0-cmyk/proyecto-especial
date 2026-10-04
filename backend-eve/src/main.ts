@@ -6,6 +6,8 @@ import type { Request, Response, NextFunction } from 'express';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { AppModule } from './app.module.js';
+import { TenancyService } from './tenancy/tenancy.service.js';
+import { tenantMiddleware } from './tenancy/tenant.middleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -45,6 +47,9 @@ async function bootstrap() {
     }
     next();
   });
+
+  // Cada petición con sesión corre dentro de SU campaña (ver tenant.middleware.ts).
+  app.use(tenantMiddleware(app.get(TenancyService)));
 
   // Habilita CORS: permite que el frontend (en otro puerto/origen) haga peticiones aquí.
   // Por defecto, solo el puerto típico de Vite en localhost — igual que antes.

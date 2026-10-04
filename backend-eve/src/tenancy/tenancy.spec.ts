@@ -1,0 +1,197 @@
+import { describe, it, expect, vi } from 'vitest';
+import { Reflector } from '@nestjs/core';
+import type { ExecutionContext } from '@nestjs/common';
+import type { DataSource } from 'typeorm';
+import { JwtService } from '@nestjs/jwt';
+import { schemaFor, tenantTableNames, isGlobalEntity } from './entities.js';
+import { campaignFolder, tenantStorage } from './tenant-context.js';
+import { TenancyService } from './tenancy.service.js';
+import { migrateLegacyIntoFirstCampaign } from './tenancy.bootstrap.js';
+import { tenantMiddleware } from './tenant.middleware.js';
+import { jwtSecret } from '../auth/jwt-secret.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import { PlatformController } from '../platform/platform.controller.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { CensusRecord } from '../census/census-record.entity.js';
+import { Campaign } from './campaign.entity.js';
+
+const fakeStore = (campaignId: number, repo: object, isDefault = false) => ({
+  campaignId,
+  isDefault,
+  dataSource: { getRepository: () => repo } as unknown as DataSource,
+});
+
+describe('entidades: qué es de cada campaña y qué es compartido', () => {
+  it('censo, puestos y el registro de campañas son compartidos; afiliados no', () => {
+    expect(isGlobalEntity(CensusRecord)).toBe(true);
+    expect(isGlobalEntity(Campaign)).toBe(true);
+    expect(isGlobalEntity(Affiliate)).toBe(false);
+  });
+
+  it('las tablas de campaña incluyen todo lo de la organización y nada del censo', () => {
+    const tables = tenantTableNames();
+    for (const t of ['persons', 'groups', 'coordinators', 'leaders', 'affiliates', 'users', 'system_settings', 'call_logs', 'pedagogy_notes'])
+      expect(tables).toContain(t);
+    for (const t of ['census_records', 'census_extra_records', 'voting_places', 'campaigns', 'platform_admins']) expect(tables).not.toContain(t);
+  });
+
+  it('el schema de una campaña solo se arma con un id numérico válido', () => {
+    expect(schemaFor(7)).toBe('campaign_7');
+    expect(() => schemaFor(0)).toThrow();
+    expect(() => schemaFor(1.5)).toThrow();
+    expect(() => schemaFor(NaN)).toThrow();
+  });
+});
+
+describe('repositorio de campaña (proxy)', () => {
+  const tenancy = new TenancyService({} as DataSource);
+
+  it('sin campaña activa: Nest puede revisarlo al arrancar, pero usarlo falla claro', () => {
+    const repo = tenancy.repositoryProxy(Affiliate);
+    expect((repo as unknown as Record<string, unknown>).onModuleInit).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>).then).toBeUndefined();
+    expect(() => repo.find).toThrow(/campaña activa/);
+  });
+
+  it('dentro de una campaña delega en SU repositorio (y con su this)', async () => {
+    const real = {
+      rows: ['de la campaña 2'],
+      find() {
+        return Promise.resolve(this.rows);
+      },
+    };
+    const repo = tenancy.repositoryProxy(Affiliate);
+    const result = await tenantStorage.run(fakeStore(2, real), () => repo.find());
+    expect(result).toEqual(['de la campaña 2']);
+  });
+
+  it('dos campañas a la vez no se mezclan', async () => {
+    const repo = tenancy.repositoryProxy(Affiliate);
+    const repoFor = (n: number) => ({ count: () => new Promise((r) => setTimeout(() => r(n), Math.random() * 5)) });
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => {
+        const id = (i % 2) + 1;
+        return tenantStorage.run(fakeStore(id, repoFor(id * 100)), () => repo.count()).then((n) => [id, n]);
+      }),
+    );
+    for (const [id, n] of results) expect(n).toBe((id as number) * 100);
+  });
+});
+
+describe('carpeta de fotos por campaña', () => {
+  it('la campaña de siempre usa la carpeta de siempre; las otras, la suya', () => {
+    expect(campaignFolder('eve-afiliados')).toBe('eve-afiliados');
+    expect(tenantStorage.run(fakeStore(1, {}, true), () => campaignFolder('eve-afiliados'))).toBe('eve-afiliados');
+    expect(tenantStorage.run(fakeStore(4, {}), () => campaignFolder('eve-afiliados'))).toBe('eve-afiliados-c4');
+  });
+});
+
+describe('migración de los datos de siempre a la Campaña 1', () => {
+  function fakeMain(campaignCount: number, existingTables: string[]) {
+    const calls: string[] = [];
+    const manager = {
+      query: vi.fn(async (sql: string) => {
+        calls.push(sql);
+        if (sql.includes('count(*)')) return [{ count: campaignCount }];
+        if (sql.startsWith('INSERT INTO public.campaigns')) return [{ id: 1 }];
+        if (sql.includes('FROM pg_tables')) return existingTables.map((tablename) => ({ tablename }));
+        return [];
+      }),
+    };
+    const main = { transaction: (fn: (m: typeof manager) => Promise<void>) => fn(manager) } as unknown as DataSource;
+    return { main, calls };
+  }
+
+  it('si ya hay campañas no toca nada', async () => {
+    const { main, calls } = fakeMain(1, ['affiliates']);
+    await migrateLegacyIntoFirstCampaign(main, ['affiliates']);
+    expect(calls.some((c) => c.startsWith('ALTER TABLE'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('INSERT'))).toBe(false);
+  });
+
+  it('la primera vez mueve (no copia) cada tabla existente al schema de la Campaña 1', async () => {
+    const { main, calls } = fakeMain(0, ['affiliates', 'leaders']);
+    await migrateLegacyIntoFirstCampaign(main, ['affiliates', 'leaders', 'call_logs']);
+    expect(calls).toContain('CREATE SCHEMA IF NOT EXISTS "campaign_1"');
+    expect(calls).toContain('ALTER TABLE public."affiliates" SET SCHEMA "campaign_1"');
+    expect(calls).toContain('ALTER TABLE public."leaders" SET SCHEMA "campaign_1"');
+    expect(calls.filter((c) => c.startsWith('ALTER TABLE'))).toHaveLength(2); // call_logs no existía
+    expect(calls[0]).toContain('pg_advisory_xact_lock'); // dos arranques a la vez no la corren dos veces
+  });
+});
+
+describe('middleware: cada petición corre en la campaña de su token', () => {
+  const jwt = new JwtService({ secret: jwtSecret() });
+  const tenancy = {
+    defaultCampaignId: () => 1,
+    findCampaign: (id: number) => (id === 1 || id === 2 ? { id } : undefined),
+    run: vi.fn((id: number, fn: () => void) => {
+      fn();
+      return Promise.resolve();
+    }),
+  } as unknown as TenancyService;
+  const middleware = tenantMiddleware(tenancy);
+  const res = () => {
+    const r = { statusCode: 0, body: null as unknown, status: (c: number) => ((r.statusCode = c), r), json: (b: unknown) => ((r.body = b), r) };
+    return r;
+  };
+  const request = (token?: string) => ({ headers: token ? { authorization: `Bearer ${token}` } : {} }) as never;
+
+  it('sin token (login) sigue sin campaña', () => {
+    const next = vi.fn();
+    middleware(request(), res() as never, next);
+    expect(next).toHaveBeenCalled();
+    expect(tenancy.run).not.toHaveBeenCalled();
+  });
+
+  it('token de campaña → corre en esa campaña; token de antes (sin cid) → la de siempre', () => {
+    middleware(request(jwt.sign({ role: 'admin', cid: 2 })), res() as never, vi.fn());
+    expect(vi.mocked(tenancy.run).mock.calls.at(-1)?.[0]).toBe(2);
+    middleware(request(jwt.sign({ role: 'admin' })), res() as never, vi.fn());
+    expect(vi.mocked(tenancy.run).mock.calls.at(-1)?.[0]).toBe(1);
+  });
+
+  it('Super Admin: sin campaña; campaña inexistente: 401', () => {
+    vi.mocked(tenancy.run).mockClear();
+    const next = vi.fn();
+    middleware(request(jwt.sign({ role: 'superadmin' })), res() as never, next);
+    expect(next).toHaveBeenCalled();
+    expect(tenancy.run).not.toHaveBeenCalled();
+    const r = res();
+    middleware(request(jwt.sign({ role: 'admin', cid: 99 })), r as never, vi.fn());
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('un token firmado con otra clave no elige campaña', () => {
+    vi.mocked(tenancy.run).mockClear();
+    const forged = new JwtService({ secret: 'otra-clave' }).sign({ role: 'admin', cid: 2 });
+    const next = vi.fn();
+    middleware(request(forged), res() as never, next);
+    expect(tenancy.run).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalled(); // el guard de siempre responde 401
+  });
+});
+
+describe('roles: el Super Admin solo entra a sus rutas', () => {
+  function canAccess(handler: (...args: never[]) => unknown, role: string): boolean {
+    const guard = new RolesGuard(new Reflector());
+    const context = {
+      getHandler: () => handler,
+      switchToHttp: () => ({ getRequest: () => ({ user: { role } }) }),
+    } as unknown as ExecutionContext;
+    return guard.canActivate(context);
+  }
+
+  it('rutas de plataforma: solo superadmin', () => {
+    for (const handler of [PlatformController.prototype.listCampaigns, PlatformController.prototype.createCampaign, PlatformController.prototype.enterCampaign]) {
+      expect(canAccess(handler, 'superadmin')).toBe(true);
+      for (const role of ['admin', 'supervisor', 'viewer', 'coordinator', 'leader']) expect(canAccess(handler, role)).toBe(false);
+    }
+  });
+
+  it('rutas de campaña (aunque no pidan rol): el superadmin no entra', () => {
+    const sinRoles = () => null;
+    expect(canAccess(sinRoles, 'superadmin')).toBe(false);
+    expect(canAccess(sinRoles, 'leader')).toBe(true);
+  });
+});

@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { campaignFolder } from '../tenancy/tenant-context.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -50,7 +51,7 @@ const BATCH_SIZE = 2000;
 // folder fijo + cédula como public_id — así una foto vieja en Cloudinary
 // siempre se puede volver a encontrar por cédula, aunque la fila del afiliado
 // se haya borrado y se vuelva a crear.
-const AFFILIATE_PHOTO_FOLDER = 'eve-afiliados';
+export const AFFILIATE_PHOTO_FOLDER = 'eve-afiliados';
 // Límite práctico por lote del lookup masivo de Cloudinary (resources_by_ids).
 const CLOUDINARY_LOOKUP_CHUNK = 100;
 
@@ -95,17 +96,18 @@ export class AffiliatesService {
     // verdad hace falta, evita que instanciar este servicio en pruebas (sin
     // esas variables) reviente por algo que ni siquiera se está usando.
     const { cloudinary } = await import('../shared/cloudinary.util.js');
+    const folder = campaignFolder(AFFILIATE_PHOTO_FOLDER); // la de ESTA campaña, nunca la de otra
 
     for (let i = 0; i < cedulas.length; i += CLOUDINARY_LOOKUP_CHUNK) {
       const chunk = cedulas.slice(i, i + CLOUDINARY_LOOKUP_CHUNK);
-      const publicIds = chunk.map((cedula) => `${AFFILIATE_PHOTO_FOLDER}/${cedula}`);
+      const publicIds = chunk.map((cedula) => `${folder}/${cedula}`);
 
       try {
         const response = await cloudinary.api.resources_by_ids(publicIds, { type: 'authenticated' });
         const found: Array<{ public_id: string }> = response?.resources ?? [];
         if (found.length === 0) continue;
 
-        const foundCedulas = found.map((r: { public_id: string }) => r.public_id.slice(AFFILIATE_PHOTO_FOLDER.length + 1));
+        const foundCedulas = found.map((r: { public_id: string }) => r.public_id.slice(folder.length + 1));
 
         const priorReviews = await this.photoReviewsRepository.findBy({ affiliateCedula: In(foundCedulas) });
         const reviewByCedula = new Map(priorReviews.map((r) => [r.affiliateCedula, r]));
@@ -116,7 +118,7 @@ export class AffiliatesService {
         if (withoutReview.length > 0) {
           const params: unknown[] = [];
           const placeholders = withoutReview.map((cedula: string, j: number) => {
-            params.push(cedula, `${AFFILIATE_PHOTO_FOLDER}/${cedula}`);
+            params.push(cedula, `${folder}/${cedula}`);
             return `($${j * 2 + 1}, $${j * 2 + 2})`;
           });
 
@@ -134,7 +136,7 @@ export class AffiliatesService {
           await this.affiliatesRepository.update(
             { personCedula: cedula },
             {
-              photoPath: `${AFFILIATE_PHOTO_FOLDER}/${cedula}`,
+              photoPath: `${folder}/${cedula}`,
               photoStatus: review.decision,
               uploadedAt: new Date(),
               reviewedAt: review.reviewedAt,

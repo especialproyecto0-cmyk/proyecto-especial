@@ -1,5 +1,6 @@
 import { Module, forwardRef } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
+import { jwtSecret } from './jwt-secret.js';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller.js';
@@ -15,16 +16,11 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
     // Directo aquí (sin importar LeadersModule/CoordinatorsModule enteros) para
     // poder revisar, al cambiar de rol, si esta cédula tiene fila en la OTRA
     // tabla — mismo patrón que UsersModule ya usa con Person.
-    TypeOrmModule.forFeature([Leader, Coordinator]),
+    TenantDbModule.forFeature([Leader, Coordinator]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
-    // JWT_SECRET (opcional): en producción, cada instalación (la tuya y la de
-    // cada cliente) debe tener la suya propia en Railway, generada al azar —
-    // sin esto, cualquiera que vea el código podría fabricarse un token válido
-    // de admin para CUALQUIER instalación que corra sin su propia variable.
-    // Sin la variable (como en desarrollo local), sigue funcionando con esta
-    // clave fija de siempre, para no romper nada mientras tanto.
+    // Clave de los tokens: ver jwt-secret.ts.
     JwtModule.register({
-      secret: process.env.JWT_SECRET ?? 'eve-dev-secret-cambiar-en-produccion',
+      secret: jwtSecret(),
       signOptions: { expiresIn: '8h' },
     }),
   ],

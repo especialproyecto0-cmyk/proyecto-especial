@@ -1,0 +1,31 @@
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeorm';
+
+// Tipo de campaña: decide qué módulos tiene (ver Fase 2). 'concejal' = todo,
+// como EVE de siempre; 'edil' = solo cargar datos y ver lo relacionado con el
+// censo (sin fotos, credenciales, pedagogía, llamadas ni transporte).
+export type CampaignType = 'concejal' | 'edil';
+export const CAMPAIGN_TYPES: CampaignType[] = ['concejal', 'edil'];
+
+// Una campaña es un "universo" aparte: sus coordinadores, líderes, afiliados,
+// usuarios y configuración viven en su propio espacio de la base de datos
+// (un schema de Postgres: campaign_<id>, ver tenancy.service.ts), así una
+// campaña nunca ve los datos de otra. Lo que sí se comparte entre todas
+// (censo, puestos de votación) vive en el schema public, junto a esta tabla.
+@Entity({ name: 'campaigns', schema: 'public' })
+export class Campaign {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  name: string;
+
+  @Column({ type: 'text', default: 'concejal' })
+  type: CampaignType;
+
+  // Suspendida = nadie de esa campaña puede entrar (ver Fase 3).
+  @Column({ default: true })
+  active: boolean;
+
+  @CreateDateColumn()
+  createdAt: Date;
+}

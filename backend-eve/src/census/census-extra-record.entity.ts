@@ -15,7 +15,7 @@ import { Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn } fro
 // cargado en ese momento (por nombre de municipio+puesto), para que si subes
 // un divipol.dbf más completo más adelante, la próxima vez que cruces se
 // aproveche solo, sin tener que volver a subir estos registros.
-@Entity('census_extra_records')
+@Entity({ name: 'census_extra_records', schema: 'public' })
 export class CensusExtraRecord {
   @PrimaryColumn()
   cedula: string;

@@ -4,7 +4,7 @@ export type VotingPlaceSource = 'catalog' | 'derived'
 
 // Un puesto de votación de divipol.DBF. lat/lng/precision los llena el script
 // geocode-puestos; covered lo marca el usuario desde el mapa de planeación.
-@Entity('voting_places')
+@Entity({ name: 'voting_places', schema: 'public' })
 export class VotingPlace {
   // Llave divipol "dep-mun-zon-pue" (ej. "03-001-90-01") cuando el puesto viene del
   // catálogo geocodificado; si no, una llave derivada "X|MUNICIPIO|NOMBRE"

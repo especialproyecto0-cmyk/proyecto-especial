@@ -2,6 +2,8 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseIntercepto
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { AffiliatesService } from './affiliates.service.js';
+import { campaignFolder } from '../tenancy/tenant-context.js';
+import { AFFILIATE_PHOTO_FOLDER } from './affiliates.service.js';
 import { parseAffiliatePageQuery } from './affiliate-page.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -202,7 +204,7 @@ export class AffiliatesController {
     }
 
     const timestamp = Math.round(Date.now() / 1000);
-    const folder = 'eve-afiliados';
+    const folder = campaignFolder(AFFILIATE_PHOTO_FOLDER);
     // Usamos la cédula como identificador — así cualquier consulta SQL a la
     // base muestra directo a quién pertenece cada foto, sin adivinar códigos.
     // overwrite:true hace que "cambiar foto" reemplace la anterior en Cloudinary,

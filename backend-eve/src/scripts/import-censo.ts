@@ -38,6 +38,7 @@ import 'dotenv/config';
 import { existsSync } from 'fs';
 import { resolve } from 'path';
 import { Client } from 'pg';
+import { campaignSchemas } from './campaign-schemas.js';
 import { readDbfRecords } from './dbf.js';
 
 const CENSO_PATH = resolve(process.env.CENSO_PATH ?? '../Censo.DBF');
@@ -91,8 +92,12 @@ async function main(): Promise<void> {
   const importFull = process.env.CENSO_FULL === 'true';
   let affiliateCedulas: Set<string> | null = null;
   if (!importFull) {
-    const { rows } = await client.query<{ personCedula: string }>('SELECT "personCedula" FROM affiliates');
-    affiliateCedulas = new Set(rows.map((r) => r.personCedula));
+    // Los afiliados de TODAS las campañas: el censo es uno solo para todas.
+    affiliateCedulas = new Set<string>();
+    for (const schema of await campaignSchemas(client)) {
+      const { rows } = await client.query<{ personCedula: string }>(`SELECT "personCedula" FROM "${schema}".affiliates`);
+      rows.forEach((r) => affiliateCedulas!.add(r.personCedula));
+    }
     console.log(`Filtrando solo tus ${affiliateCedulas.size} afiliado(s) actuales (CENSO_FULL=true para traer el censo completo).`);
   }
 

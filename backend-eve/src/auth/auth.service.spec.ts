@@ -5,6 +5,7 @@ import { UsersService } from '../users/users.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
 
 describe('AuthService', () => {
   it('should be defined', () => {
@@ -13,6 +14,7 @@ describe('AuthService', () => {
       {} as unknown as JwtService,
       mockRepository<Leader>(),
       mockRepository<Coordinator>(),
+      {} as unknown as TenancyService,
     );
     expect(service).toBeDefined();
   });

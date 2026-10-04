@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
 import { CoordinatorsController } from './coordinators.controller.js';
 import { CoordinatorsService } from './coordinators.service.js';
 import { Coordinator } from './coordinator.entity.js';
@@ -8,7 +8,7 @@ import { Group } from '../groups/group.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Coordinator, Person, Group]), AuthModule],
+  imports: [TenantDbModule.forFeature([Coordinator, Person, Group]), AuthModule],
   controllers: [CoordinatorsController],
   providers: [CoordinatorsService],
 })

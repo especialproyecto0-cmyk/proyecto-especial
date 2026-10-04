@@ -1,0 +1,69 @@
+import { getMetadataArgsStorage } from 'typeorm';
+import { Campaign } from './campaign.entity.js';
+import { PlatformAdmin } from './platform-admin.entity.js';
+import { CensusRecord } from '../census/census-record.entity.js';
+import { CensusExtraRecord } from '../census/census-extra-record.entity.js';
+import { VotingPlace } from '../voting-places/voting-place.entity.js';
+import { Person } from '../people/person.entity.js';
+import { Group } from '../groups/group.entity.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { Leader } from '../leaders/leader.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
+import { AffiliatePhotoReview } from '../affiliates/affiliate-photo-review.entity.js';
+import { User } from '../users/user.entity.js';
+import { SystemSetting } from '../system/system-setting.entity.js';
+import { CallLog } from '../calls/call-log.entity.js';
+import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
+import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
+import { AffiliatePedagogyRound } from '../affiliate-pedagogy/affiliate-pedagogy-round.entity.js';
+import { AffiliatePedagogyAssignment } from '../affiliate-pedagogy/affiliate-pedagogy-assignment.entity.js';
+import { AffiliatePedagogyPhoto } from '../affiliate-pedagogy/affiliate-pedagogy-photo.entity.js';
+import { AffiliatePedagogyFlag } from '../affiliate-pedagogy/affiliate-pedagogy-flag.entity.js';
+
+// Compartido por TODAS las campañas (schema public): el registro de campañas,
+// el Super Admin, y los datos "de país" — censo y puestos de votación —, que
+// son los mismos para todos y contra los que cada campaña cruza.
+export const GLOBAL_ENTITIES = [Campaign, PlatformAdmin, CensusRecord, CensusExtraRecord, VotingPlace];
+
+// De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva
+// que guarde datos de una campaña TIENE que ir aquí (si no, quedaría en public
+// y la verían todas).
+export const TENANT_ENTITIES = [
+  Person,
+  Group,
+  Coordinator,
+  Leader,
+  Affiliate,
+  AffiliateClaimAttempt,
+  AffiliatePhotoReview,
+  User,
+  SystemSetting,
+  CallLog,
+  PedagogyNote,
+  PedagogyAssignment,
+  AffiliatePedagogyRound,
+  AffiliatePedagogyAssignment,
+  AffiliatePedagogyPhoto,
+  AffiliatePedagogyFlag,
+];
+
+export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];
+
+const globalSet = new Set<unknown>(GLOBAL_ENTITIES);
+export const isGlobalEntity = (entity: unknown) => globalSet.has(entity);
+
+// Nombres de las tablas de cada campaña (ej. 'affiliates'), según las entidades.
+export function tenantTableNames(): string[] {
+  const tenant = new Set<unknown>(TENANT_ENTITIES);
+  return getMetadataArgsStorage()
+    .tables.filter((t) => tenant.has(t.target))
+    .map((t) => t.name as string);
+}
+
+// Nombre del schema de una campaña. Solo dígitos en el id → seguro para
+// escribirlo dentro de una consulta (los schemas no aceptan parámetros $1).
+export function schemaFor(campaignId: number): string {
+  if (!Number.isInteger(campaignId) || campaignId <= 0) throw new Error(`Campaña inválida: ${campaignId}`);
+  return `campaign_${campaignId}`;
+}

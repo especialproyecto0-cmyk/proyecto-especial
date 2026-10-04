@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
 import { MapController } from './map.controller.js';
 import { MapService } from './map.service.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
@@ -8,7 +8,7 @@ import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Affiliate, Leader, VotingPlace]), AuthModule],
+  imports: [TenantDbModule.forFeature([Affiliate, Leader, VotingPlace]), AuthModule],
   controllers: [MapController],
   providers: [MapService],
 })

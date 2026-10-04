@@ -19,13 +19,19 @@ import { AffiliatePedagogyModule } from './affiliate-pedagogy/affiliate-pedagogy
 import { TransportModule } from './transport/transport.module.js';
 import { LookupModule } from './lookup/lookup.module.js';
 import { CallsModule } from './calls/calls.module.js';
+import { TenancyModule } from './tenancy/tenancy.module.js';
+import { PlatformModule } from './platform/platform.module.js';
+import { GLOBAL_ENTITIES } from './tenancy/entities.js';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot({
       type: 'postgres',
       url: process.env.DATABASE_URL,
-      autoLoadEntities: true,
+      // Esta conexión es la de lo COMPARTIDO entre campañas (schema public):
+      // campañas, Super Admin, censo y puestos. Las tablas de cada campaña
+      // tienen su propia conexión (ver tenancy/tenancy.service.ts).
+      entities: GLOBAL_ENTITIES,
       synchronize: true, // igual que con SQLite: arma/actualiza las tablas solo, según las entidades
       // Railway (y la mayoría de Postgres en la nube) exige conexión SSL, pero con
       // un certificado que Node no reconoce por defecto — esto le dice que confíe igual.
@@ -41,6 +47,8 @@ import { CallsModule } from './calls/calls.module.js';
       // una con su propio grupo de conexiones).
       extra: { max: 60 },
     }),
+    TenancyModule,
+    PlatformModule,
     PeopleModule,
     GroupsModule,
     CoordinatorsModule,

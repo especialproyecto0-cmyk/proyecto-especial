@@ -1,0 +1,191 @@
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
+import { DataSource, EntityTarget, ObjectLiteral, Repository } from 'typeorm';
+import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions.js';
+import { Campaign, CampaignType } from './campaign.entity.js';
+import { PlatformAdmin } from './platform-admin.entity.js';
+import { ALL_ENTITIES, schemaFor } from './entities.js';
+import { tenantStorage } from './tenant-context.js';
+
+// Conexiones por campaña: cada una abre su propio grupo de conexiones con
+// search_path = campaign_<id>, public. Así TODO el código de siempre — los
+// repositorios y las consultas SQL escritas a mano, que dicen "FROM affiliates"
+// sin más — cae solo en las tablas de la campaña de quien hace la petición, y
+// lo compartido (census_records, voting_places) sigue encontrándose en public.
+// Las conexiones que no se usan se cierran solas (idleTimeoutMillis), así que
+// muchas campañas no significan muchas conexiones abiertas a la vez.
+const TENANT_POOL_MAX = Number(process.env.TENANT_POOL_MAX ?? 40);
+
+export type UsernameLocation = { kind: 'platform'; admin: PlatformAdmin } | { kind: 'campaign'; campaign: Campaign };
+
+// Propiedades que Nest (o Node) leen de cualquier provider al arrancar, antes
+// de que exista una petición — el repositorio "de campaña" debe responder
+// "no tengo eso" en vez de fallar por no haber campaña activa.
+const PASSIVE_PROPS = new Set<PropertyKey>([
+  'then',
+  'constructor',
+  'toJSON',
+  'onModuleInit',
+  'onApplicationBootstrap',
+  'onModuleDestroy',
+  'beforeApplicationShutdown',
+  'onApplicationShutdown',
+]);
+
+@Injectable()
+export class TenancyService implements OnApplicationShutdown {
+  private readonly logger = new Logger('Campañas');
+  private readonly storage = tenantStorage;
+  private readonly sources = new Map<number, Promise<DataSource>>();
+  private campaigns: Campaign[] = [];
+
+  constructor(private readonly main: DataSource) {}
+
+  // ---- Campañas ----
+
+  async refreshCampaigns(): Promise<Campaign[]> {
+    this.campaigns = await this.main.getRepository(Campaign).find({ order: { id: 'ASC' } });
+    return this.campaigns;
+  }
+
+  listCampaigns(): Campaign[] {
+    return this.campaigns;
+  }
+
+  findCampaign(id: number): Campaign | undefined {
+    return this.campaigns.find((c) => c.id === id);
+  }
+
+  // La primera campaña (la de siempre): a ella pertenecen los tokens que se
+  // emitieron antes de existir las campañas (no traen "cid"), para que nadie
+  // tenga que volver a iniciar sesión por este cambio.
+  defaultCampaignId(): number | null {
+    return this.campaigns[0]?.id ?? null;
+  }
+
+  async createCampaign(name: string, type: CampaignType): Promise<Campaign> {
+    const repo = this.main.getRepository(Campaign);
+    const campaign = await repo.save(repo.create({ name, type }));
+    await this.main.query(`CREATE SCHEMA IF NOT EXISTS "${schemaFor(campaign.id)}"`);
+    await this.refreshCampaigns();
+    await this.dataSource(campaign.id); // crea sus tablas (synchronize)
+    this.logger.log(`Campaña creada: ${campaign.id} "${name}" (${type})`);
+    return campaign;
+  }
+
+  // ---- Conexión de cada campaña ----
+
+  dataSource(campaignId: number): Promise<DataSource> {
+    let pending = this.sources.get(campaignId);
+    if (!pending) {
+      pending = this.openDataSource(campaignId);
+      this.sources.set(campaignId, pending);
+      pending.catch(() => this.sources.delete(campaignId)); // reintentar en la próxima
+    }
+    return pending;
+  }
+
+  private async openDataSource(campaignId: number): Promise<DataSource> {
+    const schema = schemaFor(campaignId);
+    const base = this.main.options as PostgresConnectionOptions;
+    const ds = new DataSource({
+      ...base,
+      name: `campaign-${campaignId}`,
+      schema,
+      entities: ALL_ENTITIES,
+      synchronize: base.synchronize,
+      extra: { ...base.extra, max: TENANT_POOL_MAX, options: `-c search_path=${schema},public` },
+    } as PostgresConnectionOptions);
+    await ds.initialize();
+    return ds;
+  }
+
+  // Abre (y sincroniza) la conexión de todas las campañas — al arrancar, para
+  // que sus tablas existan antes de la primera petición.
+  async warmUp(): Promise<void> {
+    for (const c of await this.refreshCampaigns()) await this.dataSource(c.id);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    for (const pending of this.sources.values()) {
+      const ds = await pending.catch(() => null);
+      if (ds?.isInitialized) await ds.destroy();
+    }
+  }
+
+  // ---- Campaña activa (la de la petición en curso) ----
+
+  // Corre fn "dentro" de una campaña: todo lo que use los repositorios o la
+  // base de datos desde ahí (incluso de forma asíncrona) va a esa campaña.
+  async run<T>(campaignId: number, fn: () => T | Promise<T>): Promise<T> {
+    const dataSource = await this.dataSource(campaignId);
+    return this.storage.run({ campaignId, dataSource, isDefault: campaignId === this.defaultCampaignId() }, fn);
+  }
+
+  async forEachCampaign(fn: (campaign: Campaign) => Promise<void>): Promise<void> {
+    for (const campaign of this.campaigns) await this.run(campaign.id, () => fn(campaign));
+  }
+
+  currentCampaignId(): number | undefined {
+    return this.storage.getStore()?.campaignId;
+  }
+
+  currentDataSource(): DataSource {
+    const store = this.storage.getStore();
+    if (!store) throw new Error('No hay una campaña activa para esta operación');
+    return store.dataSource;
+  }
+
+  // Lo que se inyecta como @InjectRepository(Entidad) para las entidades de
+  // campaña: un "repositorio" que, en cada uso, delega en el de la campaña
+  // activa. Por eso los servicios no cambian nada para ser multi-campaña.
+  repositoryProxy<T extends ObjectLiteral>(entity: EntityTarget<T>): Repository<T> {
+    const storage = this.storage;
+    return new Proxy({} as Repository<T>, {
+      get(_target, prop) {
+        const store = storage.getStore();
+        if (!store) {
+          if (typeof prop === 'symbol' || PASSIVE_PROPS.has(prop)) return undefined;
+          throw new Error(`No hay una campaña activa (${String((entity as { name?: string }).name ?? entity)}.${String(prop)})`);
+        }
+        const repo = store.dataSource.getRepository(entity);
+        const value = Reflect.get(repo, prop, repo);
+        return typeof value === 'function' ? value.bind(repo) : value;
+      },
+    });
+  }
+
+  // ---- Usuarios: el nombre de usuario es único entre TODAS las campañas ----
+
+  // ¿De quién es este usuario? Así el login no necesita saber la campaña: la
+  // encuentra. Primero el Super Admin, luego cada campaña.
+  async locateUsername(username: string): Promise<UsernameLocation | null> {
+    const admin = await this.main.getRepository(PlatformAdmin).findOneBy({ username });
+    if (admin) return { kind: 'platform', admin };
+    if (this.campaigns.length === 0) return null;
+    const union = this.campaigns.map((c) => `SELECT ${c.id} AS cid FROM "${schemaFor(c.id)}".users WHERE username = $1`).join(' UNION ALL ');
+    const rows: Array<{ cid: number }> = await this.main.query(`${union} LIMIT 1`, [username]);
+    const campaign = rows[0] ? this.findCampaign(Number(rows[0].cid)) : undefined;
+    return campaign ? { kind: 'campaign', campaign } : null;
+  }
+
+  // Usuarios ya tomados FUERA de la campaña activa (otras campañas y el Super
+  // Admin) — para que al generar "juan.perez" no choque con uno de otra campaña.
+  async usernamesTakenElsewhere(): Promise<Set<string>> {
+    const current = this.currentCampaignId();
+    const others = this.campaigns.filter((c) => c.id !== current);
+    const parts = [`SELECT username FROM public.platform_admins`, ...others.map((c) => `SELECT username FROM "${schemaFor(c.id)}".users`)];
+    const rows: Array<{ username: string }> = await this.main.query(parts.join(' UNION ALL '));
+    return new Set(rows.map((r) => r.username));
+  }
+
+  async isUsernameTakenElsewhere(username: string): Promise<boolean> {
+    const current = this.currentCampaignId();
+    const others = this.campaigns.filter((c) => c.id !== current);
+    const parts = [
+      `SELECT 1 FROM public.platform_admins WHERE username = $1`,
+      ...others.map((c) => `SELECT 1 FROM "${schemaFor(c.id)}".users WHERE username = $1`),
+    ];
+    const rows: unknown[] = await this.main.query(`${parts.join(' UNION ALL ')} LIMIT 1`, [username]);
+    return rows.length > 0;
+  }
+}

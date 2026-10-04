@@ -1,6 +1,7 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { campaignFolder } from '../tenancy/tenant-context.js';
 import { Leader, PedagogyStatus } from '../leaders/leader.entity.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
@@ -187,7 +188,7 @@ export class PedagogyService {
     const note = await this.assertPedagogoOwnsNote(pedagogoCedula, noteId);
 
     const timestamp = Math.round(Date.now() / 1000);
-    const folder = 'eve-pedagogia';
+    const folder = campaignFolder('eve-pedagogia');
     const publicId = `nota_${note.leaderCedula}_${noteId}-${photoType}`;
     const type = 'authenticated';
 

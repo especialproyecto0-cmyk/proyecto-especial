@@ -10,7 +10,7 @@ import { Entity, PrimaryColumn, Column } from 'typeorm';
 //    lee el archivo por lotes, sin cargarlo completo en memoria).
 //  - `npm run import:censo` desde tu propia PC (más rápido para el primer
 //    cargue del archivo completo, sin pasar por Railway).
-@Entity('census_records')
+@Entity({ name: 'census_records', schema: 'public' })
 export class CensusRecord {
   @PrimaryColumn()
   cedula: string;

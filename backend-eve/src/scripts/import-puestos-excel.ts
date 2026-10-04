@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { Client } from 'pg';
 import * as XLSX from 'xlsx';
+import { campaignSchemas } from './campaign-schemas.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 
 const XLSX_PATH = resolve(process.env.XLSX_PATH ?? '../puestos_barranquilla.xlsx');
@@ -192,41 +193,49 @@ async function main(): Promise<void> {
     // 1. El catálogo geocodificado entra primero: la FK de affiliates lo exige.
     await upsertPlaces(client, catalogPlaces);
 
-    // 2. Los puestos que el cruce dejó sobre los afiliados y no están en el catálogo.
-    const distinct = await client.query<{ municipality: string | null; name: string | null; address: string | null }>(
-      `SELECT DISTINCT "votingMunicipality" AS municipality, "votingPlace" AS name, "votingAddress" AS address
-       FROM affiliates WHERE "votingPlace" IS NOT NULL`,
-    );
-
-    const inCatalog = new Set(catalog.map((p) => `${normalizePlaceText(p.municipality)}|${normalizePlaceText(p.name)}`));
-    const derived = new Map<string, PlaceRow>();
-    for (const row of distinct.rows) {
-      if (inCatalog.has(`${normalizePlaceText(row.municipality)}|${normalizePlaceText(row.name)}`)) continue;
-      const key = matchPlaceKey(catalog, row.municipality, row.name);
-      if (key && !derived.has(key)) derived.set(key, fromAffiliates(key, row.municipality, row.name, row.address));
-    }
-    await upsertPlaces(client, [...derived.values()]);
-
-    // 3. Enlazar cada afiliado. El empate se hace aquí, en JS, porque hay que quitar
-    //    tildes: comparando en crudo en SQL se pierden ~609 afiliados.
-    const affiliates = await client.query<{ cedula: string; municipality: string | null; name: string | null }>(
-      `SELECT "personCedula" AS cedula, "votingMunicipality" AS municipality, "votingPlace" AS name
-       FROM affiliates WHERE "votingPlace" IS NOT NULL`,
-    );
-
-    const pairs: Array<{ cedula: string; key: string }> = [];
+    // 2 y 3, en cada campaña: los afiliados de cada una viven en su schema
+    // (search_path apunta a él solo dentro de esta transacción).
+    let updated = 0;
     let toCatalog = 0;
-    for (const a of affiliates.rows) {
-      const key = matchPlaceKey(catalog, a.municipality, a.name);
-      if (!key) continue;
-      if (!isDerivedKey(key)) toCatalog++;
-      pairs.push({ cedula: a.cedula, key });
+    let derivedCount = 0;
+    for (const schema of await campaignSchemas(client)) {
+      await client.query(`SET LOCAL search_path TO "${schema}", public`);
+      // 2. Los puestos que el cruce dejó sobre los afiliados y no están en el catálogo.
+      const distinct = await client.query<{ municipality: string | null; name: string | null; address: string | null }>(
+        `SELECT DISTINCT "votingMunicipality" AS municipality, "votingPlace" AS name, "votingAddress" AS address
+         FROM affiliates WHERE "votingPlace" IS NOT NULL`,
+      );
+
+      const inCatalog = new Set(catalog.map((p) => `${normalizePlaceText(p.municipality)}|${normalizePlaceText(p.name)}`));
+      const derived = new Map<string, PlaceRow>();
+      for (const row of distinct.rows) {
+        if (inCatalog.has(`${normalizePlaceText(row.municipality)}|${normalizePlaceText(row.name)}`)) continue;
+        const key = matchPlaceKey(catalog, row.municipality, row.name);
+        if (key && !derived.has(key)) derived.set(key, fromAffiliates(key, row.municipality, row.name, row.address));
+      }
+      await upsertPlaces(client, [...derived.values()]);
+
+      // 3. Enlazar cada afiliado. El empate se hace aquí, en JS, porque hay que quitar
+      //    tildes: comparando en crudo en SQL se pierden ~609 afiliados.
+      const affiliates = await client.query<{ cedula: string; municipality: string | null; name: string | null }>(
+        `SELECT "personCedula" AS cedula, "votingMunicipality" AS municipality, "votingPlace" AS name
+         FROM affiliates WHERE "votingPlace" IS NOT NULL`,
+      );
+
+      const pairs: Array<{ cedula: string; key: string }> = [];
+      for (const a of affiliates.rows) {
+        const key = matchPlaceKey(catalog, a.municipality, a.name);
+        if (!key) continue;
+        if (!isDerivedKey(key)) toCatalog++;
+        pairs.push({ cedula: a.cedula, key });
+      }
+      updated += await backfillKeys(client, pairs);
+      derivedCount += derived.size;
     }
-    const updated = await backfillKeys(client, pairs);
 
     await client.query('COMMIT');
 
-    console.log(`voting_places : ${catalogPlaces.length} con coordenadas + ${derived.size} sin coordenadas`);
+    console.log(`voting_places : ${catalogPlaces.length} con coordenadas + ${derivedCount} sin coordenadas`);
     console.log(`affiliates    : ${updated} enlazados (${toCatalog} a un puesto con lat/lng)`);
   } catch (error) {
     await client.query('ROLLBACK');

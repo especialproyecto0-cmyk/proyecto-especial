@@ -2,6 +2,8 @@ import { useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
 import api from './api/axios.js'
 import BackToTop from './pages/BackToTop.jsx'
+import SupportBanner from './pages/SupportBanner.jsx'
+import { clearPlatformSession } from './utils/platformSession.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -13,6 +15,8 @@ const ReviewerDashboard = lazy(() => import('./pages/ReviewerDashboard.jsx'))
 const PedagogoDashboard = lazy(() => import('./pages/PedagogoDashboard.jsx'))
 const PedagogoAfiliadosDashboard = lazy(() => import('./pages/PedagogoAfiliadosDashboard.jsx'))
 const LlamadorDashboard = lazy(() => import('./pages/LlamadorDashboard.jsx'))
+// Super Admin: por encima de todas las campañas (ver PlatformDashboard.jsx).
+const PlatformDashboard = lazy(() => import('./pages/PlatformDashboard.jsx'))
 
 function FullPageSpinner() {
   return (
@@ -30,12 +34,14 @@ function App() {
   })
 
   function handleLoginSuccess(loggedInUser) {
+    clearPlatformSession()
     setUser(loggedInUser)
   }
 
   function handleLogout() {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
+    clearPlatformSession()
     setUser(null)
   }
 
@@ -59,6 +65,8 @@ function App() {
 
   return (
     <Suspense fallback={<FullPageSpinner />}>
+      <SupportBanner user={user} />
+      {user.role === 'superadmin' && <PlatformDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
       {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
       {['admin', 'supervisor', 'viewer'].includes(user.role) && <StaffDashboard user={user} onLogout={handleLogout} />}
@@ -67,7 +75,7 @@ function App() {
       {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
       <BackToTop />
-      {!['leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
+      {!['superadmin', 'leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
         user.role,
       ) && (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">

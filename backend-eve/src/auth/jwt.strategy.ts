@@ -2,15 +2,23 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UsersService } from '../users/users.service.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
+import { DataSource } from 'typeorm';
+import { jwtSecret } from './jwt-secret.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-    constructor(private readonly usersService: UsersService) {
+    constructor(
+        private readonly usersService: UsersService,
+        private readonly tenancy: TenancyService,
+        private readonly dataSource: DataSource,
+    ) {
         super({
             // Busca el token en el header "Authorization: Bearer <token>"
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false, // si el token expiró, lo rechaza
-            secretOrKey: process.env.JWT_SECRET ?? 'eve-dev-secret-cambiar-en-produccion', // debe ser IGUAL al de auth.module.ts
+            secretOrKey: jwtSecret(), // la misma de auth.module.ts
         });
     }
 
@@ -20,6 +28,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // usuario en Credenciales), aunque su token siga siendo válido por tiempo,
     // aquí se rechaza de inmediato en la siguiente petición que haga.
     async validate(payload: any) {
+        // Super Admin: no es de ninguna campaña — basta con que siga existiendo.
+        if (payload.role === 'superadmin') {
+            const exists = await this.dataSource.getRepository(PlatformAdmin).existsBy({ username: payload.username });
+            if (!exists) throw new UnauthorizedException('Tu acceso fue revocado');
+            return { userId: payload.sub, username: payload.username, role: 'superadmin', personCedula: null, campaignId: null };
+        }
+
+        // Una campaña suspendida deja afuera a todos los suyos, al instante.
+        const campaignId = this.tenancy.currentCampaignId();
+        if (campaignId === undefined || !this.tenancy.findCampaign(campaignId)?.active) {
+            throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
+        }
+
         const stillHasAccess = await this.usersService.existsByUsername(payload.username);
 
         if (!stillHasAccess) {
@@ -31,6 +52,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             username: payload.username,
             role: payload.role,
             personCedula: payload.personCedula,
+            campaignId,
+            impersonatedBy: payload.imp ?? null,
         };
     }
 }

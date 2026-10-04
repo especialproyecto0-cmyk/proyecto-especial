@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
 import { SystemController } from './system.controller.js';
 import { SystemService } from './system.service.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
@@ -13,7 +13,7 @@ import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDbModule.forFeature([
       Affiliate,
       AffiliateClaimAttempt,
       Leader,

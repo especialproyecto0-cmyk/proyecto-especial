@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
 import { AffiliatePedagogyController } from './affiliate-pedagogy.controller.js';
 import { AffiliatePedagogyService } from './affiliate-pedagogy.service.js';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
@@ -14,7 +14,7 @@ import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDbModule.forFeature([
       AffiliatePedagogyRound,
       AffiliatePedagogyAssignment,
       AffiliatePedagogyPhoto,

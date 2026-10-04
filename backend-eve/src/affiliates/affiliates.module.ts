@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
 import { AffiliatesController } from './affiliates.controller.js';
 import { AffiliatesService } from './affiliates.service.js';
 import { Affiliate } from './affiliate.entity.js';
@@ -13,7 +13,7 @@ import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Affiliate, Person, Leader, AffiliateClaimAttempt, AffiliatePhotoReview, AffiliatePedagogyFlag, SystemSetting]),
+    TenantDbModule.forFeature([Affiliate, Person, Leader, AffiliateClaimAttempt, AffiliatePhotoReview, AffiliatePedagogyFlag, SystemSetting]),
     AuthModule, // en vez de PassportModule directo, importamos AuthModule (que ya lo exporta)
   ],
   controllers: [AffiliatesController],

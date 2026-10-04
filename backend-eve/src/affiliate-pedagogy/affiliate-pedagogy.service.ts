@@ -1,6 +1,8 @@
-import { Injectable, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Optional, OnModuleInit, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { campaignFolder } from '../tenancy/tenant-context.js';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
@@ -68,6 +70,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
     @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    @Optional() private readonly tenancy?: TenancyService,
   ) {}
 
   // Rellena affiliate_pedagogy_flags con quien ya estuviera marcado ANTES de
@@ -75,8 +78,13 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // Affiliate, sin espejo — si se hubieran borrado antes de este arranque, ya
   // no hay nada que reconectar, pero para todo lo que SIGUE marcado ahora
   // mismo esto les arma el espejo que les faltaba). Se corre en cada arranque
-  // — es barato (solo los marcados) e inofensivo repetirlo (upsert).
+  // — es barato (solo los marcados) e inofensivo repetirlo (upsert). Se hace
+  // en cada campaña (al arrancar no hay ninguna activa).
   async onModuleInit(): Promise<void> {
+    await this.tenancy?.forEachCampaign(() => this.backfillFlagMirror());
+  }
+
+  private async backfillFlagMirror(): Promise<void> {
     const flaggedNow = await this.affiliatesRepository.find({ where: { pedagogyFlagReason: Not(IsNull()) } });
     if (flaggedNow.length === 0) return;
 
@@ -511,7 +519,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
     await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
 
     const timestamp = Math.round(Date.now() / 1000);
-    const folder = 'eve-pedagogia-afiliados';
+    const folder = campaignFolder('eve-pedagogia-afiliados');
     const publicId = `afiliado_${affiliateCedula}_ronda${roundId}`;
     const type = 'authenticated';
 

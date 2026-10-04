@@ -7,6 +7,8 @@ import { UsersService } from '../users/users.service.js';
 import { UserRole } from '../users/user.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import type { Campaign } from '../tenancy/campaign.entity.js';
 
 @Injectable()
 export class AuthService {
@@ -17,9 +19,32 @@ export class AuthService {
     private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(Coordinator)
     private readonly coordinatorsRepository: Repository<Coordinator>,
+    private readonly tenancy: TenancyService,
   ) {}
 
+  // El usuario no dice de qué campaña es: se encuentra (los nombres de
+  // usuario son únicos entre todas). El Super Admin no es de ninguna.
   async login(username: string, password: string) {
+    const location = await this.tenancy.locateUsername(username ?? '');
+    if (!location) throw new UnauthorizedException('Usuario o contraseña incorrectos');
+
+    if (location.kind === 'platform') {
+      const { admin } = location;
+      if (!(await bcrypt.compare(password ?? '', admin.passwordHash))) {
+        throw new UnauthorizedException('Usuario o contraseña incorrectos');
+      }
+      return {
+        access_token: this.jwtService.sign({ sub: admin.id, username: admin.username, role: 'superadmin' }),
+        user: { username: admin.username, role: 'superadmin', firstName: admin.name, lastName: '' },
+      };
+    }
+
+    const { campaign } = location;
+    if (!campaign.active) throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
+    return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign));
+  }
+
+  private async loginInCampaign(username: string, password: string, campaign: Campaign) {
     const user = await this.usersService.findByUsername(username);
 
     if (!user) {
@@ -37,6 +62,7 @@ export class AuthService {
       username: user.username,
       role: user.role,
       personCedula: user.personCedula,
+      cid: campaign.id,
     };
 
     const otherRole = await this.findOtherRole(user.role, user.personCedula);
@@ -52,6 +78,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
+        campaign: campaignInfo(campaign),
       },
     };
   }
@@ -61,7 +88,7 @@ export class AuthService {
   // un User). En vez de una segunda contraseña, le damos un botón "Cambiar
   // vista" que pide un token nuevo para el otro rol, ya probado contra la
   // tabla real — sin tocar en nada cómo funcionan los permisos por rol.
-  async switchRole(currentUser: { userId: number; username: string; personCedula: string }, targetRole: UserRole) {
+  async switchRole(currentUser: { userId: number; username: string; personCedula: string; campaignId: number }, targetRole: UserRole) {
     const eligible = await this.isEligibleForRole(currentUser.personCedula, targetRole);
     if (!eligible) {
       throw new ForbiddenException('No tienes ese rol asignado');
@@ -77,6 +104,7 @@ export class AuthService {
       username: currentUser.username,
       role: targetRole,
       personCedula: currentUser.personCedula,
+      cid: currentUser.campaignId,
     };
 
     const otherRole = await this.findOtherRole(targetRole, currentUser.personCedula);
@@ -90,6 +118,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
+        campaign: campaignInfo(this.tenancy.findCampaign(currentUser.campaignId)),
       },
     };
   }
@@ -113,4 +142,8 @@ export class AuthService {
     }
     return null;
   }
+}
+// Lo que el frontend necesita saber de la campaña de quien inició sesión.
+export function campaignInfo(campaign: Campaign | undefined) {
+  return campaign ? { id: campaign.id, name: campaign.name, type: campaign.type } : null;
 }

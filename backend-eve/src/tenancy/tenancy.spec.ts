@@ -11,6 +11,7 @@ import { tenantMiddleware } from './tenant.middleware.js';
 import { jwtSecret } from '../auth/jwt-secret.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { PlatformController } from '../platform/platform.controller.js';
+import { CensusController } from '../census/census.controller.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { CensusRecord } from '../census/census-record.entity.js';
 import { Campaign } from './campaign.entity.js';
@@ -183,10 +184,32 @@ describe('roles: el Super Admin solo entra a sus rutas', () => {
   }
 
   it('rutas de plataforma: solo superadmin', () => {
-    for (const handler of [PlatformController.prototype.listCampaigns, PlatformController.prototype.createCampaign, PlatformController.prototype.enterCampaign]) {
+    for (const handler of [
+      PlatformController.prototype.listCampaigns,
+      PlatformController.prototype.createCampaign,
+      PlatformController.prototype.enterCampaign,
+      PlatformController.prototype.updateCampaign,
+      PlatformController.prototype.resetCampaignAdminPassword,
+      PlatformController.prototype.censusCrossStats,
+      PlatformController.prototype.crossAllCampaigns,
+    ]) {
       expect(canAccess(handler, 'superadmin')).toBe(true);
       for (const role of ['admin', 'supervisor', 'viewer', 'coordinator', 'leader']) expect(canAccess(handler, role)).toBe(false);
     }
+  });
+
+  it('censo nacional: subirlo, reimportarlo y los registros a mano solo el Super Admin', () => {
+    for (const handler of [CensusController.prototype.uploadFiles, CensusController.prototype.reimportCenso, CensusController.prototype.uploadExtraRecords]) {
+      expect(canAccess(handler, 'superadmin')).toBe(true);
+      expect(canAccess(handler, 'admin')).toBe(false);
+    }
+  });
+
+  it('censo: el Admin de una campaña cruza SUS afiliados y ve el estado', () => {
+    expect(canAccess(CensusController.prototype.crossAffiliates, 'admin')).toBe(true);
+    expect(canAccess(CensusController.prototype.getStatus, 'admin')).toBe(true);
+    expect(canAccess(CensusController.prototype.getStatus, 'superadmin')).toBe(true);
+    expect(canAccess(CensusController.prototype.crossAffiliates, 'superadmin')).toBe(false); // sin campaña: usa "Cruzar todas"
   });
 
   it('rutas de campaña (aunque no pidan rol): el superadmin no entra', () => {

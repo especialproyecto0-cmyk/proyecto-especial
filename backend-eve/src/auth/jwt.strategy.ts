@@ -35,9 +35,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             return { userId: payload.sub, username: payload.username, role: 'superadmin', personCedula: null, campaignId: null };
         }
 
-        // Una campaña suspendida deja afuera a todos los suyos, al instante.
+        // Una campaña suspendida deja afuera a todos los suyos, al instante
+        // (menos al Super Admin que entró como soporte: imp).
         const campaignId = this.tenancy.currentCampaignId();
-        if (campaignId === undefined || !this.tenancy.findCampaign(campaignId)?.active) {
+        const campaign = campaignId === undefined ? undefined : this.tenancy.findCampaign(campaignId);
+        if (!campaign || (!campaign.active && !payload.imp)) {
             throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
         }
 

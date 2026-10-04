@@ -377,7 +377,9 @@ export class UsersService {
   // Genera una contraseña NUEVA para alguien que ya tenía usuario.
   // Si es un Admin, exige un código especial adicional — restablecer el acceso
   // del propio Admin es una acción sensible que no debería hacerse por accidente.
-  async resetPassword(personCedula: string, specialCode?: string) {
+  // trusted: lo pide el Super Admin (para el responsable de una campaña, que
+  // no tiene pantalla de Credenciales) — no hace falta el código de seguridad.
+  async resetPassword(personCedula: string, specialCode?: string, { trusted = false }: { trusted?: boolean } = {}) {
     const user = await this.usersRepository.findOne({
       where: { personCedula },
       relations: ['person'],
@@ -386,7 +388,7 @@ export class UsersService {
       throw new Error('Esta persona no tiene credenciales');
     }
 
-    if (user.role === 'admin' && specialCode !== '189220') {
+    if (user.role === 'admin' && !trusted && specialCode !== '189220') {
       throw new Error('Código de seguridad incorrecto');
     }
 

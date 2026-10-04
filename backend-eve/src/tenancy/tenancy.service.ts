@@ -72,6 +72,16 @@ export class TenancyService implements OnApplicationShutdown {
     return campaign;
   }
 
+  async updateCampaign(id: number, patch: Partial<Pick<Campaign, 'name' | 'type' | 'active'>>): Promise<Campaign> {
+    const repo = this.main.getRepository(Campaign);
+    const campaign = await repo.findOneBy({ id });
+    if (!campaign) throw new Error(`No existe la campaña ${id}`);
+    Object.assign(campaign, patch);
+    await repo.save(campaign);
+    await this.refreshCampaigns();
+    return campaign;
+  }
+
   // ---- Conexión de cada campaña ----
 
   dataSource(campaignId: number): Promise<DataSource> {

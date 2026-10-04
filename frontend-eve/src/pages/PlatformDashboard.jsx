@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axios.js'
 import { enterCampaignSession, reloadAtHome } from '../utils/platformSession.js'
+import SubTabs from './SubTabs.jsx'
+import CensusPanel from './CensusPanel.jsx'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -10,9 +12,16 @@ const TYPE_HELP = {
 const count = (n, one, many) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`
 const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: '' }
 
+const TABS = [
+  { id: 'campaigns', label: 'Campañas' },
+  { id: 'census', label: 'Censo nacional' },
+]
+
 // Panel del Super Admin: todas las campañas (cada una es un universo aparte),
-// crear una nueva con su primer usuario, y entrar a cualquiera como soporte.
+// crear una nueva con su primer usuario, editarlas o suspenderlas, entrar a
+// cualquiera como soporte; y el censo, que es uno solo para todas.
 function PlatformDashboard({ user, onLogout }) {
+  const [tab, setTab] = useState('campaigns')
   const [campaigns, setCampaigns] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -85,92 +94,228 @@ function PlatformDashboard({ user, onLogout }) {
           </div>
         </div>
 
-        {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-4">{error}</p>}
+        <SubTabs tabs={TABS} active={tab} onSelect={setTab} />
 
-        <div className="space-y-3 mb-8">
-          {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}
-          {campaigns.map((c) => (
-            <div key={c.id} className="bg-white rounded-lg shadow p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-medium text-gray-800">{c.name}</p>
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded-full ${c.type === 'edil' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'}`}
-                  >
-                    {TYPE_LABEL[c.type] ?? c.type}
-                  </span>
-                  {!c.active && <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">Suspendida</span>}
+        {tab === 'census' && <CensusPanel platform />}
+
+        {tab === 'campaigns' && (
+          <>
+            {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-4">{error}</p>}
+
+            <div className="space-y-3 mb-8">
+              {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}
+              {campaigns.map((c) => (
+                <CampaignCard key={c.id} campaign={c} entering={entering} onEnter={handleEnter} onChanged={load} />
+              ))}
+            </div>
+
+            <div className="bg-white rounded-lg shadow p-4">
+              <h2 className="font-medium text-gray-800 mb-1">Nueva campaña</h2>
+              <p className="text-xs text-gray-500 mb-4">
+                Se crea vacía, con su propio responsable (un Admin de esa campaña). La contraseña se muestra una sola vez.
+              </p>
+
+              <form onSubmit={handleCreate} className="space-y-3">
+                <div>
+                  <label className="text-xs text-gray-600 block mb-1">Nombre de la campaña</label>
+                  <input type="text" placeholder="Ej. Edil Carlos Ruiz" className={inputClass} {...field('name')} />
                 </div>
-                <p className="text-sm text-gray-500 mt-1">
-                  {count(c.coordinators, 'coordinador', 'coordinadores')} · {count(c.leaders, 'líder', 'líderes')} ·{' '}
-                  {count(c.affiliates, 'afiliado', 'afiliados')} · {count(c.users, 'usuario', 'usuarios')}
-                </p>
-              </div>
-              <button
-                onClick={() => handleEnter(c)}
-                disabled={entering !== null}
-                className="shrink-0 text-sm bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-              >
-                {entering === c.id ? 'Entrando...' : 'Entrar como soporte'}
-              </button>
-            </div>
-          ))}
-        </div>
+                <div>
+                  <label className="text-xs text-gray-600 block mb-1">Tipo</label>
+                  <select className={inputClass} {...field('type')}>
+                    <option value="edil">Edil</option>
+                    <option value="concejal">Concejal</option>
+                  </select>
+                  <p className="text-xs text-gray-400 mt-1">{TYPE_HELP[form.type]}</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-gray-600 block mb-1">Nombres del responsable</label>
+                    <input type="text" className={inputClass} {...field('adminFirstName')} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-600 block mb-1">Apellidos del responsable</label>
+                    <input type="text" className={inputClass} {...field('adminLastName')} />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={creating || !form.name.trim() || !form.adminFirstName.trim() || !form.adminLastName.trim()}
+                  className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+                >
+                  {creating ? 'Creando...' : 'Crear campaña'}
+                </button>
+              </form>
 
-        <div className="bg-white rounded-lg shadow p-4">
-          <h2 className="font-medium text-gray-800 mb-1">Nueva campaña</h2>
-          <p className="text-xs text-gray-500 mb-4">
-            Se crea vacía, con su propio responsable (un Admin de esa campaña). La contraseña se muestra una sola vez.
-          </p>
-
-          <form onSubmit={handleCreate} className="space-y-3">
-            <div>
-              <label className="text-xs text-gray-600 block mb-1">Nombre de la campaña</label>
-              <input type="text" placeholder="Ej. Edil Carlos Ruiz" className={inputClass} {...field('name')} />
+              {created && (
+                <div className="mt-4 bg-green-50 border border-green-200 rounded p-3 text-sm">
+                  <p className="font-medium text-green-800 mb-1">Campaña «{created.campaign.name}» creada. Credenciales del responsable:</p>
+                  <p>
+                    Usuario: <span className="font-mono font-medium">{created.credentials.username}</span>
+                  </p>
+                  <p>
+                    Contraseña: <span className="font-mono font-medium">{created.credentials.password}</span>
+                  </p>
+                  <p className="text-xs text-green-700 mt-1">Cópialas ahora: la contraseña no se vuelve a mostrar.</p>
+                </div>
+              )}
             </div>
-            <div>
-              <label className="text-xs text-gray-600 block mb-1">Tipo</label>
-              <select className={inputClass} {...field('type')}>
-                <option value="edil">Edil</option>
-                <option value="concejal">Concejal</option>
-              </select>
-              <p className="text-xs text-gray-400 mt-1">{TYPE_HELP[form.type]}</p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs text-gray-600 block mb-1">Nombres del responsable</label>
-                <input type="text" className={inputClass} {...field('adminFirstName')} />
-              </div>
-              <div>
-                <label className="text-xs text-gray-600 block mb-1">Apellidos del responsable</label>
-                <input type="text" className={inputClass} {...field('adminLastName')} />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={creating || !form.name.trim() || !form.adminFirstName.trim() || !form.adminLastName.trim()}
-              className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-            >
-              {creating ? 'Creando...' : 'Crear campaña'}
-            </button>
-          </form>
-
-          {created && (
-            <div className="mt-4 bg-green-50 border border-green-200 rounded p-3 text-sm">
-              <p className="font-medium text-green-800 mb-1">
-                Campaña «{created.campaign.name}» creada. Credenciales del responsable:
-              </p>
-              <p>
-                Usuario: <span className="font-mono font-medium">{created.credentials.username}</span>
-              </p>
-              <p>
-                Contraseña: <span className="font-mono font-medium">{created.credentials.password}</span>
-              </p>
-              <p className="text-xs text-green-700 mt-1">Cópialas ahora: la contraseña no se vuelve a mostrar.</p>
-            </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
+    </div>
+  )
+}
+
+function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(c.name)
+  const [type, setType] = useState(c.type)
+  const [busy, setBusy] = useState(false)
+  const [credentials, setCredentials] = useState(null)
+
+  async function patch(body) {
+    setBusy(true)
+    try {
+      await api.patch(`/platform/campaigns/${c.id}`, body)
+      onChanged()
+      return true
+    } catch (err) {
+      alert(err.response?.data?.message ?? 'No se pudo guardar el cambio')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSave() {
+    if (type !== c.type) {
+      const msg =
+        type === 'edil'
+          ? `«${c.name}» pasará a Edil: dejará de ver fotos, credenciales, pedagogía, llamadas, transporte y censo. Sus datos no se borran. ¿Continuar?`
+          : `«${c.name}» pasará a Concejal: tendrá todos los módulos. ¿Continuar?`
+      if (!window.confirm(msg)) return
+    }
+    if (await patch({ name, type })) setEditing(false)
+  }
+
+  async function handleToggleActive() {
+    const msg = c.active
+      ? `¿Suspender «${c.name}»? Nadie de esa campaña podrá entrar (ni los que ya están adentro, desde su próxima acción). Sus datos no se tocan.`
+      : `¿Reactivar «${c.name}»? Todos sus usuarios vuelven a poder entrar.`
+    if (window.confirm(msg)) await patch({ active: !c.active })
+  }
+
+  async function handleResetPassword() {
+    if (!window.confirm(`¿Generar una contraseña nueva para el responsable de «${c.name}»? La anterior deja de servir.`)) return
+    setBusy(true)
+    try {
+      const res = await api.post(`/platform/campaigns/${c.id}/reset-admin-password`)
+      setCredentials(res.data)
+    } catch (err) {
+      alert(err.response?.data?.message ?? 'No se pudo cambiar la contraseña')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inputClass = 'border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400'
+  const secondary = 'text-sm border border-gray-300 text-gray-700 px-3 py-2 rounded hover:bg-gray-50 disabled:opacity-50'
+
+  return (
+    <div className={`bg-white rounded-lg shadow p-4 ${c.active ? '' : 'opacity-80'}`}>
+      {editing ? (
+        <div className="flex flex-col sm:flex-row gap-2 mb-3">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={`${inputClass} sm:flex-1`}
+            aria-label="Nombre de la campaña"
+          />
+          <select value={type} onChange={(e) => setType(e.target.value)} className={inputClass} aria-label="Tipo">
+            <option value="edil">Edil</option>
+            <option value="concejal">Concejal</option>
+          </select>
+        </div>
+      ) : (
+        <div className="min-w-0 mb-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="font-medium text-gray-800">{c.name}</p>
+            <span
+              className={`text-xs px-2 py-0.5 rounded-full ${c.type === 'edil' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'}`}
+            >
+              {TYPE_LABEL[c.type] ?? c.type}
+            </span>
+            {!c.active && <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">Suspendida</span>}
+          </div>
+          <p className="text-sm text-gray-500 mt-1">
+            {count(c.coordinators, 'coordinador', 'coordinadores')} · {count(c.leaders, 'líder', 'líderes')} ·{' '}
+            {count(c.affiliates, 'afiliado', 'afiliados')} · {count(c.users, 'usuario', 'usuarios')}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {editing ? (
+          <>
+            <button
+              onClick={handleSave}
+              disabled={busy || !name.trim()}
+              className="text-sm bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+            >
+              {busy ? 'Guardando...' : 'Guardar'}
+            </button>
+            <button
+              onClick={() => {
+                setEditing(false)
+                setName(c.name)
+                setType(c.type)
+              }}
+              className={secondary}
+            >
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => onEnter(c)}
+              disabled={entering !== null}
+              className="text-sm bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+            >
+              {entering === c.id ? 'Entrando...' : 'Entrar como soporte'}
+            </button>
+            <button onClick={() => setEditing(true)} className={secondary}>
+              Editar
+            </button>
+            <button onClick={handleResetPassword} disabled={busy} className={secondary}>
+              Nueva contraseña
+            </button>
+            <button
+              onClick={handleToggleActive}
+              disabled={busy}
+              className={`text-sm px-3 py-2 rounded border disabled:opacity-50 ${
+                c.active ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'
+              }`}
+            >
+              {c.active ? 'Suspender' : 'Reactivar'}
+            </button>
+          </>
+        )}
+      </div>
+
+      {credentials && (
+        <div className="mt-3 bg-green-50 border border-green-200 rounded p-3 text-sm">
+          <p className="font-medium text-green-800 mb-1">Contraseña nueva del responsable:</p>
+          <p>
+            Usuario: <span className="font-mono font-medium">{credentials.username}</span>
+          </p>
+          <p>
+            Contraseña: <span className="font-mono font-medium">{credentials.password}</span>
+          </p>
+          <p className="text-xs text-green-700 mt-1">Cópiala ahora: no se vuelve a mostrar.</p>
+        </div>
+      )}
     </div>
   )
 }

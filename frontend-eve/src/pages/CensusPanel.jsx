@@ -15,14 +15,14 @@ function CrossStatusChip({ stats }) {
     if (stats.pending === 0) {
         return <span className="text-xs px-2.5 py-1 rounded-full bg-green-100 text-green-700 font-medium">✓ Todo cruzado</span>
     }
-    return (
-        <span className="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">
-            ⚠ {stats.pending} sin cruzar
-        </span>
-    )
+    return <span className="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">⚠ {stats.pending} sin cruzar</span>
 }
 
-function CensusPanel({ onCountChange }) {
+// El censo es UNO para todas las campañas. platform=true: el panel del Super
+// Admin — sube los archivos, reimporta, registros a mano, y cruza TODAS las
+// campañas. platform=false: una campaña Concejal — ve el estado y cruza SUS
+// afiliados (subir el censo se lo cambiaría a todas, por eso no).
+function CensusPanel({ onCountChange, platform = false }) {
     const [status, setStatus] = useState(null)
     const [statusLoading, setStatusLoading] = useState(true)
     const [censoFile, setCensoFile] = useState(null)
@@ -31,6 +31,8 @@ function CensusPanel({ onCountChange }) {
     const [crossing, setCrossing] = useState(false)
     const [crossResult, setCrossResult] = useState(null)
     const [crossStats, setCrossStats] = useState(null) // { total, pending }
+    const [campaignStats, setCampaignStats] = useState([]) // solo Super Admin: una fila por campaña
+    const [crossAllResults, setCrossAllResults] = useState(null)
 
     const [reimporting, setReimporting] = useState(false)
 
@@ -119,6 +121,12 @@ function CensusPanel({ onCountChange }) {
             // Antes pedía TODOS los afiliados solo para contar — con miles de
             // afiliados eso tardaba y el contador se sentía "atrasado" justo
             // después de cruzar. cross-stats solo manda los dos números.
+            if (platform) {
+                const { data } = await api.get('/platform/census/cross-stats')
+                setCampaignStats(data)
+                setCrossStats({ total: data.reduce((n, c) => n + c.total, 0), pending: data.reduce((n, c) => n + c.notCrossed, 0) })
+                return
+            }
             const { data } = await api.get('/census/cross-stats')
             setCrossStats(data)
             onCountChange && onCountChange(data.pending)
@@ -196,9 +204,21 @@ function CensusPanel({ onCountChange }) {
     async function handleCross() {
         setCrossing(true)
         setCrossResult(null)
-        setUploadBlocker(true, 'Cruzando el censo contra tus afiliados... no cierres esta pantalla hasta que termine.')
+        setCrossAllResults(null)
+        setUploadBlocker(
+            true,
+            platform
+                ? 'Cruzando el censo con todas las campañas... no cierres esta pantalla hasta que termine.'
+                : 'Cruzando el censo contra tus afiliados... no cierres esta pantalla hasta que termine.',
+        )
 
         try {
+            if (platform) {
+                const response = await api.post('/platform/census/cross-all')
+                setCrossAllResults(response.data)
+                loadCrossStats()
+                return
+            }
             const response = await api.post('/census/cross')
             setCrossResult(response.data)
             loadCrossStats() // no esperar los 30s del refresco silencioso — el chip debe cambiar de una vez
@@ -229,7 +249,9 @@ function CensusPanel({ onCountChange }) {
                 <CrossStatusChip stats={crossStats} />
             </div>
             <p className="text-sm text-gray-600 mb-4">
-                Sube tu censo (.DBF) y el directorio de puestos (.DBF), y cruza a todos los afiliados con un botón.
+                {platform
+                    ? 'Uno solo para todas las campañas: sube el censo (.DBF) y el directorio de puestos (.DBF), y cruza todas las campañas con un botón.'
+                    : 'Cruza a todos tus afiliados contra el censo con un botón. El censo es uno solo para todas las campañas y lo actualiza el Super Admin.'}
             </p>
 
             <div className="bg-white rounded-lg shadow p-4 mb-4">
@@ -254,38 +276,71 @@ function CensusPanel({ onCountChange }) {
                             {statusLoading
                                 ? 'Verificando...'
                                 : status?.censoRecordsInDb > 0
-                                    ? `${status.censoRecordsInDb.toLocaleString('es-CO')} registros`
-                                    : 'Sin importar'}
+                                  ? `${status.censoRecordsInDb.toLocaleString('es-CO')} registros`
+                                  : 'Sin importar'}
                         </span>
                     </div>
                 </div>
 
-                <div className="space-y-2 mb-3">
-                    <div>
-                        <label className="text-xs text-gray-500 block mb-1">Censo.DBF (cédulas + puesto/mesa)</label>
-                        <input type="file" accept=".dbf" onChange={(e) => setCensoFile(e.target.files[0])} disabled={uploading} className="text-sm text-gray-600" />
-                    </div>
-                    <div>
-                        <label className="text-xs text-gray-500 block mb-1">divipol.DBF (directorio de puestos)</label>
-                        <input type="file" accept=".dbf" onChange={(e) => setDivipolFile(e.target.files[0])} disabled={uploading} className="text-sm text-gray-600" />
-                    </div>
-                </div>
+                {platform && (
+                    <>
+                        <div className="space-y-2 mb-3">
+                            <div>
+                                <label className="text-xs text-gray-500 block mb-1">Censo.DBF (cédulas + puesto/mesa)</label>
+                                <input
+                                    type="file"
+                                    accept=".dbf"
+                                    onChange={(e) => setCensoFile(e.target.files[0])}
+                                    disabled={uploading}
+                                    className="text-sm text-gray-600"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-xs text-gray-500 block mb-1">divipol.DBF (directorio de puestos)</label>
+                                <input
+                                    type="file"
+                                    accept=".dbf"
+                                    onChange={(e) => setDivipolFile(e.target.files[0])}
+                                    disabled={uploading}
+                                    className="text-sm text-gray-600"
+                                />
+                            </div>
+                        </div>
 
-                <button
-                    onClick={handleUpload}
-                    disabled={(!censoFile && !divipolFile) || uploading}
-                    className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-                >
-                    {uploading ? 'Subiendo...' : 'Subir archivo(s)'}
-                </button>
+                        <button
+                            onClick={handleUpload}
+                            disabled={(!censoFile && !divipolFile) || uploading}
+                            className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+                        >
+                            {uploading ? 'Subiendo...' : 'Subir archivo(s)'}
+                        </button>
+                    </>
+                )}
             </div>
 
             <div className="bg-white rounded-lg shadow p-4">
-                <p className="font-medium text-gray-800 mb-1">Cruzar Censo</p>
+                <p className="font-medium text-gray-800 mb-1">{platform ? 'Cruzar todas las campañas' : 'Cruzar Censo'}</p>
                 <p className="text-xs text-gray-500 mb-3">
-                    Busca a cada Afiliado en el censo y llena su puesto de votación, dirección y mesa. Puedes repetirlo cada vez
-                    que actualices los archivos.
+                    Busca a cada Afiliado en el censo y llena su puesto de votación, dirección y mesa. Puedes repetirlo cada vez que
+                    actualices los archivos.
                 </p>
+
+                {platform && campaignStats.length > 0 && (
+                    <div className="mb-3 divide-y divide-gray-100 border border-gray-100 rounded">
+                        {campaignStats.map((c) => (
+                            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                                <span className="text-gray-800">{c.name}</span>
+                                <span className="text-xs text-gray-500">
+                                    <span className="text-green-700">{c.found.toLocaleString('es-CO')} en censo</span> ·{' '}
+                                    <span className="text-red-600">{c.notFound.toLocaleString('es-CO')} no encontrados</span>
+                                    {c.notCrossed > 0 && (
+                                        <span className="text-amber-600"> · {c.notCrossed.toLocaleString('es-CO')} sin cruzar</span>
+                                    )}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
 
                 <div className="flex items-center gap-2 flex-wrap">
                     <button
@@ -293,37 +348,60 @@ function CensusPanel({ onCountChange }) {
                         disabled={!canCross || crossing}
                         className="bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
                     >
-                        {crossing ? 'Cruzando...' : 'Cruzar Censo'}
+                        {crossing ? 'Cruzando...' : platform ? 'Cruzar todas las campañas' : 'Cruzar Censo'}
                     </button>
-                    <button
-                        onClick={handleReimportCenso}
-                        disabled={!status?.censo?.exists || reimporting}
-                        className="border border-purple-600 text-purple-600 text-sm px-4 py-2 rounded hover:bg-purple-50 disabled:opacity-50 disabled:border-gray-300 disabled:text-gray-400"
-                        title="Repite la importación del censo a la base de datos, para traer afiliados agregados después de la última importación"
-                    >
-                        {reimporting ? 'Reimportando...' : 'Reimportar censo'}
-                    </button>
+                    {platform && (
+                        <button
+                            onClick={handleReimportCenso}
+                            disabled={!status?.censo?.exists || reimporting}
+                            className="border border-purple-600 text-purple-600 text-sm px-4 py-2 rounded hover:bg-purple-50 disabled:opacity-50 disabled:border-gray-300 disabled:text-gray-400"
+                            title="Repite la importación del censo a la base de datos, para traer afiliados agregados después de la última importación"
+                        >
+                            {reimporting ? 'Reimportando...' : 'Reimportar censo'}
+                        </button>
+                    )}
                 </div>
 
                 {!canCross && !statusLoading && (
                     <p className="text-xs text-red-500 mt-2">
-                        Sube divipol.DBF y Censo.DBF (o corre "npm run import:censo" desde tu PC) antes de cruzar.
+                        {platform
+                            ? 'Sube divipol.DBF y Censo.DBF (o corre "npm run import:censo" desde tu PC) antes de cruzar.'
+                            : 'Todavía no hay censo cargado: el Super Admin tiene que subirlo antes de cruzar.'}
                     </p>
                 )}
 
                 {canCross && crossStats && crossStats.pending > 0 && (
                     <p className="text-xs text-amber-600 mt-2">
-                        Hay {crossStats.pending} afiliado(s) nuevo(s) sin cruzar. Si los agregaste DESPUÉS de la última vez que
-                        subiste o importaste el censo, dale primero a "Reimportar censo" (así entran a la base de datos) y
-                        luego a "Cruzar Censo".
+                        {platform
+                            ? `Hay ${crossStats.pending} afiliado(s) nuevo(s) sin cruzar. Si los agregaron DESPUÉS de la última vez que subiste o importaste el censo, dale primero a "Reimportar censo" (así entran a la base de datos) y luego a "Cruzar todas las campañas".`
+                            : `Hay ${crossStats.pending} afiliado(s) nuevo(s) sin cruzar. Dale a "Cruzar Censo"; si los agregaste después de la última actualización del censo y salen como no encontrados, pídele al Super Admin que lo reimporte.`}
                     </p>
+                )}
+
+                {crossAllResults && (
+                    <div className="mt-3 bg-gray-50 rounded p-3 text-sm space-y-1">
+                        {crossAllResults.map((c) => (
+                            <p key={c.id} className={c.ok ? 'text-gray-700' : 'text-red-600'}>
+                                <strong>{c.name}:</strong>{' '}
+                                {c.ok
+                                    ? `${c.found} encontrados, ${c.notFound} no encontrados (de ${c.total})`
+                                    : `no se pudo cruzar — ${c.error}`}
+                            </p>
+                        ))}
+                    </div>
                 )}
 
                 {crossResult && (
                     <div className="mt-3 bg-gray-50 rounded p-3 text-sm">
-                        <p className="text-gray-700">Total procesados: <strong>{crossResult.total}</strong></p>
-                        <p className="text-green-600">Encontrados en el censo: <strong>{crossResult.found}</strong></p>
-                        <p className="text-red-500">No encontrados: <strong>{crossResult.notFound}</strong></p>
+                        <p className="text-gray-700">
+                            Total procesados: <strong>{crossResult.total}</strong>
+                        </p>
+                        <p className="text-green-600">
+                            Encontrados en el censo: <strong>{crossResult.found}</strong>
+                        </p>
+                        <p className="text-red-500">
+                            No encontrados: <strong>{crossResult.notFound}</strong>
+                        </p>
                         {crossResult.extraApplied > 0 && (
                             <p className="text-purple-600">
                                 Registros a mano aplicados encima: <strong>{crossResult.extraApplied}</strong>
@@ -333,54 +411,66 @@ function CensusPanel({ onCountChange }) {
                 )}
             </div>
 
-            <div className="bg-white rounded-lg shadow p-4 mt-4">
-                <p className="font-medium text-gray-800 mb-1">Alimentar el censo con registros a mano</p>
-                <p className="text-xs text-gray-500 mb-3">
-                    Para cédulas que el censo.DBF no trae (o trae con un puesto viejo): sube un Excel con las columnas{' '}
-                    <strong>CEDULA, DEPARTAMENTO, MUNICIPIO, PUESTO, DIRECCION, MESA</strong>. Se guardan aparte y el próximo
-                    "Cruzar Censo" los aplica — si la cédula no estaba en el censo oficial queda encontrada con ese puesto; si
-                    ya estaba, se lo reemplaza con el de este Excel. La localidad se intenta resolver sola contra tu
-                    divipol.DBF (por municipio + nombre del puesto); si no hay coincidencia, queda sin localidad.
-                </p>
-
-                {extraCount !== null && extraCount > 0 && (
-                    <p className="text-xs text-gray-500 mb-2">
-                        Ahora mismo hay <strong>{extraCount}</strong> registro{extraCount !== 1 ? 's' : ''} a mano guardado
-                        {extraCount !== 1 ? 's' : ''}.
+            {platform && (
+                <div className="bg-white rounded-lg shadow p-4 mt-4">
+                    <p className="font-medium text-gray-800 mb-1">Alimentar el censo con registros a mano</p>
+                    <p className="text-xs text-gray-500 mb-3">
+                        Para cédulas que el censo.DBF no trae (o trae con un puesto viejo): sube un Excel con las columnas{' '}
+                        <strong>CEDULA, DEPARTAMENTO, MUNICIPIO, PUESTO, DIRECCION, MESA</strong>. Se guardan aparte y el próximo "Cruzar
+                        Censo" los aplica — si la cédula no estaba en el censo oficial queda encontrada con ese puesto; si ya estaba, se lo
+                        reemplaza con el de este Excel. La localidad se intenta resolver sola contra tu divipol.DBF (por municipio + nombre
+                        del puesto); si no hay coincidencia, queda sin localidad.
                     </p>
-                )}
 
-                <input
-                    type="file"
-                    accept=".xlsx,.xls"
-                    onChange={(e) => setExtraFile(e.target.files[0])}
-                    disabled={uploadingExtra}
-                    className="text-sm text-gray-600 mb-3 block"
-                />
-
-                <button
-                    onClick={handleUploadExtra}
-                    disabled={!extraFile || uploadingExtra}
-                    className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-                >
-                    {uploadingExtra ? 'Subiendo...' : 'Subir registros'}
-                </button>
-
-                {extraResult && (
-                    <div className="mt-3 bg-gray-50 rounded p-3 text-sm">
-                        <p className="text-gray-700">Guardados: <strong>{extraResult.saved}</strong></p>
-                        <p className="text-green-600">
-                            Con localidad resuelta: <strong>{extraResult.resolvedLocalities}</strong>
+                    {extraCount !== null && extraCount > 0 && (
+                        <p className="text-xs text-gray-500 mb-2">
+                            Ahora mismo hay <strong>{extraCount}</strong> registro{extraCount !== 1 ? 's' : ''} a mano guardado
+                            {extraCount !== 1 ? 's' : ''}.
                         </p>
-                        {extraResult.results.some((r) => !r.success) && (
-                            <p className="text-red-500">
-                                Con datos incompletos (no se guardaron): <strong>{extraResult.results.filter((r) => !r.success).length}</strong>
+                    )}
+
+                    <input
+                        type="file"
+                        accept=".xlsx,.xls"
+                        onChange={(e) => setExtraFile(e.target.files[0])}
+                        disabled={uploadingExtra}
+                        className="text-sm text-gray-600 mb-3 block"
+                    />
+
+                    <button
+                        onClick={handleUploadExtra}
+                        disabled={!extraFile || uploadingExtra}
+                        className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+                    >
+                        {uploadingExtra ? 'Subiendo...' : 'Subir registros'}
+                    </button>
+
+                    {extraResult && (
+                        <div className="mt-3 bg-gray-50 rounded p-3 text-sm">
+                            <p className="text-gray-700">
+                                Guardados: <strong>{extraResult.saved}</strong>
                             </p>
-                        )}
-                        <p className="text-xs text-gray-500 mt-1">Dale a "Cruzar Censo" arriba para aplicarlos.</p>
-                    </div>
-                )}
-            </div>
+                            <p className="text-green-600">
+                                Con localidad resuelta: <strong>{extraResult.resolvedLocalities}</strong>
+                            </p>
+                            {extraResult.results.some((r) => !r.success) && (
+                                <p className="text-red-500">
+                                    Con datos incompletos (no se guardaron):{' '}
+                                    <strong>{extraResult.results.filter((r) => !r.success).length}</strong>
+                                </p>
+                            )}
+                            <p className="text-xs text-gray-500 mt-1">Dale a "Cruzar todas las campañas" arriba para aplicarlos.</p>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {!platform && extraCount > 0 && (
+                <p className="text-xs text-gray-500 mt-3">
+                    El censo incluye {extraCount} registro{extraCount !== 1 ? 's' : ''} a mano cargado{extraCount !== 1 ? 's' : ''} por el
+                    Super Admin.
+                </p>
+            )}
         </div>
     )
 }

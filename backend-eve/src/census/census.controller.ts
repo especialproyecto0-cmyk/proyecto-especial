@@ -18,13 +18,17 @@ if (!existsSync(CENSUS_DIR)) {
     mkdirSync(CENSUS_DIR, { recursive: true });
 }
 
+// El censo es UNO solo para todas las campañas (schema public): subirlo,
+// reimportarlo y cargar registros a mano es solo del Super Admin — si el admin
+// de una campaña pudiera, se lo cambiaría a todas. Cada campaña Concejal sí
+// puede cruzar SUS afiliados contra él (Cruzar) y ver su estado.
 @Controller('census')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CensusController {
     constructor(private readonly censusService: CensusService) { }
 
     @Get('status')
-    @Roles('admin')
+    @Roles('admin', 'superadmin')
     getStatus() {
         return this.censusService.getStatus();
     }
@@ -40,7 +44,7 @@ export class CensusController {
     // POST /census/upload   (form-data, campos "censoFile" y "divipolFile")
     // Siempre se guardan con el MISMO nombre, así "Cruzar" siempre usa la versión más reciente
     @Post('upload')
-    @Roles('admin')
+    @Roles('superadmin')
     @UseInterceptors(
         FileFieldsInterceptor(
             [
@@ -80,7 +84,7 @@ export class CensusController {
     // censo.dbf a la base de datos (arrancada al subir el archivo, o por
     // `npm run import:censo` desde tu PC, que no pasa por aquí).
     @Get('censo-import-status')
-    @Roles('admin')
+    @Roles('admin', 'superadmin')
     getCensoImportStatus() {
         return this.censusService.getCensoImportStatus();
     }
@@ -91,7 +95,7 @@ export class CensusController {
     // las cédulas que son afiliados EN ESE MOMENTO — un afiliado agregado
     // después no queda en census_records hasta que se reimporte.
     @Post('censo-reimport')
-    @Roles('admin')
+    @Roles('superadmin')
     reimportCenso() {
         const { started } = this.censusService.startCensoImport();
         if (!started && !existsSync(join(CENSUS_DIR, 'censo.dbf'))) {
@@ -110,7 +114,7 @@ export class CensusController {
     // GET /census/extra-records/count — para mostrar cuántos registros "a
     // mano" hay guardados en el panel de Censo Electoral
     @Get('extra-records/count')
-    @Roles('admin')
+    @Roles('admin', 'superadmin')
     getExtraRecordsCount() {
         return this.censusService.getExtraRecordsCount();
     }
@@ -120,7 +124,7 @@ export class CensusController {
     // DEPARTAMENTO, MUNICIPIO, PUESTO, DIRECCION, MESA. Solo los guarda; el
     // próximo "Cruzar Censo" es el que los aplica sobre los afiliados.
     @Post('extra-records/upload')
-    @Roles('admin')
+    @Roles('superadmin')
     @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
     uploadExtraRecords(@UploadedFile() file: Express.Multer.File, @Body('sheetName') sheetName?: string) {
         if (!file) {

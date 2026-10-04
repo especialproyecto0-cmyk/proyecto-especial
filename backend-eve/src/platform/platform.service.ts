@@ -8,6 +8,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { CAMPAIGN_TYPES, CampaignType } from '../tenancy/campaign.entity.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { campaignInfo } from '../auth/auth.service.js';
+import { CensusService } from '../census/census.service.js';
 
 export interface CreateCampaignInput {
   name?: string;
@@ -26,6 +27,7 @@ export class PlatformService {
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    private readonly censusService: CensusService,
   ) {}
 
   // Cada campaña con sus totales — contados directo en su espacio.
@@ -72,6 +74,78 @@ export class PlatformService {
     const campaign = await this.tenancy.createCampaign(name, type);
     const credentials = await this.tenancy.run(campaign.id, () => this.usersService.createCampaignAdmin(firstName.toUpperCase(), lastName.toUpperCase()));
     return { campaign: campaignInfo(campaign), credentials };
+  }
+
+  // Cambiar nombre, tipo, o suspender/reactivar. Suspendida = nadie de esa
+  // campaña puede entrar (ni los que ya estaban adentro, desde su próxima
+  // acción); sus datos no se tocan.
+  async updateCampaign(id: number, body: { name?: string; type?: string; active?: boolean }) {
+    if (!this.tenancy.findCampaign(id)) throw new NotFoundException('Esa campaña no existe');
+    const patch: { name?: string; type?: CampaignType; active?: boolean } = {};
+    if (body.name !== undefined) {
+      const name = String(body.name).trim();
+      if (!name) throw new BadRequestException('El nombre no puede quedar vacío');
+      patch.name = name;
+    }
+    if (body.type !== undefined) {
+      if (!CAMPAIGN_TYPES.includes(body.type as CampaignType)) throw new BadRequestException('Tipo de campaña inválido');
+      patch.type = body.type as CampaignType;
+    }
+    if (body.active !== undefined) patch.active = Boolean(body.active);
+    return campaignInfo(await this.tenancy.updateCampaign(id, patch));
+  }
+
+  // Contraseña nueva para el responsable (el primer Admin) de una campaña —
+  // un Edil no tiene pantalla de Credenciales para hacerlo él mismo.
+  async resetCampaignAdminPassword(id: number) {
+    if (!this.tenancy.findCampaign(id)) throw new NotFoundException('Esa campaña no existe');
+    return this.tenancy.run(id, async () => {
+      const admin = await this.usersRepository.findOne({ where: { role: 'admin' }, order: { id: 'ASC' } });
+      if (!admin) throw new BadRequestException('Esa campaña no tiene ningún Admin');
+      return this.usersService.resetPassword(admin.personCedula, undefined, { trusted: true });
+    });
+  }
+
+  // ---- Censo nacional (uno para todas las campañas) ----
+
+  // Cómo va el cruce de cada campaña contra el censo.
+  async censusCrossStats() {
+    const campaigns = await this.tenancy.refreshCampaigns();
+    if (campaigns.length === 0) return [];
+    const union = campaigns
+      .map(
+        (c) => `SELECT ${c.id} AS id, count(*)::int AS total,
+                  count(*) FILTER (WHERE "crossStatus" = 'found')::int AS found,
+                  count(*) FILTER (WHERE "crossStatus" = 'not_found')::int AS "notFound",
+                  count(*) FILTER (WHERE "crossStatus" = 'not_crossed')::int AS "notCrossed"
+                FROM "${schemaFor(c.id)}".affiliates`,
+      )
+      .join(' UNION ALL ');
+    const rows: Array<{ id: number; total: number; found: number; notFound: number; notCrossed: number }> = await this.main.query(union);
+    const byId = new Map(rows.map((r) => [Number(r.id), r]));
+    return campaigns.map((c) => {
+      const r = byId.get(c.id);
+      return { ...campaignInfo(c), total: r?.total ?? 0, found: r?.found ?? 0, notFound: r?.notFound ?? 0, notCrossed: r?.notCrossed ?? 0 };
+    });
+  }
+
+  // Cruza TODAS las campañas contra el censo (después de actualizarlo). Una
+  // por una; si una falla, se sigue con las demás y se dice cuál.
+  async crossAllCampaigns() {
+    const results: Array<{ id: number; name: string; ok: boolean; found?: number; notFound?: number; total?: number; error?: string }> = [];
+    let first = true;
+    for (const campaign of await this.tenancy.refreshCampaigns()) {
+      try {
+        // Los votantes por puesto (cobertura del mapa) son del censo, iguales
+        // para todas: se recalculan una sola vez, con la primera.
+        const r = await this.tenancy.run(campaign.id, () => this.censusService.crossAffiliates({ skipVoterCounts: !first }));
+        results.push({ id: campaign.id, name: campaign.name, ok: true, found: r.found, notFound: r.notFound, total: r.total });
+        first = false;
+      } catch (err) {
+        results.push({ id: campaign.id, name: campaign.name, ok: false, error: (err as Error).message });
+      }
+    }
+    return results;
   }
 
   // "Entrar" a una campaña: un token como su Admin (el primero), marcado con

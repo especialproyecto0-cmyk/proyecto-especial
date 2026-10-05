@@ -91,8 +91,14 @@ function PlatformIntegrate({ onIntegrated }) {
           ))}
         </div>
 
-        {source && destination && source.id === destination.id && (
-          <p className="text-xs text-amber-700 mt-2">El origen y el destino tienen que ser campañas distintas.</p>
+        {!ready && (
+          <p className="text-xs text-gray-500 mt-2">
+            {!source
+              ? 'Elige el origen: la campaña de donde sale la gente.'
+              : !destination
+                ? 'Elige el destino: la campaña a donde entra.'
+                : 'El origen y el destino tienen que ser campañas distintas.'}
+          </p>
         )}
         {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mt-3">{error}</p>}
       </div>

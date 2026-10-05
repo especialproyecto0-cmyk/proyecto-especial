@@ -1,10 +1,11 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 
 interface CreateUserInput {
   personCedula: string;
@@ -388,8 +389,11 @@ export class UsersService {
       throw new Error('Esta persona no tiene credenciales');
     }
 
-    if (user.role === 'admin' && !trusted && specialCode !== '189220') {
-      throw new Error('Código de seguridad incorrecto');
+    const expectedCode = this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
+    if (user.role === 'admin' && !trusted && specialCode !== expectedCode) {
+      // BadRequestException: así el mensaje le llega a la pantalla (con un
+      // Error normal Nest responde "Internal server error").
+      throw new BadRequestException('Código de seguridad incorrecto');
     }
 
     const plainPassword = this.generateRandomPassword();

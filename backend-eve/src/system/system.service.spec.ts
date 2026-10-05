@@ -37,7 +37,7 @@ function fluentSelectBuilder() {
   return qb;
 }
 
-function buildService() {
+function buildService(tenancy?: { currentSecurityCode: () => string }) {
   const affiliatesRepository = mockRepository<Affiliate>();
   const claimAttemptsRepository = mockRepository<AffiliateClaimAttempt>();
   const leadersRepository = mockRepository<Leader>();
@@ -63,6 +63,7 @@ function buildService() {
     groupsRepository,
     peopleRepository,
     settingsRepository,
+    tenancy as never,
   );
 
   return { service, personsQb, peopleRepository };
@@ -72,6 +73,22 @@ describe('SystemService', () => {
   it('should be defined', () => {
     const { service } = buildService();
     expect(service).toBeDefined();
+  });
+
+  describe('código de seguridad de cada campaña', () => {
+    it('sin campañas (o sin cambiarlo), es el de siempre', async () => {
+      const { service } = buildService();
+      await expect(service.wipeAll('000000')).rejects.toThrow('Código de seguridad incorrecto');
+      await expect(service.wipeAll('189220')).resolves.toBeDefined();
+    });
+
+    it('con el código propio de la campaña, el de siempre ya no sirve', async () => {
+      const { service } = buildService({ currentSecurityCode: () => '482913' });
+      await expect(service.wipeAll('189220')).rejects.toThrow('Código de seguridad incorrecto');
+      await expect(service.wipeLeader('123', '189220')).rejects.toThrow('Código de seguridad incorrecto');
+      await expect(service.wipeAffiliatesByCedulas(['1'], '189220')).rejects.toThrow('Código de seguridad incorrecto');
+      await expect(service.wipeAll('482913')).resolves.toBeDefined();
+    });
   });
 
   describe('wipeAll()', () => {

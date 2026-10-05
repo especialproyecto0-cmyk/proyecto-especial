@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -29,8 +29,15 @@ export class PlatformController {
 
   @Patch('campaigns/:id')
   @Roles('superadmin')
-  updateCampaign(@Param('id', ParseIntPipe) id: number, @Body() body: { name?: string; type?: string; active?: boolean }) {
+  updateCampaign(@Param('id', ParseIntPipe) id: number, @Body() body: { name?: string; type?: string; active?: boolean; securityCode?: string }) {
     return this.platformService.updateCampaign(id, body);
+  }
+
+  // DELETE /platform/campaigns/:id   body: { confirmName } — para siempre
+  @Delete('campaigns/:id')
+  @Roles('superadmin')
+  deleteCampaign(@Param('id', ParseIntPipe) id: number, @Body('confirmName') confirmName: string) {
+    return this.platformService.deleteCampaign(id, confirmName);
   }
 
   @Post('campaigns/:id/reset-admin-password')

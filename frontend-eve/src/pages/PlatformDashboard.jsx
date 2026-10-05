@@ -162,7 +162,14 @@ function PlatformDashboard({ user, onLogout }) {
                   <p>
                     Contraseña: <span className="font-mono font-medium">{created.credentials.password}</span>
                   </p>
-                  <p className="text-xs text-green-700 mt-1">Cópialas ahora: la contraseña no se vuelve a mostrar.</p>
+                  {created.securityCode && (
+                    <p>
+                      Código de seguridad (para los borrados): <span className="font-mono font-medium">{created.securityCode}</span>
+                    </p>
+                  )}
+                  <p className="text-xs text-green-700 mt-1">
+                    Cópialas ahora: la contraseña no se vuelve a mostrar. El código lo ves siempre en la tarjeta de la campaña.
+                  </p>
                 </div>
               )}
             </div>
@@ -179,6 +186,10 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
   const [type, setType] = useState(c.type)
   const [busy, setBusy] = useState(false)
   const [credentials, setCredentials] = useState(null)
+  const [editingCode, setEditingCode] = useState(false)
+  const [code, setCode] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [confirmName, setConfirmName] = useState('')
 
   async function patch(body) {
     setBusy(true)
@@ -210,6 +221,21 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
       ? `¿Suspender «${c.name}»? Nadie de esa campaña podrá entrar (ni los que ya están adentro, desde su próxima acción). Sus datos no se tocan.`
       : `¿Reactivar «${c.name}»? Todos sus usuarios vuelven a poder entrar.`
     if (window.confirm(msg)) await patch({ active: !c.active })
+  }
+
+  async function handleSaveCode() {
+    if (await patch({ securityCode: code })) setEditingCode(false)
+  }
+
+  async function handleDelete() {
+    setBusy(true)
+    try {
+      await api.delete(`/platform/campaigns/${c.id}`, { data: { confirmName } })
+      onChanged()
+    } catch (err) {
+      alert(err.response?.data?.message ?? 'No se pudo eliminar la campaña')
+      setBusy(false)
+    }
   }
 
   async function handleResetPassword() {
@@ -257,6 +283,41 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
           {c.responsible && (
             <p className="text-xs text-gray-400 mt-0.5">
               Responsable: {c.responsible.name ?? '—'} · usuario <span className="font-mono text-gray-600">{c.responsible.username}</span>
+            </p>
+          )}
+          {editingCode ? (
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.trim())}
+                maxLength={12}
+                className={`${inputClass} font-mono w-36`}
+                aria-label="Código de seguridad nuevo"
+              />
+              <button
+                onClick={handleSaveCode}
+                disabled={busy || !/^[A-Za-z0-9]{4,12}$/.test(code)}
+                className="text-xs bg-purple-600 text-white px-3 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+              >
+                Guardar
+              </button>
+              <button onClick={() => setEditingCode(false)} className="text-xs text-gray-500 hover:text-gray-700 px-1">
+                Cancelar
+              </button>
+              <p className="w-full text-xs text-gray-400">De 4 a 12 letras o números. Se lo pide a esta campaña para borrar datos.</p>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-400 mt-0.5">
+              Código de seguridad: <span className="font-mono text-gray-600">{c.securityCode}</span> ·{' '}
+              <button
+                onClick={() => {
+                  setCode(c.securityCode ?? '')
+                  setEditingCode(true)
+                }}
+                className="text-purple-600 hover:underline"
+              >
+                Cambiar
+              </button>
             </p>
           )}
           <p className="text-sm text-gray-500 mt-1">
@@ -311,9 +372,57 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
             >
               {c.active ? 'Suspender' : 'Reactivar'}
             </button>
+            {!c.isDefault && (
+              <button
+                onClick={() => {
+                  setDeleting((v) => !v)
+                  setConfirmName('')
+                }}
+                disabled={busy}
+                className="text-sm px-3 py-2 rounded border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                Eliminar
+              </button>
+            )}
           </>
         )}
       </div>
+
+      {deleting && (
+        <div className="mt-3 bg-red-50 border border-red-200 rounded p-3 text-sm">
+          {c.active ? (
+            <p className="text-red-800">
+              Primero suspéndela (botón «Suspender»): así nadie la está usando cuando la borres. Después vuelves a «Eliminar».
+            </p>
+          ) : (
+            <>
+              <p className="font-medium text-red-800 mb-1">Eliminar «{c.name}» para siempre</p>
+              <p className="text-xs text-red-700 mb-2">
+                Se borran todos sus coordinadores, líderes, afiliados, usuarios y fotos. No tiene vuelta atrás. Lo que ya integraste en otra
+                campaña se queda allá (fue una copia).
+              </p>
+              <label className="text-xs text-red-800 block mb-1">
+                Escribe <span className="font-mono font-medium">{c.name}</span> para confirmar:
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  value={confirmName}
+                  onChange={(e) => setConfirmName(e.target.value)}
+                  className={`${inputClass} sm:flex-1`}
+                  aria-label="Nombre de la campaña para confirmar"
+                />
+                <button
+                  onClick={handleDelete}
+                  disabled={busy || confirmName.trim() !== c.name.trim()}
+                  className="text-sm bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
+                >
+                  {busy ? 'Eliminando...' : 'Eliminar para siempre'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {credentials && (
         <div className="mt-3 bg-green-50 border border-green-200 rounded p-3 text-sm">

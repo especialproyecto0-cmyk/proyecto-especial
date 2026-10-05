@@ -9,7 +9,7 @@ import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
-import type { CampaignType } from '../tenancy/campaign.entity.js';
+import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.entity.js';
 
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
@@ -19,13 +19,12 @@ export interface SystemSettingsResponse {
   campaignType: CampaignType;
 }
 
-// Mismo código para las 3 acciones de borrado (todo, un Coordinador, un
-// Líder) — pedirlo solo en "wipe-all" dejaba los borrados puntuales sin esa
-// segunda traba, aunque también son irreversibles.
-const SECURITY_CODE = '189220';
-
-function assertSecurityCode(specialCode: string): void {
-  if (specialCode !== SECURITY_CODE) {
+// Mismo código para todas las acciones de borrado (todo, un Coordinador, un
+// Líder, listas de cédulas) — pedirlo solo en "wipe-all" dejaba los borrados
+// puntuales sin esa segunda traba, aunque también son irreversibles. Es el
+// código de la campaña de quien borra (lo pone el Super Admin).
+function assertSecurityCode(specialCode: string, expected: string): void {
+  if (specialCode !== expected) {
     // BadRequestException (no Error) para que el mensaje de verdad le llegue
     // al frontend — un Error normal, Nest lo esconde como "Internal server error".
     throw new BadRequestException('Código de seguridad incorrecto');
@@ -45,6 +44,10 @@ export class SystemService {
     @Optional() private readonly tenancy?: TenancyService,
   ) { }
 
+  private securityCode(): string {
+    return this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
+  }
+
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
   // historial de cruces de afiliados, y las Personas que no tengan credencial.
   // Los Usuarios (credenciales) NUNCA se tocan — la gente sigue pudiendo iniciar
@@ -53,7 +56,7 @@ export class SystemService {
   // TAMPOCO se tocan — sobreviven y se reconectan solas por cédula cuando se
   // vuelve a subir el Excel.
   async wipeAll(specialCode: string) {
-    assertSecurityCode(specialCode);
+    assertSecurityCode(specialCode, this.securityCode());
 
     // Orden importante: primero lo que depende de otras tablas, al final lo más "base"
     const affiliatesCount = await this.affiliatesRepository.count();
@@ -138,7 +141,7 @@ export class SystemService {
   // Borra un Coordinador puntual, en cascada: sus Líderes, y los Afiliados de esos Líderes.
   // Tampoco toca Personas ni Usuarios — si quieres quitarle también el acceso, usa el panel de Credenciales.
   async wipeCoordinator(coordinatorCedula: string, specialCode: string) {
-    assertSecurityCode(specialCode);
+    assertSecurityCode(specialCode, this.securityCode());
 
     const leaders = await this.leadersRepository.find({ where: { coordinatorCedula } });
     const leaderCedulas = leaders.map((l) => l.personCedula);
@@ -179,7 +182,7 @@ export class SystemService {
   // wipeCoordinator, un nivel más abajo. Tampoco toca Personas, Usuarios, ni
   // sus notas de Pedagogía (ver wipeAll).
   async wipeLeader(leaderCedula: string, specialCode: string) {
-    assertSecurityCode(specialCode);
+    assertSecurityCode(specialCode, this.securityCode());
 
     const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula });
     const leaderResult = await this.leadersRepository.delete({ personCedula: leaderCedula });
@@ -210,7 +213,7 @@ export class SystemService {
   }
 
   async wipeAffiliatesByCedulas(cedulas: string[], specialCode: string): Promise<{ deleted: number }> {
-    assertSecurityCode(specialCode);
+    assertSecurityCode(specialCode, this.securityCode());
     if (cedulas.length === 0) return { deleted: 0 };
 
     const result = await this.affiliatesRepository.delete({ personCedula: In(cedulas) });
@@ -231,7 +234,7 @@ export class SystemService {
   }
 
   async wipeLeadersByCedulas(cedulas: string[], specialCode: string): Promise<{ leaders: number; affiliates: number }> {
-    assertSecurityCode(specialCode);
+    assertSecurityCode(specialCode, this.securityCode());
     if (cedulas.length === 0) return { leaders: 0, affiliates: 0 };
 
     const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula: In(cedulas) });

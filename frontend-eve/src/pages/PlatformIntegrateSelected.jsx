@@ -11,6 +11,8 @@ import {
   parseCedulaList,
   selectedOutcomeText,
   followersText,
+  selectedPreviewBlocker,
+  selectedIntegrateBlocker,
 } from '../utils/platformItems.js'
 
 const fmt = (n) => n.toLocaleString('es-CO')
@@ -21,9 +23,6 @@ const AS_OPTIONS = [
   { id: 'coordinator', label: 'Coordinador', under: 'en un grupo' },
 ]
 
-// Todo ya estaba (o no se puede): integrar no escribiría nada.
-const nothingToDo = (p) => p.changes === 0
-
 const OUTCOME_STYLE = {
   new: 'text-green-700',
   moved: 'text-purple-700',
@@ -31,6 +30,7 @@ const OUTCOME_STYLE = {
   kept: 'text-amber-700',
   notInSource: 'text-red-600',
   self: 'text-red-600',
+  roleNotAllowed: 'text-red-600',
 }
 
 // Integrar específico: personas puntuales del origen, en el papel y debajo de
@@ -145,6 +145,8 @@ function PlatformIntegrateSelected({ source, destination, onIntegrated }) {
   }
 
   const summary = preview ?? done
+  const previewBlocker = selectedPreviewBlocker({ picked: picked.length, as, target })
+  const integrateBlocker = selectedIntegrateBlocker(preview)
   const items = summary?.items ?? []
   const { visible, remaining, showMore } = useShowMore(items, summary ? `${summary.target.value}|${items.length}|${!!done}` : '', 30)
   const forceLabel =
@@ -347,11 +349,12 @@ function PlatformIntegrateSelected({ source, destination, onIntegrated }) {
         <div>
           <button
             onClick={handlePreview}
-            disabled={busy || picked.length === 0 || !target}
+            disabled={busy || previewBlocker !== null}
             className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
           >
             {busy && !preview ? 'Calculando...' : 'Ver qué pasaría'}
           </button>
+          {previewBlocker && <p className="text-xs text-gray-500 mt-2">{previewBlocker}</p>}
           {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mt-3">{error}</p>}
         </div>
       </div>
@@ -399,11 +402,11 @@ function PlatformIntegrateSelected({ source, destination, onIntegrated }) {
             ))}
           </div>
           <ShowMoreButton remaining={remaining} onClick={showMore} />
-          {preview && nothingToDo(preview) && <p className="text-xs text-gray-500 mt-2">Ya está todo así: integrar no cambiaría nada.</p>}
+          {integrateBlocker && <p className="text-xs text-gray-600 mt-2">{integrateBlocker}</p>}
           {preview && (
             <button
               onClick={handleIntegrate}
-              disabled={busy || nothingToDo(preview)}
+              disabled={busy || integrateBlocker !== null}
               className="mt-2 bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
             >
               {busy ? 'Integrando...' : 'Integrar'}

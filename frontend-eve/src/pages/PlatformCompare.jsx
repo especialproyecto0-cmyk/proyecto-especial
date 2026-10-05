@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import useShowMore from '../hooks/useShowMore.js'
 import { ShowMoreButton } from './ListControls.jsx'
 import { ResponsibleUser, SearchPick } from './platformShared.jsx'
-import { ROLE_LABEL, campaignOptionLabel, coordinatorItems, leaderItems } from '../utils/platformItems.js'
+import { ROLE_LABEL, campaignOptionLabel, compareBlocker, coordinatorItems, leaderItems } from '../utils/platformItems.js'
 
 const pct = (part, total) => (total > 0 ? Math.round((part / total) * 1000) / 10 : 0)
 const fmt = (n) => n.toLocaleString('es-CO')
@@ -64,8 +64,7 @@ function PlatformCompare() {
   }
 
   const scopeParam = (side) => (side.kind === 'campaign' ? undefined : `${side.kind}:${side.cedula}`)
-  const sideReady = (side) => side.campaignId && (side.kind === 'campaign' || side.cedula)
-  const canCompare = sideReady(sideA) && sideReady(sideB) && sideA.campaignId !== sideB.campaignId && !loading
+  const blocker = compareBlocker(sideA, sideB)
 
   async function handleCompare() {
     setLoading(true)
@@ -192,18 +191,14 @@ function PlatformCompare() {
             structure={structures[sideB.campaignId]}
           />
         </div>
-        {sideA.campaignId && sideA.campaignId === sideB.campaignId && (
-          <p className="text-xs text-amber-700 mt-2">
-            Elige dos campañas distintas: dentro de una misma campaña nadie está con dos líderes.
-          </p>
-        )}
         <button
           onClick={handleCompare}
-          disabled={!canCompare}
+          disabled={loading || blocker !== null}
           className="mt-3 w-full sm:w-auto bg-purple-600 text-white text-sm px-6 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
           {loading ? 'Cruzando...' : 'Cruzar'}
         </button>
+        {blocker && <p className="text-xs text-gray-500 mt-2">{blocker}</p>}
       </div>
 
       {result && (

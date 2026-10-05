@@ -6,6 +6,13 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeor
 export type CampaignType = 'concejal' | 'edil';
 export const CAMPAIGN_TYPES: CampaignType[] = ['concejal', 'edil'];
 
+// Código de seguridad que se pide para los borrados de Configuración y para
+// restablecer la contraseña de un Admin. Era uno solo para todo EVE; ahora
+// cada campaña tiene el suyo (lo pone el Super Admin). Las campañas que ya
+// existían siguen con este hasta que se lo cambien.
+export const LEGACY_SECURITY_CODE = '189220';
+export const SECURITY_CODE_PATTERN = /^[A-Za-z0-9]{4,12}$/;
+
 // Una campaña es un "universo" aparte: sus coordinadores, líderes, afiliados,
 // usuarios y configuración viven en su propio espacio de la base de datos
 // (un schema de Postgres: campaign_<id>, ver tenancy.service.ts), así una
@@ -25,6 +32,12 @@ export class Campaign {
   // Suspendida = nadie de esa campaña puede entrar (ver Fase 3).
   @Column({ default: true })
   active: boolean;
+
+  // null = el de siempre (LEGACY_SECURITY_CODE). Se guarda tal cual, sin
+  // cifrar, para que el Super Admin lo pueda ver: no es la contraseña para
+  // entrar, solo la segunda traba de los borrados.
+  @Column({ type: 'varchar', nullable: true })
+  securityCode: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

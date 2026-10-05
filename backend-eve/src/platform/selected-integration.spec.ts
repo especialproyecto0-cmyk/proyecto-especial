@@ -37,7 +37,7 @@ const req = (r: Partial<SelectedRequest>): SelectedRequest => ({ cedulas: [], as
 describe('integrar específico: afiliados a un líder del destino', () => {
   it('afiliado nuevo entra con el líder elegido', () => {
     const plan = planSelected(carlos(), mine(), req({ cedulas: ['A1'] }));
-    expect(plan.items).toEqual([{ cedula: 'A1', outcome: 'new', from: null, followers: null }]);
+    expect(plan.items).toEqual([{ cedula: 'A1', outcome: 'new', roles: ['affiliate'], from: null, followers: null }]);
     expect(plan.ops.insertAffiliates).toEqual([{ cedula: 'A1', leaderCedula: 'ML' }]);
     expect(plan.ops.newPersons).toEqual(['A1']);
   });
@@ -72,6 +72,7 @@ describe('integrar específico: afiliados a un líder del destino', () => {
     expect(plan.items[0].outcome).toBe('notInSource');
     const src = carlos();
     src.persons.add('X');
+    src.affiliates.set('X', 'L1');
     expect(planSelected(src, mine(), req({ cedulas: ['X'] })).items[0].outcome).toBe('already');
   });
 
@@ -82,9 +83,16 @@ describe('integrar específico: afiliados a un líder del destino', () => {
     expect(planSelected(src, mine(), req({ cedulas: ['ML'], target: 'ML' })).items[0].outcome).toBe('self');
   });
 
-  it('un coordinador del origen puede entrar como afiliado', () => {
+  it('un coordinador NO entra como afiliado (dejaría a sus líderes sin coordinador)', () => {
     const plan = planSelected(carlos(), mine(), req({ cedulas: ['C1'] }));
-    expect(plan.ops.insertAffiliates).toEqual([{ cedula: 'C1', leaderCedula: 'ML' }]);
+    expect(plan.items[0]).toMatchObject({ outcome: 'roleNotAllowed', roles: ['coordinator'] });
+    expect(plan.ops.insertAffiliates).toEqual([]);
+    expect(plan.ops.newPersons).toEqual([]);
+  });
+
+  it('un líder sí puede entrar como afiliado (todo líder es su propio afiliado)', () => {
+    const plan = planSelected(carlos(), mine(), req({ cedulas: ['L2'] }));
+    expect(plan.items[0]).toMatchObject({ outcome: 'new', roles: ['leader', 'affiliate'] });
   });
 });
 
@@ -108,10 +116,17 @@ describe('integrar específico: líderes a un coordinador del destino', () => {
     expect(plan.ops.newClaims).toEqual([{ cedula: 'A2', attemptedLeaderCedula: 'L1' }]);
   });
 
-  it('un afiliado del origen puede entrar como líder', () => {
-    const plan = planSelected(carlos(), mine(), req({ cedulas: ['A3'], as: 'leader', target: 'MC', withStructure: true }));
-    expect(plan.ops.insertLeaders).toEqual([{ cedula: 'A3', coordinatorCedula: 'MC' }]);
-    expect(plan.items[0].followers).toBeNull(); // no era líder: no tiene afiliados que traer
+  it('un afiliado NO entra como líder, ni un coordinador como líder', () => {
+    const plan = planSelected(carlos(), mine(), req({ cedulas: ['A3', 'C1'], as: 'leader', target: 'MC', withStructure: true }));
+    expect(plan.items.map((i) => i.outcome)).toEqual(['roleNotAllowed', 'roleNotAllowed']);
+    expect(plan.ops.insertLeaders).toEqual([]);
+  });
+
+  it('quien es coordinador Y líder en el origen puede entrar como cualquiera de los dos', () => {
+    const src = carlos();
+    src.leaders.set('C1', 'C1'); // Aymer: coordinador y también líder
+    expect(planSelected(src, mine(), req({ cedulas: ['C1'], as: 'leader', target: 'MC' })).items[0].outcome).toBe('new');
+    expect(planSelected(src, mine(), req({ cedulas: ['C1'], as: 'coordinator', target: 'R' })).items[0].outcome).toBe('new');
   });
 
   it('ya es líder de otro coordinador: se queda, o con "mover" cambia de coordinador', () => {
@@ -167,10 +182,10 @@ describe('integrar específico: coordinadores a un grupo del destino', () => {
     ]);
   });
 
-  it('un líder del origen puede entrar como coordinador; el destino tiene que existir', () => {
-    const plan = planSelected(carlos(), mine(), req({ cedulas: ['L2'], as: 'coordinator', target: 'R', withStructure: true }));
-    expect(plan.ops.insertCoordinators).toEqual([{ cedula: 'L2', groupCode: 'R' }]);
-    expect(plan.items[0].followers).toBeNull();
+  it('un líder NO entra como coordinador; el destino tiene que existir', () => {
+    const plan = planSelected(carlos(), mine(), req({ cedulas: ['L2', 'A1'], as: 'coordinator', target: 'R', withStructure: true }));
+    expect(plan.items.map((i) => i.outcome)).toEqual(['roleNotAllowed', 'roleNotAllowed']);
+    expect(plan.ops.insertCoordinators).toEqual([]);
     expect(targetExists(mine(), 'coordinator', 'R', null)).toBe(true);
     expect(targetExists(mine(), 'coordinator', 'INT-2', 'INT-2')).toBe(true);
     expect(targetExists(mine(), 'coordinator', 'NO', 'INT-2')).toBe(false);

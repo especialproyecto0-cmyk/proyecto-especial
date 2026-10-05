@@ -5,7 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
-import { CAMPAIGN_TYPES, CampaignType } from '../tenancy/campaign.entity.js';
+import { CAMPAIGN_TYPES, CampaignType, SECURITY_CODE_PATTERN } from '../tenancy/campaign.entity.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { campaignInfo } from '../auth/auth.service.js';
 import { CensusService } from '../census/census.service.js';
@@ -53,6 +53,8 @@ export class PlatformService {
       return {
         ...campaignInfo(c),
         responsible: responsibles.get(c.id) ?? null,
+        securityCode: this.tenancy.securityCodeOf(c.id),
+        isDefault: c.id === this.tenancy.defaultCampaignId(),
         active: c.active,
         createdAt: c.createdAt,
         coordinators: r?.coordinators ?? 0,
@@ -76,15 +78,15 @@ export class PlatformService {
 
     const campaign = await this.tenancy.createCampaign(name, type);
     const credentials = await this.tenancy.run(campaign.id, () => this.usersService.createCampaignAdmin(firstName.toUpperCase(), lastName.toUpperCase()));
-    return { campaign: campaignInfo(campaign), credentials };
+    return { campaign: campaignInfo(campaign), credentials, securityCode: campaign.securityCode };
   }
 
   // Cambiar nombre, tipo, o suspender/reactivar. Suspendida = nadie de esa
   // campaña puede entrar (ni los que ya estaban adentro, desde su próxima
   // acción); sus datos no se tocan.
-  async updateCampaign(id: number, body: { name?: string; type?: string; active?: boolean }) {
+  async updateCampaign(id: number, body: { name?: string; type?: string; active?: boolean; securityCode?: string }) {
     if (!this.tenancy.findCampaign(id)) throw new NotFoundException('Esa campaña no existe');
-    const patch: { name?: string; type?: CampaignType; active?: boolean } = {};
+    const patch: { name?: string; type?: CampaignType; active?: boolean; securityCode?: string } = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
       if (!name) throw new BadRequestException('El nombre no puede quedar vacío');
@@ -95,8 +97,48 @@ export class PlatformService {
       patch.type = body.type as CampaignType;
     }
     if (body.active !== undefined) patch.active = Boolean(body.active);
+    if (body.securityCode !== undefined) {
+      const code = String(body.securityCode).trim();
+      if (!SECURITY_CODE_PATTERN.test(code)) throw new BadRequestException('El código debe tener de 4 a 12 letras o números, sin espacios');
+      patch.securityCode = code;
+    }
     const campaign = await this.tenancy.updateCampaign(id, patch);
-    return { ...campaignInfo(campaign), active: campaign.active };
+    return { ...campaignInfo(campaign), active: campaign.active, securityCode: this.tenancy.securityCodeOf(campaign.id) };
+  }
+
+  // Eliminar una campaña para siempre. Dos trabas: tiene que estar
+  // suspendida (nadie la está usando) y hay que escribir su nombre. La
+  // principal no se puede eliminar: ahí entran los usuarios de siempre.
+  async deleteCampaign(id: number, confirmName: unknown) {
+    const campaign = this.tenancy.findCampaign(id);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    if (id === this.tenancy.defaultCampaignId()) throw new BadRequestException('La campaña principal no se puede eliminar');
+    if (campaign.active) throw new BadRequestException('Primero suspende la campaña; después la puedes eliminar');
+    if (String(confirmName ?? '').trim() !== campaign.name.trim()) {
+      throw new BadRequestException('El nombre escrito no coincide con el de la campaña');
+    }
+    await this.tenancy.deleteCampaign(id);
+    void this.deleteCampaignPhotos(id);
+    return { id, name: campaign.name, deleted: true };
+  }
+
+  // Las fotos de una campaña (que no es la principal) viven en sus propias
+  // carpetas de Cloudinary (ver campaignFolder). Se borran después, sin hacer
+  // esperar; si falla, queda en el log y no afecta el borrado de los datos.
+  private async deleteCampaignPhotos(id: number) {
+    try {
+      const { cloudinary } = await import('../shared/cloudinary.util.js');
+      for (const base of ['eve-afiliados', 'eve-pedagogia', 'eve-pedagogia-afiliados']) {
+        for (const type of ['authenticated', 'upload']) {
+          for (let round = 0; round < 50; round++) {
+            const res = await cloudinary.api.delete_resources_by_prefix(`${base}-c${id}/`, { type });
+            if (!res.partial) break;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(`Campaña ${id}: no se pudieron borrar sus fotos de Cloudinary —`, (err as Error).message);
+    }
   }
 
   // Contraseña nueva para el responsable (el primer Admin) de una campaña —

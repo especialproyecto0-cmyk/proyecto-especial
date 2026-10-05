@@ -14,6 +14,11 @@
 // - "Mover" vale solo para las personas elegidas; los que vienen detrás con
 //   su estructura siguen la regla normal (gana quien los tenía primero).
 // - Nadie puede quedar debajo de sí mismo.
+// - Cada persona entra con un papel que YA tiene en el origen: un coordinador
+//   solo como coordinador, un líder como líder o como afiliado (todo líder es
+//   también su propio afiliado), un afiliado solo como afiliado. Lo demás se
+//   bloquea con el motivo (ej. un coordinador no entra como afiliado: dejaría
+//   a sus líderes sin quién los coordine).
 
 import { CampaignStructure } from './campaign-structure.js';
 
@@ -38,11 +43,28 @@ export interface SelectedSource extends CampaignStructure {
   persons: Set<string>;
 }
 
-export type Outcome = 'new' | 'already' | 'moved' | 'kept' | 'notInSource' | 'self';
+export type Outcome = 'new' | 'already' | 'moved' | 'kept' | 'notInSource' | 'self' | 'roleNotAllowed';
+export type SourceRole = 'coordinator' | 'leader' | 'affiliate';
+
+// Los papeles que la persona tiene en el origen (puede tener varios).
+export function sourceRoles(src: CampaignStructure, cedula: string): SourceRole[] {
+  const roles: SourceRole[] = [];
+  if (src.coordinators.has(cedula)) roles.push('coordinator');
+  if (src.leaders.has(cedula)) roles.push('leader');
+  if (src.affiliates.has(cedula)) roles.push('affiliate');
+  return roles;
+}
+
+// ¿Puede entrar con ese papel, según lo que es en el origen?
+export function roleAllowed(roles: SourceRole[], as: IntegrateAs): boolean {
+  if (as === 'affiliate') return roles.includes('affiliate') || roles.includes('leader');
+  return roles.includes(as);
+}
 
 export interface SelectedItem {
   cedula: string;
   outcome: Outcome;
+  roles: SourceRole[]; // lo que es en el origen
   from: string | null; // dónde estaba (moved) o dónde se queda (kept): líder, coordinador o grupo
   followers: FollowerCounts | null; // con su estructura
 }
@@ -195,22 +217,28 @@ export function planSelected(src: SelectedSource, dst: SelectedDestination, req:
 
   const items: SelectedItem[] = [];
   for (const cedula of normalizeCedulas(req.cedulas)) {
+    const roles = sourceRoles(src, cedula);
+    const blocked = (outcome: Outcome) => items.push({ cedula, outcome, roles, from: null, followers: null });
     if (!src.persons.has(cedula)) {
-      items.push({ cedula, outcome: 'notInSource', from: null, followers: null });
+      blocked('notInSource');
       continue;
     }
     if (req.as !== 'coordinator' && cedula === req.target) {
-      items.push({ cedula, outcome: 'self', from: null, followers: null });
+      blocked('self');
+      continue;
+    }
+    if (!roleAllowed(roles, req.as)) {
+      blocked('roleNotAllowed');
       continue;
     }
 
     if (req.as === 'affiliate') {
-      items.push({ cedula, ...placeAffiliate(cedula, req.target, req.force), followers: null });
+      items.push({ cedula, roles, ...placeAffiliate(cedula, req.target, req.force), followers: null });
     } else if (req.as === 'leader') {
       const result = placeLeader(cedula, req.target, req.force);
       let followers: FollowerCounts | null = null;
       if (req.withStructure && src.leaders.has(cedula)) bringAffiliatesOf(cedula, (followers = emptyCounts()));
-      items.push({ cedula, ...result, followers });
+      items.push({ cedula, roles, ...result, followers });
     } else {
       const result = placeCoordinator(cedula, req.target, req.force);
       let followers: FollowerCounts | null = null;
@@ -224,7 +252,7 @@ export function planSelected(src: SelectedSource, dst: SelectedDestination, req:
           bringAffiliatesOf(leader, followers);
         }
       }
-      items.push({ cedula, ...result, followers });
+      items.push({ cedula, roles, ...result, followers });
     }
   }
 
@@ -254,7 +282,8 @@ export function summarizeSelected(plan: SelectedPlan) {
     already: count('already'),
     moved: count('moved'),
     kept: count('kept'),
-    invalid: count('notInSource') + count('self'),
+    invalid: count('notInSource') + count('self') + count('roleNotAllowed'),
+    roleNotAllowed: count('roleNotAllowed'),
     followers,
     newPersons: plan.ops.newPersons.length,
     existingPersons: plan.ops.existingPersons.length,

@@ -1,7 +1,8 @@
 import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { DataSource, EntityTarget, ObjectLiteral, Repository } from 'typeorm';
 import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions.js';
-import { Campaign, CampaignType } from './campaign.entity.js';
+import { randomInt } from 'node:crypto';
+import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage } from './tenant-context.js';
@@ -64,7 +65,9 @@ export class TenancyService implements OnApplicationShutdown {
 
   async createCampaign(name: string, type: CampaignType): Promise<Campaign> {
     const repo = this.main.getRepository(Campaign);
-    const campaign = await repo.save(repo.create({ name, type }));
+    // Cada campaña nueva con su propio código de seguridad (6 números al azar).
+    const securityCode = String(randomInt(100_000, 1_000_000));
+    const campaign = await repo.save(repo.create({ name, type, securityCode }));
     await this.main.query(`CREATE SCHEMA IF NOT EXISTS "${schemaFor(campaign.id)}"`);
     await this.refreshCampaigns();
     await this.dataSource(campaign.id); // crea sus tablas (synchronize)
@@ -72,7 +75,7 @@ export class TenancyService implements OnApplicationShutdown {
     return campaign;
   }
 
-  async updateCampaign(id: number, patch: Partial<Pick<Campaign, 'name' | 'type' | 'active'>>): Promise<Campaign> {
+  async updateCampaign(id: number, patch: Partial<Pick<Campaign, 'name' | 'type' | 'active' | 'securityCode'>>): Promise<Campaign> {
     const repo = this.main.getRepository(Campaign);
     const campaign = await repo.findOneBy({ id });
     if (!campaign) throw new Error(`No existe la campaña ${id}`);
@@ -80,6 +83,32 @@ export class TenancyService implements OnApplicationShutdown {
     await repo.save(campaign);
     await this.refreshCampaigns();
     return campaign;
+  }
+
+  // Borra la campaña para siempre: su schema completo (coordinadores,
+  // líderes, afiliados, usuarios, configuración...) y su fila. Primero la
+  // base (todo o nada), luego se cierra su grupo de conexiones.
+  async deleteCampaign(id: number): Promise<void> {
+    await this.main.transaction(async (m) => {
+      await m.query(`DROP SCHEMA IF EXISTS "${schemaFor(id)}" CASCADE`);
+      await m.delete(Campaign, { id });
+    });
+    await this.refreshCampaigns();
+    const pending = this.sources.get(id);
+    this.sources.delete(id);
+    const ds = await pending?.catch(() => null);
+    if (ds?.isInitialized) await ds.destroy();
+    this.logger.log(`Campaña eliminada: ${id}`);
+  }
+
+  // El código de seguridad de una campaña (o de la de la petición en curso).
+  securityCodeOf(campaignId: number | undefined): string {
+    const campaign = campaignId === undefined ? undefined : this.findCampaign(campaignId);
+    return campaign?.securityCode || LEGACY_SECURITY_CODE;
+  }
+
+  currentSecurityCode(): string {
+    return this.securityCodeOf(this.currentCampaignId() ?? this.defaultCampaignId() ?? undefined);
   }
 
   // ---- Conexión de cada campaña ----

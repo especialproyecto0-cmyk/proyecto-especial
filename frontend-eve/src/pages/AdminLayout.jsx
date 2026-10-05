@@ -57,9 +57,14 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
         </button>
       )}
 
-      {/* Sidebar — fijo en pantallas grandes (md+, salvo que esté oculto), cajón deslizante en celular */}
+      {/* Sidebar — fijo en pantallas grandes (md+, salvo que esté oculto), cajón deslizante en celular.
+          En pantallas grandes queda pegado al alto de la pantalla (sticky + h-screen): antes se
+          estiraba con la página, y en pantallas largas (Credenciales, Configuración, Llamadas)
+          "Cerrar sesión" quedaba abajo de todo, fuera de la vista — aparecía mientras cargaban y
+          se iba cuando llegaban los datos. Ahora las opciones se desplazan por dentro y el pie
+          con el nombre y "Cerrar sesión" se ve siempre. */}
       <aside
-        className={`w-56 bg-white border-r border-gray-200 flex flex-col fixed md:static inset-y-0 left-0 z-50 transition-transform duration-200 md:transition-none ${
+        className={`w-56 bg-white border-r border-gray-200 flex flex-col fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 transition-transform duration-200 md:transition-none ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         } ${desktopCollapsed ? 'md:hidden' : ''}`}
       >

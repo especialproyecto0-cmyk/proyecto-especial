@@ -125,6 +125,29 @@ function PlatformBackups() {
     }
   }
 
+  // Borrar un respaldo (ej. los de prueba). Avisa más fuerte si es el último
+  // automático o el de una campaña eliminada (sin él ya no se puede traer).
+  async function remove(b) {
+    const lines = [`¿Borrar el respaldo del ${when(b.createdAt)}?`]
+    if (b.deletedCampaignId) {
+      lines.push('', 'Es el de antes de eliminar una campaña: si lo borras, esa campaña y sus fotos ya no se pueden traer de vuelta.')
+    } else if (data.lastAuto?.id === b.id) {
+      lines.push('', 'Es el último respaldo automático.')
+    }
+    lines.push('', 'No toca los datos de la app, solo borra esta copia.')
+    if (!window.confirm(lines.join('\n'))) return
+    setBusy(`rm:${b.id}`)
+    try {
+      await api.delete(`/platform/backups/${b.id}`)
+      if (openId === b.id) setOpenId(null)
+      await load()
+    } catch (err) {
+      alert(err.response?.data?.message ?? 'No se pudo borrar el respaldo')
+    } finally {
+      setBusy('')
+    }
+  }
+
   async function download(b) {
     setBusy(`dl:${b.id}`)
     try {
@@ -237,6 +260,7 @@ function PlatformBackups() {
             }}
             preloaded={openId === b.id && preloaded?.meta?.id === b.id ? preloaded : null}
             onDownload={() => download(b)}
+            onRemove={() => remove(b)}
             onExcel={(c) => excel(b, c)}
             onRestored={load}
           />
@@ -255,7 +279,7 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function BackupRow({ backup: b, busy, open, onToggle, preloaded, onDownload, onExcel, onRestored }) {
+function BackupRow({ backup: b, busy, open, onToggle, preloaded, onDownload, onExcel, onRemove, onRestored }) {
   const [pickExcel, setPickExcel] = useState(false)
   const kind = b.uploaded ? { label: 'Subido', className: 'bg-blue-100 text-blue-700' } : KIND[b.kind]
   const names = b.campaigns.map((c) => c.name).join(', ') + (b.moreCampaigns ? ` y ${b.moreCampaigns} más` : '')
@@ -295,6 +319,14 @@ function BackupRow({ backup: b, busy, open, onToggle, preloaded, onDownload, onE
             aria-expanded={open}
           >
             {open ? 'Cerrar' : 'Restaurar…'}
+          </button>
+          <button
+            onClick={onRemove}
+            disabled={!!busy}
+            className="text-xs text-red-600 px-2 py-1.5 rounded hover:bg-red-50 disabled:opacity-50"
+            aria-label={`Borrar el respaldo del ${when(b.createdAt)}`}
+          >
+            {busy === `rm:${b.id}` ? 'Borrando...' : 'Borrar'}
           </button>
         </div>
       </div>

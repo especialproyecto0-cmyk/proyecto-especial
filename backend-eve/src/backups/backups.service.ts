@@ -383,6 +383,20 @@ export class BackupsService
     return { meta, data: await store.read(meta) };
   }
 
+  // Borrar un respaldo a mano (ej. los de prueba). Si era el de antes de
+  // eliminar una campaña que no se restauró, era la última forma de traerla
+  // de vuelta: sus fotos se borran también, como cuando vence (ver prune).
+  async remove(id: string, by: string | null) {
+    const { meta, store } = await this.find(id);
+    await store.remove(meta);
+    this.logger.log(`Respaldo borrado a mano: ${meta.id} (por ${by ?? '?'})`);
+    const deleted = meta.deletedCampaignId;
+    if (deleted && !this.tenancy.findCampaign(deleted)) {
+      await deleteCampaignPhotos(deleted);
+    }
+    return { id: meta.id, deleted: true };
+  }
+
   // Qué trae el respaldo y cómo están hoy esas campañas (para comparar antes de restaurar).
   async inspect(id: string) {
     const { meta, data } = await this.read(id);

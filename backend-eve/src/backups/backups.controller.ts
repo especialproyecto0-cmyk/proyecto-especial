@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -65,6 +66,13 @@ export class BackupsController {
   @Roles('superadmin')
   inspect(@Param('id') id: string) {
     return this.backups.inspect(id);
+  }
+
+  // Borrar un respaldo (solo ese; no toca la base de datos).
+  @Delete(':id')
+  @Roles('superadmin')
+  remove(@Param('id') id: string, @Req() req: { user: { username: string } }) {
+    return this.backups.remove(id, req.user.username);
   }
 
   @Get(':id/download')

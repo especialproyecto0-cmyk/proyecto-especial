@@ -122,6 +122,10 @@ export class SystemService {
       .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_assignments)`)
       .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_photos)`)
       .andWhere(`cedula NOT IN (SELECT "flaggedByCedula" FROM affiliate_pedagogy_flags)`)
+      // El historial de llamadas también sobrevive (ver call-log.entity.ts):
+      // sin esto, con llamadas registradas "Borrar TODO" fallaba a la mitad.
+      .andWhere(`cedula NOT IN (SELECT "personCedula" FROM call_logs)`)
+      .andWhere(`cedula NOT IN (SELECT "callerCedula" FROM call_logs)`)
       .andWhere(`"geocodedAt" IS NULL`)
       .execute();
     const personsCountAfter = await this.peopleRepository.count();
@@ -293,6 +297,8 @@ export class SystemService {
       .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_assignments)')
       .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM affiliate_pedagogy_photos)')
       .andWhere('p.cedula NOT IN (SELECT "flaggedByCedula" FROM affiliate_pedagogy_flags)')
+      .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM call_logs)')
+      .andWhere('p.cedula NOT IN (SELECT "callerCedula" FROM call_logs)')
       .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM affiliates)')
       .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM leaders)')
       .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM coordinators)');

@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm'
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm'
 import { Leader } from '../leaders/leader.entity.js'
 import type { PedagogyStatus } from '../leaders/leader.entity.js'
 import { Person } from '../people/person.entity.js'
@@ -21,7 +21,11 @@ export class PedagogyNote {
   @JoinColumn({ name: 'leaderCedula' })
   leader: Leader
 
-  // El Pedagogo que hizo la visita (su propia cédula sintética, ver createPedagogo)
+  // El Pedagogo que hizo la visita (su propia cédula sintética, ver createPedagogo).
+  // Con índice: es llave foránea a persons, y al borrar Personas (ej. "Borrar
+  // TODO") Postgres revisa esta tabla por cada una — sin índice, con 30 mil
+  // notas, "Borrar TODO" tardaba casi 2 minutos.
+  @Index()
   @Column()
   reviewedByCedula: string
 

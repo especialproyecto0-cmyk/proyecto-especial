@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Unique } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Unique, Index } from 'typeorm';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
@@ -22,6 +22,7 @@ export class AffiliatePedagogyAssignment {
   @JoinColumn({ name: 'roundId' })
   round: AffiliatePedagogyRound;
 
+  @Index() // llave foránea a persons (ver reviewedByCedula en pedagogy-note.entity.ts)
   @Column()
   pedagogoCedula: string;
 

@@ -43,6 +43,7 @@ export class AffiliatePedagogyPhoto {
   @JoinColumn({ name: 'leaderCedula' })
   leader: Leader;
 
+  @Index() // llave foránea a persons (ver reviewedByCedula en pedagogy-note.entity.ts)
   @Column()
   pedagogoCedula: string;
 

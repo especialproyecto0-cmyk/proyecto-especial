@@ -1,4 +1,11 @@
-import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  Index,
+} from 'typeorm';
 import { Person } from '../people/person.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import type { PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
@@ -32,7 +39,9 @@ export class AffiliatePedagogyFlag {
   // Quién lo marcó — llave foránea REAL a persons (a propósito, igual que
   // pedagogoCedula en affiliate-pedagogy-photo.entity.ts): ese dato debe
   // quedar permanente, así que wipeAll() excluye a estas personas de su
-  // limpieza de Personas sin credencial.
+  // limpieza de Personas sin credencial. Con índice, como toda llave foránea
+  // a persons (ver reviewedByCedula en pedagogy-note.entity.ts).
+  @Index()
   @Column()
   flaggedByCedula: string;
 

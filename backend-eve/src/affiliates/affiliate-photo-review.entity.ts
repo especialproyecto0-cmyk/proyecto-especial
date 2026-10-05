@@ -1,4 +1,11 @@
-import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  Index,
+} from 'typeorm';
 import { Person } from '../people/person.entity.js';
 
 // Última decisión de Revisión de Fotos para un afiliado — separada de la fila
@@ -18,6 +25,7 @@ export class AffiliatePhotoReview {
   @Column({ type: 'text' })
   decision: 'approved' | 'rejected';
 
+  @Index() // llave foránea a persons (ver reviewedByCedula en pedagogy-note.entity.ts)
   @Column()
   reviewedByCedula: string;
 

@@ -89,7 +89,9 @@ export class Affiliate {
 
   // Quién tomó la decisión (Admin o Revisor) — cédula de su propio User, para
   // mostrar "Aprobado por X" sin adivinar. Nullable porque las fotos viejas,
-  // de antes de este campo, nunca lo van a tener.
+  // de antes de este campo, nunca lo van a tener. Con índice, como toda
+  // llave foránea a persons (ver reviewedByCedula en pedagogy-note.entity.ts).
+  @Index()
   @Column({ type: 'text', nullable: true })
   reviewedByCedula: string | null
 

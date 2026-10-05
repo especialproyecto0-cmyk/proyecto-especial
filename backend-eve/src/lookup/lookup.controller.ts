@@ -1,7 +1,8 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { LookupService } from './lookup.service.js';
 import { PersonDetailService } from './person-detail.service.js';
 import { SummaryService } from './summary.service.js';
+import { PersonPhotosService } from './person-photos.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -13,6 +14,7 @@ export class LookupController {
     private readonly lookupService: LookupService,
     private readonly personDetailService: PersonDetailService,
     private readonly summaryService: SummaryService,
+    private readonly personPhotosService: PersonPhotosService,
   ) {}
 
   // GET /lookup/summary — cifras de toda la campaña para la pantalla de
@@ -39,5 +41,13 @@ export class LookupController {
   @Roles('admin', 'supervisor', 'viewer')
   getPersonDetail(@Param('cedula') cedula: string) {
     return this.personDetailService.getDetail(cedula);
+  }
+
+  // GET /lookup/person/:cedula/photos — todas las fotos de esa cédula para la
+  // ficha (la del afiliado solo para el Admin, como en el resto de la app).
+  @Get('person/:cedula/photos')
+  @Roles('admin', 'supervisor', 'viewer')
+  getPersonPhotos(@Param('cedula') cedula: string, @Req() req: { user: { role: string } }) {
+    return this.personPhotosService.getPhotos(cedula, req.user.role);
   }
 }

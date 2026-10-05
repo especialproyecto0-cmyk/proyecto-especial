@@ -60,6 +60,7 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       ['GET', '/affiliates/123/upload-signature'],
       ['GET', '/affiliates/123/photo-url'],
       ['POST', '/affiliates/photo-urls'],
+      ['GET', '/lookup/person/123/photos'],
       ['PATCH', '/affiliates/123/review'],
       ['PATCH', '/affiliates/123/upload-photo'],
       ['GET', '/affiliates/for-review'],

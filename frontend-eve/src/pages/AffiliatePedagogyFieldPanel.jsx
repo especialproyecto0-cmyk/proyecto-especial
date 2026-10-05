@@ -5,6 +5,7 @@ import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '.
 import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+import PhotoViewer from './PhotoViewer.jsx'
 
 // Filtros de los afiliados de un líder: a quién le falta la foto en esta ronda.
 const AFFILIATE_CHIPS = [
@@ -36,6 +37,7 @@ function AffiliatePedagogyFieldPanel() {
   const [uploadingCedula, setUploadingCedula] = useState(null)
   const [removingCedula, setRemovingCedula] = useState(null)
   const [errorByCedula, setErrorByCedula] = useState({})
+  const [viewingPhoto, setViewingPhoto] = useState(null) // { url, caption } abierta en el visor
   const [search, setSearch] = useState('')
   const [affiliateChip, setAffiliateChip] = useState('all')
 
@@ -309,7 +311,20 @@ function AffiliatePedagogyFieldPanel() {
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {a.hasPhoto && a.photoUrl && (
-                          <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded shrink-0 border border-gray-200" />
+                          // Tocar la miniatura la abre en grande; tocar el resto del renglón sigue
+                          // siendo para (re)tomar la foto.
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              setViewingPhoto({ url: a.photoUrl, caption: fullName(a.person) })
+                            }}
+                            aria-label={`Ver la foto de ${fullName(a.person)}`}
+                            className="shrink-0"
+                          >
+                            <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded border border-gray-200" />
+                          </button>
                         )}
                         <div className="min-w-0">
                           <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
@@ -412,6 +427,7 @@ function AffiliatePedagogyFieldPanel() {
             <ShowMoreButton remaining={remainingAffiliates} onClick={showMoreAffiliates} />
           </div>
         )}
+        {viewingPhoto && <PhotoViewer photos={[viewingPhoto]} index={0} onClose={() => setViewingPhoto(null)} />}
       </div>
     )
   }

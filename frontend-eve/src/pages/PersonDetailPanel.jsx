@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import PersonLink from './PersonLink.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
 import PersonEditButton from './PersonEditButton.jsx'
+import PersonPhotos from './PersonPhotos.jsx'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
@@ -440,7 +441,7 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) 
     function onKey(e) {
       // Con el formulario de Editar abierto encima, Escape no cierra la ficha
       // (se perdería lo que se estaba escribiendo).
-      if (e.key === 'Escape' && !document.querySelector('[data-modal="entity-edit"].z-\\[1200\\]')) onClose()
+      if (e.key === 'Escape' && !document.querySelector('[data-modal="entity-edit"].z-\\[1200\\], [data-photo-viewer]')) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -502,6 +503,7 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) 
                 detail={detail}
                 actions={canEdit ? <PersonEditButton key={current} detail={detail} onSaved={reload} onDeleted={reload} /> : null}
               />
+              <PersonPhotos cedula={current} />
               {detail.coordinator && (
                 <CoordinatorSection key={`c-${current}`} data={detail.coordinator} cedula={current} name={personName(detail.person)} />
               )}

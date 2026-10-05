@@ -1,0 +1,47 @@
+// Fotos de una persona en la ficha (GET /lookup/person/:cedula/photos): la
+// leyenda de cada una y cómo se agrupan. Funciones puras (la pantalla está en
+// pages/PersonPhotos.jsx, el visor en pages/PhotoViewer.jsx).
+import { STATUS_LABELS } from './pedagogyUtils.js'
+import { PHOTO_STATUS } from './personDetail.js'
+
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+// "3 oct 2026", en la hora de quien mira.
+export function shortDate(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+}
+
+const join = (parts) => parts.filter(Boolean).join(' · ')
+
+// Lo que va debajo de la foto en el visor.
+export function photoCaption(p) {
+  if (p.kind === 'affiliate') return join(['Foto del afiliado', PHOTO_STATUS[p.status]?.label, shortDate(p.date)])
+  if (p.kind === 'leaderVisit' || p.kind === 'house') {
+    return join([p.kind === 'house' ? 'Casa' : 'Líder', `Visita del ${shortDate(p.date)}`, p.pedagogoName, STATUS_LABELS[p.status]])
+  }
+  return join([p.roundName ?? 'Ronda', shortDate(p.date), p.pedagogoName])
+}
+
+// Lo corto que va debajo de cada miniatura (el grupo ya dice de dónde es).
+export function photoShortLabel(p) {
+  if (p.kind === 'affiliate') return PHOTO_STATUS[p.status]?.label ?? 'Foto'
+  if (p.kind === 'leaderVisit' || p.kind === 'house') return join([p.kind === 'house' ? 'Casa' : 'Líder', shortDate(p.date)])
+  return join([p.roundName ?? 'Ronda', shortDate(p.date)])
+}
+
+const GROUPS = [
+  { id: 'affiliate', title: 'Foto del afiliado', kinds: ['affiliate'] },
+  { id: 'visits', title: 'Visitas de Pedagogía de Líderes', kinds: ['leaderVisit', 'house'] },
+  { id: 'rounds', title: 'Rondas de Pedagogía de Afiliados', kinds: ['affiliateRound'] },
+]
+
+// Los grupos que tienen fotos, cada foto con su posición en la lista completa
+// (para abrir el visor en ella y poder pasar a las demás).
+export function groupPersonPhotos(photos) {
+  const indexed = photos.map((p, index) => ({ ...p, index, caption: photoCaption(p), label: photoShortLabel(p) }))
+  return GROUPS.map((g) => ({ id: g.id, title: g.title, items: indexed.filter((p) => g.kinds.includes(p.kind)) })).filter(
+    (g) => g.items.length > 0,
+  )
+}

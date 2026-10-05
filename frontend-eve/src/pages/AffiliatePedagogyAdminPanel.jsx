@@ -6,6 +6,8 @@ import PersonLink from './PersonLink.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
 import useActiveTabInView from '../hooks/useActiveTabInView.js'
 import { AFFILIATE_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
+import PhotoViewer from './PhotoViewer.jsx'
+import { shortDate } from '../utils/personPhotos.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -65,7 +67,7 @@ function CollapsibleGroup({ title, subtitle, defaultOpen = false, forceOpen = fa
 export function AffiliateHistoryModal({ cedula, onClose }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [lightboxUrl, setLightboxUrl] = useState(null)
+  const [viewing, setViewing] = useState(null) // índice de la foto abierta en el visor
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -126,9 +128,9 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
                 <p className="text-sm text-gray-400">Todavía no tiene ninguna foto registrada.</p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {data.history.map((h) => (
+                  {data.history.map((h, i) => (
                     <div key={h.roundId} className="border border-gray-200 rounded-lg overflow-hidden">
-                      <button onClick={() => setLightboxUrl(h.url)} className="block w-full">
+                      <button onClick={() => setViewing(i)} className="block w-full">
                         <img src={h.url} alt={h.roundName} className="w-full h-32 object-cover hover:opacity-80" />
                       </button>
                       <div className="p-2">
@@ -145,10 +147,13 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
         </div>
       </div>
 
-      {lightboxUrl && (
-        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[60] p-4" onClick={() => setLightboxUrl(null)}>
-          <img src={lightboxUrl} alt="" className="max-w-full max-h-full object-contain rounded" />
-        </div>
+      {viewing !== null && data && (
+        <PhotoViewer
+          photos={data.history.map((h) => ({ url: h.url, caption: `${h.roundName} · ${shortDate(h.uploadedAt)} · ${h.pedagogoName}` }))}
+          index={viewing}
+          onIndex={setViewing}
+          onClose={() => setViewing(null)}
+        />
       )}
     </>
   )

@@ -5,6 +5,7 @@ import { LookupController } from './lookup.controller.js';
 import { LookupService } from './lookup.service.js';
 import { PersonDetailService } from './person-detail.service.js';
 import { SummaryService } from './summary.service.js';
+import { PersonPhotosService } from './person-photos.service.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 
 // Pasa el RolesGuard REAL contra los @Roles(...) del controlador — así se
@@ -21,11 +22,18 @@ function canAccess(handler: (...args: never[]) => unknown, role: string): boolea
 describe('LookupController', () => {
   const personDetailService = { getDetail: vi.fn().mockResolvedValue({ person: { cedula: '1' } }) };
   const summaryService = { getSummary: vi.fn().mockResolvedValue({ structure: { affiliates: 3 } }) };
+  const personPhotosService = { getPhotos: vi.fn().mockResolvedValue([]) };
   const controller = new LookupController(
     {} as LookupService,
     personDetailService as unknown as PersonDetailService,
     summaryService as unknown as SummaryService,
+    personPhotosService as unknown as PersonPhotosService,
   );
+
+  it('GET /lookup/person/:cedula/photos pasa la cédula y el rol de quien pregunta', async () => {
+    await controller.getPersonPhotos('123', { user: { role: 'viewer' } });
+    expect(personPhotosService.getPhotos).toHaveBeenCalledWith('123', 'viewer');
+  });
 
   it('GET /lookup/person/:cedula delega en PersonDetailService con la cédula de la ruta', async () => {
     await controller.getPersonDetail('123');

@@ -9,6 +9,7 @@ import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { uploadAffiliatePhoto } from '../utils/cloudinaryUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
+import PhotoViewer from './PhotoViewer.jsx'
 
 function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   useHeartbeat()
@@ -166,7 +167,7 @@ function cardBackground(status) {
 }
 
 function AffiliateCard({ affiliate, onPhotoUpload }) {
-  const [showPreview, setShowPreview] = useState(false)
+  const [previewUrl, setPreviewUrl] = useState(null) // foto abierta en el visor
   const [uploading, setUploading] = useState(false)
 
   async function handleFileChange(e) {
@@ -223,7 +224,7 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
           <AuthenticatedPhoto
             cedula={affiliate.personCedula}
             alt="Foto de verificación"
-            onClick={() => setShowPreview(true)}
+            onClick={(url) => setPreviewUrl(url)}
             className="w-12 h-12 rounded object-cover border border-gray-200 cursor-pointer hover:opacity-80"
           />
         )}
@@ -250,17 +251,12 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
         )}
       </div>
 
-      {showPreview && hasPhoto && (
-        <div
-          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
-          onClick={() => setShowPreview(false)}
-        >
-          <AuthenticatedPhoto
-            cedula={affiliate.personCedula}
-            alt="Foto de verificación en grande"
-            className="max-w-full max-h-full rounded-lg"
-          />
-        </div>
+      {previewUrl && hasPhoto && (
+        <PhotoViewer
+          photos={[{ url: previewUrl, caption: `${affiliate.person.firstName} ${affiliate.person.lastName}` }]}
+          index={0}
+          onClose={() => setPreviewUrl(null)}
+        />
       )}
     </div>
   )

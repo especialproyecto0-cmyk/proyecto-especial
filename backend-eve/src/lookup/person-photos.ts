@@ -1,0 +1,65 @@
+// Todas las fotos que hay de una cédula, de donde vengan, para la ficha: la
+// foto del afiliado (la que sube su Líder), las de cada visita de Pedagogía de
+// Líderes (líder y casa) y las de cada ronda de Pedagogía de Afiliados. Aquí
+// solo se arma la lista (función pura); person-photos.service.ts las lee.
+
+export type PersonPhotoKind = 'affiliate' | 'leaderVisit' | 'house' | 'affiliateRound';
+
+export interface PersonPhoto {
+  key: string;
+  kind: PersonPhotoKind;
+  url: string;
+  date: Date | string | null;
+  // Contexto para la leyenda: quién la tomó, estado, ronda.
+  pedagogoName: string | null;
+  status: string | null; // foto del afiliado: pending/approved/rejected; visita: ok/revisit/flagged
+  roundName: string | null;
+}
+
+export interface PersonPhotoRows {
+  affiliate: { photoPath: string | null; photoStatus: string | null; uploadedAt: Date | string | null } | null;
+  notes: Array<{
+    id: number;
+    createdAt: Date | string;
+    status: string;
+    leaderPhotoPath: string | null;
+    housePhotoPath: string | null;
+    pedagogoName: string | null;
+  }>;
+  rounds: Array<{ id: number; photoPath: string; uploadedAt: Date | string; roundName: string | null; pedagogoName: string | null }>;
+}
+
+// sign: convierte lo guardado (id de Cloudinary, o URL vieja completa) en una URL
+// que se pueda ver. canSeeAffiliatePhoto: hoy solo el Admin (y el Líder, que no
+// usa la ficha) ve la foto del afiliado; Supervisor y Visor no.
+export function buildPersonPhotos(rows: PersonPhotoRows, sign: (path: string) => string, canSeeAffiliatePhoto: boolean): PersonPhoto[] {
+  const photos: PersonPhoto[] = [];
+  if (canSeeAffiliatePhoto && rows.affiliate?.photoPath) {
+    photos.push({
+      key: 'affiliate',
+      kind: 'affiliate',
+      url: sign(rows.affiliate.photoPath),
+      date: rows.affiliate.uploadedAt,
+      pedagogoName: null,
+      status: rows.affiliate.photoStatus,
+      roundName: null,
+    });
+  }
+  for (const n of rows.notes) {
+    const base = { date: n.createdAt, pedagogoName: n.pedagogoName, status: n.status, roundName: null };
+    if (n.leaderPhotoPath) photos.push({ key: `note-${n.id}-leader`, kind: 'leaderVisit', url: sign(n.leaderPhotoPath), ...base });
+    if (n.housePhotoPath) photos.push({ key: `note-${n.id}-house`, kind: 'house', url: sign(n.housePhotoPath), ...base });
+  }
+  for (const r of rows.rounds) {
+    photos.push({
+      key: `round-${r.id}`,
+      kind: 'affiliateRound',
+      url: sign(r.photoPath),
+      date: r.uploadedAt,
+      pedagogoName: r.pedagogoName,
+      status: null,
+      roundName: r.roundName,
+    });
+  }
+  return photos;
+}

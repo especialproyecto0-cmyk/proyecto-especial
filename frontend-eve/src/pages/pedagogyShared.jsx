@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, fullName, formatDate } from '../utils/pedagogyUtils.js'
+import { shortDate } from '../utils/personPhotos.js'
+import PhotoViewer from './PhotoViewer.jsx'
 
 export function StatusBadge({ status }) {
   if (!status) {
@@ -140,6 +142,7 @@ export function NoteHistoryList({ notes, loading }) {
   const [openNote, setOpenNote] = useState(null)
   const [photoUrls, setPhotoUrls] = useState({})
   const [loadingPhotos, setLoadingPhotos] = useState(false)
+  const [viewing, setViewing] = useState(null) // índice de la foto abierta en el visor
 
   async function openNoteDetail(note) {
     setOpenNote(note)
@@ -166,6 +169,15 @@ export function NoteHistoryList({ notes, loading }) {
     }
   }
 
+  // Las fotos de una visita, listas para el visor (con su leyenda).
+  function notePhotos(note) {
+    const when = `Visita del ${shortDate(note.createdAt)}`
+    return [
+      note.leaderPhotoPath && photoUrls[`${note.id}-leader`] && { url: photoUrls[`${note.id}-leader`], caption: `Líder · ${when}` },
+      note.housePhotoPath && photoUrls[`${note.id}-house`] && { url: photoUrls[`${note.id}-house`], caption: `Casa · ${when}` },
+    ].filter(Boolean)
+  }
+
   if (loading) return <p className="text-sm text-gray-500">Cargando...</p>
   if (notes.length === 0) return <p className="text-sm text-gray-400">Todavía no hay visitas registradas a este líder.</p>
 
@@ -182,14 +194,25 @@ export function NoteHistoryList({ notes, loading }) {
               <StatusBadge status={note.status} />
               <span className="text-xs text-gray-400">{formatDate(note.createdAt)}</span>
             </div>
-            <p className="text-xs text-gray-500">Visitado por: {fullName(note.reviewedByPerson)}</p>
+            <p className="text-xs text-gray-500">
+              Visitado por: {fullName(note.reviewedByPerson)}
+              {(note.leaderPhotoPath || note.housePhotoPath) && (
+                <span className="text-gray-400"> · 📷 {note.leaderPhotoPath && note.housePhotoPath ? '2 fotos' : '1 foto'}</span>
+              )}
+            </p>
             {note.notes && <p className="text-sm text-gray-700 mt-1 truncate">{note.notes}</p>}
           </button>
         ))}
       </div>
 
       {openNote && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setOpenNote(null)}>
+        <div
+          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+          onClick={() => {
+            setOpenNote(null)
+            setViewing(null)
+          }}
+        >
           <div
             className="bg-white rounded-lg p-4 max-w-lg w-full max-h-[85vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
@@ -224,16 +247,24 @@ export function NoteHistoryList({ notes, loading }) {
               <p className="text-sm text-gray-400">Cargando fotos...</p>
             ) : (
               <div className="flex gap-2">
-                {openNote.leaderPhotoPath && photoUrls[`${openNote.id}-leader`] && (
-                  <img src={photoUrls[`${openNote.id}-leader`]} alt="Líder" className="w-32 h-32 object-cover rounded border border-gray-200" />
-                )}
-                {openNote.housePhotoPath && photoUrls[`${openNote.id}-house`] && (
-                  <img src={photoUrls[`${openNote.id}-house`]} alt="Casa" className="w-32 h-32 object-cover rounded border border-gray-200" />
-                )}
+                {notePhotos(openNote).map((photo, i) => (
+                  <button key={photo.url} type="button" onClick={() => setViewing(i)} className="hover:opacity-80" title="Ver en grande">
+                    <img src={photo.url} alt={photo.caption} className="w-32 h-32 object-cover rounded border border-gray-200" />
+                  </button>
+                ))}
               </div>
             )}
+            {viewing !== null && (
+              <PhotoViewer photos={notePhotos(openNote)} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+            )}
 
-            <button onClick={() => setOpenNote(null)} className="mt-4 text-sm text-purple-600 hover:underline">
+            <button
+              onClick={() => {
+                setOpenNote(null)
+                setViewing(null)
+              }}
+              className="mt-4 text-sm text-purple-600 hover:underline"
+            >
               Cerrar
             </button>
           </div>

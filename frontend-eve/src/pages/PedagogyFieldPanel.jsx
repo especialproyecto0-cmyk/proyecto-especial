@@ -7,6 +7,7 @@ import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
+import PhotoViewer from './PhotoViewer.jsx'
 
 // Mismo formato de dirección colombiano en todas partes — así la corrección
 // que anota el Pedagogo en campo sale siempre igual (ej. "Calle 45 #23-10,
@@ -37,6 +38,7 @@ function PedagogyFieldPanel() {
   const [finalNumber, setFinalNumber] = useState('')
   const [addressComplement, setAddressComplement] = useState('')
   const [phoneCorrect, setPhoneCorrect] = useState(null)
+  const [viewingPhoto, setViewingPhoto] = useState(null) // { url, caption } abierta en el visor
   const [suggestedPhone, setSuggestedPhone] = useState('')
   const [observation, setObservation] = useState('')
   const [leaderPhotoFile, setLeaderPhotoFile] = useState(null)
@@ -412,8 +414,14 @@ function PedagogyFieldPanel() {
               />
               {leaderPhotoPreview && (
                 <div className="flex items-center gap-2 mt-2">
-                  <img src={leaderPhotoPreview} alt="Vista previa del líder" className="w-24 h-24 object-cover rounded border border-gray-200" />
-                  <span className="text-xs text-gray-400">Para cambiarla, elige otra foto arriba</span>
+                  <button
+                    type="button"
+                    onClick={() => setViewingPhoto({ url: leaderPhotoPreview, caption: 'Foto del líder (todavía sin subir)' })}
+                    aria-label="Ver la foto del líder en grande"
+                  >
+                    <img src={leaderPhotoPreview} alt="Vista previa del líder" className="w-24 h-24 object-cover rounded border border-gray-200" />
+                  </button>
+                  <span className="text-xs text-gray-400">Tócala para verla en grande. Para cambiarla, elige otra foto arriba</span>
                 </div>
               )}
             </div>
@@ -427,10 +435,17 @@ function PedagogyFieldPanel() {
               />
               {housePhotoPreview && (
                 <div className="flex items-center gap-2 mt-2">
-                  <img src={housePhotoPreview} alt="Vista previa de la casa" className="w-24 h-24 object-cover rounded border border-gray-200" />
-                  <span className="text-xs text-gray-400">Para cambiarla, elige otra foto arriba</span>
+                  <button
+                    type="button"
+                    onClick={() => setViewingPhoto({ url: housePhotoPreview, caption: 'Foto de la casa (todavía sin subir)' })}
+                    aria-label="Ver la foto de la casa en grande"
+                  >
+                    <img src={housePhotoPreview} alt="Vista previa de la casa" className="w-24 h-24 object-cover rounded border border-gray-200" />
+                  </button>
+                  <span className="text-xs text-gray-400">Tócala para verla en grande. Para cambiarla, elige otra foto arriba</span>
                 </div>
               )}
+              {viewingPhoto && <PhotoViewer photos={[viewingPhoto]} index={0} onClose={() => setViewingPhoto(null)} />}
             </div>
           </div>
 

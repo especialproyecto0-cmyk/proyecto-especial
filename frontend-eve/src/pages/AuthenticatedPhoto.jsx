@@ -24,7 +24,8 @@ function AuthenticatedPhoto({ cedula, alt, className, onClick }) {
 
     if (!url) return null
 
-    return <img src={url} alt={alt} className={className} onClick={onClick} />
+    // onClick recibe la URL ya firmada (para abrirla en el visor sin pedirla otra vez)
+    return <img src={url} alt={alt} className={className} onClick={onClick ? () => onClick(url) : undefined} />
 }
 
 export default AuthenticatedPhoto

@@ -114,3 +114,14 @@ export function visitAsLeader(v) {
     coordinator: { person: { firstName: v.coordinatorFirstName ?? '', lastName: v.coordinatorLastName ?? '' } },
   }
 }
+
+// Qué decir cuando no cargan: con el código del servidor, para saber si es que
+// todavía no tiene esta versión (404, ej. mientras se publica) u otra cosa.
+export function visitsLoadError(err) {
+  const status = err?.response?.status
+  if (!err?.response) return 'No hubo respuesta del servidor. Revisa la conexión y vuelve a intentar.'
+  if (status === 404)
+    return 'El servidor todavía no tiene esta versión (respondió 404). Espera a que termine de publicarse y vuelve a intentar.'
+  const message = err.response.data?.message
+  return `No se pudieron cargar las visitas (el servidor respondió ${status}${message ? `: ${message}` : ''}).`
+}

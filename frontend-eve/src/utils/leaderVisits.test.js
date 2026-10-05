@@ -7,6 +7,7 @@ import {
   visitExcelRows,
   visitAsLeader,
   localDay,
+  visitsLoadError,
 } from './leaderVisits.js'
 
 const visit = (over) => ({
@@ -111,5 +112,15 @@ describe('visitas de Pedagogía de Líderes', () => {
       coordinator: { person: { firstName: 'AYMER', lastName: 'PEREIRA' } },
     })
     expect(localDay(new Date(2026, 0, 5, 23, 59).toISOString())).toBe('2026-01-05')
+  })
+})
+
+describe('cuando las visitas no cargan', () => {
+  it('dice qué respondió el servidor', () => {
+    expect(visitsLoadError({ response: { status: 404 } })).toContain('todavía no tiene esta versión')
+    expect(visitsLoadError({ message: 'Network Error' })).toContain('No hubo respuesta del servidor')
+    expect(visitsLoadError({ response: { status: 500, data: { message: 'Internal server error' } } })).toBe(
+      'No se pudieron cargar las visitas (el servidor respondió 500: Internal server error).',
+    )
   })
 })

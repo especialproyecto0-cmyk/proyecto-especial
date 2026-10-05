@@ -7,6 +7,7 @@ import {
   VISIT_STATUS_LABEL,
   VISIT_STATUSES,
   filterVisits,
+  visitsLoadError,
   withCurrentStatus,
   statusCounts,
   visitFilterOptions,
@@ -28,6 +29,7 @@ function LeaderVisits({ lockedStatus = null, onOpen, intro, excelName = 'visitas
   const [mode, setMode] = useState('latest')
   const [visits, setVisits] = useState(null)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState('all')
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [showFilters, setShowFilters] = useState(false)
@@ -37,11 +39,18 @@ function LeaderVisits({ lockedStatus = null, onOpen, intro, excelName = 'visitas
     api
       .get('/pedagogy/visits', { params: { mode } })
       .then((res) => !cancelled && setVisits(res.data))
-      .catch(() => !cancelled && setError('No se pudieron cargar las visitas'))
+      .catch((err) => !cancelled && setError(visitsLoadError(err)))
     return () => {
       cancelled = true
     }
-  }, [mode])
+  }, [mode, attempt])
+
+  function reload(nextMode = mode) {
+    setError('')
+    setVisits(null)
+    setMode(nextMode)
+    setAttempt((n) => n + 1)
+  }
 
   const set = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }))
   const all = visits ?? []
@@ -84,7 +93,7 @@ function LeaderVisits({ lockedStatus = null, onOpen, intro, excelName = 'visitas
             type="button"
             role="radio"
             aria-checked={mode === m.id}
-            onClick={() => setMode(m.id)}
+            onClick={() => m.id !== mode && reload(m.id)}
             className={`text-xs sm:text-sm px-3 py-1.5 rounded-md ${mode === m.id ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
           >
             {m.label}
@@ -160,7 +169,14 @@ function LeaderVisits({ lockedStatus = null, onOpen, intro, excelName = 'visitas
         </div>
       )}
 
-      {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-3">{error}</p>}
+      {error && (
+        <div className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
+          <span>{error}</span>
+          <button type="button" onClick={() => reload()} className="text-sm text-red-700 underline shrink-0 self-start sm:self-auto">
+            Reintentar
+          </button>
+        </div>
+      )}
       {!visits && !error && <p className="text-sm text-gray-400">Cargando visitas...</p>}
 
       {visits && (

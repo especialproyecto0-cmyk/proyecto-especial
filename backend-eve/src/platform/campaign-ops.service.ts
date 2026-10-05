@@ -19,6 +19,7 @@ import {
   targetExists,
 } from './selected-integration.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
+import { BackupsService } from '../backups/backups.service.js';
 
 const fullName = (alias: string) => `NULLIF(TRIM(COALESCE(${alias}."firstName", '') || ' ' || COALESCE(${alias}."lastName", '')), '')`;
 
@@ -32,6 +33,7 @@ export class CampaignOpsService {
     private readonly tenancy: TenancyService,
     private readonly main: DataSource,
     private readonly autoCross: AutoCrossService,
+    private readonly backups: BackupsService,
   ) {}
 
   private pair(aId: number, bId: number): [Campaign, Campaign] {
@@ -330,8 +332,10 @@ export class CampaignOpsService {
   // Integra de verdad. Todo en una transacción: o entra completo, o nada. El
   // plan se vuelve a calcular aquí adentro (no se confía en la vista previa,
   // que pudo quedar vieja).
-  async integrate(sourceId: number, destinationId: number) {
+  async integrate(sourceId: number, destinationId: number, by: string | null = null) {
     const [source, destination] = this.pair(sourceId, destinationId);
+    // Antes de escribir en el destino, un respaldo de cómo estaba.
+    await this.backups.beforeAction(destination.id, `Integrar "${source.name}" en esta campaña`, by);
     const src = `"${schemaFor(source.id)}"`;
     const dst = `"${schemaFor(destination.id)}"`;
     const groupCode = integrationGroupCode(source.id);
@@ -492,8 +496,9 @@ export class CampaignOpsService {
     });
   }
 
-  async integrateSelected(body: Record<string, unknown>) {
+  async integrateSelected(body: Record<string, unknown>, by: string | null = null) {
     const { source, destination, request } = this.selectedRequest(body);
+    await this.backups.beforeAction(destination.id, `Integrar personas de "${source.name}" en esta campaña`, by);
     const src = `"${schemaFor(source.id)}"`;
     const dst = `"${schemaFor(destination.id)}"`;
     const pairs = <T>(rows: T[], a: (r: T) => string, b: (r: T) => string) => [rows.map(a), rows.map(b)];

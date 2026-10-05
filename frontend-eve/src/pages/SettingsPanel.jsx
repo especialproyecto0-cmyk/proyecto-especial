@@ -540,6 +540,10 @@ function SettingsPanel() {
       <p className="text-sm text-gray-600 mb-4">
         Zona de administración de datos. Las credenciales (usuarios y contraseñas) nunca se tocan aquí.
       </p>
+      <p className="text-xs text-green-800 bg-green-50 border border-green-200 rounded px-3 py-2 mb-4">
+        🛟 Antes de cada borrado de esta página se guarda solo un respaldo de la campaña. Si algo se borra por error, el Super Admin lo
+        puede restaurar.
+      </p>
 
       {settings === null ? (
         settingsError ? (
@@ -887,8 +891,8 @@ function SettingsPanel() {
             <p className="font-medium text-red-700 mb-1">⚠ Borrar TODOS los datos</p>
             <p className="text-xs text-gray-500 mb-3">
               Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado ingresado/no ingresado), y las
-              Personas que no tengan una credencial de acceso. Las credenciales (usuarios y contraseñas) se conservan intactas. Esta acción
-              es irreversible.
+              Personas que no tengan una credencial de acceso. Las credenciales (usuarios y contraseñas) se conservan intactas. Antes de
+              borrar se guarda un respaldo (solo el Super Admin lo puede restaurar).
             </p>
 
             <label className="text-xs text-gray-600 block mb-1">

@@ -1,0 +1,261 @@
+import { describe, it, expect } from 'vitest';
+import { gzipSync } from 'node:zlib';
+import {
+  BackupHeader,
+  BackupMeta,
+  backupsToPrune,
+  controlLine,
+  inspectBackup,
+  newBackupId,
+  BACKUP_ID_PATTERN,
+  nightlyDue,
+  orderByDependencies,
+  splitIntoParts,
+} from './backup-format.js';
+import { compactMetaForContext } from './backup-store.js';
+
+const header = (over: Partial<BackupHeader> = {}): BackupHeader => ({
+  format: 'eve-respaldo',
+  version: 1,
+  id: '20261005-080000-auto-ab12',
+  createdAt: '2026-10-05T08:00:00.000Z',
+  kind: 'auto',
+  reason: null,
+  by: null,
+  scope: 'all',
+  campaigns: [
+    {
+      id: 1,
+      name: 'Principal',
+      type: 'concejal',
+      active: true,
+      securityCode: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      counts: { coordinators: 1, leaders: 1, affiliates: 2, users: 1 },
+    },
+  ],
+  ...over,
+});
+
+function file(lines: string[]): Buffer {
+  return gzipSync(Buffer.from(lines.join('')));
+}
+
+const validLines = () => [
+  controlLine({ header: header() }),
+  controlLine({
+    table: {
+      section: 'global',
+      name: 'voting_places',
+      columns: ['key'],
+      rows: 1,
+    },
+  }),
+  '{"key":"P1"}\n',
+  controlLine({
+    table: {
+      section: 1,
+      name: 'persons',
+      columns: ['cedula', 'firstName'],
+      rows: 2,
+    },
+  }),
+  '{"cedula":"1","firstName":"ANA"}\n',
+  '{"cedula":"2","firstName":"LUIS"}\n',
+  controlLine({ end: { tables: 2, rows: 3 } }),
+];
+
+describe('archivo de respaldo', () => {
+  it('un archivo entero se lee con sus tablas y filas', async () => {
+    const s = await inspectBackup(file(validLines()));
+    expect(s.header.campaigns[0].name).toBe('Principal');
+    expect(s.tables.map((t) => [t.section, t.name, t.rows])).toEqual([
+      ['global', 'voting_places', 1],
+      [1, 'persons', 2],
+    ]);
+    expect(s.rows).toBe(3);
+  });
+
+  it('una fila con una columna llamada "table" no se confunde con una línea de control', async () => {
+    const lines = validLines();
+    lines[4] = '{"cedula":"1","table":{"x":1}}\n';
+    expect((await inspectBackup(file(lines))).rows).toBe(3);
+  });
+
+  it('rechaza un archivo cortado, con filas de menos, o que no es de EVE', async () => {
+    await expect(
+      inspectBackup(file(validLines().slice(0, -1))),
+    ).rejects.toThrow(/incompleto/);
+    const missing = validLines();
+    missing.splice(5, 1);
+    await expect(inspectBackup(file(missing))).rejects.toThrow(
+      /le faltan filas/,
+    );
+    await expect(inspectBackup(Buffer.from('hola'))).rejects.toThrow(
+      /no es un respaldo/,
+    );
+    await expect(inspectBackup(file(['{"a":1}\n']))).rejects.toThrow(
+      /no es un respaldo/,
+    );
+    const truncated = file(validLines());
+    await expect(
+      inspectBackup(truncated.subarray(0, truncated.length - 10)),
+    ).rejects.toThrow();
+  });
+
+  it('rechaza un respaldo de una versión más nueva de EVE', async () => {
+    const lines = validLines();
+    lines[0] = controlLine({ header: header({ version: 99 }) });
+    await expect(inspectBackup(file(lines))).rejects.toThrow(
+      /versión más nueva/,
+    );
+  });
+
+  it('partes que pegadas vuelven a ser el archivo', () => {
+    const data = Buffer.from('abcdefghij');
+    const parts = splitIntoParts(data, 4);
+    expect(parts.map((p) => p.toString())).toEqual(['abcd', 'efgh', 'ij']);
+    expect(Buffer.concat(parts).equals(data)).toBe(true);
+    expect(splitIntoParts(Buffer.alloc(0), 4)).toHaveLength(1);
+  });
+
+  it('el id dice cuándo y de qué tipo es', () => {
+    const id = newBackupId('before', new Date('2026-10-05T08:03:09Z'));
+    expect(id).toMatch(/^20261005-080309-before-[0-9a-f]{4}$/);
+    expect(BACKUP_ID_PATTERN.test(id)).toBe(true);
+    expect(BACKUP_ID_PATTERN.test('../../etc/passwd')).toBe(false);
+  });
+});
+
+describe('orden de las tablas', () => {
+  it('primero de las que dependen las demás', () => {
+    const order = orderByDependencies(
+      ['affiliates', 'coordinators', 'groups', 'leaders', 'persons', 'users'],
+      [
+        { table: 'affiliates', on: 'leaders' },
+        { table: 'affiliates', on: 'persons' },
+        { table: 'leaders', on: 'coordinators' },
+        { table: 'coordinators', on: 'groups' },
+        { table: 'coordinators', on: 'persons' },
+        { table: 'users', on: 'persons' },
+      ],
+    );
+    const pos = (t: string) => order.indexOf(t);
+    expect(order).toHaveLength(6);
+    expect(pos('persons')).toBeLessThan(pos('coordinators'));
+    expect(pos('groups')).toBeLessThan(pos('coordinators'));
+    expect(pos('coordinators')).toBeLessThan(pos('leaders'));
+    expect(pos('leaders')).toBeLessThan(pos('affiliates'));
+    expect(pos('persons')).toBeLessThan(pos('users'));
+  });
+
+  it('un ciclo no lo deja colgado', () => {
+    expect(
+      orderByDependencies(
+        ['a', 'b'],
+        [
+          { table: 'a', on: 'b' },
+          { table: 'b', on: 'a' },
+        ],
+      ).sort(),
+    ).toEqual(['a', 'b']);
+  });
+});
+
+const meta = (
+  id: string,
+  kind: BackupMeta['kind'],
+  createdAt: string,
+): BackupMeta => ({
+  id,
+  createdAt,
+  kind,
+  reason: null,
+  by: null,
+  scope: 'all',
+  campaigns: [],
+  bytes: 1,
+  parts: 1,
+});
+
+describe('cuáles respaldos se borran', () => {
+  const now = new Date('2026-10-31T12:00:00Z');
+
+  it('de los automáticos quedan los últimos 14', () => {
+    const autos = Array.from({ length: 20 }, (_, i) =>
+      meta(
+        `a${i}`,
+        'auto',
+        new Date(Date.UTC(2026, 9, 1 + i, 8)).toISOString(),
+      ),
+    );
+    const pruned = backupsToPrune(autos, now).map((b) => b.id);
+    expect(pruned).toEqual(['a5', 'a4', 'a3', 'a2', 'a1', 'a0']);
+  });
+
+  it('el último automático con datos no se borra aunque después vengan 14 vacíos', () => {
+    const good = {
+      ...meta('bueno', 'auto', '2026-10-01T08:00:00Z'),
+      campaigns: [{ id: 1, name: 'P', affiliates: 500 }],
+    };
+    const empty = Array.from({ length: 15 }, (_, i) => ({
+      ...meta(
+        `vacio${i}`,
+        'auto',
+        new Date(Date.UTC(2026, 9, 2 + i, 8)).toISOString(),
+      ),
+      campaigns: [{ id: 1, name: 'P', affiliates: 0 }],
+    }));
+    const pruned = backupsToPrune([good, ...empty], now).map((b) => b.id);
+    expect(pruned).toEqual(['vacio0']);
+  });
+
+  it('los manuales y los de "antes de…" duran 30 días', () => {
+    const list = [
+      meta('viejo', 'before', '2026-09-20T12:00:00Z'),
+      meta('nuevo', 'before', '2026-10-20T12:00:00Z'),
+      meta('manual', 'manual', '2026-10-02T12:00:00Z'),
+    ];
+    expect(backupsToPrune(list, now).map((b) => b.id)).toEqual(['viejo']);
+  });
+});
+
+describe('respaldo de cada noche', () => {
+  it('a las 3 a. m. de Colombia, si el último es de ayer', () => {
+    expect(nightlyDue(null)).toBe(true);
+    // 3 a. m. Bogotá = 08:00 UTC; el último, 23 horas antes.
+    expect(
+      nightlyDue('2026-10-04T09:00:00Z', new Date('2026-10-05T08:00:00Z')),
+    ).toBe(true);
+    // Mediodía, último de esta madrugada: no.
+    expect(
+      nightlyDue('2026-10-05T08:00:00Z', new Date('2026-10-05T17:00:00Z')),
+    ).toBe(false);
+    // A las 10 p. m. con el último de hace 20 horas: espera a la madrugada.
+    expect(
+      nightlyDue('2026-10-05T07:00:00Z', new Date('2026-10-06T03:00:00Z')),
+    ).toBe(false);
+    // Más de un día sin respaldo (servidor apagado en la madrugada): a cualquier hora.
+    expect(
+      nightlyDue('2026-10-04T08:00:00Z', new Date('2026-10-05T15:00:00Z')),
+    ).toBe(true);
+  });
+});
+
+describe('datos en Cloudinary', () => {
+  it('si son muchas campañas, guarda las que quepan', () => {
+    const many: BackupMeta = {
+      ...meta('20261005-080000-auto-ab12', 'auto', '2026-10-05T08:00:00Z'),
+      campaigns: Array.from({ length: 40 }, (_, i) => ({
+        id: i + 1,
+        name: `Campaña número ${i + 1} con nombre largo`,
+        affiliates: 1000,
+      })),
+    };
+    const text = compactMetaForContext(many);
+    expect(text.length).toBeLessThanOrEqual(900);
+    const parsed = JSON.parse(text) as BackupMeta & { moreCampaigns: number };
+    expect(parsed.campaigns.length + parsed.moreCampaigns).toBe(40);
+    expect(parsed.id).toBe(many.id);
+  });
+});

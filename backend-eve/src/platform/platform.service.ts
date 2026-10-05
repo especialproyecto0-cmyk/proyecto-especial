@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource, Repository } from 'typeorm';
@@ -10,6 +10,8 @@ import { schemaFor } from '../tenancy/entities.js';
 import { campaignInfo } from '../auth/auth.service.js';
 import { CensusService } from '../census/census.service.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
+import { BackupsService } from '../backups/backups.service.js';
+import { errorText } from '../backups/backup-format.js';
 
 export interface CreateCampaignInput {
   name?: string;
@@ -29,6 +31,7 @@ export class PlatformService {
     private readonly usersService: UsersService,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     private readonly censusService: CensusService,
+    private readonly backups: BackupsService,
   ) {}
 
   // Cada campaña con sus totales — contados directo en su espacio.
@@ -106,10 +109,13 @@ export class PlatformService {
     return { ...campaignInfo(campaign), active: campaign.active, securityCode: this.tenancy.securityCodeOf(campaign.id) };
   }
 
-  // Eliminar una campaña para siempre. Dos trabas: tiene que estar
-  // suspendida (nadie la está usando) y hay que escribir su nombre. La
-  // principal no se puede eliminar: ahí entran los usuarios de siempre.
-  async deleteCampaign(id: number, confirmName: unknown) {
+  // Eliminar una campaña. Dos trabas: tiene que estar suspendida (nadie la
+  // está usando) y hay que escribir su nombre. La principal no se puede
+  // eliminar: ahí entran los usuarios de siempre. Antes se guarda un respaldo
+  // de la campaña (si no se puede, no se elimina): con él se puede volver a
+  // traer durante 30 días, fotos incluidas — las fotos se borran de
+  // Cloudinary recién cuando vence ese respaldo (ver BackupsService.prune).
+  async deleteCampaign(id: number, confirmName: unknown, by: string | null = null) {
     const campaign = this.tenancy.findCampaign(id);
     if (!campaign) throw new NotFoundException('Esa campaña no existe');
     if (id === this.tenancy.defaultCampaignId()) throw new BadRequestException('La campaña principal no se puede eliminar');
@@ -117,28 +123,17 @@ export class PlatformService {
     if (String(confirmName ?? '').trim() !== campaign.name.trim()) {
       throw new BadRequestException('El nombre escrito no coincide con el de la campaña');
     }
-    await this.tenancy.deleteCampaign(id);
-    void this.deleteCampaignPhotos(id);
-    return { id, name: campaign.name, deleted: true };
-  }
-
-  // Las fotos de una campaña (que no es la principal) viven en sus propias
-  // carpetas de Cloudinary (ver campaignFolder). Se borran después, sin hacer
-  // esperar; si falla, queda en el log y no afecta el borrado de los datos.
-  private async deleteCampaignPhotos(id: number) {
+    let backupId: string;
     try {
-      const { cloudinary } = await import('../shared/cloudinary.util.js');
-      for (const base of ['eve-afiliados', 'eve-pedagogia', 'eve-pedagogia-afiliados']) {
-        for (const type of ['authenticated', 'upload']) {
-          for (let round = 0; round < 50; round++) {
-            const res = await cloudinary.api.delete_resources_by_prefix(`${base}-c${id}/`, { type });
-            if (!res.partial) break;
-          }
-        }
-      }
+      const backup = await this.backups.create({ kind: 'before', reason: `Eliminar la campaña "${campaign.name}"`, by, campaignIds: [id], deletedCampaignId: id });
+      backupId = backup.id;
     } catch (err) {
-      console.warn(`Campaña ${id}: no se pudieron borrar sus fotos de Cloudinary —`, (err as Error).message);
+      throw new ServiceUnavailableException(
+        `No se pudo guardar el respaldo de la campaña antes de eliminarla, así que no se eliminó (${errorText(err)})`,
+      );
     }
+    await this.tenancy.deleteCampaign(id);
+    return { id, name: campaign.name, deleted: true, backupId };
   }
 
   // Contraseña nueva para el responsable (el primer Admin) de una campaña —

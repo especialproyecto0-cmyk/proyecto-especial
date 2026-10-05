@@ -22,6 +22,7 @@ import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { BackupBefore } from '../backups/backup-before.interceptor.js';
 
 function parseRoundId(raw: string | undefined): number {
   const id = Number(raw);
@@ -141,6 +142,7 @@ export class AffiliatePedagogyController {
   // Solo Admin, mismo motivo de arriba.
   @Delete('rounds/:id')
   @Roles('admin')
+  @BackupBefore('Borrar una ronda de pedagogía de afiliados')
   deleteRound(@Param('id') id: string) {
     return this.service.deleteRound(Number(id));
   }

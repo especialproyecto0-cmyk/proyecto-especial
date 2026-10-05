@@ -5,6 +5,7 @@ import SubTabs from './SubTabs.jsx'
 import CensusPanel from './CensusPanel.jsx'
 import PlatformCompare from './PlatformCompare.jsx'
 import PlatformIntegrate from './PlatformIntegrate.jsx'
+import PlatformBackups from './PlatformBackups.jsx'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'compare', label: 'Cruzar' },
   { id: 'integrate', label: 'Integrar' },
   { id: 'census', label: 'Censo nacional' },
+  { id: 'backups', label: 'Respaldos' },
 ]
 
 // Panel del Super Admin: todas las campañas (cada una es un universo aparte),
@@ -103,6 +105,7 @@ function PlatformDashboard({ user, onLogout }) {
         {tab === 'census' && <CensusPanel platform />}
         {tab === 'compare' && <PlatformCompare />}
         {tab === 'integrate' && <PlatformIntegrate onIntegrated={load} />}
+        {tab === 'backups' && <PlatformBackups />}
 
         {tab === 'campaigns' && (
           <>
@@ -396,10 +399,11 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
             </p>
           ) : (
             <>
-              <p className="font-medium text-red-800 mb-1">Eliminar «{c.name}» para siempre</p>
+              <p className="font-medium text-red-800 mb-1">Eliminar «{c.name}»</p>
               <p className="text-xs text-red-700 mb-2">
-                Se borran todos sus coordinadores, líderes, afiliados, usuarios y fotos. No tiene vuelta atrás. Lo que ya integraste en otra
-                campaña se queda allá (fue una copia).
+                Se borran todos sus coordinadores, líderes, afiliados, usuarios y fotos. Antes se guarda un respaldo: durante 30 días la
+                puedes traer de vuelta, con sus fotos, desde la pestaña «Respaldos». Lo que ya integraste en otra campaña se queda allá (fue
+                una copia).
               </p>
               <label className="text-xs text-red-800 block mb-1">
                 Escribe <span className="font-mono font-medium">{c.name}</span> para confirmar:
@@ -416,7 +420,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
                   disabled={busy || confirmName.trim() !== c.name.trim()}
                   className="text-sm bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
                 >
-                  {busy ? 'Eliminando...' : 'Eliminar para siempre'}
+                  {busy ? 'Guardando respaldo y eliminando...' : 'Eliminar'}
                 </button>
               </div>
             </>

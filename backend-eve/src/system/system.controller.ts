@@ -3,6 +3,7 @@ import { SystemService } from './system.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { BackupBefore } from '../backups/backup-before.interceptor.js';
 
 @Controller('system')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -12,6 +13,7 @@ export class SystemController {
   // DELETE /system/wipe-all   body: { specialCode: "189220" }
   @Delete('wipe-all')
   @Roles('admin')
+  @BackupBefore('Borrar TODO')
   wipeAll(@Body('specialCode') specialCode: string) {
     return this.systemService.wipeAll(specialCode);
   }
@@ -26,6 +28,7 @@ export class SystemController {
   // DELETE /system/wipe-coordinator/:cedula   body: { specialCode: "189220" }
   @Delete('wipe-coordinator/:cedula')
   @Roles('admin')
+  @BackupBefore('Borrar un coordinador con su estructura')
   wipeCoordinator(@Param('cedula') cedula: string, @Body('specialCode') specialCode: string) {
     return this.systemService.wipeCoordinator(cedula, specialCode);
   }
@@ -40,6 +43,7 @@ export class SystemController {
   // DELETE /system/wipe-leader/:cedula   body: { specialCode: "189220" }
   @Delete('wipe-leader/:cedula')
   @Roles('admin')
+  @BackupBefore('Borrar un líder con sus afiliados')
   wipeLeader(@Param('cedula') cedula: string, @Body('specialCode') specialCode: string) {
     return this.systemService.wipeLeader(cedula, specialCode);
   }
@@ -54,6 +58,7 @@ export class SystemController {
   // DELETE /system/wipe-affiliates-by-cedulas   body: { cedulas: [...], specialCode: "189220" }
   @Delete('wipe-affiliates-by-cedulas')
   @Roles('admin')
+  @BackupBefore('Borrar afiliados por lista de cédulas')
   wipeAffiliatesByCedulas(@Body() body: { cedulas: string[]; specialCode: string }) {
     return this.systemService.wipeAffiliatesByCedulas(body.cedulas ?? [], body.specialCode);
   }
@@ -68,6 +73,7 @@ export class SystemController {
   // DELETE /system/wipe-leaders-by-cedulas   body: { cedulas: [...], specialCode: "189220" }
   @Delete('wipe-leaders-by-cedulas')
   @Roles('admin')
+  @BackupBefore('Borrar líderes por lista de cédulas')
   wipeLeadersByCedulas(@Body() body: { cedulas: string[]; specialCode: string }) {
     return this.systemService.wipeLeadersByCedulas(body.cedulas ?? [], body.specialCode);
   }
@@ -84,6 +90,7 @@ export class SystemController {
   // DELETE /system/orphaned-persons — borra para siempre esas Personas huérfanas.
   @Delete('orphaned-persons')
   @Roles('admin')
+  @BackupBefore('Borrar personas sin uso')
   purgeOrphanedGeocodedPersons() {
     return this.systemService.purgeOrphanedGeocodedPersons();
   }

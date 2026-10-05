@@ -36,8 +36,8 @@ export class PlatformController {
   // DELETE /platform/campaigns/:id   body: { confirmName } — para siempre
   @Delete('campaigns/:id')
   @Roles('superadmin')
-  deleteCampaign(@Param('id', ParseIntPipe) id: number, @Body('confirmName') confirmName: string) {
-    return this.platformService.deleteCampaign(id, confirmName);
+  deleteCampaign(@Param('id', ParseIntPipe) id: number, @Body('confirmName') confirmName: string, @Req() req: { user: { username: string } }) {
+    return this.platformService.deleteCampaign(id, confirmName, req.user.username);
   }
 
   @Post('campaigns/:id/reset-admin-password')
@@ -103,8 +103,8 @@ export class PlatformController {
 
   @Post('integrate')
   @Roles('superadmin')
-  integrate(@Body() body: { sourceId: number; destinationId: number }) {
-    return this.campaignOps.integrate(Number(body.sourceId), Number(body.destinationId));
+  integrate(@Body() body: { sourceId: number; destinationId: number }, @Req() req: { user: { username: string } }) {
+    return this.campaignOps.integrate(Number(body.sourceId), Number(body.destinationId), req.user.username);
   }
 
   // Integrar específico — { sourceId, destinationId, cedulas, as, target, withStructure, force }
@@ -116,8 +116,8 @@ export class PlatformController {
 
   @Post('integrate/selected')
   @Roles('superadmin')
-  integrateSelected(@Body() body: Record<string, unknown>) {
-    return this.campaignOps.integrateSelected(body);
+  integrateSelected(@Body() body: Record<string, unknown>, @Req() req: { user: { username: string } }) {
+    return this.campaignOps.integrateSelected(body, req.user.username);
   }
 
   @Post('campaigns/:id/enter')

@@ -21,6 +21,7 @@ import { LookupModule } from './lookup/lookup.module.js';
 import { CallsModule } from './calls/calls.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 import { PlatformModule } from './platform/platform.module.js';
+import { BackupsModule } from './backups/backups.module.js';
 import { GLOBAL_ENTITIES } from './tenancy/entities.js';
 
 @Module({
@@ -48,6 +49,7 @@ import { GLOBAL_ENTITIES } from './tenancy/entities.js';
       extra: { max: 60 },
     }),
     TenancyModule,
+    BackupsModule,
     PlatformModule,
     PeopleModule,
     GroupsModule,

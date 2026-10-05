@@ -8,6 +8,7 @@ import { parseAffiliatePageQuery } from './affiliate-page.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 
@@ -342,6 +343,7 @@ export class AffiliatesController {
   // decisiones (a diferencia de "Borrar TODO", que las conserva a propósito)
   @Delete('photo-reviews')
   @Roles('admin')
+  @BackupBefore('Borrar el historial de revisión de fotos')
   deleteAllPhotoReviews() {
     return this.affiliatesService.deleteAllPhotoReviews();
   }
@@ -355,6 +357,7 @@ export class AffiliatesController {
 
   @Delete('photo-reviews/by-leader/:leaderCedula')
   @Roles('admin')
+  @BackupBefore('Borrar el historial de revisión de fotos de un líder')
   deletePhotoReviewsForLeader(@Param('leaderCedula') leaderCedula: string) {
     return this.affiliatesService.deletePhotoReviewsForLeader(leaderCedula);
   }
@@ -367,6 +370,7 @@ export class AffiliatesController {
 
   @Delete('photo-reviews/by-coordinator/:coordinatorCedula')
   @Roles('admin')
+  @BackupBefore('Borrar el historial de revisión de fotos de un coordinador')
   deletePhotoReviewsForCoordinator(@Param('coordinatorCedula') coordinatorCedula: string) {
     return this.affiliatesService.deletePhotoReviewsForCoordinator(coordinatorCedula);
   }

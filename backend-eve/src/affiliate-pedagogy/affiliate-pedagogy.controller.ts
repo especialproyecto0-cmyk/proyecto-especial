@@ -12,6 +12,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -115,6 +116,13 @@ export class AffiliatePedagogyController {
   @Roles('admin', 'supervisor')
   createRound(@Body('name') name: string) {
     return this.service.createRound(name);
+  }
+
+  // PATCH /affiliate-pedagogy/rounds/:id   body: { name } — mismo permiso que crearla
+  @Patch('rounds/:id')
+  @Roles('admin', 'supervisor')
+  renameRound(@Param('id', ParseIntPipe) id: number, @Body('name') name: string) {
+    return this.service.renameRound(id, name);
   }
 
   // GET /affiliate-pedagogy/rounds/:id/preview-delete — cuántas asignaciones

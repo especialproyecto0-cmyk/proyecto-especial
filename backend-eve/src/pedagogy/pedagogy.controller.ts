@@ -111,6 +111,14 @@ export class PedagogyController {
     return this.pedagogyService.getRevisit();
   }
 
+  // GET /pedagogy/visits?mode=latest|all — todas las visitas con su relación
+  // completa (por defecto, la última de cada líder).
+  @Get('visits')
+  @Roles('admin', 'supervisor', 'viewer')
+  getVisits(@Query('mode') mode?: string) {
+    return this.pedagogyService.getVisits(mode === 'all' ? 'all' : 'latest');
+  }
+
   @Get('pedagogos')
   @Roles('admin', 'supervisor', 'viewer')
   getPedagogos() {

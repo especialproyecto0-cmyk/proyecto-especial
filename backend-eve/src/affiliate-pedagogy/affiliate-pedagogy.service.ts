@@ -115,6 +115,19 @@ export class AffiliatePedagogyService implements OnModuleInit {
     return this.roundsRepository.save(round);
   }
 
+  // Cambiarle el nombre a una ronda: no toca sus asignaciones ni sus fotos.
+  async renameRound(id: number, name: string): Promise<AffiliatePedagogyRound> {
+    if (!name || !name.trim()) {
+      throw new BadRequestException('Falta el nombre de la ronda');
+    }
+    const round = await this.roundsRepository.findOneBy({ id });
+    if (!round) {
+      throw new NotFoundException('Ronda no encontrada');
+    }
+    round.name = name.trim();
+    return this.roundsRepository.save(round);
+  }
+
   // Cuántas asignaciones y fotos se perderían si se borra esta ronda, para
   // mostrarlo ANTES de confirmar (una ronda recién creada por error da 0 y 0).
   async previewDeleteRound(id: number): Promise<{ assignments: number; photos: number }> {

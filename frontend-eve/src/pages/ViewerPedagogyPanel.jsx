@@ -8,10 +8,13 @@ import SubTabs from './SubTabs.jsx'
 import { PedagogoAssignmentsList, LeaderList } from './pedagogyLists.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
 import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
+import LeaderVisits from './LeaderVisits.jsx'
 
 // Las secciones de esta vista, con la misma palabra en la URL que usa el panel
 // de Admin (#/pedagogia/lideres?vista=marcados lleva al mismo lugar).
-const VIEWER_TABS = Object.fromEntries(['map', 'assignments', 'lookup', 'flagged', 'revisit'].map((id) => [id, LEADER_PEDAGOGY_TABS[id]]))
+const VIEWER_TABS = Object.fromEntries(
+  ['map', 'assignments', 'visits', 'lookup', 'flagged', 'revisit'].map((id) => [id, LEADER_PEDAGOGY_TABS[id]]),
+)
 
 // Mismo detalle de un líder que usa PedagogyAdminPanel (notas + estado) — se
 // repite acá, chiquito, en vez de exportarlo desde ese archivo, para que esta
@@ -107,6 +110,7 @@ function ViewerPedagogyPanel() {
   const tabs = [
     { id: 'map', label: 'Mapa' },
     { id: 'assignments', label: `Pedagogos (${pedagogos.length})` },
+    { id: 'visits', label: 'Visitas' },
     { id: 'lookup', label: 'Por Coordinador' },
     { id: 'flagged', label: `Marcados (${flagged.length})` },
     { id: 'revisit', label: `Volver a ver (${revisit.length})` },
@@ -176,22 +180,29 @@ function ViewerPedagogyPanel() {
         </div>
       )}
 
+      {tab === 'visits' && (
+        <LeaderVisits
+          onOpen={setViewingLeader}
+          intro="Todas las visitas de los Pedagogos a los Líderes. Filtra por estado, pedagogo, grupo, coordinador o fechas, y descarga lo que ves en Excel."
+        />
+      )}
+
       {tab === 'flagged' && (
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="font-medium text-gray-800 mb-3">
-            Marcados para eliminar {flagged.length > 0 && <span className="text-red-600">({flagged.length})</span>}
-          </p>
-          <LeaderList leaders={flagged} emptyMessage="Nadie marcado por ahora." onOpen={setViewingLeader} showCoordinator withStatus />
-        </div>
+        <LeaderVisits
+          lockedStatus="flagged"
+          onOpen={setViewingLeader}
+          excelName="lideres-marcados-eliminar"
+          intro="Líderes cuya última visita fue «Marcar para eliminar», con el Pedagogo que los marcó."
+        />
       )}
 
       {tab === 'revisit' && (
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="font-medium text-gray-800 mb-3">
-            Pendientes de volver a ver {revisit.length > 0 && <span className="text-yellow-700">({revisit.length})</span>}
-          </p>
-          <LeaderList leaders={revisit} emptyMessage="Nadie pendiente por ahora." onOpen={setViewingLeader} showCoordinator withStatus />
-        </div>
+        <LeaderVisits
+          lockedStatus="revisit"
+          onOpen={setViewingLeader}
+          excelName="lideres-volver-a-ver"
+          intro="Líderes cuya última visita quedó en «Volver a ver», con el Pedagogo que los vio."
+        />
       )}
     </div>
   )

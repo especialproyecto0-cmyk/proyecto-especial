@@ -154,11 +154,33 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
   )
 }
 
-function RoundsTab({ rounds, onCreated, onDeleted, canDeleteRounds }) {
+function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds }) {
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const [deletingId, setDeletingId] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [editName, setEditName] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  // Cambiarle el nombre a una ronda: no toca sus asignaciones ni sus fotos.
+  async function handleRename(round) {
+    const next = editName.trim()
+    if (!next || next === round.name) {
+      setEditingId(null)
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await api.patch(`/affiliate-pedagogy/rounds/${round.id}`, { name: next })
+      onRenamed(res.data)
+      setEditingId(null)
+    } catch (err) {
+      alert(err.response?.data?.message || 'No se pudo cambiar el nombre')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   async function handleCreate() {
     if (!name.trim()) return
@@ -227,20 +249,64 @@ function RoundsTab({ rounds, onCreated, onDeleted, canDeleteRounds }) {
         <p className="text-sm text-gray-400">Todavía no hay ninguna ronda creada.</p>
       ) : (
         <div className="space-y-1">
-          {rounds.map((r) => (
-            <div key={r.id} className="flex items-center justify-between px-3 py-2 rounded border border-gray-100 text-sm text-gray-800">
-              <span>{r.name}</span>
-              {canDeleteRounds && (
-                <button
-                  onClick={() => handleDelete(r)}
-                  disabled={deletingId === r.id}
-                  className="text-xs text-red-600 hover:underline disabled:opacity-50 shrink-0 ml-2"
-                >
-                  {deletingId === r.id ? 'Borrando...' : 'Borrar'}
-                </button>
-              )}
-            </div>
-          ))}
+          {rounds.map((r) =>
+            editingId === r.id ? (
+              <div key={r.id} className="flex flex-col sm:flex-row gap-2 px-3 py-2 rounded border border-purple-200 bg-purple-50">
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleRename(r)}
+                  aria-label="Nuevo nombre de la ronda"
+                  autoFocus
+                  className="flex-1 border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleRename(r)}
+                    disabled={saving || !editName.trim()}
+                    className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+                  >
+                    {saving ? 'Guardando...' : 'Guardar'}
+                  </button>
+                  <button onClick={() => setEditingId(null)} className="text-sm text-gray-500 hover:text-gray-700 px-2">
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-gray-100 text-sm text-gray-800">
+                <div className="min-w-0">
+                  <p>{r.name}</p>
+                  {r.createdAt && (
+                    <p className="text-xs text-gray-400">
+                      Creada el {new Date(r.createdAt).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </p>
+                  )}
+                </div>
+                <div className="flex gap-3 shrink-0">
+                  <button
+                    onClick={() => {
+                      setEditingId(r.id)
+                      setEditName(r.name)
+                    }}
+                    className="text-xs text-purple-600 hover:underline"
+                  >
+                    Editar
+                  </button>
+                  {canDeleteRounds && (
+                    <button
+                      onClick={() => handleDelete(r)}
+                      disabled={deletingId === r.id}
+                      className="text-xs text-red-600 hover:underline disabled:opacity-50"
+                    >
+                      {deletingId === r.id ? 'Borrando...' : 'Borrar'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ),
+          )}
         </div>
       )}
     </div>
@@ -1295,6 +1361,10 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
     setRounds((prev) => prev.filter((r) => r.id !== roundId))
   }
 
+  function handleRoundRenamed(round) {
+    setRounds((prev) => prev.map((r) => (r.id === round.id ? { ...r, name: round.name } : r)))
+  }
+
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   return (
@@ -1315,7 +1385,13 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
       </div>
 
       {tab === 'rounds' && (
-        <RoundsTab rounds={rounds} onCreated={handleRoundCreated} onDeleted={handleRoundDeleted} canDeleteRounds={canDeleteRounds} />
+        <RoundsTab
+          rounds={rounds}
+          onCreated={handleRoundCreated}
+          onDeleted={handleRoundDeleted}
+          onRenamed={handleRoundRenamed}
+          canDeleteRounds={canDeleteRounds}
+        />
       )}
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'suggested' && <SuggestedTab />}

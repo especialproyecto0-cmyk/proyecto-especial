@@ -59,6 +59,38 @@ function fullName(person: { firstName: string; lastName: string } | null | undef
   return `${person.firstName} ${person.lastName}`.trim();
 }
 
+export interface VisitRow {
+  id: number;
+  leaderCedula: string;
+  createdAt: Date;
+  status: PedagogyStatus;
+  hasPublicity: boolean | null;
+  addressCorrect: boolean | null;
+  suggestedAddress: string | null;
+  phoneCorrect: boolean | null;
+  suggestedPhone: string | null;
+  notes: string | null;
+  hasLeaderPhoto: boolean;
+  hasHousePhoto: boolean;
+  leaderFirstName: string | null;
+  leaderLastName: string | null;
+  leaderPhone: string | null;
+  leaderPhone2: string | null;
+  leaderAddress: string | null;
+  leaderNeighborhood: string | null;
+  leaderMunicipality: string | null;
+  currentStatus: PedagogyStatus | null;
+  coordinatorCedula: string;
+  coordinatorFirstName: string | null;
+  coordinatorLastName: string | null;
+  groupCode: string | null;
+  groupName: string | null;
+  pedagogoCedula: string;
+  pedagogoFirstName: string | null;
+  pedagogoLastName: string | null;
+  visitCount: number;
+}
+
 @Injectable()
 export class PedagogyService {
   constructor(
@@ -258,6 +290,42 @@ export class PedagogyService {
       where: { pedagogyStatus: 'revisit' },
       relations: ['person', 'coordinator', 'coordinator.person'],
     });
+  }
+
+  // Todas las visitas (notas) de los Pedagogos a los Líderes que hay hoy, con
+  // toda su relación (líder, coordinador, grupo, pedagogo) — para la pestaña
+  // "Visitas" y los Excel de Marcados / Volver a ver. latest = solo la última
+  // visita de cada líder (su estado de hoy, el mismo de leaders.pedagogyStatus);
+  // all = el historial completo, una fila por visita.
+  async getVisits(mode: 'latest' | 'all'): Promise<VisitRow[]> {
+    const onlyLatest =
+      mode === 'latest'
+        ? `WHERE n.id IN (SELECT DISTINCT ON ("leaderCedula") id FROM pedagogy_notes ORDER BY "leaderCedula", "createdAt" DESC, id DESC)`
+        : '';
+    return this.notesRepository.manager.query(
+      `SELECT n.id, n."leaderCedula", n."createdAt", n.status, n."hasPublicity", n."addressCorrect", n."suggestedAddress",
+              n."phoneCorrect", n."suggestedPhone", n.notes,
+              n."leaderPhotoPath" IS NOT NULL AS "hasLeaderPhoto", n."housePhotoPath" IS NOT NULL AS "hasHousePhoto",
+              lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName", lp.phone AS "leaderPhone", lp.phone2 AS "leaderPhone2",
+              lp.address AS "leaderAddress", lp.neighborhood AS "leaderNeighborhood", lp.municipality AS "leaderMunicipality",
+              l."pedagogyStatus" AS "currentStatus", l."coordinatorCedula",
+              cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName",
+              c."groupCode", g.name AS "groupName",
+              n."reviewedByCedula" AS "pedagogoCedula", pp."firstName" AS "pedagogoFirstName", pp."lastName" AS "pedagogoLastName",
+              vc.total AS "visitCount"
+         FROM pedagogy_notes n
+         JOIN leaders l ON l."personCedula" = n."leaderCedula"
+         -- cuántas visitas tiene cada líder, contadas una sola vez (una
+         -- subconsulta por fila tardaba 45 s con 30.000 visitas)
+         JOIN (SELECT "leaderCedula", count(*)::int AS total FROM pedagogy_notes GROUP BY "leaderCedula") vc ON vc."leaderCedula" = n."leaderCedula"
+         LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+         LEFT JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+         LEFT JOIN groups g ON g.code = c."groupCode"
+         LEFT JOIN persons pp ON pp.cedula = n."reviewedByCedula"
+         ${onlyLatest}
+        ORDER BY n."createdAt" DESC, n.id DESC`,
+    );
   }
 
   async getPedagogos(): Promise<User[]> {

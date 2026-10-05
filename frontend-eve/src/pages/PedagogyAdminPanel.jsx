@@ -7,6 +7,7 @@ import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import PersonLink from './PersonLink.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
 import useActiveTabInView from '../hooks/useActiveTabInView.js'
+import LeaderVisits from './LeaderVisits.jsx'
 import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 import { PedagogoAssignmentsList, LeaderList, CoordinatorPickList } from './pedagogyLists.jsx'
 
@@ -337,16 +338,6 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
     exportToExcel(rows, 'Correcciones', `correcciones-pedagogia-${todayStamp()}.xlsx`)
   }
 
-  async function handleExportFlagged() {
-    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
-    const rows = flagged.map((l) => ({
-      Cédula: l.personCedula,
-      Nombre: fullName(l.person),
-      Coordinador: fullName(l.coordinator?.person),
-    }))
-    exportToExcel(rows, 'Marcados para eliminar', `lideres-marcados-eliminar-${todayStamp()}.xlsx`)
-  }
-
   useEffect(() => {
     Promise.all([
       api.get('/pedagogy/pedagogos'),
@@ -460,6 +451,15 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           }`}
         >
           Asignaciones
+        </button>
+        <button
+          data-active={tab === 'visits'}
+          onClick={() => selectTab('visits')}
+          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+            tab === 'visits' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Visitas
         </button>
         <button
           data-active={tab === 'lookup'}
@@ -646,35 +646,39 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
         )
       )}
 
-      {tab === 'flagged' && (
-        viewingLeader ? (
+      {tab === 'visits' &&
+        (viewingLeader ? (
           <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
         ) : (
-          <div className="bg-white rounded-lg shadow p-4">
-            <p className="text-xs text-gray-500 mb-3">
-              Estos líderes fueron marcados por un Pedagogo — no se borró nada automáticamente. Si decides eliminarlos,
-              hazlo desde Configuración.
-            </p>
-            {flagged.length > 0 && (
-              <button onClick={handleExportFlagged} className="text-xs text-purple-600 hover:underline mb-3">
-                Descargar Excel
-              </button>
-            )}
-            <LeaderList leaders={flagged} emptyMessage="Ningún líder marcado por ahora" onOpen={setViewingLeader} tone="red" showCoordinator />
-          </div>
-        )
-      )}
+          <LeaderVisits
+            onOpen={setViewingLeader}
+            intro="Todas las visitas de los Pedagogos a los Líderes. Filtra por estado, pedagogo, grupo, coordinador o fechas, y descarga lo que ves en Excel."
+          />
+        ))}
 
-      {tab === 'revisit' && (
-        viewingLeader ? (
+      {tab === 'flagged' &&
+        (viewingLeader ? (
           <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
         ) : (
-          <div className="bg-white rounded-lg shadow p-4">
-            <p className="text-xs text-gray-500 mb-3">Líderes que quedaron pendientes de una segunda visita.</p>
-            <LeaderList leaders={revisit} emptyMessage="Nadie pendiente por ahora" onOpen={setViewingLeader} tone="yellow" showCoordinator />
-          </div>
-        )
-      )}
+          <LeaderVisits
+            lockedStatus="flagged"
+            onOpen={setViewingLeader}
+            excelName="lideres-marcados-eliminar"
+            intro="Líderes cuya última visita fue «Marcar para eliminar», con el Pedagogo que los marcó. No se borró nada automáticamente: si decides eliminarlos, hazlo desde Configuración."
+          />
+        ))}
+
+      {tab === 'revisit' &&
+        (viewingLeader ? (
+          <LeaderNotesView leader={viewingLeader} onBack={() => setViewingLeader(null)} />
+        ) : (
+          <LeaderVisits
+            lockedStatus="revisit"
+            onOpen={setViewingLeader}
+            excelName="lideres-volver-a-ver"
+            intro="Líderes cuya última visita quedó en «Volver a ver», con el Pedagogo que los vio."
+          />
+        ))}
 
       {tab === 'corrections' && (
         <div className="bg-white rounded-lg shadow p-4">

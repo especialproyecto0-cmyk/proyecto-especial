@@ -42,7 +42,10 @@ export function initialSpec(field) {
 // words: en palabras, para el PDF — su letra no trae la flecha "→".
 export function dirLabel(field, dir, { words = false } = {}) {
   if (field.dirLabels) return field.dirLabels[dir]
-  if (field.type === 'number') return dir === 'desc' ? 'mayor a menor' : 'menor a mayor'
+  if (field.type === 'number') {
+    if (words) return dir === 'desc' ? 'mayor a menor' : 'menor a mayor'
+    return dir === 'desc' ? '9 → 1' : '1 → 9' // corto, para que quepa en el celular
+  }
   if (words) return dir === 'desc' ? 'de la Z a la A' : 'de la A a la Z'
   return dir === 'desc' ? 'Z → A' : 'A → Z'
 }

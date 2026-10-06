@@ -8,8 +8,14 @@ export function previewPdf(doc, filename) {
     previewOrSave({ kind: 'pdf', filename, blob: doc.output('blob'), save: () => doc.save(filename) })
 }
 
+// Sin filas: la vista previa lo dice (antes el botón no hacía nada y parecía dañado)
+function previewEmpty(filename) {
+    previewOrSave({ kind: 'empty', filename, save: () => {} })
+}
+
 // rows: array de objetos planos, ej. [{ Nombre: 'Juan', Cédula: '123' }, ...]
 export function exportToExcel(rows, sheetName, filename) {
+    if (rows.length === 0) return previewEmpty(filename)
     const worksheet = XLSX.utils.json_to_sheet(rows)
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
@@ -62,7 +68,7 @@ function writeHeader(doc, title, subtitle) {
 // rows: mismo formato que exportToExcel (usamos las llaves del primer objeto como columnas)
 // options.subtitle: renglón(es) bajo el título — ej. el modo o los filtros elegidos
 export function exportToPdf(title, rows, filename, options = {}) {
-    if (rows.length === 0) return
+    if (rows.length === 0) return previewEmpty(filename)
 
     const doc = newDoc()
     const startY = writeHeader(doc, title, options.subtitle)

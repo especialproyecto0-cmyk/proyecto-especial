@@ -143,7 +143,7 @@ function DirectoryReport() {
   const nameHeader = byLastName ? 'Apellidos y nombres' : 'Nombre'
 
   function exportRows() {
-    return rows.map((r, i) => ({
+    const list = rows.map((r, i) => ({
       '#': i + 1,
       Cédula: r.cedula,
       [nameHeader]: personName(r.person, byLastName),
@@ -154,6 +154,20 @@ function DirectoryReport() {
       Afiliados: r.total,
       'En censo': r.found,
     }))
+    if (list.length > 0) {
+      list.push({
+        '#': '',
+        Cédula: '',
+        [nameHeader]: `TOTAL: ${list.length} ${KIND_LABELS[kind].toLowerCase()}`,
+        Teléfono: '',
+        ...(kind === 'leaders' ? { Coordinador: '' } : {}),
+        Grupo: '',
+        ...(kind === 'coordinators' ? { Líderes: rows.reduce((s, r) => s + r.leaders, 0) } : {}),
+        Afiliados: totals.total,
+        'En censo': totals.found,
+      })
+    }
+    return list
   }
 
   function subtitle() {

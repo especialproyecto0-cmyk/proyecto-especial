@@ -4,6 +4,12 @@ import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 import { buildDistribution } from '../utils/distribution.js'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { sortRows } from '../utils/reportSort.js'
+import { countSortFields, orderLine } from '../utils/reportSortFields.js'
+
+const PLURALS = { place: 'puestos', municipality: 'municipios', zone: 'zonas', locality: 'localidades' }
 
 const GROUP_LABELS = {
   place: 'Puesto de Votación',
@@ -11,6 +17,14 @@ const GROUP_LABELS = {
   zone: 'Zona',
   locality: 'Localidad',
 }
+
+// Orden: por cantidad (los más grandes primero), por nombre, o por municipio
+const FIELDS_BY_GROUP = Object.fromEntries(
+  Object.entries(GROUP_LABELS).map(([id, label]) => [id, countSortFields(label, { municipality: id !== 'municipality' })]),
+)
+const LEVELS_BY_GROUP = Object.fromEntries(
+  Object.entries(FIELDS_BY_GROUP).map(([id, fields]) => [id, { orden: { fields, initial: 'cantidad-desc' }, orden2: { fields, initial: '' } }]),
+)
 
 function DistributionReport() {
   const [allAffiliates, setAffiliates] = useState([])
@@ -30,13 +44,19 @@ function DistributionReport() {
   const affiliates = useMemo(() => scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates, [allAffiliates, groupCode])
   const foundCount = useMemo(() => affiliates.filter((a) => a.crossStatus === 'found').length, [affiliates])
   const distribution = useMemo(() => buildDistribution(affiliates, groupBy), [affiliates, groupBy])
+  const fields = FIELDS_BY_GROUP[groupBy]
+  const sort = useReportSort('distribution', LEVELS_BY_GROUP[groupBy])
+  const specs = [sort.values.orden, sort.values.orden2]
 
-  const filtered = distribution.filter(
-    (d) => search === '' || d.name.toLowerCase().includes(search.toLowerCase()),
+  const filtered = sortRows(
+    distribution.filter((d) => search === '' || d.name.toLowerCase().includes(search.toLowerCase())),
+    specs,
+    fields,
   )
+  const filteredTotal = filtered.reduce((sum, d) => sum + d.count, 0)
 
   function buildRows() {
-    return filtered.map((d, index) => ({
+    const rows = filtered.map((d, index) => ({
       '#': index + 1,
       [GROUP_LABELS[groupBy]]: d.name,
       // Municipio se muestra como columna extra de contexto en los que no son "por Municipio"
@@ -44,6 +64,16 @@ function DistributionReport() {
       Departamento: d.department,
       'Cantidad de Afiliados': d.count,
     }))
+    if (rows.length > 0) {
+      rows.push({
+        '#': '',
+        [GROUP_LABELS[groupBy]]: `TOTAL: ${rows.length} ${PLURALS[groupBy]}`,
+        ...(groupBy !== 'municipality' ? { Municipio: '' } : {}),
+        Departamento: '',
+        'Cantidad de Afiliados': filteredTotal,
+      })
+    }
+    return rows
   }
 
   async function handleDownloadExcel() {
@@ -53,12 +83,18 @@ function DistributionReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    exportToPdf(`Distribución de Afiliados — ${groupLabel(groups, groupCode)}`, buildRows(), `distribucion_${groupBy}_${todayStamp()}.pdf`)
+    exportToPdf(`Distribución de Afiliados — ${groupLabel(groups, groupCode)}`, buildRows(), `distribucion_${groupBy}_${todayStamp()}.pdf`, {
+      subtitle: [
+        `Por ${GROUP_LABELS[groupBy].toLowerCase()} · cuenta solo a los encontrados en el censo (${foundCount.toLocaleString('es-CO')} de ${affiliates.length.toLocaleString('es-CO')} afiliados)`,
+        search.trim() && `Búsqueda: "${search.trim()}"`,
+        orderLine([{ specs, fields }]),
+      ].filter(Boolean),
+    })
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
-  const maxCount = filtered.length > 0 ? filtered[0].count : 1
+  const maxCount = Math.max(1, ...filtered.map((d) => d.count))
 
   return (
     <div>
@@ -107,6 +143,15 @@ function DistributionReport() {
           />
         </div>
 
+        <SortControls
+          className="mb-3"
+          sort={sort}
+          rows={[
+            { level: 'orden', label: 'Ordenar por', fields },
+            { level: 'orden2', label: 'luego por', fields, optional: true },
+          ]}
+        />
+
         <div className="flex gap-2 mb-4">
           <button
             onClick={handleDownloadExcel}
@@ -143,6 +188,15 @@ function DistributionReport() {
             </div>
           ))}
         </div>
+
+        {filtered.length > 0 && (
+          <div className="mt-3 pt-3 border-t border-gray-200 flex justify-between text-sm font-medium text-gray-800">
+            <span>
+              TOTAL · {filtered.length} {PLURALS[groupBy]}
+            </span>
+            <span>{filteredTotal.toLocaleString('es-CO')}</span>
+          </div>
+        )}
 
         {filtered.length === 0 && (
           <p className="text-center text-gray-400 py-8">

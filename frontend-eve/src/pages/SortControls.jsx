@@ -13,8 +13,9 @@ function SortLevel({ label, fields, value, optional, onChange }) {
     'border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400 min-w-0 flex-1 sm:flex-none'
 
   return (
-    <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-      <span className="text-xs text-gray-500 w-20 shrink-0">{label}</span>
+    <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap">
+      {/* En el celular la etiqueta va arriba y la lista con el sentido abajo, en un renglón */}
+      <span className="text-xs text-gray-500 w-full sm:w-28 shrink-0">{label}</span>
       <select
         value={field ? field.id : NONE}
         onChange={(e) => {
@@ -38,6 +39,7 @@ function SortLevel({ label, fields, value, optional, onChange }) {
               key={d}
               type="button"
               aria-pressed={dir === d}
+              title={dirLabel(field, d, { words: true })}
               onClick={() => onChange(formatSpec(field.id, d))}
               className={`text-xs px-2.5 py-1.5 whitespace-nowrap ${dir === d ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
             >

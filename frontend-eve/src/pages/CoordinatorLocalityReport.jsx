@@ -4,8 +4,21 @@ import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
+import { countSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
 
 const OTHER_LABEL = 'OTROS (fuera de Atlántico)'
+const NO_CENSUS_LABEL = '(Sin censo: no encontrados o sin cruzar)'
+
+// Orden: los coordinadores elegidos, y las localidades de cada uno
+const COORD_FIELDS = groupSortFields()
+const PLACE_FIELDS = countSortFields('Localidad')
+const SORT_LEVELS = {
+  grupos: { fields: COORD_FIELDS, initial: 'nombre' },
+  orden: { fields: PLACE_FIELDS, initial: 'cantidad-desc' },
+}
 
 // Quita tildes y pasa a mayúsculas, para comparar "Atlántico" == "ATLANTICO" == "Atlantico"
 // sin depender de cómo haya quedado escrito exactamente en el divipol.dbf
@@ -38,6 +51,8 @@ function CoordinatorLocalityReport() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(new Set())
   const [format, setFormat] = useState('combined')
+  const sort = useReportSort('locality', SORT_LEVELS)
+  const coordByLastName = lastNameFirst([sort.values.grupos])
 
   useEffect(() => {
     Promise.all([api.get('/coordinators'), getReportAffiliates(api)]).then(([coordsRes, affiliatesRes]) => {
@@ -74,20 +89,37 @@ function CoordinatorLocalityReport() {
       map.set(key, (map.get(key) || 0) + 1)
     })
 
-    return Array.from(map.entries())
-      .map(([locality, count]) => ({ locality, count }))
-      .sort((a, b) => b.count - a.count)
-      .concat(notFound > 0 ? [{ locality: '(Sin censo: no encontrados o sin cruzar)', count: notFound }] : [])
+    // Los que no están en el censo van siempre al final, ordenes como ordenes
+    return sortRows(
+      Array.from(map.entries()).map(([locality, count]) => ({ locality, name: locality, count })),
+      [sort.values.orden],
+      PLACE_FIELDS,
+    ).concat(notFound > 0 ? [{ locality: NO_CENSUS_LABEL, count: notFound }] : [])
+  }
+
+  // Los coordinadores elegidos, en el orden elegido
+  function orderedTargets() {
+    return sortRows(
+      coordinators
+        .filter((c) => selected.has(c.personCedula))
+        .map((c) => ({ ...c, cedula: c.personCedula, count: affiliatesOf(c.personCedula).length })),
+      [sort.values.grupos],
+      COORD_FIELDS,
+      (c) => c.personCedula,
+    )
   }
 
   function buildCombinedRows() {
-    const targets = coordinators.filter((c) => selected.has(c.personCedula))
+    const targets = orderedTargets()
     const rows = []
     let counter = 0
+    let grand = 0
 
     targets.forEach((coord) => {
-      const coordName = `${coord.person.firstName} ${coord.person.lastName}`
+      const coordName = personName(coord.person, coordByLastName)
       const dist = localityDistribution(affiliatesOf(coord.personCedula))
+      const sub = dist.reduce((sum, d) => sum + d.count, 0)
+      grand += sub
 
       dist.forEach((d) => {
         counter++
@@ -99,16 +131,20 @@ function CoordinatorLocalityReport() {
           Cantidad: d.count,
         })
       })
+      if (targets.length > 1 && dist.length > 0) {
+        rows.push({ '#': '', 'CC Coordinador': '', 'Nombre Coordinador': coordName, Localidad: 'Subtotal', Cantidad: sub })
+      }
     })
 
+    if (rows.length > 0) {
+      rows.push({ '#': '', 'CC Coordinador': '', 'Nombre Coordinador': targets.length > 1 ? 'TOTAL GENERAL' : '', Localidad: targets.length > 1 ? '' : 'TOTAL', Cantidad: grand })
+    }
     return rows
   }
 
   function buildGroups() {
-    const targets = coordinators.filter((c) => selected.has(c.personCedula))
-
-    return targets.map((coord) => {
-      const coordName = `${coord.person.firstName} ${coord.person.lastName}`
+    return orderedTargets().map((coord) => {
+      const coordName = personName(coord.person, coordByLastName)
       const dist = localityDistribution(affiliatesOf(coord.personCedula))
 
       const rows = dist.map((d, index) => ({
@@ -139,10 +175,16 @@ function CoordinatorLocalityReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    const options = {
+      subtitle: orderLine([
+        { who: 'coordinadores', specs: [sort.values.grupos], fields: COORD_FIELDS },
+        { who: 'localidades', specs: [sort.values.orden], fields: PLACE_FIELDS },
+      ]),
+    }
     if (format === 'combined') {
-      exportToPdf('Afiliados por Localidad, por Coordinador', buildCombinedRows(), `coordinador_por_localidad_${todayStamp()}.pdf`)
+      exportToPdf('Afiliados por Localidad, por Coordinador', buildCombinedRows(), `coordinador_por_localidad_${todayStamp()}.pdf`, options)
     } else {
-      exportGroupedToPdf('Afiliados por Localidad, por Coordinador', buildGroups(), `coordinador_por_localidad_${todayStamp()}.pdf`)
+      exportGroupedToPdf('Afiliados por Localidad, por Coordinador', buildGroups(), `coordinador_por_localidad_${todayStamp()}.pdf`, options)
     }
   }
 
@@ -178,6 +220,15 @@ function CoordinatorLocalityReport() {
           <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
         </label>
       </div>
+
+      <SortControls
+        className="mb-3"
+        sort={sort}
+        rows={[
+          { level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS },
+          { level: 'orden', label: 'Localidades por', fields: PLACE_FIELDS },
+        ]}
+      />
 
       <div className="flex gap-2">
         <button

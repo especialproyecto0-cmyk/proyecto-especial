@@ -4,14 +4,15 @@ import { parseHash } from '../utils/hashRoute.js'
 import { NONE, fieldOf } from '../utils/reportSort.js'
 
 // El orden elegido en un informe (ver utils/reportSort.js):
-// - vive en la URL (?orden=apellido&orden2=cedula&grupos=total-desc), así un
+// - vive en la URL (?orden=apellido&orden2=cedula&grupos=total-desc, y lugares/personas
+//   en los informes que tienen más partes), así un
 //   link compartido abre el informe con el mismo orden;
 // - y se recuerda en este navegador por informe: la próxima vez sale como lo dejaste.
 // levels: { orden: { fields, initial: 'total-desc' }, orden2: { fields, initial: '' }, grupos: {...} }
 // Devuelve { values: { orden: 'total-desc', ... }, setLevel(level, spec), reset(), isDefault }.
 
 // Parámetros de la URL que usa el orden — ReportsPanel los borra al cambiar de informe.
-export const SORT_PARAMS = ['orden', 'orden2', 'grupos']
+export const SORT_PARAMS = ['orden', 'orden2', 'grupos', 'lugares', 'personas']
 
 const storageKey = (key) => `report_sort:${key}`
 

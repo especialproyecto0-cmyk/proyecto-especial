@@ -6,10 +6,31 @@ import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
+import { affiliateSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
+
+// Orden: los líderes elegidos y la gente de cada uno
+const LEADER_FIELDS = groupSortFields({ withCoordinator: true })
+const AFF_FIELDS = { photos: affiliateSortFields({ coordinator: false }), noPhotos: affiliateSortFields({ coordinator: false, photos: false }) }
+const levelsFor = (fields) => ({
+  grupos: { fields: LEADER_FIELDS, initial: 'coordinador' },
+  orden: { fields, initial: 'apellido' },
+  orden2: { fields, initial: '' },
+})
+const LEVELS = { photos: levelsFor(AFF_FIELDS.photos), noPhotos: levelsFor(AFF_FIELDS.noPhotos) }
 
 function LeadersReport() {
   // Campaña Edil: sin fotos, así que sin sus columnas (ver utils/photoColumns.js).
-  const hiddenColumns = useCampaignHas('photos') ? [] : [...PHOTO_COLUMNS, 'Estado']
+  const hasPhotos = useCampaignHas('photos')
+  const hiddenColumns = hasPhotos ? [] : [...PHOTO_COLUMNS, 'Estado']
+  const affFields = hasPhotos ? AFF_FIELDS.photos : AFF_FIELDS.noPhotos
+  const sort = useReportSort('leaders', LEVELS[hasPhotos ? 'photos' : 'noPhotos'])
+  const personSpecs = [sort.values.orden, sort.values.orden2]
+  const byLastName = lastNameFirst(personSpecs)
+  const leaderByLastName = lastNameFirst([sort.values.grupos])
+  const nameHeader = byLastName ? 'Afiliado (apellidos, nombres)' : 'Nombre Afiliado'
   const [allLeaders, setLeaders] = useState([])
   const [allAffiliates, setAffiliates] = useState([])
   const [allCoordinators, setCoordinators] = useState([])
@@ -58,17 +79,33 @@ function LeadersReport() {
     return labels[status] || status
   }
 
+  // Los líderes elegidos y su gente, en el orden elegido
+  function orderedTargets() {
+    const targets = leaders
+      .filter((l) => selected.has(l.personCedula))
+      .map((leader) => {
+        const coord = coordinators.find((c) => c.personCedula === leader.coordinatorCedula)
+        const own = affiliates.filter((a) => a.leaderCedula === leader.personCedula)
+        return {
+          leader,
+          coord,
+          cedula: leader.personCedula,
+          person: leader.person,
+          coordName: coord ? personName(coord.person) : '',
+          count: own.length,
+          affiliates: sortRows(own, personSpecs, affFields, (a) => a.personCedula),
+        }
+      })
+    return sortRows(targets, [sort.values.grupos], LEADER_FIELDS, (t) => t.cedula)
+  }
+
   // ---- Todo junto: una tabla con los afiliados de TODOS los líderes seleccionados ----
   function buildCombinedRows() {
-    const targetLeaders = leaders.filter((l) => selected.has(l.personCedula))
     const rows = []
     let counter = 0
     const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
 
-    targetLeaders.forEach((leader) => {
-      const coord = coordinators.find((c) => c.personCedula === leader.coordinatorCedula)
-      const leaderAffiliates = affiliates.filter((a) => a.leaderCedula === leader.personCedula)
-
+    orderedTargets().forEach(({ leader, coord, affiliates: leaderAffiliates }) => {
       leaderAffiliates.forEach((a) => {
         counter++
         grand.total++
@@ -80,11 +117,11 @@ function LeadersReport() {
         rows.push({
           '#': counter,
           'CC Coordinador': coord?.personCedula || '',
-          'Nombre Coordinador': coord ? `${coord.person.firstName} ${coord.person.lastName}` : '',
+          'Nombre Coordinador': coord ? personName(coord.person) : '',
           'CC Líder': leader.personCedula,
-          'Nombre Líder': `${leader.person.firstName} ${leader.person.lastName}`,
+          'Nombre Líder': personName(leader.person, leaderByLastName),
           'CC Afiliado': a.personCedula,
-          'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
+          [nameHeader]: personName(a.person, byLastName),
           Teléfono: a.person.phone || '',
           Estado: statusLabel(a.photoStatus),
         })
@@ -99,7 +136,7 @@ function LeadersReport() {
         'CC Líder': '',
         'Nombre Líder': '',
         'CC Afiliado': '',
-        'Nombre Afiliado': `TOTAL: ${grand.total} afiliados`,
+        [nameHeader]: `TOTAL: ${grand.total} afiliados`,
         Teléfono: '',
         Estado: `${grand.approved} aprob. / ${grand.rejected} rech. / ${grand.uploaded} por validar / ${grand.noPhoto} sin foto`,
       })
@@ -110,12 +147,8 @@ function LeadersReport() {
 
   // ---- Por líder: cada líder seleccionado en su propia hoja/página ----
   function buildGroups() {
-    const targetLeaders = leaders.filter((l) => selected.has(l.personCedula))
-
-    return targetLeaders.map((leader) => {
-      const coord = coordinators.find((c) => c.personCedula === leader.coordinatorCedula)
-      const leaderName = `${leader.person.firstName} ${leader.person.lastName}`
-      const leaderAffiliates = affiliates.filter((a) => a.leaderCedula === leader.personCedula)
+    return orderedTargets().map(({ leader, coord, affiliates: leaderAffiliates }) => {
+      const leaderName = personName(leader.person, leaderByLastName)
 
       const grand = { approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
 
@@ -128,7 +161,7 @@ function LeadersReport() {
         return {
           '#': index + 1,
           'CC Afiliado': a.personCedula,
-          'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
+          [nameHeader]: personName(a.person, byLastName),
           Teléfono: a.person.phone || '',
           Estado: statusLabel(a.photoStatus),
         }
@@ -138,7 +171,7 @@ function LeadersReport() {
         rows.push({
           '#': '',
           'CC Afiliado': '',
-          'Nombre Afiliado': 'TOTAL',
+          [nameHeader]: 'TOTAL',
           Teléfono: '',
           Estado: `${grand.approved} aprob. / ${grand.rejected} rech. / ${grand.uploaded} por validar / ${grand.noPhoto} sin foto`,
         })
@@ -146,7 +179,7 @@ function LeadersReport() {
 
       return {
         sheetName: `${leaderName} ${leader.personCedula.slice(-4)}`,
-        sectionTitle: `Líder: ${leaderName} (CC ${leader.personCedula}) — Coordinador: ${coord ? `${coord.person.firstName} ${coord.person.lastName}` : '—'} — ${leaderAffiliates.length} afiliados`,
+        sectionTitle: `Líder: ${leaderName} (CC ${leader.personCedula}) — Coordinador: ${coord ? personName(coord.person) : '—'} — ${leaderAffiliates.length} afiliados`,
         rows,
       }
     })
@@ -163,10 +196,16 @@ function LeadersReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    const options = {
+      subtitle: orderLine([
+        { who: 'líderes', specs: [sort.values.grupos], fields: LEADER_FIELDS },
+        { who: 'afiliados', specs: personSpecs, fields: affFields },
+      ]),
+    }
     if (format === 'combined') {
-      exportToPdf('Reporte por Líder', omitColumns(buildCombinedRows(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`)
+      exportToPdf('Reporte por Líder', omitColumns(buildCombinedRows(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`, options)
     } else {
-      exportGroupedToPdf('Reporte por Líder', omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`)
+      exportGroupedToPdf('Reporte por Líder', omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`, options)
     }
   }
 
@@ -212,6 +251,16 @@ function LeadersReport() {
           <span className="text-gray-700">Por líder (hoja/página aparte)</span>
         </label>
       </div>
+
+      <SortControls
+        className="mb-3"
+        sort={sort}
+        rows={[
+          { level: 'grupos', label: 'Líderes por', fields: LEADER_FIELDS },
+          { level: 'orden', label: 'Afiliados por', fields: affFields },
+          { level: 'orden2', label: 'luego por', fields: affFields, optional: true },
+        ]}
+      />
 
       <div className="flex gap-2">
         <button

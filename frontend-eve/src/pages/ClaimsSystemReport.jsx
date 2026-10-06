@@ -3,6 +3,32 @@ import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { sortRows } from '../utils/reportSort.js'
+import { groupSortFields, orderLine } from '../utils/reportSortFields.js'
+
+// Orden de los cruces, y de los coordinadores cuando va uno por hoja
+const CLAIM_FIELDS = [
+  {
+    id: 'fecha',
+    label: 'Fecha del intento',
+    type: 'number',
+    get: (c) => Date.parse(c.attemptedAt),
+    dir: 'desc',
+    dirLabels: { asc: 'más antiguos primero', desc: 'más recientes primero' },
+  },
+  { id: 'nombre', label: 'Nombre', type: 'text', get: (c) => c.name },
+  { id: 'cedula', label: 'Cédula', type: 'number', get: (c) => c.cedula },
+  { id: 'ingreso', label: 'Líder que ingresó', type: 'text', get: (c) => c.winner.name },
+  { id: 'noingreso', label: 'Líder que no ingresó', type: 'text', get: (c) => c.loser.name },
+]
+const COORD_FIELDS = groupSortFields({ countLabel: 'Cantidad de cruces' })
+const LEVELS = {
+  grupos: { fields: COORD_FIELDS, initial: 'nombre' },
+  orden: { fields: CLAIM_FIELDS, initial: 'fecha-desc' },
+  orden2: { fields: CLAIM_FIELDS, initial: '' },
+}
 
 // Cruzado ingresado / no ingresado, a nivel de todo el sistema — misma idea que
 // la tarjeta de Organización, pero exportable en bloque. Cada intento ya trae
@@ -31,6 +57,9 @@ function ClaimsSystemReport() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(new Set())
   const [format, setFormat] = useState('combined') // 'combined' | 'separate'
+  const sort = useReportSort('claims', LEVELS)
+  const claimSpecs = [sort.values.orden, sort.values.orden2]
+  const sortClaims = (list) => sortRows(list, claimSpecs, CLAIM_FIELDS, (c) => c.cedula)
 
   useEffect(() => {
     Promise.all([api.get('/affiliates/claims'), api.get('/coordinators')]).then(([claimsRes, coordsRes]) => {
@@ -74,7 +103,7 @@ function ClaimsSystemReport() {
     const relevant = conflicts.filter(
       (c) => targetCedulas.has(c.winner.coordinatorCedula) || targetCedulas.has(c.loser.coordinatorCedula),
     )
-    const rows = relevant.map(conflictRow)
+    const rows = sortClaims(relevant).map(conflictRow)
     if (rows.length > 0) {
       rows.push({
         Cédula: '', Nombre: 'TOTAL', 'Líder que ingresó': '', 'CC líder ingresó': '', 'Coordinador ingresó': '',
@@ -85,11 +114,18 @@ function ClaimsSystemReport() {
   }
 
   function buildGroups() {
-    const targetCoordinators = coordinators.filter((c) => selected.has(c.personCedula))
+    const targetCoordinators = sortRows(
+      coordinators
+        .filter((c) => selected.has(c.personCedula))
+        .map((c) => ({ ...c, cedula: c.personCedula, count: conflictsFor(c.personCedula).length })),
+      [sort.values.grupos],
+      COORD_FIELDS,
+      (c) => c.personCedula,
+    )
     return targetCoordinators.map((coord) => {
       const coordName = `${coord.person.firstName} ${coord.person.lastName}`
       const relevant = conflictsFor(coord.personCedula)
-      const rows = relevant.map(conflictRow)
+      const rows = sortClaims(relevant).map(conflictRow)
       if (rows.length > 0) {
         rows.push({
           Cédula: '', Nombre: 'TOTAL', 'Líder que ingresó': '', 'CC líder ingresó': '', 'Coordinador ingresó': '',
@@ -115,10 +151,16 @@ function ClaimsSystemReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    const options = {
+      subtitle: orderLine([
+        ...(format === 'separate' ? [{ who: 'coordinadores', specs: [sort.values.grupos], fields: COORD_FIELDS }] : []),
+        { who: format === 'separate' ? 'cruces' : undefined, specs: claimSpecs, fields: CLAIM_FIELDS },
+      ]),
+    }
     if (format === 'combined') {
-      exportToPdf('Cruzado ingresado / no ingresado', buildCombinedRows(), `reporte_cruces_${todayStamp()}.pdf`)
+      exportToPdf('Cruzado ingresado / no ingresado', buildCombinedRows(), `reporte_cruces_${todayStamp()}.pdf`, options)
     } else {
-      exportGroupedToPdf('Cruzado ingresado / no ingresado', buildGroups(), `reporte_cruces_${todayStamp()}.pdf`)
+      exportGroupedToPdf('Cruzado ingresado / no ingresado', buildGroups(), `reporte_cruces_${todayStamp()}.pdf`, options)
     }
   }
 
@@ -160,6 +202,16 @@ function ClaimsSystemReport() {
             <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
           </label>
         </div>
+
+        <SortControls
+          className="mb-3"
+          sort={sort}
+          rows={[
+            ...(format === 'separate' ? [{ level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS }] : []),
+            { level: 'orden', label: format === 'separate' ? 'Cruces por' : 'Ordenar por', fields: CLAIM_FIELDS },
+            { level: 'orden2', label: 'luego por', fields: CLAIM_FIELDS, optional: true },
+          ]}
+        />
 
         <div className="flex gap-2">
           <button

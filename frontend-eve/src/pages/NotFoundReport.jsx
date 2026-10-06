@@ -4,6 +4,16 @@ import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 import PersonLink from './PersonLink.jsx'
+import SortControls, { SortHeader } from './SortControls.jsx'
+import { ShowMoreButton } from './ListControls.jsx'
+import useShowMore from '../hooks/useShowMore.js'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
+import { affiliateSortFields, orderLine } from '../utils/reportSortFields.js'
+
+// Todos están "no encontrados", así que no hay orden por estado en censo
+const FIELDS = affiliateSortFields({ photos: false }).filter((f) => f.id !== 'censo')
+const LEVELS = { orden: { fields: FIELDS, initial: 'lider' }, orden2: { fields: FIELDS, initial: 'apellido' } }
 
 function NotFoundReport() {
   const [allAffiliates, setAffiliates] = useState([])
@@ -11,6 +21,10 @@ function NotFoundReport() {
   const [search, setSearch] = useState('')
   const [groupCode, setGroupCode] = useState('')
   const [groups, setGroups] = useState([])
+  const sort = useReportSort('notFound', LEVELS)
+  const specs = [sort.values.orden, sort.values.orden2]
+  const byLastName = lastNameFirst(specs)
+  const nameHeader = byLastName ? 'Afiliado (apellidos, nombres)' : 'Nombre Afiliado'
 
   const affiliates = useMemo(() => scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates, [allAffiliates, groupCode])
 
@@ -26,25 +40,45 @@ function NotFoundReport() {
   const notFound = affiliates.filter((a) => a.crossStatus === 'not_found')
   const notCrossed = affiliates.filter((a) => a.crossStatus === 'not_crossed')
 
-  const filtered = notFound.filter((a) => {
-    if (search === '') return true
-    const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
-    return fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
-  })
+  const filtered = sortRows(
+    notFound.filter((a) => {
+      if (search === '') return true
+      const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
+      return fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
+    }),
+    specs,
+    FIELDS,
+    (a) => a.personCedula,
+  )
+
+  // En pantalla de a 100 (con miles de filas el navegador se congelaba); el PDF y el Excel traen todas
+  const { visible, remaining, showMore } = useShowMore(filtered, `${groupCode}|${search}|${specs.join()}`, 100)
 
   function buildRows() {
-    return filtered.map((a, index) => ({
+    const rows = filtered.map((a, index) => ({
       '#': index + 1,
       'CC Afiliado': a.personCedula,
-      'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
+      [nameHeader]: personName(a.person, byLastName),
       Teléfono: a.person.phone || '',
       'CC Líder': a.leaderCedula || '',
-      'Nombre Líder': a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
+      'Nombre Líder': personName(a.leader?.person),
       'CC Coordinador': a.leader?.coordinator?.personCedula || '',
-      'Nombre Coordinador': a.leader?.coordinator?.person
-        ? `${a.leader.coordinator.person.firstName} ${a.leader.coordinator.person.lastName}`
-        : '',
+      'Nombre Coordinador': personName(a.leader?.coordinator?.person),
     }))
+    if (rows.length > 0) {
+      const leaders = new Set(filtered.map((a) => a.leaderCedula)).size
+      rows.push({
+        '#': '',
+        'CC Afiliado': '',
+        [nameHeader]: `TOTAL: ${rows.length} no encontrados`,
+        Teléfono: '',
+        'CC Líder': '',
+        'Nombre Líder': `${leaders} líder${leaders === 1 ? '' : 'es'}`,
+        'CC Coordinador': '',
+        'Nombre Coordinador': '',
+      })
+    }
+    return rows
   }
 
   async function handleDownloadExcel() {
@@ -54,7 +88,13 @@ function NotFoundReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    exportToPdf(`No Encontrados en el Censo — ${groupLabel(groups, groupCode)}`, buildRows(), `no_encontrados_censo_${todayStamp()}.pdf`)
+    exportToPdf(`No Encontrados en el Censo — ${groupLabel(groups, groupCode)}`, buildRows(), `no_encontrados_censo_${todayStamp()}.pdf`, {
+      subtitle: [
+        search.trim() && `Búsqueda: "${search.trim()}"`,
+        notCrossed.length > 0 && `Además, ${notCrossed.length} afiliados aún sin cruzar con el censo (no salen aquí)`,
+        orderLine([{ specs, fields: FIELDS }]),
+      ].filter(Boolean),
+    })
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
@@ -79,6 +119,15 @@ function NotFoundReport() {
         />
       </div>
 
+      <SortControls
+        className="mb-3"
+        sort={sort}
+        rows={[
+          { level: 'orden', label: 'Ordenar por', fields: FIELDS },
+          { level: 'orden2', label: 'luego por', fields: FIELDS, optional: true },
+        ]}
+      />
+
       <div className="flex gap-2 mb-4">
         <button
           onClick={handleDownloadExcel}
@@ -100,19 +149,23 @@ function NotFoundReport() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 sticky top-0">
             <tr>
-              <th className="text-left px-3 py-2 font-medium text-gray-600">Nombre</th>
-              <th className="text-left px-3 py-2 font-medium text-gray-600">Cédula</th>
-              <th className="text-left px-3 py-2 font-medium text-gray-600">Líder</th>
+              <SortHeader fieldId={byLastName ? 'apellido' : 'nombre'} fields={FIELDS} sort={sort} className="!px-3 text-left">
+                {byLastName ? 'Apellidos y nombres' : 'Nombre'}
+              </SortHeader>
+              <SortHeader fieldId="cedula" fields={FIELDS} sort={sort} className="!px-3 text-left">
+                Cédula
+              </SortHeader>
+              <SortHeader fieldId="lider" fields={FIELDS} sort={sort} className="!px-3 text-left">
+                Líder
+              </SortHeader>
               <th className="text-left px-3 py-2 font-medium text-gray-600">Coordinador</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((a) => (
+            {visible.map((a) => (
               <tr key={a.personCedula} className="border-t border-gray-100">
                 <td className="px-3 py-2 text-gray-800">
-                  <PersonLink cedula={a.personCedula}>
-                    {a.person.firstName} {a.person.lastName}
-                  </PersonLink>
+                  <PersonLink cedula={a.personCedula}>{personName(a.person, byLastName)}</PersonLink>
                 </td>
                 <td className="px-3 py-2 text-gray-600">{a.personCedula}</td>
                 <td className="px-3 py-2 text-gray-600">
@@ -138,6 +191,8 @@ function NotFoundReport() {
           </tbody>
         </table>
       </div>
+
+      <ShowMoreButton remaining={remaining} onClick={showMore} />
 
       {filtered.length === 0 && (
         <p className="text-center text-gray-400 py-8">

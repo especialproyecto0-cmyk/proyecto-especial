@@ -2,6 +2,10 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { getReportAffiliates } from '../utils/reportData.js'
 import PersonLink from './PersonLink.jsx'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
+import { groupSortFields, orderLine } from '../utils/reportSortFields.js'
 
 // Etiquetas del filtro, usadas tanto en pantalla como en el título/nombre del archivo exportado —
 // así al abrir el Excel o PDF después, queda claro qué se exportó sin tener que adivinar.
@@ -9,6 +13,24 @@ const CROSS_FILTER_LABELS = {
   all: 'Todo el personal ingresado',
   found: 'Coincide en el censo',
   not_found: 'No coincide en el censo',
+}
+
+// Orden: los coordinadores, y los líderes dentro de cada uno. "Cantidad" es
+// lo que se está contando (todos, los que coinciden o los que no).
+const COORD_FIELDS = groupSortFields({ countLabel: 'Cantidad' })
+const LEADER_FIELDS = [
+  ...personFields(
+    (lr) => lr.leader.person,
+    (lr) => lr.leader.personCedula,
+  ),
+  { id: 'cantidad', label: 'Cantidad', type: 'number', get: (lr) => lr.count, dir: 'desc' },
+  { id: 'encenso', label: 'En censo', type: 'number', get: (lr) => lr.found, dir: 'desc' },
+  { id: 'noencenso', label: 'No en censo', type: 'number', get: (lr) => lr.notFound, dir: 'desc' },
+]
+const SORT_LEVELS = {
+  grupos: { fields: COORD_FIELDS, initial: 'nombre' },
+  orden: { fields: LEADER_FIELDS, initial: 'nombre' },
+  orden2: { fields: LEADER_FIELDS, initial: '' },
 }
 
 // Resumen General: para cada Coordinador, sus Líderes con cantidad de Afiliados,
@@ -31,6 +53,10 @@ function GeneralSummaryReport() {
 
   // Cómo exportar: todo en una tabla, o una hoja/página aparte por Coordinador (con salto de página)
   const [format, setFormat] = useState('combined') // 'combined' | 'separate'
+  const sort = useReportSort('summary', SORT_LEVELS)
+  const leaderSpecs = [sort.values.orden, sort.values.orden2]
+  const coordByLastName = lastNameFirst([sort.values.grupos])
+  const leaderByLastName = lastNameFirst(leaderSpecs)
 
   useEffect(() => {
     Promise.all([
@@ -75,6 +101,13 @@ function GeneralSummaryReport() {
     return leaders
   }, [leaders, selectedCoordinator, selectedGroup, coordinatorOptions])
 
+  // "Cantidad" que se muestra según el radio elegido, cuando el filtro no es "Todos"
+  function pick(total, found, notFound) {
+    if (crossFilter === 'found') return found
+    if (crossFilter === 'not_found') return notFound
+    return total
+  }
+
   // Arma la estructura Coordinador -> [ { leader, total, found, notFound } ], ya aplicando los 3 filtros
   const report = useMemo(() => {
     let filteredCoordinators = coordinators
@@ -85,7 +118,7 @@ function GeneralSummaryReport() {
     let filteredLeaders = leaders.filter((l) => coordCedulas.has(l.coordinatorCedula))
     if (selectedLeader) filteredLeaders = filteredLeaders.filter((l) => l.personCedula === selectedLeader)
 
-    return filteredCoordinators
+    const groups = filteredCoordinators
       .map((coord) => {
         const coordLeaders = filteredLeaders.filter((l) => l.coordinatorCedula === coord.personCedula)
 
@@ -94,28 +127,33 @@ function GeneralSummaryReport() {
           const total = leaderAffiliates.length
           const found = leaderAffiliates.filter((a) => a.crossStatus === 'found').length
           const notFound = total - found
-          return { leader, total, found, notFound }
+          return { leader, total, found, notFound, count: pick(total, found, notFound) }
         })
 
         const coordTotal = leaderRows.reduce((sum, r) => sum + r.total, 0)
         const coordFound = leaderRows.reduce((sum, r) => sum + r.found, 0)
         const coordNotFound = leaderRows.reduce((sum, r) => sum + r.notFound, 0)
 
-        return { coordinator: coord, leaderRows, coordTotal, coordFound, coordNotFound }
+        return {
+          coordinator: coord,
+          cedula: coord.personCedula,
+          person: coord.person,
+          count: pick(coordTotal, coordFound, coordNotFound),
+          leaderRows: sortRows(leaderRows, leaderSpecs, LEADER_FIELDS, (lr) => lr.leader.personCedula),
+          coordTotal,
+          coordFound,
+          coordNotFound,
+        }
       })
       .filter((group) => group.leaderRows.length > 0) // si el filtro de Líder dejó a un coordinador sin nadie, no lo mostramos
-  }, [coordinators, leaders, affiliates, selectedGroup, selectedCoordinator, selectedLeader])
+    return sortRows(groups, [sort.values.grupos], COORD_FIELDS, (g) => g.cedula)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pick y leaderSpecs dependen de crossFilter y sort.values
+  }, [coordinators, leaders, affiliates, selectedGroup, selectedCoordinator, selectedLeader, crossFilter, sort.values.grupos, sort.values.orden, sort.values.orden2])
 
   const grandTotal = report.reduce((sum, g) => sum + g.coordTotal, 0)
   const grandFound = report.reduce((sum, g) => sum + g.coordFound, 0)
   const grandNotFound = report.reduce((sum, g) => sum + g.coordNotFound, 0)
 
-  // "Cantidad" que se muestra según el radio elegido, cuando el filtro no es "Todos"
-  function pick(total, found, notFound) {
-    if (crossFilter === 'found') return found
-    if (crossFilter === 'not_found') return notFound
-    return total
-  }
 
   // ---- Exportación COMBINADA: todo en una sola tabla ----
   function buildCombinedRows() {
@@ -123,11 +161,11 @@ function GeneralSummaryReport() {
     let counter = 0
 
     report.forEach((group) => {
-      const coordName = `${group.coordinator.person.firstName} ${group.coordinator.person.lastName}`
+      const coordName = personName(group.coordinator.person, coordByLastName)
 
       group.leaderRows.forEach((lr) => {
         counter++
-        const leaderName = `${lr.leader.person.firstName} ${lr.leader.person.lastName}`
+        const leaderName = personName(lr.leader.person, leaderByLastName)
         if (crossFilter === 'all') {
           rows.push({
             '#': counter,
@@ -147,12 +185,12 @@ function GeneralSummaryReport() {
         }
       })
 
-      // Fila de TOTAL por coordinador — solo si tiene más de un líder, para no ser redundante
+      // Fila de TOTAL por coordinador — solo si tiene más de un líder, para no ser redundante.
+      // Los totales no llevan número: el # cuenta líderes.
       if (group.leaderRows.length > 1) {
-        counter++
         if (crossFilter === 'all') {
           rows.push({
-            '#': counter,
+            '#': '',
             Coordinador: coordName,
             Líder: 'TOTAL',
             Afiliados: group.coordTotal,
@@ -161,7 +199,7 @@ function GeneralSummaryReport() {
           })
         } else {
           rows.push({
-            '#': counter,
+            '#': '',
             Coordinador: coordName,
             Líder: 'TOTAL',
             Cantidad: pick(group.coordTotal, group.coordFound, group.coordNotFound),
@@ -172,10 +210,9 @@ function GeneralSummaryReport() {
 
     // Fila de TOTAL GENERAL — solo si hay más de un coordinador en la vista
     if (report.length > 1) {
-      counter++
       if (crossFilter === 'all') {
         rows.push({
-          '#': counter,
+          '#': '',
           Coordinador: 'TOTAL GENERAL',
           Líder: '',
           Afiliados: grandTotal,
@@ -184,7 +221,7 @@ function GeneralSummaryReport() {
         })
       } else {
         rows.push({
-          '#': counter,
+          '#': '',
           Coordinador: 'TOTAL GENERAL',
           Líder: '',
           Cantidad: pick(grandTotal, grandFound, grandNotFound),
@@ -198,10 +235,10 @@ function GeneralSummaryReport() {
   // ---- Exportación SEPARADA: una hoja de Excel / página de PDF por Coordinador ----
   function buildGroups() {
     return report.map((group) => {
-      const coordName = `${group.coordinator.person.firstName} ${group.coordinator.person.lastName}`
+      const coordName = personName(group.coordinator.person, coordByLastName)
 
       const rows = group.leaderRows.map((lr, index) => {
-        const leaderName = `${lr.leader.person.firstName} ${lr.leader.person.lastName}`
+        const leaderName = personName(lr.leader.person, leaderByLastName)
         if (crossFilter === 'all') {
           return {
             '#': index + 1,
@@ -221,7 +258,7 @@ function GeneralSummaryReport() {
       // Fila de TOTAL — aquí sí siempre, aunque haya un solo líder, porque es el cierre de esa hoja/página
       if (crossFilter === 'all') {
         rows.push({
-          '#': rows.length + 1,
+          '#': '',
           Líder: 'TOTAL',
           Afiliados: group.coordTotal,
           'En Censo': group.coordFound,
@@ -229,7 +266,7 @@ function GeneralSummaryReport() {
         })
       } else {
         rows.push({
-          '#': rows.length + 1,
+          '#': '',
           Líder: 'TOTAL',
           Cantidad: pick(group.coordTotal, group.coordFound, group.coordNotFound),
         })
@@ -257,10 +294,16 @@ function GeneralSummaryReport() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     const filename = `resumen_general_${crossFilter}_${todayStamp()}.pdf`
     const title = `Resumen General — ${CROSS_FILTER_LABELS[crossFilter]}`
+    const options = {
+      subtitle: orderLine([
+        { who: 'coordinadores', specs: [sort.values.grupos], fields: COORD_FIELDS },
+        { who: 'líderes', specs: leaderSpecs, fields: LEADER_FIELDS },
+      ]),
+    }
     if (format === 'combined') {
-      exportToPdf(title, buildCombinedRows(), filename)
+      exportToPdf(title, buildCombinedRows(), filename, options)
     } else {
-      exportGroupedToPdf(title, buildGroups(), filename)
+      exportGroupedToPdf(title, buildGroups(), filename, options)
     }
   }
 
@@ -349,6 +392,16 @@ function GeneralSummaryReport() {
         </label>
       </div>
 
+      <SortControls
+        className="mb-4"
+        sort={sort}
+        rows={[
+          { level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS },
+          { level: 'orden', label: 'Líderes por', fields: LEADER_FIELDS },
+          { level: 'orden2', label: 'luego por', fields: LEADER_FIELDS, optional: true },
+        ]}
+      />
+
       <div className="flex gap-2 mb-4">
         <button
           onClick={handleDownloadExcel}
@@ -372,7 +425,7 @@ function GeneralSummaryReport() {
           <div key={group.coordinator.personCedula} className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="bg-gray-50 px-3 py-2 flex justify-between items-center">
               <PersonLink cedula={group.coordinator.personCedula} className="text-sm font-medium">
-                {group.coordinator.person.firstName} {group.coordinator.person.lastName}
+                {personName(group.coordinator.person, coordByLastName)}
               </PersonLink>
               <p className="text-xs text-gray-500">
                 {pick(group.coordTotal, group.coordFound, group.coordNotFound)}{' '}
@@ -384,9 +437,7 @@ function GeneralSummaryReport() {
                 {group.leaderRows.map((lr) => (
                   <tr key={lr.leader.personCedula} className="border-t border-gray-100">
                     <td className="px-3 py-1.5 text-gray-700">
-                      <PersonLink cedula={lr.leader.personCedula}>
-                        {lr.leader.person.firstName} {lr.leader.person.lastName}
-                      </PersonLink>
+                      <PersonLink cedula={lr.leader.personCedula}>{personName(lr.leader.person, leaderByLastName)}</PersonLink>
                     </td>
                     <td className="px-3 py-1.5 text-right text-gray-500 text-xs">
                       {crossFilter === 'all' ? (

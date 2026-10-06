@@ -6,8 +6,36 @@ import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
+import { affiliateSortFields, countSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
 
 const OTHER_LABEL = 'OTROS (fuera de Atlántico)'
+
+// Orden de cada parte del informe: los coordinadores (con varios), los líderes
+// del resumen, las localidades y puestos, y la gente de "No encontrados".
+const COORD_FIELDS = groupSortFields()
+const LEADER_FIELDS = [
+  ...personFields(
+    (r) => r.leader.person,
+    (r) => r.leader.personCedula,
+  ),
+  { id: 'afiliados', label: 'Afiliados', type: 'number', get: (r) => r.total, dir: 'desc' },
+  { id: 'encenso', label: 'En censo', type: 'number', get: (r) => r.found, dir: 'desc' },
+  { id: 'noencenso', label: 'No en censo', type: 'number', get: (r) => r.notFound, dir: 'desc' },
+]
+const PLACE_FIELDS = countSortFields('Nombre', { municipality: true })
+const PERSON_FIELDS = affiliateSortFields({ photos: false }).filter((f) => ['lider', 'apellido', 'nombre', 'cedula'].includes(f.id))
+const SORT_LEVELS = {
+  grupos: { fields: COORD_FIELDS, initial: 'nombre' },
+  orden: { fields: LEADER_FIELDS, initial: 'nombre' },
+  lugares: { fields: PLACE_FIELDS, initial: 'cantidad-desc' },
+  personas: { fields: PERSON_FIELDS, initial: 'lider' },
+}
+
+// Filas que no se numeran ni se suman: subtotales, totales y notas ("+ N aún sin cruzar")
+const isCounted = (row) => !Object.values(row).some((v) => /^(SUB)?TOTAL\b/i.test(String(v)) || String(v).startsWith('(+'))
 
 function normalizeDept(value) {
   return (value || '')
@@ -39,6 +67,14 @@ function CoordinatorFullReport() {
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
   const [groupCode, setGroupCode] = useState('')
+  const sort = useReportSort('fullCoordinator', SORT_LEVELS)
+  const coordByLastName = lastNameFirst([sort.values.grupos])
+  const leaderSpecs = [sort.values.orden]
+  const leaderByLastName = lastNameFirst(leaderSpecs)
+  const placeSpecs = [sort.values.lugares]
+  const personSpecs = [sort.values.personas, 'apellido']
+  const personByLastName = lastNameFirst(personSpecs)
+  const personNameHeader = personByLastName ? 'Apellidos y nombres' : 'Nombre'
 
   const coordinators = useMemo(() => scopeByGroup({ coordinators: allCoordinators }, groupCode).coordinators, [allCoordinators, groupCode])
 
@@ -66,85 +102,125 @@ function CoordinatorFullReport() {
 
 
 
-  async function buildSections(targetCoordinators) {
+  async function buildSections(unorderedTargets) {
+    // Coordinadores en el orden elegido; cada sección los recorre en ese orden
+    const targetCoordinators = sortRows(
+      unorderedTargets.map((c) => ({
+        ...c,
+        cedula: c.personCedula,
+        count: affiliates.filter((a) => a.leader?.coordinator?.personCedula === c.personCedula).length,
+      })),
+      [sort.values.grupos],
+      COORD_FIELDS,
+      (c) => c.personCedula,
+    )
+    const several = targetCoordinators.length > 1
     const resumenRows = []
-    const localidadMap = new Map() // "Coordinador||Localidad" -> {Coordinador, Localidad, Cantidad}
-    const puestoMap = new Map() // "Coordinador||Puesto" -> {Coordinador, Puesto, Municipio, Cantidad}
+    const localidadRows = []
+    const puestoRows = []
     const noEncontradosRows = []
     const cruceRows = []
 
+    // Una sección de conteo (localidad o puesto) de un coordinador: filas en el
+    // orden elegido y, con varios coordinadores, su subtotal.
+    function pushCounts(target, coordName, map, nameKey, extra) {
+      const counted = sortRows(Array.from(map.values()), placeSpecs, PLACE_FIELDS, (r) => r.name)
+      counted.forEach((r) => target.push({ Coordinador: coordName, [nameKey]: r.name, ...extra(r), Cantidad: r.count }))
+      if (several && counted.length > 0) {
+        const blank = Object.fromEntries(Object.keys(extra({})).map((k) => [k, '']))
+        target.push({ Coordinador: coordName, [nameKey]: 'Subtotal', ...blank, Cantidad: counted.reduce((sum, r) => sum + r.count, 0) })
+      }
+    }
+
     for (const coord of targetCoordinators) {
-      const coordName = `${coord.person.firstName} ${coord.person.lastName}`
+      const coordName = personName(coord.person, coordByLastName)
       const coordLeaders = leaders.filter((l) => l.coordinatorCedula === coord.personCedula)
       const coordAffiliates = affiliates.filter((a) => a.leader?.coordinator?.personCedula === coord.personCedula)
 
       // ---- Resumen: cada líder, con censo y estado de foto ----
-      const leaderRows = coordLeaders.map((leader) => {
-        const la = coordAffiliates.filter((a) => a.leaderCedula === leader.personCedula)
-        return {
-          Coordinador: coordName,
-          Líder: `${leader.person.firstName} ${leader.person.lastName}`,
-          Afiliados: la.length,
-          'En Censo': la.filter((a) => a.crossStatus === 'found').length,
-          'No en Censo': la.filter((a) => a.crossStatus !== 'found').length,
-          Aprobados: la.filter((a) => a.photoStatus === 'approved').length,
-          Rechazados: la.filter((a) => a.photoStatus === 'rejected').length,
-          'Por validar': la.filter((a) => a.photoStatus === 'uploaded').length,
-          'Sin foto': la.filter((a) => a.photoStatus === 'pending').length,
-        }
-      })
+      const leaderStats = sortRows(
+        coordLeaders.map((leader) => {
+          const la = coordAffiliates.filter((a) => a.leaderCedula === leader.personCedula)
+          return {
+            leader,
+            total: la.length,
+            found: la.filter((a) => a.crossStatus === 'found').length,
+            notFound: la.filter((a) => a.crossStatus !== 'found').length,
+            approved: la.filter((a) => a.photoStatus === 'approved').length,
+            rejected: la.filter((a) => a.photoStatus === 'rejected').length,
+            uploaded: la.filter((a) => a.photoStatus === 'uploaded').length,
+            pending: la.filter((a) => a.photoStatus === 'pending').length,
+          }
+        }),
+        leaderSpecs,
+        LEADER_FIELDS,
+        (r) => r.leader.personCedula,
+      )
+      const leaderRows = leaderStats.map((r) => ({
+        Coordinador: coordName,
+        Líder: personName(r.leader.person, leaderByLastName),
+        Afiliados: r.total,
+        'En Censo': r.found,
+        'No en Censo': r.notFound,
+        Aprobados: r.approved,
+        Rechazados: r.rejected,
+        'Por validar': r.uploaded,
+        'Sin foto': r.pending,
+      }))
       resumenRows.push(...leaderRows)
       if (leaderRows.length > 0) {
         const sum = (key) => leaderRows.reduce((s, r) => s + r[key], 0)
         resumenRows.push({
-          Coordinador: coordName, Líder: targetCoordinators.length > 1 ? 'Subtotal' : 'TOTAL',
+          Coordinador: coordName, Líder: several ? 'Subtotal' : 'TOTAL',
           Afiliados: sum('Afiliados'), 'En Censo': sum('En Censo'), 'No en Censo': sum('No en Censo'),
           Aprobados: sum('Aprobados'), Rechazados: sum('Rechazados'), 'Por validar': sum('Por validar'), 'Sin foto': sum('Sin foto'),
         })
       }
 
       // ---- Por Localidad (solo Atlántico; resto a OTROS) ----
+      const localidadMap = new Map()
       coordAffiliates.forEach((a) => {
-        if (a.crossStatus !== 'found') {
-          const label = '(Sin censo: no encontrados o sin cruzar)'
-          const key = `${coord.personCedula}||${label}`
-          if (!localidadMap.has(key)) localidadMap.set(key, { Coordinador: coordName, Localidad: label, Cantidad: 0 })
-          localidadMap.get(key).Cantidad++
-          return
-        }
-        const locality = isAtlantico(a.votingDepartment) ? (a.votingLocality || 'SIN LOCALIDAD') : OTHER_LABEL
-        const key = `${coord.personCedula}||${locality}`
-        if (!localidadMap.has(key)) localidadMap.set(key, { Coordinador: coordName, Localidad: locality, Cantidad: 0 })
-        localidadMap.get(key).Cantidad++
+        const locality =
+          a.crossStatus !== 'found'
+            ? '(Sin censo: no encontrados o sin cruzar)'
+            : isAtlantico(a.votingDepartment)
+              ? a.votingLocality || 'SIN LOCALIDAD'
+              : OTHER_LABEL
+        if (!localidadMap.has(locality)) localidadMap.set(locality, { name: locality, count: 0 })
+        localidadMap.get(locality).count++
       })
+      pushCounts(localidadRows, coordName, localidadMap, 'Localidad', () => ({}))
 
       // ---- Por Puesto de votación ----
+      const puestoMap = new Map()
       coordAffiliates.forEach((a) => {
         if (a.crossStatus !== 'found' || !a.votingPlace) return
-        const key = `${coord.personCedula}||${a.votingMunicipality ?? ''}||${a.votingPlace}`
-        if (!puestoMap.has(key)) {
-          puestoMap.set(key, { Coordinador: coordName, Puesto: a.votingPlace, Municipio: a.votingMunicipality, Cantidad: 0 })
-        }
-        puestoMap.get(key).Cantidad++
+        const key = `${a.votingMunicipality ?? ''}||${a.votingPlace}`
+        if (!puestoMap.has(key)) puestoMap.set(key, { name: a.votingPlace, municipality: a.votingMunicipality, count: 0 })
+        puestoMap.get(key).count++
       })
+      pushCounts(puestoRows, coordName, puestoMap, 'Puesto', (r) => ({ Municipio: r.municipality ?? '' }))
 
       // ---- No encontrados en censo ----
-      coordAffiliates
-        .filter((a) => a.crossStatus === 'not_found')
-        .forEach((a) => {
-          noEncontradosRows.push({
-            Coordinador: coordName,
-            'CC Afiliado': a.personCedula,
-            Nombre: `${a.person.firstName} ${a.person.lastName}`,
-            Teléfono: a.person.phone || '',
-            Líder: a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
-          })
+      sortRows(
+        coordAffiliates.filter((a) => a.crossStatus === 'not_found'),
+        personSpecs,
+        PERSON_FIELDS,
+        (a) => a.personCedula,
+      ).forEach((a) => {
+        noEncontradosRows.push({
+          Coordinador: coordName,
+          'CC Afiliado': a.personCedula,
+          [personNameHeader]: personName(a.person, personByLastName),
+          Teléfono: a.person.phone || '',
+          Líder: personName(a.leader?.person),
         })
+      })
       const notCrossedCount = coordAffiliates.filter((a) => a.crossStatus === 'not_crossed').length
       if (notCrossedCount > 0) {
         noEncontradosRows.push({
           Coordinador: coordName, 'CC Afiliado': '',
-          Nombre: `(+ ${notCrossedCount} aún sin cruzar — corre "Cruzar Censo")`, Teléfono: '', Líder: '',
+          [personNameHeader]: `(+ ${notCrossedCount} aún sin cruzar — corre "Cruzar Censo")`, Teléfono: '', Líder: '',
         })
       }
 
@@ -164,7 +240,7 @@ function CoordinatorFullReport() {
       })
     }
 
-    if (targetCoordinators.length > 1 && resumenRows.length > 0) {
+    if (several && resumenRows.length > 0) {
       const sum = (key) => resumenRows.filter((r) => r.Líder !== 'Subtotal').reduce((s, r) => s + r[key], 0)
       resumenRows.push({
         Coordinador: 'TOTAL GENERAL', Líder: '',
@@ -173,19 +249,30 @@ function CoordinatorFullReport() {
       })
     }
 
-    const localidadRows = Array.from(localidadMap.values()).sort((a, b) => b.Cantidad - a.Cantidad)
-    const puestoRows = Array.from(puestoMap.values()).sort((a, b) => b.Cantidad - a.Cantidad)
+    // TOTAL al final de cada sección (los totales son lo primero que se busca en la hoja)
+    const counted = (rows, key) => rows.filter((r) => isCounted(r)).reduce((s, r) => s + (r[key] ?? 0), 0)
+    if (localidadRows.length > 0) localidadRows.push({ Coordinador: several ? 'TOTAL GENERAL' : '', Localidad: several ? '' : 'TOTAL', Cantidad: counted(localidadRows, 'Cantidad') })
+    if (puestoRows.length > 0) {
+      const places = puestoRows.filter((r) => isCounted(r)).length
+      puestoRows.push({ Coordinador: several ? 'TOTAL GENERAL' : '', Puesto: several ? `${places} puestos` : 'TOTAL', Municipio: several ? '' : `${places} puestos`, Cantidad: counted(puestoRows, 'Cantidad') })
+    }
+    const notFoundTotal = noEncontradosRows.filter((r) => isCounted(r)).length
+    if (notFoundTotal > 0) {
+      noEncontradosRows.push({ Coordinador: several ? 'TOTAL GENERAL' : '', 'CC Afiliado': '', [personNameHeader]: `TOTAL: ${notFoundTotal} no encontrados`, Teléfono: '', Líder: '' })
+    }
+    if (cruceRows.length > 0) {
+      const ingresados = cruceRows.filter((r) => r.Tipo === 'Cruzado ingresado').length
+      cruceRows.push({
+        Coordinador: several ? 'TOTAL GENERAL' : '', Tipo: `TOTAL: ${cruceRows.length} cruces`, Cédula: '', Nombre: '',
+        Detalle: `${ingresados} ingresados · ${cruceRows.length - ingresados} no ingresados`,
+      })
+    }
 
     // Con un solo coordinador, la columna "Coordinador" no aporta nada — se quita
     const dropCoordCol = (rows) =>
-      targetCoordinators.length > 1
-        ? rows
-        : rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'Coordinador')))
+      several ? rows : rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'Coordinador')))
 
-    // Columna "#" al principio, para contar y señalar en la hoja impresa. Las
-    // filas de subtotal/total y las notas ("+ N aún sin cruzar") no se cuentan.
-    const isCounted = (row) =>
-      !['Subtotal', 'TOTAL'].includes(row.Líder) && row.Coordinador !== 'TOTAL GENERAL' && !String(row.Nombre ?? '').startsWith('(+')
+    // Columna "#" al principio, para contar y señalar en la hoja impresa.
     const numbered = (rows) => {
       let n = 0
       return rows.map((row) => ({ '#': isCounted(row) ? ++n : '', ...row }))
@@ -193,7 +280,7 @@ function CoordinatorFullReport() {
 
     return [
       { sheetName: 'Resumen', sectionTitle: 'Resumen por líder', rows: numbered(dropCoordCol(resumenRows)), emptyText: 'Sin líderes asignados' },
-      { sheetName: 'Por Localidad', sectionTitle: 'Por Localidad', rows: dropCoordCol(localidadRows), emptyText: 'Sin afiliados' },
+      { sheetName: 'Por Localidad', sectionTitle: 'Por Localidad', rows: numbered(dropCoordCol(localidadRows)), emptyText: 'Sin afiliados' },
       { sheetName: 'Por Puesto', sectionTitle: 'Por Puesto de votación', rows: numbered(dropCoordCol(puestoRows)), emptyText: 'Ningún afiliado en el censo todavía' },
       { sheetName: 'No encontrados', sectionTitle: 'No encontrados en censo', rows: numbered(dropCoordCol(noEncontradosRows)), emptyText: 'Ninguno — todos coinciden en el censo' },
       { sheetName: 'Cruces', sectionTitle: 'Cruzado ingresado / no ingresado', rows: numbered(dropCoordCol(cruceRows)), emptyText: 'Ninguno' },
@@ -218,7 +305,15 @@ function CoordinatorFullReport() {
           ? `Informe general — ${targetCoordinators[0].person.firstName} ${targetCoordinators[0].person.lastName}`
           : `Informe general — ${targetCoordinators.length} coordinadores`
       if (kind === 'excel') exportGroupedToExcel(sections, `${filename}.xlsx`)
-      else exportGroupedToPdf(title, sections, `${filename}.pdf`)
+      else
+        exportGroupedToPdf(title, sections, `${filename}.pdf`, {
+          subtitle: orderLine([
+            ...(targetCoordinators.length > 1 ? [{ who: 'coordinadores', specs: [sort.values.grupos], fields: COORD_FIELDS }] : []),
+            { who: 'líderes', specs: leaderSpecs, fields: LEADER_FIELDS },
+            { who: 'localidades y puestos', specs: placeSpecs, fields: PLACE_FIELDS },
+            { who: 'no encontrados', specs: [sort.values.personas], fields: PERSON_FIELDS },
+          ]),
+        })
     } catch {
       setError('No se pudo generar el informe completo')
     } finally {
@@ -248,6 +343,17 @@ function CoordinatorFullReport() {
       </div>
 
       <PersonPicker people={filteredCoordinators} selected={selected} onChange={setSelected} listClassName="max-h-56" />
+
+      <SortControls
+        className="mb-3"
+        sort={sort}
+        rows={[
+          { level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS },
+          { level: 'orden', label: 'Líderes por', fields: LEADER_FIELDS },
+          { level: 'lugares', label: 'Localidades y puestos por', fields: PLACE_FIELDS },
+          { level: 'personas', label: 'No encontrados por', fields: PERSON_FIELDS },
+        ]}
+      />
 
       {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
 

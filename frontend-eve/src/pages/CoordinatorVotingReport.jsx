@@ -4,6 +4,20 @@ import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
+import { countSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
+
+const NO_CENSUS_LABEL = '(Sin censo: no encontrados o sin cruzar)'
+
+// Orden: los coordinadores elegidos, y los puestos de cada uno
+const COORD_FIELDS = groupSortFields()
+const PLACE_FIELDS = countSortFields('Puesto', { municipality: true })
+const SORT_LEVELS = {
+  grupos: { fields: COORD_FIELDS, initial: 'nombre' },
+  orden: { fields: PLACE_FIELDS, initial: 'cantidad-desc' },
+}
 
 function CoordinatorVotingReport() {
   const [allCoordinators, setCoordinators] = useState([])
@@ -20,6 +34,8 @@ function CoordinatorVotingReport() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(new Set())
   const [format, setFormat] = useState('combined')
+  const sort = useReportSort('byCoordinatorVoting', SORT_LEVELS)
+  const coordByLastName = lastNameFirst([sort.values.grupos])
 
   useEffect(() => {
     Promise.all([api.get('/coordinators'), getReportAffiliates(api)]).then(([coordsRes, affiliatesRes]) => {
@@ -54,22 +70,37 @@ function CoordinatorVotingReport() {
       }
       const place = a.votingPlace || 'Sin puesto'
       const key = `${a.votingMunicipality ?? ''}|${place}`
-      if (!map.has(key)) map.set(key, { place, municipality: a.votingMunicipality, count: 0 })
+      if (!map.has(key)) map.set(key, { place, name: place, municipality: a.votingMunicipality, count: 0 })
       map.get(key).count++
     })
 
-    const rows = Array.from(map.values()).sort((a, b) => b.count - a.count)
+    const rows = sortRows(Array.from(map.values()), [sort.values.orden], PLACE_FIELDS)
     return { rows, notFound }
   }
 
+  // Los coordinadores elegidos, en el orden elegido
+  function orderedTargets() {
+    return sortRows(
+      coordinators
+        .filter((c) => selected.has(c.personCedula))
+        .map((c) => ({ ...c, cedula: c.personCedula, count: affiliatesOf(c.personCedula).length })),
+      [sort.values.grupos],
+      COORD_FIELDS,
+      (c) => c.personCedula,
+    )
+  }
+
   function buildCombinedRows() {
-    const targets = coordinators.filter((c) => selected.has(c.personCedula))
+    const targets = orderedTargets()
     const rows = []
     let counter = 0
+    let grand = 0
 
     targets.forEach((coord) => {
-      const coordName = `${coord.person.firstName} ${coord.person.lastName}`
+      const coordName = personName(coord.person, coordByLastName)
       const { rows: dist, notFound } = votingDistribution(affiliatesOf(coord.personCedula))
+      const sub = dist.reduce((sum, d) => sum + d.count, 0) + notFound
+      grand += sub
 
       dist.forEach((d) => {
         counter++
@@ -89,21 +120,32 @@ function CoordinatorVotingReport() {
           '#': counter,
           'CC Coordinador': coord.personCedula,
           'Nombre Coordinador': coordName,
-          'Puesto de Votación': '(Sin censo: no encontrados o sin cruzar)',
+          'Puesto de Votación': NO_CENSUS_LABEL,
           Municipio: '',
           Cantidad: notFound,
         })
       }
+      if (targets.length > 1 && sub > 0) {
+        rows.push({ '#': '', 'CC Coordinador': '', 'Nombre Coordinador': coordName, 'Puesto de Votación': 'Subtotal', Municipio: '', Cantidad: sub })
+      }
     })
 
+    if (rows.length > 0) {
+      rows.push({
+        '#': '',
+        'CC Coordinador': '',
+        'Nombre Coordinador': targets.length > 1 ? 'TOTAL GENERAL' : '',
+        'Puesto de Votación': targets.length > 1 ? '' : 'TOTAL',
+        Municipio: '',
+        Cantidad: grand,
+      })
+    }
     return rows
   }
 
   function buildGroups() {
-    const targets = coordinators.filter((c) => selected.has(c.personCedula))
-
-    return targets.map((coord) => {
-      const coordName = `${coord.person.firstName} ${coord.person.lastName}`
+    return orderedTargets().map((coord) => {
+      const coordName = personName(coord.person, coordByLastName)
       const { rows: dist, notFound } = votingDistribution(affiliatesOf(coord.personCedula))
 
       const rows = dist.map((d, index) => ({
@@ -116,10 +158,13 @@ function CoordinatorVotingReport() {
       if (notFound > 0) {
         rows.push({
           '#': rows.length + 1,
-          'Puesto de Votación': '(Sin censo: no encontrados o sin cruzar)',
+          'Puesto de Votación': NO_CENSUS_LABEL,
           Municipio: '',
           Cantidad: notFound,
         })
+      }
+      if (rows.length > 0) {
+        rows.push({ '#': '', 'Puesto de Votación': 'TOTAL', Municipio: '', Cantidad: rows.reduce((sum, r) => sum + r.Cantidad, 0) })
       }
 
       return {
@@ -141,10 +186,16 @@ function CoordinatorVotingReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    const options = {
+      subtitle: orderLine([
+        { who: 'coordinadores', specs: [sort.values.grupos], fields: COORD_FIELDS },
+        { who: 'puestos', specs: [sort.values.orden], fields: PLACE_FIELDS },
+      ]),
+    }
     if (format === 'combined') {
-      exportToPdf('Puestos de Votación por Coordinador', buildCombinedRows(), `puestos_por_coordinador_${todayStamp()}.pdf`)
+      exportToPdf('Puestos de Votación por Coordinador', buildCombinedRows(), `puestos_por_coordinador_${todayStamp()}.pdf`, options)
     } else {
-      exportGroupedToPdf('Puestos de Votación por Coordinador', buildGroups(), `puestos_por_coordinador_${todayStamp()}.pdf`)
+      exportGroupedToPdf('Puestos de Votación por Coordinador', buildGroups(), `puestos_por_coordinador_${todayStamp()}.pdf`, options)
     }
   }
 
@@ -180,6 +231,15 @@ function CoordinatorVotingReport() {
           <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
         </label>
       </div>
+
+      <SortControls
+        className="mb-3"
+        sort={sort}
+        rows={[
+          { level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS },
+          { level: 'orden', label: 'Puestos por', fields: PLACE_FIELDS },
+        ]}
+      />
 
       <div className="flex gap-2">
         <button

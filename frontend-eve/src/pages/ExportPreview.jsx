@@ -150,14 +150,17 @@ function ExportPreview() {
   if (!preview) return null
 
   const isPdf = preview.kind === 'pdf'
+  const isEmpty = preview.kind === 'empty'
   const share = canShare(preview)
   const phone = isPhone()
-  const totalRows = isPdf ? 0 : preview.sheets.reduce((s, sh) => s + sh.rows.length, 0)
-  const meta = isPdf
-    ? pages
-      ? `${pages} ${pages === 1 ? 'hoja' : 'hojas'} · carta horizontal`
-      : 'Preparando…'
-    : `Excel · ${preview.sheets.length > 1 ? `${preview.sheets.length} hojas · ` : ''}${totalRows.toLocaleString('es-CO')} filas`
+  const totalRows = isPdf || isEmpty ? 0 : preview.sheets.reduce((s, sh) => s + sh.rows.length, 0)
+  const meta = isEmpty
+    ? 'Sin datos'
+    : isPdf
+      ? pages
+        ? `${pages} ${pages === 1 ? 'hoja' : 'hojas'} · carta horizontal`
+        : 'Preparando…'
+      : `Excel · ${preview.sheets.length > 1 ? `${preview.sheets.length} hojas · ` : ''}${totalRows.toLocaleString('es-CO')} filas`
 
   async function handleShare() {
     try {
@@ -168,7 +171,7 @@ function ExportPreview() {
   }
 
   const btn = 'text-sm px-4 py-2 rounded font-medium whitespace-nowrap'
-  const actions = (
+  const actions = isEmpty ? null : (
     <>
       {isPdf && !phone && (
         <button onClick={() => printPdf(preview.blob)} className={`${btn} bg-gray-800 text-white hover:bg-gray-900`}>
@@ -222,7 +225,14 @@ function ExportPreview() {
         </div>
 
         <div className="flex-1 overflow-auto p-3 sm:p-6">
-          {isPdf ? (
+          {isEmpty ? (
+            <div className="bg-white rounded-lg shadow-md max-w-md mx-auto mt-6 p-6 text-center">
+              <p className="text-base font-medium text-gray-800 mb-1">No hay datos con esta selección</p>
+              <p className="text-sm text-gray-500">
+                Con los filtros y las personas elegidas, este informe sale vacío — no se generó ningún archivo. Prueba con otra selección.
+              </p>
+            </div>
+          ) : isPdf ? (
             <Suspense
               fallback={
                 <div className="flex justify-center py-16">
@@ -238,7 +248,7 @@ function ExportPreview() {
         </div>
 
         {/* En el celular los botones van abajo, a mano del pulgar */}
-        <div className="sm:hidden bg-white border-t border-gray-200 p-3 flex gap-2">{actions}</div>
+        {actions && <div className="sm:hidden bg-white border-t border-gray-200 p-3 flex gap-2">{actions}</div>}
       </div>
     </div>
   )

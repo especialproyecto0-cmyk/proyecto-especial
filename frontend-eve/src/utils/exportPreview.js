@@ -6,6 +6,7 @@
 // preview:
 //   { kind: 'pdf', filename, blob, save }                 — save() descarga el PDF
 //   { kind: 'excel', filename, sheets: [{ name, rows }], save }
+//   { kind: 'empty', filename, save }                     — no hay filas: se avisa en vez de no hacer nada
 // Si la ventana no está montada (ej. en una prueba), se descarga como antes.
 
 let listener = null

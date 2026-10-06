@@ -6,7 +6,8 @@ import { scopeByGroup } from '../utils/groupScope.js'
 import { FichaLink } from './PersonLink.jsx'
 import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
-import { describeSort, lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
+import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
+import { affiliateSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
 
 const CROSS_FILTER_LABELS = {
   all: 'Todos',
@@ -15,35 +16,10 @@ const CROSS_FILTER_LABELS = {
   not_crossed: 'Sin cruzar todavía',
 }
 
-// Orden de los afiliados dentro de cada líder (y en "Todo junto")
-const CENSUS_RANK = { found: 0, not_found: 1, not_crossed: 2 }
-const PERSON_SORT_FIELDS = [
-  {
-    id: 'censo',
-    label: 'Estado en censo',
-    type: 'number',
-    get: (a) => CENSUS_RANK[a.crossStatus] ?? 3,
-    dirLabels: { asc: 'encontrados primero', desc: 'no encontrados primero' },
-  },
-  ...personFields((a) => a.person, (a) => a.personCedula),
-  { id: 'puesto', label: 'Puesto y mesa', type: 'text', get: (a) => [a.votingMunicipality, a.votingPlace, a.votingTable] },
-  { id: 'localidad', label: 'Localidad', type: 'text', get: (a) => a.votingLocality },
-  { id: 'barrio', label: 'Barrio', type: 'text', get: (a) => a.person?.neighborhood },
-  {
-    id: 'registro',
-    label: 'Fecha de registro',
-    type: 'number',
-    get: (a) => (a.registeredAt ? Date.parse(a.registeredAt) : null),
-    dir: 'desc',
-    dirLabels: { asc: 'más antiguos primero', desc: 'más recientes primero' },
-  },
-]
-// Orden de los líderes (cada uno es una hoja, o una franja en "Todo junto")
-const GROUP_SORT_FIELDS = [
-  { id: 'coordinador', label: 'Coordinador y líder', type: 'text', get: (g) => [g.coordName, g.leaderPerson?.firstName, g.leaderPerson?.lastName] },
-  ...personFields((g) => g.leaderPerson, (g) => g.leaderCedula),
-  { id: 'cantidad', label: 'Cantidad de afiliados', type: 'number', get: (g) => g.affiliates.length, dir: 'desc' },
-]
+// Orden de los afiliados dentro de cada líder (y en "Todo junto"), y de los
+// líderes (cada uno es una hoja, o una franja en "Todo junto")
+const PERSON_SORT_FIELDS = affiliateSortFields({ coordinator: false, photos: false })
+const GROUP_SORT_FIELDS = groupSortFields({ withCoordinator: true })
 const SORT_LEVELS = {
   grupos: { fields: GROUP_SORT_FIELDS, initial: 'coordinador' },
   orden: { fields: PERSON_SORT_FIELDS, initial: 'censo' },
@@ -240,8 +216,23 @@ function DetailedRosterReport() {
     }
   }
 
+  // Fila de TOTAL al final de cada hoja de Excel (el PDF lo trae en el recuadro)
+  function totalRow(affs, sample) {
+    const found = affs.filter((a) => a.crossStatus === 'found').length
+    return {
+      ...Object.fromEntries(Object.keys(sample).map((k) => [k, ''])),
+      [byLastName ? 'Apellidos y nombres' : 'Nombre']: `TOTAL: ${affs.length} afiliados`,
+      Teléfono: `${found} en censo · ${affs.length - found} sin censo`,
+    }
+  }
+
   // ---- Todo junto: una sola tabla, en el mismo orden que por líder ----
   function buildCombinedRows() {
+    const rows = buildCombinedBody()
+    return rows.length > 0 ? [...rows, totalRow(filteredAffiliates, rows[0])] : rows
+  }
+
+  function buildCombinedBody() {
     let n = 0
     return leaderGroups().flatMap((g) =>
       g.affiliates.map((a) => ({
@@ -263,7 +254,8 @@ function DetailedRosterReport() {
       if (!leaderMap.has(leaderCedula)) {
         leaderMap.set(leaderCedula, {
           leaderCedula,
-          leaderPerson: a.leader?.person,
+          cedula: leaderCedula,
+          person: a.leader?.person,
           leaderName: personName(a.leader?.person, leaderByLastName) || 'Sin líder',
           coordName: fullName(a.leader?.coordinator?.person) || 'Sin coordinador',
           coordCedula: a.leader?.coordinatorCedula || '',
@@ -274,6 +266,7 @@ function DetailedRosterReport() {
     })
     const groups = Array.from(leaderMap.values()).map((g) => ({
       ...g,
+      count: g.affiliates.length,
       affiliates: sortRows(g.affiliates, personSpecs, PERSON_SORT_FIELDS, (a) => a.personCedula),
     }))
     return sortRows(groups, [sort.values.grupos], GROUP_SORT_FIELDS, (g) => g.leaderCedula)
@@ -281,15 +274,21 @@ function DetailedRosterReport() {
 
   // "Líderes por …  ·  Afiliados por …" — va en el encabezado del PDF
   function sortDescription() {
-    return `Orden: líderes por ${describeSort([sort.values.grupos], GROUP_SORT_FIELDS)} · afiliados por ${describeSort(personSpecs, PERSON_SORT_FIELDS)}`
+    return orderLine([
+      { who: 'líderes', specs: [sort.values.grupos], fields: GROUP_SORT_FIELDS },
+      { who: 'afiliados', specs: personSpecs, fields: PERSON_SORT_FIELDS },
+    ])
   }
 
   // ---- Por Líder: cada líder en su propia hoja/página ----
   function buildGroups() {
-    return leaderGroups().map((g) => ({
-      sheetName: `${g.leaderName} ${g.leaderCedula.slice(-4)}`,
-      rows: g.affiliates.map((a, index) => ({ '#': index + 1, ...affiliateRow(a) })),
-    }))
+    return leaderGroups().map((g) => {
+      const rows = g.affiliates.map((a, index) => ({ '#': index + 1, ...affiliateRow(a) }))
+      return {
+        sheetName: `${g.leaderName} ${g.leaderCedula.slice(-4)}`,
+        rows: rows.length > 0 ? [...rows, totalRow(g.affiliates, rows[0])] : rows,
+      }
+    })
   }
 
   // Para el PDF (ver utils/rosterPdf.js): sin la ciudad de residencia, y el

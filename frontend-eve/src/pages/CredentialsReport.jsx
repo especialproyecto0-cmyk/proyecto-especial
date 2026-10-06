@@ -2,7 +2,23 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
-import { roleLabel, isStructureRole } from '../utils/roles.js'
+import { roleLabel, isStructureRole, ROLE_LABELS } from '../utils/roles.js'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
+import { orderLine } from '../utils/reportSortFields.js'
+
+// Rol en el orden de siempre (Admin, Coordinador, Líder, ...), no alfabético
+const ROLE_RANK = Object.fromEntries(Object.keys(ROLE_LABELS).map((role, i) => [role, i]))
+const FIELDS = [
+  { id: 'rol', label: 'Rol', type: 'number', get: (u) => ROLE_RANK[u.role] ?? 99, dirLabels: { asc: 'Admin primero', desc: 'Admin al final' } },
+  ...personFields(
+    (u) => u.person,
+    (u) => u.personCedula,
+  ),
+  { id: 'usuario', label: 'Usuario', type: 'text', get: (u) => u.username },
+]
+const LEVELS = { orden: { fields: FIELDS, initial: 'rol' }, orden2: { fields: FIELDS, initial: 'apellido' } }
 
 // Directorio de quién tiene acceso HOY — sin contraseñas, porque esas nunca quedan
 // guardadas en ningún lado después de generarse (por seguridad). Para repartir
@@ -14,6 +30,10 @@ function CredentialsReport() {
     const [loading, setLoading] = useState(true)
     const [format, setFormat] = useState('combined')
     const [groupCode, setGroupCode] = useState('')
+    const sort = useReportSort('credentials', LEVELS)
+    const specs = [sort.values.orden, sort.values.orden2]
+    const byLastName = lastNameFirst(specs)
+    const nameHeader = byLastName ? 'Apellidos y nombres' : 'Nombre'
 
     // Con un grupo elegido solo quedan sus Coordinadores y Líderes — el equipo
     // de apoyo (Admin, Revisores, Pedagogos...) no pertenece a ningún grupo.
@@ -23,6 +43,17 @@ function CredentialsReport() {
         const inGroup = new Set([...scoped.coordinators, ...scoped.leaders].map((p) => p.personCedula))
         return allUsers.filter((u) => isStructureRole(u.role) && inGroup.has(u.personCedula))
     }, [allUsers, coordinators, leaders, groupCode])
+    const sortedUsers = sortRows(users, specs, FIELDS, (u) => u.personCedula)
+
+    // "TOTAL: 120 usuarios" con cuántos hay de cada rol
+    function totalRow(list, columns) {
+        const byRole = Object.keys(ROLE_LABELS)
+            .map((role) => [role, list.filter((u) => u.role === role).length])
+            .filter(([, n]) => n > 0)
+            .map(([role, n]) => `${n} ${roleLabel(role)}`)
+            .join(' · ')
+        return { ...Object.fromEntries(columns.map((c) => [c, ''])), [nameHeader]: `TOTAL: ${list.length} usuario${list.length === 1 ? '' : 's'}`, Rol: byRole }
+    }
 
     useEffect(() => {
         Promise.all([api.get('/users'), api.get('/leaders'), api.get('/coordinators')]).then(
@@ -43,14 +74,16 @@ function CredentialsReport() {
     }
 
     function buildCombinedRows() {
-        return users.map((u, index) => ({
+        const rows = sortedUsers.map((u, index) => ({
             '#': index + 1,
-            Nombre: `${u.person?.firstName || ''} ${u.person?.lastName || ''}`,
+            [nameHeader]: personName(u.person, byLastName),
             Cédula: u.personCedula,
             Usuario: u.username,
             Rol: roleLabel(u.role),
             Coordinador: coordinatorNameForUser(u),
         }))
+        if (rows.length > 0) rows.push(totalRow(sortedUsers, Object.keys(rows[0])))
+        return rows
     }
 
     // Agrupa: Líderes van bajo la hoja/página de SU coordinador; Coordinadores
@@ -58,7 +91,7 @@ function CredentialsReport() {
     function buildGroups() {
         const groupMap = new Map()
 
-        users.forEach((u) => {
+        sortedUsers.forEach((u) => {
             let groupKey, groupLabel
 
             if (u.role === 'leader') {
@@ -75,22 +108,34 @@ function CredentialsReport() {
             }
 
             if (!groupMap.has(groupKey)) {
-                groupMap.set(groupKey, { label: groupLabel, rows: [] })
+                groupMap.set(groupKey, { label: groupLabel, rows: [], users: [] })
             }
 
-            groupMap.get(groupKey).rows.push({
-                '#': groupMap.get(groupKey).rows.length + 1,
-                Nombre: `${u.person?.firstName || ''} ${u.person?.lastName || ''}`,
+            const group = groupMap.get(groupKey)
+            group.users.push(u)
+            group.rows.push({
+                '#': group.rows.length + 1,
+                [nameHeader]: personName(u.person, byLastName),
                 Cédula: u.personCedula,
                 Usuario: u.username,
                 Rol: roleLabel(u.role),
             })
         })
 
-        return Array.from(groupMap.entries()).map(([key, { label, rows }]) => ({
+        // Equipo de apoyo, luego Coordinadores, luego cada coordinador con sus líderes (A → Z)
+        const rank = (key) => (key === 'equipo-apoyo' ? 0 : key === 'coordinadores' ? 1 : key === 'sin-coordinador' ? 3 : 2)
+        const entries = sortRows(
+            Array.from(groupMap.entries()).map(([key, g]) => ({ key, ...g })),
+            ['rank', 'label'],
+            [
+                { id: 'rank', type: 'number', get: (g) => rank(g.key) },
+                { id: 'label', type: 'text', get: (g) => g.label },
+            ],
+        )
+        return entries.map(({ key, label, rows, users: groupUsers }) => ({
             sheetName: key.startsWith('coordinadores') || key === 'equipo-apoyo' ? label : `${label} ${key.slice(-4)}`,
             sectionTitle: `${label} — ${rows.length} persona${rows.length !== 1 ? 's' : ''}`,
-            rows,
+            rows: [...rows, totalRow(groupUsers, Object.keys(rows[0]))],
         }))
     }
 
@@ -105,10 +150,11 @@ function CredentialsReport() {
 
     async function handleDownloadPdf() {
         const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+        const options = { subtitle: orderLine([{ specs, fields: FIELDS }]) }
         if (format === 'combined') {
-            exportToPdf('Reporte de Credenciales', buildCombinedRows(), `reporte_credenciales_${todayStamp()}.pdf`)
+            exportToPdf('Reporte de Credenciales', buildCombinedRows(), `reporte_credenciales_${todayStamp()}.pdf`, options)
         } else {
-            exportGroupedToPdf('Reporte de Credenciales', buildGroups(), `reporte_credenciales_${todayStamp()}.pdf`)
+            exportGroupedToPdf('Reporte de Credenciales', buildGroups(), `reporte_credenciales_${todayStamp()}.pdf`, options)
         }
     }
 
@@ -136,6 +182,15 @@ function CredentialsReport() {
                     <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
                 </label>
             </div>
+
+            <SortControls
+                className="mb-3"
+                sort={sort}
+                rows={[
+                    { level: 'orden', label: 'Ordenar por', fields: FIELDS },
+                    { level: 'orden2', label: 'luego por', fields: FIELDS, optional: true },
+                ]}
+            />
 
             <div className="flex gap-2">
                 <button

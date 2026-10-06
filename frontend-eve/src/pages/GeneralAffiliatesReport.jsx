@@ -5,17 +5,49 @@ import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoC
 import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
+import SortControls from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
+import { affiliateSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
+
+const CROSS_FILTERS = { all: 'Todos', found: 'Encontrados en el censo', not_found: 'No encontrados en el censo', not_crossed: 'Sin cruzar todavía' }
+const PHOTO_FILTERS = { all: 'Todas', approved: 'Aprobadas', uploaded: 'Por validar', rejected: 'Rechazadas', pending: 'Sin foto' }
+
+// Orden: los coordinadores (cuando va uno por hoja) y los afiliados
+const COORD_FIELDS = groupSortFields()
+const AFF_FIELDS = { photos: affiliateSortFields(), noPhotos: affiliateSortFields({ photos: false }) }
+const levelsFor = (fields) => ({
+  grupos: { fields: COORD_FIELDS, initial: 'nombre' },
+  orden: { fields, initial: 'lider' },
+  orden2: { fields, initial: 'apellido' },
+})
+const LEVELS = { photos: levelsFor(AFF_FIELDS.photos), noPhotos: levelsFor(AFF_FIELDS.noPhotos) }
 
 function GeneralAffiliatesReport() {
   // Campaña Edil: sin fotos, así que sin sus columnas (ver utils/photoColumns.js).
-  const hiddenColumns = useCampaignHas('photos') ? [] : PHOTO_COLUMNS
+  const hasPhotos = useCampaignHas('photos')
+  const hiddenColumns = hasPhotos ? [] : PHOTO_COLUMNS
+  const affFields = hasPhotos ? AFF_FIELDS.photos : AFF_FIELDS.noPhotos
   const [allAffiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [format, setFormat] = useState('combined')
   const [groupCode, setGroupCode] = useState('')
   const [groups, setGroups] = useState([])
+  const [crossFilter, setCrossFilter] = useState('all')
+  const [photoFilter, setPhotoFilter] = useState('all')
+  const sort = useReportSort('affiliates', LEVELS[hasPhotos ? 'photos' : 'noPhotos'])
+  const personSpecs = [sort.values.orden, sort.values.orden2]
+  const byLastName = lastNameFirst(personSpecs)
+  const nameHeader = byLastName ? 'Afiliado (apellidos, nombres)' : 'Nombre Afiliado'
 
-  const affiliates = useMemo(() => scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates, [allAffiliates, groupCode])
+  // Los del grupo y los filtros, ya en el orden elegido
+  const affiliates = useMemo(() => {
+    const scoped = scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates.filter(
+      (a) => (crossFilter === 'all' || a.crossStatus === crossFilter) && (photoFilter === 'all' || a.photoStatus === photoFilter),
+    )
+    return sortRows(scoped, personSpecs, affFields, (a) => a.personCedula)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- personSpecs se arma de sort.values en cada render
+  }, [allAffiliates, groupCode, crossFilter, photoFilter, affFields, sort.values.orden, sort.values.orden2])
 
   useEffect(() => {
     getReportAffiliates(api).then((res) => {
@@ -62,7 +94,7 @@ function GeneralAffiliatesReport() {
         'CC Líder': a.leaderCedula || '',
         'Nombre Líder': a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
         'CC Afiliado': a.personCedula,
-        'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
+        [nameHeader]: personName(a.person, byLastName),
         Teléfono: a.person.phone || '',
         Dirección: a.person.address || '',
         Barrio: a.person.neighborhood || '',
@@ -84,7 +116,7 @@ function GeneralAffiliatesReport() {
         'CC Líder': '',
         'Nombre Líder': '',
         'CC Afiliado': '',
-        'Nombre Afiliado': `TOTAL GENERAL: ${grand.total} afiliados`,
+        [nameHeader]: `TOTAL GENERAL: ${grand.total} afiliados`,
         Teléfono: '',
         Dirección: '',
         Barrio: '',
@@ -112,6 +144,7 @@ function GeneralAffiliatesReport() {
 
       if (!coordinatorMap.has(coordCedula)) {
         coordinatorMap.set(coordCedula, {
+          person: coord?.person,
           coordName,
           coordCedula,
           rows: [],
@@ -133,14 +166,20 @@ function GeneralAffiliatesReport() {
         'CC Líder': a.leaderCedula || '',
         'Nombre Líder': a.leader?.person ? `${a.leader.person.firstName} ${a.leader.person.lastName}` : '',
         'CC Afiliado': a.personCedula,
-        'Nombre Afiliado': `${a.person.firstName} ${a.person.lastName}`,
+        [nameHeader]: personName(a.person, byLastName),
         Teléfono: a.person.phone || '',
         'Estado de foto': statusLabel(a.photoStatus),
         'Estado en censo': crossStatusLabel(a.crossStatus),
       })
     })
 
-    return Array.from(coordinatorMap.values()).map((entry) => {
+    const ordered = sortRows(
+      Array.from(coordinatorMap.values()).map((entry) => ({ ...entry, cedula: entry.coordCedula, count: entry.rows.length })),
+      [sort.values.grupos],
+      COORD_FIELDS,
+      (entry) => entry.coordCedula,
+    )
+    return ordered.map((entry) => {
       const rows = [...entry.rows]
       if (rows.length > 0) {
         rows.push({
@@ -148,7 +187,7 @@ function GeneralAffiliatesReport() {
           'CC Líder': '',
           'Nombre Líder': '',
           'CC Afiliado': '',
-          'Nombre Afiliado': 'TOTAL',
+          [nameHeader]: 'TOTAL',
           Teléfono: '',
           'Estado de foto': `${entry.grand.approved} aprob. / ${entry.grand.rejected} rech. / ${entry.grand.uploaded} por validar / ${entry.grand.noPhoto} sin foto`,
           'Estado en censo': `${entry.grand.found} en censo / ${entry.grand.notFound} no en censo / ${entry.grand.notCrossed} sin cruzar`,
@@ -163,6 +202,18 @@ function GeneralAffiliatesReport() {
     })
   }
 
+  // Filtros y orden en palabras, para que la hoja impresa diga qué es
+  function pdfSubtitle() {
+    const filters = [crossFilter !== 'all' && CROSS_FILTERS[crossFilter], photoFilter !== 'all' && `Foto: ${PHOTO_FILTERS[photoFilter]}`].filter(Boolean)
+    return [
+      filters.length > 0 && `Filtro: ${filters.join(' · ')}`,
+      orderLine([
+        ...(format === 'separate' ? [{ who: 'coordinadores', specs: [sort.values.grupos], fields: COORD_FIELDS }] : []),
+        { who: format === 'separate' ? 'afiliados' : undefined, specs: personSpecs, fields: affFields },
+      ]),
+    ].filter(Boolean)
+  }
+
   async function handleDownloadExcel() {
     const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
@@ -174,10 +225,11 @@ function GeneralAffiliatesReport() {
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    const options = { subtitle: pdfSubtitle() }
     if (format === 'combined') {
-      exportToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumns(buildCombinedRows(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`)
+      exportToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumns(buildCombinedRows(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`, options)
     } else {
-      exportGroupedToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`)
+      exportGroupedToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`, options)
     }
   }
 
@@ -188,11 +240,41 @@ function GeneralAffiliatesReport() {
       <p className="font-medium text-gray-800 mb-1">Reporte general de Afiliados</p>
       <p className="text-xs text-gray-500 mb-3">
         La cadena completa (Coordinador → Líder → Afiliado) con todos sus datos y estado de verificación.{' '}
-        {affiliates.length} afiliados{groupCode ? ' en este grupo' : ' en el sistema'}.
+        {affiliates.length} afiliados{groupCode || crossFilter !== 'all' || photoFilter !== 'all' ? ' con este filtro' : ' en el sistema'}.
       </p>
 
-      <div className="mb-3">
-        <GroupSelect value={groupCode} onChange={setGroupCode} onGroupsLoaded={setGroups} />
+      <div className="flex flex-wrap items-end gap-3 mb-3">
+        <GroupSelect label="Grupo" value={groupCode} onChange={setGroupCode} onGroupsLoaded={setGroups} className="!py-1.5 !px-2" />
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Estado en censo</label>
+          <select
+            value={crossFilter}
+            onChange={(e) => setCrossFilter(e.target.value)}
+            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          >
+            {Object.entries(CROSS_FILTERS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {hasPhotos && (
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Estado de foto</label>
+            <select
+              value={photoFilter}
+              onChange={(e) => setPhotoFilter(e.target.value)}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              {Object.entries(PHOTO_FILTERS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="flex gap-4 mb-3 text-sm">
@@ -205,6 +287,16 @@ function GeneralAffiliatesReport() {
           <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
         </label>
       </div>
+
+      <SortControls
+        className="mb-3"
+        sort={sort}
+        rows={[
+          ...(format === 'separate' ? [{ level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS }] : []),
+          { level: 'orden', label: format === 'separate' ? 'Afiliados por' : 'Ordenar por', fields: affFields },
+          { level: 'orden2', label: 'luego por', fields: affFields, optional: true },
+        ]}
+      />
 
       <div className="flex gap-2">
         <button

@@ -29,6 +29,7 @@ function DetailedRosterReport() {
   const [allAffiliates, setAffiliates] = useState([])
   const [loading, setLoading] = useState(true)
   const [groupCode, setGroupCode] = useState('')
+  const [groupNames, setGroupNames] = useState({})
 
   const { coordinators, leaders, affiliates } = useMemo(
     () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
@@ -213,29 +214,66 @@ function DetailedRosterReport() {
     }))
   }
 
-  // ---- Por Líder: cada líder en su propia hoja/página ----
-  function buildGroups() {
-    const leaderMap = new Map() // cedula -> { leaderName, coordName, coordCedula, rows: [] }
-
+  // Afiliados agrupados por Líder, en el orden del filtro
+  function leaderGroups() {
+    const leaderMap = new Map() // cedula -> { leaderName, coordName, coordCedula, affiliates: [] }
     filteredAffiliates.forEach((a) => {
       const leaderCedula = a.leaderCedula || 'sin-lider'
       if (!leaderMap.has(leaderCedula)) {
         leaderMap.set(leaderCedula, {
+          leaderCedula,
           leaderName: fullName(a.leader?.person) || 'Sin líder',
           coordName: fullName(a.leader?.coordinator?.person) || 'Sin coordinador',
           coordCedula: a.leader?.coordinatorCedula || '',
-          rows: [],
+          affiliates: [],
         })
       }
-      const entry = leaderMap.get(leaderCedula)
-      entry.rows.push({ '#': entry.rows.length + 1, ...affiliateRow(a) })
+      leaderMap.get(leaderCedula).affiliates.push(a)
     })
+    return Array.from(leaderMap.values())
+  }
 
-    return Array.from(leaderMap.entries()).map(([leaderCedula, entry]) => ({
-      sheetName: `${entry.leaderName} ${leaderCedula.slice(-4)}`,
-      sectionTitle: `Líder: ${entry.leaderName} (CC ${leaderCedula}) — Coordinador: ${entry.coordName} (CC ${entry.coordCedula}) — ${entry.rows.length} afiliados`,
-      rows: entry.rows,
+  // ---- Por Líder: cada líder en su propia hoja/página ----
+  function buildGroups() {
+    return leaderGroups().map((g) => ({
+      sheetName: `${g.leaderName} ${g.leaderCedula.slice(-4)}`,
+      rows: g.affiliates.map((a, index) => ({ '#': index + 1, ...affiliateRow(a) })),
     }))
+  }
+
+  // Para el PDF (ver utils/rosterPdf.js): sin la ciudad de residencia, y el
+  // dato de censo aparte para que "No encontrado" salga una sola vez por fila.
+  function printablePerson(a) {
+    return {
+      cedula: a.personCedula,
+      name: fullName(a.person),
+      phone: a.person.phone || '',
+      address: a.person.address || '',
+      neighborhood: a.person.neighborhood || '',
+      census:
+        a.crossStatus === 'found'
+          ? {
+              department: a.votingDepartment,
+              municipality: a.votingMunicipality,
+              zone: a.votingZone,
+              locality: a.votingLocality,
+              place: a.votingPlace,
+              placeAddress: a.votingAddress,
+              table: a.votingTable,
+            }
+          : null,
+      censusNote: a.crossStatus === 'not_crossed' ? 'Todavía sin cruzar con el censo' : 'No encontrado en el censo',
+    }
+  }
+
+  // Los filtros elegidos, en palabras, para que la hoja impresa diga qué es
+  function filterDescription() {
+    const parts = []
+    if (groupCode) parts.push(`Grupo ${groupNames[groupCode] ?? groupCode}`)
+    if (selectedDepartment) parts.push(`Departamento ${selectedDepartment}`)
+    if (selectedMunicipality) parts.push(`Municipio ${selectedMunicipality}`)
+    if (crossFilter !== 'all') parts.push(CROSS_FILTER_LABELS[crossFilter])
+    return parts.join(' · ')
   }
 
   async function handleDownloadExcel() {
@@ -248,12 +286,13 @@ function DetailedRosterReport() {
   }
 
   async function handleDownloadPdf() {
-    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    if (format === 'combined') {
-      exportToPdf('Detallado de Planillas', buildCombinedRows(), `detallado_planillas_${todayStamp()}.pdf`)
-    } else {
-      exportGroupedToPdf('Detallado de Planillas', buildGroups(), `detallado_planillas_${todayStamp()}.pdf`)
-    }
+    const [{ exportRosterPdf }, { todayStamp }] = await Promise.all([import('../utils/rosterPdf.js'), import('../utils/reportUtils.js')])
+    exportRosterPdf({
+      groups: leaderGroups().map((g) => ({ ...g, people: g.affiliates.map(printablePerson) })),
+      combined: format === 'combined',
+      filterLine: filterDescription(),
+      filename: `detallado_planillas_${todayStamp()}.pdf`,
+    })
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
@@ -344,7 +383,13 @@ function DetailedRosterReport() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3 mb-4">
-        <GroupSelect label="Grupo" value={groupCode} onChange={handleGroupChange} className="!py-1.5 !px-2" />
+        <GroupSelect
+          label="Grupo"
+          value={groupCode}
+          onChange={handleGroupChange}
+          onGroupsLoaded={(list) => setGroupNames(Object.fromEntries(list.map((g) => [g.code, g.name])))}
+          className="!py-1.5 !px-2"
+        />
         <div>
           <label className="block text-xs text-gray-500 mb-1">Departamento (votación)</label>
           <select

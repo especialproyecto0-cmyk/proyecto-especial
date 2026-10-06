@@ -11,6 +11,14 @@ const CROSS_FILTER_LABELS = {
   not_found: 'No coincide en el censo',
 }
 
+// Cómo sale el modo en el PDF/Excel, para que la hoja impresa diga qué se contó
+const MODE_TITLES = {
+  all: 'Todos los afiliados',
+  found: 'Personal que coincide en el censo',
+  not_found: 'Personal no encontrado en el censo',
+}
+const MODE_FILE = { all: 'todos', found: 'en_censo', not_found: 'no_encontrados' }
+
 // Lista simple: un Coordinador por fila con su total — para comparar cifra a
 // cifra contra el "Consolidado por Coordinadores" de Elector, coordinador por
 // coordinador, en vez de tener que sumar a mano el reporte detallado por Líder.
@@ -76,14 +84,18 @@ function CoordinatorTotalsReport() {
     return exportRows
   }
 
+  const groupLabel = selectedGroup ? `Grupo: ${nameByGroupCode[selectedGroup] ?? selectedGroup}` : 'Grupo: todos los grupos'
+
   async function handleDownloadExcel() {
     const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
-    exportToExcel(buildExportRows(), 'Coordinadores', `totales_por_coordinador_${todayStamp()}.xlsx`)
+    exportToExcel(buildExportRows(), 'Coordinadores', `totales_por_coordinador_${MODE_FILE[crossFilter]}_${todayStamp()}.xlsx`)
   }
 
   async function handleDownloadPdf() {
     const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    exportToPdf('Totales por Coordinador', buildExportRows(), `totales_por_coordinador_${todayStamp()}.pdf`)
+    exportToPdf(`Totales por Coordinador — ${MODE_TITLES[crossFilter]}`, buildExportRows(), `totales_por_coordinador_${MODE_FILE[crossFilter]}_${todayStamp()}.pdf`, {
+      subtitle: groupLabel,
+    })
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>

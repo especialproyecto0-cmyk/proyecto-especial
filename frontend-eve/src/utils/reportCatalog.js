@@ -59,8 +59,8 @@ export const REPORT_CATALOG = [
       },
       {
         id: 'byCoordinatorVoting',
-        slug: 'donde-vota',
-        label: 'Por Coordinador (dónde vota)',
+        slug: 'donde-vota', // la palabra de la URL se deja igual, para que no se rompan enlaces guardados
+        label: 'Puestos de votación por Coordinador',
         description: 'Cómo se distribuyen los afiliados de cada Coordinador por puesto de votación.',
       },
     ],

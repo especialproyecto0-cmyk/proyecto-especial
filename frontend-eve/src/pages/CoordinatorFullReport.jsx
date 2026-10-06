@@ -182,12 +182,21 @@ function CoordinatorFullReport() {
         ? rows
         : rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'Coordinador')))
 
+    // Columna "#" al principio, para contar y señalar en la hoja impresa. Las
+    // filas de subtotal/total y las notas ("+ N aún sin cruzar") no se cuentan.
+    const isCounted = (row) =>
+      !['Subtotal', 'TOTAL'].includes(row.Líder) && row.Coordinador !== 'TOTAL GENERAL' && !String(row.Nombre ?? '').startsWith('(+')
+    const numbered = (rows) => {
+      let n = 0
+      return rows.map((row) => ({ '#': isCounted(row) ? ++n : '', ...row }))
+    }
+
     return [
-      { sheetName: 'Resumen', sectionTitle: 'Resumen por líder', rows: dropCoordCol(resumenRows) },
-      { sheetName: 'Por Localidad', sectionTitle: 'Por Localidad', rows: dropCoordCol(localidadRows) },
-      { sheetName: 'Por Puesto', sectionTitle: 'Por Puesto de votación', rows: dropCoordCol(puestoRows) },
-      { sheetName: 'No encontrados', sectionTitle: 'No encontrados en censo', rows: dropCoordCol(noEncontradosRows) },
-      { sheetName: 'Cruces', sectionTitle: 'Cruzado ingresado / no ingresado', rows: dropCoordCol(cruceRows) },
+      { sheetName: 'Resumen', sectionTitle: 'Resumen por líder', rows: numbered(dropCoordCol(resumenRows)), emptyText: 'Sin líderes asignados' },
+      { sheetName: 'Por Localidad', sectionTitle: 'Por Localidad', rows: dropCoordCol(localidadRows), emptyText: 'Sin afiliados' },
+      { sheetName: 'Por Puesto', sectionTitle: 'Por Puesto de votación', rows: numbered(dropCoordCol(puestoRows)), emptyText: 'Ningún afiliado en el censo todavía' },
+      { sheetName: 'No encontrados', sectionTitle: 'No encontrados en censo', rows: numbered(dropCoordCol(noEncontradosRows)), emptyText: 'Ninguno — todos coinciden en el censo' },
+      { sheetName: 'Cruces', sectionTitle: 'Cruzado ingresado / no ingresado', rows: numbered(dropCoordCol(cruceRows)), emptyText: 'Ninguno' },
     ]
   }
 

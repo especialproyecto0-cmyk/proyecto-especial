@@ -124,7 +124,7 @@ function CoordinatorVotingReport() {
 
       return {
         sheetName: `${coordName} ${coord.personCedula.slice(-4)}`,
-        sectionTitle: `Coordinador: ${coordName} (CC ${coord.personCedula}) — dónde vota su gente`,
+        sectionTitle: `Coordinador: ${coordName} (CC ${coord.personCedula}) — puestos de votación de sus afiliados`,
         rows,
       }
     })
@@ -133,18 +133,18 @@ function CoordinatorVotingReport() {
   async function handleDownloadExcel() {
     const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
-      exportToExcel(buildCombinedRows(), 'Por Coordinador', `votacion_por_coordinador_${todayStamp()}.xlsx`)
+      exportToExcel(buildCombinedRows(), 'Puestos por Coordinador', `puestos_por_coordinador_${todayStamp()}.xlsx`)
     } else {
-      exportGroupedToExcel(buildGroups(), `votacion_por_coordinador_${todayStamp()}.xlsx`)
+      exportGroupedToExcel(buildGroups(), `puestos_por_coordinador_${todayStamp()}.xlsx`)
     }
   }
 
   async function handleDownloadPdf() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     if (format === 'combined') {
-      exportToPdf('Dónde Vota la Gente de Cada Coordinador', buildCombinedRows(), `votacion_por_coordinador_${todayStamp()}.pdf`)
+      exportToPdf('Puestos de Votación por Coordinador', buildCombinedRows(), `puestos_por_coordinador_${todayStamp()}.pdf`)
     } else {
-      exportGroupedToPdf('Dónde Vota la Gente de Cada Coordinador', buildGroups(), `votacion_por_coordinador_${todayStamp()}.pdf`)
+      exportGroupedToPdf('Puestos de Votación por Coordinador', buildGroups(), `puestos_por_coordinador_${todayStamp()}.pdf`)
     }
   }
 
@@ -152,7 +152,7 @@ function CoordinatorVotingReport() {
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
-      <p className="font-medium text-gray-800 mb-1">Dónde vota la gente de cada Coordinador</p>
+      <p className="font-medium text-gray-800 mb-1">Puestos de votación por Coordinador</p>
       <p className="text-xs text-gray-500 mb-3">
         Elige uno, varios o todos los coordinadores, y ve cómo se distribuyen sus afiliados por puesto de votación.
       </p>

@@ -12,7 +12,7 @@ export const GUIDE_SCOPES = [
 export const GUIDE_NEEDS = [
   { id: 'totals', label: 'Cuántos hay' },
   { id: 'list', label: 'Quiénes son (listado)' },
-  { id: 'where', label: 'Dónde votan' },
+  { id: 'where', label: 'En qué puestos votan' },
   { id: 'quality', label: 'Qué hay que corregir' },
 ]
 

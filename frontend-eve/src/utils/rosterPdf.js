@@ -1,6 +1,6 @@
-import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { previewPdf } from './reportUtils.js'
+import { newDoc, previewPdf } from './reportUtils.js'
+import { canonical } from './exportOptions.js'
 
 // PDF del Detallado de Planillas, hecho para imprimir y repartir en campo:
 // hoja carta horizontal, letra pequeña pero legible (7 pt), filas de una o dos
@@ -37,49 +37,73 @@ const CENSUS_COLUMNS = [
   { key: 'table', head: 'Mesa', width: 24, halign: 'center' },
 ]
 export const ROSTER_COLUMNS = [...PERSON_COLUMNS, ...CENSUS_COLUMNS]
+// Las que se pueden quitar en la vista previa (el # siempre va)
+export const ROSTER_CHOOSABLE = ROSTER_COLUMNS.filter((c) => c.key !== 'n').map((c) => c.head)
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
+const SIZES = {
+  compacta: { font: 6.3, pad: 2 },
+  normal: { font: 7, pad: 2.5 },
+  grande: { font: 8.5, pad: 3 },
+}
+
+// Las columnas que van (según lo elegido en la vista previa) con su ancho
+// repartido en el ancho útil de la hoja: quitar una columna le da su espacio a
+// las demás, y en oficio u horizontal/vertical la tabla siempre llena la hoja.
+export function makeLayout(columnChoice, width = 736, size = 'normal') {
+  const hidden = new Set(columnChoice?.hidden ?? [])
+  const keep = (c) => c.key === 'n' || !hidden.has(canonical(c.head))
+  const total = [...PERSON_COLUMNS, ...CENSUS_COLUMNS].filter(keep).reduce((sum, c) => sum + c.width, 0)
+  const scaled = (cols) => cols.filter(keep).map((c) => ({ ...c, width: (c.width * width) / total }))
+  const person = scaled(PERSON_COLUMNS)
+  const census = scaled(CENSUS_COLUMNS)
+  return { person, census, all: [...person, ...census], ...(SIZES[size] ?? SIZES.normal) }
+}
+const FULL = makeLayout(null)
+
 // nameHead: 'Apellidos y nombres' cuando la lista va ordenada por apellido
-export function rosterHead(nameHead = 'Nombre') {
+export function rosterHead(nameHead = 'Nombre', layout = FULL) {
   return [
     [
-      { content: 'AFILIADO', colSpan: PERSON_COLUMNS.length },
-      { content: 'LUGAR DE VOTACIÓN (según el censo)', colSpan: CENSUS_COLUMNS.length },
+      ...(layout.person.length > 0 ? [{ content: 'AFILIADO', colSpan: layout.person.length }] : []),
+      ...(layout.census.length > 0 ? [{ content: 'LUGAR DE VOTACIÓN (según el censo)', colSpan: layout.census.length }] : []),
     ],
-    ROSTER_COLUMNS.map((c) => (c.key === 'name' ? nameHead : c.head)),
+    layout.all.map((c) => (c.key === 'name' ? nameHead : c.head)),
   ]
 }
 
 // Una fila por afiliado. Si no está en el censo, en vez de repetir "No
 // encontrado" en las 7 columnas de votación (eso hacía filas altísimas), sale
 // una sola celda que las ocupa todas.
-export function personRow(person, n) {
-  const row = [n, person.cedula, person.name, person.phone, person.address, person.neighborhood].map((v) => String(v ?? ''))
-  if (person.census) return [...row, ...CENSUS_COLUMNS.map((c) => String(person.census[c.key] ?? ''))]
+export function personRow(person, n, layout = FULL) {
+  const values = { n, ...person }
+  const row = layout.person.map((c) => String(values[c.key] ?? ''))
+  if (layout.census.length === 0) return row
+  if (person.census) return [...row, ...layout.census.map((c) => String(person.census[c.key] ?? ''))]
   return [
     ...row,
     {
       content: person.censusNote || 'No encontrado en el censo',
-      colSpan: CENSUS_COLUMNS.length,
+      colSpan: layout.census.length,
       styles: { fontStyle: 'italic', textColor: 120 },
     },
   ]
 }
 
 // Todo junto: una sola tabla; cada Líder arranca con una franja que dice de quién es.
-export function combinedBody(groups) {
+export function combinedBody(groups, layout = FULL) {
   const body = []
   let n = 0
   for (const g of groups) {
     body.push([
       {
         content: `LÍDER: ${g.leaderName} (CC ${g.leaderCedula})   ·   Coordinador: ${g.coordName}   ·   ${plural(g.people.length, 'afiliado', 'afiliados')}`,
-        colSpan: ROSTER_COLUMNS.length,
-        styles: { fillColor: PURPLE_SOFT, textColor: PURPLE_DARK, fontStyle: 'bold', fontSize: 7.5, halign: 'left' },
+        colSpan: layout.all.length,
+        styles: { fillColor: PURPLE_SOFT, textColor: PURPLE_DARK, fontStyle: 'bold', fontSize: layout.font + 0.5, halign: 'left' },
       },
     ])
-    for (const p of g.people) body.push(personRow(p, ++n))
+    for (const p of g.people) body.push(personRow(p, ++n, layout))
   }
   return body
 }
@@ -89,24 +113,24 @@ function censusCounts(people) {
   return `${found} en censo · ${people.length - found} sin censo`
 }
 
-function tableOptions(doc, { nameHead, ...extra }) {
+function tableOptions(doc, { nameHead, layout, ...extra }) {
   const columnStyles = Object.fromEntries(
-    ROSTER_COLUMNS.map((c, i) => [i, { ...(c.width ? { cellWidth: c.width } : {}), ...(c.halign ? { halign: c.halign } : {}) }]),
+    layout.all.map((c, i) => [i, { ...(c.width ? { cellWidth: c.width } : {}), ...(c.halign ? { halign: c.halign } : {}) }]),
   )
   return {
-    head: rosterHead(nameHead),
+    head: rosterHead(nameHead, layout),
     theme: 'grid',
     styles: {
       font: 'helvetica',
-      fontSize: 7,
-      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
+      fontSize: layout.font,
+      cellPadding: { top: layout.pad, bottom: layout.pad, left: 3, right: 3 },
       lineColor: 215,
       lineWidth: 0.4,
       textColor: 30,
       valign: 'middle',
       overflow: 'linebreak',
     },
-    headStyles: { fillColor: PURPLE, textColor: 255, fontStyle: 'bold', fontSize: 7, halign: 'left' },
+    headStyles: { fillColor: PURPLE, textColor: 255, fontStyle: 'bold', fontSize: layout.font, halign: 'left' },
     alternateRowStyles: { fillColor: [247, 247, 247] },
     columnStyles,
     margin: { left: MARGIN, right: MARGIN, top: 46, bottom: 30 },
@@ -116,7 +140,7 @@ function tableOptions(doc, { nameHead, ...extra }) {
       if (data.section === 'head' && data.row.index === 0) {
         data.cell.styles.halign = 'center'
         data.cell.styles.fillColor = PURPLE_DARK
-        data.cell.styles.fontSize = 6.5
+        data.cell.styles.fontSize = layout.font - 0.5
       }
     },
     ...extra,
@@ -202,8 +226,14 @@ function drawFooters(doc, labelByPage) {
 // filterLine: los filtros elegidos, en palabras ('' si no hay ninguno).
 // sortLine: cómo está ordenado ("Orden: líderes por … · afiliados por …").
 // nameHead: título de la columna del nombre ('Apellidos y nombres' si se ordenó por apellido).
-export function exportRosterPdf({ groups, combined, filterLine, sortLine, nameHead, filename }) {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' })
+export function exportRosterPdf(params) {
+  // Las columnas se pueden quitar en la vista previa, pero no mover: van en dos bloques (afiliado / lugar de votación)
+  previewPdf(params.filename, ROSTER_CHOOSABLE, (choice) => renderRoster(params, choice), { reorderable: false })
+}
+
+function renderRoster({ groups, combined, filterLine, sortLine, nameHead }, choice) {
+  const doc = newDoc(choice?.page)
+  const layout = makeLayout(choice?.columns, doc.internal.pageSize.getWidth() - MARGIN * 2, choice?.page?.size)
   const labelByPage = {}
   const people = groups.flatMap((g) => g.people)
 
@@ -225,7 +255,8 @@ export function exportRosterPdf({ groups, combined, filterLine, sortLine, nameHe
       doc,
       tableOptions(doc, {
         nameHead,
-        body: combinedBody(groups),
+        layout,
+        body: combinedBody(groups, layout),
         startY,
         didDrawPage: () => {
           const page = doc.getCurrentPageInfo().pageNumber
@@ -255,7 +286,8 @@ export function exportRosterPdf({ groups, combined, filterLine, sortLine, nameHe
         doc,
         tableOptions(doc, {
           nameHead,
-          body: g.people.map((p, i) => personRow(p, i + 1)),
+          layout,
+          body: g.people.map((p, i) => personRow(p, i + 1, layout)),
           startY,
           didDrawPage: () => {
             const page = doc.getCurrentPageInfo().pageNumber
@@ -272,5 +304,5 @@ export function exportRosterPdf({ groups, combined, filterLine, sortLine, nameHe
   }
 
   drawFooters(doc, labelByPage)
-  previewPdf(doc, filename)
+  return doc
 }

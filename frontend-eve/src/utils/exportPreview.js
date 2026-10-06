@@ -4,10 +4,14 @@
 // sola vez en App.jsx), y desde ahí se imprime, se descarga o se comparte.
 //
 // preview:
-//   { kind: 'pdf', filename, blob, save }                 — save() descarga el PDF
-//   { kind: 'excel', filename, sheets: [{ name, rows }], save }
-//   { kind: 'empty', filename, save }                     — no hay filas: se avisa en vez de no hacer nada
-// Si la ventana no está montada (ej. en una prueba), se descarga como antes.
+//   { kind: 'pdf', filename, columns, build(options) → { blob, save } }
+//   { kind: 'excel', filename, columns, build(options) → { sheets: [{ name, rows }], save } }
+//   { kind: 'empty', filename }  — no hay filas: se avisa en vez de no hacer nada
+// options: papel, letra y columnas elegidas (ver exportOptions.js); build() se
+// vuelve a llamar cada vez que se cambian. reorderable: false si las columnas no se pueden mover.
+// Si la ventana no está montada (ej. en una prueba), se descarga como se dejó la última vez.
+
+import { loadOptions } from './exportOptions.js'
 
 let listener = null
 
@@ -20,7 +24,7 @@ export function setPreviewListener(fn) {
 
 export function previewOrSave(preview) {
   if (listener) listener(preview)
-  else preview.save()
+  else if (preview.build) preview.build(loadOptions(preview.columns ?? [])).save()
 }
 
 // Columnas de una hoja de Excel en el mismo orden que las pone XLSX.utils.json_to_sheet:

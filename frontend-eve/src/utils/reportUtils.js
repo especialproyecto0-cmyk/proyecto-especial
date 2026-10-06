@@ -2,33 +2,53 @@ import * as XLSX from 'xlsx'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { previewOrSave } from './exportPreview.js'
+import { PAPERS, TABLE_FONT, applyColumns, columnsOf } from './exportOptions.js'
 
-// Nada se descarga de una vez: primero sale la vista previa (ver exportPreview.js)
-export function previewPdf(doc, filename) {
-    previewOrSave({ kind: 'pdf', filename, blob: doc.output('blob'), save: () => doc.save(filename) })
+// Nada se descarga de una vez: primero sale la vista previa (ver exportPreview.js).
+// render(options) arma el PDF con el papel, la letra y las columnas que se
+// elijan ahí (ver exportOptions.js) — se vuelve a llamar cada vez que se cambian.
+// columns: todas las columnas que se pueden elegir.
+export function previewPdf(filename, columns, render, extra = {}) {
+    previewOrSave({
+        kind: 'pdf',
+        filename,
+        columns,
+        ...extra,
+        build: (options) => {
+            const doc = render(options)
+            return { blob: doc.output('blob'), save: () => doc.save(filename) }
+        },
+    })
+}
+
+// Hoja nueva con el papel y la orientación elegidos (por defecto, carta horizontal)
+export function newDoc(page = {}) {
+    return new jsPDF({ orientation: page.orientation ?? 'landscape', unit: 'pt', format: PAPERS[page.paper]?.format ?? 'letter' })
 }
 
 // Sin filas: la vista previa lo dice (antes el botón no hacía nada y parecía dañado)
 function previewEmpty(filename) {
-    previewOrSave({ kind: 'empty', filename, save: () => {} })
+    previewOrSave({ kind: 'empty', filename })
 }
 
 // rows: array de objetos planos, ej. [{ Nombre: 'Juan', Cédula: '123' }, ...]
 export function exportToExcel(rows, sheetName, filename) {
     if (rows.length === 0) return previewEmpty(filename)
-    const worksheet = XLSX.utils.json_to_sheet(rows)
-    const workbook = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
-    previewOrSave({ kind: 'excel', filename, sheets: [{ name: sheetName, rows }], save: () => XLSX.writeFile(workbook, filename) })
+    previewOrSave({
+        kind: 'excel',
+        filename,
+        columns: columnsOf(rows),
+        build: (options) => {
+            const chosen = applyColumns(rows, options?.columns)
+            const workbook = XLSX.utils.book_new()
+            XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(chosen), sheetName)
+            return { sheets: [{ name: sheetName, rows: chosen }], save: () => XLSX.writeFile(workbook, filename) }
+        },
+    })
 }
 
-// Hoja carta horizontal (la que se usa aquí), con "Página X de Y" abajo para
-// que las hojas impresas no se revuelvan.
-function newDoc() {
-    return new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' })
-}
-
-function addPageNumbers(doc) {
+// "Página X de Y" abajo, para que las hojas impresas no se revuelvan.
+export function addPageNumbers(doc) {
     const total = doc.getNumberOfPages()
     const width = doc.internal.pageSize.getWidth()
     const y = doc.internal.pageSize.getHeight() - 16
@@ -70,26 +90,28 @@ function writeHeader(doc, title, subtitle) {
 export function exportToPdf(title, rows, filename, options = {}) {
     if (rows.length === 0) return previewEmpty(filename)
 
-    const doc = newDoc()
-    const startY = writeHeader(doc, title, options.subtitle)
+    previewPdf(filename, columnsOf(rows), (choice) => {
+        const doc = newDoc(choice?.page)
+        const startY = writeHeader(doc, title, options.subtitle)
+        const chosen = applyColumns(rows, choice?.columns)
+        const columns = columnsOf(chosen)
+        const body = chosen.map((row) => columns.map((col) => String(row[col] ?? '')))
 
-    const columns = Object.keys(rows[0])
-    const body = rows.map((row) => columns.map((col) => String(row[col] ?? '')))
+        autoTable(doc, {
+            head: [columns],
+            body,
+            startY,
+            styles: TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal,
+            headStyles: { fillColor: [124, 58, 237], textColor: 255 }, // morado, a juego con el resto de la app
+            alternateRowStyles: { fillColor: [248, 248, 248] },
+            margin: { left: 40, right: 40, bottom: 34 },
+            rowPageBreak: 'avoid', // si una fila alta no cabe entera, pasa completa a la página siguiente en vez de partirse a la mitad
+            didParseCell: boldTotals,
+        })
 
-    autoTable(doc, {
-        head: [columns],
-        body,
-        startY,
-        styles: { fontSize: 8, cellPadding: 4 },
-        headStyles: { fillColor: [124, 58, 237], textColor: 255 }, // morado, a juego con el resto de la app
-        alternateRowStyles: { fillColor: [248, 248, 248] },
-        margin: { left: 40, right: 40, bottom: 34 },
-        rowPageBreak: 'avoid', // si una fila alta no cabe entera, pasa completa a la página siguiente en vez de partirse a la mitad
-        didParseCell: boldTotals,
+        addPageNumbers(doc)
+        return doc
     })
-
-    addPageNumbers(doc)
-    previewPdf(doc, filename)
 }
 
 // Las filas de total ("TOTAL", "TOTAL GENERAL", "Subtotal" en alguna celda) van en negrita
@@ -109,11 +131,21 @@ export function todayStamp() {
 
 // groups: [{ sheetName: 'Jorge Perez', rows: [...] }, ...]
 export function exportGroupedToExcel(groups, filename) {
+    previewOrSave({
+        kind: 'excel',
+        filename,
+        columns: columnsOf(groups.flatMap((g) => g.rows)),
+        build: (options) => groupedWorkbook(groups, filename, options?.columns),
+    })
+}
+
+function groupedWorkbook(groups, filename, columnChoice) {
     const workbook = XLSX.utils.book_new()
     const usedNames = new Set()
     const sheets = []
 
-    groups.forEach(({ sheetName, rows }) => {
+    groups.forEach(({ sheetName, rows: allRows }) => {
+        const rows = applyColumns(allRows, columnChoice)
         // Los nombres de hoja en Excel no pueden pasar de 31 caracteres ni tener ciertos símbolos
         let safeName = sheetName.replace(/[:\\/?*[\]]/g, '').slice(0, 31) || 'Hoja'
 
@@ -131,13 +163,17 @@ export function exportGroupedToExcel(groups, filename) {
         sheets.push({ name: finalName, rows: sheetRows })
     })
 
-    previewOrSave({ kind: 'excel', filename, sheets, save: () => XLSX.writeFile(workbook, filename) })
+    return { sheets, save: () => XLSX.writeFile(workbook, filename) }
 }
 
 // groups: [{ sectionTitle: 'Coordinador: Jorge Perez (CC 123)', rows: [...] }, ...]
 // options.subtitle: igual que en exportToPdf, se repite en cada página de grupo
 export function exportGroupedToPdf(title, groups, filename, options = {}) {
-    const doc = newDoc()
+    previewPdf(filename, columnsOf(groups.flatMap((g) => g.rows)), (choice) => groupedPdf(title, groups, options, choice))
+}
+
+function groupedPdf(title, groups, options, choice) {
+    const doc = newDoc(choice?.page)
 
     groups.forEach((group, index) => {
         if (index > 0) doc.addPage() // cada grupo empieza en una página nueva, nunca se mezclan
@@ -151,14 +187,15 @@ export function exportGroupedToPdf(title, groups, filename, options = {}) {
         y = writeWrapped(doc, `Generado: ${new Date().toLocaleString('es-CO')}`, y + 2, { size: 9, color: 120, lineHeight: 12 })
 
         if (group.rows.length > 0) {
-            const columns = Object.keys(group.rows[0])
-            const body = group.rows.map((row) => columns.map((col) => String(row[col] ?? '')))
+            const chosen = applyColumns(group.rows, choice?.columns)
+            const columns = columnsOf(chosen)
+            const body = chosen.map((row) => columns.map((col) => String(row[col] ?? '')))
 
             autoTable(doc, {
                 head: [columns],
                 body,
                 startY: y + 4,
-                styles: { fontSize: 8, cellPadding: 4 },
+                styles: TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal,
                 headStyles: { fillColor: [124, 58, 237], textColor: 255 },
                 alternateRowStyles: { fillColor: [248, 248, 248] },
                 margin: { left: 40, right: 40, bottom: 34 },
@@ -173,5 +210,5 @@ export function exportGroupedToPdf(title, groups, filename, options = {}) {
     })
 
     addPageNumbers(doc)
-    previewPdf(doc, filename)
+    return doc
 }

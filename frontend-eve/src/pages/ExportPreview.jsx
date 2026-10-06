@@ -1,10 +1,25 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { setPreviewListener, sheetColumns } from '../utils/exportPreview.js'
+import {
+  DEFAULT_OPTIONS,
+  ORIENTATIONS,
+  PAPERS,
+  SIZES,
+  canonical,
+  isFixed,
+  loadOptions,
+  orderedColumns,
+  pageLabel,
+  saveOptions,
+} from '../utils/exportOptions.js'
 
 // Ventana de vista previa de los informes: antes de bajar el archivo se ve
 // cómo queda. PDF: las hojas tal cual se imprimen, con Imprimir (computador),
 // Compartir (celular: WhatsApp, Drive, imprimir desde el teléfono) y Descargar.
 // Excel: las primeras filas de cada hoja y Descargar.
+// Arriba se elige cómo sale: papel (carta u oficio), horizontal o vertical,
+// tamaño de letra y qué columnas (ver utils/exportOptions.js); el archivo se
+// vuelve a armar al cambiar algo, y se recuerda para la próxima vez.
 // Se monta una sola vez en App.jsx; los exportadores la abren con
 // previewOrSave() (utils/exportPreview.js).
 
@@ -49,16 +64,92 @@ function printPdf(blob) {
   }, 120000)
 }
 
-function pdfFile(preview) {
-  return new File([preview.blob], preview.filename, { type: 'application/pdf' })
+function pdfFile(blob, filename) {
+  return new File([blob], filename, { type: 'application/pdf' })
 }
 
-function canShare(preview) {
+function canShare(blob, filename) {
   try {
-    return preview.kind === 'pdf' && isPhone() && !!navigator.canShare?.({ files: [pdfFile(preview)] })
+    return !!blob && isPhone() && !!navigator.canShare?.({ files: [pdfFile(blob, filename)] })
   } catch {
     return false
   }
+}
+
+const chip = (active) =>
+  `text-xs px-2.5 py-1.5 whitespace-nowrap ${active ? 'bg-purple-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`
+
+// Elegir columnas: cuáles salen y (si se puede) en qué orden. El # siempre va.
+function ColumnPicker({ columns, choice, reorderable, onChange, onClose }) {
+  const ordered = orderedColumns(columns, choice).filter((c) => !isFixed(c))
+  const hidden = new Set(choice.hidden)
+  const visibleCount = ordered.filter((c) => !hidden.has(canonical(c))).length
+
+  function toggle(column) {
+    const id = canonical(column)
+    if (!hidden.has(id) && visibleCount <= 1) return // al menos una columna
+    const next = hidden.has(id) ? choice.hidden.filter((h) => h !== id) : [...choice.hidden, id]
+    onChange({ ...choice, hidden: next })
+  }
+  function move(index, delta) {
+    const ids = ordered.map(canonical)
+    const target = index + delta
+    if (target < 0 || target >= ids.length) return
+    ;[ids[index], ids[target]] = [ids[target], ids[index]]
+    onChange({ ...choice, order: ids })
+  }
+
+  return (
+    <div className="absolute z-10 left-2 right-2 sm:left-4 sm:right-auto top-full mt-1 sm:w-80 bg-white border border-gray-200 rounded-lg shadow-xl p-3">
+      <div className="flex justify-between items-center mb-2">
+        <p className="text-sm font-medium text-gray-800">Columnas que salen</p>
+        <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 px-1" aria-label="Cerrar columnas">
+          ✕
+        </button>
+      </div>
+      <div className="max-h-72 overflow-y-auto -mx-1 px-1 space-y-0.5">
+        {ordered.map((c, i) => (
+          <div key={c} className="flex items-center gap-2 py-1 px-1 rounded hover:bg-gray-50">
+            <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer text-sm text-gray-700">
+              <input type="checkbox" checked={!hidden.has(canonical(c))} onChange={() => toggle(c)} className="accent-purple-600" />
+              <span className="truncate">{c}</span>
+            </label>
+            {reorderable && (
+              <span className="flex shrink-0">
+                <button
+                  type="button"
+                  onClick={() => move(i, -1)}
+                  disabled={i === 0}
+                  className="px-1.5 text-gray-500 disabled:opacity-25"
+                  aria-label={`Subir ${c}`}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => move(i, 1)}
+                  disabled={i === ordered.length - 1}
+                  className="px-1.5 text-gray-500 disabled:opacity-25"
+                  aria-label={`Bajar ${c}`}
+                >
+                  ↓
+                </button>
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-between mt-2 pt-2 border-t border-gray-100">
+        <span className="text-xs text-gray-500">
+          {visibleCount} de {ordered.length}
+          {!reorderable && ' · el orden de las columnas es fijo'}
+        </span>
+        <button type="button" onClick={() => onChange(DEFAULT_OPTIONS.columns)} className="text-xs text-purple-600 hover:underline">
+          Restablecer
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function ExcelSheets({ sheets }) {
@@ -122,18 +213,33 @@ function ExcelSheets({ sheets }) {
 
 function ExportPreview() {
   const [preview, setPreview] = useState(null)
+  const [options, setOptions] = useState(DEFAULT_OPTIONS)
+  // El archivo armado: { preview, options, value: { blob | sheets, save } } — vale
+  // solo si es de esta vista previa con estas opciones (si no, se está armando)
+  const [result, setResult] = useState(null)
   const [pages, setPages] = useState(null)
   const [zoom, setZoom] = useState(1)
+  const [picking, setPicking] = useState(false)
 
   useEffect(
     () =>
       setPreviewListener((p) => {
         setPreview(p)
+        setOptions(p.columns ? loadOptions(p.columns) : DEFAULT_OPTIONS)
         setPages(null)
         setZoom(1)
+        setPicking(false)
       }),
     [],
   )
+
+  // Se arma (o se vuelve a armar) el archivo con el papel, la letra y las
+  // columnas elegidas. Un instante después de pintar, para que se vea "Preparando…".
+  useEffect(() => {
+    if (!preview?.build) return
+    const timer = setTimeout(() => setResult({ preview, options, value: preview.build(options) }), 30)
+    return () => clearTimeout(timer)
+  }, [preview, options])
 
   useEffect(() => {
     if (!preview) return
@@ -148,33 +254,42 @@ function ExportPreview() {
   }, [preview])
 
   if (!preview) return null
+  const built = result && result.preview === preview && result.options === options ? result.value : null
 
   const isPdf = preview.kind === 'pdf'
   const isEmpty = preview.kind === 'empty'
-  const share = canShare(preview)
   const phone = isPhone()
-  const totalRows = isPdf || isEmpty ? 0 : preview.sheets.reduce((s, sh) => s + sh.rows.length, 0)
+  const share = isPdf && canShare(built?.blob, preview.filename)
+  const totalRows = built?.sheets ? built.sheets.reduce((s, sh) => s + sh.rows.length, 0) : 0
   const meta = isEmpty
     ? 'Sin datos'
-    : isPdf
-      ? pages
-        ? `${pages} ${pages === 1 ? 'hoja' : 'hojas'} · carta horizontal`
-        : 'Preparando…'
-      : `Excel · ${preview.sheets.length > 1 ? `${preview.sheets.length} hojas · ` : ''}${totalRows.toLocaleString('es-CO')} filas`
+    : !built
+      ? 'Preparando…'
+      : isPdf
+        ? `${pages ? `${pages} ${pages === 1 ? 'hoja' : 'hojas'} · ` : ''}${pageLabel(options.page).toLowerCase()}`
+        : `Excel · ${built.sheets.length > 1 ? `${built.sheets.length} hojas · ` : ''}${totalRows.toLocaleString('es-CO')} filas`
+
+  function change(next) {
+    setOptions(next)
+    if (preview.columns) saveOptions(preview.columns, next)
+  }
+  const setPage = (patch) => change({ ...options, page: { ...options.page, ...patch } })
+  const choosable = (preview.columns ?? []).filter((c) => !isFixed(c))
+  const shownColumns = choosable.filter((c) => !options.columns.hidden.includes(canonical(c))).length
 
   async function handleShare() {
     try {
-      await navigator.share({ files: [pdfFile(preview)], title: preview.filename })
+      await navigator.share({ files: [pdfFile(built.blob, preview.filename)], title: preview.filename })
     } catch {
       // se canceló el compartir
     }
   }
 
-  const btn = 'text-sm px-4 py-2 rounded font-medium whitespace-nowrap'
+  const btn = 'text-sm px-4 py-2 rounded font-medium whitespace-nowrap disabled:opacity-50'
   const actions = isEmpty ? null : (
     <>
       {isPdf && !phone && (
-        <button onClick={() => printPdf(preview.blob)} className={`${btn} bg-gray-800 text-white hover:bg-gray-900`}>
+        <button onClick={() => printPdf(built.blob)} disabled={!built} className={`${btn} bg-gray-800 text-white hover:bg-gray-900`}>
           🖨 Imprimir
         </button>
       )}
@@ -183,10 +298,20 @@ function ExportPreview() {
           Compartir / Imprimir
         </button>
       )}
-      <button onClick={() => preview.save()} className={`${btn} bg-purple-600 text-white hover:bg-purple-700 flex-1 sm:flex-none`}>
+      <button
+        onClick={() => built.save()}
+        disabled={!built}
+        className={`${btn} bg-purple-600 text-white hover:bg-purple-700 flex-1 sm:flex-none`}
+      >
         Descargar {isPdf ? 'PDF' : 'Excel'}
       </button>
     </>
+  )
+
+  const spinner = (
+    <div className="flex justify-center py-16">
+      <div className="animate-spin h-8 w-8 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+    </div>
   )
 
   return (
@@ -203,12 +328,7 @@ function ExportPreview() {
           {isPdf && (
             <div className="flex rounded border border-gray-300 overflow-hidden shrink-0" role="group" aria-label="Tamaño">
               {ZOOMS.map(([z, label]) => (
-                <button
-                  key={z}
-                  onClick={() => setZoom(z)}
-                  aria-pressed={zoom === z}
-                  className={`text-xs px-2 py-1.5 ${zoom === z ? 'bg-purple-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
-                >
+                <button key={z} onClick={() => setZoom(z)} aria-pressed={zoom === z} className={chip(zoom === z)}>
                   {label}
                 </button>
               ))}
@@ -224,7 +344,79 @@ function ExportPreview() {
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto p-3 sm:p-6">
+        {/* Cómo sale: columnas (PDF y Excel), y papel, orientación y letra (PDF).
+            En el celular la barra se desliza de lado; la lista de columnas va afuera de ella para no recortarse. */}
+        {!isEmpty && (
+          <div className="relative bg-white border-b border-gray-200">
+            <div className="px-3 sm:px-4 py-2 flex items-center gap-2 overflow-x-auto">
+              {choosable.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setPicking((v) => !v)}
+                  aria-expanded={picking}
+                  className="shrink-0 text-xs px-3 py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                >
+                  Columnas ({shownColumns} de {choosable.length}) ▾
+                </button>
+              )}
+              {isPdf && (
+                <>
+                  <div className="flex rounded border border-gray-300 overflow-hidden shrink-0" role="group" aria-label="Papel">
+                    {Object.entries(PAPERS).map(([id, p]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPage({ paper: id })}
+                        aria-pressed={options.page.paper === id}
+                        className={chip(options.page.paper === id)}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex rounded border border-gray-300 overflow-hidden shrink-0" role="group" aria-label="Orientación">
+                    {Object.entries(ORIENTATIONS).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPage({ orientation: id })}
+                        aria-pressed={options.page.orientation === id}
+                        className={chip(options.page.orientation === id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex rounded border border-gray-300 overflow-hidden shrink-0" role="group" aria-label="Letra">
+                    {Object.entries(SIZES).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPage({ size: id })}
+                        aria-pressed={options.page.size === id}
+                        className={chip(options.page.size === id)}
+                      >
+                        {id === 'compacta' ? 'A-' : id === 'grande' ? 'A+' : 'A'}
+                        <span className="sr-only"> Letra {label.toLowerCase()}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            {picking && (
+              <ColumnPicker
+                columns={preview.columns}
+                choice={options.columns}
+                reorderable={preview.reorderable !== false}
+                onChange={(columns) => change({ ...options, columns })}
+                onClose={() => setPicking(false)}
+              />
+            )}
+          </div>
+        )}
+
+        <div className="flex-1 overflow-auto p-3 sm:p-6" onClick={() => picking && setPicking(false)}>
           {isEmpty ? (
             <div className="bg-white rounded-lg shadow-md max-w-md mx-auto mt-6 p-6 text-center">
               <p className="text-base font-medium text-gray-800 mb-1">No hay datos con esta selección</p>
@@ -232,18 +424,14 @@ function ExportPreview() {
                 Con los filtros y las personas elegidas, este informe sale vacío — no se generó ningún archivo. Prueba con otra selección.
               </p>
             </div>
+          ) : !built ? (
+            spinner
           ) : isPdf ? (
-            <Suspense
-              fallback={
-                <div className="flex justify-center py-16">
-                  <div className="animate-spin h-8 w-8 border-4 border-purple-600 border-t-transparent rounded-full"></div>
-                </div>
-              }
-            >
-              <PdfPages blob={preview.blob} zoom={zoom} onPages={setPages} />
+            <Suspense fallback={spinner}>
+              <PdfPages blob={built.blob} zoom={zoom} onPages={setPages} />
             </Suspense>
           ) : (
-            <ExcelSheets key={preview.filename} sheets={preview.sheets} />
+            <ExcelSheets key={preview.filename} sheets={built.sheets} />
           )}
         </div>
 

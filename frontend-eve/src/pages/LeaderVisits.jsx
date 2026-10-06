@@ -187,7 +187,7 @@ function LeaderVisits({ lockedStatus = null, onOpen, intro, excelName = 'visitas
             </p>
             {filtered.length > 0 && (
               <button onClick={handleExport} className="text-sm bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700">
-                Descargar Excel
+                Ver Excel
               </button>
             )}
           </div>

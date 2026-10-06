@@ -689,7 +689,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           {corrections.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 mb-3">
               <button onClick={handleExportCorrections} className="text-xs text-purple-600 hover:underline">
-                Descargar Excel
+                Ver Excel
               </button>
               <button
                 onClick={handleApplyCorrections}

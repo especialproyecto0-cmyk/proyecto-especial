@@ -147,10 +147,10 @@ function CoordinatorTotalsReport() {
           </p>
           <div className="flex gap-2">
             <button onClick={handleDownloadExcel} disabled={rows.length === 0} className="bg-purple-600 text-white text-xs px-3 py-1.5 rounded hover:bg-purple-700 disabled:opacity-50">
-              Descargar Excel
+              Ver Excel
             </button>
             <button onClick={handleDownloadPdf} disabled={rows.length === 0} className="bg-gray-700 text-white text-xs px-3 py-1.5 rounded hover:bg-gray-800 disabled:opacity-50">
-              Descargar PDF
+              Ver PDF
             </button>
           </div>
         </div>

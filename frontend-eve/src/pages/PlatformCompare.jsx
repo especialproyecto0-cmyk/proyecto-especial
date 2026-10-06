@@ -230,7 +230,7 @@ function PlatformCompare() {
                   className="sm:flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
                 />
                 <button onClick={handleExport} className="bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700">
-                  Descargar Excel
+                  Ver Excel
                 </button>
               </div>
               <div className="space-y-2">

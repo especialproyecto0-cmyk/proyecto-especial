@@ -184,13 +184,13 @@ function ExternalCrossPanel() {
               onClick={handleDownloadExcel}
               className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700"
             >
-              Descargar Excel
+              Ver Excel
             </button>
             <button
               onClick={handleDownloadPdf}
               className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800"
             >
-              Descargar PDF
+              Ver PDF
             </button>
           </div>
         </div>

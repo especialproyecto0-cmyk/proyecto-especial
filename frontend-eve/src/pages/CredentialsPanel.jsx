@@ -482,10 +482,10 @@ function CredentialsPanel() {
 
           <div className="flex gap-2 mb-2">
             <button onClick={downloadExcel} className="bg-yellow-600 text-white text-xs px-3 py-1.5 rounded hover:bg-yellow-700">
-              Descargar Excel
+              Ver Excel
             </button>
             <button onClick={downloadPdf} className="bg-yellow-700 text-white text-xs px-3 py-1.5 rounded hover:bg-yellow-800">
-              Descargar PDF
+              Ver PDF
             </button>
           </div>
 

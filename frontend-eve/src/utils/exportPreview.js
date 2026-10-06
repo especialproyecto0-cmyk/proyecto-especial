@@ -1,0 +1,31 @@
+// Vista previa antes de descargar o imprimir: los exportadores de informes
+// (reportUtils.js, rosterPdf.js) no descargan de una vez — le pasan el archivo
+// ya armado a la ventana de vista previa (pages/ExportPreview.jsx, montada una
+// sola vez en App.jsx), y desde ahí se imprime, se descarga o se comparte.
+//
+// preview:
+//   { kind: 'pdf', filename, blob, save }                 — save() descarga el PDF
+//   { kind: 'excel', filename, sheets: [{ name, rows }], save }
+// Si la ventana no está montada (ej. en una prueba), se descarga como antes.
+
+let listener = null
+
+export function setPreviewListener(fn) {
+  listener = fn
+  return () => {
+    if (listener === fn) listener = null
+  }
+}
+
+export function previewOrSave(preview) {
+  if (listener) listener(preview)
+  else preview.save()
+}
+
+// Columnas de una hoja de Excel en el mismo orden que las pone XLSX.utils.json_to_sheet:
+// las del primer renglón y, después, las que vayan apareciendo.
+export function sheetColumns(rows) {
+  const seen = new Set()
+  for (const row of rows) for (const key of Object.keys(row)) seen.add(key)
+  return [...seen]
+}

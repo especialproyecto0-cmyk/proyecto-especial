@@ -69,7 +69,7 @@ function ExportPanel() {
           disabled={downloading === 'all'}
           className="w-full sm:w-auto bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
-          {downloading === 'all' ? 'Descargando...' : 'Descargar todo (3 hojas)'}
+          {downloading === 'all' ? 'Preparando...' : 'Ver todo (3 hojas)'}
         </button>
       </div>
 
@@ -82,7 +82,7 @@ function ExportPanel() {
               disabled={downloading === spec.id}
               className="w-full bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
             >
-              {downloading === spec.id ? 'Descargando...' : 'Descargar Excel'}
+              {downloading === spec.id ? 'Preparando...' : 'Ver Excel'}
             </button>
           </div>
         ))}

@@ -257,14 +257,14 @@ function CoordinatorFullReport() {
           disabled={selected.size === 0 || generating}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
-          {generating ? 'Generando...' : 'Descargar Excel (todo en hojas)'}
+          {generating ? 'Generando...' : 'Ver Excel (todo en hojas)'}
         </button>
         <button
           onClick={() => handleDownload('pdf')}
           disabled={selected.size === 0 || generating}
           className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
         >
-          {generating ? 'Generando...' : 'Descargar PDF (todo en páginas)'}
+          {generating ? 'Generando...' : 'Ver PDF (todo en páginas)'}
         </button>
       </div>
     </div>

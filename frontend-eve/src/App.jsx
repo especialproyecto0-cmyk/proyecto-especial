@@ -2,6 +2,7 @@ import { useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
 import api from './api/axios.js'
 import BackToTop from './pages/BackToTop.jsx'
+import ExportPreview from './pages/ExportPreview.jsx'
 import SupportBanner from './pages/SupportBanner.jsx'
 import { clearPlatformSession } from './utils/platformSession.js'
 
@@ -75,6 +76,7 @@ function App() {
       {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
       <BackToTop />
+      <ExportPreview />
       {!['superadmin', 'leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
         user.role,
       ) && (

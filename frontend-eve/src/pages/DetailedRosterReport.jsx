@@ -468,14 +468,14 @@ function DetailedRosterReport() {
           disabled={filteredAffiliates.length === 0}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
-          Descargar Excel
+          Ver Excel
         </button>
         <button
           onClick={handleDownloadPdf}
           disabled={filteredAffiliates.length === 0}
           className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
         >
-          Descargar PDF
+          Ver PDF
         </button>
       </div>
     </div>

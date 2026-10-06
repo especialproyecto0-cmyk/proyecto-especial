@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { previewPdf } from './reportUtils.js'
 
 // PDF del Detallado de Planillas, hecho para imprimir y repartir en campo:
 // hoja carta horizontal, letra pequeña pero legible (7 pt), filas de una o dos
@@ -264,5 +265,5 @@ export function exportRosterPdf({ groups, combined, filterLine, filename }) {
   }
 
   drawFooters(doc, labelByPage)
-  doc.save(filename)
+  previewPdf(doc, filename)
 }

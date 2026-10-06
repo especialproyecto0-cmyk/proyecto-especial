@@ -1241,7 +1241,7 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
           disabled={rows.length === 0}
           className="text-sm bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5 mb-3"
         >
-          Descargar Excel ({rows.length})
+          Ver Excel ({rows.length})
         </button>
 
         <div className="bg-red-50 border border-red-200 rounded p-3 mb-3">

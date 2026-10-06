@@ -1,13 +1,19 @@
 import * as XLSX from 'xlsx'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { previewOrSave } from './exportPreview.js'
+
+// Nada se descarga de una vez: primero sale la vista previa (ver exportPreview.js)
+export function previewPdf(doc, filename) {
+    previewOrSave({ kind: 'pdf', filename, blob: doc.output('blob'), save: () => doc.save(filename) })
+}
 
 // rows: array de objetos planos, ej. [{ Nombre: 'Juan', Cédula: '123' }, ...]
 export function exportToExcel(rows, sheetName, filename) {
     const worksheet = XLSX.utils.json_to_sheet(rows)
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
-    XLSX.writeFile(workbook, filename)
+    previewOrSave({ kind: 'excel', filename, sheets: [{ name: sheetName, rows }], save: () => XLSX.writeFile(workbook, filename) })
 }
 
 // Hoja carta horizontal (la que se usa aquí), con "Página X de Y" abajo para
@@ -77,7 +83,7 @@ export function exportToPdf(title, rows, filename, options = {}) {
     })
 
     addPageNumbers(doc)
-    doc.save(filename)
+    previewPdf(doc, filename)
 }
 
 // Las filas de total ("TOTAL", "TOTAL GENERAL", "Subtotal" en alguna celda) van en negrita
@@ -99,6 +105,7 @@ export function todayStamp() {
 export function exportGroupedToExcel(groups, filename) {
     const workbook = XLSX.utils.book_new()
     const usedNames = new Set()
+    const sheets = []
 
     groups.forEach(({ sheetName, rows }) => {
         // Los nombres de hoja en Excel no pueden pasar de 31 caracteres ni tener ciertos símbolos
@@ -113,11 +120,12 @@ export function exportGroupedToExcel(groups, filename) {
         }
         usedNames.add(finalName)
 
-        const worksheet = XLSX.utils.json_to_sheet(rows.length > 0 ? rows : [{ ' ': 'Sin datos' }])
-        XLSX.utils.book_append_sheet(workbook, worksheet, finalName)
+        const sheetRows = rows.length > 0 ? rows : [{ ' ': 'Sin datos' }]
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(sheetRows), finalName)
+        sheets.push({ name: finalName, rows: sheetRows })
     })
 
-    XLSX.writeFile(workbook, filename)
+    previewOrSave({ kind: 'excel', filename, sheets, save: () => XLSX.writeFile(workbook, filename) })
 }
 
 // groups: [{ sectionTitle: 'Coordinador: Jorge Perez (CC 123)', rows: [...] }, ...]
@@ -159,5 +167,5 @@ export function exportGroupedToPdf(title, groups, filename, options = {}) {
     })
 
     addPageNumbers(doc)
-    doc.save(filename)
+    previewPdf(doc, filename)
 }

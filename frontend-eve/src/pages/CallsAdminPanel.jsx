@@ -178,7 +178,7 @@ function CallsHistoryTab() {
               disabled={downloading}
               className="bg-purple-600 text-white text-xs px-3 py-1.5 rounded hover:bg-purple-700 disabled:opacity-50"
             >
-              {downloading ? 'Descargando...' : 'Descargar Excel'}
+              {downloading ? 'Preparando...' : 'Ver Excel'}
             </button>
           </div>
         </div>

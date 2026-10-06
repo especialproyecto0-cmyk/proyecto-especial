@@ -59,10 +59,10 @@ function ClaimsReport({ scope, cedula, entityName }) {
     <div className="space-y-4">
       <div className="flex gap-2">
         <button onClick={handleDownloadExcel} className="text-xs bg-purple-600 text-white px-3 py-1.5 rounded hover:bg-purple-700">
-          Descargar Excel
+          Ver Excel
         </button>
         <button onClick={handleDownloadPdf} className="text-xs bg-gray-700 text-white px-3 py-1.5 rounded hover:bg-gray-800">
-          Descargar PDF
+          Ver PDF
         </button>
       </div>
 

@@ -98,6 +98,12 @@ export const REPORT_CATALOG = [
     accent: 'purple',
     reports: [
       {
+        id: 'directory',
+        slug: 'directorio',
+        label: 'Directorio de Coordinadores y Líderes',
+        description: 'La lista de coordinadores o de líderes con cédula, teléfono, grupo y cuánta gente tiene cada uno — ordénala de la A a la Z, por cédula o por cantidad.',
+      },
+      {
         id: 'credentials',
         slug: 'credenciales',
         label: 'Credenciales',

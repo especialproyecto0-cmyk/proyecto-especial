@@ -40,13 +40,14 @@ export const ROSTER_COLUMNS = [...PERSON_COLUMNS, ...CENSUS_COLUMNS]
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
-export function rosterHead() {
+// nameHead: 'Apellidos y nombres' cuando la lista va ordenada por apellido
+export function rosterHead(nameHead = 'Nombre') {
   return [
     [
       { content: 'AFILIADO', colSpan: PERSON_COLUMNS.length },
       { content: 'LUGAR DE VOTACIÓN (según el censo)', colSpan: CENSUS_COLUMNS.length },
     ],
-    ROSTER_COLUMNS.map((c) => c.head),
+    ROSTER_COLUMNS.map((c) => (c.key === 'name' ? nameHead : c.head)),
   ]
 }
 
@@ -88,12 +89,12 @@ function censusCounts(people) {
   return `${found} en censo · ${people.length - found} sin censo`
 }
 
-function tableOptions(doc, extra) {
+function tableOptions(doc, { nameHead, ...extra }) {
   const columnStyles = Object.fromEntries(
     ROSTER_COLUMNS.map((c, i) => [i, { ...(c.width ? { cellWidth: c.width } : {}), ...(c.halign ? { halign: c.halign } : {}) }]),
   )
   return {
-    head: rosterHead(),
+    head: rosterHead(nameHead),
     theme: 'grid',
     styles: {
       font: 'helvetica',
@@ -199,7 +200,9 @@ function drawFooters(doc, labelByPage) {
 
 // groups: [{ leaderName, leaderCedula, coordName, coordCedula, people: [person] }]
 // filterLine: los filtros elegidos, en palabras ('' si no hay ninguno).
-export function exportRosterPdf({ groups, combined, filterLine, filename }) {
+// sortLine: cómo está ordenado ("Orden: líderes por … · afiliados por …").
+// nameHead: título de la columna del nombre ('Apellidos y nombres' si se ordenó por apellido).
+export function exportRosterPdf({ groups, combined, filterLine, sortLine, nameHead, filename }) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' })
   const labelByPage = {}
   const people = groups.flatMap((g) => g.people)
@@ -212,6 +215,7 @@ export function exportRosterPdf({ groups, combined, filterLine, filename }) {
       lines: [
         `${plural(groups.length, 'líder', 'líderes')} de ${plural(coordCount, 'coordinador', 'coordinadores')}`,
         filterLine && `Filtro: ${filterLine}`,
+        sortLine,
       ],
       count: people.length,
       countLabel: people.length === 1 ? 'afiliado' : 'afiliados',
@@ -220,6 +224,7 @@ export function exportRosterPdf({ groups, combined, filterLine, filename }) {
     autoTable(
       doc,
       tableOptions(doc, {
+        nameHead,
         body: combinedBody(groups),
         startY,
         didDrawPage: () => {
@@ -240,6 +245,7 @@ export function exportRosterPdf({ groups, combined, filterLine, filename }) {
         lines: [
           `CC ${g.leaderCedula}   ·   Coordinador: ${g.coordName}${g.coordCedula ? ` (CC ${g.coordCedula})` : ''}`,
           filterLine && `Filtro: ${filterLine}`,
+          sortLine,
         ],
         count: g.people.length,
         countLabel: g.people.length === 1 ? 'afiliado' : 'afiliados',
@@ -248,6 +254,7 @@ export function exportRosterPdf({ groups, combined, filterLine, filename }) {
       autoTable(
         doc,
         tableOptions(doc, {
+          nameHead,
           body: g.people.map((p, i) => personRow(p, i + 1)),
           startY,
           didDrawPage: () => {

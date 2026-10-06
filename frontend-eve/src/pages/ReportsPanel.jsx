@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import GeneralAffiliatesReport from './GeneralAffiliatesReport.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
+import { SORT_PARAMS } from '../hooks/useReportSort.js'
 import useActiveTabInView from '../hooks/useActiveTabInView.js'
 import { REPORT_CATALOG } from '../utils/reportCatalog.js'
 import { GUIDE_SCOPES, GUIDE_NEEDS, guideResults } from '../utils/reportGuide.js'
@@ -17,6 +18,7 @@ import NotFoundReport from './NotFoundReport.jsx'
 import CoordinatorTotalsReport from './CoordinatorTotalsReport.jsx'
 import CampaignSummaryReport from './CampaignSummaryReport.jsx'
 import DetailedRosterReport from './DetailedRosterReport.jsx'
+import DirectoryReport from './DirectoryReport.jsx'
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -87,6 +89,7 @@ const REPORT_COMPONENTS = {
   affiliates: GeneralAffiliatesReport,
   leaders: LeadersReport,
   detailedRoster: DetailedRosterReport,
+  directory: DirectoryReport,
   credentials: CredentialsReport,
   claims: ClaimsSystemReport,
   notfound: NotFoundReport,
@@ -224,7 +227,8 @@ function ReportsPanel({ hideReportIds = [] }) {
   // al informe anterior, y recargar o compartir el link abre el mismo. La
   // categoría se deduce del informe.
   const reportSlugs = useMemo(() => Object.fromEntries(allReports.map((r) => [r.id, r.slug])), [allReports])
-  const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id)
+  // El orden (y el tipo del Directorio) es de cada informe: al cambiar de informe se suelta.
+  const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id, [...SORT_PARAMS, 'tipo'])
   const [search, setSearch] = useState('')
   const [recentIds, setRecentIds] = useState(loadRecent)
 

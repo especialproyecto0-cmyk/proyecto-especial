@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { getReportAffiliates } from '../utils/reportData.js'
 import PersonLink from './PersonLink.jsx'
+import SortControls, { SortHeader } from './SortControls.jsx'
+import useReportSort from '../hooks/useReportSort.js'
+import { describeSort, lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
 
 // Mismas 3 opciones que ya usa el resto de Informes (ej. GeneralSummaryReport) —
 // equivalen a los filtros que trae Elector en sus propios reportes de censo.
@@ -19,6 +22,17 @@ const MODE_TITLES = {
 }
 const MODE_FILE = { all: 'todos', found: 'en_censo', not_found: 'no_encontrados' }
 
+// Orden: cualquiera de estas, y un segundo criterio opcional (ej. Grupo, luego Total)
+const SORT_FIELDS = [
+  ...personFields((r) => r.person, (r) => r.cedula),
+  { id: 'grupo', label: 'Grupo', type: 'text', get: (r) => r.groupName },
+  { id: 'total', label: 'Total', type: 'number', get: (r) => r.total, dir: 'desc' },
+]
+const SORT_LEVELS = {
+  orden: { fields: SORT_FIELDS, initial: 'total-desc' },
+  orden2: { fields: SORT_FIELDS, initial: '' },
+}
+
 // Lista simple: un Coordinador por fila con su total — para comparar cifra a
 // cifra contra el "Consolidado por Coordinadores" de Elector, coordinador por
 // coordinador, en vez de tener que sumar a mano el reporte detallado por Líder.
@@ -31,7 +45,9 @@ function CoordinatorTotalsReport() {
 
   const [selectedGroup, setSelectedGroup] = useState('')
   const [crossFilter, setCrossFilter] = useState('all')
-  const [sortDesc, setSortDesc] = useState(true)
+  const sort = useReportSort('coordinatorTotals', SORT_LEVELS)
+  const sortSpecs = [sort.values.orden, sort.values.orden2]
+  const byLastName = lastNameFirst(sortSpecs)
 
   useEffect(() => {
     Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)])
@@ -50,7 +66,7 @@ function CoordinatorTotalsReport() {
     let filteredCoords = coordinators
     if (selectedGroup) filteredCoords = filteredCoords.filter((c) => c.groupCode === selectedGroup)
 
-    return filteredCoords
+    const unsorted = filteredCoords
       .map((coord) => {
         const coordLeaderCedulas = new Set(
           leaders.filter((l) => l.coordinatorCedula === coord.personCedula).map((l) => l.personCedula),
@@ -60,13 +76,14 @@ function CoordinatorTotalsReport() {
 
         return {
           cedula: coord.personCedula,
-          name: `${coord.person.firstName} ${coord.person.lastName}`,
+          person: coord.person,
           groupName: nameByGroupCode[coord.groupCode] ?? coord.groupCode ?? '',
           total,
         }
       })
-      .sort((a, b) => (sortDesc ? b.total - a.total : a.total - b.total))
-  }, [coordinators, leaders, affiliates, selectedGroup, crossFilter, nameByGroupCode, sortDesc])
+    return sortRows(unsorted, sortSpecs, SORT_FIELDS, (r) => r.cedula)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sortSpecs se arma de sort.values en cada render
+  }, [coordinators, leaders, affiliates, selectedGroup, crossFilter, nameByGroupCode, sort.values.orden, sort.values.orden2])
 
   const grandTotal = rows.reduce((sum, r) => sum + r.total, 0)
 
@@ -74,12 +91,12 @@ function CoordinatorTotalsReport() {
     const exportRows = rows.map((r, i) => ({
       Item: i + 1,
       Cédula: r.cedula,
-      'Nombre del Coordinador': r.name,
+      [byLastName ? 'Coordinador (apellidos, nombres)' : 'Nombre del Coordinador']: personName(r.person, byLastName),
       Grupo: r.groupName,
       Total: r.total,
     }))
     if (exportRows.length > 0) {
-      exportRows.push({ Item: '', Cédula: '', 'Nombre del Coordinador': 'TOTAL GENERAL', Grupo: '', Total: grandTotal })
+      exportRows.push({ Item: '', Cédula: '', [byLastName ? 'Coordinador (apellidos, nombres)' : 'Nombre del Coordinador']: 'TOTAL GENERAL', Grupo: '', Total: grandTotal })
     }
     return exportRows
   }
@@ -94,7 +111,7 @@ function CoordinatorTotalsReport() {
   async function handleDownloadPdf() {
     const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
     exportToPdf(`Totales por Coordinador — ${MODE_TITLES[crossFilter]}`, buildExportRows(), `totales_por_coordinador_${MODE_FILE[crossFilter]}_${todayStamp()}.pdf`, {
-      subtitle: groupLabel,
+      subtitle: `${groupLabel} · Ordenado por: ${describeSort(sortSpecs, SORT_FIELDS)}`,
     })
   }
 
@@ -138,6 +155,15 @@ function CoordinatorTotalsReport() {
             ))}
           </div>
         </div>
+
+        <SortControls
+          className="mt-3"
+          sort={sort}
+          rows={[
+            { level: 'orden', label: 'Ordenar por', fields: SORT_FIELDS },
+            { level: 'orden2', label: 'luego por', fields: SORT_FIELDS, optional: true },
+          ]}
+        />
       </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -159,16 +185,18 @@ function CoordinatorTotalsReport() {
           <thead className="bg-gray-50">
             <tr>
               <th className="text-left px-4 py-2 font-medium text-gray-600">#</th>
-              <th className="text-left px-4 py-2 font-medium text-gray-600">Cédula</th>
-              <th className="text-left px-4 py-2 font-medium text-gray-600">Nombre del Coordinador</th>
-              <th className="text-left px-4 py-2 font-medium text-gray-600">Grupo</th>
-              <th
-                className="text-right px-4 py-2 font-medium text-gray-600 cursor-pointer select-none"
-                onClick={() => setSortDesc((v) => !v)}
-                title="Ordenar"
-              >
-                Total {sortDesc ? '↓' : '↑'}
-              </th>
+              <SortHeader fieldId="cedula" fields={SORT_FIELDS} sort={sort} className="text-left">
+                Cédula
+              </SortHeader>
+              <SortHeader fieldId={byLastName ? 'apellido' : 'nombre'} fields={SORT_FIELDS} sort={sort} className="text-left">
+                {byLastName ? 'Coordinador (apellidos, nombres)' : 'Nombre del Coordinador'}
+              </SortHeader>
+              <SortHeader fieldId="grupo" fields={SORT_FIELDS} sort={sort} className="text-left">
+                Grupo
+              </SortHeader>
+              <SortHeader fieldId="total" fields={SORT_FIELDS} sort={sort} className="text-right">
+                Total
+              </SortHeader>
             </tr>
           </thead>
           <tbody>
@@ -177,7 +205,7 @@ function CoordinatorTotalsReport() {
                 <td className="px-4 py-2 text-gray-500">{i + 1}</td>
                 <td className="px-4 py-2 text-gray-600">{r.cedula}</td>
                 <td className="px-4 py-2 text-gray-800">
-                  <PersonLink cedula={r.cedula}>{r.name}</PersonLink>
+                  <PersonLink cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>
                 </td>
                 <td className="px-4 py-2 text-gray-600">{r.groupName}</td>
                 <td className="px-4 py-2 text-right font-medium text-gray-800">{r.total}</td>

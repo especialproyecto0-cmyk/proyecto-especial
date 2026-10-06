@@ -8,7 +8,8 @@ import { VIA_OPTIONS, OTHER, partsFromText, parseAddress, addressText, addressPr
 //
 // value: el texto guardado; onChange(texto, problema): el texto ('' si está
 // vacía o incompleta) y qué le falta (null si está bien o vacía).
-function AddressInput({ value, onChange, label = 'Dirección' }) {
+// roomy: campos del mismo alto que los demás de Cargas → Manual (más altos).
+function AddressInput({ value, onChange, label = 'Dirección', roomy = false }) {
   const [parts, setParts] = useState(() => partsFromText(value))
   // El último texto que este campo conoce: si llega otro desde afuera (ej.
   // el formulario se limpió después de guardar), se vuelve a armar.
@@ -39,18 +40,19 @@ function AddressInput({ value, onChange, label = 'Dirección' }) {
 
   const problem = addressProblem(parts)
   const text = addressText(parts)
-  const input = 'border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400'
+  const input = `border border-gray-300 rounded ${roomy ? 'px-3 py-2' : 'px-2 py-1.5'} text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400`
   const named = parts.via === 'AVENIDA' || parts.via === 'AUTOPISTA'
 
   return (
     <div className="mb-3">
       <span className="text-xs text-gray-500 block mb-1">{label}</span>
-      {/* En el celular: el tipo de vía arriba y "45B # 23 - 10" juntos abajo. */}
+      {/* En el celular: el tipo de vía arriba y "45B # 23 - 10" juntos abajo. Los
+          números se encogen (w-0 + flex) para caber aunque el formulario sea angosto. */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
         <select
           value={parts.mode === 'other' ? OTHER : parts.via}
           onChange={(e) => changeVia(e.target.value)}
-          className={`${input} bg-white w-full sm:w-auto`}
+          className={`${input} bg-white w-full sm:w-36 shrink-0`}
           aria-label="Tipo de vía"
         >
           {VIA_OPTIONS.map(([v, l]) => (
@@ -61,13 +63,13 @@ function AddressInput({ value, onChange, label = 'Dirección' }) {
           <option value={OTHER}>Otra (manzana, vereda…)</option>
         </select>
         {parts.mode === 'via' && (
-          <div className="flex items-center gap-1.5 sm:flex-1">
+          <div className="flex items-center gap-1.5 min-w-0 sm:flex-1">
             <input
               value={parts.n1}
               onChange={(e) => update({ n1: e.target.value.toUpperCase() })}
               placeholder={named ? 'Nombre o N°' : '45B'}
               aria-label="N° de la vía"
-              className={`${input} min-w-0 ${named ? 'flex-[2]' : 'flex-[1.3]'}`}
+              className={`${input} w-0 min-w-0 ${named ? 'flex-[2]' : 'flex-[1.3]'}`}
             />
             <span className="text-gray-500 text-sm">#</span>
             <input
@@ -75,7 +77,7 @@ function AddressInput({ value, onChange, label = 'Dirección' }) {
               onChange={(e) => update({ n2: e.target.value.toUpperCase() })}
               placeholder="23"
               aria-label="Número después del #"
-              className={`${input} min-w-0 flex-1`}
+              className={`${input} w-0 min-w-0 flex-1`}
             />
             <span className="text-gray-500 text-sm">-</span>
             <input
@@ -83,7 +85,7 @@ function AddressInput({ value, onChange, label = 'Dirección' }) {
               onChange={(e) => update({ n3: e.target.value.toUpperCase() })}
               placeholder="10"
               aria-label="Número de la placa"
-              className={`${input} min-w-0 flex-1`}
+              className={`${input} w-0 min-w-0 flex-1`}
             />
           </div>
         )}

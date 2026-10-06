@@ -52,6 +52,7 @@ function PersonFields({ data, onChange, omit = [] }) {
       <Field label="Nombres *" value={data.firstName} onChange={(v) => onChange('firstName', v)} />
       <Field label="Apellidos *" value={data.lastName} onChange={(v) => onChange('lastName', v)} />
       <AddressInput
+        roomy
         value={data.address}
         onChange={(text, problem) => {
           onChange('address', text)

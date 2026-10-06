@@ -19,6 +19,7 @@ import CoordinatorTotalsReport from './CoordinatorTotalsReport.jsx'
 import CampaignSummaryReport from './CampaignSummaryReport.jsx'
 import DetailedRosterReport from './DetailedRosterReport.jsx'
 import DirectoryReport from './DirectoryReport.jsx'
+import ConsolidatedReport from './ConsolidatedReport.jsx'
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -90,6 +91,7 @@ const REPORT_COMPONENTS = {
   leaders: LeadersReport,
   detailedRoster: DetailedRosterReport,
   directory: DirectoryReport,
+  consolidated: ConsolidatedReport,
   credentials: CredentialsReport,
   claims: ClaimsSystemReport,
   notfound: NotFoundReport,
@@ -227,8 +229,8 @@ function ReportsPanel({ hideReportIds = [] }) {
   // al informe anterior, y recargar o compartir el link abre el mismo. La
   // categoría se deduce del informe.
   const reportSlugs = useMemo(() => Object.fromEntries(allReports.map((r) => [r.id, r.slug])), [allReports])
-  // El orden (y el tipo del Directorio) es de cada informe: al cambiar de informe se suelta.
-  const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id, [...SORT_PARAMS, 'tipo'])
+  // El orden (y el tipo del Directorio, la agrupación del Consolidado) es de cada informe: al cambiar de informe se suelta.
+  const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id, [...SORT_PARAMS, 'tipo', 'agrupar'])
   const [search, setSearch] = useState('')
   const [recentIds, setRecentIds] = useState(loadRecent)
 

@@ -22,6 +22,13 @@ export const REPORT_CATALOG = [
         description: 'Cifras puntuales de toda la operación: válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla y por localidad. Filtrable por Grupo.',
       },
       {
+        id: 'consolidated',
+        slug: 'consolidado',
+        label: 'Consolidado',
+        description:
+          'Totales agrupados como los necesites: por coordinador, líder, zona, localidad, puesto o mesa — hasta 3 niveles, con subtotales. Los consolidados de Elector en una sola pantalla.',
+      },
+      {
         id: 'summary',
         slug: 'resumen-general',
         label: 'Resumen General',

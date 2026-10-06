@@ -54,17 +54,15 @@ export default function useReportSort(key, levels) {
   }
   const isDefault = Object.entries(levels).every(([level, { initial }]) => (values[level] || NONE) === (initial || NONE))
 
-  // Lo recordado de la vez pasada también va a la URL, para que el link que se
-  // copie de la barra lleve el mismo orden que se está viendo.
+  // El orden que se está viendo va completo en la URL (también el de por
+  // defecto): el link copiado y los formatos guardados abren exactamente lo mismo.
   const signature = JSON.stringify(values)
   useEffect(() => {
     const current = parseHash(window.location.hash)
-    const missing = Object.entries(levels).filter(
-      ([level, { initial }]) => current.query[level] === undefined && (values[level] || NONE) !== (initial || NONE),
-    )
+    const missing = Object.keys(levels).filter((level) => current.query[level] === undefined)
     if (missing.length === 0) return
     const query = { ...current.query }
-    for (const [level] of missing) query[level] = values[level] || NONE
+    for (const level of missing) query[level] = values[level] || NONE
     navigate({ path: current.path, query }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia lo que se ve
   }, [signature])
@@ -74,9 +72,7 @@ export default function useReportSort(key, levels) {
     saveStored(key, next)
     const current = parseHash(window.location.hash)
     const query = { ...current.query }
-    for (const [level, { initial }] of Object.entries(levels)) {
-      query[level] = (next[level] || NONE) === (initial || NONE) ? null : next[level] || NONE
-    }
+    for (const level of Object.keys(levels)) query[level] = next[level] || NONE
     // replace: cambiar el orden no es "ir a otra pantalla" — Atrás no debe recorrer cada cambio
     navigate({ path: current.path, query }, { replace: true })
   }

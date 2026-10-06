@@ -31,7 +31,7 @@ describe('entidades: qué es de cada campaña y qué es compartido', () => {
 
   it('las tablas de campaña incluyen todo lo de la organización y nada del censo', () => {
     const tables = tenantTableNames();
-    for (const t of ['persons', 'groups', 'coordinators', 'leaders', 'affiliates', 'users', 'system_settings', 'call_logs', 'pedagogy_notes'])
+    for (const t of ['persons', 'groups', 'coordinators', 'leaders', 'affiliates', 'users', 'system_settings', 'call_logs', 'pedagogy_notes', 'report_formats'])
       expect(tables).toContain(t);
     for (const t of ['census_records', 'census_extra_records', 'voting_places', 'campaigns', 'platform_admins']) expect(tables).not.toContain(t);
   });

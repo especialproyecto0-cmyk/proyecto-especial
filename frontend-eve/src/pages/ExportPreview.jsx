@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { setPreviewListener, sheetColumns } from '../utils/exportPreview.js'
+import { rememberLastOutput } from '../utils/reportFormats.js'
+import { parseHash } from '../utils/hashRoute.js'
 import {
   DEFAULT_OPTIONS,
   ORIENTATIONS,
@@ -8,6 +10,7 @@ import {
   canonical,
   isFixed,
   loadOptions,
+  optionsKey,
   orderedColumns,
   pageLabel,
   saveOptions,
@@ -211,6 +214,11 @@ function ExcelSheets({ sheets }) {
   )
 }
 
+// La salida que se está usando en el informe abierto — si se guarda como formato, va con él
+function rememberOutput(columns, options) {
+  rememberLastOutput(parseHash(window.location.hash).query.informe, { key: optionsKey(columns), options })
+}
+
 function ExportPreview() {
   const [preview, setPreview] = useState(null)
   const [options, setOptions] = useState(DEFAULT_OPTIONS)
@@ -224,8 +232,10 @@ function ExportPreview() {
   useEffect(
     () =>
       setPreviewListener((p) => {
+        const loaded = p.columns ? loadOptions(p.columns) : DEFAULT_OPTIONS
+        if (p.columns) rememberOutput(p.columns, loaded)
         setPreview(p)
-        setOptions(p.columns ? loadOptions(p.columns) : DEFAULT_OPTIONS)
+        setOptions(loaded)
         setPages(null)
         setZoom(1)
         setPicking(false)
@@ -271,7 +281,10 @@ function ExportPreview() {
 
   function change(next) {
     setOptions(next)
-    if (preview.columns) saveOptions(preview.columns, next)
+    if (preview.columns) {
+      saveOptions(preview.columns, next)
+      rememberOutput(preview.columns, next)
+    }
   }
   const setPage = (patch) => change({ ...options, page: { ...options.page, ...patch } })
   const choosable = (preview.columns ?? []).filter((c) => !isFixed(c))

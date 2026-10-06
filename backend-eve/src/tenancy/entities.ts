@@ -20,6 +20,7 @@ import { AffiliatePedagogyRound } from '../affiliate-pedagogy/affiliate-pedagogy
 import { AffiliatePedagogyAssignment } from '../affiliate-pedagogy/affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from '../affiliate-pedagogy/affiliate-pedagogy-photo.entity.js';
 import { AffiliatePedagogyFlag } from '../affiliate-pedagogy/affiliate-pedagogy-flag.entity.js';
+import { ReportFormat } from '../report-formats/report-format.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, y los datos "de país" — censo y puestos de votación —, que
@@ -46,6 +47,7 @@ export const TENANT_ENTITIES = [
   AffiliatePedagogyAssignment,
   AffiliatePedagogyPhoto,
   AffiliatePedagogyFlag,
+  ReportFormat,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

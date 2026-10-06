@@ -5,6 +5,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PeopleModule } from './people/people.module.js';
 import { GroupsModule } from './groups/groups.module.js';
+import { ReportFormatsModule } from './report-formats/report-formats.module.js';
 import { CoordinatorsModule } from './coordinators/coordinators.module.js';
 import { LeadersModule } from './leaders/leaders.module.js';
 import { AffiliatesModule } from './affiliates/affiliates.module.js';
@@ -53,6 +54,7 @@ import { GLOBAL_ENTITIES } from './tenancy/entities.js';
     PlatformModule,
     PeopleModule,
     GroupsModule,
+    ReportFormatsModule,
     CoordinatorsModule,
     LeadersModule,
     AffiliatesModule,

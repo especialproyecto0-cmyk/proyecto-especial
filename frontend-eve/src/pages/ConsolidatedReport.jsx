@@ -59,14 +59,15 @@ function useLevels() {
   const [stored, setStored] = useState(loadStoredLevels)
   const levels = parseLevels(route.query.agrupar) ?? stored ?? DEFAULT_LEVELS
 
-  // Lo recordado también va a la URL, para que el link copiado abra la misma agrupación
+  // La agrupación que se ve va en la URL, para que el link copiado y los formatos guardados abran la misma
   const fromUrl = route.query.agrupar
+  const shown = levels.join(',')
   useEffect(() => {
-    if (fromUrl === undefined && stored) {
+    if (fromUrl === undefined) {
       const current = parseHash(window.location.hash)
-      navigate({ path: current.path, query: { ...current.query, agrupar: stored.join(',') } }, { replace: true })
+      navigate({ path: current.path, query: { ...current.query, agrupar: shown } }, { replace: true })
     }
-  }, [fromUrl, stored])
+  }, [fromUrl, shown])
 
   function setLevels(next) {
     const clean = parseLevels(next.join(',')) ?? DEFAULT_LEVELS

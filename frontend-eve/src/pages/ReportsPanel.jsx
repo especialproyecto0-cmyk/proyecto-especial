@@ -1,4 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import api from '../api/axios.js'
+import { FormatsBar, SaveFormatBar } from './ReportFormats.jsx'
+import { applyFormat, canSaveFormats } from '../utils/reportFormats.js'
 import GeneralAffiliatesReport from './GeneralAffiliatesReport.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
 import { SORT_PARAMS } from '../hooks/useReportSort.js'
@@ -233,6 +236,17 @@ function ReportsPanel({ hideReportIds = [] }) {
   const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id, [...SORT_PARAMS, 'tipo', 'agrupar'])
   const [search, setSearch] = useState('')
   const [recentIds, setRecentIds] = useState(loadRecent)
+  const [formats, setFormats] = useState([])
+  const [appliedFormat, setAppliedFormat] = useState(null)
+
+  // Formatos del equipo (los sugeridos vienen con EVE)
+  function loadFormats() {
+    api
+      .get('/report-formats')
+      .then((res) => setFormats(res.data))
+      .catch(() => setFormats([]))
+  }
+  useEffect(loadFormats, [])
 
   const activeReport = allReports.find((r) => r.id === activeReportId) || allReports[0]
   const ActiveComponent = activeReport.Component
@@ -251,14 +265,38 @@ function ReportsPanel({ hideReportIds = [] }) {
 
   const recentReports = useMemo(() => recentIds.map((id) => allReports.find((r) => r.id === id)).filter(Boolean), [recentIds, allReports])
 
-  function selectReport(report) {
-    setActiveReportId(report.id)
-    setSearch('')
+  function rememberRecent(report) {
     setRecentIds((prev) => {
       const next = [report.id, ...prev.filter((id) => id !== report.id)].slice(0, MAX_RECENT)
       saveRecent(next)
       return next
     })
+  }
+
+  function selectReport(report) {
+    setActiveReportId(report.id)
+    setSearch('')
+    setAppliedFormat(null)
+    rememberRecent(report)
+  }
+
+  const reportsBySlug = useMemo(() => Object.fromEntries(allReports.map((r) => [r.slug, r])), [allReports])
+
+  function openFormat(format) {
+    applyFormat(format)
+    setSearch('')
+    setAppliedFormat(format.name)
+    rememberRecent(reportsBySlug[format.reportSlug])
+  }
+
+  async function deleteFormat(format) {
+    if (!window.confirm(`¿Borrar el formato «${format.name}»? Deja de salirle a todo el equipo.`)) return
+    try {
+      await api.delete(`/report-formats/${format.id}`)
+    } catch (err) {
+      window.alert(err.response?.data?.message ?? 'No se pudo borrar el formato')
+    }
+    loadFormats()
   }
 
   function selectCategory(cat) {
@@ -287,6 +325,8 @@ function ReportsPanel({ hideReportIds = [] }) {
       </div>
 
       {!search && <ReportGuide allReports={allReports} activeReportId={activeReport.id} onSelect={selectReport} />}
+
+      <FormatsBar formats={formats} reportsBySlug={reportsBySlug} search={search} onOpen={openFormat} onDelete={deleteFormat} />
 
       {!search && recentReports.length > 0 && (
         <div className="mb-4">
@@ -345,6 +385,19 @@ function ReportsPanel({ hideReportIds = [] }) {
           <p className="text-sm text-gray-400 col-span-full py-4 text-center">No hay informes que coincidan con "{search}"</p>
         )}
       </div>
+
+      {appliedFormat && (
+        <div className="flex items-start justify-between gap-2 bg-purple-50 border border-purple-200 rounded-lg px-3 py-2 mb-3 text-sm text-purple-900">
+          <span>
+            Formato <span className="font-medium">«{appliedFormat}»</span> listo — elige los filtros (grupo, coordinador…) y toca Ver PDF o Ver Excel.
+          </span>
+          <button type="button" onClick={() => setAppliedFormat(null)} className="text-purple-400 hover:text-purple-700 px-1" aria-label="Cerrar aviso">
+            ✕
+          </button>
+        </div>
+      )}
+
+      {canSaveFormats() && <SaveFormatBar report={activeReport} onSaved={loadFormats} />}
 
       <ActiveComponent />
     </div>

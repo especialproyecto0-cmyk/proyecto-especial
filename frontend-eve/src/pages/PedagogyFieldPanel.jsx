@@ -8,11 +8,8 @@ import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
-
-// Mismo formato de dirección colombiano en todas partes — así la corrección
-// que anota el Pedagogo en campo sale siempre igual (ej. "Calle 45 #23-10,
-// Apto 301"), en vez de que cada quien la escriba a su manera.
-const VIA_TYPES = ['Calle', 'Carrera', 'Diagonal', 'Transversal', 'Avenida']
+import AddressInput from './AddressInput.jsx'
+import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
 // asignados, y por cada uno deja ver el historial de visitas y agregar una
@@ -32,11 +29,10 @@ function PedagogyFieldPanel() {
   const [status, setStatus] = useState('ok')
   const [hasPublicity, setHasPublicity] = useState(null)
   const [addressCorrect, setAddressCorrect] = useState(null)
-  const [viaType, setViaType] = useState('Calle')
-  const [viaNumber, setViaNumber] = useState('')
-  const [crossNumber, setCrossNumber] = useState('')
-  const [finalNumber, setFinalNumber] = useState('')
-  const [addressComplement, setAddressComplement] = useState('')
+  // La dirección correcta, por partes (mismo formato que en Cargas y en la
+  // ficha, ver AddressInput): "CALLE 45B #23-10, APTO 301".
+  const [suggestedAddress, setSuggestedAddress] = useState('')
+  const [suggestedAddressProblem, setSuggestedAddressProblem] = useState(null)
   const [phoneCorrect, setPhoneCorrect] = useState(null)
   const [viewingPhoto, setViewingPhoto] = useState(null) // { url, caption } abierta en el visor
   const [suggestedPhone, setSuggestedPhone] = useState('')
@@ -55,13 +51,8 @@ function PedagogyFieldPanel() {
 
   // Cuando dice "No" en dirección o teléfono, hace falta la corrección — si no,
   // no habría nada que aplicar después desde "Correcciones" en Admin.
-  function buildSuggestedAddress() {
-    if (!viaNumber.trim() || !crossNumber.trim() || !finalNumber.trim()) return ''
-    const base = `${viaType} ${viaNumber.trim()} #${crossNumber.trim()}-${finalNumber.trim()}`
-    return addressComplement.trim() ? `${base}, ${addressComplement.trim()}` : base
-  }
-  const addressCorrectionReady = addressCorrect !== false || buildSuggestedAddress() !== ''
-  const phoneCorrectionReady = phoneCorrect !== false || suggestedPhone.trim() !== ''
+  const addressCorrectionReady = addressCorrect !== false || (suggestedAddress !== '' && !suggestedAddressProblem)
+  const phoneCorrectionReady = phoneCorrect !== false || (suggestedPhone.trim() !== '' && !cellphoneProblem(suggestedPhone))
 
   const canSave =
     hasPublicity !== null &&
@@ -114,11 +105,8 @@ function PedagogyFieldPanel() {
     setStatus('ok')
     setHasPublicity(null)
     setAddressCorrect(null)
-    setViaType('Calle')
-    setViaNumber('')
-    setCrossNumber('')
-    setFinalNumber('')
-    setAddressComplement('')
+    setSuggestedAddress('')
+    setSuggestedAddressProblem(null)
     setPhoneCorrect(null)
     setSuggestedPhone('')
     setObservation('')
@@ -163,9 +151,9 @@ function PedagogyFieldPanel() {
         status,
         hasPublicity,
         addressCorrect,
-        suggestedAddress: addressCorrect === false ? buildSuggestedAddress() : undefined,
+        suggestedAddress: addressCorrect === false ? suggestedAddress : undefined,
         phoneCorrect,
-        suggestedPhone: phoneCorrect === false ? suggestedPhone.trim() : undefined,
+        suggestedPhone: phoneCorrect === false ? cleanPhone(suggestedPhone) : undefined,
         notes: observation.trim(),
       })
       noteId = res.data.id
@@ -326,57 +314,14 @@ function PedagogyFieldPanel() {
           {addressCorrect === false && (
             <div className="border border-orange-200 bg-orange-50 rounded-md p-3 mb-3">
               <p className="text-xs text-orange-700 font-medium mb-2">¿Cuál es la dirección correcta? *</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
-                <select
-                  value={viaType}
-                  onChange={(e) => setViaType(e.target.value)}
-                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                >
-                  {VIA_TYPES.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={viaNumber}
-                  onChange={(e) => setViaNumber(e.target.value)}
-                  placeholder="N° vía (ej. 45)"
-                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={crossNumber}
-                  onChange={(e) => setCrossNumber(e.target.value)}
-                  placeholder="N° cruce (ej. 23)"
-                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={finalNumber}
-                  onChange={(e) => setFinalNumber(e.target.value)}
-                  placeholder="N° final (ej. 10)"
-                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-              </div>
-              <input
-                type="text"
-                value={addressComplement}
-                onChange={(e) => setAddressComplement(e.target.value)}
-                placeholder="Complemento (opcional) — Apto, Barrio, referencia..."
-                className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+              <AddressInput
+                label="Dirección"
+                value={suggestedAddress}
+                onChange={(text, problem) => {
+                  setSuggestedAddress(text)
+                  setSuggestedAddressProblem(problem)
+                }}
               />
-              {buildSuggestedAddress() ? (
-                <p className="text-xs text-orange-700">
-                  Queda así: <span className="font-medium">{buildSuggestedAddress()}</span>
-                </p>
-              ) : (
-                <p className="text-xs text-orange-500">Completa vía, N° de vía, N° de cruce y N° final.</p>
-              )}
             </div>
           )}
 
@@ -384,13 +329,16 @@ function PedagogyFieldPanel() {
             <div className="border border-orange-200 bg-orange-50 rounded-md p-3 mb-3">
               <label className="text-xs text-orange-700 font-medium block mb-2">¿Cuál es el número correcto? *</label>
               <input
-                type="text"
-                inputMode="numeric"
+                type="tel"
+                inputMode="tel"
                 value={suggestedPhone}
                 onChange={(e) => setSuggestedPhone(e.target.value)}
-                placeholder="Número de celular correcto"
+                placeholder="Ej. 3001234567"
                 className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
               />
+              {suggestedPhone.replace(/\D/g, '').length >= 10 && cellphoneProblem(suggestedPhone) && (
+                <p className="text-xs text-amber-700 mt-1">⚠ {cellphoneProblem(suggestedPhone)}</p>
+              )}
             </div>
           )}
 

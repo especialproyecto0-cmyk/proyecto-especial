@@ -11,8 +11,8 @@ const VIA_TYPES: Array<[RegExp, string]> = [
   [/^(AV|AVDA|AVENIDA)\b\.?\s*/i, 'Avenida'],
 ];
 
-// "70", "70B", "70 B", "25-B", "53-D-" -> "70B". Se excluye la N para no confundirla con "No".
-const VIA_ID = /^(\d+)(?:\s*-?\s*([A-MO-Z]))?(?=[\s#-]|$)\s*-?\s*/i;
+// "70", "70B", "70 B", "25-B", "53-D-" -> "70B"; "7A BIS" -> "7A Bis". Se excluye la N para no confundirla con "No".
+const VIA_ID = /^(\d+)(?:\s*-?\s*([A-MO-Z]))?(?:\s*(BIS))?(?=[\s#-]|$)\s*-?\s*/i;
 const VIA_NAME = /^(.+?)\s+(?=#|N°|NRO\b|NO\b|N\b)/i;
 const DIRECTION = /^(SUR|NORTE|ESTE|OESTE)\b\.?\s*/i;
 const SEPARATOR = /^(#|N°|NRO\.?|NO\.?|N)\s*/i;
@@ -38,7 +38,7 @@ function parseViaWithId(text: string): { street: string; rest: string } | null {
   let id: string;
   const numeric = rest.match(VIA_ID);
   if (numeric) {
-    id = numeric[1] + (numeric[2] ?? '').toUpperCase();
+    id = numeric[1] + (numeric[2] ?? '').toUpperCase() + (numeric[3] ? ' Bis' : '');
     rest = rest.slice(numeric[0].length);
   } else {
     const named = rest.match(VIA_NAME);

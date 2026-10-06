@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
+import AddressInput from './AddressInput.jsx'
+import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 
 // Modal genérico de "ver/editar/transferir/eliminar" para Grupos, Coordinadores,
 // Líderes y Afiliados — los 4 comparten la misma forma (una Persona + a quién
 // pertenecen), así que un solo componente sirve para los 4 en vez de repetir
 // el mismo formulario 4 veces.
 //
-// fields: [{ key, label, type? }] — type: 'text' (por defecto) | 'date'
+// fields: [{ key, label, type? }] — type: 'text' (por defecto) | 'date' | 'tel' |
+//   'cellphone' (se limpia y se revisa) | 'address' (por partes, ver AddressInput)
 // parent: { label, field, value, options: [{value, label}], moveHint? } — opcional;
 //   si viene, se muestra el selector de "transferir a otro X". moveHint explica qué
 //   se mueve junto (ej. "con todos sus líderes y afiliados")
@@ -32,6 +35,13 @@ function EntityDetailModal({
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [addressProblem, setAddressProblem] = useState(null)
+
+  // Lo que impide guardar: la dirección a medias, o un celular mal escrito
+  // (solo si se cambió — uno viejo mal escrito no traba editar lo demás).
+  const cellphoneKey = fields.find((f) => f.type === 'cellphone')?.key
+  const phoneChanged = cellphoneKey && (data[cellphoneKey] ?? '') !== (initial[cellphoneKey] ?? '')
+  const problem = addressProblem || (phoneChanged ? cellphoneProblem(data[cellphoneKey]) : null)
 
   function updateField(key, value) {
     setData((prev) => ({ ...prev, [key]: value }))
@@ -41,7 +51,11 @@ function EntityDetailModal({
     setSaving(true)
     setError('')
     try {
-      await api.patch(`${endpoint}/${cedula}`, data)
+      const payload = { ...data }
+      for (const f of fields) {
+        if ((f.type === 'cellphone' || f.type === 'tel') && payload[f.key]) payload[f.key] = cleanPhone(payload[f.key])
+      }
+      await api.patch(`${endpoint}/${cedula}`, payload)
       onSaved?.()
     } catch (err) {
       setError(err.response?.data?.message || 'Error al guardar los cambios')
@@ -86,17 +100,34 @@ function EntityDetailModal({
           {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
 
           <div className="grid grid-cols-2 gap-3">
-            {fields.map((f) => (
-              <label key={f.key} className="text-xs text-gray-500">
-                {f.label}
-                <input
-                  type={f.type || 'text'}
-                  value={data[f.key] ?? ''}
-                  onChange={(e) => updateField(f.key, e.target.value)}
-                  className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-              </label>
-            ))}
+            {fields.map((f) =>
+              f.type === 'address' ? (
+                <div key={f.key} className="col-span-2">
+                  <AddressInput
+                    label={f.label}
+                    value={data[f.key]}
+                    onChange={(text, p) => {
+                      updateField(f.key, text)
+                      setAddressProblem(p)
+                    }}
+                  />
+                </div>
+              ) : (
+                <label key={f.key} className="text-xs text-gray-500">
+                  {f.label}
+                  <input
+                    type={f.type === 'cellphone' ? 'tel' : f.type || 'text'}
+                    inputMode={f.type === 'cellphone' || f.type === 'tel' ? 'tel' : undefined}
+                    value={data[f.key] ?? ''}
+                    onChange={(e) => updateField(f.key, e.target.value)}
+                    className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  />
+                  {f.type === 'cellphone' && phoneChanged && cellphoneProblem(data[f.key]) && (
+                    <span className="block text-amber-700 mt-1">⚠ {cellphoneProblem(data[f.key])}</span>
+                  )}
+                </label>
+              ),
+            )}
           </div>
 
           {parent && (
@@ -149,7 +180,8 @@ function EntityDetailModal({
 
             <button
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || !!problem}
+              title={problem ?? undefined}
               className="bg-purple-600 text-white px-4 py-1.5 rounded-md text-sm font-medium hover:bg-purple-700 disabled:opacity-50"
             >
               {saving ? 'Guardando...' : 'Guardar cambios'}

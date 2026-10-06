@@ -10,6 +10,7 @@ import { AffiliatePhotoReview } from './affiliate-photo-review.entity.js';
 import { AffiliatePedagogyFlag } from '../affiliate-pedagogy/affiliate-pedagogy-flag.entity.js';
 import { toNoIngresados, toIngresados, toClaimConflicts, NoIngresadoRow, IngresadoRow, ClaimConflictRow } from './affiliate-claims.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
@@ -446,10 +447,10 @@ export class AffiliatesService {
         cedula: data.cedula,
         firstName: normalizeUpperRequired(data.firstName),
         lastName: normalizeUpperRequired(data.lastName),
-        phone: data.phone,
-        phone2: data.phone2,
+        phone: cleanPhone(data.phone),
+        phone2: cleanPhone(data.phone2),
         email: data.email,
-        address: normalizeUpper(data.address),
+        address: cleanAddress(data.address),
         neighborhood: normalizeUpper(data.neighborhood),
         municipality: normalizeUpper(data.municipality),
         birthDate: data.birthDate,
@@ -459,10 +460,10 @@ export class AffiliatesService {
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
-      if (data.phone) person.phone = data.phone;
-      if (data.phone2) person.phone2 = data.phone2;
+      if (data.phone) person.phone = cleanPhone(data.phone) ?? data.phone;
+      if (data.phone2) person.phone2 = cleanPhone(data.phone2) ?? data.phone2;
       if (data.email) person.email = data.email;
-      person.address = normalizeUpper(data.address) ?? person.address;
+      person.address = cleanAddress(data.address) ?? person.address;
       person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate) person.birthDate = data.birthDate;
@@ -682,10 +683,10 @@ export class AffiliatesService {
         row.cedula,
         normalizeUpperRequired(row.firstName),
         normalizeUpperRequired(row.lastName),
-        row.phone ?? null,
-        row.phone2 ?? null,
+        cleanPhone(row.phone) ?? null,
+        cleanPhone(row.phone2) ?? null,
         row.email ?? null,
-        normalizeUpper(row.address) ?? null,
+        cleanAddress(row.address) ?? null,
         normalizeUpper(row.neighborhood) ?? null,
         normalizeUpper(row.municipality) ?? null,
         normalizeUpper(row.sex) ?? null,
@@ -940,10 +941,10 @@ export class AffiliatesService {
     if (person) {
       if (data.firstName) person.firstName = normalizeUpperRequired(data.firstName);
       if (data.lastName) person.lastName = normalizeUpperRequired(data.lastName);
-      if (data.phone !== undefined) person.phone = data.phone;
-      if (data.phone2 !== undefined) person.phone2 = data.phone2;
+      if (data.phone !== undefined) person.phone = data.phone ? (cleanPhone(data.phone) ?? data.phone) : data.phone;
+      if (data.phone2 !== undefined) person.phone2 = data.phone2 ? (cleanPhone(data.phone2) ?? data.phone2) : data.phone2;
       if (data.email !== undefined) person.email = data.email;
-      if (data.address !== undefined) person.address = normalizeUpper(data.address) ?? person.address;
+      if (data.address !== undefined) person.address = cleanAddress(data.address) ?? person.address;
       if (data.neighborhood !== undefined) person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
       if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate !== undefined) person.birthDate = data.birthDate;

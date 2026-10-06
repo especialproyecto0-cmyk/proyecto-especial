@@ -5,10 +5,10 @@
 const BASIC_FIELDS = [
   { key: 'firstName', label: 'Nombres' },
   { key: 'lastName', label: 'Apellidos' },
-  { key: 'phone', label: 'Teléfono celular' },
-  { key: 'phone2', label: 'Teléfono fijo' },
+  { key: 'phone', label: 'Teléfono celular', type: 'cellphone' },
+  { key: 'phone2', label: 'Teléfono fijo', type: 'tel' },
   { key: 'email', label: 'Email' },
-  { key: 'address', label: 'Dirección' },
+  { key: 'address', label: 'Dirección', type: 'address' },
   { key: 'neighborhood', label: 'Barrio' },
   { key: 'municipality', label: 'Ciudad' },
 ]

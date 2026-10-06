@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
-import { geocodeAddress, distanceMeters, NEEDS_GEOCODING_SQL } from '../shared/google-geocoding.util.js';
+import { geocodeAddress, distanceMeters, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
 
 export type TransportScope = 'leader' | 'coordinator';
@@ -196,6 +196,10 @@ export class TransportService {
       // Un tropezón puntual no debe tumbar todo el lote — se salta este
       // afiliado (queda pendiente para el próximo intento) y sigue con los demás.
       try {
+        if (onlyFormatChanged(affiliate.person)) {
+          await this.peopleRepository.update({ cedula: affiliate.personCedula }, { geocodedAddress: affiliate.person.address });
+          continue;
+        }
         // normalizeAddress() SOLO transforma lo que se le manda a Google a
         // geocodificar (ej. "CRA 8E #36B-75 TORRE 3" -> "Carrera 8E 36B-75")
         // — nunca toca lo que queda guardado en persons.address, que sigue

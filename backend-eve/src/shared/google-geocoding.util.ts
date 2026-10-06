@@ -3,6 +3,9 @@
 // mejor las direcciones colombianas. Lo usan tanto Pedagogía (geocodificar
 // Líderes) como Transporte (geocodificar Afiliados) — misma llamada, mismo
 // manejo de errores, así que vive en un solo lugar.
+
+import { cleanAddress } from './address-format.js';
+
 const GOOGLE_GEOCODING_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
 const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
 
@@ -56,6 +59,15 @@ const EARTH_RADIUS_METERS = 6_371_000;
 // último intento — en ambos casos hay que (re)geocodificarla. Lo usan igual
 // Pedagogía (Líderes) y Transporte (Afiliados), por eso vive acá.
 export const NEEDS_GEOCODING_SQL = '(p."geocodedAt" IS NULL OR p."geocodedAddress" IS DISTINCT FROM p.address)';
+
+// La dirección "cambió" solo de forma (ej. se volvió a subir "CL 45 # 23-10"
+// y ahora se guarda "CALLE 45 #23-10", ver shared/address-format.ts): es la
+// misma casa, no se le vuelve a pagar a Google — se reusan las coordenadas
+// que ya tenía (o el "no se encontró" que ya dio).
+export function onlyFormatChanged(person: { geocodedAt: Date | null; geocodedAddress: string | null; address: string | null }): boolean {
+  if (!person.geocodedAt || !person.geocodedAddress || !person.address) return false;
+  return cleanAddress(person.geocodedAddress) === cleanAddress(person.address);
+}
 
 export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;

@@ -1,0 +1,105 @@
+// Formato único de dirección colombiana ("CALLE 45B #23-10, APTO 301") y de
+// celular ("3001234567"). Las mismas reglas están en el frontend
+// (frontend-eve/src/utils/addressFormat.js), que arma la dirección por partes
+// en los formularios; aquí se aplican al guardar — también a lo que llega por
+// Excel, que no se puede obligar a venir bien. Si se cambia una, cambiar la otra.
+//
+// Nunca se pierde información: lo que no se reconoce como dirección
+// (ej. "MZ 4 LT 12", "CL 17 KR 8 ESQ") o como celular (ej. dos números con
+// "/") se guarda tal como venía, solo en mayúsculas y sin espacios de más.
+
+const VIAS: Array<[RegExp, string]> = [
+  [/^(?:CALLE|CLL|CL|CALE)\.?(?=[\s\d]|$)/, 'CALLE'],
+  [
+    /^(?:CARRERA|CARERA|CARR|KRA|KR|CRA|CR)\.?(?=[\s\d]|$)|^K(?=\s*\d)/,
+    'CARRERA',
+  ],
+  [/^(?:DIAGONAL|DIAG|DG)\.?(?=[\s\d]|$)/, 'DIAGONAL'],
+  [/^(?:TRANSVERSAL|TRANSV|TRANS|TV|TR)\.?(?=[\s\d]|$)/, 'TRANSVERSAL'],
+  [/^(?:AVENIDA|AVDA|AV)\.?(?=[\s\d]|$)/, 'AVENIDA'],
+  [/^(?:CIRCULAR|CIRC)\.?(?=[\s\d]|$)/, 'CIRCULAR'],
+  [/^(?:AUTOPISTA|AUTOP)\.?(?=[\s\d]|$)/, 'AUTOPISTA'],
+];
+const NAMED_VIAS = new Set(['AVENIDA', 'AUTOPISTA']);
+
+const PIECE = String.raw`\d+(?:\s?-?[A-MO-Z](?![A-Z]))?(?:\s?BIS)?(?:\s?[A-MO-Z](?![A-Z]))?(?:\s(?:SUR|ESTE|NORTE|OESTE)\b)?`;
+const PLATE = String.raw`\d+(?:\s?[A-Z](?![A-Z0-9]))?`;
+const SEP = String.raw`\s*-?\s*(?:#|NO\.?(?=\s*\d)|NRO\.?|NUM\.?|NUMERO|N(?=\s*\d))?\s*`;
+const NUMBERED = new RegExp(
+  `^(${PIECE})${SEP}(${PIECE})\\s*(?:-|\\s)\\s*(${PLATE})(?![0-9])(.*)$`,
+);
+const NAMED = new RegExp(
+  `^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ]*?)\\s*(?:#|NO\\.?|NRO\\.?)\\s*(${PIECE})\\s*(?:-|\\s)\\s*(${PLATE})(?![0-9])(.*)$`,
+);
+
+const squeeze = (s: unknown) =>
+  String(s ?? '')
+    .toUpperCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+function normalizePiece(raw: string): string {
+  return squeeze(raw.replace(/-/g, ' '))
+    .replace(/(\d)\s+([A-Z])(?![A-Z])/g, '$1$2')
+    .replace(/([0-9A-Z])BIS\b/g, '$1 BIS');
+}
+
+const cleanComplement = (raw: string) =>
+  squeeze(raw)
+    .replace(/^[\s,.;:-]+/, '')
+    .trim();
+
+export interface AddressParts {
+  via: string;
+  n1: string;
+  n2: string;
+  n3: string;
+  complement: string;
+}
+
+export function parseAddress(raw: unknown): AddressParts | null {
+  const s = squeeze(raw).replace(/N[°º]\s*/g, '# ');
+  for (const [pattern, via] of VIAS) {
+    const m = s.match(pattern);
+    if (!m) continue;
+    const rest = s.slice(m[0].length).trim();
+    const parts =
+      rest.match(NUMBERED) ?? (NAMED_VIAS.has(via) ? rest.match(NAMED) : null);
+    if (!parts) return null;
+    return {
+      via,
+      n1: normalizePiece(parts[1]),
+      n2: normalizePiece(parts[2]),
+      n3: normalizePiece(parts[3]).replace(/\s/g, ''),
+      complement: cleanComplement(parts[4]),
+    };
+  }
+  return null;
+}
+
+export function formatAddress(p: AddressParts): string {
+  const base = `${p.via} ${p.n1} #${p.n2}-${p.n3}`;
+  return p.complement ? `${base}, ${p.complement}` : base;
+}
+
+// Para guardar: en el formato único si se reconoce; si no, como venía (en
+// mayúsculas). undefined si viene vacía — igual que normalizeUpper.
+export function cleanAddress(value?: string | null): string | undefined {
+  const text = squeeze(value);
+  if (!text) return undefined;
+  const parts = parseAddress(text);
+  return parts ? formatAddress(parts) : text;
+}
+
+// Quita espacios, puntos, guiones, paréntesis y el +57. Si trae otra cosa,
+// se deja como venía. undefined si viene vacío.
+export function cleanPhone(value?: string | number | null): string | undefined {
+  const s = String(value ?? '').trim();
+  if (!s) return undefined;
+  const compact = s.replace(/[\s.\-()]/g, '');
+  if (!/^\+?\d+$/.test(compact)) return s;
+  const digits = compact.replace(/^\+/, '');
+  return digits.length === 12 && digits.startsWith('57')
+    ? digits.slice(2)
+    : digits;
+}

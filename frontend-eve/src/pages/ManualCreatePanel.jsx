@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { allColombianCities } from '../utils/colombiaCities.js'
+import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
+import AddressInput from './AddressInput.jsx'
 
 function ManualCreatePanel() {
   const [activeType, setActiveType] = useState('group')
@@ -49,11 +51,17 @@ function PersonFields({ data, onChange, omit = [] }) {
       <Field label="Cédula *" value={data.cedula} onChange={(v) => onChange('cedula', v)} />
       <Field label="Nombres *" value={data.firstName} onChange={(v) => onChange('firstName', v)} />
       <Field label="Apellidos *" value={data.lastName} onChange={(v) => onChange('lastName', v)} />
-      <Field label="Dirección" value={data.address} onChange={(v) => onChange('address', v)} />
+      <AddressInput
+        value={data.address}
+        onChange={(text, problem) => {
+          onChange('address', text)
+          onChange('addressProblem', problem)
+        }}
+      />
       <Field label="Barrio" value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
       <CiudadField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
-      <Field label="Teléfono celular" value={data.phone} onChange={(v) => onChange('phone', v)} />
-      {show('phone2') && <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} />}
+      <CellphoneField value={data.phone} onChange={(v) => onChange('phone', v)} />
+      {show('phone2') && <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} inputMode="tel" />}
       {show('email') && <Field label="Email" value={data.email} onChange={(v) => onChange('email', v)} type="email" />}
       {show('sex') && <SexField value={data.sex} onChange={(v) => onChange('sex', v)} />}
       {show('birthDate') && (
@@ -171,12 +179,13 @@ function FormWithSidebar({ sidebar, children }) {
   )
 }
 
-function Field({ label, value, onChange, type = 'text' }) {
+function Field({ label, value, onChange, type = 'text', inputMode }) {
   return (
     <div className="mb-3">
       <label className="text-xs text-gray-500 block mb-1">{label}</label>
       <input
         type={type}
+        inputMode={inputMode}
         value={value || ''}
         onChange={(e) => onChange(e.target.value)}
         className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
@@ -225,9 +234,47 @@ function describeUpsertResult({ isNew, personExisted }, roleLabel, name, cedula)
 function cleanPayload(data) {
   const cleaned = {}
   for (const key in data) {
+    if (key.endsWith('Problem')) continue // avisos del formulario, no datos
     cleaned[key] = data[key] === '' ? undefined : data[key]
   }
+  for (const key of ['phone', 'phone2']) if (cleaned[key]) cleaned[key] = cleanPhone(cleaned[key])
   return cleaned
+}
+
+// Lo que impide guardar a una persona: la dirección a medias o el celular mal escrito.
+function personProblem(data) {
+  return data.addressProblem || cellphoneProblem(data.phone)
+}
+
+function PersonProblem({ data }) {
+  const problem = personProblem(data)
+  return problem ? <p className="text-xs text-amber-700 mb-2">⚠ Antes de crear: {problem}</p> : null
+}
+
+// Celular: al salir del campo se limpia solo (espacios, guiones, +57) y avisa
+// si no es un celular colombiano (10 números que empiezan por 3).
+function CellphoneField({ value, onChange, label = 'Teléfono celular' }) {
+  const [touched, setTouched] = useState(false)
+  const problem = touched ? cellphoneProblem(value) : null
+  return (
+    <div className="mb-3">
+      <label className="text-xs text-gray-500 block mb-1">{label}</label>
+      <input
+        type="tel"
+        inputMode="tel"
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => {
+          setTouched(true)
+          const cleaned = cleanPhone(value)
+          if (cleaned !== (value || '')) onChange(cleaned)
+        }}
+        placeholder="Ej. 3001234567"
+        className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+      />
+      {problem && <p className="text-xs text-amber-700 mt-1">⚠ {problem}</p>}
+    </div>
+  )
 }
 
 // ---- GRUPO ----
@@ -330,7 +377,7 @@ function CoordinatorForm() {
     }
   }
 
-  const canSubmit = data.cedula && data.firstName && data.lastName
+  const canSubmit = data.cedula && data.firstName && data.lastName && !personProblem(data)
   const groupName = groups.find((g) => g.code === data.groupCode)?.name || ''
 
   return (
@@ -353,6 +400,7 @@ function CoordinatorForm() {
         </select>
       </div>
 
+      <PersonProblem data={data} />
       <button
         onClick={handleSubmit}
         disabled={!canSubmit || saving}
@@ -426,7 +474,7 @@ function LeaderForm() {
     }
   }
 
-  const canSubmit = data.cedula && data.firstName && data.lastName && data.coordinatorCedula
+  const canSubmit = data.cedula && data.firstName && data.lastName && data.coordinatorCedula && !personProblem(data)
   const coordinatorName = personDisplayName(coordinators.find((c) => c.personCedula === data.coordinatorCedula))
 
   return (
@@ -449,6 +497,7 @@ function LeaderForm() {
 
       <PersonFields data={data} onChange={updateField} />
 
+      <PersonProblem data={data} />
       <button
         onClick={handleSubmit}
         disabled={!canSubmit || saving}
@@ -533,7 +582,7 @@ function AffiliateForm() {
     }
   }
 
-  const canSubmit = data.cedula && data.firstName && data.lastName && data.leaderCedula
+  const canSubmit = data.cedula && data.firstName && data.lastName && data.leaderCedula && !personProblem(data)
 
   return (
     <FormWithSidebar
@@ -576,6 +625,7 @@ function AffiliateForm() {
 
       <PersonFields data={data} onChange={updateField} omit={['phone2', 'email', 'sex', 'birthDate']} />
 
+      <PersonProblem data={data} />
       <button
         onClick={handleSubmit}
         disabled={!canSubmit || saving}

@@ -30,6 +30,10 @@ describe('normalizeAddress', () => {
     ['calle 98 N 2 sur 05', 'Calle 98 2 Sur-05'],
     ['CL 17 KR 8 ESQ', 'Calle 17 con Carrera 8'],
     ['CALLE 44 CARRERA 5B ESQUINA', 'Calle 44 con Carrera 5B'],
+    // el formato con que ahora se guarda lo digitado a mano (ver shared/address-format.ts)
+    ['CARRERA 7A BIS #12-04', 'Carrera 7A Bis 12-04'],
+    ['CALLE 45 BIS #23-10, APTO 301', 'Calle 45 Bis 23-10'],
+    ['CALLE 45B #23-10, APTO 301', 'Calle 45B 23-10'],
   ])('%s -> %s', (input, expected) => {
     expect(normalizeAddress(input)).toBe(expected);
   });

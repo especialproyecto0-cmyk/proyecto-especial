@@ -7,8 +7,9 @@ import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
-import { geocodeAddress, NEEDS_GEOCODING_SQL } from '../shared/google-geocoding.util.js';
+import { geocodeAddress, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
+import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -189,9 +190,9 @@ export class PedagogyService {
       status: input.status,
       hasPublicity: input.hasPublicity,
       addressCorrect: input.addressCorrect,
-      suggestedAddress: input.addressCorrect === false ? input.suggestedAddress?.trim() || null : null,
+      suggestedAddress: input.addressCorrect === false ? (cleanAddress(input.suggestedAddress) ?? null) : null,
       phoneCorrect: input.phoneCorrect,
-      suggestedPhone: input.phoneCorrect === false ? input.suggestedPhone?.trim() || null : null,
+      suggestedPhone: input.phoneCorrect === false ? (cleanPhone(input.suggestedPhone) ?? null) : null,
       notes: input.notes.trim(),
     });
     const saved = await this.notesRepository.save(note);
@@ -581,6 +582,10 @@ export class PedagogyService {
       // no debe tumbar todo el lote — se salta este líder (queda pendiente
       // para el próximo intento) y sigue con los demás.
       try {
+        if (onlyFormatChanged(leader.person)) {
+          await this.peopleRepository.update({ cedula: leader.personCedula }, { geocodedAddress: leader.person.address });
+          continue;
+        }
         // normalizeAddress() SOLO transforma lo que se le manda a Google —
         // nunca toca persons.address, que sigue guardado completo tal cual se subió.
         const query = [normalizeAddress(leader.person.address), leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
@@ -644,13 +649,14 @@ export class PedagogyService {
 
       if (item.field === 'address') {
         if (note.addressCorrect !== false || note.addressCorrectionApplied || !note.suggestedAddress) continue;
-        await this.peopleRepository.update({ cedula: note.leaderCedula }, { address: note.suggestedAddress });
+        // Con el formato único (las correcciones viejas se anotaban "Calle 45 #23-10, Apto 301").
+        await this.peopleRepository.update({ cedula: note.leaderCedula }, { address: cleanAddress(note.suggestedAddress) });
         note.addressCorrectionApplied = true;
         await this.notesRepository.save(note);
         applied++;
       } else if (item.field === 'phone') {
         if (note.phoneCorrect !== false || note.phoneCorrectionApplied || !note.suggestedPhone) continue;
-        await this.peopleRepository.update({ cedula: note.leaderCedula }, { phone: note.suggestedPhone });
+        await this.peopleRepository.update({ cedula: note.leaderCedula }, { phone: cleanPhone(note.suggestedPhone) });
         note.phoneCorrectionApplied = true;
         await this.notesRepository.save(note);
         applied++;

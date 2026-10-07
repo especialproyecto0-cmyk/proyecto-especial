@@ -29,7 +29,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    // Un 401 al ENTRAR es "usuario o contraseña incorrectos" — lo muestra la
+    // pantalla de entrada; no es una sesión que terminó.
+    const isLogin = /\/auth\/login$/.test(error.config?.url ?? '')
+    if (error.response && error.response.status === 401 && !isLogin) {
       // Hay que borrar los DOS. App.jsx decide si hay sesion leyendo 'user', no
       // el token: si solo borramos el token, al recargar vuelve a montar el
       // dashboard, el heartbeat sale sin Authorization, el backend responde 401

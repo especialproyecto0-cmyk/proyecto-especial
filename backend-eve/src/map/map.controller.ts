@@ -9,6 +9,9 @@ import { Roles } from '../auth/roles.decorator.js';
 
 const DEFAULT_PAGE = 100;
 
+// Quién usa el mapa: el personal de la campaña (Admin, Supervisor, Visor) y,
+// con su alcance (ver map-scope.ts), Coordinador y Líder. Los roles de campo
+// (Revisor, Pedagogos, Llamador) no: el Excel trae a todos los afiliados.
 @Controller('map')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class MapController {
@@ -18,12 +21,14 @@ export class MapController {
   // Devuelve los puestos con un CONTEO de afiliados, no la lista. El alcance real lo
   // decide el rol (ver map-scope.ts); los filtros solo aplican donde el rol lo permite.
   @Get('voting-places')
+  @Roles('admin', 'supervisor', 'viewer', 'coordinator', 'leader')
   getMap(@Req() req: any, @Query('coordinatorCedula') coordinatorCedula?: string, @Query('leaderCedula') leaderCedula?: string) {
     return this.mapService.getMap(req.user, { coordinatorCedula, leaderCedula });
   }
 
   // GET /map/voting-places/:key/affiliates — la lista de un puesto, al abrir su marcador
   @Get('voting-places/:key/affiliates')
+  @Roles('admin', 'supervisor', 'viewer', 'coordinator', 'leader')
   affiliatesAtPlace(
     @Req() req: any,
     @Param('key') key: string,
@@ -35,6 +40,7 @@ export class MapController {
 
   // GET /map/unlocated/:kind?limit=&offset=   kind: noCensus | noCoordinates
   @Get('unlocated/:kind')
+  @Roles('admin', 'supervisor', 'viewer', 'coordinator', 'leader')
   unlocated(
     @Req() req: any,
     @Param('kind') kind: UnlocatedKind,
@@ -55,6 +61,7 @@ export class MapController {
   // GET /map/recent-uploads?limit=20 — las últimas fotos subidas, para el
   // panel de "Actividad en vivo" (se consulta cada pocos segundos).
   @Get('recent-uploads')
+  @Roles('admin', 'supervisor', 'viewer', 'coordinator', 'leader')
   recentUploads(
     @Req() req: any,
     @Query('limit') limit?: string,
@@ -75,6 +82,7 @@ export class MapController {
   // GET /map/export.xlsx — una fila por afiliado con su puesto y mesa.
   // Este sí trae todo: es una descarga, no una pantalla.
   @Get('export.xlsx')
+  @Roles('admin', 'supervisor', 'viewer', 'coordinator', 'leader')
   async export(
     @Req() req: any,
     @Res() res: Response,

@@ -30,6 +30,20 @@ pg.types.setTypeParser(1114, (value: string) => new Date(value + 'Z'));
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Habilita CORS: permite que el frontend (en otro puerto/origen) haga peticiones aquí.
+  // Va PRIMERO, antes de los filtros de abajo: sus respuestas (cuenta
+  // suspendida, función que no es de la campaña) también necesitan los
+  // encabezados de CORS — sin ellos el navegador las descarta y la app no ve el mensaje.
+  // Por defecto, solo el puerto típico de Vite en localhost — igual que antes.
+  // CORS_ORIGIN (opcional, lista separada por comas) permite agregar otros
+  // orígenes sin tocar código, por ejemplo para probar desde el celular por
+  // wifi: CORS_ORIGIN=http://localhost:5173,http://192.168.1.5:5173
+  const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((o) => o.trim());
+  app.enableCors({
+    origin: corsOrigins,
+    credentials: true,
+  });
+
   // GET /affiliates y similares mandan hasta 40 mil filas con sus relaciones —
   // varios MB de JSON sin comprimir. gzip los deja en una fracción de eso,
   // sin tocar ni un endpoint: es solo el transporte.
@@ -50,17 +64,6 @@ async function bootstrap() {
 
   // Cada petición con sesión corre dentro de SU campaña (ver tenant.middleware.ts).
   app.use(tenantMiddleware(app.get(TenancyService)));
-
-  // Habilita CORS: permite que el frontend (en otro puerto/origen) haga peticiones aquí.
-  // Por defecto, solo el puerto típico de Vite en localhost — igual que antes.
-  // CORS_ORIGIN (opcional, lista separada por comas) permite agregar otros
-  // orígenes sin tocar código, por ejemplo para probar desde el celular por
-  // wifi: CORS_ORIGIN=http://localhost:5173,http://192.168.1.5:5173
-  const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((o) => o.trim());
-  app.enableCors({
-    origin: corsOrigins,
-    credentials: true,
-  });
 
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
     prefix: '/uploads/',

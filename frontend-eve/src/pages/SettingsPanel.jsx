@@ -441,7 +441,8 @@ function SettingsPanel() {
 
   // ---- Borrar historial guardado (notas, asignaciones, decisiones de fotos) ----
   useEffect(() => {
-    const req = getHistoryRequest(historyType, historyScope, historyCoordinator, historyLeader)
+    // Una campaña sin esta sección (Edil) no la pide: el servidor la rechazaría
+    const req = hasToggles ? getHistoryRequest(historyType, historyScope, historyCoordinator, historyLeader) : null
     if (!req) {
       Promise.resolve().then(() => setHistoryPreview(null))
       return
@@ -452,7 +453,7 @@ function SettingsPanel() {
       .then((res) => setHistoryPreview(res.data))
       .catch(() => setHistoryPreview(null))
       .finally(() => setLoadingHistoryPreview(false))
-  }, [historyType, historyScope, historyCoordinator, historyLeader])
+  }, [hasToggles, historyType, historyScope, historyCoordinator, historyLeader])
 
   function handleHistoryTypeChange(type) {
     setHistoryType(type)

@@ -46,6 +46,11 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   ['POST', /^\/system\/wipe-(affiliates|leaders)-by-cedulas\/preview$/],
   ['DELETE', new RegExp(`^/system/(wipe-all|wipe-(coordinator|leader)/${SEG}|wipe-(affiliates|leaders)-by-cedulas)$`)],
 
+  // Formatos guardados de Informes (el orden y el papel de un informe)
+  ['GET', /^\/report-formats$/],
+  ['POST', /^\/report-formats$/],
+  ['DELETE', new RegExp(`^/report-formats/${SEG}$`)],
+
   // "En línea" del propio usuario
   ['PATCH', /^\/users\/heartbeat$/],
 ];

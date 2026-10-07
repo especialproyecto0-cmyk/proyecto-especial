@@ -17,8 +17,10 @@ import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 export class AffiliatesController {
   constructor(private readonly affiliatesService: AffiliatesService) {}
 
+  // Toda la campaña: solo el personal. El Coordinador no — ve lo suyo en
+  // /leaders/by-coordinator y /affiliates/progress/by-coordinator.
   @Get()
-  @Roles('admin', 'coordinator', 'supervisor', 'viewer')
+  @Roles('admin', 'supervisor', 'viewer')
   findAll() {
     return this.affiliatesService.findAll();
   }
@@ -118,10 +120,13 @@ export class AffiliatesController {
   // GET /affiliates/claims/by-leader/:leaderCedula — "Cruzado ingresado" / "Cruzado no ingresado" de UN líder
   @Get('claims/by-leader/:leaderCedula')
   @Roles('admin', 'coordinator', 'leader', 'supervisor', 'viewer')
-  findClaimsForLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
+  async findClaimsForLeader(@Param('leaderCedula') leaderCedula: string, @Req() req: any) {
     const { role, personCedula } = req.user;
     if (role === 'leader' && personCedula !== leaderCedula) {
       throw new ForbiddenException('No puedes ver el reporte de otro líder');
+    }
+    if (role === 'coordinator' && !(await this.affiliatesService.leaderBelongsToCoordinator(leaderCedula, personCedula))) {
+      throw new ForbiddenException('No puedes ver el reporte de un líder que no es tuyo');
     }
     return this.affiliatesService.findClaimsForLeader(leaderCedula);
   }

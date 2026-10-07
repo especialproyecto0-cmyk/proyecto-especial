@@ -26,7 +26,7 @@ POST   /affiliate-pedagogy/rounds                                       admin, s
 DELETE /affiliate-pedagogy/rounds/:id                                   admin
 PATCH  /affiliate-pedagogy/rounds/:id                                   admin, supervisor
 GET    /affiliate-pedagogy/rounds/:id/preview-delete                    admin
-GET    /affiliates                                                      admin, coordinator, supervisor, viewer
+GET    /affiliates                                                      admin, supervisor, viewer
 POST   /affiliates                                                      admin
 DELETE /affiliates/:cedula                                              admin, supervisor
 PATCH  /affiliates/:cedula                                              admin, supervisor
@@ -94,11 +94,11 @@ GET    /lookup/person/:cedula                                           admin, s
 GET    /lookup/person/:cedula/photos                                    admin, supervisor, viewer
 GET    /lookup/search                                                   admin, supervisor, viewer
 GET    /lookup/summary                                                  admin, supervisor, viewer
-GET    /map/export.xlsx                                                 (cualquiera con sesión)
-GET    /map/recent-uploads                                              (cualquiera con sesión)
-GET    /map/unlocated/:kind                                             (cualquiera con sesión)
-GET    /map/voting-places                                               (cualquiera con sesión)
-GET    /map/voting-places/:key/affiliates                               (cualquiera con sesión)
+GET    /map/export.xlsx                                                 admin, supervisor, viewer, coordinator, leader
+GET    /map/recent-uploads                                              admin, supervisor, viewer, coordinator, leader
+GET    /map/unlocated/:kind                                             admin, supervisor, viewer, coordinator, leader
+GET    /map/voting-places                                               admin, supervisor, viewer, coordinator, leader
+GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
 DELETE /pedagogy/assignments                                            admin
 GET    /pedagogy/assignments                                            admin, supervisor, viewer

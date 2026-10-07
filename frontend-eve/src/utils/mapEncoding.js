@@ -119,6 +119,9 @@ export function groupByLocality(places) {
     // centro geométrico de los puestos.
     group.latSum += place.lat * place.count
     group.lngSum += place.lng * place.count
+    // Sin gente (ej. con un filtro) se usa el centro de los puestos
+    group.plainLat = (group.plainLat ?? 0) + place.lat
+    group.plainLng = (group.plainLng ?? 0) + place.lng
   }
 
   return [...groups.values()]
@@ -126,8 +129,8 @@ export function groupByLocality(places) {
       name: g.name,
       count: g.count,
       places: g.places,
-      lat: g.latSum / g.count,
-      lng: g.lngSum / g.count,
+      lat: g.count ? g.latSum / g.count : g.plainLat / g.places,
+      lng: g.count ? g.lngSum / g.count : g.plainLng / g.places,
     }))
     .sort((a, b) => b.count - a.count)
 }

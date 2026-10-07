@@ -71,6 +71,11 @@ export const SUGGESTED_FORMATS = [
   },
   { name: 'Cumpleaños del mes — coordinadores y líderes', reportSlug: 'cumpleanos-y-edades', params: { quienes: 'equipo' } },
   { name: 'Edades por rango', reportSlug: 'cumpleanos-y-edades', params: { vista: 'edades' } },
+  {
+    name: 'Totales de la campaña por coordinador',
+    reportSlug: 'totales-campana',
+    params: { tipo: 'coordinadores', orden: 'ingresados-desc', orden2: 'nombre' },
+  },
   { name: 'No encontrados por líder', reportSlug: 'no-encontrados', params: { orden: 'lider', orden2: 'apellido' } },
   { name: 'Cruces más recientes', reportSlug: 'cruces', params: { orden: 'fecha-desc', orden2: 'ninguno' } },
 ]

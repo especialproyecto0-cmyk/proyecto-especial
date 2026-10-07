@@ -19,7 +19,7 @@ export const REPORT_CATALOG = [
         id: 'campaignSummary',
         slug: 'totales-campana',
         label: 'Totales de la Campaña',
-        description: 'Cifras puntuales de toda la operación: válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla y por localidad. Filtrable por Grupo.',
+        description: 'Cifras puntuales de toda la operación: válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla y por localidad — de la campaña completa o con un renglón por coordinador o por líder. Filtrable por Grupo.',
       },
       {
         id: 'consolidated',

@@ -1,22 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { getReportAffiliates } from '../utils/reportData.js'
+import useUrlTab from '../hooks/useUrlTab.js'
+import { SORT_PARAMS } from '../hooks/useReportSort.js'
+import { isAtlantico, isBarranquilla, normalizeText } from '../utils/campaignTotals.js'
+import CampaignTotalsBreakdown from './CampaignTotalsBreakdown.jsx'
 
-// Mismo helper que ya usan CoordinatorFullReport/CoordinatorLocalityReport para
-// comparar "Atlántico" == "ATLANTICO" == "Atlantico" sin depender de tildes.
-function normalizeText(value) {
-  return (value || '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toUpperCase()
-    .trim()
-}
-function isAtlantico(dept) {
-  return normalizeText(dept).includes('ATLANTICO')
-}
-function isBarranquilla(muni) {
-  return normalizeText(muni).includes('BARRANQUILLA')
-}
+// Ver: la campaña completa (las cifras de siempre) o un renglón por coordinador o por líder
+const VIEW_SLUGS = { campaign: 'campana', coordinators: 'coordinadores', leaders: 'lideres' }
+const VIEW_LABELS = { campaign: 'Campaña completa', coordinators: 'Por coordinador', leaders: 'Por líder' }
+
 function slug(text) {
   return normalizeText(text).replace(/[^A-Z0-9]+/g, '_').toLowerCase() || 'todos'
 }
@@ -28,18 +21,27 @@ function slug(text) {
 // demás informes. Se filtra por Grupo para verla de un solo equipo, o se deja
 // "Todos los grupos" para el total de la campaña completa.
 function CampaignSummaryReport() {
+  const [view, setView] = useUrlTab('tipo', VIEW_SLUGS, 'campaign', SORT_PARAMS)
   const [groups, setGroups] = useState([])
   const [coordinators, setCoordinators] = useState([])
+  const [leaders, setLeaders] = useState([])
   const [affiliates, setAffiliates] = useState([])
   const [conflicts, setConflicts] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedGroup, setSelectedGroup] = useState('')
 
   useEffect(() => {
-    Promise.all([api.get('/groups'), api.get('/coordinators'), getReportAffiliates(api), api.get('/affiliates/claims')]).then(
-      ([groupsRes, coordsRes, affiliatesRes, claimsRes]) => {
+    Promise.all([
+      api.get('/groups'),
+      api.get('/coordinators'),
+      getReportAffiliates(api),
+      api.get('/affiliates/claims'),
+      api.get('/leaders'),
+    ]).then(
+      ([groupsRes, coordsRes, affiliatesRes, claimsRes, leadersRes]) => {
         setGroups(groupsRes.data)
         setCoordinators(coordsRes.data)
+        setLeaders(leadersRes.data)
         setAffiliates(affiliatesRes.data)
         setConflicts(claimsRes.data)
         setLoading(false)
@@ -68,6 +70,19 @@ function CampaignSummaryReport() {
         groupByCoordinatorCedula.get(c.loser.coordinatorCedula) === selectedGroup,
     )
   }, [conflicts, selectedGroup, groupByCoordinatorCedula])
+
+  // Lo mismo, recortado por grupo, para la vista por coordinador o por líder
+  const breakdownData = useMemo(
+    () => ({
+      coordinators: selectedGroup ? coordinators.filter((c) => c.groupCode === selectedGroup) : coordinators,
+      leaders: selectedGroup
+        ? leaders.filter((l) => (l.coordinator?.groupCode ?? groupByCoordinatorCedula.get(l.coordinatorCedula)) === selectedGroup)
+        : leaders,
+      affiliates: scoped,
+      conflicts: scopedConflicts,
+    }),
+    [coordinators, leaders, scoped, scopedConflicts, selectedGroup, groupByCoordinatorCedula],
+  )
 
   const rows = useMemo(() => {
     const total = scoped.length
@@ -123,8 +138,22 @@ function CampaignSummaryReport() {
     <div className="bg-white rounded-lg shadow p-4">
       <p className="font-medium text-gray-800 mb-1">Totales de la Campaña</p>
       <p className="text-xs text-gray-500 mb-3">
-        Cifras puntuales de toda la operación: cuántos, válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla, y por localidad.
+        Cifras puntuales de toda la operación: cuántos, válidos en censo, cruces entre líderes, dentro/fuera de Atlántico, en Barranquilla, y por localidad. Por coordinador o por líder, las mismas cifras con un renglón por cada uno, para compararlos.
       </p>
+
+      <div className="flex rounded-lg border border-gray-300 overflow-hidden w-full sm:w-auto sm:inline-flex mb-3" role="group" aria-label="Ver">
+        {Object.entries(VIEW_LABELS).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={view === id}
+            onClick={() => setView(id)}
+            className={`flex-1 sm:flex-none text-sm px-4 py-2 ${view === id ? 'bg-purple-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
       <div className="mb-3 max-w-xs">
         <label className="block text-xs text-gray-500 mb-1">Grupo</label>
@@ -142,41 +171,47 @@ function CampaignSummaryReport() {
         </select>
       </div>
 
-      <div className="flex gap-2 mb-4">
-        <button
-          onClick={handleDownloadExcel}
-          disabled={rows.length === 0}
-          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-        >
-          Ver Excel
-        </button>
-        <button
-          onClick={handleDownloadPdf}
-          disabled={rows.length === 0}
-          className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
-        >
-          Ver PDF
-        </button>
-      </div>
+      {view !== 'campaign' ? (
+        <CampaignTotalsBreakdown kind={view} data={breakdownData} groupName={groupName} />
+      ) : (
+        <>
+          <div className="flex gap-2 mb-4">
+            <button
+              onClick={handleDownloadExcel}
+              disabled={rows.length === 0}
+              className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+            >
+              Ver Excel
+            </button>
+            <button
+              onClick={handleDownloadPdf}
+              disabled={rows.length === 0}
+              className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
+            >
+              Ver PDF
+            </button>
+          </div>
 
-      <table className="w-full text-sm border border-gray-200 rounded overflow-hidden">
-        <thead className="bg-gray-50">
-          <tr>
-            <th className="text-left px-3 py-2 font-medium text-gray-600 w-12">#</th>
-            <th className="text-left px-3 py-2 font-medium text-gray-600">Concepto</th>
-            <th className="text-right px-3 py-2 font-medium text-gray-600 w-24">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.Item} className="border-t border-gray-100">
-              <td className="px-3 py-2 text-gray-500">{r.Item}</td>
-              <td className="px-3 py-2 text-gray-800">{r.Concepto}</td>
-              <td className="px-3 py-2 text-right font-medium text-gray-800">{r.Total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <table className="w-full text-sm border border-gray-200 rounded overflow-hidden">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="text-left px-3 py-2 font-medium text-gray-600 w-12">#</th>
+                <th className="text-left px-3 py-2 font-medium text-gray-600">Concepto</th>
+                <th className="text-right px-3 py-2 font-medium text-gray-600 w-24">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.Item} className="border-t border-gray-100">
+                  <td className="px-3 py-2 text-gray-500">{r.Item}</td>
+                  <td className="px-3 py-2 text-gray-800">{r.Concepto}</td>
+                  <td className="px-3 py-2 text-right font-medium text-gray-800">{r.Total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </div>
   )
 }

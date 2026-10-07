@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import api from '../api/axios.js'
 import { FormatsBar, SaveFormatBar } from './ReportFormats.jsx'
-import { applyFormat, canSaveFormats } from '../utils/reportFormats.js'
+import { FORMAT_PARAMS, applyFormat, canSaveFormats } from '../utils/reportFormats.js'
 import GeneralAffiliatesReport from './GeneralAffiliatesReport.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
 import { SORT_PARAMS } from '../hooks/useReportSort.js'
@@ -23,6 +23,7 @@ import CampaignSummaryReport from './CampaignSummaryReport.jsx'
 import DetailedRosterReport from './DetailedRosterReport.jsx'
 import DirectoryReport from './DirectoryReport.jsx'
 import ConsolidatedReport from './ConsolidatedReport.jsx'
+import BirthdayReport from './BirthdayReport.jsx'
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -95,6 +96,7 @@ const REPORT_COMPONENTS = {
   detailedRoster: DetailedRosterReport,
   directory: DirectoryReport,
   consolidated: ConsolidatedReport,
+  birthdays: BirthdayReport,
   credentials: CredentialsReport,
   claims: ClaimsSystemReport,
   notfound: NotFoundReport,
@@ -232,8 +234,11 @@ function ReportsPanel({ hideReportIds = [] }) {
   // al informe anterior, y recargar o compartir el link abre el mismo. La
   // categoría se deduce del informe.
   const reportSlugs = useMemo(() => Object.fromEntries(allReports.map((r) => [r.id, r.slug])), [allReports])
-  // El orden (y el tipo del Directorio, la agrupación del Consolidado) es de cada informe: al cambiar de informe se suelta.
-  const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id, [...SORT_PARAMS, 'tipo', 'agrupar'])
+  // El orden (y el tipo del Directorio, la agrupación del Consolidado, la vista de Cumpleaños) es de cada informe: al cambiar de informe se suelta.
+  const [activeReportId, setActiveReportId] = useUrlTab('informe', reportSlugs, categories[0].reports[0].id, [
+    ...SORT_PARAMS,
+    ...FORMAT_PARAMS.filter((p) => !SORT_PARAMS.includes(p)),
+  ])
   const [search, setSearch] = useState('')
   const [recentIds, setRecentIds] = useState(loadRecent)
   const [formats, setFormats] = useState([])

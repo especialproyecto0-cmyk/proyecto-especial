@@ -9,7 +9,7 @@ import { optionsKey } from './exportOptions.js'
 // - del equipo: los guarda Admin o Supervisor y los ve todo el que entra a Informes.
 
 // Lo que va en la URL de un informe y define cómo sale
-export const FORMAT_PARAMS = ['orden', 'orden2', 'grupos', 'lugares', 'personas', 'agrupar', 'tipo']
+export const FORMAT_PARAMS = ['orden', 'orden2', 'grupos', 'lugares', 'personas', 'agrupar', 'tipo', 'vista', 'quienes', 'mes']
 
 // Columnas que se pueden elegir en las Planillas (las mismas de rosterPdf.js —
 // hay una prueba que lo revisa); aquí sin importar el PDF para no cargarlo antes de tiempo.
@@ -69,6 +69,8 @@ export const SUGGESTED_FORMATS = [
     reportSlug: 'totales-por-coordinador',
     params: { orden: 'total-desc', orden2: 'ninguno' },
   },
+  { name: 'Cumpleaños del mes — coordinadores y líderes', reportSlug: 'cumpleanos-y-edades', params: { quienes: 'equipo' } },
+  { name: 'Edades por rango', reportSlug: 'cumpleanos-y-edades', params: { vista: 'edades' } },
   { name: 'No encontrados por líder', reportSlug: 'no-encontrados', params: { orden: 'lider', orden2: 'apellido' } },
   { name: 'Cruces más recientes', reportSlug: 'cruces', params: { orden: 'fecha-desc', orden2: 'ninguno' } },
 ]

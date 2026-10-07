@@ -111,6 +111,13 @@ export const REPORT_CATALOG = [
         description: 'La lista de coordinadores o de líderes con cédula, teléfono, grupo y cuánta gente tiene cada uno — ordénala de la A a la Z, por cédula o por cantidad.',
       },
       {
+        id: 'birthdays',
+        slug: 'cumpleanos-y-edades',
+        label: 'Cumpleaños y Edades',
+        description:
+          'Quién cumple hoy, esta semana o en el mes que elijas, y cuántos hay de cada edad (con mujeres y hombres). Para coordinadores, líderes o afiliados.',
+      },
+      {
         id: 'credentials',
         slug: 'credenciales',
         label: 'Credenciales',

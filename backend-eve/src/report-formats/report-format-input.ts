@@ -11,6 +11,9 @@ const PARAMS = [
   'personas',
   'agrupar',
   'tipo',
+  'vista',
+  'quienes',
+  'mes',
 ];
 const PARAM_VALUE = /^[a-z0-9,-]{1,120}$/;
 const PAPERS = ['carta', 'oficio'];

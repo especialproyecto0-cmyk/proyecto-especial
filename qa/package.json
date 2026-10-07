@@ -1,0 +1,15 @@
+{
+  "name": "eve-qa",
+  "private": true,
+  "type": "module",
+  "description": "QA de EVE: pruebas de la API y de punta a punta que solo consultan (no crean ni cambian registros).",
+  "scripts": {
+    "api": "node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=report/api.xml \"api/*.test.mjs\"",
+    "e2e": "playwright test",
+    "report": "node report.mjs",
+    "qa": "node run.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}

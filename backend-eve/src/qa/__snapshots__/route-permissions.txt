@@ -1,0 +1,190 @@
+GET    /                                                                (cualquiera con sesión)
+DELETE /affiliate-pedagogy/affiliates/:cedula/flag                      pedagogo_afiliados
+PATCH  /affiliate-pedagogy/affiliates/:cedula/flag                      pedagogo_afiliados
+GET    /affiliate-pedagogy/affiliates/:cedula/history                   admin, supervisor, viewer
+DELETE /affiliate-pedagogy/affiliates/:cedula/photo                     pedagogo_afiliados
+PATCH  /affiliate-pedagogy/affiliates/:cedula/photo                     pedagogo_afiliados
+GET    /affiliate-pedagogy/affiliates/:cedula/photo-url                 pedagogo_afiliados, admin, supervisor, viewer
+GET    /affiliate-pedagogy/affiliates/:cedula/upload-signature          pedagogo_afiliados
+GET    /affiliate-pedagogy/affiliates/search                            admin, supervisor, viewer
+GET    /affiliate-pedagogy/assignments                                  admin, supervisor, viewer
+POST   /affiliate-pedagogy/assignments                                  admin, supervisor
+DELETE /affiliate-pedagogy/assignments/:id                              admin, supervisor
+POST   /affiliate-pedagogy/assignments/bulk                             admin, supervisor
+GET    /affiliate-pedagogy/flagged                                      admin, supervisor, viewer
+DELETE /affiliate-pedagogy/flagged/:cedula                              admin
+POST   /affiliate-pedagogy/flagged/confirm-delete                       admin
+GET    /affiliate-pedagogy/leaders-by-neighborhood                      admin, supervisor, viewer
+GET    /affiliate-pedagogy/leaders/:leaderCedula/affiliates             pedagogo_afiliados, admin, supervisor, viewer
+GET    /affiliate-pedagogy/my-leaders                                   pedagogo_afiliados
+GET    /affiliate-pedagogy/my-rounds                                    pedagogo_afiliados
+GET    /affiliate-pedagogy/pedagogos                                    admin, supervisor, viewer
+GET    /affiliate-pedagogy/pedagogos-locations                          admin, supervisor, viewer
+GET    /affiliate-pedagogy/progress                                     admin, supervisor, viewer
+GET    /affiliate-pedagogy/rounds                                       admin, supervisor, viewer
+POST   /affiliate-pedagogy/rounds                                       admin, supervisor
+DELETE /affiliate-pedagogy/rounds/:id                                   admin
+PATCH  /affiliate-pedagogy/rounds/:id                                   admin, supervisor
+GET    /affiliate-pedagogy/rounds/:id/preview-delete                    admin
+GET    /affiliates                                                      admin, coordinator, supervisor, viewer
+POST   /affiliates                                                      admin
+DELETE /affiliates/:cedula                                              admin, supervisor
+PATCH  /affiliates/:cedula                                              admin, supervisor
+GET    /affiliates/:cedula/photo-url                                    leader, admin
+PATCH  /affiliates/:cedula/review                                       admin, reviewer
+PATCH  /affiliates/:cedula/upload-photo                                 leader, admin
+GET    /affiliates/:cedula/upload-signature                             leader, admin
+POST   /affiliates/bulk-upload                                          admin
+GET    /affiliates/by-leader/:leaderCedula                              admin, coordinator, leader, supervisor, viewer
+GET    /affiliates/claims                                               admin, supervisor, viewer
+GET    /affiliates/claims/by-coordinator/:coordinatorCedula             admin, coordinator, supervisor, viewer
+GET    /affiliates/claims/by-leader/:leaderCedula                       admin, coordinator, leader, supervisor, viewer
+GET    /affiliates/counts-by-leader                                     admin, supervisor, viewer
+GET    /affiliates/for-review                                           admin, reviewer
+GET    /affiliates/for-review/by-leader/:leaderCedula                   admin, reviewer
+GET    /affiliates/page                                                 admin, supervisor, viewer
+GET    /affiliates/pending-review                                       admin
+DELETE /affiliates/photo-reviews                                        admin
+DELETE /affiliates/photo-reviews/by-coordinator/:coordinatorCedula      admin
+GET    /affiliates/photo-reviews/by-coordinator/:coordinatorCedula/preview-delete admin
+DELETE /affiliates/photo-reviews/by-leader/:leaderCedula                admin
+GET    /affiliates/photo-reviews/by-leader/:leaderCedula/preview-delete admin
+GET    /affiliates/photo-reviews/preview-delete-all                     admin
+POST   /affiliates/photo-urls                                           admin, leader, reviewer
+GET    /affiliates/progress/by-coordinator/:coordinatorCedula           admin, coordinator, supervisor, viewer
+GET    /affiliates/report-data                                          admin, supervisor, viewer
+GET    /affiliates/review-summary                                       admin, reviewer
+POST   /auth/login                                                      (cualquiera con sesión)
+POST   /auth/switch-role                                                (cualquiera con sesión)
+GET    /calls                                                           admin
+POST   /calls                                                           admin, llamador
+DELETE /calls/:id                                                       admin
+GET    /calls/affiliates                                                admin, llamador
+GET    /calls/affiliates/:cedula/history                                admin, llamador
+GET    /calls/affiliates/filter-options                                 admin, llamador
+GET    /calls/affiliates/page                                           admin, llamador
+POST   /calls/bulk-upload                                               admin
+GET    /census/censo-import-status                                      admin, superadmin
+POST   /census/censo-reimport                                           superadmin
+POST   /census/cross                                                    admin
+GET    /census/cross-stats                                              admin
+GET    /census/extra-records/count                                      admin, superadmin
+POST   /census/extra-records/upload                                     superadmin
+GET    /census/status                                                   admin, superadmin
+POST   /census/upload                                                   superadmin
+GET    /coordinators                                                    admin, supervisor, viewer
+POST   /coordinators                                                    admin
+DELETE /coordinators/:cedula                                            admin, supervisor
+PATCH  /coordinators/:cedula                                            admin, supervisor
+POST   /coordinators/bulk-upload                                        admin
+POST   /external-cross                                                  admin, supervisor
+GET    /groups                                                          admin, coordinator, supervisor, viewer
+POST   /groups                                                          admin
+DELETE /groups/:code                                                    admin, supervisor
+GET    /groups/:code                                                    admin, coordinator, supervisor, viewer
+PATCH  /groups/:code                                                    admin, supervisor
+GET    /leaders                                                         admin, supervisor, viewer
+POST   /leaders                                                         admin
+DELETE /leaders/:cedula                                                 admin, supervisor
+PATCH  /leaders/:cedula                                                 admin, supervisor
+PATCH  /leaders/:cedula/review-status                                   admin, supervisor
+POST   /leaders/bulk-upload                                             admin
+GET    /leaders/by-coordinator/:coordinatorCedula                       admin, coordinator, supervisor, viewer
+GET    /lookup/person/:cedula                                           admin, supervisor, viewer
+GET    /lookup/person/:cedula/photos                                    admin, supervisor, viewer
+GET    /lookup/search                                                   admin, supervisor, viewer
+GET    /lookup/summary                                                  admin, supervisor, viewer
+GET    /map/export.xlsx                                                 (cualquiera con sesión)
+GET    /map/recent-uploads                                              (cualquiera con sesión)
+GET    /map/unlocated/:kind                                             (cualquiera con sesión)
+GET    /map/voting-places                                               (cualquiera con sesión)
+GET    /map/voting-places/:key/affiliates                               (cualquiera con sesión)
+PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
+DELETE /pedagogy/assignments                                            admin
+GET    /pedagogy/assignments                                            admin, supervisor, viewer
+POST   /pedagogy/assignments                                            admin, supervisor
+DELETE /pedagogy/assignments/:id                                        admin, supervisor
+GET    /pedagogy/assignments/preview-delete                             admin
+GET    /pedagogy/assignments/roster                                     admin, supervisor, viewer
+DELETE /pedagogy/coordinators/:cedula/notes                             admin
+GET    /pedagogy/coordinators/:cedula/notes/preview-delete              admin
+POST   /pedagogy/corrections/apply                                      admin
+GET    /pedagogy/corrections/pending                                    admin
+GET    /pedagogy/flagged                                                admin, supervisor, viewer
+POST   /pedagogy/geocode-leaders                                        admin, supervisor
+POST   /pedagogy/geocode-retry-failed                                   admin, supervisor
+GET    /pedagogy/geocode-status                                         admin, supervisor, viewer
+GET    /pedagogy/leaders-locations                                      admin, supervisor, viewer
+DELETE /pedagogy/leaders/:cedula/notes                                  admin
+GET    /pedagogy/leaders/:cedula/notes                                  pedagogo, admin, supervisor, viewer
+GET    /pedagogy/leaders/:cedula/notes/preview-delete                   admin
+GET    /pedagogy/my-leaders                                             pedagogo
+DELETE /pedagogy/notes                                                  admin
+POST   /pedagogy/notes                                                  pedagogo
+PATCH  /pedagogy/notes/:id/photo                                        pedagogo
+GET    /pedagogy/notes/:id/photo-url                                    pedagogo, admin, supervisor, viewer
+GET    /pedagogy/notes/:id/upload-signature                             pedagogo
+GET    /pedagogy/notes/preview-delete-all                               admin
+GET    /pedagogy/pedagogos                                              admin, supervisor, viewer
+GET    /pedagogy/pedagogos-locations                                    admin, supervisor, viewer
+GET    /pedagogy/revisit                                                admin, supervisor, viewer
+GET    /pedagogy/visits                                                 admin, supervisor, viewer
+GET    /people                                                          admin
+POST   /people                                                          admin
+GET    /people/:cedula                                                  admin
+GET    /platform/backups                                                superadmin
+POST   /platform/backups                                                superadmin
+DELETE /platform/backups/:id                                            superadmin
+GET    /platform/backups/:id                                            superadmin
+GET    /platform/backups/:id/download                                   superadmin
+POST   /platform/backups/:id/restore                                    superadmin
+POST   /platform/backups/upload                                         superadmin
+GET    /platform/campaigns                                              superadmin
+POST   /platform/campaigns                                              superadmin
+DELETE /platform/campaigns/:id                                          superadmin
+PATCH  /platform/campaigns/:id                                          superadmin
+POST   /platform/campaigns/:id/enter                                    superadmin
+GET    /platform/campaigns/:id/people                                   superadmin
+POST   /platform/campaigns/:id/reset-admin-password                     superadmin
+GET    /platform/campaigns/:id/structure                                superadmin
+POST   /platform/census/cross-all                                       superadmin
+GET    /platform/census/cross-stats                                     superadmin
+GET    /platform/compare                                                superadmin
+GET    /platform/compare/matrix                                         superadmin
+POST   /platform/integrate                                              superadmin
+POST   /platform/integrate/preview                                      superadmin
+POST   /platform/integrate/selected                                     superadmin
+POST   /platform/integrate/selected/preview                             superadmin
+GET    /report-formats                                                  admin, supervisor, viewer
+POST   /report-formats                                                  admin, supervisor
+DELETE /report-formats/:id                                              admin, supervisor
+DELETE /system/orphaned-persons                                         admin
+GET    /system/orphaned-persons/preview-delete                          admin
+GET    /system/settings                                                 admin, pedagogo, pedagogo_afiliados
+PATCH  /system/settings                                                 admin
+DELETE /system/wipe-affiliates-by-cedulas                               admin
+POST   /system/wipe-affiliates-by-cedulas/preview                       admin
+DELETE /system/wipe-all                                                 admin
+DELETE /system/wipe-coordinator/:cedula                                 admin
+GET    /system/wipe-coordinator/:cedula/preview                         admin
+DELETE /system/wipe-leader/:cedula                                      admin
+GET    /system/wipe-leader/:cedula/preview                              admin
+DELETE /system/wipe-leaders-by-cedulas                                  admin
+POST   /system/wipe-leaders-by-cedulas/preview                          admin
+POST   /transport/geocode                                               admin
+POST   /transport/geocode-retry-failed                                  admin
+GET    /transport/geocode-status                                        admin, viewer
+GET    /transport/report                                                admin, viewer
+GET    /users                                                           admin
+POST   /users                                                           admin
+POST   /users/bulk-generate                                             admin
+DELETE /users/by-cedula/:personCedula                                   admin
+PATCH  /users/by-cedula/:personCedula/reset-password                    admin
+PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador
+POST   /users/llamadores                                                admin
+POST   /users/pedagogos                                                 admin
+POST   /users/pedagogos-afiliados                                       admin
+POST   /users/reviewers                                                 admin
+POST   /users/staff/bulk-generate                                       admin
+POST   /users/supervisores                                              admin
+POST   /users/visores                                                   admin

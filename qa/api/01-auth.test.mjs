@@ -1,0 +1,53 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { API_URL, CONFIGURED_ROLES, credentialFor } from '../lib/env.mjs'
+import { get, login, session } from '../lib/api.mjs'
+
+// [ent-login] Entrar: cada rol entra con su usuario; con datos malos, no.
+
+describe('Entrada (sesión)', () => {
+  for (const role of CONFIGURED_ROLES) {
+    it(`[ent-login] ${role}: entra y recibe su rol`, async () => {
+      const s = await session(role)
+      assert.ok(s.token, 'sin token')
+      assert.equal(s.user.role, role)
+    })
+  }
+
+  it('[ent-login] contraseña equivocada: no entra y no dice si el usuario existe', async () => {
+    const cred = credentialFor('admin')
+    const wrong = await login(cred.username, cred.password + 'x')
+    const unknown = await login('qa-usuario-que-no-existe', 'x')
+    assert.equal(wrong.status, 401)
+    assert.equal(unknown.status, 401)
+    assert.equal(wrong.body?.message, unknown.body?.message, 'el mensaje delata si el usuario existe')
+  })
+
+  it('[ent-login] sin datos o con datos raros: no entra ni se cae el servidor', async () => {
+    for (const body of [
+      {},
+      { username: '', password: '' },
+      { username: { $ne: 1 }, password: 'x' },
+      { username: "' OR 1=1 --", password: 'x' },
+    ]) {
+      const r = await fetch(`${API_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }).catch(() => null)
+      assert.ok(r, 'el servidor no respondió')
+      assert.ok([400, 401].includes(r.status), `con ${JSON.stringify(body)} respondió ${r.status}`)
+    }
+  })
+
+  it('[ent-salir] sin sesión, o con una sesión falsa, no se ve nada', async () => {
+    for (const path of ['/lookup/summary', '/affiliates/report-data', '/users', '/platform/campaigns']) {
+      assert.equal((await get(path)).status, 401, `${path} sin sesión`)
+      assert.equal((await get(path, { token: 'no.es.un.token' })).status, 401, `${path} con token falso`)
+    }
+    // Un token bien formado pero firmado con otra clave
+    const forged =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsInVzZXJuYW1lIjoiYWRtaW4iLCJyb2xlIjoiYWRtaW4iLCJjaWQiOjF9.Zm9yZ2VkLXNpZ25hdHVyZS1xYQ'
+    assert.equal((await get('/lookup/summary', { token: forged })).status, 401)
+  })
+})

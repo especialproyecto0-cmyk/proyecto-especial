@@ -1,0 +1,1160 @@
+[
+ {
+  "id": "ent",
+  "title": "Entrada y navegación",
+  "items": [
+   {
+    "id": "ent-login",
+    "what": "Entra con tu usuario y contraseña.",
+    "expect": "Abre el panel de tu rol. Con una contraseña equivocada sale un aviso y no entra.",
+    "tag": null
+   },
+   {
+    "id": "ent-menu",
+    "what": "Recorre el menú lateral.",
+    "expect": "Opciones agrupadas en Personas, Validación, Análisis, Campo y Administración; cada una abre su pantalla.",
+    "tag": null
+   },
+   {
+    "id": "ent-menucel",
+    "what": "Abre el menú con ☰ y elige una opción.",
+    "expect": "El menú se cierra solo y muestra la pantalla elegida.",
+    "tag": "cel"
+   },
+   {
+    "id": "ent-buscar",
+    "what": "Escribe una cédula, un nombre o un celular en el buscador de arriba.",
+    "expect": "Muestra coincidencias y al elegir una abre su ficha.",
+    "tag": null
+   },
+   {
+    "id": "ent-atras",
+    "what": "Pasa por varias pantallas y usa Atrás del navegador.",
+    "expect": "Vuelve a la pantalla anterior sin salir de la app.",
+    "tag": null
+   },
+   {
+    "id": "ent-recargar",
+    "what": "Recarga la página en cualquier pantalla.",
+    "expect": "Quedas en la misma pantalla y pestaña.",
+    "tag": null
+   },
+   {
+    "id": "ent-link",
+    "what": "Copia el link de una pantalla (ej. un informe ordenado) y ábrelo en otra pestaña.",
+    "expect": "Abre exactamente lo mismo.",
+    "tag": null
+   },
+   {
+    "id": "ent-arriba",
+    "what": "Baja en una lista larga.",
+    "expect": "Aparece el botón para volver arriba y funciona.",
+    "tag": null
+   },
+   {
+    "id": "ent-zoom",
+    "what": "En el iPhone toca un campo de texto.",
+    "expect": "La pantalla no se agranda sola.",
+    "tag": "cel"
+   },
+   {
+    "id": "ent-salir",
+    "what": "Cierra sesión.",
+    "expect": "Vuelve a la entrada; con Atrás no se ven datos.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "ini",
+  "title": "Inicio",
+  "items": [
+   {
+    "id": "ini-cifras",
+    "what": "Mira las cifras de la campaña.",
+    "expect": "Coinciden con Informes → Totales de la Campaña (afiliados, en censo, fotos).",
+    "tag": null
+   },
+   {
+    "id": "ini-pend",
+    "what": "Revisa la caja de Pendientes.",
+    "expect": "Cada pendiente lleva a donde se resuelve; sin pendientes dice “Nada pendiente por ahora”.",
+    "tag": null
+   },
+   {
+    "id": "ini-llam",
+    "what": "Mira la tarjeta de Llamadas.",
+    "expect": "Muestra cuántos afiliados se han contactado.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "org",
+  "title": "Organización",
+  "items": [
+   {
+    "id": "org-grupos",
+    "what": "Abre la pestaña Grupos.",
+    "expect": "Lista de grupos con su gente.",
+    "tag": null
+   },
+   {
+    "id": "org-grupos-crear",
+    "what": "Crea, edita y elimina un grupo de prueba.",
+    "expect": "Pide confirmación antes de eliminar y la lista se actualiza.",
+    "tag": "datos"
+   },
+   {
+    "id": "org-coord",
+    "what": "En Coordinadores busca, ordena por columnas y pasa de página.",
+    "expect": "Resultados correctos; el orden se mantiene al pasar de página.",
+    "tag": null
+   },
+   {
+    "id": "org-lid",
+    "what": "En Líderes filtra por un coordinador.",
+    "expect": "Solo salen los líderes de ese coordinador.",
+    "tag": null
+   },
+   {
+    "id": "org-afil",
+    "what": "En Afiliados usa los filtros de foto y de censo.",
+    "expect": "Los números del filtro coinciden con la lista.",
+    "tag": null
+   },
+   {
+    "id": "org-ficha",
+    "what": "Toca el nombre de cualquier persona.",
+    "expect": "Abre su ficha encima de la pantalla.",
+    "tag": null
+   },
+   {
+    "id": "org-cel",
+    "what": "Abre las cuatro pestañas en el celular.",
+    "expect": "Se ven como tarjetas, sin salirse de la pantalla.",
+    "tag": "cel"
+   }
+  ]
+ },
+ {
+  "id": "fic",
+  "title": "Ficha de una persona",
+  "items": [
+   {
+    "id": "fic-datos",
+    "what": "Abre la ficha de un afiliado.",
+    "expect": "Datos personales, rol, Grupo › Coordinador › Líder y dónde vota.",
+    "tag": null
+   },
+   {
+    "id": "fic-cadena",
+    "what": "Toca el coordinador o el líder dentro de la ficha y luego “← Atrás”.",
+    "expect": "Navega entre fichas y Atrás regresa a la anterior.",
+    "tag": null
+   },
+   {
+    "id": "fic-coord",
+    "what": "Abre la ficha de un coordinador.",
+    "expect": "Cifras y la lista de sus líderes con buscador.",
+    "tag": null
+   },
+   {
+    "id": "fic-lider",
+    "what": "Abre la ficha de un líder y filtra sus afiliados (En censo, No encontrados, Sin cruzar).",
+    "expect": "La lista cambia según el filtro.",
+    "tag": null
+   },
+   {
+    "id": "fic-fotos",
+    "what": "Abre “📷 Fotos” y pasa entre fotos con flechas, deslizando y con Esc.",
+    "expect": "El visor funciona y se cierra con Esc.",
+    "tag": null
+   },
+   {
+    "id": "fic-cruces",
+    "what": "Abre “Cruces con otros líderes” en un líder que tenga cruces.",
+    "expect": "Muestra quién se quedó con cada cédula.",
+    "tag": null
+   },
+   {
+    "id": "fic-imprimir",
+    "what": "Toca “🖨 Imprimir ficha” en un coordinador, un líder y un afiliado.",
+    "expect": "Vista previa en carta vertical con sus datos y, si tiene gente, su lista con TOTAL.",
+    "tag": null
+   },
+   {
+    "id": "fic-editar",
+    "what": "Como Admin o Supervisor, usa Editar y cambia un dato.",
+    "expect": "Se guarda y la ficha muestra el cambio.",
+    "tag": "datos"
+   },
+   {
+    "id": "fic-transferir",
+    "what": "Transfiere un líder a otro coordinador, o un coordinador a otro grupo.",
+    "expect": "Las fichas de antes y de después quedan bien.",
+    "tag": "datos"
+   },
+   {
+    "id": "fic-visor",
+    "what": "Como Visor, abre una ficha.",
+    "expect": "No aparece el botón Editar.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "bus",
+  "title": "Buscar y cumpleaños",
+  "items": [
+   {
+    "id": "bus-buscar",
+    "what": "Busca por nombre y por cédula.",
+    "expect": "Muestra la persona con su rol.",
+    "tag": null
+   },
+   {
+    "id": "bus-cal",
+    "what": "Cambia de mes en el calendario de cumpleaños.",
+    "expect": "Muestra los cumpleaños de líderes y coordinadores de ese mes.",
+    "tag": null
+   },
+   {
+    "id": "bus-det",
+    "what": "Toca un cumpleaños.",
+    "expect": "Abre el detalle con teléfono y el botón para ver la ficha.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "car",
+  "title": "Cargas y exportes",
+  "items": [
+   {
+    "id": "car-coord",
+    "what": "Carga un Excel de coordinadores con su grupo.",
+    "expect": "Resumen de cuántos entraron y avisos claros de las filas con error.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-lid",
+    "what": "Carga un Excel de líderes con su coordinador.",
+    "expect": "Quedan asignados al coordinador correcto.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-afil",
+    "what": "Carga un Excel de afiliados, con y sin columna de líder.",
+    "expect": "Entran, se cruzan contra el censo y los repetidos salen como cruces.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-malo",
+    "what": "Carga un archivo equivocado (otras columnas o vacío).",
+    "expect": "Mensaje claro; no carga nada a medias.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-bloqueo",
+    "what": "Durante una carga grande intenta navegar.",
+    "expect": "Aparece el aviso de carga en curso.",
+    "tag": null
+   },
+   {
+    "id": "car-manual",
+    "what": "En Manual crea un grupo, un coordinador, un líder y un afiliado.",
+    "expect": "Se crean y salen en “agregados en esta sesión”.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-direccion",
+    "what": "Escribe una dirección por partes y un celular con espacios o +57.",
+    "expect": "Se guardan en el formato estándar.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-export",
+    "what": "En Exportar descarga Coordinadores, Líderes, Afiliados y Todo junto.",
+    "expect": "Los Excel abren con las columnas esperadas.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "fot",
+  "title": "Revisión de fotos",
+  "items": [
+   {
+    "id": "fot-lista",
+    "what": "Abre Revisión de fotos.",
+    "expect": "Agrupado por coordinador y líder, con sus contadores.",
+    "tag": null
+   },
+   {
+    "id": "fot-filtros",
+    "what": "Usa los filtros (Con fotos por validar, Al día, Sin foto) y el orden.",
+    "expect": "La lista cambia y los contadores cuadran.",
+    "tag": null
+   },
+   {
+    "id": "fot-aprobar",
+    "what": "Aprueba una foto y rechaza otra.",
+    "expect": "El contador se actualiza y el líder ve el estado nuevo.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "cen",
+  "title": "Censo electoral",
+  "items": [
+   {
+    "id": "cen-estado",
+    "what": "Mira “Archivos actuales” y “Censo en la base de datos”.",
+    "expect": "Dice qué censo está cargado.",
+    "tag": null
+   },
+   {
+    "id": "cen-subir",
+    "what": "Sube censo.DBF y divipol.DBF.",
+    "expect": "Muestra el avance y termina sin trabarse.",
+    "tag": "datos"
+   },
+   {
+    "id": "cen-cruzar",
+    "what": "Cruza los afiliados contra el censo.",
+    "expect": "Cambian los conteos de En censo y No encontrados.",
+    "tag": "datos"
+   },
+   {
+    "id": "cen-mano",
+    "what": "Agrega registros a mano al censo.",
+    "expect": "Quedan guardados y se aplican al cruzar.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "ext",
+  "title": "Comparar base externa",
+  "items": [
+   {
+    "id": "ext-subir",
+    "what": "Sube un Excel externo con cédulas.",
+    "expect": "Dice cuántas coinciden con afiliados y cuántas no.",
+    "tag": null
+   },
+   {
+    "id": "ext-detalle",
+    "what": "Mira las coincidencias por coordinador y por líder.",
+    "expect": "Las cifras suman lo mismo que el total.",
+    "tag": null
+   },
+   {
+    "id": "ext-nada",
+    "what": "Después de comparar, revisa Organización.",
+    "expect": "No se creó ni cambió ningún afiliado.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "inf",
+  "title": "Informes: lo común a todos",
+  "items": [
+   {
+    "id": "inf-catalogo",
+    "what": "Recorre las categorías de Informes.",
+    "expect": "Están los 17 informes, cada uno con su descripción.",
+    "tag": null
+   },
+   {
+    "id": "inf-buscar",
+    "what": "Busca un informe por una palabra (ej. “censo”, “cumpleaños”).",
+    "expect": "Lo encuentra aunque no escribas el nombre exacto.",
+    "tag": null
+   },
+   {
+    "id": "inf-asistente",
+    "what": "Usa “¿Qué informe necesito?” con varias combinaciones.",
+    "expect": "Siempre sugiere al menos un informe que sirve.",
+    "tag": null
+   },
+   {
+    "id": "inf-recientes",
+    "what": "Abre dos informes y vuelve al inicio de Informes.",
+    "expect": "Aparecen como recientes.",
+    "tag": null
+   },
+   {
+    "id": "inf-orden",
+    "what": "Cambia “Ordenar por” y “luego por”, y toca un encabezado de columna.",
+    "expect": "La pantalla, el PDF y el Excel salen en ese orden.",
+    "tag": null
+   },
+   {
+    "id": "inf-orden-url",
+    "what": "Ordena un informe, copia el link y ábrelo en otra pestaña.",
+    "expect": "Abre con el mismo orden.",
+    "tag": null
+   },
+   {
+    "id": "inf-total",
+    "what": "Saca el PDF y el Excel de varios informes.",
+    "expect": "Todos terminan con su fila TOTAL (y Subtotales donde aplica).",
+    "tag": null
+   },
+   {
+    "id": "inf-grupo",
+    "what": "Filtra por un Grupo en varios informes.",
+    "expect": "Las cifras coinciden entre informes.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "vp",
+  "title": "Vista previa (PDF y Excel)",
+  "items": [
+   {
+    "id": "vp-abrir",
+    "what": "Toca “Ver PDF” en cualquier informe.",
+    "expect": "Sale la vista previa; no se descarga solo.",
+    "tag": null
+   },
+   {
+    "id": "vp-papel",
+    "what": "Cambia Carta u Oficio, Horizontal o Vertical, y la letra (A-, A, A+).",
+    "expect": "El PDF se rehace con lo elegido.",
+    "tag": null
+   },
+   {
+    "id": "vp-columnas",
+    "what": "Abre Columnas, oculta una y mueve otra.",
+    "expect": "Sale sin esa columna y en el orden nuevo; la # no se puede quitar.",
+    "tag": null
+   },
+   {
+    "id": "vp-memoria",
+    "what": "Cierra y vuelve a abrir el mismo informe.",
+    "expect": "Recuerda el papel y las columnas.",
+    "tag": null
+   },
+   {
+    "id": "vp-excel",
+    "what": "Toca “Ver Excel”.",
+    "expect": "Muestra las hojas y filas antes de descargar.",
+    "tag": null
+   },
+   {
+    "id": "vp-imprimir",
+    "what": "En el computador toca Imprimir.",
+    "expect": "Abre la impresión del navegador con el PDF.",
+    "tag": null
+   },
+   {
+    "id": "vp-descargar",
+    "what": "Toca Descargar PDF y Descargar Excel.",
+    "expect": "Se descarga con un nombre de archivo que lleva la fecha.",
+    "tag": null
+   },
+   {
+    "id": "vp-compartir",
+    "what": "En el celular toca Compartir.",
+    "expect": "Abre el menú de compartir (WhatsApp, correo…).",
+    "tag": "cel"
+   },
+   {
+    "id": "vp-vacio",
+    "what": "Saca un informe con un filtro que no trae datos.",
+    "expect": "Dice “No hay datos con esta selección”.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "fmt",
+  "title": "Formatos guardados",
+  "items": [
+   {
+    "id": "fmt-sug",
+    "what": "Abre cada formato sugerido de la fila “Formatos”.",
+    "expect": "Abre el informe ya ordenado y armado.",
+    "tag": null
+   },
+   {
+    "id": "fmt-dia",
+    "what": "Abre “Planilla Día D” y mira el PDF.",
+    "expect": "Carta vertical con cédula, nombre, puesto y mesa.",
+    "tag": null
+   },
+   {
+    "id": "fmt-guardar",
+    "what": "Como Admin o Supervisor, arma un informe y dale “★ Guardar formato”.",
+    "expect": "Aparece con ★ para todo el equipo.",
+    "tag": "datos"
+   },
+   {
+    "id": "fmt-repetido",
+    "what": "Intenta guardar otro formato con el mismo nombre.",
+    "expect": "No lo deja y explica por qué.",
+    "tag": "datos"
+   },
+   {
+    "id": "fmt-borrar",
+    "what": "Borra un formato tuyo; como Supervisor mira uno del Admin.",
+    "expect": "El tuyo se borra; el del Admin no tiene ✕ para el Supervisor.",
+    "tag": "datos"
+   },
+   {
+    "id": "fmt-visor",
+    "what": "Como Visor abre Informes.",
+    "expect": "Ve y usa los formatos, pero no puede guardar.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "rep",
+  "title": "Informes uno por uno",
+  "items": [
+   {
+    "id": "rep-totales",
+    "what": "Totales de la Campaña: cambia entre Campaña completa, Por coordinador y Por líder.",
+    "expect": "Los renglones suman lo mismo que la campaña completa; los cruces cuentan una vez en el TOTAL.",
+    "tag": null
+   },
+   {
+    "id": "rep-consolidado",
+    "what": "Consolidado: usa los atajos y arma 3 niveles a mano; activa Subtotales y “hoja aparte”.",
+    "expect": "Los totales cuadran con Totales de la Campaña.",
+    "tag": null
+   },
+   {
+    "id": "rep-resumen",
+    "what": "Resumen General.",
+    "expect": "Cada coordinador con sus líderes y afiliados, y cuántos están en el censo.",
+    "tag": null
+   },
+   {
+    "id": "rep-totcoord",
+    "what": "Totales por Coordinador.",
+    "expect": "Un coordinador por fila con su total.",
+    "tag": null
+   },
+   {
+    "id": "rep-porcoord",
+    "what": "Por Coordinador.",
+    "expect": "Sus líderes con cuántos afiliados tiene cada uno y su verificación.",
+    "tag": null
+   },
+   {
+    "id": "rep-general",
+    "what": "Informe General por Coordinador, con uno y con varios coordinadores.",
+    "expect": "Un solo archivo con todas sus partes.",
+    "tag": null
+   },
+   {
+    "id": "rep-distrib",
+    "what": "Distribución por Puesto (por puesto, municipio, zona y localidad).",
+    "expect": "Cifras por lugar con TOTAL.",
+    "tag": null
+   },
+   {
+    "id": "rep-local",
+    "what": "Coordinador por Localidad.",
+    "expect": "Los afiliados de cada coordinador por localidad.",
+    "tag": null
+   },
+   {
+    "id": "rep-puestos",
+    "what": "Puestos de votación por Coordinador.",
+    "expect": "La distribución por puesto de cada coordinador.",
+    "tag": null
+   },
+   {
+    "id": "rep-genafil",
+    "what": "General de Afiliados.",
+    "expect": "La cadena Coordinador → Líder → Afiliado con su estado.",
+    "tag": null
+   },
+   {
+    "id": "rep-porlider",
+    "what": "Por Líder.",
+    "expect": "Los afiliados de cada líder con su estado.",
+    "tag": null
+   },
+   {
+    "id": "rep-planillas",
+    "what": "Detallado de Planillas con filtros y columnas elegidas.",
+    "expect": "Una hoja por líder, lista para imprimir.",
+    "tag": null
+   },
+   {
+    "id": "rep-directorio",
+    "what": "Directorio de coordinadores y de líderes, de la A a la Z y por cantidad.",
+    "expect": "Ordena bien y termina con TOTAL.",
+    "tag": null
+   },
+   {
+    "id": "rep-cumple",
+    "what": "Cumpleaños y Edades: Hoy, 7 días, un mes y todo el año; luego Edades y toca un rango.",
+    "expect": "Cifras por mes y por rango; los de hoy salen resaltados.",
+    "tag": null
+   },
+   {
+    "id": "rep-cred",
+    "what": "Credenciales (solo Admin).",
+    "expect": "Quién tiene acceso y con qué rol, sin contraseñas.",
+    "tag": null
+   },
+   {
+    "id": "rep-cruces",
+    "what": "Cruces.",
+    "expect": "Quién se quedó con cada cédula y quién no.",
+    "tag": null
+   },
+   {
+    "id": "rep-noenc",
+    "what": "No encontrados en censo con muchos registros.",
+    "expect": "Carga sin trabarse y muestra “Ver más”.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "gra",
+  "title": "Gráficas",
+  "items": [
+   {
+    "id": "gra-filtros",
+    "what": "Cambia Grupo, Coordinador, Departamento y Municipio.",
+    "expect": "Todas las gráficas cambian.",
+    "tag": null
+   },
+   {
+    "id": "gra-cuadre",
+    "what": "Compara una cifra de las gráficas con Informes.",
+    "expect": "Coinciden.",
+    "tag": null
+   },
+   {
+    "id": "gra-local",
+    "what": "Abre “Localidad principal por Coordinador”.",
+    "expect": "El desplegable por localidad funciona.",
+    "tag": null
+   },
+   {
+    "id": "gra-ficha",
+    "what": "Toca una persona en una gráfica o lista.",
+    "expect": "Abre su ficha.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "ped",
+  "title": "Pedagogía (panel de control)",
+  "items": [
+   {
+    "id": "ped-lideres",
+    "what": "En la pestaña Líderes revisa Visitas, Por Coordinador y Mapa.",
+    "expect": "Historial de notas por líder y mapa con filtros.",
+    "tag": null
+   },
+   {
+    "id": "ped-asig",
+    "what": "Asigna y quita coordinadores a un pedagogo.",
+    "expect": "El pedagogo ve solo los líderes asignados.",
+    "tag": "datos"
+   },
+   {
+    "id": "ped-marcados",
+    "what": "Revisa los marcados para eliminar y los pendientes de volver a ver.",
+    "expect": "Listas con su historial.",
+    "tag": null
+   },
+   {
+    "id": "ped-afil",
+    "what": "En la pestaña Afiliados revisa Progreso, Rondas, Sugerido, Mapa, Historial y Marcados para eliminar.",
+    "expect": "Cada sección carga con sus cifras.",
+    "tag": null
+   },
+   {
+    "id": "ped-visor",
+    "what": "Como Visor abre Pedagogía.",
+    "expect": "Solo consulta, sin botones para cambiar.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "lla",
+  "title": "Llamadas",
+  "items": [
+   {
+    "id": "lla-lista",
+    "what": "Filtra por llamador, coordinador y resultado.",
+    "expect": "La lista y los conteos cambian.",
+    "tag": null
+   },
+   {
+    "id": "lla-ficha",
+    "what": "Toca un afiliado de la lista.",
+    "expect": "Abre su ficha con la última llamada.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "tra",
+  "title": "Transporte",
+  "items": [
+   {
+    "id": "tra-coord",
+    "what": "Elige un coordinador y un radio (500 m a 2 km).",
+    "expect": "Clasifica quién necesita transporte por la distancia a su puesto.",
+    "tag": null
+   },
+   {
+    "id": "tra-lider",
+    "what": "Filtra por un líder y mira el resumen gráfico.",
+    "expect": "Las cifras coinciden con la lista.",
+    "tag": null
+   },
+   {
+    "id": "tra-sin",
+    "what": "Revisa “Dirección sin calcular” y “Puesto sin ubicar”.",
+    "expect": "Se explican y la pantalla sigue funcionando.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "map",
+  "title": "Mapa de planeación",
+  "items": [
+   {
+    "id": "map-puestos",
+    "what": "Abre el mapa y acerca.",
+    "expect": "Círculos por puesto según su gente; al acercar se ven uno a uno.",
+    "tag": null
+   },
+   {
+    "id": "map-prioridad",
+    "what": "Cambia la vista y filtra por coordinador.",
+    "expect": "Los colores y las cifras cambian.",
+    "tag": null
+   },
+   {
+    "id": "map-puesto",
+    "what": "Toca un puesto.",
+    "expect": "Muestra la lista de sus afiliados.",
+    "tag": null
+   },
+   {
+    "id": "map-cubierto",
+    "what": "Marca un puesto como cubierto.",
+    "expect": "Queda marcado y cambia el % de cobertura.",
+    "tag": "datos"
+   },
+   {
+    "id": "map-sin",
+    "what": "Revisa “Sin coords” y “Sin censo”.",
+    "expect": "Lista de los que no se pueden ubicar.",
+    "tag": null
+   },
+   {
+    "id": "map-excel",
+    "what": "Descarga el Excel del mapa.",
+    "expect": "Abre con los puestos y sus cifras.",
+    "tag": null
+   },
+   {
+    "id": "map-cel",
+    "what": "Abre el mapa en el celular.",
+    "expect": "No tapa el menú y se mueve con el dedo.",
+    "tag": "cel"
+   }
+  ]
+ },
+ {
+  "id": "cre",
+  "title": "Credenciales",
+  "items": [
+   {
+    "id": "cre-generar",
+    "what": "Genera credenciales de coordinadores y líderes.",
+    "expect": "Usuario y contraseña para cada uno.",
+    "tag": "datos"
+   },
+   {
+    "id": "cre-staff",
+    "what": "Crea un Supervisor, un Revisor, un Pedagogo de líderes, uno de afiliados y un Llamador.",
+    "expect": "Cada uno entra y ve solo su panel.",
+    "tag": "datos"
+   },
+   {
+    "id": "cre-masiva",
+    "what": "Haz una carga masiva de staff por Excel (NOMBRES, APELLIDOS).",
+    "expect": "Se crean todos y muestra sus usuarios.",
+    "tag": "datos"
+   },
+   {
+    "id": "cre-filtros",
+    "what": "Filtra por rol y por coordinador.",
+    "expect": "La lista y lo que se exporta respetan el filtro.",
+    "tag": null
+   },
+   {
+    "id": "cre-pdf",
+    "what": "Exporta “Por coordinador (para repartir)” y “Todo junto”.",
+    "expect": "PDF listo para entregar.",
+    "tag": null
+   },
+   {
+    "id": "cre-borrar",
+    "what": "En una campaña de prueba usa BORRAR CREDENCIALES.",
+    "expect": "Pide confirmación antes de borrar.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "con",
+  "title": "Configuración",
+  "items": [
+   {
+    "id": "con-ubic",
+    "what": "Activa y desactiva “Exigir ubicación a los Pedagogos”.",
+    "expect": "El pedagogo lo nota al entrar.",
+    "tag": "datos"
+   },
+   {
+    "id": "con-ocultar",
+    "what": "Activa “Ocultar a los Líderes los afiliados sin censo”.",
+    "expect": "El líder deja de ver a los no encontrados.",
+    "tag": "datos"
+   },
+   {
+    "id": "con-coord",
+    "what": "Borra los datos de un coordinador y de un líder específicos.",
+    "expect": "Muestra qué se va a borrar y pide confirmación.",
+    "tag": "datos"
+   },
+   {
+    "id": "con-cedulas",
+    "what": "Borra afiliados y líderes por lista de cédulas.",
+    "expect": "Muestra cuántos coinciden antes de borrar.",
+    "tag": "datos"
+   },
+   {
+    "id": "con-historial",
+    "what": "Borra historial guardado (notas, decisiones de fotos, geocodificadas sin usar).",
+    "expect": "Pide confirmación.",
+    "tag": "datos"
+   },
+   {
+    "id": "con-codigo",
+    "what": "Intenta un borrado escribiendo mal el código de seguridad.",
+    "expect": "No borra nada y avisa que el código no es correcto.",
+    "tag": "datos"
+   },
+   {
+    "id": "con-todo",
+    "what": "BORRAR TODO, solo en una campaña de prueba.",
+    "expect": "Pide escribir la confirmación y deja un respaldo antes (Super Admin → Respaldos).",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "coo",
+  "title": "Panel del Coordinador",
+  "items": [
+   {
+    "id": "coo-lideres",
+    "what": "Entra como coordinador.",
+    "expect": "Ve sus líderes con el avance de fotos de cada uno.",
+    "tag": null
+   },
+   {
+    "id": "coo-filtros",
+    "what": "Usa los filtros (Completos, A medias, Sin empezar, Sin afiliados) y el buscador.",
+    "expect": "La lista cambia bien.",
+    "tag": null
+   },
+   {
+    "id": "coo-afil",
+    "what": "Abre un líder.",
+    "expect": "Ve sus afiliados con el estado de la foto.",
+    "tag": null
+   },
+   {
+    "id": "coo-rol",
+    "what": "Si el coordinador también es líder, cambia de rol.",
+    "expect": "Pasa al panel de líder y vuelve.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "lid",
+  "title": "Panel del Líder",
+  "items": [
+   {
+    "id": "lid-lista",
+    "what": "Entra como líder.",
+    "expect": "Ve sus afiliados con los filtros Sin foto, Por validar, Validados y Rechazados.",
+    "tag": null
+   },
+   {
+    "id": "lid-foto",
+    "what": "Sube o cambia la foto de un afiliado.",
+    "expect": "Queda “Por validar”.",
+    "tag": "datos"
+   },
+   {
+    "id": "lid-puesto",
+    "what": "Mira un afiliado que todavía no se ha cruzado.",
+    "expect": "Dice “Puesto de votación: pendiente de cruce”.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "rev",
+  "title": "Panel del Revisor",
+  "items": [
+   {
+    "id": "rev-lista",
+    "what": "Entra como revisor.",
+    "expect": "Fotos por validar agrupadas por coordinador y líder.",
+    "tag": null
+   },
+   {
+    "id": "rev-aprobar",
+    "what": "Aprueba y rechaza fotos.",
+    "expect": "El contador baja y el líder ve el resultado.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "pdg",
+  "title": "Panel del Pedagogo de Líderes",
+  "items": [
+   {
+    "id": "pdg-ubic",
+    "what": "Entra en el celular con la ubicación exigida.",
+    "expect": "Pide permiso de ubicación; sin permiso explica qué hacer.",
+    "tag": "cel"
+   },
+   {
+    "id": "pdg-lista",
+    "what": "Revisa la lista de líderes.",
+    "expect": "Agrupados por coordinador si tiene varios.",
+    "tag": null
+   },
+   {
+    "id": "pdg-nota",
+    "what": "Agrega una nota de visita con fotos del líder y de la casa.",
+    "expect": "Se guarda y el Admin la ve en Pedagogía.",
+    "tag": "datos"
+   },
+   {
+    "id": "pdg-correccion",
+    "what": "Corrige la dirección o el celular de un líder.",
+    "expect": "La sugerencia queda en el formato estándar.",
+    "tag": "datos"
+   },
+   {
+    "id": "pdg-mapa",
+    "what": "Abre el mapa.",
+    "expect": "Sus líderes con un orden sugerido de visita.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "pda",
+  "title": "Panel del Pedagogo de Afiliados",
+  "items": [
+   {
+    "id": "pda-rondas",
+    "what": "Revisa sus afiliados por Con foto, Sin foto y Para eliminar.",
+    "expect": "Las listas cuadran.",
+    "tag": null
+   },
+   {
+    "id": "pda-marcar",
+    "what": "Marca un afiliado para eliminar con un motivo.",
+    "expect": "Aparece en Marcados para eliminar del Admin.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "llm",
+  "title": "Panel del Llamador",
+  "items": [
+   {
+    "id": "llm-lista",
+    "what": "Entra como llamador.",
+    "expect": "Lista de afiliados por llamar, por páginas.",
+    "tag": null
+   },
+   {
+    "id": "llm-registrar",
+    "what": "Registra el resultado de una llamada.",
+    "expect": "El Admin la ve en Llamadas y en la ficha.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "rol",
+  "title": "Supervisor y Visor",
+  "items": [
+   {
+    "id": "rol-sup-menu",
+    "what": "Entra como Supervisor.",
+    "expect": "No ve Cargas, Revisión de fotos, Censo, Llamadas, Transporte, Credenciales ni Configuración.",
+    "tag": null
+   },
+   {
+    "id": "rol-sup-informes",
+    "what": "Como Supervisor abre Informes.",
+    "expect": "No ve el informe de Credenciales; sí puede guardar formatos.",
+    "tag": null
+   },
+   {
+    "id": "rol-vis-menu",
+    "what": "Entra como Visor.",
+    "expect": "Solo consulta; ve Transporte; no ve Editar ni Guardar formato.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "sup",
+  "title": "Super Admin (plataforma)",
+  "items": [
+   {
+    "id": "sup-campanas",
+    "what": "Revisa la lista de campañas.",
+    "expect": "Cada una con su tipo, responsable y estado.",
+    "tag": null
+   },
+   {
+    "id": "sup-crear",
+    "what": "Crea una campaña de prueba Concejal y otra Edil.",
+    "expect": "Muestra la contraseña del responsable una sola vez.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-suspender",
+    "what": "Suspende y reactiva la campaña de prueba.",
+    "expect": "Suspendida no deja entrar a sus usuarios.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-editar",
+    "what": "Edita la campaña y cambia la contraseña del responsable.",
+    "expect": "El responsable entra con la nueva.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-codigo",
+    "what": "Cambia el código de seguridad de una campaña de prueba.",
+    "expect": "Los borrados de esa campaña piden el código nuevo.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-censo",
+    "what": "Abre Censo nacional.",
+    "expect": "Estado del censo compartido por todas las campañas.",
+    "tag": null
+   },
+   {
+    "id": "sup-cruzar",
+    "what": "En Cruzar compara dos campañas, también por coordinador o por líder.",
+    "expect": "Matriz de coincidencias y su Excel.",
+    "tag": null
+   },
+   {
+    "id": "sup-integrar",
+    "what": "Integra una campaña de prueba en otra (toda y personas específicas).",
+    "expect": "Vista previa antes, con los motivos de lo que no entra.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-resp",
+    "what": "En Respaldos revisa la lista y descarga un respaldo y el Excel completo.",
+    "expect": "Los archivos abren.",
+    "tag": null
+   },
+   {
+    "id": "sup-restaurar",
+    "what": "Restaura un respaldo en la campaña de prueba.",
+    "expect": "Vuelven los datos de ese momento.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-eliminar",
+    "what": "Elimina la campaña de prueba (suspendida y escribiendo su nombre).",
+    "expect": "No deja eliminar una campaña activa.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
+  "id": "edi",
+  "title": "Campaña Edil",
+  "items": [
+   {
+    "id": "edi-menu",
+    "what": "Entra al panel de una campaña Edil.",
+    "expect": "No aparecen Fotos, Credenciales, Pedagogía, Llamadas, Transporte ni Censo.",
+    "tag": null
+   },
+   {
+    "id": "edi-cruce",
+    "what": "Carga afiliados en la Edil.",
+    "expect": "Se cruzan solos contra el censo.",
+    "tag": "datos"
+   },
+   {
+    "id": "edi-informes",
+    "what": "Abre Informes y Gráficas en la Edil.",
+    "expect": "Funcionan sin las columnas de fotos.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "cel",
+  "title": "Celular (repaso general)",
+  "items": [
+   {
+    "id": "cel-anchos",
+    "what": "Recorre todos los módulos en el celular.",
+    "expect": "Nada se sale por el costado.",
+    "tag": "cel"
+   },
+   {
+    "id": "cel-informes",
+    "what": "Saca un PDF y un Excel desde el celular.",
+    "expect": "Vista previa legible; se puede descargar o compartir.",
+    "tag": "cel"
+   },
+   {
+    "id": "cel-lento",
+    "what": "Prueba con datos móviles (sin wifi).",
+    "expect": "Las pantallas cargan en un tiempo razonable.",
+    "tag": "cel"
+   }
+  ]
+ }
+]

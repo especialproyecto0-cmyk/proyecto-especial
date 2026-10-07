@@ -96,14 +96,14 @@ export function optionsKey(columns) {
   return `export_options:${(h >>> 0).toString(36)}`
 }
 
-export function loadOptions(columns) {
+// defaultPage: el papel con el que sale la primera vez (ej. la ficha de una persona, vertical)
+export function loadOptions(columns, defaultPage) {
+  const base = defaultPage ? { ...DEFAULT_OPTIONS, page: { ...DEFAULT_OPTIONS.page, ...defaultPage } } : DEFAULT_OPTIONS
   try {
     const saved = JSON.parse(localStorage.getItem(optionsKey(columns)) || 'null')
-    return saved
-      ? { page: { ...DEFAULT_OPTIONS.page, ...saved.page }, columns: { ...DEFAULT_OPTIONS.columns, ...saved.columns } }
-      : DEFAULT_OPTIONS
+    return saved ? { page: { ...base.page, ...saved.page }, columns: { ...base.columns, ...saved.columns } } : base
   } catch {
-    return DEFAULT_OPTIONS
+    return base
   }
 }
 

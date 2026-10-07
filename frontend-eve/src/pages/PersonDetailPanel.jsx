@@ -393,6 +393,32 @@ function AffiliateSection({ data, alsoLeader }) {
   )
 }
 
+// "Imprimir ficha": la ficha en PDF, por la vista previa (ver utils/personSheetPdf.js)
+function PrintSheetButton({ detail }) {
+  const hasPhotos = useCampaignHas('photos')
+  const hasCalls = useCampaignHas('calls')
+  const [busy, setBusy] = useState(false)
+  async function print() {
+    setBusy(true)
+    try {
+      const { printPersonSheet } = await import('../utils/personSheetPdf.js')
+      printPersonSheet(detail, { hasPhotos, hasCalls })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={print}
+      disabled={busy}
+      className="text-xs text-gray-700 border border-gray-300 rounded px-2.5 py-1 hover:bg-gray-100 disabled:opacity-50"
+    >
+      {busy ? 'Preparando…' : '🖨 Imprimir ficha'}
+    </button>
+  )
+}
+
 // Ficha de consulta (solo lectura) — se abre encima de cualquier pantalla
 // desde PersonDetailProvider. stack es el camino recorrido (cédulas); la
 // última es la que se muestra.
@@ -501,7 +527,12 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) 
             <>
               <PersonCard
                 detail={detail}
-                actions={canEdit ? <PersonEditButton key={current} detail={detail} onSaved={reload} onDeleted={reload} /> : null}
+                actions={
+                  <div className="flex flex-wrap gap-2">
+                    {canEdit && <PersonEditButton key={current} detail={detail} onSaved={reload} onDeleted={reload} />}
+                    <PrintSheetButton detail={detail} />
+                  </div>
+                }
               />
               <PersonPhotos cedula={current} />
               {detail.coordinator && (

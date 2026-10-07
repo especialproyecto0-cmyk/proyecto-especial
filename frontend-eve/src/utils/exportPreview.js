@@ -9,6 +9,7 @@
 //   { kind: 'empty', filename }  — no hay filas: se avisa en vez de no hacer nada
 // options: papel, letra y columnas elegidas (ver exportOptions.js); build() se
 // vuelve a llamar cada vez que se cambian. reorderable: false si las columnas no se pueden mover.
+// defaultPage: el papel con el que sale la primera vez, si no es el de siempre (carta horizontal).
 // Si la ventana no está montada (ej. en una prueba), se descarga como se dejó la última vez.
 
 import { loadOptions } from './exportOptions.js'
@@ -24,7 +25,7 @@ export function setPreviewListener(fn) {
 
 export function previewOrSave(preview) {
   if (listener) listener(preview)
-  else if (preview.build) preview.build(loadOptions(preview.columns ?? [])).save()
+  else if (preview.build) preview.build(loadOptions(preview.columns ?? [], preview.defaultPage)).save()
 }
 
 // Columnas de una hoja de Excel en el mismo orden que las pone XLSX.utils.json_to_sheet:

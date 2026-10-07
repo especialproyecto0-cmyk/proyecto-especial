@@ -1,0 +1,105 @@
+import autoTable from 'jspdf-autotable'
+import { TABLE_FONT } from './exportOptions.js'
+import { addPageNumbers, newDoc, previewPdf, todayStamp } from './reportUtils.js'
+import { personSheet, personSheetFilename } from './personSheet.js'
+
+// La ficha de una persona en PDF (el contenido lo arma personSheet.js). Sale
+// por la vista previa como los informes, en carta vertical la primera vez.
+
+const PURPLE = [124, 58, 237]
+
+function render(sheet, choice) {
+  const doc = newDoc(choice?.page)
+  const font = TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal
+  const margin = { left: 40, right: 40, bottom: 34 }
+  const width = doc.internal.pageSize.getWidth()
+
+  doc.setFontSize(18)
+  doc.setTextColor(0)
+  doc.text(doc.splitTextToSize(sheet.name, width - 80), 40, 44)
+  let y = 44 + doc.splitTextToSize(sheet.name, width - 80).length * 20
+  doc.setFontSize(10)
+  doc.setTextColor(70)
+  doc.text(doc.splitTextToSize(sheet.subtitle, width - 80), 40, y)
+  y += 14
+  doc.setFontSize(8)
+  doc.setTextColor(130)
+  doc.text(`Ficha generada: ${new Date().toLocaleString('es-CO')}`, 40, y)
+  y += 10
+
+  for (const block of sheet.blocks) {
+    // El título no queda solo al pie de una hoja
+    if (y > doc.internal.pageSize.getHeight() - 90) {
+      doc.addPage()
+      y = 30
+    }
+    doc.setFontSize(11)
+    doc.setTextColor(...PURPLE)
+    doc.text(block.title.toUpperCase(), 40, y + 16)
+    doc.setDrawColor(...PURPLE)
+    doc.setLineWidth(0.6)
+    doc.line(40, y + 20, width - 40, y + 20)
+    y += 26
+
+    if (block.fields) {
+      // De a dos datos por renglón: etiqueta | valor | etiqueta | valor
+      const body = []
+      for (let i = 0; i < block.fields.length; i += 2) {
+        const [l1, v1] = block.fields[i]
+        const [l2, v2] = block.fields[i + 1] ?? ['', '']
+        body.push([l1, String(v1), l2, String(v2)])
+      }
+      autoTable(doc, {
+        body,
+        startY: y,
+        theme: 'plain',
+        styles: { ...font, fontSize: font.fontSize + 1, cellPadding: { top: 3, bottom: 3, left: 0, right: 8 } },
+        columnStyles: {
+          0: { textColor: 120, cellWidth: 92 },
+          1: { textColor: 20 },
+          2: { textColor: 120, cellWidth: 92 },
+          3: { textColor: 20 },
+        },
+        margin,
+      })
+      y = doc.lastAutoTable.finalY + 6
+    } else if (block.table) {
+      if (block.table.length === 0) {
+        doc.setFontSize(9)
+        doc.setTextColor(150)
+        doc.text(block.empty ?? 'Sin datos', 40, y + 10)
+        y += 22
+        continue
+      }
+      const columns = Object.keys(block.table[0])
+      autoTable(doc, {
+        head: [columns],
+        body: block.table.map((row) => columns.map((c) => String(row[c] ?? ''))),
+        startY: y,
+        styles: font,
+        headStyles: { fillColor: PURPLE, textColor: 255 },
+        alternateRowStyles: { fillColor: [248, 248, 248] },
+        margin,
+        rowPageBreak: 'avoid',
+        didParseCell: (data) => {
+          if (data.row.section === 'body' && data.row.raw.some((cell) => /^TOTAL\b/.test(String(cell)))) {
+            data.cell.styles.fontStyle = 'bold'
+            data.cell.styles.fillColor = [230, 230, 230]
+          }
+        },
+      })
+      y = doc.lastAutoTable.finalY + 8
+    }
+  }
+
+  addPageNumbers(doc)
+  return doc
+}
+
+export function printPersonSheet(detail, features) {
+  const sheet = personSheet(detail, features)
+  // columns vacío: la ficha no tiene columnas que elegir, solo papel y letra
+  previewPdf(personSheetFilename(detail, todayStamp()), [], (choice) => render(sheet, choice), {
+    defaultPage: { orientation: 'portrait' },
+  })
+}

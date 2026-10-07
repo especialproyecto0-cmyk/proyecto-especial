@@ -232,8 +232,9 @@ function ExportPreview() {
   useEffect(
     () =>
       setPreviewListener((p) => {
-        const loaded = p.columns ? loadOptions(p.columns) : DEFAULT_OPTIONS
-        if (p.columns) rememberOutput(p.columns, loaded)
+        const loaded = p.columns ? loadOptions(p.columns, p.defaultPage) : DEFAULT_OPTIONS
+        // La ficha de una persona (sin columnas) no es la salida de un informe: no se anota para sus formatos
+        if (p.columns?.length) rememberOutput(p.columns, loaded)
         setPreview(p)
         setOptions(loaded)
         setPages(null)
@@ -283,7 +284,7 @@ function ExportPreview() {
     setOptions(next)
     if (preview.columns) {
       saveOptions(preview.columns, next)
-      rememberOutput(preview.columns, next)
+      if (preview.columns.length) rememberOutput(preview.columns, next)
     }
   }
   const setPage = (patch) => change({ ...options, page: { ...options.page, ...patch } })

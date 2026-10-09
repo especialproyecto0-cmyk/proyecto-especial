@@ -14,7 +14,8 @@ function CallResultBadge({ result }) {
   return <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${CALL_RESULT_CLASS[result]}`}>{CALL_RESULT_LABEL[result]}</span>
 }
 
-function CallsHistoryTab() {
+// canDelete: solo el Admin borra registros (el Supervisor solo consulta).
+function CallsHistoryTab({ canDelete }) {
   const [calls, setCalls] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -216,9 +217,11 @@ function CallsHistoryTab() {
                 <p className="text-xs text-gray-400">
                   {c.callerName} · {formatDate(c.calledAt)}
                 </p>
-                <button onClick={() => handleDelete(c.id)} className="text-sm text-red-600 border border-red-200 rounded px-3 py-1">
-                  Borrar
-                </button>
+                {canDelete && (
+                  <button onClick={() => handleDelete(c.id)} className="text-sm text-red-600 border border-red-200 rounded px-3 py-1">
+                    Borrar
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -235,7 +238,7 @@ function CallsHistoryTab() {
                 <th className="px-3 py-2 font-medium">Líder / Coordinador</th>
                 <th className="px-3 py-2 font-medium">Llamó</th>
                 <th className="px-3 py-2 font-medium">Fecha</th>
-                <th className="px-3 py-2 font-medium"></th>
+                {canDelete && <th className="px-3 py-2 font-medium"></th>}
               </tr>
             </thead>
             <tbody>
@@ -263,11 +266,13 @@ function CallsHistoryTab() {
                   </td>
                   <td className="px-3 py-2 text-gray-600">{c.callerName}</td>
                   <td className="px-3 py-2 text-gray-400 text-xs">{formatDate(c.calledAt)}</td>
-                  <td className="px-3 py-2">
-                    <button onClick={() => handleDelete(c.id)} className="text-xs text-red-600 hover:underline">
-                      Borrar
-                    </button>
-                  </td>
+                  {canDelete && (
+                    <td className="px-3 py-2">
+                      <button onClick={() => handleDelete(c.id)} className="text-xs text-red-600 hover:underline">
+                        Borrar
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -285,35 +290,38 @@ function CallsHistoryTab() {
   )
 }
 
-function CallsAdminPanel() {
+// canEdit: el Admin sube Excel y borra; el Supervisor solo ve el historial.
+function CallsAdminPanel({ canEdit = true }) {
   const [subTab, setSubTab] = useState('history')
 
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Llamadas</h2>
 
-      <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
-        <button
-          onClick={() => setSubTab('history')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            subTab === 'history' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Historial
-        </button>
-        <button
-          onClick={() => setSubTab('upload')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            subTab === 'upload' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Subir Excel
-        </button>
-      </div>
+      {canEdit && (
+        <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
+          <button
+            onClick={() => setSubTab('history')}
+            className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+              subTab === 'history' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            Historial
+          </button>
+          <button
+            onClick={() => setSubTab('upload')}
+            className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+              subTab === 'upload' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            Subir Excel
+          </button>
+        </div>
+      )}
 
-      {subTab === 'history' && <CallsHistoryTab />}
+      {(subTab === 'history' || !canEdit) && <CallsHistoryTab canDelete={canEdit} />}
 
-      {subTab === 'upload' && (
+      {canEdit && subTab === 'upload' && (
         <Suspense fallback={<p className="text-sm text-gray-500">Cargando...</p>}>
           <ExcelUploadCard
             title="Subir resultados de llamadas hechas por fuera del sistema"

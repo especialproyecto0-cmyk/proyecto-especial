@@ -56,7 +56,7 @@ GET    /affiliates/report-data                                          admin, s
 GET    /affiliates/review-summary                                       admin, reviewer
 POST   /auth/login                                                      (cualquiera con sesión)
 POST   /auth/switch-role                                                (cualquiera con sesión)
-GET    /calls                                                           admin
+GET    /calls                                                           admin, supervisor
 POST   /calls                                                           admin, llamador
 DELETE /calls/:id                                                       admin
 GET    /calls/affiliates                                                admin, llamador

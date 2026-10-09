@@ -51,6 +51,12 @@ export interface ProgressRow {
 // entre ellos) — es una AYUDA para decidir, no una asignación automática. El
 // barrio es texto libre (viene del Excel, sin normalizar), así que esto
 // busca por coincidencia parcial, no exacta.
+// La ronda más nueva en la que ya está un líder — la vieja quedó cerrada.
+export interface ClosedBy {
+  roundId: number;
+  roundName: string;
+}
+
 export interface NeighborhoodSuggestion {
   leaderCedula: string;
   leaderName: string;
@@ -176,12 +182,29 @@ export class AffiliatePedagogyService implements OnModuleInit {
       .getMany();
   }
 
-  getAssignments(roundId: number): Promise<AffiliatePedagogyAssignment[]> {
-    return this.assignmentsRepository.find({
+  // Cada asignación trae closedBy: la ronda más nueva en la que ya está ese
+  // líder, si la hay — ahí esta ronda quedó cerrada para él (ver
+  // getMaxRoundIdByLeader) y el Admin tiene que verlo, no adivinarlo.
+  async getAssignments(roundId: number): Promise<Array<AffiliatePedagogyAssignment & { closedBy: ClosedBy | null }>> {
+    const assignments = await this.assignmentsRepository.find({
       where: { roundId },
       relations: ['pedagogo', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
       order: { createdAt: 'DESC' },
     });
+    if (assignments.length === 0) return [];
+    const newer = await this.getNewerRounds(assignments.map((a) => a.leaderCedula), roundId);
+    return assignments.map((a) => Object.assign(a, { closedBy: newer.get(a.leaderCedula) ?? null }));
+  }
+
+  // Líderes (de la lista) que ya están en una ronda más nueva que roundId,
+  // con esa ronda — para ellos roundId quedó cerrada.
+  private async getNewerRounds(leaderCedulas: string[], roundId: number): Promise<Map<string, ClosedBy>> {
+    const maxByLeader = await this.getMaxRoundIdByLeader(leaderCedulas);
+    const newer = [...maxByLeader].filter(([, maxRoundId]) => maxRoundId > roundId);
+    if (newer.length === 0) return new Map();
+    const rounds = await this.roundsRepository.findBy({ id: In([...new Set(newer.map(([, id]) => id))]) });
+    const nameById = new Map(rounds.map((r) => [r.id, r.name]));
+    return new Map(newer.map(([cedula, id]) => [cedula, { roundId: id, roundName: nameById.get(id) ?? `Ronda ${id}` }]));
   }
 
   async assign(roundId: number, pedagogoCedula: string, leaderCedula: string): Promise<AffiliatePedagogyAssignment> {
@@ -191,6 +214,15 @@ export class AffiliatePedagogyService implements OnModuleInit {
     const exists = await this.assignmentsRepository.existsBy({ roundId, leaderCedula });
     if (exists) {
       throw new BadRequestException('Ese líder ya está asignado a un pedagogo en esta ronda');
+    }
+    // Asignarlo en una ronda ya superada no serviría de nada: el pedagogo no
+    // lo vería (la ronda vieja queda cerrada). Mejor decirlo aquí.
+    const newer = (await this.getNewerRounds([leaderCedula], roundId)).get(leaderCedula);
+    if (newer) {
+      throw new BadRequestException(
+        `Ese líder ya está en «${newer.roundName}», que es más nueva: esta ronda quedó cerrada para él y el pedagogo no lo vería. ` +
+          `Si quieres que lo trabajen aquí, quítalo primero de «${newer.roundName}».`,
+      );
     }
     const assignment = this.assignmentsRepository.create({ roundId, pedagogoCedula, leaderCedula });
     return this.assignmentsRepository.save(assignment);
@@ -205,21 +237,29 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // para "todos los líderes de este Coordinador", en vez de uno por uno con
   // el buscador. Los que ya estuvieran asignados en esta ronda se saltan en
   // silencio (no revienta el lote completo por uno solo ya asignado).
-  async bulkAssign(roundId: number, pedagogoCedula: string, leaderCedulas: string[]): Promise<{ assigned: number; skipped: number }> {
+  // Los que ya están en una ronda más nueva también se saltan (closed): en
+  // esta ronda quedarían cerrados — mismo motivo que en assign().
+  async bulkAssign(
+    roundId: number,
+    pedagogoCedula: string,
+    leaderCedulas: string[],
+  ): Promise<{ assigned: number; skipped: number; closed: number }> {
     if (!roundId || !pedagogoCedula || !leaderCedulas || leaderCedulas.length === 0) {
       throw new BadRequestException('Falta la ronda, el pedagogo o los líderes');
     }
 
     const existing = await this.assignmentsRepository.find({ where: { roundId, leaderCedula: In(leaderCedulas) } });
     const alreadyAssigned = new Set(existing.map((a) => a.leaderCedula));
-    const toCreate = leaderCedulas.filter((cedula) => !alreadyAssigned.has(cedula));
+    const newer = await this.getNewerRounds(leaderCedulas, roundId);
+    const closed = leaderCedulas.filter((cedula) => !alreadyAssigned.has(cedula) && newer.has(cedula)).length;
+    const toCreate = leaderCedulas.filter((cedula) => !alreadyAssigned.has(cedula) && !newer.has(cedula));
 
     if (toCreate.length > 0) {
       const rows = toCreate.map((leaderCedula) => this.assignmentsRepository.create({ roundId, pedagogoCedula, leaderCedula }));
       await this.assignmentsRepository.save(rows);
     }
 
-    return { assigned: toCreate.length, skipped: leaderCedulas.length - toCreate.length };
+    return { assigned: toCreate.length, skipped: leaderCedulas.length - toCreate.length, closed };
   }
 
   // ---- Panel del Pedagogo ----
@@ -227,13 +267,26 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // Rondas en las que este pedagogo tiene al menos una asignación — normalmente
   // será solo una a la vez, pero nada impide que el Admin lo asigne a dos
   // rondas al mismo tiempo (ej. en la transición de una ronda a la siguiente).
-  async getMyRounds(pedagogoCedula: string): Promise<AffiliatePedagogyRound[]> {
+  // Con cuántos de sus líderes puede trabajar en cada una (openLeaders) y
+  // cuántos ya pasaron a una ronda más nueva (closedLeaders) — así el panel
+  // explica una ronda "vacía" en vez de mostrarla en blanco.
+  async getMyRounds(pedagogoCedula: string): Promise<Array<AffiliatePedagogyRound & { openLeaders: number; closedLeaders: number }>> {
     const assignments = await this.assignmentsRepository.find({ where: { pedagogoCedula } });
-    const roundIds = [...new Set(assignments.map((a) => a.roundId))];
-    if (roundIds.length === 0) return [];
+    if (assignments.length === 0) return [];
 
-    const rounds = await this.roundsRepository.findBy({ id: In(roundIds) });
-    return rounds.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const maxRoundIdByLeader = await this.getMaxRoundIdByLeader([...new Set(assignments.map((a) => a.leaderCedula))]);
+    const counts = new Map<number, { openLeaders: number; closedLeaders: number }>();
+    for (const a of assignments) {
+      const c = counts.get(a.roundId) ?? { openLeaders: 0, closedLeaders: 0 };
+      if ((maxRoundIdByLeader.get(a.leaderCedula) ?? a.roundId) > a.roundId) c.closedLeaders++;
+      else c.openLeaders++;
+      counts.set(a.roundId, c);
+    }
+
+    const rounds = await this.roundsRepository.findBy({ id: In([...counts.keys()]) });
+    return rounds
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map((r) => Object.assign(r, counts.get(r.id) ?? { openLeaders: 0, closedLeaders: 0 }));
   }
 
   // Para cada líder, la ronda más nueva en la que tiene CUALQUIER asignación

@@ -14,6 +14,7 @@ export function mockRepository<Entity extends object = object>(): Repository<Ent
     findOne: vi.fn(),
     findOneBy: vi.fn(),
     findBy: vi.fn(),
+    existsBy: vi.fn(),
     save: vi.fn(),
     create: vi.fn(),
     delete: vi.fn(),

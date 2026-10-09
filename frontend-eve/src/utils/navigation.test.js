@@ -18,9 +18,9 @@ describe('menuFor', () => {
     expect(hidden.sort()).toEqual(['census', 'credentials', 'review', 'transport'])
   })
 
-  it('Supervisor: lo mismo que tenía antes, más Inicio — nunca Fotos, Credenciales, Censo, Cargas ni Configuración', () => {
+  it('Supervisor: lo mismo que tenía antes, más Inicio y Llamadas — nunca Fotos, Credenciales, Censo, Cargas ni Configuración', () => {
     expect(ids(menuFor('supervisor')).sort()).toEqual(
-      ['home', 'organization', 'search', 'reports', 'graphs', 'externalCross', 'pedagogy', 'map'].sort(),
+      ['home', 'organization', 'search', 'reports', 'graphs', 'externalCross', 'pedagogy', 'calls', 'map'].sort(),
     )
   })
 

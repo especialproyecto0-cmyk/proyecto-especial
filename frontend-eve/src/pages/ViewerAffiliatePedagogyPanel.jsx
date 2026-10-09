@@ -106,6 +106,7 @@ function ViewerAffiliatePedagogyPanel() {
                       <span key={a.id} className="text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-full">
                         <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink>{' '}
                         <span className="text-purple-400">({fullName(a.leader?.coordinator?.person)})</span>
+                        {a.closedBy && <span className="text-amber-700"> · cerrada, ya está en {a.closedBy.roundName}</span>}
                       </span>
                     ))}
                   </div>

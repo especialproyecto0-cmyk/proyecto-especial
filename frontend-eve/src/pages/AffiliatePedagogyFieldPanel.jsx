@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
 import { uploadAffiliatePedagogyPhoto } from '../utils/cloudinaryUpload.js'
 import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
@@ -13,6 +13,13 @@ const AFFILIATE_CHIPS = [
   { id: 'done', label: 'Con foto', match: (a) => a.hasPhoto && !a.flagReason },
   { id: 'flagged', label: 'Para eliminar', match: (a) => !!a.flagReason },
 ]
+
+// Una ronda queda cerrada para un líder cuando el Admin lo pasa a una ronda
+// más nueva (ver getMaxRoundIdByLeader en el servidor). Si todos los líderes
+// de este pedagogo en esa ronda ya pasaron, la ronda entera queda cerrada.
+const isOpen = (round) => round.openLeaders !== 0
+const closedNote = (n) =>
+  `${n === 1 ? '1 líder de esta ronda ya pasó' : `${n} líderes de esta ronda ya pasaron`} a una ronda más nueva — por eso no ${n === 1 ? 'sale' : 'salen'} aquí.`
 
 // Panel de campo de Pedagogía de Afiliados — completamente separado del de
 // Líderes. Acá no hay notas ni preguntas: por cada afiliado del líder que le
@@ -38,6 +45,9 @@ function AffiliatePedagogyFieldPanel() {
   const [removingCedula, setRemovingCedula] = useState(null)
   const [errorByCedula, setErrorByCedula] = useState({})
   const [viewingPhoto, setViewingPhoto] = useState(null) // { url, caption } abierta en el visor
+  // Fotos recién subidas: se muestran con la copia local (al instante, sin
+  // volver a pedirla) — estas direcciones se liberan al salir del líder.
+  const localUrls = useRef([])
   const [search, setSearch] = useState('')
   const [affiliateChip, setAffiliateChip] = useState('all')
 
@@ -60,7 +70,9 @@ function AffiliatePedagogyFieldPanel() {
       .get('/affiliate-pedagogy/my-rounds')
       .then((res) => {
         setRounds(res.data)
-        if (res.data.length === 1) setRoundId(res.data[0].id)
+        // Entra directo si hay una sola ronda en la que puede trabajar
+        const open = res.data.filter(isOpen)
+        if (open.length === 1) setRoundId(open[0].id)
         setLoadingRounds(false)
       })
       .catch(() => {
@@ -77,6 +89,12 @@ function AffiliatePedagogyFieldPanel() {
   }
 
   useEffect(fetchRounds, [])
+
+  function releaseLocalUrls() {
+    localUrls.current.forEach((url) => URL.revokeObjectURL(url))
+    localUrls.current = []
+  }
+  useEffect(() => releaseLocalUrls, [])
 
   useEffect(() => {
     if (!roundId) return
@@ -104,6 +122,8 @@ function AffiliatePedagogyFieldPanel() {
   function closeLeader() {
     setSelectedLeader(null)
     setAffiliates([])
+    setViewingPhoto(null)
+    releaseLocalUrls()
   }
 
   // Se dispara apenas se elige/toma la foto (el <input type=file> queda
@@ -119,7 +139,13 @@ function AffiliatePedagogyFieldPanel() {
     })
     try {
       await uploadAffiliatePedagogyPhoto(affiliate.personCedula, roundId, file)
-      setAffiliates((prev) => prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: true } : a)))
+      // Ya quedó guardada en el servidor: se ve de una vez en la fila, para
+      // que el pedagogo confirme qué subió (tocarla la abre en grande).
+      const localUrl = URL.createObjectURL(file)
+      localUrls.current.push(localUrl)
+      setAffiliates((prev) =>
+        prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: true, photoUrl: localUrl, justUploaded: true } : a)),
+      )
     } catch (err) {
       setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.message || 'No se pudo subir la foto' }))
     } finally {
@@ -181,7 +207,9 @@ function AffiliatePedagogyFieldPanel() {
     setRemovingCedula(affiliate.personCedula)
     try {
       await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/photo`, { params: { roundId } })
-      setAffiliates((prev) => prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: false, photoUrl: null } : a)))
+      setAffiliates((prev) =>
+        prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: false, photoUrl: null, justUploaded: false } : a)),
+      )
     } catch (err) {
       setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.response?.data?.message || 'No se pudo quitar la foto' }))
     } finally {
@@ -250,15 +278,23 @@ function AffiliatePedagogyFieldPanel() {
       <div className="bg-white rounded-lg shadow p-4">
         <p className="font-medium text-gray-800 mb-3">Elige una ronda</p>
         <div className="space-y-2">
-          {rounds.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => setRoundId(r.id)}
-              className="w-full text-left px-3 py-2 rounded border border-gray-200 hover:bg-gray-50 text-sm text-gray-800"
-            >
-              {r.name}
-            </button>
-          ))}
+          {rounds.map((r) =>
+            isOpen(r) ? (
+              <button
+                key={r.id}
+                onClick={() => setRoundId(r.id)}
+                className="w-full text-left px-3 py-2 rounded border border-gray-200 hover:bg-gray-50 text-sm text-gray-800"
+              >
+                {r.name}
+                {r.openLeaders != null && <span className="block text-xs text-gray-400">{r.openLeaders} líder(es)</span>}
+              </button>
+            ) : (
+              <div key={r.id} className="px-3 py-2 rounded border border-gray-100 bg-gray-50 text-sm text-gray-400">
+                {r.name} — cerrada
+                <span className="block text-xs">Tus líderes de esta ronda ya pasaron a una ronda más nueva.</span>
+              </div>
+            ),
+          )}
         </div>
       </div>
     )
@@ -323,7 +359,11 @@ function AffiliatePedagogyFieldPanel() {
                             aria-label={`Ver la foto de ${fullName(a.person)}`}
                             className="shrink-0"
                           >
-                            <img src={a.photoUrl} alt="" className="w-9 h-9 object-cover rounded border border-gray-200" />
+                            <img
+                              src={a.photoUrl}
+                              alt=""
+                              className={`object-cover rounded border ${a.justUploaded ? 'w-12 h-12 border-green-400' : 'w-9 h-9 border-gray-200'}`}
+                            />
                           </button>
                         )}
                         <div className="min-w-0">
@@ -336,7 +376,7 @@ function AffiliatePedagogyFieldPanel() {
                         <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
                       ) : a.hasPhoto ? (
                         <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
-                          Con foto
+                          {a.justUploaded ? '✓ Subida' : 'Con foto'}
                         </span>
                       ) : (
                         <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
@@ -444,6 +484,9 @@ function AffiliatePedagogyFieldPanel() {
         )}
       </div>
       <p className="text-xs text-gray-500 mb-3">{currentRound?.name} — {leaders.length} líder(es) asignados a ti.</p>
+      {currentRound?.closedLeaders > 0 && (
+        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 mb-3">{closedNote(currentRound.closedLeaders)}</p>
+      )}
 
       <input
         type="text"

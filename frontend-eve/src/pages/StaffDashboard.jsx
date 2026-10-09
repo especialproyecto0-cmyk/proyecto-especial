@@ -143,7 +143,7 @@ function StaffDashboard({ user, onLogout }) {
               <PedagogyModule role={role} subTab={nav.pedagogySubTab} onSelectSubTab={nav.selectPedagogySubTab} />
             )}
 
-            {activeItem === 'calls' && <CallsAdminPanel />}
+            {activeItem === 'calls' && <CallsAdminPanel canEdit={isAdmin} />}
 
             {activeItem === 'transport' && <TransportPanel readOnly={readOnly} />}
 

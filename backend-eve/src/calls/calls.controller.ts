@@ -72,9 +72,10 @@ export class CallsController {
     );
   }
 
-  // GET /calls — para Admin: historial completo, con filtros opcionales
+  // GET /calls — para Admin y Supervisor (solo consulta): historial completo,
+  // con filtros opcionales
   @Get()
-  @Roles('admin')
+  @Roles('admin', 'supervisor')
   findAll(
     @Query('result') result?: CallResult,
     @Query('callerCedula') callerCedula?: string,

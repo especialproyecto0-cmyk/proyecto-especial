@@ -25,7 +25,8 @@ const NAV = [
 
   // Líderes y Afiliados como pestañas de una misma opción (antes eran dos).
   { id: 'pedagogy', label: 'Pedagogía', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'], feature: 'pedagogy' },
-  { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin'], feature: 'calls' },
+  // El Supervisor solo consulta el historial (sin subir Excel ni borrar).
+  { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin', 'supervisor'], feature: 'calls' },
   { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], hiddenInClientMode: true, feature: 'transport' },
   { id: 'map', label: 'Mapa de planeación', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
 

@@ -392,6 +392,7 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
   const [bulkPedagogoCedula, setBulkPedagogoCedula] = useState('')
   const [bulkCoordinatorCedula, setBulkCoordinatorCedula] = useState('')
   const [bulkError, setBulkError] = useState('')
+  const [bulkNotice, setBulkNotice] = useState('')
   const [bulkSaving, setBulkSaving] = useState(false)
 
   function loadAssignments(id) {
@@ -455,12 +456,18 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
     if (!roundId || !bulkPedagogoCedula || bulkCandidates.length === 0) return
     setBulkSaving(true)
     setBulkError('')
+    setBulkNotice('')
     try {
-      await api.post('/affiliate-pedagogy/assignments/bulk', {
+      const { data } = await api.post('/affiliate-pedagogy/assignments/bulk', {
         roundId,
         pedagogoCedula: bulkPedagogoCedula,
         leaderCedulas: bulkCandidates.map((l) => l.personCedula),
       })
+      if (data?.closed > 0) {
+        setBulkNotice(
+          `Se asignaron ${data.assigned}. ${data.closed} no, porque ya están en una ronda más nueva (en esta ronda quedarían cerrados).`,
+        )
+      }
       setBulkCoordinatorCedula('')
       loadAssignments(roundId)
     } catch (err) {
@@ -641,6 +648,7 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
             ))}
 
           {bulkError && <p className="text-sm text-red-600">{bulkError}</p>}
+          {bulkNotice && <p className="text-sm text-amber-700">{bulkNotice}</p>}
           <button
             onClick={handleBulkAssign}
             disabled={bulkSaving || !bulkPedagogoCedula || bulkCandidates.length === 0}
@@ -714,6 +722,15 @@ function AssignmentsTab({ rounds, pedagogos, leaders }) {
                   <span className="text-gray-800">
                     <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink> <span className="text-gray-400">(líder)</span> →{' '}
                     {fullName(a.pedagogo)}
+                    {a.closedBy && (
+                      // Ya está en una ronda más nueva: aquí quedó cerrada y el pedagogo no lo ve
+                      <span
+                        className="ml-2 inline-block text-xs px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200"
+                        title="El pedagogo ya no ve a este líder en esta ronda"
+                      >
+                        Cerrada · ya está en {a.closedBy.roundName}
+                      </span>
+                    )}
                   </span>
                   <button onClick={() => handleUnassign(a.id)} className="text-red-500 hover:underline text-xs shrink-0 ml-2">
                     Quitar

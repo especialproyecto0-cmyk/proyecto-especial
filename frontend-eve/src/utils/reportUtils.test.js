@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { exportToExcel, exportToPdf, exportGroupedToExcel } from './reportUtils.js'
+import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, PREVIEW_ROWS } from './reportUtils.js'
 import { setPreviewListener } from './exportPreview.js'
 import { DEFAULT_OPTIONS } from './exportOptions.js'
 
@@ -44,6 +44,29 @@ describe('reportUtils', () => {
     const head = async (blob) => new TextDecoder().decode((await blob.arrayBuffer()).slice(0, 8))
     expect(await head(carta.blob)).toMatch(/^%PDF-/)
     expect(oficio.blob.size).not.toBe(carta.blob.size)
+  })
+
+  it('PDF grande: la vista previa sale con las primeras filas y el archivo completo se arma aparte', async () => {
+    listen()
+    const many = Array.from({ length: PREVIEW_ROWS + 120 }, (_, i) => ({ '#': i + 1, Nombre: `PERSONA ${i}`, Cédula: String(1000 + i) }))
+    exportToPdf('General', many, 'g.pdf')
+    const built = last.build(DEFAULT_OPTIONS)
+    expect(built.partial).toEqual({ rows: PREVIEW_ROWS, total: PREVIEW_ROWS + 120 })
+    const progress = []
+    const file = await built.full((p) => progress.push(p)).promise
+    expect(file.blob.size).toBeGreaterThan(built.blob.size)
+    expect(file.pages).toBeGreaterThan(1)
+    const head = new TextDecoder().decode((await file.blob.arrayBuffer()).slice(0, 5))
+    expect(head).toBe('%PDF-')
+  })
+
+  it('PDF chico: sale completo de una vez, como siempre', () => {
+    listen()
+    exportGroupedToPdf('Por coordinador', [{ sectionTitle: 'A', rows }], 'c.pdf')
+    const built = last.build(DEFAULT_OPTIONS)
+    expect(built.partial).toBeUndefined()
+    expect(built.full).toBeUndefined()
+    expect(built.blob.size).toBeGreaterThan(1000)
   })
 
   it('sin filas: la vista previa avisa que no hay datos (no se queda callado)', () => {

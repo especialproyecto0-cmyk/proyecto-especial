@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { combinedBody, personRow, rosterHead, ROSTER_COLUMNS } from './rosterPdf.js'
+import { combinedBody, personRow, rosterHead, ROSTER_COLUMNS, firstRosterRows, countRosterRows, renderRoster } from './rosterPdf.js'
 
 const person = (over) => ({
   cedula: '123',
@@ -55,5 +55,36 @@ describe('PDF del Detallado de Planillas', () => {
 describe('anchos', () => {
   it('las columnas llenan justo el ancho útil de la hoja carta horizontal', () => {
     expect(ROSTER_COLUMNS.reduce((s, c) => s + c.width, 0)).toBe(792 - 2 * 28)
+  })
+})
+
+describe('Planillas grandes: vista previa con las primeras personas', () => {
+  const person = (i) => ({ cedula: String(i), name: `P${i}`, census: null })
+  const params = {
+    groups: [
+      { leaderName: 'A', leaderCedula: '1', coordName: 'C', people: [1, 2, 3].map(person) },
+      { leaderName: 'B', leaderCedula: '2', coordName: 'C', people: [4, 5, 6, 7].map(person) },
+    ],
+    combined: false,
+    filterLine: '',
+    sortLine: '',
+  }
+
+  it('cuenta personas y recorta: líderes completos que quepan y el siguiente a medias', () => {
+    expect(countRosterRows(params)).toBe(7)
+    const cut = firstRosterRows(params, 5)
+    expect(cut.preview).toBe(true)
+    expect(cut.groups.map((g) => [g.leaderName, g.people.length, g.fullCount])).toEqual([
+      ['A', 3, undefined],
+      ['B', 2, 4],
+    ])
+    // El total del informe no sale recortado
+    expect(cut.totalPeople).toBe(7)
+  })
+
+  it('va avisando el avance hasta la última persona', () => {
+    const seen = []
+    renderRoster(params, undefined, (done, total) => seen.push([done, total]))
+    expect(seen.at(-1)).toEqual([7, 7])
   })
 })

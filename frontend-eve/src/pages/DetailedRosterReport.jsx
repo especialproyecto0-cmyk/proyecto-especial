@@ -336,7 +336,7 @@ function DetailedRosterReport() {
   }
 
   async function handleDownloadPdf() {
-    const [{ exportRosterPdf }, { todayStamp }] = await Promise.all([import('../utils/rosterPdf.js'), import('../utils/reportUtils.js')])
+    const { exportRosterPdf, todayStamp } = await import('../utils/reportUtils.js')
     exportRosterPdf({
       groups: leaderGroups().map((g) => ({ ...g, people: g.affiliates.map(printablePerson) })),
       combined: format === 'combined',

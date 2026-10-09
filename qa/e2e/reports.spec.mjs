@@ -22,8 +22,9 @@ async function openPreview(page, kind) {
   await expect(dialog.getByText('Preparando…')).toBeHidden({ timeout: 90_000 })
   const ready = dialog.getByRole('button', { name: `Descargar ${kind}` }).or(dialog.getByText('No hay datos con esta selección'))
   await expect(ready.first()).toBeVisible()
+  // En un informe grande la vista previa sale primero y "Descargar" espera el archivo completo
   if (await dialog.getByRole('button', { name: `Descargar ${kind}` }).count()) {
-    await expect(dialog.getByRole('button', { name: `Descargar ${kind}` }).last()).toBeEnabled()
+    await expect(dialog.getByRole('button', { name: `Descargar ${kind}` }).last()).toBeEnabled({ timeout: 150_000 })
   }
   const meta = `${((Date.now() - started) / 1000).toFixed(1)} s · ` + (await dialog.innerText()).split('\n').slice(0, 4).join(' · ')
   await page.getByRole('button', { name: 'Cerrar vista previa' }).click()

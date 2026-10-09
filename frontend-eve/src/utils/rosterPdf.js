@@ -1,5 +1,5 @@
 import autoTable from 'jspdf-autotable'
-import { newDoc, previewPdf } from './reportUtils.js'
+import { newDoc } from './pdfTables.js'
 import { canonical } from './exportOptions.js'
 
 // PDF del Detallado de Planillas, hecho para imprimir y repartir en campo:
@@ -98,7 +98,7 @@ export function combinedBody(groups, layout = FULL) {
   for (const g of groups) {
     body.push([
       {
-        content: `LÍDER: ${g.leaderName} (CC ${g.leaderCedula})   ·   Coordinador: ${g.coordName}   ·   ${plural(g.people.length, 'afiliado', 'afiliados')}`,
+        content: `LÍDER: ${g.leaderName} (CC ${g.leaderCedula})   ·   Coordinador: ${g.coordName}   ·   ${plural(g.fullCount ?? g.people.length, 'afiliado', 'afiliados')}`,
         colSpan: layout.all.length,
         styles: { fillColor: PURPLE_SOFT, textColor: PURPLE_DARK, fontStyle: 'bold', fontSize: layout.font + 0.5, halign: 'left' },
       },
@@ -208,7 +208,7 @@ function drawContinuationHeader(doc, text) {
   doc.text(doc.splitTextToSize(text, doc.internal.pageSize.getWidth() - MARGIN * 2)[0], MARGIN, 32)
 }
 
-function drawFooters(doc, labelByPage) {
+function drawFooters(doc, labelByPage, preview = false) {
   const total = doc.getNumberOfPages()
   const pageWidth = doc.internal.pageSize.getWidth()
   const y = doc.internal.pageSize.getHeight() - 16
@@ -218,21 +218,27 @@ function drawFooters(doc, labelByPage) {
     doc.setFontSize(7)
     doc.setTextColor(140)
     if (labelByPage[page]) doc.text(doc.splitTextToSize(labelByPage[page], pageWidth / 2)[0], MARGIN, y)
-    doc.text(`Página ${page} de ${total}`, pageWidth - MARGIN, y, { align: 'right' })
+    doc.text(preview ? `Página ${page} · vista previa` : `Página ${page} de ${total}`, pageWidth - MARGIN, y, { align: 'right' })
   }
 }
 
+// El PDF (lo abre exportRosterPdf, en reportUtils.js; uno grande se arma
+// aparte en workers/pdfWorker.js). params:
 // groups: [{ leaderName, leaderCedula, coordName, coordCedula, people: [person] }]
 // filterLine: los filtros elegidos, en palabras ('' si no hay ninguno).
 // sortLine: cómo está ordenado ("Orden: líderes por … · afiliados por …").
 // nameHead: título de la columna del nombre ('Apellidos y nombres' si se ordenó por apellido).
-export function exportRosterPdf(params) {
-  // Las columnas se pueden quitar en la vista previa, pero no mover: van en dos bloques (afiliado / lugar de votación)
-  previewPdf(params.filename, ROSTER_CHOOSABLE, (choice) => renderRoster(params, choice), { reorderable: false })
-}
-
-function renderRoster({ groups, combined, filterLine, sortLine, nameHead }, choice) {
+// preview: solo las primeras filas (vista previa de uno grande).
+// progress(done, total): opcional, va avisando cuántas filas lleva.
+export function renderRoster({ groups, combined, filterLine, sortLine, nameHead, preview, totalPeople }, choice, progress) {
   const doc = newDoc(choice?.page)
+  let done = 0
+  const total = countRosterRows({ groups }) + (combined ? groups.length : 0)
+  const didDrawCell = progress
+    ? (data) => {
+        if (data.section === 'body' && data.column.index === 0) progress(++done, total)
+      }
+    : undefined
   const layout = makeLayout(choice?.columns, doc.internal.pageSize.getWidth() - MARGIN * 2, choice?.page?.size)
   const labelByPage = {}
   const people = groups.flatMap((g) => g.people)
@@ -247,9 +253,9 @@ function renderRoster({ groups, combined, filterLine, sortLine, nameHead }, choi
         filterLine && `Filtro: ${filterLine}`,
         sortLine,
       ],
-      count: people.length,
-      countLabel: people.length === 1 ? 'afiliado' : 'afiliados',
-      countDetail: censusCounts(people),
+      count: totalPeople ?? people.length,
+      countLabel: (totalPeople ?? people.length) === 1 ? 'afiliado' : 'afiliados',
+      countDetail: preview ? 'vista previa' : censusCounts(people),
     })
     autoTable(
       doc,
@@ -258,11 +264,15 @@ function renderRoster({ groups, combined, filterLine, sortLine, nameHead }, choi
         layout,
         body: combinedBody(groups, layout),
         startY,
+        didDrawCell,
         didDrawPage: () => {
           const page = doc.getCurrentPageInfo().pageNumber
           labelByPage[page] = 'Detallado de planillas · todo junto'
           if (page > 1)
-            drawContinuationHeader(doc, `Detallado de planillas — continúa (${plural(people.length, 'afiliado', 'afiliados')} en total)`)
+            drawContinuationHeader(
+              doc,
+              `Detallado de planillas — continúa (${plural(totalPeople ?? people.length, 'afiliado', 'afiliados')} en total)`,
+            )
         },
       }),
     )
@@ -278,9 +288,9 @@ function renderRoster({ groups, combined, filterLine, sortLine, nameHead }, choi
           filterLine && `Filtro: ${filterLine}`,
           sortLine,
         ],
-        count: g.people.length,
-        countLabel: g.people.length === 1 ? 'afiliado' : 'afiliados',
-        countDetail: censusCounts(g.people),
+        count: g.fullCount ?? g.people.length,
+        countLabel: (g.fullCount ?? g.people.length) === 1 ? 'afiliado' : 'afiliados',
+        countDetail: g.fullCount ? 'vista previa' : censusCounts(g.people),
       })
       autoTable(
         doc,
@@ -289,13 +299,14 @@ function renderRoster({ groups, combined, filterLine, sortLine, nameHead }, choi
           layout,
           body: g.people.map((p, i) => personRow(p, i + 1, layout)),
           startY,
+          didDrawCell,
           didDrawPage: () => {
             const page = doc.getCurrentPageInfo().pageNumber
             labelByPage[page] = `Líder: ${g.leaderName} (CC ${g.leaderCedula})`
             if (page > firstPage)
               drawContinuationHeader(
                 doc,
-                `Líder: ${g.leaderName} (CC ${g.leaderCedula}) — continúa · ${plural(g.people.length, 'afiliado', 'afiliados')}`,
+                `Líder: ${g.leaderName} (CC ${g.leaderCedula}) — continúa · ${plural(g.fullCount ?? g.people.length, 'afiliado', 'afiliados')}`,
               )
           },
         }),
@@ -303,6 +314,21 @@ function renderRoster({ groups, combined, filterLine, sortLine, nameHead }, choi
     })
   }
 
-  drawFooters(doc, labelByPage)
+  drawFooters(doc, labelByPage, preview)
   return doc
+}
+
+export const countRosterRows = ({ groups }) => groups.reduce((sum, g) => sum + g.people.length, 0)
+
+// Las primeras `limit` personas: los líderes completos que quepan y el siguiente recortado
+export function firstRosterRows(params, limit) {
+  const groups = []
+  let left = limit
+  for (const g of params.groups) {
+    if (left <= 0) break
+    // fullCount: cuántos tiene de verdad, para que el total no salga recortado
+    groups.push({ ...g, people: g.people.slice(0, left), ...(g.people.length > left ? { fullCount: g.people.length } : {}) })
+    left -= Math.max(g.people.length, 1)
+  }
+  return { ...params, preview: true, totalPeople: countRosterRows(params), groups }
 }

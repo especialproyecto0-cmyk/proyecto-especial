@@ -71,6 +71,17 @@ function pdfFile(blob, filename) {
   return new File([blob], filename, { type: 'application/pdf' })
 }
 
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
 function canShare(blob, filename) {
   try {
     return !!blob && isPhone() && !!navigator.canShare?.({ files: [pdfFile(blob, filename)] })
@@ -225,6 +236,9 @@ function ExportPreview() {
   // El archivo armado: { preview, options, value: { blob | sheets, save } } — vale
   // solo si es de esta vista previa con estas opciones (si no, se está armando)
   const [result, setResult] = useState(null)
+  // Informe grande: el archivo completo, que se arma aparte mientras se ve la
+  // vista previa de las primeras filas — { value, progress, file: { blob, pages }, error }
+  const [full, setFull] = useState(null)
   const [pages, setPages] = useState(null)
   const [zoom, setZoom] = useState(1)
   const [picking, setPicking] = useState(false)
@@ -252,6 +266,21 @@ function ExportPreview() {
     return () => clearTimeout(timer)
   }, [preview, options])
 
+  // Apenas sale la vista previa de un informe grande, se empieza a armar el
+  // archivo completo (y se cancela si se cierra o se cambian las opciones)
+  const fullBuilder = result?.value?.full
+  useEffect(() => {
+    if (!fullBuilder) return
+    const value = result.value
+    const job = fullBuilder((progress) => setFull((prev) => (prev?.value === value ? { ...prev, progress } : prev)))
+    Promise.resolve().then(() => setFull({ value, progress: 0 }))
+    job.promise
+      .then((file) => setFull((prev) => (prev?.value === value ? { value, progress: 100, file } : prev)))
+      .catch(() => setFull((prev) => (prev?.value === value ? { value, error: true } : prev)))
+    return () => job.cancel()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se arma una vez por resultado (result.value)
+  }, [fullBuilder])
+
   useEffect(() => {
     if (!preview) return
     const onKey = (e) => e.key === 'Escape' && setPreview(null)
@@ -270,15 +299,28 @@ function ExportPreview() {
   const isPdf = preview.kind === 'pdf'
   const isEmpty = preview.kind === 'empty'
   const phone = isPhone()
-  const share = isPdf && canShare(built?.blob, preview.filename)
+  // Lo que se descarga, imprime o comparte: el archivo completo (en uno grande, cuando termine de armarse)
+  const fullState = built?.full && full?.value === built ? full : null
+  const fileBlob = built?.full ? (fullState?.file?.blob ?? null) : (built?.blob ?? null)
+  const share = isPdf && canShare(fileBlob, preview.filename)
   const totalRows = built?.sheets ? built.sheets.reduce((s, sh) => s + sh.rows.length, 0) : 0
+  const fmt = (n) => n.toLocaleString('es-CO')
   const meta = isEmpty
     ? 'Sin datos'
     : !built
       ? 'Preparando…'
-      : isPdf
-        ? `${pages ? `${pages} ${pages === 1 ? 'hoja' : 'hojas'} · ` : ''}${pageLabel(options.page).toLowerCase()}`
-        : `Excel · ${built.sheets.length > 1 ? `${built.sheets.length} hojas · ` : ''}${totalRows.toLocaleString('es-CO')} filas`
+      : isPdf && built.partial
+        ? `Vista previa de las primeras ${fmt(built.partial.rows)} filas de ${fmt(built.partial.total)} · ${pageLabel(options.page).toLowerCase()}`
+        : isPdf
+          ? `${pages ? `${pages} ${pages === 1 ? 'hoja' : 'hojas'} · ` : ''}${pageLabel(options.page).toLowerCase()}`
+          : `Excel · ${built.sheets.length > 1 ? `${built.sheets.length} hojas · ` : ''}${totalRows.toLocaleString('es-CO')} filas`
+  const fullLine = !built?.full
+    ? null
+    : fullState?.file
+      ? `Archivo completo listo: ${fmt(fullState.file.pages)} hojas`
+      : fullState?.error
+        ? 'No se pudo armar el archivo completo. Cierra y vuelve a intentar.'
+        : `Armando el archivo completo… ${fullState?.progress ?? 0}%`
 
   function change(next) {
     setOptions(next)
@@ -293,7 +335,7 @@ function ExportPreview() {
 
   async function handleShare() {
     try {
-      await navigator.share({ files: [pdfFile(built.blob, preview.filename)], title: preview.filename })
+      await navigator.share({ files: [pdfFile(fileBlob, preview.filename)], title: preview.filename })
     } catch {
       // se canceló el compartir
     }
@@ -303,7 +345,7 @@ function ExportPreview() {
   const actions = isEmpty ? null : (
     <>
       {isPdf && !phone && (
-        <button onClick={() => printPdf(built.blob)} disabled={!built} className={`${btn} bg-gray-800 text-white hover:bg-gray-900`}>
+        <button onClick={() => printPdf(fileBlob)} disabled={!fileBlob} className={`${btn} bg-gray-800 text-white hover:bg-gray-900`}>
           🖨 Imprimir
         </button>
       )}
@@ -313,8 +355,8 @@ function ExportPreview() {
         </button>
       )}
       <button
-        onClick={() => built.save()}
-        disabled={!built}
+        onClick={() => (built.full ? downloadBlob(fileBlob, preview.filename) : built.save())}
+        disabled={!built || (isPdf && !fileBlob)}
         className={`${btn} bg-purple-600 text-white hover:bg-purple-700 flex-1 sm:flex-none`}
       >
         Descargar {isPdf ? 'PDF' : 'Excel'}
@@ -338,6 +380,11 @@ function ExportPreview() {
               {preview.filename}
             </p>
             <p className="text-xs text-gray-500">{meta}</p>
+            {fullLine && (
+              <p className={`text-xs ${fullState?.error ? 'text-red-600' : fullState?.file ? 'text-green-700' : 'text-purple-700'}`}>
+                {fullLine}
+              </p>
+            )}
           </div>
           {isPdf && (
             <div className="flex rounded border border-gray-300 overflow-hidden shrink-0" role="group" aria-label="Tamaño">

@@ -1,8 +1,11 @@
 import * as XLSX from 'xlsx'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import { previewOrSave } from './exportPreview.js'
-import { PAPERS, TABLE_FONT, applyColumns, columnsOf } from './exportOptions.js'
+import { applyColumns, columnsOf } from './exportOptions.js'
+import { addPageNumbers, newDoc } from './pdfTables.js'
+import { countPdfRows, firstPdfRows, renderPdf } from './pdfRender.js'
+import { ROSTER_CHOOSABLE } from './rosterPdf.js'
+
+export { addPageNumbers, newDoc }
 
 // Nada se descarga de una vez: primero sale la vista previa (ver exportPreview.js).
 // render(options) arma el PDF con el papel, la letra y las columnas que se
@@ -19,11 +22,6 @@ export function previewPdf(filename, columns, render, extra = {}) {
             return { blob: doc.output('blob'), save: () => doc.save(filename) }
         },
     })
-}
-
-// Hoja nueva con el papel y la orientación elegidos (por defecto, carta horizontal)
-export function newDoc(page = {}) {
-    return new jsPDF({ orientation: page.orientation ?? 'landscape', unit: 'pt', format: PAPERS[page.paper]?.format ?? 'letter' })
 }
 
 // Sin filas: la vista previa lo dice (antes el botón no hacía nada y parecía dañado)
@@ -47,79 +45,79 @@ export function exportToExcel(rows, sheetName, filename) {
     })
 }
 
-// "Página X de Y" abajo, para que las hojas impresas no se revuelvan.
-export function addPageNumbers(doc) {
-    const total = doc.getNumberOfPages()
-    const width = doc.internal.pageSize.getWidth()
-    const y = doc.internal.pageSize.getHeight() - 16
-    for (let page = 1; page <= total; page++) {
-        doc.setPage(page)
-        doc.setFontSize(7)
-        doc.setTextColor(140)
-        doc.text(`Página ${page} de ${total}`, width - 40, y, { align: 'right' })
-    }
-}
-
-// Escribe un texto que puede ser largo sin que se salga de la hoja: lo parte
-// en renglones. Devuelve dónde sigue (y).
-function writeWrapped(doc, text, y, { size, color, lineHeight }) {
-    doc.setFontSize(size)
-    doc.setTextColor(color)
-    const lines = doc.splitTextToSize(text, doc.internal.pageSize.getWidth() - 80)
-    lines.forEach((line, i) => doc.text(line, 40, y + i * lineHeight))
-    return y + lines.length * lineHeight
-}
-
-// Título, renglones opcionales (filtros, modo…) y la fecha. Devuelve dónde empieza la tabla.
-function writeHeader(doc, title, subtitle) {
-    let y = writeWrapped(doc, title, 40, { size: 16, color: 0, lineHeight: 19 })
-    const lines = [subtitle].flat().filter(Boolean)
-    if (lines.length > 0) {
-        y += 2
-        lines.forEach((line) => {
-            y = writeWrapped(doc, line, y, { size: 10, color: 60, lineHeight: 13 })
-        })
-    }
-    y = writeWrapped(doc, `Generado: ${new Date().toLocaleString('es-CO')}`, y + 2, { size: 9, color: 120, lineHeight: 12 })
-    return y + 4
-}
+// Informe grande: la vista previa sale al instante con las primeras filas, y el
+// archivo completo (miles de filas, cientos de hojas) se arma aparte, en
+// workers/pdfWorker.js, sin congelar la pantalla. Antes se armaba todo de una
+// vez: el General de Afiliados con 40 mil afiliados tardaba más de 30 s en
+// mostrar algo, y en el celular podía quedarse sin memoria.
+export const PREVIEW_ROWS = 300
 
 // title: título del reporte, mostrado arriba
 // rows: mismo formato que exportToExcel (usamos las llaves del primer objeto como columnas)
 // options.subtitle: renglón(es) bajo el título — ej. el modo o los filtros elegidos
 export function exportToPdf(title, rows, filename, options = {}) {
     if (rows.length === 0) return previewEmpty(filename)
+    previewTables(filename, columnsOf(rows), 'table', { title, rows, subtitle: options.subtitle })
+}
 
-    previewPdf(filename, columnsOf(rows), (choice) => {
-        const doc = newDoc(choice?.page)
-        const startY = writeHeader(doc, title, options.subtitle)
-        const chosen = applyColumns(rows, choice?.columns)
-        const columns = columnsOf(chosen)
-        const body = chosen.map((row) => columns.map((col) => String(row[col] ?? '')))
+// Detallado de Planillas (ver rosterPdf.js). Las columnas se pueden quitar en
+// la vista previa, pero no mover: van en dos bloques (afiliado / lugar de votación).
+export function exportRosterPdf(params) {
+    previewTables(params.filename, ROSTER_CHOOSABLE, 'roster', params, { reorderable: false })
+}
 
-        autoTable(doc, {
-            head: [columns],
-            body,
-            startY,
-            styles: TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal,
-            headStyles: { fillColor: [124, 58, 237], textColor: 255 }, // morado, a juego con el resto de la app
-            alternateRowStyles: { fillColor: [248, 248, 248] },
-            margin: { left: 40, right: 40, bottom: 34 },
-            rowPageBreak: 'avoid', // si una fila alta no cabe entera, pasa completa a la página siguiente en vez de partirse a la mitad
-            didParseCell: boldTotals,
-        })
-
-        addPageNumbers(doc)
-        return doc
+function previewTables(filename, columns, kind, job, extra = {}) {
+    const total = countPdfRows(kind, job)
+    if (total <= PREVIEW_ROWS) return previewPdf(filename, columns, (choice) => renderPdf(kind, job, choice), extra)
+    previewOrSave({
+        kind: 'pdf',
+        filename,
+        columns,
+        ...extra,
+        build: (choice) => ({
+            blob: renderPdf(kind, firstPdfRows(kind, job, PREVIEW_ROWS), choice).output('blob'),
+            partial: { rows: PREVIEW_ROWS, total },
+            full: (onProgress) => buildFullPdf(kind, job, choice, onProgress),
+            // Sin la ventana de vista previa (pruebas): se arma completo aquí mismo
+            save: () => renderPdf(kind, job, choice).save(filename),
+        }),
     })
 }
 
-// Las filas de total ("TOTAL", "TOTAL GENERAL", "Subtotal" en alguna celda) van en negrita
-function boldTotals(data) {
-    if (data.row.section === 'body' && data.row.raw.some((cell) => /^(SUB)?TOTAL\b/i.test(String(cell)))) {
-        data.cell.styles.fontStyle = 'bold'
-        data.cell.styles.fillColor = [230, 230, 230]
+// El PDF completo, aparte de la página: { promise → { blob, pages }, cancel }.
+// Donde no se pueda (navegador viejo, pruebas), se arma aquí mismo.
+export function buildFullPdf(kind, job, choice, onProgress) {
+    const here = () =>
+        new Promise((resolve) =>
+            setTimeout(() => {
+                const doc = renderPdf(kind, job, choice)
+                resolve({ blob: doc.output('blob'), pages: doc.getNumberOfPages() })
+            }, 0),
+        )
+    let worker = null
+    try {
+        worker = typeof Worker === 'undefined' ? null : new Worker(new URL('../workers/pdfWorker.js', import.meta.url), { type: 'module' })
+    } catch {
+        worker = null
     }
+    if (!worker) return { promise: here(), cancel: () => {} }
+
+    const promise = new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => {
+            if (data.progress != null) return onProgress?.(data.progress)
+            worker.terminate()
+            if (data.error) reject(new Error(data.error))
+            else resolve({ blob: new Blob([data.buffer], { type: 'application/pdf' }), pages: data.pages })
+        }
+        // No se pudo arrancar aparte: se arma aquí mismo
+        worker.onerror = (event) => {
+            event.preventDefault?.()
+            worker.terminate()
+            here().then(resolve, reject)
+        }
+    })
+    worker.postMessage({ kind, job, choice })
+    return { promise, cancel: () => worker.terminate() }
 }
 
 export function todayStamp() {
@@ -169,46 +167,5 @@ function groupedWorkbook(groups, filename, columnChoice) {
 // groups: [{ sectionTitle: 'Coordinador: Jorge Perez (CC 123)', rows: [...] }, ...]
 // options.subtitle: igual que en exportToPdf, se repite en cada página de grupo
 export function exportGroupedToPdf(title, groups, filename, options = {}) {
-    previewPdf(filename, columnsOf(groups.flatMap((g) => g.rows)), (choice) => groupedPdf(title, groups, options, choice))
-}
-
-function groupedPdf(title, groups, options, choice) {
-    const doc = newDoc(choice?.page)
-
-    groups.forEach((group, index) => {
-        if (index > 0) doc.addPage() // cada grupo empieza en una página nueva, nunca se mezclan
-
-        let y = writeWrapped(doc, title, 40, { size: 16, color: 0, lineHeight: 19 })
-        // El título del grupo se parte en renglones si es largo — antes se salía de la hoja
-        y = writeWrapped(doc, group.sectionTitle, y + 2, { size: 12, color: 60, lineHeight: 15 })
-        ;[options.subtitle].flat().filter(Boolean).forEach((line) => {
-            y = writeWrapped(doc, line, y, { size: 10, color: 60, lineHeight: 13 })
-        })
-        y = writeWrapped(doc, `Generado: ${new Date().toLocaleString('es-CO')}`, y + 2, { size: 9, color: 120, lineHeight: 12 })
-
-        if (group.rows.length > 0) {
-            const chosen = applyColumns(group.rows, choice?.columns)
-            const columns = columnsOf(chosen)
-            const body = chosen.map((row) => columns.map((col) => String(row[col] ?? '')))
-
-            autoTable(doc, {
-                head: [columns],
-                body,
-                startY: y + 4,
-                styles: TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal,
-                headStyles: { fillColor: [124, 58, 237], textColor: 255 },
-                alternateRowStyles: { fillColor: [248, 248, 248] },
-                margin: { left: 40, right: 40, bottom: 34 },
-                rowPageBreak: 'avoid', // si una fila alta no cabe entera, pasa completa a la página siguiente en vez de partirse a la mitad
-                didParseCell: boldTotals,
-            })
-        } else {
-            doc.setFontSize(10)
-            doc.setTextColor(150)
-            doc.text(group.emptyText ?? 'Sin líderes asignados', 40, y + 14)
-        }
-    })
-
-    addPageNumbers(doc)
-    return doc
+    previewTables(filename, columnsOf(groups.flatMap((g) => g.rows)), 'grouped', { title, groups, subtitle: options.subtitle })
 }

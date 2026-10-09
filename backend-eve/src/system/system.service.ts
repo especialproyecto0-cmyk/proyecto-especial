@@ -147,14 +147,11 @@ export class SystemService {
   async wipeCoordinator(coordinatorCedula: string, specialCode: string) {
     assertSecurityCode(specialCode, this.securityCode());
 
-    const leaders = await this.leadersRepository.find({ where: { coordinatorCedula } });
-    const leaderCedulas = leaders.map((l) => l.personCedula);
+    const leaderCedulas = await this.leaderCedulasOf(coordinatorCedula);
 
-    let affiliatesDeleted = 0;
-    for (const leaderCedula of leaderCedulas) {
-      const result = await this.affiliatesRepository.delete({ leaderCedula });
-      affiliatesDeleted += result.affected || 0;
-    }
+    // Todos sus afiliados de una vez (antes, un borrado por cada líder, en fila)
+    const affiliatesResult = leaderCedulas.length > 0 ? await this.affiliatesRepository.delete({ leaderCedula: In(leaderCedulas) }) : null;
+    const affiliatesDeleted = affiliatesResult?.affected || 0;
     // Las asignaciones Pedagogo-Coordinador de este coordinador (y las notas de
     // Pedagogía de sus líderes) NO se tocan — sobreviven a propósito (ver wipeAll).
     const leadersResult = await this.leadersRepository.delete({ coordinatorCedula });
@@ -171,15 +168,14 @@ export class SystemService {
 
   // Cuánto se borraría de un coordinador, para mostrarlo ANTES de confirmar
   async previewCoordinatorWipe(coordinatorCedula: string) {
-    const leaders = await this.leadersRepository.find({ where: { coordinatorCedula } });
-    const leaderCedulas = leaders.map((l) => l.personCedula);
+    const leaderCedulas = await this.leaderCedulasOf(coordinatorCedula);
+    const affiliatesCount = leaderCedulas.length > 0 ? await this.affiliatesRepository.count({ where: { leaderCedula: In(leaderCedulas) } }) : 0;
+    return { leaders: leaderCedulas.length, affiliates: affiliatesCount };
+  }
 
-    let affiliatesCount = 0;
-    for (const leaderCedula of leaderCedulas) {
-      affiliatesCount += await this.affiliatesRepository.count({ where: { leaderCedula } });
-    }
-
-    return { leaders: leaders.length, affiliates: affiliatesCount };
+  private async leaderCedulasOf(coordinatorCedula: string): Promise<string[]> {
+    const leaders = await this.leadersRepository.find({ select: ['personCedula'], where: { coordinatorCedula } });
+    return leaders.map((l) => l.personCedula);
   }
 
   // Borra un Líder puntual y todos sus Afiliados — mismo patrón que

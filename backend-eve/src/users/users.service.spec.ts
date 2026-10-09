@@ -44,4 +44,56 @@ describe('UsersService', () => {
     });
   });
 
+  describe('bulkCreateStaffAccounts', () => {
+    // Antes se creaban una por una (una docena de consultas por cuenta):
+    // ahora todo el lote se guarda en dos tandas, sin repetir usuarios.
+    it('crea el lote de un golpe, con usuarios sin repetir y el mismo orden del Excel', async () => {
+      const usersRepo = mockRepository<User>();
+      const peopleRepo = mockRepository<Person>();
+      vi.mocked(usersRepo.find).mockResolvedValue([{ username: 'maria.revisor' } as User]);
+      vi.mocked(peopleRepo.find).mockResolvedValue([]); // ningún id sintético choca
+      vi.mocked(peopleRepo.create).mockImplementation((data) => data as Person);
+      vi.mocked(usersRepo.create).mockImplementation((data) => data as User);
+
+      const service = new UsersService(usersRepo, peopleRepo);
+      const result = await service.bulkCreateStaffAccounts('reviewer', [
+        { firstName: ' María ', lastName: 'Gómez' },
+        { firstName: 'Pedro', lastName: '' },
+        { firstName: 'María', lastName: 'Ruiz' },
+      ]);
+
+      expect(peopleRepo.save).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(peopleRepo.save).mock.calls[0][0]).toHaveLength(2);
+      expect(usersRepo.save).toHaveBeenCalledTimes(1);
+      const users = vi.mocked(usersRepo.save).mock.calls[0][0] as unknown as User[];
+      expect(users.map((u) => u.role)).toEqual(['reviewer', 'reviewer']);
+      expect(users[0].passwordHash).toMatch(/^\$2[aby]\$10\$/);
+
+      expect(result).toHaveLength(3);
+      expect(result[0]).toMatchObject({ firstName: 'María', lastName: 'Gómez', username: 'maria.revisor2', success: true });
+      expect(result[0].personCedula).toMatch(/^REV-\d{8}$/);
+      expect(result[1]).toMatchObject({ firstName: 'Pedro', success: false, message: 'Falta el nombre o el apellido' });
+      expect(result[2]).toMatchObject({ firstName: 'María', lastName: 'Ruiz', username: 'maria.revisor3', success: true });
+      expect(result[2].personCedula).not.toBe(result[0].personCedula);
+    });
+
+    it('si no se pueden guardar las cuentas, quita las personas que acababa de crear', async () => {
+      const usersRepo = mockRepository<User>();
+      const peopleRepo = mockRepository<Person>();
+      vi.mocked(usersRepo.find).mockResolvedValue([]);
+      vi.mocked(peopleRepo.find).mockResolvedValue([]);
+      vi.mocked(peopleRepo.create).mockImplementation((data) => data as Person);
+      vi.mocked(usersRepo.create).mockImplementation((data) => data as User);
+      vi.mocked(usersRepo.save).mockRejectedValue(new Error('caída'));
+
+      const service = new UsersService(usersRepo, peopleRepo);
+      await expect(service.bulkCreateStaffAccounts('viewer', [{ firstName: 'Ana', lastName: 'Paz' }])).rejects.toThrow('caída');
+      expect(peopleRepo.delete).toHaveBeenCalledTimes(1);
+    });
+
+    it('rechaza un rol que no es de staff', async () => {
+      const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
+      await expect(service.bulkCreateStaffAccounts('admin', [{ firstName: 'Ana', lastName: 'Paz' }])).rejects.toThrow('Rol inválido');
+    });
+  });
 });

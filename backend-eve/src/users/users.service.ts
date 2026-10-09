@@ -33,6 +33,17 @@ const STAFF_ROLE_USERNAME_TAG: Partial<Record<UserRole, string>> = {
   llamador: 'llamador',
 };
 
+// Prefijo del id sintético de cada cuenta de staff que se puede cargar en
+// masa (ver createStaffAccount y bulkCreateStaffAccounts).
+const STAFF_ID_PREFIX: Partial<Record<UserRole, string>> = {
+  reviewer: 'REV',
+  pedagogo: 'PED',
+  pedagogo_afiliados: 'PEDA',
+  supervisor: 'SUP',
+  viewer: 'VIS',
+  llamador: 'LLA',
+};
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -240,42 +251,75 @@ export class UsersService {
   }
 
   // Carga masiva de cuentas de staff (Revisor, Pedagogo de Líderes, Pedagogo
-  // de Afiliados, Supervisor, Visor) desde un Excel de Nombres/Apellidos —
-  // mismo patrón de cuenta sintética que crearlas una por una, solo que de
-  // varias de un golpe. A diferencia de bulkGenerateCredentials (pensado para
-  // cientos de personas YA existentes en el censo), acá el volumen es chico —
-  // decenas, no cientos — así que no hace falta la misma optimización en
-  // memoria: un await por fila es suficiente y mantiene el código simple.
+  // de Afiliados, Supervisor, Visor, Llamador) desde un Excel de
+  // Nombres/Apellidos — mismo patrón de cuenta sintética que crearlas una por
+  // una, solo que de varias de un golpe. Antes se creaban una por una (una
+  // docena de consultas por cuenta, en fila): 6 cuentas tardaban ~10 s en
+  // producción. Ahora, como bulkGenerateCredentials: lo ocupado se trae de una
+  // vez, las contraseñas se cifran en paralelo y todo se guarda en dos tandas.
   async bulkCreateStaffAccounts(role: UserRole, people: Array<{ firstName: string; lastName: string }>) {
-    const creators: Partial<Record<UserRole, (firstName: string, lastName: string) => Promise<any>>> = {
-      reviewer: (firstName, lastName) => this.createReviewer(firstName, lastName),
-      pedagogo: (firstName, lastName) => this.createPedagogo(firstName, lastName),
-      pedagogo_afiliados: (firstName, lastName) => this.createPedagogoAfiliados(firstName, lastName),
-      supervisor: (firstName, lastName) => this.createSupervisor(firstName, lastName),
-      viewer: (firstName, lastName) => this.createViewer(firstName, lastName),
-      llamador: (firstName, lastName) => this.createLlamador(firstName, lastName),
-    };
-    const creator = creators[role];
-    if (!creator) {
+    const prefix = STAFF_ID_PREFIX[role];
+    if (!prefix) {
       throw new Error('Rol inválido para carga masiva de staff');
     }
 
-    const results: any[] = [];
-    for (const row of people) {
-      const firstName = (row.firstName ?? '').trim();
-      const lastName = (row.lastName ?? '').trim();
-      if (!firstName || !lastName) {
-        results.push({ firstName, lastName, role, success: false, message: 'Falta el nombre o el apellido' });
-        continue;
-      }
+    const rows = people.map((row) => ({ firstName: (row.firstName ?? '').trim(), lastName: (row.lastName ?? '').trim() }));
+    const valid = rows.filter((r) => r.firstName && r.lastName);
+
+    const [allUsers, elsewhere, ids] = await Promise.all([
+      this.usersRepository.find({ select: ['username'] }),
+      this.tenancy?.usernamesTakenElsewhere() ?? new Set<string>(),
+      this.freshSyntheticIds(prefix, valid.length),
+    ]);
+    const takenUsernames = new Set([...allUsers.map((u) => u.username), ...elsewhere]);
+
+    const prepared = valid.map((row, i) => {
+      const username = this.pickUniqueUsername(this.staffUsernameBase(row.firstName, role), takenUsernames);
+      takenUsernames.add(username);
+      return { ...row, personCedula: ids[i], username, password: this.generateRandomPassword() };
+    });
+    const hashes = await Promise.all(prepared.map((p) => bcrypt.hash(p.password, 10)));
+
+    if (prepared.length > 0) {
+      const persons = prepared.map((p) => this.peopleRepository.create({ cedula: p.personCedula, firstName: p.firstName, lastName: p.lastName }));
+      await this.peopleRepository.save(persons);
       try {
-        const created = await creator(firstName, lastName);
-        results.push({ ...created, success: true });
+        await this.usersRepository.save(
+          prepared.map((p, i) => this.usersRepository.create({ personCedula: p.personCedula, username: p.username, passwordHash: hashes[i], role })),
+        );
       } catch (err) {
-        results.push({ firstName, lastName, role, success: false, message: err instanceof Error ? err.message : 'Error al crear la cuenta' });
+        // Sin sus cuentas, esas personas sintéticas no le sirven a nadie
+        await this.peopleRepository.delete({ cedula: In(prepared.map((p) => p.personCedula)) });
+        throw err;
       }
     }
-    return results;
+
+    // Aquí es la ÚNICA vez que las contraseñas en texto plano existen
+    const created = new Map(valid.map((row, i) => [row, prepared[i]]));
+    return rows.map((row) => {
+      const p = created.get(row);
+      if (!p) return { ...row, role, success: false, message: 'Falta el nombre o el apellido' };
+      return { personCedula: p.personCedula, firstName: p.firstName, lastName: p.lastName, role, username: p.username, password: p.password, success: true };
+    });
+  }
+
+  // `count` ids sintéticos nuevos (ver generateSyntheticId) que no choquen con
+  // ninguna Persona ya guardada, revisados todos en una sola consulta.
+  private async freshSyntheticIds(prefix: string, count: number): Promise<string[]> {
+    const ids = new Set<string>();
+    while (ids.size < count) {
+      const batch = new Set<string>();
+      while (batch.size < count - ids.size) {
+        const id = this.generateSyntheticId(prefix);
+        if (!ids.has(id)) batch.add(id);
+      }
+      const taken = await this.peopleRepository.find({ select: ['cedula'], where: { cedula: In([...batch]) } });
+      const takenIds = new Set(taken.map((p) => p.cedula));
+      batch.forEach((id) => {
+        if (!takenIds.has(id)) ids.add(id);
+      });
+    }
+    return [...ids];
   }
 
   // Genera credenciales para VARIAS personas de una vez. Antes hacía todo el

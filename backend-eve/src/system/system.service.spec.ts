@@ -66,7 +66,7 @@ function buildService(tenancy?: { currentSecurityCode: () => string }) {
     tenancy as never,
   );
 
-  return { service, personsQb, peopleRepository };
+  return { service, personsQb, peopleRepository, affiliatesRepository, leadersRepository, coordinatorsRepository };
 }
 
 describe('SystemService', () => {
@@ -126,6 +126,39 @@ describe('SystemService', () => {
       await service.wipeAll('189220');
 
       expect(personsQb.andWhere).toHaveBeenCalledWith(expect.stringContaining('"geocodedAt" IS NULL'));
+    });
+  });
+
+  describe('borrar un coordinador', () => {
+    // Antes se borraban los afiliados de a un líder por vez (y se contaban
+    // igual): con muchos líderes eran muchas idas y vueltas a la base.
+    it('borra los afiliados de todos sus líderes en una sola vez', async () => {
+      const { service, affiliatesRepository, leadersRepository, coordinatorsRepository } = buildService();
+      vi.mocked(leadersRepository.find).mockResolvedValue([{ personCedula: '1' }, { personCedula: '2' }] as Leader[]);
+      vi.mocked(affiliatesRepository.delete).mockResolvedValue({ affected: 7, raw: [] });
+      vi.mocked(leadersRepository.delete).mockResolvedValue({ affected: 2, raw: [] });
+      vi.mocked(coordinatorsRepository.delete).mockResolvedValue({ affected: 1, raw: [] });
+
+      const result = await service.wipeCoordinator('99', '189220');
+
+      expect(affiliatesRepository.delete).toHaveBeenCalledTimes(1);
+      expect(affiliatesRepository.delete).toHaveBeenCalledWith({ leaderCedula: In(['1', '2']) });
+      expect(result).toEqual({ deleted: { affiliates: 7, leaders: 2, coordinators: 1 } });
+    });
+
+    it('sin líderes no intenta borrar afiliados, y la vista previa cuenta de una vez', async () => {
+      const { service, affiliatesRepository, leadersRepository, coordinatorsRepository } = buildService();
+      vi.mocked(leadersRepository.find).mockResolvedValue([]);
+      vi.mocked(leadersRepository.delete).mockResolvedValue({ affected: 0, raw: [] });
+      vi.mocked(coordinatorsRepository.delete).mockResolvedValue({ affected: 1, raw: [] });
+
+      expect(await service.wipeCoordinator('99', '189220')).toEqual({ deleted: { affiliates: 0, leaders: 0, coordinators: 1 } });
+      expect(affiliatesRepository.delete).not.toHaveBeenCalled();
+
+      vi.mocked(leadersRepository.find).mockResolvedValue([{ personCedula: '1' }, { personCedula: '2' }] as Leader[]);
+      vi.mocked(affiliatesRepository.count).mockResolvedValue(7);
+      expect(await service.previewCoordinatorWipe('99')).toEqual({ leaders: 2, affiliates: 7 });
+      expect(affiliatesRepository.count).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -45,7 +45,7 @@ import {
 } from './backup-store.js';
 
 const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
-const FETCH_SIZE = 2000;
+const FETCH_SIZE = 10_000;
 const INSERT_BATCH = 1000;
 const HOUR = 3_600_000;
 // Varios borrados seguidos de la misma campaña (ej. tres líderes en un
@@ -208,11 +208,21 @@ export class BackupsService
         },
         ...campaigns.map((c) => ({ section: c.id, schema: schemaFor(c.id) })),
       ];
+      // Pocas idas y vueltas a la base (cada una pesa con la red de por
+      // medio): los conteos de todas las tablas en una sola consulta, las
+      // tablas chicas de una vez y las grandes por tandas con un cursor.
+      // Todo sale de la misma foto de la base, así que cada tabla trae
+      // exactamente las filas que dice su conteo.
+      let cursors = 0;
       for (const s of sections) {
-        for (const t of await this.tablesOf(qr, s.schema, s.only)) {
-          const [{ n }] = await qr.query(
-            `SELECT count(*)::int AS n FROM ${ident(s.schema)}.${ident(t.name)}`,
-          );
+        const list = await this.tablesOf(qr, s.schema, s.only);
+        const counts = await this.rowCounts(
+          qr,
+          s.schema,
+          list.map((t) => t.name),
+        );
+        for (const t of list) {
+          const n = counts.get(t.name) ?? 0;
           const table: TableHeader = {
             section: s.section,
             name: t.name,
@@ -220,18 +230,26 @@ export class BackupsService
             rows: n,
           };
           await write(controlLine({ table }));
-          await qr.query(
-            `DECLARE eve_backup NO SCROLL CURSOR FOR SELECT row_to_json(x)::text AS j FROM ${ident(s.schema)}.${ident(t.name)} x`,
-          );
-          for (;;) {
-            const batch: Array<{ j: string }> = await qr.query(
-              `FETCH ${FETCH_SIZE} FROM eve_backup`,
-            );
+          const select = `SELECT row_to_json(x)::text AS j FROM ${ident(s.schema)}.${ident(t.name)} x`;
+          const writeBatch = async (batch: Array<{ j: string }>) => {
             if (batch.length > 0)
               await write(`${batch.map((r) => r.j).join('\n')}\n`);
-            if (batch.length < FETCH_SIZE) break;
+          };
+          if (n <= FETCH_SIZE) {
+            await writeBatch(await qr.query(select));
+          } else {
+            // Se cierra solo al terminar la transacción
+            const cursor = `eve_backup_${++cursors}`;
+            await qr.query(`DECLARE ${cursor} NO SCROLL CURSOR FOR ${select}`);
+            for (let fetched = 0; fetched < n;) {
+              const batch: Array<{ j: string }> = await qr.query(
+                `FETCH ${FETCH_SIZE} FROM ${cursor}`,
+              );
+              await writeBatch(batch);
+              fetched += batch.length;
+              if (batch.length < FETCH_SIZE) break;
+            }
           }
-          await qr.query('CLOSE eve_backup');
           tables++;
           rows += n;
         }
@@ -308,6 +326,25 @@ export class BackupsService
         users: r.users,
       });
     return out;
+  }
+
+  // Cuántas filas tiene cada tabla del schema, en una sola consulta.
+  private async rowCounts(
+    q: QueryRunner,
+    schema: string,
+    tables: string[],
+  ): Promise<Map<string, number>> {
+    if (tables.length === 0) return new Map();
+    const rows: Array<{ t: string; n: number }> = await q.query(
+      tables
+        .map(
+          (t, i) =>
+            `SELECT $${i + 1}::text AS t, count(*)::int AS n FROM ${ident(schema)}.${ident(t)}`,
+        )
+        .join(' UNION ALL '),
+      tables,
+    );
+    return new Map(rows.map((r) => [r.t, r.n]));
   }
 
   // Las tablas de un schema con sus columnas, en orden de dependencias.

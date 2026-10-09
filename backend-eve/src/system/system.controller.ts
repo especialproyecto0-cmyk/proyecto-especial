@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
+import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 
 @Controller('system')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -87,9 +88,10 @@ export class SystemController {
     return this.systemService.previewPurgeOrphanedGeocodedPersons();
   }
 
-  // DELETE /system/orphaned-persons — borra para siempre esas Personas huérfanas.
+  // DELETE /system/orphaned-persons   body: { specialCode } — borra para siempre esas Personas huérfanas.
   @Delete('orphaned-persons')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar personas sin uso')
   purgeOrphanedGeocodedPersons() {
     return this.systemService.purgeOrphanedGeocodedPersons();

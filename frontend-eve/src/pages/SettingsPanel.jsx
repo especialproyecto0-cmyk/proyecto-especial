@@ -490,14 +490,18 @@ function SettingsPanel() {
     )
       return
 
+    // Mismo código de seguridad que los demás borrados (el servidor también lo exige)
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (specialCode === null) return
+
     setDeletingHistory(true)
     try {
-      const response = await api.delete(req.deleteUrl, { params: req.params })
+      const response = await api.delete(req.deleteUrl, { params: req.params, data: { specialCode } })
       const deleted = response.data.deleted
       alert(`Listo. Se borraron ${deleted} ${deleted === 1 ? info.singular : info.plural}.`)
       setHistoryPreview({ [info.countKey]: 0 })
-    } catch {
-      alert(`Error al borrar ${info.plural}`)
+    } catch (err) {
+      alert(err.response?.data?.message || `Error al borrar ${info.plural}`)
     } finally {
       setDeletingHistory(false)
     }

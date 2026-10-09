@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
+import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 
 function parsePhotoType(type: string): PedagogyPhotoType {
   if (type !== 'leader' && type !== 'house') {
@@ -186,6 +187,7 @@ export class PedagogyController {
   // DELETE /pedagogy/assignments?coordinatorCedula=
   @Delete('assignments')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar asignaciones de pedagogía')
   deleteAssignments(@Query('coordinatorCedula') coordinatorCedula?: string) {
     return this.pedagogyService.deleteAssignments(coordinatorCedula || undefined);
@@ -202,6 +204,7 @@ export class PedagogyController {
   // DELETE /pedagogy/leaders/:cedula/notes — borra TODAS las notas de ese líder
   @Delete('leaders/:cedula/notes')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar las notas de pedagogía de un líder')
   deleteNotes(@Param('cedula') cedula: string) {
     return this.pedagogyService.deleteNotesForLeader(cedula);
@@ -218,6 +221,7 @@ export class PedagogyController {
   // DELETE /pedagogy/coordinators/:cedula/notes
   @Delete('coordinators/:cedula/notes')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar las notas de pedagogía de un coordinador')
   deleteNotesForCoordinator(@Param('cedula') cedula: string) {
     return this.pedagogyService.deleteNotesForCoordinator(cedula);
@@ -234,6 +238,7 @@ export class PedagogyController {
   // DELETE /pedagogy/notes — borra TODAS las notas de Pedagogía de TODOS los líderes
   @Delete('notes')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar todas las notas de pedagogía')
   deleteAllNotes() {
     return this.pedagogyService.deleteAllNotes();

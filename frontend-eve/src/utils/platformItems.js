@@ -74,7 +74,7 @@ export function selectedOutcomeText(item, as, targetName, sourceName, done = fal
     case 'notInSource':
       return `No está en ${sourceName}`
     case 'self':
-      return 'No puede quedar debajo de sí mismo'
+      return 'No hace falta: como líder ya es su propio afiliado'
     default:
       return item.outcome
   }

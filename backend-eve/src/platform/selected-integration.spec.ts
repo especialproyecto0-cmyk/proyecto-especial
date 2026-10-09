@@ -150,10 +150,14 @@ describe('integrar específico: líderes a un coordinador del destino', () => {
     expect(plan.items[0].followers?.conflicts).toBe(1);
   });
 
-  it('el coordinador no puede ser líder de sí mismo', () => {
+  it('un coordinador puede ser líder de su propio grupo, como en el origen', () => {
     const src = carlos();
+    src.coordinators.set('MC', 'G1');
+    src.leaders.set('MC', 'MC');
     src.persons.add('MC');
-    expect(planSelected(src, mine(), req({ cedulas: ['MC'], as: 'leader', target: 'MC' })).items[0].outcome).toBe('self');
+    const plan = planSelected(src, mine(), req({ cedulas: ['MC'], as: 'leader', target: 'MC' }));
+    expect(plan.items[0].outcome).toBe('new');
+    expect(plan.ops.insertLeaders).toEqual([{ cedula: 'MC', coordinatorCedula: 'MC' }]);
   });
 });
 
@@ -167,6 +171,26 @@ describe('integrar específico: coordinadores a un grupo del destino', () => {
     ]);
     expect(plan.items[0].followers).toEqual({ newLeaders: 2, keptLeaders: 0, newAffiliates: 3, conflicts: 0, already: 0 });
     expect(new Set(plan.ops.newPersons)).toEqual(new Set(['C1', 'L1', 'L2', 'A1', 'A2', 'A3']));
+  });
+
+  // Adriana: coordinadora con 3 líderes, y ella misma es uno de ellos. Antes
+  // pasaban sus otros 2 líderes, pero ella no entraba como líder ni pasaban
+  // los afiliados que tiene como líder.
+  it('coordinadora que también es líder de su grupo: se lleva a todos sus líderes, ella incluida, con sus afiliados', () => {
+    const src = carlos();
+    src.leaders.set('C1', 'C1');
+    src.affiliates.set('C1', 'C1');
+    src.affiliates.set('A4', 'C1');
+    src.affiliates.set('A5', 'C1');
+    for (const c of ['A4', 'A5']) src.persons.add(c);
+
+    const plan = planSelected(src, mine(), req({ cedulas: ['C1'], as: 'coordinator', target: 'R', withStructure: true }));
+    expect(plan.ops.insertCoordinators).toEqual([{ cedula: 'C1', groupCode: 'R' }]);
+    expect(new Set(plan.ops.insertLeaders.map((l) => `${l.cedula}>${l.coordinatorCedula}`))).toEqual(new Set(['L1>C1', 'L2>C1', 'C1>C1']));
+    expect(new Set(plan.ops.insertAffiliates.map((a) => `${a.cedula}>${a.leaderCedula}`))).toEqual(
+      new Set(['L1>L1', 'L2>L2', 'A1>L1', 'A2>L1', 'A3>L2', 'C1>C1', 'A4>C1', 'A5>C1']),
+    );
+    expect(plan.items[0].followers).toEqual({ newLeaders: 3, keptLeaders: 0, newAffiliates: 5, conflicts: 0, already: 0 });
   });
 
   it('coordinador solo, y en otro grupo: se queda o se mueve', () => {

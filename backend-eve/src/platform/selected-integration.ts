@@ -13,7 +13,10 @@
 //   en otro grupo: se queda, salvo "mover" (el líder se lleva a sus afiliados).
 // - "Mover" vale solo para las personas elegidas; los que vienen detrás con
 //   su estructura siguen la regla normal (gana quien los tenía primero).
-// - Nadie puede quedar debajo de sí mismo.
+// - Nadie entra a mano como afiliado de sí mismo (todo líder ya lo es solo).
+//   Un coordinador sí puede ser líder de su propio grupo, como en el origen
+//   (ej. Adriana, coordinadora y también líder de sus afiliados): al traerla
+//   con su estructura viene también como líder, con sus afiliados.
 // - Cada persona entra con un papel que YA tiene en el origen: un coordinador
 //   solo como coordinador, un líder como líder o como afiliado (todo líder es
 //   también su propio afiliado), un afiliado solo como afiliado. Lo demás se
@@ -223,7 +226,7 @@ export function planSelected(src: SelectedSource, dst: SelectedDestination, req:
       blocked('notInSource');
       continue;
     }
-    if (req.as !== 'coordinator' && cedula === req.target) {
+    if (req.as === 'affiliate' && cedula === req.target) {
       blocked('self');
       continue;
     }
@@ -245,7 +248,7 @@ export function planSelected(src: SelectedSource, dst: SelectedDestination, req:
       if (req.withStructure && src.coordinators.has(cedula)) {
         followers = emptyCounts();
         for (const [leader, coordinator] of src.leaders) {
-          if (coordinator !== cedula || leader === cedula) continue;
+          if (coordinator !== cedula) continue; // ella misma también, si es líder de su grupo
           const placed = placeLeader(leader, cedula, false);
           if (placed.outcome === 'new') followers.newLeaders++;
           else if (placed.outcome === 'kept') followers.keptLeaders++;

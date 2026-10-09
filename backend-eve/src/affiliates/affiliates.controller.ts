@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { AffiliatesService } from './affiliates.service.js';
 import { campaignFolder } from '../tenancy/tenant-context.js';
-import { AFFILIATE_PHOTO_FOLDER } from './affiliates.service.js';
+import { AFFILIATE_PHOTO_FOLDER, type ReviewDecision } from './affiliates.service.js';
 import { parseAffiliatePageQuery } from './affiliate-page.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -328,9 +328,10 @@ export class AffiliatesController {
   }
 
   // El Admin o un Revisor aprueban o rechazan: PATCH /affiliates/:cedula/review   body: { "decision": "approved" }
+  // También para cambiar una decisión ya tomada, o devolverla a "por validar" (decision: "uploaded").
   @Patch(':cedula/review')
   @Roles('admin', 'reviewer')
-  reviewPhoto(@Param('cedula') cedula: string, @Body('decision') decision: 'approved' | 'rejected', @Req() req: any) {
+  reviewPhoto(@Param('cedula') cedula: string, @Body('decision') decision: ReviewDecision, @Req() req: any) {
     return this.affiliatesService.reviewPhoto(cedula, decision, req.user.personCedula);
   }
 

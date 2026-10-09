@@ -28,25 +28,34 @@ function SearchBox({ value, onChange, placeholder }) {
 const ASSIGNMENT_CHIPS = [
   {
     id: 'with',
-    label: 'Con coordinadores',
-    match: (row) => row.assignments.length > 0,
+    label: 'Con asignaciones',
+    match: (row) => row.assignments.length + row.leaderAssignments.length > 0,
   },
   {
     id: 'without',
-    label: 'Sin coordinadores',
-    match: (row) => row.assignments.length === 0,
+    label: 'Sin asignaciones',
+    match: (row) => row.assignments.length + row.leaderAssignments.length === 0,
   },
 ]
 
-// Cada Pedagogo con los Coordinadores que tiene asignados. onUnassign (solo
-// Admin/Supervisor) pone la × para quitar una asignación.
-export function PedagogoAssignmentsList({ pedagogos, assignments, onUnassign, showUsername = false }) {
+// Cada Pedagogo con los Coordinadores completos y los líderes sueltos que
+// tiene asignados. onUnassign / onUnassignLeader (solo Admin/Supervisor)
+// ponen la × para quitar una asignación.
+export function PedagogoAssignmentsList({
+  pedagogos,
+  assignments,
+  leaderAssignments = [],
+  onUnassign,
+  onUnassignLeader,
+  showUsername = false,
+}) {
   const [search, setSearch] = useState('')
   const [chip, setChip] = useState('all')
 
   const rows = pedagogos.map((p) => ({
     pedagogo: p,
     assignments: assignments.filter((a) => a.pedagogoCedula === p.personCedula),
+    leaderAssignments: leaderAssignments.filter((a) => a.pedagogoCedula === p.personCedula),
   }))
   const searched =
     search.trim() === ''
@@ -55,7 +64,8 @@ export function PedagogoAssignmentsList({ pedagogos, assignments, onUnassign, sh
           (row) =>
             matchesText(fullName(row.pedagogo.person), search) ||
             matchesText(row.pedagogo.username ?? '', search) ||
-            row.assignments.some((a) => matchesText(fullName(a.coordinator?.person), search)),
+            row.assignments.some((a) => matchesText(fullName(a.coordinator?.person), search)) ||
+            row.leaderAssignments.some((a) => matchesText(fullName(a.leader?.person), search)),
         )
   const chips = chipOptions(searched, ASSIGNMENT_CHIPS, chip)
   const filtered = applyChip(searched, ASSIGNMENT_CHIPS, chip)
@@ -63,18 +73,18 @@ export function PedagogoAssignmentsList({ pedagogos, assignments, onUnassign, sh
 
   return (
     <div>
-      <SearchBox value={search} onChange={setSearch} placeholder="Buscar pedagogo o coordinador..." />
+      <SearchBox value={search} onChange={setSearch} placeholder="Buscar pedagogo, coordinador o líder..." />
       <FilterChips options={chips} active={chip} onSelect={setChip} className="mb-3" />
       <div className="space-y-3">
-        {visible.map(({ pedagogo, assignments: pedagogoAssignments }) => (
+        {visible.map(({ pedagogo, assignments: pedagogoAssignments, leaderAssignments: pedagogoLeaders }) => (
           <div key={pedagogo.personCedula} className="border border-gray-200 rounded p-3">
             <p className="text-sm font-medium text-gray-800 mb-1">
               {fullName(pedagogo.person)}
               {showUsername && <span className="text-gray-400 font-normal"> ({pedagogo.username})</span>}
             </p>
-            {pedagogoAssignments.length === 0 ? (
-              <p className="text-xs text-gray-400">Sin coordinadores asignados</p>
-            ) : (
+            {pedagogoAssignments.length === 0 && pedagogoLeaders.length === 0 ? (
+              <p className="text-xs text-gray-400">Sin asignaciones</p>
+            ) : pedagogoAssignments.length === 0 ? null : (
               <div className="flex flex-wrap gap-1.5">
                 {pedagogoAssignments.map((a) => (
                   <span key={a.id} className="flex items-center gap-1 text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-full">
@@ -86,6 +96,24 @@ export function PedagogoAssignmentsList({ pedagogos, assignments, onUnassign, sh
                     )}
                   </span>
                 ))}
+              </div>
+            )}
+            {pedagogoLeaders.length > 0 && (
+              <div className="mt-2">
+                <p className="text-xs text-gray-500 mb-1">Líderes sueltos ({pedagogoLeaders.length})</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {pedagogoLeaders.map((a) => (
+                    <span key={a.id} className="flex items-center gap-1 text-xs bg-sky-50 text-sky-800 px-2 py-1 rounded-full">
+                      <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink>
+                      <span className="text-sky-500">({fullName(a.leader?.coordinator?.person)})</span>
+                      {onUnassignLeader && (
+                        <button onClick={() => onUnassignLeader(a.id)} className="text-sky-400 hover:text-sky-700 px-1" aria-label="Quitar">
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
           </div>

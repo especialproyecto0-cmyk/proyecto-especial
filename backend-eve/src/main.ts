@@ -49,6 +49,10 @@ async function bootstrap() {
   // sin tocar ni un endpoint: es solo el transporte.
   app.use(compression());
 
+  // Hasta 5 MB de JSON por petición (el límite por defecto, 100 KB, no
+  // alcanza para borrar en bloque miles de llamadas por su número).
+  app.useBodyParser('json', { limit: '5mb' });
+
   // Interruptor de "cuenta suspendida": para instalaciones de clientes que
   // corren fuera de tu control directo, ACCOUNT_ACTIVE=false en las variables
   // de entorno (ej. del dashboard de Railway) bloquea TODA la API al instante

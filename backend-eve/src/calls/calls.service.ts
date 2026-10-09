@@ -1,10 +1,16 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Between } from 'typeorm';
 import { CallLog, CallResult, CALL_RESULTS, CALL_RESULT_LABELS } from './call-log.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { normalizeUpper } from '../shared/normalize.util.js';
-import { callingWhere, CALLING_FROM, toCallingAffiliate, type CallingPageQuery, type CallingRow } from './calling-page.js';
+import { callingWhere, callerScopeSql, CALLING_FROM, toCallingAffiliate, type CallingPageQuery, type CallingRow } from './calling-page.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
+
+// Tope de un borrado en bloque — más que todas las llamadas de una campaña grande.
+const BULK_DELETE_MAX = 200_000;
+const DELETE_CHUNK = 5000;
 
 function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
   return person ? `${person.firstName} ${person.lastName}` : 'Sin asignar';
@@ -40,15 +46,17 @@ export class CallsService {
     private readonly callsRepository: Repository<CallLog>,
     @InjectRepository(Affiliate)
     private readonly affiliatesRepository: Repository<Affiliate>,
+    @Optional() private readonly tenancy?: TenancyService,
   ) {}
 
   // Lista completa de Afiliados para el panel del Llamador, con su última
   // llamada (si tiene) para pintar el estado, y la cadena Líder/Coordinador
   // para los filtros — se trae todo de una vez (igual que ExportPanel/
   // AffiliatesPanel, hasta 40 mil filas) y el filtrado es del lado del navegador.
-  // Panel del Llamador por páginas (ver calling-page.ts).
-  async listAffiliatesPage(q: CallingPageQuery) {
-    const where = callingWhere(q);
+  // Panel del Llamador por páginas (ver calling-page.ts). callerCedula: el
+  // Llamador (solo ve lo que le asignaron); null para el Admin (ve todo).
+  async listAffiliatesPage(q: CallingPageQuery, callerCedula: string | null = null) {
+    const where = callingWhere(q, callerCedula);
     const n = where.params.length;
     const [rows, [{ total }]] = await Promise.all([
       this.callsRepository.query(
@@ -69,15 +77,19 @@ export class CallsService {
 
   // Opciones de los filtros del Llamador: coordinadores y líderes que tienen
   // afiliados (lo que antes se sacaba de recorrer la lista completa).
-  async callingFilterOptions() {
+  async callingFilterOptions(callerCedula: string | null = null) {
     const rows: { leaderCedula: string; leaderName: string; coordinatorCedula: string | null; coordinatorName: string | null }[] =
-      await this.callsRepository.query(`
+      await this.callsRepository.query(
+        `
         SELECT DISTINCT a."leaderCedula", lp."firstName" || ' ' || lp."lastName" AS "leaderName",
                l."coordinatorCedula", cp."firstName" || ' ' || cp."lastName" AS "coordinatorName"
           FROM affiliates a
           LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
           LEFT JOIN persons lp ON lp.cedula = l."personCedula"
-          LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`);
+          LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+          ${callerCedula ? `WHERE ${callerScopeSql('$1')}` : ''}`,
+        callerCedula ? [callerCedula] : [],
+      );
     return rows.map((r) => ({
       leaderCedula: r.leaderCedula,
       leaderName: r.leaderName ?? 'Sin asignar',
@@ -114,6 +126,18 @@ export class CallsService {
           : null,
       };
     });
+  }
+
+  // Un Llamador solo puede ver el historial y registrar llamadas de los
+  // afiliados que le asignaron (el Admin, de todos).
+  async assertCallerCanCall(callerCedula: string, personCedula: string): Promise<void> {
+    const rows: unknown[] = await this.callsRepository.query(
+      `SELECT 1 FROM affiliates a WHERE a."personCedula" = $1 AND ${callerScopeSql('$2')} LIMIT 1`,
+      [personCedula, callerCedula],
+    );
+    if (rows.length === 0) {
+      throw new ForbiddenException('Ese afiliado no está entre tus asignados');
+    }
   }
 
   getHistory(personCedula: string) {
@@ -206,6 +230,29 @@ export class CallsService {
     if (result.affected === 0) {
       throw new NotFoundException('Ese registro de llamada no existe');
     }
+  }
+
+  // Borra varias llamadas de una vez: las que el Admin marcó, o todas las que
+  // tenía filtradas en el Historial (el navegador manda la lista exacta de lo
+  // que ve, así no se borra nada distinto). Pide el código de seguridad de la
+  // campaña, como los demás borrados (ver system.service.ts).
+  async removeMany(ids: unknown, specialCode: string): Promise<{ deleted: number }> {
+    if (specialCode !== (this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE)) {
+      throw new BadRequestException('Código de seguridad incorrecto');
+    }
+    const clean = Array.isArray(ids) ? [...new Set(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))] : [];
+    if (clean.length === 0) {
+      throw new BadRequestException('No hay llamadas para borrar');
+    }
+    if (clean.length > BULK_DELETE_MAX) {
+      throw new BadRequestException(`Son demasiadas de una vez (máximo ${BULK_DELETE_MAX})`);
+    }
+    let deleted = 0;
+    for (let i = 0; i < clean.length; i += DELETE_CHUNK) {
+      const result = await this.callsRepository.delete({ id: In(clean.slice(i, i + DELETE_CHUNK)) });
+      deleted += result.affected ?? 0;
+    }
+    return { deleted };
   }
 
   // Carga masiva desde Excel — para resultados de llamadas hechas por fuera

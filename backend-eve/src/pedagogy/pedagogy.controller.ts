@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, BadRequestException, ParseIntPipe } from '@nestjs/common';
 import { PedagogyService, PedagogyPhotoType } from './pedagogy.service.js';
 import { PedagogyStatus } from '../leaders/leader.entity.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
@@ -152,6 +152,26 @@ export class PedagogyController {
   @Roles('admin', 'supervisor')
   unassign(@Param('id') id: string) {
     return this.pedagogyService.unassign(Number(id));
+  }
+
+  // Líderes sueltos (de cualquier Coordinador), además de Coordinadores completos.
+  @Get('leader-assignments')
+  @Roles('admin', 'supervisor', 'viewer')
+  getLeaderAssignments() {
+    return this.pedagogyService.getLeaderAssignments();
+  }
+
+  // POST /pedagogy/leader-assignments   body: { pedagogoCedula, leaderCedulas: [] }
+  @Post('leader-assignments')
+  @Roles('admin', 'supervisor')
+  assignLeaders(@Body() body: { pedagogoCedula: string; leaderCedulas: string[] }) {
+    return this.pedagogyService.assignLeaders(body.pedagogoCedula, body.leaderCedulas);
+  }
+
+  @Delete('leader-assignments/:id')
+  @Roles('admin', 'supervisor')
+  unassignLeader(@Param('id', ParseIntPipe) id: number) {
+    return this.pedagogyService.unassignLeader(id);
   }
 
   // GET /pedagogy/assignments/preview-delete?coordinatorCedula= — cuántas

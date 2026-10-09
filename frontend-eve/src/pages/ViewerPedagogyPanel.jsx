@@ -61,6 +61,7 @@ function ViewerPedagogyPanel() {
   const [pedagogos, setPedagogos] = useState([])
   const [coordinators, setCoordinators] = useState([])
   const [assignments, setAssignments] = useState([])
+  const [leaderAssignments, setLeaderAssignments] = useState([])
   const [flagged, setFlagged] = useState([])
   const [revisit, setRevisit] = useState([])
   const [loading, setLoading] = useState(true)
@@ -77,10 +78,12 @@ function ViewerPedagogyPanel() {
       api.get('/pedagogy/assignments'),
       api.get('/pedagogy/flagged'),
       api.get('/pedagogy/revisit'),
-    ]).then(([pedagogosRes, coordsRes, assignmentsRes, flaggedRes, revisitRes]) => {
+      api.get('/pedagogy/leader-assignments').catch(() => ({ data: [] })),
+    ]).then(([pedagogosRes, coordsRes, assignmentsRes, flaggedRes, revisitRes, leaderAssignmentsRes]) => {
       setPedagogos(pedagogosRes.data)
       setCoordinators(coordsRes.data)
       setAssignments(assignmentsRes.data)
+      setLeaderAssignments(leaderAssignmentsRes.data)
       setFlagged(flaggedRes.data)
       setRevisit(revisitRes.data)
       setLoading(false)
@@ -137,7 +140,7 @@ function ViewerPedagogyPanel() {
           {pedagogos.length === 0 ? (
             <p className="text-sm text-gray-400">Todavía no hay ningún Pedagogo creado.</p>
           ) : (
-            <PedagogoAssignmentsList pedagogos={pedagogos} assignments={assignments} />
+            <PedagogoAssignmentsList pedagogos={pedagogos} assignments={assignments} leaderAssignments={leaderAssignments} />
           )}
         </div>
       )}

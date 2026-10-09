@@ -14,8 +14,10 @@ import { AffiliatePhotoReview } from '../affiliates/affiliate-photo-review.entit
 import { User } from '../users/user.entity.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { CallLog } from '../calls/call-log.entity.js';
+import { CallAssignment } from '../calls/call-assignment.entity.js';
 import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
 import { PedagogyAssignment } from '../pedagogy/pedagogy-assignment.entity.js';
+import { PedagogyLeaderAssignment } from '../pedagogy/pedagogy-leader-assignment.entity.js';
 import { AffiliatePedagogyRound } from '../affiliate-pedagogy/affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from '../affiliate-pedagogy/affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from '../affiliate-pedagogy/affiliate-pedagogy-photo.entity.js';
@@ -41,8 +43,10 @@ export const TENANT_ENTITIES = [
   User,
   SystemSetting,
   CallLog,
+  CallAssignment,
   PedagogyNote,
   PedagogyAssignment,
+  PedagogyLeaderAssignment,
   AffiliatePedagogyRound,
   AffiliatePedagogyAssignment,
   AffiliatePedagogyPhoto,

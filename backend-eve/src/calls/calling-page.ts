@@ -35,10 +35,24 @@ export function parseCallingPageQuery(raw: Record<string, unknown>): CallingPage
   };
 }
 
+// Afiliados que le tocan a un Llamador (ver call-assignment.entity.ts): los de
+// los líderes de sus Coordinadores asignados, más los de sus líderes sueltos.
+// Sin asignaciones no queda ninguno. param es el $n con la cédula del Llamador.
+export function callerScopeSql(param: string): string {
+  return `a."leaderCedula" IN (
+    SELECT sl."personCedula" FROM leaders sl
+      JOIN call_assignments sca ON sca."coordinatorCedula" = sl."coordinatorCedula"
+     WHERE sca."callerCedula" = ${param}
+    UNION
+    SELECT sca2."leaderCedula" FROM call_assignments sca2
+     WHERE sca2."callerCedula" = ${param} AND sca2."leaderCedula" IS NOT NULL)`;
+}
+
 // El WHERE con sus parámetros ($1, $2...) — mismas reglas que tenía el filtro
 // del navegador: nombre, cédula, celular o barrio; estado de la última
-// llamada ("sin llamar" = nunca lo han llamado); coordinador; líder.
-export function callingWhere(q: CallingPageQuery): { sql: string; params: string[] } {
+// llamada ("sin llamar" = nunca lo han llamado); coordinador; líder. Con
+// callerCedula (un Llamador), solo lo que le asignaron.
+export function callingWhere(q: CallingPageQuery, callerCedula: string | null = null): { sql: string; params: string[] } {
   const conditions: string[] = [];
   const params: string[] = [];
   const add = (value: string) => {
@@ -55,6 +69,7 @@ export function callingWhere(q: CallingPageQuery): { sql: string; params: string
   else if (q.status) conditions.push(`lc.result = ${add(q.status)}`);
   if (q.coordinatorCedula) conditions.push(`l."coordinatorCedula" = ${add(q.coordinatorCedula)}`);
   if (q.leaderCedula) conditions.push(`a."leaderCedula" = ${add(q.leaderCedula)}`);
+  if (callerCedula) conditions.push(callerScopeSql(add(callerCedula)));
   return { sql: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 

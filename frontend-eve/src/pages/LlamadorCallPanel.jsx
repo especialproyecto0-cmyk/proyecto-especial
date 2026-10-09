@@ -177,12 +177,18 @@ function LlamadorCallPanel() {
   const [coordinatorFilter, setCoordinatorFilter] = useState('todos')
   const [leaderFilter, setLeaderFilter] = useState('todos')
   const [selected, setSelected] = useState(null)
+  // Solo ve los afiliados de lo que el Admin le asignó (null = no se sabe aún)
+  const [hasAssignments, setHasAssignments] = useState(null)
   const requestId = useRef(0)
 
   useEffect(() => {
-    api
-      .get('/calls/affiliates/filter-options')
-      .then((res) => setOptions(res.data))
+    Promise.all([
+      api.get('/calls/affiliates/filter-options').then((res) => setOptions(res.data)),
+      api
+        .get('/calls/my-assignments')
+        .then((res) => setHasAssignments(res.data.coordinators + res.data.leaders > 0))
+        .catch(() => setHasAssignments(null)),
+    ])
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
@@ -267,6 +273,14 @@ function LlamadorCallPanel() {
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+  if (hasAssignments === false) {
+    return (
+      <div className="bg-white rounded-lg shadow p-4">
+        <p className="font-medium text-gray-800 mb-1">Llamadas</p>
+        <p className="text-sm text-gray-500">Todavía no tienes coordinadores ni líderes asignados. Pídele al Admin que te asigne a quién llamar.</p>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4">

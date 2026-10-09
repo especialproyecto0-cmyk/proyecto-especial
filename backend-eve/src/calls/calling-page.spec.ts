@@ -37,6 +37,20 @@ describe('callingWhere', () => {
       params: ['confirmado', '2001'],
     });
   });
+
+  it('un Llamador solo ve los afiliados de lo que le asignaron (coordinadores completos o líderes sueltos)', () => {
+    const w = callingWhere({ ...base, status: 'confirmado' }, 'LLA-1');
+    expect(w.params).toEqual(['confirmado', 'LLA-1']);
+    expect(w.sql).toContain('a."leaderCedula" IN (');
+    expect(w.sql).toContain('call_assignments');
+    // La misma cédula del Llamador ($2) para las dos partes, sin texto pegado al SQL
+    expect(w.sql.match(/"callerCedula" = \$2/g)).toHaveLength(2);
+    expect(w.sql).not.toContain('LLA-1');
+  });
+
+  it('el Admin (sin llamador) no tiene ese límite', () => {
+    expect(callingWhere(base, null)).toEqual({ sql: '', params: [] });
+  });
 });
 
 describe('toCallingAffiliate', () => {

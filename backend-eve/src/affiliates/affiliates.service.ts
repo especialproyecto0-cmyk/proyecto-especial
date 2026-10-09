@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { campaignFolder } from '../tenancy/tenant-context.js';
@@ -47,6 +47,11 @@ interface UpdateAffiliateInput {
 }
 
 const BATCH_SIZE = 2000;
+
+// Lo que puede decidir el Admin o el Revisor sobre una foto — 'uploaded' es
+// "volver a por validar".
+export type ReviewDecision = 'approved' | 'rejected' | 'uploaded';
+const REVIEW_DECISIONS: ReviewDecision[] = ['approved', 'rejected', 'uploaded'];
 
 // Mismos valores que usa affiliates.controller.ts para el permiso de subida:
 // folder fijo + cédula como public_id — así una foto vieja en Cloudinary
@@ -798,7 +803,28 @@ export class AffiliatesService {
     });
   }
 
-  async reviewPhoto(personCedula: string, decision: 'approved' | 'rejected', reviewedByCedula: string | null): Promise<Affiliate | null> {
+  // decision 'uploaded' = volver a "por validar" (deshacer una decisión tomada
+  // por error). Se puede cambiar una decisión cuantas veces haga falta: queda
+  // quién tomó la última y cuándo.
+  async reviewPhoto(personCedula: string, decision: ReviewDecision, reviewedByCedula: string | null): Promise<Affiliate | null> {
+    if (!REVIEW_DECISIONS.includes(decision)) {
+      throw new BadRequestException('Decisión inválida');
+    }
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula });
+    if (!affiliate) {
+      throw new NotFoundException('Afiliado no encontrado');
+    }
+    if (affiliate.photoStatus === 'pending') {
+      throw new BadRequestException('Este afiliado no tiene foto para revisar');
+    }
+
+    if (decision === 'uploaded') {
+      await this.affiliatesRepository.update({ personCedula }, { photoStatus: 'uploaded', reviewedAt: null as unknown as Date, reviewedByCedula: null });
+      // Sin decisión no hay nada que reconectar si la cédula se vuelve a subir.
+      await this.photoReviewsRepository.delete({ affiliateCedula: personCedula });
+      return this.affiliatesRepository.findOne({ where: { personCedula }, relations: ['person', 'reviewedByPerson'] });
+    }
+
     await this.affiliatesRepository.update(
       { personCedula },
       { photoStatus: decision, reviewedAt: new Date(), reviewedByCedula },

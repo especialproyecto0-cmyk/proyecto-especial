@@ -46,6 +46,43 @@ describe('AffiliatesService', () => {
     expect(service).toBeDefined();
   });
 
+  describe('reviewPhoto — decidir y cambiar la decisión', () => {
+    const withPhoto = (photoStatus: string) => ({ personCedula: '123', photoPath: 'eve-afiliados/123', photoStatus }) as Affiliate;
+
+    it('cambia una foto rechazada por error a aprobada, con quién y cuándo', async () => {
+      const { service, affiliatesRepository, photoReviewsRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue(withPhoto('rejected'));
+      await service.reviewPhoto('123', 'approved', 'rev-1');
+      expect(affiliatesRepository.update).toHaveBeenCalledWith(
+        { personCedula: '123' },
+        expect.objectContaining({ photoStatus: 'approved', reviewedByCedula: 'rev-1', reviewedAt: expect.any(Date) }),
+      );
+      expect(photoReviewsRepository.manager.query).toHaveBeenCalledWith(expect.stringContaining('ON CONFLICT'), ['123', 'approved', 'rev-1']);
+    });
+
+    it('"volver a por validar" borra la decisión y su copia de respaldo', async () => {
+      const { service, affiliatesRepository, photoReviewsRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue(withPhoto('approved'));
+      await service.reviewPhoto('123', 'uploaded', 'rev-1');
+      expect(affiliatesRepository.update).toHaveBeenCalledWith(
+        { personCedula: '123' },
+        { photoStatus: 'uploaded', reviewedAt: null, reviewedByCedula: null },
+      );
+      expect(photoReviewsRepository.delete).toHaveBeenCalledWith({ affiliateCedula: '123' });
+      expect(photoReviewsRepository.manager.query).not.toHaveBeenCalled();
+    });
+
+    it('rechaza decisiones inválidas y afiliados sin foto', async () => {
+      const { service, affiliatesRepository } = buildService();
+      await expect(service.reviewPhoto('123', 'borrado' as any, 'rev-1')).rejects.toThrow('Decisión inválida');
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue(null);
+      await expect(service.reviewPhoto('123', 'approved', 'rev-1')).rejects.toThrow('Afiliado no encontrado');
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '123', photoPath: null, photoStatus: 'pending' } as any);
+      await expect(service.reviewPhoto('123', 'approved', 'rev-1')).rejects.toThrow('no tiene foto');
+      expect(affiliatesRepository.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('historial de Revisión de Fotos — borrado definitivo', () => {
     it('previewDeleteAllPhotoReviews / deleteAllPhotoReviews cuentan y borran TODAS las decisiones', async () => {
       const { service, photoReviewsRepository } = buildService();

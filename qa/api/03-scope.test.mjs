@@ -86,6 +86,34 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     },
   )
 
+  it(
+    '[llm-lista] Llamador: solo ve los afiliados de lo que le asignaron (y sin asignaciones, a nadie)',
+    { skip: (!has('llamador') || !has('admin')) && 'sin usuario Llamador o Admin' },
+    async () => {
+      const me = (await session('llamador')).user.personCedula
+      const summary = await getOk('/calls/my-assignments', 'llamador')
+      const page = await getOk('/calls/affiliates/page?limit=200', 'llamador')
+      if (summary.coordinators + summary.leaders === 0) {
+        assert.equal(page.total, 0, 'sin asignaciones no debería ver a nadie')
+      } else {
+        const mine = (await getOk('/calls/assignments', 'admin')).filter((a) => a.callerCedula === me)
+        const coords = new Set(mine.filter((a) => a.kind === 'coordinator').map((a) => a.coordinatorCedula))
+        const loose = new Set(mine.filter((a) => a.kind === 'leader').map((a) => a.leaderCedula))
+        for (const row of page.rows) {
+          assert.ok(coords.has(row.coordinatorCedula) || loose.has(row.leaderCedula), `ve a ${row.personCedula}, que no le asignaron`)
+        }
+      }
+      // El historial de un afiliado que no le toca, no
+      const all = await getOk('/calls/affiliates/page?limit=200', 'admin')
+      const visible = new Set(page.rows.map((r) => r.personCedula))
+      const foreign = all.rows.find((r) => !visible.has(r.personCedula))
+      // (solo si todo lo suyo cabe en una página: así se sabe con certeza que no le toca)
+      if (page.total <= page.rows.length && foreign) {
+        assert.equal((await get(`/calls/affiliates/${foreign.personCedula}/history`, { role: 'llamador' })).status, 403)
+      }
+    },
+  )
+
   for (const role of ['reviewer', 'llamador', 'pedagogo', 'pedagogo_afiliados']) {
     it(
       `[permisos] ${role}: no ve el mapa ni baja su Excel con todos los afiliados`,

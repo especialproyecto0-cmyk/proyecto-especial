@@ -4,13 +4,14 @@ import { PedagogyController } from './pedagogy.controller.js';
 import { PedagogyService } from './pedagogy.service.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
+import { PedagogyLeaderAssignment } from './pedagogy-leader-assignment.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TenantDbModule.forFeature([PedagogyNote, PedagogyAssignment, Leader, User, Person]), AuthModule],
+  imports: [TenantDbModule.forFeature([PedagogyNote, PedagogyAssignment, PedagogyLeaderAssignment, Leader, User, Person]), AuthModule],
   controllers: [PedagogyController],
   providers: [PedagogyService],
 })

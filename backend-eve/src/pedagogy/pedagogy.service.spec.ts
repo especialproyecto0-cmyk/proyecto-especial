@@ -6,6 +6,7 @@ import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
+import { PedagogyLeaderAssignment } from './pedagogy-leader-assignment.entity.js';
 
 // Estos métodos son los del borrado definitivo de historial "que sobrevive"
 // (notas, asignaciones Pedagogo-Coordinador) que se agregaron esta sesión en
@@ -17,10 +18,32 @@ function buildService() {
   const assignmentsRepository = mockRepository<PedagogyAssignment>();
   const usersRepository = mockRepository<User>();
   const peopleRepository = mockRepository<Person>();
+  const leaderAssignmentsRepository = mockRepository<PedagogyLeaderAssignment>();
+  // Sin líderes sueltos, salvo que la prueba diga otra cosa
+  vi.mocked(leaderAssignmentsRepository.find).mockResolvedValue([]);
+  vi.mocked(leaderAssignmentsRepository.createQueryBuilder).mockImplementation(() => leaderQb(0) as any);
 
-  const service = new PedagogyService(leadersRepository, notesRepository, assignmentsRepository, usersRepository, peopleRepository);
+  const service = new PedagogyService(
+    leadersRepository,
+    notesRepository,
+    assignmentsRepository,
+    usersRepository,
+    peopleRepository,
+    leaderAssignmentsRepository,
+  );
 
-  return { service, leadersRepository, notesRepository, assignmentsRepository };
+  return { service, leadersRepository, notesRepository, assignmentsRepository, leaderAssignmentsRepository };
+}
+
+// Query builder de las asignaciones de líderes sueltos (contar y borrar)
+function leaderQb(count: number) {
+  return {
+    where: vi.fn().mockReturnThis(),
+    delete: vi.fn().mockReturnThis(),
+    from: vi.fn().mockReturnThis(),
+    getCount: vi.fn().mockResolvedValue(count),
+    execute: vi.fn().mockResolvedValue({}),
+  };
 }
 
 describe('PedagogyService', () => {
@@ -184,6 +207,99 @@ describe('PedagogyService', () => {
 
       expect(rows).toEqual([]);
       expect(leadersRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('incluye los líderes sueltos, sin repetir el que ya salió por su coordinador', async () => {
+      const { service, assignmentsRepository, leadersRepository, leaderAssignmentsRepository } = buildService();
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([
+        { pedagogoCedula: 'ped-1', coordinatorCedula: 'coord-1', pedagogo: { firstName: 'Pedro', lastName: 'Gomez' } } as any,
+      ]);
+      vi.mocked(leadersRepository.find).mockResolvedValue([{ personCedula: 'lider-1', coordinatorCedula: 'coord-1', person: {} } as any]);
+      const suelto = (leaderCedula: string, coordinatorCedula: string) =>
+        ({
+          pedagogoCedula: 'ped-1',
+          leaderCedula,
+          pedagogo: { firstName: 'Pedro', lastName: 'Gomez' },
+          leader: { coordinatorCedula, person: { firstName: 'Yelis', lastName: 'Diaz' }, coordinator: { person: { firstName: 'Otra', lastName: 'Coord' } } },
+        }) as any;
+      vi.mocked(leaderAssignmentsRepository.find).mockResolvedValue([suelto('lider-1', 'coord-1'), suelto('lider-9', 'coord-2')]);
+
+      const rows = await service.getPedagogoLeaderRoster();
+      expect(rows.map((r) => [r.leaderCedula, r.coordinatorName])).toEqual([
+        ['lider-1', '—'],
+        ['lider-9', 'Otra Coord'],
+      ]);
+    });
+  });
+
+  describe('líderes sueltos (de varios coordinadores)', () => {
+    it('getMyLeaders suma los de sus coordinadores y los sueltos en una sola consulta', async () => {
+      const { service, assignmentsRepository, leadersRepository, leaderAssignmentsRepository } = buildService();
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([{ coordinatorCedula: 'coord-1' } as any]);
+      vi.mocked(leaderAssignmentsRepository.find).mockResolvedValue([{ leaderCedula: 'lider-9' } as any]);
+      vi.mocked(leadersRepository.find).mockResolvedValue([]);
+      await service.getMyLeaders('ped-1');
+      const where = (vi.mocked(leadersRepository.find).mock.calls[0][0] as any).where;
+      expect(where.map((w: any) => Object.keys(w)[0])).toEqual(['coordinatorCedula', 'personCedula']);
+      expect(where[1].personCedula.value).toEqual(['lider-9']);
+    });
+
+    it('getMyLeaders sin nada asignado no consulta líderes', async () => {
+      const { service, assignmentsRepository, leadersRepository } = buildService();
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([]);
+      expect(await service.getMyLeaders('ped-1')).toEqual([]);
+      expect(leadersRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('el pedagogo puede evaluar a un líder suelto aunque no tenga a su coordinador', async () => {
+      const { service, assignmentsRepository, leadersRepository, leaderAssignmentsRepository } = buildService();
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue({ personCedula: 'lider-9', coordinatorCedula: 'coord-2' } as Leader);
+      vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(false);
+      vi.mocked(leaderAssignmentsRepository.existsBy).mockResolvedValue(true);
+      await expect(service.assertPedagogoCanAccessLeader('ped-1', 'lider-9')).resolves.toMatchObject({ personCedula: 'lider-9' });
+
+      vi.mocked(leaderAssignmentsRepository.existsBy).mockResolvedValue(false);
+      await expect(service.assertPedagogoCanAccessLeader('ped-1', 'lider-9')).rejects.toThrow('no está entre tus asignados');
+    });
+
+    it('assignLeaders guarda solo los nuevos: salta repetidos, cubiertos por su coordinador y cédulas que no son líderes', async () => {
+      const { service, assignmentsRepository, leadersRepository, leaderAssignmentsRepository } = buildService();
+      vi.mocked(leadersRepository.find).mockResolvedValue([
+        { personCedula: 'nuevo-a', coordinatorCedula: 'coord-2' },
+        { personCedula: 'nuevo-b', coordinatorCedula: 'coord-3' },
+        { personCedula: 'ya-suelto', coordinatorCedula: 'coord-2' },
+        { personCedula: 'cubierto', coordinatorCedula: 'coord-1' },
+      ] as Leader[]);
+      vi.mocked(leaderAssignmentsRepository.find).mockResolvedValue([{ leaderCedula: 'ya-suelto' } as any]);
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([{ coordinatorCedula: 'coord-1' } as any]);
+      vi.mocked(leaderAssignmentsRepository.create).mockImplementation((x: any) => x);
+
+      const result = await service.assignLeaders('ped-1', ['nuevo-a', 'nuevo-b', 'ya-suelto', 'cubierto', 'no-existe', 'nuevo-a']);
+      expect(result).toEqual({ assigned: 2, skipped: 3, covered: 1 });
+      expect(leaderAssignmentsRepository.save).toHaveBeenCalledWith([
+        { pedagogoCedula: 'ped-1', leaderCedula: 'nuevo-a' },
+        { pedagogoCedula: 'ped-1', leaderCedula: 'nuevo-b' },
+      ]);
+    });
+
+    it('assignLeaders sin líderes no guarda nada', async () => {
+      const { service, leaderAssignmentsRepository } = buildService();
+      await expect(service.assignLeaders('ped-1', [])).rejects.toThrow('Falta el pedagogo o los líderes');
+      expect(leaderAssignmentsRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('borrar asignaciones de un coordinador también borra los líderes sueltos que son de él', async () => {
+      const { service, assignmentsRepository, leaderAssignmentsRepository } = buildService();
+      const qb = leaderQb(2);
+      vi.mocked(leaderAssignmentsRepository.createQueryBuilder).mockReturnValue(qb as any);
+      vi.mocked(assignmentsRepository.count).mockResolvedValue(3);
+      expect(await service.previewDeleteAssignments('coord-1')).toEqual({ assignments: 5 });
+
+      vi.mocked(assignmentsRepository.delete).mockResolvedValue({ affected: 3 } as any);
+      expect(await service.deleteAssignments('coord-1')).toEqual({ deleted: 5 });
+      expect(qb.from).toHaveBeenCalledWith(PedagogyLeaderAssignment);
+      expect(qb.where).toHaveBeenCalledWith(expect.stringContaining('FROM leaders WHERE "coordinatorCedula"'), { coordinatorCedula: 'coord-1' });
+      expect(qb.execute).toHaveBeenCalled();
     });
   });
 });

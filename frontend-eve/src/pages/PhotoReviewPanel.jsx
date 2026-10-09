@@ -221,6 +221,7 @@ function PhotoReviewPanel({ onCountChange }) {
               <div className="flex flex-col items-center gap-1">
                 <StatusBadge status={previewAffiliateView.photoStatus} />
                 <ReviewedBy affiliate={previewAffiliateView} />
+                <ChangeDecision affiliate={previewAffiliateView} onDecision={handleDecision} />
               </div>
             )}
           </div>
@@ -498,8 +499,48 @@ function AffiliateRow({ affiliate, photoUrl, onDecision, onPreview }) {
         <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
           <StatusBadge status={affiliate.photoStatus} />
           <ReviewedBy affiliate={affiliate} />
+          <ChangeDecision affiliate={affiliate} onDecision={onDecision} />
         </div>
       )}
+    </div>
+  )
+}
+
+// Para corregir una decisión tomada por error (ej. rechazada sin querer): la
+// decisión contraria, o devolverla a "por validar". Queda quién la cambió.
+function ChangeDecision({ affiliate, onDecision }) {
+  const [open, setOpen] = useState(false)
+  const status = affiliate.photoStatus
+  if (status !== 'approved' && status !== 'rejected') return null
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="text-xs text-purple-600 hover:underline">
+        Cambiar
+      </button>
+    )
+  }
+  const decide = (decision) => {
+    setOpen(false)
+    onDecision(affiliate.personCedula, decision)
+  }
+  return (
+    // En columna, para no aplastar el nombre en el celular
+    <div className="flex flex-col items-end gap-1 mt-0.5">
+      {status === 'rejected' ? (
+        <button onClick={() => decide('approved')} className="bg-green-600 text-white text-xs px-2.5 py-1.5 rounded hover:bg-green-700">
+          Aprobar
+        </button>
+      ) : (
+        <button onClick={() => decide('rejected')} className="bg-red-600 text-white text-xs px-2.5 py-1.5 rounded hover:bg-red-700">
+          Rechazar
+        </button>
+      )}
+      <button onClick={() => decide('uploaded')} className="text-xs px-2.5 py-1.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-50">
+        Por validar
+      </button>
+      <button onClick={() => setOpen(false)} className="text-xs px-1.5 py-1.5 text-gray-400 hover:underline">
+        Cancelar
+      </button>
     </div>
   )
 }

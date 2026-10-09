@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { formatDate } from '../utils/pedagogyUtils.js'
 import { CALL_RESULT_OPTIONS, CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
 import PersonLink from './PersonLink.jsx'
+import CallAssignmentsTab from './CallAssignmentsTab.jsx'
 import useIsPhone from '../hooks/useIsPhone.js'
 import { pageSizeForScreen } from '../utils/screen.js'
 
@@ -26,6 +27,9 @@ function CallsHistoryTab({ canDelete }) {
   const [dateTo, setDateTo] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [downloading, setDownloading] = useState(false)
+  // Llamadas marcadas para borrar en bloque (se limpia al cambiar los filtros)
+  const [selected, setSelected] = useState(() => new Set())
+  const [deleting, setDeleting] = useState(false)
   const phone = useIsPhone()
 
   function loadCalls() {
@@ -70,6 +74,53 @@ function CallsHistoryTab({ canDelete }) {
     return (value) => {
       setter(value)
       setVisibleCount(PAGE_SIZE)
+      setSelected(new Set())
+    }
+  }
+
+  const hasFilters =
+    search.trim() !== '' || resultFilter !== 'todos' || callerFilter !== 'todos' || coordinatorFilter !== 'todos' || dateFrom || dateTo
+  const allVisibleSelected = visible.length > 0 && visible.every((c) => selected.has(c.id))
+
+  function toggleOne(id) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleVisible() {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      for (const c of visible) {
+        if (allVisibleSelected) next.delete(c.id)
+        else next.add(c.id)
+      }
+      return next
+    })
+  }
+
+  // Borrado en bloque: las marcadas, o todas las que deja ver el filtro. Se
+  // manda la lista exacta de lo que se ve; el servidor guarda un respaldo antes.
+  async function handleBulkDelete(ids, what) {
+    if (ids.length === 0) return
+    const n = ids.length.toLocaleString('es-CO')
+    if (!confirm(`¿Borrar ${n} ${what}? No se puede deshacer (antes se guarda un respaldo automático).`)) return
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (!specialCode) return
+    setDeleting(true)
+    try {
+      const { data } = await api.post('/calls/bulk-delete', { ids, specialCode })
+      const gone = new Set(ids)
+      setCalls((prev) => prev.filter((c) => !gone.has(c.id)))
+      setSelected(new Set())
+      alert(`Se borraron ${data.deleted.toLocaleString('es-CO')} llamada(s).`)
+    } catch (err) {
+      alert(err.response?.data?.message || 'No se pudieron borrar')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -78,6 +129,11 @@ function CallsHistoryTab({ canDelete }) {
     try {
       await api.delete(`/calls/${id}`)
       setCalls((prev) => prev.filter((c) => c.id !== id))
+      setSelected((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
     } catch (err) {
       alert(err.response?.data?.message || 'Error al borrar')
     }
@@ -168,6 +224,30 @@ function CallsHistoryTab({ canDelete }) {
             className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
           />
         </div>
+        {canDelete && filtered.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mt-2 mb-1">
+            <button
+              onClick={() => handleBulkDelete([...selected], 'llamada(s) marcada(s)')}
+              disabled={deleting || selected.size === 0}
+              className="text-xs border border-red-300 text-red-700 rounded px-3 py-1.5 hover:bg-red-50 disabled:opacity-40"
+            >
+              Borrar marcadas ({selected.size.toLocaleString('es-CO')})
+            </button>
+            <button
+              onClick={() =>
+                handleBulkDelete(
+                  filtered.map((c) => c.id),
+                  hasFilters ? 'llamada(s) — todas las del filtro' : 'llamada(s) — TODAS las del historial',
+                )
+              }
+              disabled={deleting}
+              className="text-xs border border-red-300 text-red-700 rounded px-3 py-1.5 hover:bg-red-50 disabled:opacity-40"
+            >
+              {hasFilters ? 'Borrar todas las filtradas' : 'Borrar todas'} ({filtered.length.toLocaleString('es-CO')})
+            </button>
+            {deleting && <span className="text-xs text-gray-500">Borrando...</span>}
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <p className="text-xs text-gray-400">{filtered.length} llamada(s)</p>
           <div className="flex gap-2">
@@ -193,7 +273,16 @@ function CallsHistoryTab({ canDelete }) {
           {visible.map((c) => (
             <div key={c.id} className="bg-white rounded-lg shadow px-4 py-3">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                {canDelete && (
+                  <input
+                    type="checkbox"
+                    checked={selected.has(c.id)}
+                    onChange={() => toggleOne(c.id)}
+                    aria-label={`Marcar la llamada a ${c.affiliateName}`}
+                    className="mt-1 h-4 w-4 shrink-0"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
                   <PersonLink cedula={c.personCedula} className="font-medium">
                     {c.affiliateName}
                   </PersonLink>
@@ -232,6 +321,17 @@ function CallsHistoryTab({ canDelete }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-gray-500 text-xs border-b border-gray-200">
+                {canDelete && (
+                  <th className="pl-3 py-2 w-6">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleVisible}
+                      aria-label="Marcar todas las que se ven"
+                      className="h-4 w-4"
+                    />
+                  </th>
+                )}
                 <th className="px-3 py-2 font-medium">Afiliado</th>
                 <th className="px-3 py-2 font-medium">Resultado</th>
                 <th className="px-3 py-2 font-medium">Nota</th>
@@ -243,7 +343,18 @@ function CallsHistoryTab({ canDelete }) {
             </thead>
             <tbody>
               {visible.map((c) => (
-                <tr key={c.id} className="border-b border-gray-100">
+                <tr key={c.id} className={`border-b border-gray-100 ${selected.has(c.id) ? 'bg-red-50/40' : ''}`}>
+                  {canDelete && (
+                    <td className="pl-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(c.id)}
+                        onChange={() => toggleOne(c.id)}
+                        aria-label={`Marcar la llamada a ${c.affiliateName}`}
+                        className="h-4 w-4"
+                      />
+                    </td>
+                  )}
                   <td className="px-3 py-2 text-gray-800">
                     <PersonLink cedula={c.personCedula}>{c.affiliateName}</PersonLink>
                     <span className="block text-xs text-gray-400">CC {c.personCedula}</span>
@@ -290,36 +401,33 @@ function CallsHistoryTab({ canDelete }) {
   )
 }
 
-// canEdit: el Admin sube Excel y borra; el Supervisor solo ve el historial.
+// canEdit: el Admin asigna, sube Excel y borra; el Supervisor solo mira el
+// historial y las asignaciones.
 function CallsAdminPanel({ canEdit = true }) {
   const [subTab, setSubTab] = useState('history')
+  const tabs = [['history', 'Historial'], ['assignments', 'Asignaciones'], ...(canEdit ? [['upload', 'Subir Excel']] : [])]
 
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Llamadas</h2>
 
-      {canEdit && (
-        <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit">
+      <div className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto">
+        {tabs.map(([id, label]) => (
           <button
-            onClick={() => setSubTab('history')}
-            className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-              subTab === 'history' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+            key={id}
+            onClick={() => setSubTab(id)}
+            className={`text-sm px-4 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+              subTab === id ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
             }`}
           >
-            Historial
+            {label}
           </button>
-          <button
-            onClick={() => setSubTab('upload')}
-            className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-              subTab === 'upload' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            Subir Excel
-          </button>
-        </div>
-      )}
+        ))}
+      </div>
 
-      {(subTab === 'history' || !canEdit) && <CallsHistoryTab canDelete={canEdit} />}
+      {subTab === 'history' && <CallsHistoryTab canDelete={canEdit} />}
+
+      {subTab === 'assignments' && <CallAssignmentsTab canEdit={canEdit} />}
 
       {canEdit && subTab === 'upload' && (
         <Suspense fallback={<p className="text-sm text-gray-500">Cargando...</p>}>

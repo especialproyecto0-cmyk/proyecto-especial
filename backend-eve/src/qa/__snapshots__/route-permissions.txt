@@ -59,11 +59,17 @@ POST   /auth/switch-role                                                (cualqui
 GET    /calls                                                           admin, supervisor
 POST   /calls                                                           admin, llamador
 DELETE /calls/:id                                                       admin
-GET    /calls/affiliates                                                admin, llamador
+GET    /calls/affiliates                                                admin
 GET    /calls/affiliates/:cedula/history                                admin, llamador
 GET    /calls/affiliates/filter-options                                 admin, llamador
 GET    /calls/affiliates/page                                           admin, llamador
+GET    /calls/assignments                                               admin, supervisor
+POST   /calls/assignments                                               admin
+DELETE /calls/assignments/:id                                           admin
+POST   /calls/bulk-delete                                               admin
 POST   /calls/bulk-upload                                               admin
+GET    /calls/llamadores                                                admin, supervisor
+GET    /calls/my-assignments                                            llamador
 GET    /census/censo-import-status                                      admin, superadmin
 POST   /census/censo-reimport                                           superadmin
 POST   /census/cross                                                    admin
@@ -114,6 +120,9 @@ GET    /pedagogy/flagged                                                admin, s
 POST   /pedagogy/geocode-leaders                                        admin, supervisor
 POST   /pedagogy/geocode-retry-failed                                   admin, supervisor
 GET    /pedagogy/geocode-status                                         admin, supervisor, viewer
+GET    /pedagogy/leader-assignments                                     admin, supervisor, viewer
+POST   /pedagogy/leader-assignments                                     admin, supervisor
+DELETE /pedagogy/leader-assignments/:id                                 admin, supervisor
 GET    /pedagogy/leaders-locations                                      admin, supervisor, viewer
 DELETE /pedagogy/leaders/:cedula/notes                                  admin
 GET    /pedagogy/leaders/:cedula/notes                                  pedagogo, admin, supervisor, viewer

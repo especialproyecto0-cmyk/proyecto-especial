@@ -5,6 +5,7 @@ import { campaignFolder } from '../tenancy/tenant-context.js';
 import { Leader, PedagogyStatus } from '../leaders/leader.entity.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
+import { PedagogyLeaderAssignment } from './pedagogy-leader-assignment.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { geocodeAddress, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
@@ -55,6 +56,9 @@ export interface PedagogoLeaderRosterRow {
   coordinatorPhone: string | null;
 }
 
+// Líderes sueltos cuyo líder es hoy de un Coordinador puntual.
+const LEADERS_OF_COORDINATOR = '"leaderCedula" IN (SELECT "personCedula" FROM leaders WHERE "coordinatorCedula" = :coordinatorCedula)';
+
 function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
   if (!person) return '—';
   return `${person.firstName} ${person.lastName}`.trim();
@@ -100,6 +104,7 @@ export class PedagogyService {
     @InjectRepository(PedagogyAssignment) private readonly assignmentsRepository: Repository<PedagogyAssignment>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
+    @InjectRepository(PedagogyLeaderAssignment) private readonly leaderAssignmentsRepository: Repository<PedagogyLeaderAssignment>,
   ) {}
 
   // Estado del geocodificador en segundo plano — vive en memoria del proceso,
@@ -112,32 +117,44 @@ export class PedagogyService {
     return assignments.map((a) => a.coordinatorCedula);
   }
 
+  private async getAssignedLeaderCedulas(pedagogoCedula: string): Promise<string[]> {
+    const assignments = await this.leaderAssignmentsRepository.find({ where: { pedagogoCedula } });
+    return assignments.map((a) => a.leaderCedula);
+  }
+
   // Verifica que este líder caiga bajo uno de los coordinadores asignados al
-  // pedagogo — sin esto, cualquier pedagogo podría evaluar a cualquier líder
-  // del sistema con solo saber su cédula.
+  // pedagogo, o que se lo hayan asignado suelto — sin esto, cualquier pedagogo
+  // podría evaluar a cualquier líder del sistema con solo saber su cédula.
   async assertPedagogoCanAccessLeader(pedagogoCedula: string, leaderCedula: string): Promise<Leader> {
     const leader = await this.leadersRepository.findOneBy({ personCedula: leaderCedula });
     if (!leader) {
       throw new NotFoundException('Líder no encontrado');
     }
-    const assigned = await this.assignmentsRepository.existsBy({
-      pedagogoCedula,
-      coordinatorCedula: leader.coordinatorCedula,
-    });
+    const assigned =
+      (await this.assignmentsRepository.existsBy({ pedagogoCedula, coordinatorCedula: leader.coordinatorCedula })) ||
+      (await this.leaderAssignmentsRepository.existsBy({ pedagogoCedula, leaderCedula }));
     if (!assigned) {
-      throw new ForbiddenException('Este líder no está entre tus coordinadores asignados');
+      throw new ForbiddenException('Este líder no está entre tus asignados');
     }
     return leader;
   }
 
-  // Líderes que le tocan a este Pedagogo — todos los que caen bajo sus
-  // Coordinadores asignados, con su último estado de pedagogía.
+  // Líderes que le tocan a este Pedagogo — todos los de sus Coordinadores
+  // asignados más los que le asignaron sueltos, con su último estado de
+  // pedagogía (una sola consulta: un líder que esté por los dos lados sale una vez).
   async getMyLeaders(pedagogoCedula: string): Promise<Leader[]> {
-    const coordinatorCedulas = await this.getAssignedCoordinatorCedulas(pedagogoCedula);
-    if (coordinatorCedulas.length === 0) return [];
+    const [coordinatorCedulas, leaderCedulas] = await Promise.all([
+      this.getAssignedCoordinatorCedulas(pedagogoCedula),
+      this.getAssignedLeaderCedulas(pedagogoCedula),
+    ]);
+    const where = [
+      ...(coordinatorCedulas.length > 0 ? [{ coordinatorCedula: In(coordinatorCedulas) }] : []),
+      ...(leaderCedulas.length > 0 ? [{ personCedula: In(leaderCedulas) }] : []),
+    ];
+    if (where.length === 0) return [];
 
     return this.leadersRepository.find({
-      where: { coordinatorCedula: In(coordinatorCedulas) },
+      where,
       relations: ['person', 'coordinator', 'coordinator.person'],
       order: { person: { firstName: 'ASC', lastName: 'ASC' } },
     });
@@ -337,18 +354,59 @@ export class PedagogyService {
     return this.assignmentsRepository.find({ relations: ['pedagogo', 'coordinator', 'coordinator.person'] });
   }
 
+  // Líderes sueltos de cada Pedagogo (ver pedagogy-leader-assignment.entity.ts).
+  async getLeaderAssignments(): Promise<PedagogyLeaderAssignment[]> {
+    return this.leaderAssignmentsRepository.find({
+      relations: ['pedagogo', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  // Asigna varios líderes sueltos (de cualquier Coordinador) a un Pedagogo de
+  // una vez. Se saltan los que ya tenía sueltos, los que ya ve porque tiene a
+  // su Coordinador completo (covered) y cédulas que no son líderes.
+  async assignLeaders(pedagogoCedula: string, leaderCedulas: string[]): Promise<{ assigned: number; skipped: number; covered: number }> {
+    const cedulas = [...new Set((Array.isArray(leaderCedulas) ? leaderCedulas : []).map((c) => String(c).trim()).filter(Boolean))];
+    if (!pedagogoCedula || cedulas.length === 0) {
+      throw new BadRequestException('Falta el pedagogo o los líderes');
+    }
+    const [leaders, already, coordinatorCedulas] = await Promise.all([
+      this.leadersRepository.find({ where: { personCedula: In(cedulas) } }),
+      this.leaderAssignmentsRepository.find({ where: { pedagogoCedula, leaderCedula: In(cedulas) } }),
+      this.getAssignedCoordinatorCedulas(pedagogoCedula),
+    ]);
+    const alreadySet = new Set(already.map((a) => a.leaderCedula));
+    const coordinatorSet = new Set(coordinatorCedulas);
+    const covered = leaders.filter((l) => coordinatorSet.has(l.coordinatorCedula)).length;
+    const toCreate = leaders.filter((l) => !alreadySet.has(l.personCedula) && !coordinatorSet.has(l.coordinatorCedula));
+
+    if (toCreate.length > 0) {
+      await this.leaderAssignmentsRepository.save(
+        toCreate.map((l) => this.leaderAssignmentsRepository.create({ pedagogoCedula, leaderCedula: l.personCedula })),
+      );
+    }
+    return { assigned: toCreate.length, skipped: cedulas.length - toCreate.length, covered };
+  }
+
+  async unassignLeader(id: number): Promise<{ deleted: boolean }> {
+    const result = await this.leaderAssignmentsRepository.delete(id);
+    return { deleted: (result.affected ?? 0) > 0 };
+  }
+
   // Roster descargable (Excel/PDF, ver reportUtils.js en el frontend): para
   // cada Pedagogo, TODOS los líderes de sus Coordinadores asignados, con su
   // info básica y el contacto del Coordinador por si hace falta ubicarlo.
   async getPedagogoLeaderRoster(): Promise<PedagogoLeaderRosterRow[]> {
     const assignments = await this.assignmentsRepository.find({ relations: ['pedagogo', 'coordinator', 'coordinator.person'] });
-    if (assignments.length === 0) return [];
 
     const coordinatorCedulas = [...new Set(assignments.map((a) => a.coordinatorCedula))];
-    const leaders = await this.leadersRepository.find({
-      where: { coordinatorCedula: In(coordinatorCedulas) },
-      relations: ['person'],
-    });
+    const leaders =
+      coordinatorCedulas.length > 0
+        ? await this.leadersRepository.find({
+            where: { coordinatorCedula: In(coordinatorCedulas) },
+            relations: ['person'],
+          })
+        : [];
     const leadersByCoordinator = new Map<string, Leader[]>();
     for (const leader of leaders) {
       if (!leadersByCoordinator.has(leader.coordinatorCedula)) leadersByCoordinator.set(leader.coordinatorCedula, []);
@@ -373,6 +431,25 @@ export class PedagogyService {
         });
       }
     }
+
+    // Más los líderes sueltos (sin repetir uno que ya salió por su Coordinador)
+    const seen = new Set(rows.map((r) => `${r.pedagogoCedula}|${r.leaderCedula}`));
+    for (const a of await this.getLeaderAssignments()) {
+      if (!a.leader || seen.has(`${a.pedagogoCedula}|${a.leaderCedula}`)) continue;
+      seen.add(`${a.pedagogoCedula}|${a.leaderCedula}`);
+      rows.push({
+        pedagogoCedula: a.pedagogoCedula,
+        pedagogoName: fullName(a.pedagogo),
+        leaderCedula: a.leaderCedula,
+        leaderName: fullName(a.leader.person),
+        leaderPhone: a.leader.person?.phone ?? null,
+        leaderEmail: a.leader.person?.email ?? null,
+        leaderAddress: a.leader.person?.address ?? null,
+        coordinatorCedula: a.leader.coordinatorCedula,
+        coordinatorName: fullName(a.leader.coordinator?.person),
+        coordinatorPhone: a.leader.coordinator?.person?.phone ?? null,
+      });
+    }
     return rows;
   }
 
@@ -393,21 +470,32 @@ export class PedagogyService {
   // Cuántas asignaciones Pedagogo-Coordinador se borrarían — TODAS, o solo las
   // de un Coordinador puntual. Sobreviven a "Borrar TODO"/"Borrar Coordinador"
   // a propósito (ver pedagogy-assignment.entity.ts); esto sí las borra de verdad.
+  // Incluye los líderes sueltos (de ese Coordinador, si se pide uno puntual).
   async previewDeleteAssignments(coordinatorCedula?: string): Promise<{ assignments: number }> {
     const assignments = coordinatorCedula
       ? await this.assignmentsRepository.count({ where: { coordinatorCedula } })
       : await this.assignmentsRepository.count();
-    return { assignments };
+    return { assignments: assignments + (await this.countLeaderAssignments(coordinatorCedula)) };
   }
 
   async deleteAssignments(coordinatorCedula?: string): Promise<{ deleted: number }> {
+    const leaderLevel = await this.countLeaderAssignments(coordinatorCedula);
+    const leaderDelete = this.leaderAssignmentsRepository.createQueryBuilder().delete().from(PedagogyLeaderAssignment);
     if (coordinatorCedula) {
       const result = await this.assignmentsRepository.delete({ coordinatorCedula });
-      return { deleted: result.affected ?? 0 };
+      await leaderDelete.where(LEADERS_OF_COORDINATOR, { coordinatorCedula }).execute();
+      return { deleted: (result.affected ?? 0) + leaderLevel };
     }
     const total = await this.assignmentsRepository.count();
     await this.assignmentsRepository.createQueryBuilder().delete().from(PedagogyAssignment).execute();
-    return { deleted: total };
+    await leaderDelete.execute();
+    return { deleted: total + leaderLevel };
+  }
+
+  private countLeaderAssignments(coordinatorCedula?: string): Promise<number> {
+    const qb = this.leaderAssignmentsRepository.createQueryBuilder();
+    if (coordinatorCedula) qb.where(LEADERS_OF_COORDINATOR, { coordinatorCedula });
+    return qb.getCount();
   }
 
   // Cuántas notas se borrarían de este líder, para mostrarlo ANTES de confirmar

@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, Patch, Post, Body, Param, UseGuards } from '@nestjs/common';
-import { SystemService } from './system.service.js';
+import { SystemService, type SettingsPatch } from './system.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -107,10 +107,18 @@ export class SystemController {
     return this.systemService.getSettings();
   }
 
-  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean, requireLocation?: boolean }
+  // GET /system/settings/municipalities — dónde votan los afiliados según el
+  // censo, para elegir el municipio que ven los Líderes
+  @Get('settings/municipalities')
+  @Roles('admin')
+  affiliateMunicipalities() {
+    return this.systemService.affiliateMunicipalities();
+  }
+
+  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean, requireLocation?: boolean, leadersMunicipality?: string | null }
   @Patch('settings')
   @Roles('admin')
-  updateSettings(@Body() body: { hideNotFoundFromLeaders?: boolean; requireLocation?: boolean }) {
-    return this.systemService.updateSettings(body);
+  updateSettings(@Body() body: SettingsPatch) {
+    return this.systemService.updateSettings(body ?? {});
   }
 }

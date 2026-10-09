@@ -61,6 +61,18 @@ export const AFFILIATE_PHOTO_FOLDER = 'eve-afiliados';
 // Límite práctico por lote del lookup masivo de Cloudinary (resources_by_ids).
 const CLOUDINARY_LOOKUP_CHUNK = 100;
 
+// Lo que ven los Líderes de sus afiliados (y el Coordinador en el panel de
+// sus líderes) según Configuración: sin los que no están en el censo, y/o
+// solo los que según el censo votan en el municipio elegido.
+export function visibleToLeaders(
+  a: Pick<Affiliate, 'crossStatus' | 'votingMunicipality'>,
+  setting: Pick<SystemSetting, 'hideNotFoundFromLeaders' | 'leadersMunicipality'> | null,
+): boolean {
+  if (setting?.hideNotFoundFromLeaders && a.crossStatus === 'not_found') return false;
+  if (setting?.leadersMunicipality && a.votingMunicipality !== setting.leadersMunicipality) return false;
+  return true;
+}
+
 @Injectable()
 export class AffiliatesService {
   constructor(
@@ -355,8 +367,10 @@ export class AffiliatesService {
   // hideNotFoundFromLeaders está prendido, los que no aparecen en el censo se
   // quitan de esta vista (no se borran, solo se dejan de mostrar aquí) — Jorge
   // pidió esto para el día de elecciones: no tiene caso movilizar a alguien que
-  // no tiene dónde votar. Organización, Informes y Exportar siguen mostrando
-  // TODOS los registros siempre, sin importar este interruptor.
+  // no tiene dónde votar. Igual con el municipio elegido (leadersMunicipality):
+  // solo quedan los que según el censo votan ahí (ver visibleToLeaders).
+  // Organización, Informes y Exportar siguen mostrando TODOS los registros
+  // siempre, sin importar estos interruptores.
   // ¿Ese líder es de ese coordinador? (para que un Coordinador solo vea a su gente)
   async leaderBelongsToCoordinator(leaderCedula: string, coordinatorCedula: string): Promise<boolean> {
     const leader = await this.leadersRepository.findOneBy({ personCedula: leaderCedula });
@@ -371,29 +385,32 @@ export class AffiliatesService {
     });
 
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
-    if (setting?.hideNotFoundFromLeaders) {
-      return affiliates.filter((a) => a.crossStatus !== 'not_found');
-    }
-    return affiliates;
+    return affiliates.filter((a) => visibleToLeaders(a, setting));
   }
 
   // Panel del Coordinador: cuántos afiliados tiene cada uno de sus líderes y
   // cuántos ya tienen foto, en UNA consulta. Antes el panel pedía los afiliados
   // de cada líder por separado (100 líderes = 101 peticiones, cada 15 s). Misma
   // regla que findByLeader: si "ocultar a los líderes los sin censo" está
-  // prendido, esos no cuentan.
+  // prendido, esos no cuentan; si se eligió un municipio, solo los de ahí.
   async progressForCoordinator(coordinatorCedula: string): Promise<{ leaderCedula: string; total: number; uploaded: number }[]> {
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
-    const hideNotFound = setting?.hideNotFoundFromLeaders ? `AND a."crossStatus" <> 'not_found'` : '';
+    const params: string[] = [coordinatorCedula];
+    let filters = '';
+    if (setting?.hideNotFoundFromLeaders) filters += ` AND a."crossStatus" <> 'not_found'`;
+    if (setting?.leadersMunicipality) {
+      params.push(setting.leadersMunicipality);
+      filters += ` AND a."votingMunicipality" = $${params.length}`;
+    }
     const rows: { leaderCedula: string; total: string; uploaded: string }[] = await this.affiliatesRepository.manager.query(
       `SELECT a."leaderCedula" AS "leaderCedula",
               COUNT(*) AS total,
               COUNT(*) FILTER (WHERE a."photoStatus" <> 'pending') AS uploaded
          FROM affiliates a
          JOIN leaders l ON l."personCedula" = a."leaderCedula"
-        WHERE l."coordinatorCedula" = $1 ${hideNotFound}
+        WHERE l."coordinatorCedula" = $1${filters}
         GROUP BY a."leaderCedula"`,
-      [coordinatorCedula],
+      params,
     );
     return rows.map((r) => ({ leaderCedula: r.leaderCedula, total: Number(r.total), uploaded: Number(r.uploaded) }));
   }

@@ -17,6 +17,13 @@ export class SystemSetting {
   @Column({ default: false })
   hideNotFoundFromLeaders: boolean;
 
+  // Con un municipio (ej. "BARRANQUILLA"), los Líderes solo ven a los
+  // afiliados que según el censo votan ahí — mismo alcance que
+  // hideNotFoundFromLeaders (sus listas y el panel del Coordinador). Vacío: se
+  // ven los de todos los municipios.
+  @Column({ type: 'text', nullable: true })
+  leadersMunicipality: string | null;
+
   // Si está en true, Pedagogo de Líderes y Pedagogo de Afiliados NO pueden
   // entrar a su panel sin antes dar permiso de ubicación (ver LocationGate.jsx
   // en el frontend) — así el Admin los ve en el mapa de "dónde están". En

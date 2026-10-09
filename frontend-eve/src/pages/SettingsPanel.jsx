@@ -204,6 +204,7 @@ function SettingsPanel() {
   const [confirmText, setConfirmText] = useState('')
 
   const [settings, setSettings] = useState(null)
+  const [municipalities, setMunicipalities] = useState([])
   const [settingsError, setSettingsError] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
 
@@ -237,6 +238,27 @@ function SettingsPanel() {
       .catch(() => {})
     fetchSettings()
   }, [])
+
+  // Dónde votan los afiliados según el censo, para elegir el municipio que ven los Líderes
+  useEffect(() => {
+    if (!hasToggles) return
+    api
+      .get('/system/settings/municipalities')
+      .then((res) => setMunicipalities(res.data))
+      .catch(() => {})
+  }, [hasToggles])
+
+  async function handleLeadersMunicipalityChange(name) {
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { leadersMunicipality: name || null })
+      setSettings(response.data)
+    } catch {
+      alert('Error al guardar la configuración')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
 
   async function handleToggleHideNotFound() {
     const next = !settings.hideNotFoundFromLeaders
@@ -595,6 +617,42 @@ function SettingsPanel() {
                   />
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Solo un municipio para los Líderes (ej. Barranquilla): el día de
+              elecciones, a quien vota en otro municipio no le toca este equipo.
+              Mismo alcance que el de arriba, y tampoco se borra nada. */}
+          {!settings.clientMode && hasToggles && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+              <p className="font-medium text-gray-800 mb-1">Mostrar a los Líderes solo los afiliados de un municipio</p>
+              <p className="text-xs text-gray-500 mb-3">
+                Con un municipio elegido, un Líder (y cada Líder dentro del panel de su Coordinador) solo ve en su lista a los afiliados que
+                según el censo votan en ese municipio — los que votan en otro o no están en el censo dejan de aparecerle. No se borra nada:
+                en Organización, Informes y Exportar siguen apareciendo siempre TODOS.
+              </p>
+              <select
+                aria-label="Municipio que ven los Líderes"
+                value={settings.leadersMunicipality ?? ''}
+                onChange={(e) => handleLeadersMunicipalityChange(e.target.value)}
+                disabled={savingSettings}
+                className="w-full sm:w-auto max-w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 disabled:opacity-50"
+              >
+                <option value="">Todos los municipios</option>
+                {settings.leadersMunicipality && !municipalities.some((m) => m.name === settings.leadersMunicipality) && (
+                  <option value={settings.leadersMunicipality}>{settings.leadersMunicipality} (sin afiliados hoy)</option>
+                )}
+                {municipalities.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.name} ({m.affiliates.toLocaleString('es-CO')} afiliado{m.affiliates === 1 ? '' : 's'})
+                  </option>
+                ))}
+              </select>
+              {settings.leadersMunicipality && (
+                <p className="text-xs text-purple-700 mt-2">
+                  Ahora los Líderes solo ven a los afiliados que votan en {settings.leadersMunicipality}.
+                </p>
+              )}
             </div>
           )}
 

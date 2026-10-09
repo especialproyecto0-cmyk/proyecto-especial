@@ -110,6 +110,7 @@ const COLUMN_LABELS = {
   attemptedLeaderCedula: 'Líder con el que intentó (cédula)',
   attemptedAt: 'Intentado el',
   hideNotFoundFromLeaders: 'Ocultar "no encontrados" a los líderes',
+  leadersMunicipality: 'Municipio que ven los líderes',
   requireLocation: 'Pedir ubicación',
 }
 

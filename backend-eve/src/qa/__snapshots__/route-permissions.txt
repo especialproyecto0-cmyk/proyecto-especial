@@ -171,6 +171,7 @@ DELETE /system/orphaned-persons                                         admin
 GET    /system/orphaned-persons/preview-delete                          admin
 GET    /system/settings                                                 admin, pedagogo, pedagogo_afiliados
 PATCH  /system/settings                                                 admin
+GET    /system/settings/municipalities                                  admin
 DELETE /system/wipe-affiliates-by-cedulas                               admin
 POST   /system/wipe-affiliates-by-cedulas/preview                       admin
 DELETE /system/wipe-all                                                 admin

@@ -11,8 +11,16 @@ import { SystemSetting } from './system-setting.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.entity.js';
 
+export interface SettingsPatch {
+  hideNotFoundFromLeaders?: unknown;
+  requireLocation?: unknown;
+  leadersMunicipality?: unknown;
+}
+
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
+  // Municipio (según el censo) al que se limita lo que ven los Líderes; null = todos
+  leadersMunicipality: string | null;
   requireLocation: boolean;
   clientMode: boolean;
   // Tipo de la campaña de quien pregunta (decide su menú, ver campaign-features.ts).
@@ -257,19 +265,39 @@ export class SystemService {
     return this.toResponse(setting);
   }
 
-  async updateSettings(patch: Partial<Pick<SystemSetting, 'hideNotFoundFromLeaders' | 'requireLocation'>>): Promise<SystemSettingsResponse> {
+  // Solo cambia lo que viene (y nada más que estos tres interruptores)
+  async updateSettings(patch: SettingsPatch): Promise<SystemSettingsResponse> {
     let setting = await this.settingsRepository.findOneBy({ id: 1 });
     if (!setting) {
       setting = this.settingsRepository.create({ id: 1 });
     }
-    Object.assign(setting, patch);
+    if (typeof patch.hideNotFoundFromLeaders === 'boolean') setting.hideNotFoundFromLeaders = patch.hideNotFoundFromLeaders;
+    if (typeof patch.requireLocation === 'boolean') setting.requireLocation = patch.requireLocation;
+    if (patch.leadersMunicipality !== undefined) {
+      const municipality = typeof patch.leadersMunicipality === 'string' ? patch.leadersMunicipality.trim() : '';
+      if (municipality.length > 120) throw new BadRequestException('Ese municipio no es válido');
+      setting.leadersMunicipality = municipality || null;
+    }
     const saved = await this.settingsRepository.save(setting);
     return this.toResponse(saved);
+  }
+
+  // Los municipios (según el censo) donde votan los afiliados, con cuántos hay
+  // en cada uno — para elegir a cuál limitar lo que ven los Líderes.
+  async affiliateMunicipalities(): Promise<Array<{ name: string; affiliates: number }>> {
+    return this.affiliatesRepository.manager.query(
+      `SELECT "votingMunicipality" AS name, count(*)::int AS affiliates
+         FROM affiliates
+        WHERE "votingMunicipality" IS NOT NULL AND "votingMunicipality" <> ''
+        GROUP BY 1
+        ORDER BY 2 DESC, 1`,
+    );
   }
 
   private toResponse(setting: SystemSetting): SystemSettingsResponse {
     return {
       hideNotFoundFromLeaders: setting.hideNotFoundFromLeaders,
+      leadersMunicipality: setting.leadersMunicipality ?? null,
       requireLocation: setting.requireLocation,
       clientMode: process.env.CLIENT_MODE === 'true',
       campaignType: this.tenancy?.findCampaign(this.tenancy.currentCampaignId() ?? -1)?.type ?? 'concejal',

@@ -66,7 +66,7 @@ function buildService(tenancy?: { currentSecurityCode: () => string }) {
     tenancy as never,
   );
 
-  return { service, personsQb, peopleRepository, affiliatesRepository, leadersRepository, coordinatorsRepository };
+  return { service, personsQb, peopleRepository, affiliatesRepository, leadersRepository, coordinatorsRepository, settingsRepository };
 }
 
 describe('SystemService', () => {
@@ -126,6 +126,36 @@ describe('SystemService', () => {
       await service.wipeAll('189220');
 
       expect(personsQb.andWhere).toHaveBeenCalledWith(expect.stringContaining('"geocodedAt" IS NULL'));
+    });
+  });
+
+  describe('municipio que ven los Líderes', () => {
+    function withSetting() {
+      const built = buildService();
+      const row = { id: 1, hideNotFoundFromLeaders: false, requireLocation: true, leadersMunicipality: null } as SystemSetting;
+      vi.mocked(built.settingsRepository.findOneBy).mockResolvedValue(row);
+      vi.mocked(built.settingsRepository.save).mockImplementation(async (s) => s as SystemSetting);
+      return { ...built, row };
+    }
+
+    it('se guarda sin espacios, y vacío vuelve a "todos"', async () => {
+      const { service } = withSetting();
+      expect((await service.updateSettings({ leadersMunicipality: '  BARRANQUILLA ' })).leadersMunicipality).toBe('BARRANQUILLA');
+      expect((await service.updateSettings({ leadersMunicipality: '' })).leadersMunicipality).toBeNull();
+      expect((await service.updateSettings({ leadersMunicipality: null })).leadersMunicipality).toBeNull();
+    });
+
+    it('cambiar un interruptor no toca el municipio, y no se cuela nada más', async () => {
+      const { service, row } = withSetting();
+      row.leadersMunicipality = 'SOLEDAD';
+      const result = await service.updateSettings({ hideNotFoundFromLeaders: true, id: 7 } as never);
+      expect(result).toMatchObject({ hideNotFoundFromLeaders: true, leadersMunicipality: 'SOLEDAD', requireLocation: true });
+      expect(row.id).toBe(1);
+    });
+
+    it('rechaza un municipio absurdo', async () => {
+      const { service } = withSetting();
+      await expect(service.updateSettings({ leadersMunicipality: 'X'.repeat(121) })).rejects.toThrow('Ese municipio no es válido');
     });
   });
 

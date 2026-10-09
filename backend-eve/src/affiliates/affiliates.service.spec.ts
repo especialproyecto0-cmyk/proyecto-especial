@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { AffiliatesService } from './affiliates.service.js';
+import { AffiliatesService, visibleToLeaders } from './affiliates.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -25,7 +25,7 @@ function buildService() {
     photoReviewsRepository,
   );
 
-  return { service, affiliatesRepository, photoReviewsRepository };
+  return { service, affiliatesRepository, photoReviewsRepository, settingsRepository };
 }
 
 // Query builder "de mentira" con los mismos métodos encadenados (fluent) que
@@ -44,6 +44,42 @@ describe('AffiliatesService', () => {
   it('should be defined', () => {
     const { service } = buildService();
     expect(service).toBeDefined();
+  });
+
+  describe('lo que ven los Líderes (Configuración)', () => {
+    const found = { crossStatus: 'found', votingMunicipality: 'BARRANQUILLA' } as Affiliate;
+    const otherTown = { crossStatus: 'found', votingMunicipality: 'SOLEDAD' } as Affiliate;
+    const notFound = { crossStatus: 'not_found', votingMunicipality: null } as Affiliate;
+    const setting = (s: Partial<SystemSetting>) => ({ hideNotFoundFromLeaders: false, leadersMunicipality: null, ...s }) as SystemSetting;
+
+    it('sin nada elegido se ven todos', () => {
+      expect([found, otherTown, notFound].filter((a) => visibleToLeaders(a, null))).toHaveLength(3);
+      expect([found, otherTown, notFound].filter((a) => visibleToLeaders(a, setting({})))).toHaveLength(3);
+    });
+
+    it('con un municipio, solo los que según el censo votan ahí (los sin censo tampoco)', () => {
+      const s = setting({ leadersMunicipality: 'BARRANQUILLA' });
+      expect([found, otherTown, notFound].filter((a) => visibleToLeaders(a, s))).toEqual([found]);
+    });
+
+    it('ocultar sin censo sigue funcionando solo o junto con el municipio', () => {
+      expect([found, otherTown, notFound].filter((a) => visibleToLeaders(a, setting({ hideNotFoundFromLeaders: true })))).toEqual([found, otherTown]);
+      expect(
+        [found, otherTown, notFound].filter((a) => visibleToLeaders(a, setting({ hideNotFoundFromLeaders: true, leadersMunicipality: 'SOLEDAD' }))),
+      ).toEqual([otherTown]);
+    });
+
+    it('el avance del Coordinador cuenta solo los del municipio elegido', async () => {
+      const { service, affiliatesRepository, settingsRepository } = buildService();
+      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ hideNotFoundFromLeaders: true, leadersMunicipality: 'BARRANQUILLA' }));
+      vi.mocked(affiliatesRepository.manager.query).mockResolvedValue([{ leaderCedula: '1', total: '4', uploaded: '2' }]);
+
+      expect(await service.progressForCoordinator('99')).toEqual([{ leaderCedula: '1', total: 4, uploaded: 2 }]);
+      const [sql, params] = vi.mocked(affiliatesRepository.manager.query).mock.calls[0];
+      expect(sql).toContain(`a."crossStatus" <> 'not_found'`);
+      expect(sql).toContain('a."votingMunicipality" = $2');
+      expect(params).toEqual(['99', 'BARRANQUILLA']);
+    });
   });
 
   describe('reviewPhoto — decidir y cambiar la decisión', () => {

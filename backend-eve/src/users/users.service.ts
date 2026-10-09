@@ -312,6 +312,12 @@ export class UsersService {
     // seenInBatch las dos pasarían de largo y el INSERT reventaría contra esa
     // restricción a mitad de lote, tumbando el lote entero.
     const seenInBatch = new Set<string>();
+    const rolesByCedula = new Map<string, string[]>();
+    for (const c of candidates) {
+      const roles = rolesByCedula.get(c.personCedula) ?? [];
+      if (!roles.includes(c.role)) roles.push(c.role);
+      rolesByCedula.set(c.personCedula, roles);
+    }
 
     for (const candidate of candidates) {
       const person = peopleByCedula.get(candidate.personCedula);
@@ -359,10 +365,13 @@ export class UsersService {
         username: p.username,
         password: p.plainPassword,
         success: true,
+        roles: rolesByCedula.get(p.candidate.personCedula),
       });
     });
 
-    return candidates.map((c) => outcomes.get(c.personCedula));
+    // Una fila por persona: quien es Coordinador Y Líder vino dos veces (una
+    // por rol), tiene UNA sola cuenta y sale una vez, con sus dos roles.
+    return [...new Set(cedulas)].map((cedula) => outcomes.get(cedula));
   }
 
   // Elimina el acceso de una persona: ya no podrá iniciar sesión

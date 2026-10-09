@@ -16,6 +16,11 @@ export function roleLabel(role) {
   return ROLE_LABELS[role] ?? '—'
 }
 
+// Una cuenta con varios roles (ej. Coordinador y Líder, la misma persona)
+export function rolesLabel(roles, role) {
+  return roles?.length > 1 ? roles.map(roleLabel).join(' y ') : roleLabel(role)
+}
+
 // Coordinadores y Líderes son la estructura de la campaña; todo lo demás es
 // equipo de apoyo (cuentas sintéticas, sin grupo).
 export function isStructureRole(role) {

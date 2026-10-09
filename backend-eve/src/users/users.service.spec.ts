@@ -16,7 +16,7 @@ describe('UsersService', () => {
     // manda un solo lote con su cédula dos veces — antes de este fix, el
     // segundo INSERT reventaba contra el "una cédula = un User" (código
     // 23505 de Postgres) y tumbaba el lote entero con un 500.
-    it('crea una sola cuenta cuando la misma cédula viene dos veces en el lote', async () => {
+    it('crea una sola cuenta y la muestra una vez cuando la misma cédula viene dos veces en el lote', async () => {
       const usersRepo = mockRepository<User>();
       const peopleRepo = mockRepository<Person>();
 
@@ -38,9 +38,10 @@ describe('UsersService', () => {
       expect(usersRepo.save).toHaveBeenCalledTimes(1);
       expect(vi.mocked(usersRepo.save).mock.calls[0][0]).toHaveLength(1); // solo UNA cuenta creada, no dos
 
-      expect(result).toHaveLength(2); // una entrada de resultado por candidato...
-      expect(result[0]).toBe(result[1]); // ...pero ambas apuntan al mismo resultado exitoso
-      expect(result[0]).toMatchObject({ personCedula: '44154202', success: true });
+      // Una sola fila (antes salía dos veces con el mismo usuario y contraseña), con sus dos roles
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({ personCedula: '44154202', success: true, roles: ['coordinator', 'leader'] });
     });
   });
+
 });

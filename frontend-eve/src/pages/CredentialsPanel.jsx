@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
-import { roleLabel } from '../utils/roles.js'
+import { roleLabel, rolesLabel } from '../utils/roles.js'
 import PersonLink from './PersonLink.jsx'
 import StaffAccountForm from './StaffAccountForm.jsx'
 import { STAFF_ROLES } from '../utils/staffRoles.js'
@@ -336,7 +336,7 @@ function CredentialsPanel() {
     return generated
       .filter((g) => g.success)
       .map((g) => ({
-        Rol: roleLabel(g.role),
+        Rol: rolesLabel(g.roles, g.role),
         Nombre: `${g.firstName} ${g.lastName}`,
         Cédula: g.personCedula,
         Usuario: g.username,
@@ -386,7 +386,7 @@ function CredentialsPanel() {
       }
 
       groupMap.get(groupKey).rows.push({
-        Rol: roleLabel(g.role),
+        Rol: rolesLabel(g.roles, g.role),
         Nombre: `${g.firstName} ${g.lastName}`,
         Cédula: g.personCedula,
         Usuario: g.username,
@@ -507,7 +507,7 @@ function CredentialsPanel() {
                         ? `${g.firstName} ${g.lastName}`
                         : g.personCedula || `${g.firstName ?? ''} ${g.lastName ?? ''}`.trim() || '—'}
                     </td>
-                    <td className="px-3 py-2 text-gray-600">{roleLabel(g.role)}</td>
+                    <td className="px-3 py-2 text-gray-600">{rolesLabel(g.roles, g.role)}</td>
                     <td className="px-3 py-2 font-mono text-gray-800">{g.success ? g.username : '—'}</td>
                     <td className="px-3 py-2 font-mono text-gray-800">
                       {g.success ? g.password : <span className="text-red-500">{g.message}</span>}

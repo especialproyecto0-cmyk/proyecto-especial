@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { roleLabel, isStructureRole, ROLE_LABELS } from './roles.js'
+import { roleLabel, rolesLabel, isStructureRole, ROLE_LABELS } from './roles.js'
 
 describe('roleLabel', () => {
   it('nombra cada rol del sistema — ninguno de staff cae como "Líder"', () => {
@@ -23,5 +23,13 @@ describe('roleLabel', () => {
     expect(isStructureRole('leader')).toBe(true)
     expect(isStructureRole('supervisor')).toBe(false)
     expect(isStructureRole('admin')).toBe(false)
+  })
+})
+
+describe('rolesLabel', () => {
+  it('una cuenta con dos roles los nombra a los dos; con uno, igual que roleLabel', () => {
+    expect(rolesLabel(['coordinator', 'leader'], 'coordinator')).toBe('Coordinador y Líder')
+    expect(rolesLabel(['leader'], 'leader')).toBe('Líder')
+    expect(rolesLabel(undefined, 'reviewer')).toBe('Revisor')
   })
 })

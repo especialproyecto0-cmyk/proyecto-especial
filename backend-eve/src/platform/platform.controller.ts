@@ -94,6 +94,27 @@ export class PlatformController {
     return this.campaignOps.searchPeople(id, q ?? '');
   }
 
+  // GET /platform/campaigns/:id/tree — grupos › coordinadores › líderes (con cuántos afiliados), para Integrar específico
+  @Get('campaigns/:id/tree')
+  @Roles('superadmin')
+  tree(@Param('id', ParseIntPipe) id: number) {
+    return this.campaignOps.tree(id);
+  }
+
+  // GET /platform/campaigns/:id/leaders/:cedula/affiliates — al abrir un líder en ese árbol
+  @Get('campaigns/:id/leaders/:cedula/affiliates')
+  @Roles('superadmin')
+  leaderAffiliates(@Param('id', ParseIntPipe) id: number, @Param('cedula') cedula: string) {
+    return this.campaignOps.leaderAffiliates(id, cedula);
+  }
+
+  // POST /platform/campaigns/:id/locate  { cedulas } — dónde está cada cédula pegada (no escribe nada)
+  @Post('campaigns/:id/locate')
+  @Roles('superadmin')
+  locate(@Param('id', ParseIntPipe) id: number, @Body() body: { cedulas?: unknown }) {
+    return this.campaignOps.locate(id, body?.cedulas);
+  }
+
   // POST /platform/integrate/preview  { sourceId, destinationId } — no escribe nada
   @Post('integrate/preview')
   @Roles('superadmin')
@@ -107,7 +128,8 @@ export class PlatformController {
     return this.campaignOps.integrate(Number(body.sourceId), Number(body.destinationId), req.user.username);
   }
 
-  // Integrar específico — { sourceId, destinationId, cedulas, as, target, withStructure, force }
+  // Integrar específico — { sourceId, destinationId, coordinators: [{cedula, group}], leaders: [{cedula, coordinator}],
+  //   affiliates: [{cedula, leader}], exclude: [cédulas], bring: [cédulas] } (ver selected-integration.ts)
   @Post('integrate/selected/preview')
   @Roles('superadmin')
   previewSelected(@Body() body: Record<string, unknown>) {

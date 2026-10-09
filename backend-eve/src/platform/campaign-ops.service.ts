@@ -7,16 +7,15 @@ import { AutoCrossService } from '../census/auto-cross.service.js';
 import { planIntegration, summarizePlan, integrationGroupCode, IntegrationSource, IntegrationDestination } from './integration-plan.js';
 import { CampaignScope, CampaignStructure, parseScope, peopleInScope, roleOf, scopeExists } from './campaign-structure.js';
 import {
-  INTEGRATE_AS,
-  IntegrateAs,
+  PlacedPerson,
   SelectedDestination,
-  SelectedPlan,
-  SelectedRequest,
   SelectedSource,
+  TreePlan,
+  TreeRequest,
+  landingOf,
   normalizeCedulas,
-  planSelected,
-  summarizeSelected,
-  targetExists,
+  planTree,
+  summarizeTree,
 } from './selected-integration.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
 import { BackupsService } from '../backups/backups.service.js';
@@ -103,15 +102,25 @@ export class CampaignOpsService {
     const q = (query ?? '').trim();
     if (q.length < 2) return [];
     const s = `"${schemaFor(campaign.id)}"`;
-    const rows: Array<{ cedula: string; name: string | null; coordinator: boolean; leader: boolean; leaderCedula: string | null; leaderName: string | null }> =
-      await this.main.query(
+    const rows: Array<{
+      cedula: string;
+      name: string | null;
+      coordinator: boolean;
+      leader: boolean;
+      leaderCedula: string | null;
+      leaderName: string | null;
+      leaderCoordinator: string | null;
+      affiliateCoordinator: string | null;
+    }> = await this.main.query(
         `SELECT p.cedula, ${fullName('p')} AS name,
                 co."personCedula" IS NOT NULL AS coordinator, le."personCedula" IS NOT NULL AS leader,
-                af."leaderCedula", ${fullName('lp')} AS "leaderName"
+                af."leaderCedula", ${fullName('lp')} AS "leaderName",
+                le."coordinatorCedula" AS "leaderCoordinator", al."coordinatorCedula" AS "affiliateCoordinator"
            FROM ${s}.persons p
            LEFT JOIN ${s}.coordinators co ON co."personCedula" = p.cedula
            LEFT JOIN ${s}.leaders le ON le."personCedula" = p.cedula
            LEFT JOIN ${s}.affiliates af ON af."personCedula" = p.cedula
+           LEFT JOIN ${s}.leaders al ON al."personCedula" = af."leaderCedula"
            LEFT JOIN ${s}.persons lp ON lp.cedula = af."leaderCedula"
           WHERE (co."personCedula" IS NOT NULL OR le."personCedula" IS NOT NULL OR af."personCedula" IS NOT NULL)
             AND (p.cedula LIKE $1 || '%' OR ${fullName('p')} ILIKE '%' || $1 || '%')
@@ -125,7 +134,101 @@ export class CampaignOpsService {
       role: r.coordinator ? 'coordinator' : r.leader ? 'leader' : 'affiliate',
       leaderCedula: r.leaderCedula,
       leaderName: r.leaderName,
+      // Para abrir el árbol del origen en esa persona (Integrar específico)
+      coordinatorCedula: r.coordinator ? r.cedula : r.leader ? r.leaderCoordinator : r.affiliateCoordinator,
     }));
+  }
+
+  // El árbol de una campaña para elegir a quién llevar: grupos › coordinadores
+  // › líderes, con cuántos afiliados tiene cada líder (sin él mismo). Los
+  // afiliados de un líder se piden aparte, al abrirlo (pueden ser miles).
+  async tree(id: number) {
+    const campaign = this.tenancy.findCampaign(id);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    const s = `"${schemaFor(campaign.id)}"`;
+    const [groups, coordinators, leaders]: [
+      Array<{ code: string; name: string }>,
+      Array<{ cedula: string; name: string | null; groupCode: string | null }>,
+      Array<{ cedula: string; name: string | null; coordinatorCedula: string; affiliates: number }>,
+    ] = await Promise.all([
+      this.main.query(`SELECT code, name FROM ${s}.groups`),
+      this.main.query(
+        `SELECT c."personCedula" AS cedula, ${fullName('p')} AS name, c."groupCode"
+           FROM ${s}.coordinators c LEFT JOIN ${s}.persons p ON p.cedula = c."personCedula"`,
+      ),
+      this.main.query(
+        `SELECT l."personCedula" AS cedula, ${fullName('p')} AS name, l."coordinatorCedula",
+                COUNT(a."personCedula") FILTER (WHERE a."personCedula" <> l."personCedula")::int AS affiliates
+           FROM ${s}.leaders l
+           LEFT JOIN ${s}.persons p ON p.cedula = l."personCedula"
+           LEFT JOIN ${s}.affiliates a ON a."leaderCedula" = l."personCedula"
+          GROUP BY l."personCedula", p."firstName", p."lastName", l."coordinatorCedula"`,
+      ),
+    ]);
+    const byName = (a: { name: string | null; cedula?: string }, b: { name: string | null; cedula?: string }) =>
+      (a.name ?? a.cedula ?? '').localeCompare(b.name ?? b.cedula ?? '', 'es', { numeric: true });
+    const leadersOf = new Map<string, Array<{ cedula: string; name: string; affiliates: number }>>();
+    for (const l of leaders) {
+      const list = leadersOf.get(l.coordinatorCedula) ?? [];
+      list.push({ cedula: l.cedula, name: l.name ?? l.cedula, affiliates: l.affiliates });
+      leadersOf.set(l.coordinatorCedula, list);
+    }
+    const groupName = new Map(groups.map((g) => [g.code, g.name]));
+    const byGroup = new Map<string | null, Array<{ cedula: string; name: string; leaders: Array<{ cedula: string; name: string; affiliates: number }> }>>();
+    for (const c of coordinators) {
+      const code = c.groupCode && groupName.has(c.groupCode) ? c.groupCode : null;
+      const list = byGroup.get(code) ?? [];
+      // Ella misma primero, si también es líder de su grupo
+      const own = (leadersOf.get(c.cedula) ?? []).sort((a, b) => (a.cedula === c.cedula ? -1 : b.cedula === c.cedula ? 1 : byName(a, b)));
+      list.push({ cedula: c.cedula, name: c.name ?? c.cedula, leaders: own });
+      byGroup.set(code, list);
+    }
+    return {
+      campaign: { id: campaign.id, name: campaign.name },
+      groups: [...byGroup]
+        .map(([code, list]) => ({ code, name: code === null ? 'Sin grupo' : (groupName.get(code) ?? code), coordinators: list.sort(byName) }))
+        .sort((a, b) => (a.code === null ? 1 : b.code === null ? -1 : byName(a, b))),
+    };
+  }
+
+  // Los afiliados de un líder (sin él mismo), al abrirlo en el árbol.
+  async leaderAffiliates(id: number, leaderCedula: string) {
+    const campaign = this.tenancy.findCampaign(id);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    const s = `"${schemaFor(campaign.id)}"`;
+    const rows: Array<{ cedula: string; name: string | null }> = await this.main.query(
+      `SELECT a."personCedula" AS cedula, ${fullName('p')} AS name
+         FROM ${s}.affiliates a LEFT JOIN ${s}.persons p ON p.cedula = a."personCedula"
+        WHERE a."leaderCedula" = $1 AND a."personCedula" <> $1
+        ORDER BY name NULLS LAST, cedula`,
+      [leaderCedula],
+    );
+    return rows.map((r) => ({ cedula: r.cedula, name: r.name ?? r.cedula }));
+  }
+
+  // Cédulas pegadas: dónde está cada una en el árbol (para marcarlas).
+  async locate(id: number, cedulasValue: unknown) {
+    const campaign = this.tenancy.findCampaign(id);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    const cedulas = normalizeCedulas(cedulasValue);
+    if (cedulas.length > 20_000) throw new BadRequestException('Son demasiadas cédulas para una sola vez (máximo 20.000)');
+    const schema = schemaFor(campaign.id);
+    return this.main.transaction('REPEATABLE READ', async (m) => {
+      const st = await this.loadStructure(m, schema);
+      const names = await this.namesOf(m, schema, cedulas);
+      const found: Array<{ cedula: string; name: string; role: string; leaderCedula: string | null; coordinatorCedula: string | null }> = [];
+      const notFound: string[] = [];
+      for (const cedula of cedulas) {
+        if (st.coordinators.has(cedula)) found.push({ cedula, name: names.get(cedula) ?? cedula, role: 'coordinator', leaderCedula: null, coordinatorCedula: cedula });
+        else if (st.leaders.has(cedula))
+          found.push({ cedula, name: names.get(cedula) ?? cedula, role: 'leader', leaderCedula: null, coordinatorCedula: st.leaders.get(cedula) ?? null });
+        else if (st.affiliates.has(cedula)) {
+          const leader = st.affiliates.get(cedula)!;
+          found.push({ cedula, name: names.get(cedula) ?? cedula, role: 'affiliate', leaderCedula: leader, coordinatorCedula: st.leaders.get(leader) ?? null });
+        } else notFound.push(cedula);
+      }
+      return { found, notFound };
+    });
   }
 
   // ---- Cruzar campañas ----
@@ -411,16 +514,27 @@ export class CampaignOpsService {
 
   // ---- Integrar específico: personas puntuales, donde diga el Super Admin ----
 
-  private selectedRequest(body: Record<string, unknown>) {
+  // { sourceId, destinationId, coordinators: [{cedula, group}], leaders: [{cedula, coordinator}],
+  //   affiliates: [{cedula, leader}], exclude: [cédulas], bring: [cédulas] }
+  private treeRequest(body: Record<string, unknown>) {
     const [source, destination] = this.pair(Number(body.sourceId), Number(body.destinationId));
-    const as = body.as as IntegrateAs;
-    if (!INTEGRATE_AS.includes(as)) throw new BadRequestException('Elige cómo entran: afiliado, líder o coordinador');
-    const target = String(body.target ?? '').trim();
-    if (!target) throw new BadRequestException(as === 'affiliate' ? 'Elige el líder' : as === 'leader' ? 'Elige el coordinador' : 'Elige el grupo');
-    const cedulas = normalizeCedulas(body.cedulas);
-    if (cedulas.length === 0) throw new BadRequestException('Elige al menos una persona');
-    if (cedulas.length > 20_000) throw new BadRequestException('Son demasiadas cédulas para una sola vez (máximo 20.000)');
-    const request: SelectedRequest = { cedulas, as, target, withStructure: body.withStructure === true, force: body.force === true };
+    const roots = <T>(value: unknown, key: string, make: (cedula: string, target: string) => T): T[] => {
+      if (!Array.isArray(value)) return [];
+      return value.flatMap((item: Record<string, unknown> | null) => {
+        const cedula = String(item?.cedula ?? '').trim();
+        return cedula ? [make(cedula, String(item?.[key] ?? '').trim())] : [];
+      });
+    };
+    const request: TreeRequest = {
+      coordinators: roots(body.coordinators, 'group', (cedula, group) => ({ cedula, group })),
+      leaders: roots(body.leaders, 'coordinator', (cedula, coordinator) => ({ cedula, coordinator })),
+      affiliates: roots(body.affiliates, 'leader', (cedula, leader) => ({ cedula, leader })),
+      exclude: new Set(normalizeCedulas(body.exclude)),
+      bring: new Set(normalizeCedulas(body.bring)),
+    };
+    const count = request.coordinators.length + request.leaders.length + request.affiliates.length;
+    if (count === 0) throw new BadRequestException('Elige al menos una persona');
+    if (count > 20_000) throw new BadRequestException('Son demasiadas personas para una sola vez (máximo 20.000)');
     return { source, destination, request };
   }
 
@@ -445,59 +559,98 @@ export class CampaignOpsService {
     return { src, dst };
   }
 
-  // El plan, o un error claro si el destino elegido ya no existe. El grupo
-  // con el nombre de la campaña de origen (el mismo del masivo) se puede
-  // elegir aunque todavía no exista: se crea al integrar.
-  private async planFor(m: EntityManager, source: Campaign, destination: Campaign, request: SelectedRequest) {
+  // El plan. El grupo con el nombre de la campaña de origen (el mismo del
+  // masivo) se puede elegir aunque todavía no exista: se crea al integrar.
+  private async planFor(m: EntityManager, source: Campaign, destination: Campaign, request: TreeRequest) {
     const { src, dst } = await this.loadSelected(m, source, destination);
-    const newGroupCode = request.as === 'coordinator' && !dst.groups.has(request.target) ? integrationGroupCode(source.id) : null;
-    if (!targetExists(dst, request.as, request.target, newGroupCode)) {
-      const what = request.as === 'affiliate' ? 'Ese líder' : request.as === 'leader' ? 'Ese coordinador' : 'Ese grupo';
-      throw new BadRequestException(`${what} no existe en ${destination.name}`);
-    }
-    return { plan: planSelected(src, dst, request), createGroup: newGroupCode !== null };
+    const newGroupCode = integrationGroupCode(source.id);
+    const plan = planTree(src, dst, request, newGroupCode);
+    const createGroup =
+      !dst.groups.has(newGroupCode) && [...plan.ops.insertCoordinators, ...plan.ops.moveCoordinators].some((o) => o.groupCode === newGroupCode);
+    return { plan, createGroup, newGroupCode };
   }
 
-  // Lo que se le muestra al Super Admin: cada persona elegida con lo que le
-  // pasa, con nombres (de dónde estaba o dónde se queda).
-  private async describeSelected(m: EntityManager, source: Campaign, destination: Campaign, request: SelectedRequest, plan: SelectedPlan) {
+  // Lo que se le muestra al Super Admin, con nombres: cuántos entran, los que
+  // ya están con otro (para decidir uno por uno), los que ya estaban, los que
+  // no pueden entrar y cómo queda el destino. full: además el detalle de
+  // todos (para el Excel del resultado).
+  private async describeTree(m: EntityManager, source: Campaign, destination: Campaign, plan: TreePlan, newGroupCode: string, full = false) {
     const [ss, ds] = [schemaFor(source.id), schemaFor(destination.id)];
-    const fromCedulas = request.as === 'coordinator' ? [] : plan.items.map((i) => i.from ?? '');
+    const LIMIT = 300;
+    const conflicts = plan.people.filter((p) => p.outcome === 'moved' || p.outcome === 'kept');
+    const fresh = plan.people.filter((p) => p.outcome === 'new');
+    const already = plan.people.filter((p) => p.outcome === 'already');
+    const landing = landingOf(plan);
+    const shown = full ? plan.people : [...conflicts.slice(0, 1000), ...fresh.slice(0, LIMIT), ...already.slice(0, LIMIT)];
+
+    // Coordinadores y líderes a los que se apunta (to/from), y los del destino que reciben gente
+    const refs = new Set<string>();
+    for (const p of shown) {
+      if (p.role !== 'coordinator') refs.add(p.to);
+      if (p.role !== 'coordinator' && p.from) refs.add(p.from);
+    }
+    for (const g of landing) for (const c of g.coordinators) [c.cedula, ...c.leaders.map((l) => l.cedula)].forEach((x) => refs.add(x));
+    for (const i of plan.invalid) if (i.role !== 'coordinator' && i.target) refs.add(i.target);
     const [srcNames, dstNames, groups] = await Promise.all([
-      this.namesOf(m, ss, plan.items.map((i) => i.cedula)),
-      this.namesOf(m, ds, [...fromCedulas, request.as === 'coordinator' ? '' : request.target]),
+      this.namesOf(m, ss, [...shown.map((p) => p.cedula), ...plan.invalid.map((i) => i.cedula), ...refs]),
+      this.namesOf(m, ds, refs),
       this.groupNames(m, ds),
     ]);
-    const label = (value: string | null) =>
-      value === null ? null : request.as === 'coordinator' ? (groups.get(value) ?? value) : (dstNames.get(value) ?? value);
-    const targetName =
-      request.as === 'coordinator'
-        ? (groups.get(request.target) ?? (request.target === integrationGroupCode(source.id) ? source.name : request.target))
-        : (dstNames.get(request.target) ?? request.target);
+    const newGroupExists = groups.has(newGroupCode);
+    if (!newGroupExists) groups.set(newGroupCode, source.name);
+    const personName = (c: string) => dstNames.get(c) ?? srcNames.get(c) ?? c;
+    const placeName = (role: string, value: string | null) =>
+      value === null ? null : role === 'coordinator' ? (groups.get(value) ?? value) : personName(value);
+    const describe = (p: PlacedPerson) => ({
+      cedula: p.cedula,
+      name: srcNames.get(p.cedula) ?? p.cedula,
+      role: p.role,
+      root: p.root,
+      outcome: p.outcome,
+      to: p.to,
+      toName: placeName(p.role, p.to),
+      from: p.from,
+      fromName: placeName(p.role, p.from),
+    });
+
     return {
       source: { id: source.id, name: source.name },
       destination: { id: destination.id, name: destination.name },
-      as: request.as,
-      target: { value: request.target, name: targetName },
-      ...summarizeSelected(plan),
-      // Cuántas filas escribiría integrar (0 = ya está todo, no hay nada que hacer).
-      changes: Object.entries(plan.ops)
-        .filter(([key]) => key !== 'existingPersons')
-        .reduce((sum, [, list]) => sum + list.length, 0),
-      items: plan.items.map((i) => ({ ...i, name: srcNames.get(i.cedula) ?? null, fromName: label(i.from) })),
+      newGroup: { code: newGroupCode, name: groups.get(newGroupCode) ?? source.name, exists: newGroupExists },
+      ...summarizeTree(plan),
+      invalid: plan.invalid.map((i) => ({ ...i, name: srcNames.get(i.cedula) ?? i.cedula, targetName: i.target ? placeName(i.role, i.target) : null })),
+      conflicts: conflicts.slice(0, 1000).map(describe),
+      newPeople: fresh.slice(0, LIMIT).map(describe),
+      alreadyPeople: already.slice(0, LIMIT).map(describe),
+      landing: landing.map((g) => ({
+        code: g.code,
+        name: g.code === null ? 'Sin grupo' : (groups.get(g.code) ?? g.code),
+        isNew: g.code === newGroupCode && !newGroupExists,
+        coordinators: g.coordinators.map((c) => ({
+          cedula: c.cedula,
+          name: personName(c.cedula),
+          status: c.status,
+          // Ella misma primero (si también es líder de su grupo), luego por nombre
+          leaders: c.leaders
+            .map((l) => ({ ...l, name: personName(l.cedula) }))
+            .sort((a, b) => (a.cedula === c.cedula ? -1 : b.cedula === c.cedula ? 1 : a.name.localeCompare(b.name, 'es', { numeric: true }))),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })),
+      })),
+      ...(full ? { detail: plan.people.map(describe) } : {}),
     };
   }
 
   async previewSelected(body: Record<string, unknown>) {
-    const { source, destination, request } = this.selectedRequest(body);
+    const { source, destination, request } = this.treeRequest(body);
     return this.main.transaction('REPEATABLE READ', async (m) => {
-      const { plan } = await this.planFor(m, source, destination, request);
-      return this.describeSelected(m, source, destination, request, plan);
+      const { plan, newGroupCode } = await this.planFor(m, source, destination, request);
+      return this.describeTree(m, source, destination, plan, newGroupCode);
     });
   }
 
   async integrateSelected(body: Record<string, unknown>, by: string | null = null) {
-    const { source, destination, request } = this.selectedRequest(body);
+    const { source, destination, request } = this.treeRequest(body);
     await this.backups.beforeAction(destination.id, `Integrar personas de "${source.name}" en esta campaña`, by);
     const src = `"${schemaFor(source.id)}"`;
     const dst = `"${schemaFor(destination.id)}"`;
@@ -505,12 +658,12 @@ export class CampaignOpsService {
 
     const result = await this.main.transaction(async (m) => {
       await m.query('SELECT pg_advisory_xact_lock($1, $2)', [918_273, destination.id]);
-      const { plan, createGroup } = await this.planFor(m, source, destination, request);
+      const { plan, createGroup, newGroupCode } = await this.planFor(m, source, destination, request);
       const { ops } = plan;
 
       await this.copyPersons(m, src, dst, ops.newPersons, ops.existingPersons);
-      if (createGroup && ops.insertCoordinators.length + ops.moveCoordinators.length > 0) {
-        await m.query(`INSERT INTO ${dst}.groups (code, name) VALUES ($1, $2) ON CONFLICT (code) DO NOTHING`, [request.target, source.name]);
+      if (createGroup) {
+        await m.query(`INSERT INTO ${dst}.groups (code, name) VALUES ($1, $2) ON CONFLICT (code) DO NOTHING`, [newGroupCode, source.name]);
       }
 
       if (ops.insertCoordinators.length) {
@@ -587,7 +740,7 @@ export class CampaignOpsService {
         );
       }
 
-      return { ...(await this.describeSelected(m, source, destination, request, plan)), notCrossed };
+      return { ...(await this.describeTree(m, source, destination, plan, newGroupCode, true)), notCrossed };
     });
 
     if (result.notCrossed > 0) this.autoCross.schedule(destination.id);

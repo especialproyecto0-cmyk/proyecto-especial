@@ -43,89 +43,61 @@ export function parseCedulaList(text) {
   ]
 }
 
-// Integrar específico: qué le pasa a cada persona elegida, en palabras.
-// item: { outcome, fromName }, as: 'affiliate' | 'leader' | 'coordinator'.
-export function selectedOutcomeText(item, as, targetName, sourceName, done = false) {
-  const enter = done ? 'Entró' : 'Entra'
-  const from = item.fromName ?? '—'
-  switch (item.outcome) {
-    case 'new':
-      return as === 'affiliate'
-        ? `${enter} como afiliado de ${targetName}`
-        : as === 'leader'
-          ? `${enter} como líder del coordinador ${targetName}`
-          : `${enter} como coordinador en el grupo ${targetName}`
-    case 'already':
-      return 'Ya estaba ahí: nada que hacer'
-    case 'moved':
-      return as === 'affiliate'
-        ? `${done ? 'Se movió' : 'Se mueve'} a ${targetName}: era afiliado de ${from} (queda en Cruces)`
-        : as === 'leader'
-          ? `${done ? 'Se movió' : 'Se mueve'} al coordinador ${targetName} con sus afiliados: estaba con ${from}`
-          : `${done ? 'Se movió' : 'Se mueve'} al grupo ${targetName}: estaba en ${from}`
-    case 'kept':
-      return as === 'affiliate'
-        ? `Ya es afiliado de ${from}: no se mueve (queda en Cruces)`
-        : as === 'leader'
-          ? `Ya es líder del coordinador ${from}: se queda ahí`
-          : `Ya es coordinador en el grupo ${from}: se queda ahí`
-    case 'roleNotAllowed':
-      return roleNotAllowedText(item.roles ?? [], as, sourceName)
-    case 'notInSource':
-      return `No está en ${sourceName}`
-    case 'self':
-      return 'No hace falta: como líder ya es su propio afiliado'
-    default:
-      return item.outcome
-  }
-}
-
-// "Con su gente: 2 líderes nuevos, 40 afiliados nuevos, 3 ya eran de otro líder (Cruces)".
-export function followersText(f) {
-  if (!f) return ''
-  const parts = [
-    f.newLeaders && `${f.newLeaders} ${f.newLeaders === 1 ? 'líder nuevo' : 'líderes nuevos'}`,
-    f.keptLeaders && `${f.keptLeaders} ${f.keptLeaders === 1 ? 'líder ya estaba' : 'líderes ya estaban'} con otro coordinador (se quedan)`,
-    f.newAffiliates && `${f.newAffiliates} ${f.newAffiliates === 1 ? 'afiliado nuevo' : 'afiliados nuevos'}`,
-    f.conflicts && `${f.conflicts} ya ${f.conflicts === 1 ? 'era' : 'eran'} de otro líder (Cruces)`,
-    f.already && `${f.already} ya ${f.already === 1 ? 'estaba' : 'estaban'}`,
-  ].filter(Boolean)
-  return parts.length ? `Con su gente: ${parts.join(', ')}` : 'Con su gente: no trae a nadie más'
-}
+// Integrar específico (Llevar gente a otra campaña): textos de la revisión.
 
 const ROLE_WORD = { coordinator: 'coordinador', leader: 'líder', affiliate: 'afiliado' }
 
-// Por qué una persona no puede entrar con ese papel: solo entra con un papel
-// que ya tiene en el origen (coordinador → coordinador; líder → líder o
-// afiliado; afiliado → afiliado). roles: lo que es en el origen.
-export function roleNotAllowedText(roles, as, sourceName) {
-  if (roles.length === 0) return `En ${sourceName} no es coordinador, líder ni afiliado: no hay cómo traerlo`
-  const top = roles[0]
-  const why =
-    top === 'coordinator'
-      ? 'un coordinador va arriba de sus líderes, no debajo de un líder ni de otro coordinador'
-      : top === 'leader'
-        ? 'un líder no sube a coordinador al integrarlo'
-        : 'un afiliado no tiene gente a cargo'
-  const allowed = new Set(roles.flatMap((r) => (r === 'leader' ? ['líder', 'afiliado'] : [ROLE_WORD[r]])))
-  const options = [...allowed]
-  const tail = options.length > 1 ? `${options.slice(0, -1).join(', ')} o ${options[options.length - 1]}` : options[0]
-  return `No puede entrar como ${ROLE_WORD[as]}: en ${sourceName} es ${ROLE_WORD[top]}, y ${why}. Tráelo como ${tail}.`
+// Por qué una persona marcada no puede entrar (lo dice el servidor en invalid[].reason).
+export function invalidReasonText(item, sourceName) {
+  switch (item.reason) {
+    case 'notInSource':
+      return `Ya no está en «${sourceName}»`
+    case 'roleNotAllowed':
+      return `En «${sourceName}» ya no es ${ROLE_WORD[item.role]}`
+    case 'self':
+      return 'No puede quedar como afiliado de sí mismo'
+    case 'noTarget':
+      return item.role === 'coordinator'
+        ? 'Ese grupo ya no existe en el destino'
+        : item.role === 'leader'
+          ? 'Ese coordinador ya no existe en el destino'
+          : 'Ese líder ya no existe en el destino'
+    default:
+      return item.reason
+  }
 }
 
-// Por qué "Ver qué pasaría" está apagado (null = se puede).
-export function selectedPreviewBlocker({ picked, as, target }) {
-  if (picked === 0) return 'Falta el paso 1: elige a quién traes.'
-  if (!target)
-    return `Falta el paso 2: elige ${as === 'affiliate' ? 'el líder' : as === 'leader' ? 'el coordinador' : 'el grupo'} donde van a quedar.`
-  return null
+// Quien ya está con otro en el destino: dónde iba, dónde está y las dos opciones.
+export function conflictTexts(c) {
+  if (c.role === 'coordinator')
+    return {
+      what: `Va al grupo ${c.toName} · hoy está en el grupo ${c.fromName}`,
+      keep: `Dejarlo en ${c.fromName}`,
+      bring: `Pasarlo a ${c.toName}`,
+    }
+  if (c.role === 'leader')
+    return {
+      what: `Va con el coordinador ${c.toName} · hoy es líder de ${c.fromName}`,
+      keep: `Dejarlo con ${c.fromName}`,
+      bring: `Pasarlo a ${c.toName}`,
+    }
+  return {
+    what: `Va con ${c.toName} · hoy es afiliado de ${c.fromName}`,
+    keep: `Dejarlo con ${c.fromName}`,
+    bring: `Traerlo con ${c.toName}`,
+  }
 }
 
-// Por qué "Integrar" está apagado después de la vista previa (null = se puede).
-export function selectedIntegrateBlocker(preview) {
-  if (!preview || preview.changes > 0) return null
-  if (preview.invalid === preview.selected) return 'Nadie de la lista se puede integrar así: mira el motivo de cada uno.'
-  return 'Ya está todo así: integrar no cambiaría nada.'
+// Una persona del detalle, para el Excel del resultado.
+export function outcomeLabel(outcome) {
+  return (
+    {
+      new: 'Entró',
+      already: 'Ya estaba ahí',
+      moved: 'Se trajo de otro (el anterior queda en Cruces)',
+      kept: 'Se quedó donde estaba',
+    }[outcome] ?? outcome
+  )
 }
 
 // Por qué "Cruzar" está apagado (null = se puede). side: { campaignId, kind, cedula }.

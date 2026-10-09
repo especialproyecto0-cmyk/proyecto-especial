@@ -153,9 +153,12 @@ POST   /platform/campaigns                                              superadm
 DELETE /platform/campaigns/:id                                          superadmin
 PATCH  /platform/campaigns/:id                                          superadmin
 POST   /platform/campaigns/:id/enter                                    superadmin
+GET    /platform/campaigns/:id/leaders/:cedula/affiliates               superadmin
+POST   /platform/campaigns/:id/locate                                   superadmin
 GET    /platform/campaigns/:id/people                                   superadmin
 POST   /platform/campaigns/:id/reset-admin-password                     superadmin
 GET    /platform/campaigns/:id/structure                                superadmin
+GET    /platform/campaigns/:id/tree                                     superadmin
 POST   /platform/census/cross-all                                       superadmin
 GET    /platform/census/cross-stats                                     superadmin
 GET    /platform/compare                                                superadmin

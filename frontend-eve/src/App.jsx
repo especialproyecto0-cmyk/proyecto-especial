@@ -4,6 +4,7 @@ import api from './api/axios.js'
 import BackToTop from './pages/BackToTop.jsx'
 import ExportPreview from './pages/ExportPreview.jsx'
 import SupportBanner from './pages/SupportBanner.jsx'
+import UpdateBanner from './pages/UpdateBanner.jsx'
 import { clearPlatformSession } from './utils/platformSession.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
@@ -61,7 +62,12 @@ function App() {
   }
 
   if (!user) {
-    return <Login onLoginSuccess={handleLoginSuccess} />
+    return (
+      <>
+        <Login onLoginSuccess={handleLoginSuccess} />
+        <UpdateBanner />
+      </>
+    )
   }
 
   return (
@@ -77,6 +83,7 @@ function App() {
       {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
       <BackToTop />
       <ExportPreview />
+      <UpdateBanner />
       {!['superadmin', 'leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
         user.role,
       ) && (

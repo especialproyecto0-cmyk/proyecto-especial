@@ -30,9 +30,14 @@ export interface PersonPhotoRows {
 }
 
 // sign: convierte lo guardado (id de Cloudinary, o URL vieja completa) en una URL
-// que se pueda ver. canSeeAffiliatePhoto: hoy solo el Admin (y el Líder, que no
+// que se pueda ver; a las fotos de ronda se les pasa cuándo se subieron (va como
+// versión de la URL, ver shared/photo-version.ts). canSeeAffiliatePhoto: hoy solo el Admin (y el Líder, que no
 // usa la ficha) ve la foto del afiliado; Supervisor y Visor no.
-export function buildPersonPhotos(rows: PersonPhotoRows, sign: (path: string) => string, canSeeAffiliatePhoto: boolean): PersonPhoto[] {
+export function buildPersonPhotos(
+  rows: PersonPhotoRows,
+  sign: (path: string, uploadedAt?: string | Date) => string,
+  canSeeAffiliatePhoto: boolean,
+): PersonPhoto[] {
   const photos: PersonPhoto[] = [];
   if (canSeeAffiliatePhoto && rows.affiliate?.photoPath) {
     photos.push({
@@ -54,7 +59,7 @@ export function buildPersonPhotos(rows: PersonPhotoRows, sign: (path: string) =>
     photos.push({
       key: `round-${r.id}`,
       kind: 'affiliateRound',
-      url: sign(r.photoPath),
+      url: sign(r.photoPath, r.uploadedAt),
       date: r.uploadedAt,
       pedagogoName: r.pedagogoName,
       status: null,

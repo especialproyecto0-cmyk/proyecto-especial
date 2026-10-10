@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildPersonPhotos, PersonPhotoRows } from './person-photos.js';
 
-const sign = (path: string) => `signed:${path}`;
+const sign = (path: string, uploadedAt?: string | Date) => `signed:${path}${uploadedAt ? `@${String(uploadedAt)}` : ''}`;
 const rows = (): PersonPhotoRows => ({
   affiliate: { photoPath: 'eve-afiliados/100', photoStatus: 'approved', uploadedAt: '2026-10-01' },
   notes: [
@@ -19,7 +19,8 @@ describe('fotos de una persona para la ficha', () => {
       ['leaderVisit', 'signed:eve-pedagogia/7-l'],
       ['house', 'signed:eve-pedagogia/7-h'],
       ['house', 'signed:eve-pedagogia/5-h'],
-      ['affiliateRound', 'signed:eve-pedagogia-afiliados/3'],
+      // la de ronda va con cuándo se subió (versión de la URL: una foto reemplazada no sale vieja)
+      ['affiliateRound', 'signed:eve-pedagogia-afiliados/3@2026-09-15'],
     ]);
     expect(photos[1]).toMatchObject({ pedagogoName: 'PEDRO', status: 'flagged', date: '2026-10-03' });
     expect(photos[4]).toMatchObject({ roundName: 'RONDA 1', pedagogoName: 'LUIS' });

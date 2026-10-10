@@ -65,12 +65,10 @@ function CollapsibleGroup({ title, subtitle, defaultOpen = false, forceOpen = fa
 // ronda, con quién la tomó) — para el chequeo rápido de "¿es la misma
 // persona?". Se abre igual desde el buscador de Historial que desde un clic
 // en una foto del Progreso, así que vive en un solo lugar.
-// canRemovePhotos (solo Admin): "Quitar esta foto" en cada ronda.
-export function AffiliateHistoryModal({ cedula, onClose, canRemovePhotos = false }) {
+export function AffiliateHistoryModal({ cedula, onClose }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [viewing, setViewing] = useState(null) // índice de la foto abierta en el visor
-  const [removingRoundId, setRemovingRoundId] = useState(null)
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -82,20 +80,6 @@ export function AffiliateHistoryModal({ cedula, onClose, canRemovePhotos = false
       .then((res) => setData(res.data))
       .finally(() => setLoading(false))
   }, [cedula])
-
-  async function handleRemovePhoto(h) {
-    if (!confirm(`¿Quitar la foto de «${h.roundName}» (subida por ${h.pedagogoName})? El afiliado queda sin foto en esa ronda.`)) return
-    setRemovingRoundId(h.roundId)
-    try {
-      await api.delete(`/affiliate-pedagogy/affiliates/${cedula}/photo`, { params: { roundId: h.roundId } })
-      setViewing(null)
-      setData((prev) => ({ ...prev, history: prev.history.filter((x) => x.roundId !== h.roundId) }))
-    } catch (err) {
-      alert(err.response?.data?.message || 'No se pudo quitar la foto')
-    } finally {
-      setRemovingRoundId(null)
-    }
-  }
 
   return (
     <>
@@ -154,15 +138,6 @@ export function AffiliateHistoryModal({ cedula, onClose, canRemovePhotos = false
                         <p className="text-sm text-gray-800 font-semibold">{h.roundName}</p>
                         <p className="text-xs text-gray-500 break-words">Pedagogo: {h.pedagogoName}</p>
                         <p className="text-xs text-gray-400">{formatDate(h.uploadedAt)}</p>
-                        {canRemovePhotos && (
-                          <button
-                            onClick={() => handleRemovePhoto(h)}
-                            disabled={removingRoundId === h.roundId}
-                            className="mt-1 text-xs text-red-600 hover:underline disabled:opacity-50"
-                          >
-                            {removingRoundId === h.roundId ? 'Quitando...' : 'Quitar esta foto'}
-                          </button>
-                        )}
                       </div>
                     </div>
                   ))}
@@ -950,7 +925,7 @@ function SuggestedTab() {
   )
 }
 
-export function ProgressTab({ canRemovePhotos = false }) {
+export function ProgressTab() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -1074,12 +1049,12 @@ export function ProgressTab({ canRemovePhotos = false }) {
         )}
       </div>
 
-      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} canRemovePhotos={canRemovePhotos} />}
+      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} />}
     </div>
   )
 }
 
-export function HistoryTab({ canRemovePhotos = false }) {
+export function HistoryTab() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
@@ -1130,7 +1105,7 @@ export function HistoryTab({ canRemovePhotos = false }) {
         </div>
       )}
 
-      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} canRemovePhotos={canRemovePhotos} />}
+      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} />}
     </div>
   )
 }
@@ -1406,7 +1381,7 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
 // canDeleteRounds=false para Supervisor: borrar una ronda es definitivo (sus
 // asignaciones y fotos no sobreviven, a diferencia del resto de "historial"
 // de la app) — mismo criterio que ya se usa en el backend (solo Admin). Lo
-// mismo para quitar fotos (una desde el historial, o en bloque en Rondas).
+// mismo para Rondas › Quitar fotos.
 function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
   const [tab, setTab] = useUrlTab('vista', AFFILIATE_PEDAGOGY_TABS, 'rounds')
   const tabRowRef = useActiveTabInView(tab)
@@ -1467,10 +1442,10 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
       )}
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'suggested' && <SuggestedTab />}
-      {tab === 'progress' && <ProgressTab canRemovePhotos={canDeleteRounds} />}
+      {tab === 'progress' && <ProgressTab />}
       {tab === 'map' && <PedagogoLocationsMap endpoint="/affiliate-pedagogy/pedagogos-locations" title="Dónde están los Pedagogos de Afiliados ahora" />}
       {tab === 'flagged' && <FlaggedTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
-      {tab === 'history' && <HistoryTab canRemovePhotos={canDeleteRounds} />}
+      {tab === 'history' && <HistoryTab />}
     </div>
   )
 }

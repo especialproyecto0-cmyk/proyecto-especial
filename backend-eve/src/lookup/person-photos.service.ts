@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { buildPersonPhotos, PersonPhoto, PersonPhotoRows } from './person-photos.js';
+import { photoVersion } from '../shared/photo-version.js';
 
 const fullName = (alias: string) => `NULLIF(TRIM(COALESCE(${alias}."firstName", '') || ' ' || COALESCE(${alias}."lastName", '')), '')`;
 
@@ -42,7 +43,10 @@ export class PersonPhotosService {
     const { cloudinary } = await import('../shared/cloudinary.util.js');
     // Fotos de antes de las fotos privadas quedaron como URL pública completa:
     // esas van tal cual (igual que en GET /affiliates/:cedula/photo-url).
-    const sign = (path: string) => (path.startsWith('http') ? path : cloudinary.url(path, { type: 'authenticated', sign_url: true, secure: true }));
+    const sign = (path: string, uploadedAt?: string | Date) =>
+      path.startsWith('http')
+        ? path
+        : cloudinary.url(path, { type: 'authenticated', sign_url: true, secure: true, version: photoVersion(uploadedAt) });
     return buildPersonPhotos(rows, sign, role === 'admin');
   }
 }

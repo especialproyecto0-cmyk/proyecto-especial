@@ -76,14 +76,11 @@ export class AffiliatePedagogyController {
   }
 
   // DELETE /affiliate-pedagogy/affiliates/:cedula/photo?roundId= — por si el
-  // Pedagogo se equivocó de persona al tomar la foto. El Admin también puede
-  // quitar una foto puntual (desde el historial del afiliado).
+  // Pedagogo se equivocó de persona al tomar la foto (solo las suyas). El
+  // Admin las quita desde Rondas › Quitar fotos.
   @Delete('affiliates/:cedula/photo')
-  @Roles('pedagogo_afiliados', 'admin')
+  @Roles('pedagogo_afiliados')
   removePhoto(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
-    if (req.user.role === 'admin') {
-      return this.service.adminRemovePhoto(cedula, parseRoundId(roundId));
-    }
     return this.service.removePhoto(cedula, parseRoundId(roundId), req.user.personCedula);
   }
 

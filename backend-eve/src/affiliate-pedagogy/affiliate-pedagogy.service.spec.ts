@@ -249,12 +249,18 @@ describe('AffiliatePedagogyService — quitar fotos', () => {
     expect(photosRepository.delete).not.toHaveBeenCalled();
   });
 
-  it('el Admin quita una foto puntual', async () => {
-    const { service, photosRepository } = withPhoto();
-    await expect(service.adminRemovePhoto('afi', 2)).resolves.toEqual({
-      removed: true,
+  it('al reemplazar su propia foto queda con fecha nueva (la URL cambia y no sale la vieja)', async () => {
+    const { service, assignmentsRepository, photosRepository } = withPhoto();
+    withAssignments(assignmentsRepository, [assignment(2, 'gaby', 'yelis')]);
+    vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(true);
+
+    await service.savePhoto('afi', 2, 'x/nueva', 'gaby');
+    expect(photosRepository.update).toHaveBeenCalledWith(7, {
+      photoPath: 'x/nueva',
+      pedagogoCedula: 'gaby',
+      leaderCedula: 'yelis',
+      uploadedAt: expect.any(Date),
     });
-    expect(photosRepository.delete).toHaveBeenCalledWith(7);
   });
 
   it('removeRoundPhotos: toda la ronda, o los líderes de unos coordinadores y unos líderes', async () => {

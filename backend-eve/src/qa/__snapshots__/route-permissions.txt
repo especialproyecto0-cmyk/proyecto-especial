@@ -27,6 +27,7 @@ DELETE /affiliate-pedagogy/rounds/:id                                   admin
 PATCH  /affiliate-pedagogy/rounds/:id                                   admin, supervisor
 DELETE /affiliate-pedagogy/rounds/:id/photos                            admin
 GET    /affiliate-pedagogy/rounds/:id/photos                            admin
+GET    /affiliate-pedagogy/rounds/:id/photos/:leaderCedula              admin
 GET    /affiliate-pedagogy/rounds/:id/preview-delete                    admin
 GET    /affiliates                                                      admin, supervisor, viewer
 POST   /affiliates                                                      admin

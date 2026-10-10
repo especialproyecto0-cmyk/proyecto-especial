@@ -203,11 +203,10 @@ function AffiliatePedagogyFieldPanel() {
   }
 
   // Por si se equivocó de persona al tomar la foto — la quita y la fila vuelve
-  // a quedar en blanco, lista para tomarla de nuevo. También las que subió
-  // otro Pedagogo que tuvo antes a este líder en la ronda.
+  // a quedar en blanco, lista para tomarla de nuevo. Solo las suyas: la que
+  // subió otro Pedagogo solo la quita el Admin.
   async function handleRemovePhoto(affiliate) {
-    const byOther = affiliate.uploadedByOther && affiliate.uploadedByName ? ` La subió ${affiliate.uploadedByName}.` : ''
-    if (!confirm(`¿Quitar esta foto?${byOther} El afiliado queda sin foto en esta ronda.`)) return
+    if (!confirm('¿Quitar esta foto? El afiliado queda sin foto en esta ronda.')) return
     setRemovingCedula(affiliate.personCedula)
     try {
       await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/photo`, { params: { roundId } })
@@ -308,7 +307,8 @@ function AffiliatePedagogyFieldPanel() {
 
   // Detalle de un líder: lista de sus afiliados — tocar cualquier fila abre
   // directo la cámara/selector de fotos y sube de una vez (sin pantalla
-  // intermedia); tocar una fila que ya tiene foto la reemplaza en esta ronda.
+  // intermedia); tocar una fila que ya tiene foto la reemplaza en esta ronda
+  // (si la subió él — la de otro Pedagogo queda bloqueada, solo el Admin la quita).
   if (selectedLeader) {
     return (
       <div className="bg-white rounded-lg shadow p-4">
@@ -329,6 +329,8 @@ function AffiliatePedagogyFieldPanel() {
             {visibleAffiliates.map((a) => {
               const isUploading = uploadingCedula === a.personCedula
               const isFlagging = flaggingCedula === a.personCedula
+              // La subió otro Pedagogo: se ve, pero no se cambia ni se quita (solo el Admin)
+              const locked = a.hasPhoto && a.uploadedByOther
               return (
                 <div key={a.personCedula} className="rounded border border-gray-100">
                   {a.flagReason ? (
@@ -346,7 +348,7 @@ function AffiliatePedagogyFieldPanel() {
                   ) : (
                     <label
                       className={`w-full flex items-center justify-between text-left px-3 py-2 ${
-                        isUploading ? 'opacity-60' : 'hover:bg-gray-50 cursor-pointer'
+                        isUploading ? 'opacity-60' : locked ? '' : 'hover:bg-gray-50 cursor-pointer'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -390,7 +392,7 @@ function AffiliatePedagogyFieldPanel() {
                       <input
                         type="file"
                         accept="image/*"
-                        disabled={isUploading}
+                        disabled={isUploading || locked}
                         onChange={(e) => handleCapture(a, e.target.files[0])}
                         className="hidden"
                       />
@@ -407,12 +409,14 @@ function AffiliatePedagogyFieldPanel() {
                       </button>
                     </div>
                   )}
-                  {!isFlagging && !a.flagReason && a.hasPhoto && (
+                  {!isFlagging && !a.flagReason && locked && (
+                    <p className="px-3 pb-2 -mt-1 text-xs text-amber-700">
+                      🔒 Subida por {a.uploadedByName || 'otro Pedagogo'} — solo el Admin puede quitarla o cambiarla.
+                    </p>
+                  )}
+                  {!isFlagging && !a.flagReason && a.hasPhoto && !locked && (
                     <div className="flex items-center justify-between px-3 pb-2 -mt-1">
-                      <span className="text-xs text-gray-400">
-                        {a.uploadedByOther && a.uploadedByName && <span className="text-amber-700">Subida por {a.uploadedByName}. </span>}
-                        Ya tiene foto — no se puede marcar para eliminar
-                      </span>
+                      <span className="text-xs text-gray-400">Ya tiene foto — no se puede marcar para eliminar</span>
                       <button
                         onClick={() => handleRemovePhoto(a)}
                         disabled={removingCedula === a.personCedula}

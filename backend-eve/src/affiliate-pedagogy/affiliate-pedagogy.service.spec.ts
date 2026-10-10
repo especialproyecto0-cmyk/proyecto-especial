@@ -177,38 +177,62 @@ describe('AffiliatePedagogyService — rondas superadas', () => {
   });
 });
 
-// Caso real: Gaby subió fotos en la Ronda 2, el Admin le pasó esos líderes a
-// Pedro en la misma ronda y borró el usuario de Gaby — Pedro no podía quitar
-// esas fotos ("solo el Pedagogo que la subió").
+// Caso real: Gaby subió fotos en la Ronda 2 y el Admin le pasó esos líderes
+// a Pedro en la misma ronda. Jorge prefiere el control: Pedro ve las fotos
+// ("subida por Gaby") pero no las quita ni las reemplaza — solo el Admin.
 describe('AffiliatePedagogyService — quitar fotos', () => {
   function withPhoto() {
     const built = buildService();
     const photosRepository = (built.service as any).photosRepository;
     const affiliatesRepository = (built.service as any).affiliatesRepository;
-    vi.mocked(photosRepository.findOneBy).mockResolvedValue({
+    const photo = {
       id: 7,
       roundId: 2,
       affiliateCedula: 'afi',
       leaderCedula: 'yelis',
       pedagogoCedula: 'gaby',
-    });
+      pedagogo: { firstName: 'GABY', lastName: 'PRUEBA' },
+    };
+    vi.mocked(photosRepository.findOneBy).mockResolvedValue(photo);
+    vi.mocked(photosRepository.findOne).mockResolvedValue(photo);
     vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({
       personCedula: 'afi',
       leaderCedula: 'yelis',
+      pedagogyFlagReason: null,
     });
     return { ...built, photosRepository };
   }
 
-  it('el Pedagogo que tiene hoy al líder en la ronda quita la foto que subió otro', async () => {
+  it('el Pedagogo que tiene hoy al líder no puede quitar ni reemplazar la foto que subió otro', async () => {
     const { service, assignmentsRepository, photosRepository } = withPhoto();
     withAssignments(assignmentsRepository, [assignment(2, 'pedro', 'yelis')]);
     vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(true);
 
-    await expect(service.removePhoto('afi', 2, 'pedro')).resolves.toEqual({
+    const locked =
+      'Esta foto la subió GABY PRUEBA — solo el Admin puede quitarla o cambiarla';
+    await expect(service.removePhoto('afi', 2, 'pedro')).rejects.toThrow(
+      locked,
+    );
+    await expect(
+      service.savePhoto('afi', 2, 'x/otra', 'pedro'),
+    ).rejects.toThrow(locked);
+    await expect(service.getUploadSignature('afi', 2, 'pedro')).rejects.toThrow(
+      locked,
+    );
+    expect(photosRepository.delete).not.toHaveBeenCalled();
+    expect(photosRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('quien la subió sí la puede quitar (se equivocó de persona)', async () => {
+    const { service, assignmentsRepository, photosRepository } = withPhoto();
+    withAssignments(assignmentsRepository, [assignment(2, 'gaby', 'yelis')]);
+    vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(true);
+
+    await expect(service.removePhoto('afi', 2, 'gaby')).resolves.toEqual({
       removed: true,
     });
     expect(assignmentsRepository.existsBy).toHaveBeenCalledWith({
-      pedagogoCedula: 'pedro',
+      pedagogoCedula: 'gaby',
       roundId: 2,
       leaderCedula: 'yelis',
     });
@@ -259,6 +283,39 @@ describe('AffiliatePedagogyService — quitar fotos', () => {
     expect(photosRepository.delete).toHaveBeenLastCalledWith({
       roundId: 2,
       leaderCedula: In(['l9', 'l1', 'coord1']),
+    });
+  });
+
+  it('removeRoundPhotos: afiliados puntuales, solos o junto con líderes', async () => {
+    const { service, roundsRepository } = buildService();
+    const photosRepository = (service as any).photosRepository;
+    vi.mocked(roundsRepository.findOneBy).mockResolvedValue(R2);
+    vi.mocked(photosRepository.delete)
+      .mockResolvedValueOnce({ affected: 2 })
+      .mockResolvedValueOnce({ affected: 3 })
+      .mockResolvedValueOnce({ affected: 1 });
+
+    expect(
+      await service.removeRoundPhotos(2, { affiliateCedulas: ['a1', 'a2'] }),
+    ).toEqual({ removed: 2 });
+    expect(photosRepository.delete).toHaveBeenLastCalledWith({
+      roundId: 2,
+      affiliateCedula: In(['a1', 'a2']),
+    });
+
+    expect(
+      await service.removeRoundPhotos(2, {
+        leaderCedulas: ['l1'],
+        affiliateCedulas: ['a9'],
+      }),
+    ).toEqual({ removed: 4 });
+    expect(photosRepository.delete).toHaveBeenCalledWith({
+      roundId: 2,
+      leaderCedula: In(['l1']),
+    });
+    expect(photosRepository.delete).toHaveBeenLastCalledWith({
+      roundId: 2,
+      affiliateCedula: In(['a9']),
     });
   });
 

@@ -162,17 +162,25 @@ export class AffiliatePedagogyController {
     return this.service.getRoundPhotoSummary(id);
   }
 
+  // GET /affiliate-pedagogy/rounds/:id/photos/:leaderCedula — las fotos de un
+  // líder en la ronda, afiliado por afiliado y con quién las subió.
+  @Get('rounds/:id/photos/:leaderCedula')
+  @Roles('admin')
+  getRoundLeaderPhotos(@Param('id', ParseIntPipe) id: number, @Param('leaderCedula') leaderCedula: string) {
+    return this.service.getRoundLeaderPhotos(id, leaderCedula);
+  }
+
   // DELETE /affiliate-pedagogy/rounds/:id/photos
-  // body: { specialCode, all?: true, coordinatorCedulas?: [], leaderCedulas?: [] }
-  // Quita las fotos de toda la ronda o de unos Coordinadores/Líderes. Solo
-  // Admin, con código y respaldo antes.
+  // body: { specialCode, all?: true, coordinatorCedulas?: [], leaderCedulas?: [], affiliateCedulas?: [] }
+  // Quita las fotos de toda la ronda o de unos Coordinadores/Líderes/Afiliados.
+  // Solo Admin, con código y respaldo antes.
   @Delete('rounds/:id/photos')
   @Roles('admin')
   @RequireSecurityCode()
   @BackupBefore('Quitar fotos de una ronda de pedagogía de afiliados')
   removeRoundPhotos(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { all?: boolean; coordinatorCedulas?: string[]; leaderCedulas?: string[] },
+    @Body() body: { all?: boolean; coordinatorCedulas?: string[]; leaderCedulas?: string[]; affiliateCedulas?: string[] },
   ) {
     return this.service.removeRoundPhotos(id, body ?? {});
   }

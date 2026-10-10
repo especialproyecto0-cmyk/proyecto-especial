@@ -57,6 +57,15 @@ export interface ClosedBy {
   roundName: string;
 }
 
+// Fotos de una ronda por Coordinador y Líder (el líder con el que se tomó
+// cada foto) — para que el Admin elija a quién quitárselas viendo cuántas son.
+export interface RoundPhotoGroup {
+  coordinatorCedula: string | null;
+  coordinatorName: string;
+  photos: number;
+  leaders: Array<{ leaderCedula: string; leaderName: string; photos: number }>;
+}
+
 export interface NeighborhoodSuggestion {
   leaderCedula: string;
   leaderName: string;
@@ -159,6 +168,75 @@ export class AffiliatePedagogyService implements OnModuleInit {
     await this.assignmentsRepository.delete({ roundId: id });
     await this.roundsRepository.delete({ id });
     return { assignments, photos };
+  }
+
+  // ---- Admin: quitar fotos de una ronda (toda, o de unos coordinadores/líderes) ----
+
+  async getRoundPhotoSummary(roundId: number): Promise<RoundPhotoGroup[]> {
+    const counts = await this.photosRepository
+      .createQueryBuilder('p')
+      .select('p."leaderCedula"', 'leaderCedula')
+      .addSelect('COUNT(*)', 'count')
+      .where('p."roundId" = :roundId', { roundId })
+      .groupBy('p."leaderCedula"')
+      .getRawMany<{ leaderCedula: string; count: string }>();
+    if (counts.length === 0) return [];
+
+    const leaders = await this.leadersRepository.find({
+      where: { personCedula: In(counts.map((c) => c.leaderCedula)) },
+      relations: ['person', 'coordinator', 'coordinator.person'],
+    });
+    const leaderByCedula = new Map(leaders.map((l) => [l.personCedula, l]));
+    const byName = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
+
+    const groups = new Map<string, RoundPhotoGroup>();
+    for (const c of counts) {
+      const leader = leaderByCedula.get(c.leaderCedula);
+      // Un líder que ya no existe (se borró) igual tiene sus fotos: va aparte
+      const coordinatorCedula = leader?.coordinatorCedula ?? null;
+      const key = coordinatorCedula ?? '';
+      const group = groups.get(key) ?? {
+        coordinatorCedula,
+        coordinatorName: leader?.coordinator ? fullNameOf(leader.coordinator.person) : 'Sin coordinador',
+        photos: 0,
+        leaders: [],
+      };
+      group.photos += Number(c.count);
+      group.leaders.push({ leaderCedula: c.leaderCedula, leaderName: leader ? fullNameOf(leader.person) : `CC ${c.leaderCedula}`, photos: Number(c.count) });
+      groups.set(key, group);
+    }
+    for (const g of groups.values()) g.leaders.sort((a, b) => byName(a.leaderName, b.leaderName));
+    return [...groups.values()].sort((a, b) => (a.coordinatorCedula === null ? 1 : b.coordinatorCedula === null ? -1 : byName(a.coordinatorName, b.coordinatorName)));
+  }
+
+  // Quita las fotos de la ronda: todas (all), o las de los líderes de unos
+  // Coordinadores y/o de unos Líderes puntuales. No toca las asignaciones: el
+  // Pedagogo sigue con sus líderes y esos afiliados vuelven a quedar sin foto.
+  // Los archivos quedan en Cloudinary, así que un respaldo los recupera.
+  async removeRoundPhotos(
+    roundId: number,
+    scope: { all?: boolean; coordinatorCedulas?: string[]; leaderCedulas?: string[] },
+  ): Promise<{ removed: number }> {
+    const round = await this.roundsRepository.findOneBy({ id: roundId });
+    if (!round) {
+      throw new NotFoundException('Ronda no encontrada');
+    }
+    if (scope.all === true) {
+      const result = await this.photosRepository.delete({ roundId });
+      return { removed: result.affected ?? 0 };
+    }
+    const clean = (list?: string[]) => [...new Set((Array.isArray(list) ? list : []).map((c) => String(c).trim()).filter(Boolean))];
+    const coordinatorCedulas = clean(scope.coordinatorCedulas);
+    const leaderCedulas = new Set(clean(scope.leaderCedulas));
+    if (coordinatorCedulas.length > 0) {
+      const leaders = await this.leadersRepository.find({ where: { coordinatorCedula: In(coordinatorCedulas) } });
+      for (const l of leaders) leaderCedulas.add(l.personCedula);
+    }
+    if (leaderCedulas.size === 0) {
+      throw new BadRequestException('Elige a quién quitarle las fotos');
+    }
+    const result = await this.photosRepository.delete({ roundId, leaderCedula: In([...leaderCedulas]) });
+    return { removed: result.affected ?? 0 };
   }
 
   // ---- Asignaciones Pedagogo <-> Líder, por ronda (Admin) ----
@@ -347,13 +425,18 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // mezcla con el estado de otras rondas, es justamente el "control total" que
   // pidió Jorge: un pedagogo en la Ronda 2 arranca en blanco para cada afiliado,
   // sin ver nada de lo que se hizo en la Ronda 1.
-  async getAffiliatesForLeader(leaderCedula: string, roundId: number): Promise<
+  // uploadedByName/uploadedByOther: quién subió la foto — si el Admin cambió de
+  // Pedagogo a mitad de ronda, el nuevo ve las fotos del anterior y sabe que
+  // no son suyas (igual puede quitarlas, ver removePhoto).
+  async getAffiliatesForLeader(leaderCedula: string, roundId: number, viewerCedula?: string): Promise<
     Array<{
       personCedula: string;
       person: { firstName: string; lastName: string };
       hasPhoto: boolean;
       photoUrl: string | null;
       uploadedAt: Date | null;
+      uploadedByName: string | null;
+      uploadedByOther: boolean;
       flagReason: PedagogyFlagReason | null;
       flagComment: string | null;
     }>
@@ -366,7 +449,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
     if (affiliates.length === 0) return [];
 
     const cedulas = affiliates.map((a) => a.personCedula);
-    const photos = await this.photosRepository.find({ where: { roundId, affiliateCedula: In(cedulas) } });
+    const photos = await this.photosRepository.find({ where: { roundId, affiliateCedula: In(cedulas) }, relations: ['pedagogo'] });
     const photoByCedula = new Map(photos.map((p) => [p.affiliateCedula, p]));
 
     const { cloudinary } = await import('../shared/cloudinary.util.js');
@@ -378,6 +461,8 @@ export class AffiliatePedagogyService implements OnModuleInit {
         hasPhoto: !!photo,
         photoUrl: photo ? buildPhotoUrl(cloudinary, photo.photoPath) : null,
         uploadedAt: photo?.uploadedAt ?? null,
+        uploadedByName: photo ? fullNameOf(photo.pedagogo) : null,
+        uploadedByOther: !!photo && photo.pedagogoCedula !== viewerCedula,
         flagReason: a.pedagogyFlagReason,
         flagComment: a.pedagogyFlagComment,
       };
@@ -638,21 +723,28 @@ export class AffiliatePedagogyService implements OnModuleInit {
 
   // Por si el Pedagogo se equivocó de persona al tomar la foto — la quita y la
   // fila vuelve a quedar en blanco en esta ronda, lista para tomarla de nuevo.
-  // Solo el mismo Pedagogo que la subió puede quitarla (mismo criterio que
-  // unflagAffiliate).
+  // La puede quitar el Pedagogo que tiene HOY a ese líder en esta ronda,
+  // aunque la haya subido otro: si el Admin cambió de Pedagogo (o borró al
+  // anterior), el nuevo responde por todo lo de ese líder en la ronda.
   async removePhoto(affiliateCedula: string, roundId: number, pedagogoCedula: string): Promise<{ removed: true }> {
-    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
-    if (!affiliate) {
-      throw new NotFoundException('Afiliado no encontrado');
-    }
-    await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
-
     const photo = await this.photosRepository.findOneBy({ roundId, affiliateCedula });
     if (!photo) {
       throw new NotFoundException('No hay foto para quitar en esta ronda');
     }
-    if (photo.pedagogoCedula !== pedagogoCedula) {
-      throw new ForbiddenException('Solo el Pedagogo que la subió puede quitarla');
+    // Con el líder de hoy del afiliado: es en esa lista donde el Pedagogo ve
+    // la foto (getAffiliatesForLeader). Si el afiliado ya no existe, el de la foto.
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
+    await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate?.leaderCedula ?? photo.leaderCedula);
+    await this.photosRepository.delete(photo.id);
+    return { removed: true };
+  }
+
+  // Admin: quita UNA foto (ej. desde el historial de un afiliado). Sin código:
+  // es una sola, se confirma en pantalla — igual que Quitar marca.
+  async adminRemovePhoto(affiliateCedula: string, roundId: number): Promise<{ removed: true }> {
+    const photo = await this.photosRepository.findOneBy({ roundId, affiliateCedula });
+    if (!photo) {
+      throw new NotFoundException('No hay foto para quitar en esta ronda');
     }
     await this.photosRepository.delete(photo.id);
     return { removed: true };

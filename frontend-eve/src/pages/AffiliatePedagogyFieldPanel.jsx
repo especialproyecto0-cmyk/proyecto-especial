@@ -144,7 +144,9 @@ function AffiliatePedagogyFieldPanel() {
       const localUrl = URL.createObjectURL(file)
       localUrls.current.push(localUrl)
       setAffiliates((prev) =>
-        prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: true, photoUrl: localUrl, justUploaded: true } : a)),
+        prev.map((a) =>
+          a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: true, photoUrl: localUrl, justUploaded: true, uploadedByOther: false } : a,
+        ),
       )
     } catch (err) {
       setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.message || 'No se pudo subir la foto' }))
@@ -201,9 +203,11 @@ function AffiliatePedagogyFieldPanel() {
   }
 
   // Por si se equivocó de persona al tomar la foto — la quita y la fila vuelve
-  // a quedar en blanco, lista para tomarla de nuevo.
+  // a quedar en blanco, lista para tomarla de nuevo. También las que subió
+  // otro Pedagogo que tuvo antes a este líder en la ronda.
   async function handleRemovePhoto(affiliate) {
-    if (!confirm('¿Quitar esta foto? El afiliado queda sin foto en esta ronda.')) return
+    const byOther = affiliate.uploadedByOther && affiliate.uploadedByName ? ` La subió ${affiliate.uploadedByName}.` : ''
+    if (!confirm(`¿Quitar esta foto?${byOther} El afiliado queda sin foto en esta ronda.`)) return
     setRemovingCedula(affiliate.personCedula)
     try {
       await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/photo`, { params: { roundId } })
@@ -405,7 +409,10 @@ function AffiliatePedagogyFieldPanel() {
                   )}
                   {!isFlagging && !a.flagReason && a.hasPhoto && (
                     <div className="flex items-center justify-between px-3 pb-2 -mt-1">
-                      <span className="text-xs text-gray-400">Ya tiene foto — no se puede marcar para eliminar</span>
+                      <span className="text-xs text-gray-400">
+                        {a.uploadedByOther && a.uploadedByName && <span className="text-amber-700">Subida por {a.uploadedByName}. </span>}
+                        Ya tiene foto — no se puede marcar para eliminar
+                      </span>
                       <button
                         onClick={() => handleRemovePhoto(a)}
                         disabled={removingCedula === a.personCedula}

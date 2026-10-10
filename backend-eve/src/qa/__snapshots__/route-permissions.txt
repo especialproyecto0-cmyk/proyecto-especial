@@ -2,7 +2,7 @@ GET    /                                                                (cualqui
 DELETE /affiliate-pedagogy/affiliates/:cedula/flag                      pedagogo_afiliados
 PATCH  /affiliate-pedagogy/affiliates/:cedula/flag                      pedagogo_afiliados
 GET    /affiliate-pedagogy/affiliates/:cedula/history                   admin, supervisor, viewer
-DELETE /affiliate-pedagogy/affiliates/:cedula/photo                     pedagogo_afiliados
+DELETE /affiliate-pedagogy/affiliates/:cedula/photo                     pedagogo_afiliados, admin
 PATCH  /affiliate-pedagogy/affiliates/:cedula/photo                     pedagogo_afiliados
 GET    /affiliate-pedagogy/affiliates/:cedula/photo-url                 pedagogo_afiliados, admin, supervisor, viewer
 GET    /affiliate-pedagogy/affiliates/:cedula/upload-signature          pedagogo_afiliados
@@ -25,6 +25,8 @@ GET    /affiliate-pedagogy/rounds                                       admin, s
 POST   /affiliate-pedagogy/rounds                                       admin, supervisor
 DELETE /affiliate-pedagogy/rounds/:id                                   admin
 PATCH  /affiliate-pedagogy/rounds/:id                                   admin, supervisor
+DELETE /affiliate-pedagogy/rounds/:id/photos                            admin
+GET    /affiliate-pedagogy/rounds/:id/photos                            admin
 GET    /affiliate-pedagogy/rounds/:id/preview-delete                    admin
 GET    /affiliates                                                      admin, supervisor, viewer
 POST   /affiliates                                                      admin
@@ -123,6 +125,7 @@ GET    /pedagogy/geocode-status                                         admin, s
 GET    /pedagogy/leader-assignments                                     admin, supervisor, viewer
 POST   /pedagogy/leader-assignments                                     admin, supervisor
 DELETE /pedagogy/leader-assignments/:id                                 admin, supervisor
+GET    /pedagogy/leaders-by-neighborhood                                admin, supervisor, viewer
 GET    /pedagogy/leaders-locations                                      admin, supervisor, viewer
 DELETE /pedagogy/leaders/:cedula/notes                                  admin
 GET    /pedagogy/leaders/:cedula/notes                                  pedagogo, admin, supervisor, viewer

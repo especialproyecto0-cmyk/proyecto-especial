@@ -176,3 +176,102 @@ describe('AffiliatePedagogyService — rondas superadas', () => {
     ]);
   });
 });
+
+// Caso real: Gaby subió fotos en la Ronda 2, el Admin le pasó esos líderes a
+// Pedro en la misma ronda y borró el usuario de Gaby — Pedro no podía quitar
+// esas fotos ("solo el Pedagogo que la subió").
+describe('AffiliatePedagogyService — quitar fotos', () => {
+  function withPhoto() {
+    const built = buildService();
+    const photosRepository = (built.service as any).photosRepository;
+    const affiliatesRepository = (built.service as any).affiliatesRepository;
+    vi.mocked(photosRepository.findOneBy).mockResolvedValue({
+      id: 7,
+      roundId: 2,
+      affiliateCedula: 'afi',
+      leaderCedula: 'yelis',
+      pedagogoCedula: 'gaby',
+    });
+    vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({
+      personCedula: 'afi',
+      leaderCedula: 'yelis',
+    });
+    return { ...built, photosRepository };
+  }
+
+  it('el Pedagogo que tiene hoy al líder en la ronda quita la foto que subió otro', async () => {
+    const { service, assignmentsRepository, photosRepository } = withPhoto();
+    withAssignments(assignmentsRepository, [assignment(2, 'pedro', 'yelis')]);
+    vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(true);
+
+    await expect(service.removePhoto('afi', 2, 'pedro')).resolves.toEqual({
+      removed: true,
+    });
+    expect(assignmentsRepository.existsBy).toHaveBeenCalledWith({
+      pedagogoCedula: 'pedro',
+      roundId: 2,
+      leaderCedula: 'yelis',
+    });
+    expect(photosRepository.delete).toHaveBeenCalledWith(7);
+  });
+
+  it('un Pedagogo que no tiene a ese líder en la ronda no puede quitarla', async () => {
+    const { service, assignmentsRepository, photosRepository } = withPhoto();
+    vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(false);
+
+    await expect(service.removePhoto('afi', 2, 'gaby')).rejects.toThrow(
+      'Ese líder no está asignado a ti en esta ronda',
+    );
+    expect(photosRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it('el Admin quita una foto puntual', async () => {
+    const { service, photosRepository } = withPhoto();
+    await expect(service.adminRemovePhoto('afi', 2)).resolves.toEqual({
+      removed: true,
+    });
+    expect(photosRepository.delete).toHaveBeenCalledWith(7);
+  });
+
+  it('removeRoundPhotos: toda la ronda, o los líderes de unos coordinadores y unos líderes', async () => {
+    const { service, roundsRepository } = buildService();
+    const photosRepository = (service as any).photosRepository;
+    const leadersRepository = (service as any).leadersRepository;
+    vi.mocked(roundsRepository.findOneBy).mockResolvedValue(R2);
+    vi.mocked(photosRepository.delete).mockResolvedValue({ affected: 5 });
+
+    expect(await service.removeRoundPhotos(2, { all: true })).toEqual({
+      removed: 5,
+    });
+    expect(photosRepository.delete).toHaveBeenLastCalledWith({ roundId: 2 });
+
+    vi.mocked(leadersRepository.find).mockResolvedValue([
+      { personCedula: 'coord1' },
+      { personCedula: 'l1' },
+    ]);
+    await service.removeRoundPhotos(2, {
+      coordinatorCedulas: ['coord1'],
+      leaderCedulas: ['l9', ' l1 '],
+    });
+    expect(leadersRepository.find).toHaveBeenCalledWith({
+      where: { coordinatorCedula: In(['coord1']) },
+    });
+    expect(photosRepository.delete).toHaveBeenLastCalledWith({
+      roundId: 2,
+      leaderCedula: In(['l9', 'l1', 'coord1']),
+    });
+  });
+
+  it('removeRoundPhotos sin elegir a nadie no borra nada', async () => {
+    const { service, roundsRepository } = buildService();
+    const photosRepository = (service as any).photosRepository;
+    vi.mocked(roundsRepository.findOneBy).mockResolvedValue(R2);
+    await expect(
+      service.removeRoundPhotos(2, { leaderCedulas: [' '] }),
+    ).rejects.toThrow('Elige a quién quitarle las fotos');
+    await expect(
+      service.removeRoundPhotos(2, { all: false }),
+    ).rejects.toThrow();
+    expect(photosRepository.delete).not.toHaveBeenCalled();
+  });
+});

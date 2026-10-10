@@ -7,9 +7,12 @@ import type { TenancyService } from './tenancy.service.js';
 // Borrar historial (notas, asignaciones, decisiones de fotos, personas sin
 // uso) pide el código de seguridad de la campaña, como los demás borrados.
 
-function context(body: unknown): ExecutionContext {
+function context(
+  body: unknown,
+  headers: Record<string, string> = {},
+): ExecutionContext {
   return {
-    switchToHttp: () => ({ getRequest: () => ({ body }) }),
+    switchToHttp: () => ({ getRequest: () => ({ body, headers }) }),
   } as unknown as ExecutionContext;
 }
 
@@ -39,6 +42,16 @@ describe('SecurityCodeGuard', () => {
         'Código de seguridad incorrecto',
       );
     }
+  });
+
+  it('en una subida de archivo lo lee del encabezado X-Security-Code', () => {
+    const guard = new SecurityCodeGuard(tenancy);
+    expect(
+      guard.canActivate(context(undefined, { 'x-security-code': '445566' })),
+    ).toBe(true);
+    expect(() =>
+      guard.canActivate(context(undefined, { 'x-security-code': '111111' })),
+    ).toThrow('Código de seguridad incorrecto');
   });
 
   it('sin campañas usa el código de siempre', () => {

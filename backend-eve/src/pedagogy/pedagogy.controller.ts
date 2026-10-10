@@ -162,6 +162,14 @@ export class PedagogyController {
     return this.pedagogyService.getLeaderAssignments();
   }
 
+  // GET /pedagogy/leaders-by-neighborhood?q= — "Sugerido": líderes de un
+  // barrio (búsqueda parcial) y qué Pedagogo los ve ya, para asignarlos juntos.
+  @Get('leaders-by-neighborhood')
+  @Roles('admin', 'supervisor', 'viewer')
+  leadersByNeighborhood(@Query('q') q?: string) {
+    return this.pedagogyService.leadersByNeighborhood(q ?? '');
+  }
+
   // POST /pedagogy/leader-assignments   body: { pedagogoCedula, leaderCedulas: [] }
   @Post('leader-assignments')
   @Roles('admin', 'supervisor')

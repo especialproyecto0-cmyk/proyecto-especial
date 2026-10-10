@@ -11,6 +11,7 @@ import LeaderVisits from './LeaderVisits.jsx'
 import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 import { PedagogoAssignmentsList, LeaderList, CoordinatorPickList } from './pedagogyLists.jsx'
 import { MultiLeaderPicker } from './AssignPickers.jsx'
+import LeaderSuggestedTab from './LeaderSuggestedTab.jsx'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -507,6 +508,15 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           Asignaciones
         </button>
         <button
+          data-active={tab === 'suggested'}
+          onClick={() => selectTab('suggested')}
+          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
+            tab === 'suggested' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Sugerido
+        </button>
+        <button
           data-active={tab === 'visits'}
           onClick={() => selectTab('visits')}
           className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
@@ -716,6 +726,14 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
             showUsername
           />
         </div>
+      )}
+
+      {tab === 'suggested' && (
+        <LeaderSuggestedTab
+          pedagogos={pedagogos}
+          canAssign
+          onAssigned={() => api.get('/pedagogy/leader-assignments').then((res) => setLeaderAssignments(res.data))}
+        />
       )}
 
       {tab === 'map' && (

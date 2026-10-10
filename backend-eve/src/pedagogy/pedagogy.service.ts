@@ -96,6 +96,22 @@ export interface VisitRow {
   visitCount: number;
 }
 
+// "Sugerido por barrio": líderes cuyo barrio coincide con la búsqueda, con
+// quién los ve ya (por su Coordinador o sueltos) — para juntarle a un mismo
+// Pedagogo los que viven cerca.
+export interface LeaderByNeighborhood {
+  leaderCedula: string;
+  leaderName: string;
+  neighborhood: string;
+  address: string | null;
+  coordinatorCedula: string;
+  coordinatorName: string;
+  affiliates: number;
+  pedagogos: Array<{ cedula: string; name: string }>;
+}
+
+const NEIGHBORHOOD_LIMIT = 300;
+
 @Injectable()
 export class PedagogyService {
   constructor(
@@ -360,6 +376,67 @@ export class PedagogyService {
       relations: ['pedagogo', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
       order: { createdAt: 'DESC' },
     });
+  }
+
+  // Búsqueda parcial (el barrio es texto libre, viene del Excel): "las
+  // delicias" encuentra "LAS DELICIAS" y "Las Delicias 2" — la pantalla los
+  // agrupa por barrio exacto para que se vea la diferencia.
+  async leadersByNeighborhood(query: string): Promise<{ leaders: LeaderByNeighborhood[]; more: boolean }> {
+    const q = query.trim();
+    if (!q) return { leaders: [], more: false };
+
+    const rows: Array<{
+      leaderCedula: string;
+      firstName: string;
+      lastName: string;
+      neighborhood: string;
+      address: string | null;
+      coordinatorCedula: string;
+      coordinatorFirstName: string | null;
+      coordinatorLastName: string | null;
+      affiliates: string;
+    }> = await this.leadersRepository.manager.query(
+      `SELECT l."personCedula" AS "leaderCedula", p."firstName", p."lastName", p.neighborhood, p.address,
+              l."coordinatorCedula", cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName",
+              (SELECT COUNT(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula") AS affiliates
+         FROM leaders l
+         JOIN persons p ON p.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+        WHERE p.neighborhood ILIKE $1
+        ORDER BY p.neighborhood, p."firstName", p."lastName"
+        LIMIT ${NEIGHBORHOOD_LIMIT + 1}`,
+      [`%${q.replace(/[\\%_]/g, '\\$&')}%`],
+    );
+    const more = rows.length > NEIGHBORHOOD_LIMIT;
+    const shown = rows.slice(0, NEIGHBORHOOD_LIMIT);
+    if (shown.length === 0) return { leaders: [], more: false };
+
+    const leaderCedulas = shown.map((r) => r.leaderCedula);
+    const coordinatorCedulas = [...new Set(shown.map((r) => r.coordinatorCedula))];
+    const [byCoordinator, loose] = await Promise.all([
+      this.assignmentsRepository.find({ where: { coordinatorCedula: In(coordinatorCedulas) }, relations: ['pedagogo'] }),
+      this.leaderAssignmentsRepository.find({ where: { leaderCedula: In(leaderCedulas) }, relations: ['pedagogo'] }),
+    ]);
+    const pedagogosOf = (r: (typeof shown)[number]) => {
+      const found = new Map<string, string>();
+      for (const a of byCoordinator) if (a.coordinatorCedula === r.coordinatorCedula) found.set(a.pedagogoCedula, fullName(a.pedagogo));
+      for (const a of loose) if (a.leaderCedula === r.leaderCedula) found.set(a.pedagogoCedula, fullName(a.pedagogo));
+      return [...found].map(([cedula, name]) => ({ cedula, name }));
+    };
+
+    const byText = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
+    const leaders = shown.map((r) => ({
+      leaderCedula: r.leaderCedula,
+      leaderName: fullName(r),
+      neighborhood: r.neighborhood,
+      address: r.address,
+      coordinatorCedula: r.coordinatorCedula,
+      coordinatorName: r.coordinatorFirstName != null ? fullName({ firstName: r.coordinatorFirstName, lastName: r.coordinatorLastName ?? '' }) : '—',
+      affiliates: Number(r.affiliates),
+      pedagogos: pedagogosOf(r),
+    }));
+    leaders.sort((a, b) => byText(a.neighborhood, b.neighborhood) || byText(a.coordinatorName, b.coordinatorName) || byText(a.leaderName, b.leaderName));
+    return { leaders, more };
   }
 
   // Asigna varios líderes sueltos (de cualquier Coordinador) a un Pedagogo de

@@ -8,6 +8,7 @@ import useActiveTabInView from '../hooks/useActiveTabInView.js'
 import { AFFILIATE_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 import PhotoViewer from './PhotoViewer.jsx'
 import { shortDate } from '../utils/personPhotos.js'
+import RoundPhotosRemover from './RoundPhotosRemover.jsx'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -64,10 +65,12 @@ function CollapsibleGroup({ title, subtitle, defaultOpen = false, forceOpen = fa
 // ronda, con quién la tomó) — para el chequeo rápido de "¿es la misma
 // persona?". Se abre igual desde el buscador de Historial que desde un clic
 // en una foto del Progreso, así que vive en un solo lugar.
-export function AffiliateHistoryModal({ cedula, onClose }) {
+// canRemovePhotos (solo Admin): "Quitar esta foto" en cada ronda.
+export function AffiliateHistoryModal({ cedula, onClose, canRemovePhotos = false }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [viewing, setViewing] = useState(null) // índice de la foto abierta en el visor
+  const [removingRoundId, setRemovingRoundId] = useState(null)
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -79,6 +82,20 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
       .then((res) => setData(res.data))
       .finally(() => setLoading(false))
   }, [cedula])
+
+  async function handleRemovePhoto(h) {
+    if (!confirm(`¿Quitar la foto de «${h.roundName}» (subida por ${h.pedagogoName})? El afiliado queda sin foto en esa ronda.`)) return
+    setRemovingRoundId(h.roundId)
+    try {
+      await api.delete(`/affiliate-pedagogy/affiliates/${cedula}/photo`, { params: { roundId: h.roundId } })
+      setViewing(null)
+      setData((prev) => ({ ...prev, history: prev.history.filter((x) => x.roundId !== h.roundId) }))
+    } catch (err) {
+      alert(err.response?.data?.message || 'No se pudo quitar la foto')
+    } finally {
+      setRemovingRoundId(null)
+    }
+  }
 
   return (
     <>
@@ -137,6 +154,15 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
                         <p className="text-sm text-gray-800 font-semibold">{h.roundName}</p>
                         <p className="text-xs text-gray-500 break-words">Pedagogo: {h.pedagogoName}</p>
                         <p className="text-xs text-gray-400">{formatDate(h.uploadedAt)}</p>
+                        {canRemovePhotos && (
+                          <button
+                            onClick={() => handleRemovePhoto(h)}
+                            disabled={removingRoundId === h.roundId}
+                            className="mt-1 text-xs text-red-600 hover:underline disabled:opacity-50"
+                          >
+                            {removingRoundId === h.roundId ? 'Quitando...' : 'Quitar esta foto'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -167,6 +193,7 @@ function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds })
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [saving, setSaving] = useState(false)
+  const [photosRoundId, setPhotosRoundId] = useState(null) // ronda con "Quitar fotos" abierto
 
   // Cambiarle el nombre a una ronda: no toca sus asignaciones ni sus fotos.
   async function handleRename(round) {
@@ -211,12 +238,17 @@ function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds })
           ? 'Está vacía, no tiene asignaciones ni fotos.'
           : `Se perderán ${preview.assignments} asignación(es) y ${preview.photos} foto(s) de esta ronda.`
 
-      if (!confirm(`¿Borrar la ronda "${round.name}"? ${detail} Esta acción no se puede deshacer.`)) {
+      if (!confirm(`¿Borrar la ronda "${round.name}"? ${detail} Esta acción no se puede deshacer (se guarda un respaldo antes).`)) {
+        setDeletingId(null)
+        return
+      }
+      const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+      if (specialCode === null) {
         setDeletingId(null)
         return
       }
 
-      await api.delete(`/affiliate-pedagogy/rounds/${round.id}`)
+      await api.delete(`/affiliate-pedagogy/rounds/${round.id}`, { data: { specialCode } })
       onDeleted(round.id)
     } catch (err) {
       alert(err.response?.data?.message || 'No se pudo borrar la ronda')
@@ -280,35 +312,47 @@ function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds })
                 </div>
               </div>
             ) : (
-              <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-gray-100 text-sm text-gray-800">
-                <div className="min-w-0">
-                  <p>{r.name}</p>
-                  {r.createdAt && (
-                    <p className="text-xs text-gray-400">
-                      Creada el {new Date(r.createdAt).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}
-                    </p>
-                  )}
-                </div>
-                <div className="flex gap-3 shrink-0">
-                  <button
-                    onClick={() => {
-                      setEditingId(r.id)
-                      setEditName(r.name)
-                    }}
-                    className="text-xs text-purple-600 hover:underline"
-                  >
-                    Editar
-                  </button>
-                  {canDeleteRounds && (
+              <div key={r.id} className="px-3 py-2 rounded border border-gray-100 text-sm text-gray-800">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p>{r.name}</p>
+                    {r.createdAt && (
+                      <p className="text-xs text-gray-400">
+                        Creada el {new Date(r.createdAt).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-x-3 gap-y-1 shrink-0">
                     <button
-                      onClick={() => handleDelete(r)}
-                      disabled={deletingId === r.id}
-                      className="text-xs text-red-600 hover:underline disabled:opacity-50"
+                      onClick={() => {
+                        setEditingId(r.id)
+                        setEditName(r.name)
+                      }}
+                      className="text-xs text-purple-600 hover:underline"
                     >
-                      {deletingId === r.id ? 'Borrando...' : 'Borrar'}
+                      Editar
                     </button>
-                  )}
+                    {canDeleteRounds && (
+                      <button
+                        onClick={() => setPhotosRoundId(photosRoundId === r.id ? null : r.id)}
+                        aria-expanded={photosRoundId === r.id}
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Quitar fotos
+                      </button>
+                    )}
+                    {canDeleteRounds && (
+                      <button
+                        onClick={() => handleDelete(r)}
+                        disabled={deletingId === r.id}
+                        className="text-xs text-red-600 hover:underline disabled:opacity-50"
+                      >
+                        {deletingId === r.id ? 'Borrando...' : 'Borrar'}
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {photosRoundId === r.id && <RoundPhotosRemover round={r} onClose={() => setPhotosRoundId(null)} />}
               </div>
             ),
           )}
@@ -906,7 +950,7 @@ function SuggestedTab() {
   )
 }
 
-export function ProgressTab() {
+export function ProgressTab({ canRemovePhotos = false }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -1030,12 +1074,12 @@ export function ProgressTab() {
         )}
       </div>
 
-      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} />}
+      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} canRemovePhotos={canRemovePhotos} />}
     </div>
   )
 }
 
-export function HistoryTab() {
+export function HistoryTab({ canRemovePhotos = false }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
@@ -1086,7 +1130,7 @@ export function HistoryTab() {
         </div>
       )}
 
-      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} />}
+      {openCedula && <AffiliateHistoryModal cedula={openCedula} onClose={() => setOpenCedula(null)} canRemovePhotos={canRemovePhotos} />}
     </div>
   )
 }
@@ -1170,6 +1214,9 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
 
   async function handleConfirmDeletions() {
     if (!confirmFile) return
+    if (!confirm('¿Eliminar de verdad a los afiliados que siguen en el archivo? Se guarda un respaldo antes.')) return
+    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
+    if (specialCode === null) return
 
     const formData = new FormData()
     formData.append('file', confirmFile)
@@ -1184,7 +1231,8 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
     setConfirmResult(null)
     try {
       const response = await api.post('/affiliate-pedagogy/flagged/confirm-delete', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+        // Es una subida de archivo: el código va en el encabezado (ver security-code.guard.ts)
+        headers: { 'Content-Type': 'multipart/form-data', 'X-Security-Code': specialCode },
         params,
       })
       setConfirmResult(response.data)
@@ -1264,7 +1312,8 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
         <div className="bg-red-50 border border-red-200 rounded p-3 mb-3">
           <p className="text-sm font-medium text-red-800 mb-1">Confirmar eliminación</p>
           <p className="text-xs text-red-600 mb-2">
-            Sube el mismo Excel (editado) para confirmar — esto SÍ elimina de verdad a quien siga en el archivo.
+            Sube el mismo Excel (editado) para confirmar — esto SÍ elimina de verdad a quien siga en el archivo. Pide el código
+            de seguridad y se guarda un respaldo antes.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -1356,7 +1405,8 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
 
 // canDeleteRounds=false para Supervisor: borrar una ronda es definitivo (sus
 // asignaciones y fotos no sobreviven, a diferencia del resto de "historial"
-// de la app) — mismo criterio que ya se usa en el backend (solo Admin).
+// de la app) — mismo criterio que ya se usa en el backend (solo Admin). Lo
+// mismo para quitar fotos (una desde el historial, o en bloque en Rondas).
 function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
   const [tab, setTab] = useUrlTab('vista', AFFILIATE_PEDAGOGY_TABS, 'rounds')
   const tabRowRef = useActiveTabInView(tab)
@@ -1417,10 +1467,10 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
       )}
       {tab === 'assignments' && <AssignmentsTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
       {tab === 'suggested' && <SuggestedTab />}
-      {tab === 'progress' && <ProgressTab />}
+      {tab === 'progress' && <ProgressTab canRemovePhotos={canDeleteRounds} />}
       {tab === 'map' && <PedagogoLocationsMap endpoint="/affiliate-pedagogy/pedagogos-locations" title="Dónde están los Pedagogos de Afiliados ahora" />}
       {tab === 'flagged' && <FlaggedTab rounds={rounds} pedagogos={pedagogos} leaders={leaders} />}
-      {tab === 'history' && <HistoryTab />}
+      {tab === 'history' && <HistoryTab canRemovePhotos={canDeleteRounds} />}
     </div>
   )
 }

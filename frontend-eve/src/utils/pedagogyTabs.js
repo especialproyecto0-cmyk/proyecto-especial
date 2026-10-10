@@ -4,6 +4,7 @@
 
 export const LEADER_PEDAGOGY_TABS = {
   assignments: 'asignaciones',
+  suggested: 'sugerido',
   visits: 'visitas',
   lookup: 'consultar',
   map: 'mapa',

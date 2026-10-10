@@ -23,6 +23,7 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
+import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 
 function parseRoundId(raw: string | undefined): number {
   const id = Number(raw);
@@ -58,7 +59,7 @@ export class AffiliatePedagogyController {
     if (req.user.role === 'pedagogo_afiliados') {
       await this.service.assertPedagogoCanAccessLeaderInRound(req.user.personCedula, id, leaderCedula);
     }
-    return this.service.getAffiliatesForLeader(leaderCedula, id);
+    return this.service.getAffiliatesForLeader(leaderCedula, id, req.user.personCedula);
   }
 
   @Get('affiliates/:cedula/upload-signature')
@@ -75,10 +76,14 @@ export class AffiliatePedagogyController {
   }
 
   // DELETE /affiliate-pedagogy/affiliates/:cedula/photo?roundId= — por si el
-  // Pedagogo se equivocó de persona al tomar la foto.
+  // Pedagogo se equivocó de persona al tomar la foto. El Admin también puede
+  // quitar una foto puntual (desde el historial del afiliado).
   @Delete('affiliates/:cedula/photo')
-  @Roles('pedagogo_afiliados')
+  @Roles('pedagogo_afiliados', 'admin')
   removePhoto(@Param('cedula') cedula: string, @Query('roundId') roundId: string, @Req() req: any) {
+    if (req.user.role === 'admin') {
+      return this.service.adminRemovePhoto(cedula, parseRoundId(roundId));
+    }
     return this.service.removePhoto(cedula, parseRoundId(roundId), req.user.personCedula);
   }
 
@@ -137,14 +142,39 @@ export class AffiliatePedagogyController {
     return this.service.previewDeleteRound(Number(id));
   }
 
-  // DELETE /affiliate-pedagogy/rounds/:id — borra la ronda completa (con sus
-  // asignaciones y fotos) para poder limpiar rondas de prueba o mal creadas.
-  // Solo Admin, mismo motivo de arriba.
+  // DELETE /affiliate-pedagogy/rounds/:id   body: { specialCode } — borra la
+  // ronda completa (con sus asignaciones y fotos) para poder limpiar rondas de
+  // prueba o mal creadas. Solo Admin, mismo motivo de arriba, y con el código
+  // de seguridad como los demás borrados en bloque.
   @Delete('rounds/:id')
   @Roles('admin')
+  @RequireSecurityCode()
   @BackupBefore('Borrar una ronda de pedagogía de afiliados')
   deleteRound(@Param('id') id: string) {
     return this.service.deleteRound(Number(id));
+  }
+
+  // GET /affiliate-pedagogy/rounds/:id/photos — cuántas fotos tiene la ronda
+  // por Coordinador y Líder, para elegir a quién quitárselas.
+  @Get('rounds/:id/photos')
+  @Roles('admin')
+  getRoundPhotoSummary(@Param('id', ParseIntPipe) id: number) {
+    return this.service.getRoundPhotoSummary(id);
+  }
+
+  // DELETE /affiliate-pedagogy/rounds/:id/photos
+  // body: { specialCode, all?: true, coordinatorCedulas?: [], leaderCedulas?: [] }
+  // Quita las fotos de toda la ronda o de unos Coordinadores/Líderes. Solo
+  // Admin, con código y respaldo antes.
+  @Delete('rounds/:id/photos')
+  @Roles('admin')
+  @RequireSecurityCode()
+  @BackupBefore('Quitar fotos de una ronda de pedagogía de afiliados')
+  removeRoundPhotos(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { all?: boolean; coordinatorCedulas?: string[]; leaderCedulas?: string[] },
+  ) {
+    return this.service.removeRoundPhotos(id, body ?? {});
   }
 
   @Get('pedagogos')
@@ -243,8 +273,12 @@ export class AffiliatePedagogyController {
   // el archivo se borra; a quien el Admin quitó del archivo no se le toca
   // nada — sigue como sugerencia pendiente. Mismos filtros que GET flagged,
   // para comparar solo contra lo que el Admin tenía filtrado cuando lo bajó.
+  // Borra afiliados de verdad: pide el código de seguridad (en el encabezado
+  // X-Security-Code, porque es una subida de archivo) y guarda un respaldo antes.
   @Post('flagged/confirm-delete')
   @Roles('admin')
+  @RequireSecurityCode()
+  @BackupBefore('Eliminar afiliados marcados (Excel de Pedagogía de Afiliados)')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   confirmDeletions(
     @UploadedFile() file: Express.Multer.File,

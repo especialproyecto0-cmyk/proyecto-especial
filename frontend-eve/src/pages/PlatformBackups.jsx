@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
 import { backupText, campaignWorkbook } from '../utils/backupExcel.js'
+import PlatformAmazonCheck from './PlatformAmazonCheck.jsx'
 
 // Super Admin → Respaldos. Cada noche se guarda solo un respaldo de TODO
 // (todas las campañas), y antes de cada borrado uno de esa campaña; quedan en
@@ -243,6 +244,8 @@ function PlatformBackups() {
           recupera.
         </p>
       </div>
+
+      <PlatformAmazonCheck />
 
       {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
 

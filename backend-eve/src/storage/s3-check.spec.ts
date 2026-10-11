@@ -1,0 +1,155 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { S3Client } from '@aws-sdk/client-s3';
+import { checkBucket, S3CheckService } from './s3-check.service.js';
+import { s3Settings, type S3Settings } from './s3-settings.js';
+import { explainS3Error } from './s3-errors.js';
+
+const ENV = {
+  AWS_ACCESS_KEY_ID: 'AKIA',
+  AWS_SECRET_ACCESS_KEY: 'secreta',
+  AWS_REGION: 'us-east-2',
+  S3_BUCKET_IMAGENES: 'eve-imagenes',
+  S3_BUCKET_RESPALDOS: 'eve-backup-db',
+};
+
+const awsError = (name: string, status?: number) =>
+  Object.assign(new Error(name), {
+    name,
+    $metadata: { httpStatusCode: status },
+  });
+
+// Un S3 de mentira: guarda lo que se sube y falla donde se le diga.
+function fakeClient(failOn: Record<string, Error> = {}) {
+  const store = new Map<string, string>();
+  const send = vi.fn(
+    async (cmd: {
+      constructor: { name: string };
+      input: { Bucket: string; Key: string; Body?: string };
+    }) => {
+      const op = cmd.constructor.name;
+      const key = `${cmd.input.Bucket}/${cmd.input.Key}`;
+      const fail = failOn[`${op}:${cmd.input.Bucket}`] ?? failOn[op];
+      if (fail) throw fail;
+      if (op === 'PutObjectCommand') store.set(key, String(cmd.input.Body));
+      if (op === 'GetObjectCommand')
+        return { Body: { transformToString: async () => store.get(key) } };
+      if (op === 'DeleteObjectCommand') store.delete(key);
+      return {};
+    },
+  );
+  return { send, store } as unknown as S3Client & {
+    send: typeof send;
+    store: Map<string, string>;
+  };
+}
+
+class TestService extends S3CheckService {
+  constructor(
+    private readonly env: NodeJS.ProcessEnv,
+    private readonly fake: S3Client,
+  ) {
+    super();
+  }
+  protected settings(): S3Settings {
+    return s3Settings(this.env);
+  }
+  protected client(): S3Client {
+    return this.fake;
+  }
+}
+
+describe('Amazon S3 — prueba de conexión', () => {
+  it('dice qué variables faltan en Railway, sin mostrar valores', () => {
+    expect(s3Settings(ENV).missing).toEqual([]);
+    expect(
+      s3Settings({ ...ENV, AWS_REGION: ' ', AWS_SECRET_ACCESS_KEY: undefined })
+        .missing,
+    ).toEqual(['AWS_SECRET_ACCESS_KEY', 'AWS_REGION']);
+  });
+
+  it('sube, lee y borra en los dos buckets; sin dejar nada', async () => {
+    const client = fakeClient();
+    const result = await new TestService(ENV, client).serverCheck();
+    expect(result.ok).toBe(true);
+    expect(result.steps.map((s) => [s.id, s.ok])).toEqual([
+      ['config', true],
+      ['bucket:eve-imagenes', true],
+      ['bucket:eve-backup-db', true],
+    ]);
+    expect(client.store.size).toBe(0);
+    for (const call of client.send.mock.calls)
+      expect(call[0].input.Key).toMatch(/^pruebas\/servidor-/);
+  });
+
+  it('si faltan variables no intenta conectarse', async () => {
+    const client = fakeClient();
+    const result = await new TestService(
+      { ...ENV, S3_BUCKET_RESPALDOS: '' },
+      client,
+    ).serverCheck();
+    expect(result.ok).toBe(false);
+    expect(result.steps).toEqual([
+      expect.objectContaining({
+        id: 'config',
+        ok: false,
+        detail: 'Faltan en Railway: S3_BUCKET_RESPALDOS.',
+      }),
+    ]);
+    expect(client.send).not.toHaveBeenCalled();
+  });
+
+  it('dice en qué paso y qué revisar', async () => {
+    const client = fakeClient({
+      'PutObjectCommand:eve-backup-db': awsError('NoSuchBucket', 404),
+      DeleteObjectCommand: awsError('AccessDenied', 403),
+    });
+    const step = await checkBucket(client, 'eve-backup-db', 'Respaldos');
+    expect(step.ok).toBe(false);
+    expect(step.detail).toBe(
+      'No se pudo subir: No existe «eve-backup-db»: revisa el nombre en S3_BUCKET_IMAGENES / S3_BUCKET_RESPALDOS.',
+    );
+    const other = await checkBucket(client, 'eve-imagenes', 'Fotos');
+    expect(other.detail).toMatch(
+      /^Se subió y se leyó, pero no se pudo borrar: Amazon negó el permiso sobre «eve-imagenes»/,
+    );
+  });
+
+  it('traduce los errores de Amazon a qué revisar', () => {
+    expect(explainS3Error(awsError('InvalidAccessKeyId', 403))).toMatch(
+      /AWS_ACCESS_KEY_ID/,
+    );
+    expect(explainS3Error(awsError('SignatureDoesNotMatch', 403))).toMatch(
+      /AWS_SECRET_ACCESS_KEY/,
+    );
+    expect(explainS3Error(awsError('PermanentRedirect', 301), 'b')).toMatch(
+      /otra región/,
+    );
+    expect(explainS3Error(awsError('Raro', 301), 'b')).toMatch(/us-east-2/);
+    expect(
+      explainS3Error(Object.assign(new Error('x'), { code: 'ENOTFOUND' })),
+    ).toMatch(/No se pudo conectar/);
+    expect(explainS3Error(awsError('Otro', 500))).toBe(
+      'Amazon respondió un error (Otro): Otro',
+    );
+  });
+
+  it('la verificación del navegador solo acepta su archivo de prueba, y lo borra', async () => {
+    const client = fakeClient();
+    const service = new TestService(ENV, client);
+    await expect(service.browserVerify('c1/afiliados/123.jpg')).rejects.toThrow(
+      'Archivo de prueba inválido',
+    );
+    await expect(
+      service.browserVerify(
+        'pruebas/navegador-2026-10-11t19-55-25-611z-316a2c.png',
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      detail: expect.stringMatching(/el CORS está bien/),
+    });
+    expect(client.send.mock.calls.map((c) => c[0].constructor.name)).toEqual([
+      'HeadObjectCommand',
+      'DeleteObjectCommand',
+    ]);
+  });
+});

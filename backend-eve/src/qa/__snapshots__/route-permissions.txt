@@ -171,6 +171,9 @@ POST   /platform/integrate                                              superadm
 POST   /platform/integrate/preview                                      superadmin
 POST   /platform/integrate/selected                                     superadmin
 POST   /platform/integrate/selected/preview                             superadmin
+POST   /platform/storage/s3-check                                       superadmin
+POST   /platform/storage/s3-check/browser-ticket                        superadmin
+POST   /platform/storage/s3-check/browser-verify                        superadmin
 GET    /report-formats                                                  admin, supervisor, viewer
 POST   /report-formats                                                  admin, supervisor
 DELETE /report-formats/:id                                              admin, supervisor

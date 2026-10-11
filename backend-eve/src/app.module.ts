@@ -23,6 +23,7 @@ import { CallsModule } from './calls/calls.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { BackupsModule } from './backups/backups.module.js';
+import { StorageModule } from './storage/storage.module.js';
 import { GLOBAL_ENTITIES } from './tenancy/entities.js';
 
 @Module({
@@ -51,6 +52,7 @@ import { GLOBAL_ENTITIES } from './tenancy/entities.js';
     }),
     TenancyModule,
     BackupsModule,
+    StorageModule,
     PlatformModule,
     PeopleModule,
     GroupsModule,

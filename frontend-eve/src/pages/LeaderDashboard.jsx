@@ -7,7 +7,7 @@ import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
-import { uploadAffiliatePhoto } from '../utils/cloudinaryUpload.js'
+import { uploadAffiliatePhoto } from '../utils/photoUpload.js'
 import AuthenticatedPhoto from './AuthenticatedPhoto.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 
@@ -43,7 +43,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
 
   async function handlePhotoUpload(cedula, file) {
     try {
-      // Comprime la foto y la sube directo a Cloudinary (no pasa por nuestro backend)
+      // Comprime la foto y la sube directo a Amazon (no pasa por nuestro backend)
       await uploadAffiliatePhoto(cedula, file)
       loadAffiliates({ silent: true })
     } catch {
@@ -223,6 +223,7 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
         {hasPhoto && (
           <AuthenticatedPhoto
             cedula={affiliate.personCedula}
+            version={affiliate.uploadedAt}
             alt="Foto de verificación"
             onClick={(url) => setPreviewUrl(url)}
             className="w-12 h-12 rounded object-cover border border-gray-200 cursor-pointer hover:opacity-80"

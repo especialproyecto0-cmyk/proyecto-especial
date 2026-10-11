@@ -1,0 +1,236 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  type S3Client,
+} from '@aws-sdk/client-s3';
+import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { tenantStorage } from '../tenancy/tenant-context.js';
+import { createS3Client, s3Settings } from './s3-settings.js';
+
+// Fotos en Amazon S3 (bucket de fotos), en este orden:
+//   c<campaña>/afiliados/<cédula>.jpg
+//   c<campaña>/pedagogia-lideres/<cédula del líder>/<fecha>_visita-<nota>_lider|casa.jpg
+//   c<campaña>/pedagogia-afiliados/ronda-<ronda>/<cédula>.jpg
+//   c<campaña>/miniaturas/…   el mismo camino, versión liviana para las listas
+// La base guarda ese camino (la "llave"). El navegador sube directo a Amazon
+// con un permiso firmado, y para ver una foto se firma una dirección que vence.
+// La campaña va en el camino: la misma cédula puede estar en dos campañas.
+
+export const S3_KEY_SQL = '^c[0-9]+/';
+const S3_KEY = /^c\d+\/[A-Za-z0-9_./-]+$/;
+export const isS3Key = (path: string | null | undefined): path is string =>
+  !!path && S3_KEY.test(path) && !path.includes('..');
+
+// La campaña activa (la de la petición, o la de TenancyService.run)
+export function currentCampaignId(): number {
+  const id = tenantStorage.getStore()?.campaignId;
+  if (id === undefined)
+    throw new Error('No hay una campaña activa para guardar la foto');
+  return id;
+}
+
+// Cédulas sintéticas (ej. PEDA-37420223) y cualquier otra cosa: solo letras,
+// números, _ y -; lo demás se cambia por _.
+const segment = (value: string | number) =>
+  String(value).replace(/[^A-Za-z0-9_-]/g, '_');
+
+// Fecha de Colombia (UTC-5), para los nombres de las visitas
+const colombiaDate = (at: Date | string) =>
+  new Date(new Date(at).getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+
+export const affiliatePhotoKey = (
+  cedula: string,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/afiliados/${segment(cedula)}.jpg`;
+
+export const leaderVisitPhotoKey = (
+  note: { id: number; leaderCedula: string; createdAt: Date | string },
+  type: 'leader' | 'house',
+  campaignId = currentCampaignId(),
+) =>
+  `c${campaignId}/pedagogia-lideres/${segment(note.leaderCedula)}/${colombiaDate(note.createdAt)}_visita-${note.id}_${type === 'leader' ? 'lider' : 'casa'}.jpg`;
+
+export const roundPhotoKey = (
+  roundId: number,
+  cedula: string,
+  campaignId = currentCampaignId(),
+) =>
+  `c${campaignId}/pedagogia-afiliados/ronda-${segment(roundId)}/${segment(cedula)}.jpg`;
+
+export const thumbKeyOf = (key: string) =>
+  key.replace(/^(c\d+)\//, '$1/miniaturas/');
+
+export const campaignPhotoPrefix = (campaignId: number) => `c${campaignId}/`;
+
+// ---- Cliente ----
+
+let images: { client: S3Client; bucket: string } | null = null;
+
+function bucket(): { client: S3Client; bucket: string } {
+  if (!images) {
+    const settings = s3Settings();
+    if (settings.missing.length > 0) {
+      throw new ServiceUnavailableException(
+        `Las fotos van en Amazon y faltan variables en Railway: ${settings.missing.join(', ')}`,
+      );
+    }
+    images = {
+      client: createS3Client(settings),
+      bucket: settings.imagesBucket,
+    };
+  }
+  return images;
+}
+
+// Para las pruebas: un S3 de mentira (o null para volver a leer las variables)
+export function setPhotoStorageForTests(
+  value: { client: S3Client; bucket: string } | null,
+) {
+  images = value;
+}
+
+// ---- Subir ----
+
+const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
+const THUMB_MAX_BYTES = 300 * 1024;
+const CACHE = 'private, max-age=3600';
+
+export interface UploadTicket {
+  key: string;
+  photo: { url: string; fields: Record<string, string> };
+  thumb: { url: string; fields: Record<string, string> };
+}
+
+// Permiso firmado (10 minutos) para subir la foto y su miniatura directo a
+// Amazon: solo esa llave, solo JPEG y con tamaño máximo.
+export async function photoUploadTicket(key: string): Promise<UploadTicket> {
+  const { client, bucket: Bucket } = bucket();
+  const post = (Key: string, max: number) =>
+    createPresignedPost(client, {
+      Bucket,
+      Key,
+      Conditions: [
+        ['content-length-range', 1, max],
+        ['eq', '$Content-Type', 'image/jpeg'],
+        ['eq', '$Cache-Control', CACHE],
+      ],
+      Fields: { 'Content-Type': 'image/jpeg', 'Cache-Control': CACHE },
+      Expires: 600,
+    });
+  const [photo, thumb] = await Promise.all([
+    post(key, PHOTO_MAX_BYTES),
+    post(thumbKeyOf(key), THUMB_MAX_BYTES),
+  ]);
+  return { key, photo, thumb };
+}
+
+// ---- Ver ----
+
+const HOUR = 3600 * 1000;
+
+// Dirección firmada para ver una foto. Se firma "a la hora en punto" (o al
+// momento en que se subió, si fue después): durante esa hora la dirección es
+// la misma y el navegador no la vuelve a bajar; si la foto se reemplaza, la
+// dirección cambia y no sale la vieja. Vence a las 2 horas de firmada.
+export async function photoViewUrl(
+  key: string | null | undefined,
+  uploadedAt?: Date | string | null,
+): Promise<string | null> {
+  if (!isS3Key(key)) return null;
+  const { client, bucket: Bucket } = bucket();
+  const hourStart = Math.floor(Date.now() / HOUR) * HOUR;
+  const uploaded = uploadedAt
+    ? Math.floor(new Date(uploadedAt).getTime() / 1000) * 1000
+    : 0;
+  const signingDate = new Date(
+    Math.max(hourStart, Number.isFinite(uploaded) ? uploaded : 0),
+  );
+  return getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key }), {
+    expiresIn: 2 * 3600,
+    signingDate,
+  });
+}
+
+export const photoThumbUrl = (
+  key: string | null | undefined,
+  uploadedAt?: Date | string | null,
+) =>
+  isS3Key(key)
+    ? photoViewUrl(thumbKeyOf(key), uploadedAt)
+    : Promise.resolve(null);
+
+// ---- Buscar y borrar ----
+
+// Cuáles de estas llaves ya tienen foto en Amazon (para reconectar fotos por
+// cédula). Muchas a la vez: se lista la carpeta; pocas: se pregunta una a una.
+export async function existingPhotoKeys(keys: string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  if (keys.length === 0) return found;
+  const { client, bucket: Bucket } = bucket();
+  if (keys.length > 100) {
+    const prefixes = [
+      ...new Set(keys.map((k) => k.slice(0, k.lastIndexOf('/') + 1))),
+    ];
+    const wanted = new Set(keys);
+    for (const Prefix of prefixes) {
+      let ContinuationToken: string | undefined;
+      do {
+        const res = await client.send(
+          new ListObjectsV2Command({ Bucket, Prefix, ContinuationToken }),
+        );
+        for (const o of res.Contents ?? [])
+          if (o.Key && wanted.has(o.Key)) found.add(o.Key);
+        ContinuationToken = res.IsTruncated
+          ? res.NextContinuationToken
+          : undefined;
+      } while (ContinuationToken);
+    }
+    return found;
+  }
+  for (let i = 0; i < keys.length; i += 10) {
+    await Promise.all(
+      keys.slice(i, i + 10).map(async (Key) => {
+        try {
+          await client.send(new HeadObjectCommand({ Bucket, Key }));
+          found.add(Key);
+        } catch (err) {
+          const status = (err as { $metadata?: { httpStatusCode?: number } })
+            .$metadata?.httpStatusCode;
+          if (status !== 404) throw err;
+        }
+      }),
+    );
+  }
+  return found;
+}
+
+// Borra todo lo que esté bajo un camino (ej. las fotos de una campaña
+// eliminada). Con versiones en el bucket, Amazon guarda la anterior unos
+// días (regla de limpieza del bucket) por si hiciera falta recuperarla.
+export async function deletePhotoPrefix(prefix: string): Promise<number> {
+  if (!/^c\d+\/$/.test(prefix))
+    throw new Error(`Camino inválido para borrar: ${prefix}`);
+  const { client, bucket: Bucket } = bucket();
+  let deleted = 0;
+  let ContinuationToken: string | undefined;
+  do {
+    const res = await client.send(
+      new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken }),
+    );
+    const Objects = (res.Contents ?? [])
+      .filter((o) => o.Key)
+      .map((o) => ({ Key: o.Key! }));
+    if (Objects.length > 0) {
+      await client.send(
+        new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }),
+      );
+      deleted += Objects.length;
+    }
+    ContinuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (ContinuationToken);
+  return deleted;
+}

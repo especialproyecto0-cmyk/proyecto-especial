@@ -157,7 +157,7 @@ export class TenancyService implements OnApplicationShutdown {
   // base de datos desde ahí (incluso de forma asíncrona) va a esa campaña.
   async run<T>(campaignId: number, fn: () => T | Promise<T>): Promise<T> {
     const dataSource = await this.dataSource(campaignId);
-    return this.storage.run({ campaignId, dataSource, isDefault: campaignId === this.defaultCampaignId() }, fn);
+    return this.storage.run({ campaignId, dataSource }, fn);
   }
 
   async forEachCampaign(fn: (campaign: Campaign) => Promise<void>): Promise<void> {

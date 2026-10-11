@@ -3,6 +3,7 @@ import type { S3Client } from '@aws-sdk/client-s3';
 import { checkBucket, S3CheckService } from './s3-check.service.js';
 import { s3Settings, type S3Settings } from './s3-settings.js';
 import { explainS3Error } from './s3-errors.js';
+import type { TenancyService } from '../tenancy/tenancy.service.js';
 
 const ENV = {
   AWS_ACCESS_KEY_ID: 'AKIA',
@@ -47,8 +48,9 @@ class TestService extends S3CheckService {
   constructor(
     private readonly env: NodeJS.ProcessEnv,
     private readonly fake: S3Client,
+    tenancy?: TenancyService,
   ) {
-    super();
+    super(tenancy);
   }
   protected settings(): S3Settings {
     return s3Settings(this.env);
@@ -79,6 +81,47 @@ describe('Amazon S3 — prueba de conexión', () => {
     expect(client.store.size).toBe(0);
     for (const call of client.send.mock.calls)
       expect(call[0].input.Key).toMatch(/^pruebas\/servidor-/);
+  });
+
+  it('avisa si en la base quedan rutas de fotos de Cloudinary', async () => {
+    // Dos campañas: la primera ya limpia, la segunda con 2 fotos de afiliado y 1 de ronda
+    const counts = [
+      { affiliates: '0', visits: '0', rounds: '0' },
+      { affiliates: '2', visits: '0', rounds: '1' },
+    ];
+    let current = 0;
+    const tenancy = {
+      forEachCampaign: async (
+        fn: (c: { id: number; name: string }) => Promise<void>,
+      ) => {
+        for (const [i, name] of ['Campaña A', 'Campaña B'].entries()) {
+          current = i;
+          await fn({ id: i + 1, name });
+        }
+      },
+      currentDataSource: () => ({
+        manager: { query: async () => [counts[current]] },
+      }),
+    } as unknown as TenancyService;
+
+    const dirty = await new TestService(
+      ENV,
+      fakeClient(),
+      tenancy,
+    ).serverCheck();
+    expect(dirty.ok).toBe(false);
+    expect(dirty.steps.at(-1)).toMatchObject({ id: 'legacy', ok: false });
+    expect(dirty.steps.at(-1)!.detail).toContain('«Campaña B»: 3');
+    expect(dirty.steps.at(-1)!.detail).not.toContain('Campaña A');
+
+    counts[1] = { affiliates: '0', visits: '0', rounds: '0' };
+    const clean = await new TestService(
+      ENV,
+      fakeClient(),
+      tenancy,
+    ).serverCheck();
+    expect(clean.ok).toBe(true);
+    expect(clean.steps.at(-1)).toMatchObject({ id: 'legacy', ok: true });
   });
 
   it('si faltan variables no intenta conectarse', async () => {

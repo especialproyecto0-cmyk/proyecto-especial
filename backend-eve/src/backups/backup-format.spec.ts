@@ -10,9 +10,7 @@ import {
   BACKUP_ID_PATTERN,
   nightlyDue,
   orderByDependencies,
-  splitIntoParts,
 } from './backup-format.js';
-import { compactMetaForContext } from './backup-store.js';
 
 const header = (over: Partial<BackupHeader> = {}): BackupHeader => ({
   format: 'eve-respaldo',
@@ -109,14 +107,6 @@ describe('archivo de respaldo', () => {
     await expect(inspectBackup(file(lines))).rejects.toThrow(
       /versión más nueva/,
     );
-  });
-
-  it('partes que pegadas vuelven a ser el archivo', () => {
-    const data = Buffer.from('abcdefghij');
-    const parts = splitIntoParts(data, 4);
-    expect(parts.map((p) => p.toString())).toEqual(['abcd', 'efgh', 'ij']);
-    expect(Buffer.concat(parts).equals(data)).toBe(true);
-    expect(splitIntoParts(Buffer.alloc(0), 4)).toHaveLength(1);
   });
 
   it('el id dice cuándo y de qué tipo es', () => {
@@ -239,23 +229,5 @@ describe('respaldo de cada noche', () => {
     expect(
       nightlyDue('2026-10-04T08:00:00Z', new Date('2026-10-05T15:00:00Z')),
     ).toBe(true);
-  });
-});
-
-describe('datos en Cloudinary', () => {
-  it('si son muchas campañas, guarda las que quepan', () => {
-    const many: BackupMeta = {
-      ...meta('20261005-080000-auto-ab12', 'auto', '2026-10-05T08:00:00Z'),
-      campaigns: Array.from({ length: 40 }, (_, i) => ({
-        id: i + 1,
-        name: `Campaña número ${i + 1} con nombre largo`,
-        affiliates: 1000,
-      })),
-    };
-    const text = compactMetaForContext(many);
-    expect(text.length).toBeLessThanOrEqual(900);
-    const parsed = JSON.parse(text) as BackupMeta & { moreCampaigns: number };
-    expect(parsed.campaigns.length + parsed.moreCampaigns).toBe(40);
-    expect(parsed.id).toBe(many.id);
   });
 });

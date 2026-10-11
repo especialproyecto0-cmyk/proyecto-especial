@@ -1,6 +1,6 @@
 import { S3Client } from '@aws-sdk/client-s3';
 
-// Amazon S3 (en reemplazo de Cloudinary, por fases). Todo sale de las
+// Amazon S3: fotos y respaldos. Todo sale de las
 // variables de Railway; aquí nunca se escribe ni se muestra una llave.
 // S3_ENDPOINT es solo para pruebas locales con un S3 de mentira.
 const REQUIRED = [

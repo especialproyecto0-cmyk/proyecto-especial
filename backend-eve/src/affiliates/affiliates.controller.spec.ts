@@ -4,6 +4,7 @@ import type { ExecutionContext } from '@nestjs/common';
 import { AffiliatesController } from './affiliates.controller.js';
 import { AffiliatesService } from './affiliates.service.js';
 import { RolesGuard } from '../auth/roles.guard.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 
 // RolesGuard REAL contra los @Roles(...) del controlador.
 function canAccess(handler: (...args: never[]) => unknown, role: string): boolean {
@@ -77,6 +78,37 @@ describe('AffiliatesController', () => {
 
     it('Admin, Supervisor y Visor ven cualquiera', async () => {
       for (const role of ['admin', 'supervisor', 'viewer']) await expect(controller.findByLeader('2050', as(role, 'x'))).resolves.toEqual([]);
+    });
+  });
+
+  describe('foto del afiliado (sube el Líder directo a Amazon)', () => {
+    const inCampaign1 = <T>(fn: () => T) => tenantStorage.run({ campaignId: 1, dataSource: {} as never }, fn);
+    const leader = { user: { role: 'leader', personCedula: '2001' } };
+    const affiliates: Record<string, { leaderCedula: string; photoStatus: string }> = {
+      '3001': { leaderCedula: '2001', photoStatus: 'rejected' },
+      '3002': { leaderCedula: '2001', photoStatus: 'approved' },
+      '3003': { leaderCedula: '2999', photoStatus: 'pending' },
+    };
+    const service = {
+      findOne: vi.fn(async (cedula: string) => affiliates[cedula] ?? null),
+      uploadPhoto: vi.fn(async (cedula: string, path: string) => ({ cedula, path })),
+    };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService);
+
+    it('guarda solo la llave de esa cédula en esa campaña', async () => {
+      await expect(inCampaign1(() => controller.uploadPhoto('3001', 'c1/afiliados/3001.jpg', leader))).resolves.toEqual({
+        cedula: '3001',
+        path: 'c1/afiliados/3001.jpg',
+      });
+      for (const bad of ['c1/afiliados/3003.jpg', 'c2/afiliados/3001.jpg', 'eve-afiliados/3001', ''])
+        await expect(inCampaign1(() => controller.uploadPhoto('3001', bad, leader))).rejects.toThrow('Foto inválida');
+    });
+
+    it('el Líder no cambia una foto ya aprobada, ni la de un afiliado de otro líder', async () => {
+      await expect(inCampaign1(() => controller.getUploadSignature('3002', leader))).rejects.toThrow('ya fue aprobada');
+      await expect(inCampaign1(() => controller.uploadPhoto('3002', 'c1/afiliados/3002.jpg', leader))).rejects.toThrow('ya fue aprobada');
+      await expect(inCampaign1(() => controller.getUploadSignature('3003', leader))).rejects.toThrow('no pertenece a tu lista');
+      await expect(inCampaign1(() => controller.uploadPhoto('3003', 'c1/afiliados/3003.jpg', leader))).rejects.toThrow('no pertenece a tu lista');
     });
   });
 

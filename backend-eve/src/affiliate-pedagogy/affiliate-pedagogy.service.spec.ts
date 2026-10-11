@@ -4,6 +4,7 @@ import { AffiliatePedagogyService } from './affiliate-pedagogy.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.entity.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 
 // Rondas superadas: cuando un líder ya está en una ronda más nueva, la vieja
 // queda cerrada para él. Caso real del checklist: Yelis estaba en la Ronda 1
@@ -181,6 +182,11 @@ describe('AffiliatePedagogyService — rondas superadas', () => {
 // a Pedro en la misma ronda. Jorge prefiere el control: Pedro ve las fotos
 // ("subida por Gaby") pero no las quita ni las reemplaza — solo el Admin.
 describe('AffiliatePedagogyService — quitar fotos', () => {
+  // Las fotos se guardan con la campaña en la llave (c1/pedagogia-afiliados/ronda-2/afi.jpg)
+  const inCampaign1 = <T>(fn: () => Promise<T>) =>
+    tenantStorage.run({ campaignId: 1, dataSource: {} as any }, fn);
+  const KEY = 'c1/pedagogia-afiliados/ronda-2/afi.jpg';
+
   function withPhoto() {
     const built = buildService();
     const photosRepository = (built.service as any).photosRepository;
@@ -214,7 +220,7 @@ describe('AffiliatePedagogyService — quitar fotos', () => {
       locked,
     );
     await expect(
-      service.savePhoto('afi', 2, 'x/otra', 'pedro'),
+      inCampaign1(() => service.savePhoto('afi', 2, KEY, 'pedro')),
     ).rejects.toThrow(locked);
     await expect(service.getUploadSignature('afi', 2, 'pedro')).rejects.toThrow(
       locked,
@@ -254,13 +260,32 @@ describe('AffiliatePedagogyService — quitar fotos', () => {
     withAssignments(assignmentsRepository, [assignment(2, 'gaby', 'yelis')]);
     vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(true);
 
-    await service.savePhoto('afi', 2, 'x/nueva', 'gaby');
+    await inCampaign1(() => service.savePhoto('afi', 2, KEY, 'gaby'));
     expect(photosRepository.update).toHaveBeenCalledWith(7, {
-      photoPath: 'x/nueva',
+      photoPath: KEY,
       pedagogoCedula: 'gaby',
       leaderCedula: 'yelis',
       uploadedAt: expect.any(Date),
     });
+  });
+
+  it('solo acepta la llave de ese afiliado en esa ronda y campaña', async () => {
+    const { service, assignmentsRepository, photosRepository } = withPhoto();
+    withAssignments(assignmentsRepository, [assignment(2, 'gaby', 'yelis')]);
+    vi.mocked(assignmentsRepository.existsBy).mockResolvedValue(true);
+
+    for (const bad of [
+      'c1/pedagogia-afiliados/ronda-2/otro.jpg',
+      'c2/pedagogia-afiliados/ronda-2/afi.jpg',
+      'c1/pedagogia-afiliados/ronda-1/afi.jpg',
+      'https://otro.sitio/afi.jpg',
+      '',
+    ]) {
+      await expect(
+        inCampaign1(() => service.savePhoto('afi', 2, bad, 'gaby')),
+      ).rejects.toThrow('Foto inválida');
+    }
+    expect(photosRepository.update).not.toHaveBeenCalled();
   });
 
   it('removeRoundPhotos: toda la ronda, o los líderes de unos coordinadores y unos líderes', async () => {

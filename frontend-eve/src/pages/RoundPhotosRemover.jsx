@@ -19,6 +19,7 @@ import { photosText, leadersText } from '../utils/leaderSelection.js'
 import { shortDate } from '../utils/personPhotos.js'
 import { TriCheckbox } from './ListControls.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
+import PhotoThumb from './PhotoThumb.jsx'
 
 const toggleIn = (set, key) => {
   const next = new Set(set)
@@ -337,7 +338,11 @@ function LeaderPhotos({ leader, selected, open, loading, affiliates, onToggleOpe
                       aria-label={`Ver la foto de ${a.affiliateName}`}
                       className="shrink-0"
                     >
-                      <img src={a.url} alt="" className="w-9 h-9 rounded border border-gray-200 object-cover bg-gray-100" />
+                      <PhotoThumb
+                        thumbUrl={a.thumbUrl}
+                        url={a.url}
+                        className="w-9 h-9 rounded border border-gray-200 object-cover bg-gray-100"
+                      />
                     </button>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm text-gray-800 sm:truncate">

@@ -16,6 +16,8 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { Campaign } from '../tenancy/campaign.entity.js';
 import { deleteCampaignPhotos } from '../shared/campaign-photos.js';
+import { createS3Client, s3Settings } from '../storage/s3-settings.js';
+import { clearLegacyPhotoPaths } from '../storage/legacy-photo-paths.js';
 import {
   BACKUP_FORMAT,
   BACKUP_ID_PATTERN,
@@ -40,7 +42,7 @@ import {
 } from './backup-format.js';
 import {
   BackupStore,
-  CloudinaryBackupStore,
+  S3BackupStore,
   LocalBackupStore,
 } from './backup-store.js';
 
@@ -52,7 +54,7 @@ const HOUR = 3_600_000;
 // minuto): basta el respaldo de antes del primero, que ya los tiene a todos.
 const BEFORE_THROTTLE_MS = 2 * 60_000;
 // Los respaldos que sube el Super Admin desde su computador quedan aquí unas
-// horas (para revisarlos y restaurarlos), no en Cloudinary.
+// horas (para revisarlos y restaurarlos), no en Amazon.
 const UPLOAD_TTL_MS = 6 * HOUR;
 const NIGHTLY_LOCK = 724_362;
 const RESTORE_LOCK = 724_363;
@@ -97,7 +99,8 @@ export class BackupsService
     private readonly main: DataSource,
   ) {}
 
-  // Cloudinary en Railway; una carpeta si BACKUP_STORE=local (pruebas).
+  // Amazon S3 en Railway (bucket de respaldos); una carpeta si
+  // BACKUP_STORE=local (pruebas).
   async store(): Promise<BackupStore> {
     if (!this.storeInstance) {
       if (process.env.BACKUP_STORE === 'local') {
@@ -105,8 +108,15 @@ export class BackupsService
           process.env.BACKUP_DIR ?? join(tmpdir(), 'eve-respaldos'),
         );
       } else {
-        const { cloudinary } = await import('../shared/cloudinary.util.js');
-        this.storeInstance = new CloudinaryBackupStore(cloudinary);
+        const settings = s3Settings();
+        if (settings.missing.length > 0)
+          throw new Error(
+            `Los respaldos van en Amazon y faltan variables en Railway: ${settings.missing.join(', ')}`,
+          );
+        this.storeInstance = new S3BackupStore(
+          createS3Client(settings),
+          settings.backupsBucket,
+        );
       }
     }
     return this.storeInstance;
@@ -576,6 +586,12 @@ export class BackupsService
         opts.includeShared,
       );
       await this.tenancy.refreshCampaigns();
+      // Un respaldo de antes del paso a Amazon trae rutas de Cloudinary: se
+      // borran, igual que al arrancar (ver storage/legacy-photo-paths.ts).
+      for (const t of targets)
+        await this.tenancy.run(t, () =>
+          clearLegacyPhotoPaths(this.tenancy.currentDataSource().manager),
+        );
       this.logger.log(
         `Restaurado ${meta.id}: campañas ${targets.join(', ') || '—'}${opts.includeShared ? ' + compartido' : ''} (por ${opts.by ?? '?'})`,
       );

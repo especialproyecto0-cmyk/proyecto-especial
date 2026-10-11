@@ -11,7 +11,7 @@ import { Person } from '../people/person.entity.js';
 // Última decisión de Revisión de Fotos para un afiliado — separada de la fila
 // del propio Afiliado A PROPÓSITO: "Borrar TODO" borra esa fila, pero esta
 // tabla NO se toca (sin llave foránea a affiliates), así que sobrevive y le
-// permite a reconnectPhotosFromCloudinary() restaurar "aprobado"/"rechazado"
+// permite a reconnectPhotos() restaurar "aprobado"/"rechazado"
 // en vez de dejar la foto reconectada como pendiente de revisar otra vez.
 // No es un historial de TODAS las revisiones (eso no existe hoy ni en la
 // fila del Afiliado), solo la última — igual que photoStatus/reviewedAt en

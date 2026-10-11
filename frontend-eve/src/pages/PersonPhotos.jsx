@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import PhotoViewer from './PhotoViewer.jsx'
+import PhotoThumb from './PhotoThumb.jsx'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { groupPersonPhotos, photoCaption } from '../utils/personPhotos.js'
 
@@ -57,7 +58,12 @@ function PersonPhotos({ cedula }) {
                     title={p.caption}
                     className="w-20 text-left hover:opacity-80"
                   >
-                    <img src={p.url} alt={p.caption} loading="lazy" className="w-20 h-20 object-cover rounded border border-gray-200" />
+                    <PhotoThumb
+                      thumbUrl={p.thumbUrl}
+                      url={p.url}
+                      alt={p.caption}
+                      className="w-20 h-20 object-cover rounded border border-gray-200"
+                    />
                     <span className="block text-[11px] text-gray-500 leading-tight mt-0.5">{p.label}</span>
                   </button>
                 ))}

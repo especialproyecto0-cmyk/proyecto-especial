@@ -7,6 +7,7 @@ import useUrlTab from '../hooks/useUrlTab.js'
 import useActiveTabInView from '../hooks/useActiveTabInView.js'
 import { AFFILIATE_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 import PhotoViewer from './PhotoViewer.jsx'
+import PhotoThumb from './PhotoThumb.jsx'
 import { shortDate } from '../utils/personPhotos.js'
 import RoundPhotosRemover from './RoundPhotosRemover.jsx'
 
@@ -132,7 +133,7 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
                   {data.history.map((h, i) => (
                     <div key={h.roundId} className="border border-gray-200 rounded-lg overflow-hidden">
                       <button onClick={() => setViewing(i)} className="block w-full">
-                        <img src={h.url} alt={h.roundName} className="w-full h-32 object-cover hover:opacity-80" />
+                        <PhotoThumb thumbUrl={h.thumbUrl} url={h.url} alt={h.roundName} className="w-full h-32 object-cover hover:opacity-80" />
                       </button>
                       <div className="p-2">
                         <p className="text-sm text-gray-800 font-semibold">{h.roundName}</p>
@@ -842,7 +843,7 @@ function RoundProgressRow({ leaderCedula, row, onOpenAffiliate }) {
                   title={`${fullName(a.person)} — ver historial`}
                 >
                   {a.photoUrl ? (
-                    <img src={a.photoUrl} alt="" className="w-16 h-16 object-cover rounded border-2 border-green-300" />
+                    <PhotoThumb thumbUrl={a.thumbUrl} url={a.photoUrl} className="w-16 h-16 object-cover rounded border-2 border-green-300" />
                   ) : (
                     <div className="w-16 h-16 rounded bg-gray-100 border border-gray-200 flex items-center justify-center text-gray-300 text-[10px]">
                       Sin foto

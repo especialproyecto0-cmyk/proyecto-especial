@@ -1,0 +1,114 @@
+import imageCompression from 'browser-image-compression'
+import api from '../api/axios.js'
+import { browserUploadError } from './s3Check.js'
+
+// Por defecto, esta librería carga su propio Web Worker desde jsdelivr.net
+// (un CDN externo) en cada compresión — justo lo que NO se quiere en el
+// escenario para el que existe esta función: el Pedagogo subiendo fotos en
+// campo con señal débil, donde ese viaje a internet casi siempre falla antes
+// de caer al respaldo local. libURL apunta a una copia local en public/vendor
+// (copiada de node_modules/browser-image-compression/dist — si se actualiza
+// la versión del paquete, hay que volver a copiar el archivo).
+const COMPRESSION_LIB_URL = `${window.location.origin}/vendor/browser-image-compression.js`
+
+// La foto (hasta 1280 px, ~400 KB) y su miniatura para listas y grillas
+// (320 px, ~40 KB). Siempre en JPEG: Amazon solo acepta ese tipo.
+const PHOTO = { maxSizeMB: 0.4, maxWidthOrHeight: 1280 }
+const THUMB = { maxSizeMB: 0.04, maxWidthOrHeight: 320, initialQuality: 0.8 }
+
+const MAX_ATTEMPTS = 3
+
+function compress(file, size) {
+  return imageCompression(file, { ...size, fileType: 'image/jpeg', useWebWorker: true, libURL: COMPRESSION_LIB_URL })
+}
+
+// Lo que dijo nuestro servidor (ej. "Esta foto la subió GABY…"), o el error de red
+const serverMessage = (err) => err.response?.data?.message || err.message
+
+// Un "no" del servidor (4xx: sin permiso, foto de otro, marcado para eliminar)
+// no cambia por reintentar; una caída de red o un 5xx sí puede.
+const isFinal = (err) => err.response?.status >= 400 && err.response?.status < 500
+
+// Sube un archivo directo a Amazon con el permiso firmado por el servidor.
+// El archivo va de último en el formulario (Amazon lo exige).
+async function sendToAmazon(target, blob) {
+  const form = new FormData()
+  for (const [name, value] of Object.entries(target.fields)) form.append(name, value)
+  form.append('file', blob)
+  const res = await fetch(target.url, { method: 'POST', body: form }).catch((err) => {
+    throw new Error(`No se pudo conectar con Amazon: ${err.message}`)
+  })
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    throw new Error(browserUploadError({ status: res.status, body }))
+  }
+}
+
+// Un intento: pedir el permiso, subir foto y miniatura, y avisarle al servidor.
+// Cada paso dice en qué falló — en campo, con señal débil, cualquiera puede
+// fallar solo (nunca es "la app", es la red).
+async function uploadOnce({ ticket, save }, photo, thumb) {
+  const t = await ticket().catch((err) => {
+    const wrapped = new Error(`No se pudo pedir permiso de subida al servidor: ${serverMessage(err)}`)
+    wrapped.final = isFinal(err)
+    throw wrapped
+  })
+  // La miniatura también: si quedara la de una foto anterior, la lista mostraría la vieja
+  await Promise.all([sendToAmazon(t.photo, photo), sendToAmazon(t.thumb, thumb)])
+  await save(t.key).catch((err) => {
+    const wrapped = new Error(`La foto subió, pero no se pudo confirmar en el servidor: ${serverMessage(err)}`)
+    wrapped.final = isFinal(err)
+    throw wrapped
+  })
+  return t.key
+}
+
+// Comprime la foto en el navegador y la manda DIRECTO a Amazon (no pasa por
+// nuestro servidor), privada: para verla hace falta una dirección firmada que
+// da el servidor. Reintenta hasta 3 veces con una pequeña pausa — con señal
+// débil, casi siempre es una caída momentánea de la conexión.
+async function uploadPhoto(label, file, steps) {
+  const photo = await compress(file, PHOTO).catch((err) => {
+    throw new Error(`No se pudo comprimir la imagen: ${err.message}`)
+  })
+  const thumb = await compress(photo, THUMB).catch((err) => {
+    throw new Error(`No se pudo comprimir la imagen: ${err.message}`)
+  })
+
+  let lastError
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      return await uploadOnce(steps, photo, thumb)
+    } catch (err) {
+      lastError = err
+      console.error(`[${label}] intento ${attempt}/${MAX_ATTEMPTS} falló:`, err.message)
+      if (err.final) break
+      if (attempt < MAX_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+    }
+  }
+  throw lastError
+}
+
+// Foto del afiliado (la sube su Líder)
+export function uploadAffiliatePhoto(cedula, file) {
+  return uploadPhoto(`Foto de ${cedula}`, file, {
+    ticket: () => api.get(`/affiliates/${cedula}/upload-signature`).then((res) => res.data),
+    save: (key) => api.patch(`/affiliates/${cedula}/upload-photo`, { photoUrl: key }),
+  })
+}
+
+// Fotos de una visita de Pedagogía de Líderes: la del líder y la de su casa
+export function uploadPedagogyPhoto(noteId, photoType, file) {
+  return uploadPhoto(`Pedagogía — foto de ${photoType}`, file, {
+    ticket: () => api.get(`/pedagogy/notes/${noteId}/upload-signature`, { params: { type: photoType } }).then((res) => res.data),
+    save: (key) => api.patch(`/pedagogy/notes/${noteId}/photo`, { type: photoType, photoPath: key }),
+  })
+}
+
+// Pedagogía de Afiliados: una sola foto por afiliado, por ronda
+export function uploadAffiliatePedagogyPhoto(cedula, roundId, file) {
+  return uploadPhoto(`Pedagogía de Afiliados — ${cedula}`, file, {
+    ticket: () => api.get(`/affiliate-pedagogy/affiliates/${cedula}/upload-signature`, { params: { roundId } }).then((res) => res.data),
+    save: (key) => api.patch(`/affiliate-pedagogy/affiliates/${cedula}/photo`, { roundId, photoPath: key }),
+  })
+}

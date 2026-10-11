@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { uploadPedagogyPhoto } from '../utils/cloudinaryUpload.js'
+import { uploadPedagogyPhoto } from '../utils/photoUpload.js'
 import { STATUS_OPTIONS, PEDAGOGY_STATUS_CHIPS, fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
 import useShowMore from '../hooks/useShowMore.js'

@@ -4,7 +4,7 @@ import type { ExecutionContext } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { schemaFor, tenantTableNames, isGlobalEntity } from './entities.js';
-import { campaignFolder, tenantStorage } from './tenant-context.js';
+import { tenantStorage } from './tenant-context.js';
 import { TenancyService } from './tenancy.service.js';
 import { migrateLegacyIntoFirstCampaign } from './tenancy.bootstrap.js';
 import { tenantMiddleware } from './tenant.middleware.js';
@@ -76,14 +76,6 @@ describe('repositorio de campaña (proxy)', () => {
       }),
     );
     for (const [id, n] of results) expect(n).toBe((id as number) * 100);
-  });
-});
-
-describe('carpeta de fotos por campaña', () => {
-  it('la campaña de siempre usa la carpeta de siempre; las otras, la suya', () => {
-    expect(campaignFolder('eve-afiliados')).toBe('eve-afiliados');
-    expect(tenantStorage.run(fakeStore(1, {}, true), () => campaignFolder('eve-afiliados'))).toBe('eve-afiliados');
-    expect(tenantStorage.run(fakeStore(4, {}), () => campaignFolder('eve-afiliados'))).toBe('eve-afiliados-c4');
   });
 });
 

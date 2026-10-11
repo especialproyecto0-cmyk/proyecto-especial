@@ -2,8 +2,7 @@ import { Injectable, Optional, OnModuleInit, ForbiddenException, NotFoundExcepti
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
-import { campaignFolder } from '../tenancy/tenant-context.js';
-import { photoVersion } from '../shared/photo-version.js';
+import { photoThumbUrl, photoUploadTicket, photoViewUrl, roundPhotoKey } from '../storage/photo-storage.js';
 import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 import { AffiliatePedagogyAssignment } from './affiliate-pedagogy-assignment.entity.js';
 import { AffiliatePedagogyPhoto } from './affiliate-pedagogy-photo.entity.js';
@@ -16,19 +15,6 @@ import { User } from '../users/user.entity.js';
 const FLAG_REASONS: PedagogyFlagReason[] = ['fallecio', 'no_vive_aqui', 'otro_compromiso', 'no_ubicado', 'otro'];
 
 const SEARCH_LIMIT = 20;
-
-// cloudinary.util.ts exige sus variables de entorno apenas se importa —
-// nunca se importa arriba del archivo a propósito (mismo motivo que en
-// affiliates.service.ts/controller.ts y pedagogy.service.ts), así que quien
-// llame a esto ya tuvo que resolver `../shared/cloudinary.util.js` con un
-// import perezoso y pasar el módulo aquí.
-// La foto de un afiliado en una ronda siempre se sube al mismo public_id
-// (overwrite), así que la URL sola no cambia al reemplazarla: el CDN y el
-// navegador seguían mostrando la vieja. Por eso va con la versión de cuándo
-// se subió (ver photoVersion): foto nueva, URL nueva.
-function buildPhotoUrl(cloudinaryMod: any, photoPath: string, uploadedAt: Date | string): string {
-  return cloudinaryMod.url(photoPath, { type: 'authenticated', sign_url: true, secure: true, version: photoVersion(uploadedAt) });
-}
 
 function fullNameOf(person: { firstName: string; lastName: string } | null | undefined): string {
   if (!person) return '—';
@@ -85,6 +71,7 @@ export interface RoundLeaderPhoto {
   pedagogoName: string;
   uploadedAt: Date;
   url: string;
+  thumbUrl: string;
 }
 
 export interface NeighborhoodSuggestion {
@@ -272,25 +259,26 @@ export class AffiliatePedagogyService implements OnModuleInit {
       [roundId, leaderCedula],
     );
     if (rows.length === 0) return [];
-    const { cloudinary } = await import('../shared/cloudinary.util.js');
     const nameOr = (first: string | null, last: string | null, cedula: string) =>
       first != null ? fullNameOf({ firstName: first, lastName: last ?? '' }) : `CC ${cedula}`;
-    return rows
-      .map((r) => ({
+    const photos = await Promise.all(
+      rows.map(async (r) => ({
         affiliateCedula: r.affiliateCedula,
         affiliateName: nameOr(r.firstName, r.lastName, r.affiliateCedula),
         pedagogoCedula: r.pedagogoCedula,
         pedagogoName: nameOr(r.pedFirstName, r.pedLastName, r.pedagogoCedula),
         uploadedAt: r.uploadedAt,
-        url: buildPhotoUrl(cloudinary, r.photoPath, r.uploadedAt),
-      }))
-      .sort((a, b) => a.affiliateName.localeCompare(b.affiliateName, 'es', { numeric: true, sensitivity: 'base' }));
+        url: (await photoViewUrl(r.photoPath, r.uploadedAt)) ?? '',
+        thumbUrl: (await photoThumbUrl(r.photoPath, r.uploadedAt)) ?? '',
+      })),
+    );
+    return photos.sort((a, b) => a.affiliateName.localeCompare(b.affiliateName, 'es', { numeric: true, sensitivity: 'base' }));
   }
 
   // Quita las fotos de la ronda: todas (all), o las de los líderes de unos
   // Coordinadores, de unos Líderes y/o de unos Afiliados puntuales. No toca
   // las asignaciones: el Pedagogo sigue con sus líderes y esos afiliados
-  // vuelven a quedar sin foto. Los archivos quedan en Cloudinary, así que un
+  // vuelven a quedar sin foto. Los archivos quedan en Amazon, así que un
   // respaldo los recupera.
   async removeRoundPhotos(
     roundId: number,
@@ -520,6 +508,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
       person: { firstName: string; lastName: string };
       hasPhoto: boolean;
       photoUrl: string | null;
+      thumbUrl: string | null;
       uploadedAt: Date | null;
       uploadedByName: string | null;
       uploadedByOther: boolean;
@@ -538,21 +527,23 @@ export class AffiliatePedagogyService implements OnModuleInit {
     const photos = await this.photosRepository.find({ where: { roundId, affiliateCedula: In(cedulas) }, relations: ['pedagogo'] });
     const photoByCedula = new Map(photos.map((p) => [p.affiliateCedula, p]));
 
-    const { cloudinary } = await import('../shared/cloudinary.util.js');
-    return affiliates.map((a) => {
-      const photo = photoByCedula.get(a.personCedula);
-      return {
-        personCedula: a.personCedula,
-        person: { firstName: a.person.firstName, lastName: a.person.lastName },
-        hasPhoto: !!photo,
-        photoUrl: photo ? buildPhotoUrl(cloudinary, photo.photoPath, photo.uploadedAt) : null,
-        uploadedAt: photo?.uploadedAt ?? null,
-        uploadedByName: photo ? fullNameOf(photo.pedagogo) : null,
-        uploadedByOther: !!photo && photo.pedagogoCedula !== viewerCedula,
-        flagReason: a.pedagogyFlagReason,
-        flagComment: a.pedagogyFlagComment,
-      };
-    });
+    return Promise.all(
+      affiliates.map(async (a) => {
+        const photo = photoByCedula.get(a.personCedula);
+        return {
+          personCedula: a.personCedula,
+          person: { firstName: a.person.firstName, lastName: a.person.lastName },
+          hasPhoto: !!photo,
+          photoUrl: photo ? await photoViewUrl(photo.photoPath, photo.uploadedAt) : null,
+          thumbUrl: photo ? await photoThumbUrl(photo.photoPath, photo.uploadedAt) : null,
+          uploadedAt: photo?.uploadedAt ?? null,
+          uploadedByName: photo ? fullNameOf(photo.pedagogo) : null,
+          uploadedByOther: !!photo && photo.pedagogoCedula !== viewerCedula,
+          flagReason: a.pedagogyFlagReason,
+          flagComment: a.pedagogyFlagComment,
+        };
+      }),
+    );
   }
 
   // ---- Marcar/desmarcar "para eliminar" (Pedagogo, en campo) ----
@@ -759,41 +750,23 @@ export class AffiliatePedagogyService implements OnModuleInit {
 
   // GET .../upload-signature — mismo patrón que affiliates.controller.ts y
   // pedagogy.service.ts: permiso firmado y temporal para subir DIRECTO a
-  // Cloudinary desde el navegador, sin pasar el archivo por este backend.
+  // Amazon desde el navegador, sin pasar el archivo por este backend.
+  // c<campaña>/pedagogia-afiliados/ronda-<ronda>/<cédula>.jpg
   async getUploadSignature(affiliateCedula: string, roundId: number, pedagogoCedula: string) {
     const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
     if (!affiliate) {
       throw new NotFoundException('Afiliado no encontrado');
     }
     await this.assertPedagogoCanAccessLeaderInRound(pedagogoCedula, roundId, affiliate.leaderCedula);
-    // Antes de firmar: la subida reemplaza el archivo en Cloudinary (overwrite)
+    // Antes de firmar: la subida reemplaza la foto de esta ronda
     await this.assertNotSomeoneElsesPhoto(affiliateCedula, roundId, pedagogoCedula);
-
-    const timestamp = Math.round(Date.now() / 1000);
-    const folder = campaignFolder('eve-pedagogia-afiliados');
-    const publicId = `afiliado_${affiliateCedula}_ronda${roundId}`;
-    const type = 'authenticated';
-
-    const { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } = await import('../shared/cloudinary.util.js');
-    const signature = cloudinary.utils.api_sign_request(
-      { timestamp, folder, public_id: publicId, type, overwrite: true },
-      CLOUDINARY_API_SECRET,
-    );
-
-    return {
-      signature,
-      timestamp,
-      folder,
-      publicId,
-      type,
-      apiKey: CLOUDINARY_API_KEY,
-      cloudName: CLOUDINARY_CLOUD_NAME,
-    };
+    return photoUploadTicket(roundPhotoKey(roundId, affiliateCedula));
   }
 
   async savePhoto(affiliateCedula: string, roundId: number, photoPath: string, pedagogoCedula: string): Promise<{ saved: true }> {
-    if (!photoPath) {
-      throw new BadRequestException('Falta la ruta de la foto');
+    // Solo la llave de este afiliado en esta ronda (la del permiso)
+    if (!photoPath || photoPath !== roundPhotoKey(roundId, affiliateCedula)) {
+      throw new BadRequestException('Foto inválida');
     }
     const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: affiliateCedula });
     if (!affiliate) {
@@ -807,7 +780,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
 
     const existing = await this.assertNotSomeoneElsesPhoto(affiliateCedula, roundId, pedagogoCedula);
     if (existing) {
-      // uploadedAt nuevo: es la versión de la URL (ver buildPhotoUrl), y la fecha que se ve
+      // uploadedAt nuevo: cambia la dirección firmada (ver photoViewUrl), y es la fecha que se ve
       await this.photosRepository.update(existing.id, { photoPath, pedagogoCedula, leaderCedula: affiliate.leaderCedula, uploadedAt: new Date() });
     } else {
       const photo = this.photosRepository.create({
@@ -848,8 +821,11 @@ export class AffiliatePedagogyService implements OnModuleInit {
     if (user.role === 'pedagogo_afiliados') {
       await this.assertPedagogoCanAccessLeaderInRound(user.personCedula, roundId, photo.leaderCedula);
     }
-    const { cloudinary } = await import('../shared/cloudinary.util.js');
-    return { url: buildPhotoUrl(cloudinary, photo.photoPath, photo.uploadedAt) };
+    const url = await photoViewUrl(photo.photoPath, photo.uploadedAt);
+    if (!url) {
+      throw new NotFoundException('Esta ronda no tiene foto de este afiliado');
+    }
+    return { url };
   }
 
   // ---- Admin: historial completo de un afiliado, ronda por ronda ----
@@ -877,14 +853,23 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // borrado por diseño), solo que sin los datos de contacto por ahora.
   async getAffiliateHistory(affiliateCedula: string): Promise<{
     affiliate: { personCedula: string; firstName: string; lastName: string; phone: string | null; address: string | null; municipality: string | null } | null;
-    history: Array<{ roundId: number; roundName: string; pedagogoName: string; uploadedAt: Date; url: string }>;
+    history: Array<{ roundId: number; roundName: string; pedagogoName: string; uploadedAt: Date; url: string; thumbUrl: string }>;
   }> {
     const [affiliate, photos] = await Promise.all([
       this.affiliatesRepository.findOne({ where: { personCedula: affiliateCedula }, relations: ['person'] }),
       this.photosRepository.find({ where: { affiliateCedula }, relations: ['round', 'pedagogo'], order: { uploadedAt: 'ASC' } }),
     ]);
 
-    const { cloudinary } = await import('../shared/cloudinary.util.js');
+    const history = await Promise.all(
+      photos.map(async (p) => ({
+        roundId: p.roundId,
+        roundName: p.round?.name ?? `Ronda ${p.roundId}`,
+        pedagogoName: fullNameOf(p.pedagogo),
+        uploadedAt: p.uploadedAt,
+        url: (await photoViewUrl(p.photoPath, p.uploadedAt)) ?? '',
+        thumbUrl: (await photoThumbUrl(p.photoPath, p.uploadedAt)) ?? '',
+      })),
+    );
     return {
       affiliate: affiliate
         ? {
@@ -896,13 +881,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
             municipality: affiliate.person.municipality ?? null,
           }
         : null,
-      history: photos.map((p) => ({
-        roundId: p.roundId,
-        roundName: p.round?.name ?? `Ronda ${p.roundId}`,
-        pedagogoName: fullNameOf(p.pedagogo),
-        uploadedAt: p.uploadedAt,
-        url: buildPhotoUrl(cloudinary, p.photoPath, p.uploadedAt),
-      })),
+      history,
     };
   }
 

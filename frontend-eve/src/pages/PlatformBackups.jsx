@@ -6,7 +6,7 @@ import PlatformAmazonCheck from './PlatformAmazonCheck.jsx'
 
 // Super Admin → Respaldos. Cada noche se guarda solo un respaldo de TODO
 // (todas las campañas), y antes de cada borrado uno de esa campaña; quedan en
-// Cloudinary, fuera de Railway. Desde aquí: ver cuáles hay, bajarlos al
+// Amazon S3, fuera de Railway. Desde aquí: ver cuáles hay, bajarlos al
 // computador, sacar el Excel completo de una campaña, y restaurar (todo o una
 // campaña) — también desde un archivo bajado antes, por si se perdió todo.
 
@@ -206,13 +206,13 @@ function PlatformBackups() {
           <li>Cada noche (3 a. m.) se guarda solo un respaldo de todas las campañas. Se guardan los de las últimas 2 semanas.</li>
           <li>Antes de cada borrado (Configuración, eliminar campaña, integrar, restaurar) se guarda uno de esa campaña. Duran 30 días.</li>
           <li>
-            {data.store === 'cloudinary'
-              ? 'Quedan en Cloudinary, fuera de Railway: si algo le pasa a la base de datos, los respaldos siguen ahí.'
+            {data.store === 's3'
+              ? 'Quedan en Amazon, fuera de Railway: si algo le pasa a la base de datos, los respaldos siguen ahí.'
               : 'Quedan en una carpeta del servidor (modo de prueba).'}
           </li>
           <li>
-            Fotos: siguen en Cloudinary y el respaldo guarda dónde está cada una; al restaurar, vuelven a aparecer. El censo nacional no va
-            en el respaldo (se vuelve a importar del archivo oficial).
+            Fotos: siguen en Amazon y el respaldo guarda dónde está cada una; al restaurar, vuelven a aparecer. El censo nacional no va en
+            el respaldo (se vuelve a importar del archivo oficial).
           </li>
         </ul>
         <div className="flex flex-wrap gap-2 mt-3">

@@ -114,7 +114,7 @@ export class PlatformService {
   // eliminar: ahí entran los usuarios de siempre. Antes se guarda un respaldo
   // de la campaña (si no se puede, no se elimina): con él se puede volver a
   // traer durante 30 días, fotos incluidas — las fotos se borran de
-  // Cloudinary recién cuando vence ese respaldo (ver BackupsService.prune).
+  // Amazon recién cuando vence ese respaldo (ver BackupsService.prune).
   async deleteCampaign(id: number, confirmName: unknown, by: string | null = null) {
     const campaign = this.tenancy.findCampaign(id);
     if (!campaign) throw new NotFoundException('Esa campaña no existe');

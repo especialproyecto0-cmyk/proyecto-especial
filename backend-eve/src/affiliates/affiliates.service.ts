@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { campaignFolder } from '../tenancy/tenant-context.js';
+import { affiliatePhotoKey, existingPhotoKeys } from '../storage/photo-storage.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -53,13 +53,8 @@ const BATCH_SIZE = 2000;
 export type ReviewDecision = 'approved' | 'rejected' | 'uploaded';
 const REVIEW_DECISIONS: ReviewDecision[] = ['approved', 'rejected', 'uploaded'];
 
-// Mismos valores que usa affiliates.controller.ts para el permiso de subida:
-// folder fijo + cédula como public_id — así una foto vieja en Cloudinary
-// siempre se puede volver a encontrar por cédula, aunque la fila del afiliado
-// se haya borrado y se vuelva a crear.
-export const AFFILIATE_PHOTO_FOLDER = 'eve-afiliados';
-// Límite práctico por lote del lookup masivo de Cloudinary (resources_by_ids).
-const CLOUDINARY_LOOKUP_CHUNK = 100;
+// Afiliados por lote al reconectar fotos (para no armar consultas enormes)
+const RECONNECT_CHUNK = 500;
 
 // Lo que ven los Líderes de sus afiliados (y el Coordinador en el panel de
 // sus líderes) según Configuración: sin los que no están en el censo, y/o
@@ -95,81 +90,71 @@ export class AffiliatesService {
   // Reconecta por cédula: cuando un afiliado se crea (uno por uno o por
   // Excel) y NO tenía fila antes, puede ser un afiliado de verdad nuevo, o uno
   // que se borró (ej. "Borrar TODO") y se está volviendo a subir con la misma
-  // cédula — Cloudinary guarda la foto por fuera de esta base con el mismo
-  // public_id de siempre (carpeta + cédula), así que sigue estando ahí aunque
-  // la fila se haya borrado. Best-effort: si Cloudinary falla, no revienta la
-  // carga de afiliados, que es lo importante — la reconexión se puede volver
-  // a intentar después.
+  // cédula — la foto queda en Amazon con el mismo camino de siempre
+  // (c<campaña>/afiliados/<cédula>.jpg), así que sigue ahí aunque la fila se
+  // haya borrado. Best-effort: si Amazon falla, no revienta la carga de
+  // afiliados, que es lo importante.
   //
   // Si ya había una decisión de Revisión de Fotos guardada para esa cédula
   // (sobrevive a "Borrar TODO" a propósito — ver affiliate-photo-review.entity.ts),
   // se restaura tal cual (aprobado sigue aprobado). Si no hay ninguna decisión
   // guardada, queda "uploaded" (recién subida, pendiente de revisar) — no
   // "aprobada" por defecto, porque no hay forma de saber si de verdad lo estaba.
-  private async reconnectPhotosFromCloudinary(cedulas: string[]): Promise<void> {
+  private async reconnectPhotos(cedulas: string[]): Promise<void> {
     if (cedulas.length === 0) return;
 
-    // Import perezoso (no arriba del archivo): cloudinary.util.ts exige sus
-    // variables de entorno apenas se importa — cargarlo solo aquí, cuando de
-    // verdad hace falta, evita que instanciar este servicio en pruebas (sin
-    // esas variables) reviente por algo que ni siquiera se está usando.
-    const { cloudinary } = await import('../shared/cloudinary.util.js');
-    const folder = campaignFolder(AFFILIATE_PHOTO_FOLDER); // la de ESTA campaña, nunca la de otra
+    let found: string[];
+    try {
+      const keyOf = new Map(cedulas.map((cedula) => [affiliatePhotoKey(cedula), cedula]));
+      const existing = await existingPhotoKeys([...keyOf.keys()]);
+      found = [...existing].map((key) => keyOf.get(key)!);
+    } catch (err) {
+      console.warn('Reconectar fotos de Amazon: no se pudo consultar, se sigue sin reconectar:', err);
+      return;
+    }
 
-    for (let i = 0; i < cedulas.length; i += CLOUDINARY_LOOKUP_CHUNK) {
-      const chunk = cedulas.slice(i, i + CLOUDINARY_LOOKUP_CHUNK);
-      const publicIds = chunk.map((cedula) => `${folder}/${cedula}`);
+    for (let i = 0; i < found.length; i += RECONNECT_CHUNK) {
+      const foundCedulas = found.slice(i, i + RECONNECT_CHUNK);
+      const priorReviews = await this.photoReviewsRepository.findBy({ affiliateCedula: In(foundCedulas) });
+      const reviewByCedula = new Map(priorReviews.map((r) => [r.affiliateCedula, r]));
 
-      try {
-        const response = await cloudinary.api.resources_by_ids(publicIds, { type: 'authenticated' });
-        const found: Array<{ public_id: string }> = response?.resources ?? [];
-        if (found.length === 0) continue;
+      const withoutReview = foundCedulas.filter((cedula) => !reviewByCedula.has(cedula));
+      const withReview = foundCedulas.filter((cedula) => reviewByCedula.has(cedula));
 
-        const foundCedulas = found.map((r: { public_id: string }) => r.public_id.slice(folder.length + 1));
+      if (withoutReview.length > 0) {
+        const params: unknown[] = [];
+        const placeholders = withoutReview.map((cedula, j) => {
+          params.push(cedula, affiliatePhotoKey(cedula));
+          return `($${j * 2 + 1}, $${j * 2 + 2})`;
+        });
 
-        const priorReviews = await this.photoReviewsRepository.findBy({ affiliateCedula: In(foundCedulas) });
-        const reviewByCedula = new Map(priorReviews.map((r) => [r.affiliateCedula, r]));
+        await this.affiliatesRepository.manager.query(
+          `UPDATE affiliates a
+           SET "photoPath" = v.photo_path, "photoStatus" = 'uploaded', "uploadedAt" = now()
+           FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, photo_path)
+           WHERE a."personCedula" = v.cedula`,
+          params,
+        );
+      }
 
-        const withoutReview = foundCedulas.filter((cedula: string) => !reviewByCedula.has(cedula));
-        const withReview = foundCedulas.filter((cedula: string) => reviewByCedula.has(cedula));
-
-        if (withoutReview.length > 0) {
-          const params: unknown[] = [];
-          const placeholders = withoutReview.map((cedula: string, j: number) => {
-            params.push(cedula, `${folder}/${cedula}`);
-            return `($${j * 2 + 1}, $${j * 2 + 2})`;
-          });
-
-          await this.affiliatesRepository.manager.query(
-            `UPDATE affiliates a
-             SET "photoPath" = v.photo_path, "photoStatus" = 'uploaded', "uploadedAt" = now()
-             FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, photo_path)
-             WHERE a."personCedula" = v.cedula`,
-            params,
-          );
-        }
-
-        for (const cedula of withReview) {
-          const review = reviewByCedula.get(cedula)!;
-          await this.affiliatesRepository.update(
-            { personCedula: cedula },
-            {
-              photoPath: `${folder}/${cedula}`,
-              photoStatus: review.decision,
-              uploadedAt: new Date(),
-              reviewedAt: review.reviewedAt,
-              reviewedByCedula: review.reviewedByCedula,
-            },
-          );
-        }
-      } catch (err) {
-        console.warn('Reconectar fotos de Cloudinary: un lote falló, se sigue con el resto:', err);
+      for (const cedula of withReview) {
+        const review = reviewByCedula.get(cedula)!;
+        await this.affiliatesRepository.update(
+          { personCedula: cedula },
+          {
+            photoPath: affiliatePhotoKey(cedula),
+            photoStatus: review.decision,
+            uploadedAt: new Date(),
+            reviewedAt: review.reviewedAt,
+            reviewedByCedula: review.reviewedByCedula,
+          },
+        );
       }
     }
   }
 
   // Reconecta la marca de "para eliminar" de Pedagogía de Afiliados — mismo
-  // motivo que reconnectPhotosFromCloudinary: affiliate_pedagogy_flags
+  // motivo que reconnectPhotos: affiliate_pedagogy_flags
   // sobrevive aunque el Afiliado se borre (uno por uno, "Borrar TODO", o por
   // cédula — ver SystemService), así que si esa cédula se vuelve a subir, la
   // marca se restaura sola en vez de nacer "sin marca". Volumen chico
@@ -204,7 +189,7 @@ export class AffiliatesService {
   // Borra DE VERDAD el historial de decisiones de Revisión de Fotos — a
   // diferencia de "Borrar TODO" (que las conserva a propósito, para poder
   // reconectar), esto sí las elimina para siempre. Después de esto, cualquier
-  // foto que se reconecte por Cloudinary queda pendiente de revisar de cero.
+  // foto que se reconecte queda pendiente de revisar de cero.
   async deleteAllPhotoReviews(): Promise<{ deleted: number }> {
     const count = await this.photoReviewsRepository.count();
     await this.photoReviewsRepository.createQueryBuilder().delete().from(AffiliatePhotoReview).execute();
@@ -511,7 +496,7 @@ export class AffiliatesService {
     const saved = await this.affiliatesRepository.save(affiliate);
 
     if (isNew) {
-      await this.reconnectPhotosFromCloudinary([data.cedula]);
+      await this.reconnectPhotos([data.cedula]);
       await this.reconnectPedagogyFlags([data.cedula]);
       const reconnected = await this.affiliatesRepository.findOneBy({ personCedula: data.cedula });
       return { affiliate: reconnected ?? saved, isNew, personExisted };
@@ -622,10 +607,10 @@ export class AffiliatesService {
     // carga de 40 mil afiliados nuevos de verdad (instalación desde cero, sin
     // fotos que reconectar todavía), esperar esto aquí demoraría la carga por
     // gusto. Si el afiliado no tenía nada que reconectar, esto simplemente no
-    // encuentra nada en Cloudinary y no cambia nada.
+    // encuentra nada en Amazon y no cambia nada.
     const newCedulas = results.filter((r) => r.success && r.isNew).map((r) => r.cedula);
-    this.reconnectPhotosFromCloudinary(newCedulas).catch((err) => {
-      console.warn('Reconectar fotos de Cloudinary tras la carga masiva falló:', err);
+    this.reconnectPhotos(newCedulas).catch((err) => {
+      console.warn('Reconectar fotos tras la carga masiva falló:', err);
     });
     this.reconnectPedagogyFlags(newCedulas).catch((err) => {
       console.warn('Reconectar marcas de Pedagogía de Afiliados tras la carga masiva falló:', err);
@@ -849,7 +834,7 @@ export class AffiliatesService {
 
     // Guardado APARTE de la fila del afiliado (sobrevive a "Borrar TODO" a
     // propósito) — así, si esta cédula se borra y se vuelve a subir más
-    // adelante, reconnectPhotosFromCloudinary() puede restaurar esta misma
+    // adelante, reconnectPhotos() puede restaurar esta misma
     // decisión en vez de dejarla pendiente de revisar otra vez.
     if (reviewedByCedula) {
       await this.photoReviewsRepository.manager.query(

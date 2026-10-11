@@ -45,7 +45,7 @@ export interface BackupHeader {
   scope: 'all' | 'campaigns';
   campaigns: BackupCampaignInfo[];
   // Si se guardó antes de eliminar una campaña: cuál (sus fotos se borran de
-  // Cloudinary recién cuando este respaldo vence; ver BackupsService.prune).
+  // Amazon recién cuando este respaldo vence; ver BackupsService.prune).
   deletedCampaignId?: number;
 }
 
@@ -120,16 +120,6 @@ export function metaFromHeader(
     bytes,
     parts,
   };
-}
-
-// Partes de a lo sumo partSize bytes (Cloudinary no recibe archivos de más
-// de 10 MB en el plan gratis). Pegadas en orden vuelven a ser el archivo.
-export function splitIntoParts(buffer: Buffer, partSize: number): Buffer[] {
-  if (buffer.length === 0) return [buffer];
-  const parts: Buffer[] = [];
-  for (let start = 0; start < buffer.length; start += partSize)
-    parts.push(buffer.subarray(start, start + partSize));
-  return parts;
 }
 
 // ---- Cuáles se guardan y cuáles se borran ----
@@ -221,7 +211,7 @@ export type BackupLine =
 
 export class BackupFormatError extends Error {}
 
-// El texto de un error, venga de donde venga (el SDK de Cloudinary rechaza
+// El texto de un error, venga de donde venga (algunas librerías rechazan
 // con { error: { message } }, no con un Error).
 export function errorText(err: unknown): string {
   const e = err as { message?: unknown; error?: { message?: unknown } } | null;

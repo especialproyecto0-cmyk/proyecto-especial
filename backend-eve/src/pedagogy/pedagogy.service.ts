@@ -1,7 +1,7 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { campaignFolder } from '../tenancy/tenant-context.js';
+import { leaderVisitPhotoKey, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
 import { Leader, PedagogyStatus } from '../leaders/leader.entity.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
@@ -249,41 +249,19 @@ export class PedagogyService {
   }
 
   // GET .../upload-signature — mismo patrón que affiliates.controller.ts:
-  // permiso firmado y temporal para subir DIRECTO a Cloudinary desde el navegador.
+  // permiso firmado y temporal para subir DIRECTO a Amazon desde el navegador.
+  // c<campaña>/pedagogia-lideres/<líder>/<fecha>_visita-<nota>_lider|casa.jpg
   async getUploadSignature(noteId: number, photoType: PedagogyPhotoType, pedagogoCedula: string) {
     const note = await this.assertPedagogoOwnsNote(pedagogoCedula, noteId);
-
-    const timestamp = Math.round(Date.now() / 1000);
-    const folder = campaignFolder('eve-pedagogia');
-    const publicId = `nota_${note.leaderCedula}_${noteId}-${photoType}`;
-    const type = 'authenticated';
-
-    // Import perezoso (no arriba del archivo): cloudinary.util.ts exige sus
-    // variables de entorno apenas se importa — cargarlo solo aquí evita que
-    // instanciar este servicio en pruebas (sin esas variables) reviente por
-    // algo que ni siquiera se está usando (mismo motivo que en affiliates.service.ts).
-    const { cloudinary, CLOUDINARY_API_SECRET, CLOUDINARY_API_KEY, CLOUDINARY_CLOUD_NAME } = await import('../shared/cloudinary.util.js');
-    const signature = cloudinary.utils.api_sign_request(
-      { timestamp, folder, public_id: publicId, type, overwrite: true },
-      CLOUDINARY_API_SECRET,
-    );
-
-    return {
-      signature,
-      timestamp,
-      folder,
-      publicId,
-      type,
-      apiKey: CLOUDINARY_API_KEY,
-      cloudName: CLOUDINARY_CLOUD_NAME,
-    };
+    return photoUploadTicket(leaderVisitPhotoKey(note, photoType));
   }
 
   async savePhoto(noteId: number, photoType: PedagogyPhotoType, photoPath: string, pedagogoCedula: string): Promise<PedagogyNote> {
-    await this.assertPedagogoOwnsNote(pedagogoCedula, noteId);
+    const note = await this.assertPedagogoOwnsNote(pedagogoCedula, noteId);
 
-    if (!photoPath) {
-      throw new BadRequestException('Falta la ruta de la foto');
+    // Solo la llave de esta nota y este tipo (la del permiso)
+    if (!photoPath || photoPath !== leaderVisitPhotoKey(note, photoType)) {
+      throw new BadRequestException('Foto inválida');
     }
 
     const field = photoType === 'leader' ? 'leaderPhotoPath' : 'housePhotoPath';
@@ -301,12 +279,11 @@ export class PedagogyService {
     }
 
     const photoPath = photoType === 'leader' ? note.leaderPhotoPath : note.housePhotoPath;
-    if (!photoPath) {
+    // La nota no se reemplaza: su fecha sirve de versión
+    const url = await photoViewUrl(photoPath, note.createdAt);
+    if (!url) {
       throw new BadRequestException('Esta nota no tiene esa foto');
     }
-
-    const { cloudinary } = await import('../shared/cloudinary.util.js');
-    const url = cloudinary.url(photoPath, { type: 'authenticated', sign_url: true, secure: true });
     return { url };
   }
 

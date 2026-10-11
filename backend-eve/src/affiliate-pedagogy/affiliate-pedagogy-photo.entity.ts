@@ -6,8 +6,8 @@ import { AffiliatePedagogyRound } from './affiliate-pedagogy-round.entity.js';
 
 // Una fila por cada foto tomada a un afiliado EN una ronda — nunca se
 // sobreescribe entre rondas distintas (así queda el historial), aunque dentro
-// de la MISMA ronda sí se reemplaza si se vuelve a subir (overwrite:true en
-// Cloudinary + @Unique acá). affiliateCedula y leaderCedula van "sueltos"
+// de la MISMA ronda sí se reemplaza si se vuelve a subir (misma llave en
+// Amazon + @Unique acá). affiliateCedula y leaderCedula van "sueltos"
 // (createForeignKeyConstraints: false): si se borra la base y se vuelve a
 // subir el Excel con la misma cédula, esta foto se reconecta sola sin perder
 // el historial — por eso este historial tampoco se toca en los "Borrar" de

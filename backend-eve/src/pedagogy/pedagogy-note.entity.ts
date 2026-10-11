@@ -66,8 +66,8 @@ export class PedagogyNote {
   @Column({ type: 'text', nullable: true })
   notes: string | null
 
-  // Identificador de Cloudinary (no URL pública) — mismo esquema que
-  // Affiliate.photoPath, foto "authenticated" con URL firmada bajo demanda.
+  // Llave de la foto en Amazon (no URL pública) — mismo esquema que
+  // Affiliate.photoPath: foto privada con URL firmada bajo demanda.
   @Column({ type: 'text', nullable: true })
   leaderPhotoPath: string | null
 

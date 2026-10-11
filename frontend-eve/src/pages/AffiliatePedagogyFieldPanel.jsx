@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
-import { uploadAffiliatePedagogyPhoto } from '../utils/cloudinaryUpload.js'
+import { uploadAffiliatePedagogyPhoto } from '../utils/photoUpload.js'
 import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
 import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
+import PhotoThumb from './PhotoThumb.jsx'
 
 // Filtros de los afiliados de un líder: a quién le falta la foto en esta ronda.
 const AFFILIATE_CHIPS = [
@@ -145,7 +146,9 @@ function AffiliatePedagogyFieldPanel() {
       localUrls.current.push(localUrl)
       setAffiliates((prev) =>
         prev.map((a) =>
-          a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: true, photoUrl: localUrl, justUploaded: true, uploadedByOther: false } : a,
+          a.personCedula === affiliate.personCedula
+            ? { ...a, hasPhoto: true, photoUrl: localUrl, thumbUrl: localUrl, justUploaded: true, uploadedByOther: false }
+            : a,
         ),
       )
     } catch (err) {
@@ -365,9 +368,9 @@ function AffiliatePedagogyFieldPanel() {
                             aria-label={`Ver la foto de ${fullName(a.person)}`}
                             className="shrink-0"
                           >
-                            <img
-                              src={a.photoUrl}
-                              alt=""
+                            <PhotoThumb
+                              thumbUrl={a.thumbUrl}
+                              url={a.photoUrl}
                               className={`object-cover rounded border ${a.justUploaded ? 'w-12 h-12 border-green-400' : 'w-9 h-9 border-gray-200'}`}
                             />
                           </button>

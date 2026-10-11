@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import {
   DeleteObjectCommand,
@@ -10,6 +10,8 @@ import {
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { createS3Client, s3Settings, type S3Settings } from './s3-settings.js';
 import { explainS3Error } from './s3-errors.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { countLegacyPhotoPaths, legacyTotal } from './legacy-photo-paths.js';
 
 export interface S3CheckStep {
   id: string;
@@ -91,6 +93,8 @@ export async function checkBucket(
 // navegador (CORS) va aparte: browserTicket + browserVerify.
 @Injectable()
 export class S3CheckService {
+  constructor(@Optional() private readonly tenancy?: TenancyService) {}
+
   // protected: las pruebas usan otras variables u otro cliente
   protected settings(): S3Settings {
     return s3Settings();
@@ -134,7 +138,35 @@ export class S3CheckService {
         `Respaldos («${settings.backupsBucket}»)`,
       ),
     ];
+    if (this.tenancy) steps.push(await this.legacyStep());
     return result(steps);
+  }
+
+  // En la base no debe quedar ninguna ruta de Cloudinary (se borran solas al
+  // arrancar el servidor; ver legacy-photo-cleanup.ts).
+  private async legacyStep(): Promise<S3CheckStep> {
+    const label = 'Rutas viejas de Cloudinary en la base';
+    const left: string[] = [];
+    await this.tenancy!.forEachCampaign(async (campaign) => {
+      const counts = await countLegacyPhotoPaths(
+        this.tenancy!.currentDataSource().manager,
+      );
+      if (legacyTotal(counts) > 0)
+        left.push(`«${campaign.name}»: ${legacyTotal(counts)}`);
+    });
+    return left.length === 0
+      ? {
+          id: 'legacy',
+          label,
+          ok: true,
+          detail: 'Ninguna: todas las fotos apuntan a Amazon.',
+        }
+      : {
+          id: 'legacy',
+          label,
+          ok: false,
+          detail: `Quedan en ${left.join(', ')}. Se borran solas al reiniciar el servidor.`,
+        };
   }
 
   // Permiso firmado para que el navegador suba una imagencita de prueba

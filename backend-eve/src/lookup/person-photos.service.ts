@@ -3,13 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { buildPersonPhotos, PersonPhoto, PersonPhotoRows } from './person-photos.js';
-import { photoVersion } from '../shared/photo-version.js';
+import { photoThumbUrl, photoViewUrl } from '../storage/photo-storage.js';
 
 const fullName = (alias: string) => `NULLIF(TRIM(COALESCE(${alias}."firstName", '') || ' ' || COALESCE(${alias}."lastName", '')), '')`;
 
 // Fotos de una cédula para la ficha (ver person-photos.ts). Tres consultas
 // chicas por cédula; las URLs se firman aquí mismo (es un cálculo local, no
-// una llamada a Cloudinary), y el navegador solo descarga las imágenes cuando
+// una llamada a Amazon), y el navegador solo descarga las imágenes cuando
 // se despliega el renglón de fotos.
 @Injectable()
 export class PersonPhotosService {
@@ -40,13 +40,27 @@ export class PersonPhotosService {
     const hasAny = (rows.affiliate?.photoPath && role === 'admin') || notes.length > 0 || rounds.length > 0;
     if (!hasAny) return [];
 
-    const { cloudinary } = await import('../shared/cloudinary.util.js');
-    // Fotos de antes de las fotos privadas quedaron como URL pública completa:
-    // esas van tal cual (igual que en GET /affiliates/:cedula/photo-url).
-    const sign = (path: string, uploadedAt?: string | Date) =>
-      path.startsWith('http')
-        ? path
-        : cloudinary.url(path, { type: 'authenticated', sign_url: true, secure: true, version: photoVersion(uploadedAt) });
-    return buildPersonPhotos(rows, sign, role === 'admin');
+    // Las direcciones se firman antes (es asíncrono) y el armado las toma de aquí
+    const pairs: Array<[string, Date | string | null]> = [];
+    if (rows.affiliate?.photoPath) pairs.push([rows.affiliate.photoPath, rows.affiliate.uploadedAt]);
+    for (const n of notes as PersonPhotoRows['notes']) {
+      if (n.leaderPhotoPath) pairs.push([n.leaderPhotoPath, n.createdAt]);
+      if (n.housePhotoPath) pairs.push([n.housePhotoPath, n.createdAt]);
+    }
+    for (const r of rounds as PersonPhotoRows['rounds']) pairs.push([r.photoPath, r.uploadedAt]);
+    const urls = new Map<string, string | null>();
+    const thumbs = new Map<string, string | null>();
+    await Promise.all(
+      pairs.map(async ([path, at]) => {
+        urls.set(path, await photoViewUrl(path, at));
+        thumbs.set(path, await photoThumbUrl(path, at));
+      }),
+    );
+    return buildPersonPhotos(
+      rows,
+      (path) => urls.get(path) ?? null,
+      role === 'admin',
+      (path) => thumbs.get(path) ?? null,
+    );
   }
 }

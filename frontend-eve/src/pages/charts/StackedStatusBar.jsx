@@ -9,17 +9,17 @@ function StackedStatusBar({ title, subtitle, segments }) {
   const visible = segments.filter((s) => s.value > 0)
 
   return (
-    <div className="bg-white rounded-lg shadow p-4">
+    <div className="bg-white rounded-card shadow-card-sm p-4 sm:p-5">
       <div className="mb-3">
-        <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
-        {subtitle && <p className="text-xs text-gray-400">{subtitle}</p>}
+        <h3 className="text-[17px] font-semibold text-ink">{title}</h3>
+        {subtitle && <p className="text-[13px] text-ink-2">{subtitle}</p>}
       </div>
 
       {total === 0 ? (
-        <p className="text-xs text-gray-400 py-6 text-center">Sin datos para mostrar</p>
+        <p className="text-[13px] text-ink-2 py-6 text-center">Sin datos para mostrar</p>
       ) : (
         <>
-          <div className="flex h-6 rounded-lg overflow-hidden gap-0.5 bg-white border border-gray-100">
+          <div className="flex h-3 rounded-full overflow-hidden gap-0.5 bg-canvas">
             {visible.map((s) => (
               <div
                 key={s.label}
@@ -32,11 +32,11 @@ function StackedStatusBar({ title, subtitle, segments }) {
 
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3">
             {segments.map((s) => (
-              <div key={s.label} className="flex items-center gap-1.5 text-xs">
-                <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: s.color }} />
-                <span className="text-gray-600">{s.label}</span>
-                <span className="text-gray-800 font-medium">{formatInt(s.value)}</span>
-                <span className="text-gray-400">({pct(s.value, total)}%)</span>
+              <div key={s.label} className="flex items-center gap-1.5 text-[13px]">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                <span className="text-ink-2">{s.label}</span>
+                <span className="text-ink font-medium">{formatInt(s.value)}</span>
+                <span className="text-ink-2">({pct(s.value, total)}%)</span>
               </div>
             ))}
           </div>

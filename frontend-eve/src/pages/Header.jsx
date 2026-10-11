@@ -9,23 +9,18 @@ function Header({ title, user, onLogout, onSwitchRole }) {
   const otherRoleLabel = ROLE_LABELS[user.otherRole]
 
   return (
-    <div className="flex justify-between items-center mb-6">
-      <h1 className="text-xl font-bold text-gray-800">{title}</h1>
-      <div className="text-right">
-        <p className="text-sm font-medium text-gray-700">{displayName}</p>
-        <div className="flex items-center gap-2 justify-end">
+    <div className="flex justify-between items-start gap-3 mb-5">
+      <h1 className="font-display text-[28px] leading-tight font-bold tracking-title text-ink">{title}</h1>
+      <div className="text-right min-w-0">
+        <p className="text-sm font-medium text-ink truncate">{displayName}</p>
+        {/* Botones de 44px de alto (lo mínimo cómodo para el dedo), sin verse más grandes */}
+        <div className="flex items-center gap-3 justify-end -my-2.5">
           {otherRoleLabel && onSwitchRole && (
-            <button
-              onClick={() => onSwitchRole(user.otherRole)}
-              className="text-xs text-purple-600 hover:text-purple-800"
-            >
+            <button onClick={() => onSwitchRole(user.otherRole)} className="min-h-11 text-sm text-accent hover:text-accent-hover">
               Cambiar a {otherRoleLabel}
             </button>
           )}
-          <button
-            onClick={onLogout}
-            className="text-xs text-gray-500 hover:text-gray-700"
-          >
+          <button onClick={onLogout} className="min-h-11 text-sm text-ink-2 hover:text-ink">
             Cerrar sesión
           </button>
         </div>

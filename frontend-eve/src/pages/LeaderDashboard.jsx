@@ -73,42 +73,43 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
     return <div className="p-8 text-center text-gray-500">Cargando afiliados...</div>
   }
 
-  // Colores según qué tan avanzado va el progreso
-  function progressColors(pct) {
-    if (pct >= 100) return { bar: 'bg-green-500', text: 'text-green-600' }
-    if (pct >= 50) return { bar: 'bg-yellow-500', text: 'text-yellow-600' }
-    return { bar: 'bg-red-500', text: 'text-red-600' }
-  }
-  const colors = progressColors(percentage)
+  // Color de la barra según qué tan avanzado va el progreso (la cifra va en negro)
+  const barColor = percentage >= 100 ? 'bg-ok' : percentage >= 50 ? 'bg-warn' : 'bg-bad'
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+    <div className="min-h-screen bg-canvas px-4 py-5 md:p-8">
       <div className="max-w-2xl mx-auto">
         <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
 
         {total > 0 && (
-          <div className="bg-white rounded-lg shadow p-4 mb-4">
-            <div className="flex justify-between items-baseline mb-2">
-              <span className="text-sm text-gray-600">Fotos subidas</span>
-              <span className={`text-2xl font-bold ${colors.text}`}>{percentage}%</span>
+          <div className="bg-white rounded-card shadow-card-sm p-5 mb-5">
+            <p className="text-sm font-medium text-ink-2">Fotos subidas</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="font-display text-5xl font-semibold tracking-title-tight text-ink">{percentage}%</span>
+              <span className="text-[15px] text-ink-2">
+                {uploadedCount} de {total} afiliados
+              </span>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2.5">
-              <div
-                className={`h-2.5 rounded-full transition-all duration-500 ${colors.bar}`}
-                style={{ width: `${percentage}%` }}
-              ></div>
+            <div className="w-full bg-canvas rounded-full h-2 mt-4" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
+              <div className={`h-2 rounded-full transition-all duration-500 ${barColor}`} style={{ width: `${percentage}%` }}></div>
             </div>
-            <p className="text-xs text-gray-500 mt-1">{uploadedCount} de {total} afiliados</p>
           </div>
         )}
 
-        <input
-          type="text"
-          placeholder="Buscar por nombre o cédula..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400"
-        />
+        <div className="relative mb-3">
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-2" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="9" cy="9" r="6" />
+            <path d="m14 14 4 4" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            placeholder="Buscar por nombre o cédula"
+            aria-label="Buscar por nombre o cédula"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full h-11 rounded-card-sm bg-white shadow-card-sm pl-10 pr-3 text-[15px] text-ink placeholder:text-ink-2/80 focus:outline-none focus:ring-2 focus:ring-accent/40"
+          />
+        </div>
 
         <FilterChips options={chips} active={chip} onSelect={setChip} className="mb-3" />
 
@@ -123,12 +124,10 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
         </div>
         <ShowMoreButton remaining={remaining} onClick={showMore} />
 
-        {affiliates.length === 0 && (
-          <p className="text-center text-gray-500 mt-8">No tienes afiliados asignados todavía</p>
-        )}
+        {affiliates.length === 0 && <p className="text-center text-ink-2 mt-8">No tienes afiliados asignados todavía</p>}
 
         {affiliates.length > 0 && filteredAffiliates.length === 0 && (
-          <p className="text-center text-gray-400 mt-8">Nadie coincide con esa búsqueda o filtro</p>
+          <p className="text-center text-ink-2 mt-8">Nadie coincide con esa búsqueda o filtro</p>
         )}
       </div>
     </div>
@@ -142,28 +141,33 @@ const PHOTO_CHIPS = [
   { id: 'approved', label: 'Validados', match: (a) => a.photoStatus === 'approved' },
 ]
 
-// Etiqueta visual según la fase del proceso de verificación
+// Etiqueta según la fase de la verificación: un punto de color y el texto
+// (el estado se entiende aunque no se distingan los colores)
 function PhotoStatusBadge({ status }) {
   const config = {
-    pending: { label: 'Sin foto', style: 'bg-red-100 text-red-700' },
-    uploaded: { label: 'Por validar', style: 'bg-yellow-100 text-yellow-700' },
-    approved: { label: '✓ Validado', style: 'bg-green-100 text-green-700' },
-    rejected: { label: '✗ Rechazado', style: 'bg-red-100 text-red-700' },
+    pending: { label: 'Sin foto', dot: 'bg-bad' },
+    uploaded: { label: 'Por validar', dot: 'bg-warn' },
+    approved: { label: 'Validado', dot: 'bg-ok' },
+    rejected: { label: 'Rechazado', dot: 'bg-bad' },
   }
-  const { label, style } = config[status] || config.pending
+  const { label, dot } = config[status] || config.pending
 
-  return <span className={`text-xs px-2 py-1 rounded font-medium ${style}`}>{label}</span>
+  return (
+    <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-badge bg-canvas px-2.5 py-1 text-[13px] font-medium text-ink">
+      <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true"></span>
+      {label}
+    </span>
+  )
 }
 
-// Color de fondo sutil de toda la tarjeta según el estado, para verlo de un vistazo
-function cardBackground(status) {
-  const backgrounds = {
-    pending: 'bg-red-50/50 border-red-100',
-    uploaded: 'bg-yellow-50/50 border-yellow-100',
-    approved: 'bg-green-50/50 border-green-100',
-    rejected: 'bg-red-50/50 border-red-100',
-  }
-  return backgrounds[status] || backgrounds.pending
+// Un dato de la tarjeta: etiqueta a la izquierda, valor a la derecha
+function Detail({ label, children, muted = false }) {
+  return (
+    <>
+      <dt className="text-[13px] text-ink-2 pt-px">{label}</dt>
+      <dd className={`text-[15px] min-w-0 break-words ${muted ? 'text-ink-2' : 'text-ink'}`}>{children}</dd>
+    </>
+  )
 }
 
 function AffiliateCard({ affiliate, onPhotoUpload }) {
@@ -189,55 +193,49 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
   const canChangePhoto = affiliate.photoStatus !== 'approved'
 
   return (
-    <div
-      className={`rounded-lg shadow p-4 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center border ${cardBackground(affiliate.photoStatus)}`}
-    >
-      <div className="min-w-0">
-        <p className="font-medium text-gray-800">
-          {affiliate.person.firstName} {affiliate.person.lastName}
-        </p>
-        <p className="text-sm text-gray-500">CC {affiliate.personCedula}</p>
-        {affiliate.person.phone && (
-          <p className="text-sm text-gray-500">Tel: {affiliate.person.phone}</p>
-        )}
-        {affiliate.person.address && (
-          <p className="text-sm text-gray-500">Dirección: {affiliate.person.address}</p>
-        )}
-        {affiliate.person.neighborhood && (
-          <p className="text-sm text-gray-500">Barrio: {affiliate.person.neighborhood}</p>
-        )}
-        {affiliate.person.municipality && (
-          <p className="text-sm text-gray-500">Ciudad: {affiliate.person.municipality}</p>
-        )}
-        {affiliate.votingPlace ? (
-          <p className="text-sm text-gray-500">
-            Puesto: {affiliate.votingPlace}
-            {affiliate.votingTable && ` · Mesa: ${affiliate.votingTable}`}
+    <div className="bg-white rounded-card shadow-card-sm p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[17px] font-semibold leading-snug text-ink">
+            {affiliate.person.firstName} {affiliate.person.lastName}
           </p>
-        ) : (
-          <p className="text-sm text-gray-400">Puesto de votación: pendiente de cruce</p>
-        )}
+          <p className="text-[15px] text-ink-2">CC {affiliate.personCedula}</p>
+        </div>
+        <PhotoStatusBadge status={affiliate.photoStatus} />
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 mt-3">
+        {affiliate.person.phone && <Detail label="Tel">{affiliate.person.phone}</Detail>}
+        {affiliate.person.address && <Detail label="Dirección">{affiliate.person.address}</Detail>}
+        {affiliate.person.neighborhood && <Detail label="Barrio">{affiliate.person.neighborhood}</Detail>}
+        {affiliate.person.municipality && <Detail label="Ciudad">{affiliate.person.municipality}</Detail>}
+        {affiliate.votingPlace ? (
+          <Detail label="Puesto">
+            {affiliate.votingPlace}
+            {affiliate.votingTable && ` · Mesa ${affiliate.votingTable}`}
+          </Detail>
+        ) : (
+          <Detail label="Puesto" muted>
+            Pendiente de cruce
+          </Detail>
+        )}
+      </dl>
+
+      <div className="flex items-center gap-3 mt-4 pt-4 border-t border-hairline">
         {hasPhoto && (
           <AuthenticatedPhoto
             cedula={affiliate.personCedula}
             version={affiliate.uploadedAt}
-            alt="Foto de verificación"
+            alt={`Foto de ${affiliate.person.firstName} ${affiliate.person.lastName}`}
             onClick={(url) => setPreviewUrl(url)}
-            className="w-12 h-12 rounded object-cover border border-gray-200 cursor-pointer hover:opacity-80"
+            className="w-14 h-14 rounded-card-sm object-cover cursor-pointer hover:opacity-80"
           />
         )}
 
-        <PhotoStatusBadge status={affiliate.photoStatus} />
-
-        {canChangePhoto && (
+        {canChangePhoto ? (
           <label
-            className={`text-white text-sm px-3 py-2 rounded ${
-              uploading
-                ? 'bg-purple-400 cursor-not-allowed'
-                : 'bg-purple-600 hover:bg-purple-700 cursor-pointer'
+            className={`ml-auto inline-flex items-center justify-center h-11 px-5 rounded-full text-[15px] font-medium text-white transition ${
+              uploading ? 'bg-accent/50 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover active:scale-[0.98] cursor-pointer'
             }`}
           >
             {buttonLabel}
@@ -249,6 +247,8 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
               disabled={uploading}
             />
           </label>
+        ) : (
+          <p className="ml-auto text-[13px] text-ink-2">Validada: ya no se cambia</p>
         )}
       </div>
 

@@ -1,5 +1,57 @@
 @import "tailwindcss";
- 
+
+/* Diseño estilo Apple (skill apple-design): los valores viven aquí, como
+   variables, y las pantallas los usan por nombre (text-ink, bg-canvas,
+   rounded-card, shadow-card...). El acento es el morado de EVE en vez del
+   azul de Apple. Los textos secundarios usan #6E6E73, que se lee bien sobre
+   blanco (contraste 5:1); el gris claro de Tailwind (gray-400) no llega. */
+:root {
+  --apple-bg-white: #ffffff;
+  --apple-bg-light-gray: #f5f5f7;
+  --apple-text-primary: #1d1d1f;
+  --apple-text-secondary: #6e6e73;
+  --apple-separator: #e5e5ea;
+  --apple-accent: #9333ea;
+  --apple-accent-hover: #7e22ce;
+  --apple-accent-green: #2d8c3c;
+  --apple-accent-orange: #e85d04;
+  --apple-accent-red: #e30000;
+
+  --apple-radius-card: 18px;
+  --apple-radius-card-sm: 12px;
+  --apple-radius-badge: 8px;
+
+  --apple-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.08);
+  --apple-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.06);
+
+  /* Fuente del sistema: San Francisco en iPhone/Mac, Roboto en Android, Segoe
+     en Windows. Sin fuentes descargadas: en campo, con señal débil, no hay
+     nada extra que bajar. */
+  --apple-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif;
+  --apple-tracking-title: -0.015em;
+  --apple-tracking-title-tight: -0.02em;
+}
+
+@theme inline {
+  --color-ink: var(--apple-text-primary);
+  --color-ink-2: var(--apple-text-secondary);
+  --color-canvas: var(--apple-bg-light-gray);
+  --color-hairline: var(--apple-separator);
+  --color-accent: var(--apple-accent);
+  --color-accent-hover: var(--apple-accent-hover);
+  --color-ok: var(--apple-accent-green);
+  --color-warn: var(--apple-accent-orange);
+  --color-bad: var(--apple-accent-red);
+  --radius-card: var(--apple-radius-card);
+  --radius-card-sm: var(--apple-radius-card-sm);
+  --radius-badge: var(--apple-radius-badge);
+  --shadow-card: var(--apple-shadow-card);
+  --shadow-card-sm: var(--apple-shadow-sm);
+  --font-display: var(--apple-font-display);
+  --tracking-title: var(--apple-tracking-title);
+  --tracking-title-tight: var(--apple-tracking-title-tight);
+}
+
 body {
   margin: 0;
 }

@@ -35,42 +35,62 @@ function Login({ onLoginSuccess }) {
     }
   }
 
+  // Estilo Apple: el título manda (grande, apretado), un subtítulo corto,
+  // campos y botón de 48px (cómodos para el dedo) y nada que sobre.
+  const field =
+    'w-full h-12 rounded-card-sm bg-canvas px-4 text-[17px] text-ink placeholder:text-ink-2/70 focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-white transition'
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white p-8 rounded-lg shadow-md w-80"
-      >
-        <h1 className="text-2xl font-bold text-gray-800 mb-6 text-center">EVE</h1>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-canvas px-5 py-10">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <h1 className="font-display text-5xl font-bold tracking-title-tight text-ink">EVE</h1>
+          <p className="mt-2 text-[17px] text-ink-2">Tu campaña, en orden.</p>
+        </div>
 
-        <label className="block text-sm text-gray-600 mb-1">Usuario</label>
-        <input
-          type="text"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400"
-          required
-        />
+        <form onSubmit={handleSubmit} className="bg-white rounded-card shadow-card p-6 sm:p-8">
+          <label htmlFor="login-user" className="block text-sm font-medium text-ink-2 mb-1.5">
+            Usuario
+          </label>
+          <input
+            id="login-user"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className={`${field} mb-4`}
+            required
+          />
 
-        <label className="block text-sm text-gray-600 mb-1">Contraseña</label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full border border-gray-300 rounded px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400"
-          required
-        />
+          <label htmlFor="login-pass" className="block text-sm font-medium text-ink-2 mb-1.5">
+            Contraseña
+          </label>
+          <input
+            id="login-pass"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={`${field} mb-5`}
+            required
+          />
 
-        {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-bad mb-4">
+              {error}
+            </p>
+          )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-purple-600 text-white py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-        >
-          {loading ? 'Ingresando...' : 'Ingresar'}
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full h-12 rounded-full bg-accent text-white text-[17px] font-medium hover:bg-accent-hover active:scale-[0.99] transition disabled:opacity-50"
+          >
+            {loading ? 'Ingresando…' : 'Ingresar'}
+          </button>
+        </form>
+      </div>
     </div>
   )
 }

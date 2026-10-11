@@ -10,8 +10,8 @@ import { useCampaignHas } from '../hooks/campaignContext.js'
 function ModuleLink({ target, sub = null, allowedIds, onNavigate, children }) {
   if (!allowedIds.includes(target)) return null
   return (
-    <button type="button" onClick={() => onNavigate(target, sub)} className="text-xs text-purple-700 hover:text-purple-900 hover:underline">
-      {children} →
+    <button type="button" onClick={() => onNavigate(target, sub)} className="min-h-11 text-sm text-accent hover:text-accent-hover">
+      {children} ›
     </button>
   )
 }
@@ -66,13 +66,13 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
   const crossed = census.found + census.notFound
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-bold text-gray-800">Inicio</h2>
-        <p className="text-sm text-gray-500">Cómo va la campaña y qué queda por hacer.</p>
+        <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Inicio</h2>
+        <p className="text-[15px] sm:text-[17px] text-ink-2 mt-1">Cómo va la campaña y qué queda por hacer.</p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatTile
           label="afiliados"
           value={structure.affiliates}
@@ -83,23 +83,29 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
         <StatTile label="grupos" value={structure.groups} />
       </div>
 
-      <section className="bg-white rounded-lg shadow p-4">
-        <h3 className="text-sm font-semibold text-gray-800 mb-2">Pendientes</h3>
+      <section>
+        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 px-1 mb-2">Pendientes</h3>
         {pending.length === 0 ? (
-          <p className="text-sm text-gray-500">Nada pendiente por ahora.</p>
+          <p className="bg-white rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">Nada pendiente por ahora.</p>
         ) : (
-          <ul className="divide-y divide-gray-100">
+          <ul className="bg-white rounded-card shadow-card-sm overflow-hidden divide-y divide-hairline">
             {pending.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="text-sm text-gray-700">
-                  <span className="font-semibold text-gray-900">{formatInt(p.count)}</span> {p.text}
-                </span>
+              <li key={p.id}>
                 <button
                   type="button"
                   onClick={() => onNavigate(p.target, p.sub, p.view ? { vista: p.view } : {})}
-                  className="text-xs bg-purple-600 text-white px-3 py-1 rounded-md hover:bg-purple-700"
+                  className="w-full min-h-14 flex items-center gap-3 px-5 py-3 text-left hover:bg-canvas active:bg-canvas transition-colors"
                 >
-                  {p.cta}
+                  <span className="font-display text-[22px] font-semibold tracking-title text-ink tabular-nums shrink-0 min-w-[4.5rem]">
+                    {formatInt(p.count)}
+                  </span>
+                  <span className="flex-1 min-w-0 text-[15px] leading-snug text-ink">
+                    {p.text}
+                    <span className="block text-[13px] text-accent mt-0.5">{p.cta}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-xl text-ink-2/60 shrink-0">
+                    ›
+                  </span>
                 </button>
               </li>
             ))}
@@ -120,7 +126,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
               { label: 'Sin cruzar', value: census.notCrossed, color: STATUS.muted },
             ]}
           />
-          <div className="flex gap-3 mt-1 px-1">
+          <div className="flex flex-wrap gap-x-4 px-1">
             <ModuleLink target="census" allowedIds={allowedIds} onNavigate={onNavigate}>
               Censo electoral
             </ModuleLink>
@@ -142,7 +148,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
                 { label: 'Sin subir', value: photos.pending, color: STATUS.muted },
               ]}
             />
-            <div className="flex gap-3 mt-1 px-1">
+            <div className="flex flex-wrap gap-x-4 px-1">
               <ModuleLink target="review" allowedIds={allowedIds} onNavigate={onNavigate}>
                 Revisión de fotos
               </ModuleLink>
@@ -165,7 +171,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
                 { label: 'Sin visitar', value: leaderPedagogy.notVisited, color: STATUS.muted },
               ]}
             />
-            <div className="flex gap-3 mt-1 px-1">
+            <div className="flex flex-wrap gap-x-4 px-1">
               <ModuleLink target="pedagogy" sub="leaders" allowedIds={allowedIds} onNavigate={onNavigate}>
                 Pedagogía de líderes
               </ModuleLink>
@@ -177,21 +183,21 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
         )}
 
         {hasCalls && (
-          <div className="bg-white rounded-lg shadow p-4">
-            <h3 className="text-sm font-semibold text-gray-800">Llamadas</h3>
-            <p className="text-xs text-gray-400 mb-3">Contacto telefónico con los afiliados</p>
+          <div className="bg-white rounded-card shadow-card-sm p-4 sm:p-5">
+            <h3 className="text-[17px] font-semibold text-ink">Llamadas</h3>
+            <p className="text-[13px] text-ink-2 mb-3">Contacto telefónico con los afiliados</p>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <p className="text-xl font-semibold text-gray-900">{formatInt(calls.total)}</p>
-                <p className="text-xs text-gray-500">llamadas hechas</p>
+                <p className="font-display text-[22px] font-semibold tracking-title text-ink">{formatInt(calls.total)}</p>
+                <p className="text-[13px] text-ink-2">llamadas hechas</p>
               </div>
               <div>
-                <p className="text-xl font-semibold text-gray-900">{formatInt(calls.affiliatesCalled)}</p>
-                <p className="text-xs text-gray-500">{percentOf(calls.affiliatesCalled, structure.affiliates)}% de los afiliados</p>
+                <p className="font-display text-[22px] font-semibold tracking-title text-ink">{formatInt(calls.affiliatesCalled)}</p>
+                <p className="text-[13px] text-ink-2">{percentOf(calls.affiliatesCalled, structure.affiliates)}% de los afiliados</p>
               </div>
               <div>
-                <p className="text-xl font-semibold text-gray-900">{formatInt(calls.confirmed)}</p>
-                <p className="text-xs text-gray-500">confirmados</p>
+                <p className="font-display text-[22px] font-semibold tracking-title text-ink">{formatInt(calls.confirmed)}</p>
+                <p className="text-[13px] text-ink-2">confirmados</p>
               </div>
             </div>
             <div className="mt-3">

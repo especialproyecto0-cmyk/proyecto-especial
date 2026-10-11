@@ -244,13 +244,14 @@ export class AffiliatePedagogyController {
     return this.service.getAffiliateHistory(cedula);
   }
 
-  // GET /affiliate-pedagogy/leaders-by-neighborhood?q=... — sugerido: qué
-  // líderes conviene agrupar en un mismo Pedagogo porque sus afiliados quedan
-  // en el mismo barrio (búsqueda parcial, el barrio es texto libre)
+  // GET /affiliate-pedagogy/leaders-by-neighborhood?q=...&roundId= — sugerido:
+  // qué líderes conviene agrupar en un mismo Pedagogo porque sus afiliados
+  // quedan en el mismo barrio (búsqueda parcial, el barrio es texto libre), y
+  // quién los trabaja ya en esa ronda.
   @Get('leaders-by-neighborhood')
   @Roles('admin', 'supervisor', 'viewer')
-  suggestLeadersByNeighborhood(@Query('q') q: string) {
-    return this.service.suggestLeadersByNeighborhood(q ?? '');
+  suggestLeadersByNeighborhood(@Query('q') q: string, @Query('roundId') roundId?: string) {
+    return this.service.suggestLeadersByNeighborhood(q ?? '', roundId ? parseRoundId(roundId) : null);
   }
 
   // GET /affiliate-pedagogy/flagged?roundId=&leaderCedula=&coordinatorCedula=&pedagogoCedula=

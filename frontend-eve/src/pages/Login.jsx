@@ -44,7 +44,7 @@ function Login({ onLoginSuccess }) {
     <div className="min-h-screen flex flex-col items-center justify-center bg-canvas px-5 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="brand-title font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
+          <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
           <p className="mt-2 text-[17px] text-ink-2">Tu campaña, en orden.</p>
         </div>
 
@@ -85,7 +85,7 @@ function Login({ onLoginSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="brand-button w-full h-12 rounded-full bg-accent text-white text-[17px] font-medium hover:bg-accent-hover active:scale-[0.99] transition disabled:opacity-50"
+            className="w-full h-12 rounded-full bg-accent text-white text-[17px] font-medium hover:bg-accent-hover active:scale-[0.99] transition disabled:opacity-50"
           >
             {loading ? 'Ingresando…' : 'Ingresar'}
           </button>

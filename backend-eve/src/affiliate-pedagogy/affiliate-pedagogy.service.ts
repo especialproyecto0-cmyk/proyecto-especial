@@ -77,10 +77,20 @@ export interface RoundLeaderPhoto {
 export interface NeighborhoodSuggestion {
   leaderCedula: string;
   leaderName: string;
+  coordinatorCedula: string;
   coordinatorName: string;
+  // El barrio (tal como está escrito) donde este líder tiene más afiliados
+  // de los que coinciden con la búsqueda — la pantalla agrupa por él.
+  neighborhood: string;
   matching: number;
   total: number;
+  // En la ronda elegida: quién lo trabaja (null = nadie), o la ronda más
+  // nueva en la que ya está (ahí no se le puede asignar en esta).
+  pedagogo: { cedula: string; name: string } | null;
+  closedBy: ClosedBy | null;
 }
+
+const SUGGESTION_LIMIT = 50;
 
 @Injectable()
 export class AffiliatePedagogyService implements OnModuleInit {
@@ -946,40 +956,69 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // asignar nada automático. Cuenta cuántos afiliados de cada líder coinciden
   // con la búsqueda de barrio, y cuántos tiene en total, para ver de un
   // vistazo si ese líder es "casi todo de ese barrio" o solo una minoría.
-  async suggestLeadersByNeighborhood(query: string): Promise<NeighborhoodSuggestion[]> {
+  async suggestLeadersByNeighborhood(
+    query: string,
+    roundId: number | null = null,
+  ): Promise<{ leaders: NeighborhoodSuggestion[]; more: boolean }> {
     const q = query.trim();
-    if (!q) return [];
+    if (!q) return { leaders: [], more: false };
 
-    const rows: Array<{ leaderCedula: string; matching: string; total: string }> = await this.affiliatesRepository.manager.query(
-      `SELECT a."leaderCedula" AS "leaderCedula",
-              COUNT(*) FILTER (WHERE p.neighborhood ILIKE $1) AS matching,
-              COUNT(*) AS total
-       FROM affiliates a
-       JOIN persons p ON p.cedula = a."personCedula"
-       GROUP BY a."leaderCedula"
-       HAVING COUNT(*) FILTER (WHERE p.neighborhood ILIKE $1) > 0
-       ORDER BY matching DESC
-       LIMIT 50`,
-      [`%${q}%`],
-    );
-    if (rows.length === 0) return [];
+    // Por líder: cuántos de sus afiliados viven en un barrio que coincide,
+    // en cuál de esos barrios tiene más, y cuántos afiliados tiene en total.
+    const rows: Array<{ leaderCedula: string; neighborhood: string; matching: string; total: string }> =
+      await this.affiliatesRepository.manager.query(
+        `WITH m AS (
+           SELECT a."leaderCedula", p.neighborhood, COUNT(*) AS n
+             FROM affiliates a
+             JOIN persons p ON p.cedula = a."personCedula"
+            WHERE p.neighborhood ILIKE $1
+            GROUP BY a."leaderCedula", p.neighborhood
+         ), t AS (
+           SELECT "leaderCedula", SUM(n) AS matching,
+                  (array_agg(neighborhood ORDER BY n DESC, neighborhood))[1] AS neighborhood
+             FROM m
+            GROUP BY "leaderCedula"
+         )
+         SELECT t."leaderCedula" AS "leaderCedula", t.neighborhood, t.matching,
+                (SELECT COUNT(*) FROM affiliates a2 WHERE a2."leaderCedula" = t."leaderCedula") AS total
+           FROM t
+          ORDER BY t.matching DESC, t."leaderCedula"
+          LIMIT ${SUGGESTION_LIMIT + 1}`,
+        [`%${q.replace(/[\\%_]/g, '\\$&')}%`],
+      );
+    const more = rows.length > SUGGESTION_LIMIT;
+    const shown = rows.slice(0, SUGGESTION_LIMIT);
+    if (shown.length === 0) return { leaders: [], more: false };
 
-    const leaderCedulas = rows.map((r) => r.leaderCedula);
-    const leaders = await this.leadersRepository.find({
-      where: { personCedula: In(leaderCedulas) },
-      relations: ['person', 'coordinator', 'coordinator.person'],
-    });
+    const leaderCedulas = shown.map((r) => r.leaderCedula);
+    const [leaders, assignments, newer] = await Promise.all([
+      this.leadersRepository.find({
+        where: { personCedula: In(leaderCedulas) },
+        relations: ['person', 'coordinator', 'coordinator.person'],
+      }),
+      roundId ? this.assignmentsRepository.find({ where: { roundId, leaderCedula: In(leaderCedulas) }, relations: ['pedagogo'] }) : [],
+      roundId ? this.getNewerRounds(leaderCedulas, roundId) : new Map<string, ClosedBy>(),
+    ]);
     const leaderByCedula = new Map(leaders.map((l) => [l.personCedula, l]));
+    const assignmentByLeader = new Map(assignments.map((a) => [a.leaderCedula, a]));
 
-    return rows.map((r) => {
-      const leader = leaderByCedula.get(r.leaderCedula);
-      return {
-        leaderCedula: r.leaderCedula,
-        leaderName: leader ? fullNameOf(leader.person) : r.leaderCedula,
-        coordinatorName: leader?.coordinator ? fullNameOf(leader.coordinator.person) : '—',
-        matching: Number(r.matching),
-        total: Number(r.total),
-      };
-    });
+    return {
+      more,
+      leaders: shown.map((r) => {
+        const leader = leaderByCedula.get(r.leaderCedula);
+        const assignment = assignmentByLeader.get(r.leaderCedula);
+        return {
+          leaderCedula: r.leaderCedula,
+          leaderName: leader ? fullNameOf(leader.person) : r.leaderCedula,
+          coordinatorCedula: leader?.coordinatorCedula ?? '',
+          coordinatorName: leader?.coordinator ? fullNameOf(leader.coordinator.person) : '—',
+          neighborhood: r.neighborhood,
+          matching: Number(r.matching),
+          total: Number(r.total),
+          pedagogo: assignment ? { cedula: assignment.pedagogoCedula, name: fullNameOf(assignment.pedagogo) } : null,
+          closedBy: newer.get(r.leaderCedula) ?? null,
+        };
+      }),
+    };
   }
 }

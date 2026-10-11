@@ -363,3 +363,53 @@ describe('AffiliatePedagogyService — quitar fotos', () => {
     expect(photosRepository.delete).not.toHaveBeenCalled();
   });
 });
+
+// Sugerido por barrio: el barrio principal de cada líder, cuántos de sus
+// afiliados viven ahí, y en la ronda elegida quién lo trabaja o si ya pasó
+// a una ronda más nueva (ahí no se le puede asignar).
+describe('AffiliatePedagogyService — sugerido por barrio', () => {
+  it('trae el barrio, la proporción y el estado de cada líder en la ronda', async () => {
+    const { service, assignmentsRepository } = buildService();
+    const affiliatesRepository = (service as any).affiliatesRepository;
+    const leadersRepository = (service as any).leadersRepository;
+    vi.mocked(affiliatesRepository.manager.query).mockResolvedValue([
+      { leaderCedula: 'ana', neighborhood: 'LAS DELICIAS', matching: '30', total: '40' },
+      { leaderCedula: 'beto', neighborhood: 'Las Delicias 2', matching: '12', total: '50' },
+      { leaderCedula: 'caro', neighborhood: 'LAS DELICIAS', matching: '5', total: '9' },
+    ]);
+    vi.mocked(leadersRepository.find).mockResolvedValue([
+      { personCedula: 'ana', coordinatorCedula: 'c1', person: { firstName: 'ANA', lastName: 'UNO' }, coordinator: { person: { firstName: 'COORD', lastName: 'UNO' } } },
+      { personCedula: 'beto', coordinatorCedula: 'c1', person: { firstName: 'BETO', lastName: 'DOS' }, coordinator: { person: { firstName: 'COORD', lastName: 'UNO' } } },
+      { personCedula: 'caro', coordinatorCedula: 'c2', person: { firstName: 'CARO', lastName: 'TRES' }, coordinator: null },
+    ]);
+    vi.mocked(assignmentsRepository.find).mockResolvedValue([
+      { roundId: 2, leaderCedula: 'beto', pedagogoCedula: 'p1', pedagogo: { firstName: 'PEDRO', lastName: 'P' } },
+    ] as never);
+    vi.spyOn(service as any, 'getNewerRounds').mockResolvedValue(new Map([['caro', { roundId: 3, roundName: 'Ronda 3' }]]));
+
+    const res = await service.suggestLeadersByNeighborhood('  delicias ', 2);
+    expect(res.more).toBe(false);
+    expect(res.leaders.map((l) => [l.leaderName, l.neighborhood, l.matching, l.total, l.pedagogo?.name ?? null, l.closedBy?.roundName ?? null])).toEqual([
+      ['ANA UNO', 'LAS DELICIAS', 30, 40, null, null],
+      ['BETO DOS', 'Las Delicias 2', 12, 50, 'PEDRO P', null],
+      ['CARO TRES', 'LAS DELICIAS', 5, 9, null, 'Ronda 3'],
+    ]);
+    expect(res.leaders[2].coordinatorName).toBe('—');
+    // el texto buscado va escapado como parámetro (nada de SQL armado con él)
+    expect(vi.mocked(affiliatesRepository.manager.query).mock.calls[0][1]).toEqual(['%delicias%']);
+    expect(assignmentsRepository.find).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ roundId: 2 }) }));
+  });
+
+  it('sin búsqueda no consulta nada; sin ronda no dice quién los ve', async () => {
+    const { service, assignmentsRepository } = buildService();
+    const affiliatesRepository = (service as any).affiliatesRepository;
+    expect(await service.suggestLeadersByNeighborhood('   ', 2)).toEqual({ leaders: [], more: false });
+    expect(affiliatesRepository.manager.query).not.toHaveBeenCalled();
+
+    vi.mocked(affiliatesRepository.manager.query).mockResolvedValue([{ leaderCedula: 'ana', neighborhood: 'X', matching: '1', total: '1' }]);
+    vi.mocked((service as any).leadersRepository.find).mockResolvedValue([]);
+    const res = await service.suggestLeadersByNeighborhood('x');
+    expect(assignmentsRepository.find).not.toHaveBeenCalled();
+    expect(res.leaders[0]).toMatchObject({ leaderName: 'ana', pedagogo: null, closedBy: null });
+  });
+});

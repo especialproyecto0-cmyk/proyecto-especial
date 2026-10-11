@@ -235,7 +235,7 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
         {canChangePhoto ? (
           <label
             className={`ml-auto inline-flex items-center justify-center h-11 px-5 rounded-full text-[15px] font-medium text-white transition ${
-              uploading ? 'bg-accent/50 cursor-not-allowed' : 'brand-button bg-accent hover:bg-accent-hover active:scale-[0.98] cursor-pointer'
+              uploading ? 'bg-accent/50 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover active:scale-[0.98] cursor-pointer'
             }`}
           >
             {buttonLabel}

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'url';
 import { AppModule } from './app.module.js';
 import { TenancyService } from './tenancy/tenancy.service.js';
 import { tenantMiddleware } from './tenancy/tenant.middleware.js';
+import { corsOrigins } from './shared/cors-origins.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -38,9 +40,11 @@ async function bootstrap() {
   // CORS_ORIGIN (opcional, lista separada por comas) permite agregar otros
   // orígenes sin tocar código, por ejemplo para probar desde el celular por
   // wifi: CORS_ORIGIN=http://localhost:5173,http://192.168.1.5:5173
-  const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((o) => o.trim());
+  const origins = corsOrigins(process.env.CORS_ORIGIN);
+  // Queda en los logs (Railway → Deploy Logs) a quién se le da permiso
+  new Logger('CORS').log(`Permitido para: ${origins.join(', ')}`);
   app.enableCors({
-    origin: corsOrigins,
+    origin: origins,
     credentials: true,
   });
 

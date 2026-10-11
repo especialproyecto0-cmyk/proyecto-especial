@@ -8,6 +8,8 @@ describe('CORS_ORIGIN', () => {
       'https://eve-sigma-five.vercel.app/',
       '"https://eve-sigma-five.vercel.app"',
       " 'https://eve-sigma-five.vercel.app/' ",
+      '\u200Bhttps://eve-sigma-five.vercel.app\uFEFF',
+      'https://eve-sigma-five.vercel.app\u00A0',
     ])
       expect(corsOrigins(value)).toEqual(['https://eve-sigma-five.vercel.app']);
   });

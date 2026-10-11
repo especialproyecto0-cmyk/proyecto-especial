@@ -14,10 +14,10 @@ export function FilterChips({ options, active, onSelect, className = '' }) {
           aria-pressed={active === o.id}
           onClick={() => onSelect(o.id)}
           className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-sm transition-colors ${
-            active === o.id ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+            active === o.id ? 'bg-purple-600 border-purple-600 text-white' : 'bg-surface border-hairline text-ink-2 hover:bg-field'
           }`}
         >
-          {o.label} <span className={active === o.id ? 'text-purple-100' : 'text-gray-400'}>{o.count}</span>
+          {o.label} <span className={active === o.id ? 'text-white/75' : 'text-ink-2/70'}>{o.count}</span>
         </button>
       ))}
     </div>
@@ -31,7 +31,7 @@ export function ShowMoreButton({ remaining, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="w-full mt-3 py-3 rounded-lg border border-dashed border-gray-300 text-sm text-purple-700 font-medium hover:bg-purple-50"
+      className="w-full mt-3 py-3 rounded-lg border border-dashed border-hairline text-sm text-purple-700 font-medium hover:bg-purple-50"
     >
       Ver más ({remaining === 1 ? 'falta 1' : `faltan ${remaining}`})
     </button>

@@ -38,17 +38,17 @@ function Login({ onLoginSuccess }) {
   // Estilo Apple: el título manda (grande, apretado), un subtítulo corto,
   // campos y botón de 48px (cómodos para el dedo) y nada que sobre.
   const field =
-    'w-full h-12 rounded-card-sm bg-canvas px-4 text-[17px] text-ink placeholder:text-ink-2/70 focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-white transition'
+    'w-full h-12 rounded-card-sm bg-field px-4 text-[17px] text-ink placeholder:text-ink-2/70 focus:outline-none focus:ring-2 focus:ring-accent/40 transition'
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-canvas px-5 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="font-display text-5xl font-bold tracking-title-tight text-ink">EVE</h1>
+          <h1 className="brand-title font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
           <p className="mt-2 text-[17px] text-ink-2">Tu campaña, en orden.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-white rounded-card shadow-card p-6 sm:p-8">
+        <form onSubmit={handleSubmit} className="bg-surface rounded-card shadow-card p-6 sm:p-8">
           <label htmlFor="login-user" className="block text-sm font-medium text-ink-2 mb-1.5">
             Usuario
           </label>
@@ -85,7 +85,7 @@ function Login({ onLoginSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-12 rounded-full bg-accent text-white text-[17px] font-medium hover:bg-accent-hover active:scale-[0.99] transition disabled:opacity-50"
+            className="brand-button w-full h-12 rounded-full bg-accent text-white text-[17px] font-medium hover:bg-accent-hover active:scale-[0.99] transition disabled:opacity-50"
           >
             {loading ? 'Ingresando…' : 'Ingresar'}
           </button>

@@ -38,7 +38,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen bg-canvas flex">
       {/* Fondo oscuro detrás del cajón en celular — tocarlo lo cierra */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setMobileMenuOpen(false)} />
@@ -48,7 +48,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
       {desktopCollapsed && (
         <button
           onClick={() => setDesktopCollapsed(false)}
-          className="hidden md:flex fixed top-4 left-4 z-50 items-center justify-center w-8 h-8 bg-white border border-gray-200 rounded-full shadow hover:bg-gray-50 text-gray-500"
+          className="hidden md:flex fixed top-4 left-4 z-50 items-center justify-center w-8 h-8 bg-surface border border-hairline rounded-full shadow hover:bg-field text-ink-2"
           aria-label="Mostrar menú"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -64,18 +64,18 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           se iba cuando llegaban los datos. Ahora las opciones se desplazan por dentro y el pie
           con el nombre y "Cerrar sesión" se ve siempre. */}
       <aside
-        className={`w-56 bg-white border-r border-gray-200 flex flex-col fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 transition-transform duration-200 md:transition-none ${
+        className={`w-56 bg-elevated border-r border-hairline flex flex-col fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 transition-transform duration-200 md:transition-none ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         } ${desktopCollapsed ? 'md:hidden' : ''}`}
       >
-        <div className="p-4 border-b border-gray-100 flex items-start justify-between gap-2">
+        <div className="p-4 border-b border-hairline flex items-start justify-between gap-2">
           <div>
-            <h1 className="text-lg font-bold text-gray-800">EVE</h1>
-            <p className="text-xs text-gray-500">{subtitle}</p>
+            <h1 className="brand-title font-display text-xl font-bold tracking-title text-ink">EVE</h1>
+            <p className="text-xs text-ink-2">{subtitle}</p>
           </div>
           <button
             onClick={() => setDesktopCollapsed(true)}
-            className="hidden md:block text-gray-400 hover:text-gray-600 shrink-0"
+            className="hidden md:block text-ink-2 hover:text-ink shrink-0"
             aria-label="Ocultar menú"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -88,13 +88,13 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           {items.map((item, i) => (
             <div key={item.id}>
               {item.section && item.section !== items[i - 1]?.section && (
-                <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{item.section}</p>
+                <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-2/80">{item.section}</p>
               )}
               <button
                 onClick={() => handleSelectItem(item.id)}
                 aria-current={activeItem === item.id ? 'page' : undefined}
                 className={`w-full text-left text-sm px-3 py-1.5 rounded-md transition-colors flex items-center justify-between ${
-                  activeItem === item.id ? 'bg-purple-50 text-purple-700 font-medium' : 'text-gray-600 hover:bg-gray-50'
+                  activeItem === item.id ? 'bg-purple-50 text-purple-700 font-medium' : 'text-ink hover:bg-field'
                 }`}
               >
                 <span>{item.label}</span>
@@ -106,9 +106,9 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           ))}
         </nav>
 
-        <div className="p-4 border-t border-gray-100">
-          <p className="text-sm font-medium text-gray-700 truncate">{displayName}</p>
-          <button onClick={onLogout} className="text-xs text-gray-500 hover:text-gray-700">
+        <div className="p-4 border-t border-hairline">
+          <p className="text-sm font-medium text-ink truncate">{displayName}</p>
+          <button onClick={onLogout} className="text-xs text-ink-2 hover:text-ink">
             Cerrar sesión
           </button>
         </div>
@@ -116,17 +116,17 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Barra superior — solo en celular, trae el botón para abrir el menú */}
-        <div className="md:hidden flex items-center gap-3 bg-white border-b border-gray-200 px-4 py-3">
-          <button onClick={() => setMobileMenuOpen(true)} className="text-gray-600" aria-label="Abrir menú">
+        <div className="md:hidden flex items-center gap-3 bg-elevated border-b border-hairline px-4 py-3">
+          <button onClick={() => setMobileMenuOpen(true)} className="text-ink" aria-label="Abrir menú">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <h1 className="text-base font-bold text-gray-800">EVE</h1>
+          <h1 className="brand-title font-display text-lg font-bold tracking-title text-ink">EVE</h1>
         </div>
 
         {topBar && (
-          <div className={`bg-white border-b border-gray-200 px-4 md:px-6 py-2 flex items-center ${desktopCollapsed ? 'md:pl-16' : ''}`}>
+          <div className={`bg-elevated border-b border-hairline px-4 md:px-6 py-2 flex items-center ${desktopCollapsed ? 'md:pl-16' : ''}`}>
             {topBar}
           </div>
         )}

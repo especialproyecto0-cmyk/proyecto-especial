@@ -82,7 +82,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
         <Header title="Mis Afiliados" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
 
         {total > 0 && (
-          <div className="bg-white rounded-card shadow-card-sm p-5 mb-5">
+          <div className="bg-surface rounded-card shadow-card-sm p-5 mb-5">
             <p className="text-sm font-medium text-ink-2">Fotos subidas</p>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="font-display text-5xl font-semibold tracking-title-tight text-ink">{percentage}%</span>
@@ -90,7 +90,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
                 {uploadedCount} de {total} afiliados
               </span>
             </div>
-            <div className="w-full bg-canvas rounded-full h-2 mt-4" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
+            <div className="w-full bg-field rounded-full h-2 mt-4" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
               <div className={`h-2 rounded-full transition-all duration-500 ${barColor}`} style={{ width: `${percentage}%` }}></div>
             </div>
           </div>
@@ -107,7 +107,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
             aria-label="Buscar por nombre o cédula"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-11 rounded-card-sm bg-white shadow-card-sm pl-10 pr-3 text-[15px] text-ink placeholder:text-ink-2/80 focus:outline-none focus:ring-2 focus:ring-accent/40"
+            className="w-full h-11 rounded-card-sm bg-surface shadow-card-sm pl-10 pr-3 text-[15px] text-ink placeholder:text-ink-2/80 focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
         </div>
 
@@ -153,7 +153,7 @@ function PhotoStatusBadge({ status }) {
   const { label, dot } = config[status] || config.pending
 
   return (
-    <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-badge bg-canvas px-2.5 py-1 text-[13px] font-medium text-ink">
+    <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-badge bg-field px-2.5 py-1 text-[13px] font-medium text-ink">
       <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true"></span>
       {label}
     </span>
@@ -193,7 +193,7 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
   const canChangePhoto = affiliate.photoStatus !== 'approved'
 
   return (
-    <div className="bg-white rounded-card shadow-card-sm p-5">
+    <div className="bg-surface rounded-card shadow-card-sm p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[17px] font-semibold leading-snug text-ink">
@@ -235,7 +235,7 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
         {canChangePhoto ? (
           <label
             className={`ml-auto inline-flex items-center justify-center h-11 px-5 rounded-full text-[15px] font-medium text-white transition ${
-              uploading ? 'bg-accent/50 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover active:scale-[0.98] cursor-pointer'
+              uploading ? 'bg-accent/50 cursor-not-allowed' : 'brand-button bg-accent hover:bg-accent-hover active:scale-[0.98] cursor-pointer'
             }`}
           >
             {buttonLabel}

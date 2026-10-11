@@ -86,15 +86,15 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
       <section>
         <h3 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2 px-1 mb-2">Pendientes</h3>
         {pending.length === 0 ? (
-          <p className="bg-white rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">Nada pendiente por ahora.</p>
+          <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">Nada pendiente por ahora.</p>
         ) : (
-          <ul className="bg-white rounded-card shadow-card-sm overflow-hidden divide-y divide-hairline">
+          <ul className="bg-surface rounded-card shadow-card-sm overflow-hidden divide-y divide-hairline">
             {pending.map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
                   onClick={() => onNavigate(p.target, p.sub, p.view ? { vista: p.view } : {})}
-                  className="w-full min-h-14 flex items-center gap-3 px-5 py-3 text-left hover:bg-canvas active:bg-canvas transition-colors"
+                  className="w-full min-h-14 flex items-center gap-3 px-5 py-3 text-left hover:bg-field active:bg-field transition-colors"
                 >
                   <span className="font-display text-[22px] font-semibold tracking-title text-ink tabular-nums shrink-0 min-w-[4.5rem]">
                     {formatInt(p.count)}
@@ -183,7 +183,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
         )}
 
         {hasCalls && (
-          <div className="bg-white rounded-card shadow-card-sm p-4 sm:p-5">
+          <div className="bg-surface rounded-card shadow-card-sm p-4 sm:p-5">
             <h3 className="text-[17px] font-semibold text-ink">Llamadas</h3>
             <p className="text-[13px] text-ink-2 mb-3">Contacto telefónico con los afiliados</p>
             <div className="grid grid-cols-3 gap-2">

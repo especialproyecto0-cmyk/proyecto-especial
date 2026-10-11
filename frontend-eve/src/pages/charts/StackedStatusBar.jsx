@@ -9,7 +9,7 @@ function StackedStatusBar({ title, subtitle, segments }) {
   const visible = segments.filter((s) => s.value > 0)
 
   return (
-    <div className="bg-white rounded-card shadow-card-sm p-4 sm:p-5">
+    <div className="bg-surface rounded-card shadow-card-sm p-4 sm:p-5">
       <div className="mb-3">
         <h3 className="text-[17px] font-semibold text-ink">{title}</h3>
         {subtitle && <p className="text-[13px] text-ink-2">{subtitle}</p>}
@@ -19,7 +19,7 @@ function StackedStatusBar({ title, subtitle, segments }) {
         <p className="text-[13px] text-ink-2 py-6 text-center">Sin datos para mostrar</p>
       ) : (
         <>
-          <div className="flex h-3 rounded-full overflow-hidden gap-0.5 bg-canvas">
+          <div className="flex h-3 rounded-full overflow-hidden gap-0.5 bg-field">
             {visible.map((s) => (
               <div
                 key={s.label}

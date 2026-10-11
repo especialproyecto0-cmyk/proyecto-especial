@@ -1,18 +1,36 @@
 @import "tailwindcss";
 
-/* Diseño estilo Apple (skill apple-design): los valores viven aquí, como
-   variables, y las pantallas los usan por nombre (text-ink, bg-canvas,
-   rounded-card, shadow-card...). El acento es el morado de EVE en vez del
-   azul de Apple. Los textos secundarios usan #6E6E73, que se lee bien sobre
-   blanco (contraste 5:1); el gris claro de Tailwind (gray-400) no llega. */
+/* Diseño estilo Apple (skill apple-design). Todo lo visual sale de estas
+   variables y las pantallas las usan por nombre (text-ink, bg-surface,
+   rounded-card, shadow-card...). La marca también: el "morado" de Tailwind
+   (purple-50…950, usado en toda la app) sale de --brand-*, así un tema
+   cambia el color de marca en todas las pantallas a la vez.
+   Temas de prueba: <html data-theme="cupertino|noche|editorial"> (ver
+   main.jsx, ?tema=...). Sin tema: el morado y la fuente del sistema. */
 :root {
-  --apple-bg-white: #ffffff;
-  --apple-bg-light-gray: #f5f5f7;
+  --brand-50: oklch(97.7% 0.014 308.299);
+  --brand-100: oklch(94.6% 0.033 307.174);
+  --brand-200: oklch(90.2% 0.063 306.703);
+  --brand-300: oklch(82.7% 0.119 306.383);
+  --brand-400: oklch(71.4% 0.203 305.504);
+  --brand-500: oklch(62.7% 0.265 303.9);
+  --brand-600: oklch(55.8% 0.288 302.321);
+  --brand-700: oklch(49.6% 0.265 301.924);
+  --brand-800: oklch(43.8% 0.218 303.724);
+  --brand-900: oklch(38.1% 0.176 304.987);
+  --brand-950: oklch(29.1% 0.149 302.717);
+
+  /* Superficies y texto. Los secundarios con #6E6E73 se leen bien sobre
+     blanco (contraste 5:1); el gris claro de Tailwind (gray-400) no llega. */
+  --apple-canvas: #f5f5f7;
+  --apple-surface: #ffffff;
+  --apple-elevated: #ffffff;
+  --apple-field: #f5f5f7;
   --apple-text-primary: #1d1d1f;
   --apple-text-secondary: #6e6e73;
   --apple-separator: #e5e5ea;
-  --apple-accent: #9333ea;
-  --apple-accent-hover: #7e22ce;
+  --apple-accent: var(--brand-600);
+  --apple-accent-hover: var(--brand-700);
   --apple-accent-green: #2d8c3c;
   --apple-accent-orange: #e85d04;
   --apple-accent-red: #e30000;
@@ -24,18 +42,129 @@
   --apple-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.08);
   --apple-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.06);
 
-  /* Fuente del sistema: San Francisco en iPhone/Mac, Roboto en Android, Segoe
-     en Windows. Sin fuentes descargadas: en campo, con señal débil, no hay
-     nada extra que bajar. */
+  /* Fuente del sistema: San Francisco en iPhone/Mac, Roboto en Android,
+     Segoe en Windows. Las de los temas van empaquetadas con la app (no se
+     piden a Google: en campo, con señal débil, es un viaje menos). */
+  --apple-font-text: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif;
   --apple-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif;
   --apple-tracking-title: -0.015em;
   --apple-tracking-title-tight: -0.02em;
 }
 
+/* A · Cupertino: lo más fiel al skill. Azul Apple, gris #F5F5F7 e Inter (la
+   alternativa libre a San Francisco que propone el skill). */
+:root[data-theme='cupertino'] {
+  --brand-50: #eef5fc;
+  --brand-100: #d9e9f8;
+  --brand-200: #b3d3f1;
+  --brand-300: #7fb4e6;
+  --brand-400: #3f8fd8;
+  --brand-500: #0a74da;
+  --brand-600: #0066cc;
+  --brand-700: #0055b0;
+  --brand-800: #004590;
+  --brand-900: #003670;
+  --brand-950: #00264f;
+  --apple-font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --apple-font-display: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --apple-tracking-title: -0.025em;
+  --apple-tracking-title-tight: -0.035em;
+}
+
+/* B · Noche: como las páginas "Pro" de Apple. Fondo negro, tarjetas
+   grafito, violeta-rosa en degradé para la marca y Plus Jakarta Sans. */
+:root[data-theme='noche'] {
+  color-scheme: dark;
+  --brand-50: #22132e;
+  --brand-100: #2d1940;
+  --brand-200: #432460;
+  --brand-300: #6b3a96;
+  --brand-400: #a46ee0;
+  --brand-500: #b07ae8;
+  --brand-600: #9b4de0;
+  --brand-700: #c08cf5;
+  --brand-800: #d4b0f8;
+  --brand-900: #e8d6fc;
+  --brand-950: #f4ebfe;
+  --apple-canvas: #000000;
+  --apple-surface: #1c1c1e;
+  --apple-elevated: #111113;
+  --apple-field: #2c2c2e;
+  --apple-text-primary: #f5f5f7;
+  --apple-text-secondary: #a1a1a6;
+  --apple-separator: #38383a;
+  --apple-accent-hover: #a95ff0;
+  --apple-accent-green: #30d158;
+  --apple-accent-orange: #ff9f0a;
+  --apple-accent-red: #ff453a;
+  --apple-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 12px 32px rgba(0, 0, 0, 0.6);
+  --apple-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --apple-font-text: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --apple-font-display: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --apple-tracking-title: -0.02em;
+  --apple-tracking-title-tight: -0.03em;
+}
+/* La marca en degradé (skill: gradient-text-purple) en el título y el botón principal */
+:root[data-theme='noche'] .brand-title {
+  background: linear-gradient(90deg, #bf5af2, #ff375f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-theme='noche'] .brand-button {
+  background-image: linear-gradient(90deg, #9b4de0, #e0408a);
+}
+
+/* C · Editorial: papel cálido, títulos en Newsreader (una serif como la New
+   York de Apple), texto en Inter y verde azulado profundo de marca. */
+:root[data-theme='editorial'] {
+  --brand-50: #ecfafb;
+  --brand-100: #cff2f4;
+  --brand-200: #a2e4e8;
+  --brand-300: #67ccd3;
+  --brand-400: #2aa9b3;
+  --brand-500: #128a96;
+  --brand-600: #0e6f7c;
+  --brand-700: #0f5a66;
+  --brand-800: #134a54;
+  --brand-900: #143d45;
+  --brand-950: #0a262c;
+  --apple-canvas: #f4f1ea;
+  --apple-surface: #fffdf8;
+  --apple-elevated: #fbf8f1;
+  --apple-field: #f0ece3;
+  --apple-text-primary: #1f1d1a;
+  --apple-text-secondary: #625d55;
+  --apple-separator: #e6e0d4;
+  --apple-radius-card: 14px;
+  --apple-radius-card-sm: 10px;
+  --apple-shadow-card: 0 1px 2px rgba(60, 45, 20, 0.06), 0 6px 20px rgba(60, 45, 20, 0.08);
+  --apple-shadow-sm: 0 1px 2px rgba(60, 45, 20, 0.06), 0 2px 8px rgba(60, 45, 20, 0.05);
+  --apple-font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --apple-font-display: 'Newsreader Variable', 'New York', Georgia, 'Times New Roman', serif;
+  --apple-tracking-title: -0.01em;
+  --apple-tracking-title-tight: -0.015em;
+}
+
 @theme inline {
+  --color-purple-50: var(--brand-50);
+  --color-purple-100: var(--brand-100);
+  --color-purple-200: var(--brand-200);
+  --color-purple-300: var(--brand-300);
+  --color-purple-400: var(--brand-400);
+  --color-purple-500: var(--brand-500);
+  --color-purple-600: var(--brand-600);
+  --color-purple-700: var(--brand-700);
+  --color-purple-800: var(--brand-800);
+  --color-purple-900: var(--brand-900);
+  --color-purple-950: var(--brand-950);
+
   --color-ink: var(--apple-text-primary);
   --color-ink-2: var(--apple-text-secondary);
-  --color-canvas: var(--apple-bg-light-gray);
+  --color-canvas: var(--apple-canvas);
+  --color-surface: var(--apple-surface);
+  --color-elevated: var(--apple-elevated);
+  --color-field: var(--apple-field);
   --color-hairline: var(--apple-separator);
   --color-accent: var(--apple-accent);
   --color-accent-hover: var(--apple-accent-hover);
@@ -47,6 +176,7 @@
   --radius-badge: var(--apple-radius-badge);
   --shadow-card: var(--apple-shadow-card);
   --shadow-card-sm: var(--apple-shadow-sm);
+  --font-sans: var(--apple-font-text);
   --font-display: var(--apple-font-display);
   --tracking-title: var(--apple-tracking-title);
   --tracking-title-tight: var(--apple-tracking-title-tight);
@@ -54,6 +184,9 @@
 
 body {
   margin: 0;
+  font-family: var(--apple-font-text);
+  background: var(--apple-canvas);
+  color: var(--apple-text-primary);
 }
  
 /* Leaflet (los mapas) pinta sus capas con z-index de 400 a 1000. Sin esto

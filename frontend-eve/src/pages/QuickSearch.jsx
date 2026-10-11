@@ -92,7 +92,7 @@ function QuickSearch() {
 
   return (
     <div ref={boxRef} className="relative w-full max-w-md">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="w-4 h-4 text-ink-2 absolute left-3 top-1/2 -translate-y-1/2">
         <circle cx="11" cy="11" r="7" />
         <path strokeLinecap="round" d="m20 20-3.5-3.5" />
       </svg>
@@ -107,11 +107,11 @@ function QuickSearch() {
         onKeyDown={onKeyDown}
         placeholder="Buscar persona por cédula, nombre o celular…"
         aria-label="Buscar persona"
-        className="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-1.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+        className="w-full border border-hairline rounded-card-sm pl-9 pr-3 py-1.5 text-sm text-ink bg-field placeholder:text-ink-2/80 focus:outline-none focus:ring-2 focus:ring-purple-400"
       />
 
       {open && results !== null && (
-        <div className="absolute z-[1000] mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+        <div className="absolute z-[1000] mt-1 w-full bg-surface border border-hairline rounded-card-sm shadow-card overflow-hidden">
           {shown.length === 0 ? (
             <p className="px-3 py-2 text-sm text-gray-400">No se encontró nada con eso.</p>
           ) : (

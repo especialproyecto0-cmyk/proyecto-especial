@@ -17,7 +17,6 @@
     "build:tsc": "tsc -p tsconfig.build.json",
     "geocode:puestos": "tsc -p tsconfig.build.json && node dist/scripts/geocode-puestos.js",
     "import:puestos": "tsc -p tsconfig.build.json && node dist/scripts/import-puestos-excel.js",
-    "import:censo": "tsc -p tsconfig.build.json && node dist/scripts/import-censo.js",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",

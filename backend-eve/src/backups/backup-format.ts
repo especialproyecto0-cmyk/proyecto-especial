@@ -85,17 +85,71 @@ export const GLOBAL_BACKUP_TABLES = ['voting_places', 'census_extra_records'];
 
 export const controlLine = (obj: object) => `#${JSON.stringify(obj)}\n`;
 
-export function newBackupId(kind: BackupKind, now = new Date()): string {
-  const stamp = now
-    .toISOString()
-    .slice(0, 19)
-    .replace(/[-:]/g, '')
-    .replace('T', '-');
-  return `${stamp}-${kind}-${randomBytes(2).toString('hex')}`;
+// Nombre de cada respaldo (su carpeta en Amazon y el archivo al bajarlo):
+// fecha y hora de COLOMBIA, de qué tipo es y de qué campaña, para
+// reconocerlo de un vistazo — también desde la consola de Amazon, si en una
+// emergencia la app no abre. Ordenados por nombre quedan por fecha.
+//   2026-10-11_15-59-13_antes-de-cambio_campana-principal_5aae
+// Los de antes (20261011-205913-manual-5aae, en hora UTC) siguen sirviendo.
+const KIND_SLUG = { auto: 'automatico', manual: 'manual', before: 'antes-de-cambio', subido: 'subido' } as const;
+const COLOMBIA_OFFSET_MS = 5 * 3600 * 1000; // Colombia no cambia de hora: siempre UTC-5
+
+export function backupScopeSlug(campaignNames: string[] | 'all'): string {
+  if (campaignNames === 'all') return 'todas';
+  if (campaignNames.length !== 1) return `${campaignNames.length}-campanas`;
+  return (
+    campaignNames[0]
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 30)
+      .replace(/-+$/, '') || 'campana'
+  );
 }
 
-export const BACKUP_ID_PATTERN =
-  /^\d{8}-\d{6}-(auto|manual|before|subido)-[0-9a-f]{4}$/;
+export function newBackupId(
+  kind: BackupKind | 'subido',
+  scope: string = 'todas',
+  now = new Date(),
+): string {
+  const local = new Date(now.getTime() - COLOMBIA_OFFSET_MS).toISOString();
+  const stamp = `${local.slice(0, 10)}_${local.slice(11, 19).replace(/:/g, '-')}`;
+  return `${stamp}_${KIND_SLUG[kind]}_${scope}_${randomBytes(2).toString('hex')}`;
+}
+
+const OLD_ID = /^(\d{8})-(\d{6})-(auto|manual|before|subido)-[0-9a-f]{4}$/;
+const NEW_ID =
+  /^(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})_(automatico|manual|antes-de-cambio|subido)_[a-z0-9-]{1,40}_[0-9a-f]{4}$/;
+
+export const BACKUP_ID_PATTERN = {
+  test: (id: string) => OLD_ID.test(id) || NEW_ID.test(id),
+};
+
+// ¿Es uno que se subió desde el computador (vive aparte unas horas)?
+export function isUploadedBackupId(id: string): boolean {
+  return OLD_ID.exec(id)?.[3] === 'subido' || NEW_ID.exec(id)?.[3] === 'subido';
+}
+
+// Cuándo se creó, según el nombre (null si no es un nombre de respaldo).
+export function backupIdTime(id: string): number | null {
+  const old = OLD_ID.exec(id);
+  if (old) {
+    const [d, t] = [old[1], old[2]];
+    return Date.parse(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}Z`);
+  }
+  const m = NEW_ID.exec(id);
+  if (!m) return null;
+  return Date.parse(`${m[1]}T${m[2].replace(/-/g, ':')}Z`) + COLOMBIA_OFFSET_MS;
+}
+
+// Nombre del archivo al bajarlo al computador.
+export function backupFileName(id: string, createdAt: string): string {
+  if (NEW_ID.test(id)) return `EVE_${id}.gz`;
+  const local = new Date(new Date(createdAt).getTime() - COLOMBIA_OFFSET_MS).toISOString();
+  return `respaldo-eve-${local.slice(0, 10)}-${local.slice(11, 13)}${local.slice(14, 16)}.gz`;
+}
 
 export function metaFromHeader(
   header: BackupHeader,

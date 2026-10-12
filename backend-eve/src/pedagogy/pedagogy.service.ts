@@ -11,6 +11,7 @@ import { Person } from '../people/person.entity.js';
 import { geocodeAddress, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
+import { cleanCedulas, cleanIds } from '../shared/id-list.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -519,6 +520,72 @@ export class PedagogyService {
   async unassign(id: number): Promise<{ deleted: boolean }> {
     const result = await this.assignmentsRepository.delete(id);
     return { deleted: (result.affected ?? 0) > 0 };
+  }
+
+  // Asignar de una vez desde Asignaciones: Coordinadores completos (los ve con
+  // todos sus líderes, también los que entren después) y líderes sueltos, a un
+  // mismo Pedagogo. Se salta lo que ya tenía. Si le llega un Coordinador
+  // completo, los líderes sueltos de ese Coordinador que ya tenía sobran (ya
+  // los ve por el Coordinador) y se quitan, para no contarlos dos veces.
+  async assignBulk(
+    pedagogoCedula: string,
+    coordinatorCedulas: unknown,
+    leaderCedulas: unknown,
+  ): Promise<{ coordinators: number; leaders: number; skipped: number }> {
+    const coordinators = cleanCedulas(coordinatorCedulas);
+    const leaders = cleanCedulas(leaderCedulas);
+    if (!pedagogoCedula || coordinators.length + leaders.length === 0) {
+      throw new BadRequestException('Falta el pedagogo, o los coordinadores o líderes');
+    }
+    if (!(await this.usersRepository.existsBy({ personCedula: pedagogoCedula, role: 'pedagogo' }))) {
+      throw new BadRequestException('Ese pedagogo no existe');
+    }
+
+    let newCoordinators: string[] = [];
+    if (coordinators.length > 0) {
+      const already = new Set(await this.getAssignedCoordinatorCedulas(pedagogoCedula));
+      const pending = coordinators.filter((c) => !already.has(c));
+      const existing: Array<{ personCedula: string }> =
+        pending.length > 0
+          ? await this.leadersRepository.manager.query('SELECT "personCedula" FROM coordinators WHERE "personCedula" = ANY($1)', [pending])
+          : [];
+      newCoordinators = existing.map((c) => c.personCedula);
+      if (newCoordinators.length > 0) {
+        await this.assignmentsRepository.save(
+          newCoordinators.map((coordinatorCedula) => this.assignmentsRepository.create({ pedagogoCedula, coordinatorCedula })),
+        );
+        await this.leaderAssignmentsRepository
+          .createQueryBuilder()
+          .delete()
+          .from(PedagogyLeaderAssignment)
+          .where('"pedagogoCedula" = :pedagogoCedula', { pedagogoCedula })
+          .andWhere('"leaderCedula" IN (SELECT "personCedula" FROM leaders WHERE "coordinatorCedula" IN (:...coordinators))', {
+            coordinators: newCoordinators,
+          })
+          .execute();
+      }
+    }
+
+    const loose = leaders.length > 0 ? await this.assignLeaders(pedagogoCedula, leaders) : { assigned: 0, skipped: 0 };
+    return {
+      coordinators: newCoordinators.length,
+      leaders: loose.assigned,
+      skipped: coordinators.length - newCoordinators.length + loose.skipped,
+    };
+  }
+
+  // Quitar de una vez lo que se marcó en Asignaciones (ej. los 70 líderes de un
+  // Pedagogo). Llegan los ids exactos que se ven en pantalla: Coordinadores
+  // completos y líderes sueltos. Las visitas ya hechas no se tocan.
+  async removeBulk(coordinatorAssignmentIds: unknown, leaderAssignmentIds: unknown): Promise<{ removed: number }> {
+    const coordinatorIds = cleanIds(coordinatorAssignmentIds);
+    const leaderIds = cleanIds(leaderAssignmentIds);
+    if (coordinatorIds.length + leaderIds.length === 0) throw new BadRequestException('No hay asignaciones para quitar');
+    const [byCoordinator, byLeader] = await Promise.all([
+      coordinatorIds.length > 0 ? this.assignmentsRepository.delete({ id: In(coordinatorIds) }) : null,
+      leaderIds.length > 0 ? this.leaderAssignmentsRepository.delete({ id: In(leaderIds) }) : null,
+    ]);
+    return { removed: (byCoordinator?.affected ?? 0) + (byLeader?.affected ?? 0) };
   }
 
   // Cuántas asignaciones Pedagogo-Coordinador se borrarían — TODAS, o solo las

@@ -45,7 +45,6 @@ function Login({ onLoginSuccess }) {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
-          <p className="mt-2 text-[17px] text-ink-2">Tu campaña, en orden.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-surface rounded-card shadow-card p-6 sm:p-8">

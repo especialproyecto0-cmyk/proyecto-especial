@@ -48,6 +48,12 @@ function slug(text) {
   )
 }
 
+// Los respaldos nuevos se llaman con la fecha y hora de Colombia, el tipo y la
+// campaña (2026-10-11_15-59-13_manual_todas_5aae): el archivo bajado se llama
+// igual, para casarlo con la carpeta de Amazon si toca buscarlo allá.
+const readableId = (id) => /^\d{4}-\d{2}-\d{2}_/.test(id)
+const backupFileName = (b) => (readableId(b.id) ? `EVE_${b.id}.gz` : `respaldo-eve-${stamp(b.createdAt)}.gz`)
+
 const stamp = (iso) => {
   const local = new Date(new Date(iso).getTime() - 5 * 3600 * 1000).toISOString()
   return `${local.slice(0, 10)}-${local.slice(11, 13)}${local.slice(14, 16)}`
@@ -153,7 +159,7 @@ function PlatformBackups() {
     setBusy(`dl:${b.id}`)
     try {
       const res = await api.get(`/platform/backups/${b.id}/download`, { responseType: 'blob' })
-      saveBlob(res.data, `respaldo-eve-${stamp(b.createdAt)}.gz`)
+      saveBlob(res.data, backupFileName(b))
     } catch (err) {
       alert(await errorMessage(err, 'No se pudo descargar el respaldo'))
     } finally {
@@ -308,6 +314,12 @@ function BackupRow({ backup: b, busy, open, onToggle, preloaded, onDownload, onE
           </p>
           {b.scope === 'all' && <p className="text-xs text-gray-400">{names}</p>}
           {b.uploaded && <p className="text-xs text-blue-700">Subido desde el computador: queda aquí unas horas para restaurarlo.</p>}
+          <p
+            className="text-[11px] text-gray-400 font-mono break-all"
+            title="Así se llama la carpeta en Amazon y el archivo al descargarlo"
+          >
+            {b.id}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
           <button onClick={onDownload} disabled={!!busy} className={secondary}>

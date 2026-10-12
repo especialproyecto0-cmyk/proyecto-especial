@@ -131,7 +131,11 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           </div>
         )}
 
-        <main className="flex-1 p-4 md:p-6 overflow-y-auto">
+        {/* Sin overflow aquí: el que se desplaza es la página. Con overflow-y-auto
+            (que nunca llegaba a desplazarse) las barras "sticky" de abajo — Quitar
+            marcados, Asignar del Sugerido — quedaban al final de la lista en vez
+            de pegadas a la pantalla. min-w-0 deja que el contenido se encoja. */}
+        <main className="flex-1 min-w-0 p-4 md:p-6">
           <div className="max-w-6xl mx-auto">{children}</div>
         </main>
       </div>

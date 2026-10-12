@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
 import { roleLabel, rolesLabel } from '../utils/roles.js'
@@ -42,6 +42,8 @@ function CredentialsPanel() {
   const [selectedCedulas, setSelectedCedulas] = useState(new Set())
   const [generating, setGenerating] = useState(false)
   const [generated, setGenerated] = useState(null)
+  const generatedRef = useRef(null)
+  const [resetting, setResetting] = useState(false)
   const [generatedFormat, setGeneratedFormat] = useState('combined')
 
   // Filtros compartidos entre las secciones de Líderes y de Usuarios con acceso
@@ -294,6 +296,35 @@ function CredentialsPanel() {
     }
   }
 
+  // Contraseña nueva a todos los marcados (nunca a un Admin: esa va una por una,
+  // con el código). Las nuevas salen arriba, para descargarlas y repartirlas.
+  async function handleBulkResetPasswords() {
+    if (selectedUserCedulas.size === 0) return
+    const n = selectedUserCedulas.size
+    if (
+      !confirm(
+        `¿Darle contraseña nueva a ${n} persona(s)? La que tienen hoy deja de servir: tendrás que entregarles la nueva (sale la lista para descargar en Excel o PDF).`,
+      )
+    )
+      return
+    setResetting(true)
+    try {
+      const { data } = await api.post('/users/bulk-reset-password', { cedulas: Array.from(selectedUserCedulas) })
+      setGenerated(data)
+      setSelectedUserCedulas(new Set())
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error al restablecer las contraseñas')
+    } finally {
+      setResetting(false)
+    }
+  }
+
+  // Las contraseñas nuevas salen en el recuadro de arriba: si se generaron
+  // desde la lista (más abajo), se lleva la pantalla hasta allá para verlas.
+  useEffect(() => {
+    if (generated) generatedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [generated])
+
   // Quita el acceso a TODO el mundo excepto Admin, sin importar el filtro/búsqueda
   // actual de la tabla — a diferencia de handleBulkDeleteAccess, que solo borra lo
   // seleccionado a mano.
@@ -445,7 +476,7 @@ function CredentialsPanel() {
       </p>
 
       {generated && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+        <div ref={generatedRef} className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4 scroll-mt-4">
           <div className="flex justify-between items-center mb-2">
             <p className="text-sm font-medium text-yellow-800">⚠ Guarda esto ahora — las contraseñas no se pueden volver a ver después</p>
             <button
@@ -659,6 +690,15 @@ function CredentialsPanel() {
           <option value="viewer">Visor</option>
           <option value="llamador">Llamador</option>
         </select>
+        {selectedUserCedulas.size > 0 && (
+          <button
+            onClick={handleBulkResetPasswords}
+            disabled={resetting}
+            className="bg-amber-600 text-white text-sm px-3 py-2 rounded hover:bg-amber-700 disabled:opacity-50"
+          >
+            {resetting ? 'Restableciendo...' : `Restablecer contraseña (${selectedUserCedulas.size})`}
+          </button>
+        )}
         {selectedUserCedulas.size > 0 && (
           <button onClick={handleBulkDeleteAccess} className="bg-red-600 text-white text-sm px-3 py-2 rounded hover:bg-red-700">
             Eliminar acceso ({selectedUserCedulas.size})

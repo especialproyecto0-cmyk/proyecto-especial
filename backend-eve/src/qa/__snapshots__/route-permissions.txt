@@ -11,6 +11,7 @@ GET    /affiliate-pedagogy/assignments                                  admin, s
 POST   /affiliate-pedagogy/assignments                                  admin, supervisor
 DELETE /affiliate-pedagogy/assignments/:id                              admin, supervisor
 POST   /affiliate-pedagogy/assignments/bulk                             admin, supervisor
+POST   /affiliate-pedagogy/assignments/bulk-remove                      admin, supervisor
 GET    /affiliate-pedagogy/flagged                                      admin, supervisor, viewer
 DELETE /affiliate-pedagogy/flagged/:cedula                              admin
 POST   /affiliate-pedagogy/flagged/confirm-delete                       admin
@@ -113,6 +114,8 @@ DELETE /pedagogy/assignments                                            admin
 GET    /pedagogy/assignments                                            admin, supervisor, viewer
 POST   /pedagogy/assignments                                            admin, supervisor
 DELETE /pedagogy/assignments/:id                                        admin, supervisor
+POST   /pedagogy/assignments/bulk                                       admin, supervisor
+POST   /pedagogy/assignments/bulk-remove                                admin, supervisor
 GET    /pedagogy/assignments/preview-delete                             admin
 GET    /pedagogy/assignments/roster                                     admin, supervisor, viewer
 DELETE /pedagogy/coordinators/:cedula/notes                             admin
@@ -165,6 +168,7 @@ GET    /platform/campaigns/:id/structure                                superadm
 GET    /platform/campaigns/:id/tree                                     superadmin
 POST   /platform/census/cross-all                                       superadmin
 GET    /platform/census/cross-stats                                     superadmin
+POST   /platform/census/cross/:id                                       superadmin
 GET    /platform/compare                                                superadmin
 GET    /platform/compare/matrix                                         superadmin
 POST   /platform/integrate                                              superadmin
@@ -198,6 +202,7 @@ GET    /transport/report                                                admin, v
 GET    /users                                                           admin
 POST   /users                                                           admin
 POST   /users/bulk-generate                                             admin
+POST   /users/bulk-reset-password                                       admin
 DELETE /users/by-cedula/:personCedula                                   admin
 PATCH  /users/by-cedula/:personCedula/reset-password                    admin
 PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador

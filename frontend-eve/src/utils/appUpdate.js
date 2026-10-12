@@ -46,7 +46,7 @@ function showUpdatingNotice() {
   el.setAttribute('role', 'status')
   el.textContent = 'Hay una versión nueva de EVE · actualizando…'
   el.style.cssText =
-    'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:6000;background:#6d28d9;color:#fff;' +
+    'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:6000;background:#0066cc;color:#fff;' +
     'padding:10px 16px;border-radius:9999px;font:500 14px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap'
   document.body.appendChild(el)
 }

@@ -26,7 +26,7 @@ export async function tinyPng() {
   canvas.width = 8
   canvas.height = 8
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#7c3aed'
+  ctx.fillStyle = '#0066cc'
   ctx.fillRect(0, 0, 8, 8)
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }

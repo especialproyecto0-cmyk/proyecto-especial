@@ -2,7 +2,6 @@ import { Injectable, BadRequestException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { DBFFile } from 'dbffile';
-import { existsSync, statSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { Affiliate, CrossStatus } from '../affiliates/affiliate.entity.js';
@@ -12,6 +11,7 @@ import { CensusRecord } from './census-record.entity.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 import { readDbfRecords } from '../scripts/dbf.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { censusFileInfo, ensureCensusFile, saveCensusFile } from './census-files.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -51,8 +51,8 @@ export class CensusService {
 
     async getStatus() {
         return {
-            censo: this.fileInfo(CENSO_PATH),
-            divipol: this.fileInfo(DIVIPOL_PATH),
+            censo: await censusFileInfo(CENSO_PATH),
+            divipol: await censusFileInfo(DIVIPOL_PATH),
             // Lo que de verdad usa "Cruzar Censo" hoy — el archivo censo.dbf
             // puede seguir ahí sin que eso signifique que ya se importó.
             censoRecordsInDb: await this.censusRecordsRepository.count(),
@@ -78,16 +78,23 @@ export class CensusService {
     // Arranca (si no hay una corrida en curso) la importación de censo.dbf a
     // la tabla census_records — no se espera aquí, el endpoint responde de
     // una vez y el panel consulta el progreso con getCensoImportStatus().
-    startCensoImport(): { started: boolean } {
+    // Si censo.dbf no está en el disco (se borra en cada despliegue), se baja
+    // primero de Amazon (ver census-files.ts).
+    async startCensoImport(): Promise<{ started: boolean }> {
         if (this.importingCenso) {
             console.warn('Censo: ya hay una importación en curso, se ignora este intento.');
             return { started: false };
         }
-        if (!existsSync(CENSO_PATH)) {
+        this.importingCenso = true; // apartado ya, para que dos pedidos seguidos no arranquen dos corridas
+        const ready = await ensureCensusFile(CENSO_PATH).catch((err) => {
+            console.warn('Censo: no se pudo bajar censo.dbf de Amazon:', err);
+            return false;
+        });
+        if (!ready) {
+            this.importingCenso = false;
             return { started: false };
         }
 
-        this.importingCenso = true;
         console.warn('Censo: arrancando importación de censo.dbf a la base de datos.');
         this.importCensoToDb()
             .catch((err) => console.warn('Censo: la importación a la base de datos falló:', err))
@@ -186,10 +193,20 @@ export class CensusService {
         return { count: await this.extraRecordsRepository.count() };
     }
 
-    private fileInfo(path: string) {
-        if (!existsSync(path)) return { exists: false };
-        const stats = statSync(path);
-        return { exists: true, size: stats.size, updatedAt: stats.mtime };
+    // Recién subidos al disco: se guardan también en Amazon, para que no se
+    // pierdan cuando Railway despliega una versión nueva. Si Amazon falla, el
+    // archivo sirve igual hasta el próximo despliegue — se avisa en pantalla.
+    async saveUploadedFiles(files: { censo: boolean; divipol: boolean }): Promise<{ savedInCloud: boolean; cloudError?: string }> {
+        try {
+            const saved = [
+                files.divipol && (await saveCensusFile(DIVIPOL_PATH)),
+                files.censo && (await saveCensusFile(CENSO_PATH)),
+            ];
+            return { savedInCloud: saved.some(Boolean) };
+        } catch (err) {
+            console.warn('Censo: no se pudo guardar en Amazon:', err);
+            return { savedInCloud: false, cloudError: (err as Error).message };
+        }
     }
 
     private normalizeCode(value: any, width: number): string {
@@ -209,14 +226,12 @@ export class CensusService {
     // carga) no recalcula los votantes por puesto — eso es del censo, igual
     // para todas, y ya lo deja hecho el cruce completo.
     async crossAffiliates(options: { skipVoterCounts?: boolean } = {}): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
-        if (!existsSync(DIVIPOL_PATH)) {
+        if (!(await ensureCensusFile(DIVIPOL_PATH))) {
             throw new BadRequestException('Falta el archivo divipol.DBF. Súbelo primero.');
         }
         const censoRecordsCount = await this.censusRecordsRepository.count();
         if (censoRecordsCount === 0) {
-            throw new BadRequestException(
-                'No hay censo importado en la base de datos. Sube Censo.DBF desde el panel, o corre "npm run import:censo" desde tu PC.',
-            );
+            throw new BadRequestException('No hay censo importado en la base de datos. Sube Censo.DBF desde el panel del Super Admin.');
         }
 
         // ---- Paso 1: armar el índice de puestos de votación (divipol.dbf) ----
@@ -251,7 +266,7 @@ export class CensusService {
         // ---- Paso 2: armar el índice del censo — YA NO se abre censo.dbf aquí
         // (con ~2 millones de filas, cargarlas todas en memoria de Node revienta
         // la RAM del servidor). census_records vive en Postgres (ver
-        // startCensoImport/importCensoToDb más arriba, o `npm run import:censo`),
+        // startCensoImport/importCensoToDb más arriba),
         // así que solo se traen las filas de LOS AFILIADOS (miles, no millones) —
         // el conteo total por puesto (para el % de cobertura del mapa) lo calcula
         // Postgres solo, con un GROUP BY, sin traer ni una fila cruda a Node. ----
@@ -476,7 +491,7 @@ export class CensusService {
     // mano" — ver CensusExtraRecord. No cruza a los afiliados de una vez; solo
     // guarda los registros para que el próximo "Cruzar Censo" los aplique.
     async uploadExtraRecords(rows: RawExtraRecordRow[]): Promise<{ results: ExtraRecordUploadResult[]; saved: number; resolvedLocalities: number }> {
-        const divipolByName = existsSync(DIVIPOL_PATH) ? await this.buildDivipolLocalityIndex() : new Map<string, string | null>();
+        const divipolByName = (await ensureCensusFile(DIVIPOL_PATH)) ? await this.buildDivipolLocalityIndex() : new Map<string, string | null>();
 
         const results: ExtraRecordUploadResult[] = [];
         const validRows: Pick<CensusExtraRecord, 'cedula' | 'departmentName' | 'municipalityName' | 'placeName' | 'address' | 'mesa'>[] = [];

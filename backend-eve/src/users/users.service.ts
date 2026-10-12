@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { cleanCedulas } from '../shared/id-list.js';
 import { User, UserRole } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
@@ -461,6 +462,33 @@ export class UsersService {
       username: user.username,
       password: plainPassword,
     };
+  }
+
+  // Contraseña nueva para varias personas de una vez (las marcadas en
+  // Credenciales). Sale la misma lista que al generar credenciales, para
+  // descargarla y entregársela a cada uno. Las cuentas de Admin no entran:
+  // esas se restablecen una por una, con el código de seguridad.
+  async bulkResetPasswords(cedulasInput: unknown) {
+    const cedulas = cleanCedulas(cedulasInput);
+    if (cedulas.length === 0) throw new BadRequestException('Marca a quién le restableces la contraseña');
+    const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) }, relations: ['person'] });
+    const byCedula = new Map(users.map((u) => [u.personCedula, u]));
+    const toReset = users.filter((u) => u.role !== 'admin');
+    const passwords = toReset.map(() => this.generateRandomPassword());
+    const hashes = await Promise.all(passwords.map((p) => bcrypt.hash(p, 10)));
+    toReset.forEach((u, i) => (u.passwordHash = hashes[i]));
+    if (toReset.length > 0) await this.usersRepository.save(toReset);
+    const plainByCedula = new Map(toReset.map((u, i) => [u.personCedula, passwords[i]]));
+
+    return cedulas.map((personCedula) => {
+      const user = byCedula.get(personCedula);
+      if (!user) return { personCedula, success: false, message: 'Esta persona no tiene credenciales' };
+      const base = { personCedula, firstName: user.person?.firstName, lastName: user.person?.lastName, role: user.role, username: user.username };
+      if (user.role === 'admin') {
+        return { ...base, success: false, message: 'Es Admin: se restablece sola, con el código de seguridad' };
+      }
+      return { ...base, password: plainByCedula.get(personCedula), success: true };
+    });
   }
 
   // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend

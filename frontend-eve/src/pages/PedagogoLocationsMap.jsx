@@ -8,7 +8,7 @@ import useVisibleInterval from '../hooks/useVisibleInterval.js'
 const BARRANQUILLA = [10.98, -74.8]
 const ONLINE_COLOR = '#22c55e' // verde — mismo criterio que CredentialsPanel.jsx
 const OFFLINE_COLOR = '#9ca3af' // gris — igual
-const SELECTED_RING_COLOR = '#9333ea' // morado, para no confundirse con el verde de "en línea"
+const SELECTED_RING_COLOR = '#0066cc' // azul de la marca, para no confundirse con el verde de "en línea"
 const LOCATIONS_POLL_MS = 20_000
 const ONLINE_THRESHOLD_MS = 90_000 // mismo umbral que CredentialsPanel.jsx (heartbeat cada 30s, con margen)
 

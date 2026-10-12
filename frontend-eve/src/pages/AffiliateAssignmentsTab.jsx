@@ -3,53 +3,16 @@ import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { groupState, toggleGroup, toggleLeader, leadersText } from '../utils/leaderSelection.js'
 import { bulkAssignedText } from '../utils/affiliateSuggestions.js'
-import { TriCheckbox } from './ListControls.jsx'
 import PersonLink from './PersonLink.jsx'
-
-const control =
-  'h-11 rounded-card-sm border border-hairline bg-field px-3 text-[15px] text-ink focus:outline-none focus:ring-2 focus:ring-accent/40'
-
-const matches = (q, ...texts) => texts.some((t) => (t ?? '').toLowerCase().includes(q))
-
-function SearchBox({ value, onChange, placeholder }) {
-  return (
-    <div className="relative">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 20 20"
-        className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-      >
-        <circle cx="9" cy="9" r="6" />
-        <path d="m14 14 4 4" strokeLinecap="round" />
-      </svg>
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className={`${control} w-full pl-10 placeholder:text-ink-2/80`}
-      />
-    </div>
-  )
-}
-
-function Stat({ value, label }) {
-  return (
-    <div className="rounded-card-sm bg-field px-4 py-3">
-      <p className="font-display text-[22px] font-semibold tracking-title text-ink leading-tight">{value.toLocaleString('es-CO')}</p>
-      <p className="text-[13px] text-ink-2">{label}</p>
-    </div>
-  )
-}
+import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar, Stat, control } from './assignmentsUi.jsx'
+import { byName, matches } from '../utils/assignmentsList.js'
+import useOpenGroups from '../hooks/useOpenGroups.js'
 
 // Pedagogía de Afiliados › Asignaciones. Arriba, cómo va la ronda; luego
 // asignar (un pedagogo + los líderes que se marquen, de uno o varios
 // Coordinadores, cada uno con todos sus afiliados); y abajo los asignados,
-// por Pedagogo o por Coordinador, para revisar, quitar o descargar.
+// por Pedagogo o por Coordinador, para revisar, descargar o quitar — uno a
+// uno, o marcando (la casilla de un Pedagogo marca todos sus líderes).
 function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
   const [roundId, setRoundId] = useState(rounds[rounds.length - 1]?.id ?? null)
   const [assignments, setAssignments] = useState([])
@@ -62,13 +25,17 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
   const [selected, setSelected] = useState(() => new Set())
   const [openCoordinator, setOpenCoordinator] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
+  const [assignNotice, setAssignNotice] = useState(null)
 
   // Asignados
   const [groupBy, setGroupBy] = useState('pedagogo') // 'pedagogo' | 'coordinator'
   const [listQuery, setListQuery] = useState('')
   const [rosterFilter, setRosterFilter] = useState('todos')
+  const [marked, setMarked] = useState(() => new Set()) // ids de asignación
+  const [removing, setRemoving] = useState(false)
+  const [listNotice, setListNotice] = useState(null) // { text, error?, undo? }
+  const [undoing, setUndoing] = useState(false)
+  const openGroups = useOpenGroups()
 
   useEffect(() => {
     if (!roundId) return
@@ -101,36 +68,71 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
       group.leaders.push({ leaderCedula: l.personCedula, leaderName })
       map.set(key, group)
     }
-    for (const g of map.values()) g.leaders.sort((a, b) => a.leaderName.localeCompare(b.leaderName, 'es'))
-    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+    for (const g of map.values()) g.leaders.sort((a, b) => byName(a.leaderName, b.leaderName))
+    return [...map.values()].sort((a, b) => byName(a.name, b.name))
   }, [leaders, assignedSet, pickQuery])
   const unassignedTotal = leaders.filter((l) => !assignedSet.has(l.personCedula)).length
   const picked = [...selected].filter((c) => !assignedSet.has(c))
 
+  function changeRound(id) {
+    setRoundId(id)
+    setSelected(new Set())
+    setMarked(new Set())
+    setAssignNotice(null)
+    setListNotice(null)
+  }
+
   async function handleAssign() {
     if (!roundId || !pedagogo || picked.length === 0) return
     setSaving(true)
-    setError('')
-    setNotice('')
+    setAssignNotice(null)
     try {
       const { data } = await api.post('/affiliate-pedagogy/assignments/bulk', { roundId, pedagogoCedula: pedagogo, leaderCedulas: picked })
-      setNotice(`${bulkAssignedText(data)} (a ${pedagogoName})`)
+      setAssignNotice({ text: `${bulkAssignedText(data)} (a ${pedagogoName})` })
       setSelected(new Set())
       setReload((n) => n + 1)
     } catch (err) {
-      setError(err.response?.data?.message || 'No se pudo asignar')
+      setAssignNotice({ text: err.response?.data?.message || 'No se pudo asignar', error: true })
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleUnassign(a) {
-    if (!window.confirm(`¿Quitar a ${fullName(a.leader?.person)} de ${fullName(a.pedagogo)} en ${roundName}?`)) return
+  // Quitar: una fila (con confirmación) o todas las marcadas. Al quitar en
+  // bloque queda "Deshacer", que las vuelve a asignar a su mismo Pedagogo.
+  async function removeAssignments(rows, question) {
+    if (rows.length === 0 || !window.confirm(question)) return
+    setRemoving(true)
+    setListNotice(null)
     try {
-      await api.delete(`/affiliate-pedagogy/assignments/${a.id}`)
+      const { data } = await api.post('/affiliate-pedagogy/assignments/bulk-remove', { ids: rows.map((a) => a.id) })
+      const undo = rows.map((a) => ({ pedagogoCedula: a.pedagogoCedula, leaderCedula: a.leaderCedula }))
+      setListNotice({ text: `Se quitaron ${leadersText(data.removed)} de ${roundName}.`, undo })
+      setMarked(new Set())
       setReload((n) => n + 1)
     } catch (err) {
-      alert(err.response?.data?.message || 'No se pudo quitar')
+      setListNotice({ text: err.response?.data?.message || 'No se pudo quitar', error: true })
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  async function handleUndo() {
+    const byPedagogo = new Map()
+    for (const u of listNotice.undo) byPedagogo.set(u.pedagogoCedula, [...(byPedagogo.get(u.pedagogoCedula) ?? []), u.leaderCedula])
+    setUndoing(true)
+    try {
+      let assigned = 0
+      for (const [pedagogoCedula, leaderCedulas] of byPedagogo) {
+        const { data } = await api.post('/affiliate-pedagogy/assignments/bulk', { roundId, pedagogoCedula, leaderCedulas })
+        assigned += data.assigned
+      }
+      setListNotice({ text: `Listo: se volvieron a asignar ${leadersText(assigned)}.` })
+    } catch (err) {
+      setListNotice({ text: err.response?.data?.message || 'No se pudo deshacer', error: true })
+    } finally {
+      setUndoing(false)
+      setReload((n) => n + 1)
     }
   }
 
@@ -145,14 +147,41 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
       if (q && !matches(q, fullName(a.leader?.person), a.leaderCedula, fullName(a.pedagogo), fullName(a.leader?.coordinator?.person)))
         continue
       const key = keyOf(a)
-      const group = map.get(key) ?? { key, label: labelOf(a), rows: [] }
-      group.rows.push(a)
+      const group = map.get(key) ?? { key, label: labelOf(a), items: [] }
+      group.items.push(a)
       map.set(key, group)
     }
-    for (const g of map.values()) g.rows.sort((x, y) => fullName(x.leader?.person).localeCompare(fullName(y.leader?.person), 'es'))
-    return [...map.values()].sort((x, y) => x.label.localeCompare(y.label, 'es'))
+    const groups = [...map.values()].sort((x, y) => byName(x.label, y.label))
+    for (const g of groups) {
+      g.items.sort((x, y) => byName(fullName(x.leader?.person), fullName(y.leader?.person)))
+      g.countText = leadersText(g.items.length)
+      g.rows = g.items.map((a) => {
+        const name = fullName(a.leader?.person)
+        return {
+          key: a.id,
+          title: <PersonLink cedula={a.leaderCedula}>{name}</PersonLink>,
+          subtitle:
+            groupBy === 'pedagogo' ? `Coordinador: ${fullName(a.leader?.coordinator?.person) || '—'}` : `Pedagogo: ${fullName(a.pedagogo)}`,
+          badge: a.closedBy && (
+            // Ya está en una ronda más nueva: aquí quedó cerrada y el pedagogo no lo ve
+            <span
+              className="inline-block mt-1 rounded-badge bg-amber-50 text-amber-800 px-2 py-0.5 text-[12px] font-medium"
+              title="El pedagogo ya no ve a este líder en esta ronda"
+            >
+              Cerrada · ya está en {a.closedBy.roundName}
+            </span>
+          ),
+          removeLabel: name,
+          item: a,
+        }
+      })
+    }
+    return groups
   }, [assignments, groupBy, listQuery])
   const pedagogoCount = new Set(assignments.map((a) => a.pedagogoCedula)).size
+  const searchingList = listQuery.trim() !== ''
+  const markedRows = assignments.filter((a) => marked.has(a.id))
+  const markedPedagogos = new Set(markedRows.map((a) => a.pedagogoCedula))
 
   // Descarga: siempre por Pedagogo (lo que le toca a cada uno), con el contacto del Coordinador
   const rosterGroups = useMemo(() => {
@@ -170,7 +199,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
         'Tel. Coordinador': a.leader?.coordinator?.person?.phone || '—',
       })
     }
-    return [...map.values()].sort((x, y) => x.pedagogoName.localeCompare(y.pedagogoName, 'es'))
+    return [...map.values()].sort((x, y) => byName(x.pedagogoName, y.pedagogoName))
   }, [assignments])
 
   async function handleDownloadRoster(format) {
@@ -211,12 +240,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
           </div>
           <select
             value={roundId ?? ''}
-            onChange={(e) => {
-              setRoundId(Number(e.target.value))
-              setSelected(new Set())
-              setNotice('')
-              setError('')
-            }}
+            onChange={(e) => changeRound(Number(e.target.value))}
             aria-label="Ronda"
             className={`${control} sm:w-56`}
           >
@@ -260,58 +284,26 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
         ) : (
           <ul className="rounded-card-sm border border-hairline divide-y divide-hairline overflow-hidden max-h-[28rem] overflow-y-auto">
             {unassignedGroups.map((g) => {
-              const open = searchingPick || openCoordinator === g.key
-              const marked = g.leaders.filter((l) => selected.has(l.leaderCedula)).length
+              const markedHere = g.leaders.filter((l) => selected.has(l.leaderCedula)).length
               return (
-                <li key={g.key}>
-                  <div className="flex items-center gap-3 px-4 min-h-12 bg-surface">
-                    <TriCheckbox
-                      state={groupState(g, selected)}
-                      onChange={() => setSelected((s) => toggleGroup(g, s))}
-                      label={`Todos los líderes sin asignar de ${g.name}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setOpenCoordinator((k) => (k === g.key ? null : g.key))}
-                      aria-expanded={open}
-                      className="flex-1 min-w-0 flex items-center gap-2 py-3 text-left"
-                    >
-                      <span className="flex-1 min-w-0 text-[15px] font-medium text-ink truncate">{g.name}</span>
-                      <span className="text-[13px] text-ink-2 shrink-0">
-                        {marked > 0 ? `${marked} de ` : ''}
-                        {leadersText(g.leaders.length)}
-                      </span>
-                      <span aria-hidden="true" className={`text-ink-2/70 transition-transform ${open ? 'rotate-90' : ''}`}>
-                        ›
-                      </span>
-                    </button>
-                  </div>
-                  {open && (
-                    <ul className="bg-field/50">
-                      {g.leaders.map((l) => (
-                        <li key={l.leaderCedula}>
-                          <label className="flex items-center gap-3 pl-11 pr-4 min-h-11 cursor-pointer hover:bg-field">
-                            <input
-                              type="checkbox"
-                              checked={selected.has(l.leaderCedula)}
-                              onChange={() => setSelected((s) => toggleLeader(l.leaderCedula, s))}
-                              className="w-4 h-4 shrink-0 accent-purple-600"
-                            />
-                            <span className="flex-1 min-w-0 text-[15px] text-ink truncate">{l.leaderName}</span>
-                            <span className="text-[13px] text-ink-2 shrink-0">CC {l.leaderCedula}</span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
+                <PickerGroup
+                  key={g.key}
+                  name={g.name}
+                  countText={`${markedHere > 0 ? `${markedHere} de ` : ''}${leadersText(g.leaders.length)}`}
+                  state={groupState(g, selected)}
+                  onToggleAll={() => setSelected((s) => toggleGroup(g, s))}
+                  open={searchingPick || openCoordinator === g.key}
+                  onToggleOpen={() => setOpenCoordinator((k) => (k === g.key ? null : g.key))}
+                  rows={g.leaders.map((l) => ({ key: l.leaderCedula, label: l.leaderName, sub: `CC ${l.leaderCedula}` }))}
+                  selected={selected}
+                  onToggleRow={(cedula) => setSelected((s) => toggleLeader(cedula, s))}
+                />
               )
             })}
           </ul>
         )}
 
-        {error && <p className="text-[15px] text-bad mt-3">{error}</p>}
-        {notice && <p className="text-[15px] text-ok mt-3">{notice}</p>}
+        <Notice notice={assignNotice} />
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-4">
           <p className="text-[15px] text-ink sm:flex-1">
@@ -347,26 +339,19 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
 
       {/* Asignados */}
       <section className="bg-surface rounded-card shadow-card-sm p-4 sm:p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-3">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-1">
           <h3 className="text-[17px] font-semibold text-ink flex-1">Asignados en {roundName}</h3>
-          <div role="tablist" aria-label="Agrupar" className="inline-flex self-start rounded-full bg-field p-1">
-            {[
+          <Segmented
+            label="Agrupar"
+            value={groupBy}
+            onChange={setGroupBy}
+            options={[
               ['pedagogo', 'Por pedagogo'],
               ['coordinator', 'Por coordinador'],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={groupBy === id}
-                onClick={() => setGroupBy(id)}
-                className={`h-9 px-4 rounded-full text-[13px] font-medium transition ${groupBy === id ? 'bg-surface text-ink shadow-card-sm' : 'text-ink-2 hover:text-ink'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
         </div>
+        <p className="text-[13px] text-ink-2 mb-3">Para quitar varios, márcalos. La casilla de un grupo marca todo lo que tiene.</p>
 
         {assignments.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2 mb-3">
@@ -403,6 +388,8 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
           </div>
         )}
 
+        <Notice notice={listNotice} onUndo={handleUndo} undoing={undoing} />
+
         {loading ? (
           <p className="text-[15px] text-ink-2 py-6 text-center">Cargando…</p>
         ) : assignments.length === 0 ? (
@@ -410,66 +397,41 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
         ) : assignedGroups.length === 0 ? (
           <p className="text-[15px] text-ink-2 py-6 text-center">Nadie coincide con la búsqueda.</p>
         ) : (
-          <div className="space-y-3">
-            {assignedGroups.map((g) => (
-              <details
-                key={g.key}
-                open={assignedGroups.length <= 4 || listQuery.trim() !== ''}
-                className="group rounded-card-sm border border-hairline overflow-hidden"
-              >
-                <summary className="flex items-center gap-3 px-4 min-h-12 bg-field cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                  <span
-                    aria-hidden="true"
-                    className="w-8 h-8 shrink-0 rounded-full bg-purple-100 text-purple-700 text-[13px] font-semibold flex items-center justify-center"
-                  >
-                    {g.label
-                      .split(' ')
-                      .slice(0, 2)
-                      .map((w) => w[0])
-                      .join('')}
-                  </span>
-                  <span className="flex-1 min-w-0 text-[15px] font-semibold text-ink truncate">{g.label}</span>
-                  <span className="text-[13px] text-ink-2 shrink-0">{leadersText(g.rows.length)}</span>
-                  <span aria-hidden="true" className="text-ink-2/70 transition-transform group-open:rotate-90">
-                    ›
-                  </span>
-                </summary>
-                <ul className="divide-y divide-hairline">
-                  {g.rows.map((a) => (
-                    <li key={a.id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-[15px] text-ink truncate">
-                          <PersonLink cedula={a.leaderCedula}>{fullName(a.leader?.person)}</PersonLink>
-                        </span>
-                        <span className="block text-[13px] text-ink-2 truncate">
-                          {groupBy === 'pedagogo'
-                            ? `Coordinador: ${fullName(a.leader?.coordinator?.person) || '—'}`
-                            : `Pedagogo: ${fullName(a.pedagogo)}`}
-                        </span>
-                        {a.closedBy && (
-                          // Ya está en una ronda más nueva: aquí quedó cerrada y el pedagogo no lo ve
-                          <span
-                            className="inline-block mt-1 rounded-badge bg-amber-50 text-amber-800 px-2 py-0.5 text-[12px] font-medium"
-                            title="El pedagogo ya no ve a este líder en esta ronda"
-                          >
-                            Cerrada · ya está en {a.closedBy.roundName}
-                          </span>
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleUnassign(a)}
-                        className="h-11 px-3 shrink-0 text-[15px] text-bad hover:underline"
-                        aria-label={`Quitar a ${fullName(a.leader?.person)}`}
-                      >
-                        Quitar
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ))}
+          <div className="space-y-3 mt-3">
+            {assignedGroups.map((g) => {
+              const byDefault = assignedGroups.length <= 4 || searchingList
+              return (
+                <AssignedGroup
+                  key={`${groupBy}-${g.key}`}
+                  group={g}
+                  open={openGroups.isOpen(`${groupBy}-${g.key}`, byDefault)}
+                  onToggleOpen={() => openGroups.toggle(`${groupBy}-${g.key}`, byDefault)}
+                  selected={marked}
+                  setSelected={setMarked}
+                  onRemove={(row) =>
+                    removeAssignments([row.item], `¿Quitar a ${row.removeLabel} de ${fullName(row.item.pedagogo)} en ${roundName}?`)
+                  }
+                />
+              )
+            })}
           </div>
+        )}
+
+        {markedRows.length > 0 && (
+          <SelectionBar
+            text={`${leadersText(markedRows.length)} marcados`}
+            buttonText="Quitar marcados"
+            removing={removing}
+            onClear={() => setMarked(new Set())}
+            onRemove={() =>
+              removeAssignments(
+                markedRows,
+                `¿Quitar ${leadersText(markedRows.length)} de ${
+                  markedPedagogos.size === 1 ? fullName(markedRows[0].pedagogo) : `${markedPedagogos.size} pedagogos`
+                } en ${roundName}? Las fotos ya tomadas no se borran.`,
+              )
+            }
+          />
         )}
       </section>
     </div>

@@ -155,6 +155,22 @@ export class PedagogyController {
     return this.pedagogyService.unassign(Number(id));
   }
 
+  // POST /pedagogy/assignments/bulk   body: { pedagogoCedula, coordinatorCedulas: [], leaderCedulas: [] }
+  // Coordinadores completos y líderes sueltos a un Pedagogo, de una vez.
+  @Post('assignments/bulk')
+  @Roles('admin', 'supervisor')
+  assignBulk(@Body() body: { pedagogoCedula: string; coordinatorCedulas?: string[]; leaderCedulas?: string[] }) {
+    return this.pedagogyService.assignBulk(body?.pedagogoCedula, body?.coordinatorCedulas, body?.leaderCedulas);
+  }
+
+  // POST /pedagogy/assignments/bulk-remove   body: { coordinatorAssignmentIds: [], leaderAssignmentIds: [] }
+  // Quitar muchas asignaciones de una vez (las marcadas en pantalla).
+  @Post('assignments/bulk-remove')
+  @Roles('admin', 'supervisor')
+  removeBulk(@Body() body: { coordinatorAssignmentIds?: number[]; leaderAssignmentIds?: number[] }) {
+    return this.pedagogyService.removeBulk(body?.coordinatorAssignmentIds, body?.leaderAssignmentIds);
+  }
+
   // Líderes sueltos (de cualquier Coordinador), además de Coordinadores completos.
   @Get('leader-assignments')
   @Roles('admin', 'supervisor', 'viewer')

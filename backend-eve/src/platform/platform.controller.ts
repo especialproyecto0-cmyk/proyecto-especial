@@ -60,6 +60,13 @@ export class PlatformController {
     return this.platformService.crossAllCampaigns();
   }
 
+  // Cruzar el censo solo con UNA campaña (ej. la que acaba de cargar afiliados)
+  @Post('census/cross/:id')
+  @Roles('superadmin')
+  crossCampaign(@Param('id', ParseIntPipe) id: number) {
+    return this.platformService.crossCampaign(id);
+  }
+
   // ---- Entre campañas: cruzar e integrar ----
 
   @Get('compare/matrix')

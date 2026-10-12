@@ -19,16 +19,9 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupsService } from './backups.service.js';
+import { backupFileName } from './backup-format.js';
 
 const MAX_UPLOAD = 500 * 1024 * 1024;
-
-// Nombre del archivo en hora de Colombia: respaldo-eve-2026-10-05-0300.gz
-function fileStamp(iso: string): string {
-  const local = new Date(
-    new Date(iso).getTime() - 5 * 3600 * 1000,
-  ).toISOString();
-  return `${local.slice(0, 10)}-${local.slice(11, 13)}${local.slice(14, 16)}`;
-}
 
 // Respaldos: solo el Super Admin.
 @Controller('platform/backups')
@@ -81,7 +74,7 @@ export class BackupsController {
     const { meta, data } = await this.backups.read(id);
     res.set({
       'Content-Type': 'application/gzip',
-      'Content-Disposition': `attachment; filename="respaldo-eve-${fileStamp(meta.createdAt)}.gz"`,
+      'Content-Disposition': `attachment; filename="${backupFileName(meta.id, meta.createdAt)}"`,
       'Content-Length': String(data.length),
     });
     res.end(data);

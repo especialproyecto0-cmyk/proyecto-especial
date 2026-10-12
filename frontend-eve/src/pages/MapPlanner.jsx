@@ -9,6 +9,7 @@ import {
   priorityTiers,
   photoTier,
   TIER,
+  PROGRESS_COLOR,
   PHOTO_TIER_LABEL,
   uploadedTier,
   UPLOADED_TIER_LABEL,
@@ -22,7 +23,9 @@ import {
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).
 
 const BARRANQUILLA = [10.98, -74.8]
-const COLOR_COVERED = '#16a34a'
+// Borde de "cubierto": casi negro. Era verde, pero ahora el verde también es
+// relleno (avance de fotos) y un aro verde sobre un círculo verde no se ve.
+const COLOR_COVERED = '#1d1d1f'
 
 // Debajo de este zoom se muestran burbujas por localidad en vez de los 159 puestos:
 // a nivel ciudad los círculos individuales se encinan y no se puede leer nada.
@@ -155,8 +158,8 @@ function MapPlanner({ user }) {
   const colorOf = useCallback(
     (place) => {
       if (colorBy === 'activity') return ACTIVITY_TIER[activityTier(place)].color
-      if (colorBy === 'uploaded') return TIER[uploadedTier(place)].color
-      if (colorBy === 'photos') return TIER[photoTier(place)].color
+      if (colorBy === 'uploaded') return PROGRESS_COLOR[uploadedTier(place)]
+      if (colorBy === 'photos') return PROGRESS_COLOR[photoTier(place)]
       return TIER[tiers.get(place.key) ?? 'baja'].color
     },
     [colorBy, tiers],
@@ -378,7 +381,7 @@ function MapPlanner({ user }) {
                   key={loc.name}
                   center={[loc.lat, loc.lng]}
                   radius={radiusFor(loc.count, Math.max(...localities.map((l) => l.count)))}
-                  pathOptions={{ color: '#4c1d95', fillColor: '#7c3aed', fillOpacity: 0.55, weight: 2 }}
+                  pathOptions={{ color: '#004590', fillColor: '#0066cc', fillOpacity: 0.5, weight: 2 }}
                   eventHandlers={{ click: () => setFlyTarget({ lat: loc.lat, lng: loc.lng, at: Date.now(), zoom: LOCALITY_ZOOM + 1 }) }}
                 >
                   <Tooltip direction="top" offset={[0, -6]} permanent>
@@ -394,7 +397,7 @@ function MapPlanner({ user }) {
                   center={[place.lat, place.lng]}
                   radius={radiusFor(place.count, maxCount)}
                   pathOptions={{
-                    // El relleno lleva el dato; el borde lleva el estado. Verde grueso
+                    // El relleno lleva el dato; el borde lleva el estado. Oscuro grueso
                     // = ya cubierto; punteado = ubicación solo aproximada (por calle).
                     color: place.covered ? COLOR_COVERED : '#ffffff',
                     weight: place.covered ? 3 : 1.5,
@@ -591,9 +594,9 @@ function Legend({ colorBy, showLocalities, places }) {
     colorBy === 'activity'
       ? ['caliente', 'tibia', 'fria'].map((k) => ({ key: k, ...ACTIVITY_TIER[k] }))
       : colorBy === 'uploaded'
-        ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: TIER[k].color, ...UPLOADED_TIER_LABEL[k] }))
+        ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: PROGRESS_COLOR[k], ...UPLOADED_TIER_LABEL[k] }))
         : colorBy === 'photos'
-          ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: TIER[k].color, ...PHOTO_TIER_LABEL[k] }))
+          ? ['alta', 'media', 'baja'].map((k) => ({ key: k, color: PROGRESS_COLOR[k], ...PHOTO_TIER_LABEL[k] }))
           : ['alta', 'media', 'baja'].map((k) => ({ key: k, ...TIER[k] }))
 
   // Con un avance acumulado (aprobadas/subidas) en cero, todos los puestos
@@ -628,7 +631,7 @@ function Legend({ colorBy, showLocalities, places }) {
           )}
           <div className="pt-1 border-t border-gray-100 space-y-1 text-gray-500">
             <p>El tamaño del círculo es la cantidad de afiliados.</p>
-            <p>Borde verde: puesto cubierto. Borde punteado: ubicación aproximada.</p>
+            <p>Borde negro grueso: puesto cubierto. Borde punteado: ubicación aproximada.</p>
           </div>
         </>
       )}

@@ -4,7 +4,7 @@ import { fullName } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList, PersonSearchList } from './pedagogyShared.jsx'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import PersonLink from './PersonLink.jsx'
-import SubTabs from './SubTabs.jsx'
+import PillTabs from './PillTabs.jsx'
 import { PedagogoAssignmentsList, LeaderList } from './pedagogyLists.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
 import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
@@ -125,12 +125,9 @@ function ViewerPedagogyPanel() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold text-gray-800">Pedagogía de Líderes</h2>
-        <p className="text-sm text-gray-500">Vista de consulta — aquí solo se mira, no se puede asignar, marcar ni borrar nada.</p>
-      </div>
+      <p className="text-sm text-ink-2">Vista de consulta — aquí solo se mira, no se puede asignar, marcar ni borrar nada.</p>
 
-      <SubTabs tabs={tabs} active={tab} onSelect={setTab} />
+      <PillTabs tabs={tabs} active={tab} onSelect={setTab} />
 
       {tab === 'map' && <PedagogoLocationsMap endpoint="/pedagogy/pedagogos-locations" title="Dónde están los Pedagogos ahora" />}
 

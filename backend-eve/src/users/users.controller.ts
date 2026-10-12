@@ -104,6 +104,13 @@ export class UsersController {
     return this.usersService.deleteByPersonCedula(personCedula);
   }
 
+  // POST /users/bulk-reset-password   body: { cedulas: [] } — contraseña nueva a varios (nunca a un Admin)
+  @Post('bulk-reset-password')
+  @Roles('admin')
+  bulkResetPasswords(@Body('cedulas') cedulas?: string[]) {
+    return this.usersService.bulkResetPasswords(cedulas);
+  }
+
   // PATCH /users/by-cedula/:personCedula/reset-password   body opcional: { specialCode }
   @Patch('by-cedula/:personCedula/reset-password')
   @Roles('admin')

@@ -1,6 +1,6 @@
 import type { Client } from 'pg';
 
-// Los scripts (npm run import:censo / import:puestos) corren desde tu PC
+// Los scripts (npm run import:puestos) corren desde tu PC
 // contra la base directo, sin pasar por el backend: tienen que saber dónde
 // están los afiliados. Con campañas, cada una tiene su schema (campaign_<id>);
 // en una base de antes de las campañas, todo sigue en public.

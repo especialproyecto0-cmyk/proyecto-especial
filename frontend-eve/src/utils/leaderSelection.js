@@ -3,18 +3,27 @@
 // La usan Quitar fotos de una ronda y el Sugerido de Pedagogía de Líderes.
 
 export function groupState(group, selected) {
-  const marked = group.leaders.filter((l) => selected.has(l.leaderCedula)).length
-  if (marked === 0) return 'none'
-  return marked === group.leaders.length ? 'all' : 'some'
+  return keysState(group.leaders.map((l) => l.leaderCedula), selected)
 }
 
 // Marcar el grupo marca a todos sus líderes; si ya estaban todos, los desmarca.
 export function toggleGroup(group, selected) {
+  return toggleKeys(group.leaders.map((l) => l.leaderCedula), selected)
+}
+
+// Lo mismo con claves sueltas (ej. ids de asignaciones en "Asignados").
+export function keysState(keys, selected) {
+  const marked = keys.filter((k) => selected.has(k)).length
+  if (marked === 0) return 'none'
+  return marked === keys.length ? 'all' : 'some'
+}
+
+export function toggleKeys(keys, selected) {
   const next = new Set(selected)
-  const on = groupState(group, selected) !== 'all'
-  for (const l of group.leaders) {
-    if (on) next.add(l.leaderCedula)
-    else next.delete(l.leaderCedula)
+  const on = keysState(keys, selected) !== 'all'
+  for (const k of keys) {
+    if (on) next.add(k)
+    else next.delete(k)
   }
   return next
 }

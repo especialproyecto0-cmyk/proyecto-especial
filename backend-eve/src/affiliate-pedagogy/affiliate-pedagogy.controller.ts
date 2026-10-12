@@ -223,6 +223,14 @@ export class AffiliatePedagogyController {
     return this.service.unassign(Number(id));
   }
 
+  // POST /affiliate-pedagogy/assignments/bulk-remove   body: { ids: [] }
+  // Quitar muchas de una vez (ej. todos los líderes de un Pedagogo en la ronda).
+  @Post('assignments/bulk-remove')
+  @Roles('admin', 'supervisor')
+  unassignMany(@Body() body: { ids?: number[] }) {
+    return this.service.unassignMany(body?.ids);
+  }
+
   // GET /affiliate-pedagogy/progress — avance general agrupado por Coordinador
   // -> Líder -> Ronda, para revisar todo de un vistazo cuando hay muchos grupos
   @Get('progress')

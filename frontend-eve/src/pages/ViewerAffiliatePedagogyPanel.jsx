@@ -62,10 +62,7 @@ function ViewerAffiliatePedagogyPanel() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold text-gray-800">Pedagogía de Afiliados</h2>
-        <p className="text-sm text-gray-500">Vista de consulta — aquí solo se mira, no se puede asignar, marcar ni borrar nada.</p>
-      </div>
+      <p className="text-sm text-ink-2">Vista de consulta — aquí solo se mira, no se puede asignar, marcar ni borrar nada.</p>
 
       <PedagogoLocationsMap endpoint="/affiliate-pedagogy/pedagogos-locations" title="Dónde están los Pedagogos de Afiliados ahora" />
 

@@ -4,7 +4,7 @@ import { fullName, formatDate, AFFILIATE_FLAG_REASON_LABEL } from '../utils/peda
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import PersonLink from './PersonLink.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
-import useActiveTabInView from '../hooks/useActiveTabInView.js'
+import PillTabs from './PillTabs.jsx'
 import { AFFILIATE_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 import PhotoViewer from './PhotoViewer.jsx'
 import PhotoThumb from './PhotoThumb.jsx'
@@ -895,7 +895,6 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
 // mismo para Rondas › Quitar fotos.
 function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
   const [tab, setTab] = useUrlTab('vista', AFFILIATE_PEDAGOGY_TABS, 'rounds')
-  const tabRowRef = useActiveTabInView(tab)
   const [rounds, setRounds] = useState([])
   const [pedagogos, setPedagogos] = useState([])
   const [leaders, setLeaders] = useState([])
@@ -927,20 +926,7 @@ function AffiliatePedagogyAdminPanel({ canDeleteRounds = true }) {
 
   return (
     <div>
-      <div ref={tabRowRef} className="flex gap-2 mb-4 overflow-x-auto pb-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            data-active={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`text-sm px-3 py-1.5 rounded-full border ${
-              tab === t.id ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PillTabs tabs={TABS} active={tab} onSelect={setTab} />
 
       {tab === 'rounds' && (
         <RoundsTab

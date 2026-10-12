@@ -36,6 +36,9 @@ import {
   inspectBackup,
   metaFromHeader,
   newBackupId,
+  backupScopeSlug,
+  isUploadedBackupId,
+  backupIdTime,
   nightlyDue,
   orderByDependencies,
   readBackup,
@@ -189,7 +192,7 @@ export class BackupsService
       header = {
         format: BACKUP_FORMAT,
         version: BACKUP_VERSION,
-        id: newBackupId(opts.kind),
+        id: newBackupId(opts.kind, backupScopeSlug(all ? 'all' : campaigns.map((c) => c.name))),
         createdAt: new Date().toISOString(),
         kind: opts.kind,
         reason: opts.reason ?? null,
@@ -418,7 +421,7 @@ export class BackupsService
   ): Promise<{ meta: BackupMeta; store: BackupStore }> {
     if (!BACKUP_ID_PATTERN.test(id))
       throw new NotFoundException('Ese respaldo no existe');
-    const store = id.includes('-subido-') ? this.uploads : await this.store();
+    const store = isUploadedBackupId(id) ? this.uploads : await this.store();
     const meta = (await store.list()).find((b) => b.id === id);
     if (!meta)
       throw new NotFoundException('Ese respaldo no existe (o ya venció)');
@@ -455,7 +458,8 @@ export class BackupsService
     if (!file?.buffer?.length)
       throw new BadRequestException('Elige el archivo del respaldo (.gz)');
     const summary = await this.summarize(file.buffer);
-    const id = newBackupId('manual').replace('-manual-', '-subido-');
+    const { header } = summary;
+    const id = newBackupId('subido', backupScopeSlug(header.scope === 'all' ? 'all' : header.campaigns.map((c) => c.name)));
     const meta = await this.uploads.save(
       { ...metaFromHeader(summary.header, file.buffer.length, 1), id },
       file.buffer,
@@ -909,10 +913,7 @@ export class BackupsService
 
   private async pruneUploads(now: Date) {
     for (const meta of await this.uploads.list()) {
-      const stamp = meta.id.slice(0, 15); // AAAAMMDD-HHMMSS (cuándo se subió)
-      const at = Date.parse(
-        `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}T${stamp.slice(9, 11)}:${stamp.slice(11, 13)}:${stamp.slice(13, 15)}Z`,
-      );
+      const at = backupIdTime(meta.id) ?? 0; // el nombre dice cuándo se subió
       if (now.getTime() - at > UPLOAD_TTL_MS) await this.uploads.remove(meta);
     }
   }

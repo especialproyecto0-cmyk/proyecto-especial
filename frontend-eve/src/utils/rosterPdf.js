@@ -1,5 +1,5 @@
 import autoTable from 'jspdf-autotable'
-import { newDoc } from './pdfTables.js'
+import { BRAND, BRAND_DARK, BRAND_SOFT, newDoc } from './pdfTables.js'
 import { canonical } from './exportOptions.js'
 
 // PDF del Detallado de Planillas, hecho para imprimir y repartir en campo:
@@ -12,9 +12,6 @@ import { canonical } from './exportOptions.js'
 //   census: { department, municipality, zone, locality, place, placeAddress, table }
 //   o null si no está en el censo; censusNote dice por qué ('No encontrado en el censo'…).
 
-const PURPLE = [124, 58, 237]
-const PURPLE_SOFT = [237, 233, 254]
-const PURPLE_DARK = [76, 29, 149]
 const MARGIN = 28 // ≈ 1 cm
 
 // Anchos fijos que suman el ancho útil de la hoja carta horizontal (792 − 2 × 28 = 736 pt):
@@ -100,7 +97,7 @@ export function combinedBody(groups, layout = FULL) {
       {
         content: `LÍDER: ${g.leaderName} (CC ${g.leaderCedula})   ·   Coordinador: ${g.coordName}   ·   ${plural(g.fullCount ?? g.people.length, 'afiliado', 'afiliados')}`,
         colSpan: layout.all.length,
-        styles: { fillColor: PURPLE_SOFT, textColor: PURPLE_DARK, fontStyle: 'bold', fontSize: layout.font + 0.5, halign: 'left' },
+        styles: { fillColor: BRAND_SOFT, textColor: BRAND_DARK, fontStyle: 'bold', fontSize: layout.font + 0.5, halign: 'left' },
       },
     ])
     for (const p of g.people) body.push(personRow(p, ++n, layout))
@@ -130,7 +127,7 @@ function tableOptions(doc, { nameHead, layout, ...extra }) {
       valign: 'middle',
       overflow: 'linebreak',
     },
-    headStyles: { fillColor: PURPLE, textColor: 255, fontStyle: 'bold', fontSize: layout.font, halign: 'left' },
+    headStyles: { fillColor: BRAND, textColor: 255, fontStyle: 'bold', fontSize: layout.font, halign: 'left' },
     alternateRowStyles: { fillColor: [247, 247, 247] },
     columnStyles,
     margin: { left: MARGIN, right: MARGIN, top: 46, bottom: 30 },
@@ -139,7 +136,7 @@ function tableOptions(doc, { nameHead, layout, ...extra }) {
       // Primera fila del encabezado: los dos bloques, centrados y en un morado más claro
       if (data.section === 'head' && data.row.index === 0) {
         data.cell.styles.halign = 'center'
-        data.cell.styles.fillColor = PURPLE_DARK
+        data.cell.styles.fillColor = BRAND_DARK
         data.cell.styles.fontSize = layout.font - 0.5
       }
     },
@@ -156,7 +153,7 @@ function drawHeader(doc, { kicker, title, lines, count, countLabel, countDetail 
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8)
-  doc.setTextColor(...PURPLE)
+  doc.setTextColor(...BRAND)
   doc.text(kicker.toUpperCase(), MARGIN, 32)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(130)
@@ -182,12 +179,12 @@ function drawHeader(doc, { kicker, title, lines, count, countLabel, countDetail 
 
   // Recuadro con el total
   const boxX = pageWidth - MARGIN - boxWidth
-  doc.setDrawColor(...PURPLE)
-  doc.setFillColor(...PURPLE_SOFT)
+  doc.setDrawColor(...BRAND)
+  doc.setFillColor(...BRAND_SOFT)
   doc.roundedRect(boxX, 40, boxWidth, 46, 4, 4, 'FD')
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(18)
-  doc.setTextColor(...PURPLE_DARK)
+  doc.setTextColor(...BRAND_DARK)
   doc.text(String(count), boxX + 10, 62)
   const countWidth = doc.getTextWidth(String(count))
   doc.setFontSize(9)

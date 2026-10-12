@@ -39,6 +39,7 @@ function buildService() {
 function leaderQb(count: number) {
   return {
     where: vi.fn().mockReturnThis(),
+    andWhere: vi.fn().mockReturnThis(),
     delete: vi.fn().mockReturnThis(),
     from: vi.fn().mockReturnThis(),
     getCount: vi.fn().mockResolvedValue(count),
@@ -300,6 +301,64 @@ describe('PedagogyService', () => {
       expect(qb.from).toHaveBeenCalledWith(PedagogyLeaderAssignment);
       expect(qb.where).toHaveBeenCalledWith(expect.stringContaining('FROM leaders WHERE "coordinatorCedula"'), { coordinatorCedula: 'coord-1' });
       expect(qb.execute).toHaveBeenCalled();
+    });
+  });
+
+  describe('asignar y quitar en bloque (Asignaciones)', () => {
+    it('assignBulk da coordinadores completos nuevos, quita los sueltos que sobran y asigna los líderes sueltos', async () => {
+      const { service, assignmentsRepository, leadersRepository, leaderAssignmentsRepository } = buildService();
+      const usersRepository = (service as any).usersRepository;
+      vi.mocked(usersRepository.existsBy).mockResolvedValue(true);
+      // Ya tenía coord-1; coord-9 no existe
+      vi.mocked(assignmentsRepository.find).mockResolvedValue([{ coordinatorCedula: 'coord-1' } as any]);
+      vi.mocked(leadersRepository.manager.query).mockResolvedValue([{ personCedula: 'coord-2' }]);
+      vi.mocked(assignmentsRepository.create).mockImplementation((x: any) => x);
+      const qb = leaderQb(0);
+      vi.mocked(leaderAssignmentsRepository.createQueryBuilder).mockReturnValue(qb as any);
+      vi.mocked(leadersRepository.find).mockResolvedValue([{ personCedula: 'lider-5', coordinatorCedula: 'coord-7' }] as Leader[]);
+      vi.mocked(leaderAssignmentsRepository.create).mockImplementation((x: any) => x);
+
+      const result = await service.assignBulk('ped-1', ['coord-1', 'coord-2', 'coord-9'], ['lider-5']);
+      expect(result).toEqual({ coordinators: 1, leaders: 1, skipped: 2 });
+      expect(leadersRepository.manager.query).toHaveBeenCalledWith(expect.stringContaining('FROM coordinators'), [['coord-2', 'coord-9']]);
+      expect(assignmentsRepository.save).toHaveBeenCalledWith([{ pedagogoCedula: 'ped-1', coordinatorCedula: 'coord-2' }]);
+      expect(qb.where).toHaveBeenCalledWith('"pedagogoCedula" = :pedagogoCedula', { pedagogoCedula: 'ped-1' });
+      expect(qb.andWhere).toHaveBeenCalledWith(expect.stringContaining('IN (:...coordinators)'), { coordinators: ['coord-2'] });
+      expect(leaderAssignmentsRepository.save).toHaveBeenCalledWith([{ pedagogoCedula: 'ped-1', leaderCedula: 'lider-5' }]);
+    });
+
+    it('assignBulk rechaza un pedagogo que no existe, sin guardar nada', async () => {
+      const { service, assignmentsRepository } = buildService();
+      vi.mocked((service as any).usersRepository.existsBy).mockResolvedValue(false);
+      await expect(service.assignBulk('nadie', ['coord-1'], [])).rejects.toThrow('Ese pedagogo no existe');
+      expect(assignmentsRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('assignBulk sin coordinadores ni líderes es un error', async () => {
+      const { service } = buildService();
+      await expect(service.assignBulk('ped-1', [], [])).rejects.toThrow('Falta el pedagogo');
+    });
+
+    it('removeBulk borra solo los ids que llegan, de las dos tablas', async () => {
+      const { service, assignmentsRepository, leaderAssignmentsRepository } = buildService();
+      vi.mocked(assignmentsRepository.delete).mockResolvedValue({ affected: 2 } as any);
+      vi.mocked(leaderAssignmentsRepository.delete).mockResolvedValue({ affected: 70 } as any);
+      const leaderIds = Array.from({ length: 70 }, (_, i) => i + 1);
+      expect(await service.removeBulk([10, 11, 10], leaderIds)).toEqual({ removed: 72 });
+      expect(assignmentsRepository.delete).toHaveBeenCalledWith({ id: expect.objectContaining({ _value: [10, 11] }) });
+      expect(leaderAssignmentsRepository.delete).toHaveBeenCalledWith({ id: expect.objectContaining({ _value: leaderIds }) });
+    });
+
+    it('removeBulk solo con líderes no toca los coordinadores completos', async () => {
+      const { service, assignmentsRepository, leaderAssignmentsRepository } = buildService();
+      vi.mocked(leaderAssignmentsRepository.delete).mockResolvedValue({ affected: 1 } as any);
+      expect(await service.removeBulk([], [5])).toEqual({ removed: 1 });
+      expect(assignmentsRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('removeBulk sin nada es un error', async () => {
+      const { service } = buildService();
+      await expect(service.removeBulk(undefined, ['x'])).rejects.toThrow('No hay asignaciones para quitar');
     });
   });
 });

@@ -33,6 +33,8 @@ function CensusPanel({ onCountChange, platform = false }) {
     const [crossStats, setCrossStats] = useState(null) // { total, pending }
     const [campaignStats, setCampaignStats] = useState([]) // solo Super Admin: una fila por campaña
     const [crossAllResults, setCrossAllResults] = useState(null)
+    const [crossingCampaign, setCrossingCampaign] = useState(null) // id de la campaña que se está cruzando sola
+    const [uploadNotice, setUploadNotice] = useState('')
 
     const [reimporting, setReimporting] = useState(false)
 
@@ -178,10 +180,16 @@ function CensusPanel({ onCountChange, platform = false }) {
         if (censoFile) formData.append('censoFile', censoFile)
         if (divipolFile) formData.append('divipolFile', divipolFile)
 
+        setUploadNotice('')
         try {
-            await api.post('/census/upload', formData, {
+            const { data } = await api.post('/census/upload', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             })
+            if (data.cloudError) {
+                setUploadNotice(
+                    `Se subió, pero no quedó guardado en Amazon (${data.cloudError}). Sirve igual hasta la próxima actualización de la app; después habrá que subirlo otra vez.`,
+                )
+            }
             setCensoFile(null)
             setDivipolFile(null)
             loadStatus()
@@ -230,6 +238,23 @@ function CensusPanel({ onCountChange, platform = false }) {
         }
     }
 
+    // Solo una campaña (ej. la que acaba de cargar afiliados), sin tocar las demás
+    async function handleCrossCampaign(campaign) {
+        setCrossingCampaign(campaign.id)
+        setCrossAllResults(null)
+        setUploadBlocker(true, `Cruzando el censo con «${campaign.name}»... no cierres esta pantalla hasta que termine.`)
+        try {
+            const { data } = await api.post(`/platform/census/cross/${campaign.id}`)
+            setCrossAllResults([data])
+            loadCrossStats()
+        } catch (err) {
+            setCrossAllResults([{ id: campaign.id, name: campaign.name, ok: false, error: err.response?.data?.message || 'Error al cruzar' }])
+        } finally {
+            setCrossingCampaign(null)
+            setUploadBlocker(false)
+        }
+    }
+
     function formatFileInfo(info) {
         if (!info || !info.exists) return 'No cargado'
         const sizeMb = (info.size / 1024 / 1024).toFixed(1)
@@ -250,7 +275,7 @@ function CensusPanel({ onCountChange, platform = false }) {
             </div>
             <p className="text-sm text-gray-600 mb-4">
                 {platform
-                    ? 'Uno solo para todas las campañas: sube el censo (.DBF) y el directorio de puestos (.DBF), y cruza todas las campañas con un botón.'
+                    ? 'Uno solo para todas las campañas: sube el censo (.DBF) y el directorio de puestos (.DBF), y cruza todas las campañas o solo una. Quedan guardados en Amazon: no se pierden al actualizar la app.'
                     : 'Cruza a todos tus afiliados contra el censo con un botón. El censo es uno solo para todas las campañas y lo actualiza el Super Admin.'}
             </p>
 
@@ -258,19 +283,19 @@ function CensusPanel({ onCountChange, platform = false }) {
                 <p className="font-medium text-gray-800 mb-3">Archivos actuales</p>
 
                 <div className="space-y-2 mb-4">
-                    <div className="flex justify-between text-sm">
+                    <div className="flex justify-between gap-3 text-sm">
                         <span className="text-gray-600">Censo.DBF</span>
-                        <span className={status?.censo?.exists ? 'text-green-600' : 'text-gray-400'}>
+                        <span className={`text-right ${status?.censo?.exists ? 'text-green-600' : 'text-gray-400'}`}>
                             {statusLoading ? 'Verificando...' : formatFileInfo(status?.censo)}
                         </span>
                     </div>
-                    <div className="flex justify-between text-sm">
+                    <div className="flex justify-between gap-3 text-sm">
                         <span className="text-gray-600">divipol.DBF</span>
-                        <span className={status?.divipol?.exists ? 'text-green-600' : 'text-gray-400'}>
+                        <span className={`text-right ${status?.divipol?.exists ? 'text-green-600' : 'text-gray-400'}`}>
                             {statusLoading ? 'Verificando...' : formatFileInfo(status?.divipol)}
                         </span>
                     </div>
-                    <div className="flex justify-between text-sm">
+                    <div className="flex justify-between gap-3 text-sm">
                         <span className="text-gray-600">Censo en la base de datos</span>
                         <span className={status?.censoRecordsInDb > 0 ? 'text-green-600' : 'text-gray-400'}>
                             {statusLoading
@@ -314,22 +339,23 @@ function CensusPanel({ onCountChange, platform = false }) {
                         >
                             {uploading ? 'Subiendo...' : 'Subir archivo(s)'}
                         </button>
+                        {uploadNotice && <p className="text-xs text-amber-700 mt-2">{uploadNotice}</p>}
                     </>
                 )}
             </div>
 
             <div className="bg-white rounded-lg shadow p-4">
-                <p className="font-medium text-gray-800 mb-1">{platform ? 'Cruzar todas las campañas' : 'Cruzar Censo'}</p>
+                <p className="font-medium text-gray-800 mb-1">{platform ? 'Cruzar campañas' : 'Cruzar Censo'}</p>
                 <p className="text-xs text-gray-500 mb-3">
                     Busca a cada Afiliado en el censo y llena su puesto de votación, dirección y mesa. Puedes repetirlo cada vez que
-                    actualices los archivos.
+                    actualices los archivos{platform ? ', con todas las campañas o solo con una.' : '.'}
                 </p>
 
                 {platform && campaignStats.length > 0 && (
                     <div className="mb-3 divide-y divide-gray-100 border border-gray-100 rounded">
                         {campaignStats.map((c) => (
-                            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                                <span className="text-gray-800">{c.name}</span>
+                            <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                                <span className="text-gray-800 flex-1 min-w-0">{c.name}</span>
                                 <span className="text-xs text-gray-500">
                                     <span className="text-green-700">{c.found.toLocaleString('es-CO')} en censo</span> ·{' '}
                                     <span className="text-red-600">{c.notFound.toLocaleString('es-CO')} no encontrados</span>
@@ -337,6 +363,15 @@ function CensusPanel({ onCountChange, platform = false }) {
                                         <span className="text-amber-600"> · {c.notCrossed.toLocaleString('es-CO')} sin cruzar</span>
                                     )}
                                 </span>
+                                <button
+                                    type="button"
+                                    onClick={() => handleCrossCampaign(c)}
+                                    disabled={!canCross || crossing || crossingCampaign !== null}
+                                    className="min-h-9 px-3 rounded-full border border-green-600 text-green-700 text-xs font-medium hover:bg-green-50 disabled:opacity-40"
+                                    aria-label={`Cruzar solo ${c.name}`}
+                                >
+                                    {crossingCampaign === c.id ? 'Cruzando...' : 'Cruzar solo esta'}
+                                </button>
                             </div>
                         ))}
                     </div>
@@ -345,7 +380,7 @@ function CensusPanel({ onCountChange, platform = false }) {
                 <div className="flex items-center gap-2 flex-wrap">
                     <button
                         onClick={handleCross}
-                        disabled={!canCross || crossing}
+                        disabled={!canCross || crossing || crossingCampaign !== null}
                         className="bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
                     >
                         {crossing ? 'Cruzando...' : platform ? 'Cruzar todas las campañas' : 'Cruzar Censo'}
@@ -364,9 +399,11 @@ function CensusPanel({ onCountChange, platform = false }) {
 
                 {!canCross && !statusLoading && (
                     <p className="text-xs text-red-500 mt-2">
-                        {platform
-                            ? 'Sube divipol.DBF y Censo.DBF (o corre "npm run import:censo" desde tu PC) antes de cruzar.'
-                            : 'Todavía no hay censo cargado: el Super Admin tiene que subirlo antes de cruzar.'}
+                        {!platform
+                            ? 'Todavía no hay censo cargado: el Super Admin tiene que subirlo antes de cruzar.'
+                            : !status?.divipol?.exists
+                              ? 'Falta divipol.DBF: súbelo arriba para poder cruzar.'
+                              : 'Falta el censo: sube Censo.DBF arriba para poder cruzar.'}
                     </p>
                 )}
 

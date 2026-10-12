@@ -8,6 +8,10 @@ import {
   inspectBackup,
   newBackupId,
   BACKUP_ID_PATTERN,
+  backupFileName,
+  backupIdTime,
+  backupScopeSlug,
+  isUploadedBackupId,
   nightlyDue,
   orderByDependencies,
 } from './backup-format.js';
@@ -109,11 +113,35 @@ describe('archivo de respaldo', () => {
     );
   });
 
-  it('el id dice cuándo y de qué tipo es', () => {
-    const id = newBackupId('before', new Date('2026-10-05T08:03:09Z'));
-    expect(id).toMatch(/^20261005-080309-before-[0-9a-f]{4}$/);
+  it('el nombre dice cuándo (hora de Colombia), de qué tipo y de qué campaña es', () => {
+    const at = new Date('2026-10-05T02:03:09Z'); // 4 oct, 9:03 p. m. en Colombia
+    const id = newBackupId('before', backupScopeSlug(['Campaña Principal']), at);
+    expect(id).toMatch(/^2026-10-04_21-03-09_antes-de-cambio_campana-principal_[0-9a-f]{4}$/);
     expect(BACKUP_ID_PATTERN.test(id)).toBe(true);
-    expect(BACKUP_ID_PATTERN.test('../../etc/passwd')).toBe(false);
+    expect(backupIdTime(id)).toBe(at.getTime());
+    expect(backupFileName(id, at.toISOString())).toBe(`EVE_${id}.gz`);
+    expect(newBackupId('auto', backupScopeSlug('all'), at)).toMatch(/^2026-10-04_21-03-09_automatico_todas_[0-9a-f]{4}$/);
+    expect(newBackupId('manual', backupScopeSlug(['A', 'B']), at)).toContain('_manual_2-campanas_');
+  });
+
+  it('los nombres de antes (hora UTC) siguen sirviendo', () => {
+    const old = '20261005-080309-before-5aae';
+    expect(BACKUP_ID_PATTERN.test(old)).toBe(true);
+    expect(backupIdTime(old)).toBe(Date.parse('2026-10-05T08:03:09Z'));
+    expect(backupFileName(old, '2026-10-05T08:03:09Z')).toBe('respaldo-eve-2026-10-05-0303.gz');
+    expect(isUploadedBackupId('20261005-080309-subido-5aae')).toBe(true);
+    expect(isUploadedBackupId(old)).toBe(false);
+  });
+
+  it('subido se reconoce por el tipo, aunque la campaña se llame "subido"', () => {
+    const at = new Date('2026-10-05T08:03:09Z');
+    expect(isUploadedBackupId(newBackupId('subido', 'todas', at))).toBe(true);
+    expect(isUploadedBackupId(newBackupId('manual', 'subido', at))).toBe(false);
+  });
+
+  it('no acepta nombres raros (ni rutas)', () => {
+    for (const bad of ['../../etc/passwd', '2026-10-05_08-03-09_manual_../x_5aae', '2026-10-05_08-03-09_borrado_todas_5aae', ''])
+      expect(BACKUP_ID_PATTERN.test(bad)).toBe(false);
   });
 });
 

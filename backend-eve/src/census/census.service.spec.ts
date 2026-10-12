@@ -214,20 +214,23 @@ describe('CensusService', () => {
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue({ affected: 0 }) }),
       } as never);
 
-      const first = service.startCensoImport();
+      vi.mocked(existsSync).mockReturnValue(true);
+      const first = await service.startCensoImport();
       expect(first).toEqual({ started: true });
 
-      const second = service.startCensoImport();
+      const second = await service.startCensoImport();
       expect(second).toEqual({ started: false });
 
       resolveOpen({ recordCount: 0 });
     });
 
-    it('no arranca si censo.dbf no se ha subido', () => {
+    it('no arranca si censo.dbf no se ha subido (ni en disco ni en Amazon)', async () => {
       vi.mocked(existsSync).mockReturnValue(false);
       const { service } = buildService({ affiliateRows: [] });
 
-      expect(service.startCensoImport()).toEqual({ started: false });
+      expect(await service.startCensoImport()).toEqual({ started: false });
+      // y no queda "ocupado": un segundo intento vuelve a revisar
+      expect(await service.startCensoImport()).toEqual({ started: false });
     });
 
     it('importa las filas con cédula, descarta las que no traen cédula, y borra lo que quedó de una corrida anterior', async () => {

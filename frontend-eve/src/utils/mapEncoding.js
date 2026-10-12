@@ -25,12 +25,14 @@ export function radiusFor(count, maxCount) {
 
 // --- Color por prioridad ----------------------------------------------------
 
-// Rampa secuencial de una sola tonalidad, de clara a oscura. El púrpura del medio
-// es el mismo de los paneles de admin.
+// Escala "de calor": rojo, naranja y amarillo. Antes eran tres morados (oscuro,
+// medio, claro) que sobre el mapa casi no se distinguían. Ahora cambian el tono
+// Y la claridad, así que se separan aun para quien no distingue bien los
+// colores, y lo que pide atención (Alta) es lo que más resalta.
 export const TIER = {
-  alta:  { color: '#4c1d95', label: 'Alta',  hint: 'concentran la mitad de los afiliados' },
-  media: { color: '#7c3aed', label: 'Media', hint: 'hasta el 80 % acumulado' },
-  baja:  { color: '#b794f4', label: 'Baja',  hint: 'el resto' },
+  alta:  { color: '#d62828', label: 'Alta',  hint: 'concentran la mitad de los afiliados' },
+  media: { color: '#f77f00', label: 'Media', hint: 'hasta el 80 % acumulado' },
+  baja:  { color: '#fcbf49', label: 'Baja',  hint: 'el resto' },
 }
 
 // Clasifica cada puesto por dónde cae en la concentración acumulada, no por su
@@ -51,7 +53,12 @@ export function priorityTiers(places) {
 
 // --- Color por avance de fotos ----------------------------------------------
 
-// Misma rampa, ahora sobre el porcentaje de fotos aprobadas del puesto.
+// Avance (fotos aprobadas o subidas): semáforo, como el resto de la app —
+// verde = va bien, ámbar = a medias, rojo = atrasado. El rojo es el que más
+// resalta, que es justo el puesto donde hay que meterle.
+export const PROGRESS_COLOR = { alta: '#2b9348', media: '#f2a900', baja: '#d62828' }
+
+// Nivel según el porcentaje de fotos aprobadas del puesto.
 export function photoTier(place) {
   if (!place.count) return 'baja'
   const share = place.approved / place.count

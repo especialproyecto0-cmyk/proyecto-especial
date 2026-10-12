@@ -11,6 +11,7 @@ import { Affiliate, PedagogyFlagReason } from '../affiliates/affiliate.entity.js
 import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
+import { cleanIds } from '../shared/id-list.js';
 
 const FLAG_REASONS: PedagogyFlagReason[] = ['fallecio', 'no_vive_aqui', 'otro_compromiso', 'no_ubicado', 'otro'];
 
@@ -393,6 +394,15 @@ export class AffiliatePedagogyService implements OnModuleInit {
   async unassign(id: number): Promise<{ deleted: boolean }> {
     const result = await this.assignmentsRepository.delete(id);
     return { deleted: (result.affected ?? 0) > 0 };
+  }
+
+  // Quitar varias de una vez: llegan los ids exactos que se marcaron en
+  // pantalla. Las fotos y notas ya hechas no se tocan (van por líder y ronda).
+  async unassignMany(ids: unknown): Promise<{ removed: number }> {
+    const clean = cleanIds(ids);
+    if (clean.length === 0) throw new BadRequestException('No hay asignaciones para quitar');
+    const result = await this.assignmentsRepository.delete({ id: In(clean) });
+    return { removed: result.affected ?? 0 };
   }
 
   // Asigna VARIOS líderes de una sola vez a un mismo Pedagogo, en una ronda —

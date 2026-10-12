@@ -413,3 +413,18 @@ describe('AffiliatePedagogyService — sugerido por barrio', () => {
     expect(res.leaders[0]).toMatchObject({ leaderName: 'ana', pedagogo: null, closedBy: null });
   });
 });
+
+describe('quitar asignaciones en bloque', () => {
+  it('borra solo los ids marcados, sin repetir', async () => {
+    const { service, assignmentsRepository } = buildService();
+    vi.mocked(assignmentsRepository.delete).mockResolvedValue({ affected: 3 } as any);
+    expect(await service.unassignMany([4, 5, 6, 5, 'x'])).toEqual({ removed: 3 });
+    expect(assignmentsRepository.delete).toHaveBeenCalledWith({ id: expect.objectContaining({ _value: [4, 5, 6] }) });
+  });
+
+  it('sin ids es un error y no borra nada', async () => {
+    const { service, assignmentsRepository } = buildService();
+    await expect(service.unassignMany([])).rejects.toThrow('No hay asignaciones para quitar');
+    expect(assignmentsRepository.delete).not.toHaveBeenCalled();
+  });
+});

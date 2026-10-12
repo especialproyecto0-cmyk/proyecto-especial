@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
 import { fullName, formatDate } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList, CoordinatorFilter } from './pedagogyShared.jsx'
@@ -6,11 +6,11 @@ import PedagogyMap from './PedagogyMap.jsx'
 import PedagogoLocationsMap from './PedagogoLocationsMap.jsx'
 import PersonLink from './PersonLink.jsx'
 import useUrlTab from '../hooks/useUrlTab.js'
-import useActiveTabInView from '../hooks/useActiveTabInView.js'
+import PillTabs from './PillTabs.jsx'
 import LeaderVisits from './LeaderVisits.jsx'
 import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
-import { PedagogoAssignmentsList, LeaderList, CoordinatorPickList } from './pedagogyLists.jsx'
-import { MultiLeaderPicker } from './AssignPickers.jsx'
+import { LeaderList, CoordinatorPickList } from './pedagogyLists.jsx'
+import LeaderAssignmentsTab from './LeaderAssignmentsTab.jsx'
 import LeaderSuggestedTab from './LeaderSuggestedTab.jsx'
 
 const GEOCODE_POLL_MS = 4_000
@@ -224,23 +224,12 @@ function LeaderNotesView({ leader, onBack }) {
 function PedagogyAdminPanel({ canApplyCorrections = true }) {
   const [urlTab, setTab] = useUrlTab('vista', LEADER_PEDAGOGY_TABS, 'assignments')
   const tab = urlTab === 'corrections' && !canApplyCorrections ? 'assignments' : urlTab
-  const tabRowRef = useActiveTabInView(tab)
   const [viewingLeader, setViewingLeader] = useState(null)
 
   const [pedagogos, setPedagogos] = useState([])
   const [coordinators, setCoordinators] = useState([])
   const [assignments, setAssignments] = useState([])
-  const [selectedPedagogo, setSelectedPedagogo] = useState('')
-  const [selectedCoordinator, setSelectedCoordinator] = useState('')
-  const [assigning, setAssigning] = useState(false)
-  // Además de Coordinadores completos: líderes sueltos de cualquier coordinador
-  const [assignMode, setAssignMode] = useState('coordinator') // 'coordinator' | 'leaders'
   const [leaderAssignments, setLeaderAssignments] = useState([])
-  const [allLeaders, setAllLeaders] = useState(null) // se piden al abrir "Líderes sueltos"
-  const [selectedLeaders, setSelectedLeaders] = useState([])
-  const [leaderNotice, setLeaderNotice] = useState('')
-  const [downloadingRoster, setDownloadingRoster] = useState(false)
-  const [rosterFilter, setRosterFilter] = useState('todos')
 
   const [flagged, setFlagged] = useState([])
   const [revisit, setRevisit] = useState([])
@@ -381,112 +370,11 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
     }
   }
 
-  async function handleAssign() {
-    if (!selectedPedagogo || !selectedCoordinator) return
-    setAssigning(true)
-    try {
-      await api.post('/pedagogy/assignments', { pedagogoCedula: selectedPedagogo, coordinatorCedula: selectedCoordinator })
-      const res = await api.get('/pedagogy/assignments')
-      setAssignments(res.data)
-      setSelectedCoordinator('')
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al asignar')
-    } finally {
-      setAssigning(false)
-    }
-  }
-
-  async function handleUnassign(id) {
-    await api.delete(`/pedagogy/assignments/${id}`)
-    setAssignments((prev) => prev.filter((a) => a.id !== id))
-  }
-
-  function chooseAssignMode(mode) {
-    setAssignMode(mode)
-    setLeaderNotice('')
-    if (mode === 'leaders' && allLeaders === null) {
-      api
-        .get('/leaders')
-        .then((res) => setAllLeaders(res.data))
-        .catch(() => setAllLeaders([]))
-    }
-  }
-
-  // Para el pedagogo elegido: a quién ya ve (suelto o por su coordinador)
-  const unavailableLeaders = useMemo(() => {
-    if (!selectedPedagogo || !allLeaders) return {}
-    const coordinatorSet = new Set(assignments.filter((a) => a.pedagogoCedula === selectedPedagogo).map((a) => a.coordinatorCedula))
-    const out = {}
-    for (const a of leaderAssignments) if (a.pedagogoCedula === selectedPedagogo) out[a.leaderCedula] = 'ya lo tiene'
-    for (const l of allLeaders) if (coordinatorSet.has(l.coordinatorCedula)) out[l.personCedula] = 'ya tiene a su coordinador'
-    return out
-  }, [selectedPedagogo, allLeaders, assignments, leaderAssignments])
-
-  async function handleAssignLeaders() {
-    if (!selectedPedagogo || selectedLeaders.length === 0) return
-    setAssigning(true)
-    setLeaderNotice('')
-    try {
-      const { data } = await api.post('/pedagogy/leader-assignments', { pedagogoCedula: selectedPedagogo, leaderCedulas: selectedLeaders })
-      const res = await api.get('/pedagogy/leader-assignments')
-      setLeaderAssignments(res.data)
-      setSelectedLeaders([])
-      setLeaderNotice(
-        `Se asignaron ${data.assigned} líder(es).` + (data.skipped > 0 ? ` ${data.skipped} no, porque el pedagogo ya los tenía.` : ''),
-      )
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al asignar')
-    } finally {
-      setAssigning(false)
-    }
-  }
-
-  async function handleUnassignLeader(id) {
-    await api.delete(`/pedagogy/leader-assignments/${id}`)
-    setLeaderAssignments((prev) => prev.filter((a) => a.id !== id))
-  }
-
-  // Roster descargable: una hoja/página por Pedagogo, con los líderes que le
-  // tocaron y el contacto de su Coordinador por si hace falta ubicarlo.
-  // rosterFilter = 'todos', o la cédula de un Pedagogo puntual.
-  async function handleDownloadRoster(format) {
-    setDownloadingRoster(true)
-    try {
-      const { data: roster } = await api.get('/pedagogy/assignments/roster')
-      const pedagogosToInclude = rosterFilter === 'todos' ? pedagogos : pedagogos.filter((p) => p.personCedula === rosterFilter)
-      const groups = pedagogosToInclude.map((p) => {
-        const rows = roster
-          .filter((r) => r.pedagogoCedula === p.personCedula)
-          .map((r) => ({
-            Líder: r.leaderName,
-            Cédula: r.leaderCedula,
-            Teléfono: r.leaderPhone || '—',
-            Email: r.leaderEmail || '—',
-            Dirección: r.leaderAddress || '—',
-            Coordinador: r.coordinatorName,
-            'Tel. Coordinador': r.coordinatorPhone || '—',
-          }))
-        return {
-          sheetName: fullName(p.person),
-          sectionTitle: `Pedagogo: ${fullName(p.person)} (${p.username})`,
-          rows,
-        }
-      })
-
-      const suffix = rosterFilter === 'todos' ? 'por-pedagogo' : pedagogosToInclude[0]?.username || 'pedagogo'
-      if (format === 'excel') {
-        const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
-        exportGroupedToExcel(groups, `lideres-${suffix}-${todayStamp()}.xlsx`)
-      } else {
-        const { exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
-        const title = rosterFilter === 'todos' ? 'Líderes por Pedagogo' : `Líderes de ${fullName(pedagogosToInclude[0]?.person)}`
-        exportGroupedToPdf(title, groups, `lideres-${suffix}-${todayStamp()}.pdf`)
-      }
-    } catch {
-      alert('Error al generar el archivo')
-    } finally {
-      setDownloadingRoster(false)
-    }
+  // Después de asignar o quitar en Asignaciones (y del Sugerido)
+  async function reloadAssignments() {
+    const [byCoordinator, loose] = await Promise.all([api.get('/pedagogy/assignments'), api.get('/pedagogy/leader-assignments')])
+    setAssignments(byCoordinator.data)
+    setLeaderAssignments(loose.data)
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
@@ -495,244 +383,38 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-gray-800 mb-4">Pedagogía de Líderes</h2>
-
-      <div ref={tabRowRef} className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-        <button
-          data-active={tab === 'assignments'}
-          onClick={() => selectTab('assignments')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'assignments' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Asignaciones
-        </button>
-        <button
-          data-active={tab === 'suggested'}
-          onClick={() => selectTab('suggested')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'suggested' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Sugerido
-        </button>
-        <button
-          data-active={tab === 'visits'}
-          onClick={() => selectTab('visits')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'visits' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Visitas
-        </button>
-        <button
-          data-active={tab === 'lookup'}
-          onClick={() => selectTab('lookup')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'lookup' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Consultar por Coordinador
-        </button>
-        <button
-          data-active={tab === 'map'}
-          onClick={() => selectTab('map')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'map' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Mapa
-        </button>
-        <button
-          data-active={tab === 'flagged'}
-          onClick={() => selectTab('flagged')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'flagged' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Marcados para eliminar {flagged.length > 0 && <span className="text-red-600">({flagged.length})</span>}
-        </button>
-        <button
-          data-active={tab === 'revisit'}
-          onClick={() => selectTab('revisit')}
-          className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-            tab === 'revisit' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Pendientes por volver a ver {revisit.length > 0 && <span className="text-yellow-600">({revisit.length})</span>}
-        </button>
-        {canApplyCorrections && (
-          <button
-            data-active={tab === 'corrections'}
-          onClick={() => selectTab('corrections')}
-            className={`text-sm px-4 py-1.5 rounded-md transition-colors ${
-              tab === 'corrections' ? 'bg-white text-gray-800 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            Correcciones {correctionItemCount > 0 && <span className="text-orange-600">({correctionItemCount})</span>}
-          </button>
-        )}
-      </div>
+      <PillTabs
+        tabs={[
+          { id: 'assignments', label: 'Asignaciones' },
+          { id: 'suggested', label: 'Sugerido' },
+          { id: 'visits', label: 'Visitas' },
+          { id: 'lookup', label: 'Consultar por Coordinador' },
+          { id: 'map', label: 'Mapa' },
+          { id: 'flagged', label: 'Marcados para eliminar', count: flagged.length, countClass: 'text-bad' },
+          { id: 'revisit', label: 'Pendientes por volver a ver', count: revisit.length, countClass: 'text-warn' },
+          ...(canApplyCorrections
+            ? [{ id: 'corrections', label: 'Correcciones', count: correctionItemCount, countClass: 'text-warn' }]
+            : []),
+        ]}
+        active={tab}
+        onSelect={selectTab}
+      />
 
       {tab === 'assignments' && (
-        <div className="bg-white rounded-lg shadow p-4">
-          <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
-            <p className="text-xs text-gray-500 max-w-md">
-              Cada Pedagogo solo ve y puede evaluar a los Líderes que le asignes aquí: Coordinadores completos, o líderes sueltos de
-              cualquier coordinador.
-              {pedagogos.length === 0 && ' Todavía no has creado ningún Pedagogo — hazlo en el panel de Credenciales.'}
-            </p>
-            {assignments.length + leaderAssignments.length > 0 && (
-              <div className="flex flex-wrap items-end gap-2">
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Descargar líderes de...</label>
-                  <select
-                    value={rosterFilter}
-                    onChange={(e) => setRosterFilter(e.target.value)}
-                    className="border border-gray-300 rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
-                  >
-                    <option value="todos">Todos los Pedagogos</option>
-                    {pedagogos.map((p) => (
-                      <option key={p.personCedula} value={p.personCedula}>
-                        {fullName(p.person)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <button
-                  onClick={() => handleDownloadRoster('excel')}
-                  disabled={downloadingRoster}
-                  className="text-xs bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 disabled:opacity-50 whitespace-nowrap"
-                >
-                  Excel
-                </button>
-                <button
-                  onClick={() => handleDownloadRoster('pdf')}
-                  disabled={downloadingRoster}
-                  className="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 disabled:opacity-50 whitespace-nowrap"
-                >
-                  PDF
-                </button>
-              </div>
-            )}
-          </div>
-
-          {pedagogos.length > 0 && (
-            <div className="flex text-xs rounded-full border border-gray-300 overflow-hidden w-fit mb-3">
-              {[
-                ['coordinator', 'Coordinador completo'],
-                ['leaders', 'Líderes sueltos'],
-              ].map(([mode, label]) => (
-                <button
-                  key={mode}
-                  onClick={() => chooseAssignMode(mode)}
-                  className={`px-3 py-1 ${assignMode === mode ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {pedagogos.length > 0 && assignMode === 'leaders' && (
-            <div className="border border-gray-200 rounded-lg p-3 mb-4 space-y-3">
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Pedagogo</label>
-                <select
-                  value={selectedPedagogo}
-                  onChange={(e) => setSelectedPedagogo(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                >
-                  <option value="">Selecciona...</option>
-                  {pedagogos.map((p) => (
-                    <option key={p.personCedula} value={p.personCedula}>
-                      {fullName(p.person)} ({p.username})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Líderes (de cualquier coordinador)</label>
-                {allLeaders === null ? (
-                  <p className="text-sm text-gray-400">Cargando líderes...</p>
-                ) : (
-                  <MultiLeaderPicker
-                    leaders={allLeaders}
-                    value={selectedLeaders}
-                    onChange={setSelectedLeaders}
-                    unavailable={unavailableLeaders}
-                  />
-                )}
-              </div>
-              {leaderNotice && <p className="text-sm text-green-700">{leaderNotice}</p>}
-              <button
-                onClick={handleAssignLeaders}
-                disabled={!selectedPedagogo || selectedLeaders.length === 0 || assigning}
-                className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-              >
-                {assigning ? 'Asignando...' : `Asignar ${selectedLeaders.length || ''} líder(es)`}
-              </button>
-            </div>
-          )}
-
-          {pedagogos.length > 0 && assignMode === 'coordinator' && (
-            <div className="flex flex-wrap items-end gap-2 mb-4">
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Pedagogo</label>
-                <select
-                  value={selectedPedagogo}
-                  onChange={(e) => setSelectedPedagogo(e.target.value)}
-                  className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                >
-                  <option value="">Selecciona...</option>
-                  {pedagogos.map((p) => (
-                    <option key={p.personCedula} value={p.personCedula}>
-                      {fullName(p.person)} ({p.username})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 block mb-1">Coordinador</label>
-                <select
-                  value={selectedCoordinator}
-                  onChange={(e) => setSelectedCoordinator(e.target.value)}
-                  className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-                >
-                  <option value="">Selecciona...</option>
-                  {coordinators.map((c) => (
-                    <option key={c.personCedula} value={c.personCedula}>
-                      {fullName(c.person)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button
-                onClick={handleAssign}
-                disabled={!selectedPedagogo || !selectedCoordinator || assigning}
-                className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-              >
-                {assigning ? 'Asignando...' : 'Asignar'}
-              </button>
-            </div>
-          )}
-
-          <PedagogoAssignmentsList
-            pedagogos={pedagogos}
-            assignments={assignments}
-            leaderAssignments={leaderAssignments}
-            onUnassign={handleUnassign}
-            onUnassignLeader={handleUnassignLeader}
-            showUsername
-          />
-        </div>
+        <LeaderAssignmentsTab
+          pedagogos={pedagogos}
+          coordinators={coordinators}
+          assignments={assignments}
+          leaderAssignments={leaderAssignments}
+          onChanged={reloadAssignments}
+        />
       )}
 
       {tab === 'suggested' && (
         <LeaderSuggestedTab
           pedagogos={pedagogos}
           canAssign
-          onAssigned={() => api.get('/pedagogy/leader-assignments').then((res) => setLeaderAssignments(res.data))}
+          onAssigned={reloadAssignments}
         />
       )}
 

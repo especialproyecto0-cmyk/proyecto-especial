@@ -5,11 +5,9 @@ import { Entity, PrimaryColumn, Column } from 'typeorm';
 // cargaba el .dbf ENTERO en memoria cada vez que alguien daba "Cruzar Censo",
 // y eso revienta la RAM del servidor en producción (Railway da ~512 MB).
 //
-// Se llena de dos formas:
-//  - Subiendo Censo.DBF desde el panel (CensusService.startCensoImport, que
-//    lee el archivo por lotes, sin cargarlo completo en memoria).
-//  - `npm run import:censo` desde tu propia PC (más rápido para el primer
-//    cargue del archivo completo, sin pasar por Railway).
+// Se llena subiendo Censo.DBF desde el panel del Super Admin
+// (CensusService.startCensoImport, que lee el archivo por lotes, sin
+// cargarlo completo en memoria).
 @Entity({ name: 'census_records', schema: 'public' })
 export class CensusRecord {
   @PrimaryColumn()

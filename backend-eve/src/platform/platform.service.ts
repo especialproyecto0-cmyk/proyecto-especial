@@ -189,6 +189,15 @@ export class PlatformService {
     return results;
   }
 
+  // Cruza UNA campaña contra el censo — para no tener que cruzarlas todas
+  // cuando solo una cambió. Recalcula también los votantes por puesto.
+  async crossCampaign(campaignId: number) {
+    const campaign = (await this.tenancy.refreshCampaigns()).find((c) => c.id === campaignId);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    const r = await this.tenancy.run(campaign.id, () => this.censusService.crossAffiliates());
+    return { id: campaign.id, name: campaign.name, ok: true, found: r.found, notFound: r.notFound, total: r.total };
+  }
+
   // "Entrar" a una campaña: un token como su Admin (el primero), marcado con
   // quién entró (imp) — para dar soporte viendo exactamente lo que ve él.
   async enterCampaign(campaignId: number, superadminUsername: string) {

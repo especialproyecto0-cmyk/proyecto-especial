@@ -2,11 +2,10 @@ import autoTable from 'jspdf-autotable'
 import { TABLE_FONT } from './exportOptions.js'
 import { addPageNumbers, newDoc, previewPdf, todayStamp } from './reportUtils.js'
 import { personSheet, personSheetFilename } from './personSheet.js'
+import { BRAND } from './pdfTables.js'
 
 // La ficha de una persona en PDF (el contenido lo arma personSheet.js). Sale
 // por la vista previa como los informes, en carta vertical la primera vez.
-
-const PURPLE = [124, 58, 237]
 
 function render(sheet, choice) {
   const doc = newDoc(choice?.page)
@@ -34,9 +33,9 @@ function render(sheet, choice) {
       y = 30
     }
     doc.setFontSize(11)
-    doc.setTextColor(...PURPLE)
+    doc.setTextColor(...BRAND)
     doc.text(block.title.toUpperCase(), 40, y + 16)
-    doc.setDrawColor(...PURPLE)
+    doc.setDrawColor(...BRAND)
     doc.setLineWidth(0.6)
     doc.line(40, y + 20, width - 40, y + 20)
     y += 26
@@ -77,7 +76,7 @@ function render(sheet, choice) {
         body: block.table.map((row) => columns.map((c) => String(row[c] ?? ''))),
         startY: y,
         styles: font,
-        headStyles: { fillColor: PURPLE, textColor: 255 },
+        headStyles: { fillColor: BRAND, textColor: 255 },
         alternateRowStyles: { fillColor: [248, 248, 248] },
         margin,
         rowPageBreak: 'avoid',

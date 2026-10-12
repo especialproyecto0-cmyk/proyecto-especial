@@ -2,6 +2,12 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { PAPERS, TABLE_FONT, applyColumns, columnsOf } from './exportOptions.js'
 
+// El azul de la marca (el mismo --brand-600/50/800 de index.css). Los PDF no
+// leen las variables de la pantalla, por eso va repetido aquí en RGB.
+export const BRAND = [0, 102, 204]
+export const BRAND_SOFT = [238, 245, 252]
+export const BRAND_DARK = [0, 69, 144]
+
 // Las tablas de los informes en PDF: una sola tabla (tablePdf) o una por grupo,
 // cada grupo en hoja nueva (groupedPdf). Es el mismo código para la vista
 // previa (en la página) y para el archivo completo de un informe grande, que
@@ -92,7 +98,7 @@ function drawTable(doc, rows, startY, choice, onRow) {
     body: chosen.map((row) => columns.map((col) => String(row[col] ?? ''))),
     startY,
     styles: TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal,
-    headStyles: { fillColor: [124, 58, 237], textColor: 255 }, // morado, a juego con el resto de la app
+    headStyles: { fillColor: BRAND, textColor: 255 },
     alternateRowStyles: { fillColor: [248, 248, 248] },
     margin: { left: 40, right: 40, bottom: 34 },
     rowPageBreak: 'avoid', // si una fila alta no cabe entera, pasa completa a la página siguiente en vez de partirse a la mitad

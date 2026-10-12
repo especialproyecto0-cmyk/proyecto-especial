@@ -96,4 +96,32 @@ describe('UsersService', () => {
       await expect(service.bulkCreateStaffAccounts('admin', [{ firstName: 'Ana', lastName: 'Paz' }])).rejects.toThrow('Rol inválido');
     });
   });
+
+  describe('bulkResetPasswords', () => {
+    it('da contraseña nueva a los marcados, salta Admin y a quien no tiene cuenta', async () => {
+      const usersRepo = mockRepository<User>();
+      const ana = { personCedula: '1', role: 'leader', username: 'ana.p', passwordHash: 'viejo', person: { firstName: 'Ana', lastName: 'P' } } as User;
+      const admin = { personCedula: '2', role: 'admin', username: 'admin', passwordHash: 'viejo-admin', person: { firstName: 'Ad', lastName: 'Min' } } as User;
+      vi.mocked(usersRepo.find).mockResolvedValue([ana, admin]);
+      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+
+      const result = await service.bulkResetPasswords(['1', '2', '3', '1']);
+
+      expect(result).toHaveLength(3);
+      expect(result[0]).toMatchObject({ personCedula: '1', success: true, username: 'ana.p', firstName: 'Ana' });
+      expect(typeof result[0].password).toBe('string');
+      expect(result[1]).toMatchObject({ personCedula: '2', success: false });
+      expect(result[2]).toMatchObject({ personCedula: '3', success: false, message: 'Esta persona no tiene credenciales' });
+      // Solo se guarda Ana, con su clave nueva hasheada; la del Admin no se toca
+      expect(vi.mocked(usersRepo.save).mock.calls[0][0]).toEqual([ana]);
+      expect(ana.passwordHash).not.toBe('viejo');
+      expect(admin.passwordHash).toBe('viejo-admin');
+    });
+
+    it('sin nadie marcado es un error', async () => {
+      const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
+      await expect(service.bulkResetPasswords([])).rejects.toThrow('Marca a quién');
+    });
+  });
 });

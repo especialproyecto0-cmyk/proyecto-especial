@@ -63,26 +63,28 @@ export class CensusController {
             },
         ),
     )
-    uploadFiles(@UploadedFiles() files: { censoFile?: any[]; divipolFile?: any[] }) {
+    async uploadFiles(@UploadedFiles() files: { censoFile?: any[]; divipolFile?: any[] }) {
         if (!files.censoFile && !files.divipolFile) {
             throw new BadRequestException('No se recibió ningún archivo');
         }
-        // Censo.DBF llega a disco (diskStorage, streamed) — de ahí la importación
-        // a census_records corre en segundo plano, en lotes (ver
-        // CensusService.startCensoImport). El panel consulta el progreso con
-        // GET /census/censo-import-status.
+        // Del disco se copian a Amazon (el disco de Railway se borra en cada
+        // despliegue, ver census-files.ts). Censo.DBF llega a disco
+        // (diskStorage, streamed) — de ahí la importación a census_records
+        // corre en segundo plano, en lotes (ver CensusService.startCensoImport).
+        // El panel consulta el progreso con GET /census/censo-import-status.
+        const cloud = await this.censusService.saveUploadedFiles({ censo: !!files.censoFile, divipol: !!files.divipolFile });
         if (files.censoFile) {
-            this.censusService.startCensoImport();
+            await this.censusService.startCensoImport();
         }
         return {
             censoUploaded: !!files.censoFile,
             divipolUploaded: !!files.divipolFile,
+            ...cloud,
         };
     }
 
     // GET /census/censo-import-status — progreso de la importación de
-    // censo.dbf a la base de datos (arrancada al subir el archivo, o por
-    // `npm run import:censo` desde tu PC, que no pasa por aquí).
+    // censo.dbf a la base de datos (arrancada al subir el archivo o al reimportar).
     @Get('censo-import-status')
     @Roles('admin', 'superadmin')
     getCensoImportStatus() {
@@ -90,14 +92,14 @@ export class CensusController {
     }
 
     // POST /census/censo-reimport — repite la importación a census_records
-    // usando el censo.dbf que YA está en el servidor, sin tener que volver a
+    // usando el censo.dbf que YA está guardado (disco o Amazon), sin volver a
     // seleccionarlo y subirlo. Hace falta porque la importación filtra solo
     // las cédulas que son afiliados EN ESE MOMENTO — un afiliado agregado
     // después no queda en census_records hasta que se reimporte.
     @Post('censo-reimport')
     @Roles('superadmin')
-    reimportCenso() {
-        const { started } = this.censusService.startCensoImport();
+    async reimportCenso() {
+        const { started } = await this.censusService.startCensoImport();
         if (!started && !existsSync(join(CENSUS_DIR, 'censo.dbf'))) {
             throw new BadRequestException('No hay ningún Censo.DBF subido todavía.');
         }

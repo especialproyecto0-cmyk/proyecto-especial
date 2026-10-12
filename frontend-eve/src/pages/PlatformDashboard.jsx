@@ -375,7 +375,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
             >
               {c.active ? 'Suspender' : 'Reactivar'}
             </button>
-            {!c.isDefault && (
+            {c.canDelete && (
               <button
                 onClick={() => {
                   setDeleting((v) => !v)

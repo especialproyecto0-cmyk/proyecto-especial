@@ -57,7 +57,7 @@ export class PlatformService {
         ...campaignInfo(c),
         responsible: responsibles.get(c.id) ?? null,
         securityCode: this.tenancy.securityCodeOf(c.id),
-        isDefault: c.id === this.tenancy.defaultCampaignId(),
+        canDelete: campaigns.length > 1,
         active: c.active,
         createdAt: c.createdAt,
         coordinators: r?.coordinators ?? 0,
@@ -110,15 +110,20 @@ export class PlatformService {
   }
 
   // Eliminar una campaña. Dos trabas: tiene que estar suspendida (nadie la
-  // está usando) y hay que escribir su nombre. La principal no se puede
-  // eliminar: ahí entran los usuarios de siempre. Antes se guarda un respaldo
+  // está usando) y hay que escribir su nombre. Cualquiera se puede eliminar,
+  // también la primera ("Campaña principal"), menos la ÚNICA que quede: sin
+  // ninguna, al arrancar la app crearía sola una vacía y sin Admin. (Antes la
+  // primera estaba protegida por las sesiones de antes de existir las
+  // campañas; esas vencieron hace mucho — duran 8 horas.) Antes se guarda un respaldo
   // de la campaña (si no se puede, no se elimina): con él se puede volver a
   // traer durante 30 días, fotos incluidas — las fotos se borran de
   // Amazon recién cuando vence ese respaldo (ver BackupsService.prune).
   async deleteCampaign(id: number, confirmName: unknown, by: string | null = null) {
     const campaign = this.tenancy.findCampaign(id);
     if (!campaign) throw new NotFoundException('Esa campaña no existe');
-    if (id === this.tenancy.defaultCampaignId()) throw new BadRequestException('La campaña principal no se puede eliminar');
+    if (this.tenancy.listCampaigns().length <= 1) {
+      throw new BadRequestException('Es la única campaña que queda: crea primero la nueva y después elimina esta');
+    }
     if (campaign.active) throw new BadRequestException('Primero suspende la campaña; después la puedes eliminar');
     if (String(confirmName ?? '').trim() !== campaign.name.trim()) {
       throw new BadRequestException('El nombre escrito no coincide con el de la campaña');

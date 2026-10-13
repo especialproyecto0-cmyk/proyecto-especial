@@ -7,6 +7,10 @@ import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
 import { DataSource } from 'typeorm';
 import { jwtSecret } from './jwt-secret.js';
 
+// Lo que ve quien queda por fuera (ver Login.jsx y el 401 de api/axios.js).
+export const SUSPENDED_MESSAGE = 'Tu cuenta está suspendida.';
+export const PASSWORD_CHANGED_MESSAGE = 'Tu contraseña cambió. Pídele la nueva al Admin.';
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
     constructor(
@@ -24,9 +28,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     // Esto se ejecuta automáticamente en CADA petición con token válido.
     // Además de que el token en sí sea válido, confirmamos que la persona
-    // TODAVÍA tenga credenciales — si el Admin le quitó el acceso (borró su
-    // usuario en Credenciales), aunque su token siga siendo válido por tiempo,
-    // aquí se rechaza de inmediato en la siguiente petición que haga.
+    // TODAVÍA tenga credenciales, no esté suspendida y no le hayan cambiado la
+    // contraseña (sv) — si el Admin hizo cualquiera de esas cosas, aunque su
+    // token siga siendo válido por tiempo, aquí se rechaza de inmediato en la
+    // siguiente petición que haga.
     async validate(payload: any) {
         // Super Admin: no es de ninguna campaña — basta con que siga existiendo.
         if (payload.role === 'superadmin') {
@@ -43,10 +48,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
         }
 
-        const stillHasAccess = await this.usersService.existsByUsername(payload.username);
+        const account = await this.usersService.sessionState(payload.username);
 
-        if (!stillHasAccess) {
+        if (!account) {
             throw new UnauthorizedException('Tu acceso fue revocado');
+        }
+        // El Super Admin dando soporte (imp) entra igual, como con la campaña suspendida.
+        if (!payload.imp) {
+            if (account.suspendedAt) throw new UnauthorizedException(SUSPENDED_MESSAGE);
+            // Los pases de antes de esta función no traen sv: valen como 0.
+            if ((payload.sv ?? 0) !== account.sessionVersion) throw new UnauthorizedException(PASSWORD_CHANGED_MESSAGE);
         }
 
         return {

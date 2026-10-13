@@ -117,11 +117,68 @@ describe('UsersService', () => {
       expect(vi.mocked(usersRepo.save).mock.calls[0][0]).toEqual([ana]);
       expect(ana.passwordHash).not.toBe('viejo');
       expect(admin.passwordHash).toBe('viejo-admin');
+      // Su sesión abierta con la contraseña vieja se cierra (ver jwt.strategy.ts)
+      expect(ana.sessionVersion).toBe(1);
+      expect(admin.sessionVersion).toBeUndefined();
     });
 
     it('sin nadie marcado es un error', async () => {
       const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
       await expect(service.bulkResetPasswords([])).rejects.toThrow('Marca a quién');
+    });
+  });
+
+  describe('resetPassword', () => {
+    it('la contraseña nueva cierra la sesión abierta', async () => {
+      const usersRepo = mockRepository<User>();
+      const ana = { personCedula: '1', role: 'pedagogo', username: 'ana.p', passwordHash: 'viejo', sessionVersion: 2, person: { firstName: 'Ana', lastName: 'P' } } as User;
+      vi.mocked(usersRepo.findOne).mockResolvedValue(ana);
+      vi.mocked(usersRepo.save).mockResolvedValue(ana);
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      await service.resetPassword('1');
+      expect(ana.sessionVersion).toBe(3);
+      expect(ana.passwordHash).not.toBe('viejo');
+    });
+  });
+
+  describe('setSuspended', () => {
+    const people = () => {
+      const bladimir = { personCedula: 'PED-1', role: 'pedagogo', username: 'bladimir', sessionVersion: 0, suspendedAt: null } as User;
+      const yaSuspendida = { personCedula: 'PED-2', role: 'pedagogo', username: 'marta', sessionVersion: 4, suspendedAt: new Date('2026-10-01') } as User;
+      const admin = { personCedula: 'ADM-1', role: 'admin', username: 'admin', sessionVersion: 0, suspendedAt: null } as User;
+      return { bladimir, yaSuspendida, admin };
+    };
+
+    it('suspender: marca la fecha, cierra la sesión y nunca toca a un Admin', async () => {
+      const usersRepo = mockRepository<User>();
+      const { bladimir, yaSuspendida, admin } = people();
+      vi.mocked(usersRepo.find).mockResolvedValue([bladimir, yaSuspendida, admin]);
+      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+
+      expect(await service.setSuspended(['PED-1', 'PED-2', 'ADM-1'], true)).toEqual({ changed: 1, skippedAdmins: 1 });
+      expect(bladimir.suspendedAt).toBeInstanceOf(Date);
+      expect(bladimir.sessionVersion).toBe(1);
+      expect(yaSuspendida.sessionVersion).toBe(4); // ya estaba: no se vuelve a tocar
+      expect(admin.suspendedAt).toBeNull();
+      expect(vi.mocked(usersRepo.save).mock.calls[0][0]).toEqual([bladimir]);
+    });
+
+    it('reactivar: quita la marca y no le cambia la contraseña', async () => {
+      const usersRepo = mockRepository<User>();
+      const { bladimir, yaSuspendida } = people();
+      vi.mocked(usersRepo.find).mockResolvedValue([bladimir, yaSuspendida]);
+      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+
+      expect(await service.setSuspended(['PED-1', 'PED-2'], false)).toEqual({ changed: 1, skippedAdmins: 0 });
+      expect(yaSuspendida.suspendedAt).toBeNull();
+      expect(yaSuspendida.sessionVersion).toBe(4);
+    });
+
+    it('sin nadie marcado es un error', async () => {
+      const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
+      await expect(service.setSuspended([], true)).rejects.toThrow('Marca a quién vas a suspender');
     });
   });
 });

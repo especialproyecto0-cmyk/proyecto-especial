@@ -210,7 +210,9 @@ PATCH  /users/heartbeat                                                 admin, c
 POST   /users/llamadores                                                admin
 POST   /users/pedagogos                                                 admin
 POST   /users/pedagogos-afiliados                                       admin
+POST   /users/reactivate                                                admin
 POST   /users/reviewers                                                 admin
 POST   /users/staff/bulk-generate                                       admin
 POST   /users/supervisores                                              admin
+POST   /users/suspend                                                   admin
 POST   /users/visores                                                   admin

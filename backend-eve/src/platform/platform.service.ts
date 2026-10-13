@@ -219,6 +219,7 @@ export class PlatformService {
         personCedula: admin.personCedula,
         cid: campaign.id,
         imp: superadminUsername,
+        sv: admin.sessionVersion ?? 0,
       };
       return {
         access_token: this.jwtService.sign(payload),

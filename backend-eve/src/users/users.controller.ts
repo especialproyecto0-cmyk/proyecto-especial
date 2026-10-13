@@ -105,6 +105,19 @@ export class UsersController {
   }
 
   // POST /users/bulk-reset-password   body: { cedulas: [] } — contraseña nueva a varios (nunca a un Admin)
+  // Suspender / reactivar (uno o varios): body { cedulas }
+  @Post('suspend')
+  @Roles('admin')
+  suspend(@Body('cedulas') cedulas?: string[]) {
+    return this.usersService.setSuspended(cedulas, true);
+  }
+
+  @Post('reactivate')
+  @Roles('admin')
+  reactivate(@Body('cedulas') cedulas?: string[]) {
+    return this.usersService.setSuspended(cedulas, false);
+  }
+
   @Post('bulk-reset-password')
   @Roles('admin')
   bulkResetPasswords(@Body('cedulas') cedulas?: string[]) {

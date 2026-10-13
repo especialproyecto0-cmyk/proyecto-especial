@@ -1,10 +1,22 @@
 import { useState } from 'react'
-import api from '../api/axios.js'
+import api, { LOGOUT_REASON_KEY } from '../api/axios.js'
+
+// Si la app acaba de sacar a esta persona (suspendida, contraseña cambiada,
+// sesión vencida — ver api/axios.js), se le dice por qué. Se muestra una vez.
+function takeLogoutReason() {
+  try {
+    const reason = sessionStorage.getItem(LOGOUT_REASON_KEY)
+    sessionStorage.removeItem(LOGOUT_REASON_KEY)
+    return reason ?? ''
+  } catch {
+    return ''
+  }
+}
 
 function Login({ onLoginSuccess }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(takeLogoutReason)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(e) {
@@ -22,9 +34,10 @@ function Login({ onLoginSuccess }) {
 
       onLoginSuccess(user) // avisamos al componente padre (App) que el login fue exitoso
     } catch (err) {
-      // 403 solo lo manda el interruptor de cuenta suspendida (ver main.ts) —
-      // credenciales inválidas siempre dan 401. Se distingue para no dejar al
-      // cliente pensando que escribió mal la contraseña.
+      // 403 lo mandan el interruptor de cuenta suspendida (ver main.ts) y una
+      // cuenta suspendida en Credenciales ("Tu cuenta está suspendida.") —
+      // credenciales inválidas siempre dan 401. Se distingue para no dejar a
+      // la persona pensando que escribió mal la contraseña.
       if (err.response?.status === 403 && err.response?.data?.message) {
         setError(err.response.data.message)
       } else {

@@ -70,10 +70,10 @@ export class UsersService {
 
   // Comprobación liviana (sin traer la relación con Person) — se usa en CADA
   // petición autenticada (ver jwt.strategy.ts) para saber si a alguien le
-  // quitaron el acceso, así que debe ser lo más rápida posible.
-  async existsByUsername(username: string): Promise<boolean> {
-    const count = await this.usersRepository.count({ where: { username } });
-    return count > 0;
+  // quitaron el acceso, lo suspendieron o le cambiaron la contraseña, así que
+  // debe ser lo más rápida posible. null = ya no tiene cuenta.
+  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion'> | null> {
+    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion'] });
   }
 
   async create(data: CreateUserInput): Promise<User> {
@@ -452,6 +452,7 @@ export class UsersService {
 
     const plainPassword = this.generateRandomPassword();
     user.passwordHash = await bcrypt.hash(plainPassword, 10);
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1; // la sesión abierta con la contraseña vieja se cierra
     await this.usersRepository.save(user);
 
     return {
@@ -476,7 +477,10 @@ export class UsersService {
     const toReset = users.filter((u) => u.role !== 'admin');
     const passwords = toReset.map(() => this.generateRandomPassword());
     const hashes = await Promise.all(passwords.map((p) => bcrypt.hash(p, 10)));
-    toReset.forEach((u, i) => (u.passwordHash = hashes[i]));
+    toReset.forEach((u, i) => {
+      u.passwordHash = hashes[i];
+      u.sessionVersion = (u.sessionVersion ?? 0) + 1;
+    });
     if (toReset.length > 0) await this.usersRepository.save(toReset);
     const plainByCedula = new Map(toReset.map((u, i) => [u.personCedula, passwords[i]]));
 
@@ -489,6 +493,29 @@ export class UsersService {
       }
       return { ...base, password: plainByCedula.get(personCedula), success: true };
     });
+  }
+
+  // Suspender / reactivar a los marcados en Credenciales (uno o varios). Nunca
+  // a un Admin: así nadie deja la campaña sin quien la maneje (ni se suspende
+  // a sí mismo). Suspender también cierra su sesión abierta (sessionVersion).
+  async setSuspended(cedulasInput: unknown, suspend: boolean) {
+    const cedulas = cleanCedulas(cedulasInput);
+    if (cedulas.length === 0) {
+      throw new BadRequestException(suspend ? 'Marca a quién vas a suspender' : 'Marca a quién vas a reactivar');
+    }
+    const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) } });
+    const admins = users.filter((u) => u.role === 'admin').length;
+    const toChange = users.filter((u) => u.role !== 'admin' && (suspend ? !u.suspendedAt : !!u.suspendedAt));
+    for (const u of toChange) {
+      if (suspend) {
+        u.suspendedAt = new Date();
+        u.sessionVersion = (u.sessionVersion ?? 0) + 1;
+      } else {
+        u.suspendedAt = null;
+      }
+    }
+    if (toChange.length > 0) await this.usersRepository.save(toChange);
+    return { changed: toChange.length, skippedAdmins: admins };
   }
 
   // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend

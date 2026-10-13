@@ -10,6 +10,7 @@ import useShowMore from '../hooks/useShowMore.js'
 import { ShowMoreButton } from './ListControls.jsx'
 import { PHONE_PAGE_SIZE } from '../utils/screen.js'
 import useIsPhone from '../hooks/useIsPhone.js'
+import { ACCOUNT_STATUS_FILTERS, accountStatusCounts, isSuspended, matchesAccountStatus, suspendedSince } from '../utils/accountStatus.js'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
 // El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
@@ -56,6 +57,11 @@ function CredentialsPanel() {
 
   // Selección para acciones en lote en "Usuarios con acceso"
   const [selectedUserCedulas, setSelectedUserCedulas] = useState(new Set())
+  // Todos / Activos / Suspendidos (ver utils/accountStatus.js)
+  const [statusFilter, setStatusFilter] = useState('todos')
+  // Confirmación de Suspender o Eliminar: { kind: 'suspend' | 'delete', cedulas, name }
+  const [accountDialog, setAccountDialog] = useState(null)
+  const [accountBusy, setAccountBusy] = useState(false)
 
   // Confirmación "escribe para habilitar" del borrado masivo de TODAS las
   // credenciales — mismo patrón que "Borrar TODO" en Configuración, porque
@@ -133,8 +139,10 @@ function CredentialsPanel() {
       return fullName.includes(leaderSearch.toLowerCase()) || l.personCedula.includes(leaderSearch)
     })
 
-  // Filtro de "Usuarios con acceso": por nombre/cédula/usuario + por coordinador (solo aplica a filas de Líder) + por rol
-  const filteredUsers = users.filter((u) => {
+  // Filtro de "Usuarios con acceso": por nombre/cédula/usuario + por coordinador
+  // (solo aplica a filas de Líder) + por rol; y encima Todos/Activos/Suspendidos
+  // (las cifras de esos tres botones salen de lo filtrado hasta aquí).
+  const usersBeforeStatus = users.filter((u) => {
     const matchesSearch =
       coordinatorSearch === '' ||
       `${u.person?.firstName} ${u.person?.lastName}`.toLowerCase().includes(coordinatorSearch.toLowerCase()) ||
@@ -149,6 +157,8 @@ function CredentialsPanel() {
 
     return matchesSearch && matchesRole && matchesCoordinatorFilter
   })
+  const statusCounts = accountStatusCounts(usersBeforeStatus)
+  const filteredUsers = usersBeforeStatus.filter((u) => matchesAccountStatus(u, statusFilter))
 
   const onlineCount = filteredUsers.filter(isOnline).length
 
@@ -273,26 +283,35 @@ function CredentialsPanel() {
     }
   }
 
-  async function handleDeleteAccess(personCedula, name) {
-    if (!confirm(`¿Quitar el acceso de ${name}? Ya no podrá iniciar sesión.`)) return
+  // Eliminar no se puede deshacer (si vuelve, es una cuenta nueva): el diálogo
+  // ofrece primero suspender. Sirve para uno o para los marcados.
+  async function deleteAccounts(cedulas) {
+    setAccountBusy(true)
     try {
-      await api.delete(`/users/by-cedula/${personCedula}`)
-      loadData()
-    } catch {
-      alert('Error al eliminar el acceso')
-    }
-  }
-
-  async function handleBulkDeleteAccess() {
-    if (selectedUserCedulas.size === 0) return
-    if (!confirm(`¿Quitar el acceso a ${selectedUserCedulas.size} persona(s)? No podrán volver a iniciar sesión.`)) return
-
-    try {
-      await Promise.all(Array.from(selectedUserCedulas).map((cedula) => api.delete(`/users/by-cedula/${cedula}`)))
+      await Promise.all(cedulas.map((cedula) => api.delete(`/users/by-cedula/${cedula}`)))
+      setAccountDialog(null)
       setSelectedUserCedulas(new Set())
       loadData()
     } catch {
-      alert('Error al eliminar algunas credenciales')
+      alert(cedulas.length > 1 ? 'Error al eliminar algunas credenciales' : 'Error al eliminar el acceso')
+    } finally {
+      setAccountBusy(false)
+    }
+  }
+
+  // Suspender: sale de la app al instante y no puede volver a entrar; nada
+  // suyo se borra. Reactivar: vuelve con el mismo usuario y contraseña.
+  async function setAccountsSuspended(cedulas, suspend) {
+    setAccountBusy(true)
+    try {
+      await api.post(suspend ? '/users/suspend' : '/users/reactivate', { cedulas })
+      setAccountDialog(null)
+      setSelectedUserCedulas(new Set())
+      await refreshUsersOnly()
+    } catch (err) {
+      alert(err.response?.data?.message || (suspend ? 'No se pudo suspender' : 'No se pudo reactivar'))
+    } finally {
+      setAccountBusy(false)
     }
   }
 
@@ -326,7 +345,7 @@ function CredentialsPanel() {
   }, [generated])
 
   // Quita el acceso a TODO el mundo excepto Admin, sin importar el filtro/búsqueda
-  // actual de la tabla — a diferencia de handleBulkDeleteAccess, que solo borra lo
+  // actual de la tabla — a diferencia de "Eliminar acceso" de los marcados, que solo borra lo
   // seleccionado a mano.
   async function handleDeleteAllAccess() {
     if (deleteAllConfirmText !== 'BORRAR CREDENCIALES') return
@@ -459,8 +478,13 @@ function CredentialsPanel() {
     visible: phoneUsers,
     remaining: phoneUsersRemaining,
     showMore: showMorePhoneUsers,
-  } = useShowMore(filteredUsers, `${coordinatorSearch}|${roleFilter}|${coordinatorFilterForLeaders}`, PHONE_PAGE_SIZE)
+  } = useShowMore(filteredUsers, `${coordinatorSearch}|${roleFilter}|${coordinatorFilterForLeaders}|${statusFilter}`, PHONE_PAGE_SIZE)
   const selectableFilteredUsers = filteredUsers.filter((u) => u.role !== 'admin')
+  const selectedUsers = users.filter((u) => selectedUserCedulas.has(u.personCedula))
+  const selectedActive = selectedUsers.filter((u) => !isSuspended(u)).map((u) => u.personCedula)
+  const selectedSuspended = selectedUsers.filter(isSuspended).map((u) => u.personCedula)
+  const fullNameOf = (u) => `${u.person?.firstName ?? ''} ${u.person?.lastName ?? ''}`.trim()
+  const howMany = (n) => (n === 1 ? '1 persona' : `${n} personas`)
   const allFilteredSelected =
     selectableFilteredUsers.length > 0 && selectableFilteredUsers.every((u) => selectedUserCedulas.has(u.personCedula))
 
@@ -690,7 +714,29 @@ function CredentialsPanel() {
           <option value="viewer">Visor</option>
           <option value="llamador">Llamador</option>
         </select>
-        {selectedUserCedulas.size > 0 && (
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 mb-2" role="group" aria-label="Estado de la cuenta">
+        {ACCOUNT_STATUS_FILTERS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setStatusFilter(id)}
+            aria-pressed={statusFilter === id}
+            className={`h-8 px-3 rounded-full border text-sm ${
+              statusFilter === id ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            {label} <span className="font-semibold">{statusCounts[id].toLocaleString('es-CO')}</span>
+          </button>
+        ))}
+      </div>
+
+      {selectedUserCedulas.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-3 bg-white rounded-lg shadow px-3 py-2">
+          <span className="text-sm font-medium text-gray-800 mr-1">
+            {selectedUserCedulas.size === 1 ? '1 marcado' : `${selectedUserCedulas.size} marcados`}
+          </span>
           <button
             onClick={handleBulkResetPasswords}
             disabled={resetting}
@@ -698,13 +744,33 @@ function CredentialsPanel() {
           >
             {resetting ? 'Restableciendo...' : `Restablecer contraseña (${selectedUserCedulas.size})`}
           </button>
-        )}
-        {selectedUserCedulas.size > 0 && (
-          <button onClick={handleBulkDeleteAccess} className="bg-red-600 text-white text-sm px-3 py-2 rounded hover:bg-red-700">
+          {selectedActive.length > 0 && (
+            <button
+              onClick={() => setAccountDialog({ kind: 'suspend', cedulas: selectedActive, name: howMany(selectedActive.length) })}
+              className="bg-amber-800 text-white text-sm px-3 py-2 rounded hover:bg-amber-900"
+            >
+              Suspender ({selectedActive.length})
+            </button>
+          )}
+          {selectedSuspended.length > 0 && (
+            <button
+              onClick={() => setAccountsSuspended(selectedSuspended, false)}
+              disabled={accountBusy}
+              className="bg-green-600 text-white text-sm px-3 py-2 rounded hover:bg-green-700 disabled:opacity-50"
+            >
+              Reactivar ({selectedSuspended.length})
+            </button>
+          )}
+          <button
+            onClick={() =>
+              setAccountDialog({ kind: 'delete', cedulas: Array.from(selectedUserCedulas), name: howMany(selectedUserCedulas.size) })
+            }
+            className="bg-red-600 text-white text-sm px-3 py-2 rounded hover:bg-red-700"
+          >
             Eliminar acceso ({selectedUserCedulas.size})
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <p className="text-xs text-gray-500 mb-2">
         Mostrando {filteredUsers.length} de {users.length} ·{' '}
@@ -722,7 +788,7 @@ function CredentialsPanel() {
           )}
           <div className="space-y-2">
             {phoneUsers.map((u) => (
-              <div key={u.id} className="bg-white rounded-lg shadow px-4 py-3">
+              <div key={u.id} className={`rounded-lg shadow px-4 py-3 ${isSuspended(u) ? 'bg-gray-50' : 'bg-white'}`}>
                 <div className="flex items-start gap-3">
                   {u.role !== 'admin' ? (
                     <input
@@ -740,7 +806,9 @@ function CredentialsPanel() {
                       <PersonLink cedula={u.personCedula} className="font-medium">
                         {u.person?.firstName} {u.person?.lastName}
                       </PersonLink>
-                      {isOnline(u) ? (
+                      {isSuspended(u) ? (
+                        <SuspendedBadge />
+                      ) : isOnline(u) ? (
                         <span className="shrink-0 inline-flex items-center gap-1 text-green-600 text-xs font-medium">
                           <span className="w-2 h-2 rounded-full bg-green-500"></span>
                           En línea
@@ -760,17 +828,36 @@ function CredentialsPanel() {
                       {u.role === 'leader' &&
                         coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] &&
                         ` · Coord. ${coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]]}`}
+                      {isSuspended(u) && ` · ${suspendedSince(u)}`}
                     </p>
-                    <div className="flex gap-2 mt-2">
-                      <button
-                        onClick={() => handleResetPassword(u.personCedula, u.role)}
-                        className="text-blue-700 text-sm border border-blue-200 rounded px-3 py-1.5"
-                      >
-                        Restablecer
-                      </button>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {isSuspended(u) ? (
+                        <button
+                          onClick={() => setAccountsSuspended([u.personCedula], false)}
+                          disabled={accountBusy}
+                          className="text-white bg-green-600 text-sm border border-green-600 rounded px-3 py-1.5 disabled:opacity-50"
+                        >
+                          Reactivar
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleResetPassword(u.personCedula, u.role)}
+                          className="text-blue-700 text-sm border border-blue-200 rounded px-3 py-1.5"
+                        >
+                          Restablecer
+                        </button>
+                      )}
+                      {u.role !== 'admin' && !isSuspended(u) && (
+                        <button
+                          onClick={() => setAccountDialog({ kind: 'suspend', cedulas: [u.personCedula], name: fullNameOf(u) })}
+                          className="text-amber-700 text-sm border border-amber-300 rounded px-3 py-1.5"
+                        >
+                          Suspender
+                        </button>
+                      )}
                       {u.role !== 'admin' && (
                         <button
-                          onClick={() => handleDeleteAccess(u.personCedula, `${u.person?.firstName} ${u.person?.lastName}`)}
+                          onClick={() => setAccountDialog({ kind: 'delete', cedulas: [u.personCedula], name: fullNameOf(u) })}
                           className="text-red-700 text-sm border border-red-200 rounded px-3 py-1.5"
                         >
                           Eliminar
@@ -804,7 +891,6 @@ function CredentialsPanel() {
                   />
                 </th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Nombre</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Cédula</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Usuario</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Rol</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Coordinador</th>
@@ -814,7 +900,7 @@ function CredentialsPanel() {
             </thead>
             <tbody>
               {filteredUsers.map((u) => (
-                <tr key={u.id} className="border-t border-gray-100 hover:bg-gray-50">
+                <tr key={u.id} className={`border-t border-gray-100 ${isSuspended(u) ? 'bg-gray-50 text-gray-500' : 'hover:bg-gray-50'}`}>
                   <td className="px-4 py-3">
                     {u.role !== 'admin' && (
                       <input
@@ -825,19 +911,25 @@ function CredentialsPanel() {
                       />
                     )}
                   </td>
-                  <td className="px-4 py-3 text-gray-800 whitespace-nowrap">
+                  <td className="px-4 py-3 text-gray-800">
                     <PersonLink cedula={u.personCedula}>
                       {u.person?.firstName} {u.person?.lastName}
                     </PersonLink>
+                    {/* La cédula va debajo del nombre: así cabe Acciones sin correr la tabla de lado */}
+                    <span className="block text-xs text-gray-400 whitespace-nowrap">CC {u.personCedula}</span>
                   </td>
-                  <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{u.personCedula}</td>
                   <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">{u.username}</td>
                   <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{roleLabel(u.role)}</td>
                   <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
                     {u.role === 'leader' ? coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] || '—' : '—'}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    {isOnline(u) ? (
+                    {isSuspended(u) ? (
+                      <>
+                        <SuspendedBadge />
+                        <span className="block text-xs text-gray-400 mt-0.5">{suspendedSince(u)}</span>
+                      </>
+                    ) : isOnline(u) ? (
                       <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium">
                         <span className="w-2 h-2 rounded-full bg-green-500"></span>
                         En línea
@@ -851,12 +943,33 @@ function CredentialsPanel() {
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <div className="flex gap-3">
-                      <button onClick={() => handleResetPassword(u.personCedula, u.role)} className="text-blue-600 text-xs hover:underline">
-                        Restablecer
-                      </button>
+                      {isSuspended(u) ? (
+                        <button
+                          onClick={() => setAccountsSuspended([u.personCedula], false)}
+                          disabled={accountBusy}
+                          className="text-green-700 text-xs font-semibold hover:underline disabled:opacity-50"
+                        >
+                          Reactivar
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleResetPassword(u.personCedula, u.role)}
+                          className="text-blue-600 text-xs hover:underline"
+                        >
+                          Restablecer
+                        </button>
+                      )}
+                      {u.role !== 'admin' && !isSuspended(u) && (
+                        <button
+                          onClick={() => setAccountDialog({ kind: 'suspend', cedulas: [u.personCedula], name: fullNameOf(u) })}
+                          className="text-amber-700 text-xs hover:underline"
+                        >
+                          Suspender
+                        </button>
+                      )}
                       {u.role !== 'admin' && (
                         <button
-                          onClick={() => handleDeleteAccess(u.personCedula, `${u.person?.firstName} ${u.person?.lastName}`)}
+                          onClick={() => setAccountDialog({ kind: 'delete', cedulas: [u.personCedula], name: fullNameOf(u) })}
                           className="text-red-600 text-xs hover:underline"
                         >
                           Eliminar
@@ -872,6 +985,17 @@ function CredentialsPanel() {
       )}
 
       {filteredUsers.length === 0 && <p className="text-center text-gray-400 py-8">No se encontraron usuarios con ese filtro</p>}
+
+      {accountDialog && (
+        <AccountDialog
+          dialog={accountDialog}
+          activeCedulas={accountDialog.cedulas.filter((c) => !isSuspended(users.find((u) => u.personCedula === c)))}
+          busy={accountBusy}
+          onCancel={() => setAccountDialog(null)}
+          onSuspend={(cedulas) => setAccountsSuspended(cedulas, true)}
+          onDelete={(cedulas) => deleteAccounts(cedulas)}
+        />
+      )}
 
       <div className="bg-white rounded-lg shadow p-4 mt-6 border-2 border-red-300">
         <p className="font-medium text-red-700 mb-1">⚠ Borrar TODAS las credenciales</p>
@@ -950,6 +1074,95 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+function SuspendedBadge() {
+  return (
+    <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-amber-800 bg-amber-100 border border-amber-300 rounded-full px-2 py-0.5">
+      ⏸ Suspendido
+    </span>
+  )
+}
+
+// Confirmación de Suspender, y de Eliminar ofreciendo suspender en su lugar
+// (eliminar no se puede deshacer: si vuelve, es una cuenta nueva sin historial).
+// activeCedulas: de las elegidas, las que todavía no están suspendidas.
+function AccountDialog({ dialog, activeCedulas, busy, onCancel, onSuspend, onDelete }) {
+  const isDelete = dialog.kind === 'delete'
+  const button = 'h-11 px-4 rounded text-sm font-medium disabled:opacity-50'
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={busy ? undefined : onCancel}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="account-dialog-title"
+        className="bg-white rounded-xl p-5 max-w-sm w-full"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p id="account-dialog-title" className="font-semibold text-gray-800 mb-2">
+          {isDelete ? `¿Eliminar el acceso de ${dialog.name}?` : `¿Suspender a ${dialog.name}?`}
+        </p>
+        {isDelete ? (
+          <>
+            <p className="text-sm text-gray-600 mb-2">
+              Eliminar <b>no se puede deshacer</b>: si después lo quieres de vuelta, sería una cuenta nueva, sin su historial.
+            </p>
+            {activeCedulas.length > 0 && (
+              <p className="text-sm text-gray-600 mb-4">
+                Si solo quieres sacarlo por un tiempo, <b>suspéndelo</b>.
+              </p>
+            )}
+          </>
+        ) : (
+          <ul className="text-sm text-gray-600 list-disc pl-5 space-y-1 mb-4">
+            <li>
+              Sale de la app <b>al instante</b> y no puede volver a entrar.
+            </li>
+            <li>
+              <b>No se borra nada</b>: sus notas, fotos y asignaciones se quedan.
+            </li>
+            <li>Lo reactivas cuando quieras, con el mismo usuario.</li>
+          </ul>
+        )}
+        <div className={`flex gap-2 ${isDelete ? 'flex-col' : ''}`}>
+          {isDelete && activeCedulas.length > 0 && (
+            <button
+              onClick={() => onSuspend(activeCedulas)}
+              disabled={busy}
+              className={`${button} bg-amber-700 text-white hover:bg-amber-800`}
+            >
+              Mejor suspender
+            </button>
+          )}
+          {isDelete && (
+            <button
+              onClick={() => onDelete(dialog.cedulas)}
+              disabled={busy}
+              className={`${button} border border-red-300 text-red-700 hover:bg-red-50`}
+            >
+              {busy ? 'Eliminando…' : 'Eliminar de todas formas'}
+            </button>
+          )}
+          <button
+            onClick={onCancel}
+            disabled={busy}
+            className={`${button} ${isDelete ? '' : 'flex-1'} border border-gray-300 text-gray-600 hover:bg-gray-50`}
+          >
+            Cancelar
+          </button>
+          {!isDelete && (
+            <button
+              onClick={() => onSuspend(dialog.cedulas)}
+              disabled={busy}
+              className={`${button} flex-1 bg-amber-700 text-white hover:bg-amber-800`}
+            >
+              {busy ? 'Suspendiendo…' : 'Suspender'}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

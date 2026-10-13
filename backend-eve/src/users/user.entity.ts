@@ -58,4 +58,16 @@ export class User {
 
     @Column({ type: 'timestamp', nullable: true })
     locationUpdatedAt: Date | null
+
+    // Cuenta suspendida (Credenciales › Suspender): no puede entrar y, si
+    // estaba adentro, sale en su siguiente clic. No se borra nada suyo
+    // (notas, fotos, asignaciones); "Reactivar" la devuelve tal cual.
+    @Column({ type: 'timestamp', nullable: true })
+    suspendedAt: Date | null
+
+    // Sube cada vez que se le cambia la contraseña o se suspende: los pases
+    // (tokens) firmados con un número anterior dejan de servir al instante —
+    // antes, con la contraseña restablecida, seguía adentro hasta 8 horas.
+    @Column({ type: 'int', default: 0 })
+    sessionVersion: number
 }

@@ -23,6 +23,20 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// Por qué sacamos a alguien, para decírselo en la pantalla de entrada después
+// de recargar. Los mensajes propios del servidor (en español) van tal cual;
+// el de un pase vencido ("Unauthorized") se cambia por uno que se entienda.
+export const LOGOUT_REASON_KEY = 'eve:logoutReason'
+function saveLogoutReason(serverMessage) {
+  const own = typeof serverMessage === 'string' && serverMessage !== '' && serverMessage !== 'Unauthorized'
+  const reason = own ? serverMessage : 'Tu sesión terminó. Vuelve a iniciar sesión.'
+  try {
+    sessionStorage.setItem(LOGOUT_REASON_KEY, reason)
+  } catch {
+    // sin almacenamiento (modo privado): entra igual, solo que sin el aviso
+  }
+}
+
 // Interceptor de RESPUESTA: si el backend responde 401 (token vencido, o el
 // Admin le quitó el acceso a esta persona), la sacamos de la app de inmediato
 // — borramos el token guardado y recargamos, lo que la manda de vuelta al login.
@@ -41,10 +55,11 @@ api.interceptors.response.use(
       localStorage.removeItem('user')
 
       // Si varias peticiones fallan a la vez (ej. las de un refresco automático),
-      // evitamos mostrar la alerta más de una vez
+      // se hace una sola vez. El motivo (cuenta suspendida, contraseña cambiada,
+      // acceso quitado...) lo muestra la pantalla de entrada (ver Login.jsx).
       if (!window.__eveSessionExpiredShown) {
         window.__eveSessionExpiredShown = true
-        alert('Tu sesión terminó o tu acceso fue revocado. Vuelve a iniciar sesión.')
+        saveLogoutReason(error.response.data?.message)
         window.location.reload()
       }
     }

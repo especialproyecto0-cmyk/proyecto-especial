@@ -9,6 +9,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
+import { SUSPENDED_MESSAGE } from './jwt.strategy.js';
 
 @Injectable()
 export class AuthService {
@@ -56,6 +57,9 @@ export class AuthService {
     if (!passwordMatches) {
       throw new UnauthorizedException('Usuario o contraseña incorrectos');
     }
+    // Después de la contraseña: a quien no la sabe no se le dice que la cuenta existe.
+    // 403 con mensaje: Login.jsx lo muestra tal cual (un 401 sería "contraseña incorrecta").
+    if (user.suspendedAt) throw new ForbiddenException(SUSPENDED_MESSAGE);
 
     const payload = {
       sub: user.id,
@@ -63,6 +67,7 @@ export class AuthService {
       role: user.role,
       personCedula: user.personCedula,
       cid: campaign.id,
+      sv: user.sessionVersion ?? 0, // ver jwt.strategy.ts
     };
 
     const otherRole = await this.findOtherRole(user.role, user.personCedula);
@@ -105,6 +110,7 @@ export class AuthService {
       role: targetRole,
       personCedula: currentUser.personCedula,
       cid: currentUser.campaignId,
+      sv: user.sessionVersion ?? 0,
     };
 
     const otherRole = await this.findOtherRole(targetRole, currentUser.personCedula);

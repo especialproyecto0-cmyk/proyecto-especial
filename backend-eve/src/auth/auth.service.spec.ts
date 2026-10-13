@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import * as bcrypt from 'bcrypt';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -17,5 +19,61 @@ describe('AuthService', () => {
       {} as unknown as TenancyService,
     );
     expect(service).toBeDefined();
+  });
+
+  describe('login con la cuenta suspendida', () => {
+    async function login(password: string, suspendedAt: Date | null) {
+      const user = {
+        id: 7,
+        username: 'bladimir',
+        role: 'pedagogo',
+        personCedula: 'PED-1',
+        passwordHash: await bcrypt.hash('clave', 4),
+        suspendedAt,
+        sessionVersion: 3,
+        person: {},
+      };
+      const sign = vi.fn().mockReturnValue('token');
+      const service = new AuthService(
+        {
+          findByUsername: vi.fn().mockResolvedValue(user),
+        } as unknown as UsersService,
+        { sign } as unknown as JwtService,
+        mockRepository<Leader>(),
+        mockRepository<Coordinator>(),
+        {
+          locateUsername: vi
+            .fn()
+            .mockResolvedValue({
+              kind: 'campaign',
+              campaign: { id: 1, active: true, name: 'C', type: 'x' },
+            }),
+          run: (_id: number, fn: () => unknown) => fn(),
+        } as unknown as TenancyService,
+      );
+      return { result: service.login('bladimir', password), sign };
+    }
+
+    it('con la contraseña buena dice que está suspendida (403, la pantalla lo muestra tal cual)', async () => {
+      const { result } = await login('clave', new Date());
+      await expect(result).rejects.toThrow(ForbiddenException);
+      await expect((await login('clave', new Date())).result).rejects.toThrow(
+        'Tu cuenta está suspendida.',
+      );
+    });
+
+    it('con la contraseña mala no revela que la cuenta existe', async () => {
+      const { result } = await login('otra', new Date());
+      await expect(result).rejects.toThrow(UnauthorizedException);
+      await expect((await login('otra', new Date())).result).rejects.toThrow(
+        'Usuario o contraseña incorrectos',
+      );
+    });
+
+    it('activa entra, y el pase lleva su versión de sesión', async () => {
+      const { result, sign } = await login('clave', null);
+      await expect(result).resolves.toMatchObject({ access_token: 'token' });
+      expect(sign).toHaveBeenCalledWith(expect.objectContaining({ sv: 3 }));
+    });
   });
 });

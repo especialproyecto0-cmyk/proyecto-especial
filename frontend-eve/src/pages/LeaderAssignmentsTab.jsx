@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { isSuspended } from '../utils/accountStatus.js'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { keysState, toggleKeys, toggleLeader, leadersText } from '../utils/leaderSelection.js'
@@ -183,7 +184,9 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
       map.set(key, group)
     }
     const groups = [...map.values()].sort((a, b) => byName(a.label, b.label))
+    const suspended = new Set(pedagogos.filter(isSuspended).map((p) => p.personCedula))
     for (const g of groups) {
+      g.suspended = byPedagogo && suspended.has(g.key)
       const sortName = (r) => (r.kind === 'c' ? (byPedagogo ? r.coordinatorName : r.pedagogoName) : r.leaderName)
       g.items.sort((a, b) => a.kind.localeCompare(b.kind) || byName(sortName(a), sortName(b)))
       const completes = g.items.filter((r) => r.kind === 'c').length
@@ -231,7 +234,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
       )
     }
     return groups
-  }, [records, groupBy, listQuery, leadersByCoordinator])
+  }, [records, groupBy, listQuery, leadersByCoordinator, pedagogos])
 
   const markedRecords = records.filter((r) => marked.has(r.key))
   const markedPedagogos = [...new Set(markedRecords.map((r) => r.pedagogoName))]
@@ -357,6 +360,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
             {pedagogos.map((p) => (
               <option key={p.personCedula} value={p.personCedula}>
                 {fullName(p.person)}
+                {isSuspended(p) ? ' (suspendido)' : ''}
               </option>
             ))}
           </select>

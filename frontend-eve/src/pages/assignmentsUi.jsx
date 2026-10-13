@@ -79,7 +79,8 @@ const initials = (label) =>
 // Un grupo de "Asignados" (un Pedagogo, o un Coordinador). Las filas solo se
 // pintan con el grupo abierto. La casilla del grupo marca todas sus filas —
 // así se quitan los 70 líderes de un Pedagogo de un solo golpe.
-// group: { key, label, countText, rows: [{ key, title, subtitle, badge, removeLabel }] }; onRemove(row) quita una.
+// group: { key, label, countText, suspended?, rows: [{ key, title, subtitle, badge, removeLabel }] }; onRemove(row) quita una.
+// suspended: el pedagogo tiene la cuenta suspendida (Credenciales) — sus líderes siguen ahí.
 export function AssignedGroup({ group, open, onToggleOpen, selected, setSelected, onRemove }) {
   const [shown, setShown] = useState(ROWS_STEP)
   const keys = group.rows.map((r) => r.key)
@@ -101,9 +102,16 @@ export function AssignedGroup({ group, open, onToggleOpen, selected, setSelected
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-[15px] font-semibold text-ink truncate">{group.label}</span>
-            <span className="block text-[13px] text-ink-2 truncate">
-              {marked > 0 ? `${marked.toLocaleString('es-CO')} marcados · ` : ''}
-              {group.countText}
+            <span className="flex items-center gap-1.5 min-w-0 text-[13px] text-ink-2">
+              {group.suspended && (
+                <span className="shrink-0 text-[12px] font-semibold text-amber-800 bg-amber-100 border border-amber-300 rounded-full px-2 leading-5">
+                  ⏸ Suspendido
+                </span>
+              )}
+              <span className="truncate">
+                {marked > 0 ? `${marked.toLocaleString('es-CO')} marcados · ` : ''}
+                {group.countText}
+              </span>
             </span>
           </span>
           <span aria-hidden="true" className={`px-2 text-ink-2/70 transition-transform ${open ? 'rotate-90' : ''}`}>

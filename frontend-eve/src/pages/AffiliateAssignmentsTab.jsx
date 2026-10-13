@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { isSuspended } from '../utils/accountStatus.js'
 import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { groupState, toggleGroup, toggleLeader, leadersText } from '../utils/leaderSelection.js'
@@ -152,7 +153,9 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
       map.set(key, group)
     }
     const groups = [...map.values()].sort((x, y) => byName(x.label, y.label))
+    const suspended = new Set(pedagogos.filter(isSuspended).map((p) => p.personCedula))
     for (const g of groups) {
+      g.suspended = groupBy === 'pedagogo' && suspended.has(g.key)
       g.items.sort((x, y) => byName(fullName(x.leader?.person), fullName(y.leader?.person)))
       g.countText = leadersText(g.items.length)
       g.rows = g.items.map((a) => {
@@ -177,7 +180,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
       })
     }
     return groups
-  }, [assignments, groupBy, listQuery])
+  }, [assignments, groupBy, listQuery, pedagogos])
   const pedagogoCount = new Set(assignments.map((a) => a.pedagogoCedula)).size
   const searchingList = listQuery.trim() !== ''
   const markedRows = assignments.filter((a) => marked.has(a.id))
@@ -271,6 +274,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
             {pedagogos.map((p) => (
               <option key={p.personCedula} value={p.personCedula}>
                 {fullName(p.person)}
+                {isSuspended(p) ? ' (suspendido)' : ''}
               </option>
             ))}
           </select>

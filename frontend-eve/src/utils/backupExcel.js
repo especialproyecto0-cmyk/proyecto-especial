@@ -97,6 +97,8 @@ const COLUMN_LABELS = {
   phoneCorrect: 'Teléfono correcto',
   suggestedPhone: 'Teléfono sugerido',
   phoneCorrectionApplied: 'Corrección de teléfono aplicada',
+  phoneUnknown: 'No se sabe el teléfono correcto',
+  phoneAtVisit: 'Teléfono el día de la visita',
   notes: 'Notas',
   leaderPhotoPath: 'Foto del líder (ruta)',
   housePhotoPath: 'Foto de la casa (ruta)',

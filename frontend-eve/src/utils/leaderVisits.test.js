@@ -118,6 +118,12 @@ describe('visitas de Pedagogía de Líderes', () => {
     expect(row['Barrio sugerido']).toBe('')
   })
 
+  it('el Excel dice cuando el pedagogo no sabe el teléfono correcto', () => {
+    const [row] = visitExcelRows([visit({ phoneCorrect: false, phoneUnknown: true, suggestedPhone: null })])
+    expect(row['¿Teléfono correcto?']).toBe('No')
+    expect(row['Teléfono sugerido']).toBe('NO SE SABE EL CORRECTO')
+  })
+
   it('una visita abre la misma ficha de siempre', () => {
     expect(visitAsLeader(visit({ currentStatus: 'flagged' }))).toEqual({
       personCedula: '100',

@@ -78,6 +78,15 @@ export class PedagogyNote {
   @Column({ type: 'boolean', default: false })
   phoneCorrectionApplied: boolean
 
+  // Igual que addressUnknown, para el teléfono: está mal (o no se pudo
+  // confirmar) y el Pedagogo no sabe el correcto. phoneCorrectionApplied =
+  // "Ya lo resolví"; phoneAtVisit es el número que tenía el líder ese día.
+  @Column({ type: 'boolean', default: false })
+  phoneUnknown: boolean
+
+  @Column({ type: 'text', nullable: true })
+  phoneAtVisit: string | null
+
   @Column({ type: 'text', nullable: true })
   notes: string | null
 

@@ -97,7 +97,7 @@ export function visitExcelRows(visits) {
     'Dirección sugerida': v.addressUnknown ? 'NO VIVE AHÍ (no se sabe la nueva)' : (v.suggestedAddress ?? ''),
     'Barrio sugerido': v.suggestedNeighborhood ?? '',
     '¿Teléfono correcto?': yesNo(v.phoneCorrect),
-    'Teléfono sugerido': v.suggestedPhone ?? '',
+    'Teléfono sugerido': v.phoneUnknown ? 'NO SE SABE EL CORRECTO' : (v.suggestedPhone ?? ''),
     Comentario: v.notes ?? '',
     'Foto del líder': v.hasLeaderPhoto ? 'Sí' : 'No',
     'Foto de la casa': v.hasHousePhoto ? 'Sí' : 'No',

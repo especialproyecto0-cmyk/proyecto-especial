@@ -14,6 +14,74 @@ import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
 // asignados, y por cada uno deja ver el historial de visitas y agregar una
 // nota nueva (con fotos opcionales del líder y de su casa).
+// Foto opcional de la nota: dos botones cortos en vez de la casilla de archivo
+// del celular (su texto, "Seleccionar archivo ningún archivo seleccionado", se
+// salía de la pantalla, y seguía mostrando la foto de la nota anterior aunque
+// ya no se fuera a subir). "Cámara" abre la cámara directo — en varios Android,
+// con un solo botón solo sale la galería. La casilla se vacía después de cada
+// elección, así se puede volver a elegir la misma foto.
+function PhotoPicker({ label, who, preview, disabled, onPick, onView }) {
+  const pick = (e) => {
+    const file = e.target.files?.[0] ?? null
+    e.target.value = ''
+    if (file) onPick(file)
+  }
+  const button = `flex-1 h-11 rounded-lg border border-purple-200 bg-purple-50 text-purple-700 text-[15px] font-medium flex items-center justify-center gap-1.5 whitespace-nowrap ${
+    disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-purple-100'
+  }`
+  return (
+    <div>
+      <p className="text-xs text-gray-500 mb-1">{label}</p>
+      {preview ? (
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={onView} aria-label={`Ver la foto ${who} en grande`} className="shrink-0">
+            <img src={preview} alt={`Vista previa ${who}`} className="w-20 h-20 object-cover rounded-lg border border-gray-200" />
+          </button>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-green-700">✓ Foto lista</p>
+            <p className="text-xs text-gray-500">Se sube al guardar la nota. Tócala para verla en grande.</p>
+            <button
+              type="button"
+              onClick={() => onPick(null)}
+              disabled={disabled}
+              className="h-9 -ml-1 px-1 text-sm text-red-600 hover:underline disabled:opacity-50"
+              aria-label={`Quitar la foto ${who}`}
+            >
+              Quitar
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <label className={button}>
+            <span aria-hidden="true">📷</span> Cámara
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={pick}
+              disabled={disabled}
+              className="hidden"
+              aria-label={`Tomar la foto ${who} con la cámara`}
+            />
+          </label>
+          <label className={button}>
+            <span aria-hidden="true">🖼️</span> Galería
+            <input
+              type="file"
+              accept="image/*"
+              onChange={pick}
+              disabled={disabled}
+              className="hidden"
+              aria-label={`Elegir la foto ${who} de la galería`}
+            />
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function PedagogyFieldPanel() {
   const [leaders, setLeaders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -38,6 +106,9 @@ function PedagogyFieldPanel() {
   const [addressMode, setAddressMode] = useState(null)
   const [suggestedNeighborhood, setSuggestedNeighborhood] = useState('')
   const [phoneCorrect, setPhoneCorrect] = useState(null)
+  // Igual que la dirección: 'known' = sabe el número correcto; 'unknown' = no
+  // sabe cuál es (o no lo pudo confirmar) y lo cuenta en la observación.
+  const [phoneMode, setPhoneMode] = useState(null)
   const [viewingPhoto, setViewingPhoto] = useState(null) // { url, caption } abierta en el visor
   const [suggestedPhone, setSuggestedPhone] = useState('')
   const [observation, setObservation] = useState('')
@@ -59,7 +130,10 @@ function PedagogyFieldPanel() {
     addressCorrect !== false ||
     addressMode === 'unknown' ||
     (addressMode === 'known' && suggestedAddress !== '' && !suggestedAddressProblem && suggestedNeighborhood.trim() !== '')
-  const phoneCorrectionReady = phoneCorrect !== false || (suggestedPhone.trim() !== '' && !cellphoneProblem(suggestedPhone))
+  const phoneCorrectionReady =
+    phoneCorrect !== false ||
+    phoneMode === 'unknown' ||
+    (phoneMode === 'known' && suggestedPhone.trim() !== '' && !cellphoneProblem(suggestedPhone))
 
   const canSave =
     hasPublicity !== null &&
@@ -117,6 +191,7 @@ function PedagogyFieldPanel() {
     setAddressMode(null)
     setSuggestedNeighborhood('')
     setPhoneCorrect(null)
+    setPhoneMode(null)
     setSuggestedPhone('')
     setObservation('')
     setLeaderPhotoFile(null)
@@ -129,8 +204,8 @@ function PedagogyFieldPanel() {
     setShowConfirm(false)
   }
 
-  function handlePhotoChange(e, setFile, preview, setPreview) {
-    const file = e.target.files[0] ?? null
+  // file = null quita la foto elegida
+  function pickPhoto(file, setFile, preview, setPreview) {
     if (preview) URL.revokeObjectURL(preview)
     setFile(file)
     setPreview(file ? URL.createObjectURL(file) : null)
@@ -164,7 +239,8 @@ function PedagogyFieldPanel() {
         suggestedAddress: addressCorrect === false && addressMode === 'known' ? suggestedAddress : undefined,
         suggestedNeighborhood: addressCorrect === false && addressMode === 'known' ? suggestedNeighborhood.trim() : undefined,
         phoneCorrect,
-        suggestedPhone: phoneCorrect === false ? cleanPhone(suggestedPhone) : undefined,
+        phoneUnknown: phoneCorrect === false && phoneMode === 'unknown',
+        suggestedPhone: phoneCorrect === false && phoneMode === 'known' ? cleanPhone(suggestedPhone) : undefined,
         notes: observation.trim(),
       })
       noteId = res.data.id
@@ -366,17 +442,44 @@ function PedagogyFieldPanel() {
 
           {phoneCorrect === false && (
             <div className="border border-orange-200 bg-orange-50 rounded-md p-3 mb-3">
-              <label className="text-xs text-orange-700 font-medium block mb-2">¿Cuál es el número correcto? *</label>
-              <input
-                type="tel"
-                inputMode="tel"
-                value={suggestedPhone}
-                onChange={(e) => setSuggestedPhone(e.target.value)}
-                placeholder="Ej. 3001234567"
-                className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              />
-              {suggestedPhone.replace(/\D/g, '').length >= 10 && cellphoneProblem(suggestedPhone) && (
-                <p className="text-xs text-amber-700 mt-1">⚠ {cellphoneProblem(suggestedPhone)}</p>
+              <p className="text-xs text-orange-700 font-medium mb-2">¿Sabes cuál es el número correcto? *</p>
+              <div className="flex flex-col gap-1.5 mb-2 text-sm">
+                <label className="flex items-center gap-2 min-h-9 cursor-pointer">
+                  <input type="radio" name="phoneMode" checked={phoneMode === 'known'} onChange={() => setPhoneMode('known')} className="accent-purple-600" />
+                  Sí, sé el número correcto
+                </label>
+                <label className="flex items-center gap-2 min-h-9 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="phoneMode"
+                    checked={phoneMode === 'unknown'}
+                    onChange={() => setPhoneMode('unknown')}
+                    className="accent-purple-600"
+                  />
+                  No sé cuál es el correcto
+                </label>
+              </div>
+              {phoneMode === 'known' && (
+                <>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={suggestedPhone}
+                    onChange={(e) => setSuggestedPhone(e.target.value)}
+                    placeholder="Ej. 3001234567"
+                    aria-label="Número correcto"
+                    className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  />
+                  {suggestedPhone.replace(/\D/g, '').length >= 10 && cellphoneProblem(suggestedPhone) && (
+                    <p className="text-xs text-amber-700 mt-1">⚠ {cellphoneProblem(suggestedPhone)}</p>
+                  )}
+                </>
+              )}
+              {phoneMode === 'unknown' && (
+                <p className="text-xs text-orange-800">
+                  Cuenta en la observación qué pasó (si el número es de otra persona, si no existe, si no lo pudiste confirmar). Sugerencia:
+                  márcalo como «Volver a verlo».
+                </p>
               )}
             </div>
           )}
@@ -391,56 +494,30 @@ function PedagogyFieldPanel() {
           />
 
           <div className="grid grid-cols-1 gap-3 mb-3">
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Foto del líder (opcional)</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handlePhotoChange(e, setLeaderPhotoFile, leaderPhotoPreview, setLeaderPhotoPreview)}
-                className="text-sm text-gray-600"
-              />
-              {leaderPhotoPreview && (
-                <div className="flex items-center gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => setViewingPhoto({ url: leaderPhotoPreview, caption: 'Foto del líder (todavía sin subir)' })}
-                    aria-label="Ver la foto del líder en grande"
-                  >
-                    <img src={leaderPhotoPreview} alt="Vista previa del líder" className="w-24 h-24 object-cover rounded border border-gray-200" />
-                  </button>
-                  <span className="text-xs text-gray-400">Tócala para verla en grande. Para cambiarla, elige otra foto arriba</span>
-                </div>
-              )}
-            </div>
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Foto de la casa (opcional)</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handlePhotoChange(e, setHousePhotoFile, housePhotoPreview, setHousePhotoPreview)}
-                className="text-sm text-gray-600"
-              />
-              {housePhotoPreview && (
-                <div className="flex items-center gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => setViewingPhoto({ url: housePhotoPreview, caption: 'Foto de la casa (todavía sin subir)' })}
-                    aria-label="Ver la foto de la casa en grande"
-                  >
-                    <img src={housePhotoPreview} alt="Vista previa de la casa" className="w-24 h-24 object-cover rounded border border-gray-200" />
-                  </button>
-                  <span className="text-xs text-gray-400">Tócala para verla en grande. Para cambiarla, elige otra foto arriba</span>
-                </div>
-              )}
-              {viewingPhoto && <PhotoViewer photos={[viewingPhoto]} index={0} onClose={() => setViewingPhoto(null)} />}
-            </div>
+            <PhotoPicker
+              label="Foto del líder (opcional)"
+              who="del líder"
+              preview={leaderPhotoPreview}
+              disabled={saving}
+              onPick={(file) => pickPhoto(file, setLeaderPhotoFile, leaderPhotoPreview, setLeaderPhotoPreview)}
+              onView={() => setViewingPhoto({ url: leaderPhotoPreview, caption: 'Foto del líder (todavía sin subir)' })}
+            />
+            <PhotoPicker
+              label="Foto de la casa (opcional)"
+              who="de la casa"
+              preview={housePhotoPreview}
+              disabled={saving}
+              onPick={(file) => pickPhoto(file, setHousePhotoFile, housePhotoPreview, setHousePhotoPreview)}
+              onView={() => setViewingPhoto({ url: housePhotoPreview, caption: 'Foto de la casa (todavía sin subir)' })}
+            />
+            {viewingPhoto && <PhotoViewer photos={[viewingPhoto]} index={0} onClose={() => setViewingPhoto(null)} />}
           </div>
 
           {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
           {!canSave && !saving && (
             <p className="text-xs text-gray-400 mb-2">
               * Completa publicidad, dirección, teléfono y la observación (y la corrección, si marcaste "No" en dirección o teléfono —
-              en la dirección puedes elegir «No vive aquí») para poder guardar.
+              puedes elegir «No vive aquí» o «No sé cuál es el correcto») para poder guardar.
             </p>
           )}
 

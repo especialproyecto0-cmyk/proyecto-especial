@@ -243,10 +243,18 @@ export function NoteHistoryList({ notes, loading }) {
                   </span>
                 </div>
               )}
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <span className="text-gray-500">Teléfono correcto</span>
-                <span className="text-gray-800 font-medium">{yesNo(openNote.phoneCorrect)}</span>
+                <span className="text-gray-800 font-medium text-right">
+                  {openNote.phoneUnknown ? 'No — no sabe el correcto' : yesNo(openNote.phoneCorrect)}
+                </span>
               </div>
+              {openNote.phoneCorrect === false && openNote.suggestedPhone && (
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500">Número nuevo</span>
+                  <span className="text-gray-800 font-medium text-right">{openNote.suggestedPhone}</span>
+                </div>
+              )}
             </div>
 
             {openNote.notes && <p className="text-sm text-gray-700 mb-3">{openNote.notes}</p>}

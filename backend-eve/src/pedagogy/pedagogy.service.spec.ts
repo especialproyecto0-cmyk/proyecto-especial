@@ -419,10 +419,61 @@ describe('PedagogyService', () => {
 
       const unknown = { id: 1, addressUnknown: true, addressCorrectionApplied: false };
       vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce(unknown as any);
-      expect(await service.resolveAddressUnknown(1)).toEqual({ resolved: true });
+      expect(await service.resolveUnknown(1, 'address')).toEqual({ resolved: true });
       expect(unknown.addressCorrectionApplied).toBe(true);
       vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce({ id: 3, addressUnknown: false } as any);
-      await expect(service.resolveAddressUnknown(3)).rejects.toThrow('no existe');
+      await expect(service.resolveUnknown(3, 'address')).rejects.toThrow('no existe');
+    });
+  });
+
+  describe('teléfono incorrecto: "no sé cuál es el correcto"', () => {
+    const base = { leaderCedula: 'lider-1', status: 'revisit' as const, hasPublicity: true, addressCorrect: true, suggestedAddress: null, notes: 'Contestó otra persona' };
+    function withNote() {
+      const ctx = buildService();
+      vi.spyOn(ctx.service, 'assertPedagogoCanAccessLeader').mockResolvedValue(undefined);
+      vi.mocked(ctx.notesRepository.create).mockImplementation((x: any) => x);
+      vi.mocked(ctx.notesRepository.save).mockImplementation(async (x: any) => ({ id: 9, ...x }));
+      vi.mocked(ctx.leadersRepository.update).mockResolvedValue({} as any);
+      return ctx;
+    }
+
+    it('se guarda sin número nuevo y recuerda el número de ese día', async () => {
+      const { service } = withNote();
+      const people = (service as any).peopleRepository;
+      vi.mocked(people.findOneBy).mockResolvedValue({ cedula: 'lider-1', address: 'CALLE 1 #2-3', phone: '3001234567' });
+      const note = await service.createNote('ped-1', { ...base, phoneCorrect: false, phoneUnknown: true, suggestedPhone: '3119998877' });
+      expect(note).toMatchObject({ phoneCorrect: false, phoneUnknown: true, suggestedPhone: null, phoneAtVisit: '3001234567', addressAtVisit: null });
+    });
+
+    it('si no marca "no sé cuál es", sigue pidiendo el número nuevo', async () => {
+      const { service } = withNote();
+      await expect(service.createNote('ped-1', { ...base, phoneCorrect: false, suggestedPhone: '' })).rejects.toThrow('Falta el teléfono corregido');
+    });
+
+    it('con el número nuevo queda como antes, sin "no sé"', async () => {
+      const { service } = withNote();
+      const note = await service.createNote('ped-1', { ...base, phoneCorrect: false, suggestedPhone: '311 999 8877' });
+      expect(note).toMatchObject({ phoneUnknown: false, phoneAtVisit: null, suggestedPhone: '3119998877' });
+    });
+
+    it('Correcciones: sale aparte mientras el líder tenga el mismo número; "Ya lo resolví" lo quita', async () => {
+      const { service, notesRepository } = buildService();
+      const leader = (phone: string) => ({ person: { firstName: 'Ana', lastName: 'P', address: 'CALLE 1 #2-3', neighborhood: 'CENTRO', phone }, coordinator: { person: { firstName: 'C', lastName: 'X' } } });
+      vi.mocked(notesRepository.find).mockResolvedValue([
+        { id: 1, leaderCedula: 'a', addressCorrect: true, phoneCorrect: false, phoneUnknown: true, phoneCorrectionApplied: false, phoneAtVisit: '3001234567', notes: 'no es de él', leader: leader('3001234567'), reviewedByPerson: null },
+        { id: 2, leaderCedula: 'b', addressCorrect: true, phoneCorrect: false, phoneUnknown: true, phoneCorrectionApplied: false, phoneAtVisit: '3001234567', notes: 'x', leader: leader('3119998877'), reviewedByPerson: null },
+      ] as any);
+      const pending = await service.getPendingCorrections();
+      expect(pending.map((p) => p.noteId)).toEqual([1]); // el 2 ya cambió de número en su ficha
+      expect(pending[0]).toMatchObject({ phoneUnknown: { phone: '3001234567', address: 'CALLE 1 #2-3', neighborhood: 'CENTRO' }, phoneCorrection: null, addressUnknown: null });
+
+      const unknown = { id: 1, phoneUnknown: true, phoneCorrectionApplied: false, addressCorrectionApplied: false };
+      vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce(unknown as any);
+      vi.mocked(notesRepository.save).mockImplementation(async (x: any) => x);
+      expect(await service.resolveUnknown(1, 'phone')).toEqual({ resolved: true });
+      expect(unknown).toMatchObject({ phoneCorrectionApplied: true, addressCorrectionApplied: false });
+      vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce({ id: 1, phoneUnknown: false, addressUnknown: true } as any);
+      await expect(service.resolveUnknown(1, 'phone')).rejects.toThrow('no existe');
     });
   });
 });

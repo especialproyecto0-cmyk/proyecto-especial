@@ -303,11 +303,12 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
     }
   }
 
-  // "No vive aquí": no hay nada que aplicar — cuando ya se averiguó (o se
-  // decidió qué hacer con ese líder), se marca resuelto y deja de salir.
-  async function handleResolveAddressUnknown(noteId) {
+  // "No vive aquí" / "no sé el número": no hay nada que aplicar — cuando ya
+  // se averiguó (o se decidió qué hacer con ese líder), se marca resuelto y
+  // deja de salir. field: 'address' | 'phone'.
+  async function handleResolveUnknown(noteId, field) {
     try {
-      await api.post(`/pedagogy/corrections/${noteId}/resolve`)
+      await api.post(`/pedagogy/corrections/${noteId}/resolve`, { field })
       const refreshed = await api.get('/pedagogy/corrections/pending')
       setCorrections(refreshed.data)
       setSelectedCorrections(new Set(correctionKeys(refreshed.data)))
@@ -353,6 +354,20 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           Campo: 'Teléfono',
           Anterior: c.phoneCorrection.previous || '—',
           Sugerido: c.phoneCorrection.suggested,
+          'Reportado por': c.reportedBy,
+          Fecha: formatDate(c.createdAt),
+        })
+      }
+      if (c.phoneUnknown) {
+        rows.push({
+          Líder: c.leaderName,
+          Cédula: c.leaderCedula,
+          Coordinador: c.coordinatorName,
+          Campo: 'Teléfono — no se sabe el correcto',
+          Anterior: c.phoneUnknown.phone || '—',
+          Sugerido: 'No se sabe el correcto',
+          Observación: c.observation || '',
+          'Dirección líder': [c.phoneUnknown.address, c.phoneUnknown.neighborhood].filter(Boolean).join(' · Barrio '),
           'Reportado por': c.reportedBy,
           Fecha: formatDate(c.createdAt),
         })
@@ -407,7 +422,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   const correctionItemCount = corrections.reduce(
-    (sum, c) => sum + (c.addressCorrection ? 1 : 0) + (c.addressUnknown ? 1 : 0) + (c.phoneCorrection ? 1 : 0),
+    (sum, c) => sum + (c.addressCorrection ? 1 : 0) + (c.addressUnknown ? 1 : 0) + (c.phoneCorrection ? 1 : 0) + (c.phoneUnknown ? 1 : 0),
     0,
   )
 
@@ -534,7 +549,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
         <div className="bg-white rounded-lg shadow p-4">
           <p className="text-xs text-gray-500 mb-3">
             Direcciones y teléfonos que un Pedagogo corrigió en una visita de campo — revisa y decide cuáles aplicar a la base real. Los
-            «no vive ahí» no traen dirección nueva: averíguala y márcalo «Ya lo resolví».
+            «no vive ahí» y «no se sabe el teléfono» no traen el dato nuevo: averígualo y márcalo «Ya lo resolví».
           </p>
 
           {corrections.length > 0 && (
@@ -558,9 +573,9 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
             <div className="space-y-2">
               {corrections.map((c) => (
                 <div key={c.noteId} className="border border-gray-200 rounded-lg p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-medium text-gray-800">{c.leaderName}</p>
-                    <p className="text-xs text-gray-400">{formatDate(c.createdAt)}</p>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <p className="text-sm font-medium text-gray-800 min-w-0">{c.leaderName}</p>
+                    <p className="text-xs text-gray-400 text-right">{formatDate(c.createdAt)}</p>
                   </div>
                   <p className="text-xs text-gray-500 mb-2">
                     CC {c.leaderCedula} — Coordinador: {c.coordinatorName} — Reportó: {c.reportedBy}
@@ -607,7 +622,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleResolveAddressUnknown(c.noteId)}
+                          onClick={() => handleResolveUnknown(c.noteId, 'address')}
                           className="shrink-0 text-xs border border-red-300 text-red-700 px-3 py-1.5 rounded hover:bg-red-100"
                         >
                           Ya lo resolví
@@ -630,6 +645,33 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
                         → <span className="text-gray-800 font-medium">{c.phoneCorrection.suggested}</span>
                       </span>
                     </label>
+                  )}
+
+                  {c.phoneUnknown && (
+                    <div className="text-sm bg-red-50 border border-red-200 rounded p-2 mt-1.5">
+                      <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p>
+                            <span className="font-medium text-red-800">Teléfono — no se sabe el correcto</span>{' '}
+                            <span className="text-gray-600">(el pedagogo no lo sabe)</span>
+                          </p>
+                          <p className="text-xs text-gray-600 mt-0.5">
+                            Registrado: {c.phoneUnknown.phone || 'Sin registrar'}
+                            {c.phoneUnknown.address && ` · Dirección: ${c.phoneUnknown.address}`}
+                            {c.phoneUnknown.neighborhood && ` · Barrio ${c.phoneUnknown.neighborhood}`}
+                          </p>
+                          {c.observation && <p className="text-xs text-gray-800 mt-1">«{c.observation}»</p>}
+                          <p className="text-xs text-gray-500 mt-1">Si le corriges el teléfono en su ficha, este aviso se quita solo.</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleResolveUnknown(c.noteId, 'phone')}
+                          className="shrink-0 text-xs border border-red-300 text-red-700 px-3 py-1.5 rounded hover:bg-red-100"
+                        >
+                          Ya lo resolví
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               ))}

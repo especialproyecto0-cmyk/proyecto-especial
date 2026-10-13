@@ -27,6 +27,8 @@ interface CreateNoteInput {
   addressUnknown?: boolean;
   phoneCorrect: boolean | null;
   suggestedPhone: string | null;
+  // "No sé cuál es el correcto": el teléfono está mal (o no se pudo confirmar)
+  phoneUnknown?: boolean;
   notes: string | null;
 }
 
@@ -51,6 +53,8 @@ export interface PendingCorrection {
   // "No vive aquí": no hay nada que aplicar — se averigua y se marca "Ya lo resolví"
   addressUnknown: { address: string | null; neighborhood: string | null } | null;
   phoneCorrection: { previous: string | null; suggested: string } | null;
+  // Lo mismo para el teléfono: se averigua y se marca "Ya lo resolví"
+  phoneUnknown: { phone: string | null; address: string | null; neighborhood: string | null } | null;
 }
 
 // Una fila por cada Líder que le tocó a un Pedagogo (a través de sus
@@ -90,6 +94,7 @@ export interface VisitRow {
   addressUnknown: boolean;
   phoneCorrect: boolean | null;
   suggestedPhone: string | null;
+  phoneUnknown: boolean;
   notes: string | null;
   hasLeaderPhoto: boolean;
   hasHousePhoto: boolean;
@@ -224,21 +229,22 @@ export class PedagogyService {
     }
     // Si dijo que la dirección o el teléfono están mal, hace falta la corrección —
     // si no, "Correcciones" en Admin no tendría nada que aplicar para esa visita.
-    // Salvo "no vive aquí" (no sabe la nueva): ahí basta la observación.
+    // Salvo "no vive aquí" / "no sé cuál es el correcto": ahí basta la observación.
     const addressUnknown = input.addressCorrect === false && input.addressUnknown === true;
     if (input.addressCorrect === false && !addressUnknown && !input.suggestedAddress?.trim()) {
       throw new BadRequestException('Falta la dirección corregida (o marca que no vive ahí)');
     }
-    if (input.phoneCorrect === false && !input.suggestedPhone?.trim()) {
-      throw new BadRequestException('Falta el teléfono corregido');
+    const phoneUnknown = input.phoneCorrect === false && input.phoneUnknown === true;
+    if (input.phoneCorrect === false && !phoneUnknown && !input.suggestedPhone?.trim()) {
+      throw new BadRequestException('Falta el teléfono corregido (o marca que no sabes cuál es)');
     }
 
     await this.assertPedagogoCanAccessLeader(pedagogoCedula, input.leaderCedula);
 
     const knownAddress = input.addressCorrect === false && !addressUnknown;
-    const addressAtVisit = addressUnknown
-      ? ((await this.peopleRepository.findOneBy({ cedula: input.leaderCedula }))?.address ?? null)
-      : null;
+    const knownPhone = input.phoneCorrect === false && !phoneUnknown;
+    // Cómo estaba el líder ese día: si después se corrige en su ficha, el aviso se quita solo.
+    const person = addressUnknown || phoneUnknown ? await this.peopleRepository.findOneBy({ cedula: input.leaderCedula }) : null;
     const note = this.notesRepository.create({
       leaderCedula: input.leaderCedula,
       reviewedByCedula: pedagogoCedula,
@@ -248,9 +254,11 @@ export class PedagogyService {
       suggestedAddress: knownAddress ? (cleanAddress(input.suggestedAddress) ?? null) : null,
       suggestedNeighborhood: knownAddress ? (normalizeUpper(input.suggestedNeighborhood ?? undefined) ?? null) : null,
       addressUnknown,
-      addressAtVisit,
+      addressAtVisit: addressUnknown ? (person?.address ?? null) : null,
       phoneCorrect: input.phoneCorrect,
-      suggestedPhone: input.phoneCorrect === false ? (cleanPhone(input.suggestedPhone) ?? null) : null,
+      suggestedPhone: knownPhone ? (cleanPhone(input.suggestedPhone) ?? null) : null,
+      phoneUnknown,
+      phoneAtVisit: phoneUnknown ? (person?.phone ?? null) : null,
       notes: input.notes.trim(),
     });
     const saved = await this.notesRepository.save(note);
@@ -340,7 +348,7 @@ export class PedagogyService {
         : '';
     return this.notesRepository.manager.query(
       `SELECT n.id, n."leaderCedula", n."createdAt", n.status, n."hasPublicity", n."addressCorrect", n."suggestedAddress",
-              n."suggestedNeighborhood", n."addressUnknown", n."phoneCorrect", n."suggestedPhone", n.notes,
+              n."suggestedNeighborhood", n."addressUnknown", n."phoneCorrect", n."suggestedPhone", n."phoneUnknown", n.notes,
               n."leaderPhotoPath" IS NOT NULL AS "hasLeaderPhoto", n."housePhotoPath" IS NOT NULL AS "hasHousePhoto",
               lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName", lp.phone AS "leaderPhone", lp.phone2 AS "leaderPhone2",
               lp.address AS "leaderAddress", lp.neighborhood AS "leaderNeighborhood", lp.municipality AS "leaderMunicipality",
@@ -856,9 +864,14 @@ export class PedagogyService {
       !n.addressCorrectionApplied &&
       (cleanAddress(n.leader?.person?.address ?? undefined) ?? null) === (cleanAddress(n.addressAtVisit ?? undefined) ?? null);
     const phonePending = (n: PedagogyNote) => n.phoneCorrect === false && !n.phoneCorrectionApplied && !!n.suggestedPhone;
+    const unknownPhonePending = (n: PedagogyNote) =>
+      n.phoneCorrect === false &&
+      n.phoneUnknown &&
+      !n.phoneCorrectionApplied &&
+      (cleanPhone(n.leader?.person?.phone ?? undefined) ?? null) === (cleanPhone(n.phoneAtVisit ?? undefined) ?? null);
 
     return notes
-      .filter((n) => addressPending(n) || unknownPending(n) || phonePending(n))
+      .filter((n) => addressPending(n) || unknownPending(n) || phonePending(n) || unknownPhonePending(n))
       .map((n) => ({
         noteId: n.id,
         leaderCedula: n.leaderCedula,
@@ -880,6 +893,13 @@ export class PedagogyService {
           ? { address: n.leader?.person?.address ?? null, neighborhood: n.leader?.person?.neighborhood ?? null }
           : null,
         phoneCorrection: phonePending(n) ? { previous: n.leader?.person?.phone ?? null, suggested: n.suggestedPhone! } : null,
+        phoneUnknown: unknownPhonePending(n)
+          ? {
+              phone: n.leader?.person?.phone ?? null,
+              address: n.leader?.person?.address ?? null,
+              neighborhood: n.leader?.person?.neighborhood ?? null,
+            }
+          : null,
       }));
   }
 
@@ -914,12 +934,15 @@ export class PedagogyService {
   }
 
   // POST /pedagogy/corrections/:noteId/resolve — "Ya lo resolví" para un
-  // "no vive aquí": ya se averiguó (o se decidió qué hacer) y deja de salir.
-  async resolveAddressUnknown(noteId: number): Promise<{ resolved: boolean }> {
+  // "no vive aquí" (field 'address') o un "no sé cuál es el número" (field
+  // 'phone'): ya se averiguó (o se decidió qué hacer) y deja de salir.
+  async resolveUnknown(noteId: number, field: 'address' | 'phone'): Promise<{ resolved: boolean }> {
     const note = await this.notesRepository.findOneBy({ id: noteId });
-    if (!note || !note.addressUnknown) throw new NotFoundException('Esa corrección no existe');
-    if (!note.addressCorrectionApplied) {
-      note.addressCorrectionApplied = true;
+    const isPhone = field === 'phone';
+    if (!note || !(isPhone ? note.phoneUnknown : note.addressUnknown)) throw new NotFoundException('Esa corrección no existe');
+    if (isPhone ? !note.phoneCorrectionApplied : !note.addressCorrectionApplied) {
+      if (isPhone) note.phoneCorrectionApplied = true;
+      else note.addressCorrectionApplied = true;
       await this.notesRepository.save(note);
     }
     return { resolved: true };

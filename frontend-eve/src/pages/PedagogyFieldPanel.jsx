@@ -255,7 +255,8 @@ function PedagogyFieldPanel() {
         </div>
         <p className="text-xs text-gray-500 mb-1">CC {selectedLeader.personCedula} — Coordinador: {fullName(selectedLeader.coordinator?.person)}</p>
         <p className="text-xs text-gray-500 mb-4">
-          Dirección registrada: {selectedLeader.person?.address || 'Sin registrar'} · Tel: {selectedLeader.person?.phone || 'Sin registrar'}
+          Dirección registrada: {selectedLeader.person?.address || 'Sin registrar'} · Barrio: {selectedLeader.person?.neighborhood || 'Sin registrar'} · Tel:{' '}
+          {selectedLeader.person?.phone || 'Sin registrar'}
         </p>
 
         <div className="border border-gray-200 rounded-lg p-4 mb-4">
@@ -499,6 +500,7 @@ function PedagogyFieldPanel() {
                       <p className="text-sm text-gray-800">{fullName(l.person)}</p>
                       <p className="text-xs text-gray-400">
                         CC {l.personCedula}
+                        {l.person?.neighborhood && ` · Barrio ${l.person.neighborhood}`}
                         {!showGroupHeaders && ` — Coordinador: ${fullName(l.coordinator?.person)}`}
                       </p>
                     </div>

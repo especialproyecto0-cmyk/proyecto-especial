@@ -6,19 +6,31 @@ import { accessExpired, accessExpiresSoon } from './accessDeadline.js'
 
 export const isSuspended = (user) => Boolean(user?.suspendedAt)
 
+// Si el heartbeat de esa persona llegó hace menos de esto, está "en línea".
+// La app manda uno cada 30s, así que 90s da margen de sobra sin marcar a
+// alguien como desconectado solo porque justo no le tocaba mandar el siguiente.
+export const ONLINE_THRESHOLD_MS = 90_000
+
+export function isOnline(user, now = Date.now()) {
+  if (!user?.lastSeenAt) return false
+  return new Date(now).getTime() - new Date(user.lastSeenAt).getTime() < ONLINE_THRESHOLD_MS
+}
+
 // No puede entrar: suspendida a mano o con el plazo vencido.
 export const isBlocked = (user, now = Date.now()) => isSuspended(user) || accessExpired(user, now)
 
-// Filtro "Todos / Activos / Vence pronto / Suspendidos" de Usuarios con acceso.
-// "Suspendidos" incluye a los de plazo vencido (tampoco pueden entrar).
+// Filtro "Todos / En línea / Activos / Vence pronto / Suspendidos" de Usuarios
+// con acceso. "Suspendidos" incluye a los de plazo vencido (tampoco pueden entrar).
 export const ACCOUNT_STATUS_FILTERS = [
   ['todos', 'Todos'],
+  ['online', '● En línea'],
   ['activos', 'Activos'],
   ['vence', '⏱ Vence pronto'],
   ['suspendidos', 'Suspendidos'],
 ]
 
 export function matchesAccountStatus(user, filter, now = Date.now()) {
+  if (filter === 'online') return isOnline(user, now)
   if (filter === 'activos') return !isBlocked(user, now)
   if (filter === 'vence') return !isSuspended(user) && accessExpiresSoon(user, now)
   if (filter === 'suspendidos') return isBlocked(user, now)
@@ -28,7 +40,8 @@ export function matchesAccountStatus(user, filter, now = Date.now()) {
 export function accountStatusCounts(users, now = Date.now()) {
   const blocked = users.filter((u) => isBlocked(u, now)).length
   const vence = users.filter((u) => matchesAccountStatus(u, 'vence', now)).length
-  return { todos: users.length, activos: users.length - blocked, vence, suspendidos: blocked }
+  const online = users.filter((u) => isOnline(u, now)).length
+  return { todos: users.length, online, activos: users.length - blocked, vence, suspendidos: blocked }
 }
 
 // "desde el 13/10/2026"

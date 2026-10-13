@@ -14,22 +14,13 @@ import {
   ACCOUNT_STATUS_FILTERS,
   accountStatusCounts,
   isBlocked,
+  isOnline,
   isSuspended,
   matchesAccountStatus,
   suspendedSince,
 } from '../utils/accountStatus.js'
 import { accessExpired, accessLabel } from '../utils/accessDeadline.js'
 import AccessDeadlineDialog from './AccessDeadlineDialog.jsx'
-
-// Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
-// El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
-// a alguien como desconectado solo porque justo no le tocaba mandar el siguiente.
-const ONLINE_THRESHOLD_MS = 90_000
-
-function isOnline(user) {
-  if (!user.lastSeenAt) return false
-  return Date.now() - new Date(user.lastSeenAt).getTime() < ONLINE_THRESHOLD_MS
-}
 
 function formatLastSeen(lastSeenAt) {
   if (!lastSeenAt) return 'Nunca ha entrado'
@@ -763,7 +754,13 @@ function CredentialsPanel() {
             onClick={() => setStatusFilter(id)}
             aria-pressed={statusFilter === id}
             className={`h-8 px-3 rounded-full border text-sm ${
-              statusFilter === id ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+              id === 'online'
+                ? statusFilter === id
+                  ? 'bg-green-600 text-white border-green-600'
+                  : 'bg-white text-green-700 border-green-300 hover:bg-green-50'
+                : statusFilter === id
+                  ? 'bg-purple-600 text-white border-purple-600'
+                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
             }`}
           >
             {label} <span className="font-semibold">{statusCounts[id].toLocaleString('es-CO')}</span>
@@ -819,7 +816,14 @@ function CredentialsPanel() {
 
       <p className="text-xs text-gray-500 mb-2">
         Mostrando {filteredUsers.length} de {users.length} ·{' '}
-        <span className="text-green-600 font-medium">{onlineCount} en línea ahora</span>
+        <button
+          type="button"
+          onClick={() => setStatusFilter('online')}
+          className="text-green-600 font-medium underline"
+          title="Ver solo los que están en línea"
+        >
+          {onlineCount} en línea ahora
+        </button>
       </p>
 
       {/* Celular: tarjetas */}

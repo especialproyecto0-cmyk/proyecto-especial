@@ -148,9 +148,14 @@ export function accessLabel(user, now = Date.now()) {
   return { text: `Vence el ${dayMonth(until)}${endOfDay ? '' : `, ${timeText(until)}`}`, tone: 'normal' }
 }
 
-// Aviso arriba para quien está adentro: solo con menos de 24 horas.
-export function accessBannerText(accessUntil, now = Date.now()) {
-  if (!accessUntil || !accessExpiresSoon({ accessUntil }, now)) return ''
-  // La hora ya termina en punto ("p. m."): no se le agrega otro.
-  return `Tu acceso vence ${deadlineSentence(new Date(accessUntil), now)}`
+// Aviso arriba para quien está adentro y tiene plazo:
+// - con menos de 24 horas, naranja y sin cerrar: "Tu acceso vence hoy a las 6:15 p. m."
+// - antes, azul y se puede cerrar: "Tu acceso es hasta el martes 20/10 a las 11:59 p. m."
+// null si no tiene plazo (o ya venció: ahí la app ya lo sacó).
+// La hora ya termina en punto ("p. m."): no se le agrega otro.
+export function accessBanner(accessUntil, now = Date.now()) {
+  if (!accessUntil || accessExpired({ accessUntil }, now)) return null
+  const until = new Date(accessUntil)
+  if (accessExpiresSoon({ accessUntil }, now)) return { tone: 'soon', text: `Tu acceso vence ${deadlineSentence(until, now)}` }
+  return { tone: 'info', text: `Tu acceso es ${untilPhrase(until, now)}` }
 }

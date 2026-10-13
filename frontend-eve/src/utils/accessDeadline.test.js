@@ -6,7 +6,7 @@ import {
   accessLabel,
   accessExpired,
   accessExpiresSoon,
-  accessBannerText,
+  accessBanner,
   bogotaDateInput,
   timeText,
   untilPhrase,
@@ -79,9 +79,14 @@ describe('plazo de acceso — cómo se lee', () => {
     expect(accessExpiresSoon({ accessUntil: '2026-10-13T15:00:00Z' }, now)).toBe(false) // ya venció
   })
 
-  it('el aviso de arriba solo con menos de 24 horas', () => {
-    expect(accessBannerText('2026-10-13T23:15:00Z', now)).toBe('Tu acceso vence hoy a las 6:15 p. m.')
-    expect(accessBannerText('2026-10-21T04:59:00Z', now)).toBe('')
-    expect(accessBannerText(null, now)).toBe('')
+  it('el aviso de arriba: azul con la fecha, naranja con menos de 24 horas', () => {
+    expect(accessBanner('2026-10-13T23:15:00Z', now)).toEqual({ tone: 'soon', text: 'Tu acceso vence hoy a las 6:15 p. m.' })
+    expect(accessBanner('2026-10-21T04:59:00Z', now)).toEqual({
+      tone: 'info',
+      text: 'Tu acceso es hasta el martes 20/10 a las 11:59 p. m.',
+    })
+    expect(accessBanner('2026-10-15T04:59:00Z', now)).toEqual({ tone: 'info', text: 'Tu acceso es hasta mañana a las 11:59 p. m.' })
+    expect(accessBanner(null, now)).toBeNull()
+    expect(accessBanner('2026-10-13T04:59:00Z', now)).toBeNull() // ya venció
   })
 })

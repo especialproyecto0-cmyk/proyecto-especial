@@ -10,6 +10,7 @@ describe('UsersService', () => {
     expect(service).toBeDefined();
   });
 
+
   describe('bulkGenerateCredentials', () => {
     // Reproduce el error real: alguien como Adriana (Coordinadora Y Líder,
     // misma cédula) seleccionada en las dos listas del panel de Credenciales
@@ -179,6 +180,44 @@ describe('UsersService', () => {
     it('sin nadie marcado es un error', async () => {
       const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
       await expect(service.setSuspended([], true)).rejects.toThrow('Marca a quién vas a suspender');
+    });
+  });
+
+  describe('setAccessUntil', () => {
+    const now = new Date('2026-10-13T15:15:00Z');
+    const people = () => [
+      { personCedula: 'PEDA-1', role: 'pedagogo_afiliados', accessUntil: null } as User,
+      { personCedula: 'ADM-1', role: 'admin', accessUntil: null } as User,
+    ];
+
+    it('pone el plazo a los marcados, nunca a un Admin', async () => {
+      const usersRepo = mockRepository<User>();
+      const [ped, admin] = people();
+      vi.mocked(usersRepo.find).mockResolvedValue([ped, admin]);
+      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      const until = '2026-10-21T04:59:00.000Z'; // martes 20/10 11:59 p. m. en Colombia
+      expect(await service.setAccessUntil(['PEDA-1', 'ADM-1'], until, now)).toMatchObject({ changed: 1, skippedAdmins: 1 });
+      expect(ped.accessUntil?.toISOString()).toBe(until);
+      expect(admin.accessUntil).toBeNull();
+    });
+
+    it('null quita el plazo', async () => {
+      const usersRepo = mockRepository<User>();
+      const [ped] = people();
+      ped.accessUntil = new Date('2026-10-20T00:00:00Z');
+      vi.mocked(usersRepo.find).mockResolvedValue([ped]);
+      vi.mocked(usersRepo.save).mockResolvedValue(undefined as never);
+      const service = new UsersService(usersRepo, mockRepository<Person>());
+      await service.setAccessUntil(['PEDA-1'], null, now);
+      expect(ped.accessUntil).toBeNull();
+    });
+
+    it('mínimo 1 hora, fecha válida y alguien marcado', async () => {
+      const service = new UsersService(mockRepository<User>(), mockRepository<Person>());
+      await expect(service.setAccessUntil(['PEDA-1'], '2026-10-13T15:45:00Z', now)).rejects.toThrow('El plazo mínimo es 1 hora');
+      await expect(service.setAccessUntil(['PEDA-1'], 'mañana', now)).rejects.toThrow('Esa fecha no es válida');
+      await expect(service.setAccessUntil([], null, now)).rejects.toThrow('Marca a quién');
     });
   });
 });

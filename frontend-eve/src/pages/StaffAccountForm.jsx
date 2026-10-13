@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
 import { STAFF_ROLES, staffRole } from '../utils/staffRoles.js'
+import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhrase } from '../utils/accessDeadline.js'
 
 // Crear una cuenta de staff (Revisor, Pedagogo, Supervisor, Visor, Llamador)
 // — un solo formulario con selector de rol. Sin cédula a propósito (son
@@ -12,18 +13,33 @@ import { STAFF_ROLES, staffRole } from '../utils/staffRoles.js'
 function StaffAccountForm({ role, onRoleChange, onCreated }) {
   const [form, setForm] = useState({ firstName: '', lastName: '' })
   const [creating, setCreating] = useState(false)
+  // "Acceso hasta" (opcional): '' = sin plazo; si no, un atajo de PLAZO_OPTIONS
+  const [plazo, setPlazo] = useState('')
+  const [customDate, setCustomDate] = useState(() => bogotaDateInput())
+  const [customTime, setCustomTime] = useState('18:00')
   const selected = staffRole(role)
+  const until = plazo ? deadlineFor(plazo, new Date(), { date: customDate, time: customTime }) : null
+  const plazoProblem = plazo ? deadlineProblem(until) : ''
 
   async function handleSubmit(e) {
     e.preventDefault()
     const firstName = form.firstName.trim()
     const lastName = form.lastName.trim()
-    if (!firstName || !lastName) return
+    if (!firstName || !lastName || plazoProblem) return
 
     setCreating(true)
     try {
       const response = await api.post(selected.endpoint, { firstName, lastName })
+      // El plazo va aparte, ya con la cuenta creada (misma regla que en la lista)
+      if (until) {
+        try {
+          await api.post('/users/access-until', { cedulas: [response.data.personCedula], until: until.toISOString() })
+        } catch (err) {
+          alert(`La cuenta se creó, pero no se pudo poner el plazo: ${err.response?.data?.message || 'intenta con "Plazo" en la lista'}`)
+        }
+      }
       setForm({ firstName: '', lastName: '' })
+      setPlazo('')
       onCreated(response.data)
     } catch (err) {
       alert(err.response?.data?.message || `Error al crear el ${selected.label.toLowerCase()}`)
@@ -77,14 +93,51 @@ function StaffAccountForm({ role, onRoleChange, onCreated }) {
             required
           />
         </div>
+        <div>
+          <label htmlFor="staff-plazo" className="block text-xs text-gray-500 mb-1">
+            Acceso hasta
+          </label>
+          <select id="staff-plazo" value={plazo} onChange={(e) => setPlazo(e.target.value)} className={inputClass}>
+            <option value="">Sin plazo</option>
+            {PLAZO_OPTIONS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {plazo === 'custom' && (
+          <div className="flex gap-2">
+            <input
+              type="date"
+              value={customDate}
+              min={bogotaDateInput()}
+              onChange={(e) => setCustomDate(e.target.value)}
+              aria-label="Fecha del plazo"
+              className={inputClass}
+            />
+            <input
+              type="time"
+              value={customTime}
+              onChange={(e) => setCustomTime(e.target.value)}
+              aria-label="Hora del plazo"
+              className={inputClass}
+            />
+          </div>
+        )}
         <button
           type="submit"
-          disabled={creating}
+          disabled={creating || !!plazoProblem}
           className="bg-purple-600 text-white px-4 py-1.5 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {creating ? 'Creando...' : `Crear ${selected.label} y generar credenciales`}
         </button>
       </form>
+      {plazo && (
+        <p className={`text-xs mt-2 ${plazoProblem ? 'text-red-600' : 'text-gray-500'}`}>
+          {plazoProblem || `Podrá entrar ${untilPhrase(until)}`}
+        </p>
+      )}
     </div>
   )
 }

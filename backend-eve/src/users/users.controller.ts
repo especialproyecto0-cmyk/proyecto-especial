@@ -93,8 +93,11 @@ export class UsersController {
   // Hoy solo el Pedagogo manda lat/lng (ver useHeartbeat), para el mapa de Pedagogía.
   @Patch('heartbeat')
   @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador')
-  heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
-    return this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng);
+  // Responde también su plazo de acceso (lo trae jwt.strategy.ts en cada
+  // petición): la app avisa "Tu acceso vence hoy a las…" cuando falta poco.
+  async heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
+    await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng);
+    return { ok: true, accessUntil: req.user.accessUntil ?? null };
   }
 
   // DELETE /users/by-cedula/:personCedula
@@ -116,6 +119,13 @@ export class UsersController {
   @Roles('admin')
   reactivate(@Body('cedulas') cedulas?: string[]) {
     return this.usersService.setSuspended(cedulas, false);
+  }
+
+  // Plazo de acceso (uno o varios): body { cedulas, until } — until en ISO, o null para quitarlo
+  @Post('access-until')
+  @Roles('admin')
+  setAccessUntil(@Body() body: { cedulas?: string[]; until?: string | null }) {
+    return this.usersService.setAccessUntil(body?.cedulas, body?.until ?? null);
   }
 
   @Post('bulk-reset-password')

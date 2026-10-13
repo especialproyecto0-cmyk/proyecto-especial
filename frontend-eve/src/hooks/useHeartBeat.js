@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import api from '../api/axios.js'
 import { freshCoords } from '../utils/geolocation.js'
+import { ACCESS_UNTIL_EVENT } from '../utils/accessDeadline.js'
 
 const HEARTBEAT_INTERVAL_MS = 30_000 // cada 30 segundos
 
@@ -43,7 +44,12 @@ function useHeartbeat({ withLocation = false } = {}) {
 
     function send() {
       const coords = withLocation ? freshCoords(lastPosition) : null
-      api.patch('/users/heartbeat', coords ?? undefined).catch(() => {})
+      api
+        .patch('/users/heartbeat', coords ?? undefined)
+        // El servidor responde el plazo de acceso de quien está adentro: el
+        // aviso "Tu acceso vence…" (AccessDeadlineBanner) lo escucha.
+        .then((res) => window.dispatchEvent(new CustomEvent(ACCESS_UNTIL_EVENT, { detail: res.data?.accessUntil ?? null })))
+        .catch(() => {})
     }
 
     // Safari pausa los timers con la pantalla bloqueada o en otra app — al

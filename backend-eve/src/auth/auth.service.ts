@@ -9,7 +9,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
-import { SUSPENDED_MESSAGE } from './jwt.strategy.js';
+import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
 
 @Injectable()
 export class AuthService {
@@ -60,6 +60,7 @@ export class AuthService {
     // Después de la contraseña: a quien no la sabe no se le dice que la cuenta existe.
     // 403 con mensaje: Login.jsx lo muestra tal cual (un 401 sería "contraseña incorrecta").
     if (user.suspendedAt) throw new ForbiddenException(SUSPENDED_MESSAGE);
+    if (accessExpired(user)) throw new ForbiddenException(EXPIRED_MESSAGE);
 
     const payload = {
       sub: user.id,

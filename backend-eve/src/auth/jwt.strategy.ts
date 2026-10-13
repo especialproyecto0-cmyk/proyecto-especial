@@ -10,6 +10,12 @@ import { jwtSecret } from './jwt-secret.js';
 // Lo que ve quien queda por fuera (ver Login.jsx y el 401 de api/axios.js).
 export const SUSPENDED_MESSAGE = 'Tu cuenta está suspendida.';
 export const PASSWORD_CHANGED_MESSAGE = 'Tu contraseña cambió. Pídele la nueva al Admin.';
+export const EXPIRED_MESSAGE = 'Tu plazo de acceso terminó.';
+
+// Se le venció el plazo de acceso (Credenciales › Plazo)
+export function accessExpired(account: { accessUntil?: Date | null }, now = Date.now()): boolean {
+    return !!account.accessUntil && new Date(account.accessUntil).getTime() <= now;
+}
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -56,6 +62,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         // El Super Admin dando soporte (imp) entra igual, como con la campaña suspendida.
         if (!payload.imp) {
             if (account.suspendedAt) throw new UnauthorizedException(SUSPENDED_MESSAGE);
+            if (accessExpired(account)) throw new UnauthorizedException(EXPIRED_MESSAGE);
             // Los pases de antes de esta función no traen sv: valen como 0.
             if ((payload.sv ?? 0) !== account.sessionVersion) throw new UnauthorizedException(PASSWORD_CHANGED_MESSAGE);
         }
@@ -67,6 +74,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             personCedula: payload.personCedula,
             campaignId,
             impersonatedBy: payload.imp ?? null,
+            accessUntil: account.accessUntil ?? null,
         };
     }
 }

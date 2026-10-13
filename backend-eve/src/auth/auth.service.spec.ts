@@ -22,7 +22,11 @@ describe('AuthService', () => {
   });
 
   describe('login con la cuenta suspendida', () => {
-    async function login(password: string, suspendedAt: Date | null) {
+    async function login(
+      password: string,
+      suspendedAt: Date | null,
+      accessUntil: Date | null = null,
+    ) {
       const user = {
         id: 7,
         username: 'bladimir',
@@ -31,6 +35,7 @@ describe('AuthService', () => {
         passwordHash: await bcrypt.hash('clave', 4),
         suspendedAt,
         sessionVersion: 3,
+        accessUntil,
         person: {},
       };
       const sign = vi.fn().mockReturnValue('token');
@@ -42,12 +47,10 @@ describe('AuthService', () => {
         mockRepository<Leader>(),
         mockRepository<Coordinator>(),
         {
-          locateUsername: vi
-            .fn()
-            .mockResolvedValue({
-              kind: 'campaign',
-              campaign: { id: 1, active: true, name: 'C', type: 'x' },
-            }),
+          locateUsername: vi.fn().mockResolvedValue({
+            kind: 'campaign',
+            campaign: { id: 1, active: true, name: 'C', type: 'x' },
+          }),
           run: (_id: number, fn: () => unknown) => fn(),
         } as unknown as TenancyService,
       );
@@ -74,6 +77,15 @@ describe('AuthService', () => {
       const { result, sign } = await login('clave', null);
       await expect(result).resolves.toMatchObject({ access_token: 'token' });
       expect(sign).toHaveBeenCalledWith(expect.objectContaining({ sv: 3 }));
+    });
+
+    it('con el plazo vencido dice que el plazo terminó (403)', async () => {
+      const { result } = await login(
+        'clave',
+        null,
+        new Date(Date.now() - 60_000),
+      );
+      await expect(result).rejects.toThrow('Tu plazo de acceso terminó.');
     });
   });
 });

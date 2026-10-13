@@ -8,6 +8,10 @@ import { Person } from '../people/person.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 
+// Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
+// diferencia de reloj entre el celular del Admin y el servidor.
+const MIN_ACCESS_MS = 59 * 60 * 1000;
+
 interface CreateUserInput {
   personCedula: string;
   username: string;
@@ -72,8 +76,8 @@ export class UsersService {
   // petición autenticada (ver jwt.strategy.ts) para saber si a alguien le
   // quitaron el acceso, lo suspendieron o le cambiaron la contraseña, así que
   // debe ser lo más rápida posible. null = ya no tiene cuenta.
-  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion'> | null> {
-    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion'] });
+  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion' | 'accessUntil'> | null> {
+    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil'] });
   }
 
   async create(data: CreateUserInput): Promise<User> {
@@ -516,6 +520,26 @@ export class UsersService {
     }
     if (toChange.length > 0) await this.usersRepository.save(toChange);
     return { changed: toChange.length, skippedAdmins: admins };
+  }
+
+  // Plazo de acceso a los marcados (uno o varios): hasta esa fecha y hora pueden
+  // entrar; null lo quita. Mínimo 1 hora desde ahora (un error al elegir no
+  // deja a nadie por fuera a los pocos minutos). Nunca a un Admin.
+  async setAccessUntil(cedulasInput: unknown, untilInput: unknown, now = new Date()) {
+    const cedulas = cleanCedulas(cedulasInput);
+    if (cedulas.length === 0) throw new BadRequestException('Marca a quién le pones el plazo');
+    let until: Date | null = null;
+    if (untilInput !== null && untilInput !== undefined && untilInput !== '') {
+      until = new Date(String(untilInput));
+      if (Number.isNaN(until.getTime())) throw new BadRequestException('Esa fecha no es válida');
+      if (until.getTime() < now.getTime() + MIN_ACCESS_MS) throw new BadRequestException('El plazo mínimo es 1 hora desde ahora');
+    }
+    const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) } });
+    const admins = users.filter((u) => u.role === 'admin').length;
+    const toChange = users.filter((u) => u.role !== 'admin');
+    toChange.forEach((u) => (u.accessUntil = until));
+    if (toChange.length > 0) await this.usersRepository.save(toChange);
+    return { changed: toChange.length, skippedAdmins: admins, accessUntil: until };
   }
 
   // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend

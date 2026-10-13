@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isSuspended, matchesAccountStatus, accountStatusCounts, suspendedSince } from './accountStatus.js'
+import { isSuspended, isBlocked, matchesAccountStatus, accountStatusCounts, suspendedSince } from './accountStatus.js'
 
 const users = [
   { username: 'ana', suspendedAt: null },
@@ -19,7 +19,21 @@ describe('cuentas suspendidas', () => {
   })
 
   it('cuenta cada grupo', () => {
-    expect(accountStatusCounts(users)).toEqual({ todos: 3, activos: 2, suspendidos: 1 })
+    expect(accountStatusCounts(users)).toEqual({ todos: 3, activos: 2, vence: 0, suspendidos: 1 })
+  })
+
+  it('el plazo vencido cuenta como suspendido; menos de 24 h es "vence pronto"', () => {
+    const now = new Date('2026-10-13T15:15:00Z')
+    const plazo = [
+      { username: 'vencido', accessUntil: '2026-10-13T04:59:00Z' },
+      { username: 'pronto', accessUntil: '2026-10-13T23:15:00Z' },
+      { username: 'semana', accessUntil: '2026-10-21T04:59:00Z' },
+      { username: 'sin', accessUntil: null },
+    ]
+    expect(plazo.map((u) => isBlocked(u, now))).toEqual([true, false, false, false])
+    expect(plazo.filter((u) => matchesAccountStatus(u, 'vence', now)).map((u) => u.username)).toEqual(['pronto'])
+    expect(plazo.filter((u) => matchesAccountStatus(u, 'suspendidos', now)).map((u) => u.username)).toEqual(['vencido'])
+    expect(accountStatusCounts(plazo, now)).toEqual({ todos: 4, activos: 3, vence: 1, suspendidos: 1 })
   })
 
   it('dice desde cuándo', () => {

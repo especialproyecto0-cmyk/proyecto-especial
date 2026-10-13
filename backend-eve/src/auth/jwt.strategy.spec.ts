@@ -4,6 +4,7 @@ import {
   JwtStrategy,
   SUSPENDED_MESSAGE,
   PASSWORD_CHANGED_MESSAGE,
+  EXPIRED_MESSAGE,
 } from './jwt.strategy.js';
 import type { UsersService } from '../users/users.service.js';
 import type { TenancyService } from '../tenancy/tenancy.service.js';
@@ -79,6 +80,27 @@ describe('JwtStrategy.validate', () => {
       }),
     ).resolves.toMatchObject({
       impersonatedBy: 'jorge.super',
+    });
+  });
+
+  it('con el plazo vencido, afuera; con plazo vigente pasa y la app recibe la fecha', async () => {
+    const past = new Date(Date.now() - 60_000);
+    const future = new Date(Date.now() + 3_600_000);
+    await expect(
+      strategy({
+        suspendedAt: null,
+        sessionVersion: 0,
+        accessUntil: past,
+      }).validate(payload),
+    ).rejects.toThrow(EXPIRED_MESSAGE);
+    await expect(
+      strategy({
+        suspendedAt: null,
+        sessionVersion: 0,
+        accessUntil: future,
+      }).validate(payload),
+    ).resolves.toMatchObject({
+      accessUntil: future,
     });
   });
 });

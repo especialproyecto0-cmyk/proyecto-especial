@@ -70,4 +70,11 @@ export class User {
     // antes, con la contraseña restablecida, seguía adentro hasta 8 horas.
     @Column({ type: 'int', default: 0 })
     sessionVersion: number
+
+    // Plazo de acceso (Credenciales › Plazo): pasada esta fecha y hora no
+    // puede entrar y, si estaba adentro, sale en su siguiente clic ("Tu plazo
+    // de acceso terminó."). null = sin plazo. Ampliarlo lo deja entrar otra
+    // vez con la misma contraseña; nada suyo se borra.
+    @Column({ type: 'timestamptz', nullable: true })
+    accessUntil: Date | null
 }

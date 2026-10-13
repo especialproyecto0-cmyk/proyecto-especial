@@ -10,7 +10,16 @@ import useShowMore from '../hooks/useShowMore.js'
 import { ShowMoreButton } from './ListControls.jsx'
 import { PHONE_PAGE_SIZE } from '../utils/screen.js'
 import useIsPhone from '../hooks/useIsPhone.js'
-import { ACCOUNT_STATUS_FILTERS, accountStatusCounts, isSuspended, matchesAccountStatus, suspendedSince } from '../utils/accountStatus.js'
+import {
+  ACCOUNT_STATUS_FILTERS,
+  accountStatusCounts,
+  isBlocked,
+  isSuspended,
+  matchesAccountStatus,
+  suspendedSince,
+} from '../utils/accountStatus.js'
+import { accessExpired, accessLabel } from '../utils/accessDeadline.js'
+import AccessDeadlineDialog from './AccessDeadlineDialog.jsx'
 
 // Si el heartbeat de esa persona llegó hace menos de esto, la consideramos "en línea".
 // El frontend manda un heartbeat cada 30s, así que 90s da margen de sobra sin marcar
@@ -57,11 +66,14 @@ function CredentialsPanel() {
 
   // Selección para acciones en lote en "Usuarios con acceso"
   const [selectedUserCedulas, setSelectedUserCedulas] = useState(new Set())
-  // Todos / Activos / Suspendidos (ver utils/accountStatus.js)
+  // Todos / Activos / Vence pronto / Suspendidos (ver utils/accountStatus.js)
   const [statusFilter, setStatusFilter] = useState('todos')
   // Confirmación de Suspender o Eliminar: { kind: 'suspend' | 'delete', cedulas, name }
   const [accountDialog, setAccountDialog] = useState(null)
   const [accountBusy, setAccountBusy] = useState(false)
+  // Plazo de acceso: { cedulas, name, many, hasPlazo } (ver AccessDeadlineDialog)
+  const [plazoDialog, setPlazoDialog] = useState(null)
+  const [plazoError, setPlazoError] = useState('')
 
   // Confirmación "escribe para habilitar" del borrado masivo de TODAS las
   // credenciales — mismo patrón que "Borrar TODO" en Configuración, porque
@@ -297,6 +309,33 @@ function CredentialsPanel() {
     } finally {
       setAccountBusy(false)
     }
+  }
+
+  // Plazo de acceso (uno o los marcados): hasta esa fecha y hora pueden
+  // entrar; null lo quita. Ampliarlo deja entrar otra vez a quien ya venció.
+  async function saveAccessUntil(cedulas, until) {
+    setAccountBusy(true)
+    setPlazoError('')
+    try {
+      await api.post('/users/access-until', { cedulas, until: until ? until.toISOString() : null })
+      setPlazoDialog(null)
+      setSelectedUserCedulas(new Set())
+      await refreshUsersOnly()
+    } catch (err) {
+      setPlazoError(err.response?.data?.message || 'No se pudo guardar el plazo')
+    } finally {
+      setAccountBusy(false)
+    }
+  }
+
+  function openPlazo(chosenUsers) {
+    setPlazoError('')
+    setPlazoDialog({
+      cedulas: chosenUsers.map((u) => u.personCedula),
+      name: chosenUsers.length === 1 ? fullNameOf(chosenUsers[0]) : howMany(chosenUsers.length),
+      many: chosenUsers.length > 1,
+      hasPlazo: chosenUsers.some((u) => u.accessUntil),
+    })
   }
 
   // Suspender: sale de la app al instante y no puede volver a entrar; nada
@@ -744,6 +783,12 @@ function CredentialsPanel() {
           >
             {resetting ? 'Restableciendo...' : `Restablecer contraseña (${selectedUserCedulas.size})`}
           </button>
+          <button
+            onClick={() => openPlazo(selectedUsers)}
+            className="bg-purple-700 text-white text-sm px-3 py-2 rounded hover:bg-purple-800"
+          >
+            Poner plazo ({selectedUserCedulas.size})
+          </button>
           {selectedActive.length > 0 && (
             <button
               onClick={() => setAccountDialog({ kind: 'suspend', cedulas: selectedActive, name: howMany(selectedActive.length) })}
@@ -788,7 +833,7 @@ function CredentialsPanel() {
           )}
           <div className="space-y-2">
             {phoneUsers.map((u) => (
-              <div key={u.id} className={`rounded-lg shadow px-4 py-3 ${isSuspended(u) ? 'bg-gray-50' : 'bg-white'}`}>
+              <div key={u.id} className={`rounded-lg shadow px-4 py-3 ${isBlocked(u) ? 'bg-gray-50' : 'bg-white'}`}>
                 <div className="flex items-start gap-3">
                   {u.role !== 'admin' ? (
                     <input
@@ -808,6 +853,8 @@ function CredentialsPanel() {
                       </PersonLink>
                       {isSuspended(u) ? (
                         <SuspendedBadge />
+                      ) : accessExpired(u) ? (
+                        <SuspendedBadge text="⏱ Plazo vencido" />
                       ) : isOnline(u) ? (
                         <span className="shrink-0 inline-flex items-center gap-1 text-green-600 text-xs font-medium">
                           <span className="w-2 h-2 rounded-full bg-green-500"></span>
@@ -830,6 +877,7 @@ function CredentialsPanel() {
                         ` · Coord. ${coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]]}`}
                       {isSuspended(u) && ` · ${suspendedSince(u)}`}
                     </p>
+                    {u.accessUntil && <PlazoPill user={u} />}
                     <div className="flex flex-wrap gap-2 mt-2">
                       {isSuspended(u) ? (
                         <button
@@ -839,6 +887,13 @@ function CredentialsPanel() {
                         >
                           Reactivar
                         </button>
+                      ) : accessExpired(u) ? (
+                        <button
+                          onClick={() => openPlazo([u])}
+                          className="text-white bg-green-600 text-sm border border-green-600 rounded px-3 py-1.5"
+                        >
+                          Ampliar plazo
+                        </button>
                       ) : (
                         <button
                           onClick={() => handleResetPassword(u.personCedula, u.role)}
@@ -847,7 +902,15 @@ function CredentialsPanel() {
                           Restablecer
                         </button>
                       )}
-                      {u.role !== 'admin' && !isSuspended(u) && (
+                      {u.role !== 'admin' && !isBlocked(u) && (
+                        <button
+                          onClick={() => openPlazo([u])}
+                          className="text-purple-700 text-sm border border-purple-200 rounded px-3 py-1.5"
+                        >
+                          Plazo
+                        </button>
+                      )}
+                      {u.role !== 'admin' && !isBlocked(u) && (
                         <button
                           onClick={() => setAccountDialog({ kind: 'suspend', cedulas: [u.personCedula], name: fullNameOf(u) })}
                           className="text-amber-700 text-sm border border-amber-300 rounded px-3 py-1.5"
@@ -893,14 +956,14 @@ function CredentialsPanel() {
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Nombre</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Usuario</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Rol</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Coordinador</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Estado</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Plazo</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Acciones</th>
               </tr>
             </thead>
             <tbody>
               {filteredUsers.map((u) => (
-                <tr key={u.id} className={`border-t border-gray-100 ${isSuspended(u) ? 'bg-gray-50 text-gray-500' : 'hover:bg-gray-50'}`}>
+                <tr key={u.id} className={`border-t border-gray-100 ${isBlocked(u) ? 'bg-gray-50 text-gray-500' : 'hover:bg-gray-50'}`}>
                   <td className="px-4 py-3">
                     {u.role !== 'admin' && (
                       <input
@@ -919,9 +982,14 @@ function CredentialsPanel() {
                     <span className="block text-xs text-gray-400 whitespace-nowrap">CC {u.personCedula}</span>
                   </td>
                   <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">{u.username}</td>
-                  <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{roleLabel(u.role)}</td>
-                  <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
-                    {u.role === 'leader' ? coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] || '—' : '—'}
+                  <td className="px-4 py-3 text-gray-600">
+                    {roleLabel(u.role)}
+                    {/* El coordinador del líder, debajo del rol: así cabe la columna de Plazo */}
+                    {u.role === 'leader' && coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] && (
+                      <span className="block text-xs text-gray-400">
+                        Coord. {coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]]}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {isSuspended(u) ? (
@@ -929,6 +997,8 @@ function CredentialsPanel() {
                         <SuspendedBadge />
                         <span className="block text-xs text-gray-400 mt-0.5">{suspendedSince(u)}</span>
                       </>
+                    ) : accessExpired(u) ? (
+                      <SuspendedBadge text="⏱ Plazo vencido" />
                     ) : isOnline(u) ? (
                       <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium">
                         <span className="w-2 h-2 rounded-full bg-green-500"></span>
@@ -941,6 +1011,7 @@ function CredentialsPanel() {
                       </span>
                     )}
                   </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-xs">{u.role === 'admin' ? '—' : <PlazoText user={u} />}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <div className="flex gap-3">
                       {isSuspended(u) ? (
@@ -951,6 +1022,10 @@ function CredentialsPanel() {
                         >
                           Reactivar
                         </button>
+                      ) : accessExpired(u) ? (
+                        <button onClick={() => openPlazo([u])} className="text-green-700 text-xs font-semibold hover:underline">
+                          Ampliar plazo
+                        </button>
                       ) : (
                         <button
                           onClick={() => handleResetPassword(u.personCedula, u.role)}
@@ -959,7 +1034,12 @@ function CredentialsPanel() {
                           Restablecer
                         </button>
                       )}
-                      {u.role !== 'admin' && !isSuspended(u) && (
+                      {u.role !== 'admin' && !isBlocked(u) && (
+                        <button onClick={() => openPlazo([u])} className="text-purple-700 text-xs hover:underline">
+                          Plazo
+                        </button>
+                      )}
+                      {u.role !== 'admin' && !isBlocked(u) && (
                         <button
                           onClick={() => setAccountDialog({ kind: 'suspend', cedulas: [u.personCedula], name: fullNameOf(u) })}
                           className="text-amber-700 text-xs hover:underline"
@@ -986,10 +1066,23 @@ function CredentialsPanel() {
 
       {filteredUsers.length === 0 && <p className="text-center text-gray-400 py-8">No se encontraron usuarios con ese filtro</p>}
 
+      {plazoDialog && (
+        <AccessDeadlineDialog
+          name={plazoDialog.name}
+          many={plazoDialog.many}
+          hasPlazo={plazoDialog.hasPlazo}
+          busy={accountBusy}
+          error={plazoError}
+          onCancel={() => setPlazoDialog(null)}
+          onSave={(until) => saveAccessUntil(plazoDialog.cedulas, until)}
+          onRemove={() => saveAccessUntil(plazoDialog.cedulas, null)}
+        />
+      )}
+
       {accountDialog && (
         <AccountDialog
           dialog={accountDialog}
-          activeCedulas={accountDialog.cedulas.filter((c) => !isSuspended(users.find((u) => u.personCedula === c)))}
+          activeCedulas={accountDialog.cedulas.filter((c) => !isBlocked(users.find((u) => u.personCedula === c)))}
           busy={accountBusy}
           onCancel={() => setAccountDialog(null)}
           onSuspend={(cedulas) => setAccountsSuspended(cedulas, true)}
@@ -1078,12 +1171,32 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
   )
 }
 
-function SuspendedBadge() {
+function SuspendedBadge({ text = '⏸ Suspendido' }) {
   return (
     <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-amber-800 bg-amber-100 border border-amber-300 rounded-full px-2 py-0.5">
-      ⏸ Suspendido
+      {text}
     </span>
   )
+}
+
+// El plazo de acceso de la cuenta (ver utils/accessDeadline.js): gris si falta
+// tiempo, naranja con menos de 24 horas, apagado si ya venció.
+const PLAZO_TONE = {
+  none: 'text-gray-400',
+  normal: 'text-gray-600',
+  soon: 'text-orange-700 font-semibold',
+  expired: 'text-gray-400',
+}
+
+function PlazoText({ user }) {
+  const { text, tone } = accessLabel(user)
+  return <span className={PLAZO_TONE[tone]}>{tone === 'soon' ? `⏱ ${text}` : text}</span>
+}
+
+function PlazoPill({ user }) {
+  const { text, tone } = accessLabel(user)
+  const look = tone === 'soon' ? 'bg-orange-50 border border-orange-300 text-orange-700 font-semibold' : 'bg-gray-100 text-gray-600'
+  return <span className={`inline-flex items-center gap-1 mt-1.5 text-xs rounded-full px-2 py-0.5 ${look}`}>⏱ {text}</span>
 }
 
 // Confirmación de Suspender, y de Eliminar ofreciendo suspender en su lugar

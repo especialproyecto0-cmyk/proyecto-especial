@@ -33,6 +33,10 @@ function PedagogyFieldPanel() {
   // ficha, ver AddressInput): "CALLE 45B #23-10, APTO 301".
   const [suggestedAddress, setSuggestedAddress] = useState('')
   const [suggestedAddressProblem, setSuggestedAddressProblem] = useState(null)
+  // Si dice que la dirección está mal: 'known' = sabe la correcta (dirección +
+  // barrio); 'unknown' = no vive ahí y no sabe la nueva (lo cuenta en la observación).
+  const [addressMode, setAddressMode] = useState(null)
+  const [suggestedNeighborhood, setSuggestedNeighborhood] = useState('')
   const [phoneCorrect, setPhoneCorrect] = useState(null)
   const [viewingPhoto, setViewingPhoto] = useState(null) // { url, caption } abierta en el visor
   const [suggestedPhone, setSuggestedPhone] = useState('')
@@ -51,7 +55,10 @@ function PedagogyFieldPanel() {
 
   // Cuando dice "No" en dirección o teléfono, hace falta la corrección — si no,
   // no habría nada que aplicar después desde "Correcciones" en Admin.
-  const addressCorrectionReady = addressCorrect !== false || (suggestedAddress !== '' && !suggestedAddressProblem)
+  const addressCorrectionReady =
+    addressCorrect !== false ||
+    addressMode === 'unknown' ||
+    (addressMode === 'known' && suggestedAddress !== '' && !suggestedAddressProblem && suggestedNeighborhood.trim() !== '')
   const phoneCorrectionReady = phoneCorrect !== false || (suggestedPhone.trim() !== '' && !cellphoneProblem(suggestedPhone))
 
   const canSave =
@@ -107,6 +114,8 @@ function PedagogyFieldPanel() {
     setAddressCorrect(null)
     setSuggestedAddress('')
     setSuggestedAddressProblem(null)
+    setAddressMode(null)
+    setSuggestedNeighborhood('')
     setPhoneCorrect(null)
     setSuggestedPhone('')
     setObservation('')
@@ -151,7 +160,9 @@ function PedagogyFieldPanel() {
         status,
         hasPublicity,
         addressCorrect,
-        suggestedAddress: addressCorrect === false ? suggestedAddress : undefined,
+        addressUnknown: addressCorrect === false && addressMode === 'unknown',
+        suggestedAddress: addressCorrect === false && addressMode === 'known' ? suggestedAddress : undefined,
+        suggestedNeighborhood: addressCorrect === false && addressMode === 'known' ? suggestedNeighborhood.trim() : undefined,
         phoneCorrect,
         suggestedPhone: phoneCorrect === false ? cleanPhone(suggestedPhone) : undefined,
         notes: observation.trim(),
@@ -314,15 +325,42 @@ function PedagogyFieldPanel() {
 
           {addressCorrect === false && (
             <div className="border border-orange-200 bg-orange-50 rounded-md p-3 mb-3">
-              <p className="text-xs text-orange-700 font-medium mb-2">¿Cuál es la dirección correcta? *</p>
-              <AddressInput
-                label="Dirección"
-                value={suggestedAddress}
-                onChange={(text, problem) => {
-                  setSuggestedAddress(text)
-                  setSuggestedAddressProblem(problem)
-                }}
-              />
+              <p className="text-xs text-orange-700 font-medium mb-2">¿Sabes cuál es la dirección correcta? *</p>
+              <div className="flex flex-col gap-1.5 mb-2 text-sm">
+                <label className="flex items-center gap-2 min-h-9 cursor-pointer">
+                  <input type="radio" name="addressMode" checked={addressMode === 'known'} onChange={() => setAddressMode('known')} className="accent-purple-600" />
+                  Sí, sé la dirección correcta
+                </label>
+                <label className="flex items-center gap-2 min-h-9 cursor-pointer">
+                  <input type="radio" name="addressMode" checked={addressMode === 'unknown'} onChange={() => setAddressMode('unknown')} className="accent-purple-600" />
+                  No vive aquí / no sé la dirección nueva
+                </label>
+              </div>
+              {addressMode === 'known' && (
+                <>
+                  <AddressInput
+                    label="Dirección"
+                    value={suggestedAddress}
+                    onChange={(text, problem) => {
+                      setSuggestedAddress(text)
+                      setSuggestedAddressProblem(problem)
+                    }}
+                  />
+                  <label className="text-xs text-orange-700 font-medium block mt-2 mb-1">Barrio *</label>
+                  <input
+                    value={suggestedNeighborhood}
+                    onChange={(e) => setSuggestedNeighborhood(e.target.value)}
+                    placeholder="Ej. Las Delicias"
+                    className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  />
+                </>
+              )}
+              {addressMode === 'unknown' && (
+                <p className="text-xs text-orange-800">
+                  Cuenta en la observación qué te dijeron (si se mudó, desde cuándo, a dónde). Si puedes, toma la foto de la casa. Sugerencia:
+                  márcalo como «Volver a verlo».
+                </p>
+              )}
             </div>
           )}
 
@@ -401,8 +439,8 @@ function PedagogyFieldPanel() {
           {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
           {!canSave && !saving && (
             <p className="text-xs text-gray-400 mb-2">
-              * Completa publicidad, dirección, teléfono y la observación (y la corrección, si marcaste "No" en dirección o teléfono)
-              para poder guardar.
+              * Completa publicidad, dirección, teléfono y la observación (y la corrección, si marcaste "No" en dirección o teléfono —
+              en la dirección puedes elegir «No vive aquí») para poder guardar.
             </p>
           )}
 

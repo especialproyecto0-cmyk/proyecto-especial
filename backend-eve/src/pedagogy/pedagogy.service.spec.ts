@@ -361,4 +361,68 @@ describe('PedagogyService', () => {
       await expect(service.removeBulk(undefined, ['x'])).rejects.toThrow('No hay asignaciones para quitar');
     });
   });
+
+  describe('dirección incorrecta: "no vive aquí" y barrio de la corrección', () => {
+    const base = { leaderCedula: 'lider-1', status: 'revisit' as const, hasPublicity: true, phoneCorrect: true, suggestedPhone: null, notes: 'Los vecinos dicen que se mudó' };
+    function withNote() {
+      const ctx = buildService();
+      vi.spyOn(ctx.service, 'assertPedagogoCanAccessLeader').mockResolvedValue(undefined);
+      vi.mocked(ctx.notesRepository.create).mockImplementation((x: any) => x);
+      vi.mocked(ctx.notesRepository.save).mockImplementation(async (x: any) => ({ id: 9, ...x }));
+      vi.mocked(ctx.leadersRepository.update).mockResolvedValue({} as any);
+      return ctx;
+    }
+
+    it('"no vive aquí" se guarda sin dirección nueva y recuerda la dirección de ese día', async () => {
+      const { service, notesRepository } = withNote();
+      const people = (service as any).peopleRepository;
+      vi.mocked(people.findOneBy).mockResolvedValue({ cedula: 'lider-1', address: 'CALLE 1 #2-3' });
+      const note = await service.createNote('ped-1', { ...base, addressCorrect: false, addressUnknown: true, suggestedAddress: null });
+      expect(note).toMatchObject({ addressCorrect: false, addressUnknown: true, suggestedAddress: null, suggestedNeighborhood: null, addressAtVisit: 'CALLE 1 #2-3' });
+      expect(notesRepository.save).toHaveBeenCalled();
+    });
+
+    it('si no marca "no vive aquí", sigue pidiendo la dirección nueva', async () => {
+      const { service } = withNote();
+      await expect(service.createNote('ped-1', { ...base, addressCorrect: false, suggestedAddress: '' })).rejects.toThrow('Falta la dirección corregida');
+    });
+
+    it('con la dirección nueva guarda también el barrio, en mayúsculas', async () => {
+      const { service } = withNote();
+      const note = await service.createNote('ped-1', { ...base, addressCorrect: false, suggestedAddress: 'Calle 45b # 23-10', suggestedNeighborhood: 'las delicias' });
+      expect(note).toMatchObject({ addressUnknown: false, suggestedNeighborhood: 'LAS DELICIAS', addressAtVisit: null });
+      expect(note.suggestedAddress).toBeTruthy();
+    });
+
+    it('Correcciones: el "no vive aquí" sale aparte mientras el líder tenga la misma dirección', async () => {
+      const { service, notesRepository } = buildService();
+      const leader = (address: string) => ({ person: { firstName: 'Ana', lastName: 'P', address, neighborhood: 'CENTRO', phone: '300' }, coordinator: { person: { firstName: 'C', lastName: 'X' } } });
+      vi.mocked(notesRepository.find).mockResolvedValue([
+        { id: 1, leaderCedula: 'a', addressCorrect: false, addressUnknown: true, addressCorrectionApplied: false, addressAtVisit: 'CALLE 1 #2-3', notes: 'se mudó', leader: leader('CALLE 1 #2-3'), reviewedByPerson: { firstName: 'P', lastName: 'Q' } },
+        { id: 2, leaderCedula: 'b', addressCorrect: false, addressUnknown: true, addressCorrectionApplied: false, addressAtVisit: 'CALLE 1 #2-3', notes: 'se mudó', leader: leader('CARRERA 9 #9-9'), reviewedByPerson: null },
+        { id: 3, leaderCedula: 'c', addressCorrect: false, addressUnknown: false, addressCorrectionApplied: false, suggestedAddress: 'CALLE 5 #6-7', suggestedNeighborhood: 'BOSTON', leader: leader('CALLE 1 #2-3'), reviewedByPerson: null },
+      ] as any);
+      const pending = await service.getPendingCorrections();
+      expect(pending.map((p) => p.noteId)).toEqual([1, 3]); // el 2 ya cambió de dirección en su ficha
+      expect(pending[0]).toMatchObject({ addressUnknown: { address: 'CALLE 1 #2-3' }, addressCorrection: null, observation: 'se mudó', leaderPhone: '300' });
+      expect(pending[1].addressCorrection).toMatchObject({ suggested: 'CALLE 5 #6-7', suggestedNeighborhood: 'BOSTON', previousNeighborhood: 'CENTRO' });
+    });
+
+    it('aplicar la corrección cambia dirección y barrio; "Ya lo resolví" solo marca el no-vive-aquí', async () => {
+      const { service, notesRepository } = buildService();
+      const people = (service as any).peopleRepository;
+      vi.mocked(people.update).mockResolvedValue({} as any);
+      vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce({ id: 3, leaderCedula: 'c', addressCorrect: false, addressCorrectionApplied: false, suggestedAddress: 'CALLE 5 #6-7', suggestedNeighborhood: 'BOSTON' } as any);
+      vi.mocked(notesRepository.save).mockImplementation(async (x: any) => x);
+      expect(await service.applyCorrections([{ noteId: 3, field: 'address' }])).toEqual({ applied: 1 });
+      expect(people.update).toHaveBeenCalledWith({ cedula: 'c' }, expect.objectContaining({ neighborhood: 'BOSTON' }));
+
+      const unknown = { id: 1, addressUnknown: true, addressCorrectionApplied: false };
+      vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce(unknown as any);
+      expect(await service.resolveAddressUnknown(1)).toEqual({ resolved: true });
+      expect(unknown.addressCorrectionApplied).toBe(true);
+      vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce({ id: 3, addressUnknown: false } as any);
+      await expect(service.resolveAddressUnknown(3)).rejects.toThrow('no existe');
+    });
+  });
 });

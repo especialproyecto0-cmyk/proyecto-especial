@@ -228,10 +228,21 @@ export function NoteHistoryList({ notes, loading }) {
                 <span className="text-gray-500">Publicidad</span>
                 <span className="text-gray-800 font-medium">{yesNo(openNote.hasPublicity)}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <span className="text-gray-500">Dirección correcta</span>
-                <span className="text-gray-800 font-medium">{yesNo(openNote.addressCorrect)}</span>
+                <span className="text-gray-800 font-medium text-right">
+                  {openNote.addressUnknown ? 'No — no vive ahí' : yesNo(openNote.addressCorrect)}
+                </span>
               </div>
+              {openNote.addressCorrect === false && openNote.suggestedAddress && (
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500">Dirección nueva</span>
+                  <span className="text-gray-800 font-medium text-right">
+                    {openNote.suggestedAddress}
+                    {openNote.suggestedNeighborhood && ` · Barrio ${openNote.suggestedNeighborhood}`}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-gray-500">Teléfono correcto</span>
                 <span className="text-gray-800 font-medium">{yesNo(openNote.phoneCorrect)}</span>

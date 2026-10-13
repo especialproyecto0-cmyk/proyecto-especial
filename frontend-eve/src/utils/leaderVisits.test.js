@@ -83,7 +83,15 @@ describe('visitas de Pedagogía de Líderes', () => {
   })
 
   it('el Excel trae toda la relación', () => {
-    const [row] = visitExcelRows([visit({ hasPublicity: true, addressCorrect: false, suggestedAddress: 'CL 1 # 2-3', phoneCorrect: null })])
+    const [row] = visitExcelRows([
+      visit({
+        hasPublicity: true,
+        addressCorrect: false,
+        suggestedAddress: 'CL 1 # 2-3',
+        suggestedNeighborhood: 'CENTRO',
+        phoneCorrect: null,
+      }),
+    ])
     expect(row).toMatchObject({
       'Cédula líder': '100',
       Líder: 'ANA PÉREZ',
@@ -96,11 +104,18 @@ describe('visitas de Pedagogía de Líderes', () => {
       '¿Tiene publicidad?': 'Sí',
       '¿Dirección correcta?': 'No',
       'Dirección sugerida': 'CL 1 # 2-3',
+      'Barrio sugerido': 'CENTRO',
       '¿Teléfono correcto?': '',
       Comentario: 'casa cerrada',
       'Foto del líder': 'No',
     })
-    expect(Object.keys(row).length).toBe(23)
+    expect(Object.keys(row).length).toBe(24)
+  })
+
+  it('el Excel dice cuando el líder no vive en esa dirección', () => {
+    const [row] = visitExcelRows([visit({ addressCorrect: false, addressUnknown: true, suggestedAddress: null })])
+    expect(row['Dirección sugerida']).toBe('NO VIVE AHÍ (no se sabe la nueva)')
+    expect(row['Barrio sugerido']).toBe('')
   })
 
   it('una visita abre la misma ficha de siempre', () => {

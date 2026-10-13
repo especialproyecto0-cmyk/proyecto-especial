@@ -303,6 +303,19 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
     }
   }
 
+  // "No vive aquí": no hay nada que aplicar — cuando ya se averiguó (o se
+  // decidió qué hacer con ese líder), se marca resuelto y deja de salir.
+  async function handleResolveAddressUnknown(noteId) {
+    try {
+      await api.post(`/pedagogy/corrections/${noteId}/resolve`)
+      const refreshed = await api.get('/pedagogy/corrections/pending')
+      setCorrections(refreshed.data)
+      setSelectedCorrections(new Set(correctionKeys(refreshed.data)))
+    } catch (err) {
+      alert(err.response?.data?.message || 'No se pudo marcar como resuelto')
+    }
+  }
+
   async function handleExportCorrections() {
     const rows = []
     for (const c of corrections) {
@@ -312,8 +325,22 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           Cédula: c.leaderCedula,
           Coordinador: c.coordinatorName,
           Campo: 'Dirección',
-          Anterior: c.addressCorrection.previous || '—',
-          Sugerido: c.addressCorrection.suggested,
+          Anterior: [c.addressCorrection.previous || '—', c.addressCorrection.previousNeighborhood].filter(Boolean).join(' · Barrio '),
+          Sugerido: [c.addressCorrection.suggested, c.addressCorrection.suggestedNeighborhood].filter(Boolean).join(' · Barrio '),
+          'Reportado por': c.reportedBy,
+          Fecha: formatDate(c.createdAt),
+        })
+      }
+      if (c.addressUnknown) {
+        rows.push({
+          Líder: c.leaderName,
+          Cédula: c.leaderCedula,
+          Coordinador: c.coordinatorName,
+          Campo: 'Dirección — no vive ahí',
+          Anterior: [c.addressUnknown.address || '—', c.addressUnknown.neighborhood].filter(Boolean).join(' · Barrio '),
+          Sugerido: 'No se sabe la nueva',
+          Observación: c.observation || '',
+          'Tel. líder': c.leaderPhone || '',
           'Reportado por': c.reportedBy,
           Fecha: formatDate(c.createdAt),
         })
@@ -379,7 +406,10 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
-  const correctionItemCount = corrections.reduce((sum, c) => sum + (c.addressCorrection ? 1 : 0) + (c.phoneCorrection ? 1 : 0), 0)
+  const correctionItemCount = corrections.reduce(
+    (sum, c) => sum + (c.addressCorrection ? 1 : 0) + (c.addressUnknown ? 1 : 0) + (c.phoneCorrection ? 1 : 0),
+    0,
+  )
 
   return (
     <div>
@@ -503,7 +533,8 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
       {tab === 'corrections' && (
         <div className="bg-white rounded-lg shadow p-4">
           <p className="text-xs text-gray-500 mb-3">
-            Direcciones y teléfonos que un Pedagogo corrigió en una visita de campo — revisa y decide cuáles aplicar a la base real.
+            Direcciones y teléfonos que un Pedagogo corrigió en una visita de campo — revisa y decide cuáles aplicar a la base real. Los
+            «no vive ahí» no traen dirección nueva: averíguala y márcalo «Ya lo resolví».
           </p>
 
           {corrections.length > 0 && (
@@ -545,10 +576,44 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
                       />
                       <span>
                         <span className="font-medium text-orange-800">Dirección</span> —{' '}
-                        <span className="text-gray-500 line-through">{c.addressCorrection.previous || 'Sin registrar'}</span>{' '}
-                        → <span className="text-gray-800 font-medium">{c.addressCorrection.suggested}</span>
+                        <span className="text-gray-500 line-through">
+                          {c.addressCorrection.previous || 'Sin registrar'}
+                          {c.addressCorrection.previousNeighborhood && ` · Barrio ${c.addressCorrection.previousNeighborhood}`}
+                        </span>{' '}
+                        →{' '}
+                        <span className="text-gray-800 font-medium">
+                          {c.addressCorrection.suggested}
+                          {c.addressCorrection.suggestedNeighborhood && ` · Barrio ${c.addressCorrection.suggestedNeighborhood}`}
+                        </span>
                       </span>
                     </label>
+                  )}
+
+                  {c.addressUnknown && (
+                    <div className="text-sm bg-red-50 border border-red-200 rounded p-2 mb-1.5">
+                      <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p>
+                            <span className="font-medium text-red-800">Dirección — no vive ahí</span>{' '}
+                            <span className="text-gray-600">(el pedagogo no sabe la nueva)</span>
+                          </p>
+                          <p className="text-xs text-gray-600 mt-0.5">
+                            Registrada: {c.addressUnknown.address || 'Sin registrar'}
+                            {c.addressUnknown.neighborhood && ` · Barrio ${c.addressUnknown.neighborhood}`}
+                            {c.leaderPhone && ` · Tel. ${c.leaderPhone}`}
+                          </p>
+                          {c.observation && <p className="text-xs text-gray-800 mt-1">«{c.observation}»</p>}
+                          <p className="text-xs text-gray-500 mt-1">Si le corriges la dirección en su ficha, este aviso se quita solo.</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleResolveAddressUnknown(c.noteId)}
+                          className="shrink-0 text-xs border border-red-300 text-red-700 px-3 py-1.5 rounded hover:bg-red-100"
+                        >
+                          Ya lo resolví
+                        </button>
+                      </div>
+                    </div>
                   )}
 
                   {c.phoneCorrection && (

@@ -54,6 +54,21 @@ export class PedagogyNote {
   @Column({ type: 'boolean', default: false })
   addressCorrectionApplied: boolean
 
+  // Barrio de la dirección corregida (cuando el Pedagogo sí sabe la nueva).
+  @Column({ type: 'text', nullable: true })
+  suggestedNeighborhood: string | null
+
+  // "No vive aquí": la dirección está mal y el Pedagogo no sabe la nueva (lo
+  // que le dijeron va en la observación). En Correcciones sale aparte, para
+  // averiguarla; addressCorrectionApplied = "Ya lo resolví". addressAtVisit es
+  // la dirección que tenía el líder ese día: si después se corrige en su
+  // ficha, el caso deja de salir solo.
+  @Column({ type: 'boolean', default: false })
+  addressUnknown: boolean
+
+  @Column({ type: 'text', nullable: true })
+  addressAtVisit: string | null
+
   @Column({ type: 'boolean', nullable: true })
   phoneCorrect: boolean | null
 

@@ -35,7 +35,7 @@ export class PedagogyController {
     return this.pedagogyService.getNotesForLeader(cedula);
   }
 
-  // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, suggestedAddress?, phoneCorrect?, suggestedPhone?, notes? }
+  // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, suggestedAddress?, suggestedNeighborhood?, addressUnknown?, phoneCorrect?, suggestedPhone?, notes? }
   @Post('notes')
   @Roles('pedagogo')
   createNote(
@@ -46,6 +46,8 @@ export class PedagogyController {
       hasPublicity?: boolean;
       addressCorrect?: boolean;
       suggestedAddress?: string;
+      suggestedNeighborhood?: string;
+      addressUnknown?: boolean;
       phoneCorrect?: boolean;
       suggestedPhone?: string;
       notes?: string;
@@ -58,6 +60,8 @@ export class PedagogyController {
       hasPublicity: body.hasPublicity ?? null,
       addressCorrect: body.addressCorrect ?? null,
       suggestedAddress: body.suggestedAddress ?? null,
+      suggestedNeighborhood: body.suggestedNeighborhood ?? null,
+      addressUnknown: body.addressUnknown === true,
       phoneCorrect: body.phoneCorrect ?? null,
       suggestedPhone: body.suggestedPhone ?? null,
       notes: body.notes ?? null,
@@ -69,6 +73,13 @@ export class PedagogyController {
   @Roles('admin')
   getPendingCorrections() {
     return this.pedagogyService.getPendingCorrections();
+  }
+
+  // POST /pedagogy/corrections/:noteId/resolve — "Ya lo resolví" (no vive aquí)
+  @Post('corrections/:noteId/resolve')
+  @Roles('admin')
+  resolveAddressUnknown(@Param('noteId', ParseIntPipe) noteId: number) {
+    return this.pedagogyService.resolveAddressUnknown(noteId);
   }
 
   // POST /pedagogy/corrections/apply   body: { items: [{ noteId, field: 'address'|'phone' }] }

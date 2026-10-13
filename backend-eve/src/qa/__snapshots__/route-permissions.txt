@@ -120,6 +120,7 @@ GET    /pedagogy/assignments/preview-delete                             admin
 GET    /pedagogy/assignments/roster                                     admin, supervisor, viewer
 DELETE /pedagogy/coordinators/:cedula/notes                             admin
 GET    /pedagogy/coordinators/:cedula/notes/preview-delete              admin
+POST   /pedagogy/corrections/:noteId/resolve                            admin
 POST   /pedagogy/corrections/apply                                      admin
 GET    /pedagogy/corrections/pending                                    admin
 GET    /pedagogy/flagged                                                admin, supervisor, viewer

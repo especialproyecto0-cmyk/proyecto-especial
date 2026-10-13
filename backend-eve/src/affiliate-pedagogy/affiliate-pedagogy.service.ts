@@ -10,7 +10,7 @@ import { AffiliatePedagogyFlag } from './affiliate-pedagogy-flag.entity.js';
 import { Affiliate, PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
 import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
-import { User } from '../users/user.entity.js';
+import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { cleanIds } from '../shared/id-list.js';
 
 const FLAG_REASONS: PedagogyFlagReason[] = ['fallecio', 'no_vive_aqui', 'otro_compromiso', 'no_ubicado', 'otro'];
@@ -326,8 +326,8 @@ export class AffiliatePedagogyService implements OnModuleInit {
 
   // ---- Asignaciones Pedagogo <-> Líder, por ronda (Admin) ----
 
-  getPedagogos(): Promise<User[]> {
-    return this.usersRepository.find({ where: { role: 'pedagogo_afiliados' }, relations: ['person'] });
+  async getPedagogos(): Promise<PublicUser[]> {
+    return (await this.usersRepository.find({ where: { role: 'pedagogo_afiliados' }, relations: ['person'] })).map(publicUser);
   }
 
   // Pedagogos de Afiliados con ubicación conocida (mandada junto con su

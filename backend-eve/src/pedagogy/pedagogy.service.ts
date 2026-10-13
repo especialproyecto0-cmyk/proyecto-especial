@@ -6,7 +6,7 @@ import { Leader, PedagogyStatus } from '../leaders/leader.entity.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { PedagogyLeaderAssignment } from './pedagogy-leader-assignment.entity.js';
-import { User } from '../users/user.entity.js';
+import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { geocodeAddress, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
@@ -372,8 +372,8 @@ export class PedagogyService {
     );
   }
 
-  async getPedagogos(): Promise<User[]> {
-    return this.usersRepository.find({ where: { role: 'pedagogo' }, relations: ['person'] });
+  async getPedagogos(): Promise<PublicUser[]> {
+    return (await this.usersRepository.find({ where: { role: 'pedagogo' }, relations: ['person'] })).map(publicUser);
   }
 
   async getAssignments(): Promise<PedagogyAssignment[]> {

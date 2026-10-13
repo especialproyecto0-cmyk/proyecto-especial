@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { API_URL, CONFIGURED_ROLES, credentialFor } from '../lib/env.mjs'
-import { get, login, session } from '../lib/api.mjs'
+import { get, getOk, login, session } from '../lib/api.mjs'
 
 // [ent-login] Entrar: cada rol entra con su usuario; con datos malos, no.
 
@@ -50,4 +50,27 @@ describe('Entrada (sesión)', () => {
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsInVzZXJuYW1lIjoiYWRtaW4iLCJyb2xlIjoiYWRtaW4iLCJjaWQiOjF9.Zm9yZ2VkLXNpZ25hdHVyZS1xYQ'
     assert.equal((await get('/lookup/summary', { token: forged })).status, 401)
   })
+})
+
+// [cre-lista] Las listas de usuarios nunca llevan la contraseña cifrada ni la
+// versión de sesión (son solo del servidor). Antes Credenciales y las listas de
+// pedagogos las traían, y estas últimas las ven también Supervisor y Visor.
+describe('Listas de usuarios sin secretos', () => {
+  const lists = [
+    ['/users', 'admin'],
+    ['/pedagogy/pedagogos', 'admin'],
+    ['/affiliate-pedagogy/pedagogos', 'admin'],
+    ['/calls/llamadores', 'admin'],
+    ['/pedagogy/pedagogos', 'viewer'],
+    ['/affiliate-pedagogy/pedagogos', 'supervisor'],
+  ]
+  for (const [path, role] of lists) {
+    it(`[cre-lista] ${path} como ${role}: sin passwordHash ni sessionVersion`, async (t) => {
+      if (!CONFIGURED_ROLES.includes(role)) return t.skip(`sin usuario ${role} en .env.qa`)
+      const text = JSON.stringify(await getOk(path, role))
+      assert.ok(!text.includes('passwordHash'), `${path} manda passwordHash`)
+      assert.ok(!text.includes('sessionVersion'), `${path} manda sessionVersion`)
+      assert.ok(!/\$2[aby]\$\d\d\$/.test(text), `${path} manda algo que parece una contraseña cifrada`)
+    })
+  }
 })

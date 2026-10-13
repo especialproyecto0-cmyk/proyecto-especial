@@ -814,6 +814,12 @@
     "tag": null
    },
    {
+    "id": "cre-lista",
+    "what": "Abre Credenciales y las listas de pedagogos (Admin, Supervisor, Visor).",
+    "expect": "Ninguna respuesta trae la contraseña cifrada de las cuentas.",
+    "tag": null
+   },
+   {
     "id": "cre-borrar",
     "what": "En una campaña de prueba usa BORRAR CREDENCIALES.",
     "expect": "Pide confirmación antes de borrar.",

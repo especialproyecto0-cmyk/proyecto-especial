@@ -32,7 +32,7 @@ function buildService() {
     leaderAssignmentsRepository,
   );
 
-  return { service, leadersRepository, notesRepository, assignmentsRepository, leaderAssignmentsRepository };
+  return { service, leadersRepository, notesRepository, assignmentsRepository, leaderAssignmentsRepository, usersRepository };
 }
 
 // Query builder de las asignaciones de líderes sueltos (contar y borrar)
@@ -475,5 +475,16 @@ describe('PedagogyService', () => {
       vi.mocked(notesRepository.findOneBy).mockResolvedValueOnce({ id: 1, phoneUnknown: false, addressUnknown: true } as any);
       await expect(service.resolveUnknown(1, 'phone')).rejects.toThrow('no existe');
     });
+  });
+
+  it('la lista de pedagogos no lleva la contraseña cifrada ni la versión de sesión', async () => {
+    const { service, usersRepository } = buildService();
+    vi.mocked(usersRepository.find).mockResolvedValue([
+      { id: 1, personCedula: 'PED-1', username: 'ana.pedagogo', role: 'pedagogo', passwordHash: '$2b$10$secreto', sessionVersion: 3, person: { firstName: 'Ana' } },
+    ] as any);
+    const [p] = await service.getPedagogos();
+    expect(p).toMatchObject({ personCedula: 'PED-1', username: 'ana.pedagogo', person: { firstName: 'Ana' } });
+    expect(p).not.toHaveProperty('passwordHash');
+    expect(p).not.toHaveProperty('sessionVersion');
   });
 });

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { cleanCedulas } from '../shared/id-list.js';
-import { User, UserRole } from './user.entity.js';
+import { User, UserRole, PublicUser, publicUser } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
@@ -61,8 +61,8 @@ export class UsersService {
     @Optional() private readonly tenancy?: TenancyService,
   ) {}
 
-  findAll(): Promise<User[]> {
-    return this.usersRepository.find({ relations: ['person'] });
+  async findAll(): Promise<PublicUser[]> {
+    return (await this.usersRepository.find({ relations: ['person'] })).map(publicUser);
   }
 
   findByUsername(username: string): Promise<User | null> {
@@ -80,7 +80,7 @@ export class UsersService {
     return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil'] });
   }
 
-  async create(data: CreateUserInput): Promise<User> {
+  async create(data: CreateUserInput): Promise<PublicUser> {
     const passwordHash = await bcrypt.hash(data.password, 10);
 
     const user = this.usersRepository.create({
@@ -90,7 +90,7 @@ export class UsersService {
       role: data.role,
     });
 
-    return this.usersRepository.save(user);
+    return publicUser(await this.usersRepository.save(user));
   }
 
   private normalizeUsernamePart(raw: string): string {

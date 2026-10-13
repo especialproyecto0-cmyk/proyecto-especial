@@ -78,3 +78,14 @@ export class User {
     @Column({ type: 'timestamptz', nullable: true })
     accessUntil: Date | null
 }
+
+// Una cuenta tal como sale hacia la pantalla: nunca con la contraseña cifrada
+// (passwordHash) ni la versión de sesión, que son solo del servidor. Toda
+// lista de usuarios que se devuelva en una respuesta pasa por aquí.
+export type PublicUser = Omit<User, 'passwordHash' | 'sessionVersion'>
+
+export function publicUser(user: User): PublicUser {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { passwordHash, sessionVersion, ...rest } = user
+    return rest
+}

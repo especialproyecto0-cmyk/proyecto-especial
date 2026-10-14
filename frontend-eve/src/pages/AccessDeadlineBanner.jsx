@@ -8,7 +8,7 @@ import { ACCESS_UNTIL_EVENT, accessBanner } from '../utils/accessDeadline.js'
 // - naranja, con menos de 24 horas: "⏱ Tu acceso vence hoy a las 6:15 p. m.".
 //   No se cierra.
 // El plazo llega con cada heartbeat (ver useHeartBeat): si el Admin lo cambia,
-// el aviso se actualiza solo en el siguiente.
+// el aviso se actualiza solo en el siguiente. Va pegado arriba al bajar (ver TopBanners).
 const DISMISSED_KEY = 'eve:accessInfoDismissed'
 
 function readDismissed() {
@@ -42,7 +42,7 @@ function AccessDeadlineBanner() {
     return (
       <div
         role="status"
-        className="sticky top-0 z-[60] bg-orange-50 border-b border-orange-300 text-orange-900 text-sm px-4 py-2 print:hidden"
+        className="bg-orange-50 border-b border-orange-300 text-orange-900 text-sm px-4 py-2 print:hidden"
       >
         ⏱ {banner.text}
       </div>
@@ -61,7 +61,7 @@ function AccessDeadlineBanner() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-[60] bg-blue-50 border-b border-blue-200 text-blue-900 text-sm pl-4 pr-1 flex items-center gap-2 print:hidden"
+      className="bg-blue-50 border-b border-blue-200 text-blue-900 text-sm pl-4 pr-1 flex items-center gap-2 print:hidden"
     >
       <span aria-hidden="true">📅</span>
       <span className="flex-1 min-w-0 py-2">{banner.text}</span>

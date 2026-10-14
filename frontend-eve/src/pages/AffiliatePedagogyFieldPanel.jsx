@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
 import { uploadAffiliatePedagogyPhoto } from '../utils/photoUpload.js'
-import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
+import { fullName } from '../utils/pedagogyUtils.js'
 import useShowMore from '../hooks/useShowMore.js'
-import { chipOptions, applyChip } from '../utils/showMore.js'
+import { chipOptions } from '../utils/showMore.js'
+import { matchesAffiliate, photoProgress } from '../utils/affiliateSearch.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
-import PhotoThumb from './PhotoThumb.jsx'
+import AffiliatePedagogyCard from './AffiliatePedagogyCard.jsx'
 
 // Filtros de los afiliados de un líder: a quién le falta la foto en esta ronda.
 const AFFILIATE_CHIPS = [
@@ -39,9 +40,9 @@ function AffiliatePedagogyFieldPanel() {
   const [affiliates, setAffiliates] = useState([])
   const [loadingAffiliates, setLoadingAffiliates] = useState(false)
 
-  // Subida "de una vez": tocar la fila de un afiliado abre directo la cámara
-  // (o el selector de fotos) y, apenas se elige la foto, se sube sola — sin
-  // pantalla intermedia ni botón de "Guardar" aparte.
+  // Subida "de una vez": "Tomar foto" abre la cámara (o "Galería" las fotos
+  // guardadas) y, apenas se elige la foto, se sube sola — sin pantalla
+  // intermedia ni botón de "Guardar" aparte.
   const [uploadingCedula, setUploadingCedula] = useState(null)
   const [removingCedula, setRemovingCedula] = useState(null)
   const [errorByCedula, setErrorByCedula] = useState({})
@@ -51,15 +52,22 @@ function AffiliatePedagogyFieldPanel() {
   const localUrls = useRef([])
   const [search, setSearch] = useState('')
   const [affiliateChip, setAffiliateChip] = useState('all')
+  // Buscador de afiliados del líder abierto (nombre o cédula, sin tildes)
+  const [affiliateSearch, setAffiliateSearch] = useState('')
+  // A quién se le acaba de hacer algo (foto, marca): sigue a la vista aunque ya
+  // no sea del filtro (ej. en "Sin foto", recién tomada), para que se vea que
+  // quedó. Se olvida al cambiar de filtro, de búsqueda o de líder.
+  const [keptCedulas, setKeptCedulas] = useState(() => new Set())
+  const keep = (cedula) => setKeptCedulas((prev) => new Set(prev).add(cedula))
 
   // Grupos de Coordinador colapsados/expandidos en la lista de líderes — con
   // una búsqueda activa siempre se muestran todos, sin importar este estado.
   const [expandedCoordinators, setExpandedCoordinators] = useState({})
 
-  // "Marcar para eliminar" — un formulario chiquito que se abre debajo de la
-  // fila del afiliado, sin tapar el botón de tomar foto (son acciones
-  // independientes). No borra nada: solo deja la marca para que el Admin la
-  // revise en su Excel (ver AffiliatePedagogyAdminPanel).
+  // "Marcar para eliminar" — se abre dentro de la tarjeta del afiliado, con
+  // opciones grandes, en lugar de los botones de la foto. No borra nada: solo
+  // deja la marca para que el Admin la revise en su Excel (ver
+  // AffiliatePedagogyAdminPanel).
   const [flaggingCedula, setFlaggingCedula] = useState(null)
   const [flagReason, setFlagReason] = useState('')
   const [flagComment, setFlagComment] = useState('')
@@ -112,6 +120,8 @@ function AffiliatePedagogyFieldPanel() {
   function openLeader(leader) {
     setSelectedLeader(leader)
     setAffiliateChip('all')
+    setAffiliateSearch('')
+    setKeptCedulas(new Set())
     setLoadingAffiliates(true)
     api
       .get(`/affiliate-pedagogy/leaders/${leader.personCedula}/affiliates`, { params: { roundId } })
@@ -127,8 +137,8 @@ function AffiliatePedagogyFieldPanel() {
     releaseLocalUrls()
   }
 
-  // Se dispara apenas se elige/toma la foto (el <input type=file> queda
-  // escondido dentro de un <label> que envuelve toda la fila del afiliado) —
+  // Se dispara apenas se toma/elige la foto (los <input type=file> van
+  // escondidos dentro de los botones "Tomar foto" y "Galería" de la tarjeta) —
   // sin pantalla intermedia ni confirmación aparte.
   async function handleCapture(affiliate, file) {
     if (!file) return
@@ -140,17 +150,26 @@ function AffiliatePedagogyFieldPanel() {
     })
     try {
       await uploadAffiliatePedagogyPhoto(affiliate.personCedula, roundId, file)
-      // Ya quedó guardada en el servidor: se ve de una vez en la fila, para
+      // Ya quedó guardada en el servidor: se ve de una vez en la tarjeta, para
       // que el pedagogo confirme qué subió (tocarla la abre en grande).
       const localUrl = URL.createObjectURL(file)
       localUrls.current.push(localUrl)
       setAffiliates((prev) =>
         prev.map((a) =>
           a.personCedula === affiliate.personCedula
-            ? { ...a, hasPhoto: true, photoUrl: localUrl, thumbUrl: localUrl, justUploaded: true, uploadedByOther: false }
+            ? {
+                ...a,
+                hasPhoto: true,
+                photoUrl: localUrl,
+                thumbUrl: localUrl,
+                justUploaded: true,
+                uploadedByOther: false,
+                uploadedAt: new Date().toISOString(),
+              }
             : a,
         ),
       )
+      keep(affiliate.personCedula)
     } catch (err) {
       setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.message || 'No se pudo subir la foto' }))
     } finally {
@@ -182,6 +201,7 @@ function AffiliatePedagogyFieldPanel() {
       setAffiliates((prev) =>
         prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, flagReason, flagComment: flagComment.trim() || null } : a)),
       )
+      keep(affiliate.personCedula)
       setFlaggingCedula(null)
     } catch (err) {
       setFlagError(err.response?.data?.message || 'No se pudo marcar')
@@ -192,20 +212,25 @@ function AffiliatePedagogyFieldPanel() {
 
   async function handleUnflag(affiliate) {
     setSavingFlag(true)
-    setFlagError('')
+    setErrorByCedula((prev) => {
+      const next = { ...prev }
+      delete next[affiliate.personCedula]
+      return next
+    })
     try {
       await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/flag`)
       setAffiliates((prev) =>
         prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, flagReason: null, flagComment: null } : a)),
       )
+      keep(affiliate.personCedula)
     } catch (err) {
-      setFlagError(err.response?.data?.message || 'No se pudo desmarcar')
+      setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.response?.data?.message || 'No se pudo quitar la marca' }))
     } finally {
       setSavingFlag(false)
     }
   }
 
-  // Por si se equivocó de persona al tomar la foto — la quita y la fila vuelve
+  // Por si se equivocó de persona al tomar la foto — la quita y la tarjeta vuelve
   // a quedar en blanco, lista para tomarla de nuevo. Solo las suyas: la que
   // subió otro Pedagogo solo la quita el Admin.
   async function handleRemovePhoto(affiliate) {
@@ -214,8 +239,11 @@ function AffiliatePedagogyFieldPanel() {
     try {
       await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/photo`, { params: { roundId } })
       setAffiliates((prev) =>
-        prev.map((a) => (a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: false, photoUrl: null, justUploaded: false } : a)),
+        prev.map((a) =>
+          a.personCedula === affiliate.personCedula ? { ...a, hasPhoto: false, photoUrl: null, thumbUrl: null, uploadedAt: null, justUploaded: false } : a,
+        ),
       )
+      keep(affiliate.personCedula)
     } catch (err) {
       setErrorByCedula((prev) => ({ ...prev, [affiliate.personCedula]: err.response?.data?.message || 'No se pudo quitar la foto' }))
     } finally {
@@ -249,13 +277,25 @@ function AffiliatePedagogyFieldPanel() {
     }
   }
 
-  const affiliateChips = chipOptions(affiliates, AFFILIATE_CHIPS, affiliateChip)
-  const shownAffiliates = applyChip(affiliates, AFFILIATE_CHIPS, affiliateChip)
+  function changeAffiliateChip(id) {
+    setAffiliateChip(id)
+    setKeptCedulas(new Set())
+  }
+  function changeAffiliateSearch(value) {
+    setAffiliateSearch(value)
+    setKeptCedulas(new Set())
+  }
+
+  // Búsqueda primero (los filtros cuentan solo lo encontrado), luego el filtro
+  const searchedAffiliates = affiliates.filter((a) => matchesAffiliate(a, affiliateSearch))
+  const affiliateChips = chipOptions(searchedAffiliates, AFFILIATE_CHIPS, affiliateChip)
+  const activeChip = AFFILIATE_CHIPS.find((d) => d.id === affiliateChip)
+  const shownAffiliates = searchedAffiliates.filter((a) => !activeChip || activeChip.match(a) || keptCedulas.has(a.personCedula))
   const {
     visible: visibleAffiliates,
     remaining: remainingAffiliates,
     showMore: showMoreAffiliates,
-  } = useShowMore(shownAffiliates, `${selectedLeader?.personCedula}|${affiliateChip}`)
+  } = useShowMore(shownAffiliates, `${selectedLeader?.personCedula}|${affiliateChip}|${affiliateSearch}`)
 
   if (loadingRounds) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
@@ -308,208 +348,133 @@ function AffiliatePedagogyFieldPanel() {
 
   const currentRound = rounds.find((r) => r.id === roundId)
 
-  // Detalle de un líder: lista de sus afiliados — tocar cualquier fila abre
-  // directo la cámara/selector de fotos y sube de una vez (sin pantalla
-  // intermedia); tocar una fila que ya tiene foto la reemplaza en esta ronda
-  // (si la subió él — la de otro Pedagogo queda bloqueada, solo el Admin la quita).
+  // Detalle de un líder: arriba quién es y cuánto lleva; el buscador y los
+  // filtros quedan pegados arriba al bajar; una tarjeta por afiliado con el
+  // nombre completo y botones grandes (ver AffiliatePedagogyCard).
   if (selectedLeader) {
+    const progress = photoProgress(affiliates)
     return (
-      <div className="bg-white rounded-lg shadow p-4">
-        <button onClick={closeLeader} className="text-sm text-purple-600 hover:underline mb-3">
-          ← Volver a la lista de líderes
-        </button>
-
-        <p className="font-medium text-gray-800 mb-1">{fullName(selectedLeader.person)}</p>
-        <p className="text-xs text-gray-500 mb-4">CC {selectedLeader.personCedula} — {currentRound?.name}</p>
+      <div className="max-w-2xl mx-auto">
+        <div className="bg-surface rounded-card shadow-card-sm p-4">
+          <button onClick={closeLeader} className="min-h-9 text-sm text-purple-600 hover:underline">
+            ← Volver a la lista de líderes
+          </button>
+          <p className="text-xs uppercase tracking-wide text-ink-2 mt-1">Líder</p>
+          <p className="text-[17px] font-semibold leading-snug text-ink break-words">{fullName(selectedLeader.person)}</p>
+          <p className="text-[13px] text-ink-2 mt-0.5">
+            CC {selectedLeader.personCedula} · {currentRound?.name}
+          </p>
+          {affiliates.length > 0 && (
+            <div className="mt-3">
+              <div className="flex justify-between text-[13px] text-ink-2">
+                <span>
+                  <b className="text-ink">{progress.done}</b> de {progress.target} con foto
+                  {progress.flagged > 0 && ` · ${progress.flagged} para eliminar`}
+                </span>
+                <span>{progress.percent}%</span>
+              </div>
+              <div
+                className="h-1.5 rounded-full bg-field mt-1.5 overflow-hidden"
+                role="progressbar"
+                aria-label="Afiliados con foto"
+                aria-valuenow={progress.percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="h-full rounded-full bg-ok transition-all duration-500" style={{ width: `${progress.percent}%` }} />
+              </div>
+            </div>
+          )}
+        </div>
 
         {loadingAffiliates ? (
-          <p className="text-sm text-gray-500">Cargando afiliados...</p>
+          <p className="text-sm text-ink-2 mt-4">Cargando afiliados...</p>
         ) : affiliates.length === 0 ? (
-          <p className="text-sm text-gray-400">Este líder no tiene afiliados registrados.</p>
+          <p className="text-sm text-ink-2 mt-4">Este líder no tiene afiliados registrados.</p>
         ) : (
-          <div className="space-y-1">
-            <FilterChips options={affiliateChips} active={affiliateChip} onSelect={setAffiliateChip} className="mb-2" />
-            {visibleAffiliates.map((a) => {
-              const isUploading = uploadingCedula === a.personCedula
-              const isFlagging = flaggingCedula === a.personCedula
-              // La subió otro Pedagogo: se ve, pero no se cambia ni se quita (solo el Admin)
-              const locked = a.hasPhoto && a.uploadedByOther
-              return (
-                <div key={a.personCedula} className="rounded border border-gray-100">
-                  {a.flagReason ? (
-                    // Marcado para eliminar: no tiene sentido tomarle foto, así que
-                    // ni se muestra la opción — fila fija, no es un botón de nada.
-                    <div className="w-full flex items-center justify-between px-3 py-2 opacity-75">
-                      <div className="min-w-0">
-                        <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
-                        <p className="text-xs text-gray-400">CC {a.personCedula}</p>
-                      </div>
-                      <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-red-100 text-red-700 border-red-300 shrink-0 ml-2">
-                        🚩 Para eliminar
-                      </span>
-                    </div>
-                  ) : (
-                    // Tocar el renglón abre la cámara directo (tiene a la persona en frente);
-                    // el cuadrito 🖼️ de la derecha, la galería. Con un solo botón sin
-                    // "capture", Android abre solo la galería y no deja tomar la foto.
-                    <div className="flex items-center">
-                      <label
-                        className={`flex-1 min-w-0 flex items-center justify-between text-left px-3 py-2 ${
-                          isUploading ? 'opacity-60' : locked ? '' : 'hover:bg-gray-50 cursor-pointer'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          {a.hasPhoto && a.photoUrl && (
-                            // Tocar la miniatura la abre en grande; tocar el resto del renglón sigue
-                            // siendo para (re)tomar la foto.
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault()
-                                e.stopPropagation()
-                                setViewingPhoto({ url: a.photoUrl, caption: fullName(a.person) })
-                              }}
-                              aria-label={`Ver la foto de ${fullName(a.person)}`}
-                              className="shrink-0"
-                            >
-                              <PhotoThumb
-                                thumbUrl={a.thumbUrl}
-                                url={a.photoUrl}
-                                className={`object-cover rounded border ${a.justUploaded ? 'w-12 h-12 border-green-400' : 'w-9 h-9 border-gray-200'}`}
-                              />
-                            </button>
-                          )}
-                          <div className="min-w-0">
-                            <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
-                            <p className="text-xs text-gray-400">CC {a.personCedula}</p>
-                            {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
-                          </div>
-                        </div>
-                        {isUploading ? (
-                          <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
-                        ) : a.hasPhoto ? (
-                          <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
-                            {a.justUploaded ? '✓ Subida' : 'Con foto'}
-                          </span>
-                        ) : (
-                          <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
-                            📷 Tomar foto
-                          </span>
-                        )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          disabled={isUploading || locked}
-                          onChange={(e) => {
-                            handleCapture(a, e.target.files[0])
-                            e.target.value = ''
-                          }}
-                          className="hidden"
-                          aria-label={`Tomar la foto de ${fullName(a.person)} con la cámara`}
-                        />
-                      </label>
-                      {!locked && (
-                        <label
-                          className={`shrink-0 w-11 h-11 mr-1 rounded-lg border border-gray-300 bg-white flex items-center justify-center text-lg ${
-                            isUploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50'
-                          }`}
-                        >
-                          <span aria-hidden="true">🖼️</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            disabled={isUploading}
-                            onChange={(e) => {
-                              handleCapture(a, e.target.files[0])
-                              e.target.value = ''
-                            }}
-                            className="hidden"
-                            aria-label={`Elegir la foto de ${fullName(a.person)} de la galería`}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  )}
+          <>
+            {/* Buscador y filtros pegados arriba al bajar (debajo de los avisos de arriba, si hay) */}
+            <div
+              className="sticky z-20 -mx-4 md:-mx-6 px-4 md:px-6 pt-3 pb-2 bg-canvas/95 backdrop-blur border-b border-hairline"
+              style={{ top: 'var(--top-banners-h, 0px)' }}
+            >
+              <div className="relative">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <circle cx="9" cy="9" r="6" />
+                  <path d="m14 14 4 4" strokeLinecap="round" />
+                </svg>
+                <input
+                  type="search"
+                  enterKeyHint="search"
+                  placeholder="Buscar por nombre o cédula"
+                  aria-label="Buscar afiliado por nombre o cédula"
+                  value={affiliateSearch}
+                  onChange={(e) => changeAffiliateSearch(e.target.value)}
+                  className="w-full h-11 rounded-card-sm bg-surface shadow-card-sm pl-10 pr-11 text-[16px] text-ink placeholder:text-ink-2/80 focus:outline-none focus:ring-2 focus:ring-purple-300 [&::-webkit-search-cancel-button]:appearance-none"
+                />
+                {affiliateSearch && (
+                  <button
+                    type="button"
+                    onClick={() => changeAffiliateSearch('')}
+                    aria-label="Borrar la búsqueda"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-ink-2 hover:text-ink"
+                  >
+                    <span className="w-6 h-6 rounded-full bg-field flex items-center justify-center text-sm" aria-hidden="true">
+                      ×
+                    </span>
+                  </button>
+                )}
+              </div>
+              <FilterChips options={affiliateChips} active={affiliateChip} onSelect={changeAffiliateChip} className="mt-2" />
+              {affiliateSearch.trim() && (
+                <p className="text-xs text-ink-2 mt-1" role="status">
+                  {searchedAffiliates.length} de {affiliates.length} afiliados
+                </p>
+              )}
+            </div>
 
-                  {/* Marcar para eliminar — acción aparte, no toca la foto. Si ya
-                      tiene foto no tiene sentido marcarlo para eliminar. */}
-                  {!isFlagging && a.flagReason && (
-                    <div className="flex items-center justify-between px-3 pb-2 -mt-1">
-                      <span className="text-xs text-red-600">🚩 Para eliminar: {AFFILIATE_FLAG_REASON_LABEL[a.flagReason] ?? a.flagReason}</span>
-                      <button onClick={() => handleUnflag(a)} disabled={savingFlag} className="text-xs text-gray-400 hover:underline shrink-0 ml-2">
-                        Quitar marca
-                      </button>
-                    </div>
-                  )}
-                  {!isFlagging && !a.flagReason && locked && (
-                    <p className="px-3 pb-2 -mt-1 text-xs text-amber-700">
-                      🔒 Subida por {a.uploadedByName || 'otro Pedagogo'} — solo el Admin puede quitarla o cambiarla.
-                    </p>
-                  )}
-                  {!isFlagging && !a.flagReason && a.hasPhoto && !locked && (
-                    <div className="flex items-center justify-between px-3 pb-2 -mt-1">
-                      <span className="text-xs text-gray-400">Ya tiene foto — no se puede marcar para eliminar</span>
-                      <button
-                        onClick={() => handleRemovePhoto(a)}
-                        disabled={removingCedula === a.personCedula}
-                        className="text-xs text-gray-500 hover:underline shrink-0 ml-2 disabled:opacity-50"
-                      >
-                        {removingCedula === a.personCedula ? 'Quitando...' : 'Quitar foto'}
-                      </button>
-                    </div>
-                  )}
-                  {!isFlagging && !a.flagReason && !a.hasPhoto && (
-                    <div className="px-3 pb-2 -mt-1">
-                      <button onClick={() => openFlagForm(a)} className="text-xs text-red-600 hover:underline">
-                        Marcar para eliminar
-                      </button>
-                    </div>
-                  )}
-                  {isFlagging && (
-                    <div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-2">
-                      <select
-                        value={flagReason}
-                        onChange={(e) => setFlagReason(e.target.value)}
-                        className="w-full text-xs border border-gray-300 rounded px-2 py-1.5"
-                      >
-                        <option value="">Elige un motivo...</option>
-                        {AFFILIATE_FLAG_REASONS.map((r) => (
-                          <option key={r.value} value={r.value}>
-                            {r.label}
-                          </option>
-                        ))}
-                      </select>
-                      {flagReason === 'otro' && (
-                        <input
-                          type="text"
-                          placeholder="Explica brevemente"
-                          value={flagComment}
-                          onChange={(e) => setFlagComment(e.target.value)}
-                          className="w-full text-xs border border-gray-300 rounded px-2 py-1.5"
-                        />
-                      )}
-                      {flagError && <p className="text-xs text-red-600">{flagError}</p>}
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleSaveFlag(a)}
-                          disabled={!flagReason || savingFlag}
-                          className="text-xs bg-red-600 text-white px-3 py-1 rounded disabled:opacity-50"
-                        >
-                          {savingFlag ? 'Guardando...' : 'Marcar'}
-                        </button>
-                        <button onClick={closeFlagForm} className="text-xs text-gray-500">
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-            {shownAffiliates.length === 0 && <p className="text-sm text-gray-400">Nadie en este filtro.</p>}
-            <ShowMoreButton remaining={remainingAffiliates} onClick={showMoreAffiliates} />
-          </div>
+            <div className="space-y-2 mt-2">
+              {visibleAffiliates.map((a) => (
+                <AffiliatePedagogyCard
+                  key={a.personCedula}
+                  affiliate={a}
+                  query={affiliateSearch}
+                  uploading={uploadingCedula === a.personCedula}
+                  removing={removingCedula === a.personCedula}
+                  error={errorByCedula[a.personCedula]}
+                  flag={{
+                    open: flaggingCedula === a.personCedula,
+                    reason: flagReason,
+                    comment: flagComment,
+                    saving: savingFlag,
+                    error: flaggingCedula === a.personCedula ? flagError : '',
+                  }}
+                  onPick={(file) => handleCapture(a, file)}
+                  onView={() => setViewingPhoto({ url: a.photoUrl, caption: fullName(a.person) })}
+                  onRemove={() => handleRemovePhoto(a)}
+                  onOpenFlag={() => openFlagForm(a)}
+                  onFlagReason={setFlagReason}
+                  onFlagComment={setFlagComment}
+                  onSaveFlag={() => handleSaveFlag(a)}
+                  onCloseFlag={closeFlagForm}
+                  onUnflag={() => handleUnflag(a)}
+                />
+              ))}
+              {shownAffiliates.length === 0 && (
+                <p className="text-sm text-ink-2 py-4 text-center">
+                  {affiliateSearch.trim() ? `Nadie con «${affiliateSearch.trim()}» en este líder.` : 'Nadie en este filtro.'}
+                </p>
+              )}
+              <ShowMoreButton remaining={remainingAffiliates} onClick={showMoreAffiliates} />
+            </div>
+          </>
         )}
         {viewingPhoto && <PhotoViewer photos={[viewingPhoto]} index={0} onClose={() => setViewingPhoto(null)} />}
       </div>

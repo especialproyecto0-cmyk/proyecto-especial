@@ -5,6 +5,7 @@ import BackToTop from './pages/BackToTop.jsx'
 import ExportPreview from './pages/ExportPreview.jsx'
 import SupportBanner from './pages/SupportBanner.jsx'
 import AccessDeadlineBanner from './pages/AccessDeadlineBanner.jsx'
+import TopBanners from './pages/TopBanners.jsx'
 import UpdateBanner from './pages/UpdateBanner.jsx'
 import { clearPlatformSession } from './utils/platformSession.js'
 
@@ -73,8 +74,10 @@ function App() {
 
   return (
     <Suspense fallback={<FullPageSpinner />}>
-      <SupportBanner user={user} />
-      <AccessDeadlineBanner />
+      <TopBanners>
+        <SupportBanner user={user} />
+        <AccessDeadlineBanner />
+      </TopBanners>
       {user.role === 'superadmin' && <PlatformDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
       {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}

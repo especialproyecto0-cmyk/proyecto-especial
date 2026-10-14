@@ -11,7 +11,7 @@ function SupportBanner({ user }) {
   }
 
   return (
-    <div className="sticky top-0 z-[60] bg-amber-400 text-amber-950 text-sm px-4 py-2 flex items-center justify-between gap-3 print:hidden">
+    <div className="bg-amber-400 text-amber-950 text-sm px-4 py-2 flex items-center justify-between gap-3 print:hidden">
       <p className="min-w-0 truncate">
         Soporte en <strong>{user?.campaign?.name ?? 'una campaña'}</strong>
       </p>

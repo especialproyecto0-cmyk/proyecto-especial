@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../api/axios.js'
 import { enterCampaignSession, reloadAtHome } from '../utils/platformSession.js'
 import SubTabs from './SubTabs.jsx'
+import { LogoutButton } from './AccountControls.jsx'
 import CensusPanel from './CensusPanel.jsx'
 import PlatformCompare from './PlatformCompare.jsx'
 import PlatformIntegrate from './PlatformIntegrate.jsx'
@@ -92,11 +93,9 @@ function PlatformDashboard({ user, onLogout }) {
             <h1 className="text-xl font-bold text-gray-800">Campañas</h1>
             <p className="text-sm text-gray-500">Super Admin — cada campaña es un universo aparte: nadie ve los datos de otra.</p>
           </div>
-          <div className="text-right shrink-0">
+          <div className="flex flex-col items-end gap-1.5 shrink-0">
             <p className="text-sm font-medium text-gray-700">{user.firstName || user.username}</p>
-            <button onClick={onLogout} className="text-xs text-gray-500 hover:text-gray-700">
-              Cerrar sesión
-            </button>
+            <LogoutButton onLogout={onLogout} />
           </div>
         </div>
 

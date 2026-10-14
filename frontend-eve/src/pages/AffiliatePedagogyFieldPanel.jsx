@@ -349,57 +349,87 @@ function AffiliatePedagogyFieldPanel() {
                       </span>
                     </div>
                   ) : (
-                    <label
-                      className={`w-full flex items-center justify-between text-left px-3 py-2 ${
-                        isUploading ? 'opacity-60' : locked ? '' : 'hover:bg-gray-50 cursor-pointer'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {a.hasPhoto && a.photoUrl && (
-                          // Tocar la miniatura la abre en grande; tocar el resto del renglón sigue
-                          // siendo para (re)tomar la foto.
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setViewingPhoto({ url: a.photoUrl, caption: fullName(a.person) })
-                            }}
-                            aria-label={`Ver la foto de ${fullName(a.person)}`}
-                            className="shrink-0"
-                          >
-                            <PhotoThumb
-                              thumbUrl={a.thumbUrl}
-                              url={a.photoUrl}
-                              className={`object-cover rounded border ${a.justUploaded ? 'w-12 h-12 border-green-400' : 'w-9 h-9 border-gray-200'}`}
-                            />
-                          </button>
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
-                          <p className="text-xs text-gray-400">CC {a.personCedula}</p>
-                          {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
+                    // Tocar el renglón abre la cámara directo (tiene a la persona en frente);
+                    // el cuadrito 🖼️ de la derecha, la galería. Con un solo botón sin
+                    // "capture", Android abre solo la galería y no deja tomar la foto.
+                    <div className="flex items-center">
+                      <label
+                        className={`flex-1 min-w-0 flex items-center justify-between text-left px-3 py-2 ${
+                          isUploading ? 'opacity-60' : locked ? '' : 'hover:bg-gray-50 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {a.hasPhoto && a.photoUrl && (
+                            // Tocar la miniatura la abre en grande; tocar el resto del renglón sigue
+                            // siendo para (re)tomar la foto.
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setViewingPhoto({ url: a.photoUrl, caption: fullName(a.person) })
+                              }}
+                              aria-label={`Ver la foto de ${fullName(a.person)}`}
+                              className="shrink-0"
+                            >
+                              <PhotoThumb
+                                thumbUrl={a.thumbUrl}
+                                url={a.photoUrl}
+                                className={`object-cover rounded border ${a.justUploaded ? 'w-12 h-12 border-green-400' : 'w-9 h-9 border-gray-200'}`}
+                              />
+                            </button>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm text-gray-800 truncate">{fullName(a.person)}</p>
+                            <p className="text-xs text-gray-400">CC {a.personCedula}</p>
+                            {errorByCedula[a.personCedula] && <p className="text-xs text-red-600 mt-0.5">{errorByCedula[a.personCedula]}</p>}
+                          </div>
                         </div>
-                      </div>
-                      {isUploading ? (
-                        <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
-                      ) : a.hasPhoto ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
-                          {a.justUploaded ? '✓ Subida' : 'Con foto'}
-                        </span>
-                      ) : (
-                        <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
-                          Tomar foto
-                        </span>
+                        {isUploading ? (
+                          <span className="text-xs text-purple-600 shrink-0 ml-2">Subiendo...</span>
+                        ) : a.hasPhoto ? (
+                          <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-green-100 text-green-800 border-green-300 shrink-0 ml-2">
+                            {a.justUploaded ? '✓ Subida' : 'Con foto'}
+                          </span>
+                        ) : (
+                          <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 shrink-0 ml-2">
+                            📷 Tomar foto
+                          </span>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          disabled={isUploading || locked}
+                          onChange={(e) => {
+                            handleCapture(a, e.target.files[0])
+                            e.target.value = ''
+                          }}
+                          className="hidden"
+                          aria-label={`Tomar la foto de ${fullName(a.person)} con la cámara`}
+                        />
+                      </label>
+                      {!locked && (
+                        <label
+                          className={`shrink-0 w-11 h-11 mr-1 rounded-lg border border-gray-300 bg-white flex items-center justify-center text-lg ${
+                            isUploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50'
+                          }`}
+                        >
+                          <span aria-hidden="true">🖼️</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={isUploading}
+                            onChange={(e) => {
+                              handleCapture(a, e.target.files[0])
+                              e.target.value = ''
+                            }}
+                            className="hidden"
+                            aria-label={`Elegir la foto de ${fullName(a.person)} de la galería`}
+                          />
+                        </label>
                       )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={isUploading || locked}
-                        onChange={(e) => handleCapture(a, e.target.files[0])}
-                        className="hidden"
-                      />
-                    </label>
+                    </div>
                   )}
 
                   {/* Marcar para eliminar — acción aparte, no toca la foto. Si ya

@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react'
+import { Avatar, LogoutButton } from './AccountControls.jsx'
+import { personName } from '../utils/accountName.js'
+import { roleLabel } from '../utils/roles.js'
 
 const SIDEBAR_COLLAPSED_KEY = 'eve_sidebar_collapsed'
 
@@ -14,7 +17,6 @@ const SIDEBAR_COLLAPSED_KEY = 'eve_sidebar_collapsed'
 // título de cada sección se pinta una vez, arriba de su primera opción.
 // topBar: opcional, va fijo arriba del contenido (hoy, el buscador de personas).
 function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children, topBar = null, subtitle = 'Panel de Admin' }) {
-  const displayName = user.firstName ? `${user.firstName} ${user.lastName}` : user.username
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
     try {
@@ -106,23 +108,30 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           ))}
         </nav>
 
-        <div className="p-4 border-t border-hairline">
-          <p className="text-sm font-medium text-ink truncate">{displayName}</p>
-          <button onClick={onLogout} className="text-xs text-ink-2 hover:text-ink">
-            Cerrar sesión
-          </button>
+        <div className="p-3 border-t border-hairline">
+          <div className="flex items-center gap-2.5 mb-2.5 px-1">
+            <Avatar user={user} className="w-9 h-9 text-xs" />
+            <div className="min-w-0 leading-tight">
+              <p className="text-sm font-medium text-ink truncate">{personName(user)}</p>
+              <p className="text-xs text-ink-2 truncate">{roleLabel(user.role)}</p>
+            </div>
+          </div>
+          <LogoutButton onLogout={onLogout} label="Cerrar sesión" className="w-full" />
         </div>
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Barra superior — solo en celular, trae el botón para abrir el menú */}
-        <div className="md:hidden flex items-center gap-3 bg-elevated border-b border-hairline px-4 py-3">
+        <div className="md:hidden flex items-center gap-3 bg-elevated border-b border-hairline pl-4 pr-3 py-2">
           <button onClick={() => setMobileMenuOpen(true)} className="text-ink" aria-label="Abrir menú">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
           <h1 className="font-display text-lg font-bold tracking-title text-ink">EVE</h1>
+          {/* Salir también aquí: en celular el menú está escondido y así queda en el
+              mismo lugar que para el Líder y el Coordinador (arriba a la derecha) */}
+          <LogoutButton onLogout={onLogout} className="ml-auto" />
         </div>
 
         {topBar && (

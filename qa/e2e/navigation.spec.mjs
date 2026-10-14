@@ -15,6 +15,12 @@ test.describe('Navegación', () => {
     await page.goto('/')
     await page.locator('input[type=text], input[name=username]').first().fill(cred.username)
     await page.locator('input[type=password]').fill(cred.password + 'x')
+    // El ojo deja ver la contraseña y la vuelve a tapar
+    const eye = page.getByRole('button', { name: 'Mostrar contraseña' })
+    await eye.click()
+    await expect(page.locator('#login-pass')).toHaveAttribute('type', 'text')
+    await eye.click()
+    await expect(page.locator('#login-pass')).toHaveAttribute('type', 'password')
     await page.locator('button[type=submit]').click()
     await expect(page.getByText(/incorrect/i).first()).toBeVisible()
     await page.locator('input[type=password]').fill(cred.password)
@@ -81,10 +87,18 @@ test.describe('Navegación', () => {
     const w = await enterAs(page, 'admin')
     await page.goto('/#/inicio')
     await settle(page)
-    // En el celular, "Cerrar sesión" está dentro del menú ☰
-    const openMenu = page.getByRole('button', { name: 'Abrir menú' })
-    if (await openMenu.isVisible()) await openMenu.click()
-    await page.getByRole('button', { name: 'Cerrar sesión' }).locator('visible=true').first().click()
+    // En el celular, "Salir" está en la barra de arriba; en el computador,
+    // "Cerrar sesión" abajo del menú lateral
+    const salir = page.getByRole('button', { name: 'Salir', exact: true })
+    const logout = (await salir.isVisible()) ? salir : page.getByRole('button', { name: 'Cerrar sesión' }).first()
+    const dialog = page.getByRole('dialog', { name: '¿Cerrar sesión?' })
+    // Antes de salir pregunta; Cancelar deja todo como estaba
+    await logout.click()
+    await dialog.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('token'))).not.toBeNull()
+    await logout.click()
+    await dialog.getByRole('button', { name: 'Cerrar sesión' }).click()
     await expect(page.locator('input[type=password]')).toBeVisible()
     expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull()
     // Recargar no devuelve la sesión

@@ -1,29 +1,73 @@
-const ROLE_LABELS = { coordinator: 'Coordinador', leader: 'Líder' }
+import { useState } from 'react'
+import { Avatar, LogoutButton } from './AccountControls.jsx'
+import { personName } from '../utils/accountName.js'
 
-// Encabezado reutilizable: título de la pantalla a la izquierda, nombre + cerrar sesión a la derecha.
+const ROLE_LABELS = { coordinator: 'Coordinador', leader: 'Líder' }
+const ROLE_ICONS = { coordinator: '👥', leader: '🙋' }
+
+// Encabezado de Líder y Coordinador (no tienen menú lateral): arriba quién
+// está adentro y "Salir"; debajo, el título de la pantalla.
 // Si la persona tiene doble rol (ej. Adriana es Coordinadora Y Líder con la misma
-// cuenta), user.otherRole trae el otro y aquí aparece "Cambiar a Líder" — sin eso,
-// el botón simplemente no se muestra.
+// cuenta), user.otherRole trae el otro y aparece "Ver como: Coordinador | Líder"
+// con los dos a la vista — sin eso, simplemente no se muestra.
 function Header({ title, user, onLogout, onSwitchRole }) {
-  const displayName = user.firstName ? `${user.firstName} ${user.lastName}` : user.username
-  const otherRoleLabel = ROLE_LABELS[user.otherRole]
+  const canSwitch = Boolean(ROLE_LABELS[user.otherRole] && onSwitchRole)
 
   return (
-    <div className="flex justify-between items-start gap-3 mb-5">
-      <h1 className="font-display text-[28px] leading-tight font-bold tracking-title text-ink">{title}</h1>
-      <div className="text-right min-w-0">
-        <p className="text-sm font-medium text-ink truncate">{displayName}</p>
-        {/* Botones de 44px de alto (lo mínimo cómodo para el dedo), sin verse más grandes */}
-        <div className="flex items-center gap-3 justify-end -my-2.5">
-          {otherRoleLabel && onSwitchRole && (
-            <button onClick={() => onSwitchRole(user.otherRole)} className="min-h-11 text-sm text-accent hover:text-accent-hover">
-              Cambiar a {otherRoleLabel}
-            </button>
-          )}
-          <button onClick={onLogout} className="min-h-11 text-sm text-ink-2 hover:text-ink">
-            Cerrar sesión
-          </button>
+    <div className="mb-5">
+      <div className="flex items-center gap-3">
+        <Avatar user={user} />
+        <div className="flex-1 min-w-0 leading-tight">
+          <p className="text-[15px] font-semibold text-ink break-words">{personName(user)}</p>
+          <p className="text-[13px] text-ink-2 mt-0.5">{ROLE_LABELS[user.role]}</p>
         </div>
+        <LogoutButton onLogout={onLogout} />
+      </div>
+      {canSwitch && <RoleSwitch current={user.role} onSwitchRole={onSwitchRole} />}
+      <h1 className="font-display text-[28px] leading-tight font-bold tracking-title text-ink mt-4">{title}</h1>
+    </div>
+  )
+}
+
+// Los dos roles siempre a la vista; el de fondo blanco es donde está. Un toque
+// cambia de vista sin cerrar sesión (ver handleSwitchRole en App.jsx).
+function RoleSwitch({ current, onSwitchRole }) {
+  const [switching, setSwitching] = useState(null)
+
+  async function choose(role) {
+    if (role === current || switching) return
+    setSwitching(role)
+    try {
+      await onSwitchRole(role)
+    } finally {
+      setSwitching(null)
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <p id="ver-como" className="text-xs text-ink-2 mb-1.5">
+        Ver como
+      </p>
+      <div role="group" aria-labelledby="ver-como" className="flex bg-gray-200/80 rounded-xl p-[3px]">
+        {['coordinator', 'leader'].map((role) => {
+          const active = role === current
+          return (
+            <button
+              key={role}
+              type="button"
+              aria-pressed={active}
+              disabled={Boolean(switching)}
+              onClick={() => choose(role)}
+              className={`flex-1 h-10 rounded-[10px] text-[15px] inline-flex items-center justify-center gap-1.5 transition ${
+                active ? 'bg-surface shadow-sm text-purple-700 font-semibold' : 'text-ink hover:text-purple-700'
+              } ${switching && !active ? 'opacity-60' : ''}`}
+            >
+              <span aria-hidden="true">{ROLE_ICONS[role]}</span>
+              {switching === role ? 'Cambiando…' : ROLE_LABELS[role]}
+            </button>
+          )
+        })}
       </div>
     </div>
   )

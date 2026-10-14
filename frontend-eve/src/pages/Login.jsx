@@ -16,6 +16,7 @@ function takeLogoutReason() {
 function Login({ onLoginSuccess }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState(takeLogoutReason)
   const [loading, setLoading] = useState(false)
 
@@ -78,15 +79,35 @@ function Login({ onLoginSuccess }) {
           <label htmlFor="login-pass" className="block text-sm font-medium text-ink-2 mb-1.5">
             Contraseña
           </label>
-          <input
-            id="login-pass"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={`${field} mb-5`}
-            required
-          />
+          {/* El ojo deja ver lo que se escribió (en el celular es fácil equivocarse).
+              El de Edge se esconde para que no salgan dos. */}
+          <div className="relative mb-5">
+            <input
+              id="login-pass"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={`${field} pr-14 [&::-ms-reveal]:hidden`}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              // Sin quitarle el foco al campo: en el celular el teclado no se cierra
+              onMouseDown={(e) => e.preventDefault()}
+              aria-label="Mostrar contraseña"
+              aria-pressed={showPassword}
+              title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-controls="login-pass"
+              className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full text-ink-2 hover:text-ink"
+            >
+              <EyeIcon open={!showPassword} />
+            </button>
+          </div>
 
           {error && (
             <p role="alert" className="text-sm text-bad mb-4">
@@ -104,6 +125,26 @@ function Login({ onLoginSuccess }) {
         </form>
       </div>
     </div>
+  )
+}
+
+// Ojo abierto: "mostrar"; tachado: "ocultar"
+function EyeIcon({ open }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="w-[22px] h-[22px]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      {!open && <path d="M4 4l16 16" />}
+    </svg>
   )
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import { locationFailureState } from '../utils/geolocation.js'
+import { LogoutButton } from './AccountControls.jsx'
 
 function PanelFallback() {
   return (
@@ -94,9 +95,9 @@ function LocationRequired({ status, onRequest, onLogout }) {
           </button>
         )}
         {(status === 'denied' || status === 'needed' || status === 'unavailable') && <LocationSteps os={detectOS()} />}
-        <button onClick={onLogout} className="block mx-auto mt-3 text-xs text-gray-400 hover:underline">
-          Cerrar sesión
-        </button>
+        <div className="mt-4">
+          <LogoutButton onLogout={onLogout} label="Cerrar sesión" />
+        </div>
       </div>
     </div>
   )

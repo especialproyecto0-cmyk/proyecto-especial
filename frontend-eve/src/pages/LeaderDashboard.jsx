@@ -188,9 +188,13 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
   }
 
   const hasPhoto = !!affiliate.photoPath
-  const buttonLabel = uploading ? 'Subiendo...' : affiliate.photoStatus === 'pending' ? 'Subir foto' : 'Cambiar foto'
+  const name = `${affiliate.person.firstName} ${affiliate.person.lastName}`
   // Una vez el Admin aprueba, el Líder ya no puede tocarla — evita perder una verificación válida sin que el Admin se entere
   const canChangePhoto = affiliate.photoStatus !== 'approved'
+  // Dos botones: con uno solo (sin "capture"), Android abre solo la galería y no deja tomar la foto
+  const sourceButton = `flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-11 px-3 rounded-full text-[15px] font-medium whitespace-nowrap transition ${
+    uploading ? 'opacity-50 cursor-not-allowed' : 'active:scale-[0.98] cursor-pointer'
+  }`
 
   return (
     <div className="bg-surface rounded-card shadow-card-sm p-5">
@@ -232,21 +236,36 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
           />
         )}
 
-        {canChangePhoto ? (
-          <label
-            className={`ml-auto inline-flex items-center justify-center h-11 px-5 rounded-full text-[15px] font-medium text-white transition ${
-              uploading ? 'bg-accent/50 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover active:scale-[0.98] cursor-pointer'
-            }`}
-          >
-            {buttonLabel}
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleFileChange}
-              disabled={uploading}
-            />
-          </label>
+        {canChangePhoto && uploading ? (
+          <p className="ml-auto text-[15px] text-accent" role="status">
+            Subiendo...
+          </p>
+        ) : canChangePhoto ? (
+          <div className="flex-1 min-w-0 flex gap-2">
+            <label className={`${sourceButton} bg-accent text-white hover:bg-accent-hover`}>
+              <span aria-hidden="true">📷</span> Cámara
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={handleFileChange}
+                disabled={uploading}
+                aria-label={`Tomar la foto de ${name} con la cámara`}
+              />
+            </label>
+            <label className={`${sourceButton} border-[1.5px] border-accent text-accent bg-surface hover:bg-accent/5`}>
+              <span aria-hidden="true">🖼️</span> Galería
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+                disabled={uploading}
+                aria-label={`Elegir la foto de ${name} de la galería`}
+              />
+            </label>
+          </div>
         ) : (
           <p className="ml-auto text-[13px] text-ink-2">Validada: ya no se cambia</p>
         )}

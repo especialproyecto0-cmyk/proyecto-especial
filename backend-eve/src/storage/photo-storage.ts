@@ -208,6 +208,24 @@ export async function existingPhotoKeys(keys: string[]): Promise<Set<string>> {
   return found;
 }
 
+// Borra una foto y su miniatura (ej. el Líder quita la foto de un afiliado):
+// así no vuelve sola si el afiliado se borra y se sube de nuevo (ver
+// reconnectPhotos en affiliates.service). Con versiones en el bucket, Amazon
+// guarda la anterior unos días (regla de limpieza del bucket).
+export async function deletePhoto(key: string): Promise<void> {
+  if (!isS3Key(key)) throw new Error(`Camino inválido para borrar: ${key}`);
+  const { client, bucket: Bucket } = bucket();
+  await client.send(
+    new DeleteObjectsCommand({
+      Bucket,
+      Delete: {
+        Objects: [{ Key: key }, { Key: thumbKeyOf(key) }],
+        Quiet: true,
+      },
+    }),
+  );
+}
+
 // Borra todo lo que esté bajo un camino (ej. las fotos de una campaña
 // eliminada). Con versiones en el bucket, Amazon guarda la anterior unos
 // días (regla de limpieza del bucket) por si hiciera falta recuperarla.

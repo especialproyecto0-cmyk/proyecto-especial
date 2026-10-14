@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { uploadAffiliatePedagogyPhoto } from '../utils/photoUpload.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import useShowMore from '../hooks/useShowMore.js'
+import useConfirm from '../hooks/useConfirm.jsx'
 import { chipOptions } from '../utils/showMore.js'
 import { matchesAffiliate, photoProgress } from '../utils/affiliateSearch.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
@@ -50,6 +51,8 @@ function AffiliatePedagogyFieldPanel() {
   // Fotos recién subidas: se muestran con la copia local (al instante, sin
   // volver a pedirla) — estas direcciones se liberan al salir del líder.
   const localUrls = useRef([])
+  // "¿Quitar esta foto?" con el diálogo de la app (no el del navegador)
+  const [confirm, confirmDialog] = useConfirm()
   const [search, setSearch] = useState('')
   const [affiliateChip, setAffiliateChip] = useState('all')
   // Buscador de afiliados del líder abierto (nombre o cédula, sin tildes)
@@ -234,7 +237,13 @@ function AffiliatePedagogyFieldPanel() {
   // a quedar en blanco, lista para tomarla de nuevo. Solo las suyas: la que
   // subió otro Pedagogo solo la quita el Admin.
   async function handleRemovePhoto(affiliate) {
-    if (!confirm('¿Quitar esta foto? El afiliado queda sin foto en esta ronda.')) return
+    const ok = await confirm({
+      title: '¿Quitar esta foto?',
+      message: `${fullName(affiliate.person)} queda sin foto en esta ronda.`,
+      confirmLabel: 'Quitar foto',
+      danger: true,
+    })
+    if (!ok) return
     setRemovingCedula(affiliate.personCedula)
     try {
       await api.delete(`/affiliate-pedagogy/affiliates/${affiliate.personCedula}/photo`, { params: { roundId } })
@@ -477,6 +486,7 @@ function AffiliatePedagogyFieldPanel() {
           </>
         )}
         {viewingPhoto && <PhotoViewer photos={[viewingPhoto]} index={0} onClose={() => setViewingPhoto(null)} />}
+        {confirmDialog}
       </div>
     )
   }

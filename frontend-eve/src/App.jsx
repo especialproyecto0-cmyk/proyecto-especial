@@ -51,16 +51,13 @@ function App() {
 
   // Para quien es Coordinador Y Líder con la misma cuenta (ver Header.jsx): pide
   // un token nuevo para el otro rol, sin cerrar sesión ni pedir otra contraseña.
+  // Si falla, el error lo muestra "Ver como" (no un aviso del navegador).
   async function handleSwitchRole(targetRole) {
-    try {
-      const response = await api.post('/auth/switch-role', { role: targetRole })
-      const { access_token, user: newUser } = response.data
-      localStorage.setItem('token', access_token)
-      localStorage.setItem('user', JSON.stringify(newUser))
-      setUser(newUser)
-    } catch {
-      alert('No se pudo cambiar de vista')
-    }
+    const response = await api.post('/auth/switch-role', { role: targetRole })
+    const { access_token, user: newUser } = response.data
+    localStorage.setItem('token', access_token)
+    localStorage.setItem('user', JSON.stringify(newUser))
+    setUser(newUser)
   }
 
   if (!user) {

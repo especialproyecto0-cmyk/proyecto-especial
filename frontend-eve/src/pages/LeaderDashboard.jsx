@@ -5,6 +5,7 @@ import useHeartbeat from '../hooks/useHeartBeat.js'
 import useCopyProtection from '../hooks/useCopyProtection.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import useShowMore from '../hooks/useShowMore.js'
+import useConfirm from '../hooks/useConfirm.jsx'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import { uploadAffiliatePhoto } from '../utils/photoUpload.js'
@@ -18,6 +19,8 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [chip, setChip] = useState('all')
+  // "¿Quitar la foto?" con el diálogo de la app (no el del navegador)
+  const [confirm, confirmDialog] = useConfirm()
 
   useEffect(() => {
     loadAffiliates()
@@ -41,14 +44,27 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
     }
   }
 
+  // Comprime la foto y la sube directo a Amazon (no pasa por nuestro backend).
+  // Si falla, el error lo muestra la tarjeta (no un aviso del navegador).
   async function handlePhotoUpload(cedula, file) {
-    try {
-      // Comprime la foto y la sube directo a Amazon (no pasa por nuestro backend)
-      await uploadAffiliatePhoto(cedula, file)
-      loadAffiliates({ silent: true })
-    } catch {
-      alert('Error al subir la foto')
-    }
+    await uploadAffiliatePhoto(cedula, file)
+    await loadAffiliates({ silent: true })
+  }
+
+  // La × de la miniatura: primero pregunta, después quita la foto (solo si no
+  // está validada; el servidor también lo revisa).
+  function confirmRemovePhoto(affiliate) {
+    return confirm({
+      title: '¿Quitar la foto?',
+      message: `${affiliate.person.firstName} ${affiliate.person.lastName} queda sin foto. Puedes subirle otra cuando quieras.`,
+      confirmLabel: 'Quitar foto',
+      danger: true,
+    })
+  }
+
+  async function handleRemovePhoto(affiliate) {
+    await api.delete(`/affiliates/${affiliate.personCedula}/photo`)
+    await loadAffiliates({ silent: true })
   }
 
   const uploadedCount = affiliates.filter((a) => a.photoStatus !== 'pending').length
@@ -119,6 +135,8 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
               key={affiliate.personCedula}
               affiliate={affiliate}
               onPhotoUpload={handlePhotoUpload}
+              onConfirmRemove={confirmRemovePhoto}
+              onRemovePhoto={handleRemovePhoto}
             />
           ))}
         </div>
@@ -129,6 +147,7 @@ function LeaderDashboard({ user, onLogout, onSwitchRole }) {
         {affiliates.length > 0 && filteredAffiliates.length === 0 && (
           <p className="text-center text-ink-2 mt-8">Nadie coincide con esa búsqueda o filtro</p>
         )}
+        {confirmDialog}
       </div>
     </div>
   )
@@ -170,9 +189,18 @@ function Detail({ label, children, muted = false }) {
   )
 }
 
-function AffiliateCard({ affiliate, onPhotoUpload }) {
+// Foto del afiliado, según cómo va:
+// - sin foto: "📷 Cámara" y "🖼️ Galería" (con un solo botón sin "capture",
+//   Android abre solo la galería y no deja tomar la foto);
+// - enviada o rechazada: la miniatura con una × para quitarla, qué pasa con
+//   ella y un solo botón "Cambiar foto" (que despliega Cámara y Galería);
+// - validada: solo la miniatura — ya no se cambia ni se quita (el Admin la aprobó).
+function AffiliateCard({ affiliate, onPhotoUpload, onConfirmRemove, onRemovePhoto }) {
   const [previewUrl, setPreviewUrl] = useState(null) // foto abierta en el visor
   const [uploading, setUploading] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [choosing, setChoosing] = useState(false) // tocó "Cambiar foto"
+  const [error, setError] = useState('')
 
   async function handleFileChange(e) {
     const file = e.target.files[0]
@@ -180,10 +208,28 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
     if (!file || uploading) return // evita que un doble clic dispare dos subidas a la vez
 
     setUploading(true)
+    setError('')
     try {
       await onPhotoUpload(affiliate.personCedula, file)
+      setChoosing(false)
+    } catch {
+      setError('No se pudo subir la foto. Revisa tu conexión e inténtalo de nuevo.')
     } finally {
       setUploading(false)
+    }
+  }
+
+  async function handleRemove() {
+    if (!(await onConfirmRemove(affiliate))) return
+    setRemoving(true)
+    setError('')
+    try {
+      await onRemovePhoto(affiliate)
+      setChoosing(false)
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo quitar la foto. Inténtalo de nuevo.')
+    } finally {
+      setRemoving(false)
     }
   }
 
@@ -191,10 +237,12 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
   const name = `${affiliate.person.firstName} ${affiliate.person.lastName}`
   // Una vez el Admin aprueba, el Líder ya no puede tocarla — evita perder una verificación válida sin que el Admin se entere
   const canChangePhoto = affiliate.photoStatus !== 'approved'
-  // Dos botones: con uno solo (sin "capture"), Android abre solo la galería y no deja tomar la foto
+  const rejected = affiliate.photoStatus === 'rejected'
   const sourceButton = `flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-11 px-3 rounded-full text-[15px] font-medium whitespace-nowrap transition ${
     uploading ? 'opacity-50 cursor-not-allowed' : 'active:scale-[0.98] cursor-pointer'
   }`
+  // Cámara y Galería: sin foto, o después de tocar "Cambiar foto"
+  const showSources = canChangePhoto && (!hasPhoto || choosing)
 
   return (
     <div className="bg-surface rounded-card shadow-card-sm p-5">
@@ -225,58 +273,114 @@ function AffiliateCard({ affiliate, onPhotoUpload }) {
         )}
       </dl>
 
-      <div className="flex items-center gap-3 mt-4 pt-4 border-t border-hairline">
-        {hasPhoto && (
-          <AuthenticatedPhoto
-            cedula={affiliate.personCedula}
-            version={affiliate.uploadedAt}
-            alt={`Foto de ${affiliate.person.firstName} ${affiliate.person.lastName}`}
-            onClick={(url) => setPreviewUrl(url)}
-            className="w-14 h-14 rounded-card-sm object-cover cursor-pointer hover:opacity-80"
-          />
-        )}
+      <div className="mt-4 pt-4 border-t border-hairline">
+        <div className="flex items-center gap-3">
+          {hasPhoto && (
+            <div className="relative shrink-0">
+              <AuthenticatedPhoto
+                cedula={affiliate.personCedula}
+                version={affiliate.uploadedAt}
+                alt={`Foto de ${name}`}
+                onClick={(url) => setPreviewUrl(url)}
+                className="w-14 h-14 rounded-card-sm object-cover cursor-pointer hover:opacity-80"
+              />
+              {canChangePhoto && !choosing && !uploading && (
+                <button
+                  type="button"
+                  onClick={handleRemove}
+                  disabled={removing}
+                  aria-label={`Quitar la foto de ${name}`}
+                  className="absolute -top-3.5 -right-3.5 w-9 h-9 flex items-center justify-center disabled:opacity-50"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-[26px] h-[26px] rounded-full bg-gray-800 text-white border-2 border-white flex items-center justify-center text-[15px] leading-none"
+                  >
+                    ×
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
-        {canChangePhoto && uploading ? (
-          <p className="ml-auto text-[15px] text-accent" role="status">
-            Subiendo...
+          {uploading ? (
+            <p className="flex-1 text-[15px] text-accent" role="status">
+              Subiendo...
+            </p>
+          ) : removing ? (
+            <p className="flex-1 text-[15px] text-ink-2" role="status">
+              Quitando...
+            </p>
+          ) : showSources ? (
+            <div className="flex-1 min-w-0 flex gap-2">
+              <label className={`${sourceButton} bg-accent text-white hover:bg-accent-hover`}>
+                <span aria-hidden="true">📷</span> Cámara
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={handleFileChange}
+                  disabled={uploading}
+                  aria-label={`Tomar la foto de ${name} con la cámara`}
+                />
+              </label>
+              <label className={`${sourceButton} border-[1.5px] border-accent text-accent bg-surface hover:bg-accent/5`}>
+                <span aria-hidden="true">🖼️</span> Galería
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileChange}
+                  disabled={uploading}
+                  aria-label={`Elegir la foto de ${name} de la galería`}
+                />
+              </label>
+            </div>
+          ) : !canChangePhoto ? (
+            <div className="flex-1 min-w-0 leading-snug">
+              <p className="text-[14px] font-semibold text-ok">✓ Validada</p>
+              <p className="text-[13px] text-ink-2">Ya no se cambia</p>
+            </div>
+          ) : rejected ? (
+            <div className="flex-1 min-w-0 leading-snug">
+              <p className="text-[14px] font-semibold text-bad">La rechazaron</p>
+              <p className="text-[13px] text-ink-2">Toma una nueva</p>
+            </div>
+          ) : (
+            <div className="flex-1 min-w-0 leading-snug">
+              <p className="text-[14px] font-semibold text-ink">Foto enviada</p>
+              <p className="text-[13px] text-ink-2">Esperando que la revisen</p>
+            </div>
+          )}
+        </div>
+
+        {/* Ya tiene foto: un solo botón para cambiarla; al tocarlo salen Cámara y Galería */}
+        {hasPhoto && canChangePhoto && !choosing && !uploading && !removing && (
+          <button
+            type="button"
+            onClick={() => setChoosing(true)}
+            className={`mt-3 w-full h-11 rounded-full text-[15px] font-medium inline-flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+              rejected ? 'bg-accent text-white hover:bg-accent-hover' : 'border-[1.5px] border-accent text-accent bg-surface hover:bg-accent/5'
+            }`}
+          >
+            <span aria-hidden="true">🔄</span> Cambiar foto
+          </button>
+        )}
+        {hasPhoto && choosing && !uploading && (
+          <button type="button" onClick={() => setChoosing(false)} className="mt-1 w-full min-h-9 text-[14px] text-ink-2 hover:underline">
+            Cancelar
+          </button>
+        )}
+        {error && (
+          <p className="mt-2 text-[13px] text-bad" role="alert">
+            {error}
           </p>
-        ) : canChangePhoto ? (
-          <div className="flex-1 min-w-0 flex gap-2">
-            <label className={`${sourceButton} bg-accent text-white hover:bg-accent-hover`}>
-              <span aria-hidden="true">📷</span> Cámara
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={handleFileChange}
-                disabled={uploading}
-                aria-label={`Tomar la foto de ${name} con la cámara`}
-              />
-            </label>
-            <label className={`${sourceButton} border-[1.5px] border-accent text-accent bg-surface hover:bg-accent/5`}>
-              <span aria-hidden="true">🖼️</span> Galería
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleFileChange}
-                disabled={uploading}
-                aria-label={`Elegir la foto de ${name} de la galería`}
-              />
-            </label>
-          </div>
-        ) : (
-          <p className="ml-auto text-[13px] text-ink-2">Validada: ya no se cambia</p>
         )}
       </div>
 
       {previewUrl && hasPhoto && (
-        <PhotoViewer
-          photos={[{ url: previewUrl, caption: `${affiliate.person.firstName} ${affiliate.person.lastName}` }]}
-          index={0}
-          onClose={() => setPreviewUrl(null)}
-        />
+        <PhotoViewer photos={[{ url: previewUrl, caption: name }]} index={0} onClose={() => setPreviewUrl(null)} />
       )}
     </div>
   )

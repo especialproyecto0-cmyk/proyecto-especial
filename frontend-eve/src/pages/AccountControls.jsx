@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { initials } from '../utils/accountName.js'
+import ConfirmDialog from './ConfirmDialog.jsx'
 
 // Piezas de "quién está adentro" y "salir", iguales en todas las pantallas:
 // encabezado de Líder/Coordinador, menú lateral, Super Admin y la pantalla de
@@ -51,55 +51,15 @@ export function LogoutButton({ onLogout, label = 'Salir', className = '' }) {
         <LogoutIcon />
         {label}
       </button>
-      {asking && <LogoutDialog onCancel={() => setAsking(false)} onConfirm={onLogout} />}
+      {asking && (
+        <ConfirmDialog
+          title="¿Cerrar sesión?"
+          message="Para volver a entrar vas a necesitar tu usuario y tu contraseña."
+          confirmLabel="Cerrar sesión"
+          onConfirm={onLogout}
+          onCancel={() => setAsking(false)}
+        />
+      )}
     </>
-  )
-}
-
-// Va directo al <body>: el menú lateral se abre con un transform, y un "fixed"
-// adentro quedaría del ancho del menú en vez de cubrir la pantalla.
-function LogoutDialog({ onCancel, onConfirm }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onCancel()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
-
-  return createPortal(
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" onClick={onCancel}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="logout-title"
-        aria-describedby="logout-text"
-        className="bg-surface rounded-card p-5 max-w-sm w-full"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <p id="logout-title" className="text-[17px] font-semibold text-ink">
-          ¿Cerrar sesión?
-        </p>
-        <p id="logout-text" className="text-sm text-ink-2 mt-1.5">
-          Para volver a entrar vas a necesitar tu usuario y tu contraseña.
-        </p>
-        <div className="flex gap-2 mt-5">
-          <button
-            type="button"
-            autoFocus
-            onClick={onCancel}
-            className="h-11 px-4 rounded-lg border border-gray-300 text-[15px] text-ink-2 hover:bg-field"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="flex-1 h-11 px-4 rounded-lg bg-accent text-white text-[15px] font-medium hover:bg-accent-hover"
-          >
-            Cerrar sesión
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
   )
 }

@@ -249,6 +249,19 @@ export class AffiliatesController {
     return this.affiliatesService.uploadPhoto(cedula, photoUrl);
   }
 
+  // El Líder quita la foto de un afiliado suyo, si todavía no está validada:
+  // DELETE /affiliates/:cedula/photo
+  @Delete(':cedula/photo')
+  @Roles('leader')
+  async removePhoto(@Param('cedula') cedula: string, @Req() req: any) {
+    const affiliate = await this.affiliatesService.findOne(cedula);
+    if (!affiliate || affiliate.leaderCedula !== req.user.personCedula) {
+      throw new ForbiddenException('Este afiliado no pertenece a tu lista');
+    }
+    assertLeaderCanChangePhoto(affiliate);
+    return this.affiliatesService.removePhoto(cedula);
+  }
+
   // GET /affiliates/:cedula/photo-url — genera una URL firmada y temporal para
   // VER la foto (distinto del permiso de subir). La foto es privada en Amazon:
   // nadie puede verla con la dirección a secas — hace falta pasar siempre por

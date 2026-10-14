@@ -3,6 +3,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import {
   affiliatePhotoKey,
   campaignPhotoPrefix,
+  deletePhoto,
   deletePhotoPrefix,
   existingPhotoKeys,
   leaderVisitPhotoKey,
@@ -195,6 +196,22 @@ describe('fotos en Amazon — buscar y borrar', () => {
         (c) => c[0].constructor.name === 'ListObjectsV2Command',
       ),
     ).toBe(true);
+  });
+
+  it('borra una foto y su miniatura (y nada más)', async () => {
+    const { store } = fakeStorage([
+      'c1/afiliados/1.jpg',
+      'c1/miniaturas/afiliados/1.jpg',
+      'c1/afiliados/2.jpg',
+      'c1/miniaturas/afiliados/2.jpg',
+    ]);
+    await deletePhoto('c1/afiliados/1.jpg');
+    expect([...store].sort()).toEqual([
+      'c1/afiliados/2.jpg',
+      'c1/miniaturas/afiliados/2.jpg',
+    ]);
+    for (const bad of ['', 'c1/', '../c1/afiliados/2.jpg', 'eve-afiliados/1'])
+      await expect(deletePhoto(bad)).rejects.toThrow('Camino inválido');
   });
 
   it('borra todas las fotos de una campaña (y solo esas)', async () => {

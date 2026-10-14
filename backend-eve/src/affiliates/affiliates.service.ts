@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { affiliatePhotoKey, existingPhotoKeys } from '../storage/photo-storage.js';
+import { affiliatePhotoKey, deletePhoto, existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -803,6 +803,37 @@ export class AffiliatesService {
       where: { personCedula },
       relations: ['person'],
     });
+  }
+
+  // El Líder quita la foto de un afiliado suyo (no validada — eso lo revisa el
+  // controlador): queda sin foto, como si nunca la hubiera subido. Sin decisión
+  // de Revisión de Fotos guardada y sin la foto en Amazon, para que no vuelva
+  // sola si el afiliado se borra y se sube de nuevo (ver reconnectPhotos).
+  async removePhoto(personCedula: string): Promise<{ removed: true }> {
+    const affiliate = await this.affiliatesRepository.findOneBy({ personCedula });
+    if (!affiliate) {
+      throw new NotFoundException('Afiliado no encontrado');
+    }
+    if (!affiliate.photoPath || affiliate.photoStatus === 'pending') {
+      throw new BadRequestException('Este afiliado no tiene foto');
+    }
+
+    await this.affiliatesRepository.update(
+      { personCedula },
+      {
+        photoPath: null as unknown as string,
+        photoStatus: 'pending',
+        uploadedAt: null as unknown as Date,
+        reviewedAt: null as unknown as Date,
+        reviewedByCedula: null,
+      },
+    );
+    await this.photoReviewsRepository.delete({ affiliateCedula: personCedula });
+    // Best-effort: si Amazon falla, el afiliado ya quedó sin foto, que es lo que ve el Líder
+    if (isS3Key(affiliate.photoPath)) {
+      await deletePhoto(affiliate.photoPath).catch((err) => console.warn('No se pudo borrar la foto en Amazon:', err));
+    }
+    return { removed: true };
   }
 
   // decision 'uploaded' = volver a "por validar" (deshacer una decisión tomada

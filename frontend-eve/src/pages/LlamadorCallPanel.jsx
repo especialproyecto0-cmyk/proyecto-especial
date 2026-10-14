@@ -24,6 +24,7 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
   const [note, setNote] = useState('')
   const [callbackAt, setCallbackAt] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     Promise.resolve().then(() => setLoadingHistory(true))
@@ -37,6 +38,7 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
     e.preventDefault()
     if (!result) return
     setSaving(true)
+    setSaveError('')
     try {
       const response = await api.post('/calls', {
         personCedula: affiliate.personCedula,
@@ -50,7 +52,7 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
       setNote('')
       setCallbackAt('')
     } catch (err) {
-      alert(err.response?.data?.message || 'Error al registrar la llamada')
+      setSaveError(err.response?.data?.message || 'No se pudo registrar la llamada. Revisa tu conexión e inténtalo de nuevo.')
     } finally {
       setSaving(false)
     }
@@ -134,6 +136,11 @@ function CallDetailModal({ affiliate, onClose, onRegistered }) {
           >
             {saving ? 'Guardando...' : 'Registrar llamada'}
           </button>
+          {saveError && (
+            <p className="text-sm text-red-600 mt-2" role="alert">
+              {saveError}
+            </p>
+          )}
         </form>
 
         <p className="text-sm font-medium text-gray-700 mb-2">Historial</p>

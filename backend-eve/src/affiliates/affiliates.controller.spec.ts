@@ -92,6 +92,7 @@ describe('AffiliatesController', () => {
     const service = {
       findOne: vi.fn(async (cedula: string) => affiliates[cedula] ?? null),
       uploadPhoto: vi.fn(async (cedula: string, path: string) => ({ cedula, path })),
+      removePhoto: vi.fn(async () => ({ removed: true })),
     };
     const controller = new AffiliatesController(service as unknown as AffiliatesService);
 
@@ -109,6 +110,22 @@ describe('AffiliatesController', () => {
       await expect(inCampaign1(() => controller.uploadPhoto('3002', 'c1/afiliados/3002.jpg', leader))).rejects.toThrow('ya fue aprobada');
       await expect(inCampaign1(() => controller.getUploadSignature('3003', leader))).rejects.toThrow('no pertenece a tu lista');
       await expect(inCampaign1(() => controller.uploadPhoto('3003', 'c1/afiliados/3003.jpg', leader))).rejects.toThrow('no pertenece a tu lista');
+    });
+
+    it('el Líder quita la foto de un afiliado suyo, pero no una aprobada ni la de otro líder', async () => {
+      await expect(controller.removePhoto('3001', leader)).resolves.toEqual({ removed: true });
+      expect(service.removePhoto).toHaveBeenCalledWith('3001');
+      service.removePhoto.mockClear();
+      await expect(controller.removePhoto('3002', leader)).rejects.toThrow('ya fue aprobada');
+      await expect(controller.removePhoto('3003', leader)).rejects.toThrow('no pertenece a tu lista');
+      await expect(controller.removePhoto('9999', leader)).rejects.toThrow('no pertenece a tu lista');
+      expect(service.removePhoto).not.toHaveBeenCalled();
+    });
+
+    it('quitar la foto: solo el Líder', () => {
+      expect(canAccess(AffiliatesController.prototype.removePhoto, 'leader')).toBe(true);
+      for (const role of ['admin', 'coordinator', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'llamador', 'viewer'])
+        expect(canAccess(AffiliatesController.prototype.removePhoto, role)).toBe(false);
     });
   });
 

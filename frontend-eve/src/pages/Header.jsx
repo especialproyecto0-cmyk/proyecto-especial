@@ -33,12 +33,16 @@ function Header({ title, user, onLogout, onSwitchRole }) {
 // cambia de vista sin cerrar sesión (ver handleSwitchRole en App.jsx).
 function RoleSwitch({ current, onSwitchRole }) {
   const [switching, setSwitching] = useState(null)
+  const [error, setError] = useState('')
 
   async function choose(role) {
     if (role === current || switching) return
     setSwitching(role)
+    setError('')
     try {
       await onSwitchRole(role)
+    } catch {
+      setError('No se pudo cambiar de vista. Revisa tu conexión e inténtalo de nuevo.')
     } finally {
       setSwitching(null)
     }
@@ -69,6 +73,11 @@ function RoleSwitch({ current, onSwitchRole }) {
           )
         })}
       </div>
+      {error && (
+        <p className="text-[13px] text-bad mt-1.5" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   )
 }

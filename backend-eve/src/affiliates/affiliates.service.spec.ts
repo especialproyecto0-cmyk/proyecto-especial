@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AffiliatesService, visibleToLeaders } from './affiliates.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Affiliate } from './affiliate.entity.js';
@@ -7,6 +7,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { AffiliatePhotoReview } from './affiliate-photo-review.entity.js';
+import { setPhotoStorageForTests } from '../storage/photo-storage.js';
 
 function buildService() {
   const affiliatesRepository = mockRepository<Affiliate>();
@@ -79,6 +80,53 @@ describe('AffiliatesService', () => {
       expect(sql).toContain(`a."crossStatus" <> 'not_found'`);
       expect(sql).toContain('a."votingMunicipality" = $2');
       expect(params).toEqual(['99', 'BARRANQUILLA']);
+    });
+  });
+
+  describe('removePhoto — el Líder quita la foto de un afiliado', () => {
+    // Amazon de mentira: anota qué se le pidió borrar
+    function fakeAmazon(fail = false) {
+      const deleted: string[] = [];
+      const send = vi.fn(async (cmd: { input: { Delete: { Objects: { Key: string }[] } } }) => {
+        if (fail) throw new Error('Amazon caído');
+        deleted.push(...cmd.input.Delete.Objects.map((o) => o.Key));
+        return {};
+      });
+      setPhotoStorageForTests({ client: { send } as never, bucket: 'eve-imagenes' });
+      return deleted;
+    }
+    afterEach(() => setPhotoStorageForTests(null));
+
+    it('queda sin foto, sin decisión guardada y sin la foto (ni su miniatura) en Amazon', async () => {
+      const deleted = fakeAmazon();
+      const { service, affiliatesRepository, photoReviewsRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '3001', photoPath: 'c1/afiliados/3001.jpg', photoStatus: 'rejected' } as Affiliate);
+      await expect(service.removePhoto('3001')).resolves.toEqual({ removed: true });
+      expect(affiliatesRepository.update).toHaveBeenCalledWith(
+        { personCedula: '3001' },
+        { photoPath: null, photoStatus: 'pending', uploadedAt: null, reviewedAt: null, reviewedByCedula: null },
+      );
+      expect(photoReviewsRepository.delete).toHaveBeenCalledWith({ affiliateCedula: '3001' });
+      expect(deleted).toEqual(['c1/afiliados/3001.jpg', 'c1/miniaturas/afiliados/3001.jpg']);
+    });
+
+    it('si Amazon falla, igual queda sin foto', async () => {
+      fakeAmazon(true);
+      const { service, affiliatesRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '3001', photoPath: 'c1/afiliados/3001.jpg', photoStatus: 'uploaded' } as Affiliate);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await expect(service.removePhoto('3001')).resolves.toEqual({ removed: true });
+      expect(affiliatesRepository.update).toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it('sin foto o sin afiliado, no hace nada', async () => {
+      const { service, affiliatesRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue(null);
+      await expect(service.removePhoto('3001')).rejects.toThrow('Afiliado no encontrado');
+      vi.mocked(affiliatesRepository.findOneBy).mockResolvedValue({ personCedula: '3001', photoPath: null, photoStatus: 'pending' } as any);
+      await expect(service.removePhoto('3001')).rejects.toThrow('no tiene foto');
+      expect(affiliatesRepository.update).not.toHaveBeenCalled();
     });
   });
 

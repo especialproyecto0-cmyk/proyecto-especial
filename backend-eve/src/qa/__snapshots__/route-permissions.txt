@@ -34,6 +34,7 @@ GET    /affiliates                                                      admin, s
 POST   /affiliates                                                      admin
 DELETE /affiliates/:cedula                                              admin, supervisor
 PATCH  /affiliates/:cedula                                              admin, supervisor
+DELETE /affiliates/:cedula/photo                                        leader
 GET    /affiliates/:cedula/photo-url                                    leader, admin
 PATCH  /affiliates/:cedula/review                                       admin, reviewer
 PATCH  /affiliates/:cedula/upload-photo                                 leader, admin

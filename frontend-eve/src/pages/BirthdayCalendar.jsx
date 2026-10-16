@@ -24,10 +24,11 @@ import {
 
 // Cumpleaños de coordinadores y líderes (Buscar y cumpleaños). Antes era el
 // calendario y debajo TODO el mes en orden de día: con ~70 cumpleaños en un
-// mes, los de hoy quedaban a 3 pantallas de bajar. Ahora, en orden de lo que
-// importa: hoy (con llamar y WhatsApp), los próximos 7 días, y el calendario
-// con cuántos cumplen cada día (tocar un día muestra solo esos); el resto del
-// mes queda plegado. Usa lo que /leaders y /coordinators ya traen.
+// mes, los de hoy quedaban a 3 pantallas de bajar. Ahora el calendario dice
+// cuántos cumplen cada día (tocar un día muestra solo esos) y el resto del mes
+// queda plegado; debajo, hoy (con llamar y WhatsApp) y los próximos 7 días.
+// En computador van lado a lado: hoy y los próximos a la izquierda, el
+// calendario a la derecha. Usa lo que /leaders y /coordinators ya traen.
 
 const WEEKDAY_LABELS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1)
@@ -504,6 +505,20 @@ function BirthdayCalendar({ focus = false }) {
         </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 md:items-start">
+          {/* En celular, el calendario primero y debajo a quién llamar; en computador, a la derecha */}
+          <div className="md:order-last">
+            <CalendarCard
+              monthList={monthList}
+              year={view.year}
+              month={view.month}
+              today={today}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+              onPrev={() => moveMonth(-1)}
+              onNext={() => moveMonth(1)}
+              onOpen={setOpenPerson}
+            />
+          </div>
           <div className="space-y-3">
             <TodayCard
               list={todayList}
@@ -513,17 +528,6 @@ function BirthdayCalendar({ focus = false }) {
             />
             <UpcomingCard groups={nextGroups} today={today} onOpen={setOpenPerson} />
           </div>
-          <CalendarCard
-            monthList={monthList}
-            year={view.year}
-            month={view.month}
-            today={today}
-            selectedDay={selectedDay}
-            onSelectDay={setSelectedDay}
-            onPrev={() => moveMonth(-1)}
-            onNext={() => moveMonth(1)}
-            onOpen={setOpenPerson}
-          />
         </div>
       )}
 

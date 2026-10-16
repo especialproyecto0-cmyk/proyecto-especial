@@ -2,8 +2,8 @@ import { fullName } from './pedagogyUtils.js'
 import { MONTHS, parseBirth, daysUntil, dayIn } from './birthdays.js'
 
 // Cumpleaños de coordinadores y líderes (Buscar y cumpleaños, ver
-// BirthdayCalendar.jsx): primero quién cumple hoy, luego los próximos 7 días,
-// y el calendario del mes con cuántos cumplen cada día.
+// BirthdayCalendar.jsx): el calendario del mes con cuántos cumplen cada día,
+// quién cumple hoy y los próximos 7 días.
 
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const capitalize = (text) => (text ? text[0].toLocaleUpperCase('es') + text.slice(1) : '')

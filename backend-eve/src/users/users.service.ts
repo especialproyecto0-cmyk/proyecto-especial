@@ -36,6 +36,7 @@ const STAFF_ROLE_USERNAME_TAG: Partial<Record<UserRole, string>> = {
   supervisor: 'supervisor',
   viewer: 'visor',
   llamador: 'llamador',
+  digitador: 'digitador',
 };
 
 // Prefijo del id sintético de cada cuenta de staff que se puede cargar en
@@ -48,6 +49,13 @@ const STAFF_ID_PREFIX: Partial<Record<UserRole, string>> = {
   viewer: 'VIS',
   llamador: 'LLA',
 };
+
+// Un Digitador solo se crea desde Cargas › Digitadores, dentro del cupo
+// (ver DigitizersService) — nunca por Credenciales ni por la API de usuarios.
+const DIGITIZER_ONLY_FROM_TEAM = 'Los digitadores se crean en Cargas › Digitadores';
+function assertNotDigitizer(role: UserRole) {
+  if (role === 'digitador') throw new BadRequestException(DIGITIZER_ONLY_FROM_TEAM);
+}
 
 @Injectable()
 export class UsersService {
@@ -81,6 +89,7 @@ export class UsersService {
   }
 
   async create(data: CreateUserInput): Promise<PublicUser> {
+    assertNotDigitizer(data.role);
     const passwordHash = await bcrypt.hash(data.password, 10);
 
     const user = this.usersRepository.create({
@@ -248,6 +257,13 @@ export class UsersService {
     return this.createStaffAccount(firstName, lastName, 'viewer', 'VIS');
   }
 
+  // Digitador: digita afiliados (y líderes o coordinadores si se lo permiten)
+  // de lo que le asignen — lo crea DigitizersService, que revisa el cupo que
+  // aprobó el Super Admin. Por eso no se puede crear por ninguna otra ruta.
+  createDigitizer(firstName: string, lastName: string) {
+    return this.createStaffAccount(firstName, lastName, 'digitador', 'DIG');
+  }
+
   // Llamador: solo registra llamadas a Afiliados (ver CallsService) — sin
   // asignación, busca y llama a quien quiera. No puede ver nada más del
   // sistema (ni Organización, ni Pedagogía, ni Mapa).
@@ -369,6 +385,10 @@ export class UsersService {
     }
 
     for (const candidate of candidates) {
+      if (candidate.role === 'digitador') {
+        outcomes.set(candidate.personCedula, { personCedula: candidate.personCedula, success: false, message: DIGITIZER_ONLY_FROM_TEAM });
+        continue;
+      }
       const person = peopleByCedula.get(candidate.personCedula);
       if (!person) {
         outcomes.set(candidate.personCedula, {

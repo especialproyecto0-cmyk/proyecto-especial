@@ -1,0 +1,48 @@
+import type { Person } from '../people/person.entity.js';
+import { cleanAddress, cleanPhone } from './address-format.js';
+import { normalizeUpper } from './normalize.util.js';
+
+// Cómo entra un registro cuando lo digita un Digitador (ver DigitizersService):
+// - nunca pisa los datos de una persona que ya estaba en la base (a lo más
+//   llena lo que le faltaba): corrige solo lo suyo;
+// - lo nuevo queda con su nombre ("Digitado por …").
+// Sin opciones, todo sigue como siempre (la carga manual del Admin).
+export interface EntryOptions {
+  enteredBy?: { username: string; name: string };
+  keepExistingPerson?: boolean;
+}
+
+interface PersonFieldsInput {
+  phone?: string;
+  phone2?: string;
+  email?: string;
+  address?: string;
+  neighborhood?: string;
+  municipality?: string;
+  birthDate?: string;
+  sex?: string;
+}
+
+const isEmpty = (value: unknown) => value === null || value === undefined || value === '';
+
+// Llena solo lo vacío de una persona que ya existía (nombres, nunca)
+export function fillMissingPersonFields(person: Person, data: PersonFieldsInput): void {
+  const values: Partial<Record<keyof PersonFieldsInput, string | undefined>> = {
+    phone: cleanPhone(data.phone),
+    phone2: cleanPhone(data.phone2),
+    email: data.email,
+    address: cleanAddress(data.address),
+    neighborhood: normalizeUpper(data.neighborhood),
+    municipality: normalizeUpper(data.municipality),
+    birthDate: data.birthDate,
+    sex: normalizeUpper(data.sex),
+  };
+  for (const [key, value] of Object.entries(values) as Array<[keyof PersonFieldsInput, string | undefined]>) {
+    if (!isEmpty(value) && isEmpty(person[key])) person[key] = value as string;
+  }
+}
+
+// Las columnas "Digitado por" de un registro nuevo
+export function enteredByColumns(opts: EntryOptions): { enteredBy?: string; enteredByName?: string } {
+  return opts.enteredBy ? { enteredBy: opts.enteredBy.username, enteredByName: opts.enteredBy.name } : {};
+}

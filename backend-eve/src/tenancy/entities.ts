@@ -23,11 +23,13 @@ import { AffiliatePedagogyAssignment } from '../affiliate-pedagogy/affiliate-ped
 import { AffiliatePedagogyPhoto } from '../affiliate-pedagogy/affiliate-pedagogy-photo.entity.js';
 import { AffiliatePedagogyFlag } from '../affiliate-pedagogy/affiliate-pedagogy-flag.entity.js';
 import { ReportFormat } from '../report-formats/report-format.entity.js';
+import { DigitizerRequest } from '../digitizers/digitizer-request.entity.js';
+import { DigitizerAssignment } from '../digitizers/digitizer-assignment.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, y los datos "de país" — censo y puestos de votación —, que
 // son los mismos para todos y contra los que cada campaña cruza.
-export const GLOBAL_ENTITIES = [Campaign, PlatformAdmin, CensusRecord, CensusExtraRecord, VotingPlace];
+export const GLOBAL_ENTITIES = [Campaign, PlatformAdmin, CensusRecord, CensusExtraRecord, VotingPlace, DigitizerRequest];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva
 // que guarde datos de una campaña TIENE que ir aquí (si no, quedaría en public
@@ -52,6 +54,7 @@ export const TENANT_ENTITIES = [
   AffiliatePedagogyPhoto,
   AffiliatePedagogyFlag,
   ReportFormat,
+  DigitizerAssignment,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { EntryOptions, enteredByColumns, fillMissingPersonFields } from '../shared/entry-options.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { affiliatePhotoKey, deletePhoto, existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
@@ -417,7 +418,7 @@ export class AffiliatesService {
   }
 
   // Alta manual de UNO solo
-  async create(data: CreateAffiliateInput): Promise<{ affiliate: Affiliate; isNew: boolean; personExisted: boolean }> {
+  async create(data: CreateAffiliateInput, opts: EntryOptions = {}): Promise<{ affiliate: Affiliate; isNew: boolean; personExisted: boolean }> {
     const cedulaError = cedulaValidationError(data.cedula);
     if (cedulaError) {
       throw new BadRequestException(cedulaError);
@@ -464,6 +465,9 @@ export class AffiliatesService {
         sex: normalizeUpper(data.sex),
       });
       await this.peopleRepository.save(person);
+    } else if (opts.keepExistingPerson) {
+      fillMissingPersonFields(person, data);
+      await this.peopleRepository.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
@@ -486,6 +490,7 @@ export class AffiliatesService {
       this.affiliatesRepository.create({
         personCedula: person.cedula,
         leaderCedula: data.leaderCedula,
+        ...enteredByColumns(opts),
       });
 
     // Aquí NO se cruza contra el censo: hacerlo uno por uno marcaría 'not_found' a

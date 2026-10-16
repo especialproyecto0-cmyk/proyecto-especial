@@ -26,4 +26,14 @@ export class Coordinator {
 
   @CreateDateColumn()
   registeredAt: Date
+
+  // Quién lo digitó, si fue un Digitador (ver DigitizersService): su usuario
+  // (para que corrija solo lo suyo) y su nombre (para la ficha, aunque luego
+  // se borre su cuenta). La fecha es registeredAt.
+  @Index()
+  @Column({ type: 'text', nullable: true })
+  enteredBy: string | null
+
+  @Column({ type: 'text', nullable: true })
+  enteredByName: string | null
 }

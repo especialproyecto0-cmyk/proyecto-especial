@@ -53,6 +53,13 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // "En línea" del propio usuario
   ['PATCH', /^\/users\/heartbeat$/],
+
+  // Digitadores: el Admin maneja su equipo (Cargas › Digitadores) y el
+  // Digitador digita lo suyo — cada ruta revisa el rol (DigitizersModule)
+  ['GET', /^\/digitizers?(\/.*)?$/],
+  ['POST', /^\/digitizers?(\/.*)?$/],
+  ['PATCH', /^\/digitizers?(\/.*)?$/],
+  ['DELETE', /^\/digitizers?(\/.*)?$/],
 ];
 
 export function isRouteAllowedForCampaign(type: CampaignType, method: string, path: string): boolean {

@@ -88,6 +88,29 @@ POST   /coordinators                                                    admin
 DELETE /coordinators/:cedula                                            admin, supervisor
 PATCH  /coordinators/:cedula                                            admin, supervisor
 POST   /coordinators/bulk-upload                                        admin
+POST   /digitizer/affiliates                                            digitador
+GET    /digitizer/check                                                 digitador
+GET    /digitizer/coordinator-entries                                   digitador
+GET    /digitizer/coordinators                                          digitador
+POST   /digitizer/coordinators                                          digitador
+GET    /digitizer/coordinators/:cedula/entries                          digitador
+GET    /digitizer/groups                                                digitador
+GET    /digitizer/leaders                                               digitador
+POST   /digitizer/leaders                                               digitador
+GET    /digitizer/leaders/:cedula/entries                               digitador
+GET    /digitizer/me                                                    digitador
+PATCH  /digitizer/people/:cedula                                        digitador
+GET    /digitizers                                                      admin
+POST   /digitizers                                                      admin
+DELETE /digitizers/:cedula                                              admin
+PATCH  /digitizers/:cedula                                              admin
+POST   /digitizers/:cedula/assignments                                  admin
+POST   /digitizers/:cedula/reactivate                                   admin
+POST   /digitizers/:cedula/reset-password                               admin
+POST   /digitizers/:cedula/suspend                                      admin
+GET    /digitizers/assignable                                           admin
+DELETE /digitizers/assignments/:id                                      admin
+POST   /digitizers/requests                                             admin
 POST   /external-cross                                                  admin, supervisor
 GET    /groups                                                          admin, coordinator, supervisor, viewer
 POST   /groups                                                          admin
@@ -161,6 +184,7 @@ GET    /platform/campaigns                                              superadm
 POST   /platform/campaigns                                              superadmin
 DELETE /platform/campaigns/:id                                          superadmin
 PATCH  /platform/campaigns/:id                                          superadmin
+PATCH  /platform/campaigns/:id/digitizer-quota                          superadmin
 POST   /platform/campaigns/:id/enter                                    superadmin
 GET    /platform/campaigns/:id/leaders/:cedula/affiliates               superadmin
 POST   /platform/campaigns/:id/locate                                   superadmin
@@ -173,6 +197,9 @@ GET    /platform/census/cross-stats                                     superadm
 POST   /platform/census/cross/:id                                       superadmin
 GET    /platform/compare                                                superadmin
 GET    /platform/compare/matrix                                         superadmin
+GET    /platform/digitizer-requests                                     superadmin
+POST   /platform/digitizer-requests/:id/approve                         superadmin
+POST   /platform/digitizer-requests/:id/reject                          superadmin
 POST   /platform/integrate                                              superadmin
 POST   /platform/integrate/preview                                      superadmin
 POST   /platform/integrate/selected                                     superadmin
@@ -208,7 +235,7 @@ POST   /users/bulk-generate                                             admin
 POST   /users/bulk-reset-password                                       admin
 DELETE /users/by-cedula/:personCedula                                   admin
 PATCH  /users/by-cedula/:personCedula/reset-password                    admin
-PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador
+PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador
 POST   /users/llamadores                                                admin
 POST   /users/pedagogos                                                 admin
 POST   /users/pedagogos-afiliados                                       admin

@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
+import { EntryOptions, enteredByColumns, fillMissingPersonFields } from '../shared/entry-options.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Coordinator } from './coordinator.entity.js';
@@ -55,7 +56,7 @@ export class CoordinatorsService {
   }
 
   // Alta manual de UNO solo — sin cambios, aquí no hay problema de rendimiento
-  async create(data: CreateCoordinatorInput): Promise<{ coordinator: Coordinator; isNew: boolean; personExisted: boolean }> {
+  async create(data: CreateCoordinatorInput, opts: EntryOptions = {}): Promise<{ coordinator: Coordinator; isNew: boolean; personExisted: boolean }> {
     const cedulaError = cedulaValidationError(data.cedula);
     if (cedulaError) {
       throw new BadRequestException(cedulaError);
@@ -89,6 +90,9 @@ export class CoordinatorsService {
         sex: normalizeUpper(data.sex),
       });
       await this.peopleRepository.save(person);
+    } else if (opts.keepExistingPerson) {
+      fillMissingPersonFields(person, data);
+      await this.peopleRepository.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
@@ -112,6 +116,7 @@ export class CoordinatorsService {
       coordinator = this.coordinatorsRepository.create({
         personCedula: person.cedula,
         groupCode: data.groupCode,
+        ...enteredByColumns(opts),
       });
     }
 

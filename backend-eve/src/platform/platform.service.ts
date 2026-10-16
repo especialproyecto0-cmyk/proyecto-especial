@@ -45,10 +45,14 @@ export class PlatformService {
                   (SELECT count(*)::int FROM ${s}.coordinators) AS coordinators,
                   (SELECT count(*)::int FROM ${s}.leaders) AS leaders,
                   (SELECT count(*)::int FROM ${s}.affiliates) AS affiliates,
-                  (SELECT count(*)::int FROM ${s}.users) AS users`;
+                  (SELECT count(*)::int FROM ${s}.users) AS users,
+                  (SELECT count(*)::int FROM ${s}.users WHERE role = 'digitador') AS digitizers`;
       })
       .join(' UNION ALL ');
-    const [rows, responsibles]: [Array<{ id: number; coordinators: number; leaders: number; affiliates: number; users: number }>, Awaited<ReturnType<typeof campaignResponsibles>>] =
+    const [rows, responsibles]: [
+      Array<{ id: number; coordinators: number; leaders: number; affiliates: number; users: number; digitizers: number }>,
+      Awaited<ReturnType<typeof campaignResponsibles>>,
+    ] =
       await Promise.all([this.main.query(counts), campaignResponsibles(this.main, campaigns)]);
     const byId = new Map(rows.map((r) => [Number(r.id), r]));
     return campaigns.map((c) => {
@@ -64,6 +68,9 @@ export class PlatformService {
         leaders: r?.leaders ?? 0,
         affiliates: r?.affiliates ?? 0,
         users: r?.users ?? 0,
+        // Cupo de digitadores que le aprobó el Super Admin, y cuántos creó
+        digitizerQuota: c.digitizerQuota ?? 0,
+        digitizers: r?.digitizers ?? 0,
       };
     });
   }

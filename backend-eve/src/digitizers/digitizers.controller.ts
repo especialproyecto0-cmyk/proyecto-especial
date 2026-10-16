@@ -1,0 +1,202 @@
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import { Roles } from '../auth/roles.decorator.js';
+import { DigitizersService, type PersonInput } from './digitizers.service.js';
+
+// Cargas › Digitadores: lo maneja el Admin de la campaña (Edil o Concejal).
+@Controller('digitizers')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class DigitizersController {
+  constructor(private readonly digitizers: DigitizersService) {}
+
+  // Cupo, última solicitud y el equipo (con sus asignaciones y lo que lleva cada uno)
+  @Get()
+  @Roles('admin')
+  overview() {
+    return this.digitizers.overview();
+  }
+
+  // Coordinadores y líderes para asignar, con quién los tiene ya
+  @Get('assignable')
+  @Roles('admin')
+  assignable() {
+    return this.digitizers.assignable();
+  }
+
+  // POST /digitizers/requests   body: { count, until?, reason? } — "Pedir digitadores"
+  @Post('requests')
+  @Roles('admin')
+  createRequest(@Body() body: { count?: unknown; until?: unknown; reason?: unknown }, @Req() req: any) {
+    return this.digitizers.createRequest(body ?? {}, req.user);
+  }
+
+  // POST /digitizers   body: { firstName, lastName, scope: { affiliates, leaders, coordinators }, accessUntil? }
+  // La contraseña solo se ve esta vez, como en Credenciales.
+  @Post()
+  @Roles('admin')
+  create(@Body() body: { firstName?: string; lastName?: string; scope?: unknown; accessUntil?: unknown }) {
+    return this.digitizers.createDigitizer(body ?? {});
+  }
+
+  @Patch(':cedula')
+  @Roles('admin')
+  update(@Param('cedula') cedula: string, @Body() body: { firstName?: string; lastName?: string; scope?: unknown; accessUntil?: unknown }) {
+    return this.digitizers.updateDigitizer(cedula, body ?? {});
+  }
+
+  @Post(':cedula/suspend')
+  @Roles('admin')
+  suspend(@Param('cedula') cedula: string) {
+    return this.digitizers.setSuspended(cedula, true);
+  }
+
+  @Post(':cedula/reactivate')
+  @Roles('admin')
+  reactivate(@Param('cedula') cedula: string) {
+    return this.digitizers.setSuspended(cedula, false);
+  }
+
+  @Post(':cedula/reset-password')
+  @Roles('admin')
+  resetPassword(@Param('cedula') cedula: string) {
+    return this.digitizers.resetPassword(cedula);
+  }
+
+  // Quitarlo libera el cupo; lo que digitó se queda
+  @Delete(':cedula')
+  @Roles('admin')
+  remove(@Param('cedula') cedula: string) {
+    return this.digitizers.removeDigitizer(cedula);
+  }
+
+  // POST /digitizers/:cedula/assignments   body: { coordinatorCedulas?, leaderCedulas? }
+  @Post(':cedula/assignments')
+  @Roles('admin')
+  assign(@Param('cedula') cedula: string, @Body() body: { coordinatorCedulas?: unknown; leaderCedulas?: unknown }) {
+    return this.digitizers.assign(cedula, body?.coordinatorCedulas, body?.leaderCedulas);
+  }
+
+  @Delete('assignments/:id')
+  @Roles('admin')
+  unassign(@Param('id', ParseIntPipe) id: number) {
+    return this.digitizers.unassign(id);
+  }
+}
+
+// La pantalla del Digitador: solo lo suyo.
+@Controller('digitizer')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class DigitizerController {
+  constructor(private readonly digitizers: DigitizersService) {}
+
+  @Get('me')
+  @Roles('digitador')
+  me(@Req() req: any) {
+    return this.digitizers.me(req.user);
+  }
+
+  // Los líderes que le tocan (para digitar afiliados)
+  @Get('leaders')
+  @Roles('digitador')
+  leaders(@Req() req: any) {
+    return this.digitizers.myLeaders(req.user);
+  }
+
+  // Los coordinadores que le tocan (para digitar líderes)
+  @Get('coordinators')
+  @Roles('digitador')
+  coordinators(@Req() req: any) {
+    return this.digitizers.myCoordinators(req.user);
+  }
+
+  // Los grupos (para digitar coordinadores)
+  @Get('groups')
+  @Roles('digitador')
+  groups(@Req() req: any) {
+    return this.digitizers.myGroups(req.user);
+  }
+
+  @Get('leaders/:cedula/entries')
+  @Roles('digitador')
+  leaderEntries(@Req() req: any, @Param('cedula') cedula: string) {
+    return this.digitizers.leaderEntries(req.user, cedula);
+  }
+
+  @Get('coordinators/:cedula/entries')
+  @Roles('digitador')
+  coordinatorEntries(@Req() req: any, @Param('cedula') cedula: string) {
+    return this.digitizers.coordinatorEntries(req.user, cedula);
+  }
+
+  @Get('coordinator-entries')
+  @Roles('digitador')
+  myCoordinatorEntries(@Req() req: any) {
+    return this.digitizers.myCoordinatorEntries(req.user);
+  }
+
+  // GET /digitizer/check?kind=affiliate|leader|coordinator&cedula=…&parent=…
+  @Get('check')
+  @Roles('digitador')
+  check(@Req() req: any, @Query('kind') kind: string, @Query('cedula') cedula: string, @Query('parent') parent: string) {
+    return this.digitizers.check(req.user, kind, cedula, parent ?? '');
+  }
+
+  @Post('affiliates')
+  @Roles('digitador')
+  createAffiliate(@Req() req: any, @Body() body: PersonInput & { leaderCedula?: string }) {
+    return this.digitizers.createAffiliate(req.user, body ?? {});
+  }
+
+  @Post('leaders')
+  @Roles('digitador')
+  createLeader(@Req() req: any, @Body() body: PersonInput & { coordinatorCedula?: string }) {
+    return this.digitizers.createLeader(req.user, body ?? {});
+  }
+
+  @Post('coordinators')
+  @Roles('digitador')
+  createCoordinator(@Req() req: any, @Body() body: PersonInput & { groupCode?: string }) {
+    return this.digitizers.createCoordinator(req.user, body ?? {});
+  }
+
+  // Corregir lo suyo
+  @Patch('people/:cedula')
+  @Roles('digitador')
+  correct(@Req() req: any, @Param('cedula') cedula: string, @Body() body: PersonInput) {
+    return this.digitizers.correct(req.user, cedula, body ?? {});
+  }
+}
+
+// Super Admin: las solicitudes de todas las campañas y el cupo de cada una.
+@Controller('platform')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class DigitizerRequestsController {
+  constructor(private readonly digitizers: DigitizersService) {}
+
+  @Get('digitizer-requests')
+  @Roles('superadmin')
+  list() {
+    return this.digitizers.listRequests();
+  }
+
+  // body opcional: { count } — si no viene, se aprueba lo pedido
+  @Post('digitizer-requests/:id/approve')
+  @Roles('superadmin')
+  approve(@Param('id', ParseIntPipe) id: number, @Body('count') count?: unknown) {
+    return this.digitizers.approve(id, count);
+  }
+
+  // body opcional: { note } — el motivo, lo ve el Admin
+  @Post('digitizer-requests/:id/reject')
+  @Roles('superadmin')
+  reject(@Param('id', ParseIntPipe) id: number, @Body('note') note?: unknown) {
+    return this.digitizers.reject(id, note);
+  }
+
+  @Patch('campaigns/:id/digitizer-quota')
+  @Roles('superadmin')
+  setQuota(@Param('id', ParseIntPipe) id: number, @Body('quota') quota: unknown) {
+    return this.digitizers.setQuota(id, quota);
+  }
+}

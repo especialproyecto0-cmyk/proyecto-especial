@@ -39,6 +39,11 @@ export class Campaign {
   @Column({ type: 'varchar', nullable: true })
   securityCode: string | null;
 
+  // Cuántos Digitadores puede tener (lo aprueba el Super Admin, ver
+  // DigitizersService). 0 = ninguno: el Admin los pide desde Cargas.
+  @Column({ type: 'int', default: 0 })
+  digitizerQuota: number;
+
   @CreateDateColumn()
   createdAt: Date;
 }

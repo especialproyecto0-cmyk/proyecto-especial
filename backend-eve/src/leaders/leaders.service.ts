@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
+import { EntryOptions, enteredByColumns, fillMissingPersonFields } from '../shared/entry-options.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Leader } from './leader.entity.js';
@@ -68,7 +69,7 @@ export class LeadersService {
   }
 
   // Alta manual de UNO solo — sin cambios
-  async create(data: CreateLeaderInput): Promise<{ leader: Leader; isNew: boolean; personExisted: boolean }> {
+  async create(data: CreateLeaderInput, opts: EntryOptions = {}): Promise<{ leader: Leader; isNew: boolean; personExisted: boolean }> {
     const cedulaError = cedulaValidationError(data.cedula);
     if (cedulaError) {
       throw new BadRequestException(cedulaError);
@@ -99,6 +100,9 @@ export class LeadersService {
         sex: normalizeUpper(data.sex),
       });
       await this.peopleRepository.save(person);
+    } else if (opts.keepExistingPerson) {
+      fillMissingPersonFields(person, data);
+      await this.peopleRepository.save(person);
     } else {
       person.firstName = normalizeUpperRequired(data.firstName);
       person.lastName = normalizeUpperRequired(data.lastName);
@@ -122,6 +126,7 @@ export class LeadersService {
       leader = this.leadersRepository.create({
         personCedula: person.cedula,
         coordinatorCedula: data.coordinatorCedula,
+        ...enteredByColumns(opts),
       });
 
       // Si esta cédula ya tenía notas de Pedagogía (ej. se borró y se vuelve a

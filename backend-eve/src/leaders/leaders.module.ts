@@ -13,5 +13,6 @@ import { AuthModule } from '../auth/auth.module.js';
   imports: [TenantDbModule.forFeature([Leader, Person, Coordinator, PedagogyNote, Affiliate]), AuthModule],
   controllers: [LeadersController],
   providers: [LeadersService],
+  exports: [LeadersService],
 })
 export class LeadersModule {}

@@ -18,5 +18,6 @@ import { AuthModule } from '../auth/auth.module.js';
   ],
   controllers: [AffiliatesController],
   providers: [AffiliatesService],
+  exports: [AffiliatesService],
 })
 export class AffiliatesModule {}

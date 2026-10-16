@@ -9,6 +9,11 @@ import { Person } from '../people/person.entity.js'
 // Gráficas, Comparar con otra Base de Datos, Pedagogía (Líderes y Afiliados)
 // y Mapa de planeación, pero NUNCA Revisión de Fotos, Credenciales, Censo
 // Electoral, Cargas ni Configuración (eso sigue siendo solo de Admin).
+//
+// digitador: ayuda al Admin (Edil o Concejal) a digitar su base — solo los
+// afiliados de los líderes que le asignaron (y líderes o coordinadores si se
+// lo permiten). Lo crea el Admin, dentro del cupo que le aprobó el Super
+// Admin (ver DigitizersService). No ve nada más del sistema.
 export type UserRole =
   | 'admin'
   | 'coordinator'
@@ -19,6 +24,7 @@ export type UserRole =
   | 'supervisor'
   | 'viewer'
   | 'llamador'
+  | 'digitador'
 
 @Entity('users')
 export class User {
@@ -77,6 +83,11 @@ export class User {
     // vez con la misma contraseña; nada suyo se borra.
     @Column({ type: 'timestamptz', nullable: true })
     accessUntil: Date | null
+
+    // Solo para un Digitador: qué puede digitar, separado por comas
+    // ("affiliates", "leaders", "coordinators"). Ver digitizer-rules.ts.
+    @Column({ type: 'text', nullable: true })
+    digitizerScope: string | null
 }
 
 // Una cuenta tal como sale hacia la pantalla: nunca con la contraseña cifrada

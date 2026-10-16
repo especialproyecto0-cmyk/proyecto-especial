@@ -1,0 +1,32 @@
+import { Module } from '@nestjs/common';
+import { TenantDbModule } from '../tenancy/tenant-db.module.js';
+import { AuthModule } from '../auth/auth.module.js';
+import { UsersModule } from '../users/users.module.js';
+import { AffiliatesModule } from '../affiliates/affiliates.module.js';
+import { LeadersModule } from '../leaders/leaders.module.js';
+import { CoordinatorsModule } from '../coordinators/coordinators.module.js';
+import { User } from '../users/user.entity.js';
+import { Person } from '../people/person.entity.js';
+import { Leader } from '../leaders/leader.entity.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
+import { Group } from '../groups/group.entity.js';
+import { DigitizerAssignment } from './digitizer-assignment.entity.js';
+import { DigitizerRequest } from './digitizer-request.entity.js';
+import { DigitizersService } from './digitizers.service.js';
+import { DigitizerController, DigitizerRequestsController, DigitizersController } from './digitizers.controller.js';
+
+@Module({
+  imports: [
+    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest]),
+    AuthModule,
+    UsersModule,
+    AffiliatesModule,
+    LeadersModule,
+    CoordinatorsModule,
+  ],
+  controllers: [DigitizersController, DigitizerController, DigitizerRequestsController],
+  providers: [DigitizersService],
+})
+export class DigitizersModule {}

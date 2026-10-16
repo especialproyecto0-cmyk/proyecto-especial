@@ -1,0 +1,805 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
+import { User } from '../users/user.entity.js';
+import { UsersService } from '../users/users.service.js';
+import { Person } from '../people/person.entity.js';
+import { Leader } from '../leaders/leader.entity.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
+import { Group } from '../groups/group.entity.js';
+import { AffiliatesService } from '../affiliates/affiliates.service.js';
+import { LeadersService } from '../leaders/leaders.service.js';
+import { CoordinatorsService } from '../coordinators/coordinators.service.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { schemaFor } from '../tenancy/entities.js';
+import type { Campaign } from '../tenancy/campaign.entity.js';
+import { cedulaValidationError } from '../shared/validate-cedula.util.js';
+import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { cleanAddress, cleanPhone } from '../shared/address-format.js';
+import type { EntryOptions } from '../shared/entry-options.js';
+import { DigitizerAssignment } from './digitizer-assignment.entity.js';
+import { DigitizerRequest } from './digitizer-request.entity.js';
+import { DigitizerScope, cleanRequest, colombiaDayStart, parseScope, quotaAfterApproval, scopeText, MAX_REQUEST } from './digitizer-rules.js';
+
+// Digitadores: ayudantes que el Admin de una campaña (Edil o Concejal) crea
+// para que le digiten su base — casa a casa o desde la casa —, dentro del
+// cupo que le aprueba el Super Admin.
+//
+// - El Admin pide ("Pedir digitadores") y el Super Admin aprueba o no
+//   (DigitizerRequest, en public). Aprobar suma al cupo de la campaña.
+// - El Admin crea a cada digitador, escoge qué puede digitar (afiliados por
+//   defecto; líderes o coordinadores si hace falta) y le asigna coordinadores
+//   completos o líderes sueltos (DigitizerAssignment).
+// - El digitador solo ve esos líderes y digita sus afiliados — los que sean.
+//   Nunca pisa los datos de alguien que ya estaba, no repite una cédula y
+//   corrige solo lo suyo. Lo que digita queda con su nombre ("Digitado por").
+
+export interface CurrentUser {
+  username: string;
+  personCedula: string;
+  role: string;
+}
+
+export interface PersonInput {
+  cedula?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  phone2?: string;
+  email?: string;
+  address?: string;
+  neighborhood?: string;
+  municipality?: string;
+  birthDate?: string;
+  sex?: string;
+}
+
+const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
+const MIN_ACCESS_MS = 59 * 60 * 1000;
+
+// Para comparar la fecha de registro (timestamp sin zona, en la del servidor
+// de la base) con un instante: se pasa a instante en esa misma zona.
+const REGISTERED_INSTANT = (alias: string) => `(${alias}."registeredAt" AT TIME ZONE current_setting('TimeZone'))`;
+
+@Injectable()
+export class DigitizersService {
+  constructor(
+    @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
+    @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
+    @InjectRepository(Coordinator) private readonly coordinatorsRepository: Repository<Coordinator>,
+    @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
+    @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
+    @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
+    @InjectRepository(DigitizerAssignment) private readonly assignmentsRepository: Repository<DigitizerAssignment>,
+    @InjectRepository(DigitizerRequest) private readonly requestsRepository: Repository<DigitizerRequest>,
+    private readonly usersService: UsersService,
+    private readonly affiliatesService: AffiliatesService,
+    private readonly leadersService: LeadersService,
+    private readonly coordinatorsService: CoordinatorsService,
+    private readonly tenancy: TenancyService,
+    private readonly main: DataSource,
+  ) {}
+
+  // ================= El Admin de la campaña =================
+
+  private currentCampaign(): Campaign {
+    const id = this.tenancy.currentCampaignId();
+    const campaign = id === undefined ? undefined : this.tenancy.findCampaign(id);
+    if (!campaign) throw new NotFoundException('No se encontró la campaña');
+    return campaign;
+  }
+
+  private async digitizerUsers(): Promise<User[]> {
+    return this.usersRepository.find({ where: { role: 'digitador' }, relations: ['person'] });
+  }
+
+  // Lo que hace cada digitador: cuántos hoy y en total (afiliados, líderes y coordinadores)
+  private async countsByUsername(now = new Date()): Promise<Map<string, { today: number; total: number }>> {
+    const rows: Array<{ enteredBy: string; today: number; total: number }> = await this.usersRepository.query(
+      `SELECT x."enteredBy", count(*)::int AS total, (count(*) FILTER (WHERE ${REGISTERED_INSTANT('x')} >= $1::timestamptz))::int AS today
+         FROM (SELECT "enteredBy", "registeredAt" FROM affiliates WHERE "enteredBy" IS NOT NULL
+               UNION ALL SELECT "enteredBy", "registeredAt" FROM leaders WHERE "enteredBy" IS NOT NULL
+               UNION ALL SELECT "enteredBy", "registeredAt" FROM coordinators WHERE "enteredBy" IS NOT NULL) x
+        GROUP BY x."enteredBy"`,
+      [colombiaDayStart(now).toISOString()],
+    );
+    return new Map(rows.map((r) => [r.enteredBy, { today: r.today, total: r.total }]));
+  }
+
+  private async assignmentRows(digitizerCedulas?: string[]) {
+    const rows: Array<Record<string, any>> = await this.assignmentsRepository.query(
+      `SELECT da.id, da."digitizerCedula", da."coordinatorCedula", da."leaderCedula",
+              cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
+              l."coordinatorCedula" AS "leaderCoordinator", lcp."firstName" AS "lcFirst", lcp."lastName" AS "lcLast",
+              (CASE WHEN da."coordinatorCedula" IS NOT NULL
+                    THEN (SELECT count(*) FROM leaders x WHERE x."coordinatorCedula" = da."coordinatorCedula") END)::int AS leaders,
+              (CASE WHEN da."coordinatorCedula" IS NOT NULL
+                    THEN (SELECT count(*) FROM affiliates a JOIN leaders l3 ON l3."personCedula" = a."leaderCedula"
+                           WHERE l3."coordinatorCedula" = da."coordinatorCedula" AND a."enteredBy" = u.username)
+                    ELSE (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = da."leaderCedula" AND a."enteredBy" = u.username) END)::int AS typed
+         FROM digitizer_assignments da
+         JOIN users u ON u."personCedula" = da."digitizerCedula" AND u.role = 'digitador'
+         LEFT JOIN coordinators c ON c."personCedula" = da."coordinatorCedula"
+         LEFT JOIN persons cp ON cp.cedula = da."coordinatorCedula"
+         LEFT JOIN leaders l ON l."personCedula" = da."leaderCedula"
+         LEFT JOIN persons lp ON lp.cedula = da."leaderCedula"
+         LEFT JOIN persons lcp ON lcp.cedula = l."coordinatorCedula"
+        WHERE (da."coordinatorCedula" IS NULL OR c."personCedula" IS NOT NULL)
+          AND (da."leaderCedula" IS NULL OR l."personCedula" IS NOT NULL)
+          ${digitizerCedulas ? 'AND da."digitizerCedula" = ANY($1)' : ''}
+        ORDER BY da."createdAt", da.id`,
+      digitizerCedulas ? [digitizerCedulas] : [],
+    );
+    return rows.map((r) =>
+      r.coordinatorCedula
+        ? {
+            id: r.id,
+            digitizerCedula: r.digitizerCedula,
+            kind: 'coordinator' as const,
+            coordinatorCedula: r.coordinatorCedula,
+            name: fullName(r.coordFirst, r.coordLast),
+            leaders: r.leaders,
+            typed: r.typed,
+          }
+        : {
+            id: r.id,
+            digitizerCedula: r.digitizerCedula,
+            kind: 'leader' as const,
+            leaderCedula: r.leaderCedula,
+            name: fullName(r.leaderFirst, r.leaderLast),
+            coordinatorCedula: r.leaderCoordinator,
+            coordinatorName: fullName(r.lcFirst, r.lcLast),
+            typed: r.typed,
+          },
+    );
+  }
+
+  private requestView(r: DigitizerRequest | null) {
+    if (!r) return null;
+    return {
+      id: r.id,
+      status: r.status,
+      count: r.count,
+      approvedCount: r.approvedCount,
+      until: r.until,
+      reason: r.reason,
+      decisionNote: r.decisionNote,
+      createdAt: r.createdAt,
+      decidedAt: r.decidedAt,
+    };
+  }
+
+  // Cargas › Digitadores (y la tarjeta de Manual): cupo, la última solicitud y el equipo
+  async overview(now = new Date()) {
+    const campaign = this.currentCampaign();
+    const [users, counts, assignments, lastRequest] = await Promise.all([
+      this.digitizerUsers(),
+      this.countsByUsername(now),
+      this.assignmentRows(),
+      this.requestsRepository.findOne({ where: { campaignId: campaign.id }, order: { createdAt: 'DESC', id: 'DESC' } }),
+    ]);
+    const digitizers = users
+      .map((u) => ({
+        personCedula: u.personCedula,
+        username: u.username,
+        name: fullName(u.person?.firstName, u.person?.lastName),
+        scope: parseScope(u.digitizerScope),
+        suspended: !!u.suspendedAt,
+        accessUntil: u.accessUntil,
+        lastSeenAt: u.lastSeenAt,
+        today: counts.get(u.username)?.today ?? 0,
+        total: counts.get(u.username)?.total ?? 0,
+        assignments: assignments.filter((a) => a.digitizerCedula === u.personCedula),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    return { quota: campaign.digitizerQuota ?? 0, used: digitizers.length, request: this.requestView(lastRequest), digitizers };
+  }
+
+  // Coordinadores y líderes para asignar (livianos), con quién los tiene ya
+  async assignable() {
+    const [coordinators, leaders, assignments] = await Promise.all([
+      this.coordinatorsRepository.query(
+        `SELECT c."personCedula" AS cedula, p."firstName", p."lastName",
+                (SELECT count(*) FROM leaders l WHERE l."coordinatorCedula" = c."personCedula")::int AS leaders
+           FROM coordinators c LEFT JOIN persons p ON p.cedula = c."personCedula"`,
+      ),
+      this.leadersRepository.query(
+        `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", l."coordinatorCedula", cp."firstName" AS "cFirst", cp."lastName" AS "cLast"
+           FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula" LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`,
+      ),
+      this.assignmentRows(),
+    ]);
+    const users = await this.digitizerUsers();
+    const nameOf = new Map(users.map((u) => [u.personCedula, fullName(u.person?.firstName, u.person?.lastName)]));
+    const holders = (pick: (a: (typeof assignments)[number]) => string | null | undefined, cedula: string) =>
+      assignments.filter((a) => pick(a) === cedula).map((a) => nameOf.get(a.digitizerCedula) ?? '');
+    return {
+      coordinators: coordinators
+        .map((c: any) => ({
+          cedula: c.cedula,
+          name: fullName(c.firstName, c.lastName),
+          leaders: c.leaders,
+          heldBy: holders((a) => (a.kind === 'coordinator' ? a.coordinatorCedula : null), c.cedula),
+        }))
+        .sort((a: any, b: any) => a.name.localeCompare(b.name, 'es')),
+      leaders: leaders
+        .map((l: any) => ({
+          cedula: l.cedula,
+          name: fullName(l.firstName, l.lastName),
+          coordinatorCedula: l.coordinatorCedula,
+          coordinatorName: fullName(l.cFirst, l.cLast),
+          heldBy: holders((a) => (a.kind === 'leader' ? a.leaderCedula : null), l.cedula),
+        }))
+        .sort((a: any, b: any) => a.name.localeCompare(b.name, 'es')),
+    };
+  }
+
+  private parseAccessUntil(input: unknown, now: Date): Date | null {
+    if (input === null || input === undefined || input === '') return null;
+    const until = new Date(String(input));
+    if (Number.isNaN(until.getTime())) throw new BadRequestException('Esa fecha no es válida');
+    if (until.getTime() < now.getTime() + MIN_ACCESS_MS) throw new BadRequestException('El plazo mínimo es 1 hora desde ahora');
+    return until;
+  }
+
+  async createDigitizer(input: { firstName?: string; lastName?: string; scope?: unknown; accessUntil?: unknown }, now = new Date()) {
+    const firstName = String(input.firstName ?? '').trim();
+    const lastName = String(input.lastName ?? '').trim();
+    if (!firstName || !lastName) throw new BadRequestException('Escribe el nombre y el apellido');
+    const scope = scopeText(input.scope);
+    if (!scope) throw new BadRequestException('Marca qué puede digitar');
+    const accessUntil = this.parseAccessUntil(input.accessUntil, now);
+
+    const campaign = this.currentCampaign();
+    const used = await this.usersRepository.count({ where: { role: 'digitador' } });
+    const quota = campaign.digitizerQuota ?? 0;
+    if (used >= quota) {
+      throw new BadRequestException(
+        quota === 0 ? 'Todavía no tienes digitadores aprobados. Pídelos primero.' : `Ya creaste los ${quota} digitadores aprobados. Pide más.`,
+      );
+    }
+
+    const credentials = await this.usersService.createDigitizer(normalizeUpperRequired(firstName), normalizeUpperRequired(lastName));
+    await this.usersRepository.update({ personCedula: credentials.personCedula }, { digitizerScope: scope, accessUntil });
+    return { ...credentials, scope: parseScope(scope), accessUntil };
+  }
+
+  private async digitizerByCedula(cedula: string): Promise<User> {
+    const user = await this.usersRepository.findOne({ where: { personCedula: cedula, role: 'digitador' }, relations: ['person'] });
+    if (!user) throw new NotFoundException('Ese digitador no existe');
+    return user;
+  }
+
+  async updateDigitizer(cedula: string, input: { firstName?: string; lastName?: string; scope?: unknown; accessUntil?: unknown }, now = new Date()) {
+    const user = await this.digitizerByCedula(cedula);
+    if (input.firstName !== undefined || input.lastName !== undefined) {
+      const firstName = String(input.firstName ?? user.person?.firstName ?? '').trim();
+      const lastName = String(input.lastName ?? user.person?.lastName ?? '').trim();
+      if (!firstName || !lastName) throw new BadRequestException('Escribe el nombre y el apellido');
+      await this.peopleRepository.update({ cedula }, { firstName: normalizeUpperRequired(firstName), lastName: normalizeUpperRequired(lastName) });
+    }
+    const patch: Partial<User> = {};
+    if (input.scope !== undefined) {
+      const scope = scopeText(input.scope);
+      if (!scope) throw new BadRequestException('Marca qué puede digitar');
+      patch.digitizerScope = scope;
+    }
+    if (input.accessUntil !== undefined) patch.accessUntil = this.parseAccessUntil(input.accessUntil, now);
+    if (Object.keys(patch).length) await this.usersRepository.update({ personCedula: cedula }, patch);
+    return { ok: true };
+  }
+
+  async setSuspended(cedula: string, suspend: boolean) {
+    await this.digitizerByCedula(cedula);
+    return this.usersService.setSuspended([cedula], suspend);
+  }
+
+  async resetPassword(cedula: string) {
+    await this.digitizerByCedula(cedula);
+    return this.usersService.resetPassword(cedula);
+  }
+
+  // Quitar a un digitador libera su cupo. Lo que digitó se queda (con su nombre).
+  async removeDigitizer(cedula: string) {
+    await this.digitizerByCedula(cedula);
+    await this.assignmentsRepository.delete({ digitizerCedula: cedula });
+    return this.usersService.deleteByPersonCedula(cedula);
+  }
+
+  // Le asigna coordinadores completos y/o líderes sueltos. Dos digitadores
+  // pueden tener lo mismo; se salta lo que ese mismo digitador ya tiene.
+  async assign(cedula: string, coordinatorCedulas: unknown, leaderCedulas: unknown) {
+    const clean = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map((c) => String(c).trim()).filter(Boolean))];
+    const coords = clean(coordinatorCedulas);
+    const leaders = clean(leaderCedulas);
+    if (coords.length + leaders.length === 0) throw new BadRequestException('Escoge un coordinador o un líder');
+    const user = await this.digitizerByCedula(cedula);
+    const scope = parseScope(user.digitizerScope);
+    if (!scope.affiliates && !scope.leaders) {
+      throw new BadRequestException('Este digitador solo digita coordinadores: no necesita asignaciones');
+    }
+
+    const [existing, coordinatorRows, leaderRows] = await Promise.all([
+      this.assignmentsRepository.find({ where: { digitizerCedula: cedula } }),
+      coords.length ? this.coordinatorsRepository.find({ where: { personCedula: In(coords) }, relations: ['person'] }) : [],
+      leaders.length ? this.leadersRepository.find({ where: { personCedula: In(leaders) }, relations: ['person'] }) : [],
+    ]);
+    const hasCoordinator = new Set(existing.filter((a) => a.coordinatorCedula).map((a) => a.coordinatorCedula));
+    const hasLeader = new Set(existing.filter((a) => a.leaderCedula).map((a) => a.leaderCedula));
+    const skipped: Array<{ cedula: string; name: string; reason: string }> = [];
+    const toCreate: Array<Partial<DigitizerAssignment>> = [];
+
+    const coordByCedula = new Map(coordinatorRows.map((c) => [c.personCedula, c]));
+    for (const c of coords) {
+      const row = coordByCedula.get(c);
+      const name = row ? fullName(row.person?.firstName, row.person?.lastName) : c;
+      if (!row) skipped.push({ cedula: c, name, reason: 'no es coordinador' });
+      else if (hasCoordinator.has(c)) skipped.push({ cedula: c, name, reason: 'ya lo tiene' });
+      else {
+        hasCoordinator.add(c);
+        toCreate.push({ digitizerCedula: cedula, coordinatorCedula: c, leaderCedula: null });
+      }
+    }
+    if (!scope.affiliates && leaders.length) {
+      for (const l of leaders) skipped.push({ cedula: l, name: l, reason: 'digita líderes: se le asignan coordinadores' });
+    } else {
+      const leaderByCedula = new Map(leaderRows.map((l) => [l.personCedula, l]));
+      for (const l of leaders) {
+        const row = leaderByCedula.get(l);
+        const name = row ? fullName(row.person?.firstName, row.person?.lastName) : l;
+        if (!row) skipped.push({ cedula: l, name, reason: 'no es líder' });
+        else if (hasLeader.has(l)) skipped.push({ cedula: l, name, reason: 'ya lo tiene' });
+        else if (hasCoordinator.has(row.coordinatorCedula)) skipped.push({ cedula: l, name, reason: 'ya tiene a su coordinador completo' });
+        else {
+          hasLeader.add(l);
+          toCreate.push({ digitizerCedula: cedula, coordinatorCedula: null, leaderCedula: l });
+        }
+      }
+    }
+    if (toCreate.length) await this.assignmentsRepository.save(toCreate.map((row) => this.assignmentsRepository.create(row)));
+    return { assigned: toCreate.length, skipped };
+  }
+
+  async unassign(id: number) {
+    const result = await this.assignmentsRepository.delete({ id });
+    return { deleted: (result.affected ?? 0) > 0 };
+  }
+
+  // "Pedir digitadores": una solicitud esperando a la vez
+  async createRequest(input: { count?: unknown; until?: unknown; reason?: unknown }, me: CurrentUser, now = new Date()) {
+    const cleaned = cleanRequest(input, now);
+    if ('error' in cleaned) throw new BadRequestException(cleaned.error);
+    const campaign = this.currentCampaign();
+    const pending = await this.requestsRepository.findOne({ where: { campaignId: campaign.id, status: 'pending' } });
+    if (pending) throw new BadRequestException('Ya tienes una solicitud esperando respuesta');
+    const user = await this.usersRepository.findOne({ where: { username: me.username }, relations: ['person'] });
+    const saved = await this.requestsRepository.save(
+      this.requestsRepository.create({
+        campaignId: campaign.id,
+        requestedBy: me.username,
+        requestedByName: fullName(user?.person?.firstName, user?.person?.lastName) || null,
+        count: cleaned.count,
+        until: cleaned.until,
+        reason: cleaned.reason,
+        status: 'pending',
+      }),
+    );
+    return this.requestView(saved);
+  }
+
+  // ================= El Super Admin =================
+
+  // Cuántos digitadores tiene y cuántos afiliados, campaña por campaña
+  private async campaignStats(ids: number[]): Promise<Map<number, { digitizers: number; affiliates: number }>> {
+    const known = ids.filter((id) => this.tenancy.findCampaign(id));
+    if (known.length === 0) return new Map();
+    const sql = known
+      .map((id) => {
+        const s = `"${schemaFor(id)}"`;
+        return `SELECT ${id} AS id, (SELECT count(*)::int FROM ${s}.users WHERE role = 'digitador') AS digitizers,
+                       (SELECT count(*)::int FROM ${s}.affiliates) AS affiliates`;
+      })
+      .join(' UNION ALL ');
+    const rows: Array<{ id: number; digitizers: number; affiliates: number }> = await this.main.query(sql);
+    return new Map(rows.map((r) => [Number(r.id), { digitizers: r.digitizers, affiliates: r.affiliates }]));
+  }
+
+  async listRequests() {
+    await this.tenancy.refreshCampaigns();
+    const [pending, decided] = await Promise.all([
+      this.requestsRepository.find({ where: { status: 'pending' }, order: { createdAt: 'ASC', id: 'ASC' } }),
+      this.requestsRepository.find({ where: { status: In(['approved', 'rejected']) }, order: { decidedAt: 'DESC', id: 'DESC' }, take: 20 }),
+    ]);
+    const stats = await this.campaignStats([...new Set([...pending, ...decided].map((r) => r.campaignId))]);
+    const view = (r: DigitizerRequest) => {
+      const campaign = this.tenancy.findCampaign(r.campaignId);
+      return {
+        ...this.requestView(r),
+        requestedBy: r.requestedBy,
+        requestedByName: r.requestedByName,
+        campaign: campaign
+          ? { id: campaign.id, name: campaign.name, type: campaign.type, quota: campaign.digitizerQuota ?? 0, ...stats.get(campaign.id) }
+          : null,
+      };
+    };
+    return { pendingCount: pending.length, pending: pending.map(view), decided: decided.map(view) };
+  }
+
+  private async pendingRequest(id: number): Promise<DigitizerRequest> {
+    const request = await this.requestsRepository.findOneBy({ id });
+    if (!request) throw new NotFoundException('Esa solicitud no existe');
+    if (request.status !== 'pending') throw new BadRequestException('Esa solicitud ya se respondió');
+    return request;
+  }
+
+  async approve(id: number, countInput: unknown, now = new Date()) {
+    const request = await this.pendingRequest(id);
+    const count = countInput === undefined || countInput === null || countInput === '' ? request.count : Number(countInput);
+    if (!Number.isInteger(count) || count < 1 || count > MAX_REQUEST) throw new BadRequestException(`Aprueba entre 1 y ${MAX_REQUEST}`);
+    await this.tenancy.refreshCampaigns();
+    const campaign = this.tenancy.findCampaign(request.campaignId);
+    if (!campaign) throw new NotFoundException('Esa campaña ya no existe');
+    const quota = quotaAfterApproval(campaign.digitizerQuota ?? 0, count);
+    await this.tenancy.updateCampaign(campaign.id, { digitizerQuota: quota });
+    request.status = 'approved';
+    request.approvedCount = count;
+    request.decidedAt = now;
+    await this.requestsRepository.save(request);
+    return { ...this.requestView(request), quota };
+  }
+
+  async reject(id: number, noteInput: unknown, now = new Date()) {
+    const request = await this.pendingRequest(id);
+    request.status = 'rejected';
+    request.decisionNote = typeof noteInput === 'string' && noteInput.trim() ? noteInput.trim().slice(0, 500) : null;
+    request.decidedAt = now;
+    await this.requestsRepository.save(request);
+    return this.requestView(request);
+  }
+
+  // El cupo de una campaña, sin que lo pida (nunca menos de los que ya creó)
+  async setQuota(campaignId: number, quotaInput: unknown) {
+    await this.tenancy.refreshCampaigns();
+    const campaign = this.tenancy.findCampaign(campaignId);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    const quota = Number(quotaInput);
+    if (!Number.isInteger(quota) || quota < 0 || quota > MAX_REQUEST) throw new BadRequestException(`El cupo va de 0 a ${MAX_REQUEST}`);
+    const used = (await this.campaignStats([campaignId])).get(campaignId)?.digitizers ?? 0;
+    if (quota < used) {
+      const created = used === 1 ? '1 digitador creado' : `${used} digitadores creados`;
+      throw new BadRequestException(`Esa campaña ya tiene ${created}: para bajar el cupo, que el Admin quite alguno`);
+    }
+    await this.tenancy.updateCampaign(campaignId, { digitizerQuota: quota });
+    return { quota, used };
+  }
+
+  // ================= El Digitador =================
+
+  private async meUser(me: CurrentUser): Promise<User & { scope: DigitizerScope }> {
+    const user = await this.usersRepository.findOne({ where: { username: me.username, role: 'digitador' }, relations: ['person'] });
+    if (!user) throw new ForbiddenException('Tu cuenta ya no es de digitador');
+    return Object.assign(user, { scope: parseScope(user.digitizerScope) });
+  }
+
+  private entryOptions(user: User): EntryOptions {
+    return {
+      keepExistingPerson: true,
+      enteredBy: { username: user.username, name: fullName(user.person?.firstName, user.person?.lastName) || user.username },
+    };
+  }
+
+  async me(me: CurrentUser, now = new Date()) {
+    const user = await this.meUser(me);
+    const counts = (await this.countsByUsername(now)).get(user.username) ?? { today: 0, total: 0 };
+    return {
+      username: user.username,
+      name: fullName(user.person?.firstName, user.person?.lastName),
+      scope: user.scope,
+      today: counts.today,
+      total: counts.total,
+      campaign: this.tenancy.findCampaign(this.tenancy.currentCampaignId() ?? -1)?.name ?? null,
+    };
+  }
+
+  // SQL con los líderes que le tocan (de sus coordinadores completos o sueltos). $1 = su cédula.
+  private static readonly MY_LEADERS = `
+    SELECT l."personCedula" FROM leaders l
+      JOIN digitizer_assignments da ON da."coordinatorCedula" = l."coordinatorCedula" AND da."digitizerCedula" = $1
+    UNION
+    SELECT da."leaderCedula" FROM digitizer_assignments da
+      JOIN leaders l ON l."personCedula" = da."leaderCedula"
+     WHERE da."digitizerCedula" = $1`;
+
+  async myLeaders(me: CurrentUser) {
+    const user = await this.meUser(me);
+    if (!user.scope.affiliates) return [];
+    const rows: Array<Record<string, any>> = await this.leadersRepository.query(
+      `SELECT l."personCedula" AS cedula, lp."firstName", lp."lastName", l."coordinatorCedula",
+              cp."firstName" AS "cFirst", cp."lastName" AS "cLast",
+              (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."personCedula" <> l."personCedula")::int AS affiliates,
+              (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2)::int AS mine,
+              (SELECT max(${REGISTERED_INSTANT('a')}) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2) AS "lastAt",
+              EXISTS (SELECT 1 FROM digitizer_assignments d2 WHERE d2."digitizerCedula" = $1 AND d2."leaderCedula" = l."personCedula") AS loose
+         FROM leaders l
+         JOIN (${DigitizersService.MY_LEADERS}) m ON m."personCedula" = l."personCedula"
+         LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`,
+      [user.personCedula, user.username],
+    );
+    return rows
+      .map((r) => ({
+        cedula: r.cedula,
+        name: fullName(r.firstName, r.lastName),
+        coordinatorCedula: r.coordinatorCedula,
+        coordinatorName: fullName(r.cFirst, r.cLast),
+        affiliates: r.affiliates,
+        mine: r.mine,
+        lastAt: r.lastAt,
+        loose: r.loose,
+      }))
+      .sort((a, b) => a.coordinatorName.localeCompare(b.coordinatorName, 'es') || a.name.localeCompare(b.name, 'es'));
+  }
+
+  async myCoordinators(me: CurrentUser) {
+    const user = await this.meUser(me);
+    if (!user.scope.leaders) return [];
+    const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT c."personCedula" AS cedula, p."firstName", p."lastName",
+              (SELECT count(*) FROM leaders l WHERE l."coordinatorCedula" = c."personCedula")::int AS leaders,
+              (SELECT count(*) FROM leaders l WHERE l."coordinatorCedula" = c."personCedula" AND l."enteredBy" = $2)::int AS mine
+         FROM coordinators c
+         JOIN digitizer_assignments da ON da."coordinatorCedula" = c."personCedula" AND da."digitizerCedula" = $1
+         LEFT JOIN persons p ON p.cedula = c."personCedula"`,
+      [user.personCedula, user.username],
+    );
+    return rows
+      .map((r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName), leaders: r.leaders, mine: r.mine }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }
+
+  async myGroups(me: CurrentUser) {
+    const user = await this.meUser(me);
+    if (!user.scope.coordinators) return [];
+    const groups = await this.groupsRepository.find();
+    return groups.map((g) => ({ code: g.code, name: g.name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }
+
+  private async assertLeaderInScope(user: User, leaderCedula: string) {
+    const rows: unknown[] = await this.leadersRepository.query(
+      `SELECT 1 FROM (${DigitizersService.MY_LEADERS}) m WHERE m."personCedula" = $2 LIMIT 1`,
+      [user.personCedula, leaderCedula],
+    );
+    if (rows.length === 0) throw new ForbiddenException('Ese líder no está entre los tuyos');
+  }
+
+  private async assertCoordinatorInScope(user: User, coordinatorCedula: string) {
+    const found = await this.assignmentsRepository.findOne({ where: { digitizerCedula: user.personCedula, coordinatorCedula } });
+    if (!found) throw new ForbiddenException('Ese coordinador no está entre los tuyos');
+  }
+
+  // Lo digitado en una planilla (afiliados de un líder): lo suyo completo,
+  // lo de otros solo el nombre (no ve datos de gente que no digitó).
+  async leaderEntries(me: CurrentUser, leaderCedula: string) {
+    const user = await this.meUser(me);
+    if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
+    await this.assertLeaderInScope(user, leaderCedula);
+    const rows: Array<Record<string, any>> = await this.affiliatesRepository.query(
+      `SELECT a."personCedula" AS cedula, p."firstName", p."lastName", p.phone, p.address, p.neighborhood, p.municipality,
+              a."enteredBy", a."enteredByName", ${REGISTERED_INSTANT('a')} AS "registeredAt"
+         FROM affiliates a LEFT JOIN persons p ON p.cedula = a."personCedula"
+        WHERE a."leaderCedula" = $1 AND a."personCedula" <> $1
+        ORDER BY a."registeredAt" DESC`,
+      [leaderCedula],
+    );
+    return rows.map((r) => this.entryView(r, user.username));
+  }
+
+  // Los líderes de un coordinador (para quien digita líderes): igual
+  async coordinatorEntries(me: CurrentUser, coordinatorCedula: string) {
+    const user = await this.meUser(me);
+    if (!user.scope.leaders) throw new ForbiddenException('No digitas líderes');
+    await this.assertCoordinatorInScope(user, coordinatorCedula);
+    const rows: Array<Record<string, any>> = await this.leadersRepository.query(
+      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p.phone, p.phone2, p.email, p.address, p.neighborhood,
+              p.municipality, p."birthDate", p.sex, l."enteredBy", l."enteredByName", ${REGISTERED_INSTANT('l')} AS "registeredAt"
+         FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula"
+        WHERE l."coordinatorCedula" = $1
+        ORDER BY l."registeredAt" DESC`,
+      [coordinatorCedula],
+    );
+    return rows.map((r) => this.entryView(r, user.username));
+  }
+
+  // Los coordinadores que él digitó (para quien digita coordinadores)
+  async myCoordinatorEntries(me: CurrentUser) {
+    const user = await this.meUser(me);
+    if (!user.scope.coordinators) throw new ForbiddenException('No digitas coordinadores');
+    const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT c."personCedula" AS cedula, p."firstName", p."lastName", p.phone, p.phone2, p.email, p.address, p.neighborhood,
+              p.municipality, p."birthDate", p.sex, c."groupCode", g.name AS "groupName", c."enteredBy", c."enteredByName",
+              ${REGISTERED_INSTANT('c')} AS "registeredAt"
+         FROM coordinators c LEFT JOIN persons p ON p.cedula = c."personCedula" LEFT JOIN groups g ON g.code = c."groupCode"
+        WHERE c."enteredBy" = $1
+        ORDER BY c."registeredAt" DESC`,
+      [user.username],
+    );
+    return rows.map((r) => ({ ...this.entryView(r, user.username), groupName: r.groupName ?? null }));
+  }
+
+  private entryView(r: Record<string, any>, username: string) {
+    const mine = r.enteredBy === username;
+    const base = { name: fullName(r.firstName, r.lastName), mine, by: mine ? null : (r.enteredByName ?? null), registeredAt: r.registeredAt };
+    if (!mine) return base;
+    return {
+      ...base,
+      cedula: r.cedula,
+      firstName: r.firstName,
+      lastName: r.lastName,
+      phone: r.phone ?? null,
+      phone2: r.phone2 ?? null,
+      email: r.email ?? null,
+      address: r.address ?? null,
+      neighborhood: r.neighborhood ?? null,
+      municipality: r.municipality ?? null,
+      birthDate: r.birthDate ?? null,
+      sex: r.sex ?? null,
+    };
+  }
+
+  // Al escribir la cédula, antes de llenar lo demás: ¿ya está con este líder
+  // (o coordinador)? ¿es de otro? Si es nueva no hay nada que decir.
+  async check(me: CurrentUser, kind: string, cedulaInput: string, parent: string) {
+    const user = await this.meUser(me);
+    const cedula = String(cedulaInput ?? '').trim();
+    const invalid = cedulaValidationError(cedula);
+    if (invalid) return { status: 'invalid', message: invalid };
+
+    if (kind === 'affiliate') {
+      if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
+      await this.assertLeaderInScope(user, parent);
+      const existing = await this.affiliatesRepository.findOne({ where: { personCedula: cedula } });
+      if (!existing) return { status: 'new' };
+      if (existing.leaderCedula === parent) return { status: 'same', mine: existing.enteredBy === user.username, by: existing.enteredByName ?? null };
+      const leader = await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula });
+      return { status: 'other', parentName: fullName(leader?.firstName, leader?.lastName) };
+    }
+    if (kind === 'leader') {
+      if (!user.scope.leaders) throw new ForbiddenException('No digitas líderes');
+      await this.assertCoordinatorInScope(user, parent);
+      const existing = await this.leadersRepository.findOne({ where: { personCedula: cedula } });
+      if (!existing) return { status: 'new' };
+      if (existing.coordinatorCedula === parent) return { status: 'same', mine: existing.enteredBy === user.username, by: existing.enteredByName ?? null };
+      const coordinator = await this.peopleRepository.findOneBy({ cedula: existing.coordinatorCedula });
+      return { status: 'other', parentName: fullName(coordinator?.firstName, coordinator?.lastName) };
+    }
+    if (kind === 'coordinator') {
+      if (!user.scope.coordinators) throw new ForbiddenException('No digitas coordinadores');
+      const existing = await this.coordinatorsRepository.findOne({ where: { personCedula: cedula }, relations: ['group'] });
+      if (!existing) return { status: 'new' };
+      return { status: 'same', mine: existing.enteredBy === user.username, by: existing.enteredByName ?? null, parentName: existing.group?.name ?? null };
+    }
+    throw new BadRequestException('Tipo inválido');
+  }
+
+  private personData(input: PersonInput) {
+    return {
+      cedula: String(input.cedula ?? '').trim(),
+      firstName: String(input.firstName ?? '').trim(),
+      lastName: String(input.lastName ?? '').trim(),
+      phone: input.phone || undefined,
+      phone2: input.phone2 || undefined,
+      email: input.email || undefined,
+      address: input.address || undefined,
+      neighborhood: input.neighborhood || undefined,
+      municipality: input.municipality || undefined,
+      birthDate: input.birthDate || undefined,
+      sex: input.sex || undefined,
+    };
+  }
+
+  private requireNames(data: { firstName: string; lastName: string }) {
+    if (!data.firstName || !data.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
+  }
+
+  private savedMessage(personExisted: boolean, role: string) {
+    return personExisted ? `Ya estaba en la base: quedó también como ${role}, con sus datos de antes.` : null;
+  }
+
+  async createAffiliate(me: CurrentUser, input: PersonInput & { leaderCedula?: string }) {
+    const user = await this.meUser(me);
+    if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
+    const leaderCedula = String(input.leaderCedula ?? '').trim();
+    await this.assertLeaderInScope(user, leaderCedula);
+    const data = this.personData(input);
+    const invalid = cedulaValidationError(data.cedula);
+    if (invalid) throw new BadRequestException(invalid);
+    this.requireNames(data);
+
+    const existing = await this.affiliatesRepository.findOne({ where: { personCedula: data.cedula } });
+    if (existing && existing.leaderCedula === leaderCedula) {
+      throw new ConflictException(existing.enteredBy === user.username ? 'Ya la digitaste en esta planilla' : 'Ya está en esta planilla');
+    }
+    if (existing) {
+      // Gana quien la tenía primero; el intento queda para el reporte de cruces
+      await this.claimAttemptsRepository.save(this.claimAttemptsRepository.create({ personCedula: data.cedula, attemptedLeaderCedula: leaderCedula }));
+      const leader = await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula });
+      throw new ConflictException(`Ya es afiliado de otro líder: ${fullName(leader?.firstName, leader?.lastName)}`);
+    }
+    const { personExisted } = await this.affiliatesService.create({ ...data, leaderCedula }, this.entryOptions(user));
+    return { ok: true, message: this.savedMessage(personExisted, 'afiliado') };
+  }
+
+  async createLeader(me: CurrentUser, input: PersonInput & { coordinatorCedula?: string }) {
+    const user = await this.meUser(me);
+    if (!user.scope.leaders) throw new ForbiddenException('No digitas líderes');
+    const coordinatorCedula = String(input.coordinatorCedula ?? '').trim();
+    await this.assertCoordinatorInScope(user, coordinatorCedula);
+    const data = this.personData(input);
+    const invalid = cedulaValidationError(data.cedula);
+    if (invalid) throw new BadRequestException(invalid);
+    this.requireNames(data);
+
+    const existing = await this.leadersRepository.findOne({ where: { personCedula: data.cedula } });
+    if (existing && existing.coordinatorCedula === coordinatorCedula) {
+      throw new ConflictException(existing.enteredBy === user.username ? 'Ya lo digitaste con este coordinador' : 'Ya está con este coordinador');
+    }
+    if (existing) {
+      const coordinator = await this.peopleRepository.findOneBy({ cedula: existing.coordinatorCedula });
+      throw new ConflictException(`Ya es líder de otro coordinador: ${fullName(coordinator?.firstName, coordinator?.lastName)}`);
+    }
+    const { personExisted } = await this.leadersService.create({ ...data, coordinatorCedula }, this.entryOptions(user));
+    return { ok: true, message: this.savedMessage(personExisted, 'líder') };
+  }
+
+  async createCoordinator(me: CurrentUser, input: PersonInput & { groupCode?: string }) {
+    const user = await this.meUser(me);
+    if (!user.scope.coordinators) throw new ForbiddenException('No digitas coordinadores');
+    const groupCode = String(input.groupCode ?? '').trim();
+    if (!groupCode) throw new BadRequestException('Escoge el grupo');
+    const data = this.personData(input);
+    const invalid = cedulaValidationError(data.cedula);
+    if (invalid) throw new BadRequestException(invalid);
+    this.requireNames(data);
+
+    const existing = await this.coordinatorsRepository.findOne({ where: { personCedula: data.cedula } });
+    if (existing) throw new ConflictException(existing.enteredBy === user.username ? 'Ya lo digitaste' : 'Ya es coordinador');
+    const { personExisted } = await this.coordinatorsService.create({ ...data, groupCode }, this.entryOptions(user));
+    return { ok: true, message: this.savedMessage(personExisted, 'coordinador') };
+  }
+
+  // Corregir lo suyo: solo una persona que él mismo digitó (y que no sea
+  // también un registro de otro), sin cambiar su cédula ni de quién es.
+  async correct(me: CurrentUser, cedula: string, input: PersonInput) {
+    const user = await this.meUser(me);
+    const [affiliate, leader, coordinator] = await Promise.all([
+      this.affiliatesRepository.findOne({ where: { personCedula: cedula } }),
+      this.leadersRepository.findOne({ where: { personCedula: cedula } }),
+      this.coordinatorsRepository.findOne({ where: { personCedula: cedula } }),
+    ]);
+    const records = [affiliate, leader, coordinator].filter(Boolean) as Array<{ enteredBy: string | null; personCedula: string; leaderCedula?: string }>;
+    // El auto-registro de un líder como su propio afiliado no cuenta como "de otro"
+    const others = records.filter((r) => r.enteredBy !== user.username && !(r === affiliate && affiliate?.leaderCedula === cedula && leader));
+    const mine = records.some((r) => r.enteredBy === user.username);
+    if (!mine || others.length) throw new ForbiddenException('Solo puedes corregir lo que tú digitaste');
+
+    const person = await this.peopleRepository.findOneBy({ cedula });
+    if (!person) throw new NotFoundException('No se encontró esa persona');
+    if (input.firstName !== undefined) person.firstName = normalizeUpperRequired(String(input.firstName));
+    if (input.lastName !== undefined) person.lastName = normalizeUpperRequired(String(input.lastName));
+    if (!person.firstName || !person.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
+    if (input.phone !== undefined) person.phone = cleanPhone(input.phone) ?? (null as unknown as string);
+    if (input.phone2 !== undefined) person.phone2 = cleanPhone(input.phone2) ?? (null as unknown as string);
+    if (input.email !== undefined) person.email = (input.email || null) as unknown as string;
+    if (input.address !== undefined) person.address = cleanAddress(input.address) ?? (null as unknown as string);
+    if (input.neighborhood !== undefined) person.neighborhood = normalizeUpper(input.neighborhood) ?? (null as unknown as string);
+    if (input.municipality !== undefined) person.municipality = normalizeUpper(input.municipality) ?? (null as unknown as string);
+    if (input.birthDate !== undefined) person.birthDate = (input.birthDate || null) as unknown as string;
+    if (input.sex !== undefined) person.sex = normalizeUpper(input.sex) ?? (null as unknown as string);
+    await this.peopleRepository.save(person);
+    return { ok: true };
+  }
+}

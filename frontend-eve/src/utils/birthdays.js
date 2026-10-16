@@ -68,7 +68,7 @@ export function parseBirth(text) {
 
 const isLeap = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 // El 29 de febrero se celebra el 28 cuando el año no es bisiesto
-const dayIn = (birth, year) => (birth.month === 2 && birth.day === 29 && !isLeap(year) ? 28 : birth.day)
+export const dayIn = (birth, year) => (birth.month === 2 && birth.day === 29 && !isLeap(year) ? 28 : birth.day)
 const utc = (year, month, day) => Date.UTC(year, month - 1, day)
 const todayUtc = (today) => utc(today.getFullYear(), today.getMonth() + 1, today.getDate())
 

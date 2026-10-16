@@ -64,3 +64,24 @@ export function pendingActions(summary, allowedIds) {
 export function percentOf(part, total) {
   return total > 0 ? Math.round((part / total) * 100) : 0
 }
+
+// "MARÍA FERNANDA GÓMEZ DE LA HOZ" → "María Fernanda Gómez de la Hoz"
+const LOWER_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'y'])
+export function titleCaseName(name) {
+  return String(name ?? '')
+    .toLocaleLowerCase('es')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, i) => (i > 0 && LOWER_WORDS.has(word) ? word : word[0].toLocaleUpperCase('es') + word.slice(1)))
+    .join(' ')
+}
+
+// Aviso de Inicio: "Hoy cumplen 3" y "María Gómez, José Pérez y 1 más"
+export function birthdayHeadline(list) {
+  const n = list?.length ?? 0
+  if (n === 0) return null
+  const names = list.slice(0, 2).map((b) => titleCaseName(b.name))
+  const rest = n - names.length
+  const who = rest > 0 ? `${names.join(', ')} y ${rest} más` : names.join(' y ')
+  return { title: n === 1 ? 'Hoy cumple 1' : `Hoy cumplen ${n}`, who }
+}

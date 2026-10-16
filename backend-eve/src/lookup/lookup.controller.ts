@@ -18,7 +18,8 @@ export class LookupController {
   ) {}
 
   // GET /lookup/summary — cifras de toda la campaña para la pantalla de
-  // Inicio (solo conteos, de solo lectura — por eso también el Visor).
+  // Inicio (conteos y quién cumple años hoy, de solo lectura — por eso también
+  // el Visor, que ya ve las listas de coordinadores y líderes).
   @Get('summary')
   @Roles('admin', 'supervisor', 'viewer')
   getSummary() {

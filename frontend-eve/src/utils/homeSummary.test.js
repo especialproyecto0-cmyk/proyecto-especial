@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pendingActions, percentOf } from './homeSummary.js'
+import { pendingActions, percentOf, titleCaseName, birthdayHeadline } from './homeSummary.js'
 
 const summary = {
   structure: { groups: 2, coordinators: 3, leaders: 10, affiliates: 40 },
@@ -46,5 +46,22 @@ describe('percentOf', () => {
     expect(percentOf(30, 40)).toBe(75)
     expect(percentOf(1, 3)).toBe(33)
     expect(percentOf(5, 0)).toBe(0)
+  })
+})
+
+describe('aviso de cumpleaños en Inicio', () => {
+  it('nombres como se escriben', () => {
+    expect(titleCaseName('MARÍA FERNANDA GÓMEZ DE LA HOZ')).toBe('María Fernanda Gómez de la Hoz')
+    expect(titleCaseName('  ÁNGEL  PEÑA ')).toBe('Ángel Peña')
+  })
+
+  it('cuántos y quiénes', () => {
+    expect(birthdayHeadline([])).toBeNull()
+    expect(birthdayHeadline([{ name: 'ANA RUIZ' }])).toEqual({ title: 'Hoy cumple 1', who: 'Ana Ruiz' })
+    expect(birthdayHeadline([{ name: 'ANA RUIZ' }, { name: 'LUIS PÉREZ' }])).toEqual({ title: 'Hoy cumplen 2', who: 'Ana Ruiz y Luis Pérez' })
+    expect(birthdayHeadline([{ name: 'ANA RUIZ' }, { name: 'LUIS PÉREZ' }, { name: 'JOSÉ DÍAZ' }])).toEqual({
+      title: 'Hoy cumplen 3',
+      who: 'Ana Ruiz, Luis Pérez y 1 más',
+    })
   })
 })

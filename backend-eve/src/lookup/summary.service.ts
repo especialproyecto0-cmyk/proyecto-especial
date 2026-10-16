@@ -14,6 +14,14 @@ export interface CampaignSummary {
   leaderPedagogy: { ok: number; revisit: number; flagged: number; notVisited: number };
   affiliatePedagogy: { flagged: number };
   calls: { total: number; affiliatesCalled: number; confirmed: number };
+  // Coordinadores y líderes que cumplen años hoy (aviso "🎂 Hoy cumplen" de Inicio)
+  birthdaysToday: BirthdayToday[];
+}
+
+export interface BirthdayToday {
+  cedula: string;
+  name: string;
+  roles: Array<'Coordinador' | 'Líder'>;
 }
 
 export interface SummaryRow {
@@ -27,7 +35,7 @@ const n = (value: string | number | null | undefined) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-export function toSummary(row: SummaryRow): CampaignSummary {
+export function toSummary(row: SummaryRow, birthdaysToday: BirthdayToday[] = []): CampaignSummary {
   return {
     structure: { groups: n(row.groups), coordinators: n(row.coordinators), leaders: n(row.leaders), affiliates: n(row.affiliates) },
     census: { found: n(row.census_found), notFound: n(row.census_not_found), notCrossed: n(row.census_not_crossed) },
@@ -35,7 +43,39 @@ export function toSummary(row: SummaryRow): CampaignSummary {
     leaderPedagogy: { ok: n(row.ped_ok), revisit: n(row.ped_revisit), flagged: n(row.ped_flagged), notVisited: n(row.ped_none) },
     affiliatePedagogy: { flagged: n(row.aff_flagged) },
     calls: { total: n(row.calls_total), affiliatesCalled: n(row.calls_people), confirmed: n(row.calls_confirmed) },
+    birthdaysToday,
   };
+}
+
+// Qué mes y qué días de nacimiento cumplen años "hoy" en Colombia (UTC-5, sin
+// horario de verano), aunque el servidor esté en otra zona. El 29 de febrero
+// se celebra el 28 cuando el año no es bisiesto (igual que utils/birthdays.js).
+export function birthdayDaysFor(now: Date): { month: number; days: number[] } {
+  const bogota = new Date(now.getTime() - 5 * 3600 * 1000);
+  const year = bogota.getUTCFullYear();
+  const month = bogota.getUTCMonth() + 1;
+  const day = bogota.getUTCDate();
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return { month, days: month === 2 && day === 28 && !leap ? [28, 29] : [day] };
+}
+
+export const BIRTHDAYS_TODAY_SQL = `
+  SELECT p.cedula, p."firstName", p."lastName",
+    EXISTS (SELECT 1 FROM coordinators c WHERE c."personCedula" = p.cedula) AS is_coordinator,
+    EXISTS (SELECT 1 FROM leaders l WHERE l."personCedula" = p.cedula) AS is_leader
+  FROM persons p
+  WHERE p.cedula IN (SELECT "personCedula" FROM coordinators UNION SELECT "personCedula" FROM leaders)
+    AND EXTRACT(MONTH FROM p."birthDate") = $1
+    AND EXTRACT(DAY FROM p."birthDate") = ANY($2)
+  ORDER BY is_coordinator DESC, p."firstName", p."lastName"
+`;
+
+export function toBirthdaysToday(rows: Array<{ cedula: string; firstName: string | null; lastName: string | null; is_coordinator: boolean; is_leader: boolean }>): BirthdayToday[] {
+  return rows.map((r) => ({
+    cedula: r.cedula,
+    name: `${r.firstName ?? ''} ${r.lastName ?? ''}`.trim(),
+    roles: [...(r.is_coordinator ? (['Coordinador'] as const) : []), ...(r.is_leader ? (['Líder'] as const) : [])],
+  }));
 }
 
 export const SUMMARY_SQL = `
@@ -79,8 +119,12 @@ export class SummaryService {
     private readonly affiliatesRepository: Repository<Affiliate>,
   ) {}
 
-  async getSummary(): Promise<CampaignSummary> {
-    const rows: SummaryRow[] = await this.affiliatesRepository.manager.query(SUMMARY_SQL);
-    return toSummary(rows[0] ?? {});
+  async getSummary(now = new Date()): Promise<CampaignSummary> {
+    const { month, days } = birthdayDaysFor(now);
+    const [rows, birthdayRows] = await Promise.all([
+      this.affiliatesRepository.manager.query(SUMMARY_SQL) as Promise<SummaryRow[]>,
+      this.affiliatesRepository.manager.query(BIRTHDAYS_TODAY_SQL, [month, days]),
+    ]);
+    return toSummary(rows[0] ?? {}, toBirthdaysToday(birthdayRows));
   }
 }

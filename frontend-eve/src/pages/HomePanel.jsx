@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import StatTile from './charts/StatTile.jsx'
 import StackedStatusBar from './charts/StackedStatusBar.jsx'
 import { STATUS, formatInt } from './charts/theme.js'
-import { pendingActions, percentOf } from '../utils/homeSummary.js'
+import { pendingActions, percentOf, birthdayHeadline } from '../utils/homeSummary.js'
 import { STATUS_LABELS } from '../utils/pedagogyUtils.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 
@@ -64,6 +64,8 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
   const { structure, census, photos, leaderPedagogy, affiliatePedagogy, calls } = summary
   const pending = pendingActions(summary, allowedIds)
   const crossed = census.found + census.notFound
+  // Coordinadores y líderes que cumplen hoy: lleva a Buscar y cumpleaños, directo a esa parte
+  const birthdays = allowedIds.includes('search') ? birthdayHeadline(summary.birthdaysToday) : null
 
   return (
     <div className="space-y-6">
@@ -71,6 +73,26 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
         <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Inicio</h2>
         <p className="text-[15px] sm:text-[17px] text-ink-2 mt-1">Cómo va la campaña y qué queda por hacer.</p>
       </div>
+
+      {birthdays && (
+        <button
+          type="button"
+          onClick={() => onNavigate('search', null, { ver: 'cumpleanos' })}
+          className="w-full bg-surface rounded-card shadow-card-sm px-5 py-4 flex items-center gap-4 text-left hover:bg-field active:bg-field transition-colors"
+        >
+          <span aria-hidden="true" className="text-[32px] leading-none shrink-0">
+            🎂
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[17px] font-semibold text-ink">{birthdays.title}</span>
+            <span className="block text-[14px] text-ink-2 leading-snug">{birthdays.who}</span>
+            <span className="block text-[13px] text-accent mt-0.5">Ver cumpleaños</span>
+          </span>
+          <span aria-hidden="true" className="text-xl text-ink-2/60 shrink-0">
+            ›
+          </span>
+        </button>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatTile

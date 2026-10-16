@@ -132,6 +132,7 @@ function DigitizersPanel() {
 
   const status = teamStatus(overview)
   const left = Math.max(0, overview.quota - overview.used)
+  const canRequest = overview.requestsEnabled !== false
   return (
     <div className="space-y-4 max-w-5xl">
       <section className={card} aria-labelledby="equipo-titulo">
@@ -149,8 +150,9 @@ function DigitizersPanel() {
           </>
         ) : (
           <p className="text-[13px] text-ink-2 mt-0.5">
-            Usuarios para que tu equipo digite contigo, cada uno desde su celular o computador: entra con su usuario, ve solo los líderes
-            que le asignes y digita sus afiliados. Primero se solicitan al Super Admin.
+            {canRequest
+              ? 'Usuarios para que tu equipo digite contigo, cada uno desde su celular o computador: entra con su usuario, ve solo los líderes que le asignes y digita sus afiliados. Primero se solicitan al Super Admin.'
+              : 'Por ahora esta opción no está habilitada para tu campaña.'}
           </p>
         )}
         {status?.kind === 'pending' && (
@@ -169,14 +171,16 @@ function DigitizersPanel() {
               + Crear digitador
             </button>
           )}
-          {status?.kind !== 'pending' && (
+          {canRequest && status?.kind !== 'pending' && (
             <button type="button" className={overview.quota > 0 ? secondary : primary} onClick={() => setSheet({ kind: 'request' })}>
               {overview.quota > 0 ? 'Solicitar más' : 'Solicitar usuarios'}
             </button>
           )}
         </div>
         {overview.quota > 0 && left === 0 && (
-          <p className="text-[12px] text-ink-2 mt-2">Ya usaste tu cupo: para crear otro, solicita más o quita a alguien.</p>
+          <p className="text-[12px] text-ink-2 mt-2">
+            Ya usaste tu cupo: para crear otro, {canRequest ? 'solicita más o quita a alguien' : 'quita a alguien'}.
+          </p>
         )}
       </section>
 

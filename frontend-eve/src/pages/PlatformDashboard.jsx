@@ -8,6 +8,7 @@ import PlatformCompare from './PlatformCompare.jsx'
 import PlatformIntegrate from './PlatformIntegrate.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
+import PlatformCampaignDigitizers from './PlatformCampaignDigitizers.jsx'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -375,7 +376,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
             {count(c.coordinators, 'coordinador', 'coordinadores')} · {count(c.leaders, 'líder', 'líderes')} ·{' '}
             {count(c.affiliates, 'afiliado', 'afiliados')} · {count(c.users, 'usuario', 'usuarios')}
           </p>
-          <DigitizerQuota campaign={c} onChanged={onChanged} />
+          <PlatformCampaignDigitizers campaign={c} onChanged={onChanged} />
         </div>
       )}
 
@@ -490,68 +491,6 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
         </div>
       )}
     </div>
-  )
-}
-
-// Cupo de digitadores de la campaña (lo que le aprobó el Super Admin), y
-// cambiarlo sin que lo pida — nunca por debajo de los que ya creó.
-function DigitizerQuota({ campaign: c, onChanged }) {
-  const [editing, setEditing] = useState(false)
-  const [quota, setQuota] = useState(c.digitizerQuota ?? 0)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function save() {
-    setBusy(true)
-    setError('')
-    try {
-      await api.patch(`/platform/campaigns/${c.id}/digitizer-quota`, { quota })
-      setEditing(false)
-      onChanged()
-    } catch (err) {
-      setError(err.response?.data?.message ?? 'No se pudo guardar el cupo')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (editing) {
-    return (
-      <div className="flex flex-wrap items-center gap-2 mt-1">
-        <label className="text-xs text-gray-600 flex items-center gap-2">
-          Digitadores permitidos
-          <input
-            type="number"
-            min={c.digitizers ?? 0}
-            max="999"
-            value={quota}
-            onChange={(e) => setQuota(Math.max(0, Number(e.target.value) || 0))}
-            className="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-purple-400"
-          />
-        </label>
-        <button onClick={save} disabled={busy} className="text-xs bg-purple-600 text-white px-3 py-2 rounded hover:bg-purple-700 disabled:opacity-50">
-          Guardar
-        </button>
-        <button onClick={() => setEditing(false)} className="text-xs text-gray-500 hover:text-gray-700 px-1">
-          Cancelar
-        </button>
-        {error && <p className="w-full text-xs text-red-600">{error}</p>}
-      </div>
-    )
-  }
-  return (
-    <p className="text-xs text-gray-400 mt-0.5">
-      Digitadores: <span className="text-gray-600">{c.digitizers ?? 0} de {c.digitizerQuota ?? 0} permitidos</span> ·{' '}
-      <button
-        onClick={() => {
-          setQuota(c.digitizerQuota ?? 0)
-          setEditing(true)
-        }}
-        className="text-purple-600 hover:underline"
-      >
-        Cambiar
-      </button>
-    </p>
   )
 }
 

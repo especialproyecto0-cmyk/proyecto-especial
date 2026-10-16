@@ -127,3 +127,12 @@ describe('digitadores — la × de la tarjeta de Manual', () => {
     expect(cardKey(null)).toBeNull()
   })
 })
+
+describe('digitadores — apagado por el Super Admin', () => {
+  it('sin invitación ni «solicitar de nuevo», pero su equipo sigue', () => {
+    expect(teamStatus({ quota: 0, used: 0, request: null, requestsEnabled: false })).toBeNull()
+    expect(teamStatus({ quota: 0, used: 0, request: { id: 3, status: 'rejected' }, requestsEnabled: false })).toBeNull()
+    expect(teamStatus({ quota: 2, used: 1, request: null, requestsEnabled: false }).kind).toBe('team')
+    expect(cardKey({ quota: 0, used: 0, request: null, requestsEnabled: false })).toBeNull()
+  })
+})

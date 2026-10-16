@@ -206,4 +206,35 @@ export class DigitizerRequestsController {
   setQuota(@Param('id', ParseIntPipe) id: number, @Body('quota') quota: unknown) {
     return this.digitizers.setQuota(id, quota);
   }
+
+  // body: { enabled } — si el Admin de esa campaña puede solicitar usuarios de digitación
+  @Patch('campaigns/:id/digitizer-requests')
+  @Roles('superadmin')
+  setRequestsEnabled(@Param('id', ParseIntPipe) id: number, @Body('enabled') enabled: unknown) {
+    return this.digitizers.setRequestsEnabled(id, enabled);
+  }
+
+  @Get('campaigns/:id/digitizers')
+  @Roles('superadmin')
+  campaignDigitizers(@Param('id', ParseIntPipe) id: number) {
+    return this.digitizers.campaignDigitizers(id);
+  }
+
+  @Post('campaigns/:id/digitizers/:cedula/suspend')
+  @Roles('superadmin')
+  suspend(@Param('id', ParseIntPipe) id: number, @Param('cedula') cedula: string) {
+    return this.digitizers.platformSetSuspended(id, cedula, true);
+  }
+
+  @Post('campaigns/:id/digitizers/:cedula/reactivate')
+  @Roles('superadmin')
+  reactivate(@Param('id', ParseIntPipe) id: number, @Param('cedula') cedula: string) {
+    return this.digitizers.platformSetSuspended(id, cedula, false);
+  }
+
+  @Delete('campaigns/:id/digitizers/:cedula')
+  @Roles('superadmin')
+  remove(@Param('id', ParseIntPipe) id: number, @Param('cedula') cedula: string) {
+    return this.digitizers.platformRemove(id, cedula);
+  }
 }

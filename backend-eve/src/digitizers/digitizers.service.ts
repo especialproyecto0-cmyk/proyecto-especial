@@ -202,6 +202,7 @@ export class DigitizersService {
     return {
       quota: campaign.digitizerQuota ?? 0,
       used: digitizers.length,
+      requestsEnabled: campaign.digitizerRequestsEnabled !== false,
       request: this.requestView(lastRequest),
       digitizers,
       cardDismissed: admin?.digitizerCardDismissed ?? null,
@@ -390,6 +391,7 @@ export class DigitizersService {
     const cleaned = cleanRequest(input, now);
     if ('error' in cleaned) throw new BadRequestException(cleaned.error);
     const campaign = this.currentCampaign();
+    if (campaign.digitizerRequestsEnabled === false) throw new ForbiddenException('Por ahora esta opción no está habilitada para tu campaña');
     const pending = await this.requestsRepository.findOne({ where: { campaignId: campaign.id, status: 'pending' } });
     if (pending) throw new BadRequestException('Ya tienes una solicitud esperando respuesta');
     const user = await this.usersRepository.findOne({ where: { username: me.username }, relations: ['person'] });
@@ -487,11 +489,61 @@ export class DigitizersService {
     const used = (await this.campaignStats([campaignId])).get(campaignId)?.digitizers ?? 0;
     if (quota < used) {
       const created = used === 1 ? '1 digitador creado' : `${used} digitadores creados`;
-      throw new BadRequestException(`Esa campaña ya tiene ${created}: para bajar el cupo, que el Admin quite alguno`);
+      throw new BadRequestException(`Esa campaña ya tiene ${created}: para bajar el cupo, primero quita a alguno`);
     }
     await this.tenancy.updateCampaign(campaignId, { digitizerQuota: quota });
     return { quota, used };
   }
+  // ---- Super Admin: los usuarios de digitación de una campaña ----
+
+  private platformCampaign(campaignId: number): Campaign {
+    const campaign = this.tenancy.findCampaign(campaignId);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    return campaign;
+  }
+
+  // Apagar o prender la invitación (y la solicitud) para esa campaña
+  async setRequestsEnabled(campaignId: number, enabled: unknown) {
+    this.platformCampaign(campaignId);
+    if (typeof enabled !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
+    await this.tenancy.updateCampaign(campaignId, { digitizerRequestsEnabled: enabled });
+    return { requestsEnabled: enabled };
+  }
+
+  // Sus digitadores, con lo que lleva cada uno (sin asignaciones: eso es del Admin)
+  async campaignDigitizers(campaignId: number) {
+    this.platformCampaign(campaignId);
+    return this.tenancy.run(campaignId, async () => {
+      const { quota, used, requestsEnabled, digitizers } = await this.overview();
+      return {
+        quota,
+        used,
+        requestsEnabled,
+        digitizers: digitizers.map(({ personCedula, username, name, suspended, accessUntil, lastSeenAt, today, total }) => ({
+          personCedula,
+          username,
+          name,
+          suspended,
+          accessUntil,
+          lastSeenAt,
+          today,
+          total,
+        })),
+      };
+    });
+  }
+
+  async platformSetSuspended(campaignId: number, cedula: string, suspend: boolean) {
+    this.platformCampaign(campaignId);
+    return this.tenancy.run(campaignId, () => this.setSuspended(cedula, suspend));
+  }
+
+  // Quitarlo libera el cupo; lo que digitó se queda en la base de la campaña
+  async platformRemove(campaignId: number, cedula: string) {
+    this.platformCampaign(campaignId);
+    return this.tenancy.run(campaignId, () => this.removeDigitizer(cedula));
+  }
+
 
   // ================= El Digitador =================
 

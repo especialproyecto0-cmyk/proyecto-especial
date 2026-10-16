@@ -71,6 +71,7 @@ export class PlatformService {
         // Cupo de digitadores que le aprobó el Super Admin, y cuántos creó
         digitizerQuota: c.digitizerQuota ?? 0,
         digitizers: r?.digitizers ?? 0,
+        digitizerRequestsEnabled: c.digitizerRequestsEnabled !== false,
       };
     });
   }

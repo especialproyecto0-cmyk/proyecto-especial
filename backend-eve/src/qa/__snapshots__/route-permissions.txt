@@ -186,6 +186,11 @@ POST   /platform/campaigns                                              superadm
 DELETE /platform/campaigns/:id                                          superadmin
 PATCH  /platform/campaigns/:id                                          superadmin
 PATCH  /platform/campaigns/:id/digitizer-quota                          superadmin
+PATCH  /platform/campaigns/:id/digitizer-requests                       superadmin
+GET    /platform/campaigns/:id/digitizers                               superadmin
+DELETE /platform/campaigns/:id/digitizers/:cedula                       superadmin
+POST   /platform/campaigns/:id/digitizers/:cedula/reactivate            superadmin
+POST   /platform/campaigns/:id/digitizers/:cedula/suspend               superadmin
 POST   /platform/campaigns/:id/enter                                    superadmin
 GET    /platform/campaigns/:id/leaders/:cedula/affiliates               superadmin
 POST   /platform/campaigns/:id/locate                                   superadmin

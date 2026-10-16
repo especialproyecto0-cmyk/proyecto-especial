@@ -28,8 +28,10 @@ export function quotaText(quota, used) {
 export function teamStatus(overview) {
   if (!overview) return null
   const { quota = 0, used = 0, request } = overview
+  // Apagado por el Super Admin: sin invitación ni «solicitar de nuevo»
+  const canRequest = overview.requestsEnabled !== false
   if (request?.status === 'pending') return { kind: 'pending', count: request.count }
-  if (request?.status === 'rejected' && quota === 0) return { kind: 'rejected', note: request.decisionNote }
+  if (request?.status === 'rejected' && quota === 0) return canRequest ? { kind: 'rejected', note: request.decisionNote } : null
   if (quota > 0)
     return {
       kind: 'team',
@@ -38,7 +40,7 @@ export function teamStatus(overview) {
       left: Math.max(0, quota - used),
       rejectedNote: request?.status === 'rejected' ? request.decisionNote : null,
     }
-  return { kind: 'ask' }
+  return canRequest ? { kind: 'ask' } : null
 }
 
 // Qué dice hoy la tarjeta de Manual, como clave. Si el Admin la cerró con la

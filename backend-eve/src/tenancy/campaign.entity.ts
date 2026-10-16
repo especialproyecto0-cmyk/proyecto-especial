@@ -44,6 +44,11 @@ export class Campaign {
   @Column({ type: 'int', default: 0 })
   digitizerQuota: number;
 
+  // Si el Admin puede solicitar usuarios de digitación (lo apaga el Super
+  // Admin): apagado, no ve la invitación de Cargas › Manual ni puede pedir.
+  @Column({ default: true })
+  digitizerRequestsEnabled: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 }

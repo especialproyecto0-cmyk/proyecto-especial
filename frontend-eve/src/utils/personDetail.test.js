@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ageFrom, formatBirthDate, rolesOf, percent, matchesSearch, personName } from './personDetail.js'
+import { ageFrom, formatBirthDate, rolesOf, percent, matchesSearch, personName, enteredByText } from './personDetail.js'
 
 describe('ageFrom', () => {
   const today = new Date(2026, 9, 3) // 3 de octubre de 2026
@@ -60,5 +60,16 @@ describe('personName', () => {
   it('junta nombre y apellido', () => {
     expect(personName({ firstName: 'ANA', lastName: 'RUIZ' })).toBe('ANA RUIZ')
     expect(personName(null)).toBe('')
+  })
+})
+
+describe('enteredByText', () => {
+  it('dice quién lo digitó y, si no es afiliado, como qué', () => {
+    expect(enteredByText({ name: 'ANA MARÍA PÉREZ DE LA HOZ', as: 'Afiliado' })).toBe('Digitado por Ana María Pérez de la Hoz')
+    expect(enteredByText({ name: 'LUIS GÓMEZ', as: 'Líder' })).toBe('Digitado por Luis Gómez · como líder')
+  })
+  it('nada si lo subió el Admin', () => {
+    expect(enteredByText(null)).toBeNull()
+    expect(enteredByText({ name: '' })).toBeNull()
   })
 })

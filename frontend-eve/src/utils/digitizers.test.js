@@ -1,0 +1,111 @@
+import { describe, it, expect } from 'vitest'
+import {
+  scopeList,
+  quotaText,
+  teamStatus,
+  credentialsText,
+  initials,
+  groupByCoordinator,
+  matchesPerson,
+  checkNotice,
+  whenText,
+  splitLeaders,
+  leaderHint,
+  correctionPayload,
+} from './digitizers.js'
+
+describe('digitadores — textos', () => {
+  it('qué puede digitar', () => {
+    expect(scopeList({ affiliates: true, leaders: true, coordinators: false })).toEqual(['Afiliados', 'Líderes'])
+    expect(scopeList(null)).toEqual([])
+  })
+  it('el cupo', () => {
+    expect(quotaText(3, 2)).toBe('3 permitidos · 2 creados · te queda 1')
+    expect(quotaText(1, 1)).toBe('1 permitido · 1 creado · no te quedan')
+    expect(quotaText(5, 0)).toBe('5 permitidos · 0 creados · te quedan 5')
+  })
+  it('las credenciales para copiar', () => {
+    expect(credentialsText({ name: 'Ana Rojas', username: 'ana.digitador', password: 'Kx7mpa42' })).toBe(
+      'EVE · Ana Rojas\nUsuario: ana.digitador\nContraseña: Kx7mpa42',
+    )
+    expect(initials('ANA MARÍA ROJAS')).toBe('AM')
+  })
+})
+
+describe('digitadores — la tarjeta de Manual', () => {
+  it('pedir, esperando, no aprobado, equipo', () => {
+    expect(teamStatus({ quota: 0, used: 0, request: null })).toEqual({ kind: 'ask' })
+    expect(teamStatus({ quota: 0, used: 0, request: { status: 'pending', count: 3 } })).toEqual({ kind: 'pending', count: 3 })
+    expect(teamStatus({ quota: 0, used: 0, request: { status: 'rejected', decisionNote: 'Carga el Excel' } })).toEqual({
+      kind: 'rejected',
+      note: 'Carga el Excel',
+    })
+    expect(teamStatus({ quota: 3, used: 1, request: { status: 'approved' } })).toMatchObject({ kind: 'team', left: 2 })
+    // Con equipo, pedir más y que esté esperando: se ve que espera
+    expect(teamStatus({ quota: 3, used: 3, request: { status: 'pending', count: 2 } })).toEqual({ kind: 'pending', count: 2 })
+  })
+})
+
+describe('digitadores — la pantalla del digitador', () => {
+  const leaders = [
+    { cedula: '1', name: 'MARÍA GÓMEZ', coordinatorCedula: 'c1', coordinatorName: 'JUAN PÉREZ' },
+    { cedula: '2', name: 'CARLOS RUEDA', coordinatorCedula: 'c1', coordinatorName: 'JUAN PÉREZ' },
+    { cedula: '3', name: 'LUZ ARIAS', coordinatorCedula: 'c2', coordinatorName: 'ROSA PAZ' },
+  ]
+  it('agrupa sus líderes por coordinador', () => {
+    expect(groupByCoordinator(leaders).map((g) => [g.coordinatorName, g.leaders.length])).toEqual([
+      ['JUAN PÉREZ', 2],
+      ['ROSA PAZ', 1],
+    ])
+  })
+  it('busca sin tildes o por cédula', () => {
+    expect(leaders.filter((l) => matchesPerson(l, 'maria')).map((l) => l.cedula)).toEqual(['1'])
+    expect(leaders.filter((l) => matchesPerson(l, '3')).map((l) => l.cedula)).toEqual(['3'])
+    expect(leaders.filter((l) => matchesPerson(l, '')).length).toBe(3)
+  })
+  it('qué dice al escribir la cédula: nada si es nueva', () => {
+    expect(checkNotice({ status: 'new' })).toBeNull()
+    expect(checkNotice({ status: 'same', mine: true })).toMatchObject({ tone: 'warn', title: 'Ya está en esta planilla', mine: true })
+    expect(checkNotice({ status: 'same', mine: false, by: 'ANA ROJAS' }).text).toBe('La digitó ANA ROJAS.')
+    expect(checkNotice({ status: 'other', parentName: 'LUZ ARIAS' })).toMatchObject({
+      tone: 'bad',
+      title: 'Ya es afiliada de otro líder: LUZ ARIAS',
+    })
+    expect(checkNotice({ status: 'other', parentName: 'ROSA PAZ' }, 'leader').title).toBe('Ya es líder de otro coordinador: ROSA PAZ')
+    expect(checkNotice({ status: 'invalid', message: 'Cédula inválida' })).toMatchObject({ tone: 'bad', title: 'Cédula inválida' })
+  })
+  it('cuándo', () => {
+    const now = new Date(2026, 9, 16, 15, 0)
+    expect(whenText(new Date(2026, 9, 16, 9, 41), now)).toMatch(/^hoy 9:41/)
+    expect(whenText(new Date(2026, 9, 15, 9, 0), now)).toBe('ayer')
+    expect(whenText(new Date(2026, 9, 13, 9, 0), now)).toBe('hace 3 días')
+    expect(whenText(null, now)).toBe('')
+  })
+})
+
+describe('digitadores — lista de líderes y corregir', () => {
+  it('separa los coordinadores completos de los líderes sueltos', () => {
+    const leaders = [
+      { cedula: '1', name: 'A', coordinatorCedula: 'c1', coordinatorName: 'JUAN', loose: false },
+      { cedula: '2', name: 'B', coordinatorCedula: 'c1', coordinatorName: 'JUAN', loose: false },
+      { cedula: '3', name: 'C', coordinatorCedula: 'c2', coordinatorName: 'ROSA', loose: true },
+    ]
+    const { groups, loose } = splitLeaders(leaders)
+    expect(groups).toHaveLength(1)
+    expect(groups[0].leaders.map((l) => l.cedula)).toEqual(['1', '2'])
+    expect(loose.map((l) => l.cedula)).toEqual(['3'])
+  })
+
+  it('dice cuántos lleva y cuándo, o que no hay nada', () => {
+    const now = new Date(2026, 9, 16, 12, 0)
+    expect(leaderHint({ mine: 5, affiliates: 9, lastAt: new Date(2026, 9, 15, 10, 0) }, now)).toBe('tú: 5 · ayer')
+    expect(leaderHint({ mine: 0, affiliates: 9, lastAt: null }, now)).toBe('todavía no digitas aquí')
+    expect(leaderHint({ mine: 0, affiliates: 0, lastAt: null }, now)).toBe('sin afiliados aún')
+  })
+
+  it('al corregir manda lo que se ve, vacío incluido, sin la cédula', () => {
+    const data = { cedula: '9', firstName: 'ANA', lastName: 'RUA', phone: '', address: 'CALLE 1 #2-3', addressProblem: null }
+    const out = correctionPayload(data, ['phone2', 'email', 'sex', 'birthDate'])
+    expect(out).toEqual({ firstName: 'ANA', lastName: 'RUA', phone: '', address: 'CALLE 1 #2-3', neighborhood: '', municipality: '' })
+  })
+})

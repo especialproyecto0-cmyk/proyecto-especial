@@ -19,8 +19,24 @@ const ReviewerDashboard = lazy(() => import('./pages/ReviewerDashboard.jsx'))
 const PedagogoDashboard = lazy(() => import('./pages/PedagogoDashboard.jsx'))
 const PedagogoAfiliadosDashboard = lazy(() => import('./pages/PedagogoAfiliadosDashboard.jsx'))
 const LlamadorDashboard = lazy(() => import('./pages/LlamadorDashboard.jsx'))
+// Digitador: solo las planillas que le asignaron (ver DigitizerDashboard.jsx).
+const DigitizerDashboard = lazy(() => import('./pages/DigitizerDashboard.jsx'))
 // Super Admin: por encima de todas las campañas (ver PlatformDashboard.jsx).
 const PlatformDashboard = lazy(() => import('./pages/PlatformDashboard.jsx'))
+
+const KNOWN_ROLES = [
+  'superadmin',
+  'leader',
+  'coordinator',
+  'admin',
+  'reviewer',
+  'pedagogo',
+  'pedagogo_afiliados',
+  'supervisor',
+  'viewer',
+  'llamador',
+  'digitador',
+]
 
 function FullPageSpinner() {
   return (
@@ -83,12 +99,11 @@ function App() {
       {user.role === 'pedagogo' && <PedagogoDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
       {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
+      {user.role === 'digitador' && <DigitizerDashboard user={user} onLogout={handleLogout} />}
       <BackToTop />
       <ExportPreview />
       <UpdateBanner />
-      {!['superadmin', 'leader', 'coordinator', 'admin', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'].includes(
-        user.role,
-      ) && (
+      {!KNOWN_ROLES.includes(user.role) && (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
           <div className="text-center">
             <p className="text-gray-600">Rol no reconocido: {user.role}</p>

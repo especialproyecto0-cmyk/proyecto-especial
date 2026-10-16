@@ -7,7 +7,7 @@ import PersonPhotos from './PersonPhotos.jsx'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
-import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch } from '../utils/personDetail.js'
+import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch, enteredByText } from '../utils/personDetail.js'
 
 const LIST_PAGE = 50
 
@@ -87,6 +87,11 @@ function PersonCard({ detail, actions }) {
         <div>
           <h3 className="text-lg font-bold text-gray-900">{personName(p)}</h3>
           <p className="text-xs text-gray-500">CC {p.cedula}</p>
+          {detail.enteredBy && (
+            <p className="text-xs text-gray-500 mt-0.5">
+              {enteredByText(detail.enteredBy)} · {formatDate(detail.enteredBy.at)}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-1">
           {rolesOf(detail).map((r) => (

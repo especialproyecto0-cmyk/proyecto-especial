@@ -187,6 +187,8 @@ export class DigitizersService {
         personCedula: u.personCedula,
         username: u.username,
         name: fullName(u.person?.firstName, u.person?.lastName),
+        firstName: u.person?.firstName ?? '',
+        lastName: u.person?.lastName ?? '',
         scope: parseScope(u.digitizerScope),
         suspended: !!u.suspendedAt,
         accessUntil: u.accessUntil,
@@ -523,7 +525,7 @@ export class DigitizersService {
               (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."personCedula" <> l."personCedula")::int AS affiliates,
               (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2)::int AS mine,
               (SELECT max(${REGISTERED_INSTANT('a')}) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2) AS "lastAt",
-              EXISTS (SELECT 1 FROM digitizer_assignments d2 WHERE d2."digitizerCedula" = $1 AND d2."leaderCedula" = l."personCedula") AS loose
+              NOT EXISTS (SELECT 1 FROM digitizer_assignments d2 WHERE d2."digitizerCedula" = $1 AND d2."coordinatorCedula" = l."coordinatorCedula") AS loose
          FROM leaders l
          JOIN (${DigitizersService.MY_LEADERS}) m ON m."personCedula" = l."personCedula"
          LEFT JOIN persons lp ON lp.cedula = l."personCedula"
@@ -605,7 +607,7 @@ export class DigitizersService {
     await this.assertCoordinatorInScope(user, coordinatorCedula);
     const rows: Array<Record<string, any>> = await this.leadersRepository.query(
       `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p.phone, p.phone2, p.email, p.address, p.neighborhood,
-              p.municipality, p."birthDate", p.sex, l."enteredBy", l."enteredByName", ${REGISTERED_INSTANT('l')} AS "registeredAt"
+              p.municipality, to_char(p."birthDate", 'YYYY-MM-DD') AS "birthDate", p.sex, l."enteredBy", l."enteredByName", ${REGISTERED_INSTANT('l')} AS "registeredAt"
          FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula"
         WHERE l."coordinatorCedula" = $1
         ORDER BY l."registeredAt" DESC`,
@@ -620,7 +622,7 @@ export class DigitizersService {
     if (!user.scope.coordinators) throw new ForbiddenException('No digitas coordinadores');
     const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
       `SELECT c."personCedula" AS cedula, p."firstName", p."lastName", p.phone, p.phone2, p.email, p.address, p.neighborhood,
-              p.municipality, p."birthDate", p.sex, c."groupCode", g.name AS "groupName", c."enteredBy", c."enteredByName",
+              p.municipality, to_char(p."birthDate", 'YYYY-MM-DD') AS "birthDate", p.sex, c."groupCode", g.name AS "groupName", c."enteredBy", c."enteredByName",
               ${REGISTERED_INSTANT('c')} AS "registeredAt"
          FROM coordinators c LEFT JOIN persons p ON p.cedula = c."personCedula" LEFT JOIN groups g ON g.code = c."groupCode"
         WHERE c."enteredBy" = $1

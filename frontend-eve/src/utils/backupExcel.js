@@ -143,6 +143,7 @@ const ROLE_LABELS = {
   pedagogo_afiliados: 'Pedagogo de Afiliados',
   reviewer: 'Revisor de fotos',
   llamador: 'Llamador',
+  digitador: 'Digitador',
 }
 
 // Fechas en hora de Colombia (en la base están en UTC), legibles.

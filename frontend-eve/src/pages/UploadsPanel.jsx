@@ -7,10 +7,12 @@ const LeadersUploadWithCoordinator = lazy(() => import('./LeadersUploadWithCoord
 const AffiliatesSimpleUpload = lazy(() => import('./AffiliatesSimpleUpload.jsx'))
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
 const ExportPanel = lazy(() => import('./ExportPanel.jsx'))
+const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
 
 const TABS = [
   { id: 'excel', label: 'Por Excel' },
   { id: 'manual', label: 'Manual (uno por uno)' },
+  { id: 'digitizers', label: 'Digitadores' },
   { id: 'export', label: 'Exportar' },
 ]
 
@@ -40,7 +42,9 @@ function UploadsPanel({ subTab, onSelectSubTab }) {
           </div>
         )}
 
-        {subTab === 'manual' && <ManualCreatePanel />}
+        {subTab === 'manual' && <ManualCreatePanel onOpenDigitizers={() => onSelectSubTab('digitizers')} />}
+
+        {subTab === 'digitizers' && <DigitizersPanel />}
 
         {subTab === 'export' && <ExportPanel />}
       </Suspense>

@@ -1,5 +1,6 @@
 // Helpers puros de la ficha de consulta (PersonDetailPanel) — separados del
 // componente para poder probarlos sin navegador.
+import { titleCaseName } from './homeSummary.js'
 
 export const CROSS_STATUS = {
   found: { label: 'En censo', className: 'bg-green-100 text-green-700' },
@@ -49,6 +50,14 @@ export function percent(part, total) {
 export function personName(person) {
   if (!person) return ''
   return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()
+}
+
+// "Digitado por Ana Pérez · como líder": quién del equipo de digitadores lo
+// subió (null si lo subió el Admin, por carga o manual).
+export function enteredByText(enteredBy) {
+  if (!enteredBy?.name) return null
+  const as = enteredBy.as && enteredBy.as !== 'Afiliado' ? ` · como ${enteredBy.as.toLocaleLowerCase('es')}` : ''
+  return `Digitado por ${titleCaseName(enteredBy.name)}${as}`
 }
 
 // Filtro de las listas en cascada (líderes del coordinador, afiliados del

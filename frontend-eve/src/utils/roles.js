@@ -10,6 +10,7 @@ export const ROLE_LABELS = {
   supervisor: 'Supervisor',
   viewer: 'Visor',
   llamador: 'Llamador',
+  digitador: 'Digitador',
 }
 
 export function roleLabel(role) {

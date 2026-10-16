@@ -48,6 +48,11 @@ export async function ownFixtures(role) {
     const first = Array.isArray(mine) ? mine[0] : (mine?.leaders?.[0] ?? null)
     out.leader = first?.personCedula ?? first?.cedula
   }
+  if (role === 'llamador') {
+    // Si tiene asignaciones, solo puede ver a esos afiliados: uno de su propia lista
+    const page = await getOk('/calls/affiliates/page?limit=1', 'llamador')
+    out.affiliate = page?.rows?.[0]?.personCedula
+  }
   if (role === 'pedagogo_afiliados') {
     const rounds = await getOk('/affiliate-pedagogy/my-rounds', 'pedagogo_afiliados')
     const round = Array.isArray(rounds) ? rounds[0] : null

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { shouldReload } from './appUpdate.js'
+import { shouldReload, screenOf } from './appUpdate.js'
 
 // Cuándo se recarga sola la app tras una pieza que no cargó: solo con una
 // versión nueva confirmada por el servidor, y nunca en bucle.
@@ -16,5 +16,14 @@ describe('shouldReload', () => {
   it('no recarga dos veces seguidas por lo mismo (menos de un minuto)', () => {
     expect(shouldReload({ published: 'b', current: 'a', lastReloadAt: now - 20_000, now })).toBe(false)
     expect(shouldReload({ published: 'b', current: 'a', lastReloadAt: now - 90_000, now })).toBe(true)
+  })
+})
+
+describe('screenOf', () => {
+  it('la pantalla del menú; las pestañas internas y lo de después del "?" no cambian de pantalla', () => {
+    expect(screenOf('#/buscar?ver=cumpleanos')).toBe('buscar')
+    expect(screenOf('#/informes/consolidado')).toBe('informes')
+    expect(screenOf('#/')).toBe('')
+    expect(screenOf('')).toBe('')
   })
 })

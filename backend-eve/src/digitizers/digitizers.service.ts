@@ -412,18 +412,24 @@ export class DigitizersService {
   // ================= El Super Admin =================
 
   // Cuántos digitadores tiene y cuántos afiliados, campaña por campaña
-  private async campaignStats(ids: number[]): Promise<Map<number, { digitizers: number; affiliates: number }>> {
+  // Por campaña: cuántos digitadores tiene, sus afiliados y cuánto digitaron hoy
+  private async campaignStats(ids: number[], now = new Date()): Promise<Map<number, { digitizers: number; affiliates: number; today: number }>> {
     const known = ids.filter((id) => this.tenancy.findCampaign(id));
     if (known.length === 0) return new Map();
     const sql = known
       .map((id) => {
         const s = `"${schemaFor(id)}"`;
+        const todayIn = (table: string) =>
+          `(SELECT count(*)::int FROM ${s}.${table} x WHERE x."enteredBy" IS NOT NULL AND ${REGISTERED_INSTANT('x')} >= $1::timestamptz)`;
         return `SELECT ${id} AS id, (SELECT count(*)::int FROM ${s}.users WHERE role = 'digitador') AS digitizers,
-                       (SELECT count(*)::int FROM ${s}.affiliates) AS affiliates`;
+                       (SELECT count(*)::int FROM ${s}.affiliates) AS affiliates,
+                       ${todayIn('affiliates')} + ${todayIn('leaders')} + ${todayIn('coordinators')} AS today`;
       })
       .join(' UNION ALL ');
-    const rows: Array<{ id: number; digitizers: number; affiliates: number }> = await this.main.query(sql);
-    return new Map(rows.map((r) => [Number(r.id), { digitizers: r.digitizers, affiliates: r.affiliates }]));
+    const rows: Array<{ id: number; digitizers: number; affiliates: number; today: number }> = await this.main.query(sql, [
+      colombiaDayStart(now).toISOString(),
+    ]);
+    return new Map(rows.map((r) => [Number(r.id), { digitizers: r.digitizers, affiliates: r.affiliates, today: r.today }]));
   }
 
   async listRequests() {
@@ -432,7 +438,8 @@ export class DigitizersService {
       this.requestsRepository.find({ where: { status: 'pending' }, order: { createdAt: 'ASC', id: 'ASC' } }),
       this.requestsRepository.find({ where: { status: In(['approved', 'rejected']) }, order: { decidedAt: 'DESC', id: 'DESC' }, take: 20 }),
     ]);
-    const stats = await this.campaignStats([...new Set([...pending, ...decided].map((r) => r.campaignId))]);
+    const campaigns = this.tenancy.listCampaigns();
+    const stats = await this.campaignStats(campaigns.map((c) => c.id));
     const view = (r: DigitizerRequest) => {
       const campaign = this.tenancy.findCampaign(r.campaignId);
       return {
@@ -444,7 +451,22 @@ export class DigitizersService {
           : null,
       };
     };
-    return { pendingCount: pending.length, pending: pending.map(view), decided: decided.map(view) };
+    return {
+      pendingCount: pending.length,
+      pending: pending.map(view),
+      decided: decided.map(view),
+      // Cada campaña con lo suyo de digitación (Super Admin › Digitación)
+      campaigns: campaigns.map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        active: c.active,
+        quota: c.digitizerQuota ?? 0,
+        requestsEnabled: c.digitizerRequestsEnabled !== false,
+        digitizers: stats.get(c.id)?.digitizers ?? 0,
+        today: stats.get(c.id)?.today ?? 0,
+      })),
+    };
   }
 
   private async pendingRequest(id: number): Promise<DigitizerRequest> {

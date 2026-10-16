@@ -8,7 +8,6 @@ import PlatformCompare from './PlatformCompare.jsx'
 import PlatformIntegrate from './PlatformIntegrate.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
-import PlatformCampaignDigitizers from './PlatformCampaignDigitizers.jsx'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -20,7 +19,7 @@ const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: 
 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
-  { id: 'requests', label: 'Solicitudes' },
+  { id: 'requests', label: 'Digitación' },
   { id: 'compare', label: 'Cruzar' },
   { id: 'integrate', label: 'Integrar' },
   { id: 'census', label: 'Censo nacional' },
@@ -41,6 +40,8 @@ function PlatformDashboard({ user, onLogout }) {
   const [entering, setEntering] = useState(null)
   // Solicitudes de digitadores: el contador de la pestaña se ve al entrar
   const [requests, setRequests] = useState(null)
+  // «Gestionar ›» en una campaña: abre Digitación con esa campaña a la vista
+  const [focusCampaign, setFocusCampaign] = useState(null)
 
   const loadRequests = useCallback(async () => {
     try {
@@ -137,6 +138,7 @@ function PlatformDashboard({ user, onLogout }) {
           active={tab}
           onSelect={(id) => {
             setTab(id)
+            setFocusCampaign(null)
             if (id === 'requests') loadRequests()
           }}
         />
@@ -144,6 +146,7 @@ function PlatformDashboard({ user, onLogout }) {
         {tab === 'requests' && (
           <PlatformDigitizerRequests
             data={requests}
+            focusCampaignId={focusCampaign}
             onChanged={() => {
               loadRequests()
               load()
@@ -163,7 +166,19 @@ function PlatformDashboard({ user, onLogout }) {
             <div className="space-y-3 mb-8">
               {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}
               {campaigns.map((c) => (
-                <CampaignCard key={c.id} campaign={c} entering={entering} onEnter={handleEnter} onChanged={load} />
+                <CampaignCard
+                  key={c.id}
+                  campaign={c}
+                  entering={entering}
+                  onEnter={handleEnter}
+                  onChanged={load}
+                  onManageDigitization={() => {
+                    setFocusCampaign(c.id)
+                    setTab('requests')
+                    loadRequests()
+                    window.scrollTo({ top: 0 })
+                  }}
+                />
               ))}
             </div>
 
@@ -232,7 +247,7 @@ function PlatformDashboard({ user, onLogout }) {
   )
 }
 
-function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
+function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigitization }) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(c.name)
   const [type, setType] = useState(c.type)
@@ -376,7 +391,23 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged }) {
             {count(c.coordinators, 'coordinador', 'coordinadores')} · {count(c.leaders, 'líder', 'líderes')} ·{' '}
             {count(c.affiliates, 'afiliado', 'afiliados')} · {count(c.users, 'usuario', 'usuarios')}
           </p>
-          <PlatformCampaignDigitizers campaign={c} onChanged={onChanged} />
+          {(c.digitizers ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={onManageDigitization}
+              className="mt-2 w-full flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+            >
+              <span aria-hidden="true">👥</span>
+              <span className="flex-1 min-w-0">
+                Digitación:{' '}
+                <b>
+                  {c.digitizers} de {c.digitizerQuota}
+                </b>{' '}
+                {c.digitizerQuota === 1 ? 'usuario' : 'usuarios'}
+              </span>
+              <span className="text-purple-600 font-medium whitespace-nowrap">Gestionar ›</span>
+            </button>
+          )}
         </div>
       )}
 

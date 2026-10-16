@@ -1,43 +1,168 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import api from '../api/axios.js'
 import { whenText } from '../utils/digitizers.js'
+import { foldText } from '../utils/affiliateSearch.js'
+import CampaignDigitizationRow from './PlatformCampaignDigitizers.jsx'
 
-// Super Admin › Solicitudes: los Admins de cada campaña piden digitadores; aquí
-// se aprueban (los mismos, más o menos) o no, con un motivo que ellos ven.
-// Aprobar suma al cupo de esa campaña (ver DigitizersService).
+// Super Admin › Digitación: todo lo de usuarios de digitación en un lugar.
+// Arriba lo que espera respuesta (los Admins solicitan usuarios; se aprueban
+// los mismos, más o menos, o no, con un motivo que ellos ven — aprobar suma
+// al cupo). Abajo cada campaña: su cupo, sus usuarios y si puede solicitarlos.
+// Al final, lo ya respondido. Ver DigitizersService.
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const n = (v) => Number(v ?? 0).toLocaleString('es-CO')
 const dateLabel = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : '')
 
-function PlatformDigitizerRequests({ data, onChanged }) {
-  if (!data) return <p className="text-sm text-gray-500">Cargando solicitudes…</p>
+function PlatformDigitizerRequests({ data, onChanged, focusCampaignId = null }) {
+  const [showDecided, setShowDecided] = useState(false)
+  if (!data) return <p className="text-sm text-gray-500">Cargando…</p>
   return (
-    <div className="space-y-4">
-      {data.pending.length === 0 ? (
-        <p className="text-sm text-gray-500 bg-white rounded-lg shadow px-4 py-3">No hay solicitudes esperando.</p>
-      ) : (
-        data.pending.map((r) => <PendingRequest key={r.id} request={r} onChanged={onChanged} />)
-      )}
-      {data.decided.length > 0 && (
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Respondidas</p>
-          <ul className="divide-y divide-gray-100">
-            {data.decided.map((r) => (
-              <li key={r.id} className="py-2 flex flex-wrap gap-x-3 gap-y-0.5 justify-between text-sm">
-                <span className="font-medium text-gray-800">{r.campaign?.name ?? 'Campaña eliminada'}</span>
-                <span className="text-gray-500">
-                  {r.status === 'approved'
-                    ? `✓ ${r.approvedCount} aprobado${r.approvedCount === 1 ? '' : 's'}`
-                    : `✋ No${r.decisionNote ? ` · «${r.decisionNote}»` : ''}`}{' '}
-                  · {whenText(r.decidedAt)}
-                </span>
-              </li>
+    <div className="space-y-6">
+      <section aria-labelledby="dig-pending">
+        <SectionTitle id="dig-pending">Por responder ({data.pending.length})</SectionTitle>
+        {data.pending.length === 0 ? (
+          <p className="text-sm text-gray-500 bg-white rounded-lg shadow px-4 py-3">No hay solicitudes esperando.</p>
+        ) : (
+          <div className="space-y-3">
+            {data.pending.map((r) => (
+              <PendingRequest key={r.id} request={r} onChanged={onChanged} />
             ))}
-          </ul>
-        </div>
+          </div>
+        )}
+      </section>
+
+      <CampaignsSection campaigns={data.campaigns ?? []} focusCampaignId={focusCampaignId} onChanged={onChanged} />
+
+      {data.decided.length > 0 && (
+        <section>
+          <button
+            type="button"
+            onClick={() => setShowDecided((v) => !v)}
+            aria-expanded={showDecided}
+            className="text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-gray-600"
+          >
+            Respondidas ({data.decided.length}) {showDecided ? '▾' : '▸'}
+          </button>
+          {showDecided && (
+            <ul className="mt-2 bg-white rounded-lg shadow px-4 divide-y divide-gray-100">
+              {data.decided.map((r) => (
+                <li key={r.id} className="py-2 flex flex-wrap gap-x-3 gap-y-0.5 justify-between text-sm">
+                  <span className="font-medium text-gray-800">{r.campaign?.name ?? 'Campaña eliminada'}</span>
+                  <span className="text-gray-500">
+                    {r.status === 'approved'
+                      ? `✓ ${r.approvedCount} aprobado${r.approvedCount === 1 ? '' : 's'}`
+                      : `✋ No${r.decisionNote ? ` · «${r.decisionNote}»` : ''}`}{' '}
+                    · {whenText(r.decidedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </div>
+  )
+}
+
+function SectionTitle({ id, children }) {
+  return (
+    <h2 id={id} className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
+      {children}
+    </h2>
+  )
+}
+
+// Cada campaña en una fila. Por defecto, solo las que tienen cupo o usuarios
+// (las demás, en «Todas»), con buscador cuando son muchas.
+function CampaignsSection({ campaigns, focusCampaignId, onChanged }) {
+  const withUsers = campaigns.filter((c) => c.quota > 0 || c.digitizers > 0)
+  const focusHidden = focusCampaignId !== null && !withUsers.some((c) => c.id === focusCampaignId)
+  const [filter, setFilter] = useState(withUsers.length === 0 || focusHidden ? 'all' : 'with')
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(() => new Set(focusCampaignId !== null ? [focusCampaignId] : []))
+  const scrolled = useRef(false)
+
+  const q = foldText(query)
+  const list = (filter === 'with' ? withUsers : campaigns).filter((c) => !q || foldText(c.name).includes(q))
+  const toggle = (id) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  // Desde «Gestionar ›» en Campañas: esa campaña abierta y a la vista
+  const focusRef = (el) => {
+    if (el && !scrolled.current) {
+      scrolled.current = true
+      el.scrollIntoView({ block: 'center' })
+    }
+  }
+
+  const tab = (id, label) => (
+    <button
+      key={id}
+      type="button"
+      role="tab"
+      aria-selected={filter === id}
+      onClick={() => setFilter(id)}
+      className={`px-3 py-1.5 rounded-md text-xs ${filter === id ? 'bg-white text-gray-900 font-semibold shadow-sm' : 'text-gray-600'}`}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <section aria-labelledby="dig-campaigns">
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <h2 id="dig-campaigns" className="flex-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Campañas
+        </h2>
+        <div role="tablist" aria-label="Qué campañas" className="inline-flex gap-0.5 rounded-lg bg-gray-200 p-0.5">
+          {tab('with', `Con usuarios (${withUsers.length})`)}
+          {tab('all', `Todas (${campaigns.length})`)}
+        </div>
+        {campaigns.length > 5 && (
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar campaña…"
+            aria-label="Buscar campaña"
+            className="w-full sm:w-56 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          />
+        )}
+      </div>
+      <div className="bg-white rounded-lg shadow">
+        <div className="hidden sm:flex items-center gap-3 px-3 py-2 border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+          <span className="flex-1 flex gap-4">
+            <span className="flex-1">Campaña</span>
+            <span className="w-32">Usuarios</span>
+            <span className="w-20">Hoy</span>
+          </span>
+          <span className="w-36">Puede solicitarlos</span>
+          <span className="w-8" />
+        </div>
+        {list.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-gray-500">
+            {q ? `Ninguna campaña con «${query}».` : 'Ninguna campaña tiene usuarios de digitación todavía. Míralas en «Todas».'}
+          </p>
+        ) : (
+          <ul>
+            {list.map((c) => (
+              <CampaignDigitizationRow
+                key={c.id}
+                campaign={c}
+                open={open.has(c.id)}
+                onToggleOpen={() => toggle(c.id)}
+                onChanged={onChanged}
+                rowRef={c.id === focusCampaignId ? focusRef : undefined}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -67,7 +192,7 @@ function PendingRequest({ request: r, onChanged }) {
         <div className="flex-1 min-w-0">
           <p className="font-medium text-gray-800">{c?.name ?? 'Campaña eliminada'}</p>
           <p className="text-sm text-gray-500">
-            pide <b className="text-gray-800">{r.count === 1 ? '1 digitador' : `${r.count} digitadores`}</b>
+            pide <b className="text-gray-800">{r.count === 1 ? '1 usuario' : `${r.count} usuarios`}</b>
             {c?.quota ? ' más' : ''}
             {r.until ? ` hasta el ${dateLabel(r.until)}` : ''} · {whenText(r.createdAt)}
           </p>
@@ -83,9 +208,9 @@ function PendingRequest({ request: r, onChanged }) {
       {r.reason && <p className="mt-2 text-sm italic text-gray-700 bg-gray-50 rounded px-3 py-2">«{r.reason}»</p>}
       {c && (
         <p className="mt-2 flex flex-wrap gap-1.5 text-xs text-gray-600">
-          <span className="bg-gray-100 rounded px-2 py-1">{n(c.affiliates)} afiliados hoy</span>
+          <span className="bg-gray-100 rounded px-2 py-1">{n(c.affiliates)} afiliados</span>
           <span className="bg-gray-100 rounded px-2 py-1">
-            {c.quota ? `${n(c.digitizers)} de ${n(c.quota)} digitadores` : 'Sin digitadores todavía'}
+            {c.quota ? `${n(c.digitizers)} de ${n(c.quota)} usuarios` : 'Sin usuarios de digitación todavía'}
           </span>
           <span className="bg-gray-100 rounded px-2 py-1">Pidió: {r.requestedByName || r.requestedBy}</span>
         </p>

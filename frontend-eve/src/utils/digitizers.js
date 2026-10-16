@@ -41,6 +41,18 @@ export function teamStatus(overview) {
   return { kind: 'ask' }
 }
 
+// Qué dice hoy la tarjeta de Manual, como clave. Si el Admin la cerró con la
+// × estando en esa misma clave, no sale; cuando hay noticias (otra solicitud,
+// una respuesta del Super Admin, otro cupo) la clave cambia y vuelve a salir.
+export function cardKey(overview) {
+  const status = teamStatus(overview)
+  if (!status) return null
+  if (status.kind === 'ask') return 'ask'
+  const request = overview.request
+  if (status.kind === 'team') return `team:${status.quota}:${request?.id ?? 0}:${request?.status ?? ''}`
+  return `${status.kind}:${request?.id ?? 0}`
+}
+
 // Para copiar y mandarle a cada digitador
 export function credentialsText({ name, username, password }) {
   return [`EVE · ${name}`, `Usuario: ${username}`, `Contraseña: ${password}`].join('\n')

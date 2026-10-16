@@ -12,6 +12,7 @@ import {
   splitLeaders,
   leaderHint,
   correctionPayload,
+  cardKey,
 } from './digitizers.js'
 
 describe('digitadores — textos', () => {
@@ -107,5 +108,22 @@ describe('digitadores — lista de líderes y corregir', () => {
     const data = { cedula: '9', firstName: 'ANA', lastName: 'RUA', phone: '', address: 'CALLE 1 #2-3', addressProblem: null }
     const out = correctionPayload(data, ['phone2', 'email', 'sex', 'birthDate'])
     expect(out).toEqual({ firstName: 'ANA', lastName: 'RUA', phone: '', address: 'CALLE 1 #2-3', neighborhood: '', municipality: '' })
+  })
+})
+
+describe('digitadores — la × de la tarjeta de Manual', () => {
+  it('la clave cambia solo cuando hay noticias', () => {
+    const ask = { quota: 0, used: 0, request: null }
+    const pending = { quota: 0, used: 0, request: { id: 7, status: 'pending', count: 2 } }
+    const approved = { quota: 2, used: 0, request: { id: 7, status: 'approved' } }
+    const oneCreated = { ...approved, used: 1 }
+    const rejected = { quota: 0, used: 0, request: { id: 8, status: 'rejected' } }
+    expect(cardKey(ask)).toBe('ask')
+    expect(cardKey(pending)).toBe('pending:7')
+    expect(cardKey(approved)).toBe('team:2:7:approved')
+    expect(cardKey(oneCreated)).toBe(cardKey(approved)) // crear a alguien no es noticia
+    expect(cardKey({ ...approved, quota: 3 })).not.toBe(cardKey(approved)) // otro cupo sí
+    expect(cardKey(rejected)).toBe('rejected:8')
+    expect(cardKey(null)).toBeNull()
   })
 })

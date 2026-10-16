@@ -110,6 +110,7 @@ POST   /digitizers/:cedula/reset-password                               admin
 POST   /digitizers/:cedula/suspend                                      admin
 GET    /digitizers/assignable                                           admin
 DELETE /digitizers/assignments/:id                                      admin
+POST   /digitizers/card-dismissal                                       admin
 POST   /digitizers/requests                                             admin
 POST   /external-cross                                                  admin, supervisor
 GET    /groups                                                          admin, coordinator, supervisor, viewer

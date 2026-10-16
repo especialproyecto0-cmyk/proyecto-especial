@@ -174,13 +174,14 @@ export class DigitizersService {
   }
 
   // Cargas › Digitadores (y la tarjeta de Manual): cupo, la última solicitud y el equipo
-  async overview(now = new Date()) {
+  async overview(me?: CurrentUser, now = new Date()) {
     const campaign = this.currentCampaign();
-    const [users, counts, assignments, lastRequest] = await Promise.all([
+    const [users, counts, assignments, lastRequest, admin] = await Promise.all([
       this.digitizerUsers(),
       this.countsByUsername(now),
       this.assignmentRows(),
       this.requestsRepository.findOne({ where: { campaignId: campaign.id }, order: { createdAt: 'DESC', id: 'DESC' } }),
+      me ? this.usersRepository.findOne({ where: { username: me.username } }) : null,
     ]);
     const digitizers = users
       .map((u) => ({
@@ -198,7 +199,20 @@ export class DigitizersService {
         assignments: assignments.filter((a) => a.digitizerCedula === u.personCedula),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
-    return { quota: campaign.digitizerQuota ?? 0, used: digitizers.length, request: this.requestView(lastRequest), digitizers };
+    return {
+      quota: campaign.digitizerQuota ?? 0,
+      used: digitizers.length,
+      request: this.requestView(lastRequest),
+      digitizers,
+      cardDismissed: admin?.digitizerCardDismissed ?? null,
+    };
+  }
+
+  // La × de la tarjeta de Cargas › Manual (key null = "Deshacer")
+  async dismissCard(me: CurrentUser, keyInput: unknown) {
+    const key = typeof keyInput === 'string' && keyInput.trim() ? keyInput.trim().slice(0, 60) : null;
+    await this.usersRepository.update({ username: me.username }, { digitizerCardDismissed: key });
+    return { cardDismissed: key };
   }
 
   // Coordinadores y líderes para asignar (livianos), con quién los tiene ya

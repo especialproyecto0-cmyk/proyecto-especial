@@ -2,7 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { isOnline } from '../utils/accountStatus.js'
-import { quotaText, scopeList, SCOPE_KEYS, SCOPE_LABELS, credentialsText, initials, matchesPerson, teamStatus, whenText } from '../utils/digitizers.js'
+import {
+  quotaText,
+  scopeList,
+  SCOPE_KEYS,
+  SCOPE_LABELS,
+  credentialsText,
+  initials,
+  matchesPerson,
+  teamStatus,
+  whenText,
+} from '../utils/digitizers.js'
 import Sheet from './Sheet.jsx'
 import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
 import { control, SearchBox, Segmented, ROWS_STEP } from './assignmentsUi.jsx'
@@ -73,7 +83,11 @@ function DigitizersPanel() {
   }
 
   async function resetPassword(d) {
-    const ok = await confirm({ title: `¿Contraseña nueva para ${d.name}?`, message: 'La de ahora deja de servir y, si estaba adentro, sale.', confirmLabel: 'Generar' })
+    const ok = await confirm({
+      title: `¿Contraseña nueva para ${d.name}?`,
+      message: 'La de ahora deja de servir y, si estaba adentro, sale.',
+      confirmLabel: 'Generar',
+    })
     if (!ok) return
     const res = await act(() => api.post(`/digitizers/${d.personCedula}/reset-password`))
     if (res) setSheet({ kind: 'credentials', credentials: { ...res.data, name: d.name }, title: 'Contraseña nueva' })
@@ -104,7 +118,12 @@ function DigitizersPanel() {
   }
 
   async function unassign(d, a) {
-    const ok = await confirm({ title: `¿Quitarle ${a.name} a ${d.name}?`, message: 'Lo que ya digitó ahí se queda.', confirmLabel: 'Quitar', danger: true })
+    const ok = await confirm({
+      title: `¿Quitarle ${a.name} a ${d.name}?`,
+      message: 'Lo que ya digitó ahí se queda.',
+      confirmLabel: 'Quitar',
+      danger: true,
+    })
     if (ok) await act(() => api.delete(`/digitizers/assignments/${a.id}`))
   }
 
@@ -130,13 +149,13 @@ function DigitizersPanel() {
           </>
         ) : (
           <p className="text-[13px] text-ink-2 mt-0.5">
-            Digitadores que te ayudan a llenar tu base: cada uno entra con su usuario, ve solo los líderes que le asignes y digita sus afiliados.
-            Primero se piden al Super Admin.
+            Usuarios para que tu equipo digite contigo, cada uno desde su celular o computador: entra con su usuario, ve solo los líderes
+            que le asignes y digita sus afiliados. Primero se solicitan al Super Admin.
           </p>
         )}
         {status?.kind === 'pending' && (
           <p className="mt-3 text-[13px] rounded-card-sm bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
-            ⏳ Pediste {status.count === 1 ? '1 digitador más' : `${status.count} digitadores más`}: esperando respuesta del Super Admin.
+            ⏳ Solicitaste {status.count === 1 ? '1 usuario más' : `${status.count} usuarios más`}: esperando respuesta del Super Admin.
           </p>
         )}
         {(status?.kind === 'rejected' || status?.rejectedNote) && (
@@ -152,11 +171,13 @@ function DigitizersPanel() {
           )}
           {status?.kind !== 'pending' && (
             <button type="button" className={overview.quota > 0 ? secondary : primary} onClick={() => setSheet({ kind: 'request' })}>
-              {overview.quota > 0 ? 'Pedir más' : 'Pedir digitadores'}
+              {overview.quota > 0 ? 'Solicitar más' : 'Solicitar usuarios'}
             </button>
           )}
         </div>
-        {overview.quota > 0 && left === 0 && <p className="text-[12px] text-ink-2 mt-2">Ya usaste tu cupo: para crear otro, pide más o quita a alguien.</p>}
+        {overview.quota > 0 && left === 0 && (
+          <p className="text-[12px] text-ink-2 mt-2">Ya usaste tu cupo: para crear otro, solicita más o quita a alguien.</p>
+        )}
       </section>
 
       {notice && (
@@ -197,10 +218,10 @@ function DigitizersPanel() {
           }}
         />
       )}
-      {sheet?.kind === 'edit' && <DigitizerFormSheet digitizer={sheet.digitizer} onClose={close} onSaved={() => done('Cambios guardados')} />}
-      {sheet?.kind === 'assign' && (
-        <AssignSheet digitizer={sheet.digitizer} onClose={close} onAssigned={(text) => done(text)} />
+      {sheet?.kind === 'edit' && (
+        <DigitizerFormSheet digitizer={sheet.digitizer} onClose={close} onSaved={() => done('Cambios guardados')} />
       )}
+      {sheet?.kind === 'assign' && <AssignSheet digitizer={sheet.digitizer} onClose={close} onAssigned={(text) => done(text)} />}
       {sheet?.kind === 'credentials' && <CredentialsSheet title={sheet.title} credentials={sheet.credentials} onClose={close} />}
       {confirmDialog}
     </div>
@@ -210,7 +231,13 @@ function DigitizersPanel() {
 function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove, onUnassign }) {
   const online = isOnline(d)
   const needsAssignments = d.scope.affiliates || d.scope.leaders
-  const state = d.suspended ? 'Suspendido' : online ? '● En línea' : d.lastSeenAt ? `Entró ${whenText(d.lastSeenAt)}` : 'Todavía no ha entrado'
+  const state = d.suspended
+    ? 'Suspendido'
+    : online
+      ? '● En línea'
+      : d.lastSeenAt
+        ? `Entró ${whenText(d.lastSeenAt)}`
+        : 'Todavía no ha entrado'
   return (
     <article className={`${card} ${d.suspended ? 'opacity-75' : ''}`} aria-label={d.name}>
       <div className="flex items-start gap-3">
@@ -220,7 +247,8 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-semibold text-ink break-words">{d.name}</p>
           <p className="text-[12px] text-ink-2">
-            <span className="font-mono">{d.username}</span> · <span className={online && !d.suspended ? 'text-green-700' : d.suspended ? 'text-bad' : ''}>{state}</span>
+            <span className="font-mono">{d.username}</span> ·{' '}
+            <span className={online && !d.suspended ? 'text-green-700' : d.suspended ? 'text-bad' : ''}>{state}</span>
             {d.accessUntil ? ` · entra hasta el ${dayLabel(d.accessUntil)}` : ''}
           </p>
         </div>
@@ -250,16 +278,24 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
               <li key={a.id} className="flex items-center gap-2 rounded-card-sm bg-field px-3 py-2">
                 <div className="flex-1 min-w-0">
                   <p className="text-[13.5px] font-semibold text-ink break-words">
-                    <span className={`mr-1.5 text-[10.5px] font-bold rounded px-1.5 py-px ${a.kind === 'coordinator' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                    <span
+                      className={`mr-1.5 text-[10.5px] font-bold rounded px-1.5 py-px ${a.kind === 'coordinator' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}
+                    >
                       {a.kind === 'coordinator' ? 'COORD.' : 'LÍDER'}
                     </span>
                     {a.name}
                   </p>
                   <p className="text-[12px] text-ink-2">
-                    {a.kind === 'coordinator' ? `sus ${a.leaders} líderes` : `Coord. ${a.coordinatorName || '—'}`} · lleva {a.typed.toLocaleString('es-CO')} aquí
+                    {a.kind === 'coordinator' ? `sus ${a.leaders} líderes` : `Coord. ${a.coordinatorName || '—'}`} · lleva{' '}
+                    {a.typed.toLocaleString('es-CO')} aquí
                   </p>
                 </div>
-                <button type="button" onClick={() => onUnassign(a)} aria-label={`Quitarle ${a.name}`} className="w-8 h-8 rounded-full text-ink-2 text-lg hover:bg-surface">
+                <button
+                  type="button"
+                  onClick={() => onUnassign(a)}
+                  aria-label={`Quitarle ${a.name}`}
+                  className="w-8 h-8 rounded-full text-ink-2 text-lg hover:bg-surface"
+                >
                   ×
                 </button>
               </li>
@@ -332,7 +368,12 @@ function DigitizerFormSheet({ digitizer, onClose, onCreated, onSaved }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="block text-[13px] text-ink-2">
             Nombres
-            <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className={`${control} w-full mt-1.5`} autoFocus={!editing} />
+            <input
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              className={`${control} w-full mt-1.5`}
+              autoFocus={!editing}
+            />
           </label>
           <label className="block text-[13px] text-ink-2">
             Apellidos
@@ -396,7 +437,11 @@ function CredentialsSheet({ title, credentials, onClose }) {
       </dl>
       <p className="text-[13px] text-ink-2 mt-2">Cópialos ahora: la contraseña no se vuelve a mostrar.</p>
       <div className="flex gap-2 mt-4">
-        <button type="button" className={`${primary} flex-1 h-11`} onClick={async () => setCopied(await copyText(credentialsText(credentials)))}>
+        <button
+          type="button"
+          className={`${primary} flex-1 h-11`}
+          onClick={async () => setCopied(await copyText(credentialsText(credentials)))}
+        >
           {copied ? '✓ Copiado' : 'Copiar usuario y contraseña'}
         </button>
         <button type="button" className={`${secondary} h-11`} onClick={onClose}>
@@ -429,7 +474,10 @@ function AssignSheet({ digitizer: d, onClose, onAssigned }) {
     () => new Set(d.assignments.map((a) => (a.kind === 'coordinator' ? `c:${a.coordinatorCedula}` : `l:${a.leaderCedula}`))),
     [d.assignments],
   )
-  const coordinatorsHeld = useMemo(() => new Set(d.assignments.filter((a) => a.kind === 'coordinator').map((a) => a.coordinatorCedula)), [d.assignments])
+  const coordinatorsHeld = useMemo(
+    () => new Set(d.assignments.filter((a) => a.kind === 'coordinator').map((a) => a.coordinatorCedula)),
+    [d.assignments],
+  )
   const rows = useMemo(() => {
     if (!options) return []
     const list = mode === 'coordinators' ? options.coordinators : options.leaders
@@ -462,7 +510,12 @@ function AssignSheet({ digitizer: d, onClose, onAssigned }) {
 
   const others = (heldBy) => heldBy.filter((n) => n !== d.name)
   return (
-    <Sheet title={`Asignar a ${d.name}`} subtitle="Un coordinador le da todos sus líderes, también los que se agreguen después." onClose={onClose} wide>
+    <Sheet
+      title={`Asignar a ${d.name}`}
+      subtitle="Un coordinador le da todos sus líderes, también los que se agreguen después."
+      onClose={onClose}
+      wide
+    >
       {!onlyLeaders && (
         <Segmented
           label="Qué asignar"
@@ -478,7 +531,11 @@ function AssignSheet({ digitizer: d, onClose, onAssigned }) {
         />
       )}
       <div className="mt-3">
-        <SearchBox value={query} onChange={setQuery} placeholder={mode === 'coordinators' ? 'Buscar coordinador…' : 'Buscar líder o cédula…'} />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder={mode === 'coordinators' ? 'Buscar coordinador…' : 'Buscar líder o cédula…'}
+        />
       </div>
       {!options && !error && <p className="text-sm text-ink-2 mt-3">Cargando…</p>}
       <ul className="mt-2 divide-y divide-hairline">
@@ -499,7 +556,9 @@ function AssignSheet({ digitizer: d, onClose, onAssigned }) {
                 <span className="flex-1 min-w-0">
                   <span className="block text-[14.5px] font-semibold text-ink break-words">{r.name}</span>
                   <span className="block text-[12px] text-ink-2">
-                    {mode === 'coordinators' ? `${r.leaders} ${r.leaders === 1 ? 'líder' : 'líderes'}` : `Coord. ${r.coordinatorName || '—'}`}
+                    {mode === 'coordinators'
+                      ? `${r.leaders} ${r.leaders === 1 ? 'líder' : 'líderes'}`
+                      : `Coord. ${r.coordinatorName || '—'}`}
                     {already ? ' · ya lo tiene' : ''}
                     {!already && alsoWith.length ? <span className="text-amber-700"> · también lo tiene {alsoWith.join(', ')}</span> : null}
                   </span>
@@ -514,7 +573,9 @@ function AssignSheet({ digitizer: d, onClose, onAssigned }) {
           Ver más ({rows.length - limit})
         </button>
       )}
-      {options && rows.length === 0 && <p className="text-sm text-ink-2 mt-3">No hay {mode === 'coordinators' ? 'coordinadores' : 'líderes'} con esa búsqueda.</p>}
+      {options && rows.length === 0 && (
+        <p className="text-sm text-ink-2 mt-3">No hay {mode === 'coordinators' ? 'coordinadores' : 'líderes'} con esa búsqueda.</p>
+      )}
       {error && (
         <p className="text-[13px] text-bad mt-3" role="alert">
           {error}

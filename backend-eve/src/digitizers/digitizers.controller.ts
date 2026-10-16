@@ -13,8 +13,15 @@ export class DigitizersController {
   // Cupo, última solicitud y el equipo (con sus asignaciones y lo que lleva cada uno)
   @Get()
   @Roles('admin')
-  overview() {
-    return this.digitizers.overview();
+  overview(@Req() req: any) {
+    return this.digitizers.overview(req.user);
+  }
+
+  // POST /digitizers/card-dismissal   body: { key } — la × de la tarjeta de Manual (key null = deshacer)
+  @Post('card-dismissal')
+  @Roles('admin')
+  dismissCard(@Body() body: { key?: unknown }, @Req() req: any) {
+    return this.digitizers.dismissCard(req.user, body?.key);
   }
 
   // Coordinadores y líderes para asignar, con quién los tiene ya

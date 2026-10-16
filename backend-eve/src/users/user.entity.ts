@@ -88,6 +88,12 @@ export class User {
     // ("affiliates", "leaders", "coordinators"). Ver digitizer-rules.ts.
     @Column({ type: 'text', nullable: true })
     digitizerScope: string | null
+
+    // Solo para un Admin: la tarjeta de Digitadores de Cargas › Manual que
+    // cerró con la × (su clave, ej. "ask" o "pending:12"). Vuelve a salir
+    // solo cuando cambia (una respuesta del Super Admin). Ver DigitizerTeamCard.
+    @Column({ type: 'text', nullable: true })
+    digitizerCardDismissed: string | null
 }
 
 // Una cuenta tal como sale hacia la pantalla: nunca con la contraseña cifrada

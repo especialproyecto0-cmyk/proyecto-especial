@@ -71,6 +71,7 @@ GET    /calls/affiliates/page                                           admin, l
 GET    /calls/assignments                                               admin, supervisor
 POST   /calls/assignments                                               admin
 DELETE /calls/assignments/:id                                           admin
+POST   /calls/assignments/bulk-remove                                   admin
 POST   /calls/bulk-delete                                               admin
 POST   /calls/bulk-upload                                               admin
 GET    /calls/llamadores                                                admin, supervisor

@@ -103,6 +103,13 @@ export class CallsController {
     return this.assignmentsService.unassign(id);
   }
 
+  // POST /calls/assignments/bulk-remove   body: { ids: [] } — quitar las marcadas de una vez
+  @Post('assignments/bulk-remove')
+  @Roles('admin')
+  unassignMany(@Body('ids') ids: unknown) {
+    return this.assignmentsService.unassignMany(ids);
+  }
+
   // POST /calls   body: { personCedula, result, note?, callbackAt? }
   @Post()
   @Roles('admin', 'llamador')

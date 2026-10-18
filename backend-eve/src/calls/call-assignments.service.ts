@@ -21,6 +21,8 @@ export interface CallAssignmentRow {
   coordinatorName: string;
   leaderCedula: string | null;
   leaderName: string | null;
+  // Coordinador completo: cuántos líderes tiene hoy (null en un líder suelto)
+  leaders: number | null;
   affiliates: number;
 }
 
@@ -70,7 +72,9 @@ export class CallAssignmentsService {
              (CASE WHEN ca."coordinatorCedula" IS NOT NULL
                    THEN (SELECT count(*) FROM affiliates a JOIN leaders l3 ON l3."personCedula" = a."leaderCedula"
                           WHERE l3."coordinatorCedula" = ca."coordinatorCedula")
-                   ELSE (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = ca."leaderCedula") END)::int AS affiliates
+                   ELSE (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = ca."leaderCedula") END)::int AS affiliates,
+             (CASE WHEN ca."coordinatorCedula" IS NOT NULL
+                   THEN (SELECT count(*) FROM leaders l4 WHERE l4."coordinatorCedula" = ca."coordinatorCedula") END)::int AS leaders
         FROM call_assignments ca
         LEFT JOIN persons cp ON cp.cedula = ca."callerCedula"
         LEFT JOIN leaders l ON l."personCedula" = ca."leaderCedula"
@@ -86,6 +90,7 @@ export class CallAssignmentsService {
       coordinatorName: fullName(r.coordFirst, r.coordLast),
       leaderCedula: r.leaderCedula ?? null,
       leaderName: r.leaderCedula ? fullName(r.leaderFirst, r.leaderLast) : null,
+      leaders: r.leaders ?? null,
       affiliates: r.affiliates,
     }));
   }
@@ -257,6 +262,21 @@ export class CallAssignmentsService {
   async unassign(id: number): Promise<{ deleted: boolean }> {
     const result = await this.assignmentsRepository.delete(id);
     return { deleted: (result.affected ?? 0) > 0 };
+  }
+
+  // Quitar varias de una vez (las marcadas en «Asignados»)
+  async unassignMany(idsInput: unknown): Promise<{ removed: number }> {
+    const ids = [
+      ...new Set(
+        (Array.isArray(idsInput) ? idsInput : [])
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n > 0),
+      ),
+    ];
+    if (ids.length === 0)
+      throw new BadRequestException('No hay nada marcado para quitar');
+    const result = await this.assignmentsRepository.delete({ id: In(ids) });
+    return { removed: result.affected ?? 0 };
   }
 
   // Para el panel del Llamador: si no tiene nada asignado, se lo dice.

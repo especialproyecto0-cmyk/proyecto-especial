@@ -40,11 +40,12 @@ export function ShowMoreButton({ remaining, onClick }) {
 
 // Casilla de un grupo: marcada si están todos, a medias (raya) si solo algunos.
 // state: 'all' | 'some' | 'none' (ver utils/leaderSelection.js).
-export function TriCheckbox({ state, onChange, label, className = 'accent-purple-600' }) {
+export function TriCheckbox({ state, onChange, label, disabled = false, className = 'accent-purple-600' }) {
   return (
     <input
       type="checkbox"
       aria-label={label}
+      disabled={disabled}
       checked={state === 'all'}
       ref={(el) => {
         if (el) el.indeterminate = state === 'some'

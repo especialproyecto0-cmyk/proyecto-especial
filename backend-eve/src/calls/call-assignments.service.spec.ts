@@ -129,3 +129,24 @@ describe('CallAssignmentsService.assign — cada coordinador o líder con UN sol
     expect(assignments.save).not.toHaveBeenCalled();
   });
 });
+
+describe('CallAssignmentsService.unassignMany — quitar las marcadas de una vez', () => {
+  it('borra las que vienen (sin repetir) y dice cuántas', async () => {
+    const { service, assignments } = buildService([]);
+    vi.mocked(assignments.delete).mockResolvedValue({ affected: 2, raw: [] });
+    expect(await service.unassignMany([4, '7', 4])).toEqual({ removed: 2 });
+    const where = vi.mocked(assignments.delete).mock.calls[0][0] as any;
+    expect(where.id.value).toEqual([4, 7]);
+  });
+
+  it('sin nada marcado no borra nada', async () => {
+    const { service, assignments } = buildService([]);
+    await expect(service.unassignMany([])).rejects.toThrow(
+      'No hay nada marcado',
+    );
+    await expect(service.unassignMany(['x', -1])).rejects.toThrow(
+      'No hay nada marcado',
+    );
+    expect(assignments.delete).not.toHaveBeenCalled();
+  });
+});

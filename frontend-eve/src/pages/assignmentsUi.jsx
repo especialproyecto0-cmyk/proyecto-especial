@@ -81,19 +81,31 @@ const initials = (label) =>
 // así se quitan los 70 líderes de un Pedagogo de un solo golpe.
 // group: { key, label, countText, suspended?, rows: [{ key, title, subtitle, badge, removeLabel }] }; onRemove(row) quita una.
 // suspended: el pedagogo tiene la cuenta suspendida (Credenciales) — sus líderes siguen ahí.
-export function AssignedGroup({ group, open, onToggleOpen, selected, setSelected, onRemove }) {
+// readOnly: solo mirar (ej. el Supervisor en Llamadas), sin casillas ni "Quitar".
+// Un grupo sin filas (ej. un llamador sin nada) se muestra, pero no se abre.
+export function AssignedGroup({ group, open, onToggleOpen, selected, setSelected, onRemove, readOnly = false }) {
   const [shown, setShown] = useState(ROWS_STEP)
   const keys = group.rows.map((r) => r.key)
   const marked = keys.filter((k) => selected.has(k)).length
+  const empty = keys.length === 0
   return (
     <section className="rounded-card-sm border border-hairline overflow-hidden">
       <div className="flex items-center gap-3 pl-4 pr-2 min-h-12 bg-field">
-        <TriCheckbox
-          state={keysState(keys, selected)}
-          onChange={() => setSelected((s) => toggleKeys(keys, s))}
-          label={`Marcar todo lo de ${group.label}`}
-        />
-        <button type="button" onClick={onToggleOpen} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left">
+        {!readOnly && !empty && (
+          <TriCheckbox
+            state={keysState(keys, selected)}
+            onChange={() => setSelected((s) => toggleKeys(keys, s))}
+            label={`Marcar todo lo de ${group.label}`}
+          />
+        )}
+        {!readOnly && empty && <span aria-hidden="true" className="w-4 shrink-0" />}
+        <button
+          type="button"
+          onClick={onToggleOpen}
+          disabled={empty}
+          aria-expanded={empty ? undefined : open}
+          className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left"
+        >
           <span
             aria-hidden="true"
             className="w-8 h-8 shrink-0 rounded-full bg-purple-100 text-purple-700 text-[13px] font-semibold flex items-center justify-center"
@@ -108,41 +120,47 @@ export function AssignedGroup({ group, open, onToggleOpen, selected, setSelected
                   ⏸ Suspendido
                 </span>
               )}
-              <span className="truncate">
+              <span className="min-w-0">
                 {marked > 0 ? `${marked.toLocaleString('es-CO')} marcados · ` : ''}
                 {group.countText}
               </span>
             </span>
           </span>
-          <span aria-hidden="true" className={`px-2 text-ink-2/70 transition-transform ${open ? 'rotate-90' : ''}`}>
-            ›
-          </span>
+          {!empty && (
+            <span aria-hidden="true" className={`px-2 text-ink-2/70 transition-transform ${open ? 'rotate-90' : ''}`}>
+              ›
+            </span>
+          )}
         </button>
       </div>
-      {open && (
+      {open && !empty && (
         <ul className="divide-y divide-hairline">
           {group.rows.slice(0, shown).map((r) => (
-            <li key={r.key} className="flex items-center gap-3 pl-4 pr-2 py-1.5">
-              <input
-                type="checkbox"
-                checked={selected.has(r.key)}
-                onChange={() => setSelected((s) => toggleKeys([r.key], s))}
-                aria-label={`Marcar ${r.removeLabel}`}
-                className="w-4 h-4 shrink-0 accent-purple-600"
-              />
+            <li key={r.key} className={`flex items-center gap-3 pl-4 pr-2 ${readOnly ? 'py-2' : 'py-1.5'}`}>
+              {!readOnly && (
+                <input
+                  type="checkbox"
+                  checked={selected.has(r.key)}
+                  onChange={() => setSelected((s) => toggleKeys([r.key], s))}
+                  aria-label={`Marcar ${r.removeLabel}`}
+                  className="w-4 h-4 shrink-0 accent-purple-600"
+                />
+              )}
               <span className="flex-1 min-w-0 py-1">
                 <span className="block text-[15px] text-ink truncate">{r.title}</span>
-                {r.subtitle && <span className="block text-[13px] text-ink-2 truncate">{r.subtitle}</span>}
+                {r.subtitle && <span className="block text-[13px] text-ink-2">{r.subtitle}</span>}
                 {r.badge}
               </span>
-              <button
-                type="button"
-                onClick={() => onRemove(r)}
-                className="h-11 px-3 shrink-0 text-[15px] text-bad hover:underline"
-                aria-label={`Quitar ${r.removeLabel}`}
-              >
-                Quitar
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => onRemove(r)}
+                  className="h-11 px-3 shrink-0 text-[15px] text-bad hover:underline"
+                  aria-label={`Quitar ${r.removeLabel}`}
+                >
+                  Quitar
+                </button>
+              )}
             </li>
           ))}
           {group.rows.length > shown && (
@@ -214,16 +232,36 @@ export function Notice({ notice, onUndo, undoing }) {
 // Un Coordinador en "Asignar": la casilla marca a todos sus líderes que se
 // pueden marcar; al tocar el nombre se abren uno a uno.
 // rows: [{ key, label, sub, disabled, chip }]
-export function PickerGroup({ name, countText, chip, state, onToggleAll, open, onToggleOpen, rows, selected, onToggleRow, emptyText }) {
+// disabled: no hay nada que marcar en él (ej. ya está completo con otro llamador); igual se puede abrir.
+export function PickerGroup({
+  name,
+  countText,
+  chip,
+  state,
+  onToggleAll,
+  open,
+  onToggleOpen,
+  rows,
+  selected,
+  onToggleRow,
+  emptyText,
+  disabled = false,
+  checkLabel,
+}) {
   const [shown, setShown] = useState(ROWS_STEP)
   return (
     <li>
       <div className="flex items-center gap-3 px-4 min-h-12 bg-surface">
-        <TriCheckbox state={state} onChange={onToggleAll} label={`Todos los líderes de ${name}`} />
+        <TriCheckbox
+          state={disabled ? 'none' : state}
+          onChange={onToggleAll}
+          disabled={disabled}
+          label={checkLabel ?? `Todos los líderes de ${name}`}
+        />
         <button type="button" onClick={onToggleOpen} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-2 py-3 text-left">
-          <span className="flex-1 min-w-0">
+          <span className={`flex-1 min-w-0 ${disabled ? 'opacity-60' : ''}`}>
             <span className="block text-[15px] font-medium text-ink truncate">{name}</span>
-            {chip && <span className="block text-[13px] text-ink-2 truncate">{chip}</span>}
+            {chip && <span className="block text-[13px] text-ink-2">{chip}</span>}
           </span>
           <span className="text-[13px] text-ink-2 shrink-0">{countText}</span>
           <span aria-hidden="true" className={`text-ink-2/70 transition-transform ${open ? 'rotate-90' : ''}`}>

@@ -35,6 +35,12 @@ function originText(item) {
   return parts.filter(Boolean).join(' · ')
 }
 
+// "Las 37 personas que lo tienen (todas de X) quedan" / "La 1 persona que lo tiene (de X) queda"
+function holdersText(item) {
+  const one = item.people === 1
+  return { the: one ? 'La' : 'Las', has: one ? 'lo tiene' : 'lo tienen', stay: one ? 'queda' : 'quedan' }
+}
+
 // "todas de la Campaña X" / "en 3 campañas"
 function whereText(item) {
   if (item.campaigns.length === 1) return item.people === 1 ? `de ${item.campaigns[0].name}` : `todas de ${item.campaigns[0].name}`
@@ -154,7 +160,7 @@ function PlatformNeighborhoods({ onChanged }) {
                       <p className="text-xs text-gray-500 mt-0.5">
                         {originText(item)}
                         {originText(item) ? ' · ' : ''}
-                        <b className="text-gray-800">{people(item.people)}</b>
+                        <b className="text-gray-800 whitespace-nowrap">{people(item.people)}</b>
                       </p>
                       {like && (
                         <p className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">
@@ -169,7 +175,7 @@ function PlatformNeighborhoods({ onChanged }) {
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => approve(item)}
@@ -367,7 +373,8 @@ function RenameDialog({ item, onClose, onDone }) {
         <p className="mt-3 text-sm text-gray-600">
           {item.people > 0 ? (
             <>
-              Las <b className="text-gray-900">{people(item.people)}</b> que lo tienen ({whereText(item)}) quedan con el nombre nuevo.{' '}
+              {holdersText(item).the} <b className="text-gray-900">{people(item.people)}</b> que {holdersText(item).has} ({whereText(item)}){' '}
+              {holdersText(item).stay} con el nombre nuevo.{' '}
             </>
           ) : null}
           Si alguien vuelve a escribir «{item.name}», se guarda el nuevo.{item.people > 0 ? ` ${backupNote}` : ''}
@@ -428,8 +435,9 @@ function MergeDialog({ item, into: initial, options, onClose, onDone }) {
           <p className="mt-3 text-sm text-gray-600">
             {item.people > 0 ? (
               <>
-                Las <b className="text-gray-900">{people(item.people)}</b> que lo tienen ({whereText(item)}) quedan con{' '}
-                <b className="text-gray-900">{into.name}</b>, y «{item.name}» sale de la lista.{' '}
+                {holdersText(item).the} <b className="text-gray-900">{people(item.people)}</b> que {holdersText(item).has} (
+                {whereText(item)}) {holdersText(item).stay} con <b className="text-gray-900">{into.name}</b>, y «{item.name}» sale de la
+                lista.{' '}
               </>
             ) : (
               <>«{item.name}» sale de la lista. </>

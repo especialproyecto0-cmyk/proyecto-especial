@@ -70,25 +70,25 @@ export function highlightParts(name, query) {
   return parts.filter((p) => p.text)
 }
 
-// Distancia de edición (cuántas letras cambian), para "¿Es EL HIPODROMO?"
+// Distancia de edición (letras que sobran, faltan, cambian o están volteadas)
 function distance(a, b) {
-  const row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
   for (let i = 1; i <= a.length; i++) {
-    let prev = row[0]
-    row[0] = i
     for (let j = 1; j <= b.length; j++) {
-      const tmp = row[j]
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
-      prev = tmp
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
     }
   }
-  return row[b.length]
+  return d[a.length][b.length]
 }
 
 // Para el Super Admin: ¿a cuál de la lista se parece un barrio nuevo? Uno
 // está dentro del otro con palabras completas (HIPODROMO ↔ EL HIPODROMO), es
-// una abreviatura (20 JUL ↔ 20 DE JULIO) o cambian muy pocas letras (LA
-// PRADRA ↔ LA PRADERA). El más parecido primero.
+// una abreviatura (20 JUL ↔ 20 DE JULIO) o es una letra de diferencia (LA
+// PRADRA ↔ LA PRADERA, HIPODORMO ↔ HIPODROMO). Con dos ya pueden ser barrios
+// distintos (LAS PALMAS, LAS PALMERAS). El más parecido primero.
 export function similarNeighborhood(name, names) {
   const k = neighborhoodKey(name)
   if (k.length < 4) return null
@@ -100,8 +100,8 @@ export function similarNeighborhood(name, names) {
     const words = ok.split(' ')
     const contains = ` ${ok} `.includes(` ${k} `) || ` ${k} `.includes(` ${ok} `)
     const abbreviation = tokens.length > 1 && tokens.every((t) => words.some((w) => w.startsWith(t)))
-    const d = distance(k, ok)
-    const score = contains ? 0 : abbreviation ? 1 : d <= (k.length >= 8 ? 2 : 1) ? d + 1 : null
+    const d = Math.abs(k.length - ok.length) <= 1 ? distance(k, ok) : 2
+    const score = contains ? 0 : abbreviation ? 1 : d === 1 ? 2 : null
     if (score !== null && (!best || score < best.score || (score === best.score && byName(other, best.name) < 0)))
       best = { name: other, score }
   }

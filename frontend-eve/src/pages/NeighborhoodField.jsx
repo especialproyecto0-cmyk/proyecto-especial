@@ -8,7 +8,8 @@ import { highlightParts, listedNeighborhood, matchNeighborhoods, neighborhoodKey
 // lista para todos y el Super Admin lo revisa (Super Admin › Barrios). Al
 // salir del campo, si lo escrito es de la lista, queda como en la lista.
 // Teclado: flechas y Enter escogen; Tab completa si se estaba escribiendo el
-// comienzo de uno de la lista ("13 de m" → 13 DE MAYO).
+// comienzo de uno de la lista ("13 de m" → 13 DE MAYO). En el celular, al
+// tocarlo sube a la parte de arriba, para que el teclado no tape la lista.
 // labelClassName / inputClassName: para usarlo con otros estilos.
 const LIMIT = 6
 
@@ -27,6 +28,7 @@ export default function NeighborhoodField({
   // Con Tab se escoge y enseguida se sale del campo: al salir, lo escogido
   // ya está bien (el texto de antes todavía no se actualizó)
   const justChose = useRef(false)
+  const box = useRef(null)
   const text = value || ''
 
   const typedKey = neighborhoodKey(text)
@@ -77,7 +79,7 @@ export default function NeighborhoodField({
   }
 
   return (
-    <div className="mb-3">
+    <div ref={box} className="mb-3 scroll-mt-20">
       <label className={labelClassName}>
         {label}
         <input
@@ -96,7 +98,13 @@ export default function NeighborhoodField({
             setActive(0)
             setOpen(true)
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setOpen(true)
+            // En el celular el teclado tapa la mitad de abajo: el campo sube
+            // para que las sugerencias (que salen debajo) se vean
+            if (window.matchMedia?.('(max-width: 767px)').matches)
+              setTimeout(() => box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250)
+          }}
           onBlur={onBlur}
           onKeyDown={onKeyDown}
           className={inputClassName}
@@ -122,8 +130,7 @@ export default function NeighborhoodField({
               aria-selected={i === current}
               onMouseDown={(e) => e.preventDefault()} // que el campo no pierda el foco antes del clic
               onClick={() => choose(option)}
-              onMouseEnter={() => setActive(i)}
-              className={`px-3 py-2.5 text-sm cursor-pointer ${i === current ? 'bg-purple-50' : ''} ${option.isNew ? 'text-purple-700 font-medium' : 'text-gray-800'}`}
+              className={`px-3 py-2.5 text-sm cursor-pointer ${i === current ? 'bg-purple-50' : 'hover:bg-gray-50'} ${option.isNew ? 'text-purple-700 font-medium' : 'text-gray-800'}`}
             >
               {option.isNew ? (
                 `＋ Usar «${option.name}» como barrio nuevo`

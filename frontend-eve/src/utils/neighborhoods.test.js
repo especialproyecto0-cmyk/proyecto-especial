@@ -75,11 +75,13 @@ describe('para el Super Admin: ¿a cuál se parece?', () => {
     expect(similarNeighborhood('VILLA MARIAA', LIST)).toBe('VILLA MARIA')
     expect(similarNeighborhood('20 JUL', LIST)).toBe('20 DE JULIO')
     expect(similarNeighborhood('7 AGOST', LIST)).toBe('7 DE AGOSTO')
+    expect(similarNeighborhood('EL HIPODORMO', LIST)).toBe('EL HIPODROMO')
   })
   it('nada parecido, o muy corto', () => {
     expect(similarNeighborhood('ASDF', LIST)).toBeNull()
     expect(similarNeighborhood('EL', LIST)).toBeNull()
     expect(similarNeighborhood('MIRAMAR', LIST)).toBeNull()
+    expect(similarNeighborhood('LAS PALMAS', ['LAS PALMERAS'])).toBeNull()
   })
 })
 

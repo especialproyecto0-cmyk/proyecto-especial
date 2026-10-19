@@ -14,11 +14,23 @@ reales. Se van tachando a medida que se hacen.
       Propiedades → Control de versiones. Conviene ponerle también una regla
       de ciclo de vida que borre las versiones viejas pasado un tiempo (ej.
       90 días), para que no crezca sin fin.
+- [ ] **CloudFront para las fotos** (por definir el detalle). Hoy las fotos se
+      sirven directo del bucket de Amazon con enlaces firmados que duran 2
+      horas (`backend-eve/src/storage/photo-storage.ts`, `photoViewUrl`).
+      CloudFront (la red de distribución de Amazon) iría delante del bucket:
+      fotos más rápidas y transferencia más barata cuando muchos las miran,
+      con el bucket cerrado al público. Hay que crearlo en AWS y cambiar el
+      código para que firme los enlaces de CloudFront en vez de los de S3.
 - [ ] **Bucket de respaldos** (`S3_BUCKET_RESPALDOS`): revisar que no tenga una
       regla propia de vencimiento que choque con la de la app (la app ya
       borra sola: los de cada noche se guardan 14; los manuales y los de
       «antes de…», 30 días y máximo 60; ver
       `backend-eve/src/backups/backup-format.ts`).
+
+## Funciones que quedaron para después
+
+- [ ] **Datos personales en las tarjetas del Pedagogo de Afiliados**
+      (dirección, teléfono): se dejó en «todavía no».
 
 ## A futuro (solo si la base crece mucho)
 

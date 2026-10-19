@@ -7,7 +7,7 @@ import {
   OnApplicationShutdown,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { BackupsService } from '../backups/backups.service.js';
@@ -42,6 +42,7 @@ import {
 // memoria (neighborhood-registry.ts) cada minuto.
 
 const REFRESH_MS = 60_000;
+const MAX_BULK = 5000;
 const KEY = neighborhoodKeySql('neighborhood');
 
 type NewEntry = Omit<NewNeighborhood, 'source'> & {
@@ -409,19 +410,7 @@ export class NeighborhoodsService
     const n = await this.findItem(id);
     const into = await this.findItem(intoId);
     if (n.id === into.id) throw new BadRequestException('Escoge otro barrio');
-    const aliasRows = await this.repo.findBy({ aliasOf: n.id });
-    const keys = [n.key, ...aliasRows.map((a) => a.key)];
-    const people = await this.relabelPeople(
-      keys,
-      into.name,
-      `Barrios: unir «${n.name}» con «${into.name}»`,
-      by,
-    );
-    await this.main.transaction(async (m) => {
-      await m.update(Neighborhood, { aliasOf: n.id }, { aliasOf: into.id });
-      await m.update(Neighborhood, n.id, { status: 'alias', aliasOf: into.id });
-    });
-    for (const k of keys) setRegistryName(k, into.name);
+    const { people } = await this.bulkMerge([{ id: n.id, into: into.id }], by);
     return { id: into.id, name: into.name, people };
   }
 
@@ -429,28 +418,149 @@ export class NeighborhoodsService
   // que lo tienen quedan sin barrio
   async remove(id: number, by: string) {
     const n = await this.findItem(id);
-    const aliasRows = await this.repo.findBy({ aliasOf: n.id });
-    const keys = [n.key, ...aliasRows.map((a) => a.key)];
-    const people = await this.relabelPeople(
-      keys,
-      null,
-      `Barrios: borrar «${n.name}»`,
-      by,
-    );
-    await this.repo.delete([n.id, ...aliasRows.map((a) => a.id)]);
-    for (const k of keys) removeRegistryName(k);
+    const { people } = await this.bulkRemove([n.id], by);
     return { deleted: true, people };
   }
 
+  // ---- En bloque (cuando hay cientos por revisar) ----
+
+  // Los barrios de la lista con esos ids (no los alias), sin repetidos
+  private async findItems(idsInput: unknown): Promise<Neighborhood[]> {
+    const ids = [
+      ...new Set(
+        (Array.isArray(idsInput) ? idsInput : [])
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n > 0),
+      ),
+    ];
+    if (ids.length === 0)
+      throw new BadRequestException('No hay barrios marcados');
+    if (ids.length > MAX_BULK)
+      throw new BadRequestException(`Máximo ${MAX_BULK} barrios a la vez`);
+    const rows = await this.repo.findBy({ id: In(ids) });
+    return rows.filter((r) => r.status !== 'alias');
+  }
+
+  async bulkApprove(ids: unknown) {
+    const items = (await this.findItems(ids)).filter((i) => i.status === 'new');
+    if (items.length > 0)
+      await this.repo.update(
+        { id: In(items.map((i) => i.id)) },
+        { status: 'ok' },
+      );
+    return { done: items.length };
+  }
+
+  // Borrar varios: salen de la lista y quienes los tienen quedan sin barrio
+  async bulkRemove(ids: unknown, by: string) {
+    const items = await this.findItems(ids);
+    if (items.length === 0) return { done: 0, people: 0 };
+    const aliasRows = await this.repo.findBy({
+      aliasOf: In(items.map((i) => i.id)),
+    });
+    const keys = [...items, ...aliasRows].map((r) => r.key);
+    const people = await this.relabel(
+      new Map(keys.map((k) => [k, null])),
+      `Barrios: borrar ${items.length === 1 ? `«${items[0].name}»` : `${items.length} barrios`}`,
+      by,
+    );
+    await this.repo.delete([...items, ...aliasRows].map((r) => r.id));
+    for (const k of keys) removeRegistryName(k);
+    return { done: items.length, people };
+  }
+
+  // Unir varios, cada uno con el suyo (pairs: [{ id, into }]) — ej. «Unir cada
+  // uno con su sugerencia», o varios con uno solo. Un barrio que se está
+  // uniendo no puede ser a la vez con el que se une otro.
+  async bulkMerge(pairsInput: unknown, by: string) {
+    const raw = (Array.isArray(pairsInput) ? pairsInput : []) as Array<{
+      id?: unknown;
+      into?: unknown;
+    }>;
+    const wanted = new Map<number, number>();
+    for (const p of raw) {
+      const id = Number(p?.id);
+      const into = Number(p?.into);
+      if (
+        Number.isInteger(id) &&
+        Number.isInteger(into) &&
+        id > 0 &&
+        into > 0 &&
+        id !== into
+      )
+        wanted.set(id, into);
+    }
+    if (wanted.size === 0)
+      throw new BadRequestException('No hay barrios para unir');
+    if (wanted.size > MAX_BULK)
+      throw new BadRequestException(`Máximo ${MAX_BULK} barrios a la vez`);
+    if ([...wanted.values()].some((into) => wanted.has(into)))
+      throw new BadRequestException(
+        'Un barrio que se está uniendo no puede ser con el que se une otro',
+      );
+    const rows = await this.repo.findBy({
+      id: In([...wanted.keys(), ...wanted.values()]),
+    });
+    const byId = new Map(
+      rows.filter((r) => r.status !== 'alias').map((r) => [r.id, r]),
+    );
+    const pairs = [...wanted]
+      .map(([id, into]) => ({ item: byId.get(id), into: byId.get(into) }))
+      .filter(
+        (p): p is { item: Neighborhood; into: Neighborhood } =>
+          !!p.item && !!p.into,
+      );
+    if (pairs.length === 0) return { done: 0, people: 0 };
+
+    const aliasRows = await this.repo.findBy({
+      aliasOf: In(pairs.map((p) => p.item.id)),
+    });
+    const target = new Map(pairs.map((p) => [p.item.id, p.into]));
+    const mapping = new Map<string, string>();
+    for (const p of pairs) mapping.set(p.item.key, p.into.name);
+    for (const a of aliasRows) mapping.set(a.key, target.get(a.aliasOf!)!.name);
+    const people = await this.relabel(
+      mapping,
+      pairs.length === 1
+        ? `Barrios: unir «${pairs[0].item.name}» con «${pairs[0].into.name}»`
+        : `Barrios: unir ${pairs.length} barrios`,
+      by,
+    );
+    await this.main.transaction(async (m) => {
+      for (const a of aliasRows)
+        await m.update(Neighborhood, a.id, {
+          aliasOf: target.get(a.aliasOf!)!.id,
+        });
+      for (const p of pairs)
+        await m.update(Neighborhood, p.item.id, {
+          status: 'alias',
+          aliasOf: p.into.id,
+        });
+    });
+    for (const [k, name] of mapping) setRegistryName(k, name);
+    return { done: pairs.length, people };
+  }
+
   // Las personas (y lo que digitaron y sigue en planilla) con alguno de esos
-  // barrios, en todas las campañas, pasan a value (null: sin barrio). Antes,
-  // un respaldo de cada campaña que se toca; si no se puede, no se cambia nada.
+  // barrios pasan al que dice mapping (llave → nombre; null: sin barrio), en
+  // todas las campañas y en un solo paso por campaña. Antes, un respaldo de
+  // cada campaña que se toca; si no se puede, no se cambia nada.
   private async relabelPeople(
     keys: string[],
     value: string | null,
     reason: string,
     by: string,
   ): Promise<number> {
+    return this.relabel(new Map(keys.map((k) => [k, value])), reason, by);
+  }
+
+  private async relabel(
+    mapping: Map<string, string | null>,
+    reason: string,
+    by: string,
+  ): Promise<number> {
+    const keys = [...mapping.keys()];
+    const values = [...mapping.values()];
     const campaigns: Array<{ id: number; people: number }> = [];
     for (const c of this.tenancy.listCampaigns()) {
       const s = schemaFor(c.id);
@@ -463,17 +573,20 @@ export class NeighborhoodsService
     }
     for (const c of campaigns)
       if (c.people > 0) await this.backups.beforeAction(c.id, reason, by);
+    const pairs = `(SELECT unnest($1::text[]) AS key, unnest($2::text[]) AS value) v`;
     let total = 0;
     for (const c of campaigns) {
       const s = schemaFor(c.id);
       await this.main.transaction(async (m) => {
         await m.query(
-          `UPDATE "${s}".persons SET neighborhood = $2 WHERE neighborhood IS NOT NULL AND ${KEY} = ANY($1) AND neighborhood IS DISTINCT FROM $2`,
-          [keys, value],
+          `UPDATE "${s}".persons p SET neighborhood = v.value FROM ${pairs}
+            WHERE p.neighborhood IS NOT NULL AND ${neighborhoodKeySql('p.neighborhood')} = v.key AND p.neighborhood IS DISTINCT FROM v.value`,
+          [keys, values],
         );
         await m.query(
-          `UPDATE "${s}".digitizer_drafts SET neighborhood = $2 WHERE pending AND neighborhood IS NOT NULL AND ${KEY} = ANY($1) AND neighborhood IS DISTINCT FROM $2`,
-          [keys, value],
+          `UPDATE "${s}".digitizer_drafts d SET neighborhood = v.value FROM ${pairs}
+            WHERE d.pending AND d.neighborhood IS NOT NULL AND ${neighborhoodKeySql('d.neighborhood')} = v.key AND d.neighborhood IS DISTINCT FROM v.value`,
+          [keys, values],
         );
       });
       total += c.people;

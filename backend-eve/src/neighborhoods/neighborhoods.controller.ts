@@ -80,6 +80,26 @@ export class NeighborhoodsController {
     return this.neighborhoods.merge(id, Number(into), req.user.username);
   }
 
+  // ---- En bloque (body: { ids } o { pairs: [{ id, into }] }) ----
+
+  @Post('platform/neighborhoods/bulk-approve')
+  @Roles('superadmin')
+  bulkApprove(@Body('ids') ids: unknown) {
+    return this.neighborhoods.bulkApprove(ids);
+  }
+
+  @Post('platform/neighborhoods/bulk-remove')
+  @Roles('superadmin')
+  bulkRemove(@Body('ids') ids: unknown, @Req() req: SuperAdminRequest) {
+    return this.neighborhoods.bulkRemove(ids, req.user.username);
+  }
+
+  @Post('platform/neighborhoods/bulk-merge')
+  @Roles('superadmin')
+  bulkMerge(@Body('pairs') pairs: unknown, @Req() req: SuperAdminRequest) {
+    return this.neighborhoods.bulkMerge(pairs, req.user.username);
+  }
+
   // DELETE /platform/neighborhoods/:id — sale de la lista y quienes lo tienen quedan sin barrio
   @Delete('platform/neighborhoods/:id')
   @Roles('superadmin')

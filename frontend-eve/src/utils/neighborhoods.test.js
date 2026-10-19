@@ -83,6 +83,14 @@ describe('para el Super Admin: ¿a cuál se parece?', () => {
     expect(similarNeighborhood('MIRAMAR', LIST)).toBeNull()
     expect(similarNeighborhood('LAS PALMAS', ['LAS PALMERAS'])).toBeNull()
   })
+  it('si cambia un número, son barrios distintos', () => {
+    expect(similarNeighborhood('BLOQUE 2', ['BLOQUE 1'])).toBeNull()
+    expect(similarNeighborhood('LOS ANGELES III', ['LOS ANGELES II'])).toBeNull()
+    expect(similarNeighborhood('EL EDEN', ['EL EDEN I', 'EL EDEN 2000'])).toBeNull()
+    expect(similarNeighborhood('31 DE MAYO', ['13 DE MAYO'])).toBeNull()
+    expect(similarNeighborhood('LOS ANGELES 11', ['LOS ANGELES II'])).toBeNull()
+    expect(similarNeighborhood('LOS ANJELES II', ['LOS ANGELES II', 'LOS ANGELES I'])).toBe('LOS ANGELES II')
+  })
 })
 
 describe('la vista previa del Excel', () => {

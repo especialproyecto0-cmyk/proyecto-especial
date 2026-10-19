@@ -232,6 +232,9 @@ DELETE /platform/neighborhoods/:id                                      superadm
 PATCH  /platform/neighborhoods/:id                                      superadmin
 POST   /platform/neighborhoods/:id/approve                              superadmin
 POST   /platform/neighborhoods/:id/merge                                superadmin
+POST   /platform/neighborhoods/bulk-approve                             superadmin
+POST   /platform/neighborhoods/bulk-merge                               superadmin
+POST   /platform/neighborhoods/bulk-remove                              superadmin
 GET    /platform/neighborhoods/summary                                  superadmin
 POST   /platform/storage/s3-check                                       superadmin
 POST   /platform/storage/s3-check/browser-ticket                        superadmin

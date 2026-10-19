@@ -84,20 +84,32 @@ function distance(a, b) {
   return d[a.length][b.length]
 }
 
+// Los números de un nombre (20, 2000, II…): "LOS ANGELES II" y "LOS ANGELES
+// III" son barrios distintos, aunque solo cambie una letra
+const ROMAN = /^(I|II|III|IV|V|VI|VII|VIII|IX|X)$/
+const numbersOf = (words) =>
+  words
+    .filter((w) => /^\d+$/.test(w) || ROMAN.test(w))
+    .sort()
+    .join(' ')
+
 // Para el Super Admin: ¿a cuál de la lista se parece un barrio nuevo? Uno
 // está dentro del otro con palabras completas (HIPODROMO ↔ EL HIPODROMO), es
 // una abreviatura (20 JUL ↔ 20 DE JULIO) o es una letra de diferencia (LA
 // PRADRA ↔ LA PRADERA, HIPODORMO ↔ HIPODROMO). Con dos ya pueden ser barrios
-// distintos (LAS PALMAS, LAS PALMERAS). El más parecido primero.
+// distintos (LAS PALMAS, LAS PALMERAS), y si cambia un número también (BLOQUE
+// 1, BLOQUE 2; EL EDEN, EL EDEN I). El más parecido primero.
 export function similarNeighborhood(name, names) {
   const k = neighborhoodKey(name)
   if (k.length < 4) return null
   const tokens = k.split(' ')
+  const numbers = numbersOf(tokens)
   let best = null
   for (const other of names) {
     const ok = neighborhoodKey(other)
     if (!ok || ok === k) continue
     const words = ok.split(' ')
+    if (numbersOf(words) !== numbers) continue
     const contains = ` ${ok} `.includes(` ${k} `) || ` ${k} `.includes(` ${ok} `)
     const abbreviation = tokens.length > 1 && tokens.every((t) => words.some((w) => w.startsWith(t)))
     const d = Math.abs(k.length - ok.length) <= 1 ? distance(k, ok) : 2

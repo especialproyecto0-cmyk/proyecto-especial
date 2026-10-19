@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_COLUMNS, UPLOAD_COLUMNS, cleanExcelColumns, colombiaDay, digitizerMode, savedColumns } from './digitizer-sheets.rules.js';
+import {
+  DEFAULT_COLUMNS,
+  UPLOAD_COLUMNS,
+  cedulaSearch,
+  cleanExcelColumns,
+  colombiaDay,
+  digitizerMode,
+  foldSearch,
+  parseSheetFilter,
+  savedColumns,
+} from './digitizer-sheets.rules.js';
 
 describe('columnas del Excel de las planillas', () => {
   it('por defecto: cada cédula con su nombre al lado y lo que se digita del afiliado', () => {
@@ -56,5 +66,34 @@ describe('el día de la planilla', () => {
   it('es el de Colombia: a las 9 p. m. todavía es hoy', () => {
     expect(colombiaDay(new Date('2026-10-20T02:00:00Z'))).toBe('2026-10-19');
     expect(colombiaDay(new Date('2026-10-20T05:00:00Z'))).toBe('2026-10-20');
+  });
+});
+
+describe('filtros de la lista de planillas', () => {
+  it('lo que sirve se usa; lo demás se ignora', () => {
+    expect(parseSheetFilter({ status: 'closed', closed: 'uploaded', from: '2026-10-01', to: '2026-10-15', who: ' ana.ruiz ', q: ' Pedro ', order: 'old' })).toEqual({
+      status: 'closed',
+      closed: 'uploaded',
+      from: '2026-10-01',
+      to: '2026-10-15',
+      day: undefined,
+      enteredBy: 'ana.ruiz',
+      q: 'Pedro',
+      order: 'old',
+    });
+    expect(parseSheetFilter({ status: 'x', closed: 'borrada', from: '19/10/2026', day: '2026-13-45', order: 'x' })).toMatchObject({
+      status: 'open',
+      closed: undefined,
+      from: undefined,
+      day: undefined,
+      order: 'new',
+    });
+  });
+  it('buscar sin tildes ni mayúsculas, y una cédula escrita con puntos', () => {
+    expect(foldSearch('GÓMEZ Peña')).toBe('gomez pena');
+    expect(foldSearch('50%_x')).toBe('50\\%\\_x');
+    expect(cedulaSearch('1.045.778.210')).toBe('1045778210');
+    expect(cedulaSearch('Pedro')).toBeNull();
+    expect(cedulaSearch('12')).toBeNull();
   });
 });

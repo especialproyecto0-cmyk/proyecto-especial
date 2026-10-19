@@ -46,7 +46,7 @@ async function copyText(text) {
 function DigitizersPanel() {
   const [overview, setOverview] = useState(null)
   const [error, setError] = useState('')
-  const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'assign'|'credentials', digitizer?, credentials? }
+  const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'assign'|'credentials'|'remove', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
   const [tab, setTab] = useState('team') // 'team' | 'sheets' (modo planilla)
   const [confirm, confirmDialog] = useConfirm()
@@ -107,16 +107,6 @@ function DigitizersPanel() {
       danger: true,
     })
     if (ok) await act(() => api.post(`/digitizers/${d.personCedula}/suspend`), `${d.name} quedó suspendido`)
-  }
-
-  async function remove(d) {
-    const ok = await confirm({
-      title: `¿Quitar a ${d.name}?`,
-      message: 'Ya no podrá entrar y se libera su cupo. Lo que digitó se queda, con su nombre.',
-      confirmLabel: 'Quitar',
-      danger: true,
-    })
-    if (ok) await act(() => api.delete(`/digitizers/${d.personCedula}`), `Quitaste a ${d.name}`)
   }
 
   async function unassign(d, a) {
@@ -223,7 +213,7 @@ function DigitizersPanel() {
                   onEdit={() => setSheet({ kind: 'edit', digitizer: d })}
                   onResetPassword={() => resetPassword(d)}
                   onToggleSuspend={() => toggleSuspend(d)}
-                  onRemove={() => remove(d)}
+                  onRemove={() => setSheet({ kind: 'remove', digitizer: d })}
                   onUnassign={(a) => unassign(d, a)}
                 />
               ))}
@@ -249,6 +239,7 @@ function DigitizersPanel() {
       )}
       {sheet?.kind === 'assign' && <AssignSheet digitizer={sheet.digitizer} onClose={close} onAssigned={(text) => done(text)} />}
       {sheet?.kind === 'credentials' && <CredentialsSheet title={sheet.title} credentials={sheet.credentials} onClose={close} />}
+      {sheet?.kind === 'remove' && <RemoveSheet digitizer={sheet.digitizer} onClose={close} onRemoved={done} />}
       {confirmDialog}
     </div>
   )
@@ -474,6 +465,85 @@ function CredentialsSheet({ title, credentials, onClose }) {
           Listo
         </button>
       </div>
+    </Sheet>
+  )
+}
+
+// Quitar a un digitador: pide el código de seguridad de la campaña (el mismo
+// de los borrados; lo revisa el servidor) y avisa si deja planillas sin revisar.
+function RemoveSheet({ digitizer: d, onClose, onRemoved }) {
+  const [code, setCode] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const pending = d.pending ?? { sheets: 0, affiliates: 0 }
+
+  async function submit(e) {
+    e.preventDefault()
+    if (!code.trim() || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      await api.delete(`/digitizers/${d.personCedula}`, { data: { specialCode: code.trim() } })
+      onRemoved(`Quitaste a ${d.name}`)
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo. Revisa tu conexión e inténtalo de nuevo.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={`¿Quitar a ${d.name}?`}
+      subtitle="Ya no podrá entrar y se libera su cupo. Lo que digitó se queda, con su nombre."
+      onClose={onClose}
+    >
+      <form onSubmit={submit} className="mt-2">
+        {pending.sheets > 0 && (
+          <p className="mb-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[14px] text-amber-900">
+            Tiene{' '}
+            <b>{pending.sheets === 1 ? '1 planilla sin revisar' : `${pending.sheets.toLocaleString('es-CO')} planillas sin revisar`}</b> (
+            {pending.affiliates === 1 ? '1 afiliado' : `${pending.affiliates.toLocaleString('es-CO')} afiliados`}): se{' '}
+            {pending.sheets === 1 ? 'queda' : 'quedan'} en «Por revisar» para que{' '}
+            {pending.sheets === 1 ? 'la integres o la cierres' : 'las integres o las cierres'}.
+          </p>
+        )}
+        <label className="block text-[13px] text-ink-2">
+          Código de seguridad de la campaña
+          <input
+            type="password"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value)
+              setError('')
+            }}
+            autoComplete="off"
+            autoFocus
+            aria-invalid={!!error}
+            className={`${control} mt-1 w-full tracking-widest`}
+          />
+        </label>
+        {error && (
+          <p role="alert" className="mt-2 text-[13px] text-bad">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-2 mt-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 h-11 rounded-full border border-hairline text-[15px] font-medium text-ink"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={!code.trim() || saving}
+            className="flex-1 h-11 rounded-full bg-red-600 hover:bg-red-700 text-white text-[15px] font-semibold disabled:opacity-50"
+          >
+            {saving ? 'Quitando…' : 'Quitar'}
+          </button>
+        </div>
+      </form>
     </Sheet>
   )
 }

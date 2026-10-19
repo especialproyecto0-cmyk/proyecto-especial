@@ -4,6 +4,8 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { DigitizersService, type PersonInput } from './digitizers.service.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
+import { parseSheetFilter } from './digitizer-sheets.rules.js';
+import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 
 // Cargas › Digitadores: lo maneja el Admin de la campaña (Edil o Concejal).
 @Controller('digitizers')
@@ -58,11 +60,20 @@ export class DigitizersController {
     return this.sheets.setColumns(columns);
   }
 
-  // GET /digitizers/sheets?status=open|closed — las planillas por revisar (o las ya revisadas)
+  // GET /digitizers/sheets/days?status=open|closed&closed=&from=&to=&who=&q=&order=
+  // El resumen por día (la pantalla abre cada día aparte), cuántas hay en cada
+  // pestaña y estado, y el día más viejo sin revisar. Ver parseSheetFilter.
+  @Get('sheets/days')
+  @Roles('admin')
+  sheetDays(@Query() query: Record<string, unknown>) {
+    return this.sheets.sheetDays(parseSheetFilter(query ?? {}));
+  }
+
+  // GET /digitizers/sheets?…mismos filtros…&day= — las planillas (de un día)
   @Get('sheets')
   @Roles('admin')
-  listSheets(@Query('status') status?: string) {
-    return this.sheets.listSheets({ status: status === 'closed' ? 'closed' : 'open' });
+  listSheets(@Query() query: Record<string, unknown>) {
+    return this.sheets.listSheets(parseSheetFilter(query ?? {}));
   }
 
   // POST /digitizers/sheets/rows   body: { ids } — sus afiliados (para el Excel y para verlos)
@@ -124,9 +135,11 @@ export class DigitizersController {
     return this.digitizers.resetPassword(cedula);
   }
 
-  // Quitarlo libera el cupo; lo que digitó se queda
+  // Quitarlo libera el cupo; lo que digitó se queda. Pide el código de
+  // seguridad de la campaña (body: { specialCode }), como los borrados.
   @Delete(':cedula')
   @Roles('admin')
+  @RequireSecurityCode()
   remove(@Param('cedula') cedula: string) {
     return this.digitizers.removeDigitizer(cedula);
   }
@@ -254,10 +267,11 @@ export class DigitizerController {
   }
 
   // "Mi trabajo": sus planillas, y los afiliados de una (para su Excel)
+  // ?from=2026-10-13 — desde ese día (y cuántas tiene de antes)
   @Get('sheets')
   @Roles('digitador')
-  mySheets(@Req() req: any) {
-    return this.sheets.mySheets(req.user.username);
+  mySheets(@Req() req: any, @Query('from') from?: string) {
+    return this.sheets.mySheets(req.user.username, parseSheetFilter({ from }).from);
   }
 
   @Get('sheets/:id/rows')

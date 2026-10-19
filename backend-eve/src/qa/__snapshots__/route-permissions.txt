@@ -124,6 +124,7 @@ GET    /digitizers/sheets                                               admin
 POST   /digitizers/sheets/:id/discard                                   admin
 POST   /digitizers/sheets/:id/integrate                                 admin
 POST   /digitizers/sheets/:id/mark-uploaded                             admin
+GET    /digitizers/sheets/days                                          admin
 POST   /digitizers/sheets/rows                                          admin
 POST   /external-cross                                                  admin, supervisor
 GET    /groups                                                          admin, coordinator, supervisor, viewer

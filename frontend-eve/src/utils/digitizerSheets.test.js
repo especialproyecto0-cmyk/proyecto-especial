@@ -14,6 +14,13 @@ import {
   groupByDay,
   pendingTotals,
   integratedText,
+  shiftDay,
+  daysAgo,
+  presetRange,
+  rangeLabel,
+  EMPTY_FILTERS,
+  activeFilters,
+  sheetParams,
 } from './digitizerSheets.js'
 
 const row = {
@@ -159,5 +166,54 @@ describe('la revisión del admin', () => {
       'Listo: entraron 41 nuevos · 1 ya estaba con su líder · 1 cruce (queda en el reporte de Cruces).',
     )
     expect(integratedText([{ new: 1 }])).toBe('Listo: entró 1 nuevo.')
+  })
+})
+
+describe('los filtros de fechas', () => {
+  it('hoy, ayer, los últimos 7 días y este mes', () => {
+    expect(presetRange('all', '2026-10-19')).toEqual({})
+    expect(presetRange('today', '2026-10-19')).toEqual({ from: '2026-10-19', to: '2026-10-19' })
+    expect(presetRange('yesterday', '2026-10-01')).toEqual({ from: '2026-09-30', to: '2026-09-30' })
+    expect(presetRange('week', '2026-10-19')).toEqual({ from: '2026-10-13', to: '2026-10-19' })
+    expect(presetRange('month', '2026-10-19')).toEqual({ from: '2026-10-01', to: '2026-10-19' })
+  })
+  it('las que escoge: al revés también sirve, y una sola también', () => {
+    expect(presetRange('custom', '2026-10-19', { from: '2026-10-15', to: '2026-10-01' })).toEqual({ from: '2026-10-01', to: '2026-10-15' })
+    expect(presetRange('custom', '2026-10-19', { from: '2026-10-01', to: '' })).toEqual({ from: '2026-10-01', to: undefined })
+  })
+  it('cómo se leen', () => {
+    expect(rangeLabel('2026-10-01', '2026-10-15')).toBe('1 oct – 15 oct')
+    expect(rangeLabel('2026-09-30', '2026-09-30')).toBe('30 sep')
+    expect(rangeLabel('2026-10-01')).toBe('Desde el 1 oct')
+    expect(rangeLabel(undefined, '2026-12-31')).toBe('Hasta el 31 dic')
+    expect(rangeLabel()).toBe('Escoger fechas…')
+  })
+  it('días de diferencia, también entre meses y años', () => {
+    expect(shiftDay('2026-01-01', -1)).toBe('2025-12-31')
+    expect(daysAgo('2026-10-12', '2026-10-19')).toBe(7)
+    expect(daysAgo('2026-02-28', '2026-03-01')).toBe(1)
+  })
+})
+
+describe('lo que se le pide al servidor', () => {
+  it('sin filtros: solo la pestaña y el orden', () => {
+    expect(sheetParams('open', EMPTY_FILTERS, '  ')).toEqual({ status: 'open', order: 'new' })
+    expect(activeFilters(EMPTY_FILTERS)).toBe(0)
+  })
+  it('con todo puesto', () => {
+    const filters = { preset: 'week', custom: { from: '', to: '' }, who: 'dig.ana', closed: 'uploaded', order: 'old' }
+    expect(sheetParams('closed', filters, ' 1.098.765 ', '2026-10-19')).toEqual({
+      status: 'closed',
+      closed: 'uploaded',
+      from: '2026-10-13',
+      to: '2026-10-19',
+      who: 'dig.ana',
+      q: '1.098.765',
+      order: 'old',
+    })
+    expect(activeFilters(filters)).toBe(4)
+  })
+  it('el estado de «Revisadas» no aplica en «Por revisar»', () => {
+    expect(sheetParams('open', { ...EMPTY_FILTERS, closed: 'uploaded' }, '')).not.toHaveProperty('closed')
   })
 })

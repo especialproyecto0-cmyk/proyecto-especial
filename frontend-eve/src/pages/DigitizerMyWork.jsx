@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
-import { affiliatesText, colombiaDay, dayFileName, dayLabel, groupByDay, sheetFileName } from '../utils/digitizerSheets.js'
+import {
+  affiliatesText,
+  colombiaDay,
+  dayFileName,
+  dayLabel,
+  groupByDay,
+  sheetFileName,
+  sheetsText,
+  shiftDay,
+} from '../utils/digitizerSheets.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 // "Mi trabajo" del digitador en modo planilla (ver DigitizerDashboard.jsx):
 // sus planillas por día, cada una con su Excel (con las columnas que guardó
 // el Admin), y el día entero en un solo archivo (una hoja por planilla). El
 // Excel se puede volver a bajar cuando quiera: si lo pierde, no pasa nada.
+// De entrada, los últimos 7 días; lo de antes, con «Ver días anteriores».
 
 const STATUS = {
   integrated: ['✓ Integrada', 'bg-ok/10 text-ok'],
@@ -15,20 +25,22 @@ const STATUS = {
 }
 
 function DigitizerMyWork({ columns, name }) {
-  const [sheets, setSheets] = useState(null)
+  const [work, setWork] = useState(null) // { sheets, older }
+  const [all, setAll] = useState(false) // también los días anteriores
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
     let alive = true
     api
-      .get('/digitizer/sheets')
-      .then((res) => alive && setSheets(res.data))
+      .get('/digitizer/sheets', { params: all ? {} : { from: shiftDay(colombiaDay(), -6) } })
+      .then((res) => alive && setWork(res.data))
       .catch(() => alive && setError('No se pudieron cargar tus planillas.'))
     return () => {
       alive = false
     }
-  }, [])
+  }, [all])
+  const sheets = work?.sheets ?? null
 
   // parts: las planillas que van en el archivo (una hoja cada una)
   async function download(key, list, filename) {
@@ -50,7 +62,7 @@ function DigitizerMyWork({ columns, name }) {
 
   if (error && !sheets) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-bad">{error}</p>
   if (!sheets) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Cargando…</p>
-  if (sheets.length === 0) {
+  if (sheets.length === 0 && !work.older) {
     return (
       <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
         <p className="text-[16px] font-semibold text-ink">Todavía no tienes planillas</p>
@@ -111,6 +123,22 @@ function DigitizerMyWork({ columns, name }) {
           )}
         </section>
       ))}
+      {sheets.length === 0 && (
+        <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Esta semana no has digitado.</p>
+      )}
+      {work.older > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            setError('')
+            setAll(true)
+          }}
+          disabled={all}
+          className="w-full h-11 rounded-full border border-hairline bg-surface text-[14px] font-medium text-accent hover:bg-field disabled:opacity-60"
+        >
+          {all ? 'Cargando…' : `Ver días anteriores (${sheetsText(work.older)})`}
+        </button>
+      )}
       {anyClosed && (
         <p className="text-[13px] text-ink-2 px-1">Lo integrado ya está en la base: si hay que corregir algo, lo corrige el admin.</p>
       )}

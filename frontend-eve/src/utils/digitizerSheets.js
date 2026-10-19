@@ -210,6 +210,58 @@ export function dayLabel(day, today = colombiaDay()) {
   return text
 }
 
+// Un día más o menos: shiftDay('2026-10-01', -1) → '2026-09-30'
+export function shiftDay(day, n) {
+  const date = new Date(`${day}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + n)
+  return date.toISOString().slice(0, 10)
+}
+
+// Cuántos días hace: daysAgo('2026-10-12', '2026-10-19') → 7
+export const daysAgo = (day, today = colombiaDay()) =>
+  Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`)) / 86_400_000)
+
+// Las fechas de los filtros de Planillas. preset: 'all' | 'today' |
+// 'yesterday' | 'week' (los últimos 7 días) | 'month' (este mes) | 'custom'
+// (las que escogió, en cualquier orden).
+export function presetRange(preset, today = colombiaDay(), custom = {}) {
+  if (preset === 'today') return { from: today, to: today }
+  if (preset === 'yesterday') return { from: shiftDay(today, -1), to: shiftDay(today, -1) }
+  if (preset === 'week') return { from: shiftDay(today, -6), to: today }
+  if (preset === 'month') return { from: `${today.slice(0, 8)}01`, to: today }
+  if (preset !== 'custom') return {}
+  const [from, to] = custom.from && custom.to && custom.from > custom.to ? [custom.to, custom.from] : [custom.from, custom.to]
+  return { from: from || undefined, to: to || undefined }
+}
+
+// Los filtros de Planillas, sin poner (ver DigitizerSheetFilters.jsx)
+export const EMPTY_FILTERS = { preset: 'all', custom: { from: '', to: '' }, who: 'todos', closed: 'all', order: 'new' }
+
+// Cuántos filtros hay puestos (el número del botón «Filtros» en el celular)
+export const activeFilters = (f) => [f.preset !== 'all', f.who !== 'todos', f.closed !== 'all', f.order !== 'new'].filter(Boolean).length
+
+// Lo que se le pide al servidor (ver parseSheetFilter en el backend)
+export function sheetParams(status, filters, q, today = colombiaDay()) {
+  const { from, to } = presetRange(filters.preset, today, filters.custom)
+  const params = { status, from, to, order: filters.order }
+  if (status === 'closed' && filters.closed !== 'all') params.closed = filters.closed
+  if (filters.who !== 'todos') params.who = filters.who
+  if (q.trim()) params.q = q.trim()
+  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined))
+}
+
+// "1 oct" (a mano: cada navegador abrevia distinto)
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+export const shortDay = (day) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`
+
+// El chip de «Escoger fechas»: "1 oct – 15 oct", "Desde el 1 oct"…
+export function rangeLabel(from, to) {
+  if (from && to) return from === to ? shortDay(from) : `${shortDay(from)} – ${shortDay(to)}`
+  if (from) return `Desde el ${shortDay(from)}`
+  if (to) return `Hasta el ${shortDay(to)}`
+  return 'Escoger fechas…'
+}
+
 // Las planillas por día (en el orden en que vienen: de la más nueva a la más vieja)
 export function groupByDay(sheets) {
   const groups = []

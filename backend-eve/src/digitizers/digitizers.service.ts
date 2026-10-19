@@ -190,12 +190,13 @@ export class DigitizersService {
   // Cargas › Digitadores (y la tarjeta de Manual): cupo, la última solicitud y el equipo
   async overview(me?: CurrentUser, now = new Date()) {
     const campaign = this.currentCampaign();
-    const [users, counts, assignments, lastRequest, admin] = await Promise.all([
+    const [users, counts, assignments, lastRequest, admin, pendingByUser] = await Promise.all([
       this.digitizerUsers(),
       this.countsByUsername(now),
       this.assignmentRows(),
       this.requestsRepository.findOne({ where: { campaignId: campaign.id }, order: { createdAt: 'DESC', id: 'DESC' } }),
       me ? this.usersRepository.findOne({ where: { username: me.username } }) : null,
+      this.sheets.openByDigitizer(),
     ]);
     const digitizers = users
       .map((u) => ({
@@ -211,6 +212,8 @@ export class DigitizersService {
         today: counts.get(u.username)?.today ?? 0,
         total: counts.get(u.username)?.total ?? 0,
         assignments: assignments.filter((a) => a.digitizerCedula === u.personCedula),
+        // Modo planilla: lo que tiene sin revisar (se avisa antes de quitarlo)
+        pending: pendingByUser.get(u.username) ?? { sheets: 0, affiliates: 0 },
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const sheets = this.sheets.settings();

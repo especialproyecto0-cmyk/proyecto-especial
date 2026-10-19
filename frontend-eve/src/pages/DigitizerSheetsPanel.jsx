@@ -1,33 +1,40 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import Sheet from './Sheet.jsx'
 import DigitizerExcelColumns from './DigitizerExcelColumns.jsx'
-import { SearchBox, Segmented, Stat, control } from './assignmentsUi.jsx'
+import DigitizerSheetFilters from './DigitizerSheetFilters.jsx'
+import { Segmented } from './assignmentsUi.jsx'
 import { TriCheckbox } from './ListControls.jsx'
 import {
   DEFAULT_COLUMNS,
+  EMPTY_FILTERS,
+  activeFilters,
   affiliatesText,
   colombiaDay,
   combinedFileName,
+  dayFileName,
   dayLabel,
-  groupByDay,
+  daysAgo,
   integratedText,
   pendingTotals,
   sheetFileName,
+  sheetParams,
   sheetsText,
+  shiftDay,
   stateText,
 } from '../utils/digitizerSheets.js'
-import { keysState, toggleKeys } from '../utils/leaderSelection.js'
-import { foldText } from '../utils/affiliateSearch.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 // Cargas › Digitadores › Planillas (modo planilla, ver
 // backend-eve/src/digitizers/digitizer-sheets.service.ts). Arriba, cómo entra
 // lo que digitan y las columnas del Excel; abajo, las planillas por día: cada
 // una con cómo entraría (nuevos, ya estaban, cruces), su Excel y «Ver». Se
-// marcan varias para bajar un solo Excel (para la carga masiva), integrarlas
-// a la base o descartarlas. settings: { enabled, mode, columns, open }.
+// marcan varias (o un día entero) para bajar un solo Excel (para la carga
+// masiva), integrarlas a la base o descartarlas. settings: { enabled, mode,
+// columns, open }. Para cuando sean miles: los filtros los aplica el
+// servidor, de cada día llega solo el resumen y sus planillas se traen al
+// abrirlo (de entrada, abiertos hoy y ayer).
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
 const small = 'h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field disabled:opacity-50'
@@ -131,7 +138,7 @@ function SheetRows({ sheetId }) {
   if (error) return <p className="px-4 pb-3 text-[13px] text-bad">{error}</p>
   if (!rows) return <p className="px-4 pb-3 text-[13px] text-ink-2">Cargando…</p>
   return (
-    <ul className="mx-3 sm:mx-4 mb-3 rounded-card-sm border border-hairline divide-y divide-hairline bg-field/40">
+    <ul className="mx-3 sm:ml-12 sm:mr-4 mb-3 rounded-card-sm border border-hairline divide-y divide-hairline bg-field/40">
       {rows.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
           <span className="flex-1 min-w-[10rem]">
@@ -229,6 +236,169 @@ function ModeCard({ settings, onSaved, onColumns }) {
   )
 }
 
+const DAYS_STEP = 14
+const SHEETS_STEP = 50
+const NO_MARKS = new Map()
+
+// Un día de planillas: el resumen (sin traerlas) y, abierto, sus planillas.
+// sheets: undefined (sin traer), 'error' o la lista.
+function DaySection({
+  day: d,
+  today,
+  open,
+  onToggle,
+  sheets,
+  onLoad,
+  marked,
+  onMarkDay,
+  onMarkSheet,
+  expanded,
+  onExpand,
+  onExcel,
+  onExcelDay,
+  onUploaded,
+}) {
+  const [limit, setLimit] = useState(SHEETS_STEP)
+  useEffect(() => {
+    if (open && sheets === undefined) onLoad()
+  }, [open, sheets, onLoad])
+
+  const label = dayLabel(d.day, today)
+  const list = Array.isArray(sheets) ? sheets : null
+  const total = list ? list.length : d.sheets
+  const markedHere = [...marked.values()].filter((s) => s.day === d.day).length
+  const state = markedHere === 0 ? 'none' : markedHere >= total ? 'all' : 'some'
+  const c = d.counts
+  const who = d.oneDigitizer ? titleCaseName(d.oneDigitizer) : `${n(d.digitizers)} digitadores`
+  return (
+    <section className="rounded-card-sm border border-hairline overflow-hidden" aria-label={label}>
+      <div className="flex items-center gap-3 px-3 sm:px-4 py-1.5 bg-field">
+        <TriCheckbox state={state} onChange={onMarkDay} label={`Marcar las planillas de ${label}`} />
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex-1 min-w-0 text-left py-1.5">
+          <span className="block text-[15px] font-semibold text-ink">
+            {label}
+            <span className="block sm:inline font-normal text-[14px] text-ink-2">
+              <span className="hidden sm:inline"> · </span>
+              {sheetsText(d.sheets)} · {affiliatesText(d.total)}
+              <span className="hidden sm:inline"> · {who}</span>
+            </span>
+          </span>
+          <span className="mt-1 flex flex-wrap gap-1 empty:hidden">
+            {c.new > 0 && (
+              <Chip tone="new">
+                {n(c.new)} {c.new === 1 ? 'nuevo' : 'nuevos'}
+              </Chip>
+            )}
+            {c.existing > 0 && (
+              <Chip tone="existing">
+                {n(c.existing)} ya {c.existing === 1 ? 'estaba' : 'estaban'}
+              </Chip>
+            )}
+            {c.cross > 0 && (
+              <Chip tone="cross">
+                {n(c.cross)} {c.cross === 1 ? 'cruce' : 'cruces'}
+              </Chip>
+            )}
+            {c.integrated > 0 && <Chip tone="new">{n(c.integrated)} entraron</Chip>}
+            {c.notIntegrated > 0 && <Chip tone="bad">{n(c.notIntegrated)} no entraron</Chip>}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onExcelDay}
+          disabled={d.total === 0}
+          aria-label={`Excel de ${label}`}
+          className={`${small} shrink-0`}
+        >
+          ⬇<span className="hidden sm:inline"> Excel del día</span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggle}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="w-8 h-9 -mr-1 shrink-0 text-ink-2 text-[18px] leading-none"
+        >
+          <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+        </button>
+      </div>
+      {open &&
+        (sheets === 'error' ? (
+          <p className="px-4 py-3 text-[14px] text-bad">
+            No se pudieron cargar.{' '}
+            <button type="button" onClick={onLoad} className="font-medium text-accent hover:underline">
+              Reintentar
+            </button>
+          </p>
+        ) : !list ? (
+          <p className="px-4 py-3 text-[14px] text-ink-2">Cargando…</p>
+        ) : (
+          <ul className="divide-y divide-hairline">
+            {list.slice(0, limit).map((s) => (
+              <li key={s.id}>
+                <div className="flex items-start gap-3 px-3 sm:pl-12 sm:pr-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={marked.has(s.id)}
+                    onChange={() => onMarkSheet(s)}
+                    aria-label={`Marcar la planilla de ${s.leaderName} (${titleCaseName(s.enteredByName)})`}
+                    className="mt-1 w-4 h-4 shrink-0 accent-purple-600"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[15px] font-semibold text-ink break-words">
+                      {s.leaderName || s.leaderCedula}
+                      {s.seq > 1 && <span className="text-[13px] font-normal text-ink-2"> · {s.seq}.ª del día</span>}
+                    </p>
+                    <p className="text-[13px] text-ink-2">
+                      Coord. {s.coordinatorName || '—'} · {titleCaseName(s.enteredByName)} · {affiliatesText(s.total)}
+                      {s.lastAt ? ` · ${time(s.lastAt)}` : ''}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      <SheetChips sheet={s} />
+                    </div>
+                    {s.status === 'open' && s.total > 0 && s.counts.existing === s.total && (
+                      <p className="mt-1.5 text-[13px] text-ink">
+                        Todos ya están en la base con su líder: ¿la subiste por Excel?{' '}
+                        <button type="button" onClick={() => onUploaded([s])} className="font-medium text-accent hover:underline">
+                          Sí, cerrarla
+                        </button>
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-1.5 shrink-0">
+                    <button type="button" onClick={() => onExcel([s])} disabled={s.total === 0} className={small}>
+                      ⬇ Excel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onExpand(expanded === s.id ? null : s.id)}
+                      aria-expanded={expanded === s.id}
+                      className="h-9 px-3 rounded-full text-[13px] font-medium text-accent hover:bg-field"
+                    >
+                      {expanded === s.id ? 'Ocultar' : 'Ver'}
+                    </button>
+                  </div>
+                </div>
+                {expanded === s.id && <SheetRows sheetId={s.id} />}
+              </li>
+            ))}
+            {list.length > limit && (
+              <li className="px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => setLimit((x) => x + SHEETS_STEP)}
+                  className="w-full h-10 rounded-full text-[14px] font-medium text-accent hover:bg-field"
+                >
+                  Ver más planillas de este día (faltan {n(list.length - limit)})
+                </button>
+              </li>
+            )}
+          </ul>
+        ))}
+    </section>
+  )
+}
+
 function DigitizerSheetsPanel({ settings, onChanged }) {
   const [current, setCurrent] = useState(settings)
   const [seen, setSeen] = useState(settings)
@@ -237,64 +407,149 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
     setCurrent(settings)
   }
   const [status, setStatus] = useState('open')
-  const [sheets, setSheets] = useState(null)
-  const [error, setError] = useState('')
-  const [reload, setReload] = useState(0)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [query, setQuery] = useState('')
-  const [who, setWho] = useState('todos')
-  const [marked, setMarked] = useState(() => new Set())
+  const [q, setQ] = useState('') // la búsqueda, cuando deja de escribir
+  const [reload, setReload] = useState(0)
+  // Lo que depende de los filtros lleva su «key»: al cambiarlos, se arranca de cero
+  const [summary, setSummary] = useState(null) // { key, reload, data } | { key, reload, error }
+  const [cache, setCache] = useState({}) // `${key}|${reload}|${day}` → planillas del día | 'error' (solo las de lo que se ve)
+  const [toggled, setToggled] = useState({ key: '', days: {} }) // días que abrió o cerró
+  const [marks, setMarks] = useState({ key: '', map: NO_MARKS }) // id → planilla
+  const [moreDays, setMoreDays] = useState({ key: '', n: DAYS_STEP })
   const [expanded, setExpanded] = useState(null)
   const [notice, setNotice] = useState(null) // { text, error? }
   const [working, setWorking] = useState(null) // { verb, done, total }
   const [dialog, setDialog] = useState(null) // 'columns' | 'integrate'
   const [confirm, confirmDialog] = useConfirm()
+  const inflight = useRef(new Map())
 
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(query), 300)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  const key = JSON.stringify(sheetParams(status, filters, q))
   useEffect(() => {
     let alive = true
     api
-      .get('/digitizers/sheets', { params: { status } })
-      .then((res) => {
-        if (!alive) return
-        setSheets(res.data)
-        setError('')
-      })
-      .catch(() => alive && setError('No se pudieron cargar las planillas.'))
+      .get('/digitizers/sheets/days', { params: JSON.parse(key) })
+      .then((res) => alive && setSummary({ key, reload, data: res.data }))
+      .catch(() => alive && setSummary({ key, reload, error: true }))
     return () => {
       alive = false
     }
-  }, [status, reload])
+  }, [key, reload])
+
+  const data = summary?.data ?? null
+  const stale = !!summary && (summary.key !== key || summary.reload !== reload)
+  // Las planillas de un día, con los filtros del resumen que se ve
+  const tag = summary ? `${summary.key}|${summary.reload}` : ''
+  const daySheets = (day) => cache[`${tag}|${day}`]
+  function loadDay(day) {
+    const id = `${tag}|${day}`
+    if (Array.isArray(cache[id])) return Promise.resolve(cache[id])
+    if (!inflight.current.has(id)) {
+      // Al guardar, se olvidan los días de filtros anteriores
+      const save = (value) =>
+        setCache((c) => ({ ...Object.fromEntries(Object.entries(c).filter(([k]) => k.startsWith(`${tag}|`))), [id]: value }))
+      const request = api
+        .get('/digitizers/sheets', { params: { ...JSON.parse(summary.key), day } })
+        .then((res) => {
+          save(res.data)
+          return res.data
+        })
+        .catch((err) => {
+          save('error')
+          throw err
+        })
+        .finally(() => inflight.current.delete(id))
+      inflight.current.set(id, request)
+    }
+    return inflight.current.get(id)
+  }
+
+  const marked = marks.key === key ? marks.map : NO_MARKS
+  const markedSheets = [...marked.values()]
+  const totals = pendingTotals(markedSheets)
+  const setMarked = (fn) => setMarks((m) => ({ key, map: fn(m.key === key ? m.map : NO_MARKS) }))
+  const markSheet = (s) =>
+    setMarked((m) => {
+      const next = new Map(m)
+      if (next.has(s.id)) next.delete(s.id)
+      else next.set(s.id, s)
+      return next
+    })
+  // La casilla del día: las marca todas (aunque el día esté cerrado) o las desmarca
+  async function markDay(day) {
+    let list
+    try {
+      list = await loadDay(day)
+    } catch {
+      setNotice({ text: 'No se pudieron cargar las planillas de ese día.', error: true })
+      return
+    }
+    setMarked((m) => {
+      const next = new Map(m)
+      const all = list.every((s) => next.has(s.id))
+      for (const s of list) {
+        if (all) next.delete(s.id)
+        else next.set(s.id, s)
+      }
+      return next
+    })
+  }
 
   function changeStatus(next) {
     setStatus(next)
-    setSheets(null)
-    setMarked(new Set())
+    setFilters(EMPTY_FILTERS)
+    setQuery('')
+    setQ('')
     setExpanded(null)
   }
+  const changeFilters = (patch) => setFilters((f) => ({ ...f, ...patch }))
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS)
+    setQuery('')
+    setQ('')
+  }
+  function showOldest() {
+    setFilters({ ...EMPTY_FILTERS, order: 'old' })
+    setQuery('')
+    setQ('')
+  }
 
-  const digitizers = useMemo(
-    () => [...new Map((sheets ?? []).map((s) => [s.enteredBy, s.enteredByName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [sheets],
-  )
-  const q = foldText(query)
-  const shown = (sheets ?? []).filter(
-    (s) =>
-      (who === 'todos' || s.enteredBy === who) &&
-      (!q || foldText(`${s.leaderName} ${s.coordinatorName} ${s.enteredByName} ${s.leaderCedula}`).includes(q)),
-  )
-  const days = groupByDay(shown)
   const today = colombiaDay()
-  const markedSheets = (sheets ?? []).filter((s) => marked.has(s.id))
-  const totals = pendingTotals(markedSheets)
-  const all = pendingTotals(sheets ?? [])
+  const days = data?.days ?? []
+  const toggledDays = toggled.key === key ? toggled.days : {}
+  // Abiertos de entrada: hoy, ayer y el primero (o todos, si son pocos)
+  const isOpen = (d, i) => toggledDays[d.day] ?? (i === 0 || d.day === today || d.day === shiftDay(today, -1) || days.length <= 3)
+  const toggleDay = (d, i) => setToggled((t) => ({ key, days: { ...(t.key === key ? t.days : {}), [d.day]: !isOpen(d, i) } }))
+  const dayLimit = moreDays.key === key ? moreDays.n : DAYS_STEP
+  const matched = data && !stale ? days.reduce((sum, d) => sum + d.sheets, 0) : null
+  const tabs = data?.tabs
+  const inTab = tabs ? tabs[status] : null
+  const behind = status === 'open' && data?.oldestOpenDay ? daysAgo(data.oldestOpenDay, today) : 0
+  const oldestShown = filters.order === 'old' && activeFilters(filters) === 1 && !q
 
-  async function downloadExcel(list) {
+  async function downloadExcel(list, filename) {
     setNotice(null)
     try {
       const [{ data: rows }, { previewSheetsExcel }] = await Promise.all([
         api.post('/digitizers/sheets/rows', { ids: list.map((s) => s.id) }),
         import('../utils/digitizerSheetExcel.js'),
       ])
-      previewSheetsExcel(rows, current.columns, list.length === 1 ? sheetFileName(list[0]) : combinedFileName(list))
+      previewSheetsExcel(rows, current.columns, filename ?? (list.length === 1 ? sheetFileName(list[0]) : combinedFileName(list)))
+    } catch {
+      setNotice({ text: 'No se pudo armar el Excel. Revisa la conexión e inténtalo otra vez.', error: true })
+    }
+  }
+
+  // «⬇ Excel del día»: todo el día (con los filtros) en un solo archivo
+  async function downloadDay(d) {
+    try {
+      const list = await loadDay(d.day)
+      downloadExcel(list, d.oneDigitizer ? dayFileName(d.day, d.oneDigitizer, list.length) : combinedFileName(list))
     } catch {
       setNotice({ text: 'No se pudo armar el Excel. Revisa la conexión e inténtalo otra vez.', error: true })
     }
@@ -317,7 +572,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
       setWorking({ verb, done: i + 1, total: list.length })
     }
     setWorking(null)
-    setMarked(new Set())
+    setMarks({ key: '', map: NO_MARKS })
     setExpanded(null)
     setReload((x) => x + 1)
     onChanged()
@@ -379,7 +634,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
       )}
 
       <section className={card} aria-labelledby="planillas-titulo">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex flex-col md:flex-row md:items-center gap-3">
           <div className="flex-1">
             <h3 id="planillas-titulo" className="text-[17px] font-semibold text-ink">
               Planillas
@@ -391,31 +646,38 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
             value={status}
             onChange={changeStatus}
             options={[
-              ['open', 'Por revisar'],
-              ['closed', 'Revisadas'],
+              ['open', `Por revisar${tabs ? ` (${n(tabs.open)})` : ''}`],
+              ['closed', `Revisadas${tabs ? ` (${n(tabs.closed)})` : ''}`],
             ]}
           />
         </div>
 
-        {status === 'open' && sheets && sheets.length > 0 && (
-          <div className="grid grid-cols-3 gap-2 mt-4">
-            <Stat value={sheets.length} label={sheets.length === 1 ? 'planilla sin integrar' : 'planillas sin integrar'} />
-            <Stat value={all.total} label="afiliados en ellas" />
-            <Stat value={all.existing + all.cross} label="ya estaban o se cruzan" />
-          </div>
+        {inTab > 0 && (
+          <DigitizerSheetFilters
+            status={status}
+            filters={filters}
+            onChange={changeFilters}
+            onClear={clearFilters}
+            query={query}
+            onQuery={setQuery}
+            people={data.people ?? []}
+            statusCounts={data.statusCounts}
+            matched={matched}
+          />
         )}
 
-        {sheets && sheets.length > 0 && (
-          <div className="grid gap-2 mt-4 sm:grid-cols-[14rem_minmax(0,1fr)]">
-            <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Digitador" className={control}>
-              <option value="todos">Todos los digitadores</option>
-              {digitizers.map(([username, name]) => (
-                <option key={username} value={username}>
-                  {titleCaseName(name)}
-                </option>
-              ))}
-            </select>
-            <SearchBox value={query} onChange={setQuery} placeholder="Buscar líder, coordinador o digitador" />
+        {behind >= 2 && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[14px] text-amber-900">
+            <p className="flex-1 min-w-[12rem]">
+              ⏳ <span className="hidden sm:inline">Hay planillas sin revisar desde el </span>
+              <span className="sm:hidden">Sin revisar desde el </span>
+              <b>{dayLabel(data.oldestOpenDay, today)}</b> (hace {n(behind)} días).
+            </p>
+            {!oldestShown && (
+              <button type="button" onClick={showOldest} className="font-semibold text-accent hover:underline">
+                Ver las más viejas
+              </button>
+            )}
           </div>
         )}
 
@@ -428,88 +690,51 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
           </p>
         )}
 
-        {error ? (
-          <p className="text-[14px] text-bad mt-4">{error}</p>
-        ) : !sheets ? (
+        {summary?.error && !stale ? (
+          <p className="text-[14px] text-bad mt-4">No se pudieron cargar las planillas.</p>
+        ) : !data ? (
           <p className="text-[14px] text-ink-2 py-6 text-center">Cargando…</p>
-        ) : sheets.length === 0 ? (
+        ) : inTab === 0 ? (
           <p className="text-[14px] text-ink-2 py-6 text-center">
             {status === 'open' ? 'No hay planillas por revisar.' : 'Todavía no has integrado ni descartado planillas.'}
           </p>
         ) : days.length === 0 ? (
-          <p className="text-[14px] text-ink-2 py-6 text-center">Nada coincide con la búsqueda.</p>
+          <div className={`py-6 text-center ${stale ? 'opacity-60' : ''}`}>
+            <p className="text-[14px] text-ink-2">Ninguna planilla coincide con los filtros.</p>
+            <button type="button" onClick={clearFilters} className="mt-1 text-[14px] font-medium text-accent hover:underline">
+              Quitar los filtros
+            </button>
+          </div>
         ) : (
-          <div className="mt-3 space-y-3">
-            {days.map((d) => {
-              const ids = d.sheets.map((s) => s.id)
-              return (
-                <section key={d.day} className="rounded-card-sm border border-hairline overflow-hidden" aria-label={dayLabel(d.day, today)}>
-                  <div className="flex items-center gap-3 px-3 sm:px-4 min-h-11 bg-field">
-                    <TriCheckbox
-                      state={keysState(ids, marked)}
-                      onChange={() => setMarked((m) => toggleKeys(ids, m))}
-                      label={`Marcar las planillas de ${dayLabel(d.day, today)}`}
-                    />
-                    <p className="flex-1 text-[14px] font-semibold text-ink py-2">
-                      {dayLabel(d.day, today)}{' '}
-                      <span className="font-normal text-ink-2">
-                        · {sheetsText(d.sheets.length)} · {affiliatesText(d.total)}
-                      </span>
-                    </p>
-                  </div>
-                  <ul className="divide-y divide-hairline">
-                    {d.sheets.map((s) => (
-                      <li key={s.id}>
-                        <div className="flex items-start gap-3 px-3 sm:px-4 py-3">
-                          <input
-                            type="checkbox"
-                            checked={marked.has(s.id)}
-                            onChange={() => setMarked((m) => toggleKeys([s.id], m))}
-                            aria-label={`Marcar la planilla de ${s.leaderName} (${titleCaseName(s.enteredByName)})`}
-                            className="mt-1 w-4 h-4 shrink-0 accent-purple-600"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-[15px] font-semibold text-ink break-words">
-                              {s.leaderName || s.leaderCedula}
-                              {s.seq > 1 && <span className="text-[13px] font-normal text-ink-2"> · {s.seq}.ª del día</span>}
-                            </p>
-                            <p className="text-[13px] text-ink-2">
-                              Coord. {s.coordinatorName || '—'} · {titleCaseName(s.enteredByName)} · {affiliatesText(s.total)}
-                              {s.lastAt ? ` · ${time(s.lastAt)}` : ''}
-                            </p>
-                            <div className="mt-1.5 flex flex-wrap gap-1">
-                              <SheetChips sheet={s} />
-                            </div>
-                            {s.status === 'open' && s.total > 0 && s.counts.existing === s.total && (
-                              <p className="mt-1.5 text-[13px] text-ink">
-                                Todos ya están en la base con su líder: ¿la subiste por Excel?{' '}
-                                <button type="button" onClick={() => markUploaded([s])} className="font-medium text-accent hover:underline">
-                                  Sí, cerrarla
-                                </button>
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-col sm:flex-row gap-1.5 shrink-0">
-                            <button type="button" onClick={() => downloadExcel([s])} disabled={s.total === 0} className={small}>
-                              ⬇ Excel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setExpanded((x) => (x === s.id ? null : s.id))}
-                              aria-expanded={expanded === s.id}
-                              className="h-9 px-3 rounded-full text-[13px] font-medium text-accent hover:bg-field"
-                            >
-                              {expanded === s.id ? 'Ocultar' : 'Ver'}
-                            </button>
-                          </div>
-                        </div>
-                        {expanded === s.id && <SheetRows sheetId={s.id} />}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )
-            })}
+          <div className={`mt-3 space-y-3 transition-opacity ${stale ? 'opacity-60' : ''}`} aria-busy={stale}>
+            {days.slice(0, dayLimit).map((d, i) => (
+              <DaySection
+                key={d.day}
+                day={d}
+                today={today}
+                open={isOpen(d, i)}
+                onToggle={() => toggleDay(d, i)}
+                sheets={daySheets(d.day)}
+                onLoad={() => loadDay(d.day).catch(() => {})}
+                marked={marked}
+                onMarkDay={() => markDay(d.day)}
+                onMarkSheet={markSheet}
+                expanded={expanded}
+                onExpand={setExpanded}
+                onExcel={(list) => downloadExcel(list)}
+                onExcelDay={() => downloadDay(d)}
+                onUploaded={markUploaded}
+              />
+            ))}
+            {days.length > dayLimit && (
+              <button
+                type="button"
+                onClick={() => setMoreDays({ key, n: dayLimit + DAYS_STEP })}
+                className="w-full py-3 rounded-card-sm border border-dashed border-hairline text-[14px] font-medium text-accent hover:bg-field"
+              >
+                Ver más días (faltan {n(days.length - dayLimit)})
+              </button>
+            )}
           </div>
         )}
 
@@ -528,7 +753,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                   · {affiliatesText(totals.total)}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => setMarked(new Set())} className="h-10 px-3 text-[14px] text-accent">
+                  <button type="button" onClick={() => setMarks({ key: '', map: NO_MARKS })} className="h-10 px-3 text-[14px] text-accent">
                     Desmarcar
                   </button>
                   <button type="button" onClick={() => downloadExcel(markedSheets)} className={`${small} h-10`}>

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
@@ -8,7 +8,16 @@ import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { DigitizerSheet } from './digitizer-sheet.entity.js';
 import { DigitizerDraft } from './digitizer-draft.entity.js';
-import { cleanExcelColumns, colombiaDay, digitizerMode, savedColumns, type DigitizerMode } from './digitizer-sheets.rules.js';
+import {
+  cedulaSearch,
+  cleanExcelColumns,
+  colombiaDay,
+  digitizerMode,
+  foldSearch,
+  savedColumns,
+  type DigitizerMode,
+  type SheetFilter,
+} from './digitizer-sheets.rules.js';
 
 // Modo planilla. Con él, los afiliados que digitan los Digitadores no entran
 // directo a la base: quedan en planillas (una por digitador, líder y día) que
@@ -55,6 +64,19 @@ const draftColumns = (data: Partial<DraftData>) => ({
 });
 
 const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
+
+// Las planillas con su líder y su coordinador (para filtrar y buscar por nombre)
+const SHEETS_FROM = `
+  FROM digitizer_sheets s
+  LEFT JOIN leaders l ON l."personCedula" = s."leaderCedula"
+  LEFT JOIN persons lp ON lp.cedula = s."leaderCedula"
+  LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`;
+
+// Los filtros de la lista; status 'all': las de todos los estados ("Mi trabajo")
+type ListFilter = Omit<Partial<SheetFilter>, 'status'> & { status?: 'open' | 'closed' | 'all' };
+
+// Texto sin tildes ni mayúsculas (como foldSearch), en SQL
+const FOLD = (expr: string) => `translate(lower(${expr}), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunaeiouun')`;
 const isUniqueViolation = (err: unknown) => (err as { code?: string })?.code === '23505';
 
 // Estado de una fila: pendiente (y cómo entraría hoy) o lo que pasó al integrarla
@@ -256,9 +278,12 @@ export class DigitizerSheetsService {
     return (await this.sheetsRepository.count({ where: { enteredBy: username } })) > 0;
   }
 
-  // "Mi trabajo": sus planillas, de la más nueva a la más vieja
-  async mySheets(username: string) {
-    return this.listSheets({ enteredBy: username });
+  // "Mi trabajo": sus planillas desde un día (de la más nueva a la más vieja)
+  // y cuántas tiene de antes, para «Ver días anteriores»
+  async mySheets(username: string, from?: string) {
+    const sheets = await this.listSheets({ status: 'all', order: 'new', enteredBy: username, from });
+    const older = from ? await this.sheetsRepository.count({ where: { enteredBy: username, day: LessThan(from) } }) : 0;
+    return { sheets, older };
   }
 
   async mySheetRows(username: string, sheetId: number) {
@@ -272,18 +297,41 @@ export class DigitizerSheetsService {
 
   // ================= El Admin =================
 
-  // Las planillas (todas o las de un digitador), con cuántos trae cada una y,
-  // si siguen pendientes, cómo entrarían hoy: nuevos, ya estaban, cruces.
-  // status: 'open' (por revisar) o 'closed' (integradas y descartadas, las últimas 300)
-  async listSheets(filter: { status?: string; enteredBy?: string } = {}) {
-    const params: unknown[] = [];
+  // Las condiciones de los filtros (ver parseSheetFilter). ignoreClosed: sin
+  // el filtro de integradas / subidas / descartadas (para contar cada una).
+  private sheetConditions(f: ListFilter, params: unknown[], ignoreClosed = false): string[] {
+    const add = (value: unknown) => {
+      params.push(value);
+      return `$${params.length}`;
+    };
     const where: string[] = [];
-    if (filter.enteredBy) {
-      params.push(filter.enteredBy);
-      where.push(`s."enteredBy" = $${params.length}`);
+    if (f.status === 'open') where.push(`s.status = 'open'`);
+    if (f.status === 'closed') where.push(f.closed && !ignoreClosed ? `s.status = ${add(f.closed)}` : `s.status <> 'open'`);
+    if (f.day) where.push(`s.day = ${add(f.day)}`);
+    if (f.from) where.push(`s.day >= ${add(f.from)}`);
+    if (f.to) where.push(`s.day <= ${add(f.to)}`);
+    if (f.enteredBy) where.push(`s."enteredBy" = ${add(f.enteredBy)}`);
+    if (f.q) {
+      const names = FOLD(`concat_ws(' ', lp."firstName", lp."lastName", cp."firstName", cp."lastName", s."enteredByName")`);
+      const conds = [`${names} LIKE ${add(`%${foldSearch(f.q)}%`)}`];
+      // Una cédula: la del líder, o la de un afiliado que está en la planilla
+      const cedula = cedulaSearch(f.q);
+      if (cedula) {
+        const c = add(cedula);
+        conds.push(`s."leaderCedula" = ${c}`, `EXISTS (SELECT 1 FROM digitizer_drafts dq WHERE dq."sheetId" = s.id AND dq."personCedula" = ${c})`);
+      }
+      where.push(`(${conds.join(' OR ')})`);
     }
-    if (filter.status === 'open') where.push(`s.status = 'open'`);
-    if (filter.status === 'closed') where.push(`s.status <> 'open'`);
+    return where;
+  }
+
+  // Las planillas (con filtros: ver parseSheetFilter), con cuántos trae cada
+  // una y, si siguen pendientes, cómo entrarían hoy: nuevos, ya estaban,
+  // cruces. La pantalla las pide por día (al abrir cada día).
+  async listSheets(filter: ListFilter) {
+    const params: unknown[] = [];
+    const where = this.sheetConditions(filter, params);
+    const dir = filter.order === 'old' ? 'ASC' : 'DESC';
     const rows: Array<Record<string, any>> = await this.sheetsRepository.query(
       `SELECT s.id, s."enteredBy", s."enteredByName", s."leaderCedula", s.day, s.seq, s.status, s."createdAt", s."closedAt", s."closedBy",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
@@ -297,16 +345,13 @@ export class DigitizerSheetsService {
               (count(d.id) FILTER (WHERE d.result IN ('cross', 'error')))::int AS "notIntegrated",
               (count(d.id) FILTER (WHERE a."leaderCedula" = d."leaderCedula"))::int AS "inBase",
               min(d."createdAt") AS "firstAt", max(d."createdAt") AS "lastAt"
-         FROM digitizer_sheets s
+         ${SHEETS_FROM}
          LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id
          LEFT JOIN affiliates a ON a."personCedula" = d."personCedula"
-         LEFT JOIN leaders l ON l."personCedula" = s."leaderCedula"
-         LEFT JOIN persons lp ON lp.cedula = s."leaderCedula"
-         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
         ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
         GROUP BY s.id, lp."firstName", lp."lastName", l."coordinatorCedula", cp."firstName", cp."lastName"
-        ORDER BY s.day DESC, max(d."createdAt") DESC NULLS LAST, s.id DESC
-        ${filter.status === 'closed' ? 'LIMIT 300' : ''}`,
+        ORDER BY s.day ${dir}, max(d."createdAt") ${dir} NULLS LAST, s.id ${dir}
+        LIMIT 2000`,
       params,
     );
     return rows.map((r) => ({
@@ -331,6 +376,76 @@ export class DigitizerSheetsService {
           ? { new: r.new, existing: r.existing, cross: r.cross }
           : { integrated: r.integratedNew, existing: r.integratedExisting, notIntegrated: r.notIntegrated, inBase: r.inBase },
     }));
+  }
+
+  // El resumen por día (con los filtros), sin traer las planillas: cuántas,
+  // cuántos afiliados y digitadores, y cómo entrarían (o entraron). Además,
+  // cuántas hay en cada pestaña y en cada estado de «Revisadas», el día más
+  // viejo que sigue sin revisar y los digitadores que tienen planillas.
+  async sheetDays(filter: SheetFilter) {
+    const params: unknown[] = [];
+    const where = this.sheetConditions(filter, params);
+    const dir = filter.order === 'old' ? 'ASC' : 'DESC';
+    const days: Array<Record<string, any>> = await this.sheetsRepository.query(
+      `SELECT s.day, count(DISTINCT s.id)::int AS sheets, count(d.id)::int AS total,
+              count(DISTINCT s."enteredBy")::int AS digitizers, min(s."enteredByName") AS "oneDigitizer",
+              (count(d.id) FILTER (WHERE d.pending AND a."personCedula" IS NULL))::int AS "new",
+              (count(d.id) FILTER (WHERE d.pending AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
+              (count(d.id) FILTER (WHERE d.pending AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
+              (count(d.id) FILTER (WHERE d.result = 'new'))::int AS integrated,
+              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error')))::int AS "notIntegrated"
+         ${SHEETS_FROM}
+         LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id
+         LEFT JOIN affiliates a ON a."personCedula" = d."personCedula"
+        ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+        GROUP BY s.day
+        ORDER BY s.day ${dir}`,
+      params,
+    );
+
+    const statusParams: unknown[] = [];
+    const statusWhere = this.sheetConditions({ ...filter, status: 'closed' }, statusParams, true);
+    const [statuses, [tabs], [oldest], people] = await Promise.all([
+      this.sheetsRepository.query(`SELECT s.status, count(*)::int AS n ${SHEETS_FROM} WHERE ${statusWhere.join(' AND ')} GROUP BY s.status`, statusParams),
+      this.sheetsRepository.query(
+        `SELECT (count(*) FILTER (WHERE status = 'open'))::int AS open, (count(*) FILTER (WHERE status <> 'open'))::int AS closed FROM digitizer_sheets`,
+      ),
+      this.sheetsRepository.query(`SELECT min(day) AS day FROM digitizer_sheets WHERE status = 'open'`),
+      // Para escoger el digitador: todos los que tienen planillas (también los que ya se quitaron)
+      this.sheetsRepository.query(
+        `SELECT "enteredBy" AS username, max("enteredByName") AS name FROM digitizer_sheets GROUP BY "enteredBy" ORDER BY 2, 1`,
+      ),
+    ]);
+    const statusCounts = { integrated: 0, uploaded: 0, discarded: 0 } as Record<string, number>;
+    for (const r of statuses as Array<{ status: string; n: number }>) statusCounts[r.status] = r.n;
+    return {
+      days: days.map((r) => ({
+        day: r.day,
+        sheets: r.sheets,
+        total: r.total,
+        digitizers: r.digitizers,
+        oneDigitizer: r.digitizers === 1 ? r.oneDigitizer : null,
+        counts:
+          filter.status === 'open'
+            ? { new: r.new, existing: r.existing, cross: r.cross }
+            : { integrated: r.integrated, notIntegrated: r.notIntegrated },
+      })),
+      tabs,
+      statusCounts,
+      oldestOpenDay: oldest?.day ?? null,
+      people: (people as Array<{ username: string; name: string | null }>).map((p) => ({ username: p.username, name: p.name ?? p.username })),
+    };
+  }
+
+  // Lo que tiene sin revisar cada digitador (para avisar antes de quitarlo)
+  async openByDigitizer(): Promise<Map<string, { sheets: number; affiliates: number }>> {
+    const rows: Array<{ enteredBy: string; sheets: number; affiliates: number }> = await this.sheetsRepository.query(
+      `SELECT s."enteredBy", count(DISTINCT s.id)::int AS sheets, count(d.id)::int AS affiliates
+         FROM digitizer_sheets s LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id AND d.pending
+        WHERE s.status = 'open'
+        GROUP BY s."enteredBy"`,
+    );
+    return new Map(rows.map((r) => [r.enteredBy, { sheets: r.sheets, affiliates: r.affiliates }]));
   }
 
   async adminSheetRows(idsInput: unknown) {

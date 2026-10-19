@@ -123,6 +123,7 @@ POST   /digitizers/requests                                             admin
 GET    /digitizers/sheets                                               admin
 POST   /digitizers/sheets/:id/discard                                   admin
 POST   /digitizers/sheets/:id/integrate                                 admin
+POST   /digitizers/sheets/:id/mark-uploaded                             admin
 POST   /digitizers/sheets/rows                                          admin
 POST   /external-cross                                                  admin, supervisor
 GET    /groups                                                          admin, coordinator, supervisor, viewer

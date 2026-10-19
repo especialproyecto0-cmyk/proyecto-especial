@@ -116,6 +116,8 @@ export function stateText(row) {
       return 'Ya estaba (integrado)'
     case 'not-integrated':
       return `No entró${row.stateDetail ? `: ${row.stateDetail}` : ''}`
+    case 'uploaded':
+      return 'Subida por Excel'
     case 'discarded':
       return 'Descartado'
     default:

@@ -10,6 +10,7 @@ import { titleCaseName } from '../utils/homeSummary.js'
 
 const STATUS = {
   integrated: ['✓ Integrada', 'bg-ok/10 text-ok'],
+  uploaded: ['✓ Subida por Excel', 'bg-ok/10 text-ok'],
   discarded: ['Descartada', 'bg-field text-ink-2'],
 }
 
@@ -60,7 +61,7 @@ function DigitizerMyWork({ columns, name }) {
 
   const today = colombiaDay()
   const days = groupByDay(sheets)
-  const anyClosed = sheets.some((s) => s.status === 'integrated')
+  const anyClosed = sheets.some((s) => s.status === 'integrated' || s.status === 'uploaded')
   return (
     <div className="space-y-3">
       {error && <p className="text-[13px] text-bad">{error}</p>}

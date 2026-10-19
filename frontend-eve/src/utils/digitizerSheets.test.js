@@ -100,6 +100,7 @@ describe('el Excel de las planillas', () => {
     expect(stateText({ state: 'cross', stateDetail: 'CARLOS RUIZ' })).toBe('Cruce: ya es de CARLOS RUIZ')
     expect(stateText({ state: 'not-integrated', stateDetail: 'cruce con CARLOS RUIZ' })).toBe('No entró: cruce con CARLOS RUIZ')
     expect(stateText({ state: 'discarded' })).toBe('Descartado')
+    expect(stateText({ state: 'uploaded' })).toBe('Subida por Excel')
   })
 
   it('la vista previa del admin: salen todas, pero de entrada como las guardó', () => {

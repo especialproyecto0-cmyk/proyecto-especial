@@ -32,7 +32,8 @@ export class DigitizerSheet {
   @Column({ type: 'int', default: 1 })
   seq: number;
 
-  // 'open' (por revisar) · 'integrated' (ya en la base) · 'discarded'
+  // 'open' (por revisar) · 'integrated' (ya en la base) · 'uploaded' (el Admin la
+  // subió por Excel, por carga masiva) · 'discarded'
   @Index()
   @Column({ type: 'text', default: 'open' })
   status: string;

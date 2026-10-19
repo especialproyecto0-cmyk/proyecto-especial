@@ -58,7 +58,7 @@ const fullName = (first?: string | null, last?: string | null) => (first ? `${fi
 const isUniqueViolation = (err: unknown) => (err as { code?: string })?.code === '23505';
 
 // Estado de una fila: pendiente (y cómo entraría hoy) o lo que pasó al integrarla
-export type RowState = 'new' | 'existing' | 'cross' | 'integrated' | 'integrated-existing' | 'not-integrated' | 'discarded';
+export type RowState = 'new' | 'existing' | 'cross' | 'integrated' | 'integrated-existing' | 'not-integrated' | 'uploaded' | 'discarded';
 
 @Injectable()
 export class DigitizerSheetsService {
@@ -192,9 +192,10 @@ export class DigitizerSheetsService {
         ORDER BY d."createdAt" DESC, d.id DESC`,
       [leaderCedula],
     );
+    // Lo suyo de este líder que ya se revisó: integrado, o cerrado porque el Admin lo subió por Excel
     const [{ integrated }] = await this.draftsRepository.query(
-      `SELECT count(*)::int AS integrated FROM digitizer_drafts
-        WHERE "leaderCedula" = $1 AND "enteredBy" = $2 AND NOT pending AND result IS NOT NULL`,
+      `SELECT count(*)::int AS integrated FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+        WHERE d."leaderCedula" = $1 AND d."enteredBy" = $2 AND NOT d.pending AND s.status IN ('integrated', 'uploaded')`,
       [leaderCedula, username],
     );
     // Sus planillas abiertas de este líder (normalmente solo la de hoy), para bajar su Excel ahí mismo
@@ -294,6 +295,7 @@ export class DigitizerSheetsService {
               (count(d.id) FILTER (WHERE d.result = 'new'))::int AS "integratedNew",
               (count(d.id) FILTER (WHERE d.result = 'existing'))::int AS "integratedExisting",
               (count(d.id) FILTER (WHERE d.result IN ('cross', 'error')))::int AS "notIntegrated",
+              (count(d.id) FILTER (WHERE a."leaderCedula" = d."leaderCedula"))::int AS "inBase",
               min(d."createdAt") AS "firstAt", max(d."createdAt") AS "lastAt"
          FROM digitizer_sheets s
          LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id
@@ -327,7 +329,7 @@ export class DigitizerSheetsService {
       counts:
         r.status === 'open'
           ? { new: r.new, existing: r.existing, cross: r.cross }
-          : { integrated: r.integratedNew, existing: r.integratedExisting, notIntegrated: r.notIntegrated },
+          : { integrated: r.integratedNew, existing: r.integratedExisting, notIntegrated: r.notIntegrated, inBase: r.inBase },
     }));
   }
 
@@ -396,6 +398,7 @@ export class DigitizerSheetsService {
     if (r.result === 'existing') return { state: 'integrated-existing', stateDetail: null };
     if (r.result === 'cross') return { state: 'not-integrated', stateDetail: `cruce con ${fullName(r.ownerFirst, r.ownerLast) || r.ownerCedula || 'otro líder'}` };
     if (r.result) return { state: 'not-integrated', stateDetail: r.resultMessage ?? null };
+    if (r.sheetStatus === 'uploaded') return { state: 'uploaded', stateDetail: null };
     return { state: 'discarded', stateDetail: null };
   }
 
@@ -446,9 +449,20 @@ export class DigitizerSheetsService {
 
   // Descartar: no entra nada. Las filas quedan (para el Excel y el historial).
   async discard(sheetId: number, adminUsername: string, now = new Date()) {
+    return this.closeWithoutBase(sheetId, 'discarded', adminUsername, now);
+  }
+
+  // «Ya la subí por Excel»: el Admin la pasó a su Excel maestro y la subió por
+  // carga masiva. Se cierra igual, sin tocar la base: integrarla después solo
+  // daría "ya estaba" (sin «Digitado por») o cruces de más si corrigió el líder.
+  async markUploaded(sheetId: number, adminUsername: string, now = new Date()) {
+    return this.closeWithoutBase(sheetId, 'uploaded', adminUsername, now);
+  }
+
+  private async closeWithoutBase(sheetId: number, status: 'discarded' | 'uploaded', adminUsername: string, now: Date) {
     await this.openSheetById(sheetId);
     await this.draftsRepository.update({ sheetId, pending: true }, { pending: false });
-    await this.sheetsRepository.update({ id: sheetId }, { status: 'discarded', closedAt: now, closedBy: adminUsername });
+    await this.sheetsRepository.update({ id: sheetId }, { status, closedAt: now, closedBy: adminUsername });
     return { sheetId };
   }
 
@@ -457,6 +471,7 @@ export class DigitizerSheetsService {
     if (!sheet) throw new NotFoundException('No se encontró esa planilla');
     if (sheet.status === 'integrated') throw new ConflictException('Esa planilla ya se integró');
     if (sheet.status === 'discarded') throw new ConflictException('Esa planilla ya se descartó');
+    if (sheet.status === 'uploaded') throw new ConflictException('Esa planilla ya se cerró como subida por Excel');
     return sheet;
   }
 

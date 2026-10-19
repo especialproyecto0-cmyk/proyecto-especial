@@ -85,6 +85,13 @@ export class DigitizersController {
     return this.sheets.discard(id, req.user.username);
   }
 
+  // «Ya la subí por Excel»: se cierra sin tocar la base (ni cruces)
+  @Post('sheets/:id/mark-uploaded')
+  @Roles('admin')
+  markUploaded(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.sheets.markUploaded(id, req.user.username);
+  }
+
   // POST /digitizers   body: { firstName, lastName, scope: { affiliates, leaders, coordinators }, accessUntil? }
   // La contraseña solo se ve esta vez, como en Credenciales.
   @Post()

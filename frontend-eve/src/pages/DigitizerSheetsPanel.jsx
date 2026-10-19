@@ -91,9 +91,12 @@ function SheetChips({ sheet: s }) {
     <>
       {s.status === 'integrated' ? (
         <Chip tone="new">✓ Integrada · {when(s.closedAt)}</Chip>
+      ) : s.status === 'uploaded' ? (
+        <Chip tone="existing">📄 Subida por Excel · {when(s.closedAt)}</Chip>
       ) : (
         <Chip tone="muted">Descartada · {when(s.closedAt)}</Chip>
       )}
+      {s.status === 'uploaded' && c.inBase > 0 && <Chip tone="existing">{n(c.inBase)} en la base</Chip>}
       {c.integrated > 0 && <Chip tone="new">{n(c.integrated)} entraron</Chip>}
       {c.existing > 0 && <Chip tone="existing">{n(c.existing)} ya estaban</Chip>}
       {c.notIntegrated > 0 && <Chip tone="bad">{n(c.notIntegrated)} no entraron</Chip>}
@@ -108,6 +111,7 @@ const ROW_TONE = {
   'integrated-existing': 'existing',
   cross: 'cross',
   'not-integrated': 'bad',
+  uploaded: 'existing',
 }
 
 // «Ver»: los afiliados de una planilla, con cómo entrarían (o cómo entraron)
@@ -339,6 +343,23 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
       )
   }
 
+  // «Ya la subí por Excel»: se cierran sin tocar la base (ver DigitizerSheetsService.markUploaded)
+  async function markUploaded(list) {
+    const one = list.length === 1
+    const ok = await confirm({
+      title: one ? '¿Ya subiste esta planilla por Excel?' : `¿Ya subiste estas ${list.length} planillas por Excel?`,
+      message: `Se ${one ? 'cierra' : 'cierran'} sin tocar la base: no entra nada y no se crean cruces. ${one ? 'Queda' : 'Quedan'} en «Revisadas» como «Subida por Excel», con su Excel.`,
+      confirmLabel: one ? 'Sí, cerrarla' : 'Sí, cerrarlas',
+    })
+    if (ok)
+      runEach(
+        list,
+        'Cerrando',
+        'mark-uploaded',
+        (r) => `Listo: ${sheetsText(r.length)} ${r.length === 1 ? 'cerrada como subida' : 'cerradas como subidas'} por Excel.`,
+      )
+  }
+
   return (
     <div className="space-y-4">
       {current.enabled ? (
@@ -459,6 +480,14 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                             <div className="mt-1.5 flex flex-wrap gap-1">
                               <SheetChips sheet={s} />
                             </div>
+                            {s.status === 'open' && s.total > 0 && s.counts.existing === s.total && (
+                              <p className="mt-1.5 text-[13px] text-ink">
+                                Todos ya están en la base con su líder: ¿la subiste por Excel?{' '}
+                                <button type="button" onClick={() => markUploaded([s])} className="font-medium text-accent hover:underline">
+                                  Sí, cerrarla
+                                </button>
+                              </p>
+                            )}
                           </div>
                           <div className="flex flex-col sm:flex-row gap-1.5 shrink-0">
                             <button type="button" onClick={() => downloadExcel([s])} disabled={s.total === 0} className={small}>
@@ -507,6 +536,9 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                   </button>
                   {status === 'open' && (
                     <>
+                      <button type="button" onClick={() => markUploaded(markedSheets)} className={`${small} h-10`}>
+                        Ya la subí por Excel
+                      </button>
                       <button
                         type="button"
                         onClick={discard}
@@ -562,6 +594,17 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
               </li>
             )}
           </ul>
+          {(totals.existing > 0 || totals.cross > 0) && (
+            <div className="mt-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
+              <p>
+                <b>¿Ya las subiste por Excel?</b> Entonces no las integres: lo que ya estaba no queda con «Digitado por» y, si en tu Excel
+                corregiste el líder de alguien, quedarían cruces de más.
+              </p>
+              <button type="button" onClick={() => markUploaded(markedSheets)} className="mt-1.5 font-semibold text-accent hover:underline">
+                Cerrarlas como «Ya la subí por Excel»
+              </button>
+            </div>
+          )}
           <p className="text-[13px] text-ink-2 mt-3">Las planillas integradas quedan cerradas: el digitador ya no las puede cambiar.</p>
           <div className="mt-4 flex gap-2">
             <button

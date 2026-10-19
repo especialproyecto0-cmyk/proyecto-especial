@@ -18,7 +18,7 @@ export function tenantMiddleware(tenancy: TenancyService) {
     const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
     if (!token) return next();
 
-    let payload: { role?: string; cid?: number } | null = null;
+    let payload: { role?: string; cid?: number; username?: string } | null = null;
     try {
       payload = jwt.verify(token);
     } catch {
@@ -36,6 +36,7 @@ export function tenantMiddleware(tenancy: TenancyService) {
       res.status(403).json({ message: 'Esta función no está incluida en tu campaña.' });
       return;
     }
-    tenancy.run(campaignId, () => next()).catch(next);
+    const user = payload.username && payload.role ? { username: payload.username, role: payload.role } : undefined;
+    tenancy.run(campaignId, () => next(), user).catch(next);
   };
 }

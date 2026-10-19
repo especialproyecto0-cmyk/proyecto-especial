@@ -8,6 +8,9 @@ import type { DataSource } from 'typeorm';
 export interface TenantStore {
   campaignId: number;
   dataSource: DataSource;
+  // Quién hizo la petición (del token), si la hizo alguien: ej. para anotar
+  // quién escribió un barrio nuevo (ver neighborhoods/neighborhood-registry.ts)
+  user?: { username: string; role: string };
 }
 
 export const tenantStorage = new AsyncLocalStorage<TenantStore>();

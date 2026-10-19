@@ -5,7 +5,7 @@ import { randomInt } from 'node:crypto';
 import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
-import { tenantStorage } from './tenant-context.js';
+import { tenantStorage, type TenantStore } from './tenant-context.js';
 
 // Conexiones por campaña: cada una abre su propio grupo de conexiones con
 // search_path = campaign_<id>, public. Así TODO el código de siempre — los
@@ -171,9 +171,9 @@ export class TenancyService implements OnApplicationShutdown {
 
   // Corre fn "dentro" de una campaña: todo lo que use los repositorios o la
   // base de datos desde ahí (incluso de forma asíncrona) va a esa campaña.
-  async run<T>(campaignId: number, fn: () => T | Promise<T>): Promise<T> {
+  async run<T>(campaignId: number, fn: () => T | Promise<T>, user?: TenantStore['user']): Promise<T> {
     const dataSource = await this.dataSource(campaignId);
-    return this.storage.run({ campaignId, dataSource }, fn);
+    return this.storage.run({ campaignId, dataSource, ...(user ? { user } : {}) }, fn);
   }
 
   async forEachCampaign(fn: (campaign: Campaign) => Promise<void>): Promise<void> {

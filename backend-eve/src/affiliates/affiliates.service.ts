@@ -17,6 +17,7 @@ import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
 import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
 import { REPORT_COLUMNS, REPORT_DATA_SQL, toReportRow } from './affiliate-report-data.js';
+import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -459,7 +460,7 @@ export class AffiliatesService {
         phone2: cleanPhone(data.phone2),
         email: data.email,
         address: cleanAddress(data.address),
-        neighborhood: normalizeUpper(data.neighborhood),
+        neighborhood: neighborhoodValue(data.neighborhood),
         municipality: normalizeUpper(data.municipality),
         birthDate: data.birthDate,
         sex: normalizeUpper(data.sex),
@@ -475,7 +476,7 @@ export class AffiliatesService {
       if (data.phone2) person.phone2 = cleanPhone(data.phone2) ?? data.phone2;
       if (data.email) person.email = data.email;
       person.address = cleanAddress(data.address) ?? person.address;
-      person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
+      person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
       person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate) person.birthDate = data.birthDate;
       person.sex = normalizeUpper(data.sex) ?? person.sex;
@@ -699,7 +700,7 @@ export class AffiliatesService {
         cleanPhone(row.phone2) ?? null,
         row.email ?? null,
         cleanAddress(row.address) ?? null,
-        normalizeUpper(row.neighborhood) ?? null,
+        neighborhoodValue(row.neighborhood, 'excel') ?? null,
         normalizeUpper(row.municipality) ?? null,
         normalizeUpper(row.sex) ?? null,
       );
@@ -1009,7 +1010,7 @@ export class AffiliatesService {
       if (data.phone2 !== undefined) person.phone2 = data.phone2 ? (cleanPhone(data.phone2) ?? data.phone2) : data.phone2;
       if (data.email !== undefined) person.email = data.email;
       if (data.address !== undefined) person.address = cleanAddress(data.address) ?? person.address;
-      if (data.neighborhood !== undefined) person.neighborhood = normalizeUpper(data.neighborhood) ?? person.neighborhood;
+      if (data.neighborhood !== undefined) person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
       if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
       if (data.birthDate !== undefined) person.birthDate = data.birthDate;
       if (data.sex !== undefined) person.sex = normalizeUpper(data.sex) ?? person.sex;

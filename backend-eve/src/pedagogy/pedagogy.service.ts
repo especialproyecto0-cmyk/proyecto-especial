@@ -12,7 +12,7 @@ import { geocodeAddress, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../share
 import { normalizeAddress } from '../scripts/normalize-address.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cleanCedulas, cleanIds } from '../shared/id-list.js';
-import { normalizeUpper } from '../shared/normalize.util.js';
+import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -252,7 +252,7 @@ export class PedagogyService {
       hasPublicity: input.hasPublicity,
       addressCorrect: input.addressCorrect,
       suggestedAddress: knownAddress ? (cleanAddress(input.suggestedAddress) ?? null) : null,
-      suggestedNeighborhood: knownAddress ? (normalizeUpper(input.suggestedNeighborhood ?? undefined) ?? null) : null,
+      suggestedNeighborhood: knownAddress ? (neighborhoodValue(input.suggestedNeighborhood) ?? null) : null,
       addressUnknown,
       addressAtVisit: addressUnknown ? (person?.address ?? null) : null,
       phoneCorrect: input.phoneCorrect,
@@ -917,7 +917,7 @@ export class PedagogyService {
         // Con el formato único (las correcciones viejas se anotaban "Calle 45 #23-10, Apto 301").
         await this.peopleRepository.update(
           { cedula: note.leaderCedula },
-          { address: cleanAddress(note.suggestedAddress), ...(note.suggestedNeighborhood ? { neighborhood: note.suggestedNeighborhood } : {}) },
+          { address: cleanAddress(note.suggestedAddress), ...(note.suggestedNeighborhood ? { neighborhood: neighborhoodValue(note.suggestedNeighborhood) } : {}) },
         );
         note.addressCorrectionApplied = true;
         await this.notesRepository.save(note);

@@ -81,7 +81,7 @@ export interface BackupMeta {
 // son millones de filas que salen tal cual del archivo oficial (se vuelve a
 // importar desde Super Admin → Censo). Los puestos sí (tienen la ubicación
 // ya buscada en el mapa) y los registros del censo hechos a mano también.
-export const GLOBAL_BACKUP_TABLES = ['voting_places', 'census_extra_records'];
+export const GLOBAL_BACKUP_TABLES = ['voting_places', 'census_extra_records', 'neighborhoods'];
 
 export const controlLine = (obj: object) => `#${JSON.stringify(obj)}\n`;
 

@@ -8,6 +8,7 @@ import PlatformCompare from './PlatformCompare.jsx'
 import PlatformIntegrate from './PlatformIntegrate.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
+import PlatformNeighborhoods from './PlatformNeighborhoods.jsx'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -20,6 +21,7 @@ const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
   { id: 'requests', label: 'Digitación' },
+  { id: 'neighborhoods', label: 'Barrios' },
   { id: 'compare', label: 'Cruzar' },
   { id: 'integrate', label: 'Integrar' },
   { id: 'census', label: 'Censo nacional' },
@@ -40,6 +42,8 @@ function PlatformDashboard({ user, onLogout }) {
   const [entering, setEntering] = useState(null)
   // Solicitudes de digitadores: el contador de la pestaña se ve al entrar
   const [requests, setRequests] = useState(null)
+  // Barrios nuevos por revisar: el contador de la pestaña
+  const [newNeighborhoods, setNewNeighborhoods] = useState(0)
   // «Gestionar ›» en una campaña: abre Digitación con esa campaña a la vista
   const [focusCampaign, setFocusCampaign] = useState(null)
 
@@ -56,6 +60,20 @@ function PlatformDashboard({ user, onLogout }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await)
     loadRequests()
   }, [loadRequests])
+
+  const loadNeighborhoods = useCallback(async () => {
+    try {
+      const res = await api.get('/platform/neighborhoods/summary')
+      setNewNeighborhoods(res.data.pending)
+    } catch {
+      // sin el número; la pestaña igual abre
+    }
+  }, [])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await)
+    loadNeighborhoods()
+  }, [loadNeighborhoods])
 
   const load = useCallback(async () => {
     try {
@@ -120,28 +138,32 @@ function PlatformDashboard({ user, onLogout }) {
         </div>
 
         <SubTabs
-          tabs={TABS.map((t) =>
-            t.id === 'requests' && requests?.pendingCount
+          tabs={TABS.map((t) => {
+            const badge = t.id === 'requests' ? requests?.pendingCount : t.id === 'neighborhoods' ? newNeighborhoods : 0
+            return badge
               ? {
                   ...t,
                   label: (
                     <>
                       {t.label}{' '}
                       <span className="ml-1 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">
-                        {requests.pendingCount}
+                        {badge}
                       </span>
                     </>
                   ),
                 }
-              : t,
-          )}
+              : t
+          })}
           active={tab}
           onSelect={(id) => {
             setTab(id)
             setFocusCampaign(null)
             if (id === 'requests') loadRequests()
+            if (id === 'neighborhoods') loadNeighborhoods()
           }}
         />
+
+        {tab === 'neighborhoods' && <PlatformNeighborhoods onChanged={loadNeighborhoods} />}
 
         {tab === 'requests' && (
           <PlatformDigitizerRequests

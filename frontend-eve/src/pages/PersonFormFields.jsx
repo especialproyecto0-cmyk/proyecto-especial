@@ -3,11 +3,12 @@ import { allColombianCities } from '../utils/colombiaCities.js'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 import { personProblem } from '../utils/personForm.js'
 import AddressInput from './AddressInput.jsx'
+import NeighborhoodField from './NeighborhoodField.jsx'
 
 // Campos comunes de persona (Coordinador, Líder, Afiliado): los usan Cargas ›
 // Manual y la pantalla del Digitador, así los dos digitan con los mismos
-// formatos — la dirección por partes, el celular que se limpia solo, la
-// ciudad de la lista.
+// formatos — la dirección por partes, el barrio y la ciudad de su lista, el
+// celular que se limpia solo.
 // omit deja fuera campos que no aplican para ese tipo (ej. Afiliado no pide
 // teléfono fijo, email, sexo ni fecha de nacimiento).
 // cedula: { inputRef, onBlur, notice, readOnly } — para el Digitador, que
@@ -36,7 +37,7 @@ export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
           onChange('addressProblem', problem)
         }}
       />
-      <Field label="Barrio" value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
+      <NeighborhoodField value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
       <CiudadField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
       <CellphoneField value={data.phone} onChange={(v) => onChange('phone', v)} />
       {show('phone2') && <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} inputMode="tel" />}

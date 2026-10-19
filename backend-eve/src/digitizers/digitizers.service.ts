@@ -23,6 +23,7 @@ import { DigitizerAssignment } from './digitizer-assignment.entity.js';
 import { DigitizerRequest } from './digitizer-request.entity.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { DigitizerScope, cleanRequest, colombiaDayStart, parseScope, quotaAfterApproval, scopeText, MAX_REQUEST } from './digitizer-rules.js';
+import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
 // Digitadores: ayudantes que el Admin de una campaña (Edil o Concejal) crea
 // para que le digiten su base — casa a casa o desde la casa —, dentro del
@@ -969,7 +970,7 @@ export class DigitizersService {
     if (input.phone2 !== undefined) person.phone2 = cleanPhone(input.phone2) ?? (null as unknown as string);
     if (input.email !== undefined) person.email = (input.email || null) as unknown as string;
     if (input.address !== undefined) person.address = cleanAddress(input.address) ?? (null as unknown as string);
-    if (input.neighborhood !== undefined) person.neighborhood = normalizeUpper(input.neighborhood) ?? (null as unknown as string);
+    if (input.neighborhood !== undefined) person.neighborhood = neighborhoodValue(input.neighborhood) ?? (null as unknown as string);
     if (input.municipality !== undefined) person.municipality = normalizeUpper(input.municipality) ?? (null as unknown as string);
     if (input.birthDate !== undefined) person.birthDate = (input.birthDate || null) as unknown as string;
     if (input.sex !== undefined) person.sex = normalizeUpper(input.sex) ?? (null as unknown as string);

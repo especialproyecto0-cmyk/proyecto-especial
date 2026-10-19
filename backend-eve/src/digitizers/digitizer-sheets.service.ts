@@ -18,6 +18,7 @@ import {
   type DigitizerMode,
   type SheetFilter,
 } from './digitizer-sheets.rules.js';
+import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
 // Modo planilla. Con él, los afiliados que digitan los Digitadores no entran
 // directo a la base: quedan en planillas (una por digitador, líder y día) que
@@ -57,7 +58,7 @@ const draftColumns = (data: Partial<DraftData>) => ({
   phone2: cleanPhone(data.phone2) ?? null,
   email: data.email ? String(data.email).trim() : null,
   address: cleanAddress(data.address) ?? null,
-  neighborhood: normalizeUpper(data.neighborhood) ?? null,
+  neighborhood: neighborhoodValue(data.neighborhood) ?? null,
   municipality: normalizeUpper(data.municipality) ?? null,
   birthDate: data.birthDate ? String(data.birthDate).slice(0, 10) : null,
   sex: normalizeUpper(data.sex) ?? null,

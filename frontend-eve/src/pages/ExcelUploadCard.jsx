@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
 import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
+import useNeighborhoods from '../hooks/useNeighborhoods.js'
+import { excelNeighborhoods } from '../utils/neighborhoods.js'
 
 // Componente reutilizable de carga con vista previa y validación de columnas.
 //
@@ -53,6 +55,8 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
       totalRows: rows.length,
       missingColumns,
       extraColumns,
+      // Para contar cuántos barrios son de la lista (ver ExcelNeighborhoods)
+      barrios: headers.includes('BARRIO') ? rows.map((r) => ({ BARRIO: r.BARRIO })) : null,
     })
   }
 
@@ -218,6 +222,8 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
             </div>
           )}
 
+          {preview.barrios && preview.missingColumns.length === 0 && <ExcelNeighborhoods rows={preview.barrios} />}
+
           {preview.extraColumns.length > 0 && (
             <p className="text-xs text-yellow-600 mb-2">
               ℹ Columnas que no se van a usar: {preview.extraColumns.join(', ')}
@@ -335,6 +341,29 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// Los barrios del Excel contra la lista (Super Admin › Barrios): los que no
+// están entran igual y quedan por revisar
+function ExcelNeighborhoods({ rows }) {
+  const { names, aliases } = useNeighborhoods()
+  if (names.length === 0) return null
+  const { listed, unknown, unknownRows } = excelNeighborhoods(rows, names, aliases)
+  if (listed + unknownRows === 0) return null
+  if (unknownRows === 0) {
+    return <p className="text-xs text-green-700 mb-2">✓ Barrios: {listed === 1 ? 'el de la fila es' : `los ${listed.toLocaleString('es-CO')} son`} de la lista.</p>
+  }
+  const shown = unknown.slice(0, 4).map((u) => u.name)
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded p-3 mb-2 text-xs text-amber-900">
+      <p>
+        <b>Barrios:</b> {listed.toLocaleString('es-CO')} de la lista · {unknownRows.toLocaleString('es-CO')}{' '}
+        {unknownRows === 1 ? 'fila trae un barrio' : 'filas traen un barrio'} que no está ({shown.join(', ')}
+        {unknown.length > shown.length ? ` y ${unknown.length - shown.length} más` : ''}).
+      </p>
+      <p className="mt-1">Entran igual, y {unknown.length === 1 ? 'ese barrio queda' : 'esos barrios quedan'} por revisar en Super Admin › Barrios.</p>
     </div>
   )
 }

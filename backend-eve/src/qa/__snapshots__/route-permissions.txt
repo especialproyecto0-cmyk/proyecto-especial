@@ -149,6 +149,7 @@ GET    /map/unlocated/:kind                                             admin, s
 GET    /map/voting-places                                               admin, supervisor, viewer, coordinator, leader
 GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
+GET    /neighborhoods                                                   admin, digitador, pedagogo
 DELETE /pedagogy/assignments                                            admin
 GET    /pedagogy/assignments                                            admin, supervisor, viewer
 POST   /pedagogy/assignments                                            admin, supervisor
@@ -225,6 +226,13 @@ POST   /platform/integrate                                              superadm
 POST   /platform/integrate/preview                                      superadmin
 POST   /platform/integrate/selected                                     superadmin
 POST   /platform/integrate/selected/preview                             superadmin
+GET    /platform/neighborhoods                                          superadmin
+POST   /platform/neighborhoods                                          superadmin
+DELETE /platform/neighborhoods/:id                                      superadmin
+PATCH  /platform/neighborhoods/:id                                      superadmin
+POST   /platform/neighborhoods/:id/approve                              superadmin
+POST   /platform/neighborhoods/:id/merge                                superadmin
+GET    /platform/neighborhoods/summary                                  superadmin
 POST   /platform/storage/s3-check                                       superadmin
 POST   /platform/storage/s3-check/browser-ticket                        superadmin
 POST   /platform/storage/s3-check/browser-verify                        superadmin

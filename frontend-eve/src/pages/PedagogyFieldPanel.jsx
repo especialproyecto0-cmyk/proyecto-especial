@@ -9,6 +9,7 @@ import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import PedagogyMap from './PedagogyMap.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import AddressInput from './AddressInput.jsx'
+import NeighborhoodField from './NeighborhoodField.jsx'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 
 // Panel de campo del Pedagogo: lista los Líderes de sus Coordinadores
@@ -422,12 +423,12 @@ function PedagogyFieldPanel() {
                       setSuggestedAddressProblem(problem)
                     }}
                   />
-                  <label className="text-xs text-orange-700 font-medium block mt-2 mb-1">Barrio *</label>
-                  <input
+                  <NeighborhoodField
+                    label="Barrio *"
                     value={suggestedNeighborhood}
-                    onChange={(e) => setSuggestedNeighborhood(e.target.value)}
-                    placeholder="Ej. Las Delicias"
-                    className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                    onChange={setSuggestedNeighborhood}
+                    labelClassName="text-xs text-orange-700 font-medium block mt-2"
+                    inputClassName="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
                   />
                 </>
               )}

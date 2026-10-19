@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   UPLOAD_COLUMNS,
+  DEFAULT_COLUMNS,
+  insertColumn,
   ALL_COLUMNS,
   excelRows,
   stateText,
@@ -53,8 +55,40 @@ describe('el Excel de las planillas', () => {
   })
 
   it('las que escoja el admin, en su orden', () => {
-    const [first] = excelRows([row], ['CEDULA', 'Nombre del coordinador', 'Digitado por', 'Estado'])
-    expect(first).toEqual({ CEDULA: 1045778210, 'Nombre del coordinador': 'JUAN PÉREZ', 'Digitado por': 'Ana Ruiz', Estado: 'Nuevo' })
+    const [first] = excelRows([row], ['CEDULA', 'NOMBRE COORDINADOR', 'Digitado por', 'Estado'])
+    expect(first).toEqual({ CEDULA: 1045778210, 'NOMBRE COORDINADOR': 'JUAN PÉREZ', 'Digitado por': 'Ana Ruiz', Estado: 'Nuevo' })
+  })
+
+  it('por defecto: cada cédula con su nombre al lado, sin lo que no se digita del afiliado', () => {
+    const [first] = excelRows([row], DEFAULT_COLUMNS)
+    expect(Object.keys(first)).toEqual([
+      'COORDINA',
+      'NOMBRE COORDINADOR',
+      'LIDER',
+      'NOMBRE LIDER',
+      'CEDULA',
+      'NOMBRES',
+      'APELLIDOS',
+      'TELCELU',
+      'DIRECCION',
+      'BARRIO',
+      'CIUDAD',
+    ])
+    expect(first).toMatchObject({ COORDINA: 8730400, 'NOMBRE COORDINADOR': 'JUAN PÉREZ', LIDER: 72100200, 'NOMBRE LIDER': 'PEDRO GÓMEZ' })
+  })
+
+  it('una columna que se agrega cae al lado de la que le corresponde', () => {
+    expect(insertColumn(['COORDINA', 'LIDER', 'CEDULA'], 'NOMBRE COORDINADOR')).toEqual([
+      'COORDINA',
+      'NOMBRE COORDINADOR',
+      'LIDER',
+      'CEDULA',
+    ])
+    expect(insertColumn(['COORDINA', 'LIDER', 'CEDULA'], 'NOMBRE LIDER')).toEqual(['COORDINA', 'LIDER', 'NOMBRE LIDER', 'CEDULA'])
+    expect(insertColumn(DEFAULT_COLUMNS, 'FECNAC').slice(-2)).toEqual(['CIUDAD', 'FECNAC'])
+    expect(insertColumn(DEFAULT_COLUMNS, 'TELFIJO').indexOf('TELFIJO')).toBe(DEFAULT_COLUMNS.indexOf('TELCELU') + 1)
+    expect(insertColumn(['CEDULA', 'NOMBRES'], 'COORDINA')).toEqual(['COORDINA', 'CEDULA', 'NOMBRES'])
+    expect(insertColumn(['CEDULA'], 'CEDULA')).toEqual(['CEDULA'])
   })
 
   it('una cédula rara no se vuelve número', () => {
@@ -69,8 +103,8 @@ describe('el Excel de las planillas', () => {
   })
 
   it('la vista previa del admin: salen todas, pero de entrada como las guardó', () => {
-    const start = startColumns(['CEDULA', 'Nombre del coordinador'])
-    expect(start.order.slice(0, 2)).toEqual(['CEDULA', 'Nombre del coordinador'])
+    const start = startColumns(['CEDULA', 'NOMBRE COORDINADOR'])
+    expect(start.order.slice(0, 2)).toEqual(['CEDULA', 'NOMBRE COORDINADOR'])
     expect(start.order).toHaveLength(ALL_COLUMNS.length)
     expect(start.hidden).toContain('COORDINA')
     expect(start.hidden).not.toContain('CEDULA')

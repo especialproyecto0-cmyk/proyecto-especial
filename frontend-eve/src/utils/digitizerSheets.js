@@ -4,8 +4,8 @@ import { titleCaseName } from './homeSummary.js'
 // el Excel de las planillas, sus nombres de archivo y los textos de la
 // revisión del Admin. Lo usan la pantalla del digitador y Cargas › Digitadores.
 
-// Las columnas de la carga masiva, con sus nombres exactos y en el orden en
-// que el Admin arma su Excel (las mismas que valida el servidor)
+// Las columnas de la carga masiva, con sus nombres exactos (las mismas que
+// valida el servidor, ver digitizer-sheets.rules.ts)
 export const UPLOAD_COLUMNS = [
   'COORDINA',
   'LIDER',
@@ -21,24 +21,66 @@ export const UPLOAD_COLUMNS = [
   'FECNAC',
   'SEXO',
 ]
-export const EXTRA_COLUMNS = [
-  'Nombre del líder',
+export const EXTRA_COLUMNS = ['NOMBRE COORDINADOR', 'NOMBRE LIDER', 'Teléfono del líder', 'Grupo', 'Digitado por', 'Fecha y hora', 'Estado']
+
+// Todas, en su orden natural: cada cédula con su nombre al lado
+export const ALL_COLUMNS = [
+  'COORDINA',
+  'NOMBRE COORDINADOR',
+  'LIDER',
+  'NOMBRE LIDER',
   'Teléfono del líder',
-  'Nombre del coordinador',
   'Grupo',
+  'CEDULA',
+  'NOMBRES',
+  'APELLIDOS',
+  'TELCELU',
+  'TELFIJO',
+  'EMAIL',
+  'DIRECCION',
+  'BARRIO',
+  'CIUDAD',
+  'FECNAC',
+  'SEXO',
   'Digitado por',
   'Fecha y hora',
   'Estado',
 ]
-export const ALL_COLUMNS = [...UPLOAD_COLUMNS, ...EXTRA_COLUMNS]
+
+// Las que salen si el Admin no escoge otras: lo que el digitador llena de un
+// afiliado (sin teléfono fijo, email, fecha de nacimiento ni sexo)
+export const DEFAULT_COLUMNS = [
+  'COORDINA',
+  'NOMBRE COORDINADOR',
+  'LIDER',
+  'NOMBRE LIDER',
+  'CEDULA',
+  'NOMBRES',
+  'APELLIDOS',
+  'TELCELU',
+  'DIRECCION',
+  'BARRIO',
+  'CIUDAD',
+]
 
 // Para escogerlas (Cargas › Digitadores › Columnas del Excel)
 export const COLUMN_GROUPS = [
-  { title: 'Carga masiva', columns: UPLOAD_COLUMNS, isDefault: true },
-  { title: 'Líder y coordinador', columns: ['Nombre del líder', 'Teléfono del líder', 'Nombre del coordinador', 'Grupo'] },
+  { title: 'Carga masiva', columns: UPLOAD_COLUMNS },
+  { title: 'Líder y coordinador', columns: ['NOMBRE COORDINADOR', 'NOMBRE LIDER', 'Teléfono del líder', 'Grupo'] },
   { title: 'Digitación y control', columns: ['Digitado por', 'Fecha y hora', 'Estado'] },
 ]
 export const COLUMN_HINTS = { LIDER: 'cédula', COORDINA: 'cédula', Estado: 'nuevo, ya estaba, cruce…' }
+
+// Agregar una columna al lado de la que le corresponde (ej. NOMBRE LIDER
+// junto a LIDER, FECNAC después de CIUDAD), no al final: así casi nunca hay
+// que moverla con las flechas
+export function insertColumn(chosen, column) {
+  if (chosen.includes(column)) return chosen
+  const before = ALL_COLUMNS.slice(0, ALL_COLUMNS.indexOf(column)).reverse()
+  const anchor = before.find((c) => chosen.includes(c))
+  const at = anchor ? chosen.indexOf(anchor) + 1 : 0
+  return [...chosen.slice(0, at), column, ...chosen.slice(at)]
+}
 
 // "1990-05-14" → "14/05/1990" (así lo lee la carga masiva)
 const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
@@ -95,9 +137,9 @@ const VALUES = {
   CIUDAD: (r) => r.municipality,
   FECNAC: (r) => dmy(r.birthDate),
   SEXO: (r) => r.sex,
-  'Nombre del líder': (r) => r.leaderName,
+  'NOMBRE LIDER': (r) => r.leaderName,
   'Teléfono del líder': (r) => r.leaderPhone,
-  'Nombre del coordinador': (r) => r.coordinatorName,
+  'NOMBRE COORDINADOR': (r) => r.coordinatorName,
   Grupo: (r) => r.groupName,
   'Digitado por': (r) => titleCaseName(r.enteredByName),
   'Fecha y hora': (r) => dateTime(r.createdAt),

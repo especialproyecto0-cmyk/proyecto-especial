@@ -6,7 +6,7 @@ import DigitizerExcelColumns from './DigitizerExcelColumns.jsx'
 import { SearchBox, Segmented, Stat, control } from './assignmentsUi.jsx'
 import { TriCheckbox } from './ListControls.jsx'
 import {
-  UPLOAD_COLUMNS,
+  DEFAULT_COLUMNS,
   affiliatesText,
   colombiaDay,
   combinedFileName,
@@ -175,7 +175,7 @@ function ModeCard({ settings, onSaved, onColumns }) {
       'Los afiliados quedan en planillas por día, sin tocar la base. Cada digitador baja su Excel; tú lo pasas a tu Excel maestro o lo integras desde aquí. Líderes y coordinadores siguen entrando directo.',
     ],
   ]
-  const isDefault = settings.columns.length === UPLOAD_COLUMNS.length && settings.columns.every((c, i) => c === UPLOAD_COLUMNS[i])
+  const isDefault = settings.columns.length === DEFAULT_COLUMNS.length && settings.columns.every((c, i) => c === DEFAULT_COLUMNS[i])
   return (
     <section className={card} aria-labelledby="modo-titulo">
       <h3 id="modo-titulo" className="text-[17px] font-semibold text-ink">
@@ -214,7 +214,7 @@ function ModeCard({ settings, onSaved, onColumns }) {
         <p className="flex-1 min-w-[12rem] text-[14px] text-ink">
           <b>Columnas del Excel:</b>{' '}
           {isDefault
-            ? 'las 13 de la carga masiva (COORDINA, LIDER, CEDULA…)'
+            ? 'las de siempre (COORDINA, NOMBRE COORDINADOR, LIDER, NOMBRE LIDER, CEDULA…)'
             : `${settings.columns.length}: ${settings.columns.slice(0, 4).join(', ')}…`}
         </p>
         <button type="button" onClick={onColumns} className={small}>

@@ -1,16 +1,40 @@
 import { describe, it, expect } from 'vitest';
-import { UPLOAD_COLUMNS, cleanExcelColumns, colombiaDay, digitizerMode } from './digitizer-sheets.rules.js';
+import { DEFAULT_COLUMNS, UPLOAD_COLUMNS, cleanExcelColumns, colombiaDay, digitizerMode, savedColumns } from './digitizer-sheets.rules.js';
 
 describe('columnas del Excel de las planillas', () => {
-  it('por defecto, las de la carga masiva en el orden del Excel del Admin', () => {
-    expect(UPLOAD_COLUMNS.slice(0, 4)).toEqual(['COORDINA', 'LIDER', 'CEDULA', 'NOMBRES']);
+  it('por defecto: cada cédula con su nombre al lado y lo que se digita del afiliado', () => {
+    expect(DEFAULT_COLUMNS).toEqual([
+      'COORDINA',
+      'NOMBRE COORDINADOR',
+      'LIDER',
+      'NOMBRE LIDER',
+      'CEDULA',
+      'NOMBRES',
+      'APELLIDOS',
+      'TELCELU',
+      'DIRECCION',
+      'BARRIO',
+      'CIUDAD',
+    ]);
     expect(cleanExcelColumns(null)).toEqual({ columns: null });
-    expect(cleanExcelColumns([...UPLOAD_COLUMNS])).toEqual({ columns: null });
+    expect(cleanExcelColumns([...DEFAULT_COLUMNS])).toEqual({ columns: null });
+    expect(savedColumns(null)).toEqual(DEFAULT_COLUMNS);
   });
-  it('las que escoja, en su orden y sin repetir', () => {
-    expect(cleanExcelColumns(['CEDULA', 'Nombre del coordinador', 'CEDULA', 'LIDER'])).toEqual({
-      columns: ['CEDULA', 'Nombre del coordinador', 'LIDER'],
+  it('las que escoja, en su orden y sin repetir; las de la carga masiva siguen disponibles', () => {
+    expect(cleanExcelColumns(['CEDULA', 'NOMBRE COORDINADOR', 'CEDULA', 'FECNAC'])).toEqual({
+      columns: ['CEDULA', 'NOMBRE COORDINADOR', 'FECNAC'],
     });
+    expect(UPLOAD_COLUMNS).toContain('SEXO');
+  });
+  it('lo guardado con los nombres de antes sigue sirviendo', () => {
+    expect(savedColumns(['COORDINA', 'Nombre del coordinador', 'LIDER', 'Nombre del líder', 'CEDULA'])).toEqual([
+      'COORDINA',
+      'NOMBRE COORDINADOR',
+      'LIDER',
+      'NOMBRE LIDER',
+      'CEDULA',
+    ]);
+    expect(cleanExcelColumns(['CEDULA', 'Nombre del líder'])).toEqual({ columns: ['CEDULA', 'NOMBRE LIDER'] });
   });
   it('ninguna, o una que no existe: no', () => {
     expect(cleanExcelColumns([])).toEqual({ error: 'Deja al menos una columna' });

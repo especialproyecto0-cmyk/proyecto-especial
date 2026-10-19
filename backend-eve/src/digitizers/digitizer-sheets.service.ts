@@ -8,7 +8,7 @@ import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { DigitizerSheet } from './digitizer-sheet.entity.js';
 import { DigitizerDraft } from './digitizer-draft.entity.js';
-import { UPLOAD_COLUMNS, cleanExcelColumns, colombiaDay, digitizerMode, type DigitizerMode } from './digitizer-sheets.rules.js';
+import { cleanExcelColumns, colombiaDay, digitizerMode, savedColumns, type DigitizerMode } from './digitizer-sheets.rules.js';
 
 // Modo planilla. Con él, los afiliados que digitan los Digitadores no entran
 // directo a la base: quedan en planillas (una por digitador, líder y día) que
@@ -88,7 +88,7 @@ export class DigitizerSheetsService {
     return {
       enabled: !!c.digitizerSheetsEnabled,
       mode: digitizerMode(c),
-      columns: c.digitizerExcelColumns ?? [...UPLOAD_COLUMNS],
+      columns: savedColumns(c.digitizerExcelColumns),
     };
   }
 

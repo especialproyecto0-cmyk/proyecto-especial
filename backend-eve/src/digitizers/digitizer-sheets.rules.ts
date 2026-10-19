@@ -1,10 +1,9 @@
 // Modo planilla: reglas que no dependen de la base (ver digitizer-sheets.service.ts).
 import { colombiaDayStart } from './digitizer-rules.js';
 
-// Las columnas del Excel de las planillas. Primero las de la carga masiva, con
-// sus nombres exactos y en el orden en que el Admin arma su Excel (así se pega
-// tal cual en su Excel maestro o se sube directo); después las que son solo
-// para leer, que la carga masiva ignora.
+// Las columnas del Excel de las planillas. Las de la carga masiva van con sus
+// nombres exactos (así se pega tal cual en el Excel maestro del Admin o se
+// sube directo); las demás son para leer y la carga masiva las ignora.
 export const UPLOAD_COLUMNS = [
   'COORDINA',
   'LIDER',
@@ -21,9 +20,9 @@ export const UPLOAD_COLUMNS = [
   'SEXO',
 ] as const;
 export const EXTRA_COLUMNS = [
-  'Nombre del líder',
+  'NOMBRE COORDINADOR',
+  'NOMBRE LIDER',
   'Teléfono del líder',
-  'Nombre del coordinador',
   'Grupo',
   'Digitado por',
   'Fecha y hora',
@@ -31,15 +30,46 @@ export const EXTRA_COLUMNS = [
 ] as const;
 export const SHEET_COLUMNS: readonly string[] = [...UPLOAD_COLUMNS, ...EXTRA_COLUMNS];
 
-// Las columnas que escogió el Admin, en su orden. null = las de la carga masiva.
+// Las que salen si el Admin no escoge otras: cada cédula con su nombre al lado
+// y lo que el digitador llena de un afiliado (sin teléfono fijo, email, fecha
+// de nacimiento ni sexo: esos no los digita).
+export const DEFAULT_COLUMNS = [
+  'COORDINA',
+  'NOMBRE COORDINADOR',
+  'LIDER',
+  'NOMBRE LIDER',
+  'CEDULA',
+  'NOMBRES',
+  'APELLIDOS',
+  'TELCELU',
+  'DIRECCION',
+  'BARRIO',
+  'CIUDAD',
+];
+
+// Nombres de antes: así no se daña lo que un Admin ya había guardado
+const RENAMED: Record<string, string> = {
+  'Nombre del coordinador': 'NOMBRE COORDINADOR',
+  'Nombre del líder': 'NOMBRE LIDER',
+};
+
+// Las guardadas para la campaña (null = las de siempre), con los nombres de hoy
+export function savedColumns(stored: string[] | null | undefined): string[] {
+  if (!stored?.length) return [...DEFAULT_COLUMNS];
+  const known = new Set(SHEET_COLUMNS);
+  const columns = [...new Set(stored.map((c) => RENAMED[c] ?? c))].filter((c) => known.has(c));
+  return columns.length ? columns : [...DEFAULT_COLUMNS];
+}
+
+// Las columnas que escogió el Admin, en su orden. null = las de siempre.
 export function cleanExcelColumns(input: unknown): { error: string } | { columns: string[] | null } {
   if (input === null || input === undefined) return { columns: null };
   if (!Array.isArray(input)) return { error: 'Las columnas no llegaron bien' };
   const known = new Set(SHEET_COLUMNS);
-  const columns = [...new Set(input.map((c) => String(c)))];
+  const columns = [...new Set(input.map((c) => RENAMED[String(c)] ?? String(c)))];
   if (columns.some((c) => !known.has(c))) return { error: 'Hay una columna que no existe' };
   if (columns.length === 0) return { error: 'Deja al menos una columna' };
-  const isDefault = columns.length === UPLOAD_COLUMNS.length && columns.every((c, i) => c === UPLOAD_COLUMNS[i]);
+  const isDefault = columns.length === DEFAULT_COLUMNS.length && columns.every((c, i) => c === DEFAULT_COLUMNS[i]);
   return { columns: isDefault ? null : columns };
 }
 

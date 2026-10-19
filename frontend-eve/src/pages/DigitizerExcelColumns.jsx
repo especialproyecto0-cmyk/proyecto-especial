@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
-import { COLUMN_GROUPS, COLUMN_HINTS, UPLOAD_COLUMNS } from '../utils/digitizerSheets.js'
+import { COLUMN_GROUPS, COLUMN_HINTS, DEFAULT_COLUMNS, UPLOAD_COLUMNS, insertColumn } from '../utils/digitizerSheets.js'
 
 // Cargas › Digitadores › Planillas › «Columnas del Excel»: el Admin arma el
 // Excel de las planillas. Arriba las que salen, en su orden (↑ ↓); abajo las
-// que puede agregar. Por defecto, las de la carga masiva con sus nombres y en
-// el orden de su Excel. Se guarda para la campaña: así lo bajan también sus
-// digitadores y todos los archivos salen iguales.
+// que puede agregar, que caen al lado de la que les corresponde. Por defecto,
+// cada cédula con su nombre al lado y lo que se digita de un afiliado, con los
+// nombres de la carga masiva. Se guarda para la campaña: así lo bajan también
+// sus digitadores y todos los archivos salen iguales.
 
 // Sin estas, el archivo ya no se puede subir tal cual por carga masiva
 const NEEDED_TO_UPLOAD = ['CEDULA', 'NOMBRES', 'APELLIDOS', 'LIDER']
@@ -35,10 +36,10 @@ function DigitizerExcelColumns({ columns, onClose, onSaved }) {
       return next
     })
   const remove = (column) => setChosen((list) => (list.length > 1 ? list.filter((c) => c !== column) : list))
-  const add = (column) => setChosen((list) => [...list, column])
+  const add = (column) => setChosen((list) => insertColumn(list, column))
 
   const missing = NEEDED_TO_UPLOAD.filter((c) => !chosen.includes(c))
-  const isDefault = same(chosen, UPLOAD_COLUMNS)
+  const isDefault = same(chosen, DEFAULT_COLUMNS)
   const extra = chosen.filter((c) => !UPLOAD_COLUMNS.includes(c)).length
 
   async function save() {
@@ -59,8 +60,8 @@ function DigitizerExcelColumns({ columns, onClose, onSaved }) {
       <div className="flex items-baseline gap-2 mt-1">
         <p className="flex-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Salen, en este orden · {chosen.length}</p>
         {!isDefault && (
-          <button type="button" onClick={() => setChosen(UPLOAD_COLUMNS)} className="text-[13px] font-medium text-accent">
-            Restablecer a carga masiva
+          <button type="button" onClick={() => setChosen(DEFAULT_COLUMNS)} className="text-[13px] font-medium text-accent">
+            Restablecer
           </button>
         )}
       </div>
@@ -113,7 +114,7 @@ function DigitizerExcelColumns({ columns, onClose, onSaved }) {
       )}
       <p className="mt-4 text-[13px] text-ink-2">
         {isDefault
-          ? 'Las 13 de la carga masiva, con sus mismos nombres: se pega en tu Excel maestro o se sube directo.'
+          ? 'Las de siempre: cada cédula con su nombre al lado y lo que se digita de un afiliado. Se pega en tu Excel maestro o se sube directo.'
           : `${chosen.length} columnas${extra ? `, ${extra} de más (la carga masiva las ignora)` : ''}.`}
       </p>
       {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}

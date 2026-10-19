@@ -25,6 +25,8 @@ import { AffiliatePedagogyFlag } from '../affiliate-pedagogy/affiliate-pedagogy-
 import { ReportFormat } from '../report-formats/report-format.entity.js';
 import { DigitizerRequest } from '../digitizers/digitizer-request.entity.js';
 import { DigitizerAssignment } from '../digitizers/digitizer-assignment.entity.js';
+import { DigitizerSheet } from '../digitizers/digitizer-sheet.entity.js';
+import { DigitizerDraft } from '../digitizers/digitizer-draft.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, y los datos "de país" — censo y puestos de votación —, que
@@ -55,6 +57,8 @@ export const TENANT_ENTITIES = [
   AffiliatePedagogyFlag,
   ReportFormat,
   DigitizerAssignment,
+  DigitizerSheet,
+  DigitizerDraft,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

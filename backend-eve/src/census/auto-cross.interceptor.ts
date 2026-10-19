@@ -2,10 +2,10 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nes
 import { tap } from 'rxjs';
 import { AutoCrossService } from './auto-cross.service.js';
 
-// Las cargas que meten afiliados nuevos (uno por uno, por Excel o lo que
-// digita un Digitador; un Líder también queda como afiliado de sí mismo).
-// Ver AutoCrossService.
-const LOADS_AFFILIATES = /^\/(digitizer\/)?(affiliates|leaders|coordinators)(\/bulk-upload)?$/;
+// Las cargas que meten afiliados nuevos (uno por uno, por Excel, lo que
+// digita un Digitador o una planilla suya que el Admin integra; un Líder
+// también queda como afiliado de sí mismo). Ver AutoCrossService.
+const LOADS_AFFILIATES = /^\/((digitizer\/)?(affiliates|leaders|coordinators)(\/bulk-upload)?|digitizers\/sheets\/\d+\/integrate)$/;
 
 @Injectable()
 export class AutoCrossInterceptor implements NestInterceptor {

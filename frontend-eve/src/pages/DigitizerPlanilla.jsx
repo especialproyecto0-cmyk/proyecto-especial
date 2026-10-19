@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
+import useConfirm from '../hooks/useConfirm.jsx'
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import { SearchBox } from './assignmentsUi.jsx'
 import Sheet from './Sheet.jsx'
 import { cleanPayload, personProblem } from '../utils/personForm.js'
-import { checkNotice, correctionPayload, matchesPerson, whenText } from '../utils/digitizers.js'
+import { checkNotice, correctionPayload, matchesPerson, repeatStreak, streakNotice, whenText } from '../utils/digitizers.js'
+import { dayLabel, sheetFileName } from '../utils/digitizerSheets.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 // Qué se digita en cada planilla del Digitador (ver DigitizerDashboard.jsx):
@@ -16,6 +18,8 @@ const PLANILLAS = {
     parentKey: 'leaderCedula',
     post: '/digitizer/affiliates',
     entries: (parent) => `/digitizer/leaders/${encodeURIComponent(parent)}/entries`,
+    // Modo planilla: lo pendiente de ese líder (ver DigitizerSheetsService)
+    drafts: (parent) => `/digitizer/leaders/${encodeURIComponent(parent)}/drafts`,
     omit: ['phone2', 'email', 'sex', 'birthDate'],
     one: 'afiliado',
     many: 'afiliados',
@@ -53,7 +57,7 @@ const EMPTY = {
   birthDate: '',
   sex: '',
 }
-const BLOCKING = ['same', 'other', 'invalid']
+const BLOCKING = ['same', 'other', 'invalid', 'pending-same', 'pending-other']
 const ENTRIES_STEP = 30
 
 const TONES = {
@@ -65,22 +69,30 @@ const TONES = {
 // que ya hay en ella. Guardar deja todo listo para la siguiente cédula.
 // kind: affiliates | leaders | coordinators; parent: la cédula del líder o del
 // coordinador (o el código del grupo); onSaved: para refrescar las cifras.
-function DigitizerPlanilla({ kind, parent, header, onSaved }) {
+// mode 'sheets' (modo planilla, solo afiliados): lo que digita queda en su
+// planilla hasta que el Admin la revise; columns: las del Excel que descarga.
+function DigitizerPlanilla({ kind, parent, header, onSaved, mode = 'direct', columns }) {
   const config = PLANILLAS[kind]
+  const inSheets = mode === 'sheets' && kind === 'affiliates'
   const [entries, setEntries] = useState(null)
+  const [sheetInfo, setSheetInfo] = useState(null) // { integrated, openSheets }
   const [loadError, setLoadError] = useState('')
   const [correcting, setCorrecting] = useState(null)
+  const [confirm, confirmDialog] = useConfirm()
 
   const loadEntries = useCallback(() => {
     if (!parent && kind !== 'coordinators') return
     api
-      .get(config.entries(parent))
+      .get(inSheets ? config.drafts(parent) : config.entries(parent))
       .then((res) => {
-        setEntries(res.data)
+        if (inSheets) {
+          setEntries(res.data.drafts.map((d) => ({ ...d, draft: true })))
+          setSheetInfo({ integrated: res.data.integrated, openSheets: res.data.openSheets })
+        } else setEntries(res.data)
         setLoadError('')
       })
       .catch((err) => setLoadError(err.response?.data?.message || 'No se pudo cargar la planilla'))
-  }, [config, parent, kind])
+  }, [config, parent, kind, inSheets])
 
   useEffect(() => {
     loadEntries()
@@ -96,13 +108,54 @@ function DigitizerPlanilla({ kind, parent, header, onSaved }) {
     if (entry) setCorrecting(entry)
   }
 
+  // Modo planilla: borrar uno suyo que todavía no se ha revisado (ej. una cédula mal escrita)
+  async function removeDraft(entry) {
+    const ok = await confirm({
+      title: `¿Borrar a ${titleCaseName(entry.name)} de tu planilla?`,
+      message: 'Todavía no estaba en la base: se borra de tu planilla y ya.',
+      confirmLabel: 'Borrar',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await api.delete(`/digitizer/drafts/${entry.id}`)
+    } catch (err) {
+      setLoadError(err.response?.data?.message || 'No se pudo borrar')
+    }
+    saved()
+  }
+
+  const minePending = entries?.filter((e) => e.mine).length ?? 0
   return (
     <div className="space-y-3">
       {header}
+      {inSheets && (
+        <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
+          <p>
+            📋 <b>Modo planilla:</b> lo que digitas queda en tu planilla y no entra a la base hasta que el admin la revise. Al terminar,
+            descarga tu Excel.
+          </p>
+          {sheetInfo?.integrated > 0 && minePending === 0 && (
+            <p className="mt-1 text-ink">
+              ✓ Lo que digitaste antes aquí ({sheetInfo.integrated.toLocaleString('es-CO')}) ya se revisó. Lo que digites ahora va a una
+              planilla nueva.
+            </p>
+          )}
+        </div>
+      )}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-        <EntryForm config={config} parent={parent} onSaved={saved} onCorrect={correctByCedula} />
-        <Entries config={config} entries={entries} error={loadError} onCorrect={setCorrecting} />
+        <EntryForm config={config} parent={parent} mode={inSheets ? 'sheets' : 'direct'} onSaved={saved} onCorrect={correctByCedula} />
+        <Entries
+          config={config}
+          entries={entries}
+          error={loadError}
+          onCorrect={setCorrecting}
+          onRemove={inSheets ? removeDraft : null}
+          inSheets={inSheets}
+          footer={inSheets && <SheetDownloads openSheets={sheetInfo?.openSheets ?? []} columns={columns} />}
+        />
       </div>
+      {confirmDialog}
       {correcting && (
         <CorrectSheet
           entry={correcting}
@@ -118,9 +171,11 @@ function DigitizerPlanilla({ kind, parent, header, onSaved }) {
   )
 }
 
-function EntryForm({ config, parent, onSaved, onCorrect }) {
+function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
   const [data, setData] = useState(EMPTY)
   const [check, setCheck] = useState(null)
+  // Cédulas seguidas que ya había digitado otra persona (¿les tocó la misma planilla?)
+  const [streak, setStreak] = useState(null)
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(null)
   const [error, setError] = useState('')
@@ -147,13 +202,15 @@ function EntryForm({ config, parent, onSaved, onCorrect }) {
     if (!cedula || check?.cedula === cedula) return
     try {
       const res = await api.get('/digitizer/check', { params: { kind: config.check, cedula, parent: parent || '' } })
+      setStreak((s) => repeatStreak(s, cedula, res.data))
       if (currentCedula.current === cedula) setCheck({ cedula, result: res.data })
     } catch {
       // sin aviso: al guardar, el servidor igual no deja repetir
     }
   }
 
-  const notice = checkNotice(check?.result, config.check)
+  const notice = checkNotice(check?.result, config.check, mode)
+  const repeated = streakNotice(streak)
   const blocked = BLOCKING.includes(check?.result?.status)
   const canSubmit =
     data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && parent && !personProblem(data) && !blocked && !saving
@@ -165,7 +222,11 @@ function EntryForm({ config, parent, onSaved, onCorrect }) {
     setError('')
     try {
       const res = await api.post(config.post, { ...cleanPayload(data), [config.parentKey]: parent })
-      setDone({ name: `${data.firstName} ${data.lastName}`.trim().toUpperCase(), message: res.data?.message || null })
+      setDone({
+        name: `${data.firstName} ${data.lastName}`.trim().toUpperCase(),
+        message: res.data?.message || null,
+        pending: !!res.data?.pending,
+      })
       setData(EMPTY)
       setCheck(null)
       currentCedula.current = ''
@@ -207,10 +268,16 @@ function EntryForm({ config, parent, onSaved, onCorrect }) {
       className="rounded-card bg-surface shadow-card-sm p-4 [&_input]:scroll-mt-20 [&_select]:scroll-mt-20"
       noValidate
     >
+      {repeated && (
+        <div role="alert" className="mb-3 rounded-card-sm border border-bad/50 bg-bad/10 px-3 py-2.5 text-[13px] text-ink">
+          <p className="font-semibold">⚠ {repeated.title}</p>
+          <p className="text-ink-2 mt-0.5">{repeated.text}</p>
+        </div>
+      )}
       {done && (
         <div role="status" className="mb-3 rounded-card-sm bg-ok/10 border border-ok/40 px-3 py-2 text-[13px] text-ink">
           <p>
-            ✓ Guardado: <b>{done.name}</b>
+            ✓ {done.pending ? 'Guardado en tu planilla' : 'Guardado'}: <b>{done.name}</b>
           </p>
           {done.message && <p className="text-ink-2 mt-0.5">{done.message}</p>}
         </div>
@@ -234,8 +301,10 @@ function EntryForm({ config, parent, onSaved, onCorrect }) {
   )
 }
 
-// Lo que ya hay en la planilla: lo suyo con «Corregir»; lo de otros, solo el nombre
-function Entries({ config, entries, error, onCorrect }) {
+// Lo que ya hay en la planilla: lo suyo con «Corregir»; lo de otros, solo el nombre.
+// Modo planilla: lo pendiente de revisar (lo suyo también se puede borrar) y,
+// abajo (footer), su Excel.
+function Entries({ config, entries, error, onCorrect, onRemove, inSheets, footer }) {
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(ENTRIES_STEP)
   if (error) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[13px] text-bad">{error}</p>
@@ -246,7 +315,7 @@ function Entries({ config, entries, error, onCorrect }) {
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-4">
       <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">
-        En esta planilla · {entries.length.toLocaleString('es-CO')}
+        {inSheets ? 'Sin revisar' : 'En esta planilla'} · {entries.length.toLocaleString('es-CO')}
         {mine > 0 && mine < entries.length && <span className="normal-case font-normal"> (tuyos {mine})</span>}
       </p>
       {entries.length > 8 && (
@@ -255,7 +324,9 @@ function Entries({ config, entries, error, onCorrect }) {
         </div>
       )}
       {entries.length === 0 && (
-        <p className="text-[13px] text-ink-2 mt-2">Todavía no hay {config.many}. El primero que guardes aparece aquí.</p>
+        <p className="text-[13px] text-ink-2 mt-2">
+          {inSheets ? `Nada pendiente en tu planilla.` : `Todavía no hay ${config.many}.`} El primero que guardes aparece aquí.
+        </p>
       )}
       <ul className="mt-1 divide-y divide-hairline">
         {filtered.slice(0, shown).map((e, i) => (
@@ -276,6 +347,16 @@ function Entries({ config, entries, error, onCorrect }) {
                 Corregir
               </button>
             )}
+            {e.mine && onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(e)}
+                aria-label={`Borrar a ${e.name} de tu planilla`}
+                className="shrink-0 h-9 px-2 rounded-full text-[13px] font-medium text-bad hover:bg-field"
+              >
+                Borrar
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -288,7 +369,55 @@ function Entries({ config, entries, error, onCorrect }) {
           Ver más ({(filtered.length - shown).toLocaleString('es-CO')})
         </button>
       )}
+      {footer}
     </section>
+  )
+}
+
+// Modo planilla: bajar el Excel de su planilla de este líder (normalmente la
+// de hoy; si quedó otra sin revisar de otro día, también)
+function SheetDownloads({ openSheets, columns }) {
+  const [busy, setBusy] = useState(null)
+  const [error, setError] = useState('')
+  const withRows = openSheets.filter((s) => s.total > 0)
+  if (withRows.length === 0) return null
+
+  async function download(sheet) {
+    setBusy(sheet.id)
+    setError('')
+    try {
+      const [{ data: rows }, { saveSheetsExcel }] = await Promise.all([
+        api.get(`/digitizer/sheets/${sheet.id}/rows`),
+        import('../utils/digitizerSheetExcel.js'),
+      ])
+      const first = rows[0] ?? {}
+      saveSheetsExcel([{ title: first.leaderName, rows }], columns, sheetFileName({ ...first, day: sheet.day, seq: sheet.seq }))
+    } catch {
+      setError('No se pudo descargar. Revisa la conexión e inténtalo otra vez.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t border-hairline space-y-2">
+      {withRows.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={() => download(s)}
+          disabled={busy === s.id}
+          className="w-full h-11 rounded-full bg-ok text-white text-[14px] font-semibold disabled:opacity-60"
+        >
+          {busy === s.id
+            ? 'Preparando…'
+            : withRows.length === 1
+              ? '⬇ Descargar Excel de esta planilla'
+              : `⬇ Excel · ${dayLabel(s.day)}${s.seq > 1 ? ` (${s.seq}.ª)` : ''} · ${s.total}`}
+        </button>
+      ))}
+      {error && <p className="text-[12px] text-bad">{error}</p>}
+    </div>
   )
 }
 
@@ -314,7 +443,8 @@ function CorrectSheet({ entry, config, onClose, onSaved }) {
     setSaving(true)
     setError('')
     try {
-      await api.patch(`/digitizer/people/${encodeURIComponent(entry.cedula)}`, correctionPayload(data, config.omit))
+      const url = entry.draft ? `/digitizer/drafts/${entry.id}` : `/digitizer/people/${encodeURIComponent(entry.cedula)}`
+      await api.patch(url, correctionPayload(data, config.omit))
       onSaved()
     } catch (err) {
       setError(err.response?.data?.message || 'No se pudo guardar la corrección')

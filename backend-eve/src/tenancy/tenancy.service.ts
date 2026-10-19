@@ -32,6 +32,22 @@ const PASSIVE_PROPS = new Set<PropertyKey>([
   'onApplicationShutdown',
 ]);
 
+// Lo que se puede cambiar de una campaña
+type CampaignPatch = Partial<
+  Pick<
+    Campaign,
+    | 'name'
+    | 'type'
+    | 'active'
+    | 'securityCode'
+    | 'digitizerQuota'
+    | 'digitizerRequestsEnabled'
+    | 'digitizerSheetsEnabled'
+    | 'digitizerMode'
+    | 'digitizerExcelColumns'
+  >
+>;
+
 @Injectable()
 export class TenancyService implements OnApplicationShutdown {
   private readonly logger = new Logger('Campañas');
@@ -75,7 +91,7 @@ export class TenancyService implements OnApplicationShutdown {
     return campaign;
   }
 
-  async updateCampaign(id: number, patch: Partial<Pick<Campaign, 'name' | 'type' | 'active' | 'securityCode' | 'digitizerQuota' | 'digitizerRequestsEnabled'>>): Promise<Campaign> {
+  async updateCampaign(id: number, patch: CampaignPatch): Promise<Campaign> {
     const repo = this.main.getRepository(Campaign);
     const campaign = await repo.findOneBy({ id });
     if (!campaign) throw new Error(`No existe la campaña ${id}`);

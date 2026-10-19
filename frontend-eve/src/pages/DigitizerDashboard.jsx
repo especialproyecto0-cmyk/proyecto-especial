@@ -5,6 +5,7 @@ import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import { LogoutButton } from './AccountControls.jsx'
 import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import DigitizerPlanilla from './DigitizerPlanilla.jsx'
+import DigitizerMyWork from './DigitizerMyWork.jsx'
 import { SCOPE_KEYS, SCOPE_LABELS, leaderHint, matchesPerson, splitLeaders } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
@@ -14,7 +15,9 @@ import { titleCaseName } from '../utils/homeSummary.js'
 //   #/afiliados            sus líderes          #/afiliados/<cédula>  la planilla de ese líder
 //   #/lideres              sus coordinadores    #/lideres/<cédula>    los líderes de ese coordinador
 //   #/coordinadores        los coordinadores que él digita (por grupo)
-const SLUGS = { affiliates: 'afiliados', leaders: 'lideres', coordinators: 'coordinadores' }
+//   #/trabajo              modo planilla: sus planillas por día, con su Excel
+const SLUGS = { affiliates: 'afiliados', leaders: 'lideres', coordinators: 'coordinadores', work: 'trabajo' }
+const TAB_LABELS = { ...SCOPE_LABELS, work: 'Mi trabajo' }
 const LIST_STEP = 100
 
 function DigitizerDashboard({ user, onLogout }) {
@@ -49,8 +52,10 @@ function DigitizerDashboard({ user, onLogout }) {
   }, [scope?.affiliates, scope?.leaders, loadLeaders, loadCoordinators])
 
   const kinds = scope ? SCOPE_KEYS.filter((k) => scope[k]) : []
+  // "Mi trabajo": en modo planilla, o si ya tiene planillas de antes
+  const tabs = [...kinds, ...(me && (me.mode === 'sheets' || me.hasSheets) ? ['work'] : [])]
   const [slug, target] = route.path
-  const kind = kinds.find((k) => SLUGS[k] === slug) ?? kinds[0]
+  const kind = tabs.find((k) => SLUGS[k] === slug) ?? tabs[0]
 
   function open(nextKind, cedula) {
     navigate({ path: [SLUGS[nextKind], cedula] }, { state: { fromList: true } })
@@ -101,10 +106,10 @@ function DigitizerDashboard({ user, onLogout }) {
               <Empty title="Tu cuenta no tiene nada para digitar" text="Pídele a quien te creó la cuenta que revise qué puedes digitar." />
             )}
 
-            {kinds.length > 1 && !inPlanilla && (
+            {tabs.length > 1 && !inPlanilla && (
               <Segmented
                 label="Qué digitar"
-                options={kinds.map((k) => [k, SCOPE_LABELS[k]])}
+                options={tabs.map((k) => [k, TAB_LABELS[k]])}
                 value={kind}
                 onChange={(k) => navigate({ path: [SLUGS[k]] }, { replace: true })}
               />
@@ -112,7 +117,7 @@ function DigitizerDashboard({ user, onLogout }) {
 
             {kind === 'affiliates' &&
               (target ? (
-                <LeaderPlanilla cedula={target} leaders={leaders} onBack={backToList} onSaved={saved} />
+                <LeaderPlanilla cedula={target} leaders={leaders} me={me} onBack={backToList} onSaved={saved} />
               ) : (
                 <LeaderList leaders={leaders} onOpen={(cedula) => open('affiliates', cedula)} />
               ))}
@@ -125,6 +130,8 @@ function DigitizerDashboard({ user, onLogout }) {
               ))}
 
             {kind === 'coordinators' && <GroupPlanilla onSaved={saved} />}
+
+            {kind === 'work' && <DigitizerMyWork columns={me.columns} name={me.name} />}
           </>
         )}
       </main>
@@ -296,22 +303,25 @@ function NotYours({ onBack, text }) {
   )
 }
 
-function LeaderPlanilla({ cedula, leaders, onBack, onSaved }) {
+function LeaderPlanilla({ cedula, leaders, me, onBack, onSaved }) {
   if (!leaders) return <Loading />
   const leader = leaders.find((l) => l.cedula === cedula)
   if (!leader) return <NotYours onBack={onBack} text="Ese líder no está entre los tuyos." />
   const count = leader.affiliates
+  const inSheets = me.mode === 'sheets'
   return (
     <DigitizerPlanilla
       key={cedula}
       kind="affiliates"
       parent={cedula}
+      mode={me.mode}
+      columns={me.columns}
       onSaved={onSaved}
       header={
         <PlanillaHeader
           label="Planilla de"
           title={leader.name || cedula}
-          detail={`Coord. ${leader.coordinatorName || '—'} · ${count.toLocaleString('es-CO')} ${count === 1 ? 'afiliado' : 'afiliados'}`}
+          detail={`Coord. ${leader.coordinatorName || '—'} · ${count.toLocaleString('es-CO')} ${count === 1 ? 'afiliado' : 'afiliados'}${inSheets ? ' en la base' : ''}`}
           onBack={onBack}
         />
       }

@@ -1,4 +1,5 @@
 import { foldText } from './affiliateSearch.js'
+import { titleCaseName } from './homeSummary.js'
 
 // Digitadores (ver backend-eve/src/digitizers): lo que muestran Cargas ›
 // Digitadores, la tarjeta de Manual, el Super Admin y la pantalla del digitador.
@@ -116,9 +117,30 @@ export function matchesPerson(item, query) {
 }
 
 // Lo que se dice al escribir la cédula. null = nada (es nueva).
-export function checkNotice(result, kind = 'affiliate') {
+// mode 'sheets' (modo planilla): lo que ya está en la base no se corrige aquí.
+export function checkNotice(result, kind = 'affiliate', mode = 'direct') {
   if (!result || result.status === 'new') return null
   if (result.status === 'invalid') return { tone: 'bad', title: result.message }
+  // En una planilla pendiente (modo planilla), de él o de otro digitador
+  if (result.status === 'pending-same') {
+    if (result.mine)
+      return { tone: 'warn', title: 'Ya la digitaste en esta planilla', text: 'Si hay que cambiar algo, dale «Corregir».', mine: true }
+    return {
+      tone: 'bad',
+      title: `${titleCaseName(result.by)} ya la digitó en su planilla de este líder`,
+      text: 'No se repite: ya está esperando la revisión del admin.',
+    }
+  }
+  if (result.status === 'pending-other') {
+    return {
+      tone: 'bad',
+      title: `${result.mine ? 'Ya la digitaste' : `Ya la digitó ${titleCaseName(result.by)}`} para otro líder: ${result.parentName || '—'}`,
+      text: 'No se repite: se queda con quien la digitó primero.',
+    }
+  }
+  if (result.status === 'same' && mode === 'sheets' && kind === 'affiliate') {
+    return { tone: 'warn', title: 'Ya está en la base con este líder', text: 'No hace falta digitarla otra vez.' }
+  }
   const place = kind === 'affiliate' ? 'en esta planilla' : kind === 'leader' ? 'con este coordinador' : 'como coordinador'
   if (result.status === 'same') {
     const who = result.mine
@@ -146,4 +168,23 @@ export function whenText(value, now = new Date()) {
   if (days === 1) return 'ayer'
   if (days < 7) return `hace ${days} días`
   return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })
+}
+
+// Varias cédulas seguidas que ya había digitado otra persona: seguramente a
+// los dos les tocó la misma planilla en papel. streak: { by, count, last }.
+export const STREAK_ALERT = 3
+
+export function repeatStreak(streak, cedula, result) {
+  if (streak?.last === cedula) return streak
+  const repeated = ['same', 'pending-same'].includes(result?.status) && !result.mine && result.by
+  if (!repeated) return { by: null, count: 0, last: cedula }
+  return { by: result.by, count: streak?.by === result.by ? streak.count + 1 : 1, last: cedula }
+}
+
+export function streakNotice(streak) {
+  if (!streak || streak.count < STREAK_ALERT) return null
+  return {
+    title: `Parece que ${titleCaseName(streak.by)} ya está digitando esta misma planilla`,
+    text: `Las últimas ${streak.count} cédulas ya las había digitado. Confirma con el admin antes de seguir.`,
+  }
 }

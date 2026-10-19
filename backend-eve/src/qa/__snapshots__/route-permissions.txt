@@ -95,12 +95,17 @@ GET    /digitizer/coordinator-entries                                   digitado
 GET    /digitizer/coordinators                                          digitador
 POST   /digitizer/coordinators                                          digitador
 GET    /digitizer/coordinators/:cedula/entries                          digitador
+DELETE /digitizer/drafts/:id                                            digitador
+PATCH  /digitizer/drafts/:id                                            digitador
 GET    /digitizer/groups                                                digitador
 GET    /digitizer/leaders                                               digitador
 POST   /digitizer/leaders                                               digitador
+GET    /digitizer/leaders/:cedula/drafts                                digitador
 GET    /digitizer/leaders/:cedula/entries                               digitador
 GET    /digitizer/me                                                    digitador
 PATCH  /digitizer/people/:cedula                                        digitador
+GET    /digitizer/sheets                                                digitador
+GET    /digitizer/sheets/:id/rows                                       digitador
 GET    /digitizers                                                      admin
 POST   /digitizers                                                      admin
 DELETE /digitizers/:cedula                                              admin
@@ -112,7 +117,13 @@ POST   /digitizers/:cedula/suspend                                      admin
 GET    /digitizers/assignable                                           admin
 DELETE /digitizers/assignments/:id                                      admin
 POST   /digitizers/card-dismissal                                       admin
+PATCH  /digitizers/excel-columns                                        admin
+PATCH  /digitizers/mode                                                 admin
 POST   /digitizers/requests                                             admin
+GET    /digitizers/sheets                                               admin
+POST   /digitizers/sheets/:id/discard                                   admin
+POST   /digitizers/sheets/:id/integrate                                 admin
+POST   /digitizers/sheets/rows                                          admin
 POST   /external-cross                                                  admin, supervisor
 GET    /groups                                                          admin, coordinator, supervisor, viewer
 POST   /groups                                                          admin
@@ -188,6 +199,7 @@ DELETE /platform/campaigns/:id                                          superadm
 PATCH  /platform/campaigns/:id                                          superadmin
 PATCH  /platform/campaigns/:id/digitizer-quota                          superadmin
 PATCH  /platform/campaigns/:id/digitizer-requests                       superadmin
+PATCH  /platform/campaigns/:id/digitizer-sheets                         superadmin
 GET    /platform/campaigns/:id/digitizers                               superadmin
 DELETE /platform/campaigns/:id/digitizers/:cedula                       superadmin
 POST   /platform/campaigns/:id/digitizers/:cedula/reactivate            superadmin

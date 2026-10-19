@@ -9,8 +9,10 @@ import { titleCaseName } from '../utils/homeSummary.js'
 // tiene, cuánto digitaron hoy y si puede solicitarlos). Al abrirla: el cupo
 // con − y + y sus usuarios con Suspender y Quitar. Aquí manda el Super Admin,
 // sin depender del Edil o Concejal; lo que digitaron se queda en la base de
-// la campaña. Ver DigitizersService.
-// campaign: { id, name, type, quota, requestsEnabled, digitizers, today }
+// la campaña. También si la campaña puede usar el modo planilla (lo digitado
+// queda en planillas que el Admin revisa antes de que entre a la base).
+// Ver DigitizersService y DigitizerSheetsService.
+// campaign: { id, name, type, quota, requestsEnabled, sheetsEnabled, digitizers, today }
 
 const TYPE_PILL = { edil: ['Edil', 'bg-blue-100 text-blue-700'], concejal: ['Concejal', 'bg-purple-100 text-purple-700'] }
 const n = (v) => Number(v ?? 0).toLocaleString('es-CO')
@@ -56,6 +58,9 @@ function CampaignDigitizationRow({ campaign: c, open, onToggleOpen, onChanged, r
             <span className="font-medium text-gray-800 break-words">{c.name}</span>{' '}
             <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${typeClass}`}>{typeLabel}</span>
             {c.active === false && <span className="ml-1 text-xs text-red-600">suspendida</span>}
+            {c.sheetsEnabled && (
+              <span className="ml-1 text-xs px-2 py-0.5 rounded-full whitespace-nowrap bg-amber-100 text-amber-800">📋 Planilla</span>
+            )}
           </span>
           <span className="block text-xs text-gray-500 sm:hidden">
             {n(c.digitizers)} de {users(c.quota)} · {n(c.today)} hoy
@@ -99,6 +104,12 @@ function CampaignDetail({ campaign: c, onChanged }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [confirm, confirmDialog] = useConfirm()
+  const [sheets, setSheets] = useState(!!c.sheetsEnabled)
+  const [seenSheets, setSeenSheets] = useState(!!c.sheetsEnabled)
+  if (seenSheets !== !!c.sheetsEnabled) {
+    setSeenSheets(!!c.sheetsEnabled)
+    setSheets(!!c.sheetsEnabled)
+  }
 
   const load = useCallback(() => {
     api
@@ -135,6 +146,13 @@ function CampaignDetail({ campaign: c, onChanged }) {
     setQuota(next)
     const ok = await run('quota', () => api.patch(`/platform/campaigns/${c.id}/digitizer-quota`, { quota: next }))
     if (!ok) setQuota(quota)
+  }
+
+  async function toggleSheets() {
+    const next = !sheets
+    setSheets(next)
+    const ok = await run('sheets', () => api.patch(`/platform/campaigns/${c.id}/digitizer-sheets`, { enabled: next }))
+    if (!ok) setSheets(!next)
   }
 
   async function toggleSuspend(d) {
@@ -204,6 +222,18 @@ function CampaignDetail({ campaign: c, onChanged }) {
             +
           </button>
         </div>
+      </div>
+
+      <div className="flex items-center gap-3 py-2 border-t border-gray-200">
+        <div className="flex-1 min-w-0">
+          <p className="text-sm text-gray-800">Modo planilla</p>
+          <p className="text-xs text-gray-500">
+            {sheets
+              ? 'El Admin escoge si lo digitado entra directo o queda en planillas que él revisa antes.'
+              : 'Apagado: todo lo que digitan entra directo a la base.'}
+          </p>
+        </div>
+        <Switch checked={sheets} disabled={busy === 'sheets'} onChange={toggleSheets} label={`${c.name}: modo planilla`} />
       </div>
 
       {list === null && <p className="text-xs text-gray-500 py-1">Cargando usuarios…</p>}

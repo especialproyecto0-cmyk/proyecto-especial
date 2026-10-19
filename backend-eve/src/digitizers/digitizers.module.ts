@@ -14,12 +14,15 @@ import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.ent
 import { Group } from '../groups/group.entity.js';
 import { DigitizerAssignment } from './digitizer-assignment.entity.js';
 import { DigitizerRequest } from './digitizer-request.entity.js';
+import { DigitizerSheet } from './digitizer-sheet.entity.js';
+import { DigitizerDraft } from './digitizer-draft.entity.js';
+import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { DigitizersService } from './digitizers.service.js';
 import { DigitizerController, DigitizerRequestsController, DigitizersController } from './digitizers.controller.js';
 
 @Module({
   imports: [
-    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest]),
+    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest, DigitizerSheet, DigitizerDraft]),
     AuthModule,
     UsersModule,
     AffiliatesModule,
@@ -27,6 +30,6 @@ import { DigitizerController, DigitizerRequestsController, DigitizersController 
     CoordinatorsModule,
   ],
   controllers: [DigitizersController, DigitizerController, DigitizerRequestsController],
-  providers: [DigitizersService],
+  providers: [DigitizersService, DigitizerSheetsService],
 })
 export class DigitizersModule {}

@@ -13,6 +13,8 @@ import {
   leaderHint,
   correctionPayload,
   cardKey,
+  repeatStreak,
+  streakNotice,
 } from './digitizers.js'
 
 describe('digitadores — textos', () => {
@@ -74,6 +76,36 @@ describe('digitadores — la pantalla del digitador', () => {
     })
     expect(checkNotice({ status: 'other', parentName: 'ROSA PAZ' }, 'leader').title).toBe('Ya es líder de otro coordinador: ROSA PAZ')
     expect(checkNotice({ status: 'invalid', message: 'Cédula inválida' })).toMatchObject({ tone: 'bad', title: 'Cédula inválida' })
+  })
+  it('modo planilla: en otra planilla pendiente, o ya en la base', () => {
+    expect(checkNotice({ status: 'pending-same', mine: false, by: 'ANA RUIZ' })).toMatchObject({
+      tone: 'bad',
+      title: 'Ana Ruiz ya la digitó en su planilla de este líder',
+    })
+    expect(checkNotice({ status: 'pending-same', mine: true })).toMatchObject({ tone: 'warn', mine: true })
+    expect(checkNotice({ status: 'pending-other', mine: false, by: 'ANA RUIZ', parentName: 'LUZ ARIAS' }).title).toBe(
+      'Ya la digitó Ana Ruiz para otro líder: LUZ ARIAS',
+    )
+    expect(checkNotice({ status: 'same', mine: true }, 'affiliate', 'sheets')).toEqual({
+      tone: 'warn',
+      title: 'Ya está en la base con este líder',
+      text: 'No hace falta digitarla otra vez.',
+    })
+  })
+  it('varias seguidas que ya digitó otro: les tocó la misma planilla', () => {
+    const dup = { status: 'pending-same', mine: false, by: 'ANA RUIZ' }
+    let s = repeatStreak(null, '1', dup)
+    s = repeatStreak(s, '2', dup)
+    expect(streakNotice(s)).toBeNull()
+    expect(repeatStreak(s, '2', dup)).toBe(s) // la misma cédula otra vez no cuenta
+    s = repeatStreak(s, '3', { status: 'same', mine: false, by: 'ANA RUIZ' })
+    expect(streakNotice(s)).toEqual({
+      title: 'Parece que Ana Ruiz ya está digitando esta misma planilla',
+      text: 'Las últimas 3 cédulas ya las había digitado. Confirma con el admin antes de seguir.',
+    })
+    expect(repeatStreak(s, '4', { status: 'new' }).count).toBe(0)
+    expect(repeatStreak(s, '4', { ...dup, by: 'LUIS PAZ' }).count).toBe(1)
+    expect(repeatStreak(s, '4', { ...dup, mine: true }).count).toBe(0)
   })
   it('cuándo', () => {
     const now = new Date(2026, 9, 16, 15, 0)

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
-import { setPreviewListener, sheetColumns } from '../utils/exportPreview.js'
+import { setPreviewListener, sheetColumns, startingOptions } from '../utils/exportPreview.js'
 import { rememberLastOutput } from '../utils/reportFormats.js'
 import { parseHash } from '../utils/hashRoute.js'
 import {
@@ -9,7 +9,6 @@ import {
   SIZES,
   canonical,
   isFixed,
-  loadOptions,
   optionsKey,
   orderedColumns,
   pageLabel,
@@ -94,7 +93,8 @@ const chip = (active) =>
   `text-xs px-2.5 py-1.5 whitespace-nowrap ${active ? 'bg-purple-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`
 
 // Elegir columnas: cuáles salen y (si se puede) en qué orden. El # siempre va.
-function ColumnPicker({ columns, choice, reorderable, onChange, onClose }) {
+// resetTo: lo que deja «Restablecer» (si no, todas las columnas en su orden)
+function ColumnPicker({ columns, choice, reorderable, resetTo = DEFAULT_OPTIONS.columns, onChange, onClose }) {
   const ordered = orderedColumns(columns, choice).filter((c) => !isFixed(c))
   const hidden = new Set(choice.hidden)
   const visibleCount = ordered.filter((c) => !hidden.has(canonical(c))).length
@@ -158,7 +158,7 @@ function ColumnPicker({ columns, choice, reorderable, onChange, onClose }) {
           {visibleCount} de {ordered.length}
           {!reorderable && ' · el orden de las columnas es fijo'}
         </span>
-        <button type="button" onClick={() => onChange(DEFAULT_OPTIONS.columns)} className="text-xs text-purple-600 hover:underline">
+        <button type="button" onClick={() => onChange(resetTo)} className="text-xs text-purple-600 hover:underline">
           Restablecer
         </button>
       </div>
@@ -246,9 +246,9 @@ function ExportPreview() {
   useEffect(
     () =>
       setPreviewListener((p) => {
-        const loaded = p.columns ? loadOptions(p.columns, p.defaultPage) : DEFAULT_OPTIONS
+        const loaded = startingOptions(p)
         // La ficha de una persona (sin columnas) no es la salida de un informe: no se anota para sus formatos
-        if (p.columns?.length) rememberOutput(p.columns, loaded)
+        if (p.columns?.length && !p.startColumns) rememberOutput(p.columns, loaded)
         setPreview(p)
         setOptions(loaded)
         setPages(null)
@@ -324,7 +324,9 @@ function ExportPreview() {
 
   function change(next) {
     setOptions(next)
-    if (preview.columns) {
+    // Con startColumns (ej. las planillas de digitación, que tienen sus columnas
+    // guardadas para la campaña) lo que se cambie aquí es solo para esta descarga
+    if (preview.columns && !preview.startColumns) {
       saveOptions(preview.columns, next)
       if (preview.columns.length) rememberOutput(preview.columns, next)
     }
@@ -470,6 +472,7 @@ function ExportPreview() {
                 columns={preview.columns}
                 choice={options.columns}
                 reorderable={preview.reorderable !== false}
+                resetTo={preview.startColumns}
                 onChange={(columns) => change({ ...options, columns })}
                 onClose={() => setPicking(false)}
               />

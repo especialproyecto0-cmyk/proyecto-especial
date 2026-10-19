@@ -3,12 +3,16 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { DigitizersService, type PersonInput } from './digitizers.service.js';
+import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 
 // Cargas › Digitadores: lo maneja el Admin de la campaña (Edil o Concejal).
 @Controller('digitizers')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class DigitizersController {
-  constructor(private readonly digitizers: DigitizersService) {}
+  constructor(
+    private readonly digitizers: DigitizersService,
+    private readonly sheets: DigitizerSheetsService,
+  ) {}
 
   // Cupo, última solicitud y el equipo (con sus asignaciones y lo que lleva cada uno)
   @Get()
@@ -36,6 +40,49 @@ export class DigitizersController {
   @Roles('admin')
   createRequest(@Body() body: { count?: unknown; until?: unknown; reason?: unknown }, @Req() req: any) {
     return this.digitizers.createRequest(body ?? {}, req.user);
+  }
+
+  // ---- Modo planilla (van antes de las rutas con :cedula) ----
+
+  // body: { mode: 'direct' | 'sheets' } — cómo entra lo que digitan
+  @Patch('mode')
+  @Roles('admin')
+  setMode(@Body('mode') mode: unknown) {
+    return this.sheets.setMode(mode);
+  }
+
+  // body: { columns: string[] | null } — las columnas del Excel de las planillas (null = las de la carga masiva)
+  @Patch('excel-columns')
+  @Roles('admin')
+  setExcelColumns(@Body('columns') columns: unknown) {
+    return this.sheets.setColumns(columns);
+  }
+
+  // GET /digitizers/sheets?status=open|closed — las planillas por revisar (o las ya revisadas)
+  @Get('sheets')
+  @Roles('admin')
+  listSheets(@Query('status') status?: string) {
+    return this.sheets.listSheets({ status: status === 'closed' ? 'closed' : 'open' });
+  }
+
+  // POST /digitizers/sheets/rows   body: { ids } — sus afiliados (para el Excel y para verlos)
+  @Post('sheets/rows')
+  @Roles('admin')
+  sheetRows(@Body('ids') ids: unknown) {
+    return this.sheets.adminSheetRows(ids);
+  }
+
+  // Integrar una planilla a la base (una por petición: la pantalla las va pasando de a una)
+  @Post('sheets/:id/integrate')
+  @Roles('admin')
+  integrate(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.sheets.integrate(id, req.user.username);
+  }
+
+  @Post('sheets/:id/discard')
+  @Roles('admin')
+  discard(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.sheets.discard(id, req.user.username);
   }
 
   // POST /digitizers   body: { firstName, lastName, scope: { affiliates, leaders, coordinators }, accessUntil? }
@@ -95,7 +142,10 @@ export class DigitizersController {
 @Controller('digitizer')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class DigitizerController {
-  constructor(private readonly digitizers: DigitizersService) {}
+  constructor(
+    private readonly digitizers: DigitizersService,
+    private readonly sheets: DigitizerSheetsService,
+  ) {}
 
   @Get('me')
   @Roles('digitador')
@@ -173,13 +223,51 @@ export class DigitizerController {
   correct(@Req() req: any, @Param('cedula') cedula: string, @Body() body: PersonInput) {
     return this.digitizers.correct(req.user, cedula, body ?? {});
   }
+
+  // ---- Modo planilla ----
+
+  // Lo pendiente de un líder (lo suyo completo, lo de otros solo el nombre)
+  @Get('leaders/:cedula/drafts')
+  @Roles('digitador')
+  leaderDrafts(@Req() req: any, @Param('cedula') cedula: string) {
+    return this.digitizers.leaderDrafts(req.user, cedula);
+  }
+
+  // Corregir o borrar uno suyo mientras su planilla no se haya revisado
+  @Patch('drafts/:id')
+  @Roles('digitador')
+  correctDraft(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: PersonInput) {
+    return this.sheets.correctDraft(req.user.username, id, body ?? {});
+  }
+
+  @Delete('drafts/:id')
+  @Roles('digitador')
+  removeDraft(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.sheets.removeDraft(req.user.username, id);
+  }
+
+  // "Mi trabajo": sus planillas, y los afiliados de una (para su Excel)
+  @Get('sheets')
+  @Roles('digitador')
+  mySheets(@Req() req: any) {
+    return this.sheets.mySheets(req.user.username);
+  }
+
+  @Get('sheets/:id/rows')
+  @Roles('digitador')
+  mySheetRows(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.sheets.mySheetRows(req.user.username, id);
+  }
 }
 
 // Super Admin: las solicitudes de todas las campañas y el cupo de cada una.
 @Controller('platform')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class DigitizerRequestsController {
-  constructor(private readonly digitizers: DigitizersService) {}
+  constructor(
+    private readonly digitizers: DigitizersService,
+    private readonly sheets: DigitizerSheetsService,
+  ) {}
 
   @Get('digitizer-requests')
   @Roles('superadmin')
@@ -212,6 +300,13 @@ export class DigitizerRequestsController {
   @Roles('superadmin')
   setRequestsEnabled(@Param('id', ParseIntPipe) id: number, @Body('enabled') enabled: unknown) {
     return this.digitizers.setRequestsEnabled(id, enabled);
+  }
+
+  // body: { enabled } — si esa campaña puede usar el modo planilla
+  @Patch('campaigns/:id/digitizer-sheets')
+  @Roles('superadmin')
+  setSheetsEnabled(@Param('id', ParseIntPipe) id: number, @Body('enabled') enabled: unknown) {
+    return this.sheets.setEnabled(id, enabled);
   }
 
   @Get('campaigns/:id/digitizers')

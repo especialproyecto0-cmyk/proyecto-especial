@@ -21,6 +21,7 @@ import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import type { EntryOptions } from '../shared/entry-options.js';
 import { DigitizerAssignment } from './digitizer-assignment.entity.js';
 import { DigitizerRequest } from './digitizer-request.entity.js';
+import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { DigitizerScope, cleanRequest, colombiaDayStart, parseScope, quotaAfterApproval, scopeText, MAX_REQUEST } from './digitizer-rules.js';
 
 // Digitadores: ayudantes que el Admin de una campaña (Edil o Concejal) crea
@@ -63,6 +64,12 @@ const MIN_ACCESS_MS = 59 * 60 * 1000;
 // de la base) con un instante: se pasa a instante en esa misma zona.
 const REGISTERED_INSTANT = (alias: string) => `(${alias}."registeredAt" AT TIME ZONE current_setting('TimeZone'))`;
 
+// Un afiliado que entró al integrar una planilla suya (modo planilla): para
+// contar lo que digitó se usa la fila de la planilla (con la hora en que lo
+// digitó), no la del afiliado (que tiene la hora en que se integró).
+const FROM_SHEET = (alias: string, schema = '') =>
+  `EXISTS (SELECT 1 FROM ${schema}digitizer_drafts d WHERE d."personCedula" = ${alias}."personCedula" AND d."enteredBy" = ${alias}."enteredBy" AND d.result = 'new')`;
+
 @Injectable()
 export class DigitizersService {
   constructor(
@@ -79,6 +86,7 @@ export class DigitizersService {
     private readonly affiliatesService: AffiliatesService,
     private readonly leadersService: LeadersService,
     private readonly coordinatorsService: CoordinatorsService,
+    private readonly sheets: DigitizerSheetsService,
     private readonly tenancy: TenancyService,
     private readonly main: DataSource,
   ) {}
@@ -98,11 +106,13 @@ export class DigitizersService {
 
   // Lo que hace cada digitador: cuántos hoy y en total (afiliados, líderes y coordinadores)
   private async countsByUsername(now = new Date()): Promise<Map<string, { today: number; total: number }>> {
+    // Con lo que lleva en planillas (modo planilla), a la hora en que lo digitó
     const rows: Array<{ enteredBy: string; today: number; total: number }> = await this.usersRepository.query(
-      `SELECT x."enteredBy", count(*)::int AS total, (count(*) FILTER (WHERE ${REGISTERED_INSTANT('x')} >= $1::timestamptz))::int AS today
-         FROM (SELECT "enteredBy", "registeredAt" FROM affiliates WHERE "enteredBy" IS NOT NULL
-               UNION ALL SELECT "enteredBy", "registeredAt" FROM leaders WHERE "enteredBy" IS NOT NULL
-               UNION ALL SELECT "enteredBy", "registeredAt" FROM coordinators WHERE "enteredBy" IS NOT NULL) x
+      `SELECT x."enteredBy", count(*)::int AS total, (count(*) FILTER (WHERE x.at >= $1::timestamptz))::int AS today
+         FROM (SELECT a."enteredBy", ${REGISTERED_INSTANT('a')} AS at FROM affiliates a WHERE a."enteredBy" IS NOT NULL AND NOT ${FROM_SHEET('a')}
+               UNION ALL SELECT l."enteredBy", ${REGISTERED_INSTANT('l')} FROM leaders l WHERE l."enteredBy" IS NOT NULL
+               UNION ALL SELECT c."enteredBy", ${REGISTERED_INSTANT('c')} FROM coordinators c WHERE c."enteredBy" IS NOT NULL
+               UNION ALL SELECT d."enteredBy", d."createdAt" FROM digitizer_drafts d) x
         GROUP BY x."enteredBy"`,
       [colombiaDayStart(now).toISOString()],
     );
@@ -120,7 +130,11 @@ export class DigitizersService {
               (CASE WHEN da."coordinatorCedula" IS NOT NULL
                     THEN (SELECT count(*) FROM affiliates a JOIN leaders l3 ON l3."personCedula" = a."leaderCedula"
                            WHERE l3."coordinatorCedula" = da."coordinatorCedula" AND a."enteredBy" = u.username)
-                    ELSE (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = da."leaderCedula" AND a."enteredBy" = u.username) END)::int AS typed
+                         + (SELECT count(*) FROM digitizer_drafts d JOIN leaders l4 ON l4."personCedula" = d."leaderCedula"
+                             WHERE l4."coordinatorCedula" = da."coordinatorCedula" AND d."enteredBy" = u.username AND d.result IS DISTINCT FROM 'new')
+                    ELSE (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = da."leaderCedula" AND a."enteredBy" = u.username)
+                         + (SELECT count(*) FROM digitizer_drafts d
+                             WHERE d."leaderCedula" = da."leaderCedula" AND d."enteredBy" = u.username AND d.result IS DISTINCT FROM 'new') END)::int AS typed
          FROM digitizer_assignments da
          JOIN users u ON u."personCedula" = da."digitizerCedula" AND u.role = 'digitador'
          LEFT JOIN coordinators c ON c."personCedula" = da."coordinatorCedula"
@@ -199,10 +213,14 @@ export class DigitizersService {
         assignments: assignments.filter((a) => a.digitizerCedula === u.personCedula),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const sheets = this.sheets.settings();
     return {
       quota: campaign.digitizerQuota ?? 0,
       used: digitizers.length,
       requestsEnabled: campaign.digitizerRequestsEnabled !== false,
+      // Modo planilla: si está habilitado, el modo, las columnas del Excel y cuántas hay por revisar
+      // (aunque lo hayan apagado: lo que quedó pendiente se sigue revisando)
+      sheets: { ...sheets, open: await this.sheets.openCount() },
       request: this.requestView(lastRequest),
       digitizers,
       cardDismissed: admin?.digitizerCardDismissed ?? null,
@@ -419,11 +437,13 @@ export class DigitizersService {
     const sql = known
       .map((id) => {
         const s = `"${schemaFor(id)}"`;
-        const todayIn = (table: string) =>
-          `(SELECT count(*)::int FROM ${s}.${table} x WHERE x."enteredBy" IS NOT NULL AND ${REGISTERED_INSTANT('x')} >= $1::timestamptz)`;
+        const todayIn = (table: string, extra = '') =>
+          `(SELECT count(*)::int FROM ${s}.${table} x WHERE x."enteredBy" IS NOT NULL AND ${REGISTERED_INSTANT('x')} >= $1::timestamptz ${extra})`;
+        // Lo de las planillas cuenta a la hora en que se digitó (ver FROM_SHEET)
+        const draftsToday = `(SELECT count(*)::int FROM ${s}.digitizer_drafts d WHERE d."createdAt" >= $1::timestamptz)`;
         return `SELECT ${id} AS id, (SELECT count(*)::int FROM ${s}.users WHERE role = 'digitador') AS digitizers,
                        (SELECT count(*)::int FROM ${s}.affiliates) AS affiliates,
-                       ${todayIn('affiliates')} + ${todayIn('leaders')} + ${todayIn('coordinators')} AS today`;
+                       ${todayIn('affiliates', `AND NOT ${FROM_SHEET('x', `${s}.`)}`)} + ${todayIn('leaders')} + ${todayIn('coordinators')} + ${draftsToday} AS today`;
       })
       .join(' UNION ALL ');
     const rows: Array<{ id: number; digitizers: number; affiliates: number; today: number }> = await this.main.query(sql, [
@@ -463,6 +483,7 @@ export class DigitizersService {
         active: c.active,
         quota: c.digitizerQuota ?? 0,
         requestsEnabled: c.digitizerRequestsEnabled !== false,
+        sheetsEnabled: !!c.digitizerSheetsEnabled,
         digitizers: stats.get(c.id)?.digitizers ?? 0,
         today: stats.get(c.id)?.today ?? 0,
       })),
@@ -592,6 +613,11 @@ export class DigitizersService {
       today: counts.today,
       total: counts.total,
       campaign: this.tenancy.findCampaign(this.tenancy.currentCampaignId() ?? -1)?.name ?? null,
+      // 'sheets': sus afiliados van a planillas que el Admin revisa; columns: las del Excel que descarga
+      mode: this.sheets.mode(),
+      columns: this.sheets.settings().columns,
+      // Si ya tiene planillas (aunque el Admin haya vuelto al modo directo), ve «Mi trabajo»
+      hasSheets: await this.sheets.hasSheets(user.username),
     };
   }
 
@@ -611,8 +637,12 @@ export class DigitizersService {
       `SELECT l."personCedula" AS cedula, lp."firstName", lp."lastName", l."coordinatorCedula",
               cp."firstName" AS "cFirst", cp."lastName" AS "cLast",
               (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."personCedula" <> l."personCedula")::int AS affiliates,
-              (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2)::int AS mine,
-              (SELECT max(${REGISTERED_INSTANT('a')}) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2) AS "lastAt",
+              ((SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2)
+               + (SELECT count(*) FROM digitizer_drafts d
+                   WHERE d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2 AND d.result IS DISTINCT FROM 'new'))::int AS mine,
+              GREATEST((SELECT max(${REGISTERED_INSTANT('a')}) FROM affiliates a
+                         WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2 AND NOT ${FROM_SHEET('a')}),
+                       (SELECT max(d."createdAt") FROM digitizer_drafts d WHERE d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2)) AS "lastAt",
               NOT EXISTS (SELECT 1 FROM digitizer_assignments d2 WHERE d2."digitizerCedula" = $1 AND d2."coordinatorCedula" = l."coordinatorCedula") AS loose
          FROM leaders l
          JOIN (${DigitizersService.MY_LEADERS}) m ON m."personCedula" = l."personCedula"
@@ -688,6 +718,14 @@ export class DigitizersService {
     return rows.map((r) => this.entryView(r, user.username));
   }
 
+  // Modo planilla: lo pendiente de un líder (ver DigitizerSheetsService)
+  async leaderDrafts(me: CurrentUser, leaderCedula: string) {
+    const user = await this.meUser(me);
+    if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
+    await this.assertLeaderInScope(user, leaderCedula);
+    return this.sheets.leaderDrafts(user.username, leaderCedula);
+  }
+
   // Los líderes de un coordinador (para quien digita líderes): igual
   async coordinatorEntries(me: CurrentUser, coordinatorCedula: string) {
     const user = await this.meUser(me);
@@ -752,10 +790,21 @@ export class DigitizersService {
       if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
       await this.assertLeaderInScope(user, parent);
       const existing = await this.affiliatesRepository.findOne({ where: { personCedula: cedula } });
-      if (!existing) return { status: 'new' };
-      if (existing.leaderCedula === parent) return { status: 'same', mine: existing.enteredBy === user.username, by: existing.enteredByName ?? null };
-      const leader = await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula });
-      return { status: 'other', parentName: fullName(leader?.firstName, leader?.lastName) };
+      if (existing) {
+        if (existing.leaderCedula === parent) return { status: 'same', mine: existing.enteredBy === user.username, by: existing.enteredByName ?? null };
+        const leader = await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula });
+        return { status: 'other', parentName: fullName(leader?.firstName, leader?.lastName) };
+      }
+      // En una planilla pendiente (modo planilla): suya o de otro digitador
+      const pending = await this.sheets.pendingFor(cedula);
+      if (!pending) return { status: 'new' };
+      const mine = pending.enteredBy === user.username;
+      return {
+        status: pending.leaderCedula === parent ? 'pending-same' : 'pending-other',
+        mine,
+        by: mine ? null : pending.by,
+        parentName: pending.leaderName,
+      };
     }
     if (kind === 'leader') {
       if (!user.scope.leaders) throw new ForbiddenException('No digitas líderes');
@@ -809,18 +858,50 @@ export class DigitizersService {
     if (invalid) throw new BadRequestException(invalid);
     this.requireNames(data);
 
+    const inSheets = this.sheets.mode() === 'sheets';
     const existing = await this.affiliatesRepository.findOne({ where: { personCedula: data.cedula } });
     if (existing && existing.leaderCedula === leaderCedula) {
+      if (inSheets) throw new ConflictException('Ya está en la base con este líder');
       throw new ConflictException(existing.enteredBy === user.username ? 'Ya la digitaste en esta planilla' : 'Ya está en esta planilla');
     }
     if (existing) {
       // Gana quien la tenía primero; el intento queda para el reporte de cruces
-      await this.claimAttemptsRepository.save(this.claimAttemptsRepository.create({ personCedula: data.cedula, attemptedLeaderCedula: leaderCedula }));
+      await this.claimCross(data.cedula, leaderCedula);
       const leader = await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula });
       throw new ConflictException(`Ya es afiliado de otro líder: ${fullName(leader?.firstName, leader?.lastName)}`);
     }
+    await this.assertNotPending(user, data.cedula, leaderCedula);
+
+    // Modo planilla: a la planilla de hoy; entra a la base cuando el Admin la integre
+    if (inSheets) {
+      const personExisted = !!(await this.peopleRepository.findOneBy({ cedula: data.cedula }));
+      await this.sheets.saveDraft(this.entryOptions(user).enteredBy!, leaderCedula, data);
+      return {
+        ok: true,
+        pending: true,
+        message: personExisted ? 'Ya estaba en la base: al integrar la planilla queda también como afiliado, con sus datos de antes.' : null,
+      };
+    }
     const { personExisted } = await this.affiliatesService.create({ ...data, leaderCedula }, this.entryOptions(user));
     return { ok: true, message: this.savedMessage(personExisted, 'afiliado') };
+  }
+
+  private async claimCross(personCedula: string, attemptedLeaderCedula: string) {
+    await this.claimAttemptsRepository.save(this.claimAttemptsRepository.create({ personCedula, attemptedLeaderCedula }));
+  }
+
+  // Ya está en una planilla pendiente (suya o de otro digitador): no se repite.
+  // Con otro líder es un cruce, igual que contra la base: gana quien la digitó
+  // primero y el intento queda para el reporte de Cruces.
+  private async assertNotPending(user: User, cedula: string, leaderCedula: string) {
+    const pending = await this.sheets.pendingFor(cedula);
+    if (!pending) return;
+    const mine = pending.enteredBy === user.username;
+    if (pending.leaderCedula === leaderCedula) {
+      throw new ConflictException(mine ? 'Ya la digitaste en esta planilla' : `${pending.by} ya la digitó en su planilla de este líder`);
+    }
+    await this.claimCross(cedula, leaderCedula);
+    throw new ConflictException(`${mine ? 'Ya la digitaste' : `Ya la digitó ${pending.by}`} para el líder ${pending.leaderName || pending.leaderCedula}`);
   }
 
   async createLeader(me: CurrentUser, input: PersonInput & { coordinatorCedula?: string }) {

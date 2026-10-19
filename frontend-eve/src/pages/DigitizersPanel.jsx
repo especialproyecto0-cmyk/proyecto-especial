@@ -15,6 +15,7 @@ import {
 } from '../utils/digitizers.js'
 import Sheet from './Sheet.jsx'
 import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
+import DigitizerSheetsPanel from './DigitizerSheetsPanel.jsx'
 import { control, SearchBox, Segmented, ROWS_STEP } from './assignmentsUi.jsx'
 
 // Cargas › Digitadores (Admin de la campaña, Edil o Concejal): su equipo de
@@ -47,6 +48,7 @@ function DigitizersPanel() {
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'assign'|'credentials', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
+  const [tab, setTab] = useState('team') // 'team' | 'sheets' (modo planilla)
   const [confirm, confirmDialog] = useConfirm()
 
   const load = useCallback(async () => {
@@ -133,81 +135,101 @@ function DigitizersPanel() {
   const status = teamStatus(overview)
   const left = Math.max(0, overview.quota - overview.used)
   const canRequest = overview.requestsEnabled !== false
+  // Modo planilla: habilitado por el Super Admin, o con planillas pendientes de antes
+  const sheets = overview.sheets
+  const showSheets = !!sheets && (sheets.enabled || sheets.open > 0)
   return (
     <div className="space-y-4 max-w-5xl">
-      <section className={card} aria-labelledby="equipo-titulo">
-        <h3 id="equipo-titulo" className="text-[17px] font-semibold text-ink">
-          Tu equipo de digitación
-        </h3>
-        {overview.quota > 0 ? (
-          <>
-            <p className="text-[13px] text-ink-2 mt-0.5">{quotaText(overview.quota, overview.used)}</p>
-            <div className="flex gap-1.5 mt-3" aria-hidden="true">
-              {Array.from({ length: Math.min(overview.quota, 30) }, (_, i) => (
-                <span key={i} className={`h-2 flex-1 rounded-full ${i < overview.used ? 'bg-accent' : 'bg-field'}`} />
+      {showSheets && (
+        <Segmented
+          label="Digitadores"
+          value={tab}
+          onChange={setTab}
+          options={[
+            ['team', 'Equipo'],
+            ['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas'],
+          ]}
+        />
+      )}
+      {showSheets && tab === 'sheets' ? (
+        <DigitizerSheetsPanel settings={sheets} onChanged={load} />
+      ) : (
+        <>
+          <section className={card} aria-labelledby="equipo-titulo">
+            <h3 id="equipo-titulo" className="text-[17px] font-semibold text-ink">
+              Tu equipo de digitación
+            </h3>
+            {overview.quota > 0 ? (
+              <>
+                <p className="text-[13px] text-ink-2 mt-0.5">{quotaText(overview.quota, overview.used)}</p>
+                <div className="flex gap-1.5 mt-3" aria-hidden="true">
+                  {Array.from({ length: Math.min(overview.quota, 30) }, (_, i) => (
+                    <span key={i} className={`h-2 flex-1 rounded-full ${i < overview.used ? 'bg-accent' : 'bg-field'}`} />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-[13px] text-ink-2 mt-0.5">
+                {canRequest
+                  ? 'Usuarios para que tu equipo digite contigo, cada uno desde su celular o computador: entra con su usuario, ve solo los líderes que le asignes y digita sus afiliados. Primero se solicitan al Super Admin.'
+                  : 'Por ahora esta opción no está habilitada para tu campaña.'}
+              </p>
+            )}
+            {status?.kind === 'pending' && (
+              <p className="mt-3 text-[13px] rounded-card-sm bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
+                ⏳ Solicitaste {status.count === 1 ? '1 usuario más' : `${status.count} usuarios más`}: esperando respuesta del Super Admin.
+              </p>
+            )}
+            {(status?.kind === 'rejected' || status?.rejectedNote) && (
+              <p className="mt-3 text-[13px] rounded-card-sm bg-red-50 border border-red-200 text-red-900 px-3 py-2">
+                Tu última solicitud no se aprobó{(status.note ?? status.rejectedNote) ? `: «${status.note ?? status.rejectedNote}»` : '.'}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 mt-4">
+              {overview.quota > 0 && (
+                <button type="button" className={primary} disabled={left === 0} onClick={() => setSheet({ kind: 'create' })}>
+                  + Crear digitador
+                </button>
+              )}
+              {canRequest && status?.kind !== 'pending' && (
+                <button type="button" className={overview.quota > 0 ? secondary : primary} onClick={() => setSheet({ kind: 'request' })}>
+                  {overview.quota > 0 ? 'Solicitar más' : 'Solicitar usuarios'}
+                </button>
+              )}
+            </div>
+            {overview.quota > 0 && left === 0 && (
+              <p className="text-[12px] text-ink-2 mt-2">
+                Ya usaste tu cupo: para crear otro, {canRequest ? 'solicita más o quita a alguien' : 'quita a alguien'}.
+              </p>
+            )}
+          </section>
+
+          {notice && (
+            <p role="status" className="text-[14px] rounded-card-sm bg-field text-ink px-4 py-2.5 flex items-center gap-3">
+              <span className="flex-1">{notice}</span>
+              <button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso" className="text-ink-2 text-lg leading-none">
+                ×
+              </button>
+            </p>
+          )}
+
+          {overview.digitizers.length > 0 && (
+            <div className="grid gap-3 md:grid-cols-2 md:items-start">
+              {overview.digitizers.map((d) => (
+                <DigitizerCard
+                  key={d.personCedula}
+                  digitizer={d}
+                  onAssign={() => setSheet({ kind: 'assign', digitizer: d })}
+                  onEdit={() => setSheet({ kind: 'edit', digitizer: d })}
+                  onResetPassword={() => resetPassword(d)}
+                  onToggleSuspend={() => toggleSuspend(d)}
+                  onRemove={() => remove(d)}
+                  onUnassign={(a) => unassign(d, a)}
+                />
               ))}
             </div>
-          </>
-        ) : (
-          <p className="text-[13px] text-ink-2 mt-0.5">
-            {canRequest
-              ? 'Usuarios para que tu equipo digite contigo, cada uno desde su celular o computador: entra con su usuario, ve solo los líderes que le asignes y digita sus afiliados. Primero se solicitan al Super Admin.'
-              : 'Por ahora esta opción no está habilitada para tu campaña.'}
-          </p>
-        )}
-        {status?.kind === 'pending' && (
-          <p className="mt-3 text-[13px] rounded-card-sm bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
-            ⏳ Solicitaste {status.count === 1 ? '1 usuario más' : `${status.count} usuarios más`}: esperando respuesta del Super Admin.
-          </p>
-        )}
-        {(status?.kind === 'rejected' || status?.rejectedNote) && (
-          <p className="mt-3 text-[13px] rounded-card-sm bg-red-50 border border-red-200 text-red-900 px-3 py-2">
-            Tu última solicitud no se aprobó{(status.note ?? status.rejectedNote) ? `: «${status.note ?? status.rejectedNote}»` : '.'}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2 mt-4">
-          {overview.quota > 0 && (
-            <button type="button" className={primary} disabled={left === 0} onClick={() => setSheet({ kind: 'create' })}>
-              + Crear digitador
-            </button>
           )}
-          {canRequest && status?.kind !== 'pending' && (
-            <button type="button" className={overview.quota > 0 ? secondary : primary} onClick={() => setSheet({ kind: 'request' })}>
-              {overview.quota > 0 ? 'Solicitar más' : 'Solicitar usuarios'}
-            </button>
-          )}
-        </div>
-        {overview.quota > 0 && left === 0 && (
-          <p className="text-[12px] text-ink-2 mt-2">
-            Ya usaste tu cupo: para crear otro, {canRequest ? 'solicita más o quita a alguien' : 'quita a alguien'}.
-          </p>
-        )}
-      </section>
-
-      {notice && (
-        <p role="status" className="text-[14px] rounded-card-sm bg-field text-ink px-4 py-2.5 flex items-center gap-3">
-          <span className="flex-1">{notice}</span>
-          <button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso" className="text-ink-2 text-lg leading-none">
-            ×
-          </button>
-        </p>
-      )}
-
-      {overview.digitizers.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2 md:items-start">
-          {overview.digitizers.map((d) => (
-            <DigitizerCard
-              key={d.personCedula}
-              digitizer={d}
-              onAssign={() => setSheet({ kind: 'assign', digitizer: d })}
-              onEdit={() => setSheet({ kind: 'edit', digitizer: d })}
-              onResetPassword={() => resetPassword(d)}
-              onToggleSuspend={() => toggleSuspend(d)}
-              onRemove={() => remove(d)}
-              onUnassign={(a) => unassign(d, a)}
-            />
-          ))}
-        </div>
+        </>
       )}
 
       {sheet?.kind === 'request' && (

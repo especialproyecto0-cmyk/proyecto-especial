@@ -49,6 +49,20 @@ export class Campaign {
   @Column({ default: true })
   digitizerRequestsEnabled: boolean;
 
+  // Modo planilla (ver digitizer-sheets.service.ts): el Super Admin lo
+  // habilita por campaña; con él, el Admin escoge si lo que digitan entra
+  // directo a la base o queda en planillas que él revisa antes.
+  @Column({ default: false })
+  digitizerSheetsEnabled: boolean;
+
+  // Lo que escogió el Admin: 'direct' o 'sheets'. Solo cuenta si está habilitado.
+  @Column({ type: 'text', default: 'direct' })
+  digitizerMode: string;
+
+  // Columnas del Excel de las planillas, en orden (null = las de la carga masiva)
+  @Column({ type: 'jsonb', nullable: true })
+  digitizerExcelColumns: string[] | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

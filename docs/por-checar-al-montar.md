@@ -27,6 +27,21 @@ reales. Se van tachando a medida que se hacen.
       «antes de…», 30 días y máximo 60; ver
       `backend-eve/src/backups/backup-format.ts`).
 
+## Datos para llevar al servidor nuevo
+
+- [ ] **La lista de barrios ya revisada, sin las correcciones.** En el
+      servidor de pruebas se limpiaron ~500 «Por revisar» y la lista quedó
+      mucho más completa que los 121 iniciales. La idea: que el servidor nuevo
+      arranque con esa lista (todos en «La lista», «Por revisar» en 0) y sin
+      las correcciones (los alias de «Unir»/«Corregir»), porque con la lista
+      completa lo nuevo llega con menos errores. Lo propuesto (falta hacerlo):
+      en Super Admin › Barrios, «⬇ Descargar la lista» (un Excel con una
+      columna BARRIO) en el servidor de ahora y «⬆ Cargar una lista» en el
+      nuevo (muestra cuántos quedan antes de confirmar; la lista queda igual al
+      archivo). Otra forma: pasar el archivo y dejarlo como lista inicial en
+      `backend-eve/src/neighborhoods/neighborhood-names.ts` (solo entra si la
+      tabla de barrios está vacía, o sea en un servidor nuevo).
+
 ## Funciones que quedaron para después
 
 - [ ] **Datos personales en las tarjetas del Pedagogo de Afiliados**

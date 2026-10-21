@@ -29,6 +29,7 @@ import {
   BackupMeta,
   BackupSummary,
   GLOBAL_BACKUP_TABLES,
+  backupExpiry,
   TableHeader,
   backupsToPrune,
   controlLine,
@@ -48,6 +49,7 @@ import {
   S3BackupStore,
   LocalBackupStore,
 } from './backup-store.js';
+import { BackupDownload } from './backup-download.entity.js';
 
 const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
 const FETCH_SIZE = 10_000;
@@ -76,7 +78,25 @@ export interface RestoreOptions {
   by: string | null;
 }
 
-type ListedBackup = BackupMeta & { uploaded?: boolean };
+type ListedBackup = BackupMeta & {
+  uploaded?: boolean;
+  // Hasta cuándo queda (null: no se borra solo, ver lastWithData)
+  expiresAt: string | null;
+  // El último de cada noche con afiliados: no se borra solo
+  lastWithData: boolean;
+  // El de antes de eliminar una campaña que sigue eliminada: la única forma
+  // de traerla de vuelta
+  onlyCopy: boolean;
+  // La última vez que alguien lo bajó al computador
+  downloadedAt: string | null;
+};
+// La copia más nueva de todas las campañas que se bajó al computador
+type LastCopy = {
+  backupId: string;
+  backupCreatedAt: string;
+  by: string | null;
+  at: string;
+};
 type NightlyStatus = { lastAttemptAt: string | null; lastError: string | null };
 
 // Respaldos de toda la base (menos el censo nacional, que se vuelve a
@@ -399,21 +419,98 @@ export class BackupsService
     backups: ListedBackup[];
     nightly: NightlyStatus;
     lastAuto: BackupMeta | null;
+    lastCopy: LastCopy | null;
   }> {
     const store = await this.store();
-    const [stored, uploaded] = await Promise.all([
+    const [stored, uploaded, downloads] = await Promise.all([
       store.list(),
       this.uploads.list(),
+      this.downloads(),
     ]);
+    await this.tenancy.refreshCampaigns();
+    const expiry = backupExpiry(stored);
+    const listed = (b: BackupMeta, isUpload: boolean): ListedBackup => ({
+      ...b,
+      ...(isUpload ? { uploaded: true } : {}),
+      expiresAt: isUpload
+        ? new Date((backupIdTime(b.id) ?? 0) + UPLOAD_TTL_MS).toISOString()
+        : (expiry.get(b.id)?.expiresAt ?? null),
+      lastWithData: !isUpload && (expiry.get(b.id)?.lastWithData ?? false),
+      onlyCopy:
+        !isUpload &&
+        !!b.deletedCampaignId &&
+        !this.tenancy.findCampaign(b.deletedCampaignId),
+      downloadedAt: downloads.byBackup.get(b.id) ?? null,
+    });
     const backups: ListedBackup[] = [
-      ...stored,
-      ...uploaded.map((b) => ({ ...b, uploaded: true })),
+      ...stored.map((b) => listed(b, false)),
+      ...uploaded.map((b) => listed(b, true)),
     ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const lastAuto =
       stored
         .filter((b) => b.kind === 'auto')
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
-    return { store: store.name, backups, nightly: this.nightly, lastAuto };
+    return {
+      store: store.name,
+      backups,
+      nightly: this.nightly,
+      lastAuto,
+      lastCopy: downloads.lastCopy,
+    };
+  }
+
+  // Bajar un respaldo al computador queda anotado (ver BackupDownload). Si
+  // no se puede anotar, la descarga sigue igual.
+  async recordDownload(meta: BackupMeta, by: string | null): Promise<void> {
+    try {
+      await this.main.getRepository(BackupDownload).insert({
+        backupId: meta.id,
+        backupCreatedAt: new Date(meta.createdAt),
+        scope: meta.scope,
+        by,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo anotar la descarga de ${meta.id}: ${errorText(err)}`,
+      );
+    }
+  }
+
+  private async downloads(): Promise<{
+    byBackup: Map<string, string>;
+    lastCopy: LastCopy | null;
+  }> {
+    const repo = this.main.getRepository(BackupDownload);
+    try {
+      const [rows, last] = await Promise.all([
+        repo
+          .createQueryBuilder('d')
+          .select('d.backupId', 'backupId')
+          .addSelect('max(d.at)', 'at')
+          .groupBy('d.backupId')
+          .getRawMany<{ backupId: string; at: Date }>(),
+        repo.findOne({
+          where: { scope: 'all' },
+          order: { backupCreatedAt: 'DESC', at: 'DESC' },
+        }),
+      ]);
+      return {
+        byBackup: new Map(
+          rows.map((r) => [r.backupId, new Date(r.at).toISOString()]),
+        ),
+        lastCopy: last
+          ? {
+              backupId: last.backupId,
+              backupCreatedAt: last.backupCreatedAt.toISOString(),
+              by: last.by,
+              at: last.at.toISOString(),
+            }
+          : null,
+      };
+    } catch (err) {
+      this.logger.warn(`No se pudieron leer las descargas: ${errorText(err)}`);
+      return { byBackup: new Map(), lastCopy: null };
+    }
   }
 
   private async find(

@@ -4,6 +4,7 @@ import {
   BackupHeader,
   BackupMeta,
   backupsToPrune,
+  backupExpiry,
   controlLine,
   inspectBackup,
   newBackupId,
@@ -235,6 +236,54 @@ describe('cuáles respaldos se borran', () => {
       meta('manual', 'manual', '2026-10-02T12:00:00Z'),
     ];
     expect(backupsToPrune(list, now).map((b) => b.id)).toEqual(['viejo']);
+  });
+
+  it('con más de 60, se van los más viejos, menos el de una campaña eliminada', () => {
+    const many = Array.from({ length: 61 }, (_, i) =>
+      meta(
+        `b${i}`,
+        'before',
+        new Date(Date.UTC(2026, 9, 30, 0, 61 - i)).toISOString(),
+      ),
+    );
+    many[60] = { ...many[60], deletedCampaignId: 7 };
+    expect(backupsToPrune(many, now)).toEqual([]);
+    const extra = meta('b61', 'before', '2026-10-29T00:00:00Z');
+    expect(backupsToPrune([...many, extra], now).map((b) => b.id)).toEqual([
+      'b61',
+    ]);
+  });
+});
+
+describe('hasta cuándo queda cada respaldo', () => {
+  const at = (day: number) => new Date(Date.UTC(2026, 9, day, 8)).toISOString();
+  const withData = (m: BackupMeta, affiliates: number): BackupMeta => ({
+    ...m,
+    campaigns: [{ id: 1, name: 'P', affiliates }],
+  });
+
+  it('los de cada noche: el i-ésimo sale cuando lleguen 14 - i nuevos', () => {
+    const autos = [20, 19, 18].map((d) => withData(meta(`a${d}`, 'auto', at(d)), 5));
+    const e = backupExpiry(autos);
+    expect(e.get('a20')).toEqual({ expiresAt: null, lastWithData: true });
+    expect(e.get('a19')).toEqual({ expiresAt: at(20 + 13), lastWithData: false });
+    expect(e.get('a18')).toEqual({ expiresAt: at(20 + 12), lastWithData: false });
+  });
+
+  it('si los últimos están vacíos, el último con datos queda sin vencer', () => {
+    const list = [
+      withData(meta('vacio', 'auto', at(20)), 0),
+      withData(meta('bueno', 'auto', at(19)), 5),
+    ];
+    const e = backupExpiry(list);
+    expect(e.get('vacio')?.expiresAt).toBe(at(34));
+    expect(e.get('bueno')).toEqual({ expiresAt: null, lastWithData: true });
+  });
+
+  it('los manuales y los de «antes de…»: 30 días', () => {
+    const e = backupExpiry([meta('m', 'manual', at(1)), meta('b', 'before', at(2))]);
+    expect(e.get('m')?.expiresAt).toBe(at(31));
+    expect(e.get('b')?.expiresAt).toBe(new Date(Date.UTC(2026, 10, 1, 8)).toISOString());
   });
 });
 

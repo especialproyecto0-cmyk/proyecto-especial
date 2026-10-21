@@ -182,28 +182,74 @@ export const KEEP_AUTO = 14; // los últimos 14 de cada noche (dos semanas)
 export const KEEP_OTHER_DAYS = 30; // los manuales y los de "antes de…", 30 días
 export const KEEP_OTHER_MAX = 60; // …pero no más de 60
 
+const DAY_MS = 24 * 3600 * 1000;
+
+// El último automático que tenía datos se guarda siempre: si un día la base
+// queda vacía y nadie lo nota, los de cada noche (vacíos) no se llevan el
+// último bueno.
+function lastAutoWithData(autoNewestFirst: BackupMeta[]): BackupMeta | undefined {
+  return autoNewestFirst.find((b) => b.campaigns.some((c) => c.affiliates > 0));
+}
+
+const newestFirst = (list: BackupMeta[]) =>
+  [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
 export function backupsToPrune(
   list: BackupMeta[],
   now = new Date(),
 ): BackupMeta[] {
-  const newestFirst = [...list].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  );
-  const auto = newestFirst.filter((b) => b.kind === 'auto');
-  const other = newestFirst.filter((b) => b.kind !== 'auto');
-  const limit = now.getTime() - KEEP_OTHER_DAYS * 24 * 3600 * 1000;
-  // El último automático que tenía datos se guarda siempre: si un día la base
-  // queda vacía y nadie lo nota, los de cada noche (vacíos) no se llevan el
-  // último bueno.
-  const lastWithData = auto.find((b) =>
-    b.campaigns.some((c) => c.affiliates > 0),
-  );
+  const sorted = newestFirst(list);
+  const auto = sorted.filter((b) => b.kind === 'auto');
+  const other = sorted.filter((b) => b.kind !== 'auto');
+  const limit = now.getTime() - KEEP_OTHER_DAYS * DAY_MS;
+  const lastWithData = lastAutoWithData(auto);
+  // El de antes de eliminar una campaña no cuenta para el tope de 60: aunque
+  // haya muchos «antes de…», se guarda sus 30 días (es la única forma de
+  // traerla de vuelta, y al vencer se llevan sus fotos).
   return [
     ...auto.slice(KEEP_AUTO).filter((b) => b !== lastWithData),
     ...other.filter(
-      (b, i) => i >= KEEP_OTHER_MAX || new Date(b.createdAt).getTime() < limit,
+      (b, i) =>
+        (i >= KEEP_OTHER_MAX && !b.deletedCampaignId) ||
+        new Date(b.createdAt).getTime() < limit,
     ),
   ];
+}
+
+// Hasta cuándo queda cada uno (para mostrarlo en la lista), con las mismas
+// reglas de backupsToPrune. Los de cada noche: el que está de i-ésimo sale
+// cuando llegan 14 - i nuevos (uno por noche), contando desde el más nuevo.
+// Los demás: 30 días. lastWithData: el último automático con datos, que no se
+// borra solo mientras siga siéndolo (expiresAt null).
+export function backupExpiry(
+  list: BackupMeta[],
+): Map<string, { expiresAt: string | null; lastWithData: boolean }> {
+  const sorted = newestFirst(list);
+  const auto = sorted.filter((b) => b.kind === 'auto');
+  const lastWithData = lastAutoWithData(auto);
+  const out = new Map<
+    string,
+    { expiresAt: string | null; lastWithData: boolean }
+  >();
+  const newestAuto = auto[0] ? new Date(auto[0].createdAt).getTime() : 0;
+  auto.forEach((b, i) => {
+    const kept = b === lastWithData;
+    out.set(b.id, {
+      expiresAt: kept
+        ? null
+        : new Date(newestAuto + Math.max(0, KEEP_AUTO - i) * DAY_MS).toISOString(),
+      lastWithData: kept,
+    });
+  });
+  for (const b of sorted.filter((m) => m.kind !== 'auto')) {
+    out.set(b.id, {
+      expiresAt: new Date(
+        new Date(b.createdAt).getTime() + KEEP_OTHER_DAYS * DAY_MS,
+      ).toISOString(),
+      lastWithData: false,
+    });
+  }
+  return out;
 }
 
 // ---- El de cada noche ----

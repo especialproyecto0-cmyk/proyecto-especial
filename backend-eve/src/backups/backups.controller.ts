@@ -6,6 +6,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Req,
   Res,
   UploadedFile,
@@ -68,10 +69,20 @@ export class BackupsController {
     return this.backups.remove(id, req.user.username);
   }
 
+  // Bajar el archivo. Queda anotado, para mostrar de cuándo es la copia que
+  // tienes en el computador; ?for=excel es para armar el Excel de una
+  // campaña en el navegador (eso no es una copia del respaldo).
   @Get(':id/download')
   @Roles('superadmin')
-  async download(@Param('id') id: string, @Res() res: Response) {
+  async download(
+    @Param('id') id: string,
+    @Query('for') purpose: string | undefined,
+    @Req() req: { user: { username: string } },
+    @Res() res: Response,
+  ) {
     const { meta, data } = await this.backups.read(id);
+    if (purpose !== 'excel')
+      await this.backups.recordDownload(meta, req.user.username);
     res.set({
       'Content-Type': 'application/gzip',
       'Content-Disposition': `attachment; filename="${backupFileName(meta.id, meta.createdAt)}"`,

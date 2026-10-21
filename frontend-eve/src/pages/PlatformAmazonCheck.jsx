@@ -7,6 +7,7 @@ import { browserUploadError, corsHint, tinyPng } from '../utils/s3Check.js'
 // borra un archivo de prueba en los dos buckets; el navegador sube una
 // imagencita directo a Amazon (eso prueba el CORS). No toca fotos ni
 // respaldos de verdad: todo va en pruebas/ y se borra.
+// Se abre en una ventana desde Respaldos › «Revisar conexión».
 function PlatformAmazonCheck() {
   const [running, setRunning] = useState(false)
   const [steps, setSteps] = useState(null)
@@ -59,20 +60,17 @@ function PlatformAmazonCheck() {
 
   const allOk = steps && !running && steps.every((s) => s.ok)
   return (
-    <div className="bg-white rounded-lg shadow p-4">
+    <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-gray-800">Amazon S3 (en preparación)</p>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Comprueba que la cuenta de Amazon quedó bien conectada: las llaves y los buckets desde el servidor, y la subida directa desde el
-            navegador. No toca fotos ni respaldos de verdad.
-          </p>
-        </div>
+        <p className="min-w-0 text-sm text-gray-600">
+          Comprueba que la cuenta de Amazon quedó bien conectada: las llaves y los buckets desde el servidor, y la subida directa desde el
+          navegador. No toca fotos ni respaldos de verdad.
+        </p>
         <button
           type="button"
           onClick={run}
           disabled={running}
-          className="text-sm bg-gray-800 text-white px-4 py-2 rounded hover:bg-gray-900 disabled:opacity-50 shrink-0"
+          className="w-full sm:w-auto text-sm bg-gray-800 text-white px-4 py-2 rounded hover:bg-gray-900 disabled:opacity-50 shrink-0"
         >
           {running ? 'Probando...' : 'Probar conexión con Amazon'}
         </button>
@@ -91,7 +89,7 @@ function PlatformAmazonCheck() {
           ))}
         </ul>
       )}
-      {allOk && <p className="text-sm text-green-700 font-medium mt-3">Todo bien: la cuenta de Amazon está lista para la Fase 1.</p>}
+      {allOk && <p className="text-sm text-green-700 font-medium mt-3">Todo bien: la conexión con Amazon funciona.</p>}
     </div>
   )
 }

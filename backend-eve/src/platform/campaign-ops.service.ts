@@ -18,6 +18,7 @@ import {
   summarizeTree,
 } from './selected-integration.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
+import { CampaignHits, LeaderInfo, ListCrossHit, listCedulas, summarizeListCross } from './list-cross.js';
 import { BackupsService } from '../backups/backups.service.js';
 
 const fullName = (alias: string) => `NULLIF(TRIM(COALESCE(${alias}."firstName", '') || ' ' || COALESCE(${alias}."lastName", '')), '')`;
@@ -363,6 +364,114 @@ export class CampaignOpsService {
         rows,
       };
     });
+  }
+
+  // ---- Cruzar una lista de cédulas con varias campañas ----
+
+  // Una lista de cédulas de afuera contra todas las campañas (o las que se
+  // elijan): en cuáles está cada una y con qué papel, y por líder cuántos de
+  // sus afiliados están en la lista. Se busca entre coordinadores, líderes y
+  // afiliados. No se guarda nada.
+  async crossList(cedulasValue: unknown, campaignIdsValue: unknown) {
+    const cedulas = listCedulas(cedulasValue);
+    const all = await this.tenancy.refreshCampaigns();
+    let campaigns = all;
+    if (Array.isArray(campaignIdsValue) && campaignIdsValue.length > 0) {
+      const ids = new Set(campaignIdsValue.map(Number));
+      campaigns = all.filter((c) => ids.has(c.id));
+      if (campaigns.length !== ids.size) throw new NotFoundException('Una de esas campañas no existe');
+    }
+    if (campaigns.length === 0) throw new BadRequestException('No hay campañas para cruzar');
+    const responsibles = await campaignResponsibles(this.main, campaigns);
+
+    const hits = await this.main.transaction('REPEATABLE READ', async (m) => {
+      const out: CampaignHits[] = [];
+      for (const c of campaigns) out.push(await this.listHits(m, c, cedulas, responsibles.get(c.id) ?? null));
+      return out;
+    });
+    return summarizeListCross(cedulas, hits);
+  }
+
+  private async listHits(
+    m: EntityManager,
+    campaign: Campaign,
+    cedulas: string[],
+    responsible: CampaignHits['responsible'],
+  ): Promise<CampaignHits> {
+    const schema = schemaFor(campaign.id);
+    const s = `"${schema}"`;
+    // El papel más alto de cada una (como roleOf): coordinador, si no líder, si no afiliado
+    const rows: Array<{
+      cedula: string;
+      name: string | null;
+      isCoordinator: boolean;
+      isLeader: boolean;
+      affiliateLeader: string | null;
+      coordinatorCedula: string | null;
+      groupCode: string | null;
+      votingPlace: string | null;
+      votingTable: string | null;
+    }> = await m.query(
+      `SELECT l.c AS cedula, ${fullName('p')} AS name,
+              co."personCedula" IS NOT NULL AS "isCoordinator", le."personCedula" IS NOT NULL AS "isLeader",
+              af."leaderCedula" AS "affiliateLeader",
+              CASE WHEN co."personCedula" IS NOT NULL THEN NULL
+                   WHEN le."personCedula" IS NOT NULL THEN le."coordinatorCedula"
+                   ELSE al."coordinatorCedula" END AS "coordinatorCedula",
+              COALESCE(co."groupCode", cg."groupCode") AS "groupCode",
+              af."votingPlace", af."votingTable"
+         FROM unnest($1::text[]) AS l(c)
+         LEFT JOIN ${s}.coordinators co ON co."personCedula" = l.c
+         LEFT JOIN ${s}.leaders le ON le."personCedula" = l.c
+         LEFT JOIN ${s}.affiliates af ON af."personCedula" = l.c
+         LEFT JOIN ${s}.leaders al ON al."personCedula" = af."leaderCedula"
+         LEFT JOIN ${s}.coordinators cg ON cg."personCedula" = COALESCE(le."coordinatorCedula", al."coordinatorCedula")
+         LEFT JOIN ${s}.persons p ON p.cedula = l.c
+        WHERE co."personCedula" IS NOT NULL OR le."personCedula" IS NOT NULL OR af."personCedula" IS NOT NULL`,
+      [cedulas],
+    );
+    if (rows.length === 0) return { id: campaign.id, name: campaign.name, responsible, hits: [], leaders: new Map() };
+
+    // Cuántos afiliados tiene en total cada líder que aparece (para el %), y su coordinador
+    const leaderCedulas = [...new Set(rows.map((r) => r.affiliateLeader).filter((c): c is string => !!c))];
+    const totals: Array<{ cedula: string; total: number; coordinatorCedula: string | null }> = leaderCedulas.length
+      ? await m.query(
+          `SELECT a."leaderCedula" AS cedula, count(*)::int AS total, l."coordinatorCedula"
+             FROM ${s}.affiliates a LEFT JOIN ${s}.leaders l ON l."personCedula" = a."leaderCedula"
+            WHERE a."leaderCedula" = ANY($1)
+            GROUP BY a."leaderCedula", l."coordinatorCedula"`,
+          [leaderCedulas],
+        )
+      : [];
+    const [names, groups] = await Promise.all([
+      this.namesOf(m, schema, [
+        ...leaderCedulas,
+        ...rows.map((r) => r.coordinatorCedula ?? ''),
+        ...totals.map((t) => t.coordinatorCedula ?? ''),
+      ]),
+      this.groupNames(m, schema),
+    ]);
+    const nameOf = (cedula: string | null) => (cedula ? (names.get(cedula) ?? cedula) : null);
+
+    const hits: ListCrossHit[] = rows.map((r) => {
+      const role = r.isCoordinator ? 'coordinator' : r.isLeader ? 'leader' : 'affiliate';
+      const leaderCedula = r.affiliateLeader && r.affiliateLeader !== r.cedula ? r.affiliateLeader : null;
+      return {
+        cedula: r.cedula,
+        name: r.name,
+        role,
+        leaderCedula,
+        leader: nameOf(leaderCedula),
+        coordinator: nameOf(r.coordinatorCedula),
+        group: r.groupCode ? (groups.get(r.groupCode) ?? r.groupCode) : null,
+        votingPlace: r.votingPlace,
+        votingTable: r.votingTable,
+      };
+    });
+    const leaders = new Map<string, LeaderInfo>(
+      totals.map((t) => [t.cedula, { name: nameOf(t.cedula), coordinator: nameOf(t.coordinatorCedula), total: t.total }]),
+    );
+    return { id: campaign.id, name: campaign.name, responsible, hits, leaders };
   }
 
   // ---- Integrar una campaña en otra (copia) ----

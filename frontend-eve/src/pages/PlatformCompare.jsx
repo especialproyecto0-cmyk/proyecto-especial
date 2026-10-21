@@ -4,6 +4,7 @@ import useShowMore from '../hooks/useShowMore.js'
 import { ShowMoreButton } from './ListControls.jsx'
 import { ResponsibleUser, SearchPick } from './platformShared.jsx'
 import { ROLE_LABEL, campaignOptionLabel, compareBlocker, coordinatorItems, leaderItems } from '../utils/platformItems.js'
+import PlatformListCross from './PlatformListCross.jsx'
 
 const pct = (part, total) => (total > 0 ? Math.round((part / total) * 1000) / 10 : 0)
 const fmt = (n) => n.toLocaleString('es-CO')
@@ -24,7 +25,9 @@ function scopeText(side) {
 // Super Admin: cuánta gente tienen en común dos campañas (ej. el Edil Carlos
 // contra la Edil Luisa) y quiénes son — completas, o por partes: un
 // coordinador o un líder de cada lado. Arriba, el traslape de todas contra todas.
+// La otra forma de cruzar, «Con una lista de cédulas», está en PlatformListCross.
 function PlatformCompare() {
+  const [mode, setMode] = useState('campaigns') // 'campaigns' | 'list'
   const [matrix, setMatrix] = useState(null)
   const [sideA, setSideA] = useState(EMPTY_SIDE)
   const [sideB, setSideB] = useState(EMPTY_SIDE)
@@ -125,8 +128,40 @@ function PlatformCompare() {
   const byId = new Map(campaigns.map((c) => [String(c.id), c]))
   const sharedOf = (x, y) => matrix?.pairs.find((p) => (p.a === x && p.b === y) || (p.a === y && p.b === x))?.shared ?? 0
 
+  const modes = (
+    <div role="tablist" aria-label="Cómo cruzar" className="inline-flex rounded-full bg-gray-100 p-1">
+      {[
+        ['campaigns', 'Entre campañas', 'Entre campañas'],
+        ['list', 'Con una lista de cédulas', 'Con una lista'],
+      ].map(([id, label, short]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={mode === id}
+          aria-label={label}
+          onClick={() => setMode(id)}
+          className={`h-8 px-4 rounded-full text-sm font-medium whitespace-nowrap ${mode === id ? 'bg-white text-gray-900 shadow' : 'text-gray-500 hover:text-gray-800'}`}
+        >
+          <span className="sm:hidden">{short}</span>
+          <span className="hidden sm:inline">{label}</span>
+        </button>
+      ))}
+    </div>
+  )
+
+  if (mode === 'list')
+    return (
+      <div className="space-y-4">
+        {modes}
+        {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
+        {matrix ? <PlatformListCross campaigns={campaigns} /> : !error && <p className="text-sm text-gray-500">Cargando campañas…</p>}
+      </div>
+    )
+
   return (
     <div className="space-y-4">
+      {modes}
       {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
 
       {campaigns.length > 1 && (

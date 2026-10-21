@@ -87,6 +87,13 @@ export class PlatformController {
     return this.campaignOps.compare(a, b, scopeA, scopeB);
   }
 
+  // POST /platform/compare/list  { cedulas: ['123', …], campaignIds?: [1, 3] } — sin campaignIds, todas
+  @Post('compare/list')
+  @Roles('superadmin')
+  crossList(@Body() body: { cedulas?: unknown; campaignIds?: unknown }) {
+    return this.campaignOps.crossList(body?.cedulas, body?.campaignIds);
+  }
+
   // Grupos, coordinadores y líderes de una campaña (para elegir en Cruzar e Integrar).
   @Get('campaigns/:id/structure')
   @Roles('superadmin')

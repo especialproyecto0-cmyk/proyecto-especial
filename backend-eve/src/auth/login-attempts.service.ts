@@ -52,8 +52,8 @@ interface Attempt {
 
 // La regla, igual para la base y para las pruebas (ver InMemoryLoginAttempts)
 export abstract class LoginAttemptsBase {
-  // Cuenta el intento ANTES de revisar la contraseña: así varios a la vez no
-  // se saltan el límite.
+  // Cuenta el intento ANTES de revisar la contraseña: así varios a la vez (en
+  // varios servidores) no se saltan el límite.
   protected abstract begin(key: string): Promise<Attempt>;
   // La pone en pausa (o deja la que ya tenía); devuelve los segundos que faltan
   protected abstract pause(key: string): Promise<number>;
@@ -61,13 +61,30 @@ export abstract class LoginAttemptsBase {
   // Los usuarios en pausa ahora mismo, con hasta cuándo
   abstract paused(): Promise<Map<string, Date>>;
 
+  // Los intentos de un mismo usuario en este servidor van uno detrás de otro:
+  // si llegan varios a la vez con la contraseña buena (ej. varias pestañas)
+  // entran todos, y una ráfaga de malas igual se frena al 5.º.
+  private readonly queues = new Map<string, Promise<unknown>>();
+
   // check: revisa usuario y contraseña. Un 401 es contraseña mala (cuenta); un
   // 403 (cuenta suspendida, plazo vencido) es que la contraseña era la buena.
-  async guard<T>(username: unknown, check: () => Promise<T>): Promise<T> {
+  guard<T>(username: unknown, check: () => Promise<T>): Promise<T> {
     const key = loginKey(username);
+    const run = (this.queues.get(key) ?? Promise.resolve()).then(() =>
+      this.attempt(key, check),
+    );
+    const done = run.catch(() => undefined);
+    this.queues.set(key, done);
+    void done.then(() => {
+      if (this.queues.get(key) === done) this.queues.delete(key);
+    });
+    return run;
+  }
+
+  private async attempt<T>(key: string, check: () => Promise<T>): Promise<T> {
     const { attempts, pausedSeconds } = await this.begin(key);
     if (pausedSeconds > 0) throw new LoginPausedException(pausedSeconds);
-    // Varios a la vez con el mismo usuario y ya se pasaron
+    // Varios a la vez con el mismo usuario (en otro servidor) y ya se pasaron
     if (attempts > MAX_LOGIN_ATTEMPTS)
       throw new LoginPausedException(await this.pause(key));
 

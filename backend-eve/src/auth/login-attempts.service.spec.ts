@@ -137,19 +137,49 @@ describe('Límite de intentos al entrar', () => {
     ).toBe(4);
   });
 
-  it('varios a la vez no se saltan el límite', async () => {
+  it('varios a la vez con contraseñas malas no se saltan el límite', async () => {
     const attempts = new InMemoryLoginAttempts();
     const slowWrong = () =>
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new UnauthorizedException('mala')), 5),
       );
+    let checked = 0;
     const bodies = await Promise.all(
       Array.from({ length: 12 }, () =>
-        bodyOf(attempts.guard('lider23', slowWrong)),
+        bodyOf(
+          attempts.guard('lider23', () => {
+            checked++;
+            return slowWrong();
+          }),
+        ),
       ),
     );
     expect(bodies.filter((b) => b?.status === 401)).toHaveLength(4);
     expect(bodies.filter((b) => b?.status === 429)).toHaveLength(8);
+    expect(checked).toBe(5);
+  });
+
+  it('varios a la vez con la contraseña buena entran todos (ej. varias pestañas)', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    const slowRight = () =>
+      new Promise<string>((resolve) => setTimeout(() => resolve('adentro'), 5));
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => attempts.guard('admin', slowRight)),
+    );
+    expect(results).toEqual(Array(12).fill('adentro'));
+    expect(await attempts.paused()).toEqual(new Map());
+  });
+
+  it('usuarios distintos no se esperan entre sí', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    let release: () => void = () => undefined;
+    const slow = attempts.guard(
+      'lento',
+      () => new Promise<string>((resolve) => (release = () => resolve('ok'))),
+    );
+    await expect(attempts.guard('otro', right)).resolves.toBe('adentro');
+    release();
+    await expect(slow).resolves.toBe('ok');
   });
 
   it('desbloquear la deja en cero, y la lista de pausados dice hasta cuándo', async () => {

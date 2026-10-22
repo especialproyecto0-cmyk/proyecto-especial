@@ -30,11 +30,13 @@ import { DigitizerSheet } from '../digitizers/digitizer-sheet.entity.js';
 import { DigitizerDraft } from '../digitizers/digitizer-draft.entity.js';
 import { BackupDownload } from '../backups/backup-download.entity.js';
 import { PlatformJob } from '../jobs/platform-job.entity.js';
+import { LoginAttempt } from '../auth/login-attempt.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, los datos "de país" — censo, puestos de votación y la
 // lista de barrios —, que son los mismos para todos, las descargas de
-// respaldos y las corridas largas (censo, direcciones).
+// respaldos, las corridas largas (censo, direcciones) y los intentos de entrar
+// (los usuarios son únicos entre todas las campañas).
 export const GLOBAL_ENTITIES = [
   Campaign,
   PlatformAdmin,
@@ -45,6 +47,7 @@ export const GLOBAL_ENTITIES = [
   Neighborhood,
   BackupDownload,
   PlatformJob,
+  LoginAttempt,
 ];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva

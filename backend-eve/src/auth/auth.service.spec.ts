@@ -8,6 +8,10 @@ import { mockRepository } from '../../test/mock-repository.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import {
+  InMemoryLoginAttempts,
+  LoginAttempts,
+} from './login-attempts.service.js';
 
 describe('AuthService', () => {
   it('should be defined', () => {
@@ -86,6 +90,52 @@ describe('AuthService', () => {
         new Date(Date.now() - 60_000),
       );
       await expect(result).rejects.toThrow('Tu plazo de acceso terminó.');
+    });
+  });
+
+  describe('límite de intentos', () => {
+    function service(location: unknown) {
+      const attempts = new InMemoryLoginAttempts();
+      const svc = new AuthService(
+        {
+          findByUsername: vi.fn().mockResolvedValue(null),
+        } as unknown as UsersService,
+        { sign: vi.fn() } as unknown as JwtService,
+        mockRepository<Leader>(),
+        mockRepository<Coordinator>(),
+        {
+          locateUsername: vi.fn().mockResolvedValue(location),
+          run: (_id: number, fn: () => unknown) => fn(),
+        } as unknown as TenancyService,
+        attempts as unknown as LoginAttempts,
+      );
+      return { svc, attempts };
+    }
+
+    it('un usuario que no existe responde igual (cuenta y avisa lo que queda)', async () => {
+      const { svc } = service(null);
+      for (let i = 0; i < 2; i++) await svc.login('nadie', 'x').catch(() => null);
+      const err = await svc.login('nadie', 'x').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(UnauthorizedException);
+      expect((err as UnauthorizedException).getResponse()).toMatchObject({
+        message: 'Usuario o contraseña incorrectos',
+        attemptsLeft: 2,
+      });
+      await svc.login('nadie', 'x').catch(() => null);
+      const paused = await svc.login('nadie', 'x').catch((e: unknown) => e);
+      expect((paused as { getStatus(): number }).getStatus()).toBe(429);
+    });
+
+    it('una campaña suspendida lo dice sin contar intento', async () => {
+      const { svc, attempts } = service({
+        kind: 'campaign',
+        campaign: { id: 1, active: false },
+      });
+      for (let i = 0; i < 6; i++)
+        await expect(svc.login('ana', 'x')).rejects.toThrow(
+          'Esta campaña está suspendida',
+        );
+      expect(await attempts.paused()).toEqual(new Map());
     });
   });
 });

@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { isSuspended, isBlocked, isOnline, matchesAccountStatus, accountStatusCounts, suspendedSince } from './accountStatus.js'
+import {
+  isSuspended,
+  isBlocked,
+  isOnline,
+  matchesAccountStatus,
+  accountStatusCounts,
+  suspendedSince,
+  isLoginPaused,
+  loginPausedText,
+} from './accountStatus.js'
 
 const users = [
   { username: 'ana', suspendedAt: null },
@@ -51,5 +60,17 @@ describe('cuentas suspendidas', () => {
   it('dice desde cuándo', () => {
     expect(suspendedSince(users[1])).toBe('desde el 13/10/2026')
     expect(suspendedSince(users[0])).toBe('')
+  })
+})
+
+describe('en pausa por intentos fallidos al entrar', () => {
+  const now = Date.parse('2026-10-22T20:35:00Z') // 3:35 p. m. en Colombia
+  it('está en pausa hasta la hora que dice el servidor', () => {
+    const ana = { loginPausedUntil: '2026-10-22T20:45:00Z' }
+    expect(isLoginPaused(ana, now)).toBe(true)
+    expect(loginPausedText(ana, now)).toBe('hasta las 3:45\u00a0p.\u00a0m.')
+    expect(isLoginPaused(ana, Date.parse('2026-10-22T20:45:00Z'))).toBe(false)
+    expect(isLoginPaused({ loginPausedUntil: null }, now)).toBe(false)
+    expect(loginPausedText({}, now)).toBe('')
   })
 })

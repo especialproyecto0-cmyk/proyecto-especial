@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
+import { UnauthorizedException } from '@nestjs/common';
 import { UsersService } from './users.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { User } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
+import { InMemoryLoginAttempts, LoginAttempts } from '../auth/login-attempts.service.js';
 
 describe('UsersService', () => {
   it('should be defined', () => {
@@ -158,6 +160,51 @@ describe('UsersService', () => {
       await service.resetPassword('1');
       expect(ana.sessionVersion).toBe(3);
       expect(ana.passwordHash).not.toBe('viejo');
+    });
+  });
+
+  describe('en pausa por intentos fallidos al entrar', () => {
+    // ana.p en pausa (5 fallos); beto.r con 2 fallos, sin pausa
+    async function setup() {
+      const attempts = new InMemoryLoginAttempts();
+      const wrong = () => Promise.reject(new UnauthorizedException('mala'));
+      for (let i = 0; i < 5; i++) await attempts.guard('ana.p', wrong).catch(() => null);
+      for (let i = 0; i < 2; i++) await attempts.guard('beto.r', wrong).catch(() => null);
+      const usersRepo = mockRepository<User>();
+      const ana = { id: 1, personCedula: '1', username: 'Ana.P', role: 'leader', passwordHash: 'x', person: { firstName: 'Ana', lastName: 'P' } } as User;
+      const beto = { id: 2, personCedula: '2', username: 'beto.r', role: 'leader', passwordHash: 'x', person: { firstName: 'Beto', lastName: 'R' } } as User;
+      vi.mocked(usersRepo.find).mockResolvedValue([ana, beto]);
+      vi.mocked(usersRepo.findOne).mockResolvedValue(ana);
+      vi.mocked(usersRepo.save).mockImplementation(async (u) => u as User);
+      const service = new UsersService(usersRepo, mockRepository<Person>(), undefined, attempts as unknown as LoginAttempts);
+      return { service, attempts, usersRepo };
+    }
+
+    it('la lista dice hasta cuándo está en pausa cada uno', async () => {
+      const { service } = await setup();
+      const [ana, beto] = await service.findAll();
+      expect(ana.loginPausedUntil).toBeInstanceOf(Date);
+      expect(ana.loginPausedUntil!.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
+      expect(beto.loginPausedUntil).toBeNull();
+    });
+
+    it('desbloquear lo deja entrar de una vez', async () => {
+      const { service, attempts, usersRepo } = await setup();
+      vi.mocked(usersRepo.find).mockResolvedValue([{ username: 'Ana.P' } as User]);
+      expect(await service.unlockLogin(['1'])).toEqual({ unlocked: 1 });
+      expect(await attempts.paused()).toEqual(new Map());
+      await expect(attempts.guard('ana.p', () => Promise.resolve('ok'))).resolves.toBe('ok');
+    });
+
+    it('con contraseña nueva también sale de la pausa', async () => {
+      const { service, attempts } = await setup();
+      await service.resetPassword('1');
+      expect(await attempts.paused()).toEqual(new Map());
+    });
+
+    it('desbloquear sin nadie marcado es un error', async () => {
+      const { service } = await setup();
+      await expect(service.unlockLogin([])).rejects.toThrow('Marca a quién');
     });
   });
 

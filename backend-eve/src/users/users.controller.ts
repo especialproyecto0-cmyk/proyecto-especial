@@ -128,6 +128,14 @@ export class UsersController {
     return this.usersService.setAccessUntil(body?.cedulas, body?.until ?? null);
   }
 
+  // Desbloquear (uno o varios): quita la pausa por intentos fallidos al entrar.
+  // body { cedulas }
+  @Post('unlock-login')
+  @Roles('admin')
+  unlockLogin(@Body('cedulas') cedulas?: string[]) {
+    return this.usersService.unlockLogin(cedulas);
+  }
+
   @Post('bulk-reset-password')
   @Roles('admin')
   bulkResetPasswords(@Body('cedulas') cedulas?: string[]) {

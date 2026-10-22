@@ -14,8 +14,10 @@ import {
   ACCOUNT_STATUS_FILTERS,
   accountStatusCounts,
   isBlocked,
+  isLoginPaused,
   isOnline,
   isSuspended,
+  loginPausedText,
   matchesAccountStatus,
   suspendedSince,
 } from '../utils/accountStatus.js'
@@ -345,6 +347,21 @@ function CredentialsPanel() {
     }
   }
 
+  // Desbloquear: quita la pausa por intentos fallidos al entrar (5 seguidos =
+  // 15 minutos sin poder entrar); puede volver a intentar de una vez.
+  async function unlockLogin(cedulas) {
+    setAccountBusy(true)
+    try {
+      await api.post('/users/unlock-login', { cedulas })
+      setSelectedUserCedulas(new Set())
+      await refreshUsersOnly()
+    } catch (err) {
+      alert(err.response?.data?.message || 'No se pudo desbloquear')
+    } finally {
+      setAccountBusy(false)
+    }
+  }
+
   // Contraseña nueva a todos los marcados (nunca a un Admin: esa va una por una,
   // con el código). Las nuevas salen arriba, para descargarlas y repartirlas.
   async function handleBulkResetPasswords() {
@@ -513,6 +530,7 @@ function CredentialsPanel() {
   const selectedUsers = users.filter((u) => selectedUserCedulas.has(u.personCedula))
   const selectedActive = selectedUsers.filter((u) => !isSuspended(u)).map((u) => u.personCedula)
   const selectedSuspended = selectedUsers.filter(isSuspended).map((u) => u.personCedula)
+  const selectedPaused = selectedUsers.filter((u) => isLoginPaused(u) && !isBlocked(u)).map((u) => u.personCedula)
   const fullNameOf = (u) => `${u.person?.firstName ?? ''} ${u.person?.lastName ?? ''}`.trim()
   const howMany = (n) => (n === 1 ? '1 persona' : `${n} personas`)
   const allFilteredSelected =
@@ -794,6 +812,15 @@ function CredentialsPanel() {
               Suspender ({selectedActive.length})
             </button>
           )}
+          {selectedPaused.length > 0 && (
+            <button
+              onClick={() => unlockLogin(selectedPaused)}
+              disabled={accountBusy}
+              className="bg-green-600 text-white text-sm px-3 py-2 rounded hover:bg-green-700 disabled:opacity-50"
+            >
+              Desbloquear ({selectedPaused.length})
+            </button>
+          )}
           {selectedSuspended.length > 0 && (
             <button
               onClick={() => setAccountsSuspended(selectedSuspended, false)}
@@ -859,6 +886,8 @@ function CredentialsPanel() {
                         <SuspendedBadge />
                       ) : accessExpired(u) ? (
                         <SuspendedBadge text="⏱ Plazo vencido" />
+                      ) : isLoginPaused(u) ? (
+                        <PausedBadge />
                       ) : isOnline(u) ? (
                         <span className="shrink-0 inline-flex items-center gap-1 text-green-600 text-xs font-medium">
                           <span className="w-2 h-2 rounded-full bg-green-500"></span>
@@ -882,7 +911,19 @@ function CredentialsPanel() {
                       {isSuspended(u) && ` · ${suspendedSince(u)}`}
                     </p>
                     {u.accessUntil && <PlazoPill user={u} />}
+                    {isLoginPaused(u) && !isBlocked(u) && (
+                      <p className="text-xs text-orange-700 mt-1">Muchos intentos fallidos al entrar · {loginPausedText(u)}</p>
+                    )}
                     <div className="flex flex-wrap gap-2 mt-2">
+                      {isLoginPaused(u) && !isBlocked(u) && (
+                        <button
+                          onClick={() => unlockLogin([u.personCedula])}
+                          disabled={accountBusy}
+                          className="text-white bg-green-600 text-sm border border-green-600 rounded px-3 py-1.5 disabled:opacity-50"
+                        >
+                          Desbloquear
+                        </button>
+                      )}
                       {isSuspended(u) ? (
                         <button
                           onClick={() => setAccountsSuspended([u.personCedula], false)}
@@ -1003,6 +1044,11 @@ function CredentialsPanel() {
                       </>
                     ) : accessExpired(u) ? (
                       <SuspendedBadge text="⏱ Plazo vencido" />
+                    ) : isLoginPaused(u) ? (
+                      <>
+                        <PausedBadge />
+                        <span className="block text-xs text-gray-400 mt-0.5">{loginPausedText(u)}</span>
+                      </>
                     ) : isOnline(u) ? (
                       <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium">
                         <span className="w-2 h-2 rounded-full bg-green-500"></span>
@@ -1018,6 +1064,15 @@ function CredentialsPanel() {
                   <td className="px-4 py-3 whitespace-nowrap text-xs">{u.role === 'admin' ? '—' : <PlazoText user={u} />}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <div className="flex gap-3">
+                      {isLoginPaused(u) && !isBlocked(u) && (
+                        <button
+                          onClick={() => unlockLogin([u.personCedula])}
+                          disabled={accountBusy}
+                          className="text-green-700 text-xs font-semibold hover:underline disabled:opacity-50"
+                        >
+                          Desbloquear
+                        </button>
+                      )}
                       {isSuspended(u) ? (
                         <button
                           onClick={() => setAccountsSuspended([u.personCedula], false)}
@@ -1172,6 +1227,16 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
         </div>
       )}
     </div>
+  )
+}
+
+// Muchos intentos fallidos al entrar (ver utils/accountStatus.js): naranja,
+// para no confundirla con Suspendido
+function PausedBadge() {
+  return (
+    <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-orange-700 bg-orange-50 border border-orange-300 rounded-full px-2 py-0.5">
+      ⏳ En pausa
+    </span>
   )
 }
 

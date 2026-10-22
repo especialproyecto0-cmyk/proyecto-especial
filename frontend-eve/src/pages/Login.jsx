@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import api, { LOGOUT_REASON_KEY } from '../api/axios.js'
+import { attemptsWarning, countdownText, pauseFrom } from '../utils/loginPause.js'
 
 // Si la app acaba de sacar a esta persona (suspendida, contraseña cambiada,
 // sesión vencida — ver api/axios.js), se le dice por qué. Se muestra una vez.
@@ -18,11 +19,36 @@ function Login({ onLoginSuccess }) {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState(takeLogoutReason)
+  // Debajo del error: «Te quedan 2 intentos…» (ver utils/loginPause.js)
+  const [warning, setWarning] = useState('')
+  // Demasiados intentos con este usuario: { until, text } mientras dura la pausa
+  const [pause, setPause] = useState(null)
+  const [now, setNow] = useState(() => Date.now())
+  const [pauseEnded, setPauseEnded] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  // Mientras está en pausa, el botón cuenta hacia atrás; al terminar, se puede
+  // volver a intentar (se borra la contraseña, el usuario queda escrito).
+  useEffect(() => {
+    if (!pause) return undefined
+    const timer = setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      if (t >= pause.until) {
+        setPause(null)
+        setPassword('')
+        setPauseEnded(true)
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [pause])
 
   async function handleSubmit(e) {
     e.preventDefault() // evita que el formulario recargue la página (comportamiento normal de HTML)
+    if (pause) return
     setError('')
+    setWarning('')
+    setPauseEnded(false)
     setLoading(true)
 
     try {
@@ -39,10 +65,16 @@ function Login({ onLoginSuccess }) {
       // cuenta suspendida en Credenciales ("Tu cuenta está suspendida.") —
       // credenciales inválidas siempre dan 401. Se distingue para no dejar a
       // la persona pensando que escribió mal la contraseña.
-      if (err.response?.status === 403 && err.response?.data?.message) {
-        setError(err.response.data.message)
+      const data = err.response?.data
+      if (err.response?.status === 429) {
+        // 5 intentos fallidos seguidos: en pausa (cuenta hacia atrás)
+        setNow(Date.now())
+        setPause(pauseFrom(data?.retryAfterSeconds))
+      } else if (err.response?.status === 403 && data?.message) {
+        setError(data.message)
       } else {
         setError('Usuario o contraseña incorrectos')
+        setWarning(attemptsWarning(data?.attemptsLeft, data?.pauseMinutes))
       }
     } finally {
       setLoading(false)
@@ -71,7 +103,11 @@ function Login({ onLoginSuccess }) {
             autoComplete="username"
             autoCapitalize="none"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => {
+              setUsername(e.target.value)
+              // La pausa es de ese usuario: con otro, el servidor decide
+              setPause(null)
+            }}
             className={`${field} mb-4`}
             required
           />
@@ -109,22 +145,58 @@ function Login({ onLoginSuccess }) {
             </button>
           </div>
 
-          {error && (
+          {pause ? (
+            // Naranja y no rojo: no es un error, es una espera
+            <div role="alert" className="flex gap-3 rounded-card-sm bg-warn/10 p-3.5 mb-4">
+              <ClockIcon />
+              <div className="text-sm leading-snug">
+                <p className="font-semibold text-[15px] text-ink mb-1">Demasiados intentos</p>
+                <p className="text-ink">{pause.text}</p>
+                <p className="text-ink-2 mt-2">¿No recuerdas tu contraseña? Pídele al administrador una nueva.</p>
+              </div>
+            </div>
+          ) : error ? (
             <p role="alert" className="text-sm text-bad mb-4">
               {error}
+              {warning && <span className="block text-ink-2 mt-0.5">{warning}</span>}
             </p>
+          ) : (
+            pauseEnded && (
+              <p role="status" className="text-sm text-ok mb-4">
+                Ya puedes intentar de nuevo.
+              </p>
+            )
           )}
 
           <button
             type="submit"
-            disabled={loading}
-            className="w-full h-12 rounded-full bg-accent text-white text-[17px] font-medium hover:bg-accent-hover active:scale-[0.99] transition disabled:opacity-50"
+            disabled={loading || Boolean(pause)}
+            className="w-full h-12 rounded-full bg-accent text-white text-[17px] font-medium tabular-nums hover:bg-accent-hover active:scale-[0.99] transition disabled:opacity-50"
           >
-            {loading ? 'Ingresando…' : 'Ingresar'}
+            {pause ? countdownText(pause.until, now) : loading ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
       </div>
     </div>
+  )
+}
+
+// Reloj del recuadro de pausa
+function ClockIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="w-[22px] h-[22px] shrink-0 text-warn mt-px"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
   )
 }
 

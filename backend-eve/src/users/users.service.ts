@@ -7,6 +7,7 @@ import { User, UserRole, PublicUser, publicUser } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
+import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
 // diferencia de reloj entre el celular del Admin y el servidor.
@@ -67,10 +68,33 @@ export class UsersService {
     // Los nombres de usuario son únicos entre TODAS las campañas (el login
     // encuentra la campaña por el usuario) — ver TenancyService.
     @Optional() private readonly tenancy?: TenancyService,
+    // Quién está en pausa por intentos fallidos al entrar (ver LoginAttempts)
+    @Optional() private readonly loginAttempts?: LoginAttempts,
   ) {}
 
-  async findAll(): Promise<PublicUser[]> {
-    return (await this.usersRepository.find({ relations: ['person'] })).map(publicUser);
+  // loginPausedUntil: en pausa por intentos fallidos al entrar, hasta esa hora
+  // (Credenciales lo muestra con «Desbloquear»)
+  async findAll(): Promise<Array<PublicUser & { loginPausedUntil: Date | null }>> {
+    const [users, paused] = await Promise.all([
+      this.usersRepository.find({ relations: ['person'] }),
+      this.loginAttempts?.paused() ?? new Map<string, Date>(),
+    ]);
+    return users.map((u) => ({ ...publicUser(u), loginPausedUntil: paused.get(loginKey(u.username)) ?? null }));
+  }
+
+  // Desbloquear (Credenciales): quita la pausa por intentos fallidos y la
+  // cuenta vuelve a cero. Solo a los de esta campaña (se buscan aquí).
+  async unlockLogin(cedulasInput: unknown) {
+    const cedulas = cleanCedulas(cedulasInput);
+    if (cedulas.length === 0) throw new BadRequestException('Marca a quién vas a desbloquear');
+    const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) }, select: ['id', 'username'] });
+    return { unlocked: await this.clearLoginAttempts(users) };
+  }
+
+  // Con contraseña nueva puede entrar de una vez, aunque estuviera en pausa
+  private async clearLoginAttempts(users: Array<Pick<User, 'username'>>): Promise<number> {
+    if (!this.loginAttempts || users.length === 0) return 0;
+    return this.loginAttempts.clear(users.map((u) => loginKey(u.username)));
   }
 
   findByUsername(username: string): Promise<User | null> {
@@ -478,6 +502,7 @@ export class UsersService {
     user.passwordHash = await bcrypt.hash(plainPassword, 10);
     user.sessionVersion = (user.sessionVersion ?? 0) + 1; // la sesión abierta con la contraseña vieja se cierra
     await this.usersRepository.save(user);
+    await this.clearLoginAttempts([user]);
 
     return {
       personCedula,
@@ -506,6 +531,7 @@ export class UsersService {
       u.sessionVersion = (u.sessionVersion ?? 0) + 1;
     });
     if (toReset.length > 0) await this.usersRepository.save(toReset);
+    await this.clearLoginAttempts(toReset);
     const plainByCedula = new Map(toReset.map((u, i) => [u.personCedula, passwords[i]]));
 
     return cedulas.map((personCedula) => {

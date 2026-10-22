@@ -6,6 +6,7 @@ import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
+import { LoginAttempts } from './login-attempts.service.js';
 import { UsersModule } from '../users/users.module.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
@@ -25,7 +26,8 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
-  exports: [PassportModule, JwtModule],
+  providers: [AuthService, JwtStrategy, LoginAttempts],
+  // LoginAttempts: Credenciales muestra quién está en pausa y lo desbloquea
+  exports: [PassportModule, JwtModule, LoginAttempts],
 })
 export class AuthModule {}

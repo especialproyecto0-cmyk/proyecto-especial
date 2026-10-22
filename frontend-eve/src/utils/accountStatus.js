@@ -1,4 +1,5 @@
 import { accessExpired, accessExpiresSoon } from './accessDeadline.js'
+import { unbrokenTime } from './loginPause.js'
 
 // Cuentas suspendidas (Credenciales › Suspender) o con el plazo de acceso
 // vencido (Credenciales › Plazo): no pueden entrar, pero nada suyo se borra.
@@ -48,4 +49,16 @@ export function accountStatusCounts(users, now = Date.now()) {
 export function suspendedSince(user) {
   if (!isSuspended(user)) return ''
   return `desde el ${new Date(user.suspendedAt).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+}
+
+// En pausa por intentos fallidos al entrar: al 5.º seguido queda 15 minutos
+// sin poder entrar (ver backend auth/login-attempts.service.ts). «Desbloquear»
+// en Credenciales, o una contraseña nueva, la quita.
+export function isLoginPaused(user, now = Date.now()) {
+  return Boolean(user?.loginPausedUntil) && new Date(user.loginPausedUntil).getTime() > now
+}
+
+// "hasta las 3:45 p. m." (la hora sin partirse)
+export function loginPausedText(user, now = Date.now()) {
+  return isLoginPaused(user, now) ? `hasta las ${unbrokenTime(user.loginPausedUntil)}` : ''
 }

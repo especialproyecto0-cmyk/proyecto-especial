@@ -277,4 +277,5 @@ POST   /users/reviewers                                                 admin
 POST   /users/staff/bulk-generate                                       admin
 POST   /users/supervisores                                              admin
 POST   /users/suspend                                                   admin
+POST   /users/unlock-login                                              admin
 POST   /users/visores                                                   admin

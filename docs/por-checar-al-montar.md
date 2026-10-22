@@ -77,8 +77,22 @@ coordinadores. Ya se hizo: Exportar Afiliados usa la tabla compacta de
 Informes (antes 31 s y el servidor subía a 1,1 GB; ahora ~7 s y +160 MB).
 Quedaron, en orden:
 
-- [ ] **Límite de intentos al entrar** (hoy se pueden probar contraseñas sin
-      parar).
+- [x] **Límite de intentos al entrar** (octubre 2026): al 5.º intento fallido
+      seguido con un usuario, queda 15 minutos en pausa (ni con la contraseña
+      buena entra). Del 3.º avisa cuántos le quedan. Se desbloquea solo a los
+      15 minutos, con «Desbloquear» en Credenciales o con «Restablecer»
+      (contraseña nueva). La cuenta va en la base (`public.login_attempts`):
+      con 2 servidores es una sola. Los usuarios que no existen responden
+      igual, para no dejar averiguar cuáles son reales. El Super Admin no
+      tiene quién lo desbloquee: espera los 15 minutos.
+- [ ] **Límite por conexión de internet** (falta): hoy el límite es por
+      usuario; alguien podría probar la misma contraseña fácil con muchos
+      usuarios distintos (4 intentos a cada uno). Falta un límite amplio por
+      conexión (ej. 100 fallos en 15 minutos), para no frenar una
+      capacitación con muchos en el mismo wifi. Antes hay que ver en Railway
+      qué encabezado trae la IP real de cada persona (`X-Forwarded-For` o
+      `X-Real-IP`): si se toma mal, todos parecerían la misma conexión y una
+      racha de errores ajenos dejaría a todos por fuera.
 - [ ] **Búsqueda más rápida**: busca «contiene» en 8 campos sin índice; sola
       tarda 0,4 s, pero con 50 buscando a la vez, 4–6 s cada una. Un índice de
       texto (pg_trgm) en la base lo arregla.

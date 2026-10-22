@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ForbiddenException, Optional, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
@@ -10,6 +10,7 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
+import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 
 @Injectable()
 export class AuthService {
@@ -21,28 +22,42 @@ export class AuthService {
     @InjectRepository(Coordinator)
     private readonly coordinatorsRepository: Repository<Coordinator>,
     private readonly tenancy: TenancyService,
-  ) {}
+    @Optional() loginAttempts?: LoginAttempts,
+  ) {
+    this.attempts = loginAttempts ?? new InMemoryLoginAttempts();
+  }
+
+  // 5 intentos fallidos seguidos con un usuario y queda en pausa 15 minutos
+  // (ver LoginAttempts)
+  private readonly attempts: LoginAttemptsBase;
 
   // El usuario no dice de qué campaña es: se encuentra (los nombres de
   // usuario son únicos entre todas). El Super Admin no es de ninguna.
   async login(username: string, password: string) {
     const location = await this.tenancy.locateUsername(username ?? '');
-    if (!location) throw new UnauthorizedException('Usuario o contraseña incorrectos');
-
-    if (location.kind === 'platform') {
-      const { admin } = location;
-      if (!(await bcrypt.compare(password ?? '', admin.passwordHash))) {
-        throw new UnauthorizedException('Usuario o contraseña incorrectos');
-      }
-      return {
-        access_token: this.jwtService.sign({ sub: admin.id, username: admin.username, role: 'superadmin' }),
-        user: { username: admin.username, role: 'superadmin', firstName: admin.name, lastName: '' },
-      };
+    // Esto no revisa la contraseña: no cuenta como intento
+    if (location?.kind === 'campaign' && !location.campaign.active) {
+      throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
     }
 
-    const { campaign } = location;
-    if (!campaign.active) throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
-    return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign));
+    // Los que no existen también cuentan: la pantalla responde igual
+    return this.attempts.guard(username, async () => {
+      if (!location) throw new UnauthorizedException('Usuario o contraseña incorrectos');
+
+      if (location.kind === 'platform') {
+        const { admin } = location;
+        if (!(await bcrypt.compare(password ?? '', admin.passwordHash))) {
+          throw new UnauthorizedException('Usuario o contraseña incorrectos');
+        }
+        return {
+          access_token: this.jwtService.sign({ sub: admin.id, username: admin.username, role: 'superadmin' }),
+          user: { username: admin.username, role: 'superadmin', firstName: admin.name, lastName: '' },
+        };
+      }
+
+      const { campaign } = location;
+      return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign));
+    });
   }
 
   private async loginInCampaign(username: string, password: string, campaign: Campaign) {

@@ -1,18 +1,24 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
 import { coordinatorRow, leaderRow, affiliateRow, RELATION_COLUMNS } from '../utils/exportRows.js'
+import { getReportAffiliates } from '../utils/reportData.js'
 
+// load(): resuelve a { data: [...] }. Los afiliados salen de la tabla compacta
+// de Informes (GET /affiliates/report-data, con su líder y coordinador de
+// GET /leaders), no de GET /affiliates: con 100 mil afiliados eso eran 191 MB y
+// ~30 s (y el servidor subía a más de 1 GB de memoria); así son ~27 MB y un par
+// de segundos, con los mismos datos.
 const EXPORTS = [
-  { id: 'coordinators', label: 'Coordinadores', endpoint: '/coordinators', sheet: 'Coordinadores', toRow: coordinatorRow },
-  { id: 'leaders', label: 'Líderes', endpoint: '/leaders', sheet: 'Lideres', toRow: leaderRow },
-  { id: 'affiliates', label: 'Afiliados', endpoint: '/affiliates', sheet: 'Afiliados', toRow: affiliateRow },
+  { id: 'coordinators', label: 'Coordinadores', load: () => api.get('/coordinators'), sheet: 'Coordinadores', toRow: coordinatorRow },
+  { id: 'leaders', label: 'Líderes', load: () => api.get('/leaders'), sheet: 'Lideres', toRow: leaderRow },
+  { id: 'affiliates', label: 'Afiliados', load: () => getReportAffiliates(api), sheet: 'Afiliados', toRow: affiliateRow },
 ]
 
-// Los nombres de los grupos (código → nombre), para la columna NOMBRE GRUPO.
-// Si no se pueden traer, esa columna sale vacía y lo demás igual.
 // Por defecto sale el formato para subir; la info de la relación se marca en «Columnas»
 const DEFAULT_COLUMNS = { defaultColumns: { hidden: RELATION_COLUMNS, order: [] } }
 
+// Los nombres de los grupos (código → nombre), para la columna NOMBRE GRUPO.
+// Si no se pueden traer, esa columna sale vacía y lo demás igual.
 async function loadGroupNames() {
   try {
     const res = await api.get('/groups')
@@ -28,7 +34,7 @@ function ExportPanel() {
   async function handleExport(spec) {
     setDownloading(spec.id)
     try {
-      const [response, groupNames] = await Promise.all([api.get(spec.endpoint), loadGroupNames()])
+      const [response, groupNames] = await Promise.all([spec.load(), loadGroupNames()])
       if (response.data.length === 0) {
         alert(`No hay ${spec.label.toLowerCase()} para exportar todavía`)
         return
@@ -51,7 +57,7 @@ function ExportPanel() {
   async function handleExportAll() {
     setDownloading('all')
     try {
-      const [groupNames, ...responses] = await Promise.all([loadGroupNames(), ...EXPORTS.map((spec) => api.get(spec.endpoint))])
+      const [groupNames, ...responses] = await Promise.all([loadGroupNames(), ...EXPORTS.map((spec) => spec.load())])
       if (responses.every((r) => r.data.length === 0)) {
         alert('No hay nada cargado todavía para exportar')
         return

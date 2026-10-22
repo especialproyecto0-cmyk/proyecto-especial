@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { coordinatorRow, leaderRow, affiliateRow, RELATION_COLUMNS } from './exportRows.js'
+import { hydrateAffiliates } from './reportData.js'
 
 // Columnas que lee cada carga masiva del backend (coordinators/leaders/
 // affiliates.controller.ts) — el Excel exportado se tiene que poder volver a
@@ -82,6 +83,27 @@ describe('exportRows', () => {
   it('las columnas de la relación no son columnas que lea ninguna carga (al volver a subir se ignoran)', () => {
     const uploads = new Set([...COORDINATOR_UPLOAD_COLUMNS, ...LEADER_UPLOAD_COLUMNS, ...AFFILIATE_UPLOAD_COLUMNS, 'MUNICIPIO', 'TELEFONO', 'CC LIDER', 'CC AFILIADO'])
     for (const col of RELATION_COLUMNS) expect(uploads.has(col)).toBe(false)
+  })
+
+  it('sale igual con los afiliados de la tabla compacta de Informes (de donde los saca Exportar)', () => {
+    const leaders = [
+      {
+        personCedula: '2',
+        coordinatorCedula: '1',
+        person: { firstName: 'JORGE', lastName: 'PEREZ' },
+        coordinator: { personCedula: '1', groupCode: 'G1', person: { firstName: 'LUISA', lastName: 'MARIN', address: 'CL 1' } },
+      },
+    ]
+    const keys = ['firstName', 'lastName', 'phone', 'phone2', 'email', 'address', 'neighborhood', 'municipality', 'sex', 'birthDate']
+    const reportData = {
+      columns: ['personCedula', 'leaderCedula', ...keys.map((k) => `person.${k}`)],
+      rows: [['3', '2', ...keys.map((k) => person[k] ?? null)]],
+    }
+    const [compact] = hydrateAffiliates(reportData, leaders)
+    const full = { personCedula: '3', leaderCedula: '2', leader: leaders[0], person }
+    const groups = new Map([['G1', 'Grupo Norte']])
+    expect(affiliateRow(compact, groups)).toEqual(affiliateRow(full, groups))
+    expect(affiliateRow(compact, groups)['DIRECCION COORDINADOR']).toBe('CL 1')
   })
 
   it('una persona sin datos opcionales sale con celdas vacías, nunca "undefined"', () => {

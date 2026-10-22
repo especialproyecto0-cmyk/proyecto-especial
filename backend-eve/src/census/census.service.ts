@@ -11,6 +11,7 @@ import { CensusRecord } from './census-record.entity.js';
 import { matchPlaceKey, normalizePlaceText, isDerivedKey, PlaceCatalogEntry } from '../voting-places/place-match.js';
 import { readDbfRecords } from '../scripts/dbf.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { censusFileInfo, ensureCensusFile, saveCensusFile } from './census-files.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -18,6 +19,8 @@ const __dirname = dirname(__filename);
 
 const CENSUS_DIR = join(__dirname, '..', '..', 'uploads', 'census');
 const CENSO_PATH = join(CENSUS_DIR, 'censo.dbf');
+// La importación del censo nacional es una sola para todas las campañas
+const CENSO_JOB = 'censo-import';
 const DIVIPOL_PATH = join(CENSUS_DIR, 'divipol.dbf');
 
 const BATCH_SIZE = 2000; // filas por lote al guardar el resultado del cruce
@@ -47,7 +50,14 @@ export class CensusService {
         @InjectRepository(CensusRecord)
         private readonly censusRecordsRepository: Repository<CensusRecord>,
         @Optional() private readonly tenancy?: TenancyService,
-    ) { }
+        @Optional() platformJobs?: PlatformJobs,
+    ) {
+        this.jobs = platformJobs ?? new InMemoryJobs();
+    }
+
+    // Si hay una importación en curso y cuánto lleva: en la base, para que con
+    // varios servidores cualquiera lo vea (ver PlatformJobs).
+    private readonly jobs: Jobs;
 
     async getStatus() {
         return {
@@ -59,18 +69,15 @@ export class CensusService {
         };
     }
 
-    // Vive en memoria del proceso, no en la base — si el backend se
-    // reinicia a mitad de una importación, el siguiente "Subir archivo(s)"
-    // simplemente la vuelve a correr completa (mismo patrón que Transporte/
-    // Pedagogía con su geocodificación).
-    private importingCenso = false;
-    private censoImportProgress = { imported: 0, total: 0 };
-
+    // Anotada en la base (ver PlatformJobs): con varios servidores cualquiera
+    // ve el avance, y no arrancan dos a la vez. Si el servidor se cae a mitad,
+    // a los 5 minutos se puede volver a arrancar y corre completa otra vez.
     async getCensoImportStatus(): Promise<{ running: boolean; imported: number; total: number; recordsInDb: number }> {
+        const job = await this.jobs.status(CENSO_JOB);
         return {
-            running: this.importingCenso,
-            imported: this.censoImportProgress.imported,
-            total: this.censoImportProgress.total,
+            running: job.running,
+            imported: job.progress?.imported ?? 0,
+            total: job.progress?.total ?? 0,
             recordsInDb: await this.censusRecordsRepository.count(),
         };
     }
@@ -81,27 +88,25 @@ export class CensusService {
     // Si censo.dbf no está en el disco (se borra en cada despliegue), se baja
     // primero de Amazon (ver census-files.ts).
     async startCensoImport(): Promise<{ started: boolean }> {
-        if (this.importingCenso) {
+        // Apartado ya, para que dos pedidos seguidos (o dos servidores) no arranquen dos corridas
+        if (!(await this.jobs.tryStart(CENSO_JOB))) {
             console.warn('Censo: ya hay una importación en curso, se ignora este intento.');
             return { started: false };
         }
-        this.importingCenso = true; // apartado ya, para que dos pedidos seguidos no arranquen dos corridas
         const ready = await ensureCensusFile(CENSO_PATH).catch((err) => {
             console.warn('Censo: no se pudo bajar censo.dbf de Amazon:', err);
             return false;
         });
         if (!ready) {
-            this.importingCenso = false;
+            await this.jobs.finish(CENSO_JOB);
             return { started: false };
         }
 
         console.warn('Censo: arrancando importación de censo.dbf a la base de datos.');
-        this.importCensoToDb()
-            .catch((err) => console.warn('Censo: la importación a la base de datos falló:', err))
-            .finally(() => {
-                this.importingCenso = false;
-                console.warn('Censo: importación terminada.');
-            });
+        this.jobs.runApart(CENSO_JOB, 'Censo', async () => {
+            await this.importCensoToDb();
+            console.warn('Censo: importación terminada.');
+        });
         return { started: true };
     }
 
@@ -123,7 +128,8 @@ export class CensusService {
     // que se importe completo.
     private async importCensoToDb(): Promise<void> {
         const runId = `${Date.now()}`;
-        this.censoImportProgress = { imported: 0, total: (await DBFFile.open(CENSO_PATH)).recordCount };
+        const progress = { imported: 0, total: (await DBFFile.open(CENSO_PATH)).recordCount };
+        await this.jobs.progress(CENSO_JOB, progress);
 
         let affiliateCedulas: Set<string> | null = null;
         if (process.env.CENSO_FULL !== 'true') {
@@ -159,13 +165,15 @@ export class CensusService {
 
             if (batch.length >= BATCH_SIZE) {
                 await this.censusRecordsRepository.upsert(batch, ['cedula']);
-                this.censoImportProgress.imported += batch.length;
+                progress.imported += batch.length;
+                await this.jobs.progress(CENSO_JOB, progress);
                 batch = [];
             }
         }
         if (batch.length > 0) {
             await this.censusRecordsRepository.upsert(batch, ['cedula']);
-            this.censoImportProgress.imported += batch.length;
+            progress.imported += batch.length;
+            await this.jobs.progress(CENSO_JOB, progress);
         }
 
         const { affected } = await this.censusRecordsRepository
@@ -173,7 +181,7 @@ export class CensusService {
             .delete()
             .where('"importRunId" != :runId', { runId })
             .execute();
-        console.warn(`Censo: importación completa — ${this.censoImportProgress.imported} registros, ${affected ?? 0} de una corrida anterior eliminados.`);
+        console.warn(`Censo: importación completa — ${progress.imported} registros, ${affected ?? 0} de una corrida anterior eliminados.`);
     }
 
     // Antes el frontend pedía TODOS los afiliados solo para contar cuántos

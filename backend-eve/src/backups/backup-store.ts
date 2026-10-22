@@ -18,6 +18,9 @@ export interface BackupStore {
   list(): Promise<BackupMeta[]>;
   read(meta: BackupMeta): Promise<Buffer>;
   remove(meta: BackupMeta): Promise<void>;
+  // Otro almacén dentro de este, aparte (ej. 'subidos': los que se suben
+  // desde el computador). Lo que guarde no aparece en la lista de este.
+  child(name: string): BackupStore;
 }
 
 // ---- Carpeta del disco ----
@@ -25,6 +28,10 @@ export interface BackupStore {
 export class LocalBackupStore implements BackupStore {
   readonly name = 'local' as const;
   constructor(private readonly dir: string) {}
+
+  child(name: string): BackupStore {
+    return new LocalBackupStore(join(this.dir, name));
+  }
 
   async save(meta: BackupMeta, data: Buffer): Promise<BackupMeta> {
     const saved = { ...meta, bytes: data.length, parts: 1 };
@@ -72,16 +79,24 @@ function safeId(id: string): string {
 const DATA_FILE = 'respaldo.gz';
 const META_FILE = 'datos.json';
 
+// prefix: para un almacén aparte dentro del mismo bucket (ver child), ej.
+// 'subidos/' — sus carpetas quedan subidos/<id>/ y no salen en la lista del
+// principal (que solo toma <id>/ con nombre de respaldo).
 export class S3BackupStore implements BackupStore {
   readonly name = 's3' as const;
   constructor(
     private readonly client: S3Client,
     private readonly bucket: string,
+    private readonly prefix = '',
   ) {}
+
+  child(name: string): BackupStore {
+    return new S3BackupStore(this.client, this.bucket, `${this.prefix}${name}/`);
+  }
 
   async save(meta: BackupMeta, data: Buffer): Promise<BackupMeta> {
     const saved = { ...meta, bytes: data.length, parts: 1 };
-    const id = safeId(meta.id);
+    const id = this.prefix + safeId(meta.id);
     try {
       await this.client.send(
         new PutObjectCommand({
@@ -111,7 +126,11 @@ export class S3BackupStore implements BackupStore {
     let ContinuationToken: string | undefined;
     do {
       const res = await this.client.send(
-        new ListObjectsV2Command({ Bucket: this.bucket, ContinuationToken }),
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: this.prefix || undefined,
+          ContinuationToken,
+        }),
       );
       for (const o of res.Contents ?? []) if (o.Key) keys.add(o.Key);
       ContinuationToken = res.IsTruncated
@@ -120,10 +139,12 @@ export class S3BackupStore implements BackupStore {
     } while (ContinuationToken);
 
     const ids = [...keys]
-      .filter((k) => k.endsWith(`/${META_FILE}`))
-      .map((k) => k.slice(0, -META_FILE.length - 1))
+      .filter((k) => k.startsWith(this.prefix) && k.endsWith(`/${META_FILE}`))
+      .map((k) => k.slice(this.prefix.length, -META_FILE.length - 1))
       .filter(
-        (id) => BACKUP_ID_PATTERN.test(id) && keys.has(`${id}/${DATA_FILE}`),
+        (id) =>
+          BACKUP_ID_PATTERN.test(id) &&
+          keys.has(`${this.prefix}${id}/${DATA_FILE}`),
       );
     const metas: BackupMeta[] = [];
     for (let i = 0; i < ids.length; i += 10) {
@@ -133,7 +154,7 @@ export class S3BackupStore implements BackupStore {
             const res = await this.client.send(
               new GetObjectCommand({
                 Bucket: this.bucket,
-                Key: `${id}/${META_FILE}`,
+                Key: `${this.prefix}${id}/${META_FILE}`,
               }),
             );
             const meta = JSON.parse(
@@ -155,7 +176,7 @@ export class S3BackupStore implements BackupStore {
       const res = await this.client.send(
         new GetObjectCommand({
           Bucket: this.bucket,
-          Key: `${safeId(meta.id)}/${DATA_FILE}`,
+          Key: `${this.prefix}${safeId(meta.id)}/${DATA_FILE}`,
         }),
       );
       return Buffer.from((await res.Body?.transformToByteArray()) ?? []);
@@ -167,7 +188,7 @@ export class S3BackupStore implements BackupStore {
   }
 
   async remove(meta: BackupMeta): Promise<void> {
-    const id = safeId(meta.id);
+    const id = this.prefix + safeId(meta.id);
     await this.client.send(
       new DeleteObjectsCommand({
         Bucket: this.bucket,

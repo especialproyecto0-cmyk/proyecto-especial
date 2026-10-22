@@ -118,6 +118,8 @@ describe('middleware: cada petición corre en la campaña de su token', () => {
   const tenancy = {
     defaultCampaignId: () => 1,
     findCampaign: (id: number) => (id === 1 || id === 2 ? { id, type: 'concejal' } : undefined),
+    // La 3 se creó en otro servidor: este la conoce solo después de repasar la lista
+    findCampaignFresh: (id: number) => Promise.resolve(id === 3 ? { id, type: 'concejal' } : undefined),
     run: vi.fn((id: number, fn: () => void) => {
       fn();
       return Promise.resolve();
@@ -144,7 +146,7 @@ describe('middleware: cada petición corre en la campaña de su token', () => {
     expect(vi.mocked(tenancy.run).mock.calls.at(-1)?.[0]).toBe(1);
   });
 
-  it('Super Admin: sin campaña; campaña inexistente: 401', () => {
+  it('Super Admin: sin campaña; campaña inexistente: 401', async () => {
     vi.mocked(tenancy.run).mockClear();
     const next = vi.fn();
     middleware(request(jwt.sign({ role: 'superadmin' })), res() as never, next);
@@ -152,7 +154,15 @@ describe('middleware: cada petición corre en la campaña de su token', () => {
     expect(tenancy.run).not.toHaveBeenCalled();
     const r = res();
     middleware(request(jwt.sign({ role: 'admin', cid: 99 })), r as never, vi.fn());
-    expect(r.statusCode).toBe(401);
+    await vi.waitFor(() => expect(r.statusCode).toBe(401));
+  });
+
+  it('una campaña que este servidor aún no conoce (creada en otro): repasa la lista y entra', async () => {
+    vi.mocked(tenancy.run).mockClear();
+    const r = res();
+    middleware(request(jwt.sign({ role: 'admin', cid: 3 })), r as never, vi.fn());
+    await vi.waitFor(() => expect(vi.mocked(tenancy.run).mock.calls.at(-1)?.[0]).toBe(3));
+    expect(r.statusCode).toBe(0);
   });
 
   it('un token firmado con otra clave no elige campaña', () => {
@@ -204,5 +214,40 @@ describe('roles: el Super Admin solo entra a sus rutas', () => {
     const sinRoles = () => null;
     expect(canAccess(sinRoles, 'superadmin')).toBe(false);
     expect(canAccess(sinRoles, 'leader')).toBe(true);
+  });
+});
+
+describe('la lista de campañas con varios servidores', () => {
+  function service(lists: Array<Array<{ id: number }>>) {
+    const find = vi.fn(() => Promise.resolve(lists.length > 1 ? lists.shift()! : lists[0]));
+    const main = { getRepository: () => ({ find }) } as unknown as DataSource;
+    return { tenancy: new TenancyService(main), find };
+  }
+
+  it('si no conoce una campaña, repasa la lista una vez y la encuentra', async () => {
+    const { tenancy, find } = service([[{ id: 1 }], [{ id: 1 }, { id: 2 }]]);
+    await tenancy.refreshCampaigns();
+    vi.useFakeTimers({ now: Date.now() + 5_000 });
+    try {
+      expect(tenancy.findCampaign(2)).toBeUndefined();
+      expect((await tenancy.findCampaignFresh(2))?.id).toBe(2);
+      expect(find).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('varios pedidos a la vez por una que no existe: un solo repaso, y no otro antes de 2 s', async () => {
+    const { tenancy, find } = service([[{ id: 1 }]]);
+    await tenancy.refreshCampaigns();
+    vi.useFakeTimers({ now: Date.now() + 5_000 });
+    try {
+      await Promise.all([tenancy.findCampaignFresh(9), tenancy.findCampaignFresh(9), tenancy.findCampaignFresh(9)]);
+      expect(find).toHaveBeenCalledTimes(2);
+      await tenancy.findCampaignFresh(9);
+      expect(find).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

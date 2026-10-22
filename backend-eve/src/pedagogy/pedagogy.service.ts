@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { leaderVisitPhotoKey, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
@@ -13,6 +13,8 @@ import { normalizeAddress } from '../scripts/normalize-address.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cleanCedulas, cleanIds } from '../shared/id-list.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
+import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 
 export type PedagogyPhotoType = 'leader' | 'house';
 
@@ -142,12 +144,19 @@ export class PedagogyService {
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
     @InjectRepository(PedagogyLeaderAssignment) private readonly leaderAssignmentsRepository: Repository<PedagogyLeaderAssignment>,
-  ) {}
+    @Optional() platformJobs?: PlatformJobs,
+  ) {
+    this.jobs = platformJobs ?? new InMemoryJobs();
+  }
 
-  // Estado del geocodificador en segundo plano — vive en memoria del proceso,
-  // no en la base: si el backend se reinicia a mitad de una corrida, el
-  // siguiente clic en "Geocodificar" simplemente retoma lo que quede pendiente.
-  private geocoding = false;
+  // Si el geocodificador en segundo plano está corriendo: en la base, uno por
+  // campaña (ver PlatformJobs), para que con varios servidores no arranquen
+  // dos a la vez. Si el servidor se cae a mitad, el siguiente clic en
+  // "Geocodificar" (pasados 5 minutos) retoma lo que quede pendiente.
+  private readonly jobs: Jobs;
+  private jobKey(): string {
+    return `geocode-pedagogy:${tenantStorage.getStore()?.campaignId ?? 0}`;
+  }
 
   private async getAssignedCoordinatorCedulas(pedagogoCedula: string): Promise<string[]> {
     const assignments = await this.assignmentsRepository.find({ where: { pedagogoCedula } });
@@ -719,7 +728,7 @@ export class PedagogyService {
   // Con coordinatorCedulas se acota a los líderes de esos Coordinadores, para
   // no tener que ubicar a todo el mundo cuando solo hace falta uno o varios.
   //
-  // "running" es el estado REAL del job (this.geocoding) — "pending > 0" NO
+  // "running" es el estado REAL de la corrida (ver PlatformJobs) — "pending > 0" NO
   // significa que algo esté corriendo ahora mismo, solo que faltan direcciones
   // por intentar. Si un intento anterior murió sin procesar nada (ej. por un
   // corte de red), pending se queda en su valor viejo para siempre; usar solo
@@ -751,7 +760,7 @@ export class PedagogyService {
     // hace falta poder reintentarlas a propósito, ver retryFailedGeocodes().
     const failed = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NULL').getCount();
 
-    return { total, geocoded, pending, failed, running: this.geocoding };
+    return { total, geocoded, pending, failed, running: (await this.jobs.status(this.jobKey())).running };
   }
 
   // Limpia geocodedAt de los líderes que se intentaron y fallaron, para que
@@ -787,19 +796,17 @@ export class PedagogyService {
   // getGeocodeStatus(). coordinatorCedulas acota a esos Coordinadores en vez
   // de correr sobre todos los líderes.
   async startGeocodingLeaders(coordinatorCedulas?: string[]): Promise<{ started: boolean }> {
-    if (this.geocoding) {
+    const key = this.jobKey();
+    if (!(await this.jobs.tryStart(key))) {
       console.warn('Geocodificación: ya hay una corrida en curso, se ignora este clic.');
       return { started: false };
     }
 
-    this.geocoding = true;
     console.warn(`Geocodificación: arrancando (coordinatorCedulas=${JSON.stringify(coordinatorCedulas ?? 'todos')})`);
-    this.runGeocoding(coordinatorCedulas)
-      .catch((err) => console.warn('Geocodificación: la corrida completa falló:', err))
-      .finally(() => {
-        this.geocoding = false;
-        console.warn('Geocodificación: terminó.');
-      });
+    this.jobs.runApart(key, 'Geocodificación', async () => {
+      await this.runGeocoding(coordinatorCedulas);
+      console.warn('Geocodificación: terminó.');
+    });
     return { started: true };
   }
 

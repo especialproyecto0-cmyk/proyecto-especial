@@ -32,6 +32,11 @@ const PASSIVE_PROPS = new Set<PropertyKey>([
   'onApplicationShutdown',
 ]);
 
+// Cada cuánto cada servidor repasa la lista de campañas, y el mínimo entre
+// dos repasos por una campaña que no encontró (ver refreshCampaigns)
+const CAMPAIGNS_REFRESH_MS = 10_000;
+const MISS_REFRESH_GAP_MS = 2_000;
+
 // Lo que se puede cambiar de una campaña
 type CampaignPatch = Partial<
   Pick<
@@ -54,14 +59,42 @@ export class TenancyService implements OnApplicationShutdown {
   private readonly storage = tenantStorage;
   private readonly sources = new Map<number, Promise<DataSource>>();
   private campaigns: Campaign[] = [];
+  private refreshedAt = 0;
+  private missRefresh: Promise<boolean> | null = null;
+  private refreshTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly main: DataSource) {}
 
   // ---- Campañas ----
 
+  // La lista de campañas vive en memoria de cada servidor. Con varios
+  // servidores, lo que se cambie en otro (crear, suspender, borrar, cambiar el
+  // código de seguridad) se ve aquí a más tardar en 10 s: se repasa sola (ver
+  // warmUp); y si llega alguien de una campaña que este servidor todavía no
+  // conoce, se repasa en el momento (findCampaignFresh, locateUsername).
   async refreshCampaigns(): Promise<Campaign[]> {
     this.campaigns = await this.main.getRepository(Campaign).find({ order: { id: 'ASC' } });
+    this.refreshedAt = Date.now();
     return this.campaigns;
+  }
+
+  // Repasa la lista porque se buscó una campaña que no está: varios pedidos a
+  // la vez comparten un solo repaso, y no más de uno cada 2 s (un usuario que
+  // no existe no martilla la base). true si se repasó.
+  private refreshOnMiss(): Promise<boolean> {
+    if (Date.now() - this.refreshedAt < MISS_REFRESH_GAP_MS) return Promise.resolve(false);
+    this.missRefresh ??= this.refreshCampaigns()
+      .then(() => true)
+      .finally(() => (this.missRefresh = null));
+    return this.missRefresh;
+  }
+
+  // Como findCampaign, pero si no está, repasa la lista antes de decir que no existe.
+  async findCampaignFresh(id: number): Promise<Campaign | undefined> {
+    const found = this.findCampaign(id);
+    if (found) return found;
+    await this.refreshOnMiss();
+    return this.findCampaign(id);
   }
 
   listCampaigns(): Campaign[] {
@@ -158,9 +191,15 @@ export class TenancyService implements OnApplicationShutdown {
   // que sus tablas existan antes de la primera petición.
   async warmUp(): Promise<void> {
     for (const c of await this.refreshCampaigns()) await this.dataSource(c.id);
+    this.refreshTimer ??= setInterval(() => {
+      this.refreshCampaigns().catch((err: unknown) => this.logger.warn(`No se pudo repasar la lista de campañas: ${String(err)}`));
+    }, CAMPAIGNS_REFRESH_MS);
+    this.refreshTimer.unref();
   }
 
   async onApplicationShutdown(): Promise<void> {
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+    this.refreshTimer = null;
     for (const pending of this.sources.values()) {
       const ds = await pending.catch(() => null);
       if (ds?.isInitialized) await ds.destroy();
@@ -217,9 +256,13 @@ export class TenancyService implements OnApplicationShutdown {
     const admin = await this.main.getRepository(PlatformAdmin).findOneBy({ username });
     if (admin) return { kind: 'platform', admin };
     if (this.campaigns.length === 0) return null;
-    const union = this.campaigns.map((c) => `SELECT ${c.id} AS cid FROM "${schemaFor(c.id)}".users WHERE username = $1`).join(' UNION ALL ');
-    const rows: Array<{ cid: number }> = await this.main.query(`${union} LIMIT 1`, [username]);
-    const campaign = rows[0] ? this.findCampaign(Number(rows[0].cid)) : undefined;
+    const find = async () => {
+      const union = this.campaigns.map((c) => `SELECT ${c.id} AS cid FROM "${schemaFor(c.id)}".users WHERE username = $1`).join(' UNION ALL ');
+      const rows: Array<{ cid: number }> = await this.main.query(`${union} LIMIT 1`, [username]);
+      return rows[0] ? this.findCampaign(Number(rows[0].cid)) : undefined;
+    };
+    // No está: puede ser de una campaña recién creada en otro servidor
+    const campaign = (await find()) ?? ((await this.refreshOnMiss()) ? await find() : undefined);
     return campaign ? { kind: 'campaign', campaign } : null;
   }
 

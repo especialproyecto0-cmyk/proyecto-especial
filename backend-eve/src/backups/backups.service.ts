@@ -58,8 +58,8 @@ const HOUR = 3_600_000;
 // Varios borrados seguidos de la misma campaña (ej. tres líderes en un
 // minuto): basta el respaldo de antes del primero, que ya los tiene a todos.
 const BEFORE_THROTTLE_MS = 2 * 60_000;
-// Los respaldos que sube el Super Admin desde su computador quedan aquí unas
-// horas (para revisarlos y restaurarlos), no en Amazon.
+// Los respaldos que sube el Super Admin desde su computador quedan unas horas
+// (para revisarlos y restaurarlos), aparte de los demás (ver uploads()).
 const UPLOAD_TTL_MS = 6 * HOUR;
 const NIGHTLY_LOCK = 724_362;
 const RESTORE_LOCK = 724_363;
@@ -108,9 +108,7 @@ export class BackupsService
 {
   private readonly logger = new Logger('Respaldos');
   private storeInstance: BackupStore | null = null;
-  private readonly uploads = new LocalBackupStore(
-    join(tmpdir(), 'eve-respaldos-subidos'),
-  );
+  private uploadsInstance: BackupStore | null = null;
   private readonly lastBefore = new Map<number, number>();
   private timers: NodeJS.Timeout[] = [];
   private ticking = false;
@@ -143,6 +141,15 @@ export class BackupsService
       }
     }
     return this.storeInstance;
+  }
+
+  // Los que sube el Super Admin desde su computador: en el mismo almacén que
+  // los demás (en Amazon, aparte en subidos/), no en el disco de un servidor
+  // — con varios servidores, el que recibe el archivo puede no ser el que
+  // después lo revisa o lo restaura.
+  private async uploads(): Promise<BackupStore> {
+    this.uploadsInstance ??= (await this.store()).child('subidos');
+    return this.uploadsInstance;
   }
 
   // ---- Hacer un respaldo ----
@@ -424,7 +431,7 @@ export class BackupsService
     const store = await this.store();
     const [stored, uploaded, downloads] = await Promise.all([
       store.list(),
-      this.uploads.list(),
+      (await this.uploads()).list(),
       this.downloads(),
     ]);
     await this.tenancy.refreshCampaigns();
@@ -518,7 +525,9 @@ export class BackupsService
   ): Promise<{ meta: BackupMeta; store: BackupStore }> {
     if (!BACKUP_ID_PATTERN.test(id))
       throw new NotFoundException('Ese respaldo no existe');
-    const store = isUploadedBackupId(id) ? this.uploads : await this.store();
+    const store = isUploadedBackupId(id)
+      ? await this.uploads()
+      : await this.store();
     const meta = (await store.list()).find((b) => b.id === id);
     if (!meta)
       throw new NotFoundException('Ese respaldo no existe (o ya venció)');
@@ -557,7 +566,7 @@ export class BackupsService
     const summary = await this.summarize(file.buffer);
     const { header } = summary;
     const id = newBackupId('subido', backupScopeSlug(header.scope === 'all' ? 'all' : header.campaigns.map((c) => c.name)));
-    const meta = await this.uploads.save(
+    const meta = await (await this.uploads()).save(
       { ...metaFromHeader(summary.header, file.buffer.length, 1), id },
       file.buffer,
     );
@@ -1009,9 +1018,10 @@ export class BackupsService
   }
 
   private async pruneUploads(now: Date) {
-    for (const meta of await this.uploads.list()) {
+    const uploads = await this.uploads();
+    for (const meta of await uploads.list()) {
       const at = backupIdTime(meta.id) ?? 0; // el nombre dice cuándo se subió
-      if (now.getTime() - at > UPLOAD_TTL_MS) await this.uploads.remove(meta);
+      if (now.getTime() - at > UPLOAD_TTL_MS) await uploads.remove(meta);
     }
   }
 }

@@ -19,7 +19,9 @@ function fakeS3(opts: { pageSize?: number; failPutOf?: string } = {}) {
           files.set(input.Key, Buffer.from(input.Body));
           return {};
         case 'ListObjectsV2Command': {
-          const all = [...files.keys()].sort();
+          const all = [...files.keys()]
+            .filter((k) => k.startsWith(input.Prefix ?? ''))
+            .sort();
           const size = opts.pageSize ?? 1000;
           const start = Number(input.ContinuationToken ?? 0);
           const page = all.slice(start, start + size);
@@ -113,5 +115,30 @@ describe('respaldos en Amazon S3', () => {
     await expect(store.remove(meta('../../otro'))).rejects.toThrow(
       /Respaldo inválido/,
     );
+  });
+});
+
+describe('los respaldos subidos desde el computador', () => {
+  it('van aparte en el mismo bucket (subidos/<id>/) y no salen en la lista principal', async () => {
+    const { client, files } = fakeS3();
+    const main = new S3BackupStore(client, 'eve-backup-db');
+    const uploads = main.child('subidos');
+    await main.save(meta('20261005-080000-auto-ab12'), Buffer.from('noche'));
+    await uploads.save(meta('20261005-090000-subido-cd34'), Buffer.from('subido'));
+    expect([...files.keys()].filter((k) => k.startsWith('subidos/'))).toEqual([
+      'subidos/20261005-090000-subido-cd34/respaldo.gz',
+      'subidos/20261005-090000-subido-cd34/datos.json',
+    ]);
+    expect((await main.list()).map((m) => m.id)).toEqual([
+      '20261005-080000-auto-ab12',
+    ]);
+    expect((await uploads.list()).map((m) => m.id)).toEqual([
+      '20261005-090000-subido-cd34',
+    ]);
+    const [up] = await uploads.list();
+    expect((await uploads.read(up)).toString()).toBe('subido');
+    await uploads.remove(up);
+    expect(await uploads.list()).toEqual([]);
+    expect(await main.list()).toHaveLength(1);
   });
 });

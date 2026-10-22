@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { jwtSecret } from '../auth/jwt-secret.js';
 import { TenancyService } from './tenancy.service.js';
 import { isRouteAllowedForCampaign } from './campaign-features.js';
+import type { Campaign } from './campaign.entity.js';
 
 // Cada petición con token corre "dentro" de su campaña (ver TenancyService.run):
 // el token dice cuál es (cid). Los tokens de antes de las campañas no traen
@@ -27,16 +28,22 @@ export function tenantMiddleware(tenancy: TenancyService) {
     if (!payload || payload.role === 'superadmin') return next();
 
     const campaignId = Number(payload.cid ?? tenancy.defaultCampaignId());
-    const campaign = tenancy.findCampaign(campaignId);
-    if (!campaign) {
-      res.status(401).json({ message: 'Tu campaña ya no existe. Vuelve a iniciar sesión.' });
-      return;
-    }
-    if (!isRouteAllowedForCampaign(campaign.type, req.method, req.path)) {
-      res.status(403).json({ message: 'Esta función no está incluida en tu campaña.' });
-      return;
-    }
     const user = payload.username && payload.role ? { username: payload.username, role: payload.role } : undefined;
-    tenancy.run(campaignId, () => next(), user).catch(next);
+    const enter = (campaign: Campaign | undefined) => {
+      if (!campaign) {
+        res.status(401).json({ message: 'Tu campaña ya no existe. Vuelve a iniciar sesión.' });
+        return;
+      }
+      if (!isRouteAllowedForCampaign(campaign.type, req.method, req.path)) {
+        res.status(403).json({ message: 'Esta función no está incluida en tu campaña.' });
+        return;
+      }
+      tenancy.run(campaignId, () => next(), user).catch(next);
+    };
+    // Si este servidor no la conoce (ej. se creó hace un momento en otro), se
+    // repasa la lista antes de decir que no existe
+    const known = tenancy.findCampaign(campaignId);
+    if (known) enter(known);
+    else tenancy.findCampaignFresh(campaignId).then(enter, next);
   };
 }

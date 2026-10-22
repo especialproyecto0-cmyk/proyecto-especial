@@ -49,7 +49,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         // Una campaña suspendida deja afuera a todos los suyos, al instante
         // (menos al Super Admin que entró como soporte: imp).
         const campaignId = this.tenancy.currentCampaignId();
-        const campaign = campaignId === undefined ? undefined : this.tenancy.findCampaign(campaignId);
+        const campaign = campaignId === undefined ? undefined : await this.tenancy.findCampaignFresh(campaignId);
         if (!campaign || (!campaign.active && !payload.imp)) {
             throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
         }

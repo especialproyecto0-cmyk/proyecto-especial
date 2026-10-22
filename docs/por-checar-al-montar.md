@@ -27,6 +27,71 @@ reales. Se van tachando a medida que se hacen.
       «antes de…», 30 días y máximo 60; ver
       `backend-eve/src/backups/backup-format.ts`).
 
+- [ ] **Los respaldos subidos desde el computador** quedan unas horas en el
+      mismo bucket de respaldos, aparte, en la carpeta `subidos/` (así los ve
+      cualquier servidor). Si el bucket tiene bloqueo de objetos (Object
+      Lock), al borrarlos Amazon igual guarda la copia hasta que vence el
+      bloqueo: conviene una regla de ciclo de vida para `subidos/` que borre
+      las versiones viejas en pocos días (son archivos grandes y se suben
+      poco).
+
+## Servidores y base de datos (Railway)
+
+- [ ] **Cambiar todas las claves de Railway** por el incidente de seguridad de
+      Railway (21 de octubre de 2026): `JWT_SECRET` (todos vuelven a entrar),
+      la contraseña de la base (`DATABASE_URL`), las claves de Amazon
+      (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`: crear una nueva en IAM,
+      ponerla en Railway, y después desactivar la vieja),
+      `SUPERADMIN_PASSWORD` y `GOOGLE_MAPS_API_KEY`.
+- [ ] **Dos servidores (réplicas) para la temporada electoral**, o antes si se
+      nota lento. Un servidor aguanta ~140 consultas por segundo del panel del
+      líder (medido con 100 mil afiliados); 2.000 líderes con el panel
+      abierto, que se refresca cada 15 s, son ~133 por segundo. Con 2 hay el
+      doble, y si uno se cae el otro sigue. Se sube en Railway, en la
+      configuración del servicio (Replicas = 2). Cuesta más o menos el doble
+      del servidor. La app ya está lista para eso (octubre 2026):
+      - la lista de campañas se repasa sola cada 10 s y al no encontrar una
+        (una campaña creada en un servidor se usa enseguida en el otro; una
+        suspendida queda afuera en el otro a más tardar en ~10 s);
+      - los respaldos subidos desde el computador van al bucket (`subidos/`),
+        no al disco de un servidor;
+      - el avance de la importación del censo y las corridas de ubicar
+        direcciones (Transporte, Pedagogía) se anotan en la base
+        (`public.platform_jobs`): cualquiera las ve y no arrancan dos a la
+        vez; si un servidor se cae a mitad, a los 5 minutos se puede volver a
+        arrancar;
+      - Barrios y el respaldo de cada noche ya estaban preparados.
+- [ ] **Con 2 servidores, poner `TENANT_POOL_MAX` = 25** (variable en Railway,
+      sin tocar código). Cada servidor abre hasta 60 conexiones generales más
+      `TENANT_POOL_MAX` (hoy 40) por cada campaña que esté trabajando en ese
+      momento; las quietas se cierran solas. Con 1 servidor y 40 caben ~11
+      campañas trabajando a la vez en 500 conexiones; con 2 servidores y 40,
+      solo ~5; con 2 y 25, ~8. Revisar el máximo real de la base (en el
+      servicio de Postgres: `SHOW max_connections;`). No bajarlo de más:
+      con 15, el panel del líder respondió un 20 % más lento.
+
+## Del análisis a gran escala (octubre 2026)
+
+Medido con una campaña de 100.000 afiliados, 1.000 líderes y 50
+coordinadores. Ya se hizo: Exportar Afiliados usa la tabla compacta de
+Informes (antes 31 s y el servidor subía a 1,1 GB; ahora ~7 s y +160 MB).
+Quedaron, en orden:
+
+- [ ] **Límite de intentos al entrar** (hoy se pueden probar contraseñas sin
+      parar).
+- [ ] **Búsqueda más rápida**: busca «contiene» en 8 campos sin índice; sola
+      tarda 0,4 s, pero con 50 buscando a la vez, 4–6 s cada una. Un índice de
+      texto (pg_trgm) en la base lo arregla.
+- [ ] **Informes compartidos en el servidor ~30 s**: 10 personas abriendo
+      informes a la vez esperan hasta 15 s (cada una arma los 100 mil).
+- [ ] **Transporte: ubicar direcciones** de a varias a la vez (hoy de a una:
+      100 mil tardan horas) y sin escribir cada dirección en los registros
+      del servidor (son datos personales). Google cobra por dirección:
+      revisar el precio antes de ubicar miles.
+- [ ] **Cruzar › «Con una lista de cédulas»** abre después de calcular la
+      tabla de traslape de todas contra todas, que crece mucho con muchas
+      campañas (20 campañas = 190 cruces): que no la espere.
+
 ## Datos para llevar al servidor nuevo
 
 - [ ] **La lista de barrios ya revisada, sin las correcciones.** En el

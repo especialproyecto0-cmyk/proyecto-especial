@@ -20,6 +20,7 @@ function strategy(
   const tenancy = {
     currentCampaignId: () => 1,
     findCampaign: () => ({ id: 1, active: true }),
+    findCampaignFresh: () => Promise.resolve({ id: 1, active: true }),
   } as unknown as TenancyService;
   return new JwtStrategy(usersService, tenancy, {} as DataSource);
 }

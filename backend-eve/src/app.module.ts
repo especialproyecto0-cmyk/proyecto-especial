@@ -27,6 +27,7 @@ import { StorageModule } from './storage/storage.module.js';
 import { DigitizersModule } from './digitizers/digitizers.module.js';
 import { NeighborhoodsModule } from './neighborhoods/neighborhoods.module.js';
 import { GLOBAL_ENTITIES } from './tenancy/entities.js';
+import { JobsModule } from './jobs/jobs.module.js';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { GLOBAL_ENTITIES } from './tenancy/entities.js';
       extra: { max: 60 },
     }),
     TenancyModule,
+    JobsModule,
     BackupsModule,
     StorageModule,
     PlatformModule,

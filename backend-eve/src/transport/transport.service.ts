@@ -1,10 +1,12 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, Optional, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { geocodeAddress, distanceMeters, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
+import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 
 export type TransportScope = 'leader' | 'coordinator';
 
@@ -48,12 +50,19 @@ export class TransportService {
   constructor(
     @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
-  ) {}
+    @Optional() platformJobs?: PlatformJobs,
+  ) {
+    this.jobs = platformJobs ?? new InMemoryJobs();
+  }
 
-  // Igual que en Pedagogía: vive en memoria del proceso, no en la base — si
-  // el backend se reinicia a mitad de una corrida, el siguiente clic en
-  // "Calcular" simplemente retoma lo que quede pendiente.
-  private geocoding = false;
+  // Si hay una corrida en curso: en la base, una por campaña (ver
+  // PlatformJobs), para que con varios servidores no arranquen dos a la vez.
+  // Si el servidor se cae a mitad, el siguiente clic en "Calcular" (pasados
+  // 5 minutos) retoma lo que quede pendiente.
+  private readonly jobs: Jobs;
+  private jobKey(): string {
+    return `geocode-transport:${tenantStorage.getStore()?.campaignId ?? 0}`;
+  }
 
   private validateScope(scope: TransportScope): void {
     if (scope !== 'leader' && scope !== 'coordinator') {
@@ -119,7 +128,7 @@ export class TransportService {
     });
   }
 
-  // "running" es el estado REAL del job (this.geocoding) — "pending > 0" NO
+  // "running" es el estado REAL de la corrida (ver PlatformJobs) — "pending > 0" NO
   // significa que algo esté corriendo ahora mismo, solo que faltan
   // direcciones por intentar (mismo criterio que Pedagogía).
   async getGeocodeStatus(scope: TransportScope, cedula: string): Promise<GeocodeStatus> {
@@ -141,7 +150,7 @@ export class TransportService {
     // se puede reintentar a propósito con retryFailedGeocodes().
     const failed = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NULL').getCount();
 
-    return { total, geocoded, pending, failed, running: this.geocoding };
+    return { total, geocoded, pending, failed, running: (await this.jobs.status(this.jobKey())).running };
   }
 
   async retryFailedGeocodes(scope: TransportScope, cedula: string): Promise<{ reset: number }> {
@@ -166,19 +175,17 @@ export class TransportService {
   // intentado — no se espera aquí, el endpoint responde de una vez y el
   // Admin consulta el progreso con getGeocodeStatus().
   async startGeocoding(scope: TransportScope, cedula: string): Promise<{ started: boolean }> {
-    if (this.geocoding) {
+    const key = this.jobKey();
+    if (!(await this.jobs.tryStart(key))) {
       console.warn('Transporte: ya hay una corrida en curso, se ignora este clic.');
       return { started: false };
     }
 
-    this.geocoding = true;
     console.warn(`Transporte: arrancando geocodificación (scope=${scope}, cedula=${cedula})`);
-    this.runGeocoding(scope, cedula)
-      .catch((err) => console.warn('Transporte: la corrida completa falló:', err))
-      .finally(() => {
-        this.geocoding = false;
-        console.warn('Transporte: terminó.');
-      });
+    this.jobs.runApart(key, 'Transporte', async () => {
+      await this.runGeocoding(scope, cedula);
+      console.warn('Transporte: terminó.');
+    });
     return { started: true };
   }
 

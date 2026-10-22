@@ -30,12 +30,14 @@ function previewEmpty(filename) {
 }
 
 // rows: array de objetos planos, ej. [{ Nombre: 'Juan', Cédula: '123' }, ...]
-export function exportToExcel(rows, sheetName, filename) {
+// extra: lo demás que entiende la vista previa (ej. defaultColumns, ver exportPreview.js)
+export function exportToExcel(rows, sheetName, filename, extra = {}) {
     if (rows.length === 0) return previewEmpty(filename)
     previewOrSave({
         kind: 'excel',
         filename,
         columns: columnsOf(rows),
+        ...extra,
         build: (options) => {
             const chosen = applyColumns(rows, options?.columns)
             const workbook = XLSX.utils.book_new()
@@ -128,11 +130,12 @@ export function todayStamp() {
 // debe quedar separado de los demás — una hoja de Excel por grupo, o una página nueva en el PDF ----
 
 // groups: [{ sheetName: 'Jorge Perez', rows: [...] }, ...]
-export function exportGroupedToExcel(groups, filename) {
+export function exportGroupedToExcel(groups, filename, extra = {}) {
     previewOrSave({
         kind: 'excel',
         filename,
         columns: columnsOf(groups.flatMap((g) => g.rows)),
+        ...extra,
         build: (options) => groupedWorkbook(groups, filename, options?.columns),
     })
 }

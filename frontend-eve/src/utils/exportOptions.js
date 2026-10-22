@@ -97,8 +97,13 @@ export function optionsKey(columns) {
 }
 
 // defaultPage: el papel con el que sale la primera vez (ej. la ficha de una persona, vertical)
-export function loadOptions(columns, defaultPage) {
-  const base = defaultPage ? { ...DEFAULT_OPTIONS, page: { ...DEFAULT_OPTIONS.page, ...defaultPage } } : DEFAULT_OPTIONS
+// defaultColumns: { hidden, order } con que sale la primera vez (ej. Exportar: los datos
+// del líder y del coordinador, desmarcados hasta que se elijan)
+export function loadOptions(columns, defaultPage, defaultColumns) {
+  const base = {
+    page: defaultPage ? { ...DEFAULT_OPTIONS.page, ...defaultPage } : DEFAULT_OPTIONS.page,
+    columns: defaultColumns ? { ...DEFAULT_OPTIONS.columns, ...defaultColumns } : DEFAULT_OPTIONS.columns,
+  }
   try {
     const saved = JSON.parse(localStorage.getItem(optionsKey(columns)) || 'null')
     return saved ? { page: { ...base.page, ...saved.page }, columns: { ...base.columns, ...saved.columns } } : base

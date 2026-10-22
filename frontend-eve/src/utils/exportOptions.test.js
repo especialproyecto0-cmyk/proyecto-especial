@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyColumns, orderedColumns, optionsKey, visibleColumns } from './exportOptions.js'
+import { applyColumns, loadOptions, orderedColumns, optionsKey, saveOptions, visibleColumns } from './exportOptions.js'
 
 const rows = [
   { '#': 1, Cédula: '1', 'Nombre Afiliado': 'ANA', Teléfono: '300', Líder: 'LUIS' },
@@ -37,5 +37,17 @@ describe('columnas elegidas en la vista previa', () => {
     const byLast = [{ '#': 1, 'Afiliado (apellidos, nombres)': 'ROJAS, ANA', Teléfono: '300' }]
     expect(visibleColumns(Object.keys(byLast[0]), { hidden: ['Nombre Afiliado'], order: [] })).toEqual(['#', 'Teléfono'])
     expect(optionsKey(['#', 'Nombre Afiliado', 'Teléfono'])).toBe(optionsKey(['Teléfono', 'Afiliado (apellidos, nombres)', '#']))
+  })
+})
+
+describe('columnas con que sale la primera vez', () => {
+  it('sin nada guardado: las de por defecto; lo que se cambie se recuerda', () => {
+    const store = new Map()
+    globalThis.localStorage ??= { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+    const columns = ['CEDULA', 'NOMBRES', 'NOMBRE LIDER (prueba)']
+    expect(loadOptions(columns, undefined, { hidden: ['NOMBRE LIDER (prueba)'] }).columns.hidden).toEqual(['NOMBRE LIDER (prueba)'])
+    expect(loadOptions(columns).columns.hidden).toEqual([])
+    saveOptions(columns, { page: loadOptions(columns).page, columns: { hidden: [], order: [] } })
+    expect(loadOptions(columns, undefined, { hidden: ['NOMBRE LIDER (prueba)'] }).columns.hidden).toEqual([])
   })
 })

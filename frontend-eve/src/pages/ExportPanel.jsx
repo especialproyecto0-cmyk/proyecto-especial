@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
-import { coordinatorRow, leaderRow, affiliateRow } from '../utils/exportRows.js'
+import { coordinatorRow, leaderRow, affiliateRow, RELATION_COLUMNS } from '../utils/exportRows.js'
 
 const EXPORTS = [
   { id: 'coordinators', label: 'Coordinadores', endpoint: '/coordinators', sheet: 'Coordinadores', toRow: coordinatorRow },
@@ -10,6 +10,9 @@ const EXPORTS = [
 
 // Los nombres de los grupos (código → nombre), para la columna NOMBRE GRUPO.
 // Si no se pueden traer, esa columna sale vacía y lo demás igual.
+// Por defecto sale el formato para subir; la info de la relación se marca en «Columnas»
+const DEFAULT_COLUMNS = { defaultColumns: { hidden: RELATION_COLUMNS, order: [] } }
+
 async function loadGroupNames() {
   try {
     const res = await api.get('/groups')
@@ -32,7 +35,7 @@ function ExportPanel() {
       }
       const rows = response.data.map((item) => spec.toRow(item, groupNames))
       const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
-      exportToExcel(rows, spec.sheet, `${spec.id}_${todayStamp()}.xlsx`)
+      exportToExcel(rows, spec.sheet, `${spec.id}_${todayStamp()}.xlsx`, DEFAULT_COLUMNS)
     } catch {
       alert(`Error al exportar ${spec.label.toLowerCase()}`)
     } finally {
@@ -55,7 +58,7 @@ function ExportPanel() {
       }
       const groups = EXPORTS.map((spec, i) => ({ sheetName: spec.sheet, rows: responses[i].data.map((item) => spec.toRow(item, groupNames)) }))
       const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
-      exportGroupedToExcel(groups, `todo_completo_${todayStamp()}.xlsx`)
+      exportGroupedToExcel(groups, `todo_completo_${todayStamp()}.xlsx`, DEFAULT_COLUMNS)
     } catch {
       alert('Error al exportar todo')
     } finally {
@@ -68,8 +71,8 @@ function ExportPanel() {
       <p className="text-sm text-gray-600 mb-4">
         Descarga lo que ya está cargado en el sistema, en el mismo formato con el que se sube por Excel — sirve
         de respaldo, o para juntar en un solo archivo lo subido por Excel más lo que agregaste a mano en "Manual".
-        Junto a cada cédula sale el nombre de su coordinador, líder y grupo; en la vista previa, con «Columnas»,
-        quitas o cambias de orden las que quieras. Al volver a subir el archivo, esos nombres se ignoran.
+        En la vista previa, con «Columnas», puedes agregar la info de su coordinador y de su líder (nombre,
+        dirección, teléfonos…) y el nombre del grupo; sale al lado de su cédula. Al volver a subir el archivo, esas columnas se ignoran.
       </p>
 
       <div className="bg-white rounded-lg shadow p-4 mb-4 border-2 border-purple-200">

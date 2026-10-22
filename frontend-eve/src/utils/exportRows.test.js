@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { coordinatorRow, leaderRow, affiliateRow } from './exportRows.js'
+import { coordinatorRow, leaderRow, affiliateRow, RELATION_COLUMNS } from './exportRows.js'
 
 // Columnas que lee cada carga masiva del backend (coordinators/leaders/
 // affiliates.controller.ts) — el Excel exportado se tiene que poder volver a
@@ -44,28 +44,44 @@ describe('exportRows', () => {
     expect(row.COORDINA).toBe('1')
   })
 
-  it('el nombre de su coordinador, líder y grupo, al lado de cada cédula', () => {
+  it('toda la info de su coordinador y su líder, al lado de cada cédula', () => {
     const groups = new Map([['G1', 'Grupo Norte']])
-    const coordinator = { groupCode: 'G1', person: { firstName: 'LUISA', lastName: 'MARIN' } }
+    const coordinator = { groupCode: 'G1', person: { firstName: 'LUISA', lastName: 'MARIN', address: 'CL 1', phone: '300' } }
     const leader = leaderRow({ personCedula: '2', coordinatorCedula: '1', coordinator, person }, groups)
-    expect(Object.keys(leader).slice(0, 4)).toEqual(['COORDINA', 'NOMBRE COORDINADOR', 'NOMBRE GRUPO', 'CEDULA'])
-    expect([leader['NOMBRE COORDINADOR'], leader['NOMBRE GRUPO']]).toEqual(['LUISA MARIN', 'Grupo Norte'])
+    const keys = Object.keys(leader)
+    expect(keys.slice(0, 3)).toEqual(['COORDINA', 'NOMBRE COORDINADOR', 'DIRECCION COORDINADOR'])
+    expect(keys.indexOf('NOMBRE GRUPO')).toBe(keys.indexOf('CEDULA') - 1)
+    expect([leader['NOMBRE COORDINADOR'], leader['DIRECCION COORDINADOR'], leader['TELCELU COORDINADOR'], leader['NOMBRE GRUPO']]).toEqual([
+      'LUISA MARIN',
+      'CL 1',
+      '300',
+      'Grupo Norte',
+    ])
 
     const affiliate = affiliateRow(
-      { personCedula: '3', leaderCedula: '2', leader: { coordinatorCedula: '1', coordinator, person: { firstName: 'JORGE', lastName: 'PEREZ' } }, person },
+      { personCedula: '3', leaderCedula: '2', leader: { coordinatorCedula: '1', coordinator, person: { firstName: 'JORGE', lastName: 'PEREZ', phone: '301' } }, person },
       groups,
     )
-    expect(Object.keys(affiliate).slice(0, 6)).toEqual(['COORDINA', 'NOMBRE COORDINADOR', 'NOMBRE GRUPO', 'LIDER', 'NOMBRE LIDER', 'CEDULA'])
-    expect([affiliate['NOMBRE COORDINADOR'], affiliate['NOMBRE LIDER'], affiliate['NOMBRE GRUPO']]).toEqual(['LUISA MARIN', 'JORGE PEREZ', 'Grupo Norte'])
+    const ak = Object.keys(affiliate)
+    expect(ak.indexOf('NOMBRE LIDER')).toBe(ak.indexOf('LIDER') + 1)
+    expect(ak.indexOf('NOMBRE COORDINADOR')).toBe(ak.indexOf('COORDINA') + 1)
+    expect([affiliate['NOMBRE LIDER'], affiliate['TELCELU LIDER'], affiliate['NOMBRE COORDINADOR']]).toEqual(['JORGE PEREZ', '301', 'LUISA MARIN'])
 
     const coord = coordinatorRow({ personCedula: '1', groupCode: 'G1', group: { name: 'Grupo Norte' }, person })
     expect(Object.keys(coord).indexOf('NOMBRE GRUPO')).toBe(Object.keys(coord).indexOf('GRUPO') + 1)
-    expect(coord['NOMBRE GRUPO']).toBe('Grupo Norte')
   })
 
-  it('los nombres de relación no son columnas que lea ninguna carga (al volver a subir se ignoran)', () => {
+  it('por defecto sale el formato para subir: lo de la relación va desmarcado', () => {
+    const coordinator = { groupCode: 'G1', person: { firstName: 'LUISA', lastName: 'MARIN' } }
+    const row = affiliateRow({ personCedula: '3', leaderCedula: '2', leader: { coordinatorCedula: '1', coordinator, person }, person })
+    const shown = Object.keys(row).filter((c) => !RELATION_COLUMNS.includes(c))
+    expect(shown).toEqual(['COORDINA', 'LIDER', 'CEDULA', 'NOMBRES', 'APELLIDOS', 'DIRECCION', 'BARRIO', 'CIUDAD', 'TELCELU', 'TELFIJO', 'EMAIL', 'SEXO', 'FECNAC'])
+    expect(Object.keys(leaderRow({ personCedula: '2', coordinator, person })).filter((c) => !RELATION_COLUMNS.includes(c)).length).toBe(12)
+  })
+
+  it('las columnas de la relación no son columnas que lea ninguna carga (al volver a subir se ignoran)', () => {
     const uploads = new Set([...COORDINATOR_UPLOAD_COLUMNS, ...LEADER_UPLOAD_COLUMNS, ...AFFILIATE_UPLOAD_COLUMNS, 'MUNICIPIO', 'TELEFONO', 'CC LIDER', 'CC AFILIADO'])
-    for (const col of ['NOMBRE COORDINADOR', 'NOMBRE LIDER', 'NOMBRE GRUPO']) expect(uploads.has(col)).toBe(false)
+    for (const col of RELATION_COLUMNS) expect(uploads.has(col)).toBe(false)
   })
 
   it('una persona sin datos opcionales sale con celdas vacías, nunca "undefined"', () => {

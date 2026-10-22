@@ -472,7 +472,7 @@ function ExportPreview() {
                 columns={preview.columns}
                 choice={options.columns}
                 reorderable={preview.reorderable !== false}
-                resetTo={preview.startColumns}
+                resetTo={preview.startColumns ?? preview.defaultColumns}
                 onChange={(columns) => change({ ...options, columns })}
                 onClose={() => setPicking(false)}
               />

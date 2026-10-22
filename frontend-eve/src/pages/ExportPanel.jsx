@@ -8,18 +8,29 @@ const EXPORTS = [
   { id: 'affiliates', label: 'Afiliados', endpoint: '/affiliates', sheet: 'Afiliados', toRow: affiliateRow },
 ]
 
+// Los nombres de los grupos (código → nombre), para la columna NOMBRE GRUPO.
+// Si no se pueden traer, esa columna sale vacía y lo demás igual.
+async function loadGroupNames() {
+  try {
+    const res = await api.get('/groups')
+    return new Map(res.data.map((g) => [g.code, g.name]))
+  } catch {
+    return new Map()
+  }
+}
+
 function ExportPanel() {
   const [downloading, setDownloading] = useState(null) // id del que está descargando, o null
 
   async function handleExport(spec) {
     setDownloading(spec.id)
     try {
-      const response = await api.get(spec.endpoint)
+      const [response, groupNames] = await Promise.all([api.get(spec.endpoint), loadGroupNames()])
       if (response.data.length === 0) {
         alert(`No hay ${spec.label.toLowerCase()} para exportar todavía`)
         return
       }
-      const rows = response.data.map(spec.toRow)
+      const rows = response.data.map((item) => spec.toRow(item, groupNames))
       const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
       exportToExcel(rows, spec.sheet, `${spec.id}_${todayStamp()}.xlsx`)
     } catch {
@@ -37,12 +48,12 @@ function ExportPanel() {
   async function handleExportAll() {
     setDownloading('all')
     try {
-      const responses = await Promise.all(EXPORTS.map((spec) => api.get(spec.endpoint)))
+      const [groupNames, ...responses] = await Promise.all([loadGroupNames(), ...EXPORTS.map((spec) => api.get(spec.endpoint))])
       if (responses.every((r) => r.data.length === 0)) {
         alert('No hay nada cargado todavía para exportar')
         return
       }
-      const groups = EXPORTS.map((spec, i) => ({ sheetName: spec.sheet, rows: responses[i].data.map(spec.toRow) }))
+      const groups = EXPORTS.map((spec, i) => ({ sheetName: spec.sheet, rows: responses[i].data.map((item) => spec.toRow(item, groupNames)) }))
       const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
       exportGroupedToExcel(groups, `todo_completo_${todayStamp()}.xlsx`)
     } catch {
@@ -57,6 +68,8 @@ function ExportPanel() {
       <p className="text-sm text-gray-600 mb-4">
         Descarga lo que ya está cargado en el sistema, en el mismo formato con el que se sube por Excel — sirve
         de respaldo, o para juntar en un solo archivo lo subido por Excel más lo que agregaste a mano en "Manual".
+        Junto a cada cédula sale el nombre de su coordinador, líder y grupo; en la vista previa, con «Columnas»,
+        quitas o cambias de orden las que quieras. Al volver a subir el archivo, esos nombres se ignoran.
       </p>
 
       <div className="bg-white rounded-lg shadow p-4 mb-4 border-2 border-purple-200">

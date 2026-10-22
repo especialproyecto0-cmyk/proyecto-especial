@@ -44,6 +44,30 @@ describe('exportRows', () => {
     expect(row.COORDINA).toBe('1')
   })
 
+  it('el nombre de su coordinador, líder y grupo, al lado de cada cédula', () => {
+    const groups = new Map([['G1', 'Grupo Norte']])
+    const coordinator = { groupCode: 'G1', person: { firstName: 'LUISA', lastName: 'MARIN' } }
+    const leader = leaderRow({ personCedula: '2', coordinatorCedula: '1', coordinator, person }, groups)
+    expect(Object.keys(leader).slice(0, 4)).toEqual(['COORDINA', 'NOMBRE COORDINADOR', 'NOMBRE GRUPO', 'CEDULA'])
+    expect([leader['NOMBRE COORDINADOR'], leader['NOMBRE GRUPO']]).toEqual(['LUISA MARIN', 'Grupo Norte'])
+
+    const affiliate = affiliateRow(
+      { personCedula: '3', leaderCedula: '2', leader: { coordinatorCedula: '1', coordinator, person: { firstName: 'JORGE', lastName: 'PEREZ' } }, person },
+      groups,
+    )
+    expect(Object.keys(affiliate).slice(0, 6)).toEqual(['COORDINA', 'NOMBRE COORDINADOR', 'NOMBRE GRUPO', 'LIDER', 'NOMBRE LIDER', 'CEDULA'])
+    expect([affiliate['NOMBRE COORDINADOR'], affiliate['NOMBRE LIDER'], affiliate['NOMBRE GRUPO']]).toEqual(['LUISA MARIN', 'JORGE PEREZ', 'Grupo Norte'])
+
+    const coord = coordinatorRow({ personCedula: '1', groupCode: 'G1', group: { name: 'Grupo Norte' }, person })
+    expect(Object.keys(coord).indexOf('NOMBRE GRUPO')).toBe(Object.keys(coord).indexOf('GRUPO') + 1)
+    expect(coord['NOMBRE GRUPO']).toBe('Grupo Norte')
+  })
+
+  it('los nombres de relación no son columnas que lea ninguna carga (al volver a subir se ignoran)', () => {
+    const uploads = new Set([...COORDINATOR_UPLOAD_COLUMNS, ...LEADER_UPLOAD_COLUMNS, ...AFFILIATE_UPLOAD_COLUMNS, 'MUNICIPIO', 'TELEFONO', 'CC LIDER', 'CC AFILIADO'])
+    for (const col of ['NOMBRE COORDINADOR', 'NOMBRE LIDER', 'NOMBRE GRUPO']) expect(uploads.has(col)).toBe(false)
+  })
+
   it('una persona sin datos opcionales sale con celdas vacías, nunca "undefined"', () => {
     const row = affiliateRow({ personCedula: '3', leaderCedula: '2', person: { firstName: 'X', lastName: 'Y' } })
     for (const value of Object.values(row)) expect(value).not.toBeUndefined()

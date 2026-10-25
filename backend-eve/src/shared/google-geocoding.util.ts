@@ -3,6 +3,9 @@
 // mejor las direcciones colombianas. Lo usan tanto Pedagogía (geocodificar
 // Líderes) como Transporte (geocodificar Afiliados) — misma llamada, mismo
 // manejo de errores, así que vive en un solo lugar.
+//
+// Los registros del servidor nunca llevan la dirección (es un dato personal):
+// solo el estado que respondió Google o el tipo de error.
 
 import { cleanAddress } from './address-format.js';
 
@@ -24,7 +27,7 @@ export async function geocodeAddress(query: string): Promise<{ lat: number; lng:
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) {
-      console.warn(`Geocoding HTTP ${res.status} para "${query}"`);
+      console.warn(`Geocoding: Google respondió HTTP ${res.status}`);
       return null;
     }
     const data: { status: string; error_message?: string; results: Array<{ geometry: { location: { lat: number; lng: number } } }> } =
@@ -34,7 +37,7 @@ export async function geocodeAddress(query: string): Promise<{ lat: number; lng:
       // estado (REQUEST_DENIED, OVER_QUERY_LIMIT, etc.) sí es un problema
       // de configuración — se deja en consola para poder diagnosticarlo.
       if (data.status !== 'ZERO_RESULTS') {
-        console.warn(`Geocoding "${data.status}" para "${query}"${data.error_message ? `: ${data.error_message}` : ''}`);
+        console.warn(`Geocoding: Google respondió "${data.status}"${data.error_message ? `: ${data.error_message}` : ''}`);
       }
       return null;
     }
@@ -42,7 +45,7 @@ export async function geocodeAddress(query: string): Promise<{ lat: number; lng:
     const { lat, lng } = data.results[0].geometry.location;
     return { lat, lng };
   } catch (err) {
-    console.warn(`Geocoding falló para "${query}":`, err);
+    console.warn(`Geocoding: no se pudo consultar a Google (${err instanceof Error ? err.name : 'error'})`);
     return null;
   } finally {
     clearTimeout(timeoutId);

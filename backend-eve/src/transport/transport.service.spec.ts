@@ -6,6 +6,12 @@ import { mockRepository } from '../../test/mock-repository.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 
+// Google de mentira: ninguna prueba sale a internet
+vi.mock('../shared/google-geocoding.util.js', async (original) => ({
+  ...(await original<typeof import('../shared/google-geocoding.util.js')>()),
+  geocodeAddress: vi.fn().mockResolvedValue({ lat: 10.98, lng: -74.8 }),
+}));
+
 // Query builder "de mentira" encadenable — cada método de encadenado se
 // devuelve a sí mismo, y clone() devuelve el MISMO objeto (no una copia
 // independiente) porque para las pruebas de getGeocodeStatus solo importa
@@ -186,6 +192,30 @@ describe('TransportService', () => {
       expect(second).toEqual({ started: false });
 
       resolveGetMany([]);
+    });
+  });
+
+  describe('registros del servidor', () => {
+    it('al ubicar direcciones no escribe cédulas ni direcciones, solo cuántos', async () => {
+      const { service, affiliatesRepository, peopleRepository } = buildService();
+      const qb = fluentQueryBuilder();
+      qb.getMany.mockResolvedValue([
+        {
+          personCedula: '72345678',
+          person: { address: 'CALLE 45B # 23-10', neighborhood: 'LAS PALMAS', municipality: 'BARRANQUILLA', geocodedAddress: null, geocodedAt: null },
+        },
+      ]);
+      vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+      vi.mocked(peopleRepository.update).mockResolvedValue({} as never);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await service.startGeocoding('leader', '1002');
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('1 ubicado(s)')));
+
+      const logged = warn.mock.calls.map((c) => c.map(String).join(' ')).join('\n');
+      expect(logged).not.toMatch(/72345678|1002|45B|LAS PALMAS|BARRANQUILLA|10\.98/);
+      expect(peopleRepository.update).toHaveBeenCalledWith({ cedula: '72345678' }, expect.objectContaining({ lat: 10.98, lng: -74.8 }));
+      warn.mockRestore();
     });
   });
 });

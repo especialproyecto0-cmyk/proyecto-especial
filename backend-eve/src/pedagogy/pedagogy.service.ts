@@ -802,7 +802,8 @@ export class PedagogyService {
       return { started: false };
     }
 
-    console.warn(`Geocodificación: arrancando (coordinatorCedulas=${JSON.stringify(coordinatorCedulas ?? 'todos')})`);
+    // Sin cédulas ni direcciones en los registros: son datos personales
+    console.warn(`Geocodificación: arrancando (${coordinatorCedulas?.length ? `${coordinatorCedulas.length} coordinador(es)` : 'todos'})`);
     this.jobs.runApart(key, 'Geocodificación', async () => {
       await this.runGeocoding(coordinatorCedulas);
       console.warn('Geocodificación: terminó.');
@@ -825,6 +826,8 @@ export class PedagogyService {
     const leaders = await query.getMany();
     console.warn(`Geocodificación: encontró ${leaders.length} líder(es) por intentar.`);
 
+    // Solo cuántos, nunca a quién ni dónde (ver google-geocoding.util.ts)
+    const tally = { located: 0, notFound: 0, failed: 0 };
     for (const leader of leaders) {
       // Un tropezón puntual (ej. la base de datos se desconecta un segundo)
       // no debe tumbar todo el lote — se salta este líder (queda pendiente
@@ -838,15 +841,19 @@ export class PedagogyService {
         // nunca toca persons.address, que sigue guardado completo tal cual se subió.
         const query = [normalizeAddress(leader.person.address), leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
         const coords = await geocodeAddress(query);
-        console.warn(`Geocodificación: "${query}" -> ${coords ? `${coords.lat}, ${coords.lng}` : 'no encontrado'}`);
         await this.peopleRepository.update(
           { cedula: leader.personCedula },
           { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: leader.person.address },
         );
+        if (coords) tally.located++;
+        else tally.notFound++;
       } catch (err) {
-        console.warn(`No se pudo geocodificar al líder ${leader.personCedula}:`, err);
+        // Solo el tipo: el mensaje de un error de la base puede traer la cédula
+        tally.failed++;
+        console.warn(`Geocodificación: falló un intento (${err instanceof Error ? err.name : 'error'}); queda pendiente.`);
       }
     }
+    console.warn(`Geocodificación: ${tally.located} ubicado(s), ${tally.notFound} no encontrado(s), ${tally.failed} con error.`);
   }
 
   // GET /pedagogy/corrections/pending — para Admin: todas las correcciones de

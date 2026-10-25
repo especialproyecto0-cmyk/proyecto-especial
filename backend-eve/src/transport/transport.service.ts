@@ -181,7 +181,8 @@ export class TransportService {
       return { started: false };
     }
 
-    console.warn(`Transporte: arrancando geocodificación (scope=${scope}, cedula=${cedula})`);
+    // Sin cédulas ni direcciones en los registros: son datos personales
+    console.warn(`Transporte: arrancando geocodificación (por ${scope === 'leader' ? 'líder' : 'coordinador'})`);
     this.jobs.runApart(key, 'Transporte', async () => {
       await this.runGeocoding(scope, cedula);
       console.warn('Transporte: terminó.');
@@ -199,6 +200,8 @@ export class TransportService {
 
     console.warn(`Transporte: encontró ${affiliates.length} afiliado(s) por intentar.`);
 
+    // Solo cuántos, nunca a quién ni dónde (ver google-geocoding.util.ts)
+    const tally = { located: 0, notFound: 0, failed: 0 };
     for (const affiliate of affiliates) {
       // Un tropezón puntual no debe tumbar todo el lote — se salta este
       // afiliado (queda pendiente para el próximo intento) y sigue con los demás.
@@ -216,14 +219,18 @@ export class TransportService {
           .filter(Boolean)
           .join(', ');
         const coords = await geocodeAddress(query);
-        console.warn(`Transporte: "${query}" -> ${coords ? `${coords.lat}, ${coords.lng}` : 'no encontrado'}`);
         await this.peopleRepository.update(
           { cedula: affiliate.personCedula },
           { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: affiliate.person.address },
         );
+        if (coords) tally.located++;
+        else tally.notFound++;
       } catch (err) {
-        console.warn(`Transporte: no se pudo geocodificar al afiliado ${affiliate.personCedula}:`, err);
+        // Solo el tipo: el mensaje de un error de la base puede traer la cédula
+        tally.failed++;
+        console.warn(`Transporte: falló un intento (${err instanceof Error ? err.name : 'error'}); queda pendiente.`);
       }
     }
+    console.warn(`Transporte: ${tally.located} ubicado(s), ${tally.notFound} no encontrado(s), ${tally.failed} con error.`);
   }
 }

@@ -1,0 +1,121 @@
+import { BlockList, isIP } from 'net';
+import { createHmac } from 'crypto';
+import { jwtSecret } from './jwt-secret.js';
+
+// Desde qué conexión de internet llega un intento de entrar, para el límite
+// por conexión (ver LoginAttempts).
+//
+// En Railway nadie le habla directo al servidor: todo pasa por el proxy de
+// Railway, que pone la IP de la persona en X-Forwarded-For. Railway no deja
+// claro si la agrega al final o reemplaza lo que venía, así que esto sirve
+// para los dos casos: lo de la izquierda lo pudo escribir cualquiera, y por
+// eso se lee de derecha a izquierda, saltando las direcciones internas (el
+// proxy); la primera de afuera es la de la persona. Si no hay ninguna de
+// afuera (como en local), no se sabe, y el límite por conexión no actúa.
+//
+// La IP no se guarda ni se escribe en los registros: queda una marca hecha
+// con la clave del servidor, que no se puede convertir de vuelta en la IP.
+
+export interface Connection {
+  // Lo que se cuenta en login_attempts ("ip:…"); null si no se sabe
+  key: string | null;
+  // Los primeros 6 caracteres de la marca, para los registros
+  mark: string;
+  // Por dónde llegó, sin direcciones: "afuera › interna"
+  route: string;
+}
+
+interface RequestLike {
+  headers: Record<string, string | string[] | undefined>;
+  socket?: { remoteAddress?: string };
+}
+
+// Las de adentro: la red privada de Railway, la propia máquina y similares
+const internal = new BlockList();
+for (const [net, bits] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.168.0.0', 16],
+] as const)
+  internal.addSubnet(net, bits, 'ipv4');
+internal.addAddress('::', 'ipv6');
+internal.addAddress('::1', 'ipv6');
+internal.addSubnet('fc00::', 7, 'ipv6');
+internal.addSubnet('fe80::', 10, 'ipv6');
+
+// "[::1]:443", "1.2.3.4:80", "::ffff:1.2.3.4" o "fe80::1%eth0" → la dirección sola
+function parse(raw: string): { address: string; version: 4 | 6 } | null {
+  let s = raw.trim();
+  const bracketed = /^\[(.+)\](?::\d+)?$/.exec(s);
+  if (bracketed) s = bracketed[1];
+  const v4WithPort = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(s);
+  if (v4WithPort) s = v4WithPort[1];
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(s);
+  if (mapped) s = mapped[1];
+  s = s.replace(/%.*$/, '');
+  const version = isIP(s);
+  return version === 4 || version === 6 ? { address: s, version } : null;
+}
+
+// Un celular con IPv6 recibe un bloque entero (/64) y puede cambiar de
+// dirección dentro de él cuando quiera: se cuenta el bloque, no la dirección.
+function block64(address: string): string {
+  let a = address.toLowerCase();
+  const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(a);
+  if (v4) {
+    const [p0, p1, p2, p3] = v4.slice(1).map(Number);
+    a = `${a.slice(0, v4.index)}${((p0 << 8) | p1).toString(16)}:${((p2 << 8) | p3).toString(16)}`;
+  }
+  const [head, tail] = a.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups =
+    tail === undefined
+      ? left
+      : [
+          ...left,
+          ...Array<string>(8 - left.length - right.length).fill('0'),
+          ...right,
+        ];
+  return `${groups
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(':')}::/64`;
+}
+
+export function clientConnection(req: RequestLike): Connection {
+  const header = req.headers['x-forwarded-for'];
+  const forwarded = (Array.isArray(header) ? header.join(',') : (header ?? ''))
+    .split(',')
+    .filter((s) => s.trim() !== '');
+  const chain = [...forwarded, req.socket?.remoteAddress ?? ''].map(parse);
+  const route = chain
+    .map((ip) =>
+      !ip
+        ? 'ilegible'
+        : internal.check(ip.address, `ipv${ip.version}`)
+          ? 'interna'
+          : 'afuera',
+    )
+    .join(' › ');
+
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const ip = chain[i];
+    // Algo que no es una dirección donde debería estar el proxy: no se sabe
+    if (!ip) break;
+    if (internal.check(ip.address, `ipv${ip.version}`)) continue;
+    const digest = createHmac('sha256', jwtSecret())
+      .update(`conexión:${ip.version === 6 ? block64(ip.address) : ip.address}`)
+      .digest('hex');
+    return {
+      key: `ip:${digest.slice(0, 32)}`,
+      mark: digest.slice(0, 6),
+      route,
+    };
+  }
+  return { key: null, mark: '', route };
+}

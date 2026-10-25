@@ -126,6 +126,15 @@ describe('AuthService', () => {
       expect((paused as { getStatus(): number }).getStatus()).toBe(429);
     });
 
+    it('50 fallos desde la misma conexión, con usuarios distintos, la ponen en pausa', async () => {
+      const { svc } = service(null);
+      const from = { key: 'ip:sede', mark: 'sede', route: 'afuera › interna' };
+      for (let i = 0; i < 49; i++)
+        await expect(svc.login(`u${i}`, 'x', from)).rejects.toThrow(UnauthorizedException);
+      const paused = await svc.login('u49', 'x', from).catch((e: unknown) => e);
+      expect((paused as { getStatus(): number }).getStatus()).toBe(429);
+    });
+
     it('una campaña suspendida lo dice sin contar intento', async () => {
       const { svc, attempts } = service({
         kind: 'campaign',

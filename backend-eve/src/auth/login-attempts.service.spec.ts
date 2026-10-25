@@ -7,8 +7,10 @@ import {
 import {
   InMemoryLoginAttempts,
   LoginPausedException,
+  connectionLimitMode,
   loginKey,
 } from './login-attempts.service.js';
+import { clientConnection, type Connection } from './client-connection.js';
 
 const wrong = () => Promise.reject(new UnauthorizedException('mala'));
 const right = () => Promise.resolve('adentro');
@@ -198,5 +200,184 @@ describe('Límite de intentos al entrar', () => {
     const e = new LoginPausedException(61);
     expect(e.getStatus()).toBe(429);
     expect(e.getResponse()).toMatchObject({ retryAfterSeconds: 61 });
+  });
+});
+
+describe('Límite de intentos por conexión de internet', () => {
+  // Una conexión ya identificada (ver clientConnection)
+  const net = (id: string): Connection => ({
+    key: `ip:${id}`,
+    mark: id.slice(0, 6),
+    route: 'afuera › interna',
+  });
+  const status = async (p: Promise<unknown>) => (await bodyOf(p))?.['status'];
+
+  // n fallos desde una conexión, cada uno con un usuario distinto (nunca
+  // llega a 5 con ninguno)
+  async function spray(
+    attempts: InMemoryLoginAttempts,
+    from: Connection,
+    n: number,
+    first = 0,
+  ) {
+    const out = [];
+    for (let i = first; i < first + n; i++)
+      out.push(await status(attempts.guard(`usuario${i}`, wrong, from)));
+    return out;
+  }
+
+  it('50 fallos con usuarios distintos desde la misma conexión: queda en pausa; otra conexión sigue', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    const statuses = await spray(attempts, net('sede1'), 50);
+    expect(statuses.slice(0, 49)).toEqual(Array(49).fill(401));
+    expect(statuses[49]).toBe(429);
+    // En pausa: ni con la contraseña buena, y ni siquiera la revisa
+    let checked = false;
+    const body = await bodyOf(
+      attempts.guard(
+        'otro',
+        () => {
+          checked = true;
+          return right();
+        },
+        net('sede1'),
+      ),
+    );
+    expect(checked).toBe(false);
+    expect(body).toMatchObject({ status: 429, retryAfterSeconds: 900 });
+    await expect(attempts.guard('otro', right, net('sede2'))).resolves.toBe(
+      'adentro',
+    );
+  });
+
+  it('la conexión en pausa no gasta los intentos del usuario', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    await spray(attempts, net('sede1'), 50);
+    for (let i = 0; i < 3; i++)
+      expect(await status(attempts.guard('lider23', wrong, net('sede1')))).toBe(
+        429,
+      );
+    expect(
+      (await bodyOf(attempts.guard('lider23', wrong, net('casa'))))?.[
+        'attemptsLeft'
+      ],
+    ).toBe(4);
+  });
+
+  it('entrar bien no cuenta, pero tampoco borra los fallos', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    await spray(attempts, net('sede1'), 40);
+    for (let i = 0; i < 20; i++)
+      await attempts.guard(`bueno${i}`, right, net('sede1'));
+    expect(await spray(attempts, net('sede1'), 10, 100)).toEqual([
+      ...Array(9).fill(401),
+      429,
+    ]);
+  });
+
+  it('los 15 minutos corren desde el primer fallo: las entradas buenas no los alargan', async () => {
+    const t = clock();
+    const attempts = new InMemoryLoginAttempts(t.now);
+    await spray(attempts, net('sede1'), 30);
+    // Una sede con gente entrando bien cada minuto
+    for (let m = 0; m < 16; m++) {
+      t.pass(60_000);
+      await attempts.guard(`bueno${m}`, right, net('sede1'));
+    }
+    // Ya pasaron los 15 minutos: los 30 de antes no cuentan
+    expect(await spray(attempts, net('sede1'), 49, 100)).toEqual(
+      Array(49).fill(401),
+    );
+  });
+
+  it('el 5.º fallo de un usuario también cuenta para la conexión; uno que ya estaba en pausa no', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    for (let i = 0; i < 5; i++)
+      await attempts.guard('lider23', wrong, net('sede1')).catch(() => null);
+    // Con el usuario en pausa no se revisa la contraseña: no es un fallo
+    for (let i = 0; i < 20; i++)
+      await attempts.guard('lider23', wrong, net('sede1')).catch(() => null);
+    expect(await spray(attempts, net('sede1'), 45)).toEqual([
+      ...Array(44).fill(401),
+      429,
+    ]);
+  });
+
+  it('una cuenta suspendida (403) es contraseña buena: no cuenta para la conexión', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    const suspended = () =>
+      Promise.reject(new ForbiddenException('Tu cuenta está suspendida.'));
+    for (let i = 0; i < 30; i++)
+      await attempts.guard(`s${i}`, suspended, net('sede1')).catch(() => null);
+    expect(await spray(attempts, net('sede1'), 49)).toEqual(
+      Array(49).fill(401),
+    );
+  });
+
+  it('varios a la vez desde la misma conexión no se saltan el límite', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    let checked = 0;
+    const slowWrong = () => {
+      checked++;
+      return new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new UnauthorizedException('mala')), 5),
+      );
+    };
+    const bodies = await Promise.all(
+      Array.from({ length: 80 }, (_, i) =>
+        bodyOf(attempts.guard(`u${i}`, slowWrong, net('sede1'))),
+      ),
+    );
+    expect(checked).toBe(50);
+    expect(bodies.filter((b) => b?.status === 401)).toHaveLength(49);
+  });
+
+  it('solo mirando: no bloquea a nadie, y lo anota en los registros sin la IP', async () => {
+    const attempts = new InMemoryLoginAttempts(Date.now, 'watch');
+    const from = clientConnection({
+      headers: { 'x-forwarded-for': '181.50.1.2' },
+      socket: { remoteAddress: '10.0.0.5' },
+    });
+    expect(await spray(attempts, from, 60)).toEqual(Array(60).fill(401));
+    await expect(attempts.guard('otro', right, from)).resolves.toBe('adentro');
+    expect(attempts.notes[0]).toBe(
+      `Límite por conexión (solo mirando): intento fallido desde la conexión «${from.mark}» ` +
+        '(lleva 1 de 50; llegó por: afuera › interna).',
+    );
+    expect(
+      attempts.notes.filter((n) => n.includes('habría quedado en pausa')),
+    ).toHaveLength(1);
+    expect(attempts.notes.join('\n')).not.toContain('181.50');
+  });
+
+  it('activo: anota solo cuando una conexión queda en pausa', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    await spray(attempts, net('sede1'), 52);
+    expect(attempts.notes).toEqual([
+      'Límite por conexión: la conexión «sede1» quedó en pausa 15 minutos (50 intentos fallidos).',
+    ]);
+  });
+
+  it('si no se sabe desde qué conexión llega, no actúa (y lo anota una vez)', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    const unknown = { key: null, mark: '', route: 'interna' };
+    expect(await spray(attempts, unknown, 60)).toEqual(Array(60).fill(401));
+    expect(attempts.notes).toHaveLength(1);
+    expect(attempts.notes[0]).toContain('no se pudo saber');
+  });
+
+  it('apagado (LOGIN_IP_LIMIT=off): ni cuenta ni anota', async () => {
+    const attempts = new InMemoryLoginAttempts(Date.now, 'off');
+    expect(await spray(attempts, net('sede1'), 60)).toEqual(
+      Array(60).fill(401),
+    );
+    expect(attempts.notes).toEqual([]);
+  });
+
+  it('LOGIN_IP_LIMIT: on, watch u off; sin ella (o con otra cosa), solo mirando', () => {
+    expect(connectionLimitMode('on')).toBe('on');
+    expect(connectionLimitMode(' OFF ')).toBe('off');
+    expect(connectionLimitMode(undefined)).toBe('watch');
+    expect(connectionLimitMode('si')).toBe('watch');
   });
 });

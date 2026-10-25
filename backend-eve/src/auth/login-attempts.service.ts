@@ -4,10 +4,12 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { errorText } from '../backups/backup-format.js';
+import type { Connection } from './client-connection.js';
 
 // Límite de intentos al entrar: al 5.º intento fallido seguido con el mismo
 // usuario, ese usuario queda en pausa 15 minutos (aunque después pongan la
@@ -22,6 +24,34 @@ const BAD_CREDENTIALS = 'Usuario o contraseña incorrectos';
 // Las filas viejas (sobre todo de usuarios que no existen) se borran solas
 const CLEANUP_EVERY_MS = 10 * 60_000;
 
+// Además, por conexión de internet (ver clientConnection): con 50 fallos en 15
+// minutos desde la misma conexión, sin importar el usuario, esa conexión
+// queda en pausa 15 minutos. Frena al que prueba pocas contraseñas con muchos
+// usuarios, que nunca llega a 5 con ninguno. Es amplio a propósito: una sede
+// con un solo wifi, o los celulares de un operador, salen por la misma IP.
+export const MAX_CONNECTION_FAILURES = 50;
+
+// LOGIN_IP_LIMIT: 'on' bloquea; 'watch' solo cuenta y lo escribe en los
+// registros (para comprobar en Railway que la IP llega bien antes de bloquear
+// a nadie); 'off' lo apaga. Sin la variable: 'watch', por ahora.
+export type ConnectionLimitMode = 'off' | 'watch' | 'on';
+const DEFAULT_CONNECTION_MODE: ConnectionLimitMode = 'watch';
+
+export function connectionLimitMode(
+  value = process.env.LOGIN_IP_LIMIT,
+): ConnectionLimitMode {
+  const v = value?.trim().toLowerCase();
+  return v === 'off' || v === 'watch' || v === 'on'
+    ? v
+    : DEFAULT_CONNECTION_MODE;
+}
+
+const MODE_TEXT: Record<ConnectionLimitMode, string> = {
+  off: 'apagado (LOGIN_IP_LIMIT=off)',
+  watch: `solo mirando: cuenta los fallos por conexión pero no bloquea (LOGIN_IP_LIMIT=on para activarlo)`,
+  on: `activo: ${MAX_CONNECTION_FAILURES} fallos en ${LOGIN_PAUSE_MINUTES} minutos desde una conexión y queda en pausa`,
+};
+
 // El usuario tal como lo escribieron, sin espacios a los lados y en minúsculas
 export function loginKey(username: unknown): string {
   return (typeof username === 'string' ? username : '')
@@ -30,9 +60,14 @@ export function loginKey(username: unknown): string {
     .slice(0, 120);
 }
 
-// 429 con los segundos que faltan: la pantalla de entrada cuenta hacia atrás
+// 429 con los segundos que faltan: la pantalla de entrada cuenta hacia atrás.
+// afterWrongPassword: la pausa llegó porque esta contraseña era mala (y no
+// porque ya estaba en pausa): para la cuenta por conexión es un fallo.
 export class LoginPausedException extends HttpException {
-  constructor(seconds: number) {
+  constructor(
+    seconds: number,
+    readonly afterWrongPassword = false,
+  ) {
     super(
       {
         message: 'Demasiados intentos',
@@ -53,23 +88,137 @@ interface Attempt {
 // La regla, igual para la base y para las pruebas (ver InMemoryLoginAttempts)
 export abstract class LoginAttemptsBase {
   // Cuenta el intento ANTES de revisar la contraseña: así varios a la vez (en
-  // varios servidores) no se saltan el límite.
-  protected abstract begin(key: string): Promise<Attempt>;
+  // varios servidores) no se saltan el límite. fixedWindow (por conexión): los
+  // 15 minutos corren desde el primer intento y no se alargan con cada uno —
+  // si no, en una sede con gente entrando todo el día, los errores de tipeo
+  // del día entero se irían sumando.
+  protected abstract begin(
+    key: string,
+    fixedWindow?: boolean,
+  ): Promise<Attempt>;
   // La pone en pausa (o deja la que ya tenía); devuelve los segundos que faltan
   protected abstract pause(key: string): Promise<number>;
+  // Descuenta un intento que no fue un fallo (por conexión: entró bien)
+  protected abstract undo(key: string): Promise<void>;
   abstract clear(keys: string[]): Promise<number>;
   // Los usuarios en pausa ahora mismo, con hasta cuándo
   abstract paused(): Promise<Map<string, Date>>;
+
+  // Lo que va a los registros (Railway › Deploy Logs). Nunca la IP.
+  protected note(text: string): void {
+    void text;
+  }
+
+  protected connectionMode(): ConnectionLimitMode {
+    return connectionLimitMode();
+  }
 
   // Los intentos de un mismo usuario en este servidor van uno detrás de otro:
   // si llegan varios a la vez con la contraseña buena (ej. varias pestañas)
   // entran todos, y una ráfaga de malas igual se frena al 5.º.
   private readonly queues = new Map<string, Promise<unknown>>();
+  private lastUnknownNote = 0;
 
   // check: revisa usuario y contraseña. Un 401 es contraseña mala (cuenta); un
   // 403 (cuenta suspendida, plazo vencido) es que la contraseña era la buena.
-  guard<T>(username: unknown, check: () => Promise<T>): Promise<T> {
-    const key = loginKey(username);
+  // from: desde qué conexión llega (ver clientConnection).
+  guard<T>(
+    username: unknown,
+    check: () => Promise<T>,
+    from?: Connection,
+  ): Promise<T> {
+    const byUser = () => this.queued(loginKey(username), check);
+    const mode = this.connectionMode();
+    if (!from || mode === 'off') return byUser();
+    if (from.key === null) return this.unknownConnection(from, byUser);
+    return this.byConnection(from.key, from, mode, byUser);
+  }
+
+  // Por conexión: la conexión en pausa ni siquiera gasta intentos del usuario.
+  // Cuenta antes de revisar (así varios a la vez no se saltan el límite), y si
+  // no fue un fallo lo descuenta. Entrar bien no la deja en cero: si no,
+  // bastaría entrar con una cuenta propia entre intento e intento.
+  private async byConnection<T>(
+    key: string,
+    from: Connection,
+    mode: 'watch' | 'on',
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const { attempts, pausedSeconds } = await this.begin(key, true);
+    if (pausedSeconds > 0) {
+      // En pausa no se cuenta; solo mirando, sigue como si nada
+      if (mode === 'on') throw new LoginPausedException(pausedSeconds);
+      return run();
+    }
+    if (attempts > MAX_CONNECTION_FAILURES) {
+      const seconds = await this.pauseConnection(key, from, mode);
+      if (mode === 'on') throw new LoginPausedException(seconds);
+      return run();
+    }
+
+    let result: T;
+    try {
+      result = await run();
+    } catch (err) {
+      if (!wrongPassword(err)) {
+        await this.undo(key);
+        throw err;
+      }
+      if (mode === 'watch')
+        this.note(
+          `Límite por conexión (solo mirando): intento fallido desde la conexión «${from.mark}» ` +
+            `(lleva ${attempts} de ${MAX_CONNECTION_FAILURES}; llegó por: ${from.route}).`,
+        );
+      if (attempts >= MAX_CONNECTION_FAILURES) {
+        const seconds = await this.pauseConnection(key, from, mode);
+        if (mode === 'on') throw new LoginPausedException(seconds, true);
+      }
+      throw err;
+    }
+    await this.undo(key);
+    return result;
+  }
+
+  private async pauseConnection(
+    key: string,
+    from: Connection,
+    mode: 'watch' | 'on',
+  ): Promise<number> {
+    const seconds = await this.pause(key);
+    this.note(
+      mode === 'on'
+        ? `Límite por conexión: la conexión «${from.mark}» quedó en pausa ${LOGIN_PAUSE_MINUTES} minutos ` +
+            `(${MAX_CONNECTION_FAILURES} intentos fallidos).`
+        : `Límite por conexión (solo mirando): la conexión «${from.mark}» habría quedado en pausa ` +
+            `${LOGIN_PAUSE_MINUTES} minutos (${MAX_CONNECTION_FAILURES} intentos fallidos). No se bloqueó.`,
+    );
+    return seconds;
+  }
+
+  // No se sabe desde qué conexión llega: el límite por conexión no actúa. Se
+  // anota (cada tanto, no en cada intento) para notarlo en los registros.
+  private async unknownConnection<T>(
+    from: Connection,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await run();
+    } catch (err) {
+      if (
+        wrongPassword(err) &&
+        Date.now() - this.lastUnknownNote >= CLEANUP_EVERY_MS
+      ) {
+        this.lastUnknownNote = Date.now();
+        this.note(
+          `Límite por conexión: no se pudo saber desde qué conexión llegó un intento fallido ` +
+            `(llegó por: ${from.route}), así que con esos no actúa.`,
+        );
+      }
+      throw err;
+    }
+  }
+
+  private queued<T>(key: string, check: () => Promise<T>): Promise<T> {
     const run = (this.queues.get(key) ?? Promise.resolve()).then(() =>
       this.attempt(key, check),
     );
@@ -95,7 +244,7 @@ export abstract class LoginAttemptsBase {
       if (err instanceof ForbiddenException) await this.clear([key]);
       if (!(err instanceof UnauthorizedException)) throw err;
       if (attempts >= MAX_LOGIN_ATTEMPTS)
-        throw new LoginPausedException(await this.pause(key));
+        throw new LoginPausedException(await this.pause(key), true);
       throw new UnauthorizedException({
         message: BAD_CREDENTIALS,
         attemptsLeft: MAX_LOGIN_ATTEMPTS - attempts,
@@ -107,8 +256,16 @@ export abstract class LoginAttemptsBase {
   }
 }
 
+// Contraseña mala: un 401, o el 5.º fallo de un usuario (que ya responde 429)
+function wrongPassword(err: unknown): boolean {
+  return (
+    err instanceof UnauthorizedException ||
+    (err instanceof LoginPausedException && err.afterWrongPassword)
+  );
+}
+
 @Injectable()
-export class LoginAttempts extends LoginAttemptsBase {
+export class LoginAttempts extends LoginAttemptsBase implements OnModuleInit {
   private readonly logger = new Logger('Intentos de entrar');
   private lastCleanup = 0;
 
@@ -116,10 +273,19 @@ export class LoginAttempts extends LoginAttemptsBase {
     super();
   }
 
-  protected async begin(key: string): Promise<Attempt> {
+  onModuleInit(): void {
+    this.logger.log(`Límite por conexión: ${MODE_TEXT[connectionLimitMode()]}`);
+  }
+
+  protected note(text: string): void {
+    this.logger.warn(text);
+  }
+
+  protected async begin(key: string, fixedWindow = false): Promise<Attempt> {
     this.cleanupNowAndThen();
     // En pausa: no cuenta ni cambia nada. Si la pausa ya pasó, o pasaron 15
-    // minutos desde el último intento, empieza de cero.
+    // minutos desde el último intento (fixedWindow: desde el primero), empieza
+    // de cero.
     const rows: Array<{ attempts: number; pausedSeconds: number }> =
       await this.main.query(
         `INSERT INTO public.login_attempts AS a (key, attempts, "lastAttemptAt", "lockedUntil")
@@ -129,11 +295,15 @@ export class LoginAttempts extends LoginAttemptsBase {
              WHEN a."lockedUntil" > now() THEN a.attempts
              WHEN a."lockedUntil" IS NOT NULL OR a."lastAttemptAt" < now() - make_interval(secs => $2) THEN 1
              ELSE a.attempts + 1 END,
-           "lastAttemptAt" = CASE WHEN a."lockedUntil" > now() THEN a."lastAttemptAt" ELSE now() END,
+           "lastAttemptAt" = CASE
+             WHEN a."lockedUntil" > now() THEN a."lastAttemptAt"
+             WHEN $3 AND a."lockedUntil" IS NULL AND a."lastAttemptAt" >= now() - make_interval(secs => $2)
+               THEN a."lastAttemptAt"
+             ELSE now() END,
            "lockedUntil" = CASE WHEN a."lockedUntil" > now() THEN a."lockedUntil" ELSE NULL END
          RETURNING attempts,
            GREATEST(0, CEIL(EXTRACT(EPOCH FROM ("lockedUntil" - now()))))::int AS "pausedSeconds"`,
-        [key, PAUSE_SECONDS],
+        [key, PAUSE_SECONDS, fixedWindow],
       );
     return rows[0];
   }
@@ -149,6 +319,14 @@ export class LoginAttempts extends LoginAttemptsBase {
       [key, MAX_LOGIN_ATTEMPTS, PAUSE_SECONDS],
     );
     return rows[0].seconds;
+  }
+
+  protected async undo(key: string): Promise<void> {
+    await this.main.query(
+      `UPDATE public.login_attempts SET attempts = GREATEST(attempts - 1, 0)
+        WHERE key = $1 AND ("lockedUntil" IS NULL OR "lockedUntil" <= now())`,
+      [key],
+    );
   }
 
   async clear(keys: string[]): Promise<number> {
@@ -192,12 +370,25 @@ export class InMemoryLoginAttempts extends LoginAttemptsBase {
     string,
     { attempts: number; lastAttemptAt: number; lockedUntil: number | null }
   >();
+  // Lo que habría ido a los registros
+  readonly notes: string[] = [];
 
-  constructor(private readonly now: () => number = Date.now) {
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly mode: ConnectionLimitMode = 'on',
+  ) {
     super();
   }
 
-  protected begin(key: string): Promise<Attempt> {
+  protected note(text: string): void {
+    this.notes.push(text);
+  }
+
+  protected connectionMode(): ConnectionLimitMode {
+    return this.mode;
+  }
+
+  protected begin(key: string, fixedWindow = false): Promise<Attempt> {
     const now = this.now();
     const row = this.rows.get(key);
     if (row?.lockedUntil && row.lockedUntil > now) {
@@ -211,7 +402,8 @@ export class InMemoryLoginAttempts extends LoginAttemptsBase {
       row.lockedUntil !== null ||
       row.lastAttemptAt < now - PAUSE_SECONDS * 1000;
     const attempts = fresh ? 1 : row.attempts + 1;
-    this.rows.set(key, { attempts, lastAttemptAt: now, lockedUntil: null });
+    const lastAttemptAt = fixedWindow && !fresh ? row.lastAttemptAt : now;
+    this.rows.set(key, { attempts, lastAttemptAt, lockedUntil: null });
     return Promise.resolve({ attempts, pausedSeconds: 0 });
   }
 
@@ -228,6 +420,13 @@ export class InMemoryLoginAttempts extends LoginAttemptsBase {
     return Promise.resolve(
       Math.max(1, Math.ceil((row.lockedUntil - now) / 1000)),
     );
+  }
+
+  protected undo(key: string): Promise<void> {
+    const row = this.rows.get(key);
+    if (row && !(row.lockedUntil && row.lockedUntil > this.now()))
+      row.attempts = Math.max(row.attempts - 1, 0);
+    return Promise.resolve();
   }
 
   clear(keys: string[]): Promise<number> {

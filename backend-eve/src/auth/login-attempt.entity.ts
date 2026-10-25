@@ -8,7 +8,8 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
 export class LoginAttempt {
   // El usuario tal como lo escribieron, en minúsculas (ver loginKey). También
   // los que no existen: así la pantalla responde igual y no deja averiguar
-  // qué usuarios son de verdad.
+  // qué usuarios son de verdad. Las de "ip:…" son conexiones de internet (la
+  // marca, nunca la IP: ver clientConnection).
   @PrimaryColumn({ type: 'varchar', length: 120 })
   key: string;
 

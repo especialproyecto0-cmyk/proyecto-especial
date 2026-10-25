@@ -85,14 +85,26 @@ Quedaron, en orden:
       con 2 servidores es una sola. Los usuarios que no existen responden
       igual, para no dejar averiguar cuáles son reales. El Super Admin no
       tiene quién lo desbloquee: espera los 15 minutos.
-- [ ] **Límite por conexión de internet** (falta): hoy el límite es por
-      usuario; alguien podría probar la misma contraseña fácil con muchos
-      usuarios distintos (4 intentos a cada uno). Falta un límite amplio por
-      conexión (ej. 100 fallos en 15 minutos), para no frenar una
-      capacitación con muchos en el mismo wifi. Antes hay que ver en Railway
-      qué encabezado trae la IP real de cada persona (`X-Forwarded-For` o
-      `X-Real-IP`): si se toma mal, todos parecerían la misma conexión y una
-      racha de errores ajenos dejaría a todos por fuera.
+- [ ] **Límite por conexión de internet** (octubre 2026, **solo mirando**):
+      además del límite por usuario, 50 fallos en 15 minutos desde una misma
+      conexión, sin importar el usuario, la dejan 15 minutos en pausa. Frena
+      al que prueba la misma contraseña fácil con muchos usuarios (4 a cada
+      uno). Solo cuentan los fallos; los 15 minutos corren desde el primero.
+      La IP no se guarda ni se escribe en los registros: queda una marca.
+      Se lee de `X-Forwarded-For` de derecha a izquierda, saltando las
+      direcciones internas de Railway (sirve tanto si Railway agrega la IP
+      como si la reemplaza; lo de la izquierda lo puede inventar cualquiera).
+      Variable `LOGIN_IP_LIMIT` en Railway: sin ella está en `watch` (cuenta
+      y escribe en Deploy Logs, pero no bloquea); `on` bloquea; `off` lo
+      apaga. **Falta, antes de activarlo:**
+      1. Un intento malo a propósito desde el celular con datos y otro desde
+         el PC. En Deploy Logs salen dos líneas «Límite por conexión (solo
+         mirando): intento fallido desde la conexión «abc123»…». Si las
+         marcas son distintas, la IP llega bien. Si son iguales, o dice «no
+         se pudo saber», hay que ajustar antes de activarlo.
+      2. Revisar el número: en una capacitación con muchos aprendiendo a
+         entrar en el mismo wifi, 50 fallos podrían sumarse; quizá 100.
+      3. Poner `LOGIN_IP_LIMIT=on` en Railway.
 - [ ] **Búsqueda más rápida**: busca «contiene» en 8 campos sin índice; sola
       tarda 0,4 s, pero con 50 buscando a la vez, 4–6 s cada una. Un índice de
       texto (pg_trgm) en la base lo arregla.

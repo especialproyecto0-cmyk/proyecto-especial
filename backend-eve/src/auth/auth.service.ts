@@ -11,6 +11,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
+import type { Connection } from './client-connection.js';
 
 @Injectable()
 export class AuthService {
@@ -27,13 +28,14 @@ export class AuthService {
     this.attempts = loginAttempts ?? new InMemoryLoginAttempts();
   }
 
-  // 5 intentos fallidos seguidos con un usuario y queda en pausa 15 minutos
-  // (ver LoginAttempts)
+  // 5 intentos fallidos seguidos con un usuario y queda en pausa 15 minutos;
+  // 50 desde una misma conexión, también (ver LoginAttempts)
   private readonly attempts: LoginAttemptsBase;
 
   // El usuario no dice de qué campaña es: se encuentra (los nombres de
   // usuario son únicos entre todas). El Super Admin no es de ninguna.
-  async login(username: string, password: string) {
+  // from: desde qué conexión de internet llega (ver clientConnection).
+  async login(username: string, password: string, from?: Connection) {
     const location = await this.tenancy.locateUsername(username ?? '');
     // Esto no revisa la contraseña: no cuenta como intento
     if (location?.kind === 'campaign' && !location.campaign.active) {
@@ -57,7 +59,7 @@ export class AuthService {
 
       const { campaign } = location;
       return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign));
-    });
+    }, from);
   }
 
   private async loginInCampaign(username: string, password: string, campaign: Campaign) {

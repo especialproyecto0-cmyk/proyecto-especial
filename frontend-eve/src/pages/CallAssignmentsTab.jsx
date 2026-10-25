@@ -22,6 +22,8 @@ import {
 import PersonLink from './PersonLink.jsx'
 import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar, Stat, control } from './assignmentsUi.jsx'
 import useOpenGroups from '../hooks/useOpenGroups.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import { splitQuestion } from '../utils/confirmText.js'
 
 // Llamadas › Asignaciones, igual que en Pedagogía: arriba las cifras; luego
 // asignar (un llamador + lo que se marque: la casilla de un coordinador lo da
@@ -55,6 +57,8 @@ function Short({ long, short }) {
 const groupText = (name) => (!name ? '' : /^grupo\b/i.test(name) ? name : `Grupo ${name}`)
 
 function CallAssignmentsTab({ canEdit }) {
+  // Preguntas en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [assignments, setAssignments] = useState(null)
   const [llamadores, setLlamadores] = useState([])
   const [leaders, setLeaders] = useState(null)
@@ -169,7 +173,7 @@ function CallAssignmentsTab({ canEdit }) {
   // Quitar: una fila o todas las marcadas. Queda "Deshacer", que las vuelve a
   // asignar a su mismo llamador.
   async function removeAssignments(rows) {
-    if (rows.length === 0 || !window.confirm(removeQuestion(rows, nameOf))) return
+    if (rows.length === 0 || !(await confirm({ ...splitQuestion(removeQuestion(rows, nameOf)), confirmLabel: 'Quitar', danger: true }))) return
     setRemoving(true)
     setListNotice(null)
     try {
@@ -282,6 +286,7 @@ function CallAssignmentsTab({ canEdit }) {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {/* Cómo va */}
       <section className="bg-surface rounded-card shadow-card-sm p-4 sm:p-5">
         <h3 className="text-[17px] font-semibold text-ink">Asignaciones</h3>

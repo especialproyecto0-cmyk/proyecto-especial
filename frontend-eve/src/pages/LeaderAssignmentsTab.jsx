@@ -8,6 +8,8 @@ import { assignmentPlan, recordsText } from '../utils/leaderAssignments.js'
 import useOpenGroups from '../hooks/useOpenGroups.js'
 import PersonLink from './PersonLink.jsx'
 import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar, Stat, control } from './assignmentsUi.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
+import { splitQuestion } from '../utils/confirmText.js'
 
 const coordinatorsText = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'coordinador completo' : 'coordinadores completos'}`
 
@@ -18,6 +20,8 @@ const coordinatorsText = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'coord
 // marcan TODOS los líderes de un Coordinador, se le da completo: el Pedagogo
 // verá también los líderes que le entren después.
 function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssignments, onChanged }) {
+  // Preguntas en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [leaders, setLeaders] = useState(null)
 
   // Asignar
@@ -242,7 +246,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
   // Quitar: una fila (con confirmación) o todas las marcadas. Queda
   // "Deshacer", que vuelve a asignar lo mismo a cada Pedagogo.
   async function removeRecords(list, question) {
-    if (list.length === 0 || !window.confirm(question)) return
+    if (list.length === 0 || !(await confirm({ ...splitQuestion(question), confirmLabel: 'Quitar', danger: true }))) return
     setRemoving(true)
     setListNotice(null)
     try {
@@ -336,6 +340,7 @@ function LeaderAssignmentsTab({ pedagogos, coordinators, assignments, leaderAssi
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {/* Cómo va */}
       <section className="bg-surface rounded-card shadow-card-sm p-4 sm:p-5">
         <h3 className="text-[17px] font-semibold text-ink">Asignaciones</h3>

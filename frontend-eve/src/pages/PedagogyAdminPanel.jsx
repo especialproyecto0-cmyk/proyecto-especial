@@ -12,6 +12,7 @@ import { LEADER_PEDAGOGY_TABS } from '../utils/pedagogyTabs.js'
 import { LeaderList, CoordinatorPickList } from './pedagogyLists.jsx'
 import LeaderAssignmentsTab from './LeaderAssignmentsTab.jsx'
 import LeaderSuggestedTab from './LeaderSuggestedTab.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -222,6 +223,8 @@ function LeaderNotesView({ leader, onBack }) {
 // tiene solo para admin). Antes el panel las pedía también para el Supervisor:
 // el servidor respondía 403 y la pantalla se quedaba en "Cargando...".
 function PedagogyAdminPanel({ canApplyCorrections = true }) {
+  // Preguntas en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [urlTab, setTab] = useUrlTab('vista', LEADER_PEDAGOGY_TABS, 'assignments')
   const tab = urlTab === 'corrections' && !canApplyCorrections ? 'assignments' : urlTab
   const [viewingLeader, setViewingLeader] = useState(null)
@@ -287,7 +290,12 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
       return { noteId: Number(noteId), field }
     })
     if (items.length === 0) return
-    if (!confirm(`¿Aplicar ${items.length} corrección(es) a la base de datos? Esto actualiza la dirección/teléfono real del líder.`)) return
+    const ok = await confirm({
+      title: `¿Aplicar ${items.length} corrección(es) a la base de datos?`,
+      message: 'Esto actualiza la dirección o el teléfono reales del líder.',
+      confirmLabel: 'Aplicar',
+    })
+    if (!ok) return
 
     setApplyingCorrections(true)
     try {
@@ -428,6 +436,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
 
   return (
     <div>
+      {confirmDialog}
       <PillTabs
         tabs={[
           { id: 'assignments', label: 'Asignaciones' },

@@ -24,6 +24,7 @@ import DetailedRosterReport from './DetailedRosterReport.jsx'
 import DirectoryReport from './DirectoryReport.jsx'
 import ConsolidatedReport from './ConsolidatedReport.jsx'
 import BirthdayReport from './BirthdayReport.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -218,6 +219,8 @@ function ReportGuide({ allReports, activeReportId, onSelect }) {
 // Credenciales) — quita esos informes puntuales de las categorías, y la
 // categoría entera si se queda sin ninguno (ej. "Listados Maestros").
 function ReportsPanel({ hideReportIds = [] }) {
+  // Preguntas en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const categories = useMemo(() => {
     if (hideReportIds.length === 0) return CATEGORIES
     return CATEGORIES.map((cat) => ({ ...cat, reports: cat.reports.filter((r) => !hideReportIds.includes(r.id)) })).filter(
@@ -295,7 +298,13 @@ function ReportsPanel({ hideReportIds = [] }) {
   }
 
   async function deleteFormat(format) {
-    if (!window.confirm(`¿Borrar el formato «${format.name}»? Deja de salirle a todo el equipo.`)) return
+    const ok = await confirm({
+      title: `¿Borrar el formato «${format.name}»?`,
+      message: 'Deja de salirle a todo el equipo.',
+      confirmLabel: 'Borrar',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await api.delete(`/report-formats/${format.id}`)
     } catch (err) {
@@ -315,6 +324,7 @@ function ReportsPanel({ hideReportIds = [] }) {
 
   return (
     <div>
+      {confirmDialog}
       <h2 className="text-lg font-bold text-gray-800 mb-1">Informes</h2>
       <p className="text-sm text-gray-600 mb-4">Genera reportes descargables en Excel o PDF, listos para imprimir.</p>
 

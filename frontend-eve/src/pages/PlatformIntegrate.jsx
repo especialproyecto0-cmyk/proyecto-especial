@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { campaignOptionLabel } from '../utils/platformItems.js'
 import PlatformIntegrateSelected from './PlatformIntegrateSelected.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 const fmt = (n) => n.toLocaleString('es-CO')
 
@@ -120,6 +121,8 @@ function PlatformIntegrate({ onIntegrated }) {
 
 // Toda la estructura del origen, como un Grupo nuevo con su nombre.
 function IntegrateAll({ source, destination, onIntegrated }) {
+  // Preguntas en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [preview, setPreview] = useState(null)
   const [done, setDone] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -141,12 +144,12 @@ function IntegrateAll({ source, destination, onIntegrated }) {
   }
 
   async function handleIntegrate() {
-    if (
-      !window.confirm(
-        `¿Integrar «${source.name}» dentro de «${destination.name}»? Se agrega a la base de «${destination.name}»; «${source.name}» no cambia.`,
-      )
-    )
-      return
+    const ok = await confirm({
+      title: `¿Integrar «${source.name}» dentro de «${destination.name}»?`,
+      message: `Se agrega a la base de «${destination.name}»; «${source.name}» no cambia.`,
+      confirmLabel: 'Integrar',
+    })
+    if (!ok) return
     setBusy(true)
     setError('')
     try {
@@ -165,6 +168,7 @@ function IntegrateAll({ source, destination, onIntegrated }) {
 
   return (
     <>
+      {confirmDialog}
       <div className="bg-white rounded-lg shadow p-4">
         <p className="text-sm text-gray-600 mb-3">
           Copia todos los coordinadores, líderes y afiliados de «{source.name}» dentro de «{destination.name}», en un Grupo nuevo llamado «

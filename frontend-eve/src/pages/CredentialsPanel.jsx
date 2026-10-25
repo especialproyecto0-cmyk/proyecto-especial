@@ -23,6 +23,7 @@ import {
 } from '../utils/accountStatus.js'
 import { accessExpired, accessLabel } from '../utils/accessDeadline.js'
 import AccessDeadlineDialog from './AccessDeadlineDialog.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 function formatLastSeen(lastSeenAt) {
   if (!lastSeenAt) return 'Nunca ha entrado'
@@ -37,6 +38,8 @@ function formatLastSeen(lastSeenAt) {
 }
 
 function CredentialsPanel() {
+  // Preguntas (y el código del Admin) en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [coordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
   const [users, setUsers] = useState([])
@@ -46,7 +49,6 @@ function CredentialsPanel() {
   const [generating, setGenerating] = useState(false)
   const [generated, setGenerated] = useState(null)
   const generatedRef = useRef(null)
-  const [resetting, setResetting] = useState(false)
   const [generatedFormat, setGeneratedFormat] = useState('combined')
 
   // Filtros compartidos entre las secciones de Líderes y de Usuarios con acceso
@@ -72,7 +74,6 @@ function CredentialsPanel() {
   // credenciales — mismo patrón que "Borrar TODO" en Configuración, porque
   // esto también es irreversible y afecta a todo el mundo de una sola vez.
   const [deleteAllConfirmText, setDeleteAllConfirmText] = useState('')
-  const [deletingAll, setDeletingAll] = useState(false)
 
   // Rol elegido en "Crear una cuenta de staff" (ver StaffAccountForm).
   const [staffRoleChoice, setStaffRoleChoice] = useState(STAFF_ROLES[0].role)
@@ -367,22 +368,17 @@ function CredentialsPanel() {
   async function handleBulkResetPasswords() {
     if (selectedUserCedulas.size === 0) return
     const n = selectedUserCedulas.size
-    if (
-      !confirm(
-        `¿Darle contraseña nueva a ${n} persona(s)? La que tienen hoy deja de servir: tendrás que entregarles la nueva (sale la lista para descargar en Excel o PDF).`,
-      )
-    )
-      return
-    setResetting(true)
-    try {
-      const { data } = await api.post('/users/bulk-reset-password', { cedulas: Array.from(selectedUserCedulas) })
-      setGenerated(data)
-      setSelectedUserCedulas(new Set())
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al restablecer las contraseñas')
-    } finally {
-      setResetting(false)
-    }
+    // Pregunta y genera en la misma ventana (ver ConfirmDialog)
+    const data = await confirm({
+      title: `¿Contraseña nueva para ${n} persona(s)?`,
+      message: 'La que tienen hoy deja de servir: tendrás que entregarles la nueva (sale la lista para descargar en Excel o PDF).',
+      confirmLabel: 'Dar contraseña nueva',
+      busyLabel: 'Generando…',
+      action: () => api.post('/users/bulk-reset-password', { cedulas: Array.from(selectedUserCedulas) }).then((r) => r.data),
+    })
+    if (!data) return
+    setGenerated(data)
+    setSelectedUserCedulas(new Set())
   }
 
   // Las contraseñas nuevas salen en el recuadro de arriba: si se generaron
@@ -398,31 +394,39 @@ function CredentialsPanel() {
     if (deleteAllConfirmText !== 'BORRAR CREDENCIALES') return
     const targets = users.filter((u) => u.role !== 'admin')
     if (targets.length === 0) return
-    if (!confirm(`¿Quitar el acceso a las ${targets.length} credenciales que NO son de Admin? Esta acción no se puede deshacer.`)) return
-
-    setDeletingAll(true)
-    try {
-      await Promise.all(targets.map((u) => api.delete(`/users/by-cedula/${u.personCedula}`)))
+    const done = await confirm({
+      title: `¿Quitar el acceso a ${targets.length} credenciales?`,
+      message: 'Todas las que NO son de Admin. Esta acción no se puede deshacer.',
+      confirmLabel: 'Quitar el acceso',
+      danger: true,
+      busyLabel: 'Borrando…',
+      action: () => Promise.all(targets.map((u) => api.delete(`/users/by-cedula/${u.personCedula}`))),
+    })
+    // Aunque falle a mitad, algunas ya se borraron: se recarga la lista igual
+    if (done) {
       setDeleteAllConfirmText('')
       setSelectedUserCedulas(new Set())
-      loadData()
-    } catch {
-      alert('Error al eliminar algunas credenciales')
-    } finally {
-      setDeletingAll(false)
     }
+    loadData()
   }
 
   async function handleResetPassword(personCedula, role) {
-    let specialCode = undefined
-
+    // La cuenta de Admin pide el código de seguridad, en una ventana de la app
     if (role === 'admin') {
-      specialCode = prompt('Esta es la cuenta de Admin — ingresa el código de seguridad para continuar:')
-      if (specialCode === null) return // canceló
+      const data = await confirm({
+        title: '¿Contraseña nueva para la cuenta de Admin?',
+        message: 'La que tiene hoy deja de servir.',
+        confirmLabel: 'Dar contraseña nueva',
+        code: true,
+        busyLabel: 'Generando…',
+        action: (specialCode) => api.patch(`/users/by-cedula/${personCedula}/reset-password`, { specialCode }).then((r) => r.data),
+      })
+      if (data) setGenerated([{ ...data, success: true }])
+      return
     }
 
     try {
-      const response = await api.patch(`/users/by-cedula/${personCedula}/reset-password`, { specialCode })
+      const response = await api.patch(`/users/by-cedula/${personCedula}/reset-password`)
       setGenerated([{ ...response.data, success: true }])
     } catch (err) {
       alert(err.response?.data?.message || 'Error al restablecer la contraseña')
@@ -542,6 +546,7 @@ function CredentialsPanel() {
 
   return (
     <div>
+      {confirmDialog}
       <h2 className="text-lg font-bold text-gray-800 mb-1">Generar credenciales</h2>
       <p className="text-sm text-gray-600 mb-4">
         Crea usuario y contraseña automáticos para Coordinadores y Líderes que todavía no tienen acceso al sistema.
@@ -793,10 +798,9 @@ function CredentialsPanel() {
           </span>
           <button
             onClick={handleBulkResetPasswords}
-            disabled={resetting}
             className="bg-amber-600 text-white text-sm px-3 py-2 rounded hover:bg-amber-700 disabled:opacity-50"
           >
-            {resetting ? 'Restableciendo...' : `Restablecer contraseña (${selectedUserCedulas.size})`}
+            Restablecer contraseña ({selectedUserCedulas.size})
           </button>
           <button
             onClick={() => openPlazo(selectedUsers)}
@@ -1170,10 +1174,10 @@ function CredentialsPanel() {
 
         <button
           onClick={handleDeleteAllAccess}
-          disabled={deleteAllConfirmText !== 'BORRAR CREDENCIALES' || deletingAll}
+          disabled={deleteAllConfirmText !== 'BORRAR CREDENCIALES'}
           className="bg-red-600 text-white text-sm px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {deletingAll ? 'Borrando...' : 'Borrar todas las credenciales (menos Admin)'}
+          Borrar todas las credenciales (menos Admin)
         </button>
       </div>
     </div>

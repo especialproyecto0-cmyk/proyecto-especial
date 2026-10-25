@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
 // "buscador" del navegador solo salta al que empieza igual que lo tecleado,
@@ -163,6 +164,8 @@ function parseCedulaList(text) {
 }
 
 function SettingsPanel() {
+  // Preguntas y código de seguridad en una ventana de la app (no la del navegador)
+  const [confirm, confirmDialog] = useConfirm()
   // Una campaña Edil solo tiene los borrados de su información: sin los
   // interruptores (son de Pedagogos y Líderes, que no tiene) ni el historial
   // de Pedagogía y fotos (ver utils/campaignFeatures.js).
@@ -173,25 +176,21 @@ function SettingsPanel() {
   const [selectedCoordinator, setSelectedCoordinator] = useState('')
   const [preview, setPreview] = useState(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
-  const [wiping, setWiping] = useState(false)
 
   const [leaders, setLeaders] = useState([])
   const [selectedLeader, setSelectedLeader] = useState('')
   const [leaderPreview, setLeaderPreview] = useState(null)
   const [loadingLeaderPreview, setLoadingLeaderPreview] = useState(false)
-  const [wipingLeader, setWipingLeader] = useState(false)
 
   // Borrar por lista de cédulas (Afiliados y Líderes) — alternativa quirúrgica
   // a "Borrar TODO": solo toca exactamente las cédulas que se pegan acá.
   const [affiliateCedulasText, setAffiliateCedulasText] = useState('')
   const [affiliateCedulasPreview, setAffiliateCedulasPreview] = useState(null)
   const [loadingAffiliateCedulasPreview, setLoadingAffiliateCedulasPreview] = useState(false)
-  const [wipingAffiliatesByCedulas, setWipingAffiliatesByCedulas] = useState(false)
 
   const [leaderCedulasText, setLeaderCedulasText] = useState('')
   const [leaderCedulasPreview, setLeaderCedulasPreview] = useState(null)
   const [loadingLeaderCedulasPreview, setLoadingLeaderCedulasPreview] = useState(false)
-  const [wipingLeadersByCedulas, setWipingLeadersByCedulas] = useState(false)
 
   const [historyType, setHistoryType] = useState('notes')
   const [historyScope, setHistoryScope] = useState('all')
@@ -199,7 +198,6 @@ function SettingsPanel() {
   const [historyLeader, setHistoryLeader] = useState('')
   const [historyPreview, setHistoryPreview] = useState(null)
   const [loadingHistoryPreview, setLoadingHistoryPreview] = useState(false)
-  const [deletingHistory, setDeletingHistory] = useState(false)
 
   const [confirmText, setConfirmText] = useState('')
 
@@ -306,31 +304,26 @@ function SettingsPanel() {
     const coord = coordinators.find((c) => c.personCedula === selectedCoordinator)
     const coordName = `${coord.person.firstName} ${coord.person.lastName}`
 
-    if (
-      !confirm(
-        `¿Borrar a ${coordName} junto con sus ${preview.leaders} líderes y ${preview.affiliates} afiliados? Esta acción no se puede deshacer.`,
-      )
-    )
-      return
-
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
-
-    setWiping(true)
-    try {
-      const response = await api.delete(`/system/wipe-coordinator/${selectedCoordinator}`, { data: { specialCode } })
-      alert(
-        `Listo. Se borraron: ${response.data.deleted.coordinators} coordinador, ${response.data.deleted.leaders} líderes, ${response.data.deleted.affiliates} afiliados.`,
-      )
-      setSelectedCoordinator('')
-      setPreview(null)
-      const coordsRes = await api.get('/coordinators')
-      setCoordinators(coordsRes.data)
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al borrar los datos')
-    } finally {
-      setWiping(false)
-    }
+    // Pregunta, pide el código y borra en la misma ventana (ver ConfirmDialog)
+    const data = await confirm({
+      title: `¿Borrar a ${coordName}?`,
+      message: `Junto con sus ${preview.leaders} líderes y ${preview.affiliates} afiliados. Esta acción no se puede deshacer.`,
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) =>
+        api.delete(`/system/wipe-coordinator/${selectedCoordinator}`, { data: { specialCode } }).then((r) => r.data),
+      done: (d) =>
+        `Se borraron: ${d.deleted.coordinators} coordinador, ${d.deleted.leaders} líderes y ${d.deleted.affiliates} afiliados.`,
+    })
+    if (!data) return
+    setSelectedCoordinator('')
+    setPreview(null)
+    api
+      .get('/coordinators')
+      .then((res) => setCoordinators(res.data))
+      .catch(() => {})
   }
 
   async function handleLeaderSelect(cedula) {
@@ -353,24 +346,23 @@ function SettingsPanel() {
     const leader = leaders.find((l) => l.personCedula === selectedLeader)
     const leaderName = `${leader.person.firstName} ${leader.person.lastName}`
 
-    if (!confirm(`¿Borrar a ${leaderName} junto con sus ${leaderPreview.affiliates} afiliados? Esta acción no se puede deshacer.`)) return
-
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
-
-    setWipingLeader(true)
-    try {
-      const response = await api.delete(`/system/wipe-leader/${selectedLeader}`, { data: { specialCode } })
-      alert(`Listo. Se borraron: ${response.data.deleted.leaders} líder, ${response.data.deleted.affiliates} afiliados.`)
-      setSelectedLeader('')
-      setLeaderPreview(null)
-      const leadersRes = await api.get('/leaders')
-      setLeaders(leadersRes.data)
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al borrar los datos')
-    } finally {
-      setWipingLeader(false)
-    }
+    const data = await confirm({
+      title: `¿Borrar a ${leaderName}?`,
+      message: `Junto con sus ${leaderPreview.affiliates} afiliados. Esta acción no se puede deshacer.`,
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.delete(`/system/wipe-leader/${selectedLeader}`, { data: { specialCode } }).then((r) => r.data),
+      done: (d) => `Se borraron: ${d.deleted.leaders} líder y ${d.deleted.affiliates} afiliados.`,
+    })
+    if (!data) return
+    setSelectedLeader('')
+    setLeaderPreview(null)
+    api
+      .get('/leaders')
+      .then((res) => setLeaders(res.data))
+      .catch(() => {})
   }
 
   async function handlePreviewAffiliatesByCedulas() {
@@ -393,27 +385,19 @@ function SettingsPanel() {
     if (!affiliateCedulasPreview) return
     const { cedulas, found, notFound } = affiliateCedulasPreview
 
-    if (
-      !confirm(
-        `¿Borrar ${found} afiliado(s) de esta lista${notFound > 0 ? ` (${notFound} cédula(s) no encontrada(s), se ignoran)` : ''}? Esta acción no se puede deshacer.`,
-      )
-    )
-      return
-
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
-
-    setWipingAffiliatesByCedulas(true)
-    try {
-      const response = await api.delete('/system/wipe-affiliates-by-cedulas', { data: { cedulas, specialCode } })
-      alert(`Listo. Se borraron ${response.data.deleted} afiliado(s).`)
-      setAffiliateCedulasText('')
-      setAffiliateCedulasPreview(null)
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al borrar los datos')
-    } finally {
-      setWipingAffiliatesByCedulas(false)
-    }
+    const data = await confirm({
+      title: `¿Borrar ${found} afiliado(s) de esta lista?`,
+      message: `${notFound > 0 ? `${notFound} cédula(s) no se encontraron y se ignoran. ` : ''}Esta acción no se puede deshacer.`,
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.delete('/system/wipe-affiliates-by-cedulas', { data: { cedulas, specialCode } }).then((r) => r.data),
+      done: (d) => `Se borraron ${d.deleted} afiliado(s).`,
+    })
+    if (!data) return
+    setAffiliateCedulasText('')
+    setAffiliateCedulasPreview(null)
   }
 
   async function handlePreviewLeadersByCedulas() {
@@ -436,29 +420,23 @@ function SettingsPanel() {
     if (!leaderCedulasPreview) return
     const { cedulas, leaders: leaderCount, affiliates: affiliateCount } = leaderCedulasPreview
 
-    if (
-      !confirm(
-        `¿Borrar ${leaderCount} líder(es) de esta lista junto con sus ${affiliateCount} afiliado(s)? Esta acción no se puede deshacer.`,
-      )
-    )
-      return
-
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
-
-    setWipingLeadersByCedulas(true)
-    try {
-      const response = await api.delete('/system/wipe-leaders-by-cedulas', { data: { cedulas, specialCode } })
-      alert(`Listo. Se borraron: ${response.data.leaders} líder(es), ${response.data.affiliates} afiliado(s).`)
-      setLeaderCedulasText('')
-      setLeaderCedulasPreview(null)
-      const leadersRes = await api.get('/leaders')
-      setLeaders(leadersRes.data)
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al borrar los datos')
-    } finally {
-      setWipingLeadersByCedulas(false)
-    }
+    const data = await confirm({
+      title: `¿Borrar ${leaderCount} líder(es) de esta lista?`,
+      message: `Junto con sus ${affiliateCount} afiliado(s). Esta acción no se puede deshacer.`,
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.delete('/system/wipe-leaders-by-cedulas', { data: { cedulas, specialCode } }).then((r) => r.data),
+      done: (d) => `Se borraron: ${d.leaders} líder(es) y ${d.affiliates} afiliado(s).`,
+    })
+    if (!data) return
+    setLeaderCedulasText('')
+    setLeaderCedulasPreview(null)
+    api
+      .get('/leaders')
+      .then((res) => setLeaders(res.data))
+      .catch(() => {})
   }
 
   // ---- Borrar historial guardado (notas, asignaciones, decisiones de fotos) ----
@@ -505,64 +483,44 @@ function SettingsPanel() {
           ? `Coordinador: ${coordinatorName(coordinators, historyCoordinator)}`
           : `Líder: ${leaderName(leaders, historyLeader)}`
 
-    if (
-      !confirm(
-        `¿Borrar ${count} ${count === 1 ? info.singular : info.plural} (${info.label})? Alcance: ${scopeText}. Esta acción no se puede deshacer.`,
-      )
-    )
-      return
-
     // Mismo código de seguridad que los demás borrados (el servidor también lo exige)
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
-
-    setDeletingHistory(true)
-    try {
-      const response = await api.delete(req.deleteUrl, { params: req.params, data: { specialCode } })
-      const deleted = response.data.deleted
-      alert(`Listo. Se borraron ${deleted} ${deleted === 1 ? info.singular : info.plural}.`)
-      setHistoryPreview({ [info.countKey]: 0 })
-    } catch (err) {
-      alert(err.response?.data?.message || `Error al borrar ${info.plural}`)
-    } finally {
-      setDeletingHistory(false)
-    }
+    const data = await confirm({
+      title: `¿Borrar ${count} ${count === 1 ? info.singular : info.plural}?`,
+      message: `${info.label}. Alcance: ${scopeText}. Esta acción no se puede deshacer.`,
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.delete(req.deleteUrl, { params: req.params, data: { specialCode } }).then((r) => r.data),
+      done: (d) => `Se borraron ${d.deleted} ${d.deleted === 1 ? info.singular : info.plural}.`,
+    })
+    if (!data) return
+    setHistoryPreview({ [info.countKey]: 0 })
   }
 
   async function handleWipeAll() {
-    if (confirmText !== 'BORRAR TODO') {
-      alert('Escribe exactamente "BORRAR TODO" para confirmar')
-      return
-    }
+    if (confirmText !== 'BORRAR TODO') return
 
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
-
-    if (
-      !confirm(
-        '¿Estás COMPLETAMENTE seguro? Se borrarán TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces y las Personas sin credencial. Esto NO se puede deshacer.',
-      )
-    )
-      return
-
-    setWiping(true)
-    try {
-      const response = await api.delete('/system/wipe-all', { data: { specialCode } })
-      const d = response.data.deleted
-      alert(
-        `Listo. Se borraron: ${d.groups} grupos, ${d.coordinators} coordinadores, ${d.leaders} líderes, ${d.affiliates} afiliados, ${d.claimAttempts} cruces y ${d.persons} personas.`,
-      )
-      setConfirmText('')
-      window.location.reload()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al borrar los datos')
-    } finally {
-      setWiping(false)
-    }
+    const data = await confirm({
+      title: '¿Borrar TODOS los datos?',
+      message:
+        'Se borrarán TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces y las Personas sin credencial. Esto NO se puede deshacer.',
+      confirmLabel: 'Borrar todo',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.delete('/system/wipe-all', { data: { specialCode } }).then((r) => r.data),
+      done: ({ deleted: d }) =>
+        `Se borraron: ${d.groups} grupos, ${d.coordinators} coordinadores, ${d.leaders} líderes, ${d.affiliates} afiliados, ${d.claimAttempts} cruces y ${d.persons} personas.`,
+    })
+    if (!data) return
+    setConfirmText('')
+    window.location.reload()
   }
 
   return (
     <div>
+      {confirmDialog}
       <h2 className="text-lg font-bold text-gray-800 mb-1">Configuración</h2>
       <p className="text-sm text-gray-600 mb-4">
         Zona de administración de datos. Las credenciales (usuarios y contraseñas) nunca se tocan aquí.
@@ -724,10 +682,10 @@ function SettingsPanel() {
 
             <button
               onClick={handleWipeCoordinator}
-              disabled={!selectedCoordinator || wiping}
+              disabled={!selectedCoordinator}
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
-              {wiping ? 'Borrando...' : 'Borrar este Coordinador y todo lo suyo'}
+              Borrar este Coordinador y todo lo suyo
             </button>
           </div>
 
@@ -754,10 +712,10 @@ function SettingsPanel() {
 
             <button
               onClick={handleWipeLeader}
-              disabled={!selectedLeader || wipingLeader}
+              disabled={!selectedLeader}
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
-              {wipingLeader ? 'Borrando...' : 'Borrar este Líder y todo lo suyo'}
+              Borrar este Líder y todo lo suyo
             </button>
           </div>
 
@@ -802,10 +760,10 @@ function SettingsPanel() {
 
             <button
               onClick={handleWipeAffiliatesByCedulas}
-              disabled={!affiliateCedulasPreview || affiliateCedulasPreview.found === 0 || wipingAffiliatesByCedulas}
+              disabled={!affiliateCedulasPreview || affiliateCedulasPreview.found === 0}
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
-              {wipingAffiliatesByCedulas ? 'Borrando...' : 'Borrar estos Afiliados'}
+              Borrar estos Afiliados
             </button>
           </div>
 
@@ -847,10 +805,10 @@ function SettingsPanel() {
 
             <button
               onClick={handleWipeLeadersByCedulas}
-              disabled={!leaderCedulasPreview || leaderCedulasPreview.leaders === 0 || wipingLeadersByCedulas}
+              disabled={!leaderCedulasPreview || leaderCedulasPreview.leaders === 0}
               className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
             >
-              {wipingLeadersByCedulas ? 'Borrando...' : 'Borrar estos Líderes'}
+              Borrar estos Líderes
             </button>
           </div>
 
@@ -941,10 +899,10 @@ function SettingsPanel() {
 
               <button
                 onClick={handleDeleteHistory}
-                disabled={!historyPreview?.[HISTORY_TYPES[historyType].countKey] || deletingHistory}
+                disabled={!historyPreview?.[HISTORY_TYPES[historyType].countKey]}
                 className="bg-orange-600 text-white text-sm px-4 py-2 rounded hover:bg-orange-700 disabled:opacity-50"
               >
-                {deletingHistory ? 'Borrando...' : `Borrar ${HISTORY_TYPES[historyType].plural}`}
+                Borrar {HISTORY_TYPES[historyType].plural}
               </button>
             </div>
           )}
@@ -971,10 +929,10 @@ function SettingsPanel() {
 
             <button
               onClick={handleWipeAll}
-              disabled={confirmText !== 'BORRAR TODO' || wiping}
+              disabled={confirmText !== 'BORRAR TODO'}
               className="bg-red-600 text-white text-sm px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {wiping ? 'Borrando...' : 'Borrar todos los datos del sistema'}
+              Borrar todos los datos del sistema
             </button>
           </div>
         </>

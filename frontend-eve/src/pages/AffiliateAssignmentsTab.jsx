@@ -8,6 +8,8 @@ import PersonLink from './PersonLink.jsx'
 import { AssignedGroup, Notice, PickerGroup, SearchBox, Segmented, SelectionBar, Stat, control } from './assignmentsUi.jsx'
 import { byName, matches } from '../utils/assignmentsList.js'
 import useOpenGroups from '../hooks/useOpenGroups.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import { splitQuestion } from '../utils/confirmText.js'
 
 // Pedagogía de Afiliados › Asignaciones. Arriba, cómo va la ronda; luego
 // asignar (un pedagogo + los líderes que se marquen, de uno o varios
@@ -15,6 +17,8 @@ import useOpenGroups from '../hooks/useOpenGroups.js'
 // por Pedagogo o por Coordinador, para revisar, descargar o quitar — uno a
 // uno, o marcando (la casilla de un Pedagogo marca todos sus líderes).
 function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
+  // Preguntas en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [roundId, setRoundId] = useState(rounds[rounds.length - 1]?.id ?? null)
   const [assignments, setAssignments] = useState([])
   const [loading, setLoading] = useState(false)
@@ -102,7 +106,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
   // Quitar: una fila (con confirmación) o todas las marcadas. Al quitar en
   // bloque queda "Deshacer", que las vuelve a asignar a su mismo Pedagogo.
   async function removeAssignments(rows, question) {
-    if (rows.length === 0 || !window.confirm(question)) return
+    if (rows.length === 0 || !(await confirm({ ...splitQuestion(question), confirmLabel: 'Quitar', danger: true }))) return
     setRemoving(true)
     setListNotice(null)
     try {
@@ -234,6 +238,7 @@ function AffiliateAssignmentsTab({ rounds, pedagogos, leaders }) {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {/* La ronda y cómo va */}
       <section className="bg-surface rounded-card shadow-card-sm p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">

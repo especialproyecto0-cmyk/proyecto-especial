@@ -9,6 +9,7 @@ import PlatformIntegrate from './PlatformIntegrate.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
 import PlatformNeighborhoods from './PlatformNeighborhoods.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -270,6 +271,8 @@ function PlatformDashboard({ user, onLogout }) {
 }
 
 function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigitization }) {
+  // Preguntas en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(c.name)
   const [type, setType] = useState(c.type)
@@ -296,20 +299,31 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
 
   async function handleSave() {
     if (type !== c.type) {
-      const msg =
-        type === 'edil'
-          ? `«${c.name}» pasará a Edil: dejará de ver fotos, credenciales, pedagogía, llamadas, transporte y censo. Sus datos no se borran. ¿Continuar?`
-          : `«${c.name}» pasará a Concejal: tendrá todos los módulos. ¿Continuar?`
-      if (!window.confirm(msg)) return
+      const ok = await confirm({
+        title: `¿Pasar «${c.name}» a ${type === 'edil' ? 'Edil' : 'Concejal'}?`,
+        message:
+          type === 'edil'
+            ? 'Dejará de ver fotos, credenciales, pedagogía, llamadas, transporte y censo. Sus datos no se borran.'
+            : 'Tendrá todos los módulos.',
+        confirmLabel: 'Cambiar',
+      })
+      if (!ok) return
     }
     if (await patch({ name, type })) setEditing(false)
   }
 
   async function handleToggleActive() {
-    const msg = c.active
-      ? `¿Suspender «${c.name}»? Nadie de esa campaña podrá entrar (ni los que ya están adentro, desde su próxima acción). Sus datos no se tocan.`
-      : `¿Reactivar «${c.name}»? Todos sus usuarios vuelven a poder entrar.`
-    if (window.confirm(msg)) await patch({ active: !c.active })
+    const ok = await confirm(
+      c.active
+        ? {
+            title: `¿Suspender «${c.name}»?`,
+            message: 'Nadie de esa campaña podrá entrar (ni los que ya están adentro, desde su próxima acción). Sus datos no se tocan.',
+            confirmLabel: 'Suspender',
+            danger: true,
+          }
+        : { title: `¿Reactivar «${c.name}»?`, message: 'Todos sus usuarios vuelven a poder entrar.', confirmLabel: 'Reactivar' },
+    )
+    if (ok) await patch({ active: !c.active })
   }
 
   async function handleSaveCode() {
@@ -328,7 +342,12 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
   }
 
   async function handleResetPassword() {
-    if (!window.confirm(`¿Generar una contraseña nueva para el responsable de «${c.name}»? La anterior deja de servir.`)) return
+    const ok = await confirm({
+      title: `¿Contraseña nueva para el responsable de «${c.name}»?`,
+      message: 'La anterior deja de servir.',
+      confirmLabel: 'Generar',
+    })
+    if (!ok) return
     setBusy(true)
     try {
       const res = await api.post(`/platform/campaigns/${c.id}/reset-admin-password`)
@@ -345,6 +364,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
 
   return (
     <div className={`bg-white rounded-lg shadow p-4 ${c.active ? '' : 'opacity-80'}`}>
+      {confirmDialog}
       {editing ? (
         <div className="flex flex-col sm:flex-row gap-2 mb-3">
           <input

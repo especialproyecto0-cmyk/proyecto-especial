@@ -18,6 +18,7 @@ import {
 import { photosText, leadersText } from '../utils/leaderSelection.js'
 import { shortDate } from '../utils/personPhotos.js'
 import { TriCheckbox } from './ListControls.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
 import PhotoThumb from './PhotoThumb.jsx'
 
@@ -35,6 +36,8 @@ const toggleIn = (set, key) => {
 // respaldo antes. No toca las asignaciones: el Pedagogo sigue con sus líderes
 // y esos afiliados vuelven a quedar sin foto en la ronda.
 function RoundPhotosRemover({ round, onClose }) {
+  // Pregunta y código de seguridad en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [groups, setGroups] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [mode, setMode] = useState('pick') // 'pick' | 'all'
@@ -44,7 +47,6 @@ function RoundPhotosRemover({ round, onClose }) {
   const [affiliatesByLeader, setAffiliatesByLeader] = useState(() => new Map())
   const [loadingLeaders, setLoadingLeaders] = useState(() => new Set())
   const [search, setSearch] = useState('')
-  const [removing, setRemoving] = useState(false)
   const [result, setResult] = useState('')
   const [viewing, setViewing] = useState(null) // { photos, index } en el visor
   const [reload, setReload] = useState(0)
@@ -103,35 +105,30 @@ function RoundPhotosRemover({ round, onClose }) {
 
   async function handleRemove() {
     const who = mode === 'all' ? 'de toda la ronda' : `de ${leadersText(picked.leaders)}`
-    if (
-      !confirm(
-        `¿Quitar ${photosText(toRemove)} ${who} en «${round.name}»? Esos afiliados quedan sin foto en esta ronda; ` +
-          'las asignaciones no se tocan. Se guarda un respaldo antes.',
-      )
-    )
-      return
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
-    setRemoving(true)
+    const body = mode === 'all' ? { all: true } : removeBody(selected)
     setResult('')
-    try {
-      const body = mode === 'all' ? { all: true } : removeBody(selected)
-      const { data } = await api.delete(`/affiliate-pedagogy/rounds/${round.id}/photos`, { data: { ...body, specialCode } })
-      setResult(`✓ Se quitaron ${photosText(data.removed)}.`)
-      setSelected(new Map())
-      setAffiliatesByLeader(new Map())
-      setOpenLeaders(new Set())
-      setGroups(null)
-      setReload((n) => n + 1)
-    } catch (err) {
-      alert(err.response?.data?.message || 'No se pudieron quitar las fotos')
-    } finally {
-      setRemoving(false)
-    }
+    const data = await confirm({
+      title: `¿Quitar ${photosText(toRemove)} ${who}?`,
+      message: `En «${round.name}». Esos afiliados quedan sin foto en esta ronda; las asignaciones no se tocan. Se guarda un respaldo antes.`,
+      confirmLabel: 'Quitar',
+      danger: true,
+      code: true,
+      busyLabel: 'Quitando…',
+      action: (specialCode) =>
+        api.delete(`/affiliate-pedagogy/rounds/${round.id}/photos`, { data: { ...body, specialCode } }).then((r) => r.data),
+    })
+    if (!data) return
+    setResult(`✓ Se quitaron ${photosText(data.removed)}.`)
+    setSelected(new Map())
+    setAffiliatesByLeader(new Map())
+    setOpenLeaders(new Set())
+    setGroups(null)
+    setReload((n) => n + 1)
   }
 
   return (
     <Frame onClose={onClose}>
+      {confirmDialog}
       {result && <p className="text-sm text-green-700 mb-2">{result}</p>}
       {total === 0 ? (
         <p className="text-sm text-gray-500">Esta ronda no tiene fotos.</p>
@@ -237,10 +234,10 @@ function RoundPhotosRemover({ round, onClose }) {
             <button
               type="button"
               onClick={handleRemove}
-              disabled={toRemove === 0 || removing}
+              disabled={toRemove === 0}
               className="self-start sm:self-auto bg-red-600 text-white text-sm px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
             >
-              {removing ? 'Quitando...' : toRemove === 0 ? 'Quitar fotos' : `Quitar ${photosText(toRemove)}`}
+              {toRemove === 0 ? 'Quitar fotos' : `Quitar ${photosText(toRemove)}`}
             </button>
           </div>
         </>

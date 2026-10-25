@@ -12,6 +12,7 @@ import { shortDate } from '../utils/personPhotos.js'
 import RoundPhotosRemover from './RoundPhotosRemover.jsx'
 import AffiliateAssignmentsTab from './AffiliateAssignmentsTab.jsx'
 import AffiliateSuggestedTab from './AffiliateSuggestedTab.jsx'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -164,6 +165,8 @@ export function AffiliateHistoryModal({ cedula, onClose }) {
 }
 
 function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds }) {
+  // Pregunta y código de seguridad en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
@@ -208,35 +211,37 @@ function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds })
   }
 
   async function handleDelete(round) {
+    // Primero cuánto se perdería (mientras, el botón dice "Borrando...")
     setDeletingId(round.id)
+    let preview
     try {
-      const { data: preview } = await api.get(`/affiliate-pedagogy/rounds/${round.id}/preview-delete`)
-      const detail =
-        preview.assignments === 0 && preview.photos === 0
-          ? 'Está vacía, no tiene asignaciones ni fotos.'
-          : `Se perderán ${preview.assignments} asignación(es) y ${preview.photos} foto(s) de esta ronda.`
-
-      if (!confirm(`¿Borrar la ronda "${round.name}"? ${detail} Esta acción no se puede deshacer (se guarda un respaldo antes).`)) {
-        setDeletingId(null)
-        return
-      }
-      const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-      if (specialCode === null) {
-        setDeletingId(null)
-        return
-      }
-
-      await api.delete(`/affiliate-pedagogy/rounds/${round.id}`, { data: { specialCode } })
-      onDeleted(round.id)
+      preview = (await api.get(`/affiliate-pedagogy/rounds/${round.id}/preview-delete`)).data
     } catch (err) {
       alert(err.response?.data?.message || 'No se pudo borrar la ronda')
+      return
     } finally {
       setDeletingId(null)
     }
+    const detail =
+      preview.assignments === 0 && preview.photos === 0
+        ? 'Está vacía, no tiene asignaciones ni fotos.'
+        : `Se perderán ${preview.assignments} asignación(es) y ${preview.photos} foto(s) de esta ronda.`
+
+    const done = await confirm({
+      title: `¿Borrar la ronda «${round.name}»?`,
+      message: `${detail} Esta acción no se puede deshacer (se guarda un respaldo antes).`,
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.delete(`/affiliate-pedagogy/rounds/${round.id}`, { data: { specialCode } }),
+    })
+    if (done) onDeleted(round.id)
   }
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
+      {confirmDialog}
       <p className="font-medium text-gray-800 mb-1">Rondas de Pedagogía de Afiliados</p>
       <p className="text-xs text-gray-500 mb-3">
         Cada ronda es una vuelta completa de visitas — un Pedagogo asignado a una ronda ve a cada afiliado en blanco, sin ver la foto de rondas anteriores.
@@ -627,6 +632,8 @@ export function HistoryTab() {
 // hay ningún botón de "eliminar" aquí) — esta lista es solo su referencia
 // para saber a quién quitar de ahí.
 function FlaggedTab({ rounds, pedagogos, leaders }) {
+  // Preguntas y código de seguridad en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [roundId, setRoundId] = useState('')
@@ -637,7 +644,6 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
   // Confirmar eliminación subiendo el mismo Excel que se descarga abajo —
   // quien sigue en el archivo se borra, a quien se quitó no se le toca nada.
   const [confirmFile, setConfirmFile] = useState(null)
-  const [confirming, setConfirming] = useState(false)
   const [confirmResult, setConfirmResult] = useState(null)
 
   const coordinators = useMemo(() => {
@@ -670,9 +676,14 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
   useEffect(loadRows, [roundId, coordinatorCedula, leaderCedula, pedagogoCedula])
 
   async function handleClearFlag(cedula) {
-    if (!confirm('¿Quitar la marca de este afiliado? No se borra nada, solo sale de esta lista.')) return
-    await api.delete(`/affiliate-pedagogy/flagged/${cedula}`)
-    setRows((prev) => prev.filter((r) => r.personCedula !== cedula))
+    const done = await confirm({
+      title: '¿Quitar la marca de este afiliado?',
+      message: 'No se borra nada, solo sale de esta lista.',
+      confirmLabel: 'Quitar la marca',
+      busyLabel: 'Quitando…',
+      action: () => api.delete(`/affiliate-pedagogy/flagged/${cedula}`),
+    })
+    if (done) setRows((prev) => prev.filter((r) => r.personCedula !== cedula))
   }
 
   async function handleExport() {
@@ -700,9 +711,6 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
 
   async function handleConfirmDeletions() {
     if (!confirmFile) return
-    if (!confirm('¿Eliminar de verdad a los afiliados que siguen en el archivo? Se guarda un respaldo antes.')) return
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (specialCode === null) return
 
     const formData = new FormData()
     formData.append('file', confirmFile)
@@ -713,26 +721,32 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
     if (leaderCedula) params.leaderCedula = leaderCedula
     if (pedagogoCedula) params.pedagogoCedula = pedagogoCedula
 
-    setConfirming(true)
     setConfirmResult(null)
-    try {
-      const response = await api.post('/affiliate-pedagogy/flagged/confirm-delete', formData, {
-        // Es una subida de archivo: el código va en el encabezado (ver security-code.guard.ts)
-        headers: { 'Content-Type': 'multipart/form-data', 'X-Security-Code': specialCode },
-        params,
-      })
-      setConfirmResult(response.data)
-      setConfirmFile(null)
-      loadRows()
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al confirmar la eliminación')
-    } finally {
-      setConfirming(false)
-    }
+    const data = await confirm({
+      title: '¿Eliminar de verdad a los afiliados que siguen en el archivo?',
+      message: 'Se guarda un respaldo antes.',
+      confirmLabel: 'Eliminar',
+      danger: true,
+      code: true,
+      busyLabel: 'Eliminando…',
+      action: (specialCode) =>
+        api
+          .post('/affiliate-pedagogy/flagged/confirm-delete', formData, {
+            // Es una subida de archivo: el código va en el encabezado (ver security-code.guard.ts)
+            headers: { 'Content-Type': 'multipart/form-data', 'X-Security-Code': specialCode },
+            params,
+          })
+          .then((r) => r.data),
+    })
+    if (!data) return
+    setConfirmResult(data)
+    setConfirmFile(null)
+    loadRows()
   }
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="bg-white rounded-lg shadow p-4">
         <p className="font-medium text-gray-800 mb-1">Marcados para eliminar</p>
         <p className="text-xs text-gray-500 mb-3">
@@ -809,15 +823,14 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
                 setConfirmFile(e.target.files[0] ?? null)
                 setConfirmResult(null)
               }}
-              disabled={confirming}
               className="text-sm text-gray-600"
             />
             <button
               onClick={handleConfirmDeletions}
-              disabled={!confirmFile || confirming}
+              disabled={!confirmFile}
               className="text-sm bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5"
             >
-              {confirming ? 'Confirmando...' : 'Confirmar eliminación'}
+              Confirmar eliminación
             </button>
           </div>
 

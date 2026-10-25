@@ -6,6 +6,7 @@ import PersonLink from './PersonLink.jsx'
 import CallAssignmentsTab from './CallAssignmentsTab.jsx'
 import useIsPhone from '../hooks/useIsPhone.js'
 import { pageSizeForScreen } from '../utils/screen.js'
+import useConfirm from '../hooks/useConfirm.jsx'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 
@@ -17,6 +18,8 @@ function CallResultBadge({ result }) {
 
 // canDelete: solo el Admin borra registros (el Supervisor solo consulta).
 function CallsHistoryTab({ canDelete }) {
+  // Preguntas y código de seguridad en una ventana de la app, no la del navegador
+  const [confirm, confirmDialog] = useConfirm()
   const [calls, setCalls] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -29,7 +32,6 @@ function CallsHistoryTab({ canDelete }) {
   const [downloading, setDownloading] = useState(false)
   // Llamadas marcadas para borrar en bloque (se limpia al cambiar los filtros)
   const [selected, setSelected] = useState(() => new Set())
-  const [deleting, setDeleting] = useState(false)
   const phone = useIsPhone()
 
   function loadCalls() {
@@ -107,36 +109,38 @@ function CallsHistoryTab({ canDelete }) {
   async function handleBulkDelete(ids, what) {
     if (ids.length === 0) return
     const n = ids.length.toLocaleString('es-CO')
-    if (!confirm(`¿Borrar ${n} ${what}? No se puede deshacer (antes se guarda un respaldo automático).`)) return
-    const specialCode = prompt('Ingresa el código de seguridad para continuar:')
-    if (!specialCode) return
-    setDeleting(true)
-    try {
-      const { data } = await api.post('/calls/bulk-delete', { ids, specialCode })
-      const gone = new Set(ids)
-      setCalls((prev) => prev.filter((c) => !gone.has(c.id)))
-      setSelected(new Set())
-      alert(`Se borraron ${data.deleted.toLocaleString('es-CO')} llamada(s).`)
-    } catch (err) {
-      alert(err.response?.data?.message || 'No se pudieron borrar')
-    } finally {
-      setDeleting(false)
-    }
+    const data = await confirm({
+      title: `¿Borrar ${n} ${what}?`,
+      message: 'No se puede deshacer (antes se guarda un respaldo automático).',
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.post('/calls/bulk-delete', { ids, specialCode }).then((r) => r.data),
+      done: (d) => `Se borraron ${d.deleted.toLocaleString('es-CO')} llamada(s).`,
+    })
+    if (!data) return
+    const gone = new Set(ids)
+    setCalls((prev) => prev.filter((c) => !gone.has(c.id)))
+    setSelected(new Set())
   }
 
   async function handleDelete(id) {
-    if (!confirm('¿Borrar este registro de llamada? No se puede deshacer.')) return
-    try {
-      await api.delete(`/calls/${id}`)
-      setCalls((prev) => prev.filter((c) => c.id !== id))
-      setSelected((prev) => {
-        const next = new Set(prev)
-        next.delete(id)
-        return next
-      })
-    } catch (err) {
-      alert(err.response?.data?.message || 'Error al borrar')
-    }
+    const done = await confirm({
+      title: '¿Borrar este registro de llamada?',
+      message: 'No se puede deshacer.',
+      confirmLabel: 'Borrar',
+      danger: true,
+      busyLabel: 'Borrando…',
+      action: () => api.delete(`/calls/${id}`),
+    })
+    if (!done) return
+    setCalls((prev) => prev.filter((c) => c.id !== id))
+    setSelected((prev) => {
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
   }
 
   async function handleExport() {
@@ -166,6 +170,7 @@ function CallsHistoryTab({ canDelete }) {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="bg-white rounded-lg shadow p-4">
         <div className="flex flex-wrap gap-2 mb-1">
           <input
@@ -228,7 +233,7 @@ function CallsHistoryTab({ canDelete }) {
           <div className="flex flex-wrap items-center gap-2 mt-2 mb-1">
             <button
               onClick={() => handleBulkDelete([...selected], 'llamada(s) marcada(s)')}
-              disabled={deleting || selected.size === 0}
+              disabled={selected.size === 0}
               className="text-xs border border-red-300 text-red-700 rounded px-3 py-1.5 hover:bg-red-50 disabled:opacity-40"
             >
               Borrar marcadas ({selected.size.toLocaleString('es-CO')})
@@ -240,12 +245,10 @@ function CallsHistoryTab({ canDelete }) {
                   hasFilters ? 'llamada(s) — todas las del filtro' : 'llamada(s) — TODAS las del historial',
                 )
               }
-              disabled={deleting}
               className="text-xs border border-red-300 text-red-700 rounded px-3 py-1.5 hover:bg-red-50 disabled:opacity-40"
             >
               {hasFilters ? 'Borrar todas las filtradas' : 'Borrar todas'} ({filtered.length.toLocaleString('es-CO')})
             </button>
-            {deleting && <span className="text-xs text-gray-500">Borrando...</span>}
           </div>
         )}
         <div className="flex items-center justify-between">

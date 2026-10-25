@@ -18,6 +18,9 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
   const [preview, setPreview] = useState(null) // { headers, rows, missingColumns, extraColumns }
   const [uploading, setUploading] = useState(false)
   const [results, setResults] = useState(null)
+  // El archivo entero no sirve (no es un Excel que se pueda leer, o el servidor
+  // lo rechazó con su motivo): se dice aquí, debajo del archivo
+  const [fileError, setFileError] = useState('')
   const fileInputRef = useRef(null)
 
   // Arma la vista previa (columnas, filas de muestra, validación) para UNA hoja puntual del workbook
@@ -66,11 +69,23 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
 
     setFile(selected)
     setResults(null)
+    setFileError('')
 
     // Leemos el archivo en el navegador, sin mandarlo todavía al servidor
     const reader = new FileReader()
     reader.onload = (event) => {
-      const wb = XLSX.read(event.target.result, { type: 'array' })
+      let wb = null
+      try {
+        wb = XLSX.read(event.target.result, { type: 'array' })
+      } catch {
+        // ej. un PDF o una página web con nombre de Excel
+      }
+      if (!wb?.SheetNames?.length) {
+        setFile(null)
+        setFileError('No pudimos leer el archivo. Asegúrate de que sea un Excel (.xlsx).')
+        if (fileInputRef.current) fileInputRef.current.value = ''
+        return
+      }
       const firstSheetName = wb.SheetNames[0]
 
       setWorkbook(wb)
@@ -93,6 +108,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
 
     setUploading(true)
     setResults(null)
+    setFileError('')
 
     // Prendemos el bloqueo global: tapa toda la app (incluido el sidebar) hasta
     // que la carga termine, para que no se pueda navegar a mitad del proceso.
@@ -123,8 +139,11 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
       setWorkbook(null)
       setSheetNames([])
       setSelectedSheet('')
-    } catch {
-      setResults([{ success: false, message: 'Error al subir el archivo' }])
+    } catch (err) {
+      // Si el servidor dice por qué no sirve el archivo, se muestra tal cual
+      const reason = err.response?.status === 400 ? err.response?.data?.message : null
+      if (typeof reason === 'string' && reason) setFileError(reason)
+      else setResults([{ success: false, message: 'Error al subir el archivo' }])
     } finally {
       setUploading(false)
       // Apagamos el bloqueo pase lo que pase (éxito o error) — nunca debe quedar
@@ -134,6 +153,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
   }
 
   function handleCancel() {
+    setFileError('')
     setFile(null)
     setWorkbook(null)
     setSheetNames([])
@@ -181,6 +201,12 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
         disabled={uploading}
         className="text-sm text-gray-600 mb-3"
       />
+
+      {fileError && (
+        <p role="alert" className="text-sm text-red-600 -mt-1 mb-3">
+          {fileError}
+        </p>
+      )}
 
       {/* Solo aparece si el Excel tiene más de una hoja */}
       {sheetNames.length > 1 && (

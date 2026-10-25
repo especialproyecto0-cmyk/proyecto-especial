@@ -6,6 +6,7 @@ import { ExternalCrossService } from './external-cross.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { readWorkbook } from '../shared/parse-excel-sheet.util.js';
 
 @Controller('external-cross')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -22,7 +23,7 @@ export class ExternalCrossController {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    const workbook = XLSX.read(file.buffer, { type: 'buffer' });
+    const workbook = readWorkbook(file.buffer);
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
     // header: 1 -> arreglo de arreglos (filas crudas) en vez de objetos por

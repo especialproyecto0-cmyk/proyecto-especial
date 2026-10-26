@@ -6,6 +6,7 @@ import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage, type TenantStore } from './tenant-context.js';
+import { ensureSearchIndex } from '../people/person-search.js';
 
 // Conexiones por campaña: cada una abre su propio grupo de conexiones con
 // search_path = campaign_<id>, public. Así TODO el código de siempre — los
@@ -184,6 +185,8 @@ export class TenancyService implements OnApplicationShutdown {
       extra: { ...base.extra, max: TENANT_POOL_MAX, options: `-c search_path=${schema},public` },
     } as PostgresConnectionOptions);
     await ds.initialize();
+    // En segundo plano: mientras tanto, la búsqueda va como siempre
+    void ensureSearchIndex(this.main, campaignId, schema);
     return ds;
   }
 

@@ -30,6 +30,14 @@ describe('callingWhere', () => {
     expect(w.sql).not.toContain("o'neil");
   });
 
+  it('con el índice de búsqueda: todos los datos juntos, sin tildes, con UN parámetro', () => {
+    const w = callingWhere({ ...base, search: "martínez o'neil 50%" }, null, true);
+    expect(w.params).toEqual(["%martínez o'neil 50\\%%"]);
+    expect(w.sql).toBe(
+      'WHERE public.eve_search_text(p."cedula", p."firstName", p."lastName", p."phone", p."phone2", p."email", p."address", p."neighborhood") LIKE public.eve_norm($1)',
+    );
+  });
+
   it('"sin llamar" = sin última llamada; un resultado = la última llamada fue esa', () => {
     expect(callingWhere({ ...base, status: 'sin_llamar' })).toEqual({ sql: 'WHERE lc.result IS NULL', params: [] });
     expect(callingWhere({ ...base, status: 'confirmado', leaderCedula: '2001' })).toEqual({

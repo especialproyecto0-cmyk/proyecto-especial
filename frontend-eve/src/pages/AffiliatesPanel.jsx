@@ -165,7 +165,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
       <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 mb-4">
         <input
           type="text"
-          placeholder="Buscar por nombre o cédula..."
+          placeholder="Buscar por nombre, cédula, celular o barrio..."
           value={search}
           onChange={(e) => updateSearch(e.target.value)}
           className="sm:flex-1 sm:min-w-40 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"

@@ -5,6 +5,7 @@ import { In, Repository } from 'typeorm';
 import { affiliatePhotoKey, deletePhoto, existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
+import { canUseSearchIndex, likePattern, personSearchCondition } from '../people/person-search.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { AffiliateClaimAttempt } from './affiliate-claim-attempt.entity.js';
 import { AffiliatePhotoReview } from './affiliate-photo-review.entity.js';
@@ -262,9 +263,11 @@ export class AffiliatesService {
       .leftJoin('l.person', 'lp');
 
     if (query.search) {
-      qb.andWhere(`((p."firstName" || ' ' || p."lastName") ILIKE :like OR a."personCedula" ILIKE :like)`, {
-        like: `%${query.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
-      });
+      // Con 3 letras o más, el índice: también por celular, correo, dirección
+      // o barrio, y sin tildes (ver person-search.ts). Con menos, como siempre.
+      const like = likePattern(query.search);
+      if (canUseSearchIndex(query.search)) qb.andWhere(personSearchCondition('p', ':like'), { like });
+      else qb.andWhere(`((p."firstName" || ' ' || p."lastName") ILIKE :like OR a."personCedula" ILIKE :like)`, { like });
     }
     if (query.leaderCedula) qb.andWhere('a."leaderCedula" = :leaderCedula', { leaderCedula: query.leaderCedula });
     if (query.photoStatus) qb.andWhere('a."photoStatus" = :photoStatus', { photoStatus: query.photoStatus });

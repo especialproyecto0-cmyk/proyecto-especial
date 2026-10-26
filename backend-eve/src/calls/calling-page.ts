@@ -4,6 +4,7 @@
 //
 // Funciones puras (sin base de datos) para poder probar las reglas solas.
 import { CALL_RESULTS } from './call-log.entity.js';
+import { canUseSearchIndex, likePattern, personSearchCondition } from '../people/person-search.js';
 
 export interface CallingPageQuery {
   search: string;
@@ -52,7 +53,12 @@ export function callerScopeSql(param: string): string {
 // del navegador: nombre, cédula, celular o barrio; estado de la última
 // llamada ("sin llamar" = nunca lo han llamado); coordinador; líder. Con
 // callerCedula (un Llamador), solo lo que le asignaron.
-export function callingWhere(q: CallingPageQuery, callerCedula: string | null = null): { sql: string; params: string[] } {
+// indexed: con el índice de búsqueda (ver person-search.ts).
+export function callingWhere(
+  q: CallingPageQuery,
+  callerCedula: string | null = null,
+  indexed = canUseSearchIndex(q.search),
+): { sql: string; params: string[] } {
   const conditions: string[] = [];
   const params: string[] = [];
   const add = (value: string) => {
@@ -60,9 +66,11 @@ export function callingWhere(q: CallingPageQuery, callerCedula: string | null = 
     return `$${params.length}`;
   };
   if (q.search) {
-    const like = add(`%${q.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    const like = add(likePattern(q.search));
     conditions.push(
-      `((p."firstName" || ' ' || p."lastName") ILIKE ${like} OR a."personCedula" ILIKE ${like} OR coalesce(p.phone, '') ILIKE ${like} OR coalesce(p.neighborhood, '') ILIKE ${like})`,
+      indexed
+        ? personSearchCondition('p', like)
+        : `((p."firstName" || ' ' || p."lastName") ILIKE ${like} OR a."personCedula" ILIKE ${like} OR coalesce(p.phone, '') ILIKE ${like} OR coalesce(p.neighborhood, '') ILIKE ${like})`,
     );
   }
   if (q.status === 'sin_llamar') conditions.push('lc.result IS NULL');

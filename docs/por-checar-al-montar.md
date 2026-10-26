@@ -118,9 +118,18 @@ Quedaron, en orden:
             petición desde una terminal con esa cabecera puesta a mano). Si lo
             deja pasar, ese alguien se libra de este límite (no del de 5 por
             usuario, y no puede bloquear a nadie más).
-- [ ] **Búsqueda más rápida**: busca «contiene» en 8 campos sin índice; sola
-      tarda 0,4 s, pero con 50 buscando a la vez, 4–6 s cada una. Un índice de
-      texto (pg_trgm) en la base lo arregla.
+- [x] **Búsqueda más rápida** (octubre 2026): un índice de trigramas
+      (`pg_trgm`) sobre todos los datos de la persona juntos, sin tildes y en
+      minúsculas (`unaccent`), en Buscar, Organización › Afiliados y el panel
+      del Llamador. Con 100 mil y 50 buscando a la vez: Buscar 4,5 s → 0,37 s;
+      Organización 5,2 s → 0,29 s; Llamadas 7,7 s → 0,25 s. De paso encuentra
+      nombre y apellido juntos y sin tildes («martinez» → MARTÍNEZ), y
+      Organización también busca por celular, correo, dirección o barrio. Con
+      1 o 2 letras busca como antes. El índice lo arma cada servidor al
+      arrancar si falta (~4 s por cada 100 mil personas, sin frenar a nadie;
+      con 2 servidores, uno espera al otro); mientras tanto, o si no se puede,
+      se busca como antes. Cuesta: subir o restaurar 100 mil personas tarda
+      ~5 s más, y ~10 MB más de base por cada 100 mil.
 - [ ] **Informes compartidos en el servidor ~30 s**: 10 personas abriendo
       informes a la vez esperan hasta 15 s (cada una arma los 100 mil).
 - [ ] **Transporte: ubicar direcciones** de a varias a la vez (hoy de a una:

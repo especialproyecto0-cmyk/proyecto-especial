@@ -168,7 +168,7 @@ export abstract class LoginAttemptsBase {
       if (mode === 'watch')
         this.note(
           `Límite por conexión (solo mirando): intento fallido desde la conexión «${from.mark}» ` +
-            `(lleva ${attempts} de ${MAX_CONNECTION_FAILURES}; llegó por: ${from.route}).`,
+            `(lleva ${attempts} de ${MAX_CONNECTION_FAILURES}; llegó por: ${from.detail ?? from.route}).`,
         );
       if (attempts >= MAX_CONNECTION_FAILURES) {
         const seconds = await this.pauseConnection(key, from, mode);
@@ -212,7 +212,7 @@ export abstract class LoginAttemptsBase {
         this.lastUnknownNote = Date.now();
         this.note(
           `Límite por conexión: no se pudo saber desde qué conexión llegó un intento fallido ` +
-            `(llegó por: ${from.route}), así que con esos no actúa.`,
+            `(llegó por: ${from.detail ?? from.route}), así que con esos no actúa.`,
         );
       }
       throw err;

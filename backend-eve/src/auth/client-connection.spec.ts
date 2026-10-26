@@ -43,6 +43,7 @@ describe('Desde qué conexión llega un intento de entrar', () => {
       key: null,
       mark: '',
       route: 'interna',
+      detail: 'interna; señales: ninguna',
     });
     expect(from(undefined, '::ffff:127.0.0.1').key).toBeNull();
     expect(from('192.168.1.20', '127.0.0.1').key).toBeNull();
@@ -72,5 +73,29 @@ describe('Desde qué conexión llega un intento de entrar', () => {
   it('ni la clave ni la marca llevan la IP', () => {
     const c = from('181.50.1.2');
     expect(JSON.stringify(c)).not.toContain('181.50');
+  });
+
+  it('para comprobar en Railway: la marca de cada dirección y lo que dejaron los intermediarios, sin IPs', () => {
+    const c = clientConnection({
+      headers: {
+        'x-forwarded-for': '181.50.1.2, 172.70.1.9',
+        'x-real-ip': '181.50.1.2',
+        'cf-connecting-ip': '181.50.1.2',
+        'x-railway-edge': 'railway/us-east4',
+        via: '1.1 <script>varnish',
+        'cf-ray': '8a1b2c3d4e5f-BOG',
+      },
+      socket: { remoteAddress: '10.250.3.7' },
+    });
+    const person = from('181.50.1.2').mark;
+    const middle = from('172.70.1.9').mark;
+    expect(c.detail).toBe(
+      `afuera «${person}» › afuera «${middle}» › interna; señales: ` +
+        `x-real-ip=«${person}»; cf-connecting-ip=«${person}»; ` +
+        'x-railway-edge=railway/us-east4; via=1.1 scriptvarnish; con cf-ray',
+    );
+    expect(c.detail).not.toMatch(/181\.50|172\.70/);
+    // La que cuenta sigue siendo la de más a la derecha (hasta comprobarlo)
+    expect(c.mark).toBe(middle);
   });
 });

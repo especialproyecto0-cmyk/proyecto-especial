@@ -23,6 +23,10 @@ export interface Connection {
   mark: string;
   // Por dónde llegó, sin direcciones: "afuera › interna"
   route: string;
+  // Para los registros mientras se comprueba en Railway: lo mismo con la
+  // marca de cada dirección de afuera, y lo que dejaron los intermediarios
+  // (ver signals). Nunca una IP.
+  detail?: string;
 }
 
 interface RequestLike {
@@ -47,8 +51,16 @@ internal.addAddress('::1', 'ipv6');
 internal.addSubnet('fc00::', 7, 'ipv6');
 internal.addSubnet('fe80::', 10, 'ipv6');
 
+interface Address {
+  address: string;
+  version: 4 | 6;
+}
+
+const isInternal = (ip: Address) =>
+  internal.check(ip.address, `ipv${ip.version}`);
+
 // "[::1]:443", "1.2.3.4:80", "::ffff:1.2.3.4" o "fe80::1%eth0" → la dirección sola
-function parse(raw: string): { address: string; version: 4 | 6 } | null {
+function parse(raw: string): Address | null {
   let s = raw.trim();
   const bracketed = /^\[(.+)\](?::\d+)?$/.exec(s);
   if (bracketed) s = bracketed[1];
@@ -87,35 +99,76 @@ function block64(address: string): string {
     .join(':')}::/64`;
 }
 
+function digestOf(ip: Address): string {
+  return createHmac('sha256', jwtSecret())
+    .update(`conexión:${ip.version === 6 ? block64(ip.address) : ip.address}`)
+    .digest('hex');
+}
+
+function headerText(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value.join(',') : value;
+}
+
+// Lo que dejan los intermediarios (Railway, Cloudflare, Fastly…), para saber
+// cuál de las direcciones es la de la persona. Las que traen una dirección
+// van como marca; las de texto, limpias y cortas.
+const ADDRESS_HEADERS = [
+  'x-real-ip',
+  'cf-connecting-ip',
+  'true-client-ip',
+  'fastly-client-ip',
+];
+const TEXT_HEADERS = ['x-railway-edge', 'via', 'cdn-loop'];
+const PRESENCE_HEADERS = ['cf-ray', 'x-amz-cf-id', 'x-served-by', 'forwarded'];
+
+function signals(headers: RequestLike['headers']): string {
+  const out: string[] = [];
+  for (const name of ADDRESS_HEADERS) {
+    const value = headerText(headers[name]);
+    if (value === undefined) continue;
+    const ip = parse(value.split(',')[0]);
+    out.push(
+      `${name}=${!ip ? 'ilegible' : isInternal(ip) ? 'interna' : `«${digestOf(ip).slice(0, 6)}»`}`,
+    );
+  }
+  for (const name of TEXT_HEADERS) {
+    const value = headerText(headers[name]);
+    if (value)
+      out.push(`${name}=${value.replace(/[^\w ./()-]/g, '').slice(0, 60)}`);
+  }
+  const present = PRESENCE_HEADERS.filter((n) => headers[n] !== undefined);
+  if (present.length) out.push(`con ${present.join(', ')}`);
+  return out.join('; ') || 'ninguna';
+}
+
 export function clientConnection(req: RequestLike): Connection {
-  const header = req.headers['x-forwarded-for'];
-  const forwarded = (Array.isArray(header) ? header.join(',') : (header ?? ''))
+  const forwarded = (headerText(req.headers['x-forwarded-for']) ?? '')
     .split(',')
     .filter((s) => s.trim() !== '');
   const chain = [...forwarded, req.socket?.remoteAddress ?? ''].map(parse);
-  const route = chain
-    .map((ip) =>
-      !ip
-        ? 'ilegible'
-        : internal.check(ip.address, `ipv${ip.version}`)
-          ? 'interna'
-          : 'afuera',
-    )
-    .join(' › ');
+  const hop = (ip: Address | null, withMark: boolean) =>
+    !ip
+      ? 'ilegible'
+      : isInternal(ip)
+        ? 'interna'
+        : withMark
+          ? `afuera «${digestOf(ip).slice(0, 6)}»`
+          : 'afuera';
+  const route = chain.map((ip) => hop(ip, false)).join(' › ');
+  const detail = `${chain.map((ip) => hop(ip, true)).join(' › ')}; señales: ${signals(req.headers)}`;
 
   for (let i = chain.length - 1; i >= 0; i--) {
     const ip = chain[i];
     // Algo que no es una dirección donde debería estar el proxy: no se sabe
     if (!ip) break;
-    if (internal.check(ip.address, `ipv${ip.version}`)) continue;
-    const digest = createHmac('sha256', jwtSecret())
-      .update(`conexión:${ip.version === 6 ? block64(ip.address) : ip.address}`)
-      .digest('hex');
+    if (isInternal(ip)) continue;
+    const digest = digestOf(ip);
     return {
       key: `ip:${digest.slice(0, 32)}`,
       mark: digest.slice(0, 6),
       route,
+      detail,
     };
   }
-  return { key: null, mark: '', route };
+  return { key: null, mark: '', route, detail };
 }

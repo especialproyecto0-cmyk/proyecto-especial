@@ -346,7 +346,7 @@ describe('Límite de intentos por conexión de internet', () => {
     await expect(attempts.guard('otro', right, from)).resolves.toBe('adentro');
     expect(attempts.notes[0]).toBe(
       `Límite por conexión (solo mirando): intento fallido desde la conexión «${from.mark}» ` +
-        `(lleva 1 de ${N}; llegó por: afuera › interna).`,
+        `(lleva 1 de ${N}; llegó por: afuera «${from.mark}» › interna; señales: ninguna).`,
     );
     expect(
       attempts.notes.filter((n) => n.includes('habría quedado en pausa')),

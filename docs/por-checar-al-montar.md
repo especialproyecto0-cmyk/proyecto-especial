@@ -85,7 +85,8 @@ Quedaron, en orden:
       con 2 servidores es una sola. Los usuarios que no existen responden
       igual, para no dejar averiguar cuáles son reales. El Super Admin no
       tiene quién lo desbloquee: espera los 15 minutos.
-- [ ] **Límite por conexión de internet** (octubre 2026, **solo mirando**):
+- [x] **Límite por conexión de internet** (octubre 2026, **activo** desde el
+      26 oct con `LOGIN_IP_LIMIT=on`):
       además del límite por usuario, 100 fallos en 15 minutos desde una misma
       conexión, sin importar el usuario, la dejan 15 minutos en pausa (amplio
       por las capacitaciones con muchos aprendiendo a entrar en el mismo
@@ -110,8 +111,13 @@ Quedaron, en orden:
             por otro borde («mia1» o «yul1»). Para repetirlo: un intento malo
             desde cada uno con usuarios que no existan (prueba1, prueba2) y
             mirar en Deploy Logs «desde la conexión «…»».
-      - [ ] Poner `LOGIN_IP_LIMIT=on` en Railway. Al arrancar, Deploy Logs
-            dice «Límite por conexión: activo…».
+      - [x] `LOGIN_IP_LIMIT=on` puesto en Railway (26 oct 2026). Al arrancar,
+            Deploy Logs dice «Límite por conexión: activo…»; de ahí en
+            adelante solo anota cuando una conexión queda en pausa.
+      - [ ] Comprobar que Railway no deja pasar un `X-Real-IP` inventado (una
+            petición desde una terminal con esa cabecera puesta a mano). Si lo
+            deja pasar, ese alguien se libra de este límite (no del de 5 por
+            usuario, y no puede bloquear a nadie más).
 - [ ] **Búsqueda más rápida**: busca «contiene» en 8 campos sin índice; sola
       tarda 0,4 s, pero con 50 buscando a la vez, 4–6 s cada una. Un índice de
       texto (pg_trgm) en la base lo arregla.

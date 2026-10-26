@@ -7,6 +7,7 @@ import {
 import {
   InMemoryLoginAttempts,
   LoginPausedException,
+  MAX_CONNECTION_FAILURES,
   connectionLimitMode,
   loginKey,
 } from './login-attempts.service.js';
@@ -211,6 +212,7 @@ describe('Límite de intentos por conexión de internet', () => {
     route: 'afuera › interna',
   });
   const status = async (p: Promise<unknown>) => (await bodyOf(p))?.['status'];
+  const N = MAX_CONNECTION_FAILURES;
 
   // n fallos desde una conexión, cada uno con un usuario distinto (nunca
   // llega a 5 con ninguno)
@@ -226,11 +228,11 @@ describe('Límite de intentos por conexión de internet', () => {
     return out;
   }
 
-  it('50 fallos con usuarios distintos desde la misma conexión: queda en pausa; otra conexión sigue', async () => {
+  it(`${N} fallos con usuarios distintos desde la misma conexión: queda en pausa; otra conexión sigue`, async () => {
     const attempts = new InMemoryLoginAttempts();
-    const statuses = await spray(attempts, net('sede1'), 50);
-    expect(statuses.slice(0, 49)).toEqual(Array(49).fill(401));
-    expect(statuses[49]).toBe(429);
+    const statuses = await spray(attempts, net('sede1'), N);
+    expect(statuses.slice(0, N - 1)).toEqual(Array(N - 1).fill(401));
+    expect(statuses[N - 1]).toBe(429);
     // En pausa: ni con la contraseña buena, y ni siquiera la revisa
     let checked = false;
     const body = await bodyOf(
@@ -252,7 +254,7 @@ describe('Límite de intentos por conexión de internet', () => {
 
   it('la conexión en pausa no gasta los intentos del usuario', async () => {
     const attempts = new InMemoryLoginAttempts();
-    await spray(attempts, net('sede1'), 50);
+    await spray(attempts, net('sede1'), N);
     for (let i = 0; i < 3; i++)
       expect(await status(attempts.guard('lider23', wrong, net('sede1')))).toBe(
         429,
@@ -266,10 +268,10 @@ describe('Límite de intentos por conexión de internet', () => {
 
   it('entrar bien no cuenta, pero tampoco borra los fallos', async () => {
     const attempts = new InMemoryLoginAttempts();
-    await spray(attempts, net('sede1'), 40);
+    await spray(attempts, net('sede1'), N - 10);
     for (let i = 0; i < 20; i++)
       await attempts.guard(`bueno${i}`, right, net('sede1'));
-    expect(await spray(attempts, net('sede1'), 10, 100)).toEqual([
+    expect(await spray(attempts, net('sede1'), 10, 1000)).toEqual([
       ...Array(9).fill(401),
       429,
     ]);
@@ -285,8 +287,8 @@ describe('Límite de intentos por conexión de internet', () => {
       await attempts.guard(`bueno${m}`, right, net('sede1'));
     }
     // Ya pasaron los 15 minutos: los 30 de antes no cuentan
-    expect(await spray(attempts, net('sede1'), 49, 100)).toEqual(
-      Array(49).fill(401),
+    expect(await spray(attempts, net('sede1'), N - 1, 1000)).toEqual(
+      Array(N - 1).fill(401),
     );
   });
 
@@ -297,8 +299,8 @@ describe('Límite de intentos por conexión de internet', () => {
     // Con el usuario en pausa no se revisa la contraseña: no es un fallo
     for (let i = 0; i < 20; i++)
       await attempts.guard('lider23', wrong, net('sede1')).catch(() => null);
-    expect(await spray(attempts, net('sede1'), 45)).toEqual([
-      ...Array(44).fill(401),
+    expect(await spray(attempts, net('sede1'), N - 5)).toEqual([
+      ...Array(N - 6).fill(401),
       429,
     ]);
   });
@@ -309,8 +311,8 @@ describe('Límite de intentos por conexión de internet', () => {
       Promise.reject(new ForbiddenException('Tu cuenta está suspendida.'));
     for (let i = 0; i < 30; i++)
       await attempts.guard(`s${i}`, suspended, net('sede1')).catch(() => null);
-    expect(await spray(attempts, net('sede1'), 49)).toEqual(
-      Array(49).fill(401),
+    expect(await spray(attempts, net('sede1'), N - 1)).toEqual(
+      Array(N - 1).fill(401),
     );
   });
 
@@ -324,12 +326,12 @@ describe('Límite de intentos por conexión de internet', () => {
       );
     };
     const bodies = await Promise.all(
-      Array.from({ length: 80 }, (_, i) =>
+      Array.from({ length: N + 30 }, (_, i) =>
         bodyOf(attempts.guard(`u${i}`, slowWrong, net('sede1'))),
       ),
     );
-    expect(checked).toBe(50);
-    expect(bodies.filter((b) => b?.status === 401)).toHaveLength(49);
+    expect(checked).toBe(N);
+    expect(bodies.filter((b) => b?.status === 401)).toHaveLength(N - 1);
   });
 
   it('solo mirando: no bloquea a nadie, y lo anota en los registros sin la IP', async () => {
@@ -338,11 +340,13 @@ describe('Límite de intentos por conexión de internet', () => {
       headers: { 'x-forwarded-for': '181.50.1.2' },
       socket: { remoteAddress: '10.0.0.5' },
     });
-    expect(await spray(attempts, from, 60)).toEqual(Array(60).fill(401));
+    expect(await spray(attempts, from, N + 10)).toEqual(
+      Array(N + 10).fill(401),
+    );
     await expect(attempts.guard('otro', right, from)).resolves.toBe('adentro');
     expect(attempts.notes[0]).toBe(
       `Límite por conexión (solo mirando): intento fallido desde la conexión «${from.mark}» ` +
-        '(lleva 1 de 50; llegó por: afuera › interna).',
+        `(lleva 1 de ${N}; llegó por: afuera › interna).`,
     );
     expect(
       attempts.notes.filter((n) => n.includes('habría quedado en pausa')),
@@ -352,24 +356,26 @@ describe('Límite de intentos por conexión de internet', () => {
 
   it('activo: anota solo cuando una conexión queda en pausa', async () => {
     const attempts = new InMemoryLoginAttempts();
-    await spray(attempts, net('sede1'), 52);
+    await spray(attempts, net('sede1'), N + 2);
     expect(attempts.notes).toEqual([
-      'Límite por conexión: la conexión «sede1» quedó en pausa 15 minutos (50 intentos fallidos).',
+      `Límite por conexión: la conexión «sede1» quedó en pausa 15 minutos (${N} intentos fallidos).`,
     ]);
   });
 
   it('si no se sabe desde qué conexión llega, no actúa (y lo anota una vez)', async () => {
     const attempts = new InMemoryLoginAttempts();
     const unknown = { key: null, mark: '', route: 'interna' };
-    expect(await spray(attempts, unknown, 60)).toEqual(Array(60).fill(401));
+    expect(await spray(attempts, unknown, N + 10)).toEqual(
+      Array(N + 10).fill(401),
+    );
     expect(attempts.notes).toHaveLength(1);
     expect(attempts.notes[0]).toContain('no se pudo saber');
   });
 
   it('apagado (LOGIN_IP_LIMIT=off): ni cuenta ni anota', async () => {
     const attempts = new InMemoryLoginAttempts(Date.now, 'off');
-    expect(await spray(attempts, net('sede1'), 60)).toEqual(
-      Array(60).fill(401),
+    expect(await spray(attempts, net('sede1'), N + 10)).toEqual(
+      Array(N + 10).fill(401),
     );
     expect(attempts.notes).toEqual([]);
   });

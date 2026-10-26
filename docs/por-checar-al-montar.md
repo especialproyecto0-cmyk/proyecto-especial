@@ -86,10 +86,12 @@ Quedaron, en orden:
       igual, para no dejar averiguar cuáles son reales. El Super Admin no
       tiene quién lo desbloquee: espera los 15 minutos.
 - [ ] **Límite por conexión de internet** (octubre 2026, **solo mirando**):
-      además del límite por usuario, 50 fallos en 15 minutos desde una misma
-      conexión, sin importar el usuario, la dejan 15 minutos en pausa. Frena
-      al que prueba la misma contraseña fácil con muchos usuarios (4 a cada
-      uno). Solo cuentan los fallos; los 15 minutos corren desde el primero.
+      además del límite por usuario, 100 fallos en 15 minutos desde una misma
+      conexión, sin importar el usuario, la dejan 15 minutos en pausa (amplio
+      por las capacitaciones con muchos aprendiendo a entrar en el mismo
+      wifi). Frena al que prueba la misma contraseña fácil con muchos
+      usuarios (4 a cada uno). Solo cuentan los fallos; los 15 minutos corren
+      desde el primero.
       La IP no se guarda ni se escribe en los registros: queda una marca.
       Se lee de `X-Forwarded-For` de derecha a izquierda, saltando las
       direcciones internas de Railway (sirve tanto si Railway agrega la IP
@@ -102,9 +104,7 @@ Quedaron, en orden:
          mirando): intento fallido desde la conexión «abc123»…». Si las
          marcas son distintas, la IP llega bien. Si son iguales, o dice «no
          se pudo saber», hay que ajustar antes de activarlo.
-      2. Revisar el número: en una capacitación con muchos aprendiendo a
-         entrar en el mismo wifi, 50 fallos podrían sumarse; quizá 100.
-      3. Poner `LOGIN_IP_LIMIT=on` en Railway.
+      2. Poner `LOGIN_IP_LIMIT=on` en Railway.
 - [ ] **Búsqueda más rápida**: busca «contiene» en 8 campos sin índice; sola
       tarda 0,4 s, pero con 50 buscando a la vez, 4–6 s cada una. Un índice de
       texto (pg_trgm) en la base lo arregla.

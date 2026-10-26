@@ -24,12 +24,13 @@ const BAD_CREDENTIALS = 'Usuario o contraseña incorrectos';
 // Las filas viejas (sobre todo de usuarios que no existen) se borran solas
 const CLEANUP_EVERY_MS = 10 * 60_000;
 
-// Además, por conexión de internet (ver clientConnection): con 50 fallos en 15
-// minutos desde la misma conexión, sin importar el usuario, esa conexión
+// Además, por conexión de internet (ver clientConnection): con 100 fallos en
+// 15 minutos desde la misma conexión, sin importar el usuario, esa conexión
 // queda en pausa 15 minutos. Frena al que prueba pocas contraseñas con muchos
 // usuarios, que nunca llega a 5 con ninguno. Es amplio a propósito: una sede
-// con un solo wifi, o los celulares de un operador, salen por la misma IP.
-export const MAX_CONNECTION_FAILURES = 50;
+// con un solo wifi, una capacitación con muchos aprendiendo a entrar, o los
+// celulares de un operador, salen por la misma IP.
+export const MAX_CONNECTION_FAILURES = 100;
 
 // LOGIN_IP_LIMIT: 'on' bloquea; 'watch' solo cuenta y lo escribe en los
 // registros (para comprobar en Railway que la IP llega bien antes de bloquear

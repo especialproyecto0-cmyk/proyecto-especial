@@ -75,6 +75,14 @@ export class PlatformController {
     return this.campaignOps.overlapMatrix();
   }
 
+  // GET /platform/compare/campaigns — las campañas con cuántas personas tiene
+  // cada una, sin la tabla de traslape (Cruzar › «Con una lista de cédulas»)
+  @Get('compare/campaigns')
+  @Roles('superadmin')
+  campaignsWithTotals() {
+    return this.campaignOps.campaignsWithTotals();
+  }
+
   // GET /platform/compare?a=1&b=2  (opcional: &scopeA=coordinator:123&scopeB=leader:456)
   @Get('compare')
   @Roles('superadmin')

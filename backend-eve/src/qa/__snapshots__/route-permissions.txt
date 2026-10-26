@@ -218,6 +218,7 @@ POST   /platform/census/cross-all                                       superadm
 GET    /platform/census/cross-stats                                     superadmin
 POST   /platform/census/cross/:id                                       superadmin
 GET    /platform/compare                                                superadmin
+GET    /platform/compare/campaigns                                      superadmin
 POST   /platform/compare/list                                           superadmin
 GET    /platform/compare/matrix                                         superadmin
 GET    /platform/digitizer-requests                                     superadmin

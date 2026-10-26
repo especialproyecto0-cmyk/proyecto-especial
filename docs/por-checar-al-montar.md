@@ -157,9 +157,12 @@ Quedaron, en orden:
       guardar 30 días; la app las guarda para siempre (`persons.lat/lng`).
       Decidir después de la presentación (volver a ubicar cada mes, borrar
       las viejas, u otro proveedor).
-- [ ] **Cruzar › «Con una lista de cédulas»** abre después de calcular la
-      tabla de traslape de todas contra todas, que crece mucho con muchas
-      campañas (20 campañas = 190 cruces): que no la espere.
+- [x] **Cruzar › «Con una lista de cédulas»** (octubre 2026): ya no espera
+      la tabla de traslape (carga solo las campañas con sus totales, ~0,15
+      s). Y la tabla de traslape se calcula de una sola pasada en vez de un
+      cruce por pareja: con 12 campañas (10 de 30 mil), 7,5–9,6 s → 0,84 s,
+      con exactamente los mismos números; con más campañas crece poco a
+      poco en vez de multiplicarse.
 
 ## Datos para llevar al servidor nuevo
 

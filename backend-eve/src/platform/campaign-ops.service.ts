@@ -241,36 +241,64 @@ export class CampaignOpsService {
     return `SELECT "personCedula" AS c FROM ${s}.coordinators UNION SELECT "personCedula" FROM ${s}.leaders UNION SELECT "personCedula" FROM ${s}.affiliates`;
   }
 
-  // Tabla de traslape: cuántas personas tiene cada campaña y cuántas comparte
-  // con cada una de las demás.
-  async overlapMatrix() {
+  // Cada persona (cédula) de cada campaña, una vez por campaña: "cid, c"
+  private static allPeopleSql(campaigns: Campaign[]) {
+    return campaigns.map((c) => `SELECT ${c.id} AS cid, c FROM (${CampaignOpsService.peopleSql(schemaFor(c.id))}) t`).join(' UNION ALL ');
+  }
+
+  // Las campañas con cuántas personas tiene cada una (para escoger con cuáles
+  // cruzar una lista: no necesita la tabla de traslape)
+  async campaignsWithTotals() {
     const campaigns = await this.tenancy.refreshCampaigns();
-    const people = (c: Campaign) => CampaignOpsService.peopleSql(schemaFor(c.id));
-    const totals: Array<{ id: number; total: number }> = campaigns.length
-      ? await this.main.query(campaigns.map((c) => `SELECT ${c.id} AS id, count(*)::int AS total FROM (${people(c)}) t`).join(' UNION ALL '))
-      : [];
-    const pairs: string[] = [];
-    for (let i = 0; i < campaigns.length; i++) {
-      for (let j = i + 1; j < campaigns.length; j++) {
-        const [a, b] = [campaigns[i], campaigns[j]];
-        pairs.push(`SELECT ${a.id} AS a, ${b.id} AS b, count(*)::int AS shared FROM (${people(a)}) x JOIN (${people(b)}) y USING (c)`);
-      }
-    }
-    const [shared, responsibles]: [Array<{ a: number; b: number; shared: number }>, Awaited<ReturnType<typeof campaignResponsibles>>] = await Promise.all([
-      pairs.length ? this.main.query(pairs.join(' UNION ALL ')) : Promise.resolve([]),
+    const [totals, responsibles]: [Array<{ id: number; total: number }>, Awaited<ReturnType<typeof campaignResponsibles>>] = await Promise.all([
+      campaigns.length
+        ? this.main.query(`SELECT cid AS id, count(*)::int AS total FROM (${CampaignOpsService.allPeopleSql(campaigns)}) p GROUP BY cid`)
+        : Promise.resolve([]),
       campaignResponsibles(this.main, campaigns),
     ]);
+    return this.campaignRows(campaigns, totals, responsibles);
+  }
+
+  private campaignRows(campaigns: Campaign[], totals: Array<{ id: number; total: number }>, responsibles: Awaited<ReturnType<typeof campaignResponsibles>>) {
     const totalById = new Map(totals.map((t) => [Number(t.id), t.total]));
-    return {
-      campaigns: campaigns.map((c) => ({
-        id: c.id,
-        name: c.name,
-        type: c.type,
-        responsible: responsibles.get(c.id) ?? null,
-        total: totalById.get(c.id) ?? 0,
-      })),
-      pairs: shared.map((p) => ({ a: Number(p.a), b: Number(p.b), shared: p.shared })),
-    };
+    return campaigns.map((c) => ({
+      id: c.id,
+      name: c.name,
+      type: c.type,
+      responsible: responsibles.get(c.id) ?? null,
+      total: totalById.get(c.id) ?? 0,
+    }));
+  }
+
+  // Tabla de traslape: cuántas personas tiene cada campaña y cuántas comparte
+  // con cada una de las demás. De una sola pasada: se junta a todas las
+  // personas de todas las campañas, y para cada cédula que está en más de una
+  // se cuentan sus parejas de campañas. Antes se cruzaba cada pareja por
+  // separado (12 campañas = 66 cruces, ~10 s; con 20, 190).
+  async overlapMatrix() {
+    const campaigns = await this.tenancy.refreshCampaigns();
+    const [rows, responsibles]: [Array<{ a: number; b: number | null; n: number }>, Awaited<ReturnType<typeof campaignResponsibles>>] = await Promise.all([
+      campaigns.length
+        ? this.main.query(
+            `WITH p AS (${CampaignOpsService.allPeopleSql(campaigns)}),
+                  m AS (SELECT array_agg(cid ORDER BY cid) AS cids FROM p GROUP BY c HAVING count(*) > 1)
+             SELECT cid AS a, NULL::int AS b, count(*)::int AS n FROM p GROUP BY cid
+             UNION ALL
+             SELECT a, b, count(*)::int FROM m, unnest(cids) a, unnest(cids) b WHERE a < b GROUP BY a, b`,
+          )
+        : Promise.resolve([]),
+      campaignResponsibles(this.main, campaigns),
+    ]);
+    const totals = rows.filter((r) => r.b === null).map((r) => ({ id: Number(r.a), total: r.n }));
+    const shared = new Map(rows.filter((r) => r.b !== null).map((r) => [`${Number(r.a)}:${Number(r.b)}`, r.n]));
+    // Todas las parejas, también las que no comparten a nadie (en 0)
+    const pairs: Array<{ a: number; b: number; shared: number }> = [];
+    for (let i = 0; i < campaigns.length; i++)
+      for (let j = i + 1; j < campaigns.length; j++) {
+        const [a, b] = [campaigns[i].id, campaigns[j].id].sort((x, y) => x - y);
+        pairs.push({ a: campaigns[i].id, b: campaigns[j].id, shared: shared.get(`${a}:${b}`) ?? 0 });
+      }
+    return { campaigns: this.campaignRows(campaigns, totals, responsibles), pairs };
   }
 
   private scope(value: unknown): CampaignScope {

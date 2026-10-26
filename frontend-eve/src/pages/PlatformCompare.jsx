@@ -29,6 +29,9 @@ function scopeText(side) {
 function PlatformCompare() {
   const [mode, setMode] = useState('campaigns') // 'campaigns' | 'list'
   const [matrix, setMatrix] = useState(null)
+  // «Con una lista» solo necesita las campañas (con cuántas personas tiene
+  // cada una): no espera la tabla de traslape
+  const [campaignList, setCampaignList] = useState(null)
   const [sideA, setSideA] = useState(EMPTY_SIDE)
   const [sideB, setSideB] = useState(EMPTY_SIDE)
   const [structures, setStructures] = useState({})
@@ -37,12 +40,22 @@ function PlatformCompare() {
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
 
+  // Cada pestaña carga lo suyo la primera vez que se abre
   useEffect(() => {
+    if (mode !== 'campaigns' || matrix) return
     api
       .get('/platform/compare/matrix')
       .then((res) => setMatrix(res.data))
       .catch(() => setError('No se pudo cargar el traslape entre campañas'))
-  }, [])
+  }, [mode, matrix])
+
+  useEffect(() => {
+    if (mode !== 'list' || campaignList || matrix) return
+    api
+      .get('/platform/compare/campaigns')
+      .then((res) => setCampaignList(res.data))
+      .catch(() => setError('No se pudieron cargar las campañas'))
+  }, [mode, campaignList, matrix])
 
   // La estructura (coordinadores y líderes) de una campaña, una sola vez.
   function needStructure(campaignId) {
@@ -155,7 +168,11 @@ function PlatformCompare() {
       <div className="space-y-4">
         {modes}
         {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
-        {matrix ? <PlatformListCross campaigns={campaigns} /> : !error && <p className="text-sm text-gray-500">Cargando campañas…</p>}
+        {matrix || campaignList ? (
+          <PlatformListCross campaigns={matrix?.campaigns ?? campaignList} />
+        ) : (
+          !error && <p className="text-sm text-gray-500">Cargando campañas…</p>
+        )}
       </div>
     )
 

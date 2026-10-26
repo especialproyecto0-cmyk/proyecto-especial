@@ -2,6 +2,7 @@ import { useState } from 'react'
 import api from '../api/axios.js'
 import { coordinatorRow, leaderRow, affiliateRow, RELATION_COLUMNS } from '../utils/exportRows.js'
 import { getReportAffiliates } from '../utils/reportData.js'
+import { showError, showInfo } from '../utils/notice.js'
 
 // load(): resuelve a { data: [...] }. Los afiliados salen de la tabla compacta
 // de Informes (GET /affiliates/report-data, con su líder y coordinador de
@@ -36,14 +37,14 @@ function ExportPanel() {
     try {
       const [response, groupNames] = await Promise.all([spec.load(), loadGroupNames()])
       if (response.data.length === 0) {
-        alert(`No hay ${spec.label.toLowerCase()} para exportar todavía`)
+        showInfo(`No hay ${spec.label.toLowerCase()} para exportar todavía`)
         return
       }
       const rows = response.data.map((item) => spec.toRow(item, groupNames))
       const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
       exportToExcel(rows, spec.sheet, `${spec.id}_${todayStamp()}.xlsx`, DEFAULT_COLUMNS)
-    } catch {
-      alert(`Error al exportar ${spec.label.toLowerCase()}`)
+    } catch (err) {
+      showError(`No se pudo exportar ${spec.label.toLowerCase()}`, err)
     } finally {
       setDownloading(null)
     }
@@ -59,14 +60,14 @@ function ExportPanel() {
     try {
       const [groupNames, ...responses] = await Promise.all([loadGroupNames(), ...EXPORTS.map((spec) => spec.load())])
       if (responses.every((r) => r.data.length === 0)) {
-        alert('No hay nada cargado todavía para exportar')
+        showInfo('No hay nada cargado todavía para exportar')
         return
       }
       const groups = EXPORTS.map((spec, i) => ({ sheetName: spec.sheet, rows: responses[i].data.map((item) => spec.toRow(item, groupNames)) }))
       const { exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
       exportGroupedToExcel(groups, `todo_completo_${todayStamp()}.xlsx`, DEFAULT_COLUMNS)
-    } catch {
-      alert('Error al exportar todo')
+    } catch (err) {
+      showError('No se pudo exportar todo', err)
     } finally {
       setDownloading(null)
     }

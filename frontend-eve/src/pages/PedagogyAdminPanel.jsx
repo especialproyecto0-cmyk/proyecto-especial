@@ -13,6 +13,7 @@ import { LeaderList, CoordinatorPickList } from './pedagogyLists.jsx'
 import LeaderAssignmentsTab from './LeaderAssignmentsTab.jsx'
 import LeaderSuggestedTab from './LeaderSuggestedTab.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { showError, showSuccess } from '../utils/notice.js'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -307,12 +308,12 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
     setApplyingCorrections(true)
     try {
       const res = await api.post('/pedagogy/corrections/apply', { items })
-      alert(`Listo. Se aplicaron ${res.data.applied} corrección(es).`)
+      showSuccess(`Se aplicaron ${res.data.applied} corrección(es).`)
       const refreshed = await api.get('/pedagogy/corrections/pending')
       setCorrections(refreshed.data)
       setSelectedCorrections(new Set(correctionKeys(refreshed.data)))
     } catch (err) {
-      alert(err.response?.data?.message || 'Error al aplicar las correcciones')
+      showError('No se pudieron aplicar las correcciones', err)
     } finally {
       setApplyingCorrections(false)
     }
@@ -328,7 +329,7 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
       setCorrections(refreshed.data)
       setSelectedCorrections(new Set(correctionKeys(refreshed.data)))
     } catch (err) {
-      alert(err.response?.data?.message || 'No se pudo marcar como resuelto')
+      showError('No se pudo marcar como resuelto', err)
     }
   }
 

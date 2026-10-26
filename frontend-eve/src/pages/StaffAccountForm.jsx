@@ -2,6 +2,7 @@ import { useState } from 'react'
 import api from '../api/axios.js'
 import { STAFF_ROLES, staffRole } from '../utils/staffRoles.js'
 import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhrase } from '../utils/accessDeadline.js'
+import { showError } from '../utils/notice.js'
 
 // Crear una cuenta de staff (Revisor, Pedagogo, Supervisor, Visor, Llamador)
 // — un solo formulario con selector de rol. Sin cédula a propósito (son
@@ -35,14 +36,14 @@ function StaffAccountForm({ role, onRoleChange, onCreated }) {
         try {
           await api.post('/users/access-until', { cedulas: [response.data.personCedula], until: until.toISOString() })
         } catch (err) {
-          alert(`La cuenta se creó, pero no se pudo poner el plazo: ${err.response?.data?.message || 'intenta con "Plazo" en la lista'}`)
+          showError('La cuenta se creó, pero no se pudo poner el plazo', err, 'Pónselo con «Plazo» en la lista.')
         }
       }
       setForm({ firstName: '', lastName: '' })
       setPlazo('')
       onCreated(response.data)
     } catch (err) {
-      alert(err.response?.data?.message || `Error al crear el ${selected.label.toLowerCase()}`)
+      showError(`No se pudo crear el ${selected.label.toLowerCase()}`, err)
     } finally {
       setCreating(false)
     }

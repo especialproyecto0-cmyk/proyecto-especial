@@ -5,6 +5,7 @@ import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+import { showError } from '../utils/notice.js'
 
 // Filtro rápido de coordinadores: los que tienen fotos esperando revisión.
 const COORDINATOR_CHIPS = [
@@ -67,8 +68,8 @@ function PhotoReviewPanel({ onCountChange }) {
       setDecisions((prev) => ({ ...prev, [cedula]: { photoStatus, reviewedAt, reviewedByPerson } }))
       setPreview(null) // si la decisión vino desde el modal, lo cerramos
       loadSummary() // y los porcentajes se ponen al día
-    } catch {
-      alert('Error al procesar la decisión')
+    } catch (err) {
+      showError('No se pudo guardar la decisión', err)
     }
   }
 

@@ -7,6 +7,7 @@ import CallAssignmentsTab from './CallAssignmentsTab.jsx'
 import useIsPhone from '../hooks/useIsPhone.js'
 import { pageSizeForScreen } from '../utils/screen.js'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { showInfo } from '../utils/notice.js'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 
@@ -145,7 +146,7 @@ function CallsHistoryTab({ canDelete }) {
 
   async function handleExport() {
     if (filtered.length === 0) {
-      alert('No hay llamadas para exportar con ese filtro')
+      showInfo('No hay llamadas para exportar con ese filtro')
       return
     }
     setDownloading(true)

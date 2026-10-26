@@ -25,6 +25,7 @@ import DirectoryReport from './DirectoryReport.jsx'
 import ConsolidatedReport from './ConsolidatedReport.jsx'
 import BirthdayReport from './BirthdayReport.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { showError } from '../utils/notice.js'
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -308,7 +309,7 @@ function ReportsPanel({ hideReportIds = [] }) {
     try {
       await api.delete(`/report-formats/${format.id}`)
     } catch (err) {
-      window.alert(err.response?.data?.message ?? 'No se pudo borrar el formato')
+      showError('No se pudo borrar el formato', err)
     }
     loadFormats()
   }

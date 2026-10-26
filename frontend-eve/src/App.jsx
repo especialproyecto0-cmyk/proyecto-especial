@@ -7,6 +7,7 @@ import SupportBanner from './pages/SupportBanner.jsx'
 import AccessDeadlineBanner from './pages/AccessDeadlineBanner.jsx'
 import TopBanners from './pages/TopBanners.jsx'
 import UpdateBanner from './pages/UpdateBanner.jsx'
+import NoticeHost from './pages/NoticeHost.jsx'
 import { clearPlatformSession } from './utils/platformSession.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
@@ -81,6 +82,7 @@ function App() {
       <>
         <Login onLoginSuccess={handleLoginSuccess} />
         <UpdateBanner />
+        <NoticeHost />
       </>
     )
   }
@@ -103,6 +105,8 @@ function App() {
       <BackToTop />
       <ExportPreview />
       <UpdateBanner />
+      {/* Los avisos de la app (ver utils/notice.js) */}
+      <NoticeHost />
       {!KNOWN_ROLES.includes(user.role) && (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
           <div className="text-center">

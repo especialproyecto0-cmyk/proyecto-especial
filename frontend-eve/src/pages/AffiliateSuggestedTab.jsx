@@ -5,6 +5,7 @@ import { groupSuggestions, isFree, suggestionStatus, shareText, bulkAssignedText
 import { groupState, toggleGroup, toggleLeader, leadersText } from '../utils/leaderSelection.js'
 import { TriCheckbox } from './ListControls.jsx'
 import { FichaLink } from './PersonLink.jsx'
+import { showError } from '../utils/notice.js'
 
 const STATUS_STYLE = {
   free: 'bg-amber-50 text-amber-800',
@@ -76,7 +77,7 @@ function AffiliateSuggestedTab({ rounds, pedagogos }) {
       setSelected(new Set())
       setReload((n) => n + 1)
     } catch (err) {
-      alert(err.response?.data?.message || 'Error al asignar')
+      showError('No se pudo asignar', err)
     } finally {
       setAssigning(false)
     }

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { showError } from '../utils/notice.js'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
 // "buscador" del navegador solo salta al que empieza igual que lo tecleado,
@@ -251,8 +252,8 @@ function SettingsPanel() {
     try {
       const response = await api.patch('/system/settings', { leadersMunicipality: name || null })
       setSettings(response.data)
-    } catch {
-      alert('Error al guardar la configuración')
+    } catch (err) {
+      showError('No se pudo guardar la configuración', err)
     } finally {
       setSavingSettings(false)
     }
@@ -264,8 +265,8 @@ function SettingsPanel() {
     try {
       const response = await api.patch('/system/settings', { hideNotFoundFromLeaders: next })
       setSettings(response.data)
-    } catch {
-      alert('Error al guardar la configuración')
+    } catch (err) {
+      showError('No se pudo guardar la configuración', err)
     } finally {
       setSavingSettings(false)
     }
@@ -277,8 +278,8 @@ function SettingsPanel() {
     try {
       const response = await api.patch('/system/settings', { requireLocation: next })
       setSettings(response.data)
-    } catch {
-      alert('Error al guardar la configuración')
+    } catch (err) {
+      showError('No se pudo guardar la configuración', err)
     } finally {
       setSavingSettings(false)
     }
@@ -293,8 +294,8 @@ function SettingsPanel() {
     try {
       const response = await api.get(`/system/wipe-coordinator/${cedula}/preview`)
       setPreview(response.data)
-    } catch {
-      alert('Error al consultar qué se borraría')
+    } catch (err) {
+      showError('No se pudo consultar qué se borraría', err)
     } finally {
       setLoadingPreview(false)
     }
@@ -335,8 +336,8 @@ function SettingsPanel() {
     try {
       const response = await api.get(`/system/wipe-leader/${cedula}/preview`)
       setLeaderPreview(response.data)
-    } catch {
-      alert('Error al consultar qué se borraría')
+    } catch (err) {
+      showError('No se pudo consultar qué se borraría', err)
     } finally {
       setLoadingLeaderPreview(false)
     }
@@ -374,8 +375,8 @@ function SettingsPanel() {
     try {
       const response = await api.post('/system/wipe-affiliates-by-cedulas/preview', { cedulas })
       setAffiliateCedulasPreview({ ...response.data, cedulas })
-    } catch {
-      alert('Error al consultar qué se borraría')
+    } catch (err) {
+      showError('No se pudo consultar qué se borraría', err)
     } finally {
       setLoadingAffiliateCedulasPreview(false)
     }
@@ -409,8 +410,8 @@ function SettingsPanel() {
     try {
       const response = await api.post('/system/wipe-leaders-by-cedulas/preview', { cedulas })
       setLeaderCedulasPreview({ ...response.data, cedulas })
-    } catch {
-      alert('Error al consultar qué se borraría')
+    } catch (err) {
+      showError('No se pudo consultar qué se borraría', err)
     } finally {
       setLoadingLeaderCedulasPreview(false)
     }

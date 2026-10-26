@@ -5,6 +5,7 @@ import { groupByNeighborhood, unassignedCount, seenByText, assignedText } from '
 import { groupState, toggleGroup, toggleLeader, leadersText } from '../utils/leaderSelection.js'
 import { TriCheckbox } from './ListControls.jsx'
 import PersonLink, { FichaLink } from './PersonLink.jsx'
+import { showError } from '../utils/notice.js'
 
 // Pedagogía de Líderes › Sugerido: busca un barrio y muestra los líderes que
 // viven ahí (agrupados por barrio exacto), con quién los ve ya. Se marcan los
@@ -59,7 +60,7 @@ function LeaderSuggestedTab({ pedagogos, canAssign, onAssigned }) {
       setReload((n) => n + 1)
       onAssigned?.()
     } catch (err) {
-      alert(err.response?.data?.message || 'Error al asignar')
+      showError('No se pudo asignar', err)
     } finally {
       setAssigning(false)
     }

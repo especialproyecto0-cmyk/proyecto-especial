@@ -18,6 +18,7 @@ import {
   groupByLocality,
   cleanLocality,
 } from '../utils/mapEncoding.js'
+import { showError } from '../utils/notice.js'
 
 // Mapa de planeación: un círculo por puesto de votación, con los afiliados que votan ahí.
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).
@@ -117,8 +118,8 @@ function MapPlanner({ user }) {
         const summary = { ...prev.data.summary, covered: places.filter((p) => p.covered).length }
         return { ...prev, data: { ...prev.data, places, summary } }
       })
-    } catch {
-      alert('No se pudo actualizar el puesto')
+    } catch (err) {
+      showError('No se pudo actualizar el puesto', err)
     }
   }
 
@@ -131,8 +132,8 @@ function MapPlanner({ user }) {
       link.download = 'afiliados-por-puesto.xlsx'
       link.click()
       URL.revokeObjectURL(url)
-    } catch {
-      alert('No se pudo exportar')
+    } catch (err) {
+      showError('No se pudo exportar', err)
     }
   }
 

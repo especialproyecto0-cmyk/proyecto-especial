@@ -13,6 +13,7 @@ import RoundPhotosRemover from './RoundPhotosRemover.jsx'
 import AffiliateAssignmentsTab from './AffiliateAssignmentsTab.jsx'
 import AffiliateSuggestedTab from './AffiliateSuggestedTab.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { showError } from '../utils/notice.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -189,7 +190,7 @@ function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds })
       onRenamed(res.data)
       setEditingId(null)
     } catch (err) {
-      alert(err.response?.data?.message || 'No se pudo cambiar el nombre')
+      showError('No se pudo cambiar el nombre', err)
     } finally {
       setSaving(false)
     }
@@ -217,7 +218,7 @@ function RoundsTab({ rounds, onCreated, onDeleted, onRenamed, canDeleteRounds })
     try {
       preview = (await api.get(`/affiliate-pedagogy/rounds/${round.id}/preview-delete`)).data
     } catch (err) {
-      alert(err.response?.data?.message || 'No se pudo borrar la ronda')
+      showError('No se pudo borrar la ronda', err)
       return
     } finally {
       setDeletingId(null)

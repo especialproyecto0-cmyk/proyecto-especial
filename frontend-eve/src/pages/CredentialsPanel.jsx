@@ -24,6 +24,7 @@ import {
 import { accessExpired, accessLabel } from '../utils/accessDeadline.js'
 import AccessDeadlineDialog from './AccessDeadlineDialog.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { showError } from '../utils/notice.js'
 
 function formatLastSeen(lastSeenAt) {
   if (!lastSeenAt) return 'Nunca ha entrado'
@@ -228,8 +229,8 @@ function CredentialsPanel() {
       setGenerated(response.data)
       setSelectedCedulas(new Set())
       loadData()
-    } catch {
-      alert('Error al generar credenciales')
+    } catch (err) {
+      showError('No se pudieron generar las credenciales', err)
     } finally {
       setGenerating(false)
     }
@@ -298,8 +299,8 @@ function CredentialsPanel() {
       setAccountDialog(null)
       setSelectedUserCedulas(new Set())
       loadData()
-    } catch {
-      alert(cedulas.length > 1 ? 'Error al eliminar algunas credenciales' : 'Error al eliminar el acceso')
+    } catch (err) {
+      showError(cedulas.length > 1 ? 'No se pudieron eliminar algunas credenciales' : 'No se pudo eliminar el acceso', err)
     } finally {
       setAccountBusy(false)
     }
@@ -342,7 +343,7 @@ function CredentialsPanel() {
       setSelectedUserCedulas(new Set())
       await refreshUsersOnly()
     } catch (err) {
-      alert(err.response?.data?.message || (suspend ? 'No se pudo suspender' : 'No se pudo reactivar'))
+      showError(suspend ? 'No se pudo suspender' : 'No se pudo reactivar', err)
     } finally {
       setAccountBusy(false)
     }
@@ -357,7 +358,7 @@ function CredentialsPanel() {
       setSelectedUserCedulas(new Set())
       await refreshUsersOnly()
     } catch (err) {
-      alert(err.response?.data?.message || 'No se pudo desbloquear')
+      showError('No se pudo desbloquear', err)
     } finally {
       setAccountBusy(false)
     }
@@ -429,7 +430,7 @@ function CredentialsPanel() {
       const response = await api.patch(`/users/by-cedula/${personCedula}/reset-password`)
       setGenerated([{ ...response.data, success: true }])
     } catch (err) {
-      alert(err.response?.data?.message || 'Error al restablecer la contraseña')
+      showError('No se pudo restablecer la contraseña', err)
     }
   }
 

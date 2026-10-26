@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import { showError } from '../utils/notice.js'
 
 // Punto de partida: 'not_crossed' es el valor por defecto de TODO afiliado nuevo,
 // venga de Excel o de "Manual" — nadie lo pone a mano, así que contar cuántos
@@ -103,7 +104,7 @@ function CensusPanel({ onCountChange, platform = false }) {
             const { data } = await api.post('/census/censo-reimport')
             if (data.started) await pollCensoImport()
         } catch (err) {
-            alert(err.response?.data?.message || 'Error al reimportar el censo')
+            showError('No se pudo reimportar el censo', err)
         } finally {
             setReimporting(false)
         }
@@ -162,7 +163,7 @@ function CensusPanel({ onCountChange, platform = false }) {
             setExtraFile(null)
             loadExtraCount()
         } catch (err) {
-            alert(err.response?.data?.message || 'Error al subir los registros')
+            showError('No se pudieron subir los registros', err)
         } finally {
             setUploadingExtra(false)
         }
@@ -201,8 +202,8 @@ function CensusPanel({ onCountChange, platform = false }) {
                 pollingStarted = true
                 await pollCensoImport()
             }
-        } catch {
-            alert('Error al subir los archivos')
+        } catch (err) {
+            showError('No se pudieron subir los archivos', err)
         } finally {
             setUploading(false)
             if (!pollingStarted) setUploadBlocker(false)
@@ -231,7 +232,7 @@ function CensusPanel({ onCountChange, platform = false }) {
             setCrossResult(response.data)
             loadCrossStats() // no esperar los 30s del refresco silencioso — el chip debe cambiar de una vez
         } catch (err) {
-            alert(err.response?.data?.message || 'Error al cruzar el censo')
+            showError('No se pudo cruzar el censo', err)
         } finally {
             setCrossing(false)
             setUploadBlocker(false)

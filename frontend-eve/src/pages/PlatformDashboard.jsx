@@ -10,6 +10,7 @@ import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
 import PlatformNeighborhoods from './PlatformNeighborhoods.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { showError } from '../utils/notice.js'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -116,7 +117,7 @@ function PlatformDashboard({ user, onLogout }) {
       enterCampaignSession(res.data)
       reloadAtHome()
     } catch (err) {
-      alert(err.response?.data?.message ?? 'No se pudo entrar a la campaña')
+      showError('No se pudo entrar a la campaña', err)
       setEntering(null)
     }
   }
@@ -290,7 +291,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
       onChanged()
       return true
     } catch (err) {
-      alert(err.response?.data?.message ?? 'No se pudo guardar el cambio')
+      showError('No se pudo guardar el cambio', err)
       return false
     } finally {
       setBusy(false)
@@ -336,7 +337,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
       await api.delete(`/platform/campaigns/${c.id}`, { data: { confirmName } })
       onChanged()
     } catch (err) {
-      alert(err.response?.data?.message ?? 'No se pudo eliminar la campaña')
+      showError('No se pudo eliminar la campaña', err)
       setBusy(false)
     }
   }
@@ -353,7 +354,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
       const res = await api.post(`/platform/campaigns/${c.id}/reset-admin-password`)
       setCredentials(res.data)
     } catch (err) {
-      alert(err.response?.data?.message ?? 'No se pudo cambiar la contraseña')
+      showError('No se pudo cambiar la contraseña', err)
     } finally {
       setBusy(false)
     }

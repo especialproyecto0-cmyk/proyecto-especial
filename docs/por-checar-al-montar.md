@@ -103,14 +103,15 @@ Quedaron, en orden:
       del servidor, hay que revisar esto.**
       Variable `LOGIN_IP_LIMIT` en Railway: sin ella está en `watch` (cuenta
       y escribe en Deploy Logs, pero no bloquea); `on` bloquea; `off` lo
-      apaga. **Falta, antes de activarlo:**
-      1. Un intento malo desde el celular solo con datos y otro desde el PC
-         (con usuarios que no existan, ej. prueba1 y prueba2). En Deploy Logs:
-         «…desde la conexión «abc123» (…llegó por: afuera «abc123» › afuera
-         «…» › interna; señales: x-real-ip=«abc123»…». La conexión que se
-         cuenta debe ser la primera de afuera, y distinta entre el celular y
-         el PC.
-      2. Poner `LOGIN_IP_LIMIT=on` en Railway.
+      apaga.
+      - [x] Comprobado en Railway (26 oct 2026): el celular con datos y el
+            PC con wifi salen con marcas distintas, cada una igual a la
+            primera de afuera y a `X-Real-IP`, y la misma marca aunque entren
+            por otro borde («mia1» o «yul1»). Para repetirlo: un intento malo
+            desde cada uno con usuarios que no existan (prueba1, prueba2) y
+            mirar en Deploy Logs «desde la conexión «…»».
+      - [ ] Poner `LOGIN_IP_LIMIT=on` en Railway. Al arrancar, Deploy Logs
+            dice «Límite por conexión: activo…».
 - [ ] **Búsqueda más rápida**: busca «contiene» en 8 campos sin índice; sola
       tarda 0,4 s, pero con 50 buscando a la vez, 4–6 s cada una. Un índice de
       texto (pg_trgm) en la base lo arregla.

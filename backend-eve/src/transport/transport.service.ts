@@ -3,7 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
-import { geocodeAddress, distanceMeters, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
+import { distanceMeters, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
+import { geocodeBatch, stopCode, stopFromProgress, tallyText } from '../shared/geocode-batch.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
@@ -33,6 +34,8 @@ export interface GeocodeStatus {
   pending: number;
   failed: number;
   running: boolean;
+  // Si la última corrida se detuvo (clave o cupo de Google), por qué
+  problem: string | null;
 }
 
 function fullName(person: { firstName: string; lastName: string } | null | undefined): string {
@@ -132,6 +135,8 @@ export class TransportService {
   // significa que algo esté corriendo ahora mismo, solo que faltan
   // direcciones por intentar (mismo criterio que Pedagogía).
   async getGeocodeStatus(scope: TransportScope, cedula: string): Promise<GeocodeStatus> {
+    // Primero si sigue corriendo: si ya terminó, los conteos de abajo son los finales
+    const job = await this.jobs.status(this.jobKey());
     const withAddress = this.scopedQuery(scope, cedula)
       .innerJoin('a.person', 'p')
       .andWhere('p.address IS NOT NULL')
@@ -150,7 +155,7 @@ export class TransportService {
     // se puede reintentar a propósito con retryFailedGeocodes().
     const failed = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NULL').getCount();
 
-    return { total, geocoded, pending, failed, running: (await this.jobs.status(this.jobKey())).running };
+    return { total, geocoded, pending, failed, running: job.running, problem: job.running ? null : stopFromProgress(job.progress) };
   }
 
   async retryFailedGeocodes(scope: TransportScope, cedula: string): Promise<{ reset: number }> {
@@ -184,13 +189,13 @@ export class TransportService {
     // Sin cédulas ni direcciones en los registros: son datos personales
     console.warn(`Transporte: arrancando geocodificación (por ${scope === 'leader' ? 'líder' : 'coordinador'})`);
     this.jobs.runApart(key, 'Transporte', async () => {
-      await this.runGeocoding(scope, cedula);
+      await this.runGeocoding(key, scope, cedula);
       console.warn('Transporte: terminó.');
     });
     return { started: true };
   }
 
-  private async runGeocoding(scope: TransportScope, cedula: string): Promise<void> {
+  private async runGeocoding(key: string, scope: TransportScope, cedula: string): Promise<void> {
     const affiliates = await this.scopedQuery(scope, cedula)
       .innerJoinAndSelect('a.person', 'p')
       .andWhere('p.address IS NOT NULL')
@@ -200,37 +205,29 @@ export class TransportService {
 
     console.warn(`Transporte: encontró ${affiliates.length} afiliado(s) por intentar.`);
 
-    // Solo cuántos, nunca a quién ni dónde (ver google-geocoding.util.ts)
-    const tally = { located: 0, notFound: 0, failed: 0 };
-    for (const affiliate of affiliates) {
-      // Un tropezón puntual no debe tumbar todo el lote — se salta este
-      // afiliado (queda pendiente para el próximo intento) y sigue con los demás.
-      try {
-        if (onlyFormatChanged(affiliate.person)) {
-          await this.peopleRepository.update({ cedula: affiliate.personCedula }, { geocodedAddress: affiliate.person.address });
-          continue;
-        }
+    const tally = await geocodeBatch(
+      affiliates.map((a) => ({
+        cedula: a.personCedula,
+        address: a.person.address,
         // normalizeAddress() SOLO transforma lo que se le manda a Google a
         // geocodificar (ej. "CRA 8E #36B-75 TORRE 3" -> "Carrera 8E 36B-75")
         // — nunca toca lo que queda guardado en persons.address, que sigue
         // completo tal cual se subió (torre/piso/apto incluido) para que lo
         // vean los informes.
-        const query = [normalizeAddress(affiliate.person.address), affiliate.person.neighborhood, affiliate.person.municipality, 'Colombia']
-          .filter(Boolean)
-          .join(', ');
-        const coords = await geocodeAddress(query);
-        await this.peopleRepository.update(
-          { cedula: affiliate.personCedula },
-          { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: affiliate.person.address },
-        );
-        if (coords) tally.located++;
-        else tally.notFound++;
-      } catch (err) {
-        // Solo el tipo: el mensaje de un error de la base puede traer la cédula
-        tally.failed++;
-        console.warn(`Transporte: falló un intento (${err instanceof Error ? err.name : 'error'}); queda pendiente.`);
-      }
-    }
-    console.warn(`Transporte: ${tally.located} ubicado(s), ${tally.notFound} no encontrado(s), ${tally.failed} con error.`);
+        query: [normalizeAddress(a.person.address), a.person.neighborhood, a.person.municipality, 'Colombia'].filter(Boolean).join(', '),
+        formatOnly: onlyFormatChanged(a.person),
+      })),
+      {
+        coords: (t, coords) =>
+          this.peopleRepository
+            .update({ cedula: t.cedula }, { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: t.address })
+            .then(() => undefined),
+        formatOnly: (t) => this.peopleRepository.update({ cedula: t.cedula }, { geocodedAddress: t.address }).then(() => undefined),
+      },
+    );
+    // La pantalla muestra por qué se detuvo (ver getGeocodeStatus)
+    if (tally.stoppedBy) await this.jobs.progress(key, { stoppedBy: stopCode(tally.stoppedBy) });
+    // Solo cuántos, nunca a quién ni dónde (ver google-geocoding.util.ts)
+    console.warn(`Transporte: ${tallyText(tally)}`);
   }
 }

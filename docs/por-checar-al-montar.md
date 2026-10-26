@@ -141,10 +141,22 @@ Quedaron, en orden:
       servidores). Lo que corre solo en segundo plano (restaurar, cruce
       manual con el censo) tarda a lo sumo 30 s en verse; el cruce automático
       de las Edil sí sube la versión al terminar.
-- [ ] **Transporte: ubicar direcciones** de a varias a la vez (hoy de a una:
-      100 mil tardan horas) y sin escribir cada dirección en los registros
-      del servidor (son datos personales). Google cobra por dirección:
-      revisar el precio antes de ubicar miles.
+- [x] **Transporte: ubicar direcciones** (octubre 2026): 10 a la vez
+      (2.000 direcciones distintas: ~7 min → 42 s; 100 mil, de ~6 h a ~35
+      min), una sola consulta por dirección repetida (ej. una familia), y
+      sin direcciones ni cédulas en los registros. "No existe" queda
+      intentada; si Google falla, la dirección queda pendiente; si es la
+      clave o el cupo, se detiene y Transporte/Pedagogía lo avisan en rojo
+      (antes marcaba todo lo que faltaba como "no encontrada"). Lo mismo en
+      Pedagogía (líderes).
+- [ ] **Google cobra por dirección** (2026): 10.000 gratis al mes; de ahí
+      hasta 100 mil, US$5 por cada 1.000 (100 mil afiliados ≈ US$450 la
+      primera vez). Revisar el presupuesto antes de ubicar miles, y poner un
+      tope de gasto en Google Cloud.
+- [ ] **Las condiciones de Google** dicen que las coordenadas solo se pueden
+      guardar 30 días; la app las guarda para siempre (`persons.lat/lng`).
+      Decidir después de la presentación (volver a ubicar cada mes, borrar
+      las viejas, u otro proveedor).
 - [ ] **Cruzar › «Con una lista de cédulas»** abre después de calcular la
       tabla de traslape de todas contra todas, que crece mucho con muchas
       campañas (20 campañas = 190 cruces): que no la espere.

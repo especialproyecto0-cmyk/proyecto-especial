@@ -8,7 +8,8 @@ import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { PedagogyLeaderAssignment } from './pedagogy-leader-assignment.entity.js';
 import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
-import { geocodeAddress, NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
+import { NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
+import { geocodeBatch, stopCode, stopFromProgress, tallyText } from '../shared/geocode-batch.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cleanCedulas, cleanIds } from '../shared/id-list.js';
@@ -736,7 +737,9 @@ export class PedagogyService {
   // forma de reintentar aunque ya no hubiera ningún job activo.
   async getGeocodeStatus(
     coordinatorCedulas?: string[],
-  ): Promise<{ total: number; geocoded: number; pending: number; failed: number; running: boolean }> {
+  ): Promise<{ total: number; geocoded: number; pending: number; failed: number; running: boolean; problem: string | null }> {
+    // Primero si sigue corriendo: si ya terminó, los conteos de abajo son los finales
+    const job = await this.jobs.status(this.jobKey());
     const withAddress = this.leadersRepository
       .createQueryBuilder('l')
       .innerJoin('l.person', 'p')
@@ -760,7 +763,8 @@ export class PedagogyService {
     // hace falta poder reintentarlas a propósito, ver retryFailedGeocodes().
     const failed = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NULL').getCount();
 
-    return { total, geocoded, pending, failed, running: (await this.jobs.status(this.jobKey())).running };
+    // problem: si la última corrida se detuvo (clave o cupo de Google), por qué
+    return { total, geocoded, pending, failed, running: job.running, problem: job.running ? null : stopFromProgress(job.progress) };
   }
 
   // Limpia geocodedAt de los líderes que se intentaron y fallaron, para que
@@ -805,13 +809,13 @@ export class PedagogyService {
     // Sin cédulas ni direcciones en los registros: son datos personales
     console.warn(`Geocodificación: arrancando (${coordinatorCedulas?.length ? `${coordinatorCedulas.length} coordinador(es)` : 'todos'})`);
     this.jobs.runApart(key, 'Geocodificación', async () => {
-      await this.runGeocoding(coordinatorCedulas);
+      await this.runGeocoding(key, coordinatorCedulas);
       console.warn('Geocodificación: terminó.');
     });
     return { started: true };
   }
 
-  private async runGeocoding(coordinatorCedulas?: string[]): Promise<void> {
+  private async runGeocoding(key: string, coordinatorCedulas?: string[]): Promise<void> {
     const query = this.leadersRepository
       .createQueryBuilder('l')
       .innerJoinAndSelect('l.person', 'p')
@@ -826,34 +830,27 @@ export class PedagogyService {
     const leaders = await query.getMany();
     console.warn(`Geocodificación: encontró ${leaders.length} líder(es) por intentar.`);
 
-    // Solo cuántos, nunca a quién ni dónde (ver google-geocoding.util.ts)
-    const tally = { located: 0, notFound: 0, failed: 0 };
-    for (const leader of leaders) {
-      // Un tropezón puntual (ej. la base de datos se desconecta un segundo)
-      // no debe tumbar todo el lote — se salta este líder (queda pendiente
-      // para el próximo intento) y sigue con los demás.
-      try {
-        if (onlyFormatChanged(leader.person)) {
-          await this.peopleRepository.update({ cedula: leader.personCedula }, { geocodedAddress: leader.person.address });
-          continue;
-        }
+    const tally = await geocodeBatch(
+      leaders.map((l) => ({
+        cedula: l.personCedula,
+        address: l.person.address,
         // normalizeAddress() SOLO transforma lo que se le manda a Google —
         // nunca toca persons.address, que sigue guardado completo tal cual se subió.
-        const query = [normalizeAddress(leader.person.address), leader.person.municipality, 'Colombia'].filter(Boolean).join(', ');
-        const coords = await geocodeAddress(query);
-        await this.peopleRepository.update(
-          { cedula: leader.personCedula },
-          { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: leader.person.address },
-        );
-        if (coords) tally.located++;
-        else tally.notFound++;
-      } catch (err) {
-        // Solo el tipo: el mensaje de un error de la base puede traer la cédula
-        tally.failed++;
-        console.warn(`Geocodificación: falló un intento (${err instanceof Error ? err.name : 'error'}); queda pendiente.`);
-      }
-    }
-    console.warn(`Geocodificación: ${tally.located} ubicado(s), ${tally.notFound} no encontrado(s), ${tally.failed} con error.`);
+        query: [normalizeAddress(l.person.address), l.person.municipality, 'Colombia'].filter(Boolean).join(', '),
+        formatOnly: onlyFormatChanged(l.person),
+      })),
+      {
+        coords: (t, coords) =>
+          this.peopleRepository
+            .update({ cedula: t.cedula }, { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: t.address })
+            .then(() => undefined),
+        formatOnly: (t) => this.peopleRepository.update({ cedula: t.cedula }, { geocodedAddress: t.address }).then(() => undefined),
+      },
+    );
+    // La pantalla muestra por qué se detuvo (ver getGeocodeStatus)
+    if (tally.stoppedBy) await this.jobs.progress(key, { stoppedBy: stopCode(tally.stoppedBy) });
+    // Solo cuántos, nunca a quién ni dónde (ver google-geocoding.util.ts)
+    console.warn(`Geocodificación: ${tallyText(tally)}`);
   }
 
   // GET /pedagogy/corrections/pending — para Admin: todas las correcciones de

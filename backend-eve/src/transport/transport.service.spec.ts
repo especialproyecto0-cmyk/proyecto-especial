@@ -5,11 +5,13 @@ import { TransportService } from './transport.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
+import { geocodeAddress } from '../shared/google-geocoding.util.js';
+import { GEOCODE_STOP } from '../shared/geocode-batch.js';
 
 // Google de mentira: ninguna prueba sale a internet
 vi.mock('../shared/google-geocoding.util.js', async (original) => ({
   ...(await original<typeof import('../shared/google-geocoding.util.js')>()),
-  geocodeAddress: vi.fn().mockResolvedValue({ lat: 10.98, lng: -74.8 }),
+  geocodeAddress: vi.fn().mockResolvedValue({ kind: 'found', lat: 10.98, lng: -74.8 }),
 }));
 
 // Query builder "de mentira" encadenable — cada método de encadenado se
@@ -145,7 +147,7 @@ describe('TransportService', () => {
 
       const status = await service.getGeocodeStatus('coordinator', 'coord-1');
 
-      expect(status).toEqual({ total: 10, geocoded: 6, pending: 3, failed: 1, running: false });
+      expect(status).toEqual({ total: 10, geocoded: 6, pending: 3, failed: 1, running: false, problem: null });
     });
   });
 
@@ -218,4 +220,25 @@ describe('TransportService', () => {
       warn.mockRestore();
     });
   });
+
+  it('si la clave de Google falla, no marca nada como "no encontrada" y la pantalla dice por qué', async () => {
+    const { service, affiliatesRepository, peopleRepository } = buildService();
+    const qb = fluentQueryBuilder();
+    qb.getMany.mockResolvedValue(
+      ['1', '2', '3'].map((c) => ({ personCedula: c, person: { address: `CALLE ${c}`, geocodedAddress: null, geocodedAt: null } })),
+    );
+    qb.getCount.mockResolvedValue(3);
+    vi.mocked(affiliatesRepository.createQueryBuilder).mockReturnValue(qb as never);
+    vi.mocked(geocodeAddress).mockResolvedValue({ kind: 'error', reason: 'key' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await service.startGeocoding('leader', '1002');
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('Transporte: terminó.'));
+
+    expect(peopleRepository.update).not.toHaveBeenCalled();
+    expect((await service.getGeocodeStatus('leader', '1002')).problem).toBe(GEOCODE_STOP.key);
+    warn.mockRestore();
+    vi.mocked(geocodeAddress).mockResolvedValue({ kind: 'found', lat: 10.98, lng: -74.8 });
+  });
 });
+

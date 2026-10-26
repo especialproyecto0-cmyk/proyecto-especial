@@ -373,10 +373,17 @@ function TransportPanel({ readOnly = false }) {
               </p>
             )}
 
+            {/* La última corrida se detuvo (clave o cupo de Google): lo que faltaba quedó pendiente */}
+            {status?.problem && !readOnly && (
+              <p role="alert" className="text-sm text-red-700 bg-red-50 rounded p-2 mb-3">
+                {status.problem}
+              </p>
+            )}
+
             {status && !status.running && status.failed > 0 && !readOnly && (
               <p className="text-sm text-amber-700 bg-amber-50 rounded p-2 mb-3">
-                {status.failed} dirección{status.failed !== 1 ? 'es' : ''} no se {status.failed !== 1 ? 'pudieron' : 'pudo'} ubicar en un
-                intento anterior (puede haber sido un problema pasajero, no necesariamente la dirección).{' '}
+                {status.failed} dirección{status.failed !== 1 ? 'es' : ''} que Google no encontró. Si la corriges, se vuelve a intentar sola al
+                calcular.{' '}
                 <button onClick={handleRetryFailed} disabled={starting} className="underline font-medium disabled:opacity-50">
                   Reintentar
                 </button>

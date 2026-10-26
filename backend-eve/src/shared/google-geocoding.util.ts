@@ -12,15 +12,37 @@ import { cleanAddress } from './address-format.js';
 const GOOGLE_GEOCODING_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
 const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
 
-export async function geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-  if (!apiKey) return null;
+// Lo que respondió Google, sin mezclar "esa dirección no existe" con "Google
+// falló": antes las dos daban null y una clave mala a mitad de una corrida
+// marcaba como "no encontradas" todas las que faltaban.
+// - not_found: Google contestó y no la encontró (queda como intentada);
+// - error: no se sabe; la dirección queda pendiente para la próxima vez.
+//   reason: 'key' (clave o permiso) y 'quota' (cupo o facturación) son de
+//   todas, no de esta dirección: no tiene sentido seguir. 'rate' (muchas por
+//   segundo) se reintenta tras una pausa. 'other' (red, Google caído…).
+export type GeocodeStop = 'key' | 'quota';
+export type GeocodeResult =
+  | { kind: 'found'; lat: number; lng: number }
+  | { kind: 'not_found' }
+  | { kind: 'error'; reason: GeocodeStop | 'rate' | 'other' };
 
-  const url = `${GOOGLE_GEOCODING_URL}?address=${encodeURIComponent(query)}&components=country:CO&key=${apiKey}`;
+const STATUS_REASON: Record<string, GeocodeStop | 'rate'> = {
+  REQUEST_DENIED: 'key',
+  OVER_DAILY_LIMIT: 'quota',
+  OVER_QUERY_LIMIT: 'rate',
+};
+
+export async function geocodeAddress(query: string): Promise<GeocodeResult> {
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) return { kind: 'error', reason: 'key' };
+
+  // GOOGLE_GEOCODING_URL: solo para probar con un Google de mentira
+  const base = process.env.GOOGLE_GEOCODING_URL || GOOGLE_GEOCODING_URL;
+  const url = `${base}?address=${encodeURIComponent(query)}&components=country:CO&key=${apiKey}`;
 
   // Sin esto, si Google no responde, el fetch se queda esperando para
-  // siempre y congela toda la cola de geocodificación — con esto, a lo
-  // sumo se pierde este intento y sigue con el siguiente.
+  // siempre y congela la corrida — con esto, a lo sumo se pierde este
+  // intento (queda pendiente) y sigue con lo demás.
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), GOOGLE_GEOCODING_TIMEOUT_MS);
 
@@ -28,25 +50,23 @@ export async function geocodeAddress(query: string): Promise<{ lat: number; lng:
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) {
       console.warn(`Geocoding: Google respondió HTTP ${res.status}`);
-      return null;
+      return { kind: 'error', reason: res.status === 403 ? 'key' : res.status === 429 ? 'rate' : 'other' };
     }
-    const data: { status: string; error_message?: string; results: Array<{ geometry: { location: { lat: number; lng: number } } }> } =
+    const data: { status: string; error_message?: string; results?: Array<{ geometry: { location: { lat: number; lng: number } } }> } =
       await res.json();
-    if (data.status !== 'OK') {
-      // ZERO_RESULTS es normal (no encontró la dirección); cualquier otro
-      // estado (REQUEST_DENIED, OVER_QUERY_LIMIT, etc.) sí es un problema
-      // de configuración — se deja en consola para poder diagnosticarlo.
-      if (data.status !== 'ZERO_RESULTS') {
-        console.warn(`Geocoding: Google respondió "${data.status}"${data.error_message ? `: ${data.error_message}` : ''}`);
-      }
-      return null;
+    if (data.status === 'OK' && data.results?.length) {
+      const { lat, lng } = data.results[0].geometry.location;
+      return { kind: 'found', lat, lng };
     }
-    if (!data.results.length) return null;
-    const { lat, lng } = data.results[0].geometry.location;
-    return { lat, lng };
+    // ZERO_RESULTS es lo normal cuando no existe; INVALID_REQUEST, una
+    // dirección que no sirve para buscar
+    if (data.status === 'OK' || data.status === 'ZERO_RESULTS' || data.status === 'INVALID_REQUEST') return { kind: 'not_found' };
+    // Lo demás sí es un problema (configuración, cupo…): queda en los registros
+    console.warn(`Geocoding: Google respondió "${data.status}"${data.error_message ? `: ${data.error_message}` : ''}`);
+    return { kind: 'error', reason: STATUS_REASON[data.status] ?? 'other' };
   } catch (err) {
     console.warn(`Geocoding: no se pudo consultar a Google (${err instanceof Error ? err.name : 'error'})`);
-    return null;
+    return { kind: 'error', reason: 'other' };
   } finally {
     clearTimeout(timeoutId);
   }

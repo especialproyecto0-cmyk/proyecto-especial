@@ -5,13 +5,22 @@ import { jwtSecret } from './jwt-secret.js';
 // Desde qué conexión de internet llega un intento de entrar, para el límite
 // por conexión (ver LoginAttempts).
 //
-// En Railway nadie le habla directo al servidor: todo pasa por el proxy de
-// Railway, que pone la IP de la persona en X-Forwarded-For. Railway no deja
-// claro si la agrega al final o reemplaza lo que venía, así que esto sirve
-// para los dos casos: lo de la izquierda lo pudo escribir cualquiera, y por
-// eso se lee de derecha a izquierda, saltando las direcciones internas (el
-// proxy); la primera de afuera es la de la persona. Si no hay ninguna de
-// afuera (como en local), no se sabe, y el límite por conexión no actúa.
+// En Railway nadie le habla directo al servidor: todo pasa por su borde
+// (ej. «mia1»), que deja X-Forwarded-For = "…, la persona, el borde" y
+// X-Real-IP = la persona. Comprobado en Railway (octubre 2026): la dirección
+// del borde cambia según el servidor del borde por el que entre, y es la
+// misma para todos los que entran por él; la de la persona cambia entre el
+// celular con datos y el PC con wifi, y coincide con X-Real-IP.
+//
+// Así que la persona es la dirección de afuera justo antes del borde, y
+// solo si coincide con X-Real-IP. Lo de más a la izquierda lo pudo inventar
+// cualquiera y no se mira. Si algo no cuadra (otra forma, como en local, o
+// alguien inventando cabeceras), no se sabe y el límite por conexión no
+// actúa: nunca bloquea a nadie por equivocación.
+//
+// Si algún día se pone Cloudflare u otro intermediario delante del servidor,
+// esto hay que revisarlo: la dirección de ese intermediario quedaría en el
+// lugar de la persona.
 //
 // La IP no se guarda ni se escribe en los registros: queda una marca hecha
 // con la clave del servidor, que no se puede convertir de vuelta en la IP.
@@ -157,18 +166,29 @@ export function clientConnection(req: RequestLike): Connection {
   const route = chain.map((ip) => hop(ip, false)).join(' › ');
   const detail = `${chain.map((ip) => hop(ip, true)).join(' › ')}; señales: ${signals(req.headers)}`;
 
-  for (let i = chain.length - 1; i >= 0; i--) {
-    const ip = chain[i];
-    // Algo que no es una dirección donde debería estar el proxy: no se sabe
-    if (!ip) break;
-    if (isInternal(ip)) continue;
-    const digest = digestOf(ip);
-    return {
-      key: `ip:${digest.slice(0, 32)}`,
-      mark: digest.slice(0, 6),
-      route,
-      detail,
-    };
+  // Desde la derecha: las internas (el proxy de adentro de Railway), el borde
+  // y la persona
+  let i = chain.length - 1;
+  while (i >= 0 && chain[i] && isInternal(chain[i] as Address)) i--;
+  const edge = chain[i];
+  const person = chain[i - 1];
+  const realIp = parse(headerText(req.headers['x-real-ip']) ?? '');
+  if (
+    i < chain.length - 1 &&
+    edge &&
+    person &&
+    realIp &&
+    !isInternal(edge) &&
+    !isInternal(person)
+  ) {
+    const digest = digestOf(person);
+    if (digest === digestOf(realIp))
+      return {
+        key: `ip:${digest.slice(0, 32)}`,
+        mark: digest.slice(0, 6),
+        route,
+        detail,
+      };
   }
   return { key: null, mark: '', route, detail };
 }

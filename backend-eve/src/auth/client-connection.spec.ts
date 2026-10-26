@@ -1,101 +1,165 @@
 import { describe, it, expect } from 'vitest';
 import { clientConnection } from './client-connection.js';
 
-// Como llega una petición: X-Forwarded-For (si hay) y quién se conectó
-function from(forwardedFor: string | undefined, socket = '10.250.3.7') {
-  return clientConnection({
-    headers:
-      forwardedFor === undefined ? {} : { 'x-forwarded-for': forwardedFor },
-    socket: { remoteAddress: socket },
+// Como llega una petición
+function request(
+  headers: Record<string, string>,
+  socket = '10.250.3.7',
+): ReturnType<typeof clientConnection> {
+  return clientConnection({ headers, socket: { remoteAddress: socket } });
+}
+
+// Como llega por el borde de Railway: "…, la persona, el borde" y X-Real-IP
+function railway(person: string, edge = '34.1.2.3', before = '') {
+  return request({
+    'x-forwarded-for': `${before}${person}, ${edge}`,
+    'x-real-ip': person,
   });
 }
 
 describe('Desde qué conexión llega un intento de entrar', () => {
-  it('lee la IP que pone el proxy de Railway, y dice por dónde llegó', () => {
-    const c = from('181.50.1.2');
+  it('cuenta a la persona (antes del borde de Railway), y dice por dónde llegó', () => {
+    const c = railway('181.50.1.2');
     expect(c.key).toMatch(/^ip:[0-9a-f]{32}$/);
     expect(c.mark).toBe(c.key?.slice(3, 9));
-    expect(c.route).toBe('afuera › interna');
+    expect(c.route).toBe('afuera › afuera › interna');
   });
 
-  it('personas distintas, conexiones distintas; la misma, la misma', () => {
-    expect(from('181.50.1.2').key).not.toBe(from('181.50.1.3').key);
-    expect(from('181.50.1.2').key).toBe(from('181.50.1.2', '10.9.9.9').key);
+  it('personas distintas, conexiones distintas', () => {
+    expect(railway('181.50.1.2').key).not.toBe(railway('190.25.7.8').key);
   });
 
-  it('una IP inventada a la izquierda no sirve: cuenta la que agregó Railway', () => {
-    const real = from('181.50.1.2').key;
-    expect(from('9.9.9.9, 181.50.1.2').key).toBe(real);
-    expect(from('10.0.0.1, 181.50.1.2').key).toBe(real);
-    expect(from('basura, 181.50.1.2').key).toBe(real);
+  it('la misma persona entrando por servidores distintos del borde: la misma conexión', () => {
+    expect(railway('181.50.1.2', '34.1.2.3').key).toBe(
+      railway('181.50.1.2', '34.9.8.7').key,
+    );
   });
 
-  it('salta los saltos internos de Railway', () => {
-    expect(from('181.50.1.2, 100.64.0.7').key).toBe(from('181.50.1.2').key);
+  it('dos personas entrando por el mismo servidor del borde no se mezclan (lo que pasaba antes)', () => {
+    const edge = '34.1.2.3';
+    expect(railway('181.50.1.2', edge).key).not.toBe(
+      railway('190.25.7.8', edge).key,
+    );
+    // La marca que se cuenta es la de la persona, no la del borde
+    expect(railway('181.50.1.2', edge).mark).not.toBe(
+      railway(edge, '34.9.9.9').mark,
+    );
   });
 
-  it('si alguien se conecta directo (sin proxy), cuenta su dirección y no lo que diga la cabecera', () => {
-    expect(from('181.50.1.2', '200.1.1.1').key).toBe(from('200.1.1.1').key);
+  it('lo que alguien invente a la izquierda no cuenta', () => {
+    const real = railway('181.50.1.2').key;
+    expect(railway('181.50.1.2', '34.1.2.3', '9.9.9.9, ').key).toBe(real);
+    expect(railway('181.50.1.2', '34.1.2.3', 'basura, 10.0.0.1, ').key).toBe(
+      real,
+    );
+  });
+
+  it('un X-Real-IP que no coincide no cuenta para nadie: ni para otro, ni para el borde', () => {
+    const forwarded = { 'x-forwarded-for': '181.50.1.2, 34.1.2.3' };
+    expect(request({ ...forwarded, 'x-real-ip': '9.9.9.9' }).key).toBeNull();
+    expect(request({ ...forwarded, 'x-real-ip': '34.1.2.3' }).key).toBeNull();
+    expect(
+      request({ ...forwarded, 'x-real-ip': '9.9.9.9, 181.50.1.2' }).key,
+    ).toBeNull();
+    expect(request(forwarded).key).toBeNull();
+  });
+
+  it('si Railway cambiara la forma (sin el borde), no se sabe: no cuenta lo inventable', () => {
+    expect(
+      request({ 'x-forwarded-for': '181.50.1.2', 'x-real-ip': '181.50.1.2' })
+        .key,
+    ).toBeNull();
+    expect(
+      request({
+        'x-forwarded-for': '9.9.9.9, 181.50.1.2',
+        'x-real-ip': '181.50.1.2',
+      }).key,
+    ).toBeNull();
+  });
+
+  it('si alguien se conecta directo (sin pasar por Railway), no se sabe aunque invente las dos cabeceras', () => {
+    const forged = {
+      'x-forwarded-for': '181.50.1.2',
+      'x-real-ip': '181.50.1.2',
+    };
+    expect(request(forged, '200.1.1.1').key).toBeNull();
+    expect(
+      request(
+        {
+          'x-forwarded-for': '181.50.1.2, 34.1.2.3',
+          'x-real-ip': '181.50.1.2',
+        },
+        '200.1.1.1',
+      ).key,
+    ).toBeNull();
   });
 
   it('sin ninguna dirección de afuera (como en local) no se sabe', () => {
-    expect(from(undefined, '::1')).toEqual({
+    expect(request({}, '::1')).toEqual({
       key: null,
       mark: '',
       route: 'interna',
       detail: 'interna; señales: ninguna',
     });
-    expect(from(undefined, '::ffff:127.0.0.1').key).toBeNull();
-    expect(from('192.168.1.20', '127.0.0.1').key).toBeNull();
+    expect(request({}, '::ffff:127.0.0.1').key).toBeNull();
+    expect(
+      request({ 'x-forwarded-for': '192.168.1.20' }, '127.0.0.1').key,
+    ).toBeNull();
   });
 
-  it('algo ilegible donde debería estar la IP: no se sabe (no adivina)', () => {
-    const c = from('181.50.1.2, basura');
+  it('algo ilegible donde debería estar el borde: no se sabe (no adivina)', () => {
+    const c = request({
+      'x-forwarded-for': '181.50.1.2, basura',
+      'x-real-ip': '181.50.1.2',
+    });
     expect(c.key).toBeNull();
     expect(c.route).toBe('afuera › ilegible › interna');
   });
 
   it('acepta la IP con puerto, entre corchetes o en forma IPv6 de una IPv4', () => {
-    const real = from('181.50.1.2').key;
-    expect(from('181.50.1.2:5555').key).toBe(real);
-    expect(from('::ffff:181.50.1.2').key).toBe(real);
-    expect(from('[2800:e2:1a00:1234::1]:443').key).toBe(
-      from('2800:e2:1a00:1234::1').key,
-    );
+    const real = railway('181.50.1.2').key;
+    const as = (inForwarded: string) =>
+      request({
+        'x-forwarded-for': `${inForwarded}, 34.1.2.3`,
+        'x-real-ip': '181.50.1.2',
+      }).key;
+    expect(as('181.50.1.2:5555')).toBe(real);
+    expect(as('::ffff:181.50.1.2')).toBe(real);
+    expect(
+      request({
+        'x-forwarded-for': '[2800:e2:1a00:1234::1]:443, 34.1.2.3',
+        'x-real-ip': '2800:e2:1a00:1234::1',
+      }).key,
+    ).toBe(railway('2800:e2:1a00:1234::1').key);
   });
 
   it('IPv6: cuenta el bloque /64, que un celular puede recorrer cambiando de dirección', () => {
-    const one = from('2800:e2:1a00:1234:aaaa::1').key;
-    expect(from('2800:00e2:1a00:1234:bbbb:cccc:dddd:eeee').key).toBe(one);
-    expect(from('2800:e2:1a00:1235::1').key).not.toBe(one);
+    const one = railway('2800:e2:1a00:1234:aaaa::1').key;
+    expect(one).not.toBeNull();
+    expect(railway('2800:00e2:1a00:1234:bbbb:cccc:dddd:eeee').key).toBe(one);
+    expect(railway('2800:e2:1a00:1235::1').key).not.toBe(one);
   });
 
   it('ni la clave ni la marca llevan la IP', () => {
-    const c = from('181.50.1.2');
-    expect(JSON.stringify(c)).not.toContain('181.50');
+    expect(JSON.stringify(railway('181.50.1.2'))).not.toContain('181.50');
   });
 
-  it('para comprobar en Railway: la marca de cada dirección y lo que dejaron los intermediarios, sin IPs', () => {
-    const c = clientConnection({
-      headers: {
-        'x-forwarded-for': '181.50.1.2, 172.70.1.9',
-        'x-real-ip': '181.50.1.2',
-        'cf-connecting-ip': '181.50.1.2',
-        'x-railway-edge': 'railway/us-east4',
-        via: '1.1 <script>varnish',
-        'cf-ray': '8a1b2c3d4e5f-BOG',
-      },
-      socket: { remoteAddress: '10.250.3.7' },
+  it('para los registros: la marca de cada dirección y lo que dejaron los intermediarios, sin IPs', () => {
+    const c = request({
+      'x-forwarded-for': '181.50.1.2, 34.1.2.3',
+      'x-real-ip': '181.50.1.2',
+      'cf-connecting-ip': '181.50.1.2',
+      'x-railway-edge': 'mia1',
+      via: '1.1 <script>varnish',
+      'cf-ray': '8a1b2c3d4e5f-BOG',
     });
-    const person = from('181.50.1.2').mark;
-    const middle = from('172.70.1.9').mark;
+    const person = c.mark;
+    const edge = railway('34.1.2.3', '34.9.9.9').mark;
     expect(c.detail).toBe(
-      `afuera «${person}» › afuera «${middle}» › interna; señales: ` +
+      `afuera «${person}» › afuera «${edge}» › interna; señales: ` +
         `x-real-ip=«${person}»; cf-connecting-ip=«${person}»; ` +
-        'x-railway-edge=railway/us-east4; via=1.1 scriptvarnish; con cf-ray',
+        'x-railway-edge=mia1; via=1.1 scriptvarnish; con cf-ray',
     );
-    expect(c.detail).not.toMatch(/181\.50|172\.70/);
-    // La que cuenta sigue siendo la de más a la derecha (hasta comprobarlo)
-    expect(c.mark).toBe(middle);
+    expect(c.detail).not.toMatch(/181\.50|34\.1/);
   });
 });

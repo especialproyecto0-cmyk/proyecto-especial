@@ -336,22 +336,33 @@ describe('Límite de intentos por conexión de internet', () => {
 
   it('solo mirando: no bloquea a nadie, y lo anota en los registros sin la IP', async () => {
     const attempts = new InMemoryLoginAttempts(Date.now, 'watch');
+    // Como llega por el borde de Railway (ver clientConnection)
     const from = clientConnection({
-      headers: { 'x-forwarded-for': '181.50.1.2' },
+      headers: {
+        'x-forwarded-for': '181.50.1.2, 34.1.2.3',
+        'x-real-ip': '181.50.1.2',
+        'x-railway-edge': 'mia1',
+      },
       socket: { remoteAddress: '10.0.0.5' },
     });
+    expect(from.key).not.toBeNull();
     expect(await spray(attempts, from, N + 10)).toEqual(
       Array(N + 10).fill(401),
     );
     await expect(attempts.guard('otro', right, from)).resolves.toBe('adentro');
     expect(attempts.notes[0]).toBe(
       `Límite por conexión (solo mirando): intento fallido desde la conexión «${from.mark}» ` +
-        `(lleva 1 de ${N}; llegó por: afuera «${from.mark}» › interna; señales: ninguna).`,
+        `(lleva 1 de ${N}; llegó por: ${from.detail}).`,
     );
     expect(
       attempts.notes.filter((n) => n.includes('habría quedado en pausa')),
     ).toHaveLength(1);
-    expect(attempts.notes.join('\n')).not.toContain('181.50');
+    expect(from.detail).toMatch(
+      new RegExp(
+        `^afuera «${from.mark}» › afuera «[0-9a-f]{6}» › interna; señales: x-real-ip=«${from.mark}»; x-railway-edge=mia1$`,
+      ),
+    );
+    expect(attempts.notes.join('\n')).not.toMatch(/181\.50|34\.1/);
   });
 
   it('activo: anota solo cuando una conexión queda en pausa', async () => {

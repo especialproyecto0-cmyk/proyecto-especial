@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { CensusService } from './census.service.js';
+import { DataVersions } from '../tenancy/data-versions.js';
 
 // Campañas Edil: no tienen la pantalla de Censo (el censo lo maneja el Super
 // Admin), así que lo que cargan se cruza SOLO, apenas termina cada carga — en
@@ -16,6 +17,7 @@ export class AutoCrossService {
   constructor(
     private readonly tenancy: TenancyService,
     private readonly census: CensusService,
+    @Optional() private readonly dataVersions?: DataVersions,
   ) {}
 
   // Llamar dentro de la petición (con su campaña activa).
@@ -43,6 +45,8 @@ export class AutoCrossService {
         try {
           const result = await this.tenancy.run(campaignId, () => this.census.crossAffiliates({ skipVoterCounts: true }));
           this.logger.log(`Campaña ${campaignId}: ${result.found} en censo, ${result.notFound} no encontrados`);
+          // Corre después de la petición: lo anota él (ver data-versions.ts)
+          await this.dataVersions?.bump([campaignId]);
         } catch (err) {
           // Sin censo cargado todavía (o sin divipol): queda "sin cruzar"
           // hasta que el Super Admin lo cargue y se vuelva a cruzar.

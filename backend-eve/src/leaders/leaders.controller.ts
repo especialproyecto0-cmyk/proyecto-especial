@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Req, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Req, Res, ForbiddenException, UseInterceptors, UploadedFile, BadRequestException, Optional } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { LeadersService } from './leaders.service.js';
@@ -7,16 +8,25 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
+import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
+import { DataVersions } from '../tenancy/data-versions.js';
 
 @Controller('leaders')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class LeadersController {
-  constructor(private readonly leadersService: LeadersService) {}
+  // La lista completa, armada una vez para todos (ver shared-json-cache.ts):
+  // Informes, Gráficas y Organización la piden junto con todo lo demás
+  private readonly listCache = new SharedJsonCache();
+
+  constructor(
+    private readonly leadersService: LeadersService,
+    @Optional() private readonly dataVersions?: DataVersions,
+  ) {}
 
   @Get()
   @Roles('admin', 'supervisor', 'viewer')
-  findAll() {
-    return this.leadersService.findAll();
+  async findAll(@Req() req: Request, @Res() res: Response) {
+    await sendShared(req, res, this.listCache, this.dataVersions, () => this.leadersService.findAll());
   }
 
   @Get('by-coordinator/:coordinatorCedula')

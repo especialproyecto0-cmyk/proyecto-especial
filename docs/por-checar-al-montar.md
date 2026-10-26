@@ -130,8 +130,17 @@ Quedaron, en orden:
       con 2 servidores, uno espera al otro); mientras tanto, o si no se puede,
       se busca como antes. Cuesta: subir o restaurar 100 mil personas tarda
       ~5 s más, y ~10 MB más de base por cada 100 mil.
-- [ ] **Informes compartidos en el servidor ~30 s**: 10 personas abriendo
-      informes a la vez esperan hasta 15 s (cada una arma los 100 mil).
+- [x] **Informes compartidos en el servidor ~30 s** (octubre 2026): los
+      datos de Informes/Gráficas/Exportar (`/affiliates/report-data`) y la
+      lista de líderes (`/leaders`) se arman una sola vez para todos los de
+      una campaña y se guardan comprimidos hasta 30 s. Con 100 mil, abrir
+      Informes 20 a la vez: 18–22 s → 1,7 s, y el servidor ya no sube a
+      1–2 GB (se queda en ~350 MB). Siempre al día: cada petición que cambia
+      algo sube la «versión» de la campaña en `public.campaign_data_versions`
+      ANTES de responder, y con otra versión se arma de nuevo (en todos los
+      servidores). Lo que corre solo en segundo plano (restaurar, cruce
+      manual con el censo) tarda a lo sumo 30 s en verse; el cruce automático
+      de las Edil sí sube la versión al terminar.
 - [ ] **Transporte: ubicar direcciones** de a varias a la vez (hoy de a una:
       100 mil tardan horas) y sin escribir cada dirección en los registros
       del servidor (son datos personales). Google cobra por dirección:

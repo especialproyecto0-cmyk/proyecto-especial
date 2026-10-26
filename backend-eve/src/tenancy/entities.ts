@@ -31,6 +31,7 @@ import { DigitizerDraft } from '../digitizers/digitizer-draft.entity.js';
 import { BackupDownload } from '../backups/backup-download.entity.js';
 import { PlatformJob } from '../jobs/platform-job.entity.js';
 import { LoginAttempt } from '../auth/login-attempt.entity.js';
+import { CampaignDataVersion } from './data-version.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, los datos "de país" — censo, puestos de votación y la
@@ -48,6 +49,7 @@ export const GLOBAL_ENTITIES = [
   BackupDownload,
   PlatformJob,
   LoginAttempt,
+  CampaignDataVersion,
 ];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva

@@ -5,6 +5,10 @@ import { AffiliatesController } from './affiliates.controller.js';
 import { AffiliatesService } from './affiliates.service.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
+import type { DataVersions } from '../tenancy/data-versions.js';
+import type { DataSource } from 'typeorm';
+import type { Request, Response } from 'express';
+import { gunzipSync } from 'node:zlib';
 
 // RolesGuard REAL contra los @Roles(...) del controlador.
 function canAccess(handler: (...args: never[]) => unknown, role: string): boolean {
@@ -133,4 +137,20 @@ describe('AffiliatesController', () => {
     for (const role of ['admin', 'supervisor', 'viewer']) expect(canAccess(AffiliatesController.prototype.reportData, role)).toBe(true);
     for (const role of ['coordinator', 'leader', 'reviewer', 'pedagogo', 'llamador']) expect(canAccess(AffiliatesController.prototype.reportData, role)).toBe(false);
   });
+
+  it('GET /affiliates/report-data: varios a la vez reciben lo mismo, armado una sola vez y comprimido', async () => {
+    const service = { reportData: vi.fn().mockResolvedValue({ columns: ['personCedula'], rows: [['1001']] }) };
+    const versions = { current: vi.fn().mockResolvedValue('3') };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService, versions as unknown as DataVersions);
+    const sent: Buffer[] = [];
+    const res = { setHeader: vi.fn(), end: (b: Buffer) => sent.push(b) } as unknown as Response;
+    const req = { headers: { 'accept-encoding': 'gzip' } } as unknown as Request;
+    await tenantStorage.run({ campaignId: 1, dataSource: {} as DataSource }, () =>
+      Promise.all([controller.reportData(req, res), controller.reportData(req, res), controller.reportData(req, res)]),
+    );
+    expect(service.reportData).toHaveBeenCalledTimes(1);
+    expect(versions.current).toHaveBeenCalledWith(1);
+    expect(sent.map((b) => JSON.parse(gunzipSync(b).toString()))).toEqual(Array(3).fill({ columns: ['personCedula'], rows: [['1001']] }));
+  });
 });
+

@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, UploadedFile, UseGuards, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, UploadedFile, UseGuards, Req, Res, ForbiddenException, BadRequestException, Optional } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { AffiliatesService } from './affiliates.service.js';
@@ -12,6 +13,8 @@ import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
+import { DataVersions } from '../tenancy/data-versions.js';
+import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
 
 // Una foto ya aprobada en Revisión de Fotos no la cambia el Líder (en su
 // pantalla tampoco sale el botón): con el permiso de subida podría
@@ -25,7 +28,13 @@ function assertLeaderCanChangePhoto(affiliate: { photoStatus: string }) {
 @Controller('affiliates')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AffiliatesController {
-  constructor(private readonly affiliatesService: AffiliatesService) {}
+  // Los datos de Informes, armados una vez para todos (ver shared-json-cache.ts)
+  private readonly reportCache = new SharedJsonCache();
+
+  constructor(
+    private readonly affiliatesService: AffiliatesService,
+    @Optional() private readonly dataVersions?: DataVersions,
+  ) {}
 
   // Toda la campaña: solo el personal. El Coordinador no — ve lo suyo en
   // /leaders/by-coordinator y /affiliates/progress/by-coordinator.
@@ -48,8 +57,8 @@ export class AffiliatesController {
   // en esas pantallas.
   @Get('report-data')
   @Roles('admin', 'supervisor', 'viewer')
-  reportData() {
-    return this.affiliatesService.reportData();
+  async reportData(@Req() req: Request, @Res() res: Response) {
+    await sendShared(req, res, this.reportCache, this.dataVersions, () => this.affiliatesService.reportData());
   }
 
   // GET /affiliates/counts-by-leader — cuántos afiliados tiene cada líder, por

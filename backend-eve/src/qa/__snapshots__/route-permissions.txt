@@ -116,6 +116,10 @@ POST   /digitizers/:cedula/reset-password                               admin
 POST   /digitizers/:cedula/suspend                                      admin
 GET    /digitizers/assignable                                           admin
 DELETE /digitizers/assignments/:id                                      admin
+POST   /digitizers/assignments/move                                     admin
+POST   /digitizers/assignments/remove                                   admin
+GET    /digitizers/assignments/roster                                   admin
+POST   /digitizers/assignments/undo                                     admin
 POST   /digitizers/card-dismissal                                       admin
 PATCH  /digitizers/excel-columns                                        admin
 PATCH  /digitizers/mode                                                 admin

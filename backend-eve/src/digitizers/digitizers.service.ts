@@ -22,7 +22,21 @@ import type { EntryOptions } from '../shared/entry-options.js';
 import { DigitizerAssignment } from './digitizer-assignment.entity.js';
 import { DigitizerRequest } from './digitizer-request.entity.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
-import { DigitizerScope, cleanRequest, colombiaDayStart, parseScope, quotaAfterApproval, scopeText, MAX_REQUEST } from './digitizer-rules.js';
+import {
+  DigitizerScope,
+  assignmentData,
+  cleanIds,
+  cleanRequest,
+  cleanUndo,
+  colombiaDayStart,
+  looseCoveredBy,
+  parseScope,
+  planMove,
+  quotaAfterApproval,
+  scopeText,
+  MAX_REQUEST,
+  type AssignmentData,
+} from './digitizer-rules.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
 // Digitadores: ayudantes que el Admin de una campaña (Edil o Concejal) crea
@@ -188,16 +202,39 @@ export class DigitizersService {
     };
   }
 
+  // Cada líder que le toca a cada digitador (por su coordinador completo o suelto), sin repetir
+  private static readonly ALL_LEADERS = `
+    SELECT da."digitizerCedula", l."personCedula" AS "leaderCedula" FROM digitizer_assignments da
+      JOIN leaders l ON l."coordinatorCedula" = da."coordinatorCedula"
+    UNION
+    SELECT da."digitizerCedula", l."personCedula" FROM digitizer_assignments da
+      JOIN leaders l ON l."personCedula" = da."leaderCedula"`;
+
+  // Por digitador: cuántos líderes le tocan y en cuántos ya digitó algo
+  // (afiliados o planillas), igual que «Empezado» en su pantalla
+  private async leaderCoverage(): Promise<Map<string, { leaders: number; started: number }>> {
+    const rows: Array<{ digitizerCedula: string; leaders: number; started: number }> = await this.assignmentsRepository.query(
+      `SELECT m."digitizerCedula", count(*)::int AS leaders,
+              (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM affiliates a WHERE a."leaderCedula" = m."leaderCedula" AND a."enteredBy" = u.username)
+                                   OR EXISTS (SELECT 1 FROM digitizer_drafts d WHERE d."leaderCedula" = m."leaderCedula" AND d."enteredBy" = u.username)))::int AS started
+         FROM (${DigitizersService.ALL_LEADERS}) m
+         JOIN users u ON u."personCedula" = m."digitizerCedula" AND u.role = 'digitador'
+        GROUP BY m."digitizerCedula"`,
+    );
+    return new Map(rows.map((r) => [r.digitizerCedula, { leaders: r.leaders, started: r.started }]));
+  }
+
   // Cargas › Digitadores (y la tarjeta de Manual): cupo, la última solicitud y el equipo
   async overview(me?: CurrentUser, now = new Date()) {
     const campaign = this.currentCampaign();
-    const [users, counts, assignments, lastRequest, admin, pendingByUser] = await Promise.all([
+    const [users, counts, assignments, lastRequest, admin, pendingByUser, coverage] = await Promise.all([
       this.digitizerUsers(),
       this.countsByUsername(now),
       this.assignmentRows(),
       this.requestsRepository.findOne({ where: { campaignId: campaign.id }, order: { createdAt: 'DESC', id: 'DESC' } }),
       me ? this.usersRepository.findOne({ where: { username: me.username } }) : null,
       this.sheets.openByDigitizer(),
+      this.leaderCoverage(),
     ]);
     const digitizers = users
       .map((u) => ({
@@ -213,6 +250,9 @@ export class DigitizersService {
         today: counts.get(u.username)?.today ?? 0,
         total: counts.get(u.username)?.total ?? 0,
         assignments: assignments.filter((a) => a.digitizerCedula === u.personCedula),
+        // «Le toca»: cuántos líderes (sin repetir) y en cuántos ya digitó algo
+        leaders: coverage.get(u.personCedula)?.leaders ?? 0,
+        started: coverage.get(u.personCedula)?.started ?? 0,
         // Modo planilla: lo que tiene sin revisar (se avisa antes de quitarlo)
         pending: pendingByUser.get(u.username) ?? { sheets: 0, affiliates: 0 },
       }))
@@ -238,41 +278,26 @@ export class DigitizersService {
     return { cardDismissed: key };
   }
 
-  // Coordinadores y líderes para asignar (livianos), con quién los tiene ya
+  // Coordinadores y líderes para asignar (livianos). Quién tiene qué lo arma
+  // la pantalla con las asignaciones de cada digitador (overview).
   async assignable() {
-    const [coordinators, leaders, assignments] = await Promise.all([
+    const [coordinators, leaders] = await Promise.all([
       this.coordinatorsRepository.query(
         `SELECT c."personCedula" AS cedula, p."firstName", p."lastName",
                 (SELECT count(*) FROM leaders l WHERE l."coordinatorCedula" = c."personCedula")::int AS leaders
            FROM coordinators c LEFT JOIN persons p ON p.cedula = c."personCedula"`,
       ),
       this.leadersRepository.query(
-        `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", l."coordinatorCedula", cp."firstName" AS "cFirst", cp."lastName" AS "cLast"
-           FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula" LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`,
+        `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", l."coordinatorCedula"
+           FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula"`,
       ),
-      this.assignmentRows(),
     ]);
-    const users = await this.digitizerUsers();
-    const nameOf = new Map(users.map((u) => [u.personCedula, fullName(u.person?.firstName, u.person?.lastName)]));
-    const holders = (pick: (a: (typeof assignments)[number]) => string | null | undefined, cedula: string) =>
-      assignments.filter((a) => pick(a) === cedula).map((a) => nameOf.get(a.digitizerCedula) ?? '');
     return {
       coordinators: coordinators
-        .map((c: any) => ({
-          cedula: c.cedula,
-          name: fullName(c.firstName, c.lastName),
-          leaders: c.leaders,
-          heldBy: holders((a) => (a.kind === 'coordinator' ? a.coordinatorCedula : null), c.cedula),
-        }))
+        .map((c: any) => ({ cedula: c.cedula, name: fullName(c.firstName, c.lastName), leaders: c.leaders }))
         .sort((a: any, b: any) => a.name.localeCompare(b.name, 'es')),
       leaders: leaders
-        .map((l: any) => ({
-          cedula: l.cedula,
-          name: fullName(l.firstName, l.lastName),
-          coordinatorCedula: l.coordinatorCedula,
-          coordinatorName: fullName(l.cFirst, l.cLast),
-          heldBy: holders((a) => (a.kind === 'leader' ? a.leaderCedula : null), l.cedula),
-        }))
+        .map((l: any) => ({ cedula: l.cedula, name: fullName(l.firstName, l.lastName), coordinatorCedula: l.coordinatorCedula }))
         .sort((a: any, b: any) => a.name.localeCompare(b.name, 'es')),
     };
   }
@@ -399,8 +424,122 @@ export class DigitizersService {
         }
       }
     }
-    if (toCreate.length) await this.assignmentsRepository.save(toCreate.map((row) => this.assignmentsRepository.create(row)));
+    // Si le llega un coordinador completo, sobran sus sueltos de ese coordinador
+    const newCoordinators = toCreate.flatMap((r) => (r.coordinatorCedula ? [r.coordinatorCedula] : []));
+    let covered: number[] = [];
+    if (newCoordinators.length) {
+      const coordinatorOf = await this.coordinatorOfLeaders(existing.flatMap((a) => (a.leaderCedula ? [a.leaderCedula] : [])));
+      covered = looseCoveredBy(existing, cedula, newCoordinators, (l) => coordinatorOf.get(l));
+    }
+    if (toCreate.length || covered.length) {
+      await this.tenancy.currentDataSource().transaction(async (m) => {
+        const repo = m.getRepository(DigitizerAssignment);
+        if (covered.length) await repo.delete({ id: In(covered) });
+        if (toCreate.length) await repo.save(toCreate.map((row) => repo.create(row)));
+      });
+    }
     return { assigned: toCreate.length, skipped };
+  }
+
+  // El coordinador de cada líder (para no dejar sueltos que ya cubre un coordinador completo)
+  private async coordinatorOfLeaders(leaderCedulas: string[]): Promise<Map<string, string>> {
+    if (leaderCedulas.length === 0) return new Map();
+    const rows = await this.leadersRepository.find({ where: { personCedula: In([...new Set(leaderCedulas)]) }, select: { personCedula: true, coordinatorCedula: true } });
+    return new Map(rows.map((l) => [l.personCedula, l.coordinatorCedula]));
+  }
+
+  // «Quitar marcados» (o uno): devuelve en `undo` cómo volver a ponerlos
+  async removeAssignments(idsInput: unknown) {
+    const ids = cleanIds(idsInput);
+    if (!ids) throw new BadRequestException('Marca lo que quieres quitar');
+    const rows = await this.assignmentsRepository.find({ where: { id: In(ids) } });
+    if (rows.length) await this.assignmentsRepository.delete({ id: In(rows.map((r) => r.id)) });
+    return { removed: rows.length, undo: { remove: [], add: rows.map(assignmentData) } };
+  }
+
+  // «Pasar a otro digitador» (ver planMove). Lo que ya digitó cada uno queda
+  // a su nombre. Devuelve en `undo` cómo dejarlo como estaba.
+  async moveAssignments(idsInput: unknown, toInput: unknown) {
+    const ids = cleanIds(idsInput);
+    if (!ids) throw new BadRequestException('Marca lo que quieres pasar');
+    const target = await this.digitizerByCedula(typeof toInput === 'string' ? toInput.trim() : '');
+    const scope = parseScope(target.digitizerScope);
+    if (!scope.affiliates && !scope.leaders) throw new BadRequestException('Ese digitador solo digita coordinadores: no necesita asignaciones');
+    const rows = await this.assignmentsRepository.find({ where: [{ id: In(ids) }, { digitizerCedula: target.personCedula }] });
+    const coordinatorOf = await this.coordinatorOfLeaders(rows.flatMap((r) => (r.leaderCedula ? [r.leaderCedula] : [])));
+    const plan = planMove(rows, ids, target.personCedula, (l) => coordinatorOf.get(l), scope.affiliates);
+    const removing = new Set(plan.removeIds);
+    const removed = rows.filter((r) => removing.has(r.id));
+    const created = await this.tenancy.currentDataSource().transaction(async (m) => {
+      const repo = m.getRepository(DigitizerAssignment);
+      if (plan.removeIds.length) await repo.delete({ id: In(plan.removeIds) });
+      return plan.add.length ? repo.save(plan.add.map((row) => repo.create(row))) : [];
+    });
+    return { moved: plan.moved, skipped: plan.skipped.length, undo: { remove: created.map((r) => r.id), add: removed.map(assignmentData) } };
+  }
+
+  // «Deshacer» después de quitar o pasar: borra lo que se creó y vuelve a
+  // poner lo que se quitó (si el digitador, el coordinador o el líder siguen ahí)
+  async undoAssignments(input: unknown) {
+    const plan = cleanUndo(input);
+    if (!plan) throw new BadRequestException('No hay nada que deshacer');
+    const coordinatorCedulas = [...new Set(plan.add.flatMap((r) => (r.coordinatorCedula ? [r.coordinatorCedula] : [])))];
+    const leaderCedulas = [...new Set(plan.add.flatMap((r) => (r.leaderCedula ? [r.leaderCedula] : [])))];
+    const [users, coordinators, leaders] = await Promise.all([
+      this.digitizerUsers(),
+      coordinatorCedulas.length ? this.coordinatorsRepository.find({ where: { personCedula: In(coordinatorCedulas) }, select: { personCedula: true } }) : [],
+      leaderCedulas.length ? this.leadersRepository.find({ where: { personCedula: In(leaderCedulas) }, select: { personCedula: true } }) : [],
+    ]);
+    const isDigitizer = new Set(users.map((u) => u.personCedula));
+    const isCoordinator = new Set(coordinators.map((c) => c.personCedula));
+    const isLeader = new Set(leaders.map((l) => l.personCedula));
+    const valid = plan.add.filter(
+      (r) => isDigitizer.has(r.digitizerCedula) && (r.coordinatorCedula ? isCoordinator.has(r.coordinatorCedula) : isLeader.has(r.leaderCedula ?? '')),
+    );
+    const key = (r: AssignmentData) => `${r.digitizerCedula}|${r.coordinatorCedula ?? ''}|${r.leaderCedula ?? ''}`;
+    const restored = await this.tenancy.currentDataSource().transaction(async (m) => {
+      const repo = m.getRepository(DigitizerAssignment);
+      if (plan.remove.length) await repo.delete({ id: In(plan.remove) });
+      if (valid.length === 0) return 0;
+      const existing = await repo.find({ where: { digitizerCedula: In([...new Set(valid.map((r) => r.digitizerCedula))]) } });
+      const have = new Set(existing.map(key));
+      const fresh = valid.filter((r) => !have.has(key(r)) && have.add(key(r)));
+      if (fresh.length) await repo.save(fresh.map((r) => repo.create(r)));
+      return fresh.length;
+    });
+    return { restored };
+  }
+
+  // Descarga «líderes por digitador» (Excel/PDF de Asignaciones): una fila
+  // por cada líder que le toca a cada uno, con el contacto de su coordinador.
+  async assignmentRoster() {
+    const rows: Array<Record<string, any>> = await this.assignmentsRepository.query(
+      `SELECT m."digitizerCedula", l."personCedula" AS "leaderCedula", lp."firstName", lp."lastName",
+              lp.phone AS "leaderPhone", lp.neighborhood AS "leaderNeighborhood",
+              cp."firstName" AS "cFirst", cp."lastName" AS "cLast", cp.phone AS "coordinatorPhone",
+              (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."personCedula" <> l."personCedula")::int AS affiliates,
+              ((SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = u.username)
+               + (SELECT count(*) FROM digitizer_drafts d
+                   WHERE d."leaderCedula" = l."personCedula" AND d."enteredBy" = u.username AND d.result IS DISTINCT FROM 'new'))::int AS typed
+         FROM (${DigitizersService.ALL_LEADERS}) m
+         JOIN users u ON u."personCedula" = m."digitizerCedula" AND u.role = 'digitador'
+         JOIN leaders l ON l."personCedula" = m."leaderCedula"
+         LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+         LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`,
+    );
+    return rows
+      .map((r) => ({
+        digitizerCedula: r.digitizerCedula as string,
+        leaderCedula: r.leaderCedula as string,
+        leaderName: fullName(r.firstName, r.lastName),
+        leaderPhone: (r.leaderPhone as string | null) ?? null,
+        leaderNeighborhood: (r.leaderNeighborhood as string | null) ?? null,
+        coordinatorName: fullName(r.cFirst, r.cLast),
+        coordinatorPhone: (r.coordinatorPhone as string | null) ?? null,
+        affiliates: r.affiliates as number,
+        typed: r.typed as number,
+      }))
+      .sort((a, b) => a.coordinatorName.localeCompare(b.coordinatorName, 'es') || a.leaderName.localeCompare(b.leaderName, 'es'));
   }
 
   async unassign(id: number) {
@@ -640,6 +779,7 @@ export class DigitizersService {
     const rows: Array<Record<string, any>> = await this.leadersRepository.query(
       `SELECT l."personCedula" AS cedula, lp."firstName", lp."lastName", l."coordinatorCedula",
               cp."firstName" AS "cFirst", cp."lastName" AS "cLast",
+              (SELECT count(*) FROM leaders x WHERE x."coordinatorCedula" = l."coordinatorCedula")::int AS "coordinatorLeaders",
               (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."personCedula" <> l."personCedula")::int AS affiliates,
               ((SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2)
                + (SELECT count(*) FROM digitizer_drafts d
@@ -660,6 +800,8 @@ export class DigitizersService {
         name: fullName(r.firstName, r.lastName),
         coordinatorCedula: r.coordinatorCedula,
         coordinatorName: fullName(r.cFirst, r.cLast),
+        // Cuántos líderes tiene su coordinador (para «10 de sus 18»)
+        coordinatorLeaders: r.coordinatorLeaders,
         affiliates: r.affiliates,
         mine: r.mine,
         lastAt: r.lastAt,

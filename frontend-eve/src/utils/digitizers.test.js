@@ -9,8 +9,11 @@ import {
   matchesPerson,
   checkNotice,
   whenText,
-  splitLeaders,
-  leaderHint,
+  coordinatorSummaries,
+  shareText,
+  leaderLine,
+  isStarted,
+  lastWorked,
   correctionPayload,
   cardKey,
   repeatStreak,
@@ -117,23 +120,37 @@ describe('digitadores — la pantalla del digitador', () => {
 })
 
 describe('digitadores — lista de líderes y corregir', () => {
-  it('separa los coordinadores completos de los líderes sueltos', () => {
+  it('por coordinador: cuántos le tocan, si completo o algunos, y en cuántos empezó', () => {
     const leaders = [
-      { cedula: '1', name: 'A', coordinatorCedula: 'c1', coordinatorName: 'JUAN', loose: false },
-      { cedula: '2', name: 'B', coordinatorCedula: 'c1', coordinatorName: 'JUAN', loose: false },
-      { cedula: '3', name: 'C', coordinatorCedula: 'c2', coordinatorName: 'ROSA', loose: true },
+      { cedula: '1', coordinatorCedula: 'c1', coordinatorName: 'JUAN', loose: false, coordinatorLeaders: 2, mine: 4 },
+      { cedula: '2', coordinatorCedula: 'c1', coordinatorName: 'JUAN', loose: false, coordinatorLeaders: 2, mine: 0 },
+      { cedula: '3', coordinatorCedula: 'c2', coordinatorName: 'ROSA', loose: true, coordinatorLeaders: 18, mine: 0 },
     ]
-    const { groups, loose } = splitLeaders(leaders)
-    expect(groups).toHaveLength(1)
-    expect(groups[0].leaders.map((l) => l.cedula)).toEqual(['1', '2'])
-    expect(loose.map((l) => l.cedula)).toEqual(['3'])
+    const [juan, rosa] = coordinatorSummaries(leaders)
+    expect(juan).toEqual({ coordinatorCedula: 'c1', coordinatorName: 'JUAN', count: 2, whole: true, total: 2, started: 1 })
+    expect(shareText(juan)).toBe('todos sus líderes')
+    expect(shareText(rosa)).toBe('1 de sus 18 líderes')
+    // Si le asignaron uno a uno todos los del coordinador, también son todos
+    expect(shareText({ whole: false, count: 3, total: 3 })).toBe('todos sus líderes')
   })
 
-  it('dice cuántos lleva y cuándo, o que no hay nada', () => {
+  it('cuántos afiliados, cuántos lleva y cuándo, o que no hay nada', () => {
     const now = new Date(2026, 9, 16, 12, 0)
-    expect(leaderHint({ mine: 5, affiliates: 9, lastAt: new Date(2026, 9, 15, 10, 0) }, now)).toBe('tú: 5 · ayer')
-    expect(leaderHint({ mine: 0, affiliates: 9, lastAt: null }, now)).toBe('todavía no digitas aquí')
-    expect(leaderHint({ mine: 0, affiliates: 0, lastAt: null }, now)).toBe('sin afiliados aún')
+    expect(leaderLine({ mine: 5, affiliates: 9, lastAt: new Date(2026, 9, 15, 10, 0) }, now)).toBe('9 afiliados · tú: 5 · ayer')
+    expect(leaderLine({ mine: 0, affiliates: 1, lastAt: null }, now)).toBe('1 afiliado')
+    expect(leaderLine({ mine: 0, affiliates: 0, lastAt: null }, now)).toBe('sin afiliados aún')
+    expect(isStarted({ mine: 2 })).toBe(true)
+    expect(isStarted({ mine: 0 })).toBe(false)
+  })
+
+  it('seguir donde quedó: el último donde digitó', () => {
+    const leaders = [
+      { cedula: '1', lastAt: '2026-10-15T10:00:00Z' },
+      { cedula: '2', lastAt: null },
+      { cedula: '3', lastAt: '2026-10-16T09:00:00Z' },
+    ]
+    expect(lastWorked(leaders).cedula).toBe('3')
+    expect(lastWorked([{ cedula: '2', lastAt: null }])).toBeNull()
   })
 
   it('al corregir manda lo que se ve, vacío incluido, sin la cédula', () => {

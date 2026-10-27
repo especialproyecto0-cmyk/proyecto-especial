@@ -58,3 +58,114 @@ export function cleanRequest(
 export function quotaAfterApproval(current: number, approved: number): number {
   return Math.max(0, current) + approved;
 }
+
+// ---- Asignaciones (Cargas › Digitadores › Asignaciones) ----
+
+// Una fila de digitizer_assignments: un coordinador completo o un líder suelto
+export interface AssignmentRow {
+  id: number;
+  digitizerCedula: string;
+  coordinatorCedula: string | null;
+  leaderCedula: string | null;
+}
+export type AssignmentData = Omit<AssignmentRow, 'id'>;
+
+export const assignmentData = (r: AssignmentRow): AssignmentData => ({
+  digitizerCedula: r.digitizerCedula,
+  coordinatorCedula: r.coordinatorCedula,
+  leaderCedula: r.leaderCedula,
+});
+
+// Cuántas filas se pueden quitar, pasar o deshacer de una vez
+export const MAX_BULK = 5000;
+
+// Los id que manda la pantalla (marcados en «Asignados»). null = nada válido.
+export function cleanIds(input: unknown): number[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_BULK) return null;
+  if (!input.every((id) => Number.isInteger(id) && id > 0)) return null;
+  return [...new Set(input as number[])];
+}
+
+// Al darle a un digitador un coordinador completo le sobran sus líderes
+// sueltos de ese coordinador (ya los ve): las filas que se borran.
+export function looseCoveredBy(
+  rows: AssignmentRow[],
+  digitizerCedula: string,
+  coordinatorCedulas: Iterable<string>,
+  coordinatorOf: (leaderCedula: string) => string | null | undefined,
+): number[] {
+  const coordinators = new Set(coordinatorCedulas);
+  return rows
+    .filter((r) => r.digitizerCedula === digitizerCedula && r.leaderCedula && coordinators.has(coordinatorOf(r.leaderCedula) ?? ''))
+    .map((r) => r.id);
+}
+
+// «Pasar a otro digitador»: lo marcado deja de ser de quien lo tenía y pasa
+// al que recibe, sin repetirle lo que ya ve. Si recibe un coordinador
+// completo, se le borran sus sueltos de ese coordinador. Si el que recibe
+// solo digita líderes (canLoose = false), los líderes sueltos no le sirven:
+// se quedan donde estaban (skipped). Lo que ya era suyo no se toca.
+export function planMove(
+  rows: AssignmentRow[],
+  ids: Iterable<number>,
+  target: string,
+  coordinatorOf: (leaderCedula: string) => string | null | undefined,
+  canLoose = true,
+): { removeIds: number[]; add: AssignmentData[]; moved: number; skipped: AssignmentRow[] } {
+  const wanted = new Set(ids);
+  const picked = rows.filter((r) => wanted.has(r.id) && r.digitizerCedula !== target);
+  const theirs = rows.filter((r) => r.digitizerCedula === target);
+  const hasCoordinator = new Set(theirs.flatMap((r) => (r.coordinatorCedula ? [r.coordinatorCedula] : [])));
+  const hasLeader = new Set(theirs.flatMap((r) => (r.leaderCedula ? [r.leaderCedula] : [])));
+  const removeIds = new Set<number>();
+  const add: AssignmentData[] = [];
+  const skipped: AssignmentRow[] = [];
+  const newCoordinators: string[] = [];
+
+  for (const r of picked) {
+    if (!r.coordinatorCedula) continue;
+    removeIds.add(r.id);
+    if (hasCoordinator.has(r.coordinatorCedula)) continue;
+    hasCoordinator.add(r.coordinatorCedula);
+    newCoordinators.push(r.coordinatorCedula);
+    add.push({ digitizerCedula: target, coordinatorCedula: r.coordinatorCedula, leaderCedula: null });
+  }
+  for (const id of looseCoveredBy(theirs, target, newCoordinators, coordinatorOf)) removeIds.add(id);
+
+  for (const r of picked) {
+    if (!r.leaderCedula) continue;
+    if (!canLoose) {
+      skipped.push(r);
+      continue;
+    }
+    removeIds.add(r.id);
+    const coordinator = coordinatorOf(r.leaderCedula);
+    if (hasLeader.has(r.leaderCedula) || (coordinator && hasCoordinator.has(coordinator))) continue;
+    hasLeader.add(r.leaderCedula);
+    add.push({ digitizerCedula: target, coordinatorCedula: null, leaderCedula: r.leaderCedula });
+  }
+  return { removeIds: [...removeIds], add, moved: picked.length - skipped.length, skipped };
+}
+
+// «Deshacer» después de quitar o pasar: lo que el servidor devolvió en
+// `undo` (borrar lo que se creó y volver a poner lo que se quitó). null = no
+// es válido. Cada fila tiene un coordinador o un líder, no los dos.
+export function cleanUndo(input: unknown): { remove: number[]; add: AssignmentData[] } | null {
+  const obj = (input && typeof input === 'object' ? input : {}) as { remove?: unknown; add?: unknown };
+  const remove = obj.remove === undefined ? [] : obj.remove;
+  const add = obj.add === undefined ? [] : obj.add;
+  if (!Array.isArray(remove) || !Array.isArray(add)) return null;
+  if (remove.length + add.length === 0 || remove.length > MAX_BULK || add.length > MAX_BULK) return null;
+  if (!remove.every((id) => Number.isInteger(id) && id > 0)) return null;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const rows: AssignmentData[] = [];
+  for (const raw of add) {
+    const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const digitizerCedula = text(r.digitizerCedula);
+    const coordinatorCedula = text(r.coordinatorCedula);
+    const leaderCedula = text(r.leaderCedula);
+    if (!digitizerCedula || !coordinatorCedula === !leaderCedula) return null;
+    rows.push({ digitizerCedula, coordinatorCedula, leaderCedula });
+  }
+  return { remove: [...new Set(remove as number[])], add: rows };
+}

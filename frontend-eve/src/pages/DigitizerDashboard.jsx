@@ -6,7 +6,7 @@ import { LogoutButton } from './AccountControls.jsx'
 import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import DigitizerPlanilla from './DigitizerPlanilla.jsx'
 import DigitizerMyWork from './DigitizerMyWork.jsx'
-import { SCOPE_KEYS, SCOPE_LABELS, leaderHint, matchesPerson, splitLeaders } from '../utils/digitizers.js'
+import { SCOPE_KEYS, SCOPE_LABELS, coordinatorSummaries, isStarted, lastWorked, leaderLine, matchesPerson, shareText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 // La pantalla del Digitador (ver backend-eve/src/digitizers): solo sus
@@ -97,9 +97,10 @@ function DigitizerDashboard({ user, onLogout }) {
 
         {me && (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:max-w-md">
+            <div className={`grid gap-2 sm:gap-3 ${scope?.affiliates && leaders?.length ? 'grid-cols-3 lg:max-w-2xl' : 'grid-cols-2 lg:max-w-md'}`}>
               <Tile value={me.today} label="hoy" />
               <Tile value={me.total} label="en total" />
+              {scope?.affiliates && leaders?.length > 0 && <LeadersTile leaders={leaders} />}
             </div>
 
             {kinds.length === 0 && (
@@ -158,6 +159,21 @@ function Tile({ value, label }) {
   )
 }
 
+// Cuántos líderes le tocan y en cuántos ya empezó
+function LeadersTile({ leaders }) {
+  const started = leaders.filter(isStarted).length
+  return (
+    <div className="rounded-card bg-surface shadow-card-sm px-4 py-3">
+      <p className="font-display text-[26px] font-semibold tracking-title text-ink leading-tight">{leaders.length.toLocaleString('es-CO')}</p>
+      <p className="text-[13px] text-ink-2">{leaders.length === 1 ? 'líder te toca' : 'líderes te tocan'}</p>
+      <div aria-hidden="true" className="h-1 rounded-full bg-hairline overflow-hidden mt-1.5">
+        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((started / leaders.length) * 100)}%` }} />
+      </div>
+      <p className="text-[12px] text-ink-2 mt-1">empezaste {started.toLocaleString('es-CO')}</p>
+    </div>
+  )
+}
+
 function Empty({ title, text }) {
   return (
     <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
@@ -191,62 +207,215 @@ function Row({ title, hint, count, onClick }) {
   )
 }
 
-function SectionTitle({ children }) {
-  return <p className="pt-3 pb-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2 border-b border-hairline">{children}</p>
-}
+const STATUS = [
+  ['all', 'Todos'],
+  ['todo', 'Sin empezar'],
+  ['started', 'Empezados'],
+]
 
-// Sus líderes, por coordinador; los sueltos aparte. Tocar uno abre su planilla.
+// Sus líderes, por coordinador. Arriba «Seguir donde quedaste»; se filtran
+// por coordinador (botones en el celular, lista al lado en el computador),
+// por si ya empezó y buscando. Tocar uno abre su planilla.
 function LeaderList({ leaders, onOpen }) {
   const [query, setQuery] = useState('')
+  const [coordinator, setCoordinator] = useState('all')
+  const [status, setStatus] = useState('all')
   const [shown, setShown] = useState(LIST_STEP)
   if (!leaders) return <Loading />
   if (leaders.length === 0) {
     return <Empty title="Todavía no tienes planillas" text="Cuando te asignen un coordinador o un líder, aparecen aquí." />
   }
 
-  const filtered = leaders.filter((l) => matchesPerson(l, query) || matchesPerson({ name: l.coordinatorName }, query))
+  const summaries = coordinatorSummaries(leaders)
+  const byCoordinator = new Map(summaries.map((g) => [g.coordinatorCedula, g]))
+  const pickedCoordinator = byCoordinator.has(coordinator) ? coordinator : 'all'
+  const inCoordinator = pickedCoordinator === 'all' ? leaders : leaders.filter((l) => l.coordinatorCedula === pickedCoordinator)
+  const counts = {
+    all: inCoordinator.length,
+    todo: inCoordinator.filter((l) => !isStarted(l)).length,
+    started: inCoordinator.filter(isStarted).length,
+  }
+  const filtered = inCoordinator.filter(
+    (l) =>
+      (status === 'all' || (status === 'started') === isStarted(l)) &&
+      (matchesPerson(l, query) || matchesPerson({ name: l.coordinatorName }, query)),
+  )
   const visible = filtered.slice(0, shown)
-  const { groups, loose } = splitLeaders(visible)
+  const groups = coordinatorSummaries(visible).map((g) => ({ ...g, leaders: visible.filter((l) => l.coordinatorCedula === g.coordinatorCedula) }))
+  const last = lastWorked(leaders)
+  const filters = [
+    { key: 'all', label: 'Todos', count: leaders.length, sub: `empezaste ${leaders.filter(isStarted).length}` },
+    ...summaries.map((g) => ({
+      key: g.coordinatorCedula,
+      label: g.coordinatorName || 'Sin coordinador',
+      count: g.count,
+      sub: `${shareText(g)} · empezaste ${g.started}`,
+    })),
+  ]
+  const pick = (key) => {
+    setCoordinator(key)
+    setShown(LIST_STEP)
+  }
+  const emptyText = query.trim()
+    ? `Ningún líder con «${query.trim()}».`
+    : status === 'todo'
+      ? 'Ya empezaste en todos estos líderes.'
+      : 'Todavía no has digitado en ninguno de estos líderes.'
+
   return (
-    <section className="rounded-card bg-surface shadow-card-sm p-4">
-      <SearchBox value={query} onChange={setQuery} placeholder="Buscar líder…" />
-      {filtered.length === 0 && <p className="text-[13px] text-ink-2 mt-3">Ningún líder con «{query}».</p>}
-      {groups.map((g) => (
-        <div key={g.coordinatorCedula}>
-          <SectionTitle>Coord. {g.coordinatorName || '—'}</SectionTitle>
-          <ul className="divide-y divide-hairline">
-            {g.leaders.map((l) => (
-              <Row key={l.cedula} title={l.name || l.cedula} hint={leaderHint(l)} count={l.affiliates} onClick={() => onOpen(l.cedula)} />
-            ))}
-          </ul>
-        </div>
-      ))}
-      {loose.length > 0 && (
-        <div>
-          <SectionTitle>{groups.length ? 'Otros líderes que te tocan' : 'Tus líderes'}</SectionTitle>
-          <ul className="divide-y divide-hairline">
-            {loose.map((l) => (
-              <Row
-                key={l.cedula}
-                title={l.name || l.cedula}
-                hint={`Coord. ${l.coordinatorName || '—'} · ${leaderHint(l)}`}
-                count={l.affiliates}
-                onClick={() => onOpen(l.cedula)}
-              />
-            ))}
-          </ul>
-        </div>
+    <div className="space-y-3">
+      {last && (
+        <section aria-label="Seguir donde quedaste" className="rounded-card bg-surface shadow-card-sm p-4 flex flex-wrap items-center gap-3">
+          <div className="flex-1 min-w-[12rem]">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Seguir donde quedaste</p>
+            <p className="text-[17px] font-semibold text-ink break-words mt-0.5">{last.name || last.cedula}</p>
+            <p className="text-[13px] text-ink-2">
+              Coord. {last.coordinatorName || '—'} · {leaderLine(last)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpen(last.cedula)}
+            className="h-11 px-5 rounded-full bg-accent text-white text-[15px] font-medium hover:bg-accent-hover grow sm:grow-0"
+          >
+            Abrir su planilla ›
+          </button>
+        </section>
       )}
-      {filtered.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown((n) => n + LIST_STEP)}
-          className="mt-2 w-full h-10 text-[13px] font-medium text-accent"
+
+      <div className="lg:flex lg:items-start lg:gap-3">
+        {summaries.length > 1 && (
+          <aside aria-label="Coordinadores" className="hidden lg:block w-72 shrink-0 rounded-card bg-surface shadow-card-sm p-3">
+            <p className="px-2 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Coordinadores</p>
+            <ul className="space-y-0.5">
+              {filters.map((f) => {
+                const active = f.key === pickedCoordinator
+                return (
+                  <li key={f.key}>
+                    <button
+                      type="button"
+                      onClick={() => pick(f.key)}
+                      aria-pressed={active}
+                      className={`w-full flex items-center gap-2 min-h-14 px-3 py-2 rounded-card-sm text-left ${active ? 'bg-purple-50 text-purple-700' : 'text-ink hover:bg-field'}`}
+                    >
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[15px] font-semibold break-words">{f.label}</span>
+                        <span className={`block text-[13px] ${active ? 'text-purple-700' : 'text-ink-2'}`}>{f.sub}</span>
+                      </span>
+                      <span className="text-[15px] font-semibold tabular-nums">{f.count.toLocaleString('es-CO')}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </aside>
+        )}
+
+        <section aria-label="Tus líderes" className="flex-1 min-w-0 rounded-card bg-surface shadow-card-sm p-4">
+          {summaries.length > 1 && (
+            <div role="group" aria-label="Coordinador" className="lg:hidden flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 mb-3">
+              {filters.map((f) => {
+                const active = f.key === pickedCoordinator
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => pick(f.key)}
+                    aria-pressed={active}
+                    className={`shrink-0 h-10 px-3.5 rounded-full text-[14px] font-medium whitespace-nowrap border ${active ? 'bg-accent border-accent text-white' : 'bg-surface border-hairline text-ink'}`}
+                  >
+                    {f.label} · {f.count.toLocaleString('es-CO')}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div role="group" aria-label="Qué mostrar" className="grid grid-cols-3 gap-1 rounded-card-sm bg-field p-1 sm:w-80 shrink-0">
+              {STATUS.map(([key, label]) => {
+                const active = status === key
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setStatus(key)
+                      setShown(LIST_STEP)
+                    }}
+                    aria-pressed={active}
+                    className={`min-h-11 px-1 rounded-[9px] text-[13px] leading-tight ${active ? 'bg-surface text-ink font-semibold shadow-card-sm' : 'text-ink-2 font-medium'}`}
+                  >
+                    {label}
+                    <span className="block text-[12px] tabular-nums">{counts[key].toLocaleString('es-CO')}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex-1 min-w-0">
+              <SearchBox value={query} onChange={setQuery} placeholder="Buscar líder o cédula…" />
+            </div>
+          </div>
+
+          {filtered.length === 0 && <p className="text-[15px] text-ink-2 text-center pt-8 pb-4">{emptyText}</p>}
+          {groups.map((g) => {
+            const full = byCoordinator.get(g.coordinatorCedula)
+            return (
+              <div key={g.coordinatorCedula ?? 'sin'}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 pt-4 pb-1 border-b border-hairline">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">{g.coordinatorName || 'Sin coordinador'}</p>
+                  <p className="text-[12px] text-ink-2">
+                    {full.whole || full.count >= full.total ? `${full.count} líderes` : `${full.count} de sus ${full.total} líderes`} · empezaste{' '}
+                    {full.started}
+                  </p>
+                </div>
+                <ul className="divide-y divide-hairline">
+                  {g.leaders.map((l) => (
+                    <LeaderRow key={l.cedula} leader={l} onClick={() => onOpen(l.cedula)} />
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+          {filtered.length > shown && (
+            <button
+              type="button"
+              onClick={() => setShown((n) => n + LIST_STEP)}
+              className="mt-2 w-full h-11 text-[14px] font-medium text-accent"
+            >
+              Ver más ({(filtered.length - shown).toLocaleString('es-CO')})
+            </button>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+// Un líder: nombre, sus afiliados y lo suyo, y si ya empezó
+function LeaderRow({ leader: l, onClick }) {
+  const started = isStarted(l)
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full flex items-center gap-2.5 py-3 text-left hover:bg-field/60 -mx-2 px-2 rounded-card-sm"
+      >
+        <span className="flex-1 min-w-0">
+          <span className="block text-[15px] font-semibold text-ink break-words">{l.name || l.cedula}</span>
+          <span className="block text-[13px] text-ink-2">{leaderLine(l)}</span>
+        </span>
+        <span
+          className={`shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 ${started ? 'bg-purple-50 text-purple-700' : 'bg-field text-ink-2'}`}
         >
-          Ver más ({(filtered.length - shown).toLocaleString('es-CO')})
-        </button>
-      )}
-    </section>
+          {started ? 'Empezado' : 'Sin empezar'}
+        </span>
+        <span aria-hidden="true" className="text-ink-2/60 text-xl leading-none">
+          ›
+        </span>
+      </button>
+    </li>
   )
 }
 

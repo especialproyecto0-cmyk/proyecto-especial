@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { isOnline } from '../utils/accountStatus.js'
@@ -9,19 +9,22 @@ import {
   SCOPE_LABELS,
   credentialsText,
   initials,
-  matchesPerson,
   teamStatus,
   whenText,
 } from '../utils/digitizers.js'
 import Sheet from './Sheet.jsx'
 import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
 import DigitizerSheetsPanel from './DigitizerSheetsPanel.jsx'
-import { control, SearchBox, Segmented, ROWS_STEP } from './assignmentsUi.jsx'
+import DigitizerAssignmentsTab from './DigitizerAssignmentsTab.jsx'
+import { holdingSummary } from '../utils/digitizerAssignments.js'
+import { control, Segmented } from './assignmentsUi.jsx'
 
 // Cargas › Digitadores (Admin de la campaña, Edil o Concejal): su equipo de
 // digitación. Pide cupo al Super Admin, crea a cada digitador (qué puede
-// digitar y hasta cuándo), le asigna coordinadores completos o líderes
-// sueltos, y ve cuánto lleva cada uno. Ver backend-eve/src/digitizers.
+// digitar y hasta cuándo) y ve cuánto lleva cada uno (Equipo); le asigna
+// coordinadores completos o líderes sueltos (Asignaciones, como Pedagogía) y
+// revisa las planillas (Planillas, si el Super Admin lo habilitó).
+// Ver backend-eve/src/digitizers.
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
 const primary = 'h-10 px-4 rounded-card-sm bg-accent text-white text-[14px] font-semibold disabled:opacity-50'
@@ -46,9 +49,10 @@ async function copyText(text) {
 function DigitizersPanel() {
   const [overview, setOverview] = useState(null)
   const [error, setError] = useState('')
-  const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'assign'|'credentials'|'remove', digitizer?, credentials? }
+  const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState('team') // 'team' | 'sheets' (modo planilla)
+  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'sheets' (modo planilla)
+  const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
   const [confirm, confirmDialog] = useConfirm()
 
   const load = useCallback(async () => {
@@ -109,16 +113,6 @@ function DigitizersPanel() {
     if (ok) await act(() => api.post(`/digitizers/${d.personCedula}/suspend`), `${d.name} quedó suspendido`)
   }
 
-  async function unassign(d, a) {
-    const ok = await confirm({
-      title: `¿Quitarle ${a.name} a ${d.name}?`,
-      message: 'Lo que ya digitó ahí se queda.',
-      confirmLabel: 'Quitar',
-      danger: true,
-    })
-    if (ok) await act(() => api.delete(`/digitizers/assignments/${a.id}`))
-  }
-
   if (error) return <p className="text-sm text-bad bg-red-50 rounded-card-sm px-4 py-3">{error}</p>
   if (!overview) return <p className="text-sm text-ink-2">Cargando…</p>
 
@@ -128,21 +122,35 @@ function DigitizersPanel() {
   // Modo planilla: habilitado por el Super Admin, o con planillas pendientes de antes
   const sheets = overview.sheets
   const showSheets = !!sheets && (sheets.enabled || sheets.open > 0)
+  const showAssign = overview.digitizers.some((d) => holdingSummary(d) !== null)
+  const tabs = [
+    ['team', 'Equipo'],
+    ...(showAssign ? [['assign', 'Asignaciones']] : []),
+    ...(showSheets ? [['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas']] : []),
+  ]
+  const shown = tabs.some(([id]) => id === tab) ? tab : 'team'
+  function openAssign(d) {
+    setAssignFor(d?.personCedula ?? '')
+    setTab('assign')
+    window.scrollTo?.({ top: 0 })
+  }
   return (
     <div className="space-y-4 max-w-5xl">
-      {showSheets && (
+      {tabs.length > 1 && (
         <Segmented
           label="Digitadores"
-          value={tab}
-          onChange={setTab}
-          options={[
-            ['team', 'Equipo'],
-            ['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas'],
-          ]}
+          value={shown}
+          onChange={(next) => {
+            if (next === 'assign') setAssignFor('')
+            setTab(next)
+          }}
+          options={tabs}
         />
       )}
-      {showSheets && tab === 'sheets' ? (
+      {shown === 'sheets' ? (
         <DigitizerSheetsPanel settings={sheets} onChanged={load} />
+      ) : shown === 'assign' ? (
+        <DigitizerAssignmentsTab key={assignFor} digitizers={overview.digitizers} initialDigitizer={assignFor} onChanged={load} />
       ) : (
         <>
           <section className={card} aria-labelledby="equipo-titulo">
@@ -209,12 +217,11 @@ function DigitizersPanel() {
                 <DigitizerCard
                   key={d.personCedula}
                   digitizer={d}
-                  onAssign={() => setSheet({ kind: 'assign', digitizer: d })}
+                  onAssign={() => openAssign(d)}
                   onEdit={() => setSheet({ kind: 'edit', digitizer: d })}
                   onResetPassword={() => resetPassword(d)}
                   onToggleSuspend={() => toggleSuspend(d)}
                   onRemove={() => setSheet({ kind: 'remove', digitizer: d })}
-                  onUnassign={(a) => unassign(d, a)}
                 />
               ))}
             </div>
@@ -237,7 +244,6 @@ function DigitizersPanel() {
       {sheet?.kind === 'edit' && (
         <DigitizerFormSheet digitizer={sheet.digitizer} onClose={close} onSaved={() => done('Cambios guardados')} />
       )}
-      {sheet?.kind === 'assign' && <AssignSheet digitizer={sheet.digitizer} onClose={close} onAssigned={(text) => done(text)} />}
       {sheet?.kind === 'credentials' && <CredentialsSheet title={sheet.title} credentials={sheet.credentials} onClose={close} />}
       {sheet?.kind === 'remove' && <RemoveSheet digitizer={sheet.digitizer} onClose={close} onRemoved={done} />}
       {confirmDialog}
@@ -245,9 +251,9 @@ function DigitizersPanel() {
   )
 }
 
-function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove, onUnassign }) {
+function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove }) {
   const online = isOnline(d)
-  const needsAssignments = d.scope.affiliates || d.scope.leaders
+  const summary = holdingSummary(d)
   const state = d.suspended
     ? 'Suspendido'
     : online
@@ -286,48 +292,41 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
         Digita: <span className="text-ink">{scopeList(d.scope).join(', ')}</span>
       </p>
 
-      {needsAssignments ? (
-        <div className="mt-3">
-          <p className="text-[11px] font-semibold tracking-wide uppercase text-ink-2">Le toca</p>
-          {d.assignments.length === 0 && <p className="text-[13px] text-ink-2 mt-1">Todavía nada: asígnale un coordinador o un líder.</p>}
-          <ul className="mt-1.5 space-y-1.5">
-            {d.assignments.map((a) => (
-              <li key={a.id} className="flex items-center gap-2 rounded-card-sm bg-field px-3 py-2">
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13.5px] font-semibold text-ink break-words">
-                    <span
-                      className={`mr-1.5 text-[10.5px] font-bold rounded px-1.5 py-px ${a.kind === 'coordinator' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}
-                    >
-                      {a.kind === 'coordinator' ? 'COORD.' : 'LÍDER'}
-                    </span>
-                    {a.name}
-                  </p>
-                  <p className="text-[12px] text-ink-2">
-                    {a.kind === 'coordinator' ? `sus ${a.leaders} líderes` : `Coord. ${a.coordinatorName || '—'}`} · lleva{' '}
-                    {a.typed.toLocaleString('es-CO')} aquí
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onUnassign(a)}
-                  aria-label={`Quitarle ${a.name}`}
-                  className="w-8 h-8 rounded-full text-ink-2 text-lg hover:bg-surface"
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
+      {summary === null ? (
+        <p className="text-[13px] text-ink-2 mt-2">Digita coordinadores en cualquier grupo: no necesita asignaciones.</p>
+      ) : summary.empty ? (
+        <div className="mt-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3">
+          <p className="text-[11px] font-semibold tracking-wide uppercase text-amber-800">Le toca</p>
+          <p className="text-[14px] text-amber-900 mt-1">Todavía no tiene líderes: si entra, no ve nada para digitar.</p>
           <button
             type="button"
             onClick={onAssign}
-            className="mt-2 w-full h-10 rounded-card-sm border-[1.5px] border-dashed border-accent/40 text-accent text-[14px] font-semibold hover:bg-accent/5"
+            className="mt-2.5 w-full h-11 rounded-card-sm bg-accent text-white text-[14px] font-semibold hover:bg-accent-hover"
           >
-            + Asignar coordinador o líder
+            Asignar líderes ›
           </button>
         </div>
       ) : (
-        <p className="text-[13px] text-ink-2 mt-2">Digita coordinadores en cualquier grupo: no necesita asignaciones.</p>
+        <div className="mt-3 rounded-card-sm border border-hairline px-3.5 py-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[11px] font-semibold tracking-wide uppercase text-ink-2">Le toca</p>
+            {summary.started && <p className="text-[12px] text-ink-2">{summary.started}</p>}
+          </div>
+          <p className="text-[17px] font-semibold text-ink mt-1">{summary.title}</p>
+          {summary.detail && <p className="text-[13px] text-ink-2 break-words">{summary.detail}</p>}
+          {summary.started && (
+            <div aria-hidden="true" className="h-1.5 rounded-full bg-hairline overflow-hidden mt-2">
+              <div className="h-full rounded-full bg-accent" style={{ width: `${summary.percent}%` }} />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onAssign}
+            className="mt-3 w-full h-11 rounded-card-sm bg-purple-50 text-purple-700 text-[14px] font-semibold hover:bg-purple-100"
+          >
+            Ver y asignar ›
+          </button>
+        </div>
       )}
 
       <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-hairline">
@@ -544,144 +543,6 @@ function RemoveSheet({ digitizer: d, onClose, onRemoved }) {
           </button>
         </div>
       </form>
-    </Sheet>
-  )
-}
-
-// Asignar coordinadores completos o líderes sueltos (se pueden varios a la vez)
-function AssignSheet({ digitizer: d, onClose, onAssigned }) {
-  const onlyLeaders = !d.scope.affiliates // quien solo digita líderes: se le asignan coordinadores
-  const [options, setOptions] = useState(null)
-  const [mode, setMode] = useState('coordinators')
-  const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(ROWS_STEP)
-  const [selected, setSelected] = useState(() => new Set())
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    api
-      .get('/digitizers/assignable')
-      .then((res) => setOptions(res.data))
-      .catch(() => setError('No se pudieron cargar los coordinadores y líderes.'))
-  }, [])
-
-  const has = useMemo(
-    () => new Set(d.assignments.map((a) => (a.kind === 'coordinator' ? `c:${a.coordinatorCedula}` : `l:${a.leaderCedula}`))),
-    [d.assignments],
-  )
-  const coordinatorsHeld = useMemo(
-    () => new Set(d.assignments.filter((a) => a.kind === 'coordinator').map((a) => a.coordinatorCedula)),
-    [d.assignments],
-  )
-  const rows = useMemo(() => {
-    if (!options) return []
-    const list = mode === 'coordinators' ? options.coordinators : options.leaders
-    return list.filter((r) => matchesPerson(r, query))
-  }, [options, mode, query])
-
-  const keyOf = (r) => `${mode === 'coordinators' ? 'c' : 'l'}:${r.cedula}`
-  const toggle = (key) =>
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-
-  async function submit() {
-    setSaving(true)
-    setError('')
-    const pick = (prefix) => [...selected].filter((k) => k.startsWith(prefix)).map((k) => k.slice(2))
-    try {
-      const res = await api.post(`/digitizers/${d.personCedula}/assignments`, { coordinatorCedulas: pick('c:'), leaderCedulas: pick('l:') })
-      const { assigned, skipped } = res.data
-      const skippedText = skipped.length ? ` · no se asignó: ${skipped.map((s) => `${s.name} (${s.reason})`).join(', ')}` : ''
-      onAssigned(`${assigned === 1 ? 'Se asignó 1' : `Se asignaron ${assigned}`} a ${d.name}${skippedText}`)
-    } catch (err) {
-      setError(err.response?.data?.message ?? 'No se pudo asignar. Revisa tu conexión e inténtalo de nuevo.')
-      setSaving(false)
-    }
-  }
-
-  const others = (heldBy) => heldBy.filter((n) => n !== d.name)
-  return (
-    <Sheet
-      title={`Asignar a ${d.name}`}
-      subtitle="Un coordinador le da todos sus líderes, también los que se agreguen después."
-      onClose={onClose}
-      wide
-    >
-      {!onlyLeaders && (
-        <Segmented
-          label="Qué asignar"
-          options={[
-            ['coordinators', 'Coordinadores'],
-            ['leaders', 'Líderes sueltos'],
-          ]}
-          value={mode}
-          onChange={(m) => {
-            setMode(m)
-            setLimit(ROWS_STEP)
-          }}
-        />
-      )}
-      <div className="mt-3">
-        <SearchBox
-          value={query}
-          onChange={setQuery}
-          placeholder={mode === 'coordinators' ? 'Buscar coordinador…' : 'Buscar líder o cédula…'}
-        />
-      </div>
-      {!options && !error && <p className="text-sm text-ink-2 mt-3">Cargando…</p>}
-      <ul className="mt-2 divide-y divide-hairline">
-        {rows.slice(0, limit).map((r) => {
-          const key = keyOf(r)
-          const already = has.has(key) || (mode === 'leaders' && coordinatorsHeld.has(r.coordinatorCedula))
-          const alsoWith = others(r.heldBy)
-          return (
-            <li key={key}>
-              <label className={`flex items-center gap-3 py-2.5 ${already ? 'opacity-60' : 'cursor-pointer'}`}>
-                <input
-                  type="checkbox"
-                  disabled={already}
-                  checked={already || selected.has(key)}
-                  onChange={() => toggle(key)}
-                  className="w-5 h-5 accent-[var(--color-accent)]"
-                />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-[14.5px] font-semibold text-ink break-words">{r.name}</span>
-                  <span className="block text-[12px] text-ink-2">
-                    {mode === 'coordinators'
-                      ? `${r.leaders} ${r.leaders === 1 ? 'líder' : 'líderes'}`
-                      : `Coord. ${r.coordinatorName || '—'}`}
-                    {already ? ' · ya lo tiene' : ''}
-                    {!already && alsoWith.length ? <span className="text-amber-700"> · también lo tiene {alsoWith.join(', ')}</span> : null}
-                  </span>
-                </span>
-              </label>
-            </li>
-          )
-        })}
-      </ul>
-      {rows.length > limit && (
-        <button type="button" onClick={() => setLimit((l) => l + ROWS_STEP)} className={`${small} mt-2`}>
-          Ver más ({rows.length - limit})
-        </button>
-      )}
-      {options && rows.length === 0 && (
-        <p className="text-sm text-ink-2 mt-3">No hay {mode === 'coordinators' ? 'coordinadores' : 'líderes'} con esa búsqueda.</p>
-      )}
-      {error && (
-        <p className="text-[13px] text-bad mt-3" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="sticky bottom-0 bg-surface pt-3 mt-3 border-t border-hairline">
-        <button type="button" onClick={submit} disabled={saving || selected.size === 0} className={`${primary} w-full h-11`}>
-          {saving ? 'Asignando…' : selected.size ? `Asignar (${selected.size})` : 'Marca a quién asignar'}
-        </button>
-      </div>
     </Sheet>
   )
 }

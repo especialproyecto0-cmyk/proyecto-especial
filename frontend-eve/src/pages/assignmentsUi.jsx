@@ -184,23 +184,29 @@ export function AssignedGroup({ group, open, onToggleOpen, selected, setSelected
 // Barra que aparece al marcar filas en "Asignados": cuántas van, desmarcar y
 // quitar todas de una vez. Va pegada abajo para que se vea aunque la lista
 // sea larga. Deja libre la esquina del botón "Volver arriba".
-export function SelectionBar({ text, buttonText, onClear, onRemove, removing }) {
+// extra (opcional): otro botón antes de "Quitar" (ej. «Pasar a otro digitador…»);
+// children (opcional): lo que se abre debajo (ej. a quién pasarlos).
+export function SelectionBar({ text, buttonText, onClear, onRemove, removing, extra, children }) {
   return (
-    <div className="sticky bottom-0 z-10 mt-3 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 pl-4 sm:pl-5 pr-20 py-3 bg-surface/95 backdrop-blur border-t border-hairline rounded-b-card flex flex-col sm:flex-row sm:items-center gap-2">
-      <p className="text-[15px] text-ink sm:flex-1">{text}</p>
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onClear} className="h-11 px-4 text-[15px] text-accent hover:text-accent-hover">
-          Desmarcar
-        </button>
-        <button
-          type="button"
-          onClick={onRemove}
-          disabled={removing}
-          className="h-11 px-5 flex-1 sm:flex-none rounded-full bg-bad text-white text-[15px] font-medium hover:opacity-90 disabled:opacity-40"
-        >
-          {removing ? 'Quitando…' : buttonText}
-        </button>
+    <div className="sticky bottom-0 z-10 mt-3 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 pl-4 sm:pl-5 pr-20 py-3 bg-surface/95 backdrop-blur border-t border-hairline rounded-b-card flex flex-col gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <p className="text-[15px] text-ink sm:flex-1">{text}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onClear} className="h-11 px-4 text-[15px] text-accent hover:text-accent-hover">
+            Desmarcar
+          </button>
+          {extra}
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={removing}
+            className="h-11 px-5 flex-1 sm:flex-none rounded-full bg-bad text-white text-[15px] font-medium hover:opacity-90 disabled:opacity-40"
+          >
+            {removing ? 'Quitando…' : buttonText}
+          </button>
+        </div>
       </div>
+      {children}
     </div>
   )
 }

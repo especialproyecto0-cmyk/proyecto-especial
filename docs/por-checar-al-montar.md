@@ -163,6 +163,21 @@ Quedaron, en orden:
       cruce por pareja: con 12 campañas (10 de 30 mil), 7,5–9,6 s → 0,84 s,
       con exactamente los mismos números; con más campañas crece poco a
       poco en vez de multiplicarse.
+- [x] **Digitadores › Asignaciones** (octubre 2026): igual que en
+      Pedagogía. Cargas › Digitadores tiene ahora «Equipo» (tarjetas cortas:
+      cuántos líderes le tocan y en cuántos empezó) y «Asignaciones» (por
+      coordinador, «Solo los que no tienen digitador», todos marcados =
+      coordinador completo; abajo los asignados por digitador o por
+      coordinador para quitar o «Pasar a otro digitador», con «Deshacer»,
+      y Excel/PDF de líderes por digitador). Al darle un coordinador completo
+      se le borran sus sueltos de ese coordinador (no quedan repetidos). El
+      digitador ve cuántos le tocan, «Seguir donde quedaste» y filtra por
+      coordinador y por «Sin empezar / Empezados». Probado con 1.000 líderes
+      y 30 en un digitador.
+- [ ] **Después de montarlo, revisar Digitadores:** que las tarjetas digan
+      «Le toca: N líderes»; en Asignaciones, marcar algo, «Pasar a otro
+      digitador…» y «Deshacer»; y que un digitador vea «líderes te tocan» y
+      los botones por coordinador.
 
 ## Datos para llevar al servidor nuevo
 

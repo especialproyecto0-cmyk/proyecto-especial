@@ -87,16 +87,46 @@ export function groupByCoordinator(leaders) {
   return groups
 }
 
-// La lista del digitador: primero los coordinadores que le tocaron completos
-// (con sus líderes) y aparte "Otros líderes que te tocan" (los sueltos).
-export function splitLeaders(leaders) {
-  return { groups: groupByCoordinator(leaders.filter((l) => !l.loose)), loose: leaders.filter((l) => l.loose) }
+// ¿Ya digitó algo en este líder? (afiliados o planillas)
+export const isStarted = (leader) => (leader?.mine ?? 0) > 0
+
+// Arriba de su lista, un grupo por coordinador: cuántos líderes le tocan de
+// él, si se lo dieron completo (whole) o algunos sueltos, cuántos tiene el
+// coordinador en total y en cuántos ya empezó.
+export function coordinatorSummaries(leaders) {
+  return groupByCoordinator(leaders).map((g) => ({
+    coordinatorCedula: g.coordinatorCedula,
+    coordinatorName: g.coordinatorName,
+    count: g.leaders.length,
+    whole: g.leaders.some((l) => !l.loose),
+    total: Math.max(g.leaders[0]?.coordinatorLeaders ?? 0, g.leaders.length),
+    started: g.leaders.filter(isStarted).length,
+  }))
 }
 
-// Debajo del nombre del líder: cuándo digitó ahí por última vez
-export function leaderHint(leader, now = new Date()) {
-  if (leader.lastAt) return `tú: ${leader.mine} · ${whenText(leader.lastAt, now)}`
-  return leader.affiliates ? 'todavía no digitas aquí' : 'sin afiliados aún'
+// «todos sus líderes» o «10 de sus 18 líderes»
+export function shareText(summary) {
+  if (summary.whole || summary.count >= summary.total) return 'todos sus líderes'
+  return `${summary.count} de sus ${summary.total} líderes`
+}
+
+// Debajo del nombre del líder: cuántos afiliados tiene y, si ya empezó,
+// cuántos lleva y cuándo («Sin empezar» ya lo dice la etiqueta de al lado)
+export function leaderLine(leader, now = new Date()) {
+  const affiliates = leader.affiliates ?? 0
+  const count = `${affiliates.toLocaleString('es-CO')} ${affiliates === 1 ? 'afiliado' : 'afiliados'}`
+  if (isStarted(leader)) return [count, `tú: ${leader.mine.toLocaleString('es-CO')}`, whenText(leader.lastAt, now)].filter(Boolean).join(' · ')
+  return affiliates ? count : 'sin afiliados aún'
+}
+
+// «Seguir donde quedaste»: el líder donde digitó por última vez (o null)
+export function lastWorked(leaders) {
+  let last = null
+  for (const l of leaders) {
+    if (!l.lastAt) continue
+    if (!last || new Date(l.lastAt) > new Date(last.lastAt)) last = l
+  }
+  return last
 }
 
 // Lo que se manda al corregir: los campos que se ven, vacíos incluidos (así

@@ -30,11 +30,41 @@ export class DigitizersController {
     return this.digitizers.dismissCard(req.user, body?.key);
   }
 
-  // Coordinadores y líderes para asignar, con quién los tiene ya
+  // Coordinadores y líderes para asignar
   @Get('assignable')
   @Roles('admin')
   assignable() {
     return this.digitizers.assignable();
+  }
+
+  // ---- Asignaciones en bloque (van antes de las rutas con :cedula) ----
+
+  // POST /digitizers/assignments/remove   body: { ids } — «Quitar» (uno o los marcados)
+  @Post('assignments/remove')
+  @Roles('admin')
+  removeAssignments(@Body('ids') ids: unknown) {
+    return this.digitizers.removeAssignments(ids);
+  }
+
+  // POST /digitizers/assignments/move   body: { ids, to } — «Pasar a otro digitador» (to = su cédula)
+  @Post('assignments/move')
+  @Roles('admin')
+  moveAssignments(@Body() body: { ids?: unknown; to?: unknown }) {
+    return this.digitizers.moveAssignments(body?.ids, body?.to);
+  }
+
+  // POST /digitizers/assignments/undo   body: el `undo` que devolvieron quitar o pasar — «Deshacer»
+  @Post('assignments/undo')
+  @Roles('admin')
+  undoAssignments(@Body() body: unknown) {
+    return this.digitizers.undoAssignments(body);
+  }
+
+  // GET /digitizers/assignments/roster — «líderes por digitador» para el Excel/PDF
+  @Get('assignments/roster')
+  @Roles('admin')
+  assignmentRoster() {
+    return this.digitizers.assignmentRoster();
   }
 
   // POST /digitizers/requests   body: { count, until?, reason? } — "Pedir digitadores"

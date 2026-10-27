@@ -11,6 +11,8 @@ import {
   whenText,
   coordinatorSummaries,
   shareText,
+  coordinatorMeta,
+  recentCoordinators,
   leaderLine,
   isStarted,
   lastWorked,
@@ -141,6 +143,25 @@ describe('digitadores — lista de líderes y corregir', () => {
     expect(leaderLine({ mine: 0, affiliates: 0, lastAt: null }, now)).toBe('sin afiliados aún')
     expect(isStarted({ mine: 2 })).toBe(true)
     expect(isStarted({ mine: 0 })).toBe(false)
+  })
+
+  it('al lado del coordinador: cuántos y en cuántos empezó', () => {
+    expect(coordinatorMeta({ whole: true, count: 11, total: 11, started: 2 })).toBe('11 líderes · empezaste 2')
+    expect(coordinatorMeta({ whole: true, count: 1, total: 1, started: 0 })).toBe('1 líder · empezaste 0')
+    expect(coordinatorMeta({ whole: false, count: 10, total: 18, started: 4 })).toBe('10 de sus 18 líderes · empezaste 4')
+  })
+
+  it('donde trabajó hace poco: los coordinadores del más reciente al más viejo', () => {
+    const leaders = [
+      { coordinatorCedula: 'c1', lastAt: '2026-10-10T10:00:00Z' },
+      { coordinatorCedula: 'c2', lastAt: '2026-10-16T09:00:00Z' },
+      { coordinatorCedula: 'c1', lastAt: '2026-10-12T10:00:00Z' },
+      { coordinatorCedula: 'c3', lastAt: null },
+      { coordinatorCedula: 'c4', lastAt: '2026-10-01T10:00:00Z' },
+      { coordinatorCedula: 'c5', lastAt: '2026-09-01T10:00:00Z' },
+    ]
+    expect(recentCoordinators(leaders)).toEqual(['c2', 'c1', 'c4'])
+    expect(recentCoordinators([{ coordinatorCedula: 'c3', lastAt: null }])).toEqual([])
   })
 
   it('seguir donde quedó: el último donde digitó', () => {

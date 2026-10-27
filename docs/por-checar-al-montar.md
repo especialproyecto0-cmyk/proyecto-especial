@@ -173,7 +173,10 @@ Quedaron, en orden:
       se le borran sus sueltos de ese coordinador (no quedan repetidos). El
       digitador ve cuántos le tocan, «Seguir donde quedaste» y filtra por
       coordinador y por «Sin empezar / Empezados». Probado con 1.000 líderes
-      y 30 en un digitador.
+      y 30 en un digitador. Con más de 5 coordinadores, el coordinador se
+      elige con un selector con buscador («Donde trabajaste hace poco»
+      arriba) y en «Todos» cada coordinador va plegado (abiertos los que ya
+      empezó); probado con 60 coordinadores y 1.040 líderes.
 - [ ] **Después de montarlo, revisar Digitadores:** que las tarjetas digan
       «Le toca: N líderes»; en Asignaciones, marcar algo, «Pasar a otro
       digitador…» y «Deshacer»; y que un digitador vea «líderes te tocan» y

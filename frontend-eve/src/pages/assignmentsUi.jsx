@@ -14,7 +14,7 @@ export const control =
 // trabaría el celular: se muestran de a 100 con "Ver más".
 export const ROWS_STEP = 100
 
-export function SearchBox({ value, onChange, placeholder }) {
+export function SearchBox({ value, onChange, placeholder, autoFocus = false }) {
   return (
     <div className="relative">
       <svg
@@ -34,6 +34,7 @@ export function SearchBox({ value, onChange, placeholder }) {
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
+        autoFocus={autoFocus}
         className={`${control} w-full pl-10 placeholder:text-ink-2/80`}
       />
     </div>

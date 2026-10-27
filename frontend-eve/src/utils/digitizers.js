@@ -110,6 +110,31 @@ export function shareText(summary) {
   return `${summary.count} de sus ${summary.total} líderes`
 }
 
+// Al lado del nombre del coordinador: «11 líderes · empezaste 2» o «10 de sus 18 líderes · empezaste 4»
+export function coordinatorMeta(summary) {
+  const leaders = summary.whole || summary.count >= summary.total ? `${summary.count} ${summary.count === 1 ? 'líder' : 'líderes'}` : shareText(summary)
+  return `${leaders} · empezaste ${summary.started}`
+}
+
+// Con más de estos coordinadores, se elige con un buscador (no con botones)
+// y en «Todos» van plegados
+export const FEW_COORDINATORS = 5
+
+// «Donde trabajaste hace poco»: los coordinadores donde digitó por última
+// vez, del más reciente al más viejo (cédulas)
+export function recentCoordinators(leaders, limit = 3) {
+  const last = new Map()
+  for (const l of leaders) {
+    if (!l.lastAt) continue
+    const at = new Date(l.lastAt).getTime()
+    if (!(last.get(l.coordinatorCedula) >= at)) last.set(l.coordinatorCedula, at)
+  }
+  return [...last.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([cedula]) => cedula)
+}
+
 // Debajo del nombre del líder: cuántos afiliados tiene y, si ya empezó,
 // cuántos lleva y cuándo («Sin empezar» ya lo dice la etiqueta de al lado)
 export function leaderLine(leader, now = new Date()) {

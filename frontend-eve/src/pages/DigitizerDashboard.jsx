@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
@@ -6,7 +6,21 @@ import { LogoutButton } from './AccountControls.jsx'
 import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import DigitizerPlanilla from './DigitizerPlanilla.jsx'
 import DigitizerMyWork from './DigitizerMyWork.jsx'
-import { SCOPE_KEYS, SCOPE_LABELS, coordinatorSummaries, isStarted, lastWorked, leaderLine, matchesPerson, shareText } from '../utils/digitizers.js'
+import useOpenGroups from '../hooks/useOpenGroups.js'
+import { foldText } from '../utils/affiliateSearch.js'
+import {
+  FEW_COORDINATORS,
+  SCOPE_KEYS,
+  SCOPE_LABELS,
+  coordinatorMeta,
+  coordinatorSummaries,
+  isStarted,
+  lastWorked,
+  leaderLine,
+  matchesPerson,
+  recentCoordinators,
+  shareText,
+} from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 // La pantalla del Digitador (ver backend-eve/src/digitizers): solo sus
@@ -212,21 +226,26 @@ const STATUS = [
   ['todo', 'Sin empezar'],
   ['started', 'Empezados'],
 ]
+const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50'
 
 // Sus líderes, por coordinador. Arriba «Seguir donde quedaste»; se filtran
-// por coordinador (botones en el celular, lista al lado en el computador),
-// por si ya empezó y buscando. Tocar uno abre su planilla.
+// por coordinador, por si ya empezó y buscando. Tocar uno abre su planilla.
+// Con pocos coordinadores (hasta FEW_COORDINATORS) se eligen con botones (en
+// el celular) o en la lista de al lado (en el computador); con más, con un
+// selector que tiene buscador y «Donde trabajaste hace poco», y en «Todos»
+// cada coordinador va plegado (abiertos los que ya empezó, o al buscar).
 function LeaderList({ leaders, onOpen }) {
   const [query, setQuery] = useState('')
   const [coordinator, setCoordinator] = useState('all')
   const [status, setStatus] = useState('all')
-  const [shown, setShown] = useState(LIST_STEP)
+  const openGroups = useOpenGroups()
   if (!leaders) return <Loading />
   if (leaders.length === 0) {
     return <Empty title="Todavía no tienes planillas" text="Cuando te asignen un coordinador o un líder, aparecen aquí." />
   }
 
   const summaries = coordinatorSummaries(leaders)
+  const many = summaries.length > FEW_COORDINATORS
   const byCoordinator = new Map(summaries.map((g) => [g.coordinatorCedula, g]))
   const pickedCoordinator = byCoordinator.has(coordinator) ? coordinator : 'all'
   const inCoordinator = pickedCoordinator === 'all' ? leaders : leaders.filter((l) => l.coordinatorCedula === pickedCoordinator)
@@ -235,13 +254,19 @@ function LeaderList({ leaders, onOpen }) {
     todo: inCoordinator.filter((l) => !isStarted(l)).length,
     started: inCoordinator.filter(isStarted).length,
   }
+  const searching = query.trim() !== ''
   const filtered = inCoordinator.filter(
     (l) =>
       (status === 'all' || (status === 'started') === isStarted(l)) &&
       (matchesPerson(l, query) || matchesPerson({ name: l.coordinatorName }, query)),
   )
-  const visible = filtered.slice(0, shown)
-  const groups = coordinatorSummaries(visible).map((g) => ({ ...g, leaders: visible.filter((l) => l.coordinatorCedula === g.coordinatorCedula) }))
+  const groups = coordinatorSummaries(filtered).map((g) => ({
+    key: g.coordinatorCedula ?? 'sin',
+    full: byCoordinator.get(g.coordinatorCedula),
+    leaders: filtered.filter((l) => l.coordinatorCedula === g.coordinatorCedula),
+  }))
+  // Plegables: con muchos coordinadores, viendo todos
+  const foldable = many && pickedCoordinator === 'all'
   const last = lastWorked(leaders)
   const filters = [
     { key: 'all', label: 'Todos', count: leaders.length, sub: `empezaste ${leaders.filter(isStarted).length}` },
@@ -249,14 +274,11 @@ function LeaderList({ leaders, onOpen }) {
       key: g.coordinatorCedula,
       label: g.coordinatorName || 'Sin coordinador',
       count: g.count,
-      sub: `${shareText(g)} · empezaste ${g.started}`,
+      sub: many ? coordinatorMeta(g) : `${shareText(g)} · empezaste ${g.started}`,
     })),
   ]
-  const pick = (key) => {
-    setCoordinator(key)
-    setShown(LIST_STEP)
-  }
-  const emptyText = query.trim()
+  const recent = new Set(recentCoordinators(leaders))
+  const emptyText = searching
     ? `Ningún líder con «${query.trim()}».`
     : status === 'todo'
       ? 'Ya empezaste en todos estos líderes.'
@@ -276,7 +298,7 @@ function LeaderList({ leaders, onOpen }) {
           <button
             type="button"
             onClick={() => onOpen(last.cedula)}
-            className="h-11 px-5 rounded-full bg-accent text-white text-[15px] font-medium hover:bg-accent-hover grow sm:grow-0"
+            className={`h-11 px-5 rounded-full bg-accent text-white text-[15px] font-medium hover:bg-accent-hover grow sm:grow-0 ${FOCUS}`}
           >
             Abrir su planilla ›
           </button>
@@ -284,7 +306,7 @@ function LeaderList({ leaders, onOpen }) {
       )}
 
       <div className="lg:flex lg:items-start lg:gap-3">
-        {summaries.length > 1 && (
+        {!many && summaries.length > 1 && (
           <aside aria-label="Coordinadores" className="hidden lg:block w-72 shrink-0 rounded-card bg-surface shadow-card-sm p-3">
             <p className="px-2 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Coordinadores</p>
             <ul className="space-y-0.5">
@@ -294,9 +316,9 @@ function LeaderList({ leaders, onOpen }) {
                   <li key={f.key}>
                     <button
                       type="button"
-                      onClick={() => pick(f.key)}
+                      onClick={() => setCoordinator(f.key)}
                       aria-pressed={active}
-                      className={`w-full flex items-center gap-2 min-h-14 px-3 py-2 rounded-card-sm text-left ${active ? 'bg-purple-50 text-purple-700' : 'text-ink hover:bg-field'}`}
+                      className={`w-full flex items-center gap-2 min-h-14 px-3 py-2 rounded-card-sm text-left ${FOCUS} ${active ? 'bg-purple-50 text-purple-700' : 'text-ink hover:bg-field'}`}
                     >
                       <span className="flex-1 min-w-0">
                         <span className="block text-[15px] font-semibold break-words">{f.label}</span>
@@ -312,7 +334,7 @@ function LeaderList({ leaders, onOpen }) {
         )}
 
         <section aria-label="Tus líderes" className="flex-1 min-w-0 rounded-card bg-surface shadow-card-sm p-4">
-          {summaries.length > 1 && (
+          {!many && summaries.length > 1 && (
             <div role="group" aria-label="Coordinador" className="lg:hidden flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 mb-3">
               {filters.map((f) => {
                 const active = f.key === pickedCoordinator
@@ -320,9 +342,9 @@ function LeaderList({ leaders, onOpen }) {
                   <button
                     key={f.key}
                     type="button"
-                    onClick={() => pick(f.key)}
+                    onClick={() => setCoordinator(f.key)}
                     aria-pressed={active}
-                    className={`shrink-0 h-10 px-3.5 rounded-full text-[14px] font-medium whitespace-nowrap border ${active ? 'bg-accent border-accent text-white' : 'bg-surface border-hairline text-ink'}`}
+                    className={`shrink-0 h-10 px-3.5 rounded-full text-[14px] font-medium whitespace-nowrap border ${FOCUS} ${active ? 'bg-accent border-accent text-white' : 'bg-surface border-hairline text-ink'}`}
                   >
                     {f.label} · {f.count.toLocaleString('es-CO')}
                   </button>
@@ -331,7 +353,8 @@ function LeaderList({ leaders, onOpen }) {
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+            {many && <CoordinatorPicker filters={filters} recent={recent} value={pickedCoordinator} onChange={setCoordinator} />}
             <div role="group" aria-label="Qué mostrar" className="grid grid-cols-3 gap-1 rounded-card-sm bg-field p-1 sm:w-80 shrink-0">
               {STATUS.map(([key, label]) => {
                 const active = status === key
@@ -339,12 +362,9 @@ function LeaderList({ leaders, onOpen }) {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => {
-                      setStatus(key)
-                      setShown(LIST_STEP)
-                    }}
+                    onClick={() => setStatus(key)}
                     aria-pressed={active}
-                    className={`min-h-11 px-1 rounded-[9px] text-[13px] leading-tight ${active ? 'bg-surface text-ink font-semibold shadow-card-sm' : 'text-ink-2 font-medium'}`}
+                    className={`min-h-11 px-1 rounded-[9px] text-[13px] leading-tight ${FOCUS} ${active ? 'bg-surface text-ink font-semibold shadow-card-sm' : 'text-ink-2 font-medium'}`}
                   >
                     {label}
                     <span className="block text-[12px] tabular-nums">{counts[key].toLocaleString('es-CO')}</span>
@@ -352,42 +372,191 @@ function LeaderList({ leaders, onOpen }) {
                 )
               })}
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-[12rem]">
               <SearchBox value={query} onChange={setQuery} placeholder="Buscar líder o cédula…" />
             </div>
           </div>
 
           {filtered.length === 0 && <p className="text-[15px] text-ink-2 text-center pt-8 pb-4">{emptyText}</p>}
-          {groups.map((g) => {
-            const full = byCoordinator.get(g.coordinatorCedula)
-            return (
-              <div key={g.coordinatorCedula ?? 'sin'}>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-2 pt-4 pb-1 border-b border-hairline">
-                  <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">{g.coordinatorName || 'Sin coordinador'}</p>
-                  <p className="text-[12px] text-ink-2">
-                    {full.whole || full.count >= full.total ? `${full.count} líderes` : `${full.count} de sus ${full.total} líderes`} · empezaste{' '}
-                    {full.started}
-                  </p>
-                </div>
-                <ul className="divide-y divide-hairline">
-                  {g.leaders.map((l) => (
-                    <LeaderRow key={l.cedula} leader={l} onClick={() => onOpen(l.cedula)} />
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-          {filtered.length > shown && (
-            <button
-              type="button"
-              onClick={() => setShown((n) => n + LIST_STEP)}
-              className="mt-2 w-full h-11 text-[14px] font-medium text-accent"
-            >
-              Ver más ({(filtered.length - shown).toLocaleString('es-CO')})
-            </button>
-          )}
+          <div className={foldable ? 'mt-3 rounded-card-sm border border-hairline divide-y divide-hairline overflow-hidden' : ''}>
+            {groups.map((g) => {
+              const byDefault = searching || g.full.started > 0
+              return (
+                <LeaderGroup
+                  key={`${pickedCoordinator}-${status}-${g.key}`}
+                  summary={g.full}
+                  leaders={g.leaders}
+                  foldable={foldable}
+                  open={!foldable || openGroups.isOpen(g.key, byDefault)}
+                  onToggle={() => openGroups.toggle(g.key, byDefault)}
+                  onOpen={onOpen}
+                />
+              )
+            })}
+          </div>
         </section>
       </div>
+    </div>
+  )
+}
+
+// Un coordinador en la lista: su nombre con cuántos le tocan y, abierto, sus
+// líderes (de a LIST_STEP). foldable: se abre y se cierra tocando el nombre.
+function LeaderGroup({ summary, leaders, foldable, open, onToggle, onOpen }) {
+  const [shown, setShown] = useState(LIST_STEP)
+  const name = summary.coordinatorName || 'Sin coordinador'
+  return (
+    <div>
+      {foldable ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className={`w-full flex items-center gap-3 px-3 min-h-14 py-2 text-left bg-surface hover:bg-field/60 ${FOCUS}`}
+        >
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-semibold text-ink truncate">{name}</span>
+            <span className="block text-[13px] text-ink-2">{coordinatorMeta(summary)}</span>
+          </span>
+          <span aria-hidden="true" className={`text-ink-2/70 text-xl leading-none transition-transform ${open ? 'rotate-90' : ''}`}>
+            ›
+          </span>
+        </button>
+      ) : (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 pt-4 pb-1 border-b border-hairline">
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">{name}</p>
+          <p className="text-[12px] text-ink-2">{coordinatorMeta(summary)}</p>
+        </div>
+      )}
+      {open && (
+        <ul className={`divide-y divide-hairline ${foldable ? 'border-t border-hairline bg-field/40 px-3' : ''}`}>
+          {leaders.slice(0, shown).map((l) => (
+            <LeaderRow key={l.cedula} leader={l} onClick={() => onOpen(l.cedula)} />
+          ))}
+          {leaders.length > shown && (
+            <li>
+              <button type="button" onClick={() => setShown((n) => n + LIST_STEP)} className="w-full h-11 text-[14px] font-medium text-accent">
+                Ver más ({(leaders.length - shown).toLocaleString('es-CO')})
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// Elegir coordinador cuando son muchos: un botón que abre un panel con
+// buscador, «Donde trabajaste hace poco» y todos de la A a la Z. En el
+// computador sale debajo del botón; en el celular, desde abajo de la pantalla.
+function CoordinatorPicker({ filters, recent, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const buttonRef = useRef(null)
+  const current = filters.find((f) => f.key === value) ?? filters[0]
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  function close() {
+    setOpen(false)
+    setQuery('')
+    buttonRef.current?.focus()
+  }
+  function choose(key) {
+    onChange(key)
+    close()
+  }
+
+  const q = foldText(query.trim())
+  const [all, ...coordinators] = filters
+  const matching = q ? coordinators.filter((f) => foldText(f.label).includes(q)) : coordinators
+  const recentOnes = q ? [] : coordinators.filter((f) => recent.has(f.key)).sort((a, b) => [...recent].indexOf(a.key) - [...recent].indexOf(b.key))
+  // En el computador, el buscador recibe el cursor; en el celular no (abriría el teclado tapando la lista)
+  const focusSearch = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 640px)').matches
+
+  const option = (f) => {
+    const active = f.key === value
+    return (
+      <li key={f.key}>
+        <button
+          type="button"
+          onClick={() => choose(f.key)}
+          aria-pressed={active}
+          className={`w-full flex items-center gap-3 px-4 min-h-12 py-2 text-left ${FOCUS} ${active ? 'bg-purple-50 text-purple-700' : 'text-ink hover:bg-field'}`}
+        >
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-semibold truncate">{f.label}</span>
+            <span className={`block text-[13px] ${active ? 'text-purple-700' : 'text-ink-2'}`}>{f.sub}</span>
+          </span>
+          {active && (
+            <span aria-hidden="true" className="text-[16px]">
+              ✓
+            </span>
+          )}
+        </button>
+      </li>
+    )
+  }
+
+  return (
+    <div className="relative sm:w-72 min-w-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={`w-full h-11 px-3.5 rounded-card-sm border border-hairline bg-surface flex items-center gap-2 text-left ${FOCUS}`}
+      >
+        <span className="text-[13px] text-ink-2 shrink-0">Coordinador:</span>
+        <span className="flex-1 min-w-0 text-[15px] font-semibold text-ink truncate">{current.label}</span>
+        <span aria-hidden="true" className="text-ink-2 text-[12px]">
+          ▼
+        </span>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30 sm:bg-transparent" onClick={close} aria-hidden="true" />
+          <div
+            role="dialog"
+            aria-label="Elegir coordinador"
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[80vh] flex flex-col rounded-t-card bg-surface shadow-card sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:top-full sm:mt-2 sm:w-96 sm:max-h-[60vh] sm:rounded-card"
+          >
+            <div className="flex items-center gap-2 p-3 border-b border-hairline">
+              <div className="flex-1 min-w-0">
+                <SearchBox value={query} onChange={setQuery} placeholder="Buscar coordinador…" autoFocus={focusSearch} />
+              </div>
+              <button type="button" onClick={close} className={`h-11 px-3 text-[15px] text-accent sm:hidden ${FOCUS}`}>
+                Cerrar
+              </button>
+            </div>
+            <div className="overflow-y-auto pb-2">
+              {!q && <ul className="pt-1">{option(all)}</ul>}
+              {recentOnes.length > 0 && (
+                <>
+                  <p className="px-4 pt-3 pb-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Donde trabajaste hace poco</p>
+                  <ul>{recentOnes.map(option)}</ul>
+                </>
+              )}
+              <p className="px-4 pt-3 pb-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">
+                {q ? `${matching.length.toLocaleString('es-CO')} con «${query.trim()}»` : `Todos los coordinadores (${coordinators.length})`}
+              </p>
+              {matching.length === 0 ? (
+                <p className="px-4 py-3 text-[15px] text-ink-2">Ningún coordinador con ese nombre.</p>
+              ) : (
+                <ul>{matching.map(option)}</ul>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

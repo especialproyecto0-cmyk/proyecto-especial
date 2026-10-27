@@ -177,6 +177,12 @@ Quedaron, en orden:
       elige con un selector con buscador («Donde trabajaste hace poco»
       arriba) y en «Todos» cada coordinador va plegado (abiertos los que ya
       empezó); probado con 60 coordinadores y 1.040 líderes.
+- [x] **Digitador: «Anotar como cruce»** (octubre 2026): antes, si la
+      cédula ya era afiliada de otro líder, el botón Guardar se apagaba y el
+      intento no quedaba en ningún lado. Ahora el aviso rojo ofrece «Anotar
+      como cruce»: la persona sigue con su líder y para el de la planilla
+      queda en «Cruzado no ingresado» (sin repetir si se anota dos veces).
+      También con la planilla pendiente de otro líder (modo planilla).
 - [ ] **Después de montarlo, revisar Digitadores:** que las tarjetas digan
       «Le toca: N líderes»; en Asignaciones, marcar algo, «Pasar a otro
       digitador…» y «Deshacer»; y que un digitador vea «líderes te tocan» y

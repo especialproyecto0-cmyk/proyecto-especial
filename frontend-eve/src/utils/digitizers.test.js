@@ -82,6 +82,16 @@ describe('digitadores — la pantalla del digitador', () => {
     expect(checkNotice({ status: 'other', parentName: 'ROSA PAZ' }, 'leader').title).toBe('Ya es líder de otro coordinador: ROSA PAZ')
     expect(checkNotice({ status: 'invalid', message: 'Cédula inválida' })).toMatchObject({ tone: 'bad', title: 'Cédula inválida' })
   })
+  it('afiliada de otro líder: no se repite, pero se puede anotar como cruce', () => {
+    const other = checkNotice({ status: 'other', parentName: 'LUZ ARIAS' })
+    expect(other.cross).toBe(true)
+    expect(other.text).toContain('anótala como cruce')
+    expect(checkNotice({ status: 'pending-other', mine: false, by: 'ANA RUIZ', parentName: 'LUZ ARIAS' }).cross).toBe(true)
+    // Un líder de otro coordinador, o repetida en la misma planilla, no es un cruce
+    expect(checkNotice({ status: 'other', parentName: 'ROSA PAZ' }, 'leader').cross).toBeUndefined()
+    expect(checkNotice({ status: 'same', mine: true }).cross).toBeUndefined()
+    expect(checkNotice({ status: 'pending-same', mine: false, by: 'ANA RUIZ' }).cross).toBeUndefined()
+  })
   it('modo planilla: en otra planilla pendiente, o ya en la base', () => {
     expect(checkNotice({ status: 'pending-same', mine: false, by: 'ANA RUIZ' })).toMatchObject({
       tone: 'bad',

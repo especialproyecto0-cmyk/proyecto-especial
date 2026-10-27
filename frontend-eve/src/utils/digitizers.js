@@ -186,11 +186,15 @@ export function checkNotice(result, kind = 'affiliate', mode = 'direct') {
       text: 'No se repite: ya está esperando la revisión del admin.',
     }
   }
+  // Con otro líder es un cruce: no se repite, pero se puede anotar (cross)
+  // para que este líder lo vea en «Cruzado no ingresado»
+  const crossText = 'Si te llegó en la planilla de este líder, anótala como cruce.'
   if (result.status === 'pending-other') {
     return {
       tone: 'bad',
       title: `${result.mine ? 'Ya la digitaste' : `Ya la digitó ${titleCaseName(result.by)}`} para otro líder: ${result.parentName || '—'}`,
-      text: 'No se repite: se queda con quien la digitó primero.',
+      text: `No se repite: se queda con quien la digitó primero. ${crossText}`,
+      cross: true,
     }
   }
   if (result.status === 'same' && mode === 'sheets' && kind === 'affiliate') {
@@ -206,10 +210,12 @@ export function checkNotice(result, kind = 'affiliate', mode = 'direct') {
     return { tone: 'warn', title: `Ya está ${place}`, text: who, mine: !!result.mine }
   }
   const other = kind === 'affiliate' ? 'afiliada de otro líder' : 'líder de otro coordinador'
+  const cross = kind === 'affiliate'
   return {
     tone: 'bad',
     title: `Ya es ${other}: ${result.parentName || '—'}`,
-    text: 'No se repite: se queda con quien la registró primero.',
+    text: `No se repite: se queda con quien la registró primero.${cross ? ` ${crossText}` : ''}`,
+    ...(cross ? { cross: true } : {}),
   }
 }
 

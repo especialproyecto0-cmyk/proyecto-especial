@@ -249,6 +249,14 @@ export class DigitizerController {
     return this.digitizers.check(req.user, kind, cedula, parent ?? '');
   }
 
+  // POST /digitizer/crosses   body: { cedula, leaderCedula } — «Anotar como cruce»:
+  // ya es afiliada de otro líder; queda para este en «Cruzado no ingresado»
+  @Post('crosses')
+  @Roles('digitador')
+  recordCross(@Req() req: any, @Body() body: { cedula?: unknown; leaderCedula?: unknown }) {
+    return this.digitizers.recordCross(req.user, body ?? {});
+  }
+
   @Post('affiliates')
   @Roles('digitador')
   createAffiliate(@Req() req: any, @Body() body: PersonInput & { leaderCedula?: string }) {

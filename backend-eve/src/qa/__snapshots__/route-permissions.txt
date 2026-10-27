@@ -95,6 +95,7 @@ GET    /digitizer/coordinator-entries                                   digitado
 GET    /digitizer/coordinators                                          digitador
 POST   /digitizer/coordinators                                          digitador
 GET    /digitizer/coordinators/:cedula/entries                          digitador
+POST   /digitizer/crosses                                               digitador
 DELETE /digitizer/drafts/:id                                            digitador
 PATCH  /digitizer/drafts/:id                                            digitador
 GET    /digitizer/groups                                                digitador

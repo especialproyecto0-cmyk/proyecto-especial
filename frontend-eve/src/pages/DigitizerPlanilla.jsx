@@ -212,11 +212,38 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
   const notice = checkNotice(check?.result, config.check, mode)
   const repeated = streakNotice(streak)
   const blocked = BLOCKING.includes(check?.result?.status)
+  // Ya es afiliada de otro líder: no se guarda, pero se puede anotar el cruce
+  const crossing = !!notice?.cross && check?.cedula === data.cedula.trim()
   const canSubmit =
     data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && parent && !personProblem(data) && !blocked && !saving
 
+  function ready() {
+    setData(EMPTY)
+    setCheck(null)
+    currentCedula.current = ''
+    cedulaRef.current?.focus()
+  }
+
+  // «Anotar como cruce»: la persona sigue con su líder y para este queda en
+  // «Cruzado no ingresado» (ver DigitizersService.recordCross)
+  async function recordCross() {
+    if (!crossing || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      const res = await api.post('/digitizer/crosses', { cedula: check.cedula, leaderCedula: parent })
+      setDone({ cross: true, cedula: check.cedula, owner: res.data?.ownerName || '', already: !!res.data?.already })
+      ready()
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo anotar. Revisa la conexión e inténtalo otra vez.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function submit(e) {
     e.preventDefault()
+    if (crossing) return recordCross()
     if (!canSubmit) return
     setSaving(true)
     setError('')
@@ -227,10 +254,7 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
         message: res.data?.message || null,
         pending: !!res.data?.pending,
       })
-      setData(EMPTY)
-      setCheck(null)
-      currentCedula.current = ''
-      cedulaRef.current?.focus()
+      ready()
       onSaved()
     } catch (err) {
       setError(err.response?.data?.message || 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.')
@@ -258,6 +282,16 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
           Corregir
         </button>
       )}
+      {crossing && (
+        <button
+          type="button"
+          onClick={recordCross}
+          disabled={saving}
+          className="mt-2 h-10 px-4 rounded-full bg-ink text-white text-[14px] font-semibold hover:opacity-90 disabled:opacity-40"
+        >
+          {saving ? 'Anotando…' : 'Anotar como cruce'}
+        </button>
+      )}
     </div>
   )
 
@@ -274,7 +308,16 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
           <p className="text-ink-2 mt-0.5">{repeated.text}</p>
         </div>
       )}
-      {done && (
+      {done?.cross && (
+        <div role="status" className="mb-3 rounded-card-sm bg-ok/10 border border-ok/40 px-3 py-2 text-[13px] text-ink">
+          <p>
+            ✓ {done.already ? 'Ya estaba anotado como cruce' : 'Cruce anotado'}: <b>CC {done.cedula}</b>
+            {done.owner ? ` sigue con ${titleCaseName(done.owner)}` : ''}.
+          </p>
+          <p className="text-ink-2 mt-0.5">Para este líder queda en «Cruzado no ingresado».</p>
+        </div>
+      )}
+      {done && !done.cross && (
         <div role="status" className="mb-3 rounded-card-sm bg-ok/10 border border-ok/40 px-3 py-2 text-[13px] text-ink">
           <p>
             ✓ {done.pending ? 'Guardado en tu planilla' : 'Guardado'}: <b>{done.name}</b>
@@ -290,13 +333,23 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
       />
       <PersonProblem data={data} />
       {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
-      <button
-        type="submit"
-        disabled={!canSubmit}
-        className="w-full h-11 rounded-full bg-accent text-white text-[15px] font-semibold hover:bg-accent-hover disabled:opacity-40 transition"
-      >
-        {saving ? 'Guardando…' : 'Guardar y seguir'}
-      </button>
+      {crossing ? (
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full h-11 rounded-full bg-ink text-white text-[15px] font-semibold hover:opacity-90 disabled:opacity-40 transition"
+        >
+          {saving ? 'Anotando…' : 'Anotar como cruce'}
+        </button>
+      ) : (
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          className="w-full h-11 rounded-full bg-accent text-white text-[15px] font-semibold hover:bg-accent-hover disabled:opacity-40 transition"
+        >
+          {saving ? 'Guardando…' : 'Guardar y seguir'}
+        </button>
+      )}
     </form>
   )
 }

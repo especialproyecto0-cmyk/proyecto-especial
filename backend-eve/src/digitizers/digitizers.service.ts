@@ -1036,6 +1036,37 @@ export class DigitizersService {
     await this.claimAttemptsRepository.save(this.claimAttemptsRepository.create({ personCedula, attemptedLeaderCedula }));
   }
 
+  // «Anotar como cruce»: en la planilla de este líder viene una cédula que ya
+  // es afiliada de otro (o está en la planilla de otro líder, en modo
+  // planilla). No se mueve: queda el intento, y para este líder sale en
+  // «Cruzado no ingresado». Solo la cédula, el líder y la fecha (los datos de
+  // la persona son los que ya están). Si ya estaba anotado, no se repite.
+  async recordCross(me: CurrentUser, input: { cedula?: unknown; leaderCedula?: unknown }) {
+    const user = await this.meUser(me);
+    if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
+    const leaderCedula = typeof input.leaderCedula === 'string' ? input.leaderCedula.trim() : '';
+    await this.assertLeaderInScope(user, leaderCedula);
+    const cedula = typeof input.cedula === 'string' ? input.cedula.trim() : '';
+    const invalid = cedulaValidationError(cedula);
+    if (invalid) throw new BadRequestException(invalid);
+
+    const existing = await this.affiliatesRepository.findOne({ where: { personCedula: cedula } });
+    let ownerName: string;
+    if (existing) {
+      if (existing.leaderCedula === leaderCedula) throw new ConflictException('Ya está con este líder: no es un cruce');
+      const owner = await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula });
+      ownerName = fullName(owner?.firstName, owner?.lastName);
+    } else {
+      const pending = await this.sheets.pendingFor(cedula);
+      if (!pending) throw new BadRequestException('Esa cédula no es de otro líder: digítala normal');
+      if (pending.leaderCedula === leaderCedula) throw new ConflictException('Ya está en una planilla de este líder: no es un cruce');
+      ownerName = pending.leaderName;
+    }
+    const already = (await this.claimAttemptsRepository.count({ where: { personCedula: cedula, attemptedLeaderCedula: leaderCedula } })) > 0;
+    if (!already) await this.claimCross(cedula, leaderCedula);
+    return { ok: true, already, ownerName };
+  }
+
   // Ya está en una planilla pendiente (suya o de otro digitador): no se repite.
   // Con otro líder es un cruce, igual que contra la base: gana quien la digitó
   // primero y el intento queda para el reporte de Cruces.

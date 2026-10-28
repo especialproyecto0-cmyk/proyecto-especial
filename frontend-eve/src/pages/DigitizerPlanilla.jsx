@@ -72,7 +72,8 @@ const TONES = {
 // Una planilla: el formulario arriba (o a la izquierda en el computador) y lo
 // que ya hay en ella. Guardar deja todo listo para la siguiente cédula.
 // kind: affiliates | leaders | coordinators; parent: la cédula del líder o del
-// coordinador (o el código del grupo); onSaved: para refrescar las cifras.
+// coordinador (o el código del grupo); onSaved(parent, delta): para las
+// cifras (delta 1 al guardar uno, -1 al borrar uno de su planilla).
 // mode 'sheets' (modo planilla, solo afiliados): lo que digita queda en su
 // planilla hasta que el Admin la revise; columns: las del Excel que descarga.
 // queue: lo guardado en este equipo sin señal (ver useOfflineQueue);
@@ -107,9 +108,9 @@ function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mod
     if (!offline) loadEntries()
   }, [loadEntries, offline, uploadedAt])
 
-  function saved() {
+  function saved(delta = 1) {
     loadEntries()
-    onSaved?.()
+    onSaved?.(parent, delta)
   }
 
   function correctByCedula(cedula) {
@@ -128,10 +129,11 @@ function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mod
     if (!ok) return
     try {
       await api.delete(`/digitizer/drafts/${entry.id}`)
+      saved(-1)
     } catch (err) {
       setLoadError(err.response?.data?.message || 'No se pudo borrar')
+      loadEntries()
     }
-    saved()
   }
 
   const minePending = entries?.filter((e) => e.mine).length ?? 0
@@ -172,7 +174,7 @@ function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mod
           onCorrect={setCorrecting}
           onRemove={inSheets ? removeDraft : null}
           inSheets={inSheets}
-          footer={inSheets && <SheetDownloads openSheets={sheetInfo?.openSheets ?? []} columns={columns} />}
+          actions={inSheets && <SheetDownloads openSheets={sheetInfo?.openSheets ?? []} columns={columns} />}
         />
       </div>
       {confirmDialog}
@@ -406,8 +408,9 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
 
 // Lo que ya hay en la planilla: lo suyo con «Corregir»; lo de otros, solo el nombre.
 // Modo planilla: lo pendiente de revisar (lo suyo también se puede borrar) y,
-// abajo (footer), su Excel. kept: lo guardado sin señal en este equipo, por subir.
-function Entries({ config, entries, error, kept = [], offline, onCorrect, onRemove, inSheets, footer }) {
+// arriba de la lista (actions), su Excel: a mano aunque la lista sea larga.
+// kept: lo guardado sin señal en este equipo, por subir.
+function Entries({ config, entries, error, kept = [], offline, onCorrect, onRemove, inSheets, actions }) {
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(ENTRIES_STEP)
   const waiting = !entries && !error && (offline ? OFFLINE_LIST : 'Cargando…')
@@ -424,6 +427,7 @@ function Entries({ config, entries, error, kept = [], offline, onCorrect, onRemo
         {mine > 0 && mine < list.length && <span className="normal-case font-normal"> (tuyos {mine})</span>}
         {kept.length > 0 && <span className="normal-case font-normal text-amber-800"> · {kept.length.toLocaleString('es-CO')} por subir</span>}
       </p>
+      {actions}
       {(error || waiting) && <p className={`text-[13px] mt-2 ${error === OFFLINE_LIST || waiting ? 'text-ink-2' : 'text-bad'}`}>{error || waiting}</p>}
       {kept.length > 0 && (
         <ul aria-label="Por subir" className="mt-1 divide-y divide-hairline">
@@ -494,29 +498,41 @@ function Entries({ config, entries, error, kept = [], offline, onCorrect, onRemo
           Ver más ({(filtered.length - shown).toLocaleString('es-CO')})
         </button>
       )}
-      {footer}
     </section>
   )
 }
 
 // Modo planilla: bajar el Excel de su planilla de este líder (normalmente la
-// de hoy; si quedó otra sin revisar de otro día, también)
+// de hoy; si quedaron otras sin revisar de otros días, también). Con más de
+// MANY_DAYS días sin revisar, un solo Excel con todo lo pendiente (en una
+// hoja, del día más viejo al más nuevo) y los días por separado plegados:
+// si el Admin se atrasa semanas, no se llena de botones.
+const MANY_DAYS = 3
+
 function SheetDownloads({ openSheets, columns }) {
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
+  const [showDays, setShowDays] = useState(false)
   const withRows = openSheets.filter((s) => s.total > 0)
   if (withRows.length === 0) return null
+  const many = withRows.length > MANY_DAYS
+  const pending = withRows.reduce((sum, s) => sum + s.total, 0)
 
-  async function download(sheet) {
-    setBusy(sheet.id)
+  // list: las planillas que van en el archivo, todas en una hoja
+  async function download(key, list) {
+    setBusy(key)
     setError('')
     try {
-      const [{ data: rows }, { saveSheetsExcel }] = await Promise.all([
-        api.get(`/digitizer/sheets/${sheet.id}/rows`),
+      const ordered = [...list].sort((a, b) => a.day.localeCompare(b.day) || a.seq - b.seq)
+      const [results, { saveSheetsExcel }] = await Promise.all([
+        Promise.all(ordered.map((s) => api.get(`/digitizer/sheets/${s.id}/rows`))),
         import('../utils/digitizerSheetExcel.js'),
       ])
+      const rows = results.flatMap((r) => r.data)
       const first = rows[0] ?? {}
-      saveSheetsExcel([{ title: first.leaderName, rows }], columns, sheetFileName({ ...first, day: sheet.day, seq: sheet.seq }))
+      const [oldest, newest] = [ordered[0], ordered[ordered.length - 1]]
+      const day = oldest.day === newest.day ? oldest.day : `${oldest.day} al ${newest.day}`
+      saveSheetsExcel([{ title: first.leaderName, rows }], columns, sheetFileName({ ...first, day, seq: ordered.length === 1 ? oldest.seq : 1 }))
     } catch {
       setError('No se pudo descargar. Revisa la conexión e inténtalo otra vez.')
     } finally {
@@ -524,23 +540,63 @@ function SheetDownloads({ openSheets, columns }) {
     }
   }
 
+  const dayText = (s) => `${dayLabel(s.day)}${s.seq > 1 ? ` (${s.seq}.ª)` : ''} · ${s.total.toLocaleString('es-CO')}`
+  const dayButton = (s, small) => (
+    <button
+      key={s.id}
+      type="button"
+      onClick={() => download(s.id, [s])}
+      disabled={busy !== null}
+      className={
+        small
+          ? 'w-full min-h-11 px-3 flex items-center justify-between gap-2 rounded-card-sm text-left text-[14px] text-ink hover:bg-field disabled:opacity-60'
+          : 'w-full h-11 rounded-full bg-ok text-white text-[14px] font-semibold disabled:opacity-60'
+      }
+    >
+      {small ? (
+        <>
+          <span>{dayText(s)}</span>
+          <span className="text-[13px] font-medium text-ok">{busy === s.id ? 'Preparando…' : '⬇ Excel'}</span>
+        </>
+      ) : busy === s.id ? (
+        'Preparando…'
+      ) : withRows.length === 1 ? (
+        '⬇ Descargar Excel de esta planilla'
+      ) : (
+        `⬇ Excel · ${dayText(s)}`
+      )}
+    </button>
+  )
+
   return (
-    <div className="mt-3 pt-3 border-t border-hairline space-y-2">
-      {withRows.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          onClick={() => download(s)}
-          disabled={busy === s.id}
-          className="w-full h-11 rounded-full bg-ok text-white text-[14px] font-semibold disabled:opacity-60"
-        >
-          {busy === s.id
-            ? 'Preparando…'
-            : withRows.length === 1
-              ? '⬇ Descargar Excel de esta planilla'
-              : `⬇ Excel · ${dayLabel(s.day)}${s.seq > 1 ? ` (${s.seq}.ª)` : ''} · ${s.total}`}
-        </button>
-      ))}
+    <div className="mt-2 pb-3 mb-1 border-b border-hairline space-y-2">
+      {many ? (
+        <>
+          <p className="text-[12px] text-ink-2">
+            {withRows.length} días sin revisar (desde el {dayLabel(withRows[withRows.length - 1].day).replace(/^(Hoy|Ayer), /, '')}). Si se
+            acumulan, avísale al admin.
+          </p>
+          <button
+            type="button"
+            onClick={() => download('all', withRows)}
+            disabled={busy !== null}
+            className="w-full h-11 rounded-full bg-ok text-white text-[14px] font-semibold disabled:opacity-60"
+          >
+            {busy === 'all' ? 'Preparando…' : `⬇ Excel de todo lo pendiente · ${pending.toLocaleString('es-CO')}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDays((v) => !v)}
+            aria-expanded={showDays}
+            className="w-full h-10 text-[13px] font-medium text-accent"
+          >
+            {showDays ? 'Ocultar los días' : `Ver por día (${withRows.length})`}
+          </button>
+          {showDays && <div className="rounded-card-sm border border-hairline divide-y divide-hairline">{withRows.map((s) => dayButton(s, true))}</div>}
+        </>
+      ) : (
+        withRows.map((s) => dayButton(s, false))
+      )}
       {error && <p className="text-[12px] text-bad">{error}</p>}
     </div>
   )

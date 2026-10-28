@@ -228,6 +228,7 @@ export function presetRange(preset, today = colombiaDay(), custom = {}) {
   if (preset === 'today') return { from: today, to: today }
   if (preset === 'yesterday') return { from: shiftDay(today, -1), to: shiftDay(today, -1) }
   if (preset === 'week') return { from: shiftDay(today, -6), to: today }
+  if (preset === 'last30') return { from: shiftDay(today, -29), to: today }
   if (preset === 'month') return { from: `${today.slice(0, 8)}01`, to: today }
   if (preset !== 'custom') return {}
   const [from, to] = custom.from && custom.to && custom.from > custom.to ? [custom.to, custom.from] : [custom.from, custom.to]
@@ -237,8 +238,15 @@ export function presetRange(preset, today = colombiaDay(), custom = {}) {
 // Los filtros de Planillas, sin poner (ver DigitizerSheetFilters.jsx)
 export const EMPTY_FILTERS = { preset: 'all', custom: { from: '', to: '' }, who: 'todos', closed: 'all', order: 'new' }
 
-// Cuántos filtros hay puestos (el número del botón «Filtros» en el celular)
-export const activeFilters = (f) => [f.preset !== 'all', f.who !== 'todos', f.closed !== 'all', f.order !== 'new'].filter(Boolean).length
+// Con los que abre cada pestaña: «Revisadas», con meses de trabajo, en los
+// últimos 30 días (se puede ver todo); «Por revisar», todo.
+export const defaultFilters = (status) => (status === 'closed' ? { ...EMPTY_FILTERS, preset: 'last30' } : EMPTY_FILTERS)
+
+// Cuántos filtros puso, fuera de los de la pestaña (el número del botón «Filtros» en el celular)
+export function activeFilters(f, status = 'open') {
+  const base = defaultFilters(status)
+  return [f.preset !== base.preset, f.who !== base.who, f.closed !== base.closed, f.order !== base.order].filter(Boolean).length
+}
 
 // Lo que se le pide al servidor (ver parseSheetFilter en el backend)
 export function sheetParams(status, filters, q, today = colombiaDay()) {

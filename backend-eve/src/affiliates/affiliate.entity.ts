@@ -12,7 +12,10 @@ export type CrossStatus = 'not_crossed' | 'found' | 'not_found'
 // panorama de un vistazo, filtrar y exportar sin tener que leer una por una.
 export type PedagogyFlagReason = 'fallecio' | 'no_vive_aqui' | 'otro_compromiso' | 'no_ubicado' | 'otro'
 
+// Lo de un digitador en la planilla de un líder (cuántos lleva, cuándo fue el
+// último): sin este índice, con meses de trabajo, se cruza su lista entera.
 @Entity('affiliates')
+@Index(['leaderCedula', 'enteredBy'])
 export class Affiliate {
   @PrimaryColumn()
   personCedula: string

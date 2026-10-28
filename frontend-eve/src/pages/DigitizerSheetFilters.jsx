@@ -39,7 +39,7 @@ function DateChips({ status, filters, onChange }) {
     ['today', 'Hoy'],
     ['yesterday', 'Ayer'],
     ['week', 'Últimos 7 días'],
-    ...(status === 'closed' ? [['month', 'Este mes']] : []),
+    ...(status === 'closed' ? [['last30', 'Últimos 30 días'], ['month', 'Este mes']] : []),
     ['custom', preset === 'custom' && (custom.from || custom.to) ? `📅 ${rangeLabel(custom.from, custom.to)}` : '📅 Escoger fechas…'],
   ]
   const today = colombiaDay()
@@ -133,7 +133,7 @@ function DigitizerSheetFilters({ status, filters, onChange, onClear, query, onQu
     )
   }
 
-  const count = activeFilters(filters)
+  const count = activeFilters(filters, status)
   return (
     <>
       <div className="flex gap-2 mt-4">

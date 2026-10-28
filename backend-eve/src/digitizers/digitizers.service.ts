@@ -133,17 +133,20 @@ export class DigitizersService {
     return this.usersRepository.find({ where: { role: 'digitador' }, relations: ['person'] });
   }
 
-  // Lo que hace cada digitador: cuántos hoy y en total (afiliados, líderes y coordinadores)
-  private async countsByUsername(now = new Date()): Promise<Map<string, { today: number; total: number }>> {
+  // Lo que hace cada digitador: cuántos hoy y en total (afiliados, líderes y coordinadores).
+  // username: solo los de él (su pantalla lo pide en cada guardado; así va por
+  // los índices de enteredBy y no recorre lo de todos).
+  private async countsByUsername(now = new Date(), username?: string): Promise<Map<string, { today: number; total: number }>> {
+    const who = (alias: string) => (username ? `${alias}."enteredBy" = $2` : `${alias}."enteredBy" IS NOT NULL`);
     // Con lo que lleva en planillas (modo planilla), a la hora en que lo digitó
     const rows: Array<{ enteredBy: string; today: number; total: number }> = await this.usersRepository.query(
       `SELECT x."enteredBy", count(*)::int AS total, (count(*) FILTER (WHERE x.at >= $1::timestamptz))::int AS today
-         FROM (SELECT a."enteredBy", ${REGISTERED_INSTANT('a')} AS at FROM affiliates a WHERE a."enteredBy" IS NOT NULL AND NOT ${FROM_SHEET('a')}
-               UNION ALL SELECT l."enteredBy", ${REGISTERED_INSTANT('l')} FROM leaders l WHERE l."enteredBy" IS NOT NULL
-               UNION ALL SELECT c."enteredBy", ${REGISTERED_INSTANT('c')} FROM coordinators c WHERE c."enteredBy" IS NOT NULL
-               UNION ALL SELECT d."enteredBy", d."createdAt" FROM digitizer_drafts d) x
+         FROM (SELECT a."enteredBy", ${REGISTERED_INSTANT('a')} AS at FROM affiliates a WHERE ${who('a')} AND NOT ${FROM_SHEET('a')}
+               UNION ALL SELECT l."enteredBy", ${REGISTERED_INSTANT('l')} FROM leaders l WHERE ${who('l')}
+               UNION ALL SELECT c."enteredBy", ${REGISTERED_INSTANT('c')} FROM coordinators c WHERE ${who('c')}
+               UNION ALL SELECT d."enteredBy", d."createdAt" FROM digitizer_drafts d${username ? ` WHERE ${who('d')}` : ''}) x
         GROUP BY x."enteredBy"`,
-      [colombiaDayStart(now).toISOString()],
+      username ? [colombiaDayStart(now).toISOString(), username] : [colombiaDayStart(now).toISOString()],
     );
     return new Map(rows.map((r) => [r.enteredBy, { today: r.today, total: r.total }]));
   }
@@ -762,7 +765,7 @@ export class DigitizersService {
 
   async me(me: CurrentUser, now = new Date()) {
     const user = await this.meUser(me);
-    const counts = (await this.countsByUsername(now)).get(user.username) ?? { today: 0, total: 0 };
+    const counts = (await this.countsByUsername(now, user.username)).get(user.username) ?? { today: 0, total: 0 };
     return {
       username: user.username,
       name: fullName(user.person?.firstName, user.person?.lastName),
@@ -787,23 +790,35 @@ export class DigitizersService {
       JOIN leaders l ON l."personCedula" = da."leaderCedula"
      WHERE da."digitizerCedula" = $1`;
 
+  // Sus líderes con sus cifras, en una sola pasada por tabla (con 1.000
+  // líderes y meses de trabajo, contar líder por líder tardaba segundos)
   async myLeaders(me: CurrentUser) {
     const user = await this.meUser(me);
     if (!user.scope.affiliates) return [];
     const rows: Array<Record<string, any>> = await this.leadersRepository.query(
-      `SELECT l."personCedula" AS cedula, lp."firstName", lp."lastName", l."coordinatorCedula",
+      `WITH m AS (${DigitizersService.MY_LEADERS}),
+            coord AS (SELECT x."coordinatorCedula", count(*)::int AS n FROM leaders x
+                       WHERE x."coordinatorCedula" IN (SELECT l."coordinatorCedula" FROM leaders l JOIN m ON m."personCedula" = l."personCedula")
+                       GROUP BY 1),
+            aff AS (SELECT a."leaderCedula", (count(*) FILTER (WHERE a."personCedula" <> a."leaderCedula"))::int AS n
+                      FROM affiliates a JOIN m ON m."personCedula" = a."leaderCedula" GROUP BY 1),
+            mine AS (SELECT a."leaderCedula", count(*)::int AS n, max(${REGISTERED_INSTANT('a')}) FILTER (WHERE NOT ${FROM_SHEET('a')}) AS "lastAt"
+                       FROM affiliates a JOIN m ON m."personCedula" = a."leaderCedula" WHERE a."enteredBy" = $2 GROUP BY 1),
+            drafts AS (SELECT d."leaderCedula", (count(*) FILTER (WHERE d.result IS DISTINCT FROM 'new'))::int AS n, max(d."createdAt") AS "lastAt"
+                         FROM digitizer_drafts d JOIN m ON m."personCedula" = d."leaderCedula" WHERE d."enteredBy" = $2 GROUP BY 1)
+       SELECT l."personCedula" AS cedula, lp."firstName", lp."lastName", l."coordinatorCedula",
               cp."firstName" AS "cFirst", cp."lastName" AS "cLast",
-              (SELECT count(*) FROM leaders x WHERE x."coordinatorCedula" = l."coordinatorCedula")::int AS "coordinatorLeaders",
-              (SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."personCedula" <> l."personCedula")::int AS affiliates,
-              ((SELECT count(*) FROM affiliates a WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2)
-               + (SELECT count(*) FROM digitizer_drafts d
-                   WHERE d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2 AND d.result IS DISTINCT FROM 'new'))::int AS mine,
-              GREATEST((SELECT max(${REGISTERED_INSTANT('a')}) FROM affiliates a
-                         WHERE a."leaderCedula" = l."personCedula" AND a."enteredBy" = $2 AND NOT ${FROM_SHEET('a')}),
-                       (SELECT max(d."createdAt") FROM digitizer_drafts d WHERE d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2)) AS "lastAt",
+              coalesce(coord.n, 0) AS "coordinatorLeaders",
+              coalesce(aff.n, 0) AS affiliates,
+              coalesce(mine.n, 0) + coalesce(drafts.n, 0) AS mine,
+              GREATEST(mine."lastAt", drafts."lastAt") AS "lastAt",
               NOT EXISTS (SELECT 1 FROM digitizer_assignments d2 WHERE d2."digitizerCedula" = $1 AND d2."coordinatorCedula" = l."coordinatorCedula") AS loose
          FROM leaders l
-         JOIN (${DigitizersService.MY_LEADERS}) m ON m."personCedula" = l."personCedula"
+         JOIN m ON m."personCedula" = l."personCedula"
+         LEFT JOIN coord ON coord."coordinatorCedula" = l."coordinatorCedula"
+         LEFT JOIN aff ON aff."leaderCedula" = l."personCedula"
+         LEFT JOIN mine ON mine."leaderCedula" = l."personCedula"
+         LEFT JOIN drafts ON drafts."leaderCedula" = l."personCedula"
          LEFT JOIN persons lp ON lp.cedula = l."personCedula"
          LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"`,
       [user.personCedula, user.username],

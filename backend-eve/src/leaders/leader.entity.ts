@@ -9,7 +9,9 @@ export type ReviewStatus = 'pending' | 'approved' | 'rejected'
 // que sí guarda el historial completo de visitas). null = nunca visitado.
 export type PedagogyStatus = 'ok' | 'revisit' | 'flagged'
 
+// Lo de un digitador con un coordinador (ver Affiliate)
 @Entity('leaders')
+@Index(['coordinatorCedula', 'enteredBy'])
 export class Leader {
   @PrimaryColumn()
   personCedula: string

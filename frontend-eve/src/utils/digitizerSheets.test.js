@@ -20,6 +20,7 @@ import {
   rangeLabel,
   EMPTY_FILTERS,
   activeFilters,
+  defaultFilters,
   sheetParams,
 } from './digitizerSheets.js'
 
@@ -175,6 +176,7 @@ describe('los filtros de fechas', () => {
     expect(presetRange('today', '2026-10-19')).toEqual({ from: '2026-10-19', to: '2026-10-19' })
     expect(presetRange('yesterday', '2026-10-01')).toEqual({ from: '2026-09-30', to: '2026-09-30' })
     expect(presetRange('week', '2026-10-19')).toEqual({ from: '2026-10-13', to: '2026-10-19' })
+    expect(presetRange('last30', '2026-10-19')).toEqual({ from: '2026-09-20', to: '2026-10-19' })
     expect(presetRange('month', '2026-10-19')).toEqual({ from: '2026-10-01', to: '2026-10-19' })
   })
   it('las que escoge: al revés también sirve, y una sola también', () => {
@@ -212,6 +214,17 @@ describe('lo que se le pide al servidor', () => {
       order: 'old',
     })
     expect(activeFilters(filters)).toBe(4)
+  })
+  it('«Revisadas» abre en los últimos 30 días, sin contarlo como filtro puesto', () => {
+    expect(sheetParams('closed', defaultFilters('closed'), '', '2026-10-19')).toEqual({
+      status: 'closed',
+      from: '2026-09-20',
+      to: '2026-10-19',
+      order: 'new',
+    })
+    expect(activeFilters(defaultFilters('closed'), 'closed')).toBe(0)
+    expect(activeFilters({ ...defaultFilters('closed'), preset: 'all' }, 'closed')).toBe(1)
+    expect(defaultFilters('open')).toBe(EMPTY_FILTERS)
   })
   it('el estado de «Revisadas» no aplica en «Por revisar»', () => {
     expect(sheetParams('open', { ...EMPTY_FILTERS, closed: 'uploaded' }, '')).not.toHaveProperty('closed')

@@ -95,13 +95,43 @@ function DigitizerDashboard({ user, onLogout }) {
     else navigate({ path: [SLUGS[kind]] }, { replace: true })
   }
 
-  // Las cifras y las listas al día: un líder nuevo de un coordinador que le
-  // tocó completo también sale en sus planillas de afiliados.
-  function saved() {
+  // Al guardar (o borrar uno de su planilla, delta -1): las cifras de arriba
+  // y, en la lista, solo ese líder o coordinador, en pantalla. La lista
+  // entera se recalcula al volver a ella: con cientos de líderes, pedirla en
+  // cada guardado pesaba. Un líder nuevo de un coordinador que le tocó
+  // completo también sale, al volver, en sus planillas de afiliados.
+  const stale = useRef({ leaders: false, coordinators: false })
+  function saved(parent, delta = 1) {
     loadMe()
-    if (scope?.affiliates && kind !== 'coordinators') loadLeaders()
-    if (kind === 'leaders') loadCoordinators()
+    const now = new Date().toISOString()
+    if (kind === 'affiliates') {
+      const direct = me?.mode !== 'sheets'
+      setLeaders((prev) =>
+        prev?.map((l) =>
+          l.cedula === parent
+            ? { ...l, mine: Math.max(0, l.mine + delta), affiliates: l.affiliates + (direct ? delta : 0), lastAt: delta > 0 ? now : l.lastAt }
+            : l,
+        ),
+      )
+      stale.current.leaders = true
+    }
+    if (kind === 'leaders') {
+      setCoordinators((prev) => prev?.map((c) => (c.cedula === parent ? { ...c, leaders: c.leaders + delta, mine: c.mine + delta } : c)))
+      stale.current = { leaders: true, coordinators: true }
+    }
   }
+  const inList = !target
+  useEffect(() => {
+    if (!inList) return
+    if (kind === 'affiliates' && stale.current.leaders) {
+      stale.current.leaders = false
+      loadLeaders()
+    }
+    if (kind === 'leaders' && stale.current.coordinators) {
+      stale.current.coordinators = false
+      loadCoordinators()
+    }
+  }, [inList, kind, loadLeaders, loadCoordinators])
 
   const name = me?.name ? titleCaseName(me.name) : (user?.username ?? '')
   const inPlanilla = (kind === 'affiliates' || kind === 'leaders') && target

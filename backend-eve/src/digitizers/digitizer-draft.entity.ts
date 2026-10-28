@@ -9,6 +9,8 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateCol
 // 'cross' (ya era de otro líder) o 'error'.
 @Entity('digitizer_drafts')
 @Index('digitizer_drafts_pending_cedula', ['personCedula'], { unique: true, where: '"pending"' })
+// Lo de un digitador en la planilla de un líder (ver Affiliate)
+@Index(['leaderCedula', 'enteredBy'])
 export class DigitizerDraft {
   @PrimaryGeneratedColumn()
   id: number;
@@ -25,6 +27,8 @@ export class DigitizerDraft {
   @Column()
   leaderCedula: string;
 
+  // Sus cifras (hoy / en total) se cuentan por aquí
+  @Index()
   @Column()
   enteredBy: string;
 

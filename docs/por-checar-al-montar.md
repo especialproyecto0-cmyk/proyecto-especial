@@ -209,6 +209,19 @@ Quedaron, en orden:
       avisa si queda algo sin subir: no se pierde, se sube al volver a
       entrar. Con dos pestañas abiertas, sube una sola. Falta el paso 2:
       que la app abra sin internet.
+- [x] **Digitadores a gran escala** (octubre 2026): medido con 8 meses
+      simulados (20 digitadores, 1.000 líderes, 200 mil afiliados, 9.600
+      planillas). Las cifras «hoy / en total» del digitador ya no suman lo
+      de todos (340 → ~35 ms en cada guardado); al guardar no se recarga
+      la lista de sus líderes (se actualiza ese líder en pantalla y la
+      lista se recalcula al volver: 2,4 s → 0,4 s con 1.000 líderes);
+      Admin › Digitadores 2,2 s → 0,4 s. Índices nuevos en afiliados,
+      líderes y planillas: se crean solos al arrancar (con 200 mil
+      afiliados tarda segundos; mejor montar fuera de horas de digitar).
+      Modo planilla: con más de 3 días sin revisar, un solo «Excel de todo
+      lo pendiente» y los días plegados, arriba de la lista. Planillas ›
+      Revisadas abre en los últimos 30 días (0,8 → 0,15 s), con «Ver
+      todos los días».
 - [ ] **Después de montarlo, revisar «Sin señal»:** en el celular, con la
       planilla abierta, poner modo avión, guardar 2 personas, quitar el
       modo avión y ver «Ya se subió lo guardado sin señal».

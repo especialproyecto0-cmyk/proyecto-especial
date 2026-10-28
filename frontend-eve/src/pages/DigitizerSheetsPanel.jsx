@@ -10,6 +10,7 @@ import {
   DEFAULT_COLUMNS,
   EMPTY_FILTERS,
   activeFilters,
+  defaultFilters,
   affiliatesText,
   colombiaDay,
   combinedFileName,
@@ -502,14 +503,14 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
 
   function changeStatus(next) {
     setStatus(next)
-    setFilters(EMPTY_FILTERS)
+    setFilters(defaultFilters(next))
     setQuery('')
     setQ('')
     setExpanded(null)
   }
   const changeFilters = (patch) => setFilters((f) => ({ ...f, ...patch }))
   function clearFilters() {
-    setFilters(EMPTY_FILTERS)
+    setFilters(defaultFilters(status))
     setQuery('')
     setQ('')
   }
@@ -531,6 +532,9 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
   const inTab = tabs ? tabs[status] : null
   const behind = status === 'open' && data?.oldestOpenDay ? daysAgo(data.oldestOpenDay, today) : 0
   const oldestShown = filters.order === 'old' && activeFilters(filters) === 1 && !q
+  // «Revisadas» abre en los últimos 30 días: que se vea, y cómo ver todo
+  const lastMonthOnly = status === 'closed' && filters.preset === 'last30'
+  const showAllDays = () => changeFilters({ preset: 'all' })
 
   async function downloadExcel(list, filename) {
     setNotice(null)
@@ -700,13 +704,31 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
           </p>
         ) : days.length === 0 ? (
           <div className={`py-6 text-center ${stale ? 'opacity-60' : ''}`}>
-            <p className="text-[14px] text-ink-2">Ninguna planilla coincide con los filtros.</p>
-            <button type="button" onClick={clearFilters} className="mt-1 text-[14px] font-medium text-accent hover:underline">
-              Quitar los filtros
-            </button>
+            <p className="text-[14px] text-ink-2">
+              {lastMonthOnly && activeFilters(filters, status) === 0 && !q
+                ? 'No hay planillas revisadas en los últimos 30 días.'
+                : `Ninguna planilla coincide con los filtros${lastMonthOnly ? ' en los últimos 30 días' : ''}.`}
+            </p>
+            {lastMonthOnly ? (
+              <button type="button" onClick={showAllDays} className="mt-1 text-[14px] font-medium text-accent hover:underline">
+                Buscar en todos los días
+              </button>
+            ) : (
+              <button type="button" onClick={clearFilters} className="mt-1 text-[14px] font-medium text-accent hover:underline">
+                Quitar los filtros
+              </button>
+            )}
           </div>
         ) : (
           <div className={`mt-3 space-y-3 transition-opacity ${stale ? 'opacity-60' : ''}`} aria-busy={stale}>
+            {lastMonthOnly && (
+              <p className="text-[13px] text-ink-2">
+                Se ven los últimos 30 días.{' '}
+                <button type="button" onClick={showAllDays} className="font-medium text-accent hover:underline">
+                  Ver todos los días
+                </button>
+              </p>
+            )}
             {days.slice(0, dayLimit).map((d, i) => (
               <DaySection
                 key={d.day}

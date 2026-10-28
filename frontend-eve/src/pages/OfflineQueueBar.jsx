@@ -18,7 +18,8 @@ const STATUS = {
 }
 const KIND = { affiliate: 'Planilla de', leader: 'Líderes de', coordinator: 'Grupo' }
 
-// Qué decir según cómo va: sin señal, subiendo, por subir o ya subido
+// Qué decir según cómo va: sin señal (aunque esté reintentando: hasta que
+// algo entre), subiendo, por subir o ya subido
 function stateOf(queue) {
   const errors = queue.results.filter((r) => r.status === 'error').length
   if (queue.stopped === 'session')
@@ -35,6 +36,15 @@ function stateOf(queue) {
       title: 'Este equipo se quedó sin espacio para guardar',
       text: 'Lo guardado no se pierde. Libera espacio en el navegador o espera a que se suba.',
     }
+  if (queue.offline) {
+    return {
+      tone: 'warn',
+      pill: queue.pending.length ? `Sin señal · ${n(queue.pending.length)}` : 'Sin señal',
+      title: 'Sin señal: sigue digitando',
+      text: `Lo que guardes queda en este equipo y se sube solo cuando vuelva. No recargues la página mientras no haya señal.${queue.pending.length ? ` Van ${pendingText(queue.pending.length)}.` : ''}`,
+      upload: queue.pending.length > 0,
+    }
+  }
   if (queue.progress) {
     const { done, total } = queue.progress
     return {
@@ -43,15 +53,6 @@ function stateOf(queue) {
       title: `Subiendo lo guardado sin señal: ${n(done + 1)} de ${n(total)}…`,
       text: 'Puedes seguir digitando.',
       bar: done / total,
-    }
-  }
-  if (queue.offline) {
-    return {
-      tone: 'warn',
-      pill: queue.pending.length ? `Sin señal · ${n(queue.pending.length)}` : 'Sin señal',
-      title: 'Sin señal: sigue digitando',
-      text: `Lo que guardes queda en este equipo y se sube solo cuando vuelva. No recargues la página mientras no haya señal.${queue.pending.length ? ` Van ${pendingText(queue.pending.length)}.` : ''}`,
-      upload: queue.pending.length > 0,
     }
   }
   if (queue.pending.length)

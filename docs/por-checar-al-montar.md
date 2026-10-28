@@ -195,7 +195,7 @@ Quedaron, en orden:
       gana la primera fila del archivo. Abierta en LibreOffice: conserva las
       listas. La librería de Excel (exceljs) solo se carga al bajar la
       plantilla.
-- [ ] **Después de montarlo, revisar «Sin internet»:** bajar la plantilla
+- [x] **Después de montarlo, revisar «Sin internet»** (revisado en producción, octubre 2026): bajar la plantilla
       en un computador con Excel, ver que salgan las listas (líder, barrio,
       ciudad), llenar 2 o 3 filas y subirla.
 - [ ] **Después de montarlo, revisar Digitadores:** que las tarjetas digan

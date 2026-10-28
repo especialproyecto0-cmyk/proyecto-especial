@@ -142,6 +142,25 @@ export class DigitizerSheetsService {
 
   // ================= Al digitar =================
 
+  // pendingFor de varias cédulas a la vez (la revisión del Excel sin internet)
+  async pendingForMany(cedulas: string[]): Promise<Map<string, { leaderCedula: string; leaderName: string; enteredBy: string; by: string }>> {
+    if (cedulas.length === 0) return new Map();
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT DISTINCT ON (d."personCedula") d."personCedula", d."leaderCedula", d."enteredBy", s."enteredByName", lp."firstName", lp."lastName"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+        WHERE d.pending AND d."personCedula" = ANY($1)`,
+      [cedulas],
+    );
+    return new Map(
+      rows.map((row) => [
+        row.personCedula as string,
+        { leaderCedula: row.leaderCedula, leaderName: fullName(row.firstName, row.lastName), enteredBy: row.enteredBy, by: row.enteredByName ?? row.enteredBy },
+      ]),
+    );
+  }
+
   // Si esa cédula ya está en una planilla pendiente: de quién y con qué líder
   async pendingFor(cedula: string): Promise<{ leaderCedula: string; leaderName: string; enteredBy: string; by: string } | null> {
     const [row] = await this.draftsRepository.query(

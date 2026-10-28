@@ -183,6 +183,21 @@ Quedaron, en orden:
       como cruce»: la persona sigue con su líder y para el de la planilla
       queda en «Cruzado no ingresado» (sin repetir si se anota dos veces).
       También con la planilla pendiente de otro líder (modo planilla).
+- [x] **Digitar sin internet (Excel)** (octubre 2026): pestaña «Sin
+      internet» en la pantalla del digitador y en Cargas › Digitadores (el
+      Admin, a nombre de un digitador). Con internet se baja una plantilla
+      (líderes del digitador, barrios y ciudades en listas para escoger;
+      reglas para cédula y celular; hoja de instrucciones). Al volver el
+      internet se sube: primero se revisa sin guardar nada (nuevos, ya
+      estaban, cruces, errores; las filas con error se bajan en otro Excel
+      para corregir) y después se sube de a 100 filas, con las mismas reglas
+      de la app y «Digitado por» el digitador. Los cruces quedan anotados;
+      gana la primera fila del archivo. Abierta en LibreOffice: conserva las
+      listas. La librería de Excel (exceljs) solo se carga al bajar la
+      plantilla.
+- [ ] **Después de montarlo, revisar «Sin internet»:** bajar la plantilla
+      en un computador con Excel, ver que salgan las listas (líder, barrio,
+      ciudad), llenar 2 o 3 filas y subirla.
 - [ ] **Después de montarlo, revisar Digitadores:** que las tarjetas digan
       «Le toca: N líderes»; en Asignaciones, marcar algo, «Pasar a otro
       digitador…» y «Deshacer»; y que un digitador vea «líderes te tocan» y

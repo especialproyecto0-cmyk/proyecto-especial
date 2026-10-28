@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -6,6 +8,9 @@ import { DigitizersService, type PersonInput } from './digitizers.service.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { parseSheetFilter } from './digitizer-sheets.rules.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
+
+// El Excel lleno de «Digitar sin internet» (en memoria; hasta 10 MB)
+const EXCEL_FILE = FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // Cargas › Digitadores: lo maneja el Admin de la campaña (Edil o Concejal).
 @Controller('digitizers')
@@ -174,6 +179,30 @@ export class DigitizersController {
     return this.digitizers.removeDigitizer(cedula);
   }
 
+  // ---- Digitar sin internet, a nombre de un digitador ----
+
+  // Sus líderes (para bajarle la plantilla)
+  @Get(':cedula/leaders')
+  @Roles('admin')
+  digitizerLeaders(@Param('cedula') cedula: string) {
+    return this.digitizers.digitizerLeaders(cedula);
+  }
+
+  // POST /digitizers/:cedula/excel/check   archivo: file — revisar su Excel, sin guardar nada
+  @Post(':cedula/excel/check')
+  @Roles('admin')
+  @UseInterceptors(EXCEL_FILE)
+  excelCheckFor(@Param('cedula') cedula: string, @UploadedFile() file?: Express.Multer.File) {
+    return this.digitizers.excelCheck({ digitizerCedula: cedula }, file?.buffer);
+  }
+
+  // POST /digitizers/:cedula/excel/import   body: { rows } — subir lo revisado (queda «Digitado por» él)
+  @Post(':cedula/excel/import')
+  @Roles('admin')
+  excelImportFor(@Param('cedula') cedula: string, @Body('rows') rows: unknown) {
+    return this.digitizers.excelImport({ digitizerCedula: cedula }, rows);
+  }
+
   // POST /digitizers/:cedula/assignments   body: { coordinatorCedulas?, leaderCedulas? }
   @Post(':cedula/assignments')
   @Roles('admin')
@@ -247,6 +276,23 @@ export class DigitizerController {
   @Roles('digitador')
   check(@Req() req: any, @Query('kind') kind: string, @Query('cedula') cedula: string, @Query('parent') parent: string) {
     return this.digitizers.check(req.user, kind, cedula, parent ?? '');
+  }
+
+  // ---- Digitar sin internet: su Excel ----
+
+  // POST /digitizer/excel/check   archivo: file — revisar el Excel lleno, sin guardar nada
+  @Post('excel/check')
+  @Roles('digitador')
+  @UseInterceptors(EXCEL_FILE)
+  excelCheck(@Req() req: any, @UploadedFile() file?: Express.Multer.File) {
+    return this.digitizers.excelCheck({ me: req.user }, file?.buffer);
+  }
+
+  // POST /digitizer/excel/import   body: { rows } — subir lo revisado, de a pocas filas
+  @Post('excel/import')
+  @Roles('digitador')
+  excelImport(@Req() req: any, @Body('rows') rows: unknown) {
+    return this.digitizers.excelImport({ me: req.user }, rows);
   }
 
   // POST /digitizer/crosses   body: { cedula, leaderCedula } — «Anotar como cruce»:

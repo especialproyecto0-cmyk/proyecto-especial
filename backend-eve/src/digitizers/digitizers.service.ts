@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import * as XLSX from 'xlsx';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
@@ -38,6 +39,19 @@ import {
   type AssignmentData,
 } from './digitizer-rules.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
+import { readWorkbook } from '../shared/parse-excel-sheet.util.js';
+import {
+  EXCEL_SHEET,
+  IMPORT_CHUNK,
+  MAX_EXCEL_ROWS,
+  applyFileOrder,
+  cellphoneError,
+  cleanImportRows,
+  excelRows,
+  leaderCedulaOf,
+  placeAffiliate,
+  type RowCheck,
+} from './digitizer-excel.rules.js';
 
 // Digitadores: ayudantes que el Admin de una campaña (Edil o Concejal) crea
 // para que le digiten su base — casa a casa o desde la casa —, dentro del
@@ -997,6 +1011,19 @@ export class DigitizersService {
   async createAffiliate(me: CurrentUser, input: PersonInput & { leaderCedula?: string }) {
     const user = await this.meUser(me);
     if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
+    const out = await this.addAffiliate(user, input);
+    if (out.kind === 'same' || out.kind === 'cross') throw new ConflictException(out.message);
+    return out.kind === 'pending' ? { ok: true, pending: true, message: out.message } : { ok: true, message: out.message };
+  }
+
+  // Un afiliado en la planilla de un líder (desde la app o desde su Excel sin
+  // internet). Datos o líder mal: excepción. Si ya estaba o es de otro líder,
+  // lo dice el resultado (ver placeAffiliate) y el cruce queda anotado: gana
+  // quien la tenía primero.
+  private async addAffiliate(
+    user: User,
+    input: PersonInput & { leaderCedula?: string },
+  ): Promise<{ kind: 'created' | 'pending'; message: string | null } | { kind: 'same' | 'cross'; message: string }> {
     const leaderCedula = String(input.leaderCedula ?? '').trim();
     await this.assertLeaderInScope(user, leaderCedula);
     const data = this.personData(input);
@@ -1006,30 +1033,31 @@ export class DigitizersService {
 
     const inSheets = this.sheets.mode() === 'sheets';
     const existing = await this.affiliatesRepository.findOne({ where: { personCedula: data.cedula } });
-    if (existing && existing.leaderCedula === leaderCedula) {
-      if (inSheets) throw new ConflictException('Ya está en la base con este líder');
-      throw new ConflictException(existing.enteredBy === user.username ? 'Ya la digitaste en esta planilla' : 'Ya está en esta planilla');
-    }
-    if (existing) {
-      // Gana quien la tenía primero; el intento queda para el reporte de cruces
-      await this.claimCross(data.cedula, leaderCedula);
-      const leader = await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula });
-      throw new ConflictException(`Ya es afiliado de otro líder: ${fullName(leader?.firstName, leader?.lastName)}`);
-    }
-    await this.assertNotPending(user, data.cedula, leaderCedula);
+    const owner = existing && existing.leaderCedula !== leaderCedula ? await this.peopleRepository.findOneBy({ cedula: existing.leaderCedula }) : null;
+    const place = placeAffiliate({
+      leaderCedula,
+      username: user.username,
+      inSheets,
+      existing: existing
+        ? { leaderCedula: existing.leaderCedula, enteredBy: existing.enteredBy ?? null, ownerName: fullName(owner?.firstName, owner?.lastName) }
+        : null,
+      // En una planilla pendiente (suya o de otro digitador): no se repite
+      pending: existing ? null : await this.sheets.pendingFor(data.cedula),
+    });
+    if (place.kind === 'cross') await this.claimCross(data.cedula, leaderCedula);
+    if (place.kind !== 'new') return place;
 
     // Modo planilla: a la planilla de hoy; entra a la base cuando el Admin la integre
     if (inSheets) {
       const personExisted = !!(await this.peopleRepository.findOneBy({ cedula: data.cedula }));
       await this.sheets.saveDraft(this.entryOptions(user).enteredBy!, leaderCedula, data);
       return {
-        ok: true,
-        pending: true,
+        kind: 'pending',
         message: personExisted ? 'Ya estaba en la base: al integrar la planilla queda también como afiliado, con sus datos de antes.' : null,
       };
     }
     const { personExisted } = await this.affiliatesService.create({ ...data, leaderCedula }, this.entryOptions(user));
-    return { ok: true, message: this.savedMessage(personExisted, 'afiliado') };
+    return { kind: 'created', message: this.savedMessage(personExisted, 'afiliado') };
   }
 
   private async claimCross(personCedula: string, attemptedLeaderCedula: string) {
@@ -1067,18 +1095,150 @@ export class DigitizersService {
     return { ok: true, already, ownerName };
   }
 
-  // Ya está en una planilla pendiente (suya o de otro digitador): no se repite.
-  // Con otro líder es un cruce, igual que contra la base: gana quien la digitó
-  // primero y el intento queda para el reporte de Cruces.
-  private async assertNotPending(user: User, cedula: string, leaderCedula: string) {
-    const pending = await this.sheets.pendingFor(cedula);
-    if (!pending) return;
-    const mine = pending.enteredBy === user.username;
-    if (pending.leaderCedula === leaderCedula) {
-      throw new ConflictException(mine ? 'Ya la digitaste en esta planilla' : `${pending.by} ya la digitó en su planilla de este líder`);
+  // ================= Digitar sin internet (su Excel) =================
+  // La plantilla la arma la pantalla (con sus líderes, los barrios y las
+  // ciudades). Aquí: revisar el Excel lleno (sin guardar nada) y subir lo
+  // revisado de a IMPORT_CHUNK filas, con las mismas reglas de la app y
+  // «Digitado por» ese digitador. who: el digitador que entró, o el que el
+  // Admin escoge para subirlo a su nombre.
+
+  private async excelUser(who: { me: CurrentUser } | { digitizerCedula: string }): Promise<User & { scope: DigitizerScope }> {
+    const user =
+      'me' in who
+        ? await this.meUser(who.me)
+        : await this.digitizerByCedula(who.digitizerCedula).then((u) => Object.assign(u, { scope: parseScope(u.digitizerScope) }));
+    if (!user.scope.affiliates) throw new ForbiddenException('Este digitador no digita afiliados');
+    return user;
+  }
+
+  // Sus líderes con nombre (para leer la columna LIDER)
+  private async leaderNames(user: User): Promise<Array<{ cedula: string; name: string }>> {
+    const rows: Array<Record<string, any>> = await this.leadersRepository.query(
+      `SELECT m."personCedula" AS cedula, p."firstName", p."lastName"
+         FROM (${DigitizersService.MY_LEADERS}) m LEFT JOIN persons p ON p.cedula = m."personCedula"`,
+      [user.personCedula],
+    );
+    return rows.map((r) => ({ cedula: r.cedula as string, name: fullName(r.firstName, r.lastName) }));
+  }
+
+  // El Admin: los líderes de un digitador (para su plantilla «a su nombre»)
+  async digitizerLeaders(cedula: string) {
+    const user = await this.excelUser({ digitizerCedula: cedula });
+    return this.myLeaders({ username: user.username, personCedula: user.personCedula, role: 'digitador' });
+  }
+
+  // «Revisar»: qué pasa con cada fila (entra, ya estaba, cruce o error), sin
+  // guardar nada; y las filas que hay que mandar para subir (con su líder).
+  async excelCheck(who: { me: CurrentUser } | { digitizerCedula: string }, buffer?: Buffer) {
+    if (!buffer?.length) throw new BadRequestException('No se recibió ningún archivo');
+    const workbook = readWorkbook(buffer);
+    const sheetName = workbook.SheetNames.includes(EXCEL_SHEET) ? EXCEL_SHEET : workbook.SheetNames[0];
+    const rows = excelRows(XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' }));
+    if (rows.length === 0) throw new BadRequestException(`El archivo no tiene filas para subir: llena la hoja «${EXCEL_SHEET}» de la plantilla.`);
+    if (rows.length > MAX_EXCEL_ROWS) throw new BadRequestException(`Son ${rows.length} filas: máximo ${MAX_EXCEL_ROWS} por archivo. Pártelo en varios.`);
+    const user = await this.excelUser(who);
+    const leaders = await this.leaderNames(user);
+    const mine = new Set(leaders.map((l) => l.cedula));
+    const own = 'me' in who;
+
+    const prepared = rows.map((row) => {
+      const leaderCedula = leaderCedulaOf(row.leader, leaders);
+      const error = !row.leader
+        ? 'Falta el líder (columna LIDER)'
+        : !leaderCedula
+          ? 'Ese líder no se reconoce: escógelo de la lista'
+          : !mine.has(leaderCedula)
+            ? own
+              ? 'Ese líder no te toca'
+              : 'Ese líder no le toca a este digitador'
+            : (cedulaValidationError(row.cedula) ??
+              (!row.firstName || !row.lastName ? 'Faltan los nombres o los apellidos' : null) ??
+              cellphoneError(row.phone));
+      const check: RowCheck = {
+        line: row.line,
+        cedula: row.cedula,
+        name: `${row.firstName} ${row.lastName}`.trim().toUpperCase(),
+        kind: error ? 'error' : 'new',
+        message: error ?? '',
+      };
+      return { row, leaderCedula, check };
+    });
+
+    // Contra la base y las planillas pendientes, de una vez
+    const cedulas = [...new Set(prepared.filter((p) => p.check.kind === 'new').map((p) => p.row.cedula))];
+    const [existing, pending] = await Promise.all([
+      cedulas.length ? this.affiliatesRepository.find({ where: { personCedula: In(cedulas) } }) : Promise.resolve([]),
+      this.sheets.pendingForMany(cedulas),
+    ]);
+    const ownerCedulas = [...new Set(existing.map((e) => e.leaderCedula))];
+    const owners = ownerCedulas.length ? await this.peopleRepository.find({ where: { cedula: In(ownerCedulas) } }) : [];
+    const ownerName = new Map(owners.map((p) => [p.cedula, fullName(p.firstName, p.lastName)]));
+    const existingBy = new Map(existing.map((e) => [e.personCedula, e]));
+    const inSheets = this.sheets.mode() === 'sheets';
+    for (const p of prepared) {
+      if (p.check.kind !== 'new') continue;
+      const e = existingBy.get(p.row.cedula);
+      const place = placeAffiliate({
+        leaderCedula: p.leaderCedula!,
+        username: user.username,
+        inSheets,
+        existing: e ? { leaderCedula: e.leaderCedula, enteredBy: e.enteredBy ?? null, ownerName: ownerName.get(e.leaderCedula) ?? '' } : null,
+        pending: e ? null : (pending.get(p.row.cedula) ?? null),
+      });
+      if (place.kind !== 'new') p.check = { ...p.check, kind: place.kind, message: place.message };
     }
-    await this.claimCross(cedula, leaderCedula);
-    throw new ConflictException(`${mine ? 'Ya la digitaste' : `Ya la digitó ${pending.by}`} para el líder ${pending.leaderName || pending.leaderCedula}`);
+    const results = applyFileOrder(prepared.map((p) => ({ ...p.check, leaderCedula: p.leaderCedula ?? undefined })));
+
+    // Para subir: las nuevas y los cruces (así quedan anotados), en el orden del archivo
+    const toImport = prepared
+      .filter((_, i) => results[i].kind === 'new' || results[i].kind === 'cross')
+      .map(({ row, leaderCedula }) => ({
+        line: row.line,
+        leaderCedula: leaderCedula!,
+        cedula: row.cedula,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        phone: row.phone,
+        address: row.address,
+        neighborhood: row.neighborhood,
+        municipality: row.municipality,
+      }));
+    const count = (kind: RowCheck['kind']) => results.filter((r) => r.kind === kind).length;
+    return {
+      digitizer: fullName(user.person?.firstName, user.person?.lastName) || user.username,
+      mode: inSheets ? 'sheets' : 'direct',
+      counts: { new: count('new'), same: count('same'), cross: count('cross'), error: count('error') },
+      results,
+      rows: toImport,
+      // Las filas con error tal como venían, para bajarlas en un Excel y corregirlas
+      errors: prepared.flatMap(({ row }, i) => (results[i].kind === 'error' ? [{ ...row, message: results[i].message }] : [])),
+    };
+  }
+
+  // «Subir»: lo revisado, de a IMPORT_CHUNK filas, cada una con las mismas
+  // reglas de la app (por si algo cambió desde la revisión). Queda «Digitado
+  // por» el digitador (también si lo sube el Admin a su nombre).
+  async excelImport(who: { me: CurrentUser } | { digitizerCedula: string }, input: unknown) {
+    const rows = cleanImportRows(input);
+    if (!rows) throw new BadRequestException(`Manda de 1 a ${IMPORT_CHUNK} filas`);
+    const user = await this.excelUser(who);
+    const results: Array<Omit<RowCheck, 'kind'> & { kind: 'created' | 'pending' | 'same' | 'cross' | 'error' }> = [];
+    for (const row of rows) {
+      const base = { line: row.line, cedula: row.cedula, name: `${row.firstName} ${row.lastName}`.trim().toUpperCase() };
+      const phoneError = cellphoneError(row.phone);
+      if (phoneError) {
+        results.push({ ...base, kind: 'error', message: phoneError });
+        continue;
+      }
+      try {
+        const out = await this.addAffiliate(user, row);
+        results.push({ ...base, kind: out.kind, message: out.message ?? '' });
+      } catch (err) {
+        if (!(err instanceof HttpException)) throw err;
+        results.push({ ...base, kind: 'error', message: err.message });
+      }
+    }
+    return { results };
   }
 
   async createLeader(me: CurrentUser, input: PersonInput & { coordinatorCedula?: string }) {

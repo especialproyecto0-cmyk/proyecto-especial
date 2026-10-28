@@ -98,6 +98,8 @@ GET    /digitizer/coordinators/:cedula/entries                          digitado
 POST   /digitizer/crosses                                               digitador
 DELETE /digitizer/drafts/:id                                            digitador
 PATCH  /digitizer/drafts/:id                                            digitador
+POST   /digitizer/excel/check                                           digitador
+POST   /digitizer/excel/import                                          digitador
 GET    /digitizer/groups                                                digitador
 GET    /digitizer/leaders                                               digitador
 POST   /digitizer/leaders                                               digitador
@@ -112,6 +114,9 @@ POST   /digitizers                                                      admin
 DELETE /digitizers/:cedula                                              admin
 PATCH  /digitizers/:cedula                                              admin
 POST   /digitizers/:cedula/assignments                                  admin
+POST   /digitizers/:cedula/excel/check                                  admin
+POST   /digitizers/:cedula/excel/import                                 admin
+GET    /digitizers/:cedula/leaders                                      admin
 POST   /digitizers/:cedula/reactivate                                   admin
 POST   /digitizers/:cedula/reset-password                               admin
 POST   /digitizers/:cedula/suspend                                      admin

@@ -66,7 +66,12 @@ describe('Versión de los datos de cada campaña', () => {
   it('qué peticiones cambian datos', () => {
     expect(changesData('POST', '/affiliates/upload')).toBe(true);
     expect(changesData('DELETE', '/leaders/9')).toBe(true);
+    // Subir el Excel de un digitador sí cambia datos; revisarlo no
+    expect(changesData('POST', '/digitizer/excel/import')).toBe(true);
+    expect(changesData('POST', '/digitizers/DIG-1/excel/import')).toBe(true);
     for (const [method, path] of [
+      ['POST', '/digitizer/excel/check'],
+      ['POST', '/digitizers/DIG-1/excel/check'],
       ['GET', '/affiliates/report-data'],
       ['PATCH', '/users/heartbeat'],
       ['POST', '/calls'],

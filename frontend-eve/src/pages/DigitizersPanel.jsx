@@ -16,6 +16,7 @@ import Sheet from './Sheet.jsx'
 import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
 import DigitizerSheetsPanel from './DigitizerSheetsPanel.jsx'
 import DigitizerAssignmentsTab from './DigitizerAssignmentsTab.jsx'
+import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import { holdingSummary } from '../utils/digitizerAssignments.js'
 import { control, Segmented } from './assignmentsUi.jsx'
 
@@ -51,7 +52,7 @@ function DigitizersPanel() {
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'sheets' (modo planilla)
+  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'offline' (sin internet) | 'sheets' (modo planilla)
   const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
   const [confirm, confirmDialog] = useConfirm()
 
@@ -123,9 +124,11 @@ function DigitizersPanel() {
   const sheets = overview.sheets
   const showSheets = !!sheets && (sheets.enabled || sheets.open > 0)
   const showAssign = overview.digitizers.some((d) => holdingSummary(d) !== null)
+  const offlineDigitizers = overview.digitizers.filter((d) => d.scope.affiliates)
   const tabs = [
     ['team', 'Equipo'],
     ...(showAssign ? [['assign', 'Asignaciones']] : []),
+    ...(offlineDigitizers.length ? [['offline', 'Sin internet']] : []),
     ...(showSheets ? [['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas']] : []),
   ]
   const shown = tabs.some(([id]) => id === tab) ? tab : 'team'
@@ -151,6 +154,8 @@ function DigitizersPanel() {
         <DigitizerSheetsPanel settings={sheets} onChanged={load} />
       ) : shown === 'assign' ? (
         <DigitizerAssignmentsTab key={assignFor} digitizers={overview.digitizers} initialDigitizer={assignFor} onChanged={load} />
+      ) : shown === 'offline' ? (
+        <OfflineTab digitizers={offlineDigitizers} />
       ) : (
         <>
           <section className={card} aria-labelledby="equipo-titulo">
@@ -247,6 +252,43 @@ function DigitizersPanel() {
       {sheet?.kind === 'credentials' && <CredentialsSheet title={sheet.title} credentials={sheet.credentials} onClose={close} />}
       {sheet?.kind === 'remove' && <RemoveSheet digitizer={sheet.digitizer} onClose={close} onRemoved={done} />}
       {confirmDialog}
+    </div>
+  )
+}
+
+// Digitar sin internet, a nombre de un digitador: bajarle la plantilla o subir
+// su Excel (queda «Digitado por» él). Ver OfflineExcelPanel.
+function OfflineTab({ digitizers }) {
+  const [cedula, setCedula] = useState(digitizers[0]?.personCedula ?? '')
+  const current = digitizers.find((d) => d.personCedula === cedula) ?? digitizers[0]
+  return (
+    <div className="space-y-3">
+      <section className={card} aria-labelledby="sin-internet-titulo">
+        <h3 id="sin-internet-titulo" className="text-[17px] font-semibold text-ink">
+          Digitar sin internet
+        </h3>
+        <p className="text-[13px] text-ink-2 mt-0.5">
+          Si se va el internet, los digitadores digitan en una plantilla de Excel y la suben cuando vuelve (en su pantalla, pestaña «Sin
+          internet»). Si un digitador no puede, bájale la plantilla o sube su Excel aquí, a su nombre.
+        </p>
+        <label htmlFor="sin-internet-digitador" className="block text-[13px] text-ink-2 mt-3">
+          Digitador
+        </label>
+        <select
+          id="sin-internet-digitador"
+          value={current?.personCedula ?? ''}
+          onChange={(e) => setCedula(e.target.value)}
+          className={`${control} w-full mt-1 sm:w-80`}
+        >
+          {digitizers.map((d) => (
+            <option key={d.personCedula} value={d.personCedula}>
+              {d.name}
+              {d.suspended ? ' (suspendido)' : ''}
+            </option>
+          ))}
+        </select>
+      </section>
+      {current && <OfflineExcelPanel key={current.personCedula} digitizer={current} name={current.name} />}
     </div>
   )
 }

@@ -11,9 +11,10 @@ import { TenancyService } from './tenancy.service.js';
 import { tenantStorage } from './tenant-context.js';
 
 // Peticiones que nunca cambian lo que se guarda armado: no suben la versión
-// (el latido llega a cada rato; registrar una llamada no toca a nadie).
+// (el latido llega a cada rato; registrar una llamada no toca a nadie; revisar
+// el Excel de un digitador no guarda nada).
 const DOES_NOT_CHANGE_DATA =
-  /^\/(auth\/|users\/heartbeat$|calls(\/|$)|report-formats(\/|$)|map\/)/;
+  /^\/(auth\/|users\/heartbeat$|calls(\/|$)|report-formats(\/|$)|map\/|digitizers?\/([^/]+\/)?excel\/check$)/;
 
 export function changesData(method: string, path: string): boolean {
   return (

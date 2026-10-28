@@ -6,6 +6,7 @@ import { LogoutButton } from './AccountControls.jsx'
 import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import DigitizerPlanilla from './DigitizerPlanilla.jsx'
 import DigitizerMyWork from './DigitizerMyWork.jsx'
+import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import useOpenGroups from '../hooks/useOpenGroups.js'
 import { foldText } from '../utils/affiliateSearch.js'
 import {
@@ -30,8 +31,9 @@ import { titleCaseName } from '../utils/homeSummary.js'
 //   #/lideres              sus coordinadores    #/lideres/<cédula>    los líderes de ese coordinador
 //   #/coordinadores        los coordinadores que él digita (por grupo)
 //   #/trabajo              modo planilla: sus planillas por día, con su Excel
-const SLUGS = { affiliates: 'afiliados', leaders: 'lideres', coordinators: 'coordinadores', work: 'trabajo' }
-const TAB_LABELS = { ...SCOPE_LABELS, work: 'Mi trabajo' }
+//   #/sin-internet         la plantilla de Excel para digitar sin internet, y subirla
+const SLUGS = { affiliates: 'afiliados', leaders: 'lideres', coordinators: 'coordinadores', work: 'trabajo', offline: 'sin-internet' }
+const TAB_LABELS = { ...SCOPE_LABELS, work: 'Mi trabajo', offline: 'Sin internet' }
 const LIST_STEP = 100
 
 function DigitizerDashboard({ user, onLogout }) {
@@ -67,7 +69,8 @@ function DigitizerDashboard({ user, onLogout }) {
 
   const kinds = scope ? SCOPE_KEYS.filter((k) => scope[k]) : []
   // "Mi trabajo": en modo planilla, o si ya tiene planillas de antes
-  const tabs = [...kinds, ...(me && (me.mode === 'sheets' || me.hasSheets) ? ['work'] : [])]
+  // «Sin internet»: para quien digita afiliados
+  const tabs = [...kinds, ...(me && (me.mode === 'sheets' || me.hasSheets) ? ['work'] : []), ...(scope?.affiliates ? ['offline'] : [])]
   const [slug, target] = route.path
   const kind = tabs.find((k) => SLUGS[k] === slug) ?? tabs[0]
 
@@ -147,6 +150,8 @@ function DigitizerDashboard({ user, onLogout }) {
             {kind === 'coordinators' && <GroupPlanilla onSaved={saved} />}
 
             {kind === 'work' && <DigitizerMyWork columns={me.columns} name={me.name} />}
+
+            {kind === 'offline' && <OfflineExcelPanel name={me.name} campaign={me.campaign ?? ''} />}
           </>
         )}
       </main>

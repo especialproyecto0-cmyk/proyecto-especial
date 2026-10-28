@@ -26,6 +26,8 @@ export interface ReadSheetOptions {
   // 'object': una fila = { columna: valor } (con __rowNum__); 'array': [valor, valor…]
   header?: 'object' | 'array';
   defval?: unknown;
+  // Nombres de columna sin espacios de más y sin __rowNum__ (las cargas masivas)
+  trimKeys?: boolean;
   limits?: ReadLimits;
 }
 
@@ -62,7 +64,12 @@ async function slot<T>(limits: ReadLimits, task: () => Promise<T>): Promise<T> {
 // un hilo se lo quita).
 const WORKER_FILE = new URL(`./spreadsheet.worker.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url);
 
-type WorkerResult<Row> = SheetRead<Row> | { error: 'unreadable' } | { error: 'missing-sheet'; sheetNames: string[] };
+// Lo que manda el proceso aparte: las filas por partes y al final el resto
+type WorkerMessage<Row> =
+  | { part: Row[] }
+  | { done: Omit<SheetRead<Row>, 'rows'> }
+  | { error: 'unreadable' }
+  | { error: 'missing-sheet'; sheetNames: string[] };
 
 // Lee un Excel o CSV subido en un proceso aparte (ver spreadsheet.worker.ts):
 // un archivo hecho a propósito no puede colgar ni alterar el servidor. Si no
@@ -78,7 +85,7 @@ export function readSheet<Row = Record<string, unknown>>(buffer: Buffer | undefi
           execArgv: [`--max-old-space-size=${limits.maxMb}`],
           env: { ...process.env, NODE_OPTIONS: '' },
           serialization: 'advanced',
-          stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+          stdio: ['pipe', 'ignore', 'ignore', 'ipc'],
         });
         let settled = false;
         const finish = (fn: () => void) => {
@@ -90,16 +97,26 @@ export function readSheet<Row = Record<string, unknown>>(buffer: Buffer | undefi
         };
         // Se pasó del tiempo (o de memoria: el proceso se cae solo) → demasiado pesado
         const timer = setTimeout(() => finish(() => reject(new BadRequestException(HEAVY_FILE))), limits.timeoutMs);
-        child.once('message', (result: WorkerResult<Row>) =>
+        const rows: Row[] = [];
+        child.on('message', (message: WorkerMessage<Row>) => {
+          if ('part' in message) {
+            for (const row of message.part) rows.push(row);
+            return;
+          }
           finish(() => {
-            if (!('error' in result)) resolve(result);
-            else if (result.error === 'missing-sheet') reject(new BadRequestException(`La hoja "${options.sheetName}" no existe en este archivo`));
+            if ('done' in message) resolve({ ...message.done, rows });
+            else if (message.error === 'missing-sheet') reject(new BadRequestException(`La hoja "${options.sheetName}" no existe en este archivo`));
             else reject(new BadRequestException(UNREADABLE_FILE));
-          }),
-        );
+          });
+        });
         child.once('error', () => finish(() => reject(new BadRequestException(UNREADABLE_FILE))));
-        child.once('exit', () => finish(() => reject(new BadRequestException(HEAVY_FILE))));
-        child.send({ buffer, header, ...rest });
+        // Terminó sin responder todo (ej. sin memoria) → demasiado pesado. Con
+        // 'close' (no 'exit'): ya llegó todo lo que alcanzó a mandar.
+        child.once('close', () => finish(() => reject(new BadRequestException(HEAVY_FILE))));
+        // Si se cae antes de recibir todo el archivo, lo responde 'close'
+        child.stdin?.on('error', () => undefined);
+        child.send({ header, ...rest });
+        child.stdin?.end(buffer);
       }),
   );
 }

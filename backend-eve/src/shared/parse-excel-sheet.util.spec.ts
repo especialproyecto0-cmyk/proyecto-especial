@@ -46,6 +46,14 @@ describe('Leer un Excel subido (en un proceso aparte)', () => {
     expect((await readSheet<unknown[]>(book, { header: 'array' })).rows).toEqual([['A'], ['x'], [], ['y']]);
   });
 
+  it('una planilla grande vuelve por partes, completa y en orden', async () => {
+    const many = excel([['CEDULA'], ...Array.from({ length: 12_345 }, (_, i) => [String(i)])]);
+    const read = await readSheet(many);
+    expect(read.rows).toHaveLength(12_345);
+    expect(read.rows.every((row, i) => row.CEDULA === String(i) && row.__rowNum__ === i + 1)).toBe(true);
+    expect(await parseExcelSheet(many)).toHaveLength(12_345);
+  }, 60_000);
+
   it('un archivo que se pasa de memoria o de tiempo no tumba el servidor: «demasiado pesado»', async () => {
     const big = excel(Array.from({ length: 60000 }, (_, i) => [i, 'una fila con texto para que pese', i * 2, 'más texto']));
     await expect(readSheet(big, { limits: { maxMb: 2, timeoutMs: 30_000 } })).rejects.toThrow(HEAVY_FILE);

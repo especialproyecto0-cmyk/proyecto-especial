@@ -257,12 +257,16 @@ Quedaron, en orden:
       tocando lo de otro, roles, otra campaña, inyección en la base,
       archivos, la entrada) y todos quedaron frenados. Se arreglaron 4 cosas:
       - **Los Excel que se suben se leen aparte**, en otro proceso con
-        límite de memoria y de tiempo (cargas del Admin: 768 MB y 90 s;
-        revisar el Excel del digitador: 256 MB y 20 s; como mucho 2 a la
-        vez). Un archivo dañado o hecho para tumbar el servidor se rechaza
-        con «El archivo es demasiado pesado o está dañado…» y el servidor
-        sigue atendiendo a los demás (medido: respondía en 13–18 ms mientras
-        rechazaba uno de 9,5 MB).
+        límite de memoria y de tiempo: las cargas del Admin hasta 3 GB y 4
+        minutos, de a una por servidor (una planilla de 300.000 filas y 20
+        columnas usa 2,9 GB y 94 s); revisar el Excel del digitador, 256 MB
+        y 20 s, en su propia fila (no espera detrás de una carga del Admin).
+        El archivo entra y las filas vuelven por partes: con una planilla de
+        183 MB (200.000 filas × 20 columnas) el servidor siguió atendiendo a
+        todos (la mitad de las consultas en 15 ms, la más lenta en 0,4 s);
+        antes se congelaba casi un minuto. Un archivo dañado o hecho para
+        tumbar el servidor se rechaza con «El archivo es demasiado pesado o
+        está dañado…» sin afectar a los demás.
       - **Freno al digitador:** 60 «revisar cédula» por minuto, 60 cruces
         por minuto y 10 Excel revisados por hora (con el ritmo normal no se
         alcanza). Si lo pasa, le dice que espere un momento y sigue. Al Admin
@@ -273,11 +277,14 @@ Quedaron, en orden:
         typeorm 0.3.20 → 0.3.31 (la base queda igual).
       - **Librerías de las pantallas al día:** vite 8.3.0 → 8.3.5,
         dompurify 3.4.15 → 3.4.17 y otras menores.
-- [ ] **Memoria del servidor en Railway:** leer un Excel ahora usa un
-      proceso aparte. Revisar en Railway que el servidor tenga memoria de
-      sobra para eso (ver las cifras en «Cuánta memoria usa leer un Excel»
-      abajo); si se queda corto, el archivo se rechaza como «demasiado
-      pesado» en vez de tumbar el servidor.
+- [ ] **Memoria del servidor en Railway:** leer un Excel usa un proceso
+      aparte mientras dura la lectura: 1.000 filas ≈ 100 MB; 50.000 filas
+      ≈ 310 MB (5 s); 200.000 filas de 20 columnas ≈ 1,9 GB (47 s); 300.000
+      de 20 columnas ≈ 2,9 GB (94 s). En el peor caso (una planilla gigante
+      y dos Excel de digitadores a la vez) son ~3,5 GB además del servidor.
+      Revisar que el límite de memoria del servicio en Railway sea de al
+      menos 8 GB: si no alcanza, el sistema puede cortar la lectura o
+      reiniciar el servidor.
 - [ ] **Actualizar `xlsx` (la librería que lee Excel) cuando se pueda.** La
       0.18.5 tiene fallas conocidas sin arreglo en npm; ya no pueden tumbar
       ni tocar el servidor porque el archivo se lee aparte, y en las

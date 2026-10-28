@@ -25,6 +25,16 @@ Por partes: `npm run qa -- unit`, `npm run qa -- api`, `npm run qa -- e2e`.
 
 Contra producción: usa `QA_WRITE_PROBES=0` (así queda por defecto), y cuentas de prueba creadas para QA.
 
+## Prueba de escala (solo local, esta sí escribe)
+
+`qa/escala/listas-largas.mjs` revisa que las listas de **más de 65.535 cédulas** (el tope de datos por consulta de Postgres) funcionen en cada camino que las manda a la base: carga de afiliados, cruce con el censo, registros extra del censo, Comparar base externa, carga y lista de llamadas, Transporte, fotos, borrar por lista, limpiar personas sin uso y generar cuentas. Sube 70.000 afiliados y 70.000 llamadas, 5.000 líderes con cuenta, y al final borra lo que creó.
+
+```
+QA_ESCALA=1 QA_DATABASE_URL=postgres://postgres@localhost:5433/evesim npm run escala
+```
+
+Solo corre con la API y la base en `localhost`. Deja cambios que no se deshacen solos (el cruce con el censo vuelve a cruzar a todos los afiliados de la campaña, y los borrados dejan su respaldo automático): úsala en una base de prueba y restáurala después. No es parte de `npm run qa`. Correrla cuando se toque una consulta que reciba una lista que pueda crecer (de un archivo o de toda la campaña).
+
 ## Cuando una prueba falla
 
 - **Seguridad de rutas** falla si se agrega una ruta sin `@Roles`, o si cambian los permisos. Si el cambio es a propósito: `cd backend-eve && npx vitest run -u src/qa` y se revisa el archivo `src/qa/__snapshots__/route-permissions.txt` en el cambio.

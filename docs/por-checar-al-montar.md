@@ -305,9 +305,11 @@ Quedaron, en orden:
       externa, Llamadas (lista y carga), borrar por lista de cédulas,
       limpiar personas sin uso, reintentar direcciones de Transporte, quitar
       fotos de una ronda, generar cuentas y reconectar las marcas de
-      Pedagogía después de una carga. Probado con 70.000 afiliados en cada
-      camino. Al agregar una consulta nueva con una lista que pueda crecer
-      (de un archivo o de toda la campaña), usar ese ayudante.
+      Pedagogía después de una carga. La carga de llamadas por Excel además
+      guarda de a 2.000 (antes una por una: 70.000 llamadas, de 153 s a 9 s).
+      Probado con 70.000 afiliados en cada camino. Al agregar una consulta
+      nueva con una lista que pueda crecer (de un archivo o de toda la
+      campaña), usar ese ayudante.
 
 ## Datos para llevar al servidor nuevo
 

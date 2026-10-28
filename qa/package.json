@@ -7,7 +7,8 @@
     "api": "node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=report/api.xml \"api/*.test.mjs\"",
     "e2e": "playwright test",
     "report": "node report.mjs",
-    "qa": "node run.mjs"
+    "qa": "node run.mjs",
+    "escala": "node escala/listas-largas.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1"

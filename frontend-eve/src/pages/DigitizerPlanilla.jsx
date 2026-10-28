@@ -8,6 +8,7 @@ import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { checkNotice, correctionPayload, matchesPerson, repeatStreak, streakNotice, whenText } from '../utils/digitizers.js'
 import { dayLabel, sheetFileName } from '../utils/digitizerSheets.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { isNetworkError, isUnreachable, pendingFor } from '../utils/offlineQueue.js'
 
 // Qué se digita en cada planilla del Digitador (ver DigitizerDashboard.jsx):
 // afiliados de un líder, líderes de un coordinador o coordinadores de un grupo.
@@ -59,6 +60,9 @@ const EMPTY = {
 }
 const BLOCKING = ['same', 'other', 'invalid', 'pending-same', 'pending-other']
 const ENTRIES_STEP = 30
+// Sin respuesta en este tiempo, se guarda en el equipo (ver useOfflineQueue)
+const SAVE_TIMEOUT_MS = 15_000
+const OFFLINE_LIST = 'Sin señal: lo que ya hay en esta planilla se ve cuando vuelva. Puedes seguir digitando.'
 
 const TONES = {
   warn: 'bg-warn/10 text-ink border-warn/40',
@@ -71,7 +75,9 @@ const TONES = {
 // coordinador (o el código del grupo); onSaved: para refrescar las cifras.
 // mode 'sheets' (modo planilla, solo afiliados): lo que digita queda en su
 // planilla hasta que el Admin la revise; columns: las del Excel que descarga.
-function DigitizerPlanilla({ kind, parent, header, onSaved, mode = 'direct', columns }) {
+// queue: lo guardado en este equipo sin señal (ver useOfflineQueue);
+// parentName: el nombre del líder, coordinador o grupo, para mostrarlo ahí.
+function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mode = 'direct', columns, queue = null }) {
   const config = PLANILLAS[kind]
   const inSheets = mode === 'sheets' && kind === 'affiliates'
   const [entries, setEntries] = useState(null)
@@ -91,12 +97,15 @@ function DigitizerPlanilla({ kind, parent, header, onSaved, mode = 'direct', col
         } else setEntries(res.data)
         setLoadError('')
       })
-      .catch((err) => setLoadError(err.response?.data?.message || 'No se pudo cargar la planilla'))
+      .catch((err) => setLoadError(isNetworkError(err) ? OFFLINE_LIST : err.response?.data?.message || 'No se pudo cargar la planilla'))
   }, [config, parent, kind, inSheets])
 
+  // Sin señal no se pide; al volver, o cuando se sube lo guardado, se pone al día
+  const offline = !!queue?.offline
+  const uploadedAt = queue?.uploadedAt
   useEffect(() => {
-    loadEntries()
-  }, [loadEntries])
+    if (!offline) loadEntries()
+  }, [loadEntries, offline, uploadedAt])
 
   function saved() {
     loadEntries()
@@ -126,6 +135,7 @@ function DigitizerPlanilla({ kind, parent, header, onSaved, mode = 'direct', col
   }
 
   const minePending = entries?.filter((e) => e.mine).length ?? 0
+  const kept = queue ? pendingFor(queue.pending, config.check, parent) : []
   return (
     <div className="space-y-3">
       {header}
@@ -144,11 +154,21 @@ function DigitizerPlanilla({ kind, parent, header, onSaved, mode = 'direct', col
         </div>
       )}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-        <EntryForm config={config} parent={parent} mode={inSheets ? 'sheets' : 'direct'} onSaved={saved} onCorrect={correctByCedula} />
+        <EntryForm
+          config={config}
+          parent={parent}
+          parentName={parentName}
+          mode={inSheets ? 'sheets' : 'direct'}
+          queue={queue}
+          onSaved={saved}
+          onCorrect={correctByCedula}
+        />
         <Entries
           config={config}
           entries={entries}
           error={loadError}
+          kept={kept}
+          offline={offline}
           onCorrect={setCorrecting}
           onRemove={inSheets ? removeDraft : null}
           inSheets={inSheets}
@@ -171,7 +191,7 @@ function DigitizerPlanilla({ kind, parent, header, onSaved, mode = 'direct', col
   )
 }
 
-function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
+function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect }) {
   const [data, setData] = useState(EMPTY)
   const [check, setCheck] = useState(null)
   // Cédulas seguidas que ya había digitado otra persona (¿les tocó la misma planilla?)
@@ -241,23 +261,45 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
     }
   }
 
+  // Sin señal: queda en este equipo y se sube sola cuando vuelva (ver useOfflineQueue)
+  function keepHere(payload, name) {
+    const kept = queue.save({
+      kind: config.check,
+      post: config.post,
+      parentKey: config.parentKey,
+      parent,
+      parentName,
+      data: payload,
+      name,
+      cedula: data.cedula.trim(),
+    })
+    if (kept.duplicate) return setError('Esa cédula ya está guardada en este equipo para esta planilla: se sube cuando vuelva la señal.')
+    if (kept.full) return setError('Este equipo ya no tiene espacio para guardar más sin señal. Espera a que vuelva y se suba lo guardado.')
+    setDone({ name, queued: true })
+    ready()
+    queue.sync()
+  }
+
   async function submit(e) {
     e.preventDefault()
     if (crossing) return recordCross()
     if (!canSubmit) return
-    setSaving(true)
+    const payload = { ...cleanPayload(data), [config.parentKey]: parent }
+    const name = `${data.firstName} ${data.lastName}`.trim().toUpperCase()
     setError('')
+    // Sin señal, o con lo de antes todavía por subir (para no saltarse el orden): al equipo
+    if (queue && (queue.offline || queue.pending.length > 0)) return keepHere(payload, name)
+    setSaving(true)
     try {
-      const res = await api.post(config.post, { ...cleanPayload(data), [config.parentKey]: parent })
-      setDone({
-        name: `${data.firstName} ${data.lastName}`.trim().toUpperCase(),
-        message: res.data?.message || null,
-        pending: !!res.data?.pending,
-      })
+      const res = await api.post(config.post, payload, { timeout: SAVE_TIMEOUT_MS })
+      setDone({ name, message: res.data?.message || null, pending: !!res.data?.pending })
       ready()
       onSaved()
     } catch (err) {
-      setError(err.response?.data?.message || 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.')
+      if (queue && isUnreachable(err)) {
+        queue.markOffline()
+        keepHere(payload, name)
+      } else setError(err.response?.data?.message || 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.')
     } finally {
       setSaving(false)
     }
@@ -317,7 +359,15 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
           <p className="text-ink-2 mt-0.5">Para este líder queda en «Cruzado no ingresado».</p>
         </div>
       )}
-      {done && !done.cross && (
+      {done?.queued && (
+        <div role="status" className="mb-3 rounded-card-sm bg-amber-50 border border-amber-300 px-3 py-2 text-[13px] text-ink">
+          <p>
+            ✓ Guardado en este equipo: <b>{done.name}</b>
+          </p>
+          <p className="text-ink-2 mt-0.5">{queue?.offline ? 'Sin señal: se sube solo cuando vuelva.' : 'Se sube en un momento, en orden con lo demás.'}</p>
+        </div>
+      )}
+      {done && !done.cross && !done.queued && (
         <div role="status" className="mb-3 rounded-card-sm bg-ok/10 border border-ok/40 px-3 py-2 text-[13px] text-ink">
           <p>
             ✓ {done.pending ? 'Guardado en tu planilla' : 'Guardado'}: <b>{done.name}</b>
@@ -356,27 +406,49 @@ function EntryForm({ config, parent, mode, onSaved, onCorrect }) {
 
 // Lo que ya hay en la planilla: lo suyo con «Corregir»; lo de otros, solo el nombre.
 // Modo planilla: lo pendiente de revisar (lo suyo también se puede borrar) y,
-// abajo (footer), su Excel.
-function Entries({ config, entries, error, onCorrect, onRemove, inSheets, footer }) {
+// abajo (footer), su Excel. kept: lo guardado sin señal en este equipo, por subir.
+function Entries({ config, entries, error, kept = [], offline, onCorrect, onRemove, inSheets, footer }) {
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(ENTRIES_STEP)
-  if (error) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[13px] text-bad">{error}</p>
-  if (!entries) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[13px] text-ink-2">Cargando…</p>
+  const waiting = !entries && !error && (offline ? OFFLINE_LIST : 'Cargando…')
+  if (waiting && kept.length === 0) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[13px] text-ink-2">{waiting}</p>
+  if (error && !entries && kept.length === 0) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[13px] text-bad">{error}</p>
 
-  const filtered = entries.filter((e) => matchesPerson(e, query))
-  const mine = entries.filter((e) => e.mine).length
+  const list = entries ?? []
+  const filtered = list.filter((e) => matchesPerson(e, query))
+  const mine = list.filter((e) => e.mine).length
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-4">
       <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">
-        {inSheets ? 'Sin revisar' : 'En esta planilla'} · {entries.length.toLocaleString('es-CO')}
-        {mine > 0 && mine < entries.length && <span className="normal-case font-normal"> (tuyos {mine})</span>}
+        {inSheets ? 'Sin revisar' : 'En esta planilla'} · {list.length.toLocaleString('es-CO')}
+        {mine > 0 && mine < list.length && <span className="normal-case font-normal"> (tuyos {mine})</span>}
+        {kept.length > 0 && <span className="normal-case font-normal text-amber-800"> · {kept.length.toLocaleString('es-CO')} por subir</span>}
       </p>
-      {entries.length > 8 && (
+      {(error || waiting) && <p className={`text-[13px] mt-2 ${error === OFFLINE_LIST || waiting ? 'text-ink-2' : 'text-bad'}`}>{error || waiting}</p>}
+      {kept.length > 0 && (
+        <ul aria-label="Por subir" className="mt-1 divide-y divide-hairline">
+          {kept.slice(0, ENTRIES_STEP).map((k) => (
+            <li key={k.id} className="py-2.5 flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-medium text-ink truncate">{k.name}</p>
+                <p className="text-[12px] text-ink-2 truncate">tú · CC {k.cedula}</p>
+              </div>
+              <span className="shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-300">
+                por subir
+              </span>
+            </li>
+          ))}
+          {kept.length > ENTRIES_STEP && (
+            <li className="py-2 text-[12px] text-ink-2">y {(kept.length - ENTRIES_STEP).toLocaleString('es-CO')} más por subir</li>
+          )}
+        </ul>
+      )}
+      {list.length > 8 && (
         <div className="mt-2">
           <SearchBox value={query} onChange={setQuery} placeholder="Buscar en la planilla…" />
         </div>
       )}
-      {entries.length === 0 && (
+      {entries && list.length === 0 && kept.length === 0 && (
         <p className="text-[13px] text-ink-2 mt-2">
           {inSheets ? `Nada pendiente en tu planilla.` : `Todavía no hay ${config.many}.`} El primero que guardes aparece aquí.
         </p>

@@ -198,6 +198,20 @@ Quedaron, en orden:
 - [x] **Después de montarlo, revisar «Sin internet»** (revisado en producción, octubre 2026): bajar la plantilla
       en un computador con Excel, ver que salgan las listas (líder, barrio,
       ciudad), llenar 2 o 3 filas y subirla.
+- [x] **Digitar sin señal en la app** (octubre 2026, computador y
+      celular): si se cae la señal con la app abierta, el digitador sigue
+      en el mismo formulario. Lo que guarda queda en ese equipo (en el
+      navegador, por campaña y usuario) y se sube solo cuando vuelve, en el
+      orden en que se digitó, con las mismas reglas (los cruces quedan
+      anotados; gana el primero). Arriba sale «Sin señal · N» y un aviso;
+      en la planilla, «por subir»; «Revisar» dice qué entró, qué ya estaba,
+      los cruces y lo que no entró (con «Reintentar» o «Descartar»). «Salir»
+      avisa si queda algo sin subir: no se pierde, se sube al volver a
+      entrar. Con dos pestañas abiertas, sube una sola. Falta el paso 2:
+      que la app abra sin internet.
+- [ ] **Después de montarlo, revisar «Sin señal»:** en el celular, con la
+      planilla abierta, poner modo avión, guardar 2 personas, quitar el
+      modo avión y ver «Ya se subió lo guardado sin señal».
 - [ ] **Después de montarlo, revisar Digitadores:** que las tarjetas digan
       «Le toca: N líderes»; en Asignaciones, marcar algo, «Pasar a otro
       digitador…» y «Deshacer»; y que un digitador vea «líderes te tocan» y

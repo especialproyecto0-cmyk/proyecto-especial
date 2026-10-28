@@ -39,7 +39,7 @@ function LogoutIcon() {
 // Botón de salir con borde e ícono. Antes de salir pregunta: en campo, quien
 // sale sin querer y no se sabe la contraseña se queda sin poder entrar.
 // label: "Salir" donde hay poco espacio (arriba) o "Cerrar sesión" (menú lateral).
-export function LogoutButton({ onLogout, label = 'Salir', className = '' }) {
+export function LogoutButton({ onLogout, label = 'Salir', className = '', message = 'Para volver a entrar vas a necesitar tu usuario y tu contraseña.' }) {
   const [asking, setAsking] = useState(false)
   return (
     <>
@@ -54,7 +54,7 @@ export function LogoutButton({ onLogout, label = 'Salir', className = '' }) {
       {asking && (
         <ConfirmDialog
           title="¿Cerrar sesión?"
-          message="Para volver a entrar vas a necesitar tu usuario y tu contraseña."
+          message={message}
           confirmLabel="Cerrar sesión"
           onConfirm={onLogout}
           onCancel={() => setAsking(false)}

@@ -7,6 +7,8 @@ import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import DigitizerPlanilla from './DigitizerPlanilla.jsx'
 import DigitizerMyWork from './DigitizerMyWork.jsx'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
+import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
+import useOfflineQueue from '../hooks/useOfflineQueue.js'
 import useOpenGroups from '../hooks/useOpenGroups.js'
 import { foldText } from '../utils/affiliateSearch.js'
 import {
@@ -23,10 +25,12 @@ import {
   shareText,
 } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { ownerOf, pendingText } from '../utils/offlineQueue.js'
 
 // La pantalla del Digitador (ver backend-eve/src/digitizers): solo sus
 // planillas — los líderes (o coordinadores) que el Admin le asignó — y el
 // formulario para llenarlas. Nada de informes, exportes ni el resto de la base.
+// Sin señal sigue digitando: se guarda en el equipo y se sube solo (useOfflineQueue).
 //   #/afiliados            sus líderes          #/afiliados/<cédula>  la planilla de ese líder
 //   #/lideres              sus coordinadores    #/lideres/<cédula>    los líderes de ese coordinador
 //   #/coordinadores        los coordinadores que él digita (por grupo)
@@ -56,6 +60,7 @@ function DigitizerDashboard({ user, onLogout }) {
   const loadCoordinators = useCallback(() => {
     api.get('/digitizer/coordinators').then((res) => setCoordinators(res.data))
   }, [])
+  const [reviewing, setReviewing] = useState(false)
 
   useEffect(() => {
     loadMe()
@@ -66,6 +71,14 @@ function DigitizerDashboard({ user, onLogout }) {
     if (scope?.affiliates) loadLeaders()
     if (scope?.leaders) loadCoordinators()
   }, [scope?.affiliates, scope?.leaders, loadLeaders, loadCoordinators])
+
+  // Lo guardado sin señal: al entrar algo, las cifras y las listas al día
+  const refresh = useCallback(() => {
+    loadMe()
+    if (scope?.affiliates) loadLeaders()
+    if (scope?.leaders) loadCoordinators()
+  }, [scope?.affiliates, scope?.leaders, loadMe, loadLeaders, loadCoordinators])
+  const queue = useOfflineQueue(ownerOf(user), { onUploaded: refresh })
 
   const kinds = scope ? SCOPE_KEYS.filter((k) => scope[k]) : []
   // "Mi trabajo": en modo planilla, o si ya tiene planillas de antes
@@ -104,11 +117,21 @@ function DigitizerDashboard({ user, onLogout }) {
               {me?.campaign ? ` · ${me.campaign}` : ''}
             </p>
           </div>
-          <LogoutButton onLogout={onLogout} />
+          <OfflinePill queue={queue} onOpen={() => setReviewing(true)} />
+          <LogoutButton
+            onLogout={onLogout}
+            message={
+              queue.pending.length > 0
+                ? `Tienes ${pendingText(queue.pending.length)} sin subir. No se pierden: se suben cuando vuelvas a entrar con tu usuario en este equipo.`
+                : undefined
+            }
+          />
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-4 space-y-3">
+        <OfflineBanner queue={queue} onOpen={() => setReviewing(true)} />
+        {reviewing && <OfflineReview queue={queue} onClose={() => setReviewing(false)} />}
         {error && <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-bad">{error}</p>}
         {!me && !error && <Loading />}
 
@@ -135,19 +158,19 @@ function DigitizerDashboard({ user, onLogout }) {
 
             {kind === 'affiliates' &&
               (target ? (
-                <LeaderPlanilla cedula={target} leaders={leaders} me={me} onBack={backToList} onSaved={saved} />
+                <LeaderPlanilla cedula={target} leaders={leaders} me={me} queue={queue} onBack={backToList} onSaved={saved} />
               ) : (
                 <LeaderList leaders={leaders} onOpen={(cedula) => open('affiliates', cedula)} />
               ))}
 
             {kind === 'leaders' &&
               (target ? (
-                <CoordinatorPlanilla cedula={target} coordinators={coordinators} onBack={backToList} onSaved={saved} />
+                <CoordinatorPlanilla cedula={target} coordinators={coordinators} queue={queue} onBack={backToList} onSaved={saved} />
               ) : (
                 <CoordinatorList coordinators={coordinators} onOpen={(cedula) => open('leaders', cedula)} />
               ))}
 
-            {kind === 'coordinators' && <GroupPlanilla onSaved={saved} />}
+            {kind === 'coordinators' && <GroupPlanilla queue={queue} onSaved={saved} />}
 
             {kind === 'work' && <DigitizerMyWork columns={me.columns} name={me.name} />}
 
@@ -646,7 +669,7 @@ function NotYours({ onBack, text }) {
   )
 }
 
-function LeaderPlanilla({ cedula, leaders, me, onBack, onSaved }) {
+function LeaderPlanilla({ cedula, leaders, me, queue, onBack, onSaved }) {
   if (!leaders) return <Loading />
   const leader = leaders.find((l) => l.cedula === cedula)
   if (!leader) return <NotYours onBack={onBack} text="Ese líder no está entre los tuyos." />
@@ -657,8 +680,10 @@ function LeaderPlanilla({ cedula, leaders, me, onBack, onSaved }) {
       key={cedula}
       kind="affiliates"
       parent={cedula}
+      parentName={leader.name}
       mode={me.mode}
       columns={me.columns}
+      queue={queue}
       onSaved={onSaved}
       header={
         <PlanillaHeader
@@ -672,7 +697,7 @@ function LeaderPlanilla({ cedula, leaders, me, onBack, onSaved }) {
   )
 }
 
-function CoordinatorPlanilla({ cedula, coordinators, onBack, onSaved }) {
+function CoordinatorPlanilla({ cedula, coordinators, queue, onBack, onSaved }) {
   if (!coordinators) return <Loading />
   const coordinator = coordinators.find((c) => c.cedula === cedula)
   if (!coordinator) return <NotYours onBack={onBack} text="Ese coordinador no está entre los tuyos." />
@@ -682,6 +707,8 @@ function CoordinatorPlanilla({ cedula, coordinators, onBack, onSaved }) {
       key={cedula}
       kind="leaders"
       parent={cedula}
+      parentName={coordinator.name}
+      queue={queue}
       onSaved={onSaved}
       header={
         <PlanillaHeader
@@ -696,7 +723,7 @@ function CoordinatorPlanilla({ cedula, coordinators, onBack, onSaved }) {
 }
 
 // Para quien digita coordinadores: escoge el grupo y digita
-function GroupPlanilla({ onSaved }) {
+function GroupPlanilla({ queue, onSaved }) {
   const [groups, setGroups] = useState(null)
   const [groupCode, setGroupCode] = useState('')
 
@@ -714,6 +741,8 @@ function GroupPlanilla({ onSaved }) {
     <DigitizerPlanilla
       kind="coordinators"
       parent={groupCode}
+      parentName={groups.find((g) => g.code === groupCode)?.name ?? ''}
+      queue={queue}
       onSaved={onSaved}
       header={
         <div className="rounded-card bg-surface shadow-card-sm p-4">

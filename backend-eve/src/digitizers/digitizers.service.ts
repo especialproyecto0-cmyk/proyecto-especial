@@ -1012,7 +1012,10 @@ export class DigitizersService {
     const user = await this.meUser(me);
     if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
     const out = await this.addAffiliate(user, input);
-    if (out.kind === 'same' || out.kind === 'cross') throw new ConflictException(out.message);
+    // kind: si ya estaba o es cruce, para lo que se digitó sin señal y se sube después (ver offlineQueue.js)
+    if (out.kind === 'same' || out.kind === 'cross') {
+      throw new ConflictException({ statusCode: 409, error: 'Conflict', message: out.message, kind: out.kind });
+    }
     return out.kind === 'pending' ? { ok: true, pending: true, message: out.message } : { ok: true, message: out.message };
   }
 

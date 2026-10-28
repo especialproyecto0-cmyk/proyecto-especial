@@ -252,6 +252,42 @@ Quedaron, en orden:
       digitador…» y «Deshacer»; y que un digitador vea «líderes te tocan» y
       los botones por coordinador.
 
+- [x] **Revisión de seguridad de lo nuevo** (octubre 2026: digitadores, sin
+      señal, paso 2). Se probaron 38 ataques en local (un digitador viendo o
+      tocando lo de otro, roles, otra campaña, inyección en la base,
+      archivos, la entrada) y todos quedaron frenados. Se arreglaron 4 cosas:
+      - **Los Excel que se suben se leen aparte**, en otro proceso con
+        límite de memoria y de tiempo (cargas del Admin: 768 MB y 90 s;
+        revisar el Excel del digitador: 256 MB y 20 s; como mucho 2 a la
+        vez). Un archivo dañado o hecho para tumbar el servidor se rechaza
+        con «El archivo es demasiado pesado o está dañado…» y el servidor
+        sigue atendiendo a los demás (medido: respondía en 13–18 ms mientras
+        rechazaba uno de 9,5 MB).
+      - **Freno al digitador:** 60 «revisar cédula» por minuto, 60 cruces
+        por minuto y 10 Excel revisados por hora (con el ritmo normal no se
+        alcanza). Si lo pasa, le dice que espere un momento y sigue. Al Admin
+        le sale en la tarjeta del digitador «⚠ Consultó cédulas más rápido
+        de lo normal», con cuántas veces en la semana.
+      - **Librerías del servidor al día** sin cambios grandes: NestJS
+        12.0.2 → 12.3.2, express 5.2.1 → 5.3.0, multer 2.4.0 → 2.5.0,
+        typeorm 0.3.20 → 0.3.31 (la base queda igual).
+      - **Librerías de las pantallas al día:** vite 8.3.0 → 8.3.5,
+        dompurify 3.4.15 → 3.4.17 y otras menores.
+- [ ] **Memoria del servidor en Railway:** leer un Excel ahora usa un
+      proceso aparte. Revisar en Railway que el servidor tenga memoria de
+      sobra para eso (ver las cifras en «Cuánta memoria usa leer un Excel»
+      abajo); si se queda corto, el archivo se rechaza como «demasiado
+      pesado» en vez de tumbar el servidor.
+- [ ] **Actualizar `xlsx` (la librería que lee Excel) cuando se pueda.** La
+      0.18.5 tiene fallas conocidas sin arreglo en npm; ya no pueden tumbar
+      ni tocar el servidor porque el archivo se lee aparte, y en las
+      pantallas solo lee archivos de la misma persona. La versión arreglada
+      (0.20.3) solo se baja de cdn.sheetjs.com, que desde el entorno de
+      pruebas está bloqueado. Desde un computador con internet normal, en
+      `backend-eve` y en `frontend-eve`:
+      `npm install https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`, y
+      correr las pruebas.
+
 ## Datos para llevar al servidor nuevo
 
 - [ ] **La lista de barrios ya revisada, sin las correcciones.** En el

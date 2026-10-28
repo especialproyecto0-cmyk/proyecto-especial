@@ -339,9 +339,8 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
       {d.alerts?.count > 0 && (
         <div role="note" className="mt-3 rounded-card-sm border border-bad/40 bg-bad/10 px-3.5 py-2.5">
           <p className="text-[13px] font-semibold text-ink">⚠ Consultó cédulas más rápido de lo normal</p>
-          <p className="text-[13px] text-ink-2 mt-0.5">
-            {alertText(d.alerts)}. Si no es lo esperado, habla con esa persona o suspéndela.
-          </p>
+          <p className="text-[13px] text-ink-2 mt-0.5">{alertText(d.alerts)}</p>
+          <p className="text-[13px] text-ink-2">Si no es lo esperado, habla con esa persona o suspéndela.</p>
         </div>
       )}
 

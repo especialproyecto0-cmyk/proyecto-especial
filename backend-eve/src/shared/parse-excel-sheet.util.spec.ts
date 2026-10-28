@@ -54,6 +54,21 @@ describe('Leer un Excel subido (en un proceso aparte)', () => {
     expect((await readSheet(excel([['A'], ['ok']]))).rows[0].A).toBe('ok');
   }, 60_000);
 
+  it('cada tipo de lectura tiene su fila: de a uno donde toca, y lo pequeño no espera detrás de lo grande', async () => {
+    const oneAtATime = { maxMb: 512, timeoutMs: 30_000, parallel: 1 };
+    const other = { maxMb: 256, timeoutMs: 30_000, parallel: 2 };
+    const big = excel(Array.from({ length: 60000 }, (_, i) => [i, 'una fila con texto para que pese', i * 2, 'más texto']));
+    const small = excel([['A'], ['ok']]);
+    const done: string[] = [];
+    const track = (name: string, read: Promise<unknown>) => read.then(() => done.push(name));
+    await Promise.all([
+      track('grande', readSheet(big, { limits: oneAtATime })),
+      track('detrás de la grande', readSheet(small, { limits: oneAtATime })),
+      track('en otra fila', readSheet(small, { limits: other })),
+    ]);
+    expect(done).toEqual(['en otra fila', 'grande', 'detrás de la grande']);
+  }, 60_000);
+
   it('columnas tramposas (__proto__, constructor) no alteran nada', async () => {
     const rows = await parseExcelSheet(excel([['__proto__', 'constructor', 'CEDULA'], ['{"x":1}', 'y', '1']]));
     expect(rows[0].CEDULA).toBe('1');

@@ -4,15 +4,20 @@ import { fork } from 'node:child_process';
 export const UNREADABLE_FILE = 'No pudimos leer el archivo. Asegúrate de que sea un Excel (.xlsx) o un CSV.';
 export const HEAVY_FILE = 'El archivo es demasiado pesado o está dañado: revísalo o pártelo en varios.';
 
-// Cuánto puede usar la lectura de un archivo: memoria del proceso aparte y tiempo
+// Cuánto puede usar la lectura de un archivo: memoria del proceso aparte, tiempo
+// y cuántos así se leen a la vez en este servidor (cada tipo en su propia fila)
 export interface ReadLimits {
   maxMb: number;
   timeoutMs: number;
+  parallel?: number;
 }
-// Las cargas masivas del Admin (hasta ~100 mil filas)
-export const BULK_LIMITS: ReadLimits = { maxMb: 768, timeoutMs: 90_000 };
-// El Excel de «Digitar sin internet» (hasta 3.000 filas y 10 MB)
-export const SMALL_LIMITS: ReadLimits = { maxMb: 256, timeoutMs: 20_000 };
+// Las cargas masivas del Admin, con margen: medido, 300 mil filas de 20
+// columnas (275 MB) usan 2,9 GB y 94 s; 50 mil filas, 313 MB y 5 s. De a una,
+// para no juntar dos archivos gigantes en la memoria del servidor.
+export const BULK_LIMITS: ReadLimits = { maxMb: 3072, timeoutMs: 240_000, parallel: 1 };
+// El Excel de «Digitar sin internet» (hasta 3.000 filas y 10 MB; 24 mil filas
+// usan 193 MB). En su propia fila: no espera detrás de una carga del Admin.
+export const SMALL_LIMITS: ReadLimits = { maxMb: 256, timeoutMs: 20_000, parallel: 2 };
 
 export interface ReadSheetOptions {
   // Esa hoja o error; sin ella, preferSheet si existe, si no la primera
@@ -30,18 +35,24 @@ export interface SheetRead<Row> {
   rows: Row[];
 }
 
-// Cuántos archivos se leen a la vez en este servidor (cada uno con su memoria aparte)
-const MAX_PARALLEL = 2;
-let running = 0;
-const waiting: Array<() => void> = [];
-async function slot<T>(task: () => Promise<T>): Promise<T> {
-  if (running >= MAX_PARALLEL) await new Promise<void>((resolve) => waiting.push(resolve));
-  running += 1;
+// Una fila de espera por tipo de lectura: el que termina le pasa su puesto al
+// siguiente que espera
+interface Lane {
+  running: number;
+  waiting: Array<() => void>;
+}
+const lanes = new WeakMap<ReadLimits, Lane>();
+async function slot<T>(limits: ReadLimits, task: () => Promise<T>): Promise<T> {
+  const lane = lanes.get(limits) ?? { running: 0, waiting: [] };
+  lanes.set(limits, lane);
+  if (lane.running < (limits.parallel ?? 1)) lane.running += 1;
+  else await new Promise<void>((resolve) => lane.waiting.push(resolve));
   try {
     return await task();
   } finally {
-    running -= 1;
-    waiting.shift()?.();
+    const next = lane.waiting.shift();
+    if (next) next();
+    else lane.running -= 1;
   }
 }
 
@@ -60,6 +71,7 @@ export function readSheet<Row = Record<string, unknown>>(buffer: Buffer | undefi
   if (!buffer?.length) return Promise.reject(new BadRequestException(UNREADABLE_FILE));
   const { limits = BULK_LIMITS, header = 'object', ...rest } = options;
   return slot(
+    limits,
     () =>
       new Promise<SheetRead<Row>>((resolve, reject) => {
         const child = fork(WORKER_FILE, [], {

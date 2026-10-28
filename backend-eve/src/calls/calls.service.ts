@@ -4,7 +4,7 @@ import { Repository, In, Between } from 'typeorm';
 import { CallLog, CallResult, CALL_RESULTS, CALL_RESULT_LABELS } from './call-log.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { normalizeUpper } from '../shared/normalize.util.js';
-import { findInParts } from '../shared/in-parts.js';
+import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { callingWhere, callerScopeSql, CALLING_FROM, toCallingAffiliate, type CallingPageQuery, type CallingRow } from './calling-page.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
@@ -269,6 +269,7 @@ export class CallsService {
     const cedulas = [...new Set(rows.map((r) => r.personCedula))];
     const affiliates = await findInParts(cedulas, (part) => this.affiliatesRepository.find({ where: { personCedula: In(part) }, relations: ['person'] }));
     const affiliateByCedula = new Map(affiliates.map((a) => [a.personCedula, a]));
+    const toInsert: CallLog[] = [];
 
     for (const row of rows) {
       const affiliate = affiliateByCedula.get(row.personCedula);
@@ -293,7 +294,7 @@ export class CallsService {
         continue;
       }
 
-      await this.callsRepository.save(
+      toInsert.push(
         this.callsRepository.create({
           personCedula: row.personCedula,
           callerCedula,
@@ -303,6 +304,8 @@ export class CallsService {
       );
       results.push({ cedula: row.personCedula, firstName: affiliate.person.firstName, lastName: affiliate.person.lastName, success: true, isNew: true });
     }
+    // De a ROWS_PER_INSERT por consulta (antes una por fila: 70 mil tardaban minutos)
+    for (const part of inParts(toInsert, ROWS_PER_INSERT)) await this.callsRepository.insert(part);
 
     return results;
   }

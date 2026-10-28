@@ -8,15 +8,16 @@ import type { TenancyService } from '../tenancy/tenancy.service.js';
 
 function buildService(securityCode = '654321') {
   const callsRepository = mockRepository<CallLog>();
+  const affiliatesRepository = mockRepository<Affiliate>();
   const tenancy = {
     currentSecurityCode: () => securityCode,
   } as unknown as TenancyService;
   const service = new CallsService(
     callsRepository,
-    mockRepository<Affiliate>(),
+    affiliatesRepository,
     tenancy,
   );
-  return { service, callsRepository };
+  return { service, callsRepository, affiliatesRepository };
 }
 
 describe('CallsService.removeMany — borrar llamadas en bloque', () => {
@@ -63,5 +64,38 @@ describe('CallsService.removeMany — borrar llamadas en bloque', () => {
       'No hay llamadas para borrar',
     );
     expect(callsRepository.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('CallsService.bulkImport — carga de llamadas desde Excel', () => {
+  it('guarda de a 2.000 por consulta, y lo que no se reconoce no entra', async () => {
+    const { service, callsRepository, affiliatesRepository } = buildService();
+    vi.mocked(affiliatesRepository.find).mockImplementation(
+      async (options: any) =>
+        options.where.personCedula.value.map((personCedula: string) => ({
+          personCedula,
+          person: { firstName: 'ANA', lastName: 'PRUEBA' },
+        })) as Affiliate[],
+    );
+    vi.mocked(callsRepository.create).mockImplementation(
+      (data: any) => data as CallLog,
+    );
+    const rows = Array.from({ length: 4_500 }, (_, i) => ({
+      personCedula: String(i),
+      resultRaw: 'No contestó',
+    }));
+    rows.push({ personCedula: '9', resultRaw: 'Quién sabe' });
+
+    const results = await service.bulkImport(rows, '777');
+
+    expect(results.filter((r) => r.success)).toHaveLength(4_500);
+    expect(results.at(-1)).toMatchObject({ success: false });
+    const parts = vi
+      .mocked(callsRepository.insert)
+      .mock.calls.map(([part]) => (part as CallLog[]).length);
+    expect(parts).toEqual([2_000, 2_000, 500]);
+    expect(
+      (vi.mocked(callsRepository.insert).mock.calls[0][0] as CallLog[])[0],
+    ).toMatchObject({ personCedula: '0', callerCedula: '777', result: 'no_contesta' });
   });
 });

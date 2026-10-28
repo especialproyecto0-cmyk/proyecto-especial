@@ -326,5 +326,19 @@ describe('CensusService', () => {
         ['cedula'],
       );
     });
+
+    it('un archivo grande se guarda por partes, y una cédula repetida queda con la última fila', async () => {
+      vi.mocked(existsSync).mockReturnValue(false);
+      const { service, extraRecordsRepository } = buildService({ affiliateRows: [] });
+      const rows = Array.from({ length: 4_500 }, (_, i) => ({ cedula: String(i), departmentName: 'D', municipalityName: 'M', placeName: 'P' }));
+      rows.push({ cedula: '7', departmentName: 'D', municipalityName: 'M', placeName: 'OTRO' });
+
+      const result = await service.uploadExtraRecords(rows);
+
+      expect(result.saved).toBe(4_500);
+      const parts = vi.mocked(extraRecordsRepository.upsert).mock.calls.map(([part]) => part as Array<{ cedula: string; placeName: string }>);
+      expect(parts.map((p) => p.length)).toEqual([2_000, 2_000, 500]);
+      expect(parts.flat().find((r) => r.cedula === '7')?.placeName).toBe('OTRO');
+    });
   });
 });

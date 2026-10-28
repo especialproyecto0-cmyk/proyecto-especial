@@ -294,6 +294,20 @@ Quedaron, en orden:
       `backend-eve` y en `frontend-eve`:
       `npm install https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`, y
       correr las pruebas.
+- [x] **Listas de más de 65.535 cédulas** (octubre 2026). Postgres acepta
+      como máximo 65.535 datos en una consulta (cada cédula de una lista, o
+      cada columna de cada fila que se guarda); pasado eso, la consulta falla
+      entera. Ahora van por partes (10.000 cédulas o 2.000 filas por
+      consulta, ver `backend-eve/src/shared/in-parts.ts`): el cruce con el
+      censo (antes, una campaña con más de 65.535 afiliados no recibía
+      puesto ni mesa), los registros extra del censo (fallaban desde ~11.000
+      filas, o con una cédula repetida: ahora queda la última), Comparar base
+      externa, Llamadas (lista y carga), borrar por lista de cédulas,
+      limpiar personas sin uso, reintentar direcciones de Transporte, quitar
+      fotos de una ronda, generar cuentas y reconectar las marcas de
+      Pedagogía después de una carga. Probado con 70.000 afiliados en cada
+      camino. Al agregar una consulta nueva con una lista que pueda crecer
+      (de un archivo o de toda la campaña), usar ese ayudante.
 
 ## Datos para llevar al servidor nuevo
 

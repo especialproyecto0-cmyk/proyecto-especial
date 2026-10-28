@@ -222,6 +222,28 @@ Quedaron, en orden:
       lo pendiente» y los días plegados, arriba de la lista. Planillas ›
       Revisadas abre en los últimos 30 días (0,8 → 0,15 s), con «Ver
       todos los días».
+- [x] **Paso 2: EVE abre sin internet** (octubre 2026, computador y
+      celular): la primera vez que se abre con internet, el equipo guarda
+      una copia de las pantallas (767 KB; solo archivos de la app, nada del
+      servidor de datos) y, para el digitador, su cuenta, sus líderes o
+      coordinadores, los grupos y los barrios. Sin internet, recargar,
+      cerrar o reiniciar el equipo vuelve a abrir EVE y se sigue digitando.
+      Se puede instalar con ícono (Android y PC con un botón; iPhone con
+      «Compartir › Agregar a inicio», explicado en la app). «Sin internet»
+      dice si el equipo ya está listo. Si la sesión vence sin internet, se
+      sigue digitando y al volver la señal pide la contraseña y sube (y
+      recupera lo que estaba escribiendo). «Salir» borra lo guardado (menos
+      lo que falta por subir). Con internet, recargar siempre trae la
+      versión nueva y la copia vieja se borra sola. Los demás roles, sin
+      internet, ven «Sin conexión» en vez del error del navegador.
+- [ ] **Después de montarlo, revisar el paso 2 en un celular real:** abrir
+      EVE con internet como digitador, ir a «Sin internet» y ver «✓ Este
+      equipo ya abre EVE sin internet»; poner modo avión, cerrar EVE del
+      todo y volver a abrirlo: debe abrir. Digitar uno, quitar el modo avión
+      y ver que se sube. En Android probar «Instalar»; en iPhone, «Agregar a
+      inicio» (ahí pide entrar otra vez la primera vez). En Vercel, el
+      archivo /sw.js no debe quedar guardado mucho tiempo (por defecto no
+      queda: si alguien cambia los encabezados de caché, revisar este).
 - [ ] **Después de montarlo, revisar «Sin señal»:** en el celular, con la
       planilla abierta, poner modo avión, guardar 2 personas, quitar el
       modo avión y ver «Ya se subió lo guardado sin señal».

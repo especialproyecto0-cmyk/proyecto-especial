@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import process from 'node:process'
+import { readFileSync } from 'node:fs'
 
 // Número de la versión publicada: cambia con cada publicación (en Vercel, el
 // commit). La app lo compara con /version.json para saber si quedó vieja
@@ -18,9 +19,46 @@ function versionFile() {
   }
 }
 
+// La copia de EVE en el equipo, para que abra sin internet (ver sw/sw.js): el
+// sw.js con la lista de lo que se guarda al abrir EVE — la entrada y la
+// pantalla del digitador con todo lo que cargan, sus estilos, las letras y
+// los íconos. Lo demás (informes, PDF, mapas…) se guarda al usarlo. Nada del
+// servidor de datos.
+const COPY_SCREENS = /DigitizerDashboard\.jsx$/
+const COPY_PUBLIC = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
+const COPY_MAX_ASSET = 200_000
+
+function appCopy() {
+  return {
+    name: 'eve-app-copy',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const files = new Set(COPY_PUBLIC)
+      const seen = new Set()
+      const add = (chunk) => {
+        if (!chunk || seen.has(chunk.fileName)) return
+        seen.add(chunk.fileName)
+        files.add(`/${chunk.fileName}`)
+        for (const css of chunk.viteMetadata?.importedCss ?? []) files.add(`/${css}`)
+        for (const imported of chunk.imports) add(bundle[imported])
+      }
+      for (const file of Object.values(bundle)) {
+        if (file.type === 'chunk' && (file.isEntry || COPY_SCREENS.test(file.facadeModuleId ?? ''))) add(file)
+        if (file.type === 'asset' && /\.(woff2|svg|png)$/.test(file.fileName) && file.source.length <= COPY_MAX_ASSET) files.add(`/${file.fileName}`)
+      }
+      const source = readFileSync(new URL('./sw/sw.js', import.meta.url), 'utf8').replace(
+        'const COPY = self.__EVE_COPY__',
+        `const COPY = ${JSON.stringify({ version: APP_VERSION, files: [...files].sort() })}`,
+      )
+      if (source.includes('__EVE_COPY__')) this.error('sw.js: no se pudo poner la lista de la copia')
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), versionFile()],
+  plugins: [react(), tailwindcss(), versionFile(), appCopy()],
   define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION) },
   // El PDF completo de un informe grande se arma en un worker (src/workers/pdfWorker.js);
   // como módulo, para que pueda partir sus dependencias igual que el resto de la app.

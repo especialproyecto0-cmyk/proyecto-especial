@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Sheet from './Sheet.jsx'
 import { pendingText, resultsSummary } from '../utils/offlineQueue.js'
+import { sessionExpired } from '../utils/offlineData.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 
 // Lo digitado sin señal en la pantalla del Digitador (ver useOfflineQueue):
@@ -17,6 +18,14 @@ const STATUS = {
   error: ['No entró', 'bg-bad/10 text-bad border-bad/40'],
 }
 const KIND = { affiliate: 'Planilla de', leader: 'Líderes de', coordinator: 'Grupo' }
+
+const expired = () => {
+  try {
+    return sessionExpired(localStorage.getItem('token') ?? '')
+  } catch {
+    return false
+  }
+}
 
 // Qué decir según cómo va: sin señal (aunque esté reintentando: hasta que
 // algo entre), subiendo, por subir o ya subido
@@ -41,7 +50,13 @@ function stateOf(queue) {
       tone: 'warn',
       pill: queue.pending.length ? `Sin señal · ${n(queue.pending.length)}` : 'Sin señal',
       title: 'Sin señal: sigue digitando',
-      text: `Lo que guardes queda en este equipo y se sube solo cuando vuelva. No recargues la página mientras no haya señal.${queue.pending.length ? ` Van ${pendingText(queue.pending.length)}.` : ''}`,
+      text: [
+        'Lo que guardes queda en este equipo y se sube solo cuando vuelva.',
+        queue.pending.length ? `Van ${pendingText(queue.pending.length)}.` : '',
+        expired() ? 'Tu sesión ya venció: sigue digitando; cuando vuelva la señal te pedirá tu contraseña y ahí se sube.' : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
       upload: queue.pending.length > 0,
     }
   }

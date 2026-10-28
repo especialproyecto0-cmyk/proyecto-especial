@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import useVisibleInterval from './useVisibleInterval.js'
+import { NO_SIGNAL_EVENT } from '../utils/offlineData.js'
 import {
   addPending,
   clearDone,
@@ -114,10 +115,13 @@ export default function useOfflineQueue(owner, { onUploaded } = {}) {
     }
     window.addEventListener('online', goOnline)
     window.addEventListener('offline', goOffline)
+    // Se usó lo guardado en el equipo porque el servidor no respondió (ver offlineData.js)
+    window.addEventListener(NO_SIGNAL_EVENT, goOffline)
     window.addEventListener('storage', onStorage)
     return () => {
       window.removeEventListener('online', goOnline)
       window.removeEventListener('offline', goOffline)
+      window.removeEventListener(NO_SIGNAL_EVENT, goOffline)
       window.removeEventListener('storage', onStorage)
     }
   }, [owner, sync])

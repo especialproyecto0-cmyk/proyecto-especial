@@ -8,6 +8,7 @@ import DigitizerPlanilla from './DigitizerPlanilla.jsx'
 import DigitizerMyWork from './DigitizerMyWork.jsx'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
+import { DeviceReady, InstallCard } from './WorkOffline.jsx'
 import useOfflineQueue from '../hooks/useOfflineQueue.js'
 import useOpenGroups from '../hooks/useOpenGroups.js'
 import { foldText } from '../utils/affiliateSearch.js'
@@ -25,7 +26,8 @@ import {
   shareText,
 } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
-import { ownerOf, pendingText } from '../utils/offlineQueue.js'
+import { isUnreachable, ownerOf, pendingText } from '../utils/offlineQueue.js'
+import { getKept } from '../utils/offlineData.js'
 
 // La pantalla del Digitador (ver backend-eve/src/digitizers): solo sus
 // planillas — los líderes (o coordinadores) que el Admin le asignó — y el
@@ -48,17 +50,34 @@ function DigitizerDashboard({ user, onLogout }) {
   const [leaders, setLeaders] = useState(null)
   const [coordinators, setCoordinators] = useState(null)
 
+  // Su cuenta y sus planillas se guardan en el equipo: sin señal se usa lo
+  // guardado (ver utils/offlineData.js). Ya cargadas, un fallo no las borra.
+  const hasMe = useRef(false)
   const loadMe = useCallback(() => {
-    api
-      .get('/digitizer/me')
-      .then((res) => setMe(res.data))
-      .catch((err) => setError(err.response?.data?.message || 'No se pudo cargar tu cuenta'))
+    getKept(() => api.get('/digitizer/me'), 'me')
+      .then((data) => {
+        hasMe.current = true
+        setMe(data)
+        setError('')
+      })
+      .catch((err) => {
+        if (hasMe.current) return
+        setError(
+          isUnreachable(err)
+            ? 'Sin señal. La primera vez en este equipo necesitas internet para cargar tus planillas.'
+            : err.response?.data?.message || 'No se pudo cargar tu cuenta',
+        )
+      })
   }, [])
   const loadLeaders = useCallback(() => {
-    api.get('/digitizer/leaders').then((res) => setLeaders(res.data))
+    getKept(() => api.get('/digitizer/leaders'), 'leaders')
+      .then(setLeaders)
+      .catch(() => {})
   }, [])
   const loadCoordinators = useCallback(() => {
-    api.get('/digitizer/coordinators').then((res) => setCoordinators(res.data))
+    getKept(() => api.get('/digitizer/coordinators'), 'coordinators')
+      .then(setCoordinators)
+      .catch(() => {})
   }, [])
   const [reviewing, setReviewing] = useState(false)
 
@@ -173,6 +192,10 @@ function DigitizerDashboard({ user, onLogout }) {
               {scope?.affiliates && leaders?.length > 0 && <LeadersTile leaders={leaders} />}
             </div>
 
+            {/* Instalar EVE (abre sin internet): en las listas, no encima del formulario
+                (en «Sin internet» ya está, con el estado del equipo) */}
+            {!inPlanilla && kind !== 'offline' && <InstallCard />}
+
             {kinds.length === 0 && (
               <Empty title="Tu cuenta no tiene nada para digitar" text="Pídele a quien te creó la cuenta que revise qué puedes digitar." />
             )}
@@ -204,7 +227,12 @@ function DigitizerDashboard({ user, onLogout }) {
 
             {kind === 'work' && <DigitizerMyWork columns={me.columns} name={me.name} />}
 
-            {kind === 'offline' && <OfflineExcelPanel name={me.name} campaign={me.campaign ?? ''} />}
+            {kind === 'offline' && (
+              <>
+                <DeviceReady owner={ownerOf(user)} needs={['me', 'leaders']} />
+                <OfflineExcelPanel name={me.name} campaign={me.campaign ?? ''} />
+              </>
+            )}
           </>
         )}
       </main>
@@ -758,10 +786,12 @@ function GroupPlanilla({ queue, onSaved }) {
   const [groupCode, setGroupCode] = useState('')
 
   useEffect(() => {
-    api.get('/digitizer/groups').then((res) => {
-      setGroups(res.data)
-      if (res.data.length === 1) setGroupCode(res.data[0].code)
-    })
+    getKept(() => api.get('/digitizer/groups'), 'groups')
+      .then((data) => {
+        setGroups(data)
+        if (data.length === 1) setGroupCode(data[0].code)
+      })
+      .catch(() => {})
   }, [])
 
   if (!groups) return <Loading />

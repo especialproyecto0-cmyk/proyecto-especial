@@ -6,9 +6,13 @@ import ExportPreview from './pages/ExportPreview.jsx'
 import SupportBanner from './pages/SupportBanner.jsx'
 import AccessDeadlineBanner from './pages/AccessDeadlineBanner.jsx'
 import TopBanners from './pages/TopBanners.jsx'
+import NoSignalBanner from './pages/NoSignalBanner.jsx'
+import ScreenBoundary from './pages/ScreenBoundary.jsx'
 import UpdateBanner from './pages/UpdateBanner.jsx'
 import NoticeHost from './pages/NoticeHost.jsx'
 import { clearPlatformSession } from './utils/platformSession.js'
+import { forgetDrafts, forgetKept } from './utils/offlineData.js'
+import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -54,8 +58,13 @@ function App() {
     return saved ? JSON.parse(saved) : null
   })
 
+  // Lo guardado en el equipo para digitar sin internet (ver utils/offlineData.js):
+  // al entrar otra persona se borra lo de los demás; al salir, todo, y la
+  // lista de lo que ya se subió. Lo digitado sin subir (y lo que no entró) no
+  // se borra: se sube cuando entre quien lo digitó.
   function handleLoginSuccess(loggedInUser) {
     clearPlatformSession()
+    forgetKept(localStorage, loggedInUser?.role === 'digitador' ? ownerOf(loggedInUser) : '')
     setUser(loggedInUser)
   }
 
@@ -63,6 +72,10 @@ function App() {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     clearPlatformSession()
+    forgetKept(localStorage)
+    forgetDrafts(sessionStorage)
+    const owner = ownerOf(user)
+    if (owner) writeQueue(owner, clearDone(readQueue(owner)))
     setUser(null)
   }
 
@@ -88,36 +101,39 @@ function App() {
   }
 
   return (
-    <Suspense fallback={<FullPageSpinner />}>
-      <TopBanners>
-        <SupportBanner user={user} />
-        <AccessDeadlineBanner />
-      </TopBanners>
-      {user.role === 'superadmin' && <PlatformDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
-      {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
-      {['admin', 'supervisor', 'viewer'].includes(user.role) && <StaffDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'reviewer' && <ReviewerDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'pedagogo' && <PedagogoDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
-      {user.role === 'digitador' && <DigitizerDashboard user={user} onLogout={handleLogout} />}
-      <BackToTop />
-      <ExportPreview />
-      <UpdateBanner />
-      {/* Los avisos de la app (ver utils/notice.js) */}
-      <NoticeHost />
-      {!KNOWN_ROLES.includes(user.role) && (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <div className="text-center">
-            <p className="text-gray-600">Rol no reconocido: {user.role}</p>
-            <button onClick={handleLogout} className="mt-4 text-sm text-gray-500 underline">
-              Cerrar sesión
-            </button>
+    <ScreenBoundary>
+      <Suspense fallback={<FullPageSpinner />}>
+        <TopBanners>
+          <SupportBanner user={user} />
+          <AccessDeadlineBanner />
+          {user.role !== 'digitador' && <NoSignalBanner />}
+        </TopBanners>
+        {user.role === 'superadmin' && <PlatformDashboard user={user} onLogout={handleLogout} />}
+        {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
+        {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
+        {['admin', 'supervisor', 'viewer'].includes(user.role) && <StaffDashboard user={user} onLogout={handleLogout} />}
+        {user.role === 'reviewer' && <ReviewerDashboard user={user} onLogout={handleLogout} />}
+        {user.role === 'pedagogo' && <PedagogoDashboard user={user} onLogout={handleLogout} />}
+        {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
+        {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
+        {user.role === 'digitador' && <DigitizerDashboard user={user} onLogout={handleLogout} />}
+        <BackToTop />
+        <ExportPreview />
+        <UpdateBanner />
+        {/* Los avisos de la app (ver utils/notice.js) */}
+        <NoticeHost />
+        {!KNOWN_ROLES.includes(user.role) && (
+          <div className="min-h-screen flex items-center justify-center bg-gray-50">
+            <div className="text-center">
+              <p className="text-gray-600">Rol no reconocido: {user.role}</p>
+              <button onClick={handleLogout} className="mt-4 text-sm text-gray-500 underline">
+                Cerrar sesión
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </Suspense>
+        )}
+      </Suspense>
+    </ScreenBoundary>
   )
 }
 

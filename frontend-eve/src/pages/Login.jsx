@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api, { LOGOUT_REASON_KEY } from '../api/axios.js'
 import { attemptsWarning, countdownText, pauseFrom } from '../utils/loginPause.js'
+import { pendingOnDevice } from '../utils/offlineData.js'
 
 // Si la app acaba de sacar a esta persona (suspendida, contraseña cambiada,
 // sesión vencida — ver api/axios.js), se le dice por qué. Se muestra una vez.
@@ -26,6 +27,8 @@ function Login({ onLoginSuccess }) {
   const [now, setNow] = useState(() => Date.now())
   const [pauseEnded, setPauseEnded] = useState(false)
   const [loading, setLoading] = useState(false)
+  // Lo digitado sin señal que quedó en este equipo (ver utils/offlineQueue.js)
+  const [pendingHere] = useState(pendingOnDevice)
 
   // Mientras está en pausa, el botón cuenta hacia atrás; al terminar, se puede
   // volver a intentar (se borra la contraseña, el usuario queda escrito).
@@ -66,7 +69,10 @@ function Login({ onLoginSuccess }) {
       // credenciales inválidas siempre dan 401. Se distingue para no dejar a
       // la persona pensando que escribió mal la contraseña.
       const data = err.response?.data
-      if (err.response?.status === 429) {
+      if (!err.response) {
+        // Sin señal o sin servidor: no es la contraseña
+        setError('Sin señal: para entrar necesitas internet. Inténtalo cuando vuelva.')
+      } else if (err.response?.status === 429) {
         // 5 intentos fallidos seguidos: en pausa (cuenta hacia atrás)
         setNow(Date.now())
         setPause(pauseFrom(data?.retryAfterSeconds))
@@ -93,6 +99,12 @@ function Login({ onLoginSuccess }) {
           <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
         </div>
 
+        {pendingHere > 0 && (
+          <p role="status" className="mb-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[14px] text-amber-900">
+            En este equipo hay <b>{pendingHere.toLocaleString('es-CO')} {pendingHere === 1 ? 'digitado' : 'digitados'} sin señal</b> por
+            subir. Se suben solos cuando entre, con internet, quien los digitó.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="bg-surface rounded-card shadow-card p-6 sm:p-8">
           <label htmlFor="login-user" className="block text-sm font-medium text-ink-2 mb-1.5">
             Usuario

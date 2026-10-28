@@ -9,6 +9,7 @@ import { checkNotice, correctionPayload, matchesPerson, repeatStreak, streakNoti
 import { dayLabel, sheetFileName } from '../utils/digitizerSheets.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { isNetworkError, isUnreachable, pendingFor } from '../utils/offlineQueue.js'
+import { readDraft, writeDraft } from '../utils/offlineData.js'
 
 // Qué se digita en cada planilla del Digitador (ver DigitizerDashboard.jsx):
 // afiliados de un líder, líderes de un coordinador o coordinadores de un grupo.
@@ -194,7 +195,14 @@ function DigitizerPlanilla({ kind, parent, parentName = '', header, onSaved, mod
 }
 
 function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect }) {
-  const [data, setData] = useState(EMPTY)
+  // Lo que iba escribiendo sobrevive a recargar la página (ej. vuelve la señal
+  // con la sesión vencida y hay que entrar otra vez; ver offlineData.js)
+  const draftKey = `${config.check}:${parent ?? ''}`
+  const [data, setData] = useState(() => ({ ...EMPTY, ...readDraft(draftKey) }))
+  const [restored, setRestored] = useState(() => !!readDraft(draftKey))
+  useEffect(() => {
+    writeDraft(draftKey, data)
+  }, [draftKey, data])
   const [check, setCheck] = useState(null)
   // Cédulas seguidas que ya había digitado otra persona (¿les tocó la misma planilla?)
   const [streak, setStreak] = useState(null)
@@ -240,6 +248,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && parent && !personProblem(data) && !blocked && !saving
 
   function ready() {
+    setRestored(false)
     setData(EMPTY)
     setCheck(null)
     currentCedula.current = ''
@@ -351,6 +360,11 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
           <p className="font-semibold">⚠ {repeated.title}</p>
           <p className="text-ink-2 mt-0.5">{repeated.text}</p>
         </div>
+      )}
+      {restored && (
+        <p role="status" className="mb-3 rounded-card-sm bg-field px-3 py-2 text-[13px] text-ink-2">
+          Recuperamos lo que estabas escribiendo antes de que se recargara la página.
+        </p>
       )}
       {done?.cross && (
         <div role="status" className="mb-3 rounded-card-sm bg-ok/10 border border-ok/40 px-3 py-2 text-[13px] text-ink">

@@ -1,0 +1,81 @@
+// La copia de EVE en este equipo, para que abra aunque no haya internet (ver
+// vite.config.js › appCopy y src/utils/appCopy.js). Guarda SOLO los archivos
+// de la app (las pantallas), nunca lo que responde el servidor: los datos de
+// las personas no pasan por aquí.
+// - Abrir EVE: primero el servidor (con señal, siempre la versión más nueva);
+//   si no hay señal o no responde en 5 s, la copia.
+// - Los archivos de la app (/assets/…, con nombre único por versión): de la
+//   copia; si no está, del servidor, y queda guardado.
+// - Cada versión publicada trae su lista (la pone el build en COPY);
+//   al activarse, borra las copias de versiones viejas.
+const COPY = self.__EVE_COPY__
+const CACHE = `eve-app-${COPY.version}`
+const FILES = new Set(COPY.files)
+const OPEN_TIMEOUT_MS = 5000
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(COPY.files.map((file) => new Request(file, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  )
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('eve-app-') && key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  )
+})
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+}
+
+async function openApp(request) {
+  try {
+    return await withTimeout(fetch(request), OPEN_TIMEOUT_MS)
+  } catch {
+    return (await caches.match('/index.html')) ?? Response.error()
+  }
+}
+
+async function appFile(request) {
+  const copy = await caches.match(request)
+  if (copy) return copy
+  const response = await fetch(request)
+  // Si ya se activó una versión más nueva, esta copia se borró: no se vuelve a crear
+  if (response.ok && response.type === 'basic' && (await caches.has(CACHE))) {
+    const cache = await caches.open(CACHE)
+    await cache.put(request, response.clone())
+  }
+  return response
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  // El servidor de datos (otro dominio) y /version.json: siempre directo, nunca se guardan
+  if (url.origin !== self.location.origin) return
+  if (request.mode === 'navigate') {
+    event.respondWith(openApp(request))
+    return
+  }
+  if (url.pathname.startsWith('/assets/') || FILES.has(url.pathname)) event.respondWith(appFile(request))
+})

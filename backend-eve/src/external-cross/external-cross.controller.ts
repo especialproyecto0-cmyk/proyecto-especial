@@ -1,12 +1,11 @@
 import { Controller, Post, UseInterceptors, UploadedFile, UseGuards, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import * as XLSX from 'xlsx';
 import { ExternalCrossService } from './external-cross.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
-import { readWorkbook } from '../shared/parse-excel-sheet.util.js';
+import { readSheet } from '../shared/spreadsheet-reader.js';
 
 @Controller('external-cross')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -23,15 +22,14 @@ export class ExternalCrossController {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    const workbook = readWorkbook(file.buffer);
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
     // header: 1 -> arreglo de arreglos (filas crudas) en vez de objetos por
     // nombre de columna — así no importa si el Excel trae encabezado, una
     // sola columna sin nombre, o varias: siempre se toma la primera columna
     // de cada fila. Un encabezado de texto (ej. "CEDULA") no tiene dígitos,
     // así que se descarta solo, sin tratamiento especial.
-    const rows: unknown[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    // (en un proceso aparte, con límites: ver spreadsheet-reader.ts)
+    const { rows } = await readSheet<unknown[]>(file.buffer, { header: 'array' });
 
     const cedulas = new Set<string>();
     for (const row of rows) {

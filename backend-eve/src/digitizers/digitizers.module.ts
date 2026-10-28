@@ -16,13 +16,14 @@ import { DigitizerAssignment } from './digitizer-assignment.entity.js';
 import { DigitizerRequest } from './digitizer-request.entity.js';
 import { DigitizerSheet } from './digitizer-sheet.entity.js';
 import { DigitizerDraft } from './digitizer-draft.entity.js';
+import { DigitizerAlert } from './digitizer-alert.entity.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { DigitizersService } from './digitizers.service.js';
 import { DigitizerController, DigitizerRequestsController, DigitizersController } from './digitizers.controller.js';
 
 @Module({
   imports: [
-    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest, DigitizerSheet, DigitizerDraft]),
+    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest, DigitizerSheet, DigitizerDraft, DigitizerAlert]),
     AuthModule,
     UsersModule,
     AffiliatesModule,

@@ -128,12 +128,12 @@ export class CensusController {
     @Post('extra-records/upload')
     @Roles('superadmin')
     @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-    uploadExtraRecords(@UploadedFile() file: Express.Multer.File, @Body('sheetName') sheetName?: string) {
+    async uploadExtraRecords(@UploadedFile() file: Express.Multer.File, @Body('sheetName') sheetName?: string) {
         if (!file) {
             throw new BadRequestException('No se recibió ningún archivo');
         }
 
-        const normalizedRows = parseExcelSheet(file.buffer, sheetName);
+        const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
         const rows = normalizedRows.map((row) => ({
             cedula: String(row['CEDULA'] ?? row['CC'] ?? '').trim(),
             departmentName: String(row['DEPARTAMENTO'] ?? row['DEPTO'] ?? '').trim(),

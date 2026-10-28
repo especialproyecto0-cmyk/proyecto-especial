@@ -231,6 +231,13 @@ export function whenText(value, now = new Date()) {
   return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })
 }
 
+// Las veces que el freno paró a un digitador esta semana (consultó más rápido
+// de lo humano; ver backend digitizer-rate.ts): «3 veces esta semana · la última hoy 4:10 p. m.»
+export function alertText(alerts, now = new Date()) {
+  if (!alerts?.count) return ''
+  return `${alerts.count === 1 ? '1 vez' : `${alerts.count} veces`} esta semana · la última ${whenText(alerts.lastAt, now)}`
+}
+
 // Varias cédulas seguidas que ya había digitado otra persona: seguramente a
 // los dos les tocó la misma planilla en papel. streak: { by, count, last }.
 export const STREAK_ALERT = 3

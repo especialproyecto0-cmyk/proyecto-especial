@@ -62,7 +62,7 @@ export class LeadersController {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    const normalizedRows = parseExcelSheet(file.buffer, sheetName);
+    const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
 
     // Mismos nombres de columna que Elector (CEDULA, COORDINA, TELCELU, TELFIJO,
     // CIUDAD, FECNAC, SEXO...) — ver el mismo comentario en coordinators.controller.ts.

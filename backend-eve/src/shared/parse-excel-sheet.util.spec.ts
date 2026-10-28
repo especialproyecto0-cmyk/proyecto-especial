@@ -1,21 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
-import {
-  parseExcelSheet,
-  readWorkbook,
-  UNREADABLE_FILE,
-} from './parse-excel-sheet.util.js';
+import { parseExcelSheet, UNREADABLE_FILE } from './parse-excel-sheet.util.js';
+import { HEAVY_FILE, readSheet } from './spreadsheet-reader.js';
 
-function excel(rows: unknown[][]): Buffer {
+function excel(rows: unknown[][], sheet = 'Hoja1'): Buffer {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Hoja1');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), sheet);
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }
 
-describe('Leer un Excel subido', () => {
-  it('lee las filas, con los nombres de columna sin espacios', () => {
-    const rows = parseExcelSheet(
+describe('Leer un Excel subido (en un proceso aparte)', () => {
+  it('lee las filas, con los nombres de columna sin espacios', async () => {
+    const rows = await parseExcelSheet(
       excel([
         ['CEDULA ', 'NOMBRES'],
         ['123', 'ANA'],
@@ -24,21 +20,44 @@ describe('Leer un Excel subido', () => {
     expect(rows).toEqual([{ CEDULA: '123', NOMBRES: 'ANA' }]);
   });
 
-  it('también lee un CSV', () => {
-    expect(parseExcelSheet(Buffer.from('CEDULA,NOMBRES\n123,ANA\n'))).toEqual([
-      { CEDULA: 123, NOMBRES: 'ANA' },
-    ]);
+  it('también lee un CSV', async () => {
+    expect(await parseExcelSheet(Buffer.from('CEDULA,NOMBRES\n123,ANA\n'))).toEqual([{ CEDULA: 123, NOMBRES: 'ANA' }]);
   });
 
-  it('un archivo que no es Excel ni CSV responde un mensaje claro (400), no un error 500', () => {
+  it('un archivo que no es Excel ni CSV responde un mensaje claro (400), no un error 500', async () => {
     const notExcel = Buffer.from('<html><body>no soy excel</body></html>');
-    expect(() => readWorkbook(notExcel)).toThrow(BadRequestException);
-    expect(() => parseExcelSheet(notExcel)).toThrow(UNREADABLE_FILE);
+    await expect(parseExcelSheet(notExcel)).rejects.toThrow(UNREADABLE_FILE);
+    await expect(parseExcelSheet(Buffer.alloc(0))).rejects.toThrow(UNREADABLE_FILE);
   });
 
-  it('una hoja que no existe lo dice', () => {
-    expect(() => parseExcelSheet(excel([['CEDULA'], ['1']]), 'Otra')).toThrow(
-      'La hoja "Otra" no existe en este archivo',
-    );
+  it('una hoja que no existe lo dice', async () => {
+    await expect(parseExcelSheet(excel([['CEDULA'], ['1']]), 'Otra')).rejects.toThrow('La hoja "Otra" no existe en este archivo');
+  });
+
+  it('la hoja preferida si está, si no la primera; con __rowNum__; o en arreglos', async () => {
+    const book = excel([['A'], ['x'], [], ['y']], 'Digitar');
+    const read = await readSheet(book, { preferSheet: 'Digitar', defval: '' });
+    expect(read.sheetName).toBe('Digitar');
+    expect(read.rows.map((r) => [r.A, r.__rowNum__])).toEqual([
+      ['x', 1],
+      ['y', 3],
+    ]);
+    expect((await readSheet(book, { preferSheet: 'Otra' })).sheetName).toBe('Digitar');
+    expect((await readSheet<unknown[]>(book, { header: 'array' })).rows).toEqual([['A'], ['x'], [], ['y']]);
+  });
+
+  it('un archivo que se pasa de memoria o de tiempo no tumba el servidor: «demasiado pesado»', async () => {
+    const big = excel(Array.from({ length: 60000 }, (_, i) => [i, 'una fila con texto para que pese', i * 2, 'más texto']));
+    await expect(readSheet(big, { limits: { maxMb: 2, timeoutMs: 30_000 } })).rejects.toThrow(HEAVY_FILE);
+    await expect(readSheet(big, { limits: { maxMb: 256, timeoutMs: 1 } })).rejects.toThrow(HEAVY_FILE);
+    // Y el servidor sigue leyendo bien después
+    expect((await readSheet(excel([['A'], ['ok']]))).rows[0].A).toBe('ok');
+  }, 60_000);
+
+  it('columnas tramposas (__proto__, constructor) no alteran nada', async () => {
+    const rows = await parseExcelSheet(excel([['__proto__', 'constructor', 'CEDULA'], ['{"x":1}', 'y', '1']]));
+    expect(rows[0].CEDULA).toBe('1');
+    expect(Object.getPrototypeOf(rows[0])).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
   });
 });

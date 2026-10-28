@@ -11,6 +11,7 @@ import {
   initials,
   teamStatus,
   whenText,
+  alertText,
 } from '../utils/digitizers.js'
 import Sheet from './Sheet.jsx'
 import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
@@ -333,6 +334,16 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
       <p className="text-[12px] text-ink-2 mt-3">
         Digita: <span className="text-ink">{scopeList(d.scope).join(', ')}</span>
       </p>
+
+      {/* El freno lo paró: consultó cédulas más rápido de lo humano (ver alertText) */}
+      {d.alerts?.count > 0 && (
+        <div role="note" className="mt-3 rounded-card-sm border border-bad/40 bg-bad/10 px-3.5 py-2.5">
+          <p className="text-[13px] font-semibold text-ink">⚠ Consultó cédulas más rápido de lo normal</p>
+          <p className="text-[13px] text-ink-2 mt-0.5">
+            {alertText(d.alerts)}. Si no es lo esperado, habla con esa persona o suspéndela.
+          </p>
+        </div>
+      )}
 
       {summary === null ? (
         <p className="text-[13px] text-ink-2 mt-2">Digita coordinadores en cualquier grupo: no necesita asignaciones.</p>

@@ -1,5 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
-import * as XLSX from 'xlsx';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
@@ -22,6 +21,8 @@ import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import type { EntryOptions } from '../shared/entry-options.js';
 import { DigitizerAssignment } from './digitizer-assignment.entity.js';
 import { DigitizerRequest } from './digitizer-request.entity.js';
+import { DigitizerAlert } from './digitizer-alert.entity.js';
+import { RATE_LIMITS, RateLimiter, type RateKind } from './digitizer-rate.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import {
   DigitizerScope,
@@ -39,7 +40,7 @@ import {
   type AssignmentData,
 } from './digitizer-rules.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
-import { readWorkbook } from '../shared/parse-excel-sheet.util.js';
+import { readSheet, SMALL_LIMITS } from '../shared/spreadsheet-reader.js';
 import {
   EXCEL_SHEET,
   IMPORT_CHUNK,
@@ -111,6 +112,7 @@ export class DigitizersService {
     @InjectRepository(Group) private readonly groupsRepository: Repository<Group>,
     @InjectRepository(DigitizerAssignment) private readonly assignmentsRepository: Repository<DigitizerAssignment>,
     @InjectRepository(DigitizerRequest) private readonly requestsRepository: Repository<DigitizerRequest>,
+    @InjectRepository(DigitizerAlert) private readonly alertsRepository: Repository<DigitizerAlert>,
     private readonly usersService: UsersService,
     private readonly affiliatesService: AffiliatesService,
     private readonly leadersService: LeadersService,
@@ -119,6 +121,24 @@ export class DigitizersService {
     private readonly tenancy: TenancyService,
     private readonly main: DataSource,
   ) {}
+
+  // Freno a «revisar cédula», «anotar cruce» y revisar su Excel (ver digitizer-rate.ts)
+  private readonly rate = new RateLimiter();
+
+  private async limit(user: User, kind: RateKind) {
+    const out = this.rate.hit(`${this.tenancy.currentCampaignId() ?? 0}:${user.username}:${kind}`, RATE_LIMITS[kind]);
+    if (out.ok) return;
+    if (out.firstBlock) await this.alertsRepository.save(this.alertsRepository.create({ username: user.username, kind }));
+    throw new HttpException(RATE_LIMITS[kind].message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+
+  // Las veces que el freno paró a cada digitador en los últimos 7 días (su tarjeta)
+  private async alertsByUsername(): Promise<Map<string, { count: number; lastAt: Date }>> {
+    const rows: Array<{ username: string; count: number; lastAt: Date }> = await this.alertsRepository.query(
+      `SELECT username, count(*)::int AS count, max(at) AS "lastAt" FROM digitizer_alerts WHERE at > now() - interval '7 days' GROUP BY username`,
+    );
+    return new Map(rows.map((r) => [r.username, { count: r.count, lastAt: r.lastAt }]));
+  }
 
   // ================= El Admin de la campaña =================
 
@@ -244,7 +264,7 @@ export class DigitizersService {
   // Cargas › Digitadores (y la tarjeta de Manual): cupo, la última solicitud y el equipo
   async overview(me?: CurrentUser, now = new Date()) {
     const campaign = this.currentCampaign();
-    const [users, counts, assignments, lastRequest, admin, pendingByUser, coverage] = await Promise.all([
+    const [users, counts, assignments, lastRequest, admin, pendingByUser, coverage, alerts] = await Promise.all([
       this.digitizerUsers(),
       this.countsByUsername(now),
       this.assignmentRows(),
@@ -252,6 +272,7 @@ export class DigitizersService {
       me ? this.usersRepository.findOne({ where: { username: me.username } }) : null,
       this.sheets.openByDigitizer(),
       this.leaderCoverage(),
+      this.alertsByUsername(),
     ]);
     const digitizers = users
       .map((u) => ({
@@ -272,6 +293,8 @@ export class DigitizersService {
         started: coverage.get(u.personCedula)?.started ?? 0,
         // Modo planilla: lo que tiene sin revisar (se avisa antes de quitarlo)
         pending: pendingByUser.get(u.username) ?? { sheets: 0, affiliates: 0 },
+        // Las veces que consultó más rápido de lo humano esta semana (ver digitizer-rate.ts)
+        alerts: alerts.get(u.username) ?? { count: 0, lastAt: null },
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const sheets = this.sheets.settings();
@@ -957,6 +980,7 @@ export class DigitizersService {
   // (o coordinador)? ¿es de otro? Si es nueva no hay nada que decir.
   async check(me: CurrentUser, kind: string, cedulaInput: string, parent: string) {
     const user = await this.meUser(me);
+    await this.limit(user, 'check');
     const cedula = String(cedulaInput ?? '').trim();
     const invalid = cedulaValidationError(cedula);
     if (invalid) return { status: 'invalid', message: invalid };
@@ -1090,6 +1114,7 @@ export class DigitizersService {
   async recordCross(me: CurrentUser, input: { cedula?: unknown; leaderCedula?: unknown }) {
     const user = await this.meUser(me);
     if (!user.scope.affiliates) throw new ForbiddenException('No digitas afiliados');
+    await this.limit(user, 'cross');
     const leaderCedula = typeof input.leaderCedula === 'string' ? input.leaderCedula.trim() : '';
     await this.assertLeaderInScope(user, leaderCedula);
     const cedula = typeof input.cedula === 'string' ? input.cedula.trim() : '';
@@ -1149,12 +1174,14 @@ export class DigitizersService {
   // guardar nada; y las filas que hay que mandar para subir (con su líder).
   async excelCheck(who: { me: CurrentUser } | { digitizerCedula: string }, buffer?: Buffer) {
     if (!buffer?.length) throw new BadRequestException('No se recibió ningún archivo');
-    const workbook = readWorkbook(buffer);
-    const sheetName = workbook.SheetNames.includes(EXCEL_SHEET) ? EXCEL_SHEET : workbook.SheetNames[0];
-    const rows = excelRows(XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' }));
+    const user = await this.excelUser(who);
+    // El digitador: hasta 10 archivos por hora (ver digitizer-rate.ts); el Admin, a su nombre, sin freno
+    if ('me' in who) await this.limit(user, 'excel');
+    // En un proceso aparte, con límites (ver spreadsheet-reader.ts)
+    const sheet = await readSheet(buffer, { preferSheet: EXCEL_SHEET, defval: '', limits: SMALL_LIMITS });
+    const rows = excelRows(sheet.rows);
     if (rows.length === 0) throw new BadRequestException(`El archivo no tiene filas para subir: llena la hoja «${EXCEL_SHEET}» de la plantilla.`);
     if (rows.length > MAX_EXCEL_ROWS) throw new BadRequestException(`Son ${rows.length} filas: máximo ${MAX_EXCEL_ROWS} por archivo. Pártelo en varios.`);
-    const user = await this.excelUser(who);
     const leaders = await this.leaderNames(user);
     const mine = new Set(leaders.map((l) => l.cedula));
     const own = 'me' in who;

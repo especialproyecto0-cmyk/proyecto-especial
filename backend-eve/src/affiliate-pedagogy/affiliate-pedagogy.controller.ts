@@ -294,7 +294,7 @@ export class AffiliatePedagogyController {
   @RequireSecurityCode()
   @BackupBefore('Eliminar afiliados marcados (Excel de Pedagogía de Afiliados)')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
-  confirmDeletions(
+  async confirmDeletions(
     @UploadedFile() file: Express.Multer.File,
     @Query('roundId') roundId?: string,
     @Query('leaderCedula') leaderCedula?: string,
@@ -304,7 +304,7 @@ export class AffiliatePedagogyController {
     if (!file) {
       throw new BadRequestException('Falta el archivo');
     }
-    const rows = parseExcelSheet(file.buffer);
+    const rows = await parseExcelSheet(file.buffer);
     const cedulas = rows.map((r) => String(r.CEDULA ?? '').trim()).filter(Boolean);
     return this.service.confirmDeletions(
       {

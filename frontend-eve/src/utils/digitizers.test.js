@@ -9,6 +9,7 @@ import {
   matchesPerson,
   checkNotice,
   whenText,
+  alertText,
   coordinatorSummaries,
   shareText,
   coordinatorMeta,
@@ -214,5 +215,15 @@ describe('digitadores — apagado por el Super Admin', () => {
     expect(teamStatus({ quota: 0, used: 0, request: { id: 3, status: 'rejected' }, requestsEnabled: false })).toBeNull()
     expect(teamStatus({ quota: 2, used: 1, request: null, requestsEnabled: false }).kind).toBe('team')
     expect(cardKey({ quota: 0, used: 0, request: null, requestsEnabled: false })).toBeNull()
+  })
+})
+
+describe('el freno a las consultas, en la tarjeta del digitador', () => {
+  const now = new Date(2026, 9, 28, 16, 30)
+  it('cuántas veces esta semana y la última', () => {
+    expect(alertText({ count: 0 }, now)).toBe('')
+    expect(alertText(null, now)).toBe('')
+    expect(alertText({ count: 1, lastAt: new Date(2026, 9, 28, 16, 10) }, now)).toMatch(/^1 vez esta semana · la última hoy 4:10/)
+    expect(alertText({ count: 3, lastAt: new Date(2026, 9, 27, 9, 0) }, now)).toBe('3 veces esta semana · la última ayer')
   })
 })

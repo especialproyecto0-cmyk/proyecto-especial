@@ -151,7 +151,7 @@ export class CallsController {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
-    const normalizedRows = parseExcelSheet(file.buffer, sheetName);
+    const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
     const rows = normalizedRows.map((row) => ({
       personCedula: String(row['CEDULA'] ?? '').trim(),
       resultRaw: String(row['RESULTADO'] ?? '').trim(),

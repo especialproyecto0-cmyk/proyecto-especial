@@ -28,6 +28,7 @@ import { Neighborhood } from '../neighborhoods/neighborhood.entity.js';
 import { DigitizerAssignment } from '../digitizers/digitizer-assignment.entity.js';
 import { DigitizerSheet } from '../digitizers/digitizer-sheet.entity.js';
 import { DigitizerDraft } from '../digitizers/digitizer-draft.entity.js';
+import { DigitizerAlert } from '../digitizers/digitizer-alert.entity.js';
 import { BackupDownload } from '../backups/backup-download.entity.js';
 import { PlatformJob } from '../jobs/platform-job.entity.js';
 import { LoginAttempt } from '../auth/login-attempt.entity.js';
@@ -78,6 +79,7 @@ export const TENANT_ENTITIES = [
   DigitizerAssignment,
   DigitizerSheet,
   DigitizerDraft,
+  DigitizerAlert,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

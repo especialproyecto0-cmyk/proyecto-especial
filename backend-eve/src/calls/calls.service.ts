@@ -4,6 +4,7 @@ import { Repository, In, Between } from 'typeorm';
 import { CallLog, CallResult, CALL_RESULTS, CALL_RESULT_LABELS } from './call-log.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { normalizeUpper } from '../shared/normalize.util.js';
+import { findInParts } from '../shared/in-parts.js';
 import { callingWhere, callerScopeSql, CALLING_FROM, toCallingAffiliate, type CallingPageQuery, type CallingRow } from './calling-page.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
@@ -190,13 +191,14 @@ export class CallsService {
       order: { calledAt: 'DESC' },
     });
 
+    // Por partes: puede haber más personas llamadas de las que caben en una consulta (ver in-parts.ts)
     const cedulas = [...new Set(calls.map((c) => c.personCedula))];
-    const affiliates = cedulas.length
-      ? await this.affiliatesRepository.find({
-          where: { personCedula: In(cedulas) },
-          relations: ['leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
-        })
-      : [];
+    const affiliates = await findInParts(cedulas, (part) =>
+      this.affiliatesRepository.find({
+        where: { personCedula: In(part) },
+        relations: ['leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+      }),
+    );
     const affiliateByCedula = new Map(affiliates.map((a) => [a.personCedula, a]));
 
     let rows = calls.map((c) => {
@@ -265,9 +267,7 @@ export class CallsService {
     const results: Array<{ cedula: string; firstName?: string; lastName?: string; success: boolean; isNew?: boolean; message?: string }> = [];
 
     const cedulas = [...new Set(rows.map((r) => r.personCedula))];
-    const affiliates = cedulas.length
-      ? await this.affiliatesRepository.find({ where: { personCedula: In(cedulas) }, relations: ['person'] })
-      : [];
+    const affiliates = await findInParts(cedulas, (part) => this.affiliatesRepository.find({ where: { personCedula: In(part) }, relations: ['person'] }));
     const affiliateByCedula = new Map(affiliates.map((a) => [a.personCedula, a]));
 
     for (const row of rows) {

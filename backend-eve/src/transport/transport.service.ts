@@ -8,6 +8,7 @@ import { geocodeBatch, stopCode, stopFromProgress, tallyText } from '../shared/g
 import { normalizeAddress } from '../scripts/normalize-address.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
+import { sumInParts } from '../shared/in-parts.js';
 
 export type TransportScope = 'leader' | 'coordinator';
 
@@ -171,7 +172,8 @@ export class TransportService {
     const cedulas = rows.map((r) => r.personCedula);
     if (cedulas.length === 0) return { reset: 0 };
 
-    await this.peopleRepository.update({ cedula: In(cedulas) }, { geocodedAt: null });
+    // Por partes: en una campaña grande pueden ser más de las que caben en una consulta
+    await sumInParts(cedulas, async (part) => (await this.peopleRepository.update({ cedula: In(part) }, { geocodedAt: null }))?.affected);
     return { reset: cedulas.length };
   }
 

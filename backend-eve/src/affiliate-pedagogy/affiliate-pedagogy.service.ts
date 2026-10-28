@@ -12,6 +12,7 @@ import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.ent
 import { Leader } from '../leaders/leader.entity.js';
 import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { cleanIds } from '../shared/id-list.js';
+import { inParts, ROWS_PER_INSERT, sumInParts } from '../shared/in-parts.js';
 
 const FLAG_REASONS: PedagogyFlagReason[] = ['fallecio', 'no_vive_aqui', 'otro_compromiso', 'no_ubicado', 'otro'];
 
@@ -122,17 +123,20 @@ export class AffiliatePedagogyService implements OnModuleInit {
     const flaggedNow = await this.affiliatesRepository.find({ where: { pedagogyFlagReason: Not(IsNull()) } });
     if (flaggedNow.length === 0) return;
 
-    await this.flagsRepository.upsert(
-      flaggedNow.map((a) => ({
-        affiliateCedula: a.personCedula,
-        reason: a.pedagogyFlagReason as PedagogyFlagReason,
-        comment: a.pedagogyFlagComment,
-        flaggedAt: a.pedagogyFlaggedAt as Date,
-        flaggedByCedula: a.pedagogyFlaggedByCedula as string,
-        flaggedRoundId: a.pedagogyFlaggedRoundId,
-      })),
-      ['affiliateCedula'],
-    );
+    // Por partes (ver in-parts.ts)
+    for (const part of inParts(flaggedNow, ROWS_PER_INSERT)) {
+      await this.flagsRepository.upsert(
+        part.map((a) => ({
+          affiliateCedula: a.personCedula,
+          reason: a.pedagogyFlagReason as PedagogyFlagReason,
+          comment: a.pedagogyFlagComment,
+          flaggedAt: a.pedagogyFlaggedAt as Date,
+          flaggedByCedula: a.pedagogyFlaggedByCedula as string,
+          flaggedRoundId: a.pedagogyFlaggedRoundId,
+        })),
+        ['affiliateCedula'],
+      );
+    }
   }
 
   // ---- Rondas (Admin) ----
@@ -319,7 +323,8 @@ export class AffiliatePedagogyService implements OnModuleInit {
       removed += (await this.photosRepository.delete({ roundId, leaderCedula: In([...leaderCedulas]) })).affected ?? 0;
     }
     if (affiliateCedulas.length > 0) {
-      removed += (await this.photosRepository.delete({ roundId, affiliateCedula: In(affiliateCedulas) })).affected ?? 0;
+      // Por partes: la lista puede pasar del tope de datos por consulta (ver in-parts.ts)
+      removed += await sumInParts(affiliateCedulas, async (part) => (await this.photosRepository.delete({ roundId, affiliateCedula: In(part) }))?.affected);
     }
     return { removed };
   }

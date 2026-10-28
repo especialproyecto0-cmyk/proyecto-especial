@@ -8,6 +8,7 @@ import { Person } from '../people/person.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
+import { ROWS_PER_INSERT } from '../shared/in-parts.js';
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
 // diferencia de reloj entre el celular del Admin y el servidor.
@@ -327,10 +328,11 @@ export class UsersService {
 
     if (prepared.length > 0) {
       const persons = prepared.map((p) => this.peopleRepository.create({ cedula: p.personCedula, firstName: p.firstName, lastName: p.lastName }));
-      await this.peopleRepository.save(persons);
+      await this.peopleRepository.save(persons, { chunk: ROWS_PER_INSERT });
       try {
         await this.usersRepository.save(
           prepared.map((p, i) => this.usersRepository.create({ personCedula: p.personCedula, username: p.username, passwordHash: hashes[i], role })),
+          { chunk: ROWS_PER_INSERT },
         );
       } catch (err) {
         // Sin sus cuentas, esas personas sintéticas no le sirven a nadie
@@ -447,7 +449,8 @@ export class UsersService {
         role: p.candidate.role,
       }),
     );
-    if (newUsers.length > 0) await this.usersRepository.save(newUsers);
+    // De a ROWS_PER_INSERT cuentas por consulta (ver in-parts.ts)
+    if (newUsers.length > 0) await this.usersRepository.save(newUsers, { chunk: ROWS_PER_INSERT });
 
     prepared.forEach((p) => {
       outcomes.set(p.candidate.personCedula, {
@@ -530,7 +533,7 @@ export class UsersService {
       u.passwordHash = hashes[i];
       u.sessionVersion = (u.sessionVersion ?? 0) + 1;
     });
-    if (toReset.length > 0) await this.usersRepository.save(toReset);
+    if (toReset.length > 0) await this.usersRepository.save(toReset, { chunk: ROWS_PER_INSERT });
     await this.clearLoginAttempts(toReset);
     const plainByCedula = new Map(toReset.map((u, i) => [u.personCedula, passwords[i]]));
 
@@ -564,7 +567,7 @@ export class UsersService {
         u.suspendedAt = null;
       }
     }
-    if (toChange.length > 0) await this.usersRepository.save(toChange);
+    if (toChange.length > 0) await this.usersRepository.save(toChange, { chunk: ROWS_PER_INSERT });
     return { changed: toChange.length, skippedAdmins: admins };
   }
 
@@ -584,7 +587,7 @@ export class UsersService {
     const admins = users.filter((u) => u.role === 'admin').length;
     const toChange = users.filter((u) => u.role !== 'admin');
     toChange.forEach((u) => (u.accessUntil = until));
-    if (toChange.length > 0) await this.usersRepository.save(toChange);
+    if (toChange.length > 0) await this.usersRepository.save(toChange, { chunk: ROWS_PER_INSERT });
     return { changed: toChange.length, skippedAdmins: admins, accessUntil: until };
   }
 

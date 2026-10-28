@@ -11,6 +11,7 @@ import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
+import { findInParts } from '../shared/in-parts.js';
 
 interface CreateLeaderInput {
   cedula: string;
@@ -170,9 +171,8 @@ export class LeadersService {
     const results: any[] = [];
 
     const coordCedulasInRows = [...new Set(rows.map((r) => r.coordinatorCedula).filter(Boolean))];
-    const existingCoordinators = coordCedulasInRows.length
-      ? await this.coordinatorsRepository.find({ where: { personCedula: In(coordCedulasInRows) } })
-      : [];
+    // Por partes, por si la columna COORDINA trae de todo (ver in-parts.ts)
+    const existingCoordinators = await findInParts(coordCedulasInRows, (part) => this.coordinatorsRepository.find({ where: { personCedula: In(part) } }));
     const validCoordCedulas = new Set(existingCoordinators.map((c) => c.personCedula));
 
     const validRows: CreateLeaderInput[] = [];

@@ -9,6 +9,7 @@ import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { sumInParts } from '../shared/in-parts.js';
 import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.entity.js';
 
 export interface SettingsPatch {
@@ -216,7 +217,8 @@ export class SystemService {
   // seguridad que las demás acciones de borrado.
   async previewWipeAffiliatesByCedulas(cedulas: string[]): Promise<{ found: number; notFound: number }> {
     if (cedulas.length === 0) return { found: 0, notFound: 0 };
-    const found = await this.affiliatesRepository.count({ where: { personCedula: In(cedulas) } });
+    // Por partes: la lista puede pasar del tope de datos por consulta (ver in-parts.ts)
+    const found = await sumInParts(cedulas, (part) => this.affiliatesRepository.count({ where: { personCedula: In(part) } }));
     return { found, notFound: cedulas.length - found };
   }
 
@@ -224,10 +226,10 @@ export class SystemService {
     assertSecurityCode(specialCode, this.securityCode());
     if (cedulas.length === 0) return { deleted: 0 };
 
-    const result = await this.affiliatesRepository.delete({ personCedula: In(cedulas) });
+    const deleted = await sumInParts(cedulas, async (part) => (await this.affiliatesRepository.delete({ personCedula: In(part) }))?.affected);
     // Mismo rastro que deja AffiliatesService.remove() para una sola cédula.
-    await this.claimAttemptsRepository.delete({ personCedula: In(cedulas) });
-    return { deleted: result.affected ?? 0 };
+    await sumInParts(cedulas, async (part) => (await this.claimAttemptsRepository.delete({ personCedula: In(part) }))?.affected);
+    return { deleted };
   }
 
   // Mismo patrón, un nivel más arriba: borra los Líderes de esa lista de
@@ -235,8 +237,8 @@ export class SystemService {
   async previewWipeLeadersByCedulas(cedulas: string[]): Promise<{ leaders: number; affiliates: number }> {
     if (cedulas.length === 0) return { leaders: 0, affiliates: 0 };
     const [leaders, affiliates] = await Promise.all([
-      this.leadersRepository.count({ where: { personCedula: In(cedulas) } }),
-      this.affiliatesRepository.count({ where: { leaderCedula: In(cedulas) } }),
+      sumInParts(cedulas, (part) => this.leadersRepository.count({ where: { personCedula: In(part) } })),
+      sumInParts(cedulas, (part) => this.affiliatesRepository.count({ where: { leaderCedula: In(part) } })),
     ]);
     return { leaders, affiliates };
   }
@@ -245,9 +247,9 @@ export class SystemService {
     assertSecurityCode(specialCode, this.securityCode());
     if (cedulas.length === 0) return { leaders: 0, affiliates: 0 };
 
-    const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula: In(cedulas) });
-    const leadersResult = await this.leadersRepository.delete({ personCedula: In(cedulas) });
-    return { leaders: leadersResult.affected ?? 0, affiliates: affiliatesResult.affected ?? 0 };
+    const affiliates = await sumInParts(cedulas, async (part) => (await this.affiliatesRepository.delete({ leaderCedula: In(part) }))?.affected);
+    const leaders = await sumInParts(cedulas, async (part) => (await this.leadersRepository.delete({ personCedula: In(part) }))?.affected);
+    return { leaders, affiliates };
   }
 
   // Fila única (id 1) con los interruptores globales — se crea sola con sus
@@ -338,7 +340,8 @@ export class SystemService {
     const cedulas = rows.map((r) => r.cedula);
     if (cedulas.length === 0) return { deleted: 0 };
 
-    await this.peopleRepository.delete({ cedula: In(cedulas) });
+    // Por partes: en una campaña grande pueden ser más de las que caben en una consulta
+    await sumInParts(cedulas, async (part) => (await this.peopleRepository.delete({ cedula: In(part) }))?.affected);
     return { deleted: cedulas.length };
   }
 }

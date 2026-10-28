@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
+import { findInParts } from '../shared/in-parts.js';
 
 export interface ExternalCrossMatch {
   cedula: string;
@@ -54,10 +55,13 @@ export class ExternalCrossService {
       throw new BadRequestException('No se encontraron cédulas en el archivo');
     }
 
-    const matches = await this.affiliatesRepository.find({
-      where: { personCedula: In(externalCedulas) },
-      relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
-    });
+    // Por partes: la lista puede pasar del tope de datos por consulta (ver in-parts.ts)
+    const matches = await findInParts(externalCedulas, (part) =>
+      this.affiliatesRepository.find({
+        where: { personCedula: In(part) },
+        relations: ['person', 'leader', 'leader.person', 'leader.coordinator', 'leader.coordinator.person'],
+      }),
+    );
 
     const matchedCedulas = new Set(matches.map((a) => a.personCedula));
     const noCoincidencias = externalCedulas.filter((c) => !matchedCedulas.has(c));

@@ -9,6 +9,7 @@ import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
+import { findInParts } from '../shared/in-parts.js';
 
 interface CreateCoordinatorInput {
   cedula: string;
@@ -140,9 +141,8 @@ export class CoordinatorsService {
     const results: any[] = [];
 
     const groupCodesInRows = [...new Set(rows.map((r) => r.groupCode).filter(Boolean))] as string[];
-    const existingGroups = groupCodesInRows.length
-      ? await this.groupsRepository.find({ where: { code: In(groupCodesInRows) } })
-      : [];
+    // Por partes, por si la columna del grupo trae de todo (ver in-parts.ts)
+    const existingGroups = await findInParts(groupCodesInRows, (part) => this.groupsRepository.find({ where: { code: In(part) } }));
     const validGroupCodes = new Set(existingGroups.map((g) => g.code));
 
     const validRows: CreateCoordinatorInput[] = [];

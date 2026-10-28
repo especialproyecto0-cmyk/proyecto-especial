@@ -19,6 +19,7 @@ import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQue
 import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
 import { REPORT_COLUMNS, REPORT_DATA_SQL, toReportRow } from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
+import { findInParts } from '../shared/in-parts.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -166,7 +167,8 @@ export class AffiliatesService {
   private async reconnectPedagogyFlags(cedulas: string[]): Promise<void> {
     if (cedulas.length === 0) return;
 
-    const flags = await this.pedagogyFlagsRepository.findBy({ affiliateCedula: In(cedulas) });
+    // Por partes: una carga grande trae más cédulas nuevas de las que caben en una consulta
+    const flags = await findInParts(cedulas, (part) => this.pedagogyFlagsRepository.findBy({ affiliateCedula: In(part) }));
     for (const flag of flags) {
       await this.affiliatesRepository.update(
         { personCedula: flag.affiliateCedula },
@@ -417,8 +419,7 @@ export class AffiliatesService {
   }
 
   findManyByCedulas(cedulas: string[]): Promise<Affiliate[]> {
-    if (cedulas.length === 0) return Promise.resolve([]);
-    return this.affiliatesRepository.find({ where: { personCedula: In(cedulas) } });
+    return findInParts(cedulas, (part) => this.affiliatesRepository.find({ where: { personCedula: In(part) } }));
   }
 
   // Alta manual de UNO solo
@@ -521,9 +522,8 @@ export class AffiliatesService {
     const results: any[] = [];
 
     const leaderCedulasInRows = [...new Set(rows.map((r) => r.leaderCedula).filter(Boolean))];
-    const existingLeaders = leaderCedulasInRows.length
-      ? await this.leadersRepository.find({ where: { personCedula: In(leaderCedulasInRows) } })
-      : [];
+    // Por partes, por si la columna LIDER trae de todo (ej. un archivo con las columnas corridas)
+    const existingLeaders = await findInParts(leaderCedulasInRows, (part) => this.leadersRepository.find({ where: { personCedula: In(part) } }));
     const validLeaderCedulas = new Set(existingLeaders.map((l) => l.personCedula));
 
     const validRows: CreateAffiliateInput[] = [];

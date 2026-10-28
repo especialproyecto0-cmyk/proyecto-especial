@@ -13,6 +13,7 @@ import { readDbfRecords } from '../scripts/dbf.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { censusFileInfo, ensureCensusFile, saveCensusFile } from './census-files.js';
+import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -279,7 +280,8 @@ export class CensusService {
         // el conteo total por puesto (para el % de cobertura del mapa) lo calcula
         // Postgres solo, con un GROUP BY, sin traer ni una fila cruda a Node. ----
         const affiliateCedulas: string[] = affiliateRows.map((r) => r.personCedula);
-        const censoRows = affiliateCedulas.length > 0 ? await this.censusRecordsRepository.findBy({ cedula: In(affiliateCedulas) }) : [];
+        // Por partes: una campaña puede tener más afiliados de los que caben en una consulta (ver in-parts.ts)
+        const censoRows = await findInParts(affiliateCedulas, (part) => this.censusRecordsRepository.findBy({ cedula: In(part) }));
         const censoIndex = new Map(censoRows.map((r) => [r.cedula, r]));
 
         const voterCountRows: Array<{ depCode: string; munCode: string; zonCode: string; pueCode: string; cnt: string }> = options.skipVoterCounts
@@ -531,13 +533,17 @@ export class CensusService {
             });
         }
 
-        if (validRows.length > 0) {
-            await this.extraRecordsRepository.upsert(validRows, ['cedula']);
+        // Una cédula repetida en el archivo: se queda la ÚLTIMA (dos veces en un
+        // mismo upsert, Postgres rechaza todo). Y por partes, que todo el archivo
+        // de una vez pasa del tope de la base (ver in-parts.ts).
+        const unique = [...new Map(validRows.map((row) => [row.cedula, row])).values()];
+        for (const part of inParts(unique, ROWS_PER_INSERT)) {
+            await this.extraRecordsRepository.upsert(part, ['cedula']);
         }
 
         return {
             results,
-            saved: validRows.length,
+            saved: unique.length,
             resolvedLocalities: results.filter((r) => r.localityResolved).length,
         };
     }

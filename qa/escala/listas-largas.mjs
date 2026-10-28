@@ -242,18 +242,29 @@ try {
     `cuentas de ${n(newLeaders.length)} líderes: ${r.status}, ${n(accounts)} guardadas en ${s(r.ms)}${msg(r)}`,
   )
 } finally {
-  // Lo que creó la prueba (lo demás ya lo borró ella misma)
+  // Lo que creó la prueba (lo demás ya lo borró ella misma). Cada paso por
+  // separado: si uno falla, avisa y sigue con los demás.
   const people = [...cedulas, ...newLeaders]
-  await q(`DELETE FROM ${S}.call_logs WHERE "personCedula" = ANY($1)`, [cedulas])
-  await q(`DELETE FROM ${S}.affiliate_claim_attempts WHERE "personCedula" = ANY($1)`, [cedulas])
-  await q(`DELETE FROM ${S}.affiliates WHERE "personCedula" = ANY($1)`, [cedulas])
-  await q(`DELETE FROM ${S}.affiliate_pedagogy_flags WHERE "affiliateCedula" = ANY($1)`, [cedulas])
-  await q(`DELETE FROM ${S}.users WHERE "personCedula" = ANY($1)`, [newLeaders])
-  await q(`DELETE FROM ${S}.leaders WHERE "personCedula" = ANY($1)`, [newLeaders])
-  await q(`DELETE FROM ${S}.persons WHERE cedula = ANY($1)`, [people])
-  await q(`DELETE FROM ${S}.affiliate_pedagogy_rounds WHERE name = $1`, [ROUND])
-  await q(`DELETE FROM public.census_records WHERE "importRunId" = 'prueba-escala'`)
-  await q(`DELETE FROM public.census_extra_records WHERE cedula = ANY($1)`, [extra])
+  const cleanup = [
+    [`DELETE FROM ${S}.call_logs WHERE "personCedula" = ANY($1)`, [cedulas]],
+    [`DELETE FROM ${S}.affiliate_claim_attempts WHERE "personCedula" = ANY($1)`, [people]],
+    // Cada líder es también afiliado de sí mismo
+    [`DELETE FROM ${S}.affiliates WHERE "personCedula" = ANY($1) OR "leaderCedula" = ANY($2)`, [people, newLeaders]],
+    [`DELETE FROM ${S}.affiliate_pedagogy_flags WHERE "affiliateCedula" = ANY($1)`, [cedulas]],
+    [`DELETE FROM ${S}.users WHERE "personCedula" = ANY($1)`, [newLeaders]],
+    [`DELETE FROM ${S}.leaders WHERE "personCedula" = ANY($1)`, [newLeaders]],
+    [`DELETE FROM ${S}.persons WHERE cedula = ANY($1)`, [people]],
+    [`DELETE FROM ${S}.affiliate_pedagogy_rounds WHERE name = $1`, [ROUND]],
+    [`DELETE FROM public.census_records WHERE "importRunId" = 'prueba-escala'`, []],
+    [`DELETE FROM public.census_extra_records WHERE cedula = ANY($1)`, [extra]],
+  ]
+  for (const [sql, params] of cleanup) {
+    try {
+      await q(sql, params)
+    } catch (err) {
+      console.log(`No se pudo limpiar (${sql.slice(0, 60)}…): ${err.message}`)
+    }
+  }
   if (ownDivipol) rmSync(DIVIPOL, { force: true })
   await db.end()
 }

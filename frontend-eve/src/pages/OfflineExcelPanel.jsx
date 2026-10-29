@@ -273,12 +273,18 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
             {results.list.some((r) => r.kind === 'error') && (
               <RowList title="Con error al subir" rows={results.list.filter((r) => r.kind === 'error')} open />
             )}
+            {/* Entraron, pero ya estaban en la base: sin rol quedan con lo del Excel; con otro rol, sus datos no cambian */}
+            {results.list.some(alreadyInBase) && (
+              <RowList title={`Ya estaban en la base (${fmt(results.list.filter(alreadyInBase).length)})`} rows={results.list.filter(alreadyInBase)} />
+            )}
           </div>
         )}
       </section>
     </div>
   )
 }
+
+const alreadyInBase = (r) => (r.kind === 'created' || r.kind === 'pending') && !!r.message
 
 // Una lista plegable de filas: «Fila 12 · CC 123 · NOMBRE — qué pasó»
 function RowList({ title, note, rows, open = false, footer = null }) {

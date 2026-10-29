@@ -20,6 +20,7 @@ import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util
 import { municipalityValue } from '../shared/municipalities.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import type { EntryOptions } from '../shared/entry-options.js';
+import { existingPersonMessage, personRoles, rolesText, type PersonRole } from '../shared/person-roles.js';
 import { DigitizerAssignment } from './digitizer-assignment.entity.js';
 import { DigitizerRequest } from './digitizer-request.entity.js';
 import { DigitizerAlert } from './digitizer-alert.entity.js';
@@ -780,9 +781,12 @@ export class DigitizersService {
     return Object.assign(user, { scope: parseScope(user.digitizerScope) });
   }
 
-  private entryOptions(user: User): EntryOptions {
+  // roles: los de la persona si ya estaba en la base (ver personRoles). Sus
+  // datos solo se protegen si tiene algún rol; sin rol (p. ej. un afiliado que
+  // se eliminó), queda con lo que escribió el digitador.
+  private entryOptions(user: User, roles: PersonRole[] | null = null): EntryOptions {
     return {
-      keepExistingPerson: true,
+      keepExistingPerson: !!roles?.length,
       enteredBy: { username: user.username, name: fullName(user.person?.firstName, user.person?.lastName) || user.username },
     };
   }
@@ -997,7 +1001,7 @@ export class DigitizersService {
       }
       // En una planilla pendiente (modo planilla): suya o de otro digitador
       const pending = await this.sheets.pendingFor(cedula);
-      if (!pending) return { status: 'new' };
+      if (!pending) return this.newCheck(cedula);
       const mine = pending.enteredBy === user.username;
       return {
         status: pending.leaderCedula === parent ? 'pending-same' : 'pending-other',
@@ -1010,7 +1014,7 @@ export class DigitizersService {
       if (!user.scope.leaders) throw new ForbiddenException('No digitas líderes');
       await this.assertCoordinatorInScope(user, parent);
       const existing = await this.leadersRepository.findOne({ where: { personCedula: cedula } });
-      if (!existing) return { status: 'new' };
+      if (!existing) return this.newCheck(cedula);
       if (existing.coordinatorCedula === parent) return { status: 'same', mine: existing.enteredBy === user.username, by: existing.enteredByName ?? null };
       const coordinator = await this.peopleRepository.findOneBy({ cedula: existing.coordinatorCedula });
       return { status: 'other', parentName: fullName(coordinator?.firstName, coordinator?.lastName) };
@@ -1018,7 +1022,7 @@ export class DigitizersService {
     if (kind === 'coordinator') {
       if (!user.scope.coordinators) throw new ForbiddenException('No digitas coordinadores');
       const existing = await this.coordinatorsRepository.findOne({ where: { personCedula: cedula }, relations: ['group'] });
-      if (!existing) return { status: 'new' };
+      if (!existing) return this.newCheck(cedula);
       return { status: 'same', mine: existing.enteredBy === user.username, by: existing.enteredByName ?? null, parentName: existing.group?.name ?? null };
     }
     throw new BadRequestException('Tipo inválido');
@@ -1044,8 +1048,18 @@ export class DigitizersService {
     if (!data.firstName || !data.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
   }
 
-  private savedMessage(personExisted: boolean, role: string) {
-    return personExisted ? `Ya estaba en la base: quedó también como ${role}, con sus datos de antes.` : null;
+  // kept: ya estaba en la base con otro rol y sus datos no cambiaron. Va el
+  // nombre que de verdad tiene, para que la pantalla no muestre el que se escribió
+  private async keptResult(cedula: string): Promise<{ kept: true; name?: string }> {
+    const person = await this.peopleRepository.findOneBy({ cedula });
+    return { kept: true, name: fullName(person?.firstName, person?.lastName) || undefined };
+  }
+
+  // «Nueva» para el aviso de la cédula: si ya está en la base con algún rol,
+  // se avisa antes de escribir que sus datos no cambian
+  private async newCheck(cedula: string) {
+    const roles = await personRoles(this.peopleRepository.manager, cedula);
+    return roles?.length ? { status: 'new', existingAs: rolesText(roles) } : { status: 'new' };
   }
 
   async createAffiliate(me: CurrentUser, input: PersonInput & { leaderCedula?: string }) {
@@ -1056,7 +1070,8 @@ export class DigitizersService {
     if (out.kind === 'same' || out.kind === 'cross') {
       throw new ConflictException({ statusCode: 409, error: 'Conflict', message: out.message, kind: out.kind });
     }
-    return out.kind === 'pending' ? { ok: true, pending: true, message: out.message } : { ok: true, message: out.message };
+    const kept = out.kept ? await this.keptResult(String(input.cedula ?? '').trim()) : {};
+    return out.kind === 'pending' ? { ok: true, pending: true, message: out.message, ...kept } : { ok: true, message: out.message, ...kept };
   }
 
   // Un afiliado en la planilla de un líder (desde la app o desde su Excel sin
@@ -1066,7 +1081,7 @@ export class DigitizersService {
   private async addAffiliate(
     user: User,
     input: PersonInput & { leaderCedula?: string },
-  ): Promise<{ kind: 'created' | 'pending'; message: string | null } | { kind: 'same' | 'cross'; message: string }> {
+  ): Promise<{ kind: 'created' | 'pending'; message: string | null; kept: boolean } | { kind: 'same' | 'cross'; message: string; kept?: undefined }> {
     const leaderCedula = String(input.leaderCedula ?? '').trim();
     await this.assertLeaderInScope(user, leaderCedula);
     const data = this.personData(input);
@@ -1090,17 +1105,15 @@ export class DigitizersService {
     if (place.kind === 'cross') await this.claimCross(data.cedula, leaderCedula);
     if (place.kind !== 'new') return place;
 
-    // Modo planilla: a la planilla de hoy; entra a la base cuando el Admin la integre
+    const roles = await personRoles(this.peopleRepository.manager, data.cedula);
+    // Modo planilla: a la planilla de hoy; entra a la base cuando el Admin la
+    // integre (y ahí se miran otra vez sus roles, ver DigitizerSheetsService.integrate)
     if (inSheets) {
-      const personExisted = !!(await this.peopleRepository.findOneBy({ cedula: data.cedula }));
       await this.sheets.saveDraft(this.entryOptions(user).enteredBy!, leaderCedula, data);
-      return {
-        kind: 'pending',
-        message: personExisted ? 'Ya estaba en la base: al integrar la planilla queda también como afiliado, con sus datos de antes.' : null,
-      };
+      return { kind: 'pending', message: existingPersonMessage(roles, 'afiliado', true), kept: !!roles?.length };
     }
-    const { personExisted } = await this.affiliatesService.create({ ...data, leaderCedula }, this.entryOptions(user));
-    return { kind: 'created', message: this.savedMessage(personExisted, 'afiliado') };
+    await this.affiliatesService.create({ ...data, leaderCedula }, this.entryOptions(user, roles));
+    return { kind: 'created', message: existingPersonMessage(roles, 'afiliado'), kept: !!roles?.length };
   }
 
   private async claimCross(personCedula: string, attemptedLeaderCedula: string) {
@@ -1305,8 +1318,9 @@ export class DigitizersService {
       const coordinator = await this.peopleRepository.findOneBy({ cedula: existing.coordinatorCedula });
       throw new ConflictException(`Ya es líder de otro coordinador: ${fullName(coordinator?.firstName, coordinator?.lastName)}`);
     }
-    const { personExisted } = await this.leadersService.create({ ...data, coordinatorCedula }, this.entryOptions(user));
-    return { ok: true, message: this.savedMessage(personExisted, 'líder') };
+    const roles = await personRoles(this.peopleRepository.manager, data.cedula);
+    await this.leadersService.create({ ...data, coordinatorCedula }, this.entryOptions(user, roles));
+    return { ok: true, message: existingPersonMessage(roles, 'líder'), ...(roles?.length ? await this.keptResult(data.cedula) : {}) };
   }
 
   async createCoordinator(me: CurrentUser, input: PersonInput & { groupCode?: string }) {
@@ -1321,8 +1335,9 @@ export class DigitizersService {
 
     const existing = await this.coordinatorsRepository.findOne({ where: { personCedula: data.cedula } });
     if (existing) throw new ConflictException(existing.enteredBy === user.username ? 'Ya lo digitaste' : 'Ya es coordinador');
-    const { personExisted } = await this.coordinatorsService.create({ ...data, groupCode }, this.entryOptions(user));
-    return { ok: true, message: this.savedMessage(personExisted, 'coordinador') };
+    const roles = await personRoles(this.peopleRepository.manager, data.cedula);
+    await this.coordinatorsService.create({ ...data, groupCode }, this.entryOptions(user, roles));
+    return { ok: true, message: existingPersonMessage(roles, 'coordinador'), ...(roles?.length ? await this.keptResult(data.cedula) : {}) };
   }
 
   // Corregir lo suyo: solo una persona que él mismo digitó (y que no sea

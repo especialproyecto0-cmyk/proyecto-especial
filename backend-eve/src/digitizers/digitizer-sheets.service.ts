@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
+import { personRoles } from '../shared/person-roles.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
@@ -544,7 +545,7 @@ export class DigitizerSheetsService {
   async integrate(sheetId: number, adminUsername: string, now = new Date()) {
     const sheet = await this.openSheetById(sheetId);
     const drafts = await this.draftsRepository.find({ where: { sheetId, pending: true }, order: { createdAt: 'ASC', id: 'ASC' } });
-    const entry = { keepExistingPerson: true, enteredBy: { username: sheet.enteredBy, name: sheet.enteredByName ?? sheet.enteredBy } };
+    const enteredBy = { username: sheet.enteredBy, name: sheet.enteredByName ?? sheet.enteredBy };
     const counts = { new: 0, existing: 0, cross: 0, error: 0 };
     for (const d of drafts) {
       // Se toma la fila antes de integrarla: si dos integran a la vez, cada una entra una sola vez
@@ -553,6 +554,8 @@ export class DigitizerSheetsService {
       let result: 'new' | 'existing' | 'cross' | 'error';
       let message: string | null = null;
       try {
+        // Los datos de quien ya tiene un rol no cambian; sin rol, queda con lo digitado (ver personRoles)
+        const roles = await personRoles(this.draftsRepository.manager, d.personCedula);
         const { isNew } = await this.affiliatesService.create(
           {
             cedula: d.personCedula,
@@ -568,7 +571,7 @@ export class DigitizerSheetsService {
             sex: d.sex ?? undefined,
             leaderCedula: d.leaderCedula,
           },
-          entry,
+          { keepExistingPerson: !!roles?.length, enteredBy },
         );
         result = isNew ? 'new' : 'existing';
       } catch (err) {

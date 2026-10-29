@@ -321,6 +321,16 @@ Quedaron, en orden:
       que haya quedado de antes («Corregirlas todas» arregla de una vez las
       que son la misma ciudad escrita distinto). En los celulares de campo,
       abrir la app con señal una vez para que tome la versión nueva.
+- [ ] **Digitador: una persona sin rol queda con lo que se digita** (octubre
+      2026). Antes, si el digitador metía una cédula que ya estaba en la base
+      (por ejemplo, un afiliado que se eliminó y quedó «Sin rol»), quedaban
+      los datos viejos aunque escribiera otros. Ahora, sin rol, quedan los
+      que escribió (en la app con y sin señal, en su Excel y en el modo
+      planilla). Si la persona tiene un rol (coordinador, líder, afiliado o
+      cuenta en la app), sus datos siguen sin cambiar, pero el digitador lo
+      ve en amarillo apenas escribe la cédula. Al montar: si antes de esto
+      se volvió a digitar a alguien eliminado, quedó con los datos viejos;
+      corregirlo con Editar en Organización.
 
 ## Datos para llevar al servidor nuevo
 

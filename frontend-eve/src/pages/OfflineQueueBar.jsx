@@ -223,7 +223,7 @@ export function OfflineReview({ queue, onClose }) {
       {others.length > 0 && (
         <Group title={`Ya se subieron · ${n(others.length)}`} note={resultsSummary(others)}>
           {others.slice(0, shown).map((r) => (
-            <Item key={r.id} item={r} tag={STATUS[r.status]} message={r.status === 'saved' ? '' : r.message} />
+            <Item key={r.id} item={r} tag={STATUS[r.status]} message={r.message} />
           ))}
           {others.length > shown && <More count={others.length - shown} onClick={() => setShown((s) => s + STEP)} />}
           <li className="pt-3">

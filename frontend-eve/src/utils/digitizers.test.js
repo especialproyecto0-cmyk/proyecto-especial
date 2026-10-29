@@ -74,6 +74,12 @@ describe('digitadores — la pantalla del digitador', () => {
   })
   it('qué dice al escribir la cédula: nada si es nueva', () => {
     expect(checkNotice({ status: 'new' })).toBeNull()
+    // Ya está en la base con otro rol: se avisa antes de escribir que sus datos no cambian
+    expect(checkNotice({ status: 'new', existingAs: 'coordinador' })).toMatchObject({
+      tone: 'warn',
+      title: 'Ya está en la base como coordinador',
+    })
+    expect(checkNotice({ status: 'new', existingAs: 'líder y afiliado' }, 'coordinator').text).toContain('Sus nombres y datos no cambian')
     expect(checkNotice({ status: 'same', mine: true })).toMatchObject({ tone: 'warn', title: 'Ya está en esta planilla', mine: true })
     expect(checkNotice({ status: 'same', mine: false, by: 'ANA ROJAS' }).text).toBe('La digitó ANA ROJAS.')
     expect(checkNotice({ status: 'other', parentName: 'LUZ ARIAS' })).toMatchObject({

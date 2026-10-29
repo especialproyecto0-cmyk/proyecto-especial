@@ -174,7 +174,17 @@ export function matchesPerson(item, query) {
 // Lo que se dice al escribir la cédula. null = nada (es nueva).
 // mode 'sheets' (modo planilla): lo que ya está en la base no se corrige aquí.
 export function checkNotice(result, kind = 'affiliate', mode = 'direct') {
-  if (!result || result.status === 'new') return null
+  if (!result) return null
+  // Nueva aquí, pero ya está en la base con otro rol: sus datos no cambian
+  // (sin rol no se avisa: queda con lo que escriba; ver personRoles en el servidor)
+  if (result.status === 'new') {
+    if (!result.existingAs) return null
+    return {
+      tone: 'warn',
+      title: `Ya está en la base como ${result.existingAs}`,
+      text: 'Sus nombres y datos no cambian: lo que escribas solo llena lo que le falte. Si algo está mal, avísale al admin.',
+    }
+  }
   if (result.status === 'invalid') return { tone: 'bad', title: result.message }
   // En una planilla pendiente (modo planilla), de él o de otro digitador
   if (result.status === 'pending-same') {

@@ -5,8 +5,9 @@ import { municipalityValue } from './municipalities.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
 // Cómo entra un registro cuando lo digita un Digitador (ver DigitizersService):
-// - nunca pisa los datos de una persona que ya estaba en la base (a lo más
-//   llena lo que le faltaba): corrige solo lo suyo;
+// - no pisa los datos de una persona que ya estaba en la base con algún rol
+//   (a lo más llena lo que le faltaba): corrige solo lo suyo. Si estaba sin
+//   rol, keepExistingPerson va en false y queda con lo digitado (personRoles);
 // - lo nuevo queda con su nombre ("Digitado por …").
 // Sin opciones, todo sigue como siempre (la carga manual del Admin).
 export interface EntryOptions {

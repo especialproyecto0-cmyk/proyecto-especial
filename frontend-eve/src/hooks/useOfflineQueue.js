@@ -63,7 +63,8 @@ export default function useOfflineQueue(owner, { onUploaded } = {}) {
         let outcome
         try {
           const res = await api.post(next.post, next.data, { timeout: UPLOAD_TIMEOUT_MS })
-          outcome = { status: 'saved', message: res.data?.pending ? 'Quedó en tu planilla' : (res.data?.message ?? '') }
+          // El aviso del servidor (ej. ya estaba en la base) queda en «Ya se subieron»
+          outcome = { status: 'saved', message: res.data?.message ?? '' }
         } catch (err) {
           outcome = syncOutcome(err)
         }

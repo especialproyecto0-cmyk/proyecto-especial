@@ -304,7 +304,8 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     setSaving(true)
     try {
       const res = await api.post(config.post, payload, { timeout: SAVE_TIMEOUT_MS })
-      setDone({ name, message: res.data?.message || null, pending: !!res.data?.pending })
+      // kept: ya estaba en la base con otro rol; el nombre es el que quedó, no el que se escribió
+      setDone({ name: res.data?.name || name, message: res.data?.message || null, kept: !!res.data?.kept, pending: !!res.data?.pending })
       ready()
       onSaved()
     } catch (err) {
@@ -385,11 +386,11 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
         </div>
       )}
       {done && !done.cross && !done.queued && (
-        <div role="status" className="mb-3 rounded-card-sm bg-ok/10 border border-ok/40 px-3 py-2 text-[13px] text-ink">
+        <div role="status" className={`mb-3 rounded-card-sm border px-3 py-2 text-[13px] text-ink ${done.kept ? TONES.warn : 'bg-ok/10 border-ok/40'}`}>
           <p>
             ✓ {done.pending ? 'Guardado en tu planilla' : 'Guardado'}: <b>{done.name}</b>
           </p>
-          {done.message && <p className="text-ink-2 mt-0.5">{done.message}</p>}
+          {done.message && <p className={done.kept ? 'mt-1 font-medium' : 'text-ink-2 mt-0.5'}>{done.kept ? `⚠ ${done.message}` : done.message}</p>}
         </div>
       )}
       <PersonFields

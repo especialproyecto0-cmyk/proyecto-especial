@@ -1,5 +1,31 @@
 # EVE
 
+Plataforma de campañas electorales: `backend-eve/` (NestJS + Postgres, una base aparte por campaña: `campaign_N`), `frontend-eve/` (React + Vite, se instala como app), `qa/` (pruebas).
+
+## Cómo trabajar
+
+- Responder siempre en español.
+- Proponer y explicar antes de programar; empezar solo cuando el usuario apruebe («dale, hazlo así»).
+- Diseñar todo a gran escala: mejor que sobre a que falte (campañas de 200–300 mil afiliados, digitadores trabajando todos los días durante 8 meses).
+- Actuar como experto en UX/UI: textos claros, en español, desde el lado de quien usa la pantalla. Usar las ventanas de la app, nunca `alert`, `confirm` ni `prompt` del navegador.
+- Nunca pedir ni aceptar valores de claves en el chat. No mostrar el código de seguridad de una campaña (tampoco en capturas).
+
+## Ramas, verificación y main
+
+- Trabajar y subir a la rama de la sesión. A main solo cuando el usuario diga «súbelo a main», y con la QA completa pasada.
+- Antes de entregar: pruebas unitarias, lint y compilación (servidor y pantallas), revisar en el navegador en computador y en celular, y la QA completa (`cd qa && npm run qa`).
+- No reiniciar el servidor ni sembrar datos mientras corre la QA.
+- La QA nunca escribe sobre datos reales. Las pruebas locales que escriben dejan la base como estaba.
+- `qa/.env.qa` no se sube nunca.
+
+## Código
+
+- No correr `prettier --write` sobre archivos existentes de `frontend-eve/`. En archivos nuevos sí: `--print-width 140 --no-semi --single-quote`.
+- Las listas que pueden crecer (de un archivo o de toda la campaña) van a la base por partes: `backend-eve/src/shared/in-parts.ts`.
+- Lo que haya que revisar al montar se anota en `docs/por-checar-al-montar.md`.
+- No usar `pgrep -f` ni `pkill -f`. Para detener el servidor local: `ps -eo pid,args | grep -E "node dist/main.js" | grep -v grep | awk '{print $1}' | xargs -r kill`.
+- Evitar `rm -rf`; para carpetas temporales, `mktemp -d`.
+
 ## Investigar el código: primero Graphify
 
 Antes de buscar o leer archivos para entender el código (dónde está algo, qué lo llama, qué toca un cambio), consulta el grafo de Graphify: gasta muchos menos tokens que recorrer archivos. Abre un archivo solo cuando ya sepas cuál y qué líneas necesitas.

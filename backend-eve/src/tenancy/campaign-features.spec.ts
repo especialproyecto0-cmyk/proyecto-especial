@@ -93,6 +93,15 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
     for (const [m, p] of denied) expect(edil(m, p), `${m} ${p}`).toBe(false);
   });
 
+  it('Edil: la ciudad (municipio de la campaña y «Ciudades por revisar»), pero no las personas en bloque', () => {
+    expect(edil('GET', '/system/campaign-city')).toBe(true);
+    expect(edil('GET', '/people/cities')).toBe(true);
+    expect(edil('POST', '/people/cities/fix')).toBe(true);
+    expect(edil('POST', '/people/cities/fix-known')).toBe(true);
+    expect(edil('GET', '/people')).toBe(false);
+    expect(edil('POST', '/people/cities/otra')).toBe(false);
+  });
+
   it('HEAD cuenta como GET; OPTIONS (CORS) pasa; la barra final no cambia nada', () => {
     expect(edil('HEAD', '/users')).toBe(false);
     expect(edil('HEAD', '/leaders')).toBe(true);

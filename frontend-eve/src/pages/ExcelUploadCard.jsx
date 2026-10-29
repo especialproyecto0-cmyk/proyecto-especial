@@ -5,6 +5,7 @@ import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 import useNeighborhoods from '../hooks/useNeighborhoods.js'
 import { excelNeighborhoods } from '../utils/neighborhoods.js'
+import { excelMunicipalities } from '../utils/municipalities.js'
 
 // Componente reutilizable de carga con vista previa y validación de columnas.
 //
@@ -60,6 +61,8 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
       extraColumns,
       // Para contar cuántos barrios son de la lista (ver ExcelNeighborhoods)
       barrios: headers.includes('BARRIO') ? rows.map((r) => ({ BARRIO: r.BARRIO })) : null,
+      // Y cuántas ciudades lo son (ver ExcelCities)
+      ciudades: headers.includes('CIUDAD') || headers.includes('MUNICIPIO') ? rows.map((r) => ({ CIUDAD: r.CIUDAD, MUNICIPIO: r.MUNICIPIO })) : null,
     })
   }
 
@@ -249,6 +252,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
           )}
 
           {preview.barrios && preview.missingColumns.length === 0 && <ExcelNeighborhoods rows={preview.barrios} />}
+          {preview.ciudades && preview.missingColumns.length === 0 && <ExcelCities rows={preview.ciudades} />}
 
           {preview.extraColumns.length > 0 && (
             <p className="text-xs text-yellow-600 mb-2">
@@ -390,6 +394,28 @@ function ExcelNeighborhoods({ rows }) {
         {unknown.length > shown.length ? ` y ${unknown.length - shown.length} más` : ''}).
       </p>
       <p className="mt-1">Entran igual, y {unknown.length === 1 ? 'ese barrio queda' : 'esos barrios quedan'} por revisar en Super Admin › Barrios.</p>
+    </div>
+  )
+}
+
+// Las ciudades del Excel contra la lista de municipios: las variantes que se
+// reconocen («Bogota D.C.», «B/QUILLA») se guardan con el nombre oficial; las
+// que no, entran igual y quedan por revisar en Configuración
+function ExcelCities({ rows }) {
+  const { listed, unknown, unknownRows } = excelMunicipalities(rows)
+  if (listed + unknownRows === 0) return null
+  if (unknownRows === 0) {
+    return <p className="text-xs text-green-700 mb-2">✓ Ciudades: {listed === 1 ? 'la de la fila es' : `las ${listed.toLocaleString('es-CO')} son`} de la lista.</p>
+  }
+  const shown = unknown.slice(0, 4).map((u) => u.name)
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded p-3 mb-2 text-xs text-amber-900">
+      <p>
+        <b>Ciudades:</b> {listed.toLocaleString('es-CO')} de la lista · {unknownRows.toLocaleString('es-CO')}{' '}
+        {unknownRows === 1 ? 'fila trae una ciudad' : 'filas traen una ciudad'} que no está ({shown.join(', ')}
+        {unknown.length > shown.length ? ` y ${unknown.length - shown.length} más` : ''}).
+      </p>
+      <p className="mt-1">Entran igual, y {unknown.length === 1 ? 'esa ciudad queda' : 'esas ciudades quedan'} por revisar en Configuración › Ciudades por revisar.</p>
     </div>
   )
 }

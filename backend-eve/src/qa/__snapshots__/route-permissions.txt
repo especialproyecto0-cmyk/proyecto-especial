@@ -199,6 +199,9 @@ GET    /pedagogy/visits                                                 admin, s
 GET    /people                                                          admin
 POST   /people                                                          admin
 GET    /people/:cedula                                                  admin
+GET    /people/cities                                                   admin
+POST   /people/cities/fix                                               admin
+POST   /people/cities/fix-known                                         admin
 GET    /platform/backups                                                superadmin
 POST   /platform/backups                                                superadmin
 DELETE /platform/backups/:id                                            superadmin
@@ -254,6 +257,7 @@ POST   /platform/storage/s3-check/browser-verify                        superadm
 GET    /report-formats                                                  admin, supervisor, viewer
 POST   /report-formats                                                  admin, supervisor
 DELETE /report-formats/:id                                              admin, supervisor
+GET    /system/campaign-city                                            admin, supervisor, digitador
 DELETE /system/orphaned-persons                                         admin
 GET    /system/orphaned-persons/preview-delete                          admin
 GET    /system/settings                                                 admin, pedagogo, pedagogo_afiliados

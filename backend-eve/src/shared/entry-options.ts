@@ -1,6 +1,7 @@
 import type { Person } from '../people/person.entity.js';
 import { cleanAddress, cleanPhone } from './address-format.js';
 import { normalizeUpper } from './normalize.util.js';
+import { municipalityValue } from './municipalities.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 
 // Cómo entra un registro cuando lo digita un Digitador (ver DigitizersService):
@@ -34,7 +35,7 @@ export function fillMissingPersonFields(person: Person, data: PersonFieldsInput)
     email: data.email,
     address: cleanAddress(data.address),
     neighborhood: neighborhoodValue(data.neighborhood),
-    municipality: normalizeUpper(data.municipality),
+    municipality: municipalityValue(data.municipality),
     birthDate: data.birthDate,
     sex: normalizeUpper(data.sex),
   };

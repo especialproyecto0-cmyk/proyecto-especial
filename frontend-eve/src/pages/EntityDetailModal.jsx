@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import api from '../api/axios.js'
 import AddressInput from './AddressInput.jsx'
+import CityField from './CityField.jsx'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
+import { municipalityProblem } from '../utils/municipalities.js'
 
 // Modal genérico de "ver/editar/transferir/eliminar" para Grupos, Coordinadores,
 // Líderes y Afiliados — los 4 comparten la misma forma (una Persona + a quién
@@ -9,7 +11,8 @@ import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 // el mismo formulario 4 veces.
 //
 // fields: [{ key, label, type? }] — type: 'text' (por defecto) | 'date' | 'tel' |
-//   'cellphone' (se limpia y se revisa) | 'address' (por partes, ver AddressInput)
+//   'cellphone' (se limpia y se revisa) | 'address' (por partes, ver AddressInput) |
+//   'city' (de la lista de municipios, ver CityField)
 // parent: { label, field, value, options: [{value, label}], moveHint? } — opcional;
 //   si viene, se muestra el selector de "transferir a otro X". moveHint explica qué
 //   se mueve junto (ej. "con todos sus líderes y afiliados")
@@ -37,11 +40,15 @@ function EntityDetailModal({
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [addressProblem, setAddressProblem] = useState(null)
 
-  // Lo que impide guardar: la dirección a medias, o un celular mal escrito
-  // (solo si se cambió — uno viejo mal escrito no traba editar lo demás).
+  // Lo que impide guardar: la dirección a medias, un celular mal escrito o una
+  // ciudad que no es de la lista (estos dos, solo si se cambiaron — uno viejo
+  // mal escrito no traba editar lo demás).
   const cellphoneKey = fields.find((f) => f.type === 'cellphone')?.key
   const phoneChanged = cellphoneKey && (data[cellphoneKey] ?? '') !== (initial[cellphoneKey] ?? '')
-  const problem = addressProblem || (phoneChanged ? cellphoneProblem(data[cellphoneKey]) : null)
+  const cityKey = fields.find((f) => f.type === 'city')?.key
+  const cityChanged = cityKey && (data[cityKey] ?? '') !== (initial[cityKey] ?? '')
+  const problem =
+    addressProblem || (phoneChanged ? cellphoneProblem(data[cellphoneKey]) : null) || (cityChanged ? municipalityProblem(data[cityKey]) : null)
 
   function updateField(key, value) {
     setData((prev) => ({ ...prev, [key]: value }))
@@ -112,6 +119,16 @@ function EntityDetailModal({
                     }}
                   />
                 </div>
+              ) : f.type === 'city' ? (
+                <CityField
+                  key={f.key}
+                  label={f.label}
+                  value={data[f.key]}
+                  onChange={(v) => updateField(f.key, v)}
+                  className=""
+                  labelClassName="text-xs text-gray-500"
+                  inputClassName="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                />
               ) : (
                 <label key={f.key} className="text-xs text-gray-500">
                   {f.label}

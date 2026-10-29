@@ -6,6 +6,7 @@ import { Coordinator } from './coordinator.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { municipalityValue } from '../shared/municipalities.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
@@ -87,7 +88,7 @@ export class CoordinatorsService {
         email: data.email,
         address: cleanAddress(data.address),
         neighborhood: neighborhoodValue(data.neighborhood),
-        municipality: normalizeUpper(data.municipality),
+        municipality: municipalityValue(data.municipality),
         birthDate: data.birthDate,
         sex: normalizeUpper(data.sex),
       });
@@ -103,7 +104,7 @@ export class CoordinatorsService {
       if (data.email) person.email = data.email;
       person.address = cleanAddress(data.address) ?? person.address;
       person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
-      person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
+      person.municipality = municipalityValue(data.municipality) ?? person.municipality;
       if (data.birthDate) person.birthDate = data.birthDate;
       person.sex = normalizeUpper(data.sex) ?? person.sex;
       await this.peopleRepository.save(person);
@@ -221,7 +222,7 @@ export class CoordinatorsService {
         row.email ?? null,
         cleanAddress(row.address) ?? null,
         neighborhoodValue(row.neighborhood, 'excel') ?? null,
-        normalizeUpper(row.municipality) ?? null,
+        municipalityValue(row.municipality) ?? null,
         normalizeUpper(row.sex) ?? null,
       );
       return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10})`;
@@ -312,7 +313,7 @@ export class CoordinatorsService {
       if (data.email !== undefined) person.email = data.email;
       if (data.address !== undefined) person.address = cleanAddress(data.address) ?? person.address;
       if (data.neighborhood !== undefined) person.neighborhood = neighborhoodValue(data.neighborhood) ?? person.neighborhood;
-      if (data.municipality !== undefined) person.municipality = normalizeUpper(data.municipality) ?? person.municipality;
+      if (data.municipality !== undefined) person.municipality = municipalityValue(data.municipality) ?? person.municipality;
       if (data.birthDate !== undefined) person.birthDate = data.birthDate;
       if (data.sex !== undefined) person.sex = normalizeUpper(data.sex) ?? person.sex;
       await this.peopleRepository.save(person);

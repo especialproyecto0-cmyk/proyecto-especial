@@ -1,5 +1,6 @@
 import { Controller, Delete, Get, Patch, Post, Body, Param, UseGuards } from '@nestjs/common';
 import { SystemService, type SettingsPatch } from './system.service.js';
+import { officialMunicipality } from '../shared/municipalities.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -105,6 +106,14 @@ export class SystemController {
   @Roles('admin', 'pedagogo', 'pedagogo_afiliados')
   getSettings() {
     return this.systemService.getSettings();
+  }
+
+  // GET /system/campaign-city — el municipio de la campaña («Municipio que ven
+  // los líderes»), para ponerlo de primero al escoger la ciudad de una persona
+  @Get('campaign-city')
+  @Roles('admin', 'supervisor', 'digitador')
+  async campaignCity() {
+    return { city: officialMunicipality((await this.systemService.getSettings()).leadersMunicipality) ?? null };
   }
 
   // GET /system/settings/municipalities — dónde votan los afiliados según el

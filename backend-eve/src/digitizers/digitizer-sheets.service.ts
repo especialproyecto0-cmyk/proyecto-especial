@@ -5,6 +5,7 @@ import { AffiliatesService } from '../affiliates/affiliates.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { municipalityValue } from '../shared/municipalities.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { DigitizerSheet } from './digitizer-sheet.entity.js';
 import { DigitizerDraft } from './digitizer-draft.entity.js';
@@ -59,7 +60,7 @@ const draftColumns = (data: Partial<DraftData>) => ({
   email: data.email ? String(data.email).trim() : null,
   address: cleanAddress(data.address) ?? null,
   neighborhood: neighborhoodValue(data.neighborhood) ?? null,
-  municipality: normalizeUpper(data.municipality) ?? null,
+  municipality: municipalityValue(data.municipality) ?? null,
   birthDate: data.birthDate ? String(data.birthDate).slice(0, 10) : null,
   sex: normalizeUpper(data.sex) ?? null,
 });

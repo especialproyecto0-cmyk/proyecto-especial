@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { allColombianCities } from '../utils/colombiaCities.js'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 import { personProblem } from '../utils/personForm.js'
 import AddressInput from './AddressInput.jsx'
 import NeighborhoodField from './NeighborhoodField.jsx'
+import CityField from './CityField.jsx'
 
 // Campos comunes de persona (Coordinador, Líder, Afiliado): los usan Cargas ›
 // Manual y la pantalla del Digitador, así los dos digitan con los mismos
@@ -38,7 +38,7 @@ export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
         }}
       />
       <NeighborhoodField value={data.neighborhood} onChange={(v) => onChange('neighborhood', v)} />
-      <CiudadField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
+      <CityField value={data.municipality} onChange={(v) => onChange('municipality', v)} />
       <CellphoneField value={data.phone} onChange={(v) => onChange('phone', v)} />
       {show('phone2') && <Field label="Teléfono fijo" value={data.phone2} onChange={(v) => onChange('phone2', v)} inputMode="tel" />}
       {show('email') && <Field label="Email" value={data.email} onChange={(v) => onChange('email', v)} type="email" />}
@@ -72,31 +72,6 @@ function SexField({ value, onChange }) {
           </button>
         ))}
       </div>
-    </div>
-  )
-}
-
-// Campo con buscador (datalist) de las 1000+ ciudades de Colombia — evita
-// errores de tipeo que romperían las estadísticas por ciudad más adelante
-function CiudadField({ value, onChange }) {
-  return (
-    <div className="mb-3">
-      <label className="text-xs text-gray-500 block mb-1">
-        Ciudad
-        <input
-          type="text"
-          list="municipios-colombia"
-          value={value || ''}
-          onChange={(e) => onChange(e.target.value.toUpperCase())}
-          placeholder="Escribe para buscar..."
-          className="mt-1 w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
-        />
-      </label>
-      <datalist id="municipios-colombia">
-        {allColombianCities.map((city) => (
-          <option key={city} value={city} />
-        ))}
-      </datalist>
     </div>
   )
 }

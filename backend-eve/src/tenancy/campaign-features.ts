@@ -63,6 +63,11 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // La lista de barrios, para escoger al digitar (la maneja el Super Admin)
   ['GET', /^\/neighborhoods$/],
+
+  // La ciudad: el municipio de la campaña al escogerla, y «Ciudades por revisar»
+  ['GET', /^\/system\/campaign-city$/],
+  ['GET', /^\/people\/cities$/],
+  ['POST', /^\/people\/cities\/fix(-known)?$/],
 ];
 
 export function isRouteAllowedForCampaign(type: CampaignType, method: string, path: string): boolean {

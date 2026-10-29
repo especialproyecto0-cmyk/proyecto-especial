@@ -10,7 +10,7 @@ const BASIC_FIELDS = [
   { key: 'email', label: 'Email' },
   { key: 'address', label: 'Dirección', type: 'address' },
   { key: 'neighborhood', label: 'Barrio' },
-  { key: 'municipality', label: 'Ciudad' },
+  { key: 'municipality', label: 'Ciudad', type: 'city' },
 ]
 
 const FULL_FIELDS = [...BASIC_FIELDS, { key: 'sex', label: 'Sexo' }, { key: 'birthDate', label: 'Fecha de nacimiento', type: 'date' }]

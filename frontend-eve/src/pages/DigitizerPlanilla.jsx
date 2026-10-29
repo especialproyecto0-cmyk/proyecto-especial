@@ -249,7 +249,8 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
 
   function ready() {
     setRestored(false)
-    setData(EMPTY)
+    // La ciudad de la anterior queda puesta: casi siempre es la misma
+    setData((prev) => ({ ...EMPTY, municipality: prev.municipality }))
     setCheck(null)
     currentCedula.current = ''
     cedulaRef.current?.focus()

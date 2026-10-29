@@ -1,4 +1,5 @@
 import { cellphoneProblem, cleanPhone } from './addressFormat.js'
+import { municipalityProblem } from './municipalities.js'
 
 // Lo común de los formularios de persona (Cargas › Manual y la pantalla del
 // Digitador): mismos formatos, mismas reglas — ver PersonFormFields.jsx.
@@ -15,7 +16,8 @@ export function cleanPayload(data) {
   return cleaned
 }
 
-// Lo que impide guardar a una persona: la dirección a medias o el celular mal escrito.
+// Lo que impide guardar a una persona: la dirección a medias, el celular mal
+// escrito o una ciudad que no es de la lista.
 export function personProblem(data) {
-  return data.addressProblem || cellphoneProblem(data.phone)
+  return data.addressProblem || cellphoneProblem(data.phone) || municipalityProblem(data.municipality)
 }

@@ -17,6 +17,7 @@ import { schemaFor } from '../tenancy/entities.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { normalizeUpper, normalizeUpperRequired } from '../shared/normalize.util.js';
+import { municipalityValue } from '../shared/municipalities.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import type { EntryOptions } from '../shared/entry-options.js';
 import { DigitizerAssignment } from './digitizer-assignment.entity.js';
@@ -1349,7 +1350,7 @@ export class DigitizersService {
     if (input.email !== undefined) person.email = (input.email || null) as unknown as string;
     if (input.address !== undefined) person.address = cleanAddress(input.address) ?? (null as unknown as string);
     if (input.neighborhood !== undefined) person.neighborhood = neighborhoodValue(input.neighborhood) ?? (null as unknown as string);
-    if (input.municipality !== undefined) person.municipality = normalizeUpper(input.municipality) ?? (null as unknown as string);
+    if (input.municipality !== undefined) person.municipality = municipalityValue(input.municipality) ?? (null as unknown as string);
     if (input.birthDate !== undefined) person.birthDate = (input.birthDate || null) as unknown as string;
     if (input.sex !== undefined) person.sex = normalizeUpper(input.sex) ?? (null as unknown as string);
     await this.peopleRepository.save(person);

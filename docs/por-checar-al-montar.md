@@ -310,6 +310,17 @@ Quedaron, en orden:
       Probado con 70.000 afiliados en cada camino. Al agregar una consulta
       nueva con una lista que pueda crecer (de un archivo o de toda la
       campaña), usar ese ayudante.
+- [ ] **Ciudad: solo de la lista de municipios** (octubre 2026). Antes el
+      campo Ciudad aceptaba cualquier texto (con o sin señal) y así se
+      guardaba. Ahora las pantallas solo dejan escoger una de la lista, y el
+      servidor deja cada ciudad con su nombre oficial («bogota d.c.» →
+      BOGOTÁ, «B/QUILLA» → BARRANQUILLA). Lo que no reconoce (cargas por
+      Excel, o algo guardado sin señal con una versión vieja de la app) no se
+      pierde: queda tal cual y sale en Configuración › Ciudades por revisar.
+      Al montar: entrar como Admin de cada campaña a esa tarjeta y corregir lo
+      que haya quedado de antes («Corregirlas todas» arregla de una vez las
+      que son la misma ciudad escrita distinto). En los celulares de campo,
+      abrir la app con señal una vez para que tome la versión nueva.
 
 ## Datos para llevar al servidor nuevo
 

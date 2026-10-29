@@ -54,6 +54,7 @@ export default function CityReview() {
     if (!done) return
     setEditing(null)
     setOther('')
+    setItems((prev) => prev?.filter((row) => row.value !== item.value) ?? prev)
     load()
   }
 
@@ -71,7 +72,9 @@ export default function CityReview() {
       busyLabel: 'Corrigiendo…',
       done: (data) => `Listo: ${peopleText(data.updated)} quedaron con su ciudad bien escrita.`,
     })
-    if (done) load()
+    if (!done) return
+    setItems((prev) => prev?.filter((row) => !row.known) ?? prev)
+    load()
   }
 
   const known = (items ?? []).filter((item) => item.known)

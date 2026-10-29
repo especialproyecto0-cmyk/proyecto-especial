@@ -7,6 +7,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
+import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 
 @Controller('coordinators')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -35,12 +36,15 @@ export class CoordinatorsController {
     // ANTES de subir el archivo), se aplica a TODAS las filas, sin importar si el
     // Excel trae o no columna GRUPO.
     @Body('groupCode') fixedGroupCode?: string,
+    // Lo que se decidió antes de subir para las ciudades que no son de la lista (ver chosenMunicipality)
+    @Body('cityChoices') cityChoices?: string,
   ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
     const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
+    const cities = parseCityChoices(cityChoices);
 
     // Mismos nombres de columna que Elector (CEDULA, TELCELU, TELFIJO, CIUDAD, FECNAC,
     // SEXO...) — quien ya sabe armar el Excel de Elector no tiene que aprender nada
@@ -55,7 +59,7 @@ export class CoordinatorsController {
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
       address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : (row['DIRRECION'] ? String(row['DIRRECION']).trim() : undefined),
       neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
-      municipality: row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined,
+      municipality: chosenMunicipality(row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined, cities),
       sex: row['SEXO'] ? String(row['SEXO']).trim() : undefined,
       birthDate: parseExcelDate(row['FECNAC'] ?? row['FECHA DE NACIMIENTO']),
       groupCode: fixedGroupCode || (row['GRUPO'] ? String(row['GRUPO']).trim() : undefined),

@@ -104,3 +104,47 @@ describe('al guardar un barrio', () => {
     expect(added.map((e) => e.name)).toEqual(['20 DE JULIO']);
   });
 });
+
+describe('«Cargar una lista» (Super Admin)', () => {
+  async function plan(names: unknown) {
+    const { NeighborhoodsService } = await import('./neighborhoods.service.js');
+    const rows = [
+      { id: 1, key: 'EL HIPODROMO', name: 'EL HIPODROMO', status: 'ok', aliasOf: null },
+      { id: 2, key: 'HIPODROMO', name: 'HIPODROMO', status: 'alias', aliasOf: 1 },
+      { id: 3, key: 'LA PRADERA', name: 'LA PRADERA', status: 'ok', aliasOf: null },
+      { id: 4, key: 'NUEVO X', name: 'NUEVO X', status: 'new', aliasOf: null },
+      { id: 5, key: 'VIEJO', name: 'VIEJO', status: 'ok', aliasOf: null },
+      { id: 6, key: 'SIN NADIE', name: 'SIN NADIE', status: 'ok', aliasOf: null },
+    ];
+    const repo = { find: async () => rows };
+    const main = {
+      query: async () => [
+        { key: 'EL HIPODROMO', n: 10 },
+        { key: 'HIPODROMO', n: 2 },
+        { key: 'VIEJO', n: 5 },
+      ],
+    } as unknown as DataSource;
+    const tenancy = { listCampaigns: () => [{ id: 1, name: 'Campaña X' }] };
+    const service = new NeighborhoodsService(repo as never, main, tenancy as never, {} as never);
+    return service.replacePlan(names);
+  }
+
+  it('dice cuántos quedan, cuáles se agregan y cuáles se quitan (con cuántas personas), sin cambiar nada', async () => {
+    expect(await plan(['el hipódromo', 'La Pradera', 'Nuevo X', 'Hipodromo', 'Barrio Nuevo', 'la pradera', ''])).toEqual({
+      total: 5,
+      keep: 3,
+      // Una corrección que viene en el archivo queda como barrio aparte
+      add: ['HIPODROMO', 'BARRIO NUEVO'],
+      remove: [
+        { id: 5, name: 'VIEJO', people: 5 },
+        { id: 6, name: 'SIN NADIE', people: 0 },
+      ],
+    });
+  });
+
+  it('un archivo sin barrios, o demasiado grande, no sirve', async () => {
+    await expect(plan([])).rejects.toThrow('El archivo no trae barrios');
+    await expect(plan(['', '  '])).rejects.toThrow('El archivo no trae barrios');
+    await expect(plan(Array.from({ length: 20001 }, (_, i) => `B ${i}`))).rejects.toThrow('máximo 20.000');
+  });
+});

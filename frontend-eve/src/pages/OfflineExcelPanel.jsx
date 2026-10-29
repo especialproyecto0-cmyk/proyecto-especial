@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import { loadNeighborhoods } from '../hooks/useNeighborhoods.js'
 import { CHECK_KINDS, chunks, importSummary, toUploadCount, uploadLabel } from '../utils/offlineExcel.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { addedMunicipalities, chosenMunicipality, cityChoicesFor, excelMunicipalities, undecidedCities } from '../utils/municipalities.js'
+import useCityOptions from '../hooks/useCityOptions.js'
+import ExcelCityChoices from './ExcelCityChoices.jsx'
 
 const card = 'rounded-card bg-surface shadow-card-sm p-4 sm:p-5'
 const primary = 'h-11 px-5 rounded-full bg-accent text-white text-[15px] font-medium hover:bg-accent-hover disabled:opacity-40'
@@ -36,6 +39,10 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
   const [progress, setProgress] = useState(null) // { done, total } mientras sube
   const [results, setResults] = useState(null) // lo que pasó al subir
   const [uploadError, setUploadError] = useState('')
+  // Lo decidido para las ciudades que no son de la lista (ver ExcelCityChoices)
+  const [cityChoices, setCityChoices] = useState({})
+  // Las ciudades que agregó el Super Admin también cuentan como de la lista
+  const cityOptions = useCityOptions()
   const fileRef = useRef(null)
 
   useEffect(() => {
@@ -60,7 +67,7 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
         campaign,
         leaders: leaders ?? [],
         barrios: names ?? [],
-        cities: allColombianCities,
+        cities: [...allColombianCities, ...addedMunicipalities()],
         rows,
         forAdmin: !own,
       })
@@ -77,6 +84,7 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
     if (!file) return
     setFileName(file.name)
     setCheck(null)
+    setCityChoices({})
     setResults(null)
     setCheckError('')
     setUploadError('')
@@ -94,7 +102,9 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
   }
 
   async function upload() {
-    const rows = check?.rows ?? []
+    // Cada fila con la ciudad que se decidió (las que no son de la lista)
+    const choices = cityCheck?.unknown.length ? cityChoicesFor(cityCheck.unknown, cityChoices) : {}
+    const rows = (check?.rows ?? []).map((row) => ({ ...row, municipality: chosenMunicipality(row.municipality, choices) }))
     if (rows.length === 0) return
     const done = []
     setUploadError('')
@@ -118,6 +128,13 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
   }
 
   const inSheets = check?.mode === 'sheets'
+  // Las ciudades de lo que se va a subir contra la lista (de nuevo si llegan las agregadas)
+  const cityCheck = useMemo(
+    () => (check ? excelMunicipalities(check.rows ?? [], (row) => row.municipality) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cityOptions: al llegar las agregadas, se vuelve a revisar
+    [check, cityOptions],
+  )
+  const citiesPending = cityCheck ? undecidedCities(cityCheck.unknown, cityChoices) : 0
   const errorRows = check?.errors ?? []
   return (
     <div className="space-y-3">
@@ -234,8 +251,15 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
               <RowList title={`Ya estaban (${fmt(check.counts.same)}): no se repiten`} rows={check.results.filter((r) => r.kind === 'same')} />
             )}
 
+            {cityCheck && <ExcelCityChoices check={cityCheck} choices={cityChoices} onChange={setCityChoices} />}
+
             <div className="flex flex-col sm:flex-row gap-2 pt-1">
-              <button type="button" onClick={upload} disabled={!!progress || toUploadCount(check.counts) === 0} className={primary}>
+              <button
+                type="button"
+                onClick={upload}
+                disabled={!!progress || toUploadCount(check.counts) === 0 || citiesPending > 0}
+                className={primary}
+              >
                 {progress ? `Subiendo ${fmt(progress.done)} de ${fmt(progress.total)}…` : uploadLabel(check.counts, inSheets)}
               </button>
               <button

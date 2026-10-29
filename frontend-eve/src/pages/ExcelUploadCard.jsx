@@ -1,11 +1,13 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useMemo } from 'react'
 import * as XLSX from 'xlsx'
 import api from '../api/axios.js'
 import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 import useNeighborhoods from '../hooks/useNeighborhoods.js'
 import { excelNeighborhoods } from '../utils/neighborhoods.js'
-import { excelMunicipalities } from '../utils/municipalities.js'
+import { cityChoicesFor, excelMunicipalities, undecidedCities } from '../utils/municipalities.js'
+import useCityOptions from '../hooks/useCityOptions.js'
+import ExcelCityChoices from './ExcelCityChoices.jsx'
 
 // Componente reutilizable de carga con vista previa y validación de columnas.
 //
@@ -23,11 +25,16 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
   // lo rechazó con su motivo): se dice aquí, debajo del archivo
   const [fileError, setFileError] = useState('')
   const fileInputRef = useRef(null)
+  // Lo decidido para las ciudades que no son de la lista (ver ExcelCityChoices)
+  const [cityChoices, setCityChoices] = useState({})
+  // Las ciudades que agregó el Super Admin también cuentan como de la lista
+  const cityOptions = useCityOptions()
 
   // Arma la vista previa (columnas, filas de muestra, validación) para UNA hoja puntual del workbook
   function buildPreviewForSheet(wb, sheetName) {
     const sheet = wb.Sheets[sheetName]
     const rawRows = XLSX.utils.sheet_to_json(sheet)
+    setCityChoices({})
 
     if (rawRows.length === 0) {
       setPreview({ headers: [], rows: [], totalRows: 0, missingColumns: requiredColumns, extraColumns: [] })
@@ -61,7 +68,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
       extraColumns,
       // Para contar cuántos barrios son de la lista (ver ExcelNeighborhoods)
       barrios: headers.includes('BARRIO') ? rows.map((r) => ({ BARRIO: r.BARRIO })) : null,
-      // Y cuántas ciudades lo son (ver ExcelCities)
+      // Y las ciudades: las que no son de la lista se deciden antes de subir (ver ExcelCityChoices)
       ciudades: headers.includes('CIUDAD') || headers.includes('MUNICIPIO') ? rows.map((r) => ({ CIUDAD: r.CIUDAD, MUNICIPIO: r.MUNICIPIO })) : null,
     })
   }
@@ -125,6 +132,8 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
     formData.append('file', file)
     // Le decimos al backend cuál hoja usar (si el Excel tiene una sola, da igual, el backend usa esa)
     formData.append('sheetName', selectedSheet)
+    // Lo que se decidió para cada ciudad que no es de la lista (el servidor lo aplica a sus filas)
+    if (cityCheck?.unknown.length) formData.append('cityChoices', JSON.stringify(cityChoicesFor(cityCheck.unknown, cityChoices)))
     // Campos extra opcionales (ej. leaderCedula cuando se elige manualmente)
     if (extraFields) {
       Object.entries(extraFields).forEach(([key, value]) => {
@@ -166,7 +175,14 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const canUpload = file && preview && preview.missingColumns.length === 0
+  // Las ciudades del Excel contra la lista (de nuevo si llegan las que agregó el Super Admin)
+  const cityCheck = useMemo(
+    () => (preview?.ciudades && preview.missingColumns.length === 0 ? excelMunicipalities(preview.ciudades) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cityOptions: al llegar las agregadas, se vuelve a revisar
+    [preview, cityOptions],
+  )
+  const citiesPending = cityCheck ? undecidedCities(cityCheck.unknown, cityChoices) : 0
+  const canUpload = file && preview && preview.missingColumns.length === 0 && citiesPending === 0
 
   // Con 40 mil filas, pintar una <tr> por cada una cuelga el navegador un buen
   // rato — nadie se pone a revisar 40 mil "✓ Nuevo" de todas formas. Los
@@ -252,7 +268,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
           )}
 
           {preview.barrios && preview.missingColumns.length === 0 && <ExcelNeighborhoods rows={preview.barrios} />}
-          {preview.ciudades && preview.missingColumns.length === 0 && <ExcelCities rows={preview.ciudades} />}
+          {cityCheck && <ExcelCityChoices check={cityCheck} choices={cityChoices} onChange={setCityChoices} />}
 
           {preview.extraColumns.length > 0 && (
             <p className="text-xs text-yellow-600 mb-2">
@@ -394,28 +410,6 @@ function ExcelNeighborhoods({ rows }) {
         {unknown.length > shown.length ? ` y ${unknown.length - shown.length} más` : ''}).
       </p>
       <p className="mt-1">Entran igual, y {unknown.length === 1 ? 'ese barrio queda' : 'esos barrios quedan'} por revisar en Super Admin › Barrios.</p>
-    </div>
-  )
-}
-
-// Las ciudades del Excel contra la lista de municipios: las variantes que se
-// reconocen («Bogota D.C.», «B/QUILLA») se guardan con el nombre oficial; las
-// que no, entran igual y quedan por revisar en Configuración
-function ExcelCities({ rows }) {
-  const { listed, unknown, unknownRows } = excelMunicipalities(rows)
-  if (listed + unknownRows === 0) return null
-  if (unknownRows === 0) {
-    return <p className="text-xs text-green-700 mb-2">✓ Ciudades: {listed === 1 ? 'la de la fila es' : `las ${listed.toLocaleString('es-CO')} son`} de la lista.</p>
-  }
-  const shown = unknown.slice(0, 4).map((u) => u.name)
-  return (
-    <div className="bg-amber-50 border border-amber-200 rounded p-3 mb-2 text-xs text-amber-900">
-      <p>
-        <b>Ciudades:</b> {listed.toLocaleString('es-CO')} de la lista · {unknownRows.toLocaleString('es-CO')}{' '}
-        {unknownRows === 1 ? 'fila trae una ciudad' : 'filas traen una ciudad'} que no está ({shown.join(', ')}
-        {unknown.length > shown.length ? ` y ${unknown.length - shown.length} más` : ''}).
-      </p>
-      <p className="mt-1">Entran igual, y {unknown.length === 1 ? 'esa ciudad queda' : 'esas ciudades quedan'} por revisar en Configuración › Ciudades por revisar.</p>
     </div>
   )
 }

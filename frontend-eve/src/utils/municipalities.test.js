@@ -1,12 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import {
+  addedMunicipalities,
+  chosenMunicipality,
+  cityChoicesFor,
+  cityDecision,
   excelMunicipalities,
   matchMunicipalities,
   municipalityProblem,
   officialMunicipality,
   recentMunicipalities,
   rememberMunicipality,
+  setAddedMunicipalities,
   suggestMunicipality,
+  undecidedCities,
 } from './municipalities.js'
 
 function memoryStorage() {
@@ -72,6 +78,43 @@ describe('Ciudad: siempre una de la lista', () => {
       { CIUDAD: '' },
       {},
     ]
-    expect(excelMunicipalities(rows)).toEqual({ listed: 2, unknown: [{ name: 'BARANQUILLA', count: 2 }], unknownRows: 2 })
+    expect(excelMunicipalities(rows)).toEqual({
+      listed: 2,
+      unknown: [{ key: 'BARANQUILLA', name: 'BARANQUILLA', count: 2, suggestion: 'BARRANQUILLA' }],
+      unknownRows: 2,
+    })
+    // El Excel del digitador: la ciudad viene en otro campo
+    expect(excelMunicipalities([{ municipality: 'San Juan X' }], (r) => r.municipality).unknown).toEqual([
+      { key: 'SAN JUAN X', name: 'SAN JUAN X', count: 1, suggestion: null },
+    ])
+  })
+
+  it('en el Excel, cada ciudad que no es de la lista se decide antes de subir', () => {
+    const { unknown } = excelMunicipalities([{ CIUDAD: 'baranquilla' }, { CIUDAD: 'San Juan X' }, { CIUDAD: 'BARANQUILLA' }])
+    // Sin tocar nada: la más parecida ya escogida; la que no tiene, falta
+    expect(unknown.map((u) => cityDecision(u, {}))).toEqual(['BARRANQUILLA', undefined])
+    expect(undecidedCities(unknown, {})).toBe(1)
+    // Escribir a medias no cuenta; escogida o «sin ciudad», sí
+    expect(undecidedCities(unknown, { 'SAN JUAN X': 'SOLE' })).toBe(1)
+    expect(cityChoicesFor(unknown, { 'SAN JUAN X': 'soledad' })).toEqual({ BARANQUILLA: 'BARRANQUILLA', 'SAN JUAN X': 'SOLEDAD' })
+    const choices = cityChoicesFor(unknown, { BARANQUILLA: 'MALAMBO', 'SAN JUAN X': null })
+    expect(choices).toEqual({ BARANQUILLA: 'MALAMBO', 'SAN JUAN X': null })
+    // Y así queda cada fila
+    expect(chosenMunicipality('Baranquilla', choices)).toBe('MALAMBO')
+    expect(chosenMunicipality('san juan x', choices)).toBeUndefined()
+    expect(chosenMunicipality('Soledad', choices)).toBe('Soledad')
+    expect(chosenMunicipality('', choices)).toBe('')
+  })
+
+  it('las que agrega el Super Admin cuentan como de la lista', () => {
+    expect(officialMunicipality('barrancominas nuevo')).toBeNull()
+    setAddedMunicipalities(['BARRANCOMINAS NUEVO'])
+    expect(officialMunicipality('Barrancominas Nuevo')).toBe('BARRANCOMINAS NUEVO')
+    expect(municipalityProblem('barrancominas nuevo')).toBeNull()
+    expect(matchMunicipalities('barrancom')).toContain('BARRANCOMINAS NUEVO')
+    expect(suggestMunicipality('BARANCOMINAS NUEVO')).toBe('BARRANCOMINAS NUEVO')
+    expect(addedMunicipalities()).toEqual(['BARRANCOMINAS NUEVO'])
+    setAddedMunicipalities([])
+    expect(officialMunicipality('barrancominas nuevo')).toBeNull()
   })
 })

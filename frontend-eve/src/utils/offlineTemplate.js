@@ -92,7 +92,8 @@ export async function downloadTemplate({ name, campaign = '', leaders, barrios =
     sheet.dataValidations.add(range('G'), list(barrioRange, 'Barrio', 'Ese barrio no está en la lista. Si de verdad se llama así, dale «Sí».', 'warning'))
   }
   if (cities.length) {
-    sheet.dataValidations.add(range('H'), list(cityRange, 'Ciudad', 'Esa ciudad no está en la lista. Si de verdad es así, dale «Sí».', 'warning'))
+    // La lista de ciudades es fija (solo el Super Admin agrega): no deja escribir otra
+    sheet.dataValidations.add(range('H'), list(cityRange, 'Ciudad', 'Escoge la ciudad de la lista: la flechita al lado de la celda.'))
   }
 
   // Instrucciones

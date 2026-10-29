@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import useCampaignCity from '../hooks/useCampaignCity.js'
+import useCityOptions from '../hooks/useCityOptions.js'
 import { highlightParts } from '../utils/neighborhoods.js'
 import {
   matchMunicipalities,
@@ -13,10 +13,11 @@ import {
 // El campo Ciudad (Cargas › Manual, el digitador, Editar en Organización):
 // busca en la lista de municipios mientras se escribe, sin importar tildes ni
 // mayúsculas, y solo acepta uno de la lista (a diferencia del Barrio, que
-// deja poner uno nuevo). Sin escribir nada salen la ciudad de la campaña y
-// las últimas usadas en el equipo. Al salir del campo, lo escrito queda como
-// en la lista («bogota» → BOGOTÁ); si no es una ciudad, avisa y sugiere la
-// más parecida. Funciona sin internet: la lista viene dentro de la app.
+// deja poner uno nuevo): solo el Super Admin agrega ciudades. Sin escribir
+// nada salen la ciudad de la campaña y las últimas usadas en el equipo. Al
+// salir del campo, lo escrito queda como en la lista («bogota» → BOGOTÁ); si
+// no es una ciudad, avisa y sugiere la más parecida. Funciona sin internet:
+// la lista viene dentro de la app (y las agregadas quedan en el equipo).
 // Teclado: flechas y Enter escogen; Tab completa. En el celular, al tocarlo
 // sube a la parte de arriba, para que el teclado no tape la lista.
 const LIMIT = 6
@@ -31,7 +32,7 @@ export default function CityField({
   className = 'mb-3',
 }) {
   const id = useId()
-  const campaignCity = useCampaignCity()
+  const { campaign: campaignCity } = useCityOptions()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [touched, setTouched] = useState(false)

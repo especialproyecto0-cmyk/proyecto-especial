@@ -15,6 +15,7 @@ import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { DataVersions } from '../tenancy/data-versions.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
+import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 
 // Una foto ya aprobada en Revisión de Fotos no la cambia el Líder (en su
 // pantalla tampoco sale el botón): con el permiso de subida podría
@@ -181,12 +182,15 @@ export class AffiliatesController {
     @UploadedFile() file: Express.Multer.File,
     @Body('leaderCedula') fixedLeaderCedula?: string,
     @Body('sheetName') sheetName?: string,
+    // Lo que se decidió antes de subir para las ciudades que no son de la lista (ver chosenMunicipality)
+    @Body('cityChoices') cityChoices?: string,
   ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
     const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
+    const cities = parseCityChoices(cityChoices);
 
     // Mismos nombres de columna que Elector (CEDULA, LIDER, TELCELU, TELFIJO,
     // CIUDAD, FECNAC, SEXO...) — ver el mismo comentario en coordinators.controller.ts.
@@ -201,7 +205,7 @@ export class AffiliatesController {
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
       address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : undefined,
       neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
-      municipality: row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined,
+      municipality: chosenMunicipality(row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined, cities),
       sex: row['SEXO'] ? String(row['SEXO']).trim() : undefined,
       birthDate: parseExcelDate(row['FECNAC']),
       // Si vino un leaderCedula fijo (modo "elegir líder"), lo usamos para TODAS las filas,

@@ -43,6 +43,8 @@ import {
 
 const REFRESH_MS = 60_000;
 const MAX_BULK = 5000;
+// Barrios en un Excel de «Cargar una lista»
+const MAX_LIST = 20_000;
 const KEY = neighborhoodKeySql('neighborhood');
 
 type NewEntry = Omit<NewNeighborhood, 'source'> & {
@@ -545,6 +547,114 @@ export class NeighborhoodsService
   // barrios pasan al que dice mapping (llave → nombre; null: sin barrio), en
   // todas las campañas y en un solo paso por campaña. Antes, un respaldo de
   // cada campaña que se toca; si no se puede, no se cambia nada.
+  // ---- Descargar / cargar la lista por Excel (Super Admin) ----
+  // La lista queda igual al archivo: se agregan los que faltan, se quitan los
+  // que no vienen (con sus correcciones; quienes los tienen quedan sin
+  // barrio, con un respaldo antes) y los «por revisar» que vienen quedan en
+  // la lista. Sin historial: solo los nombres. Las correcciones de los que se
+  // quedan, se quedan.
+
+  private listNames(input: unknown): Array<{ name: string; key: string }> {
+    const raw = Array.isArray(input) ? input : [];
+    if (raw.length > MAX_LIST)
+      throw new BadRequestException(
+        `Son ${raw.length.toLocaleString('es-CO')} barrios: máximo ${MAX_LIST.toLocaleString('es-CO')}`,
+      );
+    const byKey = new Map<string, string>();
+    for (const value of raw) {
+      const name = neighborhoodName(
+        typeof value === 'string' || typeof value === 'number' ? value : '',
+      );
+      const key = neighborhoodKey(name);
+      if (name && key && !byKey.has(key)) byKey.set(key, name);
+    }
+    if (byKey.size === 0)
+      throw new BadRequestException(
+        'El archivo no trae barrios: van en una columna BARRIO',
+      );
+    return [...byKey].map(([key, name]) => ({ key, name }));
+  }
+
+  // Cómo quedaría la lista con ese archivo (no cambia nada)
+  async replacePlan(input: unknown) {
+    const wanted = this.listNames(input);
+    const wantedKeys = new Set(wanted.map((w) => w.key));
+    const rows = await this.repo.find();
+    const byKey = new Map(rows.map((r) => [r.key, r]));
+    const usage = await this.usage();
+    const peopleOf = (r: Neighborhood) =>
+      [r, ...rows.filter((a) => a.status === 'alias' && a.aliasOf === r.id)]
+        .map((x) => usage.get(x.key)?.total ?? 0)
+        .reduce((a, b) => a + b, 0);
+    const add = wanted.filter((w) => {
+      const row = byKey.get(w.key);
+      return !row || row.status === 'alias';
+    });
+    const remove = rows
+      .filter((r) => r.status !== 'alias' && !wantedKeys.has(r.key))
+      .map((r) => ({ id: r.id, name: r.name, people: peopleOf(r) }))
+      .sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
+    return {
+      total: wanted.length,
+      keep: wanted.length - add.length,
+      add: add.map((a) => a.name),
+      remove,
+    };
+  }
+
+  // keepUsed: los que no vienen pero alguien tiene, se quedan en la lista
+  async replace(input: unknown, keepUsed: unknown, by: string) {
+    const wanted = this.listNames(input);
+    const plan = await this.replacePlan(wanted.map((w) => w.name));
+    const removing = plan.remove.filter((r) => !keepUsed || r.people === 0);
+    let people = 0;
+    for (let i = 0; i < removing.length; i += MAX_BULK) {
+      const part = removing.slice(i, i + MAX_BULK).map((r) => r.id);
+      people += (await this.bulkRemove(part, by)).people;
+    }
+    const rows = await this.repo.find();
+    const byKey = new Map(rows.map((r) => [r.key, r]));
+    const toInsert: Array<Partial<Neighborhood>> = [];
+    for (const w of wanted) {
+      const row = byKey.get(w.key);
+      if (!row)
+        toInsert.push({
+          name: w.name,
+          key: w.key,
+          status: 'ok',
+          source: 'admin',
+          createdBy: by,
+        });
+      // Una corrección que ahora viene como barrio: queda como uno más de la lista
+      else if (row.status === 'alias')
+        await this.repo.update(row.id, {
+          name: w.name,
+          status: 'ok',
+          aliasOf: null,
+        });
+      else if (row.status === 'new')
+        await this.repo.update(row.id, { status: 'ok' });
+    }
+    for (let i = 0; i < toInsert.length; i += 1000)
+      await this.repo
+        .createQueryBuilder()
+        .insert()
+        .values(toInsert.slice(i, i + 1000))
+        .orIgnore()
+        .execute();
+    await this.refresh();
+    this.logger.log(
+      `Lista cargada por ${by}: ${wanted.length} barrios, ${plan.add.length} nuevos, ${removing.length} quitados (${people} personas sin barrio)`,
+    );
+    return {
+      total: wanted.length,
+      added: plan.add.length,
+      removed: removing.length,
+      kept: plan.remove.length - removing.length,
+      people,
+    };
+  }
+
   private async relabelPeople(
     keys: string[],
     value: string | null,

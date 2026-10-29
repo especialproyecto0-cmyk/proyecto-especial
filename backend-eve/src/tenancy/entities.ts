@@ -25,6 +25,7 @@ import { AffiliatePedagogyFlag } from '../affiliate-pedagogy/affiliate-pedagogy-
 import { ReportFormat } from '../report-formats/report-format.entity.js';
 import { DigitizerRequest } from '../digitizers/digitizer-request.entity.js';
 import { Neighborhood } from '../neighborhoods/neighborhood.entity.js';
+import { AddedMunicipality } from '../cities/added-municipality.entity.js';
 import { DigitizerAssignment } from '../digitizers/digitizer-assignment.entity.js';
 import { DigitizerSheet } from '../digitizers/digitizer-sheet.entity.js';
 import { DigitizerDraft } from '../digitizers/digitizer-draft.entity.js';
@@ -35,10 +36,11 @@ import { LoginAttempt } from '../auth/login-attempt.entity.js';
 import { CampaignDataVersion } from './data-version.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
-// el Super Admin, los datos "de país" — censo, puestos de votación y la
-// lista de barrios —, que son los mismos para todos, las descargas de
-// respaldos, las corridas largas (censo, direcciones) y los intentos de entrar
-// (los usuarios son únicos entre todas las campañas).
+// el Super Admin, los datos "de país" — censo, puestos de votación, la lista
+// de barrios y las ciudades que agregó el Super Admin —, que son los mismos
+// para todos, las descargas de respaldos, las corridas largas (censo,
+// direcciones) y los intentos de entrar (los usuarios son únicos entre todas
+// las campañas).
 export const GLOBAL_ENTITIES = [
   Campaign,
   PlatformAdmin,
@@ -47,6 +49,7 @@ export const GLOBAL_ENTITIES = [
   VotingPlace,
   DigitizerRequest,
   Neighborhood,
+  AddedMunicipality,
   BackupDownload,
   PlatformJob,
   LoginAttempt,

@@ -8,7 +8,7 @@ import PlatformCompare from './PlatformCompare.jsx'
 import PlatformIntegrate from './PlatformIntegrate.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
-import PlatformNeighborhoods from './PlatformNeighborhoods.jsx'
+import PlatformPlaces from './PlatformPlaces.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 
@@ -23,7 +23,7 @@ const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
   { id: 'requests', label: 'Digitación' },
-  { id: 'neighborhoods', label: 'Barrios' },
+  { id: 'neighborhoods', label: 'Barrios y ciudades' },
   { id: 'compare', label: 'Cruzar' },
   { id: 'integrate', label: 'Integrar' },
   { id: 'census', label: 'Censo nacional' },
@@ -44,8 +44,8 @@ function PlatformDashboard({ user, onLogout }) {
   const [entering, setEntering] = useState(null)
   // Solicitudes de digitadores: el contador de la pestaña se ve al entrar
   const [requests, setRequests] = useState(null)
-  // Barrios nuevos por revisar: el contador de la pestaña
-  const [newNeighborhoods, setNewNeighborhoods] = useState(0)
+  // Barrios y ciudades por revisar: el contador de la pestaña
+  const [places, setPlaces] = useState({ neighborhoods: 0, cities: 0 })
   // «Gestionar ›» en una campaña: abre Digitación con esa campaña a la vista
   const [focusCampaign, setFocusCampaign] = useState(null)
 
@@ -64,12 +64,13 @@ function PlatformDashboard({ user, onLogout }) {
   }, [loadRequests])
 
   const loadNeighborhoods = useCallback(async () => {
-    try {
-      const res = await api.get('/platform/neighborhoods/summary')
-      setNewNeighborhoods(res.data.pending)
-    } catch {
-      // sin el número; la pestaña igual abre
-    }
+    // Las ciudades cuentan en todas las campañas: el servidor guarda el número unos minutos
+    const [neighborhoods, cities] = await Promise.allSettled([api.get('/platform/neighborhoods/summary'), api.get('/platform/cities/summary')])
+    // Sin alguno de los dos números, la pestaña igual abre
+    setPlaces((prev) => ({
+      neighborhoods: neighborhoods.status === 'fulfilled' ? neighborhoods.value.data.pending : prev.neighborhoods,
+      cities: cities.status === 'fulfilled' ? cities.value.data.pending : prev.cities,
+    }))
   }, [])
 
   useEffect(() => {
@@ -141,7 +142,7 @@ function PlatformDashboard({ user, onLogout }) {
 
         <SubTabs
           tabs={TABS.map((t) => {
-            const badge = t.id === 'requests' ? requests?.pendingCount : t.id === 'neighborhoods' ? newNeighborhoods : 0
+            const badge = t.id === 'requests' ? requests?.pendingCount : t.id === 'neighborhoods' ? places.neighborhoods + places.cities : 0
             return badge
               ? {
                   ...t,
@@ -165,7 +166,7 @@ function PlatformDashboard({ user, onLogout }) {
           }}
         />
 
-        {tab === 'neighborhoods' && <PlatformNeighborhoods onChanged={loadNeighborhoods} />}
+        {tab === 'neighborhoods' && <PlatformPlaces pending={places} onChanged={loadNeighborhoods} />}
 
         {tab === 'requests' && (
           <PlatformDigitizerRequests

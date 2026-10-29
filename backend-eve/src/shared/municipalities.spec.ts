@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { COLOMBIA_DEPARTMENTS, COLOMBIA_MUNICIPALITIES } from './colombia-municipalities.js';
-import { isOfficialMunicipality, municipalityKey, municipalityValue, officialMunicipality, suggestMunicipality } from './municipalities.js';
+import {
+  addedMunicipalities,
+  chosenMunicipality,
+  isOfficialMunicipality,
+  loadAddedMunicipalities,
+  municipalityKey,
+  municipalityValue,
+  officialMunicipality,
+  parseCityChoices,
+  suggestMunicipality,
+} from './municipalities.js';
 
 describe('Ciudad: el nombre oficial del municipio', () => {
   it('la lista es la misma de las pantallas (frontend-eve/src/utils/colombiaCities.js)', async () => {
@@ -62,5 +72,43 @@ describe('Ciudad: el nombre oficial del municipio', () => {
     expect(suggestMunicipality('Soleda')).toBe('SOLEDAD');
     expect(suggestMunicipality('una ciudad cualquiera')).toBeUndefined();
     expect(suggestMunicipality('xy')).toBeUndefined();
+  });
+});
+
+describe('Las ciudades que agrega el Super Admin', () => {
+  it('cuentan igual que las de la lista, y se pueden quitar', () => {
+    expect(officialMunicipality('barrancominas nuevo')).toBeUndefined();
+    loadAddedMunicipalities(['BARRANCOMINAS NUEVO']);
+    expect(officialMunicipality('Barrancominas  Nuevo')).toBe('BARRANCOMINAS NUEVO');
+    expect(isOfficialMunicipality('BARRANCOMINAS NUEVO')).toBe(true);
+    expect(municipalityValue('barrancominas nuevo')).toBe('BARRANCOMINAS NUEVO');
+    expect(suggestMunicipality('BARANCOMINAS NUEVO')).toBe('BARRANCOMINAS NUEVO');
+    expect(addedMunicipalities()).toEqual(['BARRANCOMINAS NUEVO']);
+    loadAddedMunicipalities([]);
+    expect(officialMunicipality('barrancominas nuevo')).toBeUndefined();
+    expect(addedMunicipalities()).toEqual([]);
+  });
+});
+
+describe('Excel: la ciudad que se decidió antes de subir', () => {
+  it('solo acepta ciudades de la lista o «sin ciudad»', () => {
+    const choices = parseCityChoices(JSON.stringify({ BARANQUILLA: 'BARRANQUILLA', 'san juan x': null, OTRA: 'NO EXISTE', '': 'SOLEDAD' }));
+    expect([...choices]).toEqual([
+      ['BARANQUILLA', 'BARRANQUILLA'],
+      ['SAN JUAN X', null],
+    ]);
+    expect(parseCityChoices('no es json').size).toBe(0);
+    expect(parseCityChoices(undefined).size).toBe(0);
+    expect(parseCityChoices('[1,2]').size).toBe(0);
+  });
+
+  it('cambia lo escrito por lo decidido; lo de la lista y lo no decidido siguen igual', () => {
+    const choices = parseCityChoices({ BARANQUILLA: 'BARRANQUILLA', 'SAN JUAN X': null });
+    expect(chosenMunicipality('baranquilla', choices)).toBe('BARRANQUILLA');
+    expect(chosenMunicipality(' Baranquilla ', choices)).toBe('BARRANQUILLA');
+    expect(chosenMunicipality('San Juan X', choices)).toBeUndefined();
+    expect(chosenMunicipality('Soledad', choices)).toBe('Soledad');
+    expect(chosenMunicipality('OTRA COSA', choices)).toBe('OTRA COSA');
+    expect(chosenMunicipality(undefined, choices)).toBeUndefined();
   });
 });

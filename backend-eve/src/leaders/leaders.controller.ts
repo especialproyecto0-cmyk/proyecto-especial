@@ -10,6 +10,7 @@ import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
 import { DataVersions } from '../tenancy/data-versions.js';
+import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 
 @Controller('leaders')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -57,12 +58,15 @@ export class LeadersController {
     // Si el frontend eligió un Coordinador de antemano, se aplica a TODAS las
     // filas, sin importar si el Excel trae o no columna COORDINA.
     @Body('coordinatorCedula') fixedCoordinatorCedula?: string,
+    // Lo que se decidió antes de subir para las ciudades que no son de la lista (ver chosenMunicipality)
+    @Body('cityChoices') cityChoices?: string,
   ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
     const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
+    const cities = parseCityChoices(cityChoices);
 
     // Mismos nombres de columna que Elector (CEDULA, COORDINA, TELCELU, TELFIJO,
     // CIUDAD, FECNAC, SEXO...) — ver el mismo comentario en coordinators.controller.ts.
@@ -75,7 +79,7 @@ export class LeadersController {
       email: row['EMAIL'] ? String(row['EMAIL']).trim() : undefined,
       address: row['DIRECCION'] ? String(row['DIRECCION']).trim() : undefined,
       neighborhood: row['BARRIO'] ? String(row['BARRIO']).trim() : undefined,
-      municipality: row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined,
+      municipality: chosenMunicipality(row['CIUDAD'] ?? row['MUNICIPIO'] ? String(row['CIUDAD'] ?? row['MUNICIPIO']).trim() : undefined, cities),
       sex: row['SEXO'] ? String(row['SEXO']).trim() : undefined,
       birthDate: parseExcelDate(row['FECNAC'] ?? row['FECHA DE NACIMIENTO']),
       coordinatorCedula: fixedCoordinatorCedula || String(row['COORDINA'] ?? row['CC COORDINADOR'] ?? '').trim(),

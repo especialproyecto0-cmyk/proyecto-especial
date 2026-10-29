@@ -4,8 +4,10 @@ import { allColombianCities, colombiaDepartments } from './colombiaCities.js'
 // (colombiaCities.js), sin importar tildes, mayúsculas ni variantes comunes
 // ("Bogota D.C.", "B/QUILLA", "Cartagena", "Soledad, Atlántico"). Es la misma
 // lógica del servidor (backend-eve/src/shared/municipalities.ts), que además
-// guarda para revisar lo que no reconoce (Configuración › Ciudades por revisar).
-// El campo Ciudad (pages/CityField.jsx) no deja guardar una que no esté.
+// guarda para revisar lo que no reconoce (Super Admin › Barrios y ciudades).
+// Solo el Super Admin agrega ciudades a la lista (las «agregadas», ver
+// setAddedMunicipalities). El campo Ciudad (pages/CityField.jsx) no deja
+// guardar una que no esté, y en los Excel se decide antes de subir.
 
 // Sin tildes, en mayúsculas, solo letras y números separados por un espacio
 export function municipalityKey(text) {
@@ -21,6 +23,24 @@ const BY_KEY = new Map(allColombianCities.map((name) => [municipalityKey(name), 
 const OFFICIAL = new Set(allColombianCities)
 const DEPARTMENT_KEYS = colombiaDepartments.map((d) => municipalityKey(d.name))
 const KEYED = allColombianCities.map((name) => ({ name, key: municipalityKey(name) }))
+
+// Las que agregó el Super Admin: cuentan igual que las de la lista. Llegan con
+// GET /system/cities (ver hooks/useCityOptions.js) y quedan en el equipo.
+let added = { names: new Set(), byKey: new Map(), keyed: [] }
+
+export function setAddedMunicipalities(names = []) {
+  const list = [...new Set((Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n.trim()))]
+  added = {
+    names: new Set(list),
+    byKey: new Map(list.map((name) => [municipalityKey(name), name])),
+    keyed: list.map((name) => ({ name, key: municipalityKey(name) })),
+  }
+}
+
+export const addedMunicipalities = () => [...added.names]
+
+const isListed = (name) => OFFICIAL.has(name) || added.names.has(name)
+const allKeyed = () => (added.keyed.length ? [...KEYED, ...added.keyed] : KEYED)
 
 // Nombres de uso común que no son el de la lista
 const ALIASES = new Map(
@@ -67,10 +87,10 @@ export function officialMunicipality(text) {
   if (text === null || text === undefined) return null
   // Tal cual primero: CHIMA (Santander) y CHIMÁ (Córdoba) solo se distinguen por la tilde
   const exact = String(text).trim().toUpperCase().replace(/\s+/g, ' ')
-  if (OFFICIAL.has(exact)) return exact
+  if (isListed(exact)) return exact
   for (const k of readings(String(text))) {
     if (!k) continue
-    const hit = BY_KEY.get(k) ?? ALIASES.get(k)
+    const hit = BY_KEY.get(k) ?? ALIASES.get(k) ?? added.byKey.get(k)
     if (hit) return hit
   }
   return null
@@ -109,7 +129,7 @@ export function suggestMunicipality(text) {
   const max = key.length <= 5 ? 1 : 2
   let best = null
   let bestDistance = max + 1
-  for (const { name, key: k } of KEYED) {
+  for (const { name, key: k } of allKeyed()) {
     const d = distance(k, key, max)
     if (d < bestDistance) {
       best = name
@@ -130,7 +150,7 @@ export function matchMunicipalities(query, first = [], limit = 6) {
   if (!q) return preferred.slice(0, limit)
   const tokens = q.split(' ')
   const ranked = []
-  for (const { name, key } of KEYED) {
+  for (const { name, key } of allKeyed()) {
     const words = key.split(' ')
     if (!tokens.every((t) => words.some((w) => w.startsWith(t)))) continue
     const rank = key === q ? 0 : key.startsWith(q) ? 1 : words[0].startsWith(tokens[0]) ? 2 : 3
@@ -151,14 +171,14 @@ const RECENT_MAX = 5
 export function recentMunicipalities(storage = globalThis.localStorage) {
   try {
     const list = JSON.parse(storage?.getItem(RECENT_KEY) ?? '[]')
-    return Array.isArray(list) ? list.filter((n) => OFFICIAL.has(n)) : []
+    return Array.isArray(list) ? list.filter(isListed) : []
   } catch {
     return []
   }
 }
 
 export function rememberMunicipality(name, storage = globalThis.localStorage) {
-  if (!OFFICIAL.has(name)) return
+  if (!isListed(name)) return
   try {
     const list = [name, ...recentMunicipalities(storage).filter((n) => n !== name)].slice(0, RECENT_MAX)
     storage?.setItem(RECENT_KEY, JSON.stringify(list))
@@ -167,22 +187,57 @@ export function rememberMunicipality(name, storage = globalThis.localStorage) {
   }
 }
 
-// Las ciudades de un Excel antes de subirlo (Cargas): cuántas filas traen una
-// de la lista (o una variante que se reconoce) y cuáles no se reconocen
-// (entran igual y quedan en Configuración › Ciudades por revisar)
-export function excelMunicipalities(rows) {
+// Las ciudades de un Excel antes de subirlo (Cargas del Admin y el Excel del
+// digitador): cuántas filas traen una de la lista (o una variante que se
+// reconoce) y cuáles no, agrupadas (una decisión por ciudad aunque sean mil
+// filas), con la más parecida para dejarla escogida. pick: de dónde sale la
+// ciudad de cada fila.
+export function excelMunicipalities(rows, pick = (row) => row.CIUDAD ?? row.MUNICIPIO) {
   let listed = 0
   const missing = new Map()
   for (const row of rows) {
-    const raw = row.CIUDAD ?? row.MUNICIPIO
-    if (!municipalityKey(raw)) continue
+    const raw = pick(row)
+    const key = municipalityKey(raw)
+    if (!key) continue
     if (officialMunicipality(raw)) {
       listed++
       continue
     }
-    const name = String(raw).trim().toUpperCase().replace(/\s+/g, ' ')
-    missing.set(name, (missing.get(name) ?? 0) + 1)
+    const seen = missing.get(key)
+    if (seen) seen.count++
+    else missing.set(key, { key, name: String(raw).trim().toUpperCase().replace(/\s+/g, ' '), count: 1, suggestion: suggestMunicipality(raw) })
   }
-  const unknown = [...missing].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || byName(a.name, b.name))
+  const unknown = [...missing.values()].sort((a, b) => b.count - a.count || byName(a.name, b.name))
   return { listed, unknown, unknownRows: unknown.reduce((n, u) => n + u.count, 0) }
+}
+
+// Lo decidido para cada una que no es de la lista. choices guarda lo que
+// cambió quien sube: { llave: lo escrito en el campo | null (sin ciudad) }; si
+// no tocó una, vale la más parecida. Devuelve la ciudad de la lista, null (sin
+// ciudad) o undefined (falta decidir).
+export function cityDecision(item, choices) {
+  const value = item.key in choices ? choices[item.key] : (item.suggestion ?? '')
+  if (value === null) return null
+  return officialMunicipality(value) ?? undefined
+}
+
+// Cuántas faltan por decidir
+export const undecidedCities = (unknown, choices) => unknown.filter((u) => cityDecision(u, choices) === undefined).length
+
+// Lo que se manda al subir: { llave: ciudad | null }, solo las decididas
+export function cityChoicesFor(unknown, choices) {
+  const out = {}
+  for (const u of unknown) {
+    const decision = cityDecision(u, choices)
+    if (decision !== undefined) out[u.key] = decision
+  }
+  return out
+}
+
+// La ciudad de una fila con lo decidido (igual que chosenMunicipality del servidor):
+// sin ciudad → undefined; lo de la lista o lo no decidido, igual
+export function chosenMunicipality(text, choices) {
+  if (!text || officialMunicipality(text)) return text
+  const key = municipalityKey(text)
+  return key in choices ? (choices[key] ?? undefined) : text
 }

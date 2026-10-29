@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import useConfirm from '../hooks/useConfirm.jsx'
-import CityReview from './CityReview.jsx'
 import { showError } from '../utils/notice.js'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
@@ -615,9 +614,6 @@ function SettingsPanel() {
               )}
             </div>
           )}
-
-          {/* Las ciudades escritas que no son de la lista de municipios (ver CityReview) */}
-          <CityReview />
 
           {/* Exigir ubicación a los Pedagogos (de Líderes y de Afiliados) antes de
               dejarlos entrar a su panel — para que salgan en el mapa de "dónde

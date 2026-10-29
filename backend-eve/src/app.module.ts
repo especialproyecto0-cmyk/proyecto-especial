@@ -26,6 +26,7 @@ import { BackupsModule } from './backups/backups.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { DigitizersModule } from './digitizers/digitizers.module.js';
 import { NeighborhoodsModule } from './neighborhoods/neighborhoods.module.js';
+import { CitiesModule } from './cities/cities.module.js';
 import { GLOBAL_ENTITIES } from './tenancy/entities.js';
 import { JobsModule } from './jobs/jobs.module.js';
 
@@ -67,6 +68,7 @@ import { JobsModule } from './jobs/jobs.module.js';
     UsersModule,
     DigitizersModule,
     NeighborhoodsModule,
+    CitiesModule,
     AuthModule,
     CensusModule,
     SystemModule,

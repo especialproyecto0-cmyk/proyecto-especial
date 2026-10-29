@@ -312,15 +312,19 @@ Quedaron, en orden:
       campaña), usar ese ayudante.
 - [ ] **Ciudad: solo de la lista de municipios** (octubre 2026). Antes el
       campo Ciudad aceptaba cualquier texto (con o sin señal) y así se
-      guardaba. Ahora las pantallas solo dejan escoger una de la lista, y el
-      servidor deja cada ciudad con su nombre oficial («bogota d.c.» →
-      BOGOTÁ, «B/QUILLA» → BARRANQUILLA). Lo que no reconoce (cargas por
-      Excel, o algo guardado sin señal con una versión vieja de la app) no se
-      pierde: queda tal cual y sale en Configuración › Ciudades por revisar.
-      Al montar: entrar como Admin de cada campaña a esa tarjeta y corregir lo
-      que haya quedado de antes («Corregirlas todas» arregla de una vez las
-      que son la misma ciudad escrita distinto). En los celulares de campo,
-      abrir la app con señal una vez para que tome la versión nueva.
+      guardaba. Ahora la lista es cerrada: solo el Super Admin le agrega
+      ciudades (Super Admin › Barrios y ciudades › Ciudades › «＋ Agregar
+      ciudad»). Las pantallas solo dejan escoger una de la lista; en los Excel
+      (Cargas del Admin y el del digitador) las que no están se deciden antes
+      de subir (la más parecida, otra o sin ciudad), y la plantilla del
+      digitador no deja escribir otra. El servidor deja cada ciudad con su
+      nombre oficial («bogota d.c.» → BOGOTÁ) y lo que no reconoce no se
+      pierde: sale en Super Admin › Barrios y ciudades › Ciudades › «Por
+      revisar», de todas las campañas. Al montar: entrar ahí y corregir lo de
+      antes («Corregirlas todas» arregla de una vez las que son la misma
+      ciudad escrita distinto; cada corrección guarda antes un respaldo de las
+      campañas que cambian). En los celulares de campo, abrir la app con señal
+      una vez para que tome la versión nueva.
 - [ ] **Digitador: una persona sin rol queda con lo que se digita** (octubre
       2026). Antes, si el digitador metía una cédula que ya estaba en la base
       (por ejemplo, un afiliado que se eliminó y quedó «Sin rol»), quedaban
@@ -336,16 +340,16 @@ Quedaron, en orden:
 
 - [ ] **La lista de barrios ya revisada, sin las correcciones.** En el
       servidor de pruebas se limpiaron ~500 «Por revisar» y la lista quedó
-      mucho más completa que los 121 iniciales. La idea: que el servidor nuevo
+      mucho más completa que los 121 iniciales. Para que el servidor nuevo
       arranque con esa lista (todos en «La lista», «Por revisar» en 0) y sin
-      las correcciones (los alias de «Unir»/«Corregir»), porque con la lista
-      completa lo nuevo llega con menos errores. Lo propuesto (falta hacerlo):
-      en Super Admin › Barrios, «⬇ Descargar la lista» (un Excel con una
-      columna BARRIO) en el servidor de ahora y «⬆ Cargar una lista» en el
-      nuevo (muestra cuántos quedan antes de confirmar; la lista queda igual al
-      archivo). Otra forma: pasar el archivo y dejarlo como lista inicial en
-      `backend-eve/src/neighborhoods/neighborhood-names.ts` (solo entra si la
-      tabla de barrios está vacía, o sea en un servidor nuevo).
+      las correcciones (los alias de «Unir»/«Corregir»): en el servidor de
+      ahora, Super Admin › Barrios y ciudades › Barrios › La lista › «⬇
+      Descargar la lista» (un Excel con una columna BARRIO); revisarlo en
+      Excel (borrar las filas que no van); y en el nuevo, «⬆ Cargar una
+      lista». Antes de confirmar dice cuántos quedan, se agregan y se quitan;
+      la lista queda igual al archivo, sin historial. Para limpiar directo en
+      el servidor también se puede marcar varios en «La lista» (filtro «Sin
+      personas») y quitarlos o unirlos de una vez.
 
 ## Funciones que quedaron para después
 

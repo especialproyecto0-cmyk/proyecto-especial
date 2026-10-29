@@ -101,6 +101,25 @@ export class NeighborhoodsController {
   }
 
   // DELETE /platform/neighborhoods/:id — sale de la lista y quienes lo tienen quedan sin barrio
+  // POST /platform/neighborhoods/replace/preview   body: { names } — cómo
+  // quedaría la lista con el Excel de «Cargar una lista» (no cambia nada)
+  @Post('platform/neighborhoods/replace/preview')
+  @Roles('superadmin')
+  replacePlan(@Body('names') names: unknown) {
+    return this.neighborhoods.replacePlan(names);
+  }
+
+  // POST /platform/neighborhoods/replace   body: { names, keepUsed }
+  @Post('platform/neighborhoods/replace')
+  @Roles('superadmin')
+  replace(
+    @Body('names') names: unknown,
+    @Body('keepUsed') keepUsed: unknown,
+    @Req() req: SuperAdminRequest,
+  ) {
+    return this.neighborhoods.replace(names, keepUsed === true, req.user.username);
+  }
+
   @Delete('platform/neighborhoods/:id')
   @Roles('superadmin')
   remove(@Param('id', ParseIntPipe) id: number, @Req() req: SuperAdminRequest) {

@@ -10,3 +10,6 @@ backend-eve/eve.db-shm
 # Caché de Nominatim y salidas generadas
 backend-eve/data/
 puestos_barranquilla.xlsx
+
+# Grafo de Graphify (se arma con `graphify update .`, ver CLAUDE.md)
+graphify-out/

@@ -98,6 +98,12 @@ function PersonCard({ detail, actions, photo, canEdit }) {
               {enteredByText(detail.enteredBy)} · {formatDate(detail.enteredBy.at)}
             </p>
           )}
+          {detail.restored && (
+            <p className="text-xs text-amber-800 mt-0.5">
+              Restaurado el {new Date(detail.restored.at).toLocaleDateString('es-CO')} (respaldo del {detail.restored.from})
+              {detail.restored.by ? ` · por ${detail.restored.by}` : ''}
+            </p>
+          )}
           </div>
         </div>
         <div className="flex flex-wrap gap-1">

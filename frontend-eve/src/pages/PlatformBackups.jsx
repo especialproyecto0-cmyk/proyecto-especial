@@ -29,6 +29,7 @@ import useIsPhone from '../hooks/useIsPhone.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import PlatformAmazonCheck from './PlatformAmazonCheck.jsx'
 import BackupRestoreSheet from './BackupRestoreSheet.jsx'
+import PersonRestoreSheet from './PersonRestoreSheet.jsx'
 import MoreMenu from './MoreMenu.jsx'
 import Sheet from './Sheet.jsx'
 
@@ -37,7 +38,8 @@ import Sheet from './Sheet.jsx'
 // Amazon S3, fuera de Railway. Arriba, de un vistazo, si estás protegido (el
 // de anoche, Amazon y la copia en tu computador); abajo, la lista por día:
 // restaurar (por pasos, viendo qué vuelve y qué se pierde), bajar el
-// archivo, sacar el Excel de una campaña o borrarlo.
+// archivo, sacar el Excel de una campaña o borrarlo. «Restaurar personas»
+// trae solo unas cédulas, sin tocar lo demás (ver PersonRestoreSheet).
 
 function slug(text) {
   return (
@@ -225,6 +227,7 @@ function PlatformBackups() {
 
   const actions = {
     restore: (b) => setDialog({ kind: 'restore', backup: b }),
+    people: (b) => setDialog({ kind: 'people', backup: b }),
     details: (b) => setDialog({ kind: 'details', backup: b }),
     download,
     excel: (b) => (b.campaigns.length === 1 ? excel(b, b.campaigns[0]) : setDialog({ kind: 'excel', backup: b })),
@@ -253,6 +256,23 @@ function PlatformBackups() {
         aria-label="Archivo del respaldo"
       />
       {busy === 'upload' && <p className="text-sm text-gray-600">Revisando el archivo…</p>}
+      {data.backups.length > 0 && (
+        <section aria-label="Restaurar personas" className="bg-white rounded-lg shadow p-4 flex flex-wrap items-center gap-3">
+          <div className="flex-1 min-w-[220px]">
+            <p className="text-[15px] font-semibold text-gray-900">¿Se borró o se dañó alguien?</p>
+            <p className="text-sm text-gray-600">
+              Trae de un respaldo a una persona o una lista (con sus afiliados, si era líder), sin restaurar toda la campaña.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDialog({ kind: 'people', backup: null })}
+            className="h-10 px-4 rounded-full border border-purple-600 text-purple-700 text-sm font-semibold hover:bg-purple-50"
+          >
+            Restaurar personas…
+          </button>
+        </section>
+      )}
       {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
 
       <BackupList
@@ -272,6 +292,15 @@ function PlatformBackups() {
           backup={dialog.backup}
           preloaded={dialog.preloaded ?? null}
           now={data.now}
+          onClose={() => setDialog(null)}
+          onRestored={load}
+        />
+      )}
+      {dialog?.kind === 'people' && (
+        <PersonRestoreSheet
+          backups={data.backups}
+          now={data.now}
+          initialBackup={dialog.backup}
           onClose={() => setDialog(null)}
           onRestored={load}
         />
@@ -575,6 +604,7 @@ function BackupRow({ backup: b, now, phone, busy, actions }) {
           : ''
   const menu = [
     ...(phone ? [{ label: 'Restaurar…', onClick: () => actions.restore(b) }] : []),
+    { label: '👤 Restaurar personas de este respaldo…', onClick: () => actions.people(b) },
     { label: '⬇ Descargar el archivo', onClick: () => actions.download(b), disabled: !!busy },
     {
       label: b.campaigns.length === 1 ? `📊 Excel de ${b.campaigns[0].name}` : '📊 Excel de una campaña…',

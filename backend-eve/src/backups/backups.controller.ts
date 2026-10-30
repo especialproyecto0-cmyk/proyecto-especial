@@ -20,6 +20,7 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupsService } from './backups.service.js';
+import { PersonRestoreService } from './person-restore.service.js';
 import { backupFileName } from './backup-format.js';
 
 const MAX_UPLOAD = 500 * 1024 * 1024;
@@ -28,7 +29,10 @@ const MAX_UPLOAD = 500 * 1024 * 1024;
 @Controller('platform/backups')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class BackupsController {
-  constructor(private readonly backups: BackupsService) {}
+  constructor(
+    private readonly backups: BackupsService,
+    private readonly people: PersonRestoreService,
+  ) {}
 
   @Get()
   @Roles('superadmin')
@@ -89,6 +93,46 @@ export class BackupsController {
       'Content-Length': String(data.length),
     });
     res.end(data);
+  }
+
+  // Restaurar personas (no toda la campaña). ¿Está esta cédula en este respaldo?
+  // GET /platform/backups/:id/person?campaign=2&cedula=1045000000
+  @Get(':id/person')
+  @Roles('superadmin')
+  findPerson(
+    @Param('id') id: string,
+    @Query('campaign') campaign: string,
+    @Query('cedula') cedula: string,
+  ) {
+    return this.people.find(id, campaign, cedula);
+  }
+
+  // Ver qué se haría, sin guardar nada
+  // POST /platform/backups/:id/people/preview  { campaignId, cedulas, choice: { data, fields?, place, moveBack, below, account } }
+  @Post(':id/people/preview')
+  @Roles('superadmin')
+  previewPeople(
+    @Param('id') id: string,
+    @Body() body: { campaignId?: unknown; cedulas?: unknown; choice?: unknown },
+  ) {
+    return this.people.preview(id, body.campaignId, body.cedulas, body.choice);
+  }
+
+  // POST /platform/backups/:id/people/restore  (lo mismo que preview)
+  @Post(':id/people/restore')
+  @Roles('superadmin')
+  restorePeople(
+    @Param('id') id: string,
+    @Body() body: { campaignId?: unknown; cedulas?: unknown; choice?: unknown },
+    @Req() req: { user: { username: string } },
+  ) {
+    return this.people.restore(
+      id,
+      body.campaignId,
+      body.cedulas,
+      body.choice,
+      req.user.username,
+    );
   }
 
   // POST /platform/backups/:id/restore  { campaignIds: [1, 3], includeShared: true, confirm: "RESTAURAR" }

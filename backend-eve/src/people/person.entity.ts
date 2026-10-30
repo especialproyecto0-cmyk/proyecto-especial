@@ -84,4 +84,15 @@ export class Person {
   @Index()
   @Column({ type: 'text', nullable: true })
   photoByCedula: string | null
+
+  // Si se trajo de un respaldo (Super Admin › Respaldos › «Restaurar
+  // personas»): cuándo, de qué respaldo y quién. La ficha lo dice.
+  @Column({ type: 'timestamptz', nullable: true })
+  restoredAt: Date | null
+
+  @Column({ type: 'text', nullable: true })
+  restoredFrom: string | null
+
+  @Column({ type: 'text', nullable: true })
+  restoredBy: string | null
 }

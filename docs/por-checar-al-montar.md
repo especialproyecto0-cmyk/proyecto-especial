@@ -390,6 +390,17 @@ Quedaron, en orden:
       montar: abrir la ficha de un afiliado que digitó un coordinador con
       foto.
 
+- [ ] **Restaurar personas desde un respaldo** (octubre 2026). Super
+      Admin › Respaldos › «Restaurar personas»: una cédula (la app busca en
+      qué respaldo está, del más nuevo al más viejo) o una lista pegada o en
+      Excel. Compara con hoy y trae solo lo escogido: los datos (con una
+      persona, campo por campo), su lugar (afiliado de…, líder de…), lo que
+      tenía debajo y su cuenta. Lo demás de la campaña no cambia; antes se
+      guarda un respaldo «antes de» de la campaña, y en la ficha queda
+      «Restaurado el … (respaldo del …)». Leer un respaldo grande toma unos
+      segundos por respaldo (se baja de Amazon y se lee entero). Al montar:
+      probarlo con un afiliado de prueba (borrarlo y traerlo de vuelta).
+
 ## Datos para llevar al servidor nuevo
 
 - [ ] **La lista de barrios ya revisada, sin las correcciones.** En el

@@ -38,6 +38,17 @@ describe('Super Admin', { skip }, () => {
     assert.ok(Array.isArray(list) || Array.isArray(list?.backups), 'la lista de respaldos no es una lista')
   })
 
+  // Solo se consulta: ¿está una cédula en un respaldo? (no se restaura nada)
+  it('[sup-personas] buscar una persona en un respaldo', async () => {
+    const list = await getOk('/platform/backups', 'superadmin')
+    const backup = (list.backups ?? list).find((b) => b.campaigns?.length)
+    if (!backup) return
+    const campaign = backup.campaigns[0].id
+    const found = await getOk(`/platform/backups/${backup.id}/person?campaign=${campaign}&cedula=QA-NO-EXISTE`, 'superadmin')
+    assert.equal(found.found, false, 'una cédula que no existe salió como encontrada')
+    assert.ok(Array.isArray(found.roles) || found.inCampaign === false)
+  })
+
   it('[sup-campanas] desde su sesión no ve datos de campañas', async () => {
     for (const path of ['/lookup/summary', '/affiliates/report-data', '/users', '/leaders']) {
       const { status } = await get(path, { role: 'superadmin' })

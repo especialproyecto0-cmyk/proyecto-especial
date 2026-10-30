@@ -236,6 +236,9 @@ POST   /platform/backups                                                superadm
 DELETE /platform/backups/:id                                            superadmin
 GET    /platform/backups/:id                                            superadmin
 GET    /platform/backups/:id/download                                   superadmin
+POST   /platform/backups/:id/people/preview                             superadmin
+POST   /platform/backups/:id/people/restore                             superadmin
+GET    /platform/backups/:id/person                                     superadmin
 POST   /platform/backups/:id/restore                                    superadmin
 POST   /platform/backups/upload                                         superadmin
 GET    /platform/campaigns                                              superadmin

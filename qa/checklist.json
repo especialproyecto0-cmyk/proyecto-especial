@@ -1192,6 +1192,12 @@
     "tag": "datos"
    },
    {
+    "id": "sup-personas",
+    "what": "En Respaldos usa «Restaurar personas»: una cédula borrada (que la busque sola), una con datos editados (escoge qué datos) y un líder borrado con sus afiliados (como lista).",
+    "expect": "Dice en qué respaldo está y con qué lugar; compara con hoy campo por campo; vuelve solo lo escogido, sin tocar lo demás de la campaña, y en la ficha queda «Restaurado el … (respaldo del …)».",
+    "tag": null
+   },
+   {
     "id": "sup-eliminar",
     "what": "Elimina la campaña de prueba (suspendida y escribiendo su nombre).",
     "expect": "No deja eliminar una campaña activa.",

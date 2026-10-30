@@ -33,6 +33,8 @@ export interface PersonDetail {
   // "Digitado por …": quién lo digitó, si fue un Digitador (como afiliado,
   // líder o coordinador — el primero que tenga), y cuándo.
   enteredBy: null | { name: string; as: 'Afiliado' | 'Líder' | 'Coordinador'; at: Date };
+  // Si se trajo de un respaldo: de cuál y quién (ver backups/person-restore.service.ts)
+  restored: null | { at: Date; from: string | null; by: string | null };
   person: Pick<
     Person,
     'cedula' | 'firstName' | 'lastName' | 'phone' | 'phone2' | 'email' | 'address' | 'neighborhood' | 'municipality' | 'birthDate' | 'sex'
@@ -151,6 +153,7 @@ export class PersonDetailService {
 
     return {
       enteredBy: entered?.row ? { name: entered.row.enteredByName as string, as: entered.as, at: entered.row.registeredAt } : null,
+      restored: person.restoredAt ? { at: person.restoredAt, from: person.restoredFrom ?? null, by: person.restoredBy ?? null } : null,
       person: {
         cedula: person.cedula,
         firstName: person.firstName,

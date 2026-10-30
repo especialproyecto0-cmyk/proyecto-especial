@@ -120,3 +120,18 @@ describe('fotos de una persona para la ficha', () => {
     ]);
   });
 });
+
+describe('la foto de registro en la ficha', () => {
+  it('va primero (la que tomó el coordinador al digitarlo), y la ve también quien no ve la del volante', () => {
+    const withRegistry = { ...rows(), registry: [{ id: 41, photoPath: 'c1/planillas/registro-41.jpg', photoAt: '2026-10-30', byName: 'ADRIANA RAMOS' }] };
+    const photos = buildPersonPhotos(withRegistry, sign, false, thumb);
+    expect(photos[0]).toMatchObject({
+      key: 'registry-41',
+      kind: 'registry',
+      url: 'signed:c1/planillas/registro-41.jpg@2026-10-30',
+      thumbUrl: 'thumb:c1/planillas/registro-41.jpg',
+      pedagogoName: 'ADRIANA RAMOS',
+    });
+    expect(photos.some((p) => p.kind === 'affiliate')).toBe(false);
+  });
+});

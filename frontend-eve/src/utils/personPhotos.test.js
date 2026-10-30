@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { shortDate, photoCaption, photoShortLabel, groupPersonPhotos } from './personPhotos.js'
+import { shortDate, photoCaption, photoShortLabel, groupPersonPhotos, personPhotoCaption } from './personPhotos.js'
 
 const at = (y, m, d) => new Date(y, m - 1, d, 12).toISOString()
 
@@ -11,7 +11,10 @@ describe('fotos de la ficha', () => {
 
   it('la leyenda dice qué es, de cuándo y quién la tomó', () => {
     expect(photoCaption({ kind: 'affiliate', status: 'approved', date: at(2026, 10, 1) })).toBe(
-      'Foto del afiliado · Foto aprobada · 1 oct 2026',
+      'Foto del volante (día importante) · Foto aprobada · 1 oct 2026',
+    )
+    expect(photoCaption({ kind: 'registry', date: at(2026, 10, 30), pedagogoName: 'ADRIANA RAMOS' })).toBe(
+      'Foto de registro · la tomó Adriana Ramos al digitar · 30 oct 2026',
     )
     expect(photoCaption({ kind: 'house', date: at(2026, 10, 3), pedagogoName: 'PEDRO GÓMEZ', status: 'flagged' })).toBe(
       'Casa · Visita del 3 oct 2026 · PEDRO GÓMEZ · Marcar para eliminar',
@@ -26,6 +29,7 @@ describe('fotos de la ficha', () => {
 
   it('agrupa sin perder la posición de cada foto en la lista completa', () => {
     const photos = [
+      { key: 'g', kind: 'registry', date: at(2026, 10, 30) },
       { key: 'a', kind: 'affiliate', status: 'approved', date: at(2026, 10, 1) },
       { key: 'l', kind: 'leaderVisit', status: 'ok', date: at(2026, 10, 3) },
       { key: 'h', kind: 'house', status: 'ok', date: at(2026, 10, 3) },
@@ -33,12 +37,13 @@ describe('fotos de la ficha', () => {
     ]
     const groups = groupPersonPhotos(photos)
     expect(groups.map((g) => [g.title, g.items.map((p) => p.index)])).toEqual([
-      ['Foto del afiliado', [0]],
-      ['Visitas de Pedagogía de Líderes', [1, 2]],
-      ['Rondas de Pedagogía de Afiliados', [3]],
+      ['Foto de registro (la tomó el coordinador al digitar)', [0]],
+      ['Foto del volante (día importante)', [1]],
+      ['Visitas de Pedagogía de Líderes', [2, 3]],
+      ['Rondas de Pedagogía de Afiliados', [4]],
     ])
-    expect(groups[1].items[1].caption).toContain('Casa')
-    expect(groupPersonPhotos([photos[3]]).map((g) => g.id)).toEqual(['rounds'])
+    expect(groups[2].items[1].caption).toContain('Casa')
+    expect(groupPersonPhotos([photos[4]]).map((g) => g.id)).toEqual(['rounds'])
     expect(groupPersonPhotos([])).toEqual([])
   })
 })
@@ -48,5 +53,18 @@ describe('etiqueta corta de la miniatura', () => {
     expect(photoShortLabel({ kind: 'house', date: at(2026, 10, 3) })).toBe('Casa · 3 oct 2026')
     expect(photoShortLabel({ kind: 'affiliate', status: 'approved' })).toBe('Foto aprobada')
     expect(photoShortLabel({ kind: 'affiliateRound', roundName: 'RONDA 1', date: at(2026, 9, 15) })).toBe('RONDA 1 · 15 sep 2026')
+  })
+})
+
+describe('la foto de la persona arriba en la ficha', () => {
+  it('dice si es la de registro (la tomó el coordinador al digitar) o la pusieron aparte', () => {
+    const at30 = at(2026, 10, 30)
+    expect(personPhotoCaption({ kind: 'registro', byName: 'ADRIANA RAMOS', byRole: 'coordinator', at: at30 })).toBe(
+      'Foto de registro · la tomó Adriana Ramos (Coordinador) al digitar · 30 oct 2026',
+    )
+    expect(personPhotoCaption({ kind: 'persona', byName: 'ADMIN PRUEBA', byRole: 'admin', at: at30 })).toBe(
+      'Foto de la persona · la puso Admin Prueba (Admin) · 30 oct 2026',
+    )
+    expect(personPhotoCaption(null)).toBe('')
   })
 })

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import type { S3Client } from '@aws-sdk/client-s3';
+import { S3Client } from '@aws-sdk/client-s3';
 import { PersonPhotoService, cleanCedulaList, ALREADY_HAS_PHOTO } from './person-photo.service.js';
 import { Person } from './person.entity.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
-import { isPersonPhotoKey, personPhotoKey, setPhotoStorageForTests } from '../storage/photo-storage.js';
+import { isPersonPhotoKey, isRegistryPhotoKey, personPhotoKey, setPhotoStorageForTests } from '../storage/photo-storage.js';
 
 const inCampaign = <T>(fn: () => Promise<T> | T) => tenantStorage.run({ campaignId: 1, dataSource: {} as any }, fn);
 const BY = { name: 'ANA GOMEZ', role: 'coordinator' as const, cedula: '10' };
@@ -44,6 +44,36 @@ describe('El camino de la foto de la persona', () => {
       expect(isPersonPhotoKey(42, '1045')).toBe(false);
       // Cada foto nueva con su propia marca: dos a la vez no se pisan
       expect(personPhotoKey('1045')).not.toBe(personPhotoKey('1045'));
+    }));
+});
+
+describe('La foto de registro (la que tomó el coordinador al digitar)', () => {
+  it('se reconoce por su camino', () => {
+    expect(isRegistryPhotoKey('c1/planillas/registro-41.jpg')).toBe(true);
+    expect(isRegistryPhotoKey('c1/personas/1045/a.jpg')).toBe(false);
+    expect(isRegistryPhotoKey(null)).toBe(false);
+  });
+
+  it('al cambiarla o quitarla de la persona, el archivo del registro no se borra', () =>
+    inCampaign(async () => {
+      const deleted = fakeS3();
+      const { service, people } = build();
+      vi.mocked(people.findOne).mockResolvedValue({ cedula: '1045', photoPath: 'c1/planillas/registro-41.jpg' } as Person);
+      await service.save('1045', 'c1/personas/1045/nueva.jpg', { ...BY, role: 'admin' }, { replace: true });
+      await service.remove('1045');
+      expect(deleted).toEqual([]);
+    }));
+
+  it('en la pantalla dice que es la de registro', () =>
+    inCampaign(async () => {
+      // Firmar la dirección es un cálculo local: un cliente de verdad, sin conectarse a nada
+      setPhotoStorageForTests({
+        client: new S3Client({ region: 'us-east-2', credentials: { accessKeyId: 'prueba', secretAccessKey: 'prueba' } }),
+        bucket: 'eve-imagenes',
+      });
+      const { service } = build();
+      const view = await service.view({ photoPath: 'c1/planillas/registro-41.jpg', photoAt: new Date(), photoByName: 'ANA', photoByRole: 'coordinator' });
+      expect(view?.kind).toBe('registro');
     }));
 });
 

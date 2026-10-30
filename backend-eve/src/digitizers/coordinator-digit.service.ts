@@ -1,4 +1,14 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
@@ -76,10 +86,23 @@ const TODAY_SQL = `SELECT s."fromCoordinator" AS cedula, count(d.id)::int AS tod
    WHERE s."fromCoordinator" IS NOT NULL AND s.day = $1
    GROUP BY s."fromCoordinator"`;
 
+// Una sola vez: lo que ya había entrado con foto de registro antes de que
+// esa foto pasara a la ficha (la más nueva de cada cédula, solo a quien no tiene)
+const FILL_REGISTRY_PHOTOS_SQL = `UPDATE persons p
+    SET "photoPath" = x."photoPath", "photoAt" = x.at, "photoByName" = x.name, "photoByRole" = 'coordinator', "photoByCedula" = x.coordinator
+   FROM (SELECT DISTINCT ON (d."personCedula") d."personCedula" AS cedula, d."photoPath", coalesce(d."photoAt", d."createdAt") AS at,
+                coalesce(s."enteredByName", s."enteredBy") AS name, s."fromCoordinator" AS coordinator
+           FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+          WHERE s."fromCoordinator" IS NOT NULL AND d."photoPath" IS NOT NULL AND d.result IN ('new', 'existing')
+          ORDER BY d."personCedula", d.id DESC) x
+  WHERE p.cedula = x.cedula AND p."photoPath" IS NULL
+  RETURNING p.cedula`;
+
 @Injectable()
-export class CoordinatorDigitService {
+export class CoordinatorDigitService implements OnApplicationBootstrap {
   // Freno a «revisar cédula», como el del digitador (ver digitizer-rate.ts)
   private readonly rate = new RateLimiter();
+  private readonly logger = new Logger('Fotos de registro');
 
   constructor(
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
@@ -95,6 +118,26 @@ export class CoordinatorDigitService {
     private readonly affiliatesService: AffiliatesService,
     private readonly tenancy: TenancyService,
   ) {}
+
+  // Al arrancar, en cada campaña: la foto de registro de lo que ya entró (una sola vez)
+  onApplicationBootstrap(): void {
+    void this.tenancy
+      .forEachCampaign(async (campaign) => {
+        const filled = await this.fillRegistryPhotos();
+        if (filled)
+          this.logger.log(`Campaña ${campaign.id}: ${filled === 1 ? '1 persona quedó' : `${filled} personas quedaron`} con su foto de registro`);
+      })
+      .catch((err) => this.logger.error(`No se llenaron las fotos de registro: ${err instanceof Error ? err.message : String(err)}`));
+  }
+
+  async fillRegistryPhotos(now = new Date()): Promise<number> {
+    const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    if (setting?.registryPhotosFilledAt) return 0;
+    const out: unknown[] = await this.peopleRepository.query(FILL_REGISTRY_PHOTOS_SQL);
+    const filled = Array.isArray(out[0]) ? (out[0] as unknown[]).length : out.length;
+    await this.settingsRepository.save(Object.assign(setting ?? this.settingsRepository.create({ id: 1 }), { registryPhotosFilledAt: now }));
+    return filled;
+  }
 
   // ======================= El coordinador =======================
 

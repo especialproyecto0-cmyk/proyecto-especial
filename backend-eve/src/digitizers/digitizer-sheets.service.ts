@@ -89,6 +89,11 @@ export type RowState = 'new' | 'existing' | 'cross' | 'to-verify' | 'integrated'
 // Lo de un coordinador que entra al integrar: lo que el verificador dejó pasar
 const VERIFIED = ['ok', 'unlisted'];
 
+// La foto de registro como foto de la persona, solo si no tenía ($1 cédula,
+// $2 la foto, $3 cuándo se tomó, $4 quién, $5 la cédula del coordinador)
+export const REGISTRY_PHOTO_SQL = `UPDATE persons SET "photoPath" = $2, "photoAt" = $3, "photoByName" = $4, "photoByRole" = 'coordinator', "photoByCedula" = $5
+  WHERE cedula = $1 AND "photoPath" IS NULL`;
+
 @Injectable()
 export class DigitizerSheetsService {
   constructor(
@@ -615,6 +620,13 @@ export class DigitizerSheetsService {
       }
       counts[result] += 1;
       await this.draftsRepository.update({ id: d.id }, { result, resultMessage: message });
+      // La foto que tomó el coordinador al digitarlo queda como foto de la
+      // persona, si no tenía (ver PersonPhotoService). Si eso falla, igual entra.
+      if ((result === 'new' || result === 'existing') && sheet.fromCoordinator && d.photoPath) {
+        await this.draftsRepository
+          .query(REGISTRY_PHOTO_SQL, [d.personCedula, d.photoPath, d.photoAt ?? d.createdAt, enteredBy.name, sheet.fromCoordinator])
+          .catch(() => undefined);
+      }
     }
     const waiting = sheet.fromCoordinator ? await this.draftsRepository.countBy({ sheetId, pending: true }) : 0;
     if (waiting === 0) await this.sheetsRepository.update({ id: sheetId }, { status: 'integrated', closedAt: now, closedBy: adminUsername });

@@ -18,7 +18,8 @@ const join = (parts) => parts.filter(Boolean).join(' · ')
 
 // Lo que va debajo de la foto en el visor.
 export function photoCaption(p) {
-  if (p.kind === 'affiliate') return join(['Foto del afiliado', PHOTO_STATUS[p.status]?.label, shortDate(p.date)])
+  if (p.kind === 'registry') return join(['Foto de registro', p.pedagogoName && `la tomó ${titleCaseName(p.pedagogoName)} al digitar`, shortDate(p.date)])
+  if (p.kind === 'affiliate') return join(['Foto del volante (día importante)', PHOTO_STATUS[p.status]?.label, shortDate(p.date)])
   if (p.kind === 'leaderVisit' || p.kind === 'house') {
     return join([p.kind === 'house' ? 'Casa' : 'Líder', `Visita del ${shortDate(p.date)}`, p.pedagogoName, STATUS_LABELS[p.status]])
   }
@@ -27,6 +28,7 @@ export function photoCaption(p) {
 
 // Lo corto que va debajo de cada miniatura (el grupo ya dice de dónde es).
 export function photoShortLabel(p) {
+  if (p.kind === 'registry') return shortDate(p.date) || 'Al digitar'
   if (p.kind === 'affiliate') return PHOTO_STATUS[p.status]?.label ?? 'Foto'
   if (p.kind === 'leaderVisit' || p.kind === 'house') return join([p.kind === 'house' ? 'Casa' : 'Líder', shortDate(p.date)])
   return join([p.roundName ?? 'Ronda', shortDate(p.date)])
@@ -34,15 +36,21 @@ export function photoShortLabel(p) {
 
 const BY_ROLE = { admin: 'Admin', supervisor: 'Supervisor', coordinator: 'Coordinador' }
 
-// Debajo del nombre en la ficha: "Foto de la persona · la puso Ana Gómez (Coordinador) · 30 oct 2026"
+// Debajo del nombre en la ficha: "Foto de la persona · la puso Ana Gómez (Coordinador) · 30 oct 2026",
+// o la de registro: "Foto de registro · la tomó Ana Gómez (Coordinador) al digitar · 30 oct 2026"
 export function personPhotoCaption(photo) {
   if (!photo) return ''
+  if (photo.kind === 'registro') {
+    const by = photo.byName ? `la tomó ${titleCaseName(photo.byName)}${BY_ROLE[photo.byRole] ? ` (${BY_ROLE[photo.byRole]})` : ''} al digitar` : ''
+    return join(['Foto de registro', by, shortDate(photo.at)])
+  }
   const by = photo.byName ? `la puso ${titleCaseName(photo.byName)}${BY_ROLE[photo.byRole] ? ` (${BY_ROLE[photo.byRole]})` : ''}` : ''
   return join(['Foto de la persona', by, shortDate(photo.at)])
 }
 
 const GROUPS = [
-  { id: 'affiliate', title: 'Foto del afiliado', kinds: ['affiliate'] },
+  { id: 'registry', title: 'Foto de registro (la tomó el coordinador al digitar)', kinds: ['registry'] },
+  { id: 'affiliate', title: 'Foto del volante (día importante)', kinds: ['affiliate'] },
   { id: 'visits', title: 'Visitas de Pedagogía de Líderes', kinds: ['leaderVisit', 'house'] },
   { id: 'rounds', title: 'Rondas de Pedagogía de Afiliados', kinds: ['affiliateRound'] },
 ]

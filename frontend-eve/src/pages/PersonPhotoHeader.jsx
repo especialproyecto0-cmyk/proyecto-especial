@@ -42,7 +42,10 @@ function PersonPhotoHeader({ cedula, name, canEdit, state }) {
     const ok = await confirm({
       overFicha: true,
       title: '¿Quitar la foto?',
-      message: `${name} queda sin foto de la persona. Puedes ponerle otra cuando quieras.`,
+      message:
+        photo.kind === 'registro'
+          ? `${name} queda sin foto arriba. La del registro sigue en «📷 Fotos», y le puedes poner otra cuando quieras.`
+          : `${name} queda sin foto de la persona. Puedes ponerle otra cuando quieras.`,
       confirmLabel: 'Quitar foto',
       danger: true,
     })

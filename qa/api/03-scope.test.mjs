@@ -197,7 +197,7 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     if (!someone) return
     if (has('viewer')) {
       const seen = await getOk(`/person-photos/${someone}`, 'viewer')
-      assert.ok(seen.photo === null || typeof seen.photo.url === 'string')
+      assert.ok(seen.photo === null || (typeof seen.photo.url === 'string' && ['registro', 'persona'].includes(seen.photo.kind)))
       assert.equal((await get(`/person-photos/${someone}/ticket`, { role: 'viewer' })).status, 403)
     }
     if (has('reviewer')) assert.equal((await get(`/person-photos/${someone}`, { role: 'reviewer' })).status, 403)

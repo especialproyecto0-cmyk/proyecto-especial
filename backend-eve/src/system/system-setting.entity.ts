@@ -39,4 +39,11 @@ export class SystemSetting {
   // para que nunca se pierda lo digitado sin señal. Ver coordinator-digit.service.ts.
   @Column({ default: true })
   coordinatorPhotoRequired: boolean;
+
+  // Cuándo se llenó, una sola vez, la foto de la persona con la foto de
+  // registro de lo que ya había entrado antes de que existiera (ver
+  // CoordinatorDigitService.fillRegistryPhotos). Si después el Admin quita
+  // una, no vuelve a aparecer sola.
+  @Column({ type: 'timestamptz', nullable: true })
+  registryPhotosFilledAt: Date | null;
 }

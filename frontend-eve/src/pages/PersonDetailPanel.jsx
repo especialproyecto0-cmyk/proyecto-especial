@@ -354,7 +354,8 @@ function AffiliateSection({ data, alsoLeader }) {
 
       <div className="flex flex-wrap gap-1 mb-3">
         {cross && <Badge className={cross.className}>{cross.label}</Badge>}
-        {photo && hasPhotos && <Badge className={photo.className}>{photo.label}</Badge>}
+        {/* La del volante (día importante); la foto de la persona va arriba */}
+        {photo && hasPhotos && <Badge className={photo.className}>Volante: {photo.label.toLowerCase()}</Badge>}
         {data.pedagogyFlagReason && (
           <Badge className="bg-red-100 text-red-700">
             Marcado para eliminar: {AFFILIATE_FLAG_REASON_LABEL[data.pedagogyFlagReason] ?? data.pedagogyFlagReason}

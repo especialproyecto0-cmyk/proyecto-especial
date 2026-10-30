@@ -17,7 +17,16 @@ export class PersonPhotosService {
 
   async getPhotos(cedula: string, role: string): Promise<PersonPhoto[]> {
     const m = this.affiliatesRepository.manager;
-    const [affiliateRows, notes, rounds] = await Promise.all([
+    const [registry, affiliateRows, notes, rounds] = await Promise.all([
+      // La de registro: la que tomó el coordinador en cada registro suyo que entró
+      m.query(
+        `SELECT d.id, d."photoPath", coalesce(d."photoAt", d."createdAt") AS "photoAt", coalesce(s."enteredByName", s."enteredBy") AS "byName"
+           FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+          WHERE d."personCedula" = $1 AND s."fromCoordinator" IS NOT NULL AND d."photoPath" IS NOT NULL AND d.result IN ('new', 'existing')
+          ORDER BY d.id DESC
+          LIMIT 20`,
+        [cedula],
+      ),
       m.query(`SELECT "photoPath", "photoStatus", "uploadedAt" FROM affiliates WHERE "personCedula" = $1`, [cedula]),
       m.query(
         `SELECT n.id, n."createdAt", n.status, n."leaderPhotoPath", n."housePhotoPath", ${fullName('p')} AS "pedagogoName"
@@ -36,12 +45,13 @@ export class PersonPhotosService {
         [cedula],
       ),
     ]);
-    const rows: PersonPhotoRows = { affiliate: affiliateRows[0] ?? null, notes, rounds };
-    const hasAny = (rows.affiliate?.photoPath && role === 'admin') || notes.length > 0 || rounds.length > 0;
+    const rows: PersonPhotoRows = { registry, affiliate: affiliateRows[0] ?? null, notes, rounds };
+    const hasAny = registry.length > 0 || (rows.affiliate?.photoPath && role === 'admin') || notes.length > 0 || rounds.length > 0;
     if (!hasAny) return [];
 
     // Las direcciones se firman antes (es asíncrono) y el armado las toma de aquí
     const pairs: Array<[string, Date | string | null]> = [];
+    for (const r of registry as NonNullable<PersonPhotoRows['registry']>) pairs.push([r.photoPath, r.photoAt]);
     if (rows.affiliate?.photoPath) pairs.push([rows.affiliate.photoPath, rows.affiliate.uploadedAt]);
     for (const n of notes as PersonPhotoRows['notes']) {
       if (n.leaderPhotoPath) pairs.push([n.leaderPhotoPath, n.createdAt]);

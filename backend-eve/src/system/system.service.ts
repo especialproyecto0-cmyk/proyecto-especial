@@ -10,7 +10,7 @@ import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { sumInParts } from '../shared/in-parts.js';
-import { deletePhoto } from '../storage/photo-storage.js';
+import { deletePhoto, isRegistryPhotoKey } from '../storage/photo-storage.js';
 import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.entity.js';
 
 export interface SettingsPatch {
@@ -351,7 +351,8 @@ export class SystemService {
     await sumInParts(cedulas, async (part) => (await this.peopleRepository.delete({ cedula: In(part) }))?.affected);
     // Sus fotos de la persona (con su miniatura), de a 10. Si Amazon no
     // responde, quedan sueltas sin que nadie las use.
-    const photos = rows.map((r) => r.photoPath).filter((k): k is string => !!k);
+    // (la de registro no: es la del registro del coordinador, que se queda)
+    const photos = rows.map((r) => r.photoPath).filter((k): k is string => !!k && !isRegistryPhotoKey(k));
     for (let i = 0; i < photos.length; i += 10) {
       await Promise.all(photos.slice(i, i + 10).map((k) => deletePhoto(k))).catch(() => undefined);
     }

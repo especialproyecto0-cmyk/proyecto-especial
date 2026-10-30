@@ -405,7 +405,7 @@ const RANGES = [
   ['all', 'Todas'],
 ]
 const PAGE = 60
-const ROLE = { coordinator: 'Coordinador', leader: 'Líder' }
+const ROLE = { coordinator: 'Coordinador', leader: 'Líder', affiliate: 'Afiliado' }
 
 function RecentPhotos() {
   const [range, setRange] = useState('today')
@@ -439,8 +439,8 @@ function RecentPhotos() {
         Puestas por coordinadores
       </h3>
       <p className="text-[13px] text-ink-2 mt-0.5">
-        Las que pusieron desde Digitar (la suya o la de sus líderes), las más nuevas primero. Toca una para verla grande, cambiarla o
-        quitarla.
+        Las que pusieron desde Digitar (la suya, la de sus líderes y la que tomaron al digitar a cada afiliado que entró), las más nuevas
+        primero. Toca una para verla grande, cambiarla o quitarla.
       </p>
       <div className="flex flex-wrap items-center gap-2 mt-3">
         {RANGES.map(([id, label]) => (
@@ -495,7 +495,8 @@ function RecentPhotos() {
                   />
                   <p className="mt-1 text-[13px] font-semibold text-ink leading-tight break-words">{titleCaseName(r.name)}</p>
                   <p className="text-[11px] text-ink-2 leading-tight">
-                    {ROLE[r.role] ?? 'Persona'} · {r.selfie ? 'la suya' : `por ${titleCaseName(r.byName ?? '')}`} · {whenText(r.at)}
+                    {ROLE[r.role] ?? 'Persona'} · {r.selfie ? 'la suya' : `por ${titleCaseName(r.byName ?? '')}`}
+                    {r.fromDigit ? ' al digitar' : ''} · {whenText(r.at)}
                   </p>
                 </button>
               </li>
@@ -563,7 +564,11 @@ function PhotoDetail({ row, onClose, onChanged }) {
       <PhotoConfirm
         file={file}
         title={`¿Es la foto de ${name}?`}
-        note="Reemplaza la que puso el coordinador."
+        note={
+          row.fromDigit
+            ? 'Reemplaza la de registro aquí; la del registro sigue en su ficha, en «📷 Fotos».'
+            : 'Reemplaza la que puso el coordinador.'
+        }
         busy={busy}
         error={error}
         onSave={save}
@@ -575,7 +580,8 @@ function PhotoDetail({ row, onClose, onChanged }) {
     <Sheet title={name} subtitle={`CC ${row.cedula} · ${ROLE[row.role] ?? 'Persona'}`} onClose={onClose}>
       <img src={row.url ?? row.thumbUrl} alt={`Foto de ${name}`} className="w-full max-h-[60vh] object-contain rounded-card-sm bg-field" />
       <p className="text-[13px] text-ink-2 mt-2">
-        La puso {row.selfie ? 'la misma persona' : titleCaseName(row.byName ?? 'un coordinador')} · {whenText(row.at)}
+        {row.fromDigit ? 'La tomó' : 'La puso'} {row.selfie ? 'la misma persona' : titleCaseName(row.byName ?? 'un coordinador')}
+        {row.fromDigit ? ' al digitar' : ''} · {whenText(row.at)}
       </p>
       {error && <p className="text-[13px] text-bad mt-2">{error}</p>}
       {choosing ? (

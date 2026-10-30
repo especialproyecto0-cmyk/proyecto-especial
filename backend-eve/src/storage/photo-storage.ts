@@ -69,6 +69,12 @@ export const draftPhotoKey = (
   campaignId = currentCampaignId(),
 ) => `c${campaignId}/planillas/registro-${segment(draftId)}.jpg`;
 
+// La foto de un registro que digitó un coordinador. Al entrar a la base pasa
+// a ser la foto de la persona (si no tenía), sin copiarla: se sigue usando la
+// del registro, y por eso nunca se borra al cambiar o quitar la de la persona.
+export const isRegistryPhotoKey = (key: string | null | undefined) =>
+  !!key && /^c\d+\/planillas\/registro-[A-Za-z0-9_-]+\.jpg$/.test(key);
+
 // La foto de la persona (ver people/person-photo.service.ts). Cada foto nueva
 // lleva su propia marca: si dos personas la ponen casi a la vez, la que no
 // queda no le pisa el archivo a la que sí.

@@ -1,9 +1,11 @@
 // Todas las fotos que hay de una cédula, de donde vengan, para la ficha: la
-// foto del afiliado (la que sube su Líder), las de cada visita de Pedagogía de
-// Líderes (líder y casa) y las de cada ronda de Pedagogía de Afiliados. Aquí
-// solo se arma la lista (función pura); person-photos.service.ts las lee.
+// foto de registro (la que tomó el coordinador al digitarlo, de cada registro
+// suyo que entró), la foto del volante del día importante (la que sube su
+// Líder), las de cada visita de Pedagogía de Líderes (líder y casa) y las de
+// cada ronda de Pedagogía de Afiliados. Aquí solo se arma la lista (función
+// pura); person-photos.service.ts las lee.
 
-export type PersonPhotoKind = 'affiliate' | 'leaderVisit' | 'house' | 'affiliateRound';
+export type PersonPhotoKind = 'registry' | 'affiliate' | 'leaderVisit' | 'house' | 'affiliateRound';
 
 export interface PersonPhoto {
   key: string;
@@ -12,13 +14,14 @@ export interface PersonPhoto {
   // Versión liviana para la grilla (la grande se abre en el visor)
   thumbUrl: string | null;
   date: Date | string | null;
-  // Contexto para la leyenda: quién la tomó, estado, ronda.
+  // Contexto para la leyenda: quién la tomó (el pedagogo, o el coordinador en la de registro), estado, ronda.
   pedagogoName: string | null;
   status: string | null; // foto del afiliado: pending/approved/rejected; visita: ok/revisit/flagged
   roundName: string | null;
 }
 
 export interface PersonPhotoRows {
+  registry?: Array<{ id: number; photoPath: string; photoAt: Date | string | null; byName: string | null }>;
   affiliate: { photoPath: string | null; photoStatus: string | null; uploadedAt: Date | string | null } | null;
   notes: Array<{
     id: number;
@@ -44,6 +47,13 @@ export function buildPersonPhotos(rows: PersonPhotoRows, sign: Sign, canSeeAffil
     const url = sign(path, at);
     if (url) photos.push({ ...photo, url, thumbUrl: thumb(path, at) });
   };
+  for (const r of rows.registry ?? []) {
+    push(
+      { key: `registry-${r.id}`, kind: 'registry', date: r.photoAt, pedagogoName: r.byName, status: null, roundName: null },
+      r.photoPath,
+      r.photoAt,
+    );
+  }
   if (canSeeAffiliatePhoto && rows.affiliate?.photoPath) {
     push(
       { key: 'affiliate', kind: 'affiliate', date: rows.affiliate.uploadedAt, pedagogoName: null, status: rows.affiliate.photoStatus, roundName: null },

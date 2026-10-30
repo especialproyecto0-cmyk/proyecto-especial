@@ -372,6 +372,16 @@ Quedaron, en orden:
       Al montar: en un celular real, poner la foto propia y la de un líder
       con la cámara, también sin señal; y en el computador cargar un .zip
       de prueba y revisar «Puestas por coordinadores».
+      **Foto de registro:** la que toma el coordinador al digitar a un
+      afiliado pasa a ser su foto (arriba en la ficha, «Foto de registro»)
+      cuando el registro entra a la base, si no tenía otra; y queda siempre
+      en «📷 Fotos». La del volante del día importante sale abajo, como
+      «Foto del volante (día importante)». Al arrancar por primera vez con
+      este cambio, el servidor llena una sola vez la de los que ya habían
+      entrado con foto (el registro del servidor dice cuántas personas en
+      cada campaña). Si después se quita alguna, no vuelve sola. Revisar al
+      montar: abrir la ficha de un afiliado que digitó un coordinador con
+      foto.
 
 ## Datos para llevar al servidor nuevo
 

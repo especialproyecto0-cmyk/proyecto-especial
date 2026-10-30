@@ -7,6 +7,7 @@ import { colombiaDayStart } from '../digitizers/digitizer-rules.js';
 import {
   deletePhoto,
   isPersonPhotoKey,
+  isRegistryPhotoKey,
   personPhotoKey,
   photoThumbUrl,
   photoUploadTicket,
@@ -20,7 +21,11 @@ import {
 // - el Admin en bloque (Cargas › Fotos de personas), con la cédula como nombre
 //   de cada archivo: solo a quien no tiene, salvo que diga «Reemplazar esas»;
 // - el coordinador desde Digitar: la suya y la de sus líderes, solo si no
-//   tienen (ver CoordinatorDigitService). Después solo el Admin la cambia.
+//   tienen (ver CoordinatorDigitService). Después solo el Admin la cambia;
+// - y la foto de registro: la que tomó el coordinador al digitar a un
+//   afiliado, cuando ese registro entra a la base y la persona no tenía (ver
+//   DigitizerSheetsService.integrate). Esa sigue siendo la del registro: al
+//   cambiarla o quitarla no se borra el archivo (ver isRegistryPhotoKey).
 // El navegador la sube directo a Amazon con un permiso firmado y después se
 // guarda aquí el camino (ver personPhotoKey).
 
@@ -37,6 +42,8 @@ export interface PersonPhotoView {
   at: Date | null;
   byName: string | null;
   byRole: string | null;
+  // 'registro': la que tomó el coordinador al digitarlo; 'persona': la pusieron aparte
+  kind: 'registro' | 'persona';
 }
 
 export const ALREADY_HAS_PHOTO = 'Ya tiene foto. Para cambiarla, comunícate con el admin.';
@@ -66,7 +73,14 @@ export class PersonPhotoService {
   async view(p: Pick<Person, 'photoPath' | 'photoAt' | 'photoByName' | 'photoByRole'> | null | undefined): Promise<PersonPhotoView | null> {
     if (!p?.photoPath) return null;
     const [url, thumbUrl] = await Promise.all([photoViewUrl(p.photoPath, p.photoAt), photoThumbUrl(p.photoPath, p.photoAt)]);
-    return { url, thumbUrl, at: p.photoAt ?? null, byName: p.photoByName ?? null, byRole: p.photoByRole ?? null };
+    return {
+      url,
+      thumbUrl,
+      at: p.photoAt ?? null,
+      byName: p.photoByName ?? null,
+      byRole: p.photoByRole ?? null,
+      kind: isRegistryPhotoKey(p.photoPath) ? 'registro' : 'persona',
+    };
   }
 
   async photoOf(cedula: string) {
@@ -124,8 +138,10 @@ export class PersonPhotoService {
     return { removed: true };
   }
 
-  // La foto y su miniatura. Si Amazon no responde, quedan sueltas pero nadie las usa.
+  // La foto y su miniatura. Si Amazon no responde, quedan sueltas pero nadie
+  // las usa. La de un registro no: el registro la sigue usando.
   async removeFiles(key: string) {
+    if (isRegistryPhotoKey(key)) return;
     await deletePhoto(key).catch(() => undefined);
   }
 
@@ -217,7 +233,8 @@ export class PersonPhotoService {
     const rows: Array<Record<string, any>> = await this.peopleRepository.query(
       `SELECT p.cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p."photoByName", p."photoByCedula",
               EXISTS (SELECT 1 FROM coordinators c WHERE c."personCedula" = p.cedula) AS "isCoordinator",
-              EXISTS (SELECT 1 FROM leaders l WHERE l."personCedula" = p.cedula) AS "isLeader"
+              EXISTS (SELECT 1 FROM leaders l WHERE l."personCedula" = p.cedula) AS "isLeader",
+              EXISTS (SELECT 1 FROM affiliates a WHERE a."personCedula" = p.cedula) AS "isAffiliate"
          FROM persons p WHERE ${filtered}
         ORDER BY p."photoAt" DESC, p.cedula
         LIMIT ${limit} OFFSET ${offset}`,
@@ -230,7 +247,8 @@ export class PersonPhotoService {
         rows.map(async (r) => ({
           cedula: r.cedula,
           name: fullName(r.firstName, r.lastName) || r.cedula,
-          role: r.isCoordinator ? 'coordinator' : r.isLeader ? 'leader' : null,
+          role: r.isCoordinator ? 'coordinator' : r.isLeader ? 'leader' : r.isAffiliate ? 'affiliate' : null,
+          fromDigit: isRegistryPhotoKey(r.photoPath),
           byName: r.photoByName ?? null,
           byCedula: r.photoByCedula ?? null,
           selfie: r.photoByCedula === r.cedula,

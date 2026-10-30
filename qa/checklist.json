@@ -173,8 +173,8 @@
    },
    {
     "id": "fic-foto",
-    "what": "Como Admin o Supervisor, pon, cambia y quita la foto de la persona en la ficha; luego ábrela como Visor.",
-    "expect": "Sale arriba junto al nombre, con quién la puso y cuándo, y se ve grande al tocarla. El Visor solo la ve.",
+    "what": "Como Admin o Supervisor, pon, cambia y quita la foto de la persona en la ficha; luego ábrela como Visor. Abre también la de un afiliado que digitó un coordinador con foto.",
+    "expect": "Sale arriba junto al nombre, con quién la puso y cuándo, y se ve grande al tocarla. La del afiliado digitado con foto sale como «Foto de registro»; la del volante (día importante) sale abajo, en «📷 Fotos». El Visor solo la ve.",
     "tag": null
    },
    {

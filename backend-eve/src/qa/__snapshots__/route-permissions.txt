@@ -226,6 +226,7 @@ GET    /people/:cedula                                                  admin
 DELETE /person-photos/:cedula                                           admin, supervisor
 GET    /person-photos/:cedula                                           admin, supervisor, viewer
 POST   /person-photos/:cedula                                           admin, supervisor
+GET    /person-photos/:cedula/image                                     admin, supervisor, viewer
 GET    /person-photos/:cedula/ticket                                    admin, supervisor
 POST   /person-photos/bulk/check                                        admin
 POST   /person-photos/bulk/save                                         admin

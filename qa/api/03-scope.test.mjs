@@ -199,8 +199,14 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
       const seen = await getOk(`/person-photos/${someone}`, 'viewer')
       assert.ok(seen.photo === null || (typeof seen.photo.url === 'string' && ['registro', 'persona'].includes(seen.photo.kind)))
       assert.equal((await get(`/person-photos/${someone}/ticket`, { role: 'viewer' })).status, 403)
+      // La de «Imprimir ficha»: la imagen misma, o nada si no tiene
+      const printed = await getOk(`/person-photos/${someone}/image`, 'viewer')
+      assert.ok(printed.image === null || (printed.image.startsWith('data:image/jpeg;base64,') && ['registro', 'persona'].includes(printed.kind)))
     }
-    if (has('reviewer')) assert.equal((await get(`/person-photos/${someone}`, { role: 'reviewer' })).status, 403)
+    if (has('reviewer')) {
+      assert.equal((await get(`/person-photos/${someone}`, { role: 'reviewer' })).status, 403)
+      assert.equal((await get(`/person-photos/${someone}/image`, { role: 'reviewer' })).status, 403)
+    }
     if (has('admin')) {
       const recent = await getOk('/person-photos/recent?range=all&limit=5', 'admin')
       assert.ok(recent.total >= recent.rows.length && recent.rows.every((r) => typeof r.url === 'string'), 'puestas por coordinadores')

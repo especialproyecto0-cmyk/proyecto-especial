@@ -186,7 +186,7 @@
    {
     "id": "fic-imprimir",
     "what": "Toca “🖨 Imprimir ficha” en un coordinador, un líder y un afiliado.",
-    "expect": "Vista previa en carta vertical con sus datos y, si tiene gente, su lista con TOTAL.",
+    "expect": "Vista previa en carta vertical con sus datos y, si tiene gente, su lista con TOTAL. Si tiene foto, sale arriba a la derecha («Foto de la persona» o «Foto de registro»); sin foto, la hoja sale igual, sin el espacio.",
     "tag": null
    },
    {

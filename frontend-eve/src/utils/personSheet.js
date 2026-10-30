@@ -77,7 +77,7 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
               ],
             ]),
         ...present([
-          ['Foto', hasPhotos ? PHOTO_STATUS[a.photoStatus]?.label : ''],
+          ['Foto del volante', hasPhotos ? PHOTO_STATUS[a.photoStatus]?.label : ''],
           ['Registrado', alsoLeader ? '' : date(a.registeredAt)],
           [
             'Llamadas',
@@ -185,4 +185,11 @@ export function personSheetFilename(detail, stamp) {
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '')
   return `ficha_${slug || detail.person.cedula}_${stamp}.pdf`
+}
+
+// La foto en el PDF: cabe en la caja (ancho × alto) sin deformarse
+export function photoBox(width, height, maxWidth, maxHeight) {
+  if (!width || !height) return { width: maxWidth, height: maxHeight }
+  const scale = Math.min(maxWidth / width, maxHeight / height)
+  return { width: Math.round(width * scale * 10) / 10, height: Math.round(height * scale * 10) / 10 }
 }

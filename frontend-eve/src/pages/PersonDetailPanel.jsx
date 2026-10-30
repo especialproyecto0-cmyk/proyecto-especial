@@ -412,7 +412,28 @@ function AffiliateSection({ data, alsoLeader }) {
   )
 }
 
-// "Imprimir ficha": la ficha en PDF, por la vista previa (ver utils/personSheetPdf.js)
+// La foto para el PDF, con su tamaño (si no se puede, la ficha sale sin foto)
+async function sheetPhoto(cedula) {
+  try {
+    const res = await api.get(`/person-photos/${encodeURIComponent(cedula)}/image`)
+    if (!res.data.image) return null
+    const img = new Image()
+    img.src = res.data.image
+    await img.decode()
+    return {
+      dataUrl: res.data.image,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      label: res.data.kind === 'registro' ? 'Foto de registro' : 'Foto de la persona',
+    }
+  } catch {
+    return null
+  }
+}
+
+// "Imprimir ficha": la ficha en PDF, por la vista previa (ver utils/personSheetPdf.js),
+// con la foto de la persona arriba si tiene (la entrega el servidor: la miniatura; se pide
+// aquí y no se toma de la ficha, por si se imprime antes de que la ficha la termine de cargar)
 function PrintSheetButton({ detail }) {
   const hasPhotos = useCampaignHas('photos')
   const hasCalls = useCampaignHas('calls')
@@ -420,8 +441,11 @@ function PrintSheetButton({ detail }) {
   async function print() {
     setBusy(true)
     try {
-      const { printPersonSheet } = await import('../utils/personSheetPdf.js')
-      printPersonSheet(detail, { hasPhotos, hasCalls })
+      const [{ printPersonSheet }, image] = await Promise.all([
+        import('../utils/personSheetPdf.js'),
+        hasPhotos ? sheetPhoto(detail.person.cedula) : null,
+      ])
+      printPersonSheet(detail, { hasPhotos, hasCalls }, image)
     } finally {
       setBusy(false)
     }

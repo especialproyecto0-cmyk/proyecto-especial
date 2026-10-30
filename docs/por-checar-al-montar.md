@@ -34,6 +34,12 @@ reales. Se van tachando a medida que se hacen.
       bloqueo: conviene una regla de ciclo de vida para `subidos/` que borre
       las versiones viejas en pocos días (son archivos grandes y se suben
       poco).
+- [ ] **La foto en «Imprimir ficha»** la lee el servidor directo del bucket
+      de fotos (la miniatura; si no hay, la foto, hasta 3 MB) y la mete en el
+      PDF (`readPhoto` en `backend-eve/src/storage/photo-storage.ts`). Revisar
+      que el usuario de Amazon del servidor tenga `s3:GetObject` sobre
+      `S3_BUCKET_IMAGENES` (los enlaces firmados ya lo necesitan) y que una
+      ficha con foto se imprima con la foto arriba a la derecha.
 
 ## Servidores y base de datos (Railway)
 

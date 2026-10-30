@@ -51,6 +51,7 @@ describe('Campaña Edil', { skip }, () => {
     // Sin fotos: tampoco la foto de la persona
     '/person-photos/recent',
     '/person-photos/1',
+    '/person-photos/1/image',
   ]
   for (const path of forbidden) {
     it(`[edi-menu] no puede usar ${path.split('?')[0]}`, async () => {

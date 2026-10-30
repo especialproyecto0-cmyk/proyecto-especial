@@ -241,6 +241,25 @@ export async function existingPhotoKeys(keys: string[]): Promise<Set<string>> {
   return found;
 }
 
+// Los bytes de una foto (ej. para ponerla en el PDF de la ficha, que se arma
+// en el navegador): la miniatura si está, si no la grande. null si no está.
+export async function readPhoto(key: string, maxBytes = 3 * 1024 * 1024): Promise<Buffer | null> {
+  if (!isS3Key(key)) return null;
+  const { client, bucket: Bucket } = bucket();
+  for (const Key of [thumbKeyOf(key), key]) {
+    try {
+      const out = await client.send(new GetObjectCommand({ Bucket, Key }));
+      if (!out.Body) continue;
+      const bytes = Buffer.from(await out.Body.transformToByteArray());
+      if (bytes.length > 0 && bytes.length <= maxBytes) return bytes;
+    } catch (err) {
+      const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+      if (status !== 404 && (err as { name?: string })?.name !== 'NoSuchKey') throw err;
+    }
+  }
+  return null;
+}
+
 // Borra una foto y su miniatura (ej. el Líder quita la foto de un afiliado):
 // así no vuelve sola si el afiliado se borra y se sube de nuevo (ver
 // reconnectPhotos en affiliates.service). Con versiones en el bucket, Amazon

@@ -46,6 +46,13 @@ export class PersonPhotoController {
     return this.service.photoOf(cedula);
   }
 
+  // La foto para «Imprimir ficha» (el PDF se arma en el navegador)
+  @Get(':cedula/image')
+  @Roles('admin', 'supervisor', 'viewer')
+  image(@Param('cedula') cedula: string) {
+    return this.service.image(cedula);
+  }
+
   @Get(':cedula/ticket')
   @Roles('admin', 'supervisor')
   ticket(@Param('cedula') cedula: string) {

@@ -1,30 +1,46 @@
 import autoTable from 'jspdf-autotable'
 import { TABLE_FONT } from './exportOptions.js'
 import { addPageNumbers, newDoc, previewPdf, todayStamp } from './reportUtils.js'
-import { personSheet, personSheetFilename } from './personSheet.js'
+import { personSheet, personSheetFilename, photoBox } from './personSheet.js'
 import { BRAND } from './pdfTables.js'
 
 // La ficha de una persona en PDF (el contenido lo arma personSheet.js). Sale
 // por la vista previa como los informes, en carta vertical la primera vez.
+// photo: la foto de la persona arriba a la derecha, junto al nombre
+// ({ dataUrl, width, height, label }; ver PrintSheetButton en PersonDetailPanel).
 
-function render(sheet, choice) {
+const PHOTO_BOX = { width: 72, height: 90 }
+
+function render(sheet, choice, photo) {
   const doc = newDoc(choice?.page)
   const font = TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal
   const margin = { left: 40, right: 40, bottom: 34 }
   const width = doc.internal.pageSize.getWidth()
+  // Con foto, el nombre y lo de arriba dejan su espacio a la derecha
+  const box = photo ? photoBox(photo.width, photo.height, PHOTO_BOX.width, PHOTO_BOX.height) : null
+  const textWidth = width - 80 - (box ? PHOTO_BOX.width + 14 : 0)
+  if (box) {
+    const x = width - 40 - box.width
+    doc.addImage(photo.dataUrl, 'JPEG', x, 28, box.width, box.height)
+    doc.setFontSize(7)
+    doc.setTextColor(130)
+    doc.text(photo.label, x + box.width / 2, 28 + box.height + 9, { align: 'center' })
+  }
 
   doc.setFontSize(18)
   doc.setTextColor(0)
-  doc.text(doc.splitTextToSize(sheet.name, width - 80), 40, 44)
-  let y = 44 + doc.splitTextToSize(sheet.name, width - 80).length * 20
+  doc.text(doc.splitTextToSize(sheet.name, textWidth), 40, 44)
+  let y = 44 + doc.splitTextToSize(sheet.name, textWidth).length * 20
   doc.setFontSize(10)
   doc.setTextColor(70)
-  doc.text(doc.splitTextToSize(sheet.subtitle, width - 80), 40, y)
+  doc.text(doc.splitTextToSize(sheet.subtitle, textWidth), 40, y)
   y += 14
   doc.setFontSize(8)
   doc.setTextColor(130)
   doc.text(`Ficha generada: ${new Date().toLocaleString('es-CO')}`, 40, y)
   y += 10
+  // Lo de abajo empieza después de la foto
+  if (box) y = Math.max(y, 28 + box.height + 16)
 
   for (const block of sheet.blocks) {
     // El título no queda solo al pie de una hoja
@@ -95,10 +111,10 @@ function render(sheet, choice) {
   return doc
 }
 
-export function printPersonSheet(detail, features) {
+export function printPersonSheet(detail, features, photo = null) {
   const sheet = personSheet(detail, features)
   // columns vacío: la ficha no tiene columnas que elegir, solo papel y letra
-  previewPdf(personSheetFilename(detail, todayStamp()), [], (choice) => render(sheet, choice), {
+  previewPdf(personSheetFilename(detail, todayStamp()), [], (choice) => render(sheet, choice, photo), {
     defaultPage: { orientation: 'portrait' },
   })
 }

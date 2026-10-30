@@ -190,3 +190,23 @@ describe('Las cédulas que manda la pantalla', () => {
     expect(cleanCedulaList(['1', '2', '3'], 2)).toEqual({ error: 'Máximo 2 a la vez' });
   });
 });
+
+describe('La foto en «Imprimir ficha»', () => {
+  it('entrega la miniatura lista para el PDF; sin foto, nada', () =>
+    inCampaign(async () => {
+      const asked: string[] = [];
+      const send = vi.fn(async (cmd: { constructor: { name: string }; input: { Key: string } }) => {
+        asked.push(cmd.input.Key);
+        return { Body: { transformToByteArray: async () => new Uint8Array([0xff, 0xd8, 0xff]) } };
+      });
+      setPhotoStorageForTests({ client: { send } as unknown as S3Client, bucket: 'eve-imagenes' });
+      const { service, people } = build();
+      vi.mocked(people.findOne).mockResolvedValueOnce({ cedula: '1045', photoPath: 'c1/personas/1045/a.jpg' } as Person);
+      expect(await service.image('1045')).toEqual({ image: 'data:image/jpeg;base64,/9j/', kind: 'persona' });
+      expect(asked).toEqual(['c1/miniaturas/personas/1045/a.jpg']);
+      vi.mocked(people.findOne).mockResolvedValueOnce({ cedula: '1045', photoPath: 'c1/planillas/registro-41.jpg' } as Person);
+      expect(await service.image('1045')).toMatchObject({ kind: 'registro' });
+      vi.mocked(people.findOne).mockResolvedValueOnce({ cedula: '1045', photoPath: null } as unknown as Person);
+      expect(await service.image('1045')).toEqual({ image: null });
+    }));
+});

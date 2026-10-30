@@ -12,6 +12,7 @@ import {
   photoThumbUrl,
   photoUploadTicket,
   photoViewUrl,
+  readPhoto,
 } from '../storage/photo-storage.js';
 
 // La foto de la persona: una por cédula, la misma si es coordinador, líder y
@@ -90,6 +91,16 @@ export class PersonPhotoService {
     });
     if (!person) throw new NotFoundException('No hay nadie con esa cédula');
     return { photo: await this.view(person) };
+  }
+
+  // La foto para el PDF de la ficha (que se arma en el navegador): la
+  // miniatura, como «data:image/jpeg;base64,…». image null si no tiene.
+  async image(cedula: string) {
+    const person = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath'] });
+    if (!person) throw new NotFoundException('No hay nadie con esa cédula');
+    const bytes = person.photoPath ? await readPhoto(person.photoPath).catch(() => null) : null;
+    if (!bytes) return { image: null };
+    return { image: `data:image/jpeg;base64,${bytes.toString('base64')}`, kind: isRegistryPhotoKey(person.photoPath) ? 'registro' : 'persona' };
   }
 
   // Permiso para subir una foto nueva de esa persona (cada una con su propio camino)

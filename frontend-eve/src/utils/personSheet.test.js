@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { personSheet, personSheetFilename } from './personSheet.js'
+import { personSheet, personSheetFilename, photoBox } from './personSheet.js'
 
 const counts = (affiliates, inCensus) => ({
   affiliates,
@@ -52,7 +52,7 @@ describe('personSheet', () => {
     expect(sheet.blocks[1].title).toBe('Como afiliado')
     expect(affiliate).toMatchObject({ Grupo: 'Norte', Líder: 'BETO DIAZ (CC 2)', 'Puesto de votación': 'COLEGIO X', Mesa: '7' })
     expect(affiliate.Llamadas).toBe('Nadie lo ha llamado todavía')
-    expect(affiliate).not.toHaveProperty('Foto') // campaña sin fotos
+    expect(affiliate).not.toHaveProperty('Foto del volante') // campaña sin fotos
   })
 
   it('sin censo: lo dice en vez de dejar el puesto en blanco', () => {
@@ -133,5 +133,14 @@ describe('personSheet', () => {
 
   it('nombre de archivo sin tildes ni espacios', () => {
     expect(personSheetFilename({ person }, '2026-10-07')).toBe('ficha_ana_maria_perez_2026-10-07.pdf')
+  })
+})
+
+describe('la foto en el PDF de la ficha', () => {
+  it('cabe en su caja sin deformarse', () => {
+    expect(photoBox(320, 400, 72, 90)).toEqual({ width: 72, height: 90 })
+    expect(photoBox(400, 300, 72, 90)).toEqual({ width: 72, height: 54 })
+    expect(photoBox(100, 400, 72, 90)).toEqual({ width: 22.5, height: 90 })
+    expect(photoBox(0, 0, 72, 90)).toEqual({ width: 72, height: 90 })
   })
 })

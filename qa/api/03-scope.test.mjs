@@ -1,7 +1,7 @@
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { CONFIGURED_ROLES } from '../lib/env.mjs'
-import { get, getOk, session } from '../lib/api.mjs'
+import { coordinatorAccess, get, getOk, isFeatureGated, session } from '../lib/api.mjs'
 
 // Alcance de los roles de campo: además de "puede usar esta ruta", que solo
 // vea lo suyo. Un Líder no ve los afiliados de otro líder; un Coordinador, los
@@ -45,8 +45,15 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     { skip: !has('coordinator') && 'sin usuario Coordinador' },
     async () => {
       const me = (await session('coordinator')).user.personCedula
-      const mine = await getOk(`/leaders/by-coordinator/${me}`, 'coordinator')
-      assert.ok(mine.length > 0, 'el coordinador de prueba no tiene líderes')
+      if ((await coordinatorAccess()).showLeaders) {
+        const mine = await getOk(`/leaders/by-coordinator/${me}`, 'coordinator')
+        assert.ok(mine.length > 0, 'el coordinador de prueba no tiene líderes')
+      } else {
+        // «Mis Líderes» apagado (lo decide el Admin): el servidor no le entrega ni los suyos
+        const r = await get(`/leaders/by-coordinator/${me}`, { role: 'coordinator' })
+        assert.ok(isFeatureGated('coordinator', r), `con «Mis Líderes» apagado recibió ${r.status}`)
+        assert.ok((await getOk('/coordinator-digit/leaders', 'coordinator')).length > 0, 'el coordinador de prueba no tiene líderes')
+      }
       const otherCoordinator = leaders.find((l) => l.coordinatorCedula && l.coordinatorCedula !== me)?.coordinatorCedula
       assert.equal((await get(`/leaders/by-coordinator/${otherCoordinator}`, { role: 'coordinator' })).status, 403)
       assert.equal((await get(`/affiliates/progress/by-coordinator/${otherCoordinator}`, { role: 'coordinator' })).status, 403)
@@ -113,6 +120,37 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
       }
     },
   )
+
+  // Coordinadores que digitan (Cargas › Digitadores › Coordinadores): solo lectura
+  it(
+    '[coo-habilitado] Coordinador: solo lo que el Admin le habilitó, y nada del Admin ni del verificador',
+    { skip: !has('coordinator') && 'sin usuario Coordinador' },
+    async () => {
+      const me = (await session('coordinator')).user.personCedula
+      const access = await coordinatorAccess()
+      assert.ok(['off', 'open', 'closed'].includes(access.digit), `digit: ${access.digit}`)
+      for (const path of ['/coordinator-access', '/coordinator-access/follow-ups', '/coordinator-access/not-in', '/coordinator-verify', '/coordinator-verify/next']) {
+        assert.equal((await get(path, { role: 'coordinator' })).status, 403, path)
+      }
+      // Lo digitado con un líder ajeno: no
+      const other = foreignLeader(me, null)
+      assert.equal((await get(`/coordinator-digit/leaders/${other}/drafts`, { role: 'coordinator' })).status, 403, 'planilla de un líder ajeno')
+      // Lo que no entró: solo si se lo dejaron ver
+      const notIn = await get('/coordinator-digit/not-in', { role: 'coordinator' })
+      if (access.showRejected) assert.equal(notIn.status, 200)
+      else assert.ok(isFeatureGated('coordinator', notIn), `«lo que no entró» oculto respondió ${notIn.status}`)
+    },
+  )
+
+  it('[car-coordinadores] Admin: cada coordinador con lo que le dejó ver, y los verificadores', { skip: !has('admin') && 'sin usuario Admin' }, async () => {
+    const [access, coordinators] = await Promise.all([getOk('/coordinator-access', 'admin'), getOk('/coordinators', 'admin')])
+    assert.equal(access.coordinators.length, coordinators.length, 'no salen todos los coordinadores')
+    for (const c of access.coordinators) {
+      for (const key of ['digitEnabled', 'showRejected', 'showLeaders', 'hasAccount']) assert.equal(typeof c[key], 'boolean', `${c.cedula}.${key}`)
+      assert.ok(c.toVerify <= c.sent && c.notIn <= c.sent, `cifras de ${c.cedula}`)
+    }
+    assert.ok(Array.isArray(access.verifiers))
+  })
 
   for (const role of ['reviewer', 'llamador', 'pedagogo', 'pedagogo_afiliados']) {
     it(

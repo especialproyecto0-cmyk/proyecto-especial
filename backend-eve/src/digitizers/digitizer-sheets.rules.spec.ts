@@ -79,8 +79,11 @@ describe('filtros de la lista de planillas', () => {
       day: undefined,
       enteredBy: 'ana.ruiz',
       q: 'Pedro',
+      source: undefined,
       order: 'old',
     });
+    expect(parseSheetFilter({ source: 'coordinators' }).source).toBe('coordinators');
+    expect(parseSheetFilter({ source: 'otros' }).source).toBeUndefined();
     expect(parseSheetFilter({ status: 'x', closed: 'borrada', from: '19/10/2026', day: '2026-13-45', order: 'x' })).toMatchObject({
       status: 'open',
       closed: undefined,

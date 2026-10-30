@@ -335,6 +335,23 @@ Quedaron, en orden:
       ve en amarillo apenas escribe la cédula. Al montar: si antes de esto
       se volvió a digitar a alguien eliminado, quedó con los datos viejos;
       corregirlo con Editar en Organización.
+- [ ] **Coordinadores que digitan, con verificador** (octubre 2026). Cada
+      coordinador entra con su cuenta de coordinador (Credenciales) y ve lo
+      que el Admin le deje en Cargas › Digitadores › Coordinadores: digitar
+      los afiliados de sus líderes (hasta una fecha), lo que no entró y por
+      qué, y «Mis Líderes». **Todo empieza apagado, también «Mis Líderes»:**
+      al montar, los coordinadores que hoy usan su pantalla de líderes dejan
+      de verla hasta que el Admin la prenda (se puede a todos a la vez:
+      «Marcar todos» › «Mis Líderes ▾» › Mostrar). Lo que digitan va siempre
+      a planillas (Planillas › «De coordinadores») y pasa por un digitador
+      con el permiso «Verificar» (Equipo › Editar); sin verificador asignado
+      se queda esperando (la pestaña avisa). Las fotos de cada registro van a
+      Amazon en `c<campaña>/planillas/` (el mismo depósito y las mismas
+      reglas de las demás fotos: revisar que la regla CORS del depósito de
+      imágenes permita subir desde el dominio de la app, como para Pedagogía).
+      Las columnas nuevas se crean solas al arrancar el servidor. Al montar:
+      en el celular de un coordinador, prenderle Digitar, guardar uno con
+      foto, verificarlo con el verificador e integrarlo.
 
 ## Datos para llevar al servidor nuevo
 

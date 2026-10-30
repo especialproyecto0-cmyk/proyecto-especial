@@ -112,3 +112,11 @@ export function uploadAffiliatePedagogyPhoto(cedula, roundId, file) {
     save: (key) => api.patch(`/affiliate-pedagogy/affiliates/${cedula}/photo`, { roundId, photoPath: key }),
   })
 }
+
+// La foto de un registro que digitó un coordinador (opcional, mientras no se haya verificado)
+export function uploadCoordinatorDraftPhoto(draftId, file) {
+  return uploadPhoto(`Registro ${draftId}`, file, {
+    ticket: () => api.get(`/coordinator-digit/drafts/${draftId}/photo-ticket`).then((res) => res.data),
+    save: (key) => api.post(`/coordinator-digit/drafts/${draftId}/photo`, { photoPath: key }),
+  })
+}

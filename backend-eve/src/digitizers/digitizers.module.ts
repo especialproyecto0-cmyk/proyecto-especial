@@ -20,6 +20,8 @@ import { DigitizerAlert } from './digitizer-alert.entity.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { DigitizersService } from './digitizers.service.js';
 import { DigitizerController, DigitizerRequestsController, DigitizersController } from './digitizers.controller.js';
+import { CoordinatorDigitService } from './coordinator-digit.service.js';
+import { CoordinatorAccessController, CoordinatorDigitController, CoordinatorVerifyController } from './coordinator-digit.controller.js';
 
 @Module({
   imports: [
@@ -30,7 +32,7 @@ import { DigitizerController, DigitizerRequestsController, DigitizersController 
     LeadersModule,
     CoordinatorsModule,
   ],
-  controllers: [DigitizersController, DigitizerController, DigitizerRequestsController],
-  providers: [DigitizersService, DigitizerSheetsService],
+  controllers: [DigitizersController, DigitizerController, DigitizerRequestsController, CoordinatorDigitController, CoordinatorVerifyController, CoordinatorAccessController],
+  providers: [DigitizersService, DigitizerSheetsService, CoordinatorDigitService],
 })
 export class DigitizersModule {}

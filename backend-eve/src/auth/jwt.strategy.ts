@@ -6,6 +6,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
 import { DataSource } from 'typeorm';
 import { jwtSecret } from './jwt-secret.js';
+import { schemaFor } from '../tenancy/entities.js';
 
 // Lo que ve quien queda por fuera (ver Login.jsx y el 401 de api/axios.js).
 export const SUSPENDED_MESSAGE = 'Tu cuenta está suspendida.';
@@ -67,6 +68,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             if ((payload.sv ?? 0) !== account.sessionVersion) throw new UnauthorizedException(PASSWORD_CHANGED_MESSAGE);
         }
 
+        // El coordinador: qué le dejó ver el Admin (ver coordinatorRouteAllowed en RolesGuard)
+        let coordinatorAccess: { showLeaders: boolean } | undefined;
+        if (payload.role === 'coordinator') {
+            const [row] = await this.dataSource.query(
+                `SELECT "showLeaders" FROM "${schemaFor(campaignId!)}".coordinators WHERE "personCedula" = $1`,
+                [payload.personCedula],
+            );
+            coordinatorAccess = { showLeaders: !!row?.showLeaders };
+        }
+
         return {
             userId: payload.sub,
             username: payload.username,
@@ -75,6 +86,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             campaignId,
             impersonatedBy: payload.imp ?? null,
             accessUntil: account.accessUntil ?? null,
+            ...(coordinatorAccess ? { coordinatorAccess } : {}),
         };
     }
 }

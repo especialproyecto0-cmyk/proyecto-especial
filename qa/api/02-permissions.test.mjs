@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { CONFIGURED_ROLES, WRITE_PROBES } from '../lib/env.mjs'
-import { get, getOk, request } from '../lib/api.mjs'
+import { get, getOk, isFeatureGated, request } from '../lib/api.mjs'
 import { loadRoutes } from '../lib/routes.mjs'
 import { fillPath, inertPath } from '../lib/fixtures.mjs'
 
@@ -20,6 +20,8 @@ const SKIP_GET = new Set([
   'GET /', // saludo del servidor
   'GET /platform/backups/:id/download', // descarga pesada (la prueba del Super Admin la revisa aparte)
 ])
+// Un coordinador al que el Admin no le ha habilitado algo (ver isFeatureGated)
+// recibe 403 en eso aunque su rol pueda: cuenta como «entra por su rol».
 // Rutas que aceptan a cualquiera con sesión: no hay "rol sin permiso" que probar
 const isOpen = (r) => r.roles === null
 
@@ -30,8 +32,9 @@ describe('Permisos por rol (consultas)', () => {
         const allowed = isOpen(r) ? role !== 'superadmin' : r.roles.includes(role)
         it(`[permisos] ${role} ${allowed ? 'entra' : 'es rechazado'}`, async () => {
           const path = await fillPath(r.path, allowed ? role : null)
-          const { status } = await get(path, { role })
-          if (allowed) assert.ok(![401, 403].includes(status), `${role} debería entrar a ${path} y recibió ${status}`)
+          const r = await get(path, { role })
+          const { status } = r
+          if (allowed) assert.ok(![401, 403].includes(status) || isFeatureGated(role, r), `${role} debería entrar a ${path} y recibió ${status}`)
           else assert.equal(status, 403, `${role} NO debería entrar a ${path} y recibió ${status}`)
         })
       }

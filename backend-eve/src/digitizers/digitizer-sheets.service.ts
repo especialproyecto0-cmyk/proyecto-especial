@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { In, IsNull, LessThan, Not, Repository } from 'typeorm';
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
 import { personRoles } from '../shared/person-roles.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
@@ -53,7 +53,7 @@ export interface DraftData {
 }
 
 // Lo que se guarda de una persona en la planilla: igual de limpio que en la base
-const draftColumns = (data: Partial<DraftData>) => ({
+export const draftColumns = (data: Partial<DraftData>) => ({
   firstName: normalizeUpperRequired(String(data.firstName ?? '')),
   lastName: normalizeUpperRequired(String(data.lastName ?? '')),
   phone: cleanPhone(data.phone) ?? null,
@@ -83,7 +83,11 @@ const FOLD = (expr: string) => `translate(lower(${expr}), 'áéíóúüñÁÉÍ�
 const isUniqueViolation = (err: unknown) => (err as { code?: string })?.code === '23505';
 
 // Estado de una fila: pendiente (y cómo entraría hoy) o lo que pasó al integrarla
-export type RowState = 'new' | 'existing' | 'cross' | 'integrated' | 'integrated-existing' | 'not-integrated' | 'uploaded' | 'discarded';
+// ('to-verify': de un coordinador, todavía sin verificar)
+export type RowState = 'new' | 'existing' | 'cross' | 'to-verify' | 'integrated' | 'integrated-existing' | 'not-integrated' | 'uploaded' | 'discarded';
+
+// Lo de un coordinador que entra al integrar: lo que el verificador dejó pasar
+const VERIFIED = ['ok', 'unlisted'];
 
 @Injectable()
 export class DigitizerSheetsService {
@@ -185,9 +189,10 @@ export class DigitizerSheetsService {
 
   // Guarda un afiliado en la planilla de hoy de ese digitador con ese líder
   // (la abre si no hay). Las revisiones (cédula, de quién es…) ya se hicieron.
-  async saveDraft(user: { username: string; name: string }, leaderCedula: string, data: DraftData, now = new Date()) {
+  // fromCoordinator: lo digita un coordinador (su cédula): queda por verificar.
+  async saveDraft(user: { username: string; name: string }, leaderCedula: string, data: DraftData, now = new Date(), fromCoordinator: string | null = null) {
     const day = colombiaDay(now);
-    const { sheet, created } = await this.openSheet(user, leaderCedula, day);
+    const { sheet, created } = await this.openSheet(user, leaderCedula, day, fromCoordinator);
     try {
       return await this.draftsRepository.save(
         this.draftsRepository.create({
@@ -196,6 +201,7 @@ export class DigitizerSheetsService {
           leaderCedula,
           enteredBy: user.username,
           pending: true,
+          verifyStatus: fromCoordinator ? 'pending' : null,
           ...draftColumns(data),
         }),
       );
@@ -206,7 +212,7 @@ export class DigitizerSheetsService {
     }
   }
 
-  private async openSheet(user: { username: string; name: string }, leaderCedula: string, day: string) {
+  private async openSheet(user: { username: string; name: string }, leaderCedula: string, day: string, fromCoordinator: string | null) {
     const where = { enteredBy: user.username, leaderCedula, day };
     for (let attempt = 0; ; attempt++) {
       const open = await this.sheetsRepository.findOne({ where: { ...where, status: 'open' }, order: { seq: 'DESC' } });
@@ -214,7 +220,7 @@ export class DigitizerSheetsService {
       const last = await this.sheetsRepository.findOne({ where, order: { seq: 'DESC' } });
       try {
         const sheet = await this.sheetsRepository.save(
-          this.sheetsRepository.create({ ...where, enteredByName: user.name, seq: (last?.seq ?? 0) + 1, status: 'open' }),
+          this.sheetsRepository.create({ ...where, enteredByName: user.name, seq: (last?.seq ?? 0) + 1, status: 'open', fromCoordinator }),
         );
         return { sheet, created: true };
       } catch (err) {
@@ -333,6 +339,8 @@ export class DigitizerSheetsService {
     if (f.from) where.push(`s.day >= ${add(f.from)}`);
     if (f.to) where.push(`s.day <= ${add(f.to)}`);
     if (f.enteredBy) where.push(`s."enteredBy" = ${add(f.enteredBy)}`);
+    if (f.source === 'coordinators') where.push(`s."fromCoordinator" IS NOT NULL`);
+    if (f.source === 'digitizers') where.push(`s."fromCoordinator" IS NULL`);
     if (f.q) {
       const names = FOLD(`concat_ws(' ', lp."firstName", lp."lastName", cp."firstName", cp."lastName", s."enteredByName")`);
       const conds = [`${names} LIKE ${add(`%${foldSearch(f.q)}%`)}`];
@@ -355,16 +363,20 @@ export class DigitizerSheetsService {
     const where = this.sheetConditions(filter, params);
     const dir = filter.order === 'old' ? 'ASC' : 'DESC';
     const rows: Array<Record<string, any>> = await this.sheetsRepository.query(
-      `SELECT s.id, s."enteredBy", s."enteredByName", s."leaderCedula", s.day, s.seq, s.status, s."createdAt", s."closedAt", s."closedBy",
+      `SELECT s.id, s."enteredBy", s."enteredByName", s."leaderCedula", s.day, s.seq, s.status, s."createdAt", s."closedAt", s."closedBy", s."fromCoordinator",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
               l."coordinatorCedula", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
               count(d.id)::int AS total,
-              (count(d.id) FILTER (WHERE d.pending AND a."personCedula" IS NULL))::int AS "new",
-              (count(d.id) FILTER (WHERE d.pending AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
-              (count(d.id) FILTER (WHERE d.pending AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."personCedula" IS NULL))::int AS "new",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'ok'))::int AS "verifiedOk",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'unlisted'))::int AS "verifiedUnlisted",
+              (count(d.id) FILTER (WHERE d."verifyStatus" = 'rejected'))::int AS rejected,
               (count(d.id) FILTER (WHERE d.result = 'new'))::int AS "integratedNew",
               (count(d.id) FILTER (WHERE d.result = 'existing'))::int AS "integratedExisting",
-              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error')))::int AS "notIntegrated",
+              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected')))::int AS "notIntegrated",
               (count(d.id) FILTER (WHERE a."leaderCedula" = d."leaderCedula"))::int AS "inBase",
               min(d."createdAt") AS "firstAt", max(d."createdAt") AS "lastAt"
          ${SHEETS_FROM}
@@ -393,10 +405,15 @@ export class DigitizerSheetsService {
       firstAt: r.firstAt,
       lastAt: r.lastAt,
       total: r.total,
+      fromCoordinator: r.fromCoordinator ?? null,
       counts:
         r.status === 'open'
           ? { new: r.new, existing: r.existing, cross: r.cross }
           : { integrated: r.integratedNew, existing: r.integratedExisting, notIntegrated: r.notIntegrated, inBase: r.inBase },
+      // De un coordinador: cómo va la verificación (los integrados también, si ya se integró una parte)
+      verify: r.fromCoordinator
+        ? { toVerify: r.toVerify, ok: r.verifiedOk, unlisted: r.verifiedUnlisted, rejected: r.rejected, integrated: r.integratedNew + r.integratedExisting }
+        : null,
     }));
   }
 
@@ -411,11 +428,12 @@ export class DigitizerSheetsService {
     const days: Array<Record<string, any>> = await this.sheetsRepository.query(
       `SELECT s.day, count(DISTINCT s.id)::int AS sheets, count(d.id)::int AS total,
               count(DISTINCT s."enteredBy")::int AS digitizers, min(s."enteredByName") AS "oneDigitizer",
-              (count(d.id) FILTER (WHERE d.pending AND a."personCedula" IS NULL))::int AS "new",
-              (count(d.id) FILTER (WHERE d.pending AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
-              (count(d.id) FILTER (WHERE d.pending AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."personCedula" IS NULL))::int AS "new",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
               (count(d.id) FILTER (WHERE d.result = 'new'))::int AS integrated,
-              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error')))::int AS "notIntegrated"
+              (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected')))::int AS "notIntegrated"
          ${SHEETS_FROM}
          LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id
          LEFT JOIN affiliates a ON a."personCedula" = d."personCedula"
@@ -427,15 +445,18 @@ export class DigitizerSheetsService {
 
     const statusParams: unknown[] = [];
     const statusWhere = this.sheetConditions({ ...filter, status: 'closed' }, statusParams, true);
+    // Las pestañas, el día más viejo y la gente: de los digitadores o de los coordinadores, según se vea
+    const source =
+      filter.source === 'coordinators' ? `"fromCoordinator" IS NOT NULL` : filter.source === 'digitizers' ? `"fromCoordinator" IS NULL` : 'true';
     const [statuses, [tabs], [oldest], people] = await Promise.all([
       this.sheetsRepository.query(`SELECT s.status, count(*)::int AS n ${SHEETS_FROM} WHERE ${statusWhere.join(' AND ')} GROUP BY s.status`, statusParams),
       this.sheetsRepository.query(
-        `SELECT (count(*) FILTER (WHERE status = 'open'))::int AS open, (count(*) FILTER (WHERE status <> 'open'))::int AS closed FROM digitizer_sheets`,
+        `SELECT (count(*) FILTER (WHERE status = 'open'))::int AS open, (count(*) FILTER (WHERE status <> 'open'))::int AS closed FROM digitizer_sheets WHERE ${source}`,
       ),
-      this.sheetsRepository.query(`SELECT min(day) AS day FROM digitizer_sheets WHERE status = 'open'`),
+      this.sheetsRepository.query(`SELECT min(day) AS day FROM digitizer_sheets WHERE status = 'open' AND ${source}`),
       // Para escoger el digitador: todos los que tienen planillas (también los que ya se quitaron)
       this.sheetsRepository.query(
-        `SELECT "enteredBy" AS username, max("enteredByName") AS name FROM digitizer_sheets GROUP BY "enteredBy" ORDER BY 2, 1`,
+        `SELECT "enteredBy" AS username, max("enteredByName") AS name FROM digitizer_sheets WHERE ${source} GROUP BY "enteredBy" ORDER BY 2, 1`,
       ),
     ]);
     const statusCounts = { integrated: 0, uploaded: 0, discarded: 0 } as Record<string, number>;
@@ -449,7 +470,7 @@ export class DigitizerSheetsService {
         oneDigitizer: r.digitizers === 1 ? r.oneDigitizer : null,
         counts:
           filter.status === 'open'
-            ? { new: r.new, existing: r.existing, cross: r.cross }
+            ? { new: r.new, existing: r.existing, cross: r.cross, toVerify: r.toVerify }
             : { integrated: r.integrated, notIntegrated: r.notIntegrated },
       })),
       tabs,
@@ -521,12 +542,18 @@ export class DigitizerSheetsService {
       enteredBy: r.enteredBy,
       enteredByName: r.enteredByName ?? r.enteredBy,
       createdAt: r.createdAt,
+      // De un coordinador: lo que decidió el verificador
+      verifyStatus: r.verifyStatus ?? null,
+      verifiedByName: r.verifiedByName ?? null,
+      verifiedAt: r.verifiedAt ?? null,
+      typedName: r.typedFirstName || r.typedLastName ? fullName(r.typedFirstName ?? r.firstName, r.typedLastName ?? r.lastName) : null,
       ...this.rowState(r),
     }));
   }
 
   private rowState(r: Record<string, any>): { state: RowState; stateDetail: string | null } {
     if (r.pending) {
+      if (r.verifyStatus === 'pending') return { state: 'to-verify', stateDetail: null };
       if (!r.ownerCedula) return { state: 'new', stateDetail: null };
       if (r.ownerCedula === r.leaderCedula) return { state: 'existing', stateDetail: null };
       return { state: 'cross', stateDetail: fullName(r.ownerFirst, r.ownerLast) || r.ownerCedula };
@@ -542,14 +569,21 @@ export class DigitizerSheetsService {
   // Integrar una planilla: cada afiliado entra como si lo hubiera digitado en
   // modo directo (mismas reglas, con su "Digitado por"). Una a la vez: así
   // una tarde entera de planillas no se queda colgada en una sola petición.
+  //
+  // La de un coordinador: entra solo lo que el verificador dejó pasar (✓ y
+  // ⚠); lo que falta por verificar se queda y la planilla sigue abierta.
   async integrate(sheetId: number, adminUsername: string, now = new Date()) {
     const sheet = await this.openSheetById(sheetId);
-    const drafts = await this.draftsRepository.find({ where: { sheetId, pending: true }, order: { createdAt: 'ASC', id: 'ASC' } });
+    const verified = sheet.fromCoordinator ? { verifyStatus: In(VERIFIED) } : {};
+    const drafts = await this.draftsRepository.find({ where: { sheetId, pending: true, ...verified }, order: { createdAt: 'ASC', id: 'ASC' } });
+    if (sheet.fromCoordinator && drafts.length === 0 && (await this.draftsRepository.countBy({ sheetId, pending: true })) > 0) {
+      throw new ConflictException('Todavía no hay nada verificado en esta planilla');
+    }
     const enteredBy = { username: sheet.enteredBy, name: sheet.enteredByName ?? sheet.enteredBy };
     const counts = { new: 0, existing: 0, cross: 0, error: 0 };
     for (const d of drafts) {
       // Se toma la fila antes de integrarla: si dos integran a la vez, cada una entra una sola vez
-      const claimed = await this.draftsRepository.update({ id: d.id, pending: true }, { pending: false });
+      const claimed = await this.draftsRepository.update({ id: d.id, pending: true, ...verified }, { pending: false });
       if (!claimed.affected) continue;
       let result: 'new' | 'existing' | 'cross' | 'error';
       let message: string | null = null;
@@ -582,8 +616,17 @@ export class DigitizerSheetsService {
       counts[result] += 1;
       await this.draftsRepository.update({ id: d.id }, { result, resultMessage: message });
     }
-    await this.sheetsRepository.update({ id: sheetId }, { status: 'integrated', closedAt: now, closedBy: adminUsername });
-    return { sheetId, ...counts };
+    const waiting = sheet.fromCoordinator ? await this.draftsRepository.countBy({ sheetId, pending: true }) : 0;
+    if (waiting === 0) await this.sheetsRepository.update({ id: sheetId }, { status: 'integrated', closedAt: now, closedBy: adminUsername });
+    return { sheetId, ...counts, waiting };
+  }
+
+  // La de un coordinador queda sin nada por verificar ni por integrar (p. ej.
+  // todo lo que quedaba no entró): se cierra sola, no hay nada que integrar.
+  async closeIfDone(sheetId: number, by: string, now = new Date()) {
+    if ((await this.draftsRepository.countBy({ sheetId, pending: true })) > 0) return;
+    if ((await this.draftsRepository.countBy({ sheetId })) === 0) return;
+    await this.sheetsRepository.update({ id: sheetId, status: 'open' }, { status: 'integrated', closedAt: now, closedBy: by });
   }
 
   // Descartar: no entra nada. Las filas quedan (para el Excel y el historial).
@@ -595,6 +638,8 @@ export class DigitizerSheetsService {
   // carga masiva. Se cierra igual, sin tocar la base: integrarla después solo
   // daría "ya estaba" (sin «Digitado por») o cruces de más si corrigió el líder.
   async markUploaded(sheetId: number, adminUsername: string, now = new Date()) {
+    const sheet = await this.openSheetById(sheetId);
+    if (sheet.fromCoordinator) throw new ConflictException('La planilla de un coordinador se integra desde EVE, después de verificarla');
     return this.closeWithoutBase(sheetId, 'uploaded', adminUsername, now);
   }
 
@@ -617,5 +662,9 @@ export class DigitizerSheetsService {
   // Cuántas planillas hay por revisar (para el aviso de Cargas)
   async openCount(): Promise<number> {
     return this.sheetsRepository.count({ where: { status: 'open' } });
+  }
+
+  async coordinatorSheetsCount(): Promise<number> {
+    return this.sheetsRepository.count({ where: { fromCoordinator: Not(IsNull()) } });
   }
 }

@@ -6,6 +6,7 @@ import { LogoutButton } from './AccountControls.jsx'
 import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import DigitizerPlanilla from './DigitizerPlanilla.jsx'
 import DigitizerMyWork from './DigitizerMyWork.jsx'
+import CoordinatorVerify from './CoordinatorVerify.jsx'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
 import { DeviceReady, InstallCard } from './WorkOffline.jsx'
@@ -38,8 +39,8 @@ import { getKept } from '../utils/offlineData.js'
 //   #/coordinadores        los coordinadores que él digita (por grupo)
 //   #/trabajo              modo planilla: sus planillas por día, con su Excel
 //   #/sin-internet         la plantilla de Excel para digitar sin internet, y subirla
-const SLUGS = { affiliates: 'afiliados', leaders: 'lideres', coordinators: 'coordinadores', work: 'trabajo', offline: 'sin-internet' }
-const TAB_LABELS = { ...SCOPE_LABELS, work: 'Mi trabajo', offline: 'Sin internet' }
+const SLUGS = { affiliates: 'afiliados', leaders: 'lideres', coordinators: 'coordinadores', verify: 'verificar', work: 'trabajo', offline: 'sin-internet' }
+const TAB_LABELS = { ...SCOPE_LABELS, verify: 'Verificar', work: 'Mi trabajo', offline: 'Sin internet' }
 const LIST_STEP = 100
 
 function DigitizerDashboard({ user, onLogout }) {
@@ -102,7 +103,13 @@ function DigitizerDashboard({ user, onLogout }) {
   const kinds = scope ? SCOPE_KEYS.filter((k) => scope[k]) : []
   // "Mi trabajo": en modo planilla, o si ya tiene planillas de antes
   // «Sin internet»: para quien digita afiliados
-  const tabs = [...kinds, ...(me && (me.mode === 'sheets' || me.hasSheets) ? ['work'] : []), ...(scope?.affiliates ? ['offline'] : [])]
+  // «Verificar»: lo que digitan los coordinadores que le asignaron (ver CoordinatorVerify)
+  const tabs = [
+    ...kinds,
+    ...(scope?.verify ? ['verify'] : []),
+    ...(me && (me.mode === 'sheets' || me.hasSheets) ? ['work'] : []),
+    ...(scope?.affiliates ? ['offline'] : []),
+  ]
   const [slug, target] = route.path
   const kind = tabs.find((k) => SLUGS[k] === slug) ?? tabs[0]
 
@@ -160,7 +167,9 @@ function DigitizerDashboard({ user, onLogout }) {
       <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-hairline">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
           <div className="flex-1 min-w-0">
-            <p className="font-display text-[19px] font-bold tracking-title text-ink leading-tight">Digitar</p>
+            <p className="font-display text-[19px] font-bold tracking-title text-ink leading-tight">
+              {kinds.length === 0 && scope?.verify ? 'Verificar' : 'Digitar'}
+            </p>
             <p className="text-[12px] text-ink-2 truncate">
               {name}
               {me?.campaign ? ` · ${me.campaign}` : ''}
@@ -186,17 +195,19 @@ function DigitizerDashboard({ user, onLogout }) {
 
         {me && (
           <>
-            <div className={`grid gap-2 sm:gap-3 ${scope?.affiliates && leaders?.length ? 'grid-cols-3 lg:max-w-2xl' : 'grid-cols-2 lg:max-w-md'}`}>
-              <Tile value={me.today} label="hoy" />
-              <Tile value={me.total} label="en total" />
-              {scope?.affiliates && leaders?.length > 0 && <LeadersTile leaders={leaders} />}
-            </div>
+            {kinds.length > 0 && (
+              <div className={`grid gap-2 sm:gap-3 ${scope?.affiliates && leaders?.length ? 'grid-cols-3 lg:max-w-2xl' : 'grid-cols-2 lg:max-w-md'}`}>
+                <Tile value={me.today} label="hoy" />
+                <Tile value={me.total} label="en total" />
+                {scope?.affiliates && leaders?.length > 0 && <LeadersTile leaders={leaders} />}
+              </div>
+            )}
 
             {/* Instalar EVE (abre sin internet): en las listas, no encima del formulario
                 (en «Sin internet» ya está, con el estado del equipo) */}
-            {!inPlanilla && kind !== 'offline' && <InstallCard />}
+            {!inPlanilla && kind !== 'offline' && kind !== 'verify' && <InstallCard />}
 
-            {kinds.length === 0 && (
+            {kinds.length === 0 && !scope?.verify && (
               <Empty title="Tu cuenta no tiene nada para digitar" text="Pídele a quien te creó la cuenta que revise qué puedes digitar." />
             )}
 
@@ -224,6 +235,8 @@ function DigitizerDashboard({ user, onLogout }) {
               ))}
 
             {kind === 'coordinators' && <GroupPlanilla queue={queue} onSaved={saved} />}
+
+            {kind === 'verify' && <CoordinatorVerify />}
 
             {kind === 'work' && <DigitizerMyWork columns={me.columns} name={me.name} />}
 

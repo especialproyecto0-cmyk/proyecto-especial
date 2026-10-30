@@ -11,13 +11,14 @@ import ScreenBoundary from './pages/ScreenBoundary.jsx'
 import UpdateBanner from './pages/UpdateBanner.jsx'
 import NoticeHost from './pages/NoticeHost.jsx'
 import { clearPlatformSession } from './utils/platformSession.js'
-import { forgetDrafts, forgetKept } from './utils/offlineData.js'
+import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js'
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
 const LeaderDashboard = lazy(() => import('./pages/LeaderDashboard.jsx'))
-const CoordinatorDashboard = lazy(() => import('./pages/CoordinatorDashboard.jsx'))
+// Coordinador: Mis Líderes y/o digitar los afiliados de sus líderes (lo decide el Admin)
+const CoordinatorHome = lazy(() => import('./pages/CoordinatorHome.jsx'))
 // Admin, Supervisor y Visor comparten dashboard (ver StaffDashboard.jsx).
 const StaffDashboard = lazy(() => import('./pages/StaffDashboard.jsx'))
 const ReviewerDashboard = lazy(() => import('./pages/ReviewerDashboard.jsx'))
@@ -64,7 +65,7 @@ function App() {
   // se borra: se sube cuando entre quien lo digitó.
   function handleLoginSuccess(loggedInUser) {
     clearPlatformSession()
-    forgetKept(localStorage, loggedInUser?.role === 'digitador' ? ownerOf(loggedInUser) : '')
+    forgetKept(localStorage, DIGITS_OFFLINE.includes(loggedInUser?.role) ? ownerOf(loggedInUser) : '')
     setUser(loggedInUser)
   }
 
@@ -106,11 +107,11 @@ function App() {
         <TopBanners>
           <SupportBanner user={user} />
           <AccessDeadlineBanner />
-          {user.role !== 'digitador' && <NoSignalBanner />}
+          {!DIGITS_OFFLINE.includes(user.role) && <NoSignalBanner />}
         </TopBanners>
         {user.role === 'superadmin' && <PlatformDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
-        {user.role === 'coordinator' && <CoordinatorDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
+        {user.role === 'coordinator' && <CoordinatorHome user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
         {['admin', 'supervisor', 'viewer'].includes(user.role) && <StaffDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'reviewer' && <ReviewerDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'pedagogo' && <PedagogoDashboard user={user} onLogout={handleLogout} />}

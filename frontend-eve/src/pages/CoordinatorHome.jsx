@@ -1,0 +1,893 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import api from '../api/axios.js'
+import useHeartbeat from '../hooks/useHeartBeat.js'
+import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import useOfflineQueue from '../hooks/useOfflineQueue.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import { LogoutButton } from './AccountControls.jsx'
+import { SearchBox, Segmented } from './assignmentsUi.jsx'
+import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
+import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
+import CoordinatorDashboard from './CoordinatorDashboard.jsx'
+import NoSignalBanner from './NoSignalBanner.jsx'
+import Sheet from './Sheet.jsx'
+import { getKept, readDraft, writeDraft } from '../utils/offlineData.js'
+import { isUnreachable, ownerOf, pendingFor, pendingText } from '../utils/offlineQueue.js'
+import { cleanPayload, personProblem } from '../utils/personForm.js'
+import { correctionPayload, matchesPerson, whenText } from '../utils/digitizers.js'
+import { titleCaseName } from '../utils/homeSummary.js'
+import { coordinatorNotice, DRAFT_STATES, longDay, shortDay } from '../utils/coordinatorDigit.js'
+import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
+
+// El coordinador con su cuenta. Lo que ve lo decide el Admin, coordinador por
+// coordinador (Cargas › Digitadores › Coordinadores): «Digitar» los afiliados
+// de sus propios líderes (con fecha límite), «Lo que no entró» (con el motivo)
+// y «Mis Líderes» (su pantalla de siempre). Lo que digita va a su planilla y
+// lo revisa un verificador antes de entrar a la base; para corregir algo que
+// no entró, lo vuelve a digitar completo. Sin señal, se guarda en el equipo y
+// se sube solo (ver useOfflineQueue). Ver coordinator-digit.service.ts.
+
+const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres' }
+const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes' }
+const POST = '/coordinator-digit/affiliates'
+const KIND = 'coordinator-affiliate'
+// Los mismos campos que el digitador en la planilla de un líder
+const OMIT = ['phone2', 'email', 'sex', 'birthDate']
+const EMPTY = { cedula: '', firstName: '', lastName: '', phone: '', address: '', neighborhood: '', municipality: '' }
+const BLOCKING = ['same', 'other', 'invalid', 'pending-same']
+const SAVE_TIMEOUT_MS = 15_000
+const STEP = 30
+const TONES = { warn: 'bg-warn/10 text-ink border-warn/40', bad: 'bg-bad/10 text-ink border-bad/40' }
+const n = (value) => (value ?? 0).toLocaleString('es-CO')
+
+function CoordinatorHome({ user, onLogout, onSwitchRole }) {
+  useHeartbeat()
+  const route = useHashRoute()
+  const [me, setMe] = useState(null)
+  const [error, setError] = useState('')
+
+  const hasMe = useRef(false)
+  const loadMe = useCallback(() => {
+    getKept(() => api.get('/coordinator-digit/me'), 'coordinador')
+      .then((data) => {
+        hasMe.current = true
+        setMe(data)
+        setError('')
+      })
+      .catch((err) => {
+        if (hasMe.current) return
+        setError(
+          isUnreachable(err)
+            ? 'Sin señal. La primera vez en este equipo necesitas internet.'
+            : err.response?.data?.message || 'No se pudo cargar tu cuenta',
+        )
+      })
+  }, [])
+  useEffect(() => {
+    loadMe()
+  }, [loadMe])
+  // Si el Admin le cambia algo (le abre o le cierra el plazo), se entera solo
+  useVisibleInterval(loadMe, 60_000)
+
+  if (!me) {
+    return (
+      <Page title="Coordinador" name={titleCaseName(user?.username ?? '')} onLogout={onLogout}>
+        <NoSignalBanner />
+        {error ? (
+          <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-bad">{error}</p>
+        ) : (
+          <p className="text-[14px] text-ink-2">Cargando…</p>
+        )}
+      </Page>
+    )
+  }
+
+  const views = [...(me.digit !== 'off' ? ['digit'] : []), ...(me.showRejected ? ['notIn'] : []), ...(me.showLeaders ? ['leaders'] : [])]
+  const [slug, target] = route.path
+  const view = views.find((v) => SLUGS[v] === slug) ?? views[0]
+  const switcher =
+    views.length > 1 ? (
+      <Segmented
+        label="Qué ver"
+        value={view}
+        options={views.map((v) => [v, LABELS[v]])}
+        onChange={(v) => navigate({ path: [SLUGS[v]] }, { replace: true })}
+      />
+    ) : null
+
+  if (!view) {
+    return (
+      <Page title="Coordinador" name={titleCaseName(me.name)} onLogout={onLogout}>
+        <NoSignalBanner />
+        <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
+          <p className="text-[17px] font-semibold text-ink">Todavía no tienes nada habilitado</p>
+          <p className="text-[14px] text-ink-2 mt-1">
+            Cuando tu campaña te habilite algo, te aparece aquí. Puedes cerrar y volver a entrar más tarde.
+          </p>
+        </div>
+      </Page>
+    )
+  }
+  if (view === 'leaders') {
+    return (
+      <>
+        <NoSignalBanner />
+        <CoordinatorDashboard user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} switcher={switcher} />
+      </>
+    )
+  }
+  return <DigitPage user={user} me={me} view={view} target={target} switcher={switcher} onLogout={onLogout} />
+}
+
+function Page({ title, name, onLogout, pill, logoutMessage, children }) {
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-hairline">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="font-display text-[19px] font-bold tracking-title text-ink leading-tight">{title}</p>
+            <p className="text-[12px] text-ink-2 truncate">{name}</p>
+          </div>
+          {pill}
+          <LogoutButton onLogout={onLogout} message={logoutMessage} />
+        </div>
+      </header>
+      <main className="max-w-5xl mx-auto px-4 py-4 space-y-3">{children}</main>
+    </div>
+  )
+}
+
+function DigitPage({ user, me, view, target, switcher, onLogout }) {
+  const [leaders, setLeaders] = useState(null)
+  const [reviewing, setReviewing] = useState(false)
+  const loadLeaders = useCallback(() => {
+    getKept(() => api.get('/coordinator-digit/leaders'), 'lideres-coordinador')
+      .then(setLeaders)
+      .catch(() => {})
+  }, [])
+  useEffect(() => {
+    loadLeaders()
+  }, [loadLeaders])
+  const queue = useOfflineQueue(ownerOf(user), { onUploaded: loadLeaders })
+
+  const open = (cedula) => navigate({ path: [SLUGS.digit, cedula] }, { state: { fromList: true } })
+  function back() {
+    loadLeaders()
+    if (window.history.state?.fromList) window.history.back()
+    else navigate({ path: [SLUGS.digit] }, { replace: true })
+  }
+  const inPlanilla = view === 'digit' && target
+  const closed = me.digit === 'closed'
+
+  return (
+    <Page
+      title={LABELS[view]}
+      name={`${titleCaseName(me.name)}${me.digit === 'open' && me.digitUntil ? ` · hasta el ${shortDay(me.digitUntil)}` : ''}`}
+      onLogout={onLogout}
+      pill={<OfflinePill queue={queue} onOpen={() => setReviewing(true)} />}
+      logoutMessage={
+        queue.pending.length > 0
+          ? `Tienes ${pendingText(queue.pending.length)} sin subir. No se pierden: se suben cuando vuelvas a entrar con tu usuario en este equipo.`
+          : undefined
+      }
+    >
+      <OfflineBanner queue={queue} onOpen={() => setReviewing(true)} />
+      {reviewing && <OfflineReview queue={queue} onClose={() => setReviewing(false)} />}
+      {!inPlanilla && switcher}
+
+      {view === 'digit' && closed && (
+        <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3 text-[14px] text-amber-900">
+          <p className="font-semibold">El plazo para digitar se cerró el {longDay(me.digitUntil)}.</p>
+          <p className="mt-0.5">
+            Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, pídeselo a tu campaña.
+          </p>
+        </div>
+      )}
+
+      {view === 'digit' &&
+        (target ? (
+          <LeaderDigit cedula={target} leaders={leaders} me={me} closed={closed} queue={queue} onBack={back} onSaved={loadLeaders} />
+        ) : (
+          <>
+            {!closed && (
+              <p className="rounded-card-sm bg-field px-3.5 py-2.5 text-[13px] text-ink-2">
+                📋 Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base
+                {me.digitUntil ? `. Puedes digitar hasta el ${longDay(me.digitUntil)}` : ''}.
+              </p>
+            )}
+            <LeaderList leaders={leaders} showNotIn={me.showRejected} onOpen={open} />
+          </>
+        ))}
+
+      {view === 'notIn' && <NotInList canDigit={me.digit === 'open'} onOpenLeader={open} />}
+    </Page>
+  )
+}
+
+function LeaderList({ leaders, showNotIn, onOpen }) {
+  const [query, setQuery] = useState('')
+  if (!leaders) return <p className="text-[14px] text-ink-2">Cargando tus líderes…</p>
+  if (leaders.length === 0)
+    return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Todavía no tienes líderes a tu cargo.</p>
+  const shown = leaders.filter((l) => matchesPerson(l, query))
+  return (
+    <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Tus líderes">
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Tus líderes · {n(leaders.length)}</p>
+      {leaders.length > 6 && (
+        <div className="mt-2">
+          <SearchBox value={query} onChange={setQuery} placeholder="Buscar líder por nombre o cédula…" />
+        </div>
+      )}
+      <ul className="mt-1 divide-y divide-hairline">
+        {shown.map((l) => (
+          <li key={l.cedula}>
+            <button
+              type="button"
+              onClick={() => onOpen(l.cedula)}
+              className="w-full min-h-14 py-2.5 flex items-center gap-3 text-left hover:bg-field -mx-2 px-2 rounded-card-sm"
+            >
+              <div className="flex-1 min-w-0">
+                <p className="text-[15px] font-medium text-ink truncate">{titleCaseName(l.name)}</p>
+                <p className="text-[12px] text-ink-2">
+                  {l.sent === 0 ? 'Todavía no le has digitado' : `${n(l.sent)} ${l.sent === 1 ? 'enviado' : 'enviados'}`}
+                  {l.toVerify > 0 && ` · ${n(l.toVerify)} por verificar`}
+                  {showNotIn && l.notIn > 0 && (
+                    <span className="text-bad">
+                      {' '}
+                      · {n(l.notIn)} no {l.notIn === 1 ? 'entró' : 'entraron'}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <span className="text-ink-2 text-xl" aria-hidden="true">
+                ›
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {shown.length === 0 && <p className="text-[13px] text-ink-2 mt-2">Ningún líder con ese nombre.</p>}
+    </section>
+  )
+}
+
+// La planilla de un líder: el formulario (con la foto) y lo suyo con ese líder
+function LeaderDigit({ cedula, leaders, me, closed, queue, onBack, onSaved }) {
+  const leader = leaders?.find((l) => l.cedula === cedula)
+  const [drafts, setDrafts] = useState(null)
+  const [error, setError] = useState('')
+  const [correcting, setCorrecting] = useState(null)
+  const [photoFor, setPhotoFor] = useState(null)
+  const [confirm, confirmDialog] = useConfirm()
+
+  const load = useCallback(() => {
+    api
+      .get(`/coordinator-digit/leaders/${encodeURIComponent(cedula)}/drafts`)
+      .then((res) => {
+        setDrafts(res.data)
+        setError('')
+      })
+      .catch((err) =>
+        setError(
+          isUnreachable(err)
+            ? 'Sin señal: lo que ya enviaste se ve cuando vuelva. Puedes seguir digitando.'
+            : err.response?.data?.message || 'No se pudo cargar',
+        ),
+      )
+  }, [cedula])
+  const offline = queue.offline
+  useEffect(() => {
+    if (!offline) load()
+  }, [load, offline, queue.uploadedAt])
+
+  function saved() {
+    load()
+    onSaved()
+  }
+
+  async function remove(d) {
+    const ok = await confirm({
+      title: `¿Borrar a ${titleCaseName(`${d.firstName} ${d.lastName}`)}?`,
+      message: 'Todavía no se había verificado: se borra de tu planilla y ya.',
+      confirmLabel: 'Borrar',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await api.delete(`/coordinator-digit/drafts/${d.id}`)
+      saved()
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo borrar')
+      load()
+    }
+  }
+
+  if (leaders && !leader) {
+    return (
+      <div className="rounded-card bg-surface shadow-card-sm p-4">
+        <p className="text-[14px] text-ink">Ese líder no está entre los tuyos.</p>
+        <button type="button" onClick={onBack} className="mt-2 text-accent font-medium text-[14px]">
+          ‹ Volver a tus líderes
+        </button>
+      </div>
+    )
+  }
+  const kept = pendingFor(queue.pending, KIND, cedula)
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={onBack} className="h-10 px-3 -ml-2 rounded-full text-accent text-[14px] font-medium hover:bg-field">
+          ‹ Tus líderes
+        </button>
+      </div>
+      <div>
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Afiliados de</p>
+        <p className="text-[19px] font-semibold text-ink">{leader ? titleCaseName(leader.name) : 'Cargando…'}</p>
+      </div>
+      <div className={`grid gap-3 ${closed ? '' : 'lg:grid-cols-[minmax(0,1fr)_380px]'} lg:items-start`}>
+        {!closed && <EntryForm leaderCedula={cedula} leaderName={leader?.name ?? ''} queue={queue} onSaved={saved} />}
+        <Drafts
+          drafts={drafts}
+          error={error}
+          kept={kept}
+          showRejected={me.showRejected}
+          onCorrect={setCorrecting}
+          onRemove={remove}
+          onPhoto={setPhotoFor}
+        />
+      </div>
+      {confirmDialog}
+      {correcting && (
+        <CorrectSheet
+          draft={correcting}
+          onClose={() => setCorrecting(null)}
+          onSaved={() => {
+            setCorrecting(null)
+            load()
+          }}
+        />
+      )}
+      {photoFor && (
+        <PhotoSheet
+          draft={photoFor}
+          onClose={() => setPhotoFor(null)}
+          onDone={() => {
+            setPhotoFor(null)
+            load()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function EntryForm({ leaderCedula, leaderName, queue, onSaved }) {
+  const draftKey = `coordinador:${leaderCedula}`
+  const [data, setData] = useState(() => ({ ...EMPTY, ...readDraft(draftKey) }))
+  useEffect(() => {
+    writeDraft(draftKey, data)
+  }, [draftKey, data])
+  const [check, setCheck] = useState(null)
+  const [photo, setPhoto] = useState(null) // { file, url }
+  const [saving, setSaving] = useState(false)
+  const [done, setDone] = useState(null)
+  const [error, setError] = useState('')
+  const cedulaRef = useRef(null)
+  const fileRef = useRef(null)
+  const currentCedula = useRef('')
+
+  useEffect(() => {
+    cedulaRef.current?.focus({ preventScroll: true })
+  }, [leaderCedula])
+  useEffect(() => () => photo && URL.revokeObjectURL(photo.url), [photo])
+
+  function update(key, value) {
+    setData((prev) => ({ ...prev, [key]: value }))
+    if (key === 'cedula') {
+      currentCedula.current = value.trim()
+      setCheck(null)
+    }
+    if (key !== 'addressProblem') setError('')
+  }
+
+  async function checkCedula() {
+    const cedula = data.cedula.trim()
+    if (!cedula || check?.cedula === cedula || queue.offline) return
+    try {
+      const res = await api.get('/coordinator-digit/check', { params: { cedula, leader: leaderCedula } })
+      if (currentCedula.current === cedula) setCheck({ cedula, result: res.data })
+    } catch {
+      // sin aviso: al guardar, el servidor igual no deja repetir
+    }
+  }
+
+  const notice = coordinatorNotice(check?.result)
+  const blocked = BLOCKING.includes(check?.result?.status)
+  const canSubmit = data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && !personProblem(data) && !blocked && !saving
+
+  function pickPhoto(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) return setError('Eso no es una foto. Escoge una imagen.')
+    setPhoto({ file, url: URL.createObjectURL(file) })
+  }
+
+  function ready() {
+    setData((prev) => ({ ...EMPTY, municipality: prev.municipality }))
+    setCheck(null)
+    setPhoto(null)
+    currentCedula.current = ''
+    cedulaRef.current?.focus()
+  }
+
+  function keepHere(payload, name) {
+    const kept = queue.save({
+      kind: KIND,
+      post: POST,
+      parentKey: 'leaderCedula',
+      parent: leaderCedula,
+      parentName: leaderName,
+      data: payload,
+      name,
+      cedula: data.cedula.trim(),
+    })
+    if (kept.duplicate) return setError('Esa cédula ya está guardada en este equipo para este líder: se sube cuando vuelva la señal.')
+    if (kept.full) return setError('Este equipo ya no tiene espacio para guardar más sin señal. Espera a que vuelva y se suba lo guardado.')
+    setDone({ name, queued: true, photoLost: !!photo })
+    ready()
+    queue.sync()
+  }
+
+  async function submit(e) {
+    e.preventDefault()
+    if (!canSubmit) return
+    const payload = { ...cleanPayload(data), leaderCedula }
+    const name = `${data.firstName} ${data.lastName}`.trim().toUpperCase()
+    setError('')
+    if (queue.offline || queue.pending.length > 0) return keepHere(payload, name)
+    setSaving(true)
+    const file = photo?.file
+    try {
+      const res = await api.post(POST, payload, { timeout: SAVE_TIMEOUT_MS })
+      setDone({ name, message: res.data?.message ?? null, photo: file ? 'uploading' : null })
+      ready()
+      onSaved()
+      if (file) {
+        uploadCoordinatorDraftPhoto(res.data.id, file)
+          .then(() => {
+            setDone((d) => (d?.name === name ? { ...d, photo: 'ok' } : d))
+            onSaved()
+          })
+          .catch(() => setDone((d) => (d?.name === name ? { ...d, photo: 'failed' } : d)))
+      }
+    } catch (err) {
+      if (isUnreachable(err)) {
+        queue.markOffline()
+        keepHere(payload, name)
+      } else setError(err.response?.data?.message || 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function onKeyDown(e) {
+    if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA') return
+    if (e.target === cedulaRef.current) {
+      e.preventDefault()
+      const fields = [...e.currentTarget.querySelectorAll('input:not([type=hidden]):not([type=file]), select')]
+      fields[fields.indexOf(e.target) + 1]?.focus()
+    }
+  }
+
+  const noticeBox = notice && (
+    <div role="status" className={`-mt-1 mb-3 rounded-card-sm border px-3 py-2 text-[13px] ${TONES[notice.tone]}`}>
+      <p className="font-semibold">{notice.title}</p>
+      {notice.text && <p className="text-ink-2 mt-0.5">{notice.text}</p>}
+    </div>
+  )
+
+  return (
+    <form
+      onSubmit={submit}
+      onKeyDown={onKeyDown}
+      className="rounded-card bg-surface shadow-card-sm p-4 [&_input]:scroll-mt-20 [&_select]:scroll-mt-20"
+      noValidate
+    >
+      {done?.queued && (
+        <div role="status" className="mb-3 rounded-card-sm bg-amber-50 border border-amber-300 px-3 py-2 text-[13px] text-ink">
+          <p>
+            ✓ Guardado en este equipo: <b>{done.name}</b>
+          </p>
+          <p className="text-ink-2 mt-0.5">
+            {queue.offline ? 'Sin señal: se sube solo cuando vuelva.' : 'Se sube en un momento, en orden con lo demás.'}
+          </p>
+          {done.photoLost && (
+            <p className="mt-0.5 font-medium">La foto no se guarda sin señal: agrégala desde la lista (📷) cuando se suba.</p>
+          )}
+        </div>
+      )}
+      {done && !done.queued && (
+        <div role="status" className="mb-3 rounded-card-sm border px-3 py-2 text-[13px] text-ink bg-ok/10 border-ok/40">
+          <p>
+            ✓ Enviado a verificar: <b>{done.name}</b>
+          </p>
+          {done.message && <p className="text-ink-2 mt-0.5">{done.message}</p>}
+          {done.photo === 'uploading' && <p className="text-ink-2 mt-0.5">📷 Subiendo la foto…</p>}
+          {done.photo === 'ok' && <p className="text-ink-2 mt-0.5">📷 Con foto.</p>}
+          {done.photo === 'failed' && <p className="mt-0.5 font-medium text-bad">La foto no subió: agrégala desde la lista (📷).</p>}
+        </div>
+      )}
+      <PersonFields data={data} onChange={update} omit={OMIT} cedula={{ inputRef: cedulaRef, onBlur: checkCedula, notice: noticeBox }} />
+      <PersonProblem data={data} />
+
+      <div className="mb-3">
+        <p className="text-[13px] text-ink-2 mb-1.5">Foto (opcional)</p>
+        <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="hidden" aria-label="Tomar o escoger la foto" />
+        {photo ? (
+          <div className="flex items-center gap-3">
+            <img src={photo.url} alt="Foto escogida" className="w-16 h-16 rounded-card-sm object-cover border border-hairline" />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field"
+            >
+              Cambiar
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhoto(null)}
+              className="h-9 px-3 rounded-full text-[13px] font-medium text-bad hover:bg-field"
+            >
+              Quitar
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="w-full h-11 rounded-card-sm border border-dashed border-hairline text-[14px] font-medium text-ink-2 hover:bg-field"
+          >
+            📷 Tomar o escoger una foto
+          </button>
+        )}
+      </div>
+
+      {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
+      <button
+        type="submit"
+        disabled={!canSubmit}
+        className="w-full h-11 rounded-full bg-accent text-white text-[15px] font-semibold hover:bg-accent-hover disabled:opacity-40 transition"
+      >
+        {saving ? 'Guardando…' : 'Guardar y seguir'}
+      </button>
+    </form>
+  )
+}
+
+function StateChip({ state }) {
+  const s = DRAFT_STATES[state] ?? DRAFT_STATES.reviewed
+  return <span className={`shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 ${s.className}`}>{s.label}</span>
+}
+
+// Lo suyo con este líder: lo por verificar se puede corregir, borrar o ponerle foto
+function Drafts({ drafts, error, kept, showRejected, onCorrect, onRemove, onPhoto }) {
+  const [query, setQuery] = useState('')
+  const [shown, setShown] = useState(STEP)
+  const list = useMemo(() => (drafts ?? []).map((d) => ({ ...d, name: `${d.firstName} ${d.lastName}` })), [drafts])
+  const filtered = list.filter((d) => matchesPerson(d, query))
+  const toVerify = list.filter((d) => d.state === 'to-verify').length
+  return (
+    <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Lo que enviaste">
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">
+        Lo que enviaste · {n(list.length)}
+        {toVerify > 0 && <span className="normal-case font-normal"> ({n(toVerify)} por verificar)</span>}
+        {kept.length > 0 && <span className="normal-case font-normal text-amber-800"> · {n(kept.length)} por subir</span>}
+      </p>
+      {error && <p className="text-[13px] mt-2 text-ink-2">{error}</p>}
+      {!drafts && !error && <p className="text-[13px] mt-2 text-ink-2">Cargando…</p>}
+      {kept.length > 0 && (
+        <ul aria-label="Por subir" className="mt-1 divide-y divide-hairline">
+          {kept.map((k) => (
+            <li key={k.id} className="py-2.5 flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-medium text-ink truncate">{k.name}</p>
+                <p className="text-[12px] text-ink-2 truncate">CC {k.cedula}</p>
+              </div>
+              <span className="shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-300">
+                por subir
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.length > 8 && (
+        <div className="mt-2">
+          <SearchBox value={query} onChange={setQuery} placeholder="Buscar en lo que enviaste…" />
+        </div>
+      )}
+      {drafts && list.length === 0 && kept.length === 0 && (
+        <p className="text-[13px] text-ink-2 mt-2">Todavía nada. El primero que guardes aparece aquí.</p>
+      )}
+      <ul className="mt-1 divide-y divide-hairline">
+        {filtered.slice(0, shown).map((d) => (
+          <li key={d.id} className="py-2.5">
+            <div className="flex items-center gap-3">
+              {d.photo ? (
+                <img src={d.photo} alt="" className="w-10 h-10 rounded-card-sm object-cover border border-hairline shrink-0" />
+              ) : null}
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-medium text-ink truncate">{titleCaseName(d.name)}</p>
+                <p className="text-[12px] text-ink-2 truncate">
+                  CC {d.cedula} · {whenText(d.registeredAt)}
+                </p>
+              </div>
+              <StateChip state={d.state} />
+            </div>
+            {showRejected && d.state === 'not-in' && d.reason && (
+              <p className="text-[12px] text-bad mt-1">Motivo: {d.reason}. Para corregirlo, vuelve a digitarla completa.</p>
+            )}
+            {d.editable && (
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                <button
+                  type="button"
+                  onClick={() => onCorrect(d)}
+                  className="h-9 px-3 rounded-full text-[13px] font-medium text-accent hover:bg-field"
+                >
+                  Corregir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onPhoto(d)}
+                  className="h-9 px-3 rounded-full text-[13px] font-medium text-accent hover:bg-field"
+                >
+                  📷 {d.photo ? 'Cambiar foto' : 'Agregar foto'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRemove(d)}
+                  aria-label={`Borrar a ${d.name}`}
+                  className="h-9 px-3 rounded-full text-[13px] font-medium text-bad hover:bg-field"
+                >
+                  Borrar
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {filtered.length > shown && (
+        <button type="button" onClick={() => setShown((s) => s + STEP)} className="mt-1 w-full h-10 text-[13px] font-medium text-accent">
+          Ver más ({n(filtered.length - shown)})
+        </button>
+      )}
+    </section>
+  )
+}
+
+function CorrectSheet({ draft, onClose, onSaved }) {
+  const [data, setData] = useState(() => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, draft[k] ?? ''])))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const canSave = data.firstName.trim() && data.lastName.trim() && !personProblem(data) && !saving
+
+  async function save(e) {
+    e.preventDefault()
+    if (!canSave) return
+    setSaving(true)
+    setError('')
+    try {
+      await api.patch(`/coordinator-digit/drafts/${draft.id}`, correctionPayload(data, OMIT))
+      onSaved()
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo guardar la corrección')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Sheet title="Corregir" subtitle={titleCaseName(`${draft.firstName} ${draft.lastName}`)} onClose={onClose}>
+      <form onSubmit={save} noValidate>
+        <PersonFields data={data} onChange={(k, v) => setData((p) => ({ ...p, [k]: v }))} omit={OMIT} cedula={{ readOnly: true }} />
+        <PersonProblem data={data} />
+        {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
+        <button
+          type="submit"
+          disabled={!canSave}
+          className="w-full h-11 rounded-full bg-accent text-white text-[15px] font-semibold hover:bg-accent-hover disabled:opacity-40 transition"
+        >
+          {saving ? 'Guardando…' : 'Guardar corrección'}
+        </button>
+      </form>
+    </Sheet>
+  )
+}
+
+// Agregar, cambiar o quitar la foto de uno que todavía no se ha verificado
+function PhotoSheet({ draft, onClose, onDone }) {
+  const [file, setFile] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const fileRef = useRef(null)
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview])
+
+  async function upload() {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      await uploadCoordinatorDraftPhoto(draft.id, file)
+      onDone()
+    } catch (err) {
+      setError(err.message || 'No se pudo subir la foto. Revisa la conexión e inténtalo otra vez.')
+      setBusy(false)
+    }
+  }
+  async function remove() {
+    setBusy(true)
+    try {
+      await api.delete(`/coordinator-digit/drafts/${draft.id}/photo`)
+      onDone()
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo quitar la foto')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={draft.photo ? 'Cambiar la foto' : 'Agregar una foto'}
+      subtitle={titleCaseName(`${draft.firstName} ${draft.lastName}`)}
+      onClose={onClose}
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        aria-label="Tomar o escoger la foto"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f && f.type.startsWith('image/')) setFile(f)
+          else if (f) setError('Eso no es una foto. Escoge una imagen.')
+        }}
+      />
+      {(preview || draft.photo) && (
+        <img
+          src={preview ?? draft.photo}
+          alt="Foto del registro"
+          className="w-full max-h-72 object-contain rounded-card-sm bg-field mb-3"
+        />
+      )}
+      <button
+        type="button"
+        onClick={() => fileRef.current?.click()}
+        disabled={busy}
+        className="w-full h-11 rounded-card-sm border border-dashed border-hairline text-[14px] font-medium text-ink hover:bg-field"
+      >
+        📷 {file ? 'Escoger otra' : 'Tomar o escoger una foto'}
+      </button>
+      {error && <p className="text-[13px] text-bad mt-2">{error}</p>}
+      <div className="flex gap-2 mt-3">
+        {draft.photo && !file && (
+          <button
+            type="button"
+            onClick={remove}
+            disabled={busy}
+            className="flex-1 h-11 rounded-full border border-red-200 text-bad text-[15px] font-medium disabled:opacity-50"
+          >
+            Quitar la foto
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={upload}
+          disabled={!file || busy}
+          className="flex-1 h-11 rounded-full bg-accent text-white text-[15px] font-semibold disabled:opacity-40"
+        >
+          {busy ? 'Subiendo…' : 'Guardar foto'}
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+// «Lo que no entró»: cada registro con su motivo y su fecha
+function NotInList({ canDigit, onOpenLeader }) {
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  const [onlyMissing, setOnlyMissing] = useState(true)
+  const [query, setQuery] = useState('')
+  const [shown, setShown] = useState(STEP)
+  useEffect(() => {
+    api
+      .get('/coordinator-digit/not-in')
+      .then((res) => setRows(res.data))
+      .catch((err) =>
+        setError(isUnreachable(err) ? 'Sin señal: esta lista se ve cuando vuelva.' : err.response?.data?.message || 'No se pudo cargar'),
+      )
+  }, [])
+  if (error) return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">{error}</p>
+  if (!rows) return <p className="text-[14px] text-ink-2">Cargando…</p>
+  if (rows.length === 0)
+    return (
+      <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">
+        ✓ Todo lo que has enviado ha entrado o está por verificar.
+      </p>
+    )
+  const missing = rows.filter((r) => !r.reentered).length
+  const list = rows.filter((r) => (!onlyMissing || !r.reentered) && matchesPerson(r, query))
+  return (
+    <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Lo que no entró">
+      <p className="text-[14px] text-ink">
+        <b>{n(rows.length)}</b> {rows.length === 1 ? 'registro no entró' : 'registros no entraron'}
+        {missing < rows.length && ` · ${n(rows.length - missing)} ya los volviste a digitar`}.
+      </p>
+      <p className="text-[13px] text-ink-2 mt-0.5">
+        Para corregir uno, vuelve a digitarlo completo con su líder: pasa otra vez por el verificador.
+      </p>
+      <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Cuáles ver">
+        {[
+          [true, `Por volver a digitar · ${n(missing)}`],
+          [false, `Todos · ${n(rows.length)}`],
+        ].map(([value, label]) => (
+          <button
+            key={String(value)}
+            type="button"
+            aria-pressed={onlyMissing === value}
+            onClick={() => setOnlyMissing(value)}
+            className={`h-9 px-3 rounded-full text-[13px] font-medium border ${onlyMissing === value ? 'bg-accent text-white border-accent' : 'border-hairline text-ink hover:bg-field'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {rows.length > 8 && (
+        <div className="mt-2">
+          <SearchBox value={query} onChange={setQuery} placeholder="Buscar por nombre o cédula…" />
+        </div>
+      )}
+      <ul className="mt-1 divide-y divide-hairline">
+        {list.slice(0, shown).map((r) => (
+          <li key={r.id} className="py-3">
+            <div className="flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-medium text-ink">{titleCaseName(r.name)}</p>
+                <p className="text-[12px] text-ink-2">
+                  CC {r.cedula} · líder {titleCaseName(r.leaderName)} · {longDay(r.decidedAt ?? r.registeredAt)}
+                </p>
+                <p className="text-[13px] text-bad mt-0.5">✗ {r.reason}</p>
+              </div>
+              {r.reentered ? (
+                <span className="shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 bg-green-50 text-green-800">
+                  ✓ Ya la volviste a digitar
+                </span>
+              ) : (
+                canDigit && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenLeader(r.leaderCedula)}
+                    className="shrink-0 h-9 px-3 rounded-full text-[13px] font-medium text-accent border border-accent/30 hover:bg-field"
+                  >
+                    Digitar otra vez
+                  </button>
+                )
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {list.length === 0 && <p className="text-[13px] text-ink-2 mt-2">Nada con ese filtro.</p>}
+      {list.length > shown && (
+        <button type="button" onClick={() => setShown((s) => s + STEP)} className="mt-1 w-full h-10 text-[13px] font-medium text-accent">
+          Ver más ({n(list.length - shown)})
+        </button>
+      )}
+    </section>
+  )
+}
+
+export default CoordinatorHome

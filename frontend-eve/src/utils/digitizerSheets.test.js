@@ -162,7 +162,14 @@ describe('la revisión del admin', () => {
         { total: 23, counts: { new: 21, existing: 1, cross: 1 } },
         { total: 20, counts: { new: 20, existing: 0, cross: 0 } },
       ]),
-    ).toEqual({ new: 41, existing: 1, cross: 1, total: 43 })
+    ).toEqual({ new: 41, existing: 1, cross: 1, total: 43, toVerify: 0, unlisted: 0 })
+    // De un coordinador: lo verificado y lo que falta
+    expect(pendingTotals([{ total: 10, counts: { new: 6, existing: 0, cross: 0 }, verify: { toVerify: 3, ok: 4, unlisted: 2, rejected: 1 } }])).toMatchObject({
+      new: 6,
+      toVerify: 3,
+      unlisted: 2,
+    })
+    expect(integratedText([{ new: 4, waiting: 3 }])).toBe('Listo: entraron 4 nuevos · 3 se quedan por verificar.')
     expect(integratedText([{ new: 21, existing: 1, cross: 1 }, { new: 20 }])).toBe(
       'Listo: entraron 41 nuevos · 1 ya estaba con su líder · 1 cruce (queda en el reporte de Cruces).',
     )

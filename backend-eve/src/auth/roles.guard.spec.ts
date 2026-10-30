@@ -5,12 +5,16 @@ import { RolesGuard } from './roles.guard.js';
 
 // La guardia que decide, en cada ruta, si el rol del usuario puede entrar.
 
-function context(roles: string[] | undefined, user: unknown): ExecutionContext {
+function context(roles: string[] | undefined, user: unknown, request: { method?: string; path?: string } = {}): ExecutionContext {
   const handler = () => undefined;
   if (roles) Reflect.defineMetadata('roles', roles, handler);
+  // El coordinador, con «Mis Líderes» prendido salvo que la prueba diga otra cosa
+  const withAccess = (user as { role?: string })?.role === 'coordinator' && !('coordinatorAccess' in (user as object))
+    ? { ...(user as object), coordinatorAccess: { showLeaders: true } }
+    : user;
   return {
     getHandler: () => handler,
-    switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    switchToHttp: () => ({ getRequest: () => ({ user: withAccess, ...request }) }),
   } as unknown as ExecutionContext;
 }
 
@@ -82,5 +86,15 @@ describe('RolesGuard', () => {
     expect(guard.canActivate(context(['admin'], { role: ['admin'] }))).toBe(
       false,
     );
+  });
+
+  it('un coordinador con «Mis Líderes» apagado: solo lo de digitar (aunque la ruta sea de su rol)', () => {
+    const off = { role: 'coordinator', coordinatorAccess: { showLeaders: false } };
+    expect(() => guard.canActivate(context(['coordinator'], off, { method: 'GET', path: '/leaders/by-coordinator/9' }))).toThrow(
+      'Todavía no está disponible para ti',
+    );
+    expect(guard.canActivate(context(['coordinator'], off, { method: 'GET', path: '/coordinator-digit/me' }))).toBe(true);
+    // Sin lo que dice el Admin (no debería pasar): cerrado
+    expect(() => guard.canActivate(context(['coordinator'], { role: 'coordinator', coordinatorAccess: null }, { method: 'GET', path: '/leaders' }))).toThrow();
   });
 });

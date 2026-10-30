@@ -61,6 +61,12 @@ export const roundPhotoKey = (
 ) =>
   `c${campaignId}/pedagogia-afiliados/ronda-${segment(roundId)}/${segment(cedula)}.jpg`;
 
+// La foto de un registro que digitó un coordinador (ver CoordinatorDigitService)
+export const draftPhotoKey = (
+  draftId: number,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/planillas/registro-${segment(draftId)}.jpg`;
+
 export const thumbKeyOf = (key: string) =>
   key.replace(/^(c\d+)\//, '$1/miniaturas/');
 

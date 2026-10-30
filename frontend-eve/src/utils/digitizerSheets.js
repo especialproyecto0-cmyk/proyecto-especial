@@ -106,6 +106,8 @@ export function stateText(row) {
   switch (row.state) {
     case 'new':
       return 'Nuevo'
+    case 'to-verify':
+      return 'Por verificar'
     case 'existing':
       return 'Ya estaba con este líder'
     case 'cross':
@@ -287,24 +289,29 @@ export const affiliatesText = (n) => plural(n, 'afiliado', 'afiliados')
 export const sheetsText = (n) => plural(n, 'planilla', 'planillas')
 
 // Cómo entrarían las planillas marcadas, sumadas
+// (de un coordinador: new/existing/cross son solo lo ya verificado; toVerify, lo que falta)
 export function pendingTotals(sheets) {
-  const t = { new: 0, existing: 0, cross: 0, total: 0 }
+  const t = { new: 0, existing: 0, cross: 0, total: 0, toVerify: 0, unlisted: 0 }
   for (const s of sheets) {
     t.new += s.counts?.new ?? 0
     t.existing += s.counts?.existing ?? 0
     t.cross += s.counts?.cross ?? 0
     t.total += s.total
+    t.toVerify += s.verify?.toVerify ?? 0
+    t.unlisted += s.verify?.unlisted ?? 0
   }
   return t
 }
 
 // Lo que dijo el servidor al integrarlas, sumado
 export function integratedText(results) {
-  const t = { new: 0, existing: 0, cross: 0, error: 0 }
+  const t = { new: 0, existing: 0, cross: 0, error: 0, waiting: 0 }
   for (const r of results) for (const k of Object.keys(t)) t[k] += r[k] ?? 0
   const parts = [`${t.new === 1 ? 'entró' : 'entraron'} ${plural(t.new, 'nuevo', 'nuevos')}`]
   if (t.existing) parts.push(`${plural(t.existing, 'ya estaba', 'ya estaban')} con su líder`)
   if (t.cross) parts.push(`${plural(t.cross, 'cruce', 'cruces')} (${t.cross === 1 ? 'queda' : 'quedan'} en el reporte de Cruces)`)
   if (t.error) parts.push(`${plural(t.error, 'no pudo entrar', 'no pudieron entrar')}`)
+  // De coordinadores: lo que falta por verificar se queda en su planilla
+  if (t.waiting) parts.push(`${plural(t.waiting, 'se queda', 'se quedan')} por verificar`)
   return `Listo: ${parts.join(' · ')}.`
 }

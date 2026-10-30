@@ -97,6 +97,8 @@ export interface SheetFilter {
   day?: string;
   enteredBy?: string;
   q?: string;
+  // De quién: de los digitadores o de los coordinadores que digitan (sin: de todos)
+  source?: 'digitizers' | 'coordinators';
   order: 'new' | 'old';
 }
 
@@ -117,6 +119,7 @@ export function parseSheetFilter(query: Record<string, unknown>): SheetFilter {
     day: validDay(query.day),
     enteredBy: text(query.who, 80),
     q: text(query.q, 80),
+    source: query.source === 'coordinators' || query.source === 'digitizers' ? query.source : undefined,
     order: query.order === 'old' ? 'old' : 'new',
   };
 }

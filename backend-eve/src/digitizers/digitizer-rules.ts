@@ -2,9 +2,10 @@
 
 export const DIGITIZER_KINDS = ['affiliates', 'leaders', 'coordinators'] as const;
 export type DigitizerKind = (typeof DIGITIZER_KINDS)[number];
-export type DigitizerScope = Record<DigitizerKind, boolean>;
+// Qué digita, y si verifica lo que digitan los coordinadores (ver coordinator-digit.service.ts)
+export type DigitizerScope = Record<DigitizerKind, boolean> & { verify: boolean };
 
-// Qué puede digitar, guardado como "affiliates,leaders" (User.digitizerScope).
+// Qué puede hacer, guardado como "affiliates,leaders,verify" (User.digitizerScope).
 // Sin nada guardado: solo afiliados (lo de casi siempre).
 export function parseScope(text: string | null | undefined): DigitizerScope {
   const parts = new Set(
@@ -13,15 +14,15 @@ export function parseScope(text: string | null | undefined): DigitizerScope {
       .map((s) => s.trim())
       .filter(Boolean),
   );
-  if (parts.size === 0) return { affiliates: true, leaders: false, coordinators: false };
-  return { affiliates: parts.has('affiliates'), leaders: parts.has('leaders'), coordinators: parts.has('coordinators') };
+  if (parts.size === 0) return { affiliates: true, leaders: false, coordinators: false, verify: false };
+  return { affiliates: parts.has('affiliates'), leaders: parts.has('leaders'), coordinators: parts.has('coordinators'), verify: parts.has('verify') };
 }
 
-// De lo que manda la pantalla ({ affiliates: true, leaders: false, … }) al
-// texto que se guarda. null = no marcó nada (no se puede).
+// De lo que manda la pantalla ({ affiliates: true, leaders: false, verify: true, … })
+// al texto que se guarda. null = no marcó nada (no se puede).
 export function scopeText(input: unknown): string | null {
   const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-  const kinds = DIGITIZER_KINDS.filter((k) => obj[k] === true);
+  const kinds = [...DIGITIZER_KINDS, 'verify' as const].filter((k) => obj[k] === true);
   return kinds.length ? kinds.join(',') : null;
 }
 

@@ -84,6 +84,26 @@ GET    /census/extra-records/count                                      admin, s
 POST   /census/extra-records/upload                                     superadmin
 GET    /census/status                                                   admin, superadmin
 POST   /census/upload                                                   superadmin
+GET    /coordinator-access                                              admin
+PATCH  /coordinator-access                                              admin
+GET    /coordinator-access/follow-ups                                   admin
+POST   /coordinator-access/follow-ups/:id                               admin
+GET    /coordinator-access/not-in                                       admin
+POST   /coordinator-digit/affiliates                                    coordinator
+GET    /coordinator-digit/check                                         coordinator
+DELETE /coordinator-digit/drafts/:id                                    coordinator
+PATCH  /coordinator-digit/drafts/:id                                    coordinator
+DELETE /coordinator-digit/drafts/:id/photo                              coordinator
+POST   /coordinator-digit/drafts/:id/photo                              coordinator
+GET    /coordinator-digit/drafts/:id/photo-ticket                       coordinator
+GET    /coordinator-digit/leaders                                       coordinator
+GET    /coordinator-digit/leaders/:cedula/drafts                        coordinator
+GET    /coordinator-digit/me                                            coordinator
+GET    /coordinator-digit/not-in                                        coordinator
+GET    /coordinator-verify                                              digitador
+POST   /coordinator-verify/drafts/:id                                   digitador
+POST   /coordinator-verify/drafts/:id/undo                              digitador
+GET    /coordinator-verify/next                                         digitador
 GET    /coordinators                                                    admin, supervisor, viewer
 POST   /coordinators                                                    admin
 DELETE /coordinators/:cedula                                            admin, supervisor
@@ -159,7 +179,7 @@ GET    /map/unlocated/:kind                                             admin, s
 GET    /map/voting-places                                               admin, supervisor, viewer, coordinator, leader
 GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
-GET    /neighborhoods                                                   admin, digitador, pedagogo
+GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator
 DELETE /pedagogy/assignments                                            admin
 GET    /pedagogy/assignments                                            admin, supervisor, viewer
 POST   /pedagogy/assignments                                            admin, supervisor
@@ -262,7 +282,7 @@ POST   /platform/storage/s3-check/browser-verify                        superadm
 GET    /report-formats                                                  admin, supervisor, viewer
 POST   /report-formats                                                  admin, supervisor
 DELETE /report-formats/:id                                              admin, supervisor
-GET    /system/cities                                                   admin, supervisor, digitador
+GET    /system/cities                                                   admin, supervisor, digitador, coordinator
 DELETE /system/orphaned-persons                                         admin
 GET    /system/orphaned-persons/preview-delete                          admin
 GET    /system/settings                                                 admin, pedagogo, pedagogo_afiliados

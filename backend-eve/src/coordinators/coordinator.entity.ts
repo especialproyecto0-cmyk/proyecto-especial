@@ -36,4 +36,25 @@ export class Coordinator {
 
   @Column({ type: 'text', nullable: true })
   enteredByName: string | null
+
+  // Lo que ve con su cuenta de coordinador (Cargas › Digitadores ›
+  // Coordinadores; todo empieza apagado): si puede digitar los afiliados de
+  // sus líderes y hasta cuándo, si ve lo que no entró y por qué, si ve «Mis
+  // Líderes», y quién verifica lo que digita (un digitador con el permiso
+  // «Verificar», por su usuario). Ver coordinator-digit.service.ts.
+  @Column({ default: false })
+  digitEnabled: boolean
+
+  @Column({ type: 'timestamptz', nullable: true })
+  digitUntil: Date | null
+
+  @Column({ default: false })
+  showRejected: boolean
+
+  @Column({ default: false })
+  showLeaders: boolean
+
+  @Index()
+  @Column({ type: 'text', nullable: true })
+  verifier: string | null
 }

@@ -23,9 +23,10 @@ export class NeighborhoodsController {
   constructor(private readonly neighborhoods: NeighborhoodsService) {}
 
   // GET /neighborhoods — para escoger el barrio donde se escribe: Cargas ›
-  // Manual (admin), el digitador y la visita del pedagogo (dirección corregida)
+  // Manual (admin), el digitador, el coordinador que digita y la visita del
+  // pedagogo (dirección corregida)
   @Get('neighborhoods')
-  @Roles('admin', 'digitador', 'pedagogo')
+  @Roles('admin', 'digitador', 'pedagogo', 'coordinator')
   names() {
     return this.neighborhoods.names();
   }

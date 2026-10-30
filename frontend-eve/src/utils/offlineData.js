@@ -13,11 +13,14 @@ const DRAFT_PREFIX = 'eve:borrador:'
 // Avisa que no hay señal (lo escucha useOfflineQueue)
 export const NO_SIGNAL_EVENT = 'eve:sin-senal'
 
-// De quién guardar: el digitador que está adentro ('' = nadie, no se guarda)
+// Quiénes digitan (y guardan en el equipo): el digitador y el coordinador que digita
+export const DIGITS_OFFLINE = ['digitador', 'coordinator']
+
+// De quién guardar: quien digita y está adentro ('' = nadie, no se guarda)
 export function keptOwner(storage = globalThis.localStorage) {
   try {
     const user = JSON.parse(storage?.getItem('user') ?? 'null')
-    return user?.role === 'digitador' ? ownerOf(user) : ''
+    return DIGITS_OFFLINE.includes(user?.role) ? ownerOf(user) : ''
   } catch {
     return ''
   }

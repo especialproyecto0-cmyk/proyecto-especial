@@ -91,15 +91,21 @@ function StatusChips({ filters, statusCounts, onChange }) {
   )
 }
 
-function WhoSelect({ filters, people, onChange, className = '' }) {
+// who: de quién son las planillas (los coordinadores que digitan, o los digitadores)
+const WHO = {
+  digitizers: { one: 'Digitador', all: 'Todos los digitadores', search: 'digitador' },
+  coordinators: { one: 'Coordinador', all: 'Todos los coordinadores', search: 'coordinador que digitó' },
+}
+
+function WhoSelect({ filters, people, onChange, className = '', who = WHO.digitizers }) {
   return (
     <select
       value={filters.who}
       onChange={(e) => onChange({ who: e.target.value })}
-      aria-label="Digitador"
+      aria-label={who.one}
       className={`${control} ${className}`}
     >
-      <option value="todos">Todos los digitadores</option>
+      <option value="todos">{who.all}</option>
       {people.map((p) => (
         <option key={p.username} value={p.username}>
           {titleCaseName(p.name)}
@@ -114,10 +120,13 @@ const ORDER = [
   ['old', 'Más viejas'],
 ]
 
-function DigitizerSheetFilters({ status, filters, onChange, onClear, query, onQuery, people, statusCounts, matched }) {
+function DigitizerSheetFilters({ status, filters, onChange, onClear, query, onQuery, people, statusCounts, matched, source = 'digitizers' }) {
   const phone = useIsPhone()
   const [open, setOpen] = useState(false)
-  const placeholder = status === 'open' ? 'Líder, coordinador, digitador o cédula de un afiliado' : 'Líder, coordinador, digitador o cédula'
+  const who = WHO[source] ?? WHO.digitizers
+  const placeholder = source === 'coordinators'
+    ? status === 'open' ? 'Líder, coordinador o cédula de un afiliado' : 'Líder, coordinador o cédula'
+    : status === 'open' ? 'Líder, coordinador, digitador o cédula de un afiliado' : 'Líder, coordinador, digitador o cédula'
 
   if (!phone) {
     return (
@@ -125,7 +134,7 @@ function DigitizerSheetFilters({ status, filters, onChange, onClear, query, onQu
         {status === 'closed' && <StatusChips filters={filters} statusCounts={statusCounts} onChange={onChange} />}
         <DateChips status={status} filters={filters} onChange={onChange} />
         <div className="grid gap-2 grid-cols-[14rem_minmax(0,1fr)_auto] items-center">
-          <WhoSelect filters={filters} people={people} onChange={onChange} />
+          <WhoSelect filters={filters} people={people} onChange={onChange} who={who} />
           <SearchBox value={query} onChange={onQuery} placeholder={placeholder} />
           <Segmented label="Orden" value={filters.order} onChange={(order) => onChange({ order })} options={ORDER} />
         </div>
@@ -162,8 +171,8 @@ function DigitizerSheetFilters({ status, filters, onChange, onClear, query, onQu
               </div>
             )}
             <div>
-              <p className="text-[13px] text-ink-2 mb-1.5">Digitador</p>
-              <WhoSelect filters={filters} people={people} onChange={onChange} className="w-full" />
+              <p className="text-[13px] text-ink-2 mb-1.5">{who.one}</p>
+              <WhoSelect filters={filters} people={people} onChange={onChange} className="w-full" who={who} />
             </div>
             <div>
               <p className="text-[13px] text-ink-2 mb-1.5">Orden</p>

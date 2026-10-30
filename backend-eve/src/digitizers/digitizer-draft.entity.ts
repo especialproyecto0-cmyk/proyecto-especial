@@ -73,6 +73,47 @@ export class DigitizerDraft {
   @Column({ type: 'text', nullable: true })
   resultMessage: string | null;
 
+  // Lo que digita un coordinador lo revisa un verificador, uno por uno
+  // (null: lo de un digitador, que no se verifica): 'pending' → 'ok' (entra),
+  // 'unlisted' (no aparece en ningún sistema: entra igual, para verificar
+  // después) o 'rejected' (no entra; verifyReason, ver REJECT_REASONS).
+  @Index()
+  @Column({ type: 'text', nullable: true })
+  verifyStatus: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  verifyReason: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  verifyNote: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  verifiedBy: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  verifiedByName: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  verifiedAt: Date | null;
+
+  // Los nombres como los escribió el coordinador, si el verificador los completó
+  @Column({ type: 'text', nullable: true })
+  typedFirstName: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  typedLastName: string | null;
+
+  // Una foto del registro (opcional, informativa), en Amazon (ver draftPhotoKey)
+  @Column({ type: 'text', nullable: true })
+  photoPath: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  photoAt: Date | null;
+
+  // Un 'unlisted' ya integrado que alguien confirmó (o quitó) después
+  @Column({ type: 'timestamptz', nullable: true })
+  followUpAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

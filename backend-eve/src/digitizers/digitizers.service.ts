@@ -134,6 +134,36 @@ export class DigitizersService {
     throw new HttpException(RATE_LIMITS[kind].message, HttpStatus.TOO_MANY_REQUESTS);
   }
 
+  // Los coordinadores que verifica cada digitador (ver CoordinatorDigitService)
+  private async verifyLoad(now: Date): Promise<Map<string, { coordinators: Array<{ cedula: string; name: string }>; toVerify: number; today: number }>> {
+    const [coordinators, today]: [Array<Record<string, any>>, Array<{ verifiedBy: string; n: number }>] = await Promise.all([
+      this.coordinatorsRepository.query(
+        `SELECT c.verifier, c."personCedula" AS cedula, p."firstName", p."lastName",
+                (SELECT count(*) FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+                  WHERE s."fromCoordinator" = c."personCedula" AND d.pending AND d."verifyStatus" = 'pending')::int AS "toVerify"
+           FROM coordinators c LEFT JOIN persons p ON p.cedula = c."personCedula"
+          WHERE c.verifier IS NOT NULL
+          ORDER BY p."firstName", p."lastName"`,
+      ),
+      this.coordinatorsRepository.query(
+        `SELECT "verifiedBy", count(*)::int AS n FROM digitizer_drafts WHERE "verifiedAt" >= $1 AND "verifiedBy" IS NOT NULL GROUP BY "verifiedBy"`,
+        [colombiaDayStart(now)],
+      ),
+    ]);
+    const out = new Map<string, { coordinators: Array<{ cedula: string; name: string }>; toVerify: number; today: number }>();
+    const entry = (username: string) => {
+      if (!out.has(username)) out.set(username, { coordinators: [], toVerify: 0, today: 0 });
+      return out.get(username)!;
+    };
+    for (const c of coordinators) {
+      const e = entry(c.verifier);
+      e.coordinators.push({ cedula: c.cedula, name: fullName(c.firstName, c.lastName) || c.cedula });
+      e.toVerify += c.toVerify;
+    }
+    for (const t of today) entry(t.verifiedBy).today = t.n;
+    return out;
+  }
+
   // Las veces que el freno paró a cada digitador en los últimos 7 días (su tarjeta)
   private async alertsByUsername(): Promise<Map<string, { count: number; lastAt: Date }>> {
     const rows: Array<{ username: string; count: number; lastAt: Date }> = await this.alertsRepository.query(
@@ -266,7 +296,7 @@ export class DigitizersService {
   // Cargas › Digitadores (y la tarjeta de Manual): cupo, la última solicitud y el equipo
   async overview(me?: CurrentUser, now = new Date()) {
     const campaign = this.currentCampaign();
-    const [users, counts, assignments, lastRequest, admin, pendingByUser, coverage, alerts] = await Promise.all([
+    const [users, counts, assignments, lastRequest, admin, pendingByUser, coverage, alerts, verifying] = await Promise.all([
       this.digitizerUsers(),
       this.countsByUsername(now),
       this.assignmentRows(),
@@ -275,6 +305,7 @@ export class DigitizersService {
       this.sheets.openByDigitizer(),
       this.leaderCoverage(),
       this.alertsByUsername(),
+      this.verifyLoad(now),
     ]);
     const digitizers = users
       .map((u) => ({
@@ -297,6 +328,8 @@ export class DigitizersService {
         pending: pendingByUser.get(u.username) ?? { sheets: 0, affiliates: 0 },
         // Las veces que consultó más rápido de lo humano esta semana (ver digitizer-rate.ts)
         alerts: alerts.get(u.username) ?? { count: 0, lastAt: null },
+        // Con el permiso «Verificar»: los coordinadores que le tocan, cuánto le falta y cuántos lleva hoy
+        verifying: verifying.get(u.username) ?? { coordinators: [], toVerify: 0, today: 0 },
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const sheets = this.sheets.settings();
@@ -306,7 +339,8 @@ export class DigitizersService {
       requestsEnabled: campaign.digitizerRequestsEnabled !== false,
       // Modo planilla: si está habilitado, el modo, las columnas del Excel y cuántas hay por revisar
       // (aunque lo hayan apagado: lo que quedó pendiente se sigue revisando)
-      sheets: { ...sheets, open: await this.sheets.openCount() },
+      // fromCoordinators: planillas de coordinadores que digitan (van siempre a planillas, aunque el modo esté apagado)
+      sheets: { ...sheets, open: await this.sheets.openCount(), fromCoordinators: await this.sheets.coordinatorSheetsCount() },
       request: this.requestView(lastRequest),
       digitizers,
       cardDismissed: admin?.digitizerCardDismissed ?? null,

@@ -47,4 +47,10 @@ export class DigitizerSheet {
 
   @Column({ type: 'text', nullable: true })
   closedBy: string | null;
+
+  // La planilla de un coordinador que digita (su cédula; null: de un
+  // digitador). Lo suyo pasa por el verificador antes de poder integrarse.
+  @Index()
+  @Column({ type: 'text', nullable: true })
+  fromCoordinator: string | null;
 }

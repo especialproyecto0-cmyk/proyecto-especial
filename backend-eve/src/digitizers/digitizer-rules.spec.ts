@@ -14,16 +14,21 @@ import {
 
 describe('qué puede digitar', () => {
   it('sin nada guardado: solo afiliados', () => {
-    expect(parseScope(null)).toEqual({ affiliates: true, leaders: false, coordinators: false });
-    expect(parseScope('')).toEqual({ affiliates: true, leaders: false, coordinators: false });
+    expect(parseScope(null)).toEqual({ affiliates: true, leaders: false, coordinators: false, verify: false });
+    expect(parseScope('')).toEqual({ affiliates: true, leaders: false, coordinators: false, verify: false });
   });
   it('lo guardado', () => {
-    expect(parseScope('affiliates,leaders')).toEqual({ affiliates: true, leaders: true, coordinators: false });
-    expect(parseScope('coordinators')).toEqual({ affiliates: false, leaders: false, coordinators: true });
+    expect(parseScope('affiliates,leaders')).toEqual({ affiliates: true, leaders: true, coordinators: false, verify: false });
+    expect(parseScope('coordinators')).toEqual({ affiliates: false, leaders: false, coordinators: true, verify: false });
+    // Verificar lo que digitan los coordinadores (con o sin digitar)
+    expect(parseScope('affiliates,verify')).toEqual({ affiliates: true, leaders: false, coordinators: false, verify: true });
+    expect(parseScope('verify')).toEqual({ affiliates: false, leaders: false, coordinators: false, verify: true });
   });
   it('de la pantalla al texto; sin nada marcado no se puede', () => {
     expect(scopeText({ affiliates: true, leaders: true, coordinators: false })).toBe('affiliates,leaders');
     expect(scopeText({ leaders: true })).toBe('leaders');
+    expect(scopeText({ affiliates: true, verify: true })).toBe('affiliates,verify');
+    expect(scopeText({ verify: true })).toBe('verify');
     expect(scopeText({ affiliates: false })).toBeNull();
     expect(scopeText(null)).toBeNull();
     expect(scopeText({ affiliates: 'si' })).toBeNull();

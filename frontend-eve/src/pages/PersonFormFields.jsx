@@ -13,19 +13,22 @@ import CityField from './CityField.jsx'
 // teléfono fijo, email, sexo ni fecha de nacimiento).
 // cedula: { inputRef, onBlur, notice, readOnly } — para el Digitador, que
 // revisa la cédula apenas la escribe y vuelve a ella después de guardar.
+// cedula.hidden: la pantalla ya la muestra aparte (ej. el verificador, con «Copiar»)
 export function PersonFields({ data, onChange, omit = [], cedula = {} }) {
   const show = (key) => !omit.includes(key)
   return (
     <>
-      <Field
-        label="Cédula *"
-        value={data.cedula}
-        onChange={(v) => onChange('cedula', v)}
-        inputMode="numeric"
-        inputRef={cedula.inputRef}
-        onBlur={cedula.onBlur}
-        readOnly={cedula.readOnly}
-      />
+      {!cedula.hidden && (
+        <Field
+          label="Cédula *"
+          value={data.cedula}
+          onChange={(v) => onChange('cedula', v)}
+          inputMode="numeric"
+          inputRef={cedula.inputRef}
+          onBlur={cedula.onBlur}
+          readOnly={cedula.readOnly}
+        />
+      )}
       {cedula.notice}
       <Field label="Nombres *" value={data.firstName} onChange={(v) => onChange('firstName', v)} />
       <Field label="Apellidos *" value={data.lastName} onChange={(v) => onChange('lastName', v)} />

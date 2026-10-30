@@ -278,6 +278,24 @@
     "what": "En Exportar descarga Coordinadores, Líderes, Afiliados y Todo junto.",
     "expect": "Los Excel abren con las columnas esperadas.",
     "tag": null
+   },
+   {
+    "id": "car-coordinadores",
+    "what": "Cargas › Digitadores › Coordinadores: prende Digitar con fecha a varios, asígnales verificador y prende «Ve lo que no entró» a uno.",
+    "expect": "Los cambios se ven en la fila; el aviso «digitan sin verificador» desaparece al asignar.",
+    "tag": null
+   },
+   {
+    "id": "car-verificar",
+    "what": "Como digitador con «Verificar», decide ✓, ⚠ y ✗ (con motivo) y usa «Deshacer».",
+    "expect": "Sale el siguiente solo; «2.º intento» cuando la cédula ya no había entrado antes.",
+    "tag": null
+   },
+   {
+    "id": "car-plancoord",
+    "what": "Planillas › De coordinadores: integra lo verificado, baja «No entraron» y revisa «Por verificar después».",
+    "expect": "Entra solo lo ✓ y ⚠; lo sin verificar se queda; el Excel trae el motivo.",
+    "tag": null
    }
   ]
  },
@@ -901,6 +919,24 @@
     "id": "coo-rol",
     "what": "Si el coordinador también es líder, cambia de rol.",
     "expect": "Pasa al panel de líder y vuelve.",
+    "tag": null
+   },
+   {
+    "id": "coo-habilitado",
+    "what": "Entra como un coordinador al que el Admin no le ha habilitado nada, y luego como uno con «Digitar».",
+    "expect": "Sin nada: «Todavía no tienes nada habilitado». Con Digitar: sus líderes para digitar (y Mis Líderes solo si se lo prendieron).",
+    "tag": null
+   },
+   {
+    "id": "coo-digitar",
+    "what": "Escoge un líder y guarda un afiliado, con y sin foto. Prueba también sin señal.",
+    "expect": "Queda «Por verificar» en «Lo que enviaste». Sin señal se guarda en el equipo y se sube solo al volver (la foto se agrega después).",
+    "tag": "cel"
+   },
+   {
+    "id": "coo-noentro",
+    "what": "Con «Ve lo que no entró», abre esa pestaña.",
+    "expect": "Cada registro con su motivo y fecha; «Digitar otra vez» lleva a su líder.",
     "tag": null
    }
   ]

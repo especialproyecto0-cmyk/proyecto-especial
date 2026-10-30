@@ -1,4 +1,4 @@
-import { getOk, session } from './api.mjs'
+import { coordinatorAccess, getOk, session } from './api.mjs'
 
 // Datos reales para llenar los parámetros de las rutas (una cédula de líder,
 // un código de grupo…), sacados de la misma campaña con consultas. Cada rol
@@ -40,8 +40,14 @@ export async function ownFixtures(role) {
   }
   if (role === 'coordinator') {
     out.coordinator = me
-    const mine = await getOk(`/leaders/by-coordinator/${me}`, 'coordinator')
-    out.leader = mine[0]?.personCedula
+    // Con «Mis Líderes» apagado, sus líderes salen de lo de digitar
+    if ((await coordinatorAccess()).showLeaders) {
+      const mine = await getOk(`/leaders/by-coordinator/${me}`, 'coordinator')
+      out.leader = mine[0]?.personCedula
+    } else {
+      const mine = await getOk('/coordinator-digit/leaders', 'coordinator')
+      out.leader = mine[0]?.cedula
+    }
   }
   if (role === 'pedagogo') {
     const mine = await getOk('/pedagogy/my-leaders', 'pedagogo')

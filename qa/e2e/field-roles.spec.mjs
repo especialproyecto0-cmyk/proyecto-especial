@@ -7,7 +7,8 @@ import { enterAs, settle, expectHealthy, resetWatch } from './lib.mjs'
 // salen de la pantalla.
 
 const PANELS = [
-  { role: 'coordinator', tag: 'coo-lideres', text: /Líderes a tu cargo/ },
+  // Lo que ve depende de lo que le habilitó el Admin: Mis Líderes, Digitar, o nada todavía
+  { role: 'coordinator', tag: 'coo-lideres', text: /Líderes a tu cargo|Tus líderes|Todavía no tienes nada habilitado|registros? no entr/ },
   { role: 'leader', tag: 'lid-lista', text: /Fotos subidas|afiliados/i },
   { role: 'reviewer', tag: 'rev-lista', text: /Revisión de Fotos|Revisar fotos/ },
   { role: 'pedagogo', tag: 'pdg-lista', text: /Pedagogía|Líderes/ },

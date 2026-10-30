@@ -8,7 +8,8 @@ import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 
-function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
+// switcher: para pasar a «Digitar» o «Lo que no entró», si el Admin se lo habilitó (ver CoordinatorHome)
+function CoordinatorDashboard({ user, onLogout, onSwitchRole, switcher = null }) {
   useHeartbeat()
   useCopyProtection()
   const [leaders, setLeaders] = useState([])
@@ -93,6 +94,7 @@ function CoordinatorDashboard({ user, onLogout, onSwitchRole }) {
     <div className="min-h-screen bg-gray-50 p-4 md:p-6">
       <div className="max-w-2xl mx-auto">
         <Header title="Mis Líderes" user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} />
+        {switcher && <div className="mb-4">{switcher}</div>}
 
         <div className="flex gap-3 mb-4">
           <div className="bg-white rounded-lg shadow p-4 flex-1 text-center">

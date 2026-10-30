@@ -17,6 +17,9 @@ import Sheet from './Sheet.jsx'
 import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
 import DigitizerSheetsPanel from './DigitizerSheetsPanel.jsx'
 import DigitizerAssignmentsTab from './DigitizerAssignmentsTab.jsx'
+import DigitizerCoordinatorsTab from './DigitizerCoordinatorsTab.jsx'
+import { useCampaignHas } from '../hooks/campaignContext.js'
+import { verifyingText } from '../utils/coordinatorDigit.js'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import { holdingSummary } from '../utils/digitizerAssignments.js'
 import { control, Segmented } from './assignmentsUi.jsx'
@@ -25,7 +28,9 @@ import { control, Segmented } from './assignmentsUi.jsx'
 // digitación. Pide cupo al Super Admin, crea a cada digitador (qué puede
 // digitar y hasta cuándo) y ve cuánto lleva cada uno (Equipo); le asigna
 // coordinadores completos o líderes sueltos (Asignaciones, como Pedagogía) y
-// revisa las planillas (Planillas, si el Super Admin lo habilitó).
+// revisa las planillas (Planillas, si el Super Admin lo habilitó). En
+// «Coordinadores» decide qué ve cada coordinador con su cuenta (digitar sus
+// afiliados, lo que no entró, Mis Líderes) y quién le verifica.
 // Ver backend-eve/src/digitizers.
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
@@ -53,9 +58,11 @@ function DigitizersPanel() {
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'offline' (sin internet) | 'sheets' (modo planilla)
+  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'offline' (sin internet) | 'sheets' (modo planilla)
   const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
   const [confirm, confirmDialog] = useConfirm()
+  // Los coordinadores entran con su cuenta: solo donde hay Credenciales (no en Edil)
+  const withCoordinators = useCampaignHas('credentials')
 
   const load = useCallback(async () => {
     try {
@@ -123,12 +130,14 @@ function DigitizersPanel() {
   const canRequest = overview.requestsEnabled !== false
   // Modo planilla: habilitado por el Super Admin, o con planillas pendientes de antes
   const sheets = overview.sheets
-  const showSheets = !!sheets && (sheets.enabled || sheets.open > 0)
+  // (también las de los coordinadores que digitan: siempre van a planillas)
+  const showSheets = !!sheets && (sheets.enabled || sheets.open > 0 || sheets.fromCoordinators > 0)
   const showAssign = overview.digitizers.some((d) => holdingSummary(d) !== null)
   const offlineDigitizers = overview.digitizers.filter((d) => d.scope.affiliates)
   const tabs = [
     ['team', 'Equipo'],
     ...(showAssign ? [['assign', 'Asignaciones']] : []),
+    ...(withCoordinators ? [['coordinators', 'Coordinadores']] : []),
     ...(offlineDigitizers.length ? [['offline', 'Sin internet']] : []),
     ...(showSheets ? [['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas']] : []),
   ]
@@ -153,6 +162,8 @@ function DigitizersPanel() {
       )}
       {shown === 'sheets' ? (
         <DigitizerSheetsPanel settings={sheets} onChanged={load} />
+      ) : shown === 'coordinators' ? (
+        <DigitizerCoordinatorsTab />
       ) : shown === 'assign' ? (
         <DigitizerAssignmentsTab key={assignFor} digitizers={overview.digitizers} initialDigitizer={assignFor} onChanged={load} />
       ) : shown === 'offline' ? (
@@ -240,6 +251,7 @@ function DigitizersPanel() {
       )}
       {sheet?.kind === 'create' && (
         <DigitizerFormSheet
+          canVerify={withCoordinators}
           onClose={close}
           onCreated={(credentials) => {
             load()
@@ -248,7 +260,7 @@ function DigitizersPanel() {
         />
       )}
       {sheet?.kind === 'edit' && (
-        <DigitizerFormSheet digitizer={sheet.digitizer} onClose={close} onSaved={() => done('Cambios guardados')} />
+        <DigitizerFormSheet digitizer={sheet.digitizer} canVerify={withCoordinators} onClose={close} onSaved={() => done('Cambios guardados')} />
       )}
       {sheet?.kind === 'credentials' && <CredentialsSheet title={sheet.title} credentials={sheet.credentials} onClose={close} />}
       {sheet?.kind === 'remove' && <RemoveSheet digitizer={sheet.digitizer} onClose={close} onRemoved={done} />}
@@ -297,6 +309,8 @@ function OfflineTab({ digitizers }) {
 function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove }) {
   const online = isOnline(d)
   const summary = holdingSummary(d)
+  const digits = scopeList(d.scope).length > 0
+  const verifying = d.verifying ?? { coordinators: [], toVerify: 0, today: 0 }
   const state = d.suspended
     ? 'Suspendido'
     : online
@@ -321,19 +335,42 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
       </div>
 
       <div className="grid grid-cols-2 gap-2 mt-3">
-        <div className="rounded-card-sm bg-field px-3 py-2">
-          <p className="text-[19px] font-semibold text-ink leading-tight">{d.today.toLocaleString('es-CO')}</p>
-          <p className="text-[12px] text-ink-2">digitados hoy</p>
-        </div>
-        <div className="rounded-card-sm bg-field px-3 py-2">
-          <p className="text-[19px] font-semibold text-ink leading-tight">{d.total.toLocaleString('es-CO')}</p>
-          <p className="text-[12px] text-ink-2">en total</p>
-        </div>
+        {digits ? (
+          <>
+            <div className="rounded-card-sm bg-field px-3 py-2">
+              <p className="text-[19px] font-semibold text-ink leading-tight">{d.today.toLocaleString('es-CO')}</p>
+              <p className="text-[12px] text-ink-2">digitados hoy</p>
+            </div>
+            <div className="rounded-card-sm bg-field px-3 py-2">
+              <p className="text-[19px] font-semibold text-ink leading-tight">{d.total.toLocaleString('es-CO')}</p>
+              <p className="text-[12px] text-ink-2">en total</p>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="rounded-card-sm bg-field px-3 py-2">
+              <p className="text-[19px] font-semibold text-ink leading-tight">{verifying.today.toLocaleString('es-CO')}</p>
+              <p className="text-[12px] text-ink-2">verificados hoy</p>
+            </div>
+            <div className="rounded-card-sm bg-field px-3 py-2">
+              <p className="text-[19px] font-semibold text-ink leading-tight">{verifying.toVerify.toLocaleString('es-CO')}</p>
+              <p className="text-[12px] text-ink-2">por verificar</p>
+            </div>
+          </>
+        )}
       </div>
 
-      <p className="text-[12px] text-ink-2 mt-3">
-        Digita: <span className="text-ink">{scopeList(d.scope).join(', ')}</span>
-      </p>
+      {digits && (
+        <p className="text-[12px] text-ink-2 mt-3">
+          Digita: <span className="text-ink">{scopeList(d.scope).join(', ')}</span>
+        </p>
+      )}
+      {d.scope.verify && (
+        <p className="text-[12px] text-ink-2 mt-1">
+          Verifica: <span className="text-ink">{verifyingText(verifying)}</span>
+          {digits && verifying.coordinators.length > 0 && ` · ${verifying.toVerify.toLocaleString('es-CO')} por verificar, ${verifying.today.toLocaleString('es-CO')} hoy`}
+        </p>
+      )}
 
       {/* El freno lo paró: consultó cédulas más rápido de lo humano (ver alertText) */}
       {d.alerts?.count > 0 && (
@@ -345,7 +382,7 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
       )}
 
       {summary === null ? (
-        <p className="text-[13px] text-ink-2 mt-2">Digita coordinadores en cualquier grupo: no necesita asignaciones.</p>
+        d.scope.coordinators && <p className="text-[13px] text-ink-2 mt-2">Digita coordinadores en cualquier grupo: no necesita asignaciones.</p>
       ) : summary.empty ? (
         <div className="mt-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3">
           <p className="text-[11px] font-semibold tracking-wide uppercase text-amber-800">Le toca</p>
@@ -400,11 +437,11 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
 }
 
 // Crear (sin digitizer) o editar a un digitador
-function DigitizerFormSheet({ digitizer, onClose, onCreated, onSaved }) {
+function DigitizerFormSheet({ digitizer, canVerify, onClose, onCreated, onSaved }) {
   const editing = Boolean(digitizer)
   const [firstName, setFirstName] = useState(digitizer?.firstName ?? '')
   const [lastName, setLastName] = useState(digitizer?.lastName ?? '')
-  const [scope, setScope] = useState(digitizer?.scope ?? { affiliates: true, leaders: false, coordinators: false })
+  const [scope, setScope] = useState(digitizer?.scope ?? { affiliates: true, leaders: false, coordinators: false, verify: false })
   const [until, setUntil] = useState(dayOf(digitizer?.accessUntil))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -429,7 +466,7 @@ function DigitizerFormSheet({ digitizer, onClose, onCreated, onSaved }) {
     }
   }
 
-  const anyScope = SCOPE_KEYS.some((k) => scope[k])
+  const anyScope = SCOPE_KEYS.some((k) => scope[k]) || (canVerify && scope.verify)
   return (
     <Sheet title={editing ? `Editar a ${digitizer.name}` : 'Crear digitador'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
@@ -463,6 +500,26 @@ function DigitizerFormSheet({ digitizer, onClose, onCreated, onSaved }) {
             </label>
           ))}
         </fieldset>
+        {canVerify && (
+          <fieldset>
+            <legend className="text-[13px] text-ink-2 mb-1">También</legend>
+            <label className="flex items-start gap-3 py-1.5 text-[15px] text-ink">
+              <input
+                type="checkbox"
+                checked={!!scope.verify}
+                onChange={(e) => setScope((s) => ({ ...s, verify: e.target.checked }))}
+                className="w-5 h-5 mt-0.5 accent-[var(--color-accent)]"
+              />
+              <span>
+                Verificar lo que llenan los coordinadores
+                <span className="block text-[12px] text-ink-2">
+                  Revisa uno por uno lo que digitan, completa los nombres y decide si entra. Sus coordinadores se los asignas en la pestaña
+                  «Coordinadores».
+                </span>
+              </span>
+            </label>
+          </fieldset>
+        )}
         <label className="block text-[13px] text-ink-2">
           Entra hasta (opcional)
           <div className="flex gap-2 mt-1.5">

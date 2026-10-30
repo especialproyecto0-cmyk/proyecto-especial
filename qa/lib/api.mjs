@@ -57,3 +57,17 @@ export async function getOk(path, role) {
     )
   return r.data
 }
+
+// Lo que el Admin le dejó al coordinador de prueba (Cargas › Digitadores ›
+// Coordinadores): { digit, showLeaders, showRejected… }. Solo se lee.
+let coordinatorAccess_ = null
+export async function coordinatorAccess() {
+  coordinatorAccess_ ??= await getOk('/coordinator-digit/me', 'coordinator')
+  return coordinatorAccess_
+}
+
+// Un 403 porque el Admin todavía no le habilitó eso a ese coordinador (no
+// porque su rol no pueda): «Mis Líderes» apagado, digitar apagado o con el
+// plazo vencido, o «lo que no entró» oculto
+export const FEATURE_GATED = /Todavía no (está disponible para ti|tienes habilitado)|El plazo para digitar se cerró/
+export const isFeatureGated = (role, r) => role === 'coordinator' && r.status === 403 && FEATURE_GATED.test(String(r.data?.message ?? ''))

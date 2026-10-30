@@ -1,0 +1,154 @@
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import { Roles } from '../auth/roles.decorator.js';
+import { CoordinatorDigitService } from './coordinator-digit.service.js';
+import type { DraftData } from './digitizer-sheets.service.js';
+
+// El coordinador que digita los afiliados de sus líderes (ver CoordinatorDigitService)
+@Controller('coordinator-digit')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class CoordinatorDigitController {
+  constructor(private readonly service: CoordinatorDigitService) {}
+
+  @Get('me')
+  @Roles('coordinator')
+  me(@Req() req: any) {
+    return this.service.me(req.user);
+  }
+
+  @Get('leaders')
+  @Roles('coordinator')
+  leaders(@Req() req: any) {
+    return this.service.myLeaders(req.user);
+  }
+
+  // GET /coordinator-digit/check?cedula=…&leader=…
+  @Get('check')
+  @Roles('coordinator')
+  check(@Req() req: any, @Query('cedula') cedula: unknown, @Query('leader') leader: unknown) {
+    return this.service.check(req.user, cedula, leader);
+  }
+
+  @Post('affiliates')
+  @Roles('coordinator')
+  add(@Req() req: any, @Body() body: Record<string, unknown>) {
+    return this.service.add(req.user, body ?? {});
+  }
+
+  @Get('leaders/:cedula/drafts')
+  @Roles('coordinator')
+  drafts(@Req() req: any, @Param('cedula') cedula: string) {
+    return this.service.myDrafts(req.user, cedula);
+  }
+
+  // «Lo que no entró» (si el Admin se lo deja ver)
+  @Get('not-in')
+  @Roles('coordinator')
+  notIn(@Req() req: any) {
+    return this.service.myNotIn(req.user);
+  }
+
+  @Patch('drafts/:id')
+  @Roles('coordinator')
+  correct(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Partial<DraftData>) {
+    return this.service.correct(req.user, id, body ?? {});
+  }
+
+  @Delete('drafts/:id')
+  @Roles('coordinator')
+  remove(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.service.remove(req.user, id);
+  }
+
+  @Get('drafts/:id/photo-ticket')
+  @Roles('coordinator')
+  photoTicket(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.service.photoTicket(req.user, id);
+  }
+
+  @Post('drafts/:id/photo')
+  @Roles('coordinator')
+  savePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('photoPath') photoPath: unknown) {
+    return this.service.savePhoto(req.user, id, photoPath);
+  }
+
+  @Delete('drafts/:id/photo')
+  @Roles('coordinator')
+  removePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.service.removePhoto(req.user, id);
+  }
+}
+
+// El digitador con el permiso «Verificar»: lo que digitan sus coordinadores, uno a uno
+@Controller('coordinator-verify')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class CoordinatorVerifyController {
+  constructor(private readonly service: CoordinatorDigitService) {}
+
+  @Get()
+  @Roles('digitador')
+  summary(@Req() req: any) {
+    return this.service.verifySummary(req.user);
+  }
+
+  // GET /coordinator-verify/next?coordinator=…&after=…
+  @Get('next')
+  @Roles('digitador')
+  next(@Req() req: any, @Query() query: Record<string, unknown>) {
+    return this.service.nextToVerify(req.user, query ?? {});
+  }
+
+  // POST /coordinator-verify/drafts/:id   body: { decision, reason?, note?, firstName?, lastName?, … }
+  @Post('drafts/:id')
+  @Roles('digitador')
+  decide(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
+    return this.service.decide(req.user, id, body ?? {});
+  }
+
+  @Post('drafts/:id/undo')
+  @Roles('digitador')
+  undo(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.service.undo(req.user, id);
+  }
+}
+
+// El Admin: quién digita, hasta cuándo, qué ve y quién le verifica; lo que no entró y lo que falta verificar después
+@Controller('coordinator-access')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class CoordinatorAccessController {
+  constructor(private readonly service: CoordinatorDigitService) {}
+
+  @Get()
+  @Roles('admin')
+  list() {
+    return this.service.accessList();
+  }
+
+  // PATCH /coordinator-access   body: { cedulas, set: { digitEnabled?, digitUntil?, showRejected?, showLeaders?, verifier? } }
+  @Patch()
+  @Roles('admin')
+  update(@Body() body: unknown) {
+    return this.service.updateAccess(body);
+  }
+
+  // GET /coordinator-access/not-in?coordinator=… — para el Excel de «No entraron»
+  @Get('not-in')
+  @Roles('admin')
+  notIn(@Query('coordinator') coordinator: unknown) {
+    return this.service.notInRows(coordinator);
+  }
+
+  @Get('follow-ups')
+  @Roles('admin')
+  followUps() {
+    return this.service.followUps();
+  }
+
+  // POST /coordinator-access/follow-ups/:id   body: { action: 'confirm' | 'remove' }
+  @Post('follow-ups/:id')
+  @Roles('admin')
+  resolveFollowUp(@Param('id', ParseIntPipe) id: number, @Body('action') action: unknown) {
+    return this.service.resolveFollowUp(id, action);
+  }
+}

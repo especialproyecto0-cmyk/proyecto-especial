@@ -26,6 +26,7 @@ import {
   stateText,
 } from '../utils/digitizerSheets.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { downloadNotIn, longDay, notInFilename } from '../utils/coordinatorDigit.js'
 
 // Cargas › Digitadores › Planillas (modo planilla, ver
 // backend-eve/src/digitizers/digitizer-sheets.service.ts). Arriba, cómo entra
@@ -36,6 +37,10 @@ import { titleCaseName } from '../utils/homeSummary.js'
 // columns, open }. Para cuando sean miles: los filtros los aplica el
 // servidor, de cada día llega solo el resumen y sus planillas se traen al
 // abrirlo (de entrada, abiertos hoy y ayer).
+// «De coordinadores»: lo que digitan los coordinadores (siempre va a
+// planillas). Cada registro pasa por un verificador: al integrar entra solo
+// lo verificado (✓ y ⚠) y lo que falta se queda; lo que no entró se baja en
+// Excel y lo ⚠ queda en «Por verificar después».
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
 const small = 'h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field disabled:opacity-50'
@@ -73,6 +78,23 @@ function Chip({ tone, nowrap = false, children }) {
 
 function SheetChips({ sheet: s }) {
   const c = s.counts
+  const v = s.verify
+  if (s.status === 'open' && v) {
+    return (
+      <>
+        {v.ok > 0 && <Chip tone="new">✓ {n(v.ok)}</Chip>}
+        {v.unlisted > 0 && <Chip tone="cross">⚠ {n(v.unlisted)} por verificar después</Chip>}
+        {v.rejected > 0 && <Chip tone="bad">✗ {n(v.rejected)} no entraron</Chip>}
+        {v.toVerify > 0 && <Chip tone="muted">{n(v.toVerify)} sin verificar</Chip>}
+        {v.integrated > 0 && <Chip tone="existing">{n(v.integrated)} ya integrados</Chip>}
+        {c.cross > 0 && (
+          <Chip tone="cross">
+            {n(c.cross)} {c.cross === 1 ? 'cruce' : 'cruces'}
+          </Chip>
+        )}
+      </>
+    )
+  }
   if (s.status === 'open') {
     return (
       <>
@@ -114,6 +136,7 @@ function SheetChips({ sheet: s }) {
 
 const ROW_TONE = {
   new: 'new',
+  'to-verify': 'muted',
   integrated: 'new',
   existing: 'existing',
   'integrated-existing': 'existing',
@@ -152,7 +175,10 @@ function SheetRows({ sheetId }) {
               {r.address ? ` · ${r.address}` : ''}
             </span>
           </span>
+          {r.verifyStatus === 'ok' && <Chip tone="new">✓ Verificado</Chip>}
+          {r.verifyStatus === 'unlisted' && <Chip tone="cross">⚠ No aparece en ningún sistema</Chip>}
           <Chip tone={ROW_TONE[r.state] ?? 'muted'}>{stateText(r)}</Chip>
+          {r.typedName && <span className="basis-full text-[12px] text-ink-2">Lo escribió: {r.typedName}</span>}
         </li>
       ))}
       {rows.length === 0 && <li className="px-3 py-2 text-[13px] text-ink-2">Sin afiliados.</li>}
@@ -258,6 +284,7 @@ function DaySection({
   onExcel,
   onExcelDay,
   onUploaded,
+  fromCoordinators,
 }) {
   const [limit, setLimit] = useState(SHEETS_STEP)
   useEffect(() => {
@@ -270,7 +297,7 @@ function DaySection({
   const markedHere = [...marked.values()].filter((s) => s.day === d.day).length
   const state = markedHere === 0 ? 'none' : markedHere >= total ? 'all' : 'some'
   const c = d.counts
-  const who = d.oneDigitizer ? titleCaseName(d.oneDigitizer) : `${n(d.digitizers)} digitadores`
+  const who = d.oneDigitizer ? titleCaseName(d.oneDigitizer) : `${n(d.digitizers)} ${fromCoordinators ? 'coordinadores' : 'digitadores'}`
   return (
     <section className="rounded-card-sm border border-hairline overflow-hidden" aria-label={label}>
       <div className="flex items-center gap-3 px-3 sm:px-4 py-1.5 bg-field">
@@ -300,6 +327,7 @@ function DaySection({
                 {n(c.cross)} {c.cross === 1 ? 'cruce' : 'cruces'}
               </Chip>
             )}
+            {c.toVerify > 0 && <Chip tone="muted">{n(c.toVerify)} sin verificar</Chip>}
             {c.integrated > 0 && <Chip tone="new">{n(c.integrated)} entraron</Chip>}
             {c.notIntegrated > 0 && <Chip tone="bad">{n(c.notIntegrated)} no entraron</Chip>}
           </span>
@@ -357,7 +385,7 @@ function DaySection({
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       <SheetChips sheet={s} />
                     </div>
-                    {s.status === 'open' && s.total > 0 && s.counts.existing === s.total && (
+                    {s.status === 'open' && !s.fromCoordinator && s.total > 0 && s.counts.existing === s.total && (
                       <p className="mt-1.5 text-[13px] text-ink">
                         Todos ya están en la base con su líder: ¿la subiste por Excel?{' '}
                         <button type="button" onClick={() => onUploaded([s])} className="font-medium text-accent hover:underline">
@@ -408,6 +436,10 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
     setCurrent(settings)
   }
   const [status, setStatus] = useState('open')
+  // De quién: los digitadores (modo planilla) o los coordinadores que digitan
+  const withCoordinators = (settings.fromCoordinators ?? 0) > 0
+  const [source, setSource] = useState(settings.enabled || !withCoordinators ? 'digitizers' : 'coordinators')
+  const fromCoordinators = source === 'coordinators'
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('') // la búsqueda, cuando deja de escribir
@@ -430,7 +462,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
     return () => clearTimeout(timer)
   }, [query])
 
-  const key = JSON.stringify(sheetParams(status, filters, q))
+  const key = JSON.stringify({ ...sheetParams(status, filters, q), ...(withCoordinators ? { source } : {}) })
   useEffect(() => {
     let alive = true
     api
@@ -584,7 +616,21 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
     setNotice(failed.length ? { text: `${text} No se pudo con ${failed.join('; ')}.`.trim(), error: true } : { text })
   }
 
-  const integrate = () => runEach(markedSheets, 'Integrando', 'integrate', integratedText)
+  // De coordinadores: solo las que tienen algo verificado (las demás esperan al verificador)
+  const toIntegrate = fromCoordinators ? markedSheets.filter((s) => s.counts.new + s.counts.existing + s.counts.cross > 0) : markedSheets
+  const integrate = () => runEach(toIntegrate, 'Integrando', 'integrate', integratedText)
+
+  // «⬇ No entraron»: lo de todos los coordinadores que no entró, con el motivo
+  async function downloadNotInAll() {
+    setNotice(null)
+    try {
+      const { data: rows } = await api.get('/coordinator-access/not-in')
+      if (rows.length === 0) return setNotice({ text: 'Todavía no hay registros que no hayan entrado.' })
+      await downloadNotIn(rows, notInFilename('coordinadores'))
+    } catch {
+      setNotice({ text: 'No se pudo bajar el Excel. Revisa la conexión e inténtalo otra vez.', error: true })
+    }
+  }
 
   async function discard() {
     const ok = await confirm({
@@ -621,7 +667,23 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
 
   return (
     <div className="space-y-4">
-      {current.enabled ? (
+      {withCoordinators && (
+        <Segmented
+          label="De quién son las planillas"
+          value={source}
+          onChange={(next) => {
+            setSource(next)
+            changeStatus('open')
+          }}
+          options={[
+            ['digitizers', 'De digitadores'],
+            ['coordinators', 'De coordinadores'],
+          ]}
+        />
+      )}
+      {fromCoordinators ? (
+        <FollowUps reload={reload} onChanged={() => setReload((x) => x + 1)} />
+      ) : current.enabled ? (
         <ModeCard
           settings={current}
           onSaved={(next) => {
@@ -643,7 +705,16 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
             <h3 id="planillas-titulo" className="text-[17px] font-semibold text-ink">
               Planillas
             </h3>
-            <p className="text-[13px] text-ink-2">Lo que digitaron en modo planilla. Nada de esto está en la base hasta que lo integres.</p>
+            <p className="text-[13px] text-ink-2">
+              {fromCoordinators
+                ? 'Lo que digitan los coordinadores. Cada registro lo revisa un verificador: al integrar entra solo lo verificado.'
+                : 'Lo que digitaron en modo planilla. Nada de esto está en la base hasta que lo integres.'}
+            </p>
+            {fromCoordinators && (
+              <button type="button" onClick={downloadNotInAll} className="mt-2 text-[14px] font-medium text-bad hover:underline">
+                ⬇ No entraron (Excel con el motivo)
+              </button>
+            )}
           </div>
           <Segmented
             label="Qué planillas"
@@ -667,6 +738,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
             people={data.people ?? []}
             statusCounts={data.statusCounts}
             matched={matched}
+            source={fromCoordinators ? 'coordinators' : 'digitizers'}
           />
         )}
 
@@ -746,6 +818,7 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                 onExcel={(list) => downloadExcel(list)}
                 onExcelDay={() => downloadDay(d)}
                 onUploaded={markUploaded}
+                fromCoordinators={fromCoordinators}
               />
             ))}
             {days.length > dayLimit && (
@@ -783,9 +856,11 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                   </button>
                   {status === 'open' && (
                     <>
-                      <button type="button" onClick={() => markUploaded(markedSheets)} className={`${small} h-10`}>
-                        Ya la subí por Excel
-                      </button>
+                      {!fromCoordinators && (
+                        <button type="button" onClick={() => markUploaded(markedSheets)} className={`${small} h-10`}>
+                          Ya la subí por Excel
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={discard}
@@ -796,9 +871,10 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                       <button
                         type="button"
                         onClick={() => setDialog('integrate')}
-                        className="h-10 px-4 rounded-full bg-accent text-white text-[14px] font-semibold"
+                        disabled={fromCoordinators && totals.new + totals.existing + totals.cross === 0}
+                        className="h-10 px-4 rounded-full bg-accent text-white text-[14px] font-semibold disabled:opacity-40"
                       >
-                        Integrar a la base
+                        {fromCoordinators ? `Integrar ${n(totals.new + totals.existing)}` : 'Integrar a la base'}
                       </button>
                     </>
                   )}
@@ -811,8 +887,16 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
 
       {dialog === 'integrate' && (
         <Sheet
-          title={`Integrar ${sheetsText(markedSheets.length)}`}
-          subtitle={`${affiliatesText(totals.total)} · antes de integrar, esto es lo que va a pasar`}
+          title={
+            fromCoordinators
+              ? `Integrar lo verificado · ${sheetsText(toIntegrate.length)}`
+              : `Integrar ${sheetsText(markedSheets.length)}`
+          }
+          subtitle={
+            fromCoordinators && toIntegrate.length < markedSheets.length
+              ? `${n(markedSheets.length - toIntegrate.length)} de las marcadas todavía no tienen nada verificado: se quedan como están`
+              : `${affiliatesText(totals.total)} · antes de integrar, esto es lo que va a pasar`
+          }
           onClose={() => setDialog(null)}
         >
           <ul className="mt-2 rounded-card-sm border border-hairline divide-y divide-hairline">
@@ -841,7 +925,27 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
               </li>
             )}
           </ul>
-          {(totals.existing > 0 || totals.cross > 0) && (
+          {fromCoordinators && (
+            <ul className="mt-2 rounded-card-sm border border-hairline divide-y divide-hairline">
+              {totals.unlisted > 0 && (
+                <li className="flex items-start gap-3 px-3 py-2.5">
+                  <Chip tone="cross" nowrap>
+                    ⚠ {n(totals.unlisted)}
+                  </Chip>
+                  <span className="text-[14px] text-ink">No aparecen en ningún sistema: entran, y quedan en «Por verificar después».</span>
+                </li>
+              )}
+              {totals.toVerify > 0 && (
+                <li className="flex items-start gap-3 px-3 py-2.5">
+                  <Chip tone="muted" nowrap>
+                    {n(totals.toVerify)} sin verificar
+                  </Chip>
+                  <span className="text-[14px] text-ink">No entran todavía: se quedan en su planilla hasta que el verificador decida.</span>
+                </li>
+              )}
+            </ul>
+          )}
+          {!fromCoordinators && (totals.existing > 0 || totals.cross > 0) && (
             <div className="mt-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
               <p>
                 <b>¿Ya las subiste por Excel?</b> Entonces no las integres: lo que ya estaba no queda con «Digitado por» y, si en tu Excel
@@ -852,7 +956,11 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
               </button>
             </div>
           )}
-          <p className="text-[13px] text-ink-2 mt-3">Las planillas integradas quedan cerradas: el digitador ya no las puede cambiar.</p>
+          <p className="text-[13px] text-ink-2 mt-3">
+            {fromCoordinators
+              ? 'Lo que entra ya no se puede cambiar desde la planilla. Lo que no entró (✗) no se integra: bájalo con «⬇ No entraron».'
+              : 'Las planillas integradas quedan cerradas: el digitador ya no las puede cambiar.'}
+          </p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
@@ -881,6 +989,94 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
       )}
       {confirmDialog}
     </div>
+  )
+}
+
+// «⚠ Por verificar después»: los que entraron sin aparecer en ningún sistema.
+// Cuando se revisan: «Confirmar» (se queda) o «Quitar» (sale de la base).
+function FollowUps({ reload, onChanged }) {
+  const [rows, setRows] = useState(null)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(null)
+  const [error, setError] = useState('')
+  const [confirm, confirmDialog] = useConfirm()
+  const load = () =>
+    api
+      .get('/coordinator-access/follow-ups')
+      .then((res) => setRows(res.data))
+      .catch(() => setError('No se pudo cargar la lista.'))
+  // Al integrar (reload), salen los ⚠ que acaban de entrar
+  useEffect(() => {
+    load()
+  }, [reload])
+
+  async function resolve(row, action) {
+    if (action === 'remove') {
+      const ok = await confirm({
+        title: `¿Quitar a ${titleCaseName(row.name)} de la base?`,
+        message: row.stillThere
+          ? `Deja de ser afiliado de ${titleCaseName(row.leaderName)}. Esto no se deshace desde aquí.`
+          : 'Ya no está con ese líder: solo sale de esta lista.',
+        confirmLabel: 'Quitar',
+        danger: true,
+      })
+      if (!ok) return
+    }
+    setBusy(row.id)
+    setError('')
+    try {
+      await api.post(`/coordinator-access/follow-ups/${row.id}`, { action })
+      setRows((list) => list.filter((r) => r.id !== row.id))
+      onChanged?.()
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo. Revisa la conexión e inténtalo otra vez.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (!rows || rows.length === 0) return error ? <p className="text-[13px] text-bad">{error}</p> : null
+  return (
+    <section className="rounded-card-sm border border-amber-300 bg-amber-50 px-4 py-3" aria-label="Por verificar después">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 min-w-[12rem] text-[14px] text-amber-900">
+          ⚠ <b>{rows.length === 1 ? '1 afiliado entró' : `${n(rows.length)} afiliados entraron`} sin aparecer en ningún sistema</b>: revísalos
+          después y confirma o quita cada uno.
+        </p>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-[14px] font-semibold text-accent">
+          {open ? 'Ocultar' : 'Ver la lista'}
+        </button>
+      </div>
+      {error && <p className="text-[13px] text-bad mt-1">{error}</p>}
+      {open && (
+        <ul className="mt-2 rounded-card-sm bg-surface border border-hairline divide-y divide-hairline">
+          {rows.slice(0, 300).map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5">
+              <span className="flex-1 min-w-[12rem]">
+                <span className="block text-[14px] text-ink">{titleCaseName(r.name)}</span>
+                <span className="block text-[12px] text-ink-2">
+                  CC {r.cedula} · líder {titleCaseName(r.leaderName)} · coord. {titleCaseName(r.coordinatorName)} · {longDay(r.verifiedAt)}
+                  {r.verifiedByName ? ` · ${titleCaseName(r.verifiedByName)}` : ''}
+                </span>
+              </span>
+              <button type="button" disabled={busy === r.id} onClick={() => resolve(r, 'confirm')} className={small}>
+                ✓ Confirmar
+              </button>
+              <button
+                type="button"
+                disabled={busy === r.id}
+                onClick={() => resolve(r, 'remove')}
+                className="h-9 px-3 rounded-full text-[13px] font-medium border border-red-200 text-bad disabled:opacity-50"
+              >
+                Quitar
+              </button>
+            </li>
+          ))}
+          {rows.length > 300 && <li className="px-3 py-2 text-[12px] text-ink-2">y {n(rows.length - 300)} más: ve confirmando y salen.</li>}
+        </ul>
+      )}
+      {confirmDialog}
+    </section>
   )
 }
 

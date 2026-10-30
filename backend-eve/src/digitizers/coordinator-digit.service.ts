@@ -1,0 +1,720 @@
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from '../users/user.entity.js';
+import { Person } from '../people/person.entity.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
+import { AffiliatesService } from '../affiliates/affiliates.service.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { personRoles } from '../shared/person-roles.js';
+import { cedulaValidationError } from '../shared/validate-cedula.util.js';
+import { deletePhoto, draftPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf } from '../storage/photo-storage.js';
+import { DigitizerSheet } from './digitizer-sheet.entity.js';
+import { DigitizerDraft } from './digitizer-draft.entity.js';
+import { DigitizerSheetsService, draftColumns, type DraftData } from './digitizer-sheets.service.js';
+import { colombiaDayStart, parseScope } from './digitizer-rules.js';
+import { colombiaDay } from './digitizer-sheets.rules.js';
+import { RATE_LIMITS, RateLimiter } from './digitizer-rate.js';
+import { cleanAccessChange, cleanDecision, digitState, rejectText } from './coordinator-digit.rules.js';
+
+// Coordinadores que digitan los afiliados de sus propios líderes, con su
+// cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
+// varios a la vez), en Cargas › Digitadores › Coordinadores:
+// - si digita y hasta cuándo (pasada la fecha, se cierra solo);
+// - si ve lo que no entró y por qué (el motivo se guarda siempre);
+// - si ve «Mis Líderes» (apagado, el servidor no le entrega nada de eso:
+//   ver coordinatorRouteAllowed en RolesGuard);
+// - quién le verifica: un digitador con el permiso «Verificar».
+//
+// Lo que digita va siempre a planillas (aunque la campaña digite directo) y
+// cada registro pasa por el verificador antes de poder integrarse: ✓ entra,
+// ⚠ entra para verificar después, ✗ no entra (con su motivo; para corregirlo,
+// el coordinador lo vuelve a digitar completo y pasa otra vez por lo mismo).
+// El coordinador no ve de quién es una cédula que ya está con otro líder.
+
+export interface CurrentUser {
+  username: string;
+  role: string;
+  personCedula: string;
+}
+
+type PersonInput = Partial<Record<keyof DraftData, unknown>> & { leaderCedula?: unknown };
+
+const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
+const isUniqueViolation = (err: unknown) => (err as { code?: string })?.code === '23505';
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+// El 409 que entiende la fila de «sin señal» (kind: ya estaba o es de otro líder)
+const conflict = (kind: 'same' | 'cross', message: string) => new ConflictException({ statusCode: 409, error: 'Conflict', message, kind });
+
+// "15 nov 2026", en Colombia
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const shortDate = (at: Date | string) => {
+  const day = colombiaDay(new Date(at));
+  return `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
+};
+
+@Injectable()
+export class CoordinatorDigitService {
+  // Freno a «revisar cédula», como el del digitador (ver digitizer-rate.ts)
+  private readonly rate = new RateLimiter();
+
+  constructor(
+    @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
+    @InjectRepository(Coordinator) private readonly coordinatorsRepository: Repository<Coordinator>,
+    @InjectRepository(Affiliate) private readonly affiliatesRepository: Repository<Affiliate>,
+    @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
+    @InjectRepository(DigitizerSheet) private readonly sheetsRepository: Repository<DigitizerSheet>,
+    @InjectRepository(DigitizerDraft) private readonly draftsRepository: Repository<DigitizerDraft>,
+    private readonly sheets: DigitizerSheetsService,
+    private readonly affiliatesService: AffiliatesService,
+    private readonly tenancy: TenancyService,
+  ) {}
+
+  // ======================= El coordinador =======================
+
+  private async meCoordinator(me: CurrentUser) {
+    const coordinator = await this.coordinatorsRepository.findOne({ where: { personCedula: me.personCedula }, relations: ['person'] });
+    if (!coordinator) throw new ForbiddenException('Tu cuenta ya no es de coordinador');
+    return Object.assign(coordinator, { name: fullName(coordinator.person?.firstName, coordinator.person?.lastName) || me.username });
+  }
+
+  // Digitar, corregir, borrar o subir una foto: solo con el plazo abierto
+  private assertOpen(c: Coordinator, now = new Date()) {
+    const state = digitState(c, now);
+    if (state === 'off') throw new ForbiddenException('Todavía no tienes habilitado digitar. Tu campaña te avisará.');
+    if (state === 'closed') throw new ForbiddenException(`El plazo para digitar se cerró el ${shortDate(c.digitUntil!)}.`);
+  }
+
+  private async assertMyLeader(c: Coordinator, leaderCedula: string) {
+    const rows: unknown[] = await this.coordinatorsRepository.query(
+      `SELECT 1 FROM leaders WHERE "personCedula" = $1 AND "coordinatorCedula" = $2 LIMIT 1`,
+      [leaderCedula, c.personCedula],
+    );
+    if (rows.length === 0) throw new ForbiddenException('Ese líder no está entre los tuyos');
+  }
+
+  // kind 'add': guardar también dice si una cédula ya está con otro líder (lo
+  // de «sin señal» que se sube de corrido, si lo frena, sigue en 30 s)
+  private limit(me: CurrentUser, kind: 'check' | 'add' = 'check') {
+    const out = this.rate.hit(`${this.tenancy.currentCampaignId() ?? 0}:${me.username}:${kind}`, RATE_LIMITS.check);
+    if (!out.ok) throw new HttpException(RATE_LIMITS.check.message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+
+  // Lo que le dejó el Admin (la pantalla decide qué mostrarle)
+  async me(me: CurrentUser, now = new Date()) {
+    const c = await this.meCoordinator(me);
+    return {
+      name: c.name,
+      digit: digitState(c, now),
+      digitUntil: c.digitUntil ?? null,
+      showRejected: c.showRejected,
+      showLeaders: c.showLeaders,
+    };
+  }
+
+  // Sus líderes, con lo suyo de cada uno: enviados, por verificar y (si lo ve) lo que no entró
+  async myLeaders(me: CurrentUser) {
+    const c = await this.meCoordinator(me);
+    const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName",
+              count(d.id)::int AS sent,
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+              (count(d.id) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn"
+         FROM leaders l
+         LEFT JOIN persons p ON p.cedula = l."personCedula"
+         LEFT JOIN digitizer_drafts d ON d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2
+        WHERE l."coordinatorCedula" = $1
+        GROUP BY l."personCedula", p."firstName", p."lastName"
+        ORDER BY p."firstName", p."lastName"`,
+      [c.personCedula, me.username],
+    );
+    return rows.map((r) => ({
+      cedula: r.cedula,
+      name: fullName(r.firstName, r.lastName) || r.cedula,
+      sent: r.sent,
+      toVerify: r.toVerify,
+      notIn: c.showRejected ? r.notIn : null,
+    }));
+  }
+
+  // Al escribir la cédula. Sin nombres de otros líderes ni de quién la digitó.
+  async check(me: CurrentUser, cedulaInput: unknown, leaderInput: unknown) {
+    const c = await this.meCoordinator(me);
+    this.assertOpen(c);
+    this.limit(me);
+    const cedula = text(cedulaInput);
+    const invalid = cedulaValidationError(cedula);
+    if (invalid) return { status: 'invalid', message: invalid };
+    const leaderCedula = text(leaderInput);
+    await this.assertMyLeader(c, leaderCedula);
+
+    const existing = await this.affiliatesRepository.findOne({ where: { personCedula: cedula } });
+    if (existing) return { status: existing.leaderCedula === leaderCedula ? 'same' : 'other' };
+    const pending = await this.sheets.pendingFor(cedula);
+    if (pending) {
+      if (pending.leaderCedula !== leaderCedula) return { status: 'other' };
+      return { status: 'pending-same', mine: pending.enteredBy === me.username };
+    }
+    const roles = await personRoles(this.peopleRepository.manager, cedula);
+    // La vez pasada no entró (solo si el Admin le deja ver lo que no entró)
+    const before = c.showRejected ? await this.lastRejection(cedula, me.username) : null;
+    return { status: 'new', inBase: !!roles?.length, before };
+  }
+
+  private async lastRejection(cedula: string, username: string) {
+    const [row] = await this.draftsRepository.query(
+      `SELECT "verifyReason", "verifyNote", "verifiedAt" FROM digitizer_drafts
+        WHERE "personCedula" = $1 AND "enteredBy" = $2 AND "verifyStatus" = 'rejected'
+        ORDER BY "verifiedAt" DESC LIMIT 1`,
+      [cedula, username],
+    );
+    return row ? { reason: rejectText(row.verifyReason, row.verifyNote), at: row.verifiedAt } : null;
+  }
+
+  // Guarda un afiliado en su planilla de hoy con ese líder: queda por verificar
+  async add(me: CurrentUser, input: PersonInput, now = new Date()) {
+    const c = await this.meCoordinator(me);
+    this.assertOpen(c, now);
+    this.limit(me, 'add');
+    const leaderCedula = text(input.leaderCedula);
+    await this.assertMyLeader(c, leaderCedula);
+    const data: DraftData = {
+      cedula: text(input.cedula),
+      firstName: text(input.firstName),
+      lastName: text(input.lastName),
+      phone: text(input.phone) || undefined,
+      phone2: text(input.phone2) || undefined,
+      email: text(input.email) || undefined,
+      address: text(input.address) || undefined,
+      neighborhood: text(input.neighborhood) || undefined,
+      municipality: text(input.municipality) || undefined,
+      birthDate: text(input.birthDate) || undefined,
+      sex: text(input.sex) || undefined,
+    };
+    const invalid = cedulaValidationError(data.cedula);
+    if (invalid) throw new BadRequestException(invalid);
+    if (!data.firstName || !data.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
+
+    const existing = await this.affiliatesRepository.findOne({ where: { personCedula: data.cedula } });
+    if (existing) {
+      if (existing.leaderCedula === leaderCedula) throw conflict('same', 'Ya está en la base con este líder');
+      // Gana quien la tenía primero; para este líder queda en «Cruzado no ingresado»
+      await this.claimCross(data.cedula, leaderCedula);
+      throw conflict('cross', 'Ya está con otro líder');
+    }
+    const pending = await this.sheets.pendingFor(data.cedula);
+    if (pending) {
+      if (pending.leaderCedula === leaderCedula) {
+        throw conflict('same', pending.enteredBy === me.username ? 'Ya la digitaste para este líder' : 'Ya la digitaron para este líder');
+      }
+      await this.claimCross(data.cedula, leaderCedula);
+      throw conflict('cross', 'Ya está con otro líder');
+    }
+
+    const roles = await personRoles(this.peopleRepository.manager, data.cedula);
+    const draft = await this.sheets.saveDraft({ username: me.username, name: c.name }, leaderCedula, data, now, c.personCedula);
+    return {
+      ok: true,
+      pending: true,
+      id: draft.id,
+      message: roles?.length ? 'Ya está en la base: al integrarla queda como afiliado sin cambiar sus nombres ni sus datos.' : null,
+    };
+  }
+
+  private async claimCross(personCedula: string, attemptedLeaderCedula: string) {
+    await this.claimAttemptsRepository.save(this.claimAttemptsRepository.create({ personCedula, attemptedLeaderCedula }));
+  }
+
+  // Lo suyo con un líder (lo más nuevo primero). Sin «ve lo que no entró»,
+  // lo ya decidido sale solo como «Revisado» (no se adivina qué no entró).
+  async myDrafts(me: CurrentUser, leaderInput: unknown) {
+    const c = await this.meCoordinator(me);
+    const leaderCedula = text(leaderInput);
+    await this.assertMyLeader(c, leaderCedula);
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.*, s.status AS "sheetStatus"
+         FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+        WHERE d."leaderCedula" = $1 AND d."enteredBy" = $2
+        ORDER BY d."createdAt" DESC, d.id DESC
+        LIMIT 3000`,
+      [leaderCedula, me.username],
+    );
+    return Promise.all(
+      rows.map(async (r) => {
+        const editable = r.pending && r.verifyStatus === 'pending';
+        return {
+          id: r.id,
+          cedula: r.personCedula,
+          firstName: r.typedFirstName ?? r.firstName,
+          lastName: r.typedLastName ?? r.lastName,
+          phone: r.phone,
+          phone2: r.phone2,
+          email: r.email,
+          address: r.address,
+          neighborhood: r.neighborhood,
+          municipality: r.municipality,
+          birthDate: r.birthDate,
+          sex: r.sex,
+          registeredAt: r.createdAt,
+          editable,
+          photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
+          ...this.stateFor(r, c.showRejected),
+        };
+      }),
+    );
+  }
+
+  // Cómo le sale un registro: por verificar, revisado (si no ve lo que no
+  // entró) o el resultado con su motivo
+  private stateFor(r: Record<string, any>, showRejected: boolean): { state: string; reason: string | null; decidedAt: Date | null } {
+    const decidedAt = r.verifiedAt ?? null;
+    if (r.pending && r.verifyStatus === 'pending') return { state: 'to-verify', reason: null, decidedAt: null };
+    if (!showRejected) return { state: 'reviewed', reason: null, decidedAt: null };
+    if (r.pending) return { state: 'verified', reason: null, decidedAt };
+    if (r.result === 'new' || r.result === 'existing') return { state: 'in-base', reason: null, decidedAt };
+    if (r.result === 'rejected') return { state: 'not-in', reason: rejectText(r.verifyReason, r.verifyNote), decidedAt };
+    if (r.result === 'cross') return { state: 'not-in', reason: 'Ya estaba con otro líder', decidedAt };
+    if (r.result) return { state: 'not-in', reason: 'No se pudo integrar', decidedAt };
+    return { state: 'not-in', reason: 'La campaña descartó la planilla', decidedAt };
+  }
+
+  // «Lo que no entró»: todo, con su motivo y su fecha (solo si el Admin se lo deja ver)
+  async myNotIn(me: CurrentUser) {
+    const c = await this.meCoordinator(me);
+    if (!c.showRejected) throw new ForbiddenException('Todavía no tienes habilitado ver lo que no entró');
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.id, d."personCedula", d."firstName", d."lastName", d."typedFirstName", d."typedLastName", d."leaderCedula",
+              d.result, d."verifyReason", d."verifyNote", d."verifiedAt", d."createdAt", s."closedAt",
+              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
+              EXISTS (SELECT 1 FROM digitizer_drafts n WHERE n."personCedula" = d."personCedula" AND n."enteredBy" = d."enteredBy"
+                       AND n.id > d.id AND n."verifyStatus" IS DISTINCT FROM 'rejected') AS "reentered"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+        WHERE d."enteredBy" = $1 AND NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error'))
+        ORDER BY coalesce(d."verifiedAt", s."closedAt", d."createdAt") DESC, d.id DESC
+        LIMIT 5000`,
+      [me.username],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      cedula: r.personCedula,
+      name: fullName(r.typedFirstName ?? r.firstName, r.typedLastName ?? r.lastName),
+      leaderCedula: r.leaderCedula,
+      leaderName: fullName(r.leaderFirst, r.leaderLast),
+      registeredAt: r.createdAt,
+      reentered: r.reentered,
+      ...this.stateFor({ ...r, pending: false }, true),
+      decidedAt: r.verifiedAt ?? r.closedAt ?? null,
+    }));
+  }
+
+  // Uno suyo que todavía no se ha verificado (se puede corregir, borrar o ponerle foto)
+  private async myEditableDraft(me: CurrentUser, idInput: number) {
+    const c = await this.meCoordinator(me);
+    this.assertOpen(c);
+    const draft = await this.draftsRepository.findOneBy({ id: idInput });
+    if (!draft || draft.enteredBy !== me.username || draft.verifyStatus === null) throw new NotFoundException('No se encontró ese registro');
+    if (!draft.pending || draft.verifyStatus !== 'pending') throw new ForbiddenException('Ese registro ya se revisó: no se puede cambiar');
+    return draft;
+  }
+
+  async correct(me: CurrentUser, id: number, input: Partial<DraftData>) {
+    await this.myEditableDraft(me, id);
+    return this.sheets.correctDraft(me.username, id, input);
+  }
+
+  async remove(me: CurrentUser, id: number) {
+    const draft = await this.myEditableDraft(me, id);
+    const out = await this.sheets.removeDraft(me.username, id);
+    await this.sheets.closeIfDone(draft.sheetId, me.username);
+    if (draft.photoPath) await this.removePhotoFiles(draft.photoPath);
+    return out;
+  }
+
+  // La foto del registro (opcional): permiso para subirla directo a Amazon y después guardarla
+  async photoTicket(me: CurrentUser, id: number) {
+    await this.myEditableDraft(me, id);
+    return photoUploadTicket(draftPhotoKey(id));
+  }
+
+  async savePhoto(me: CurrentUser, id: number, pathInput: unknown) {
+    await this.myEditableDraft(me, id);
+    if (pathInput !== draftPhotoKey(id)) throw new BadRequestException('Foto inválida');
+    await this.draftsRepository.update({ id, pending: true, verifyStatus: 'pending' }, { photoPath: pathInput, photoAt: new Date() });
+    return { saved: true };
+  }
+
+  async removePhoto(me: CurrentUser, id: number) {
+    const draft = await this.myEditableDraft(me, id);
+    if (!draft.photoPath) return { removed: true };
+    await this.draftsRepository.update({ id }, { photoPath: null, photoAt: null });
+    await this.removePhotoFiles(draft.photoPath);
+    return { removed: true };
+  }
+
+  private async removePhotoFiles(key: string) {
+    // Si Amazon no responde, la foto queda huérfana pero el registro ya no la usa
+    await Promise.all([deletePhoto(key), deletePhoto(thumbKeyOf(key))]).catch(() => undefined);
+  }
+
+  // ======================= El verificador =======================
+
+  private async meVerifier(me: CurrentUser) {
+    const user = await this.usersRepository.findOne({ where: { username: me.username, role: 'digitador' }, relations: ['person'] });
+    if (!user || !parseScope(user.digitizerScope).verify) throw new ForbiddenException('No tienes el permiso de verificar');
+    return Object.assign(user, { name: fullName(user.person?.firstName, user.person?.lastName) || user.username });
+  }
+
+  // Sus coordinadores, con lo que le falta de cada uno, y lo que lleva hoy
+  async verifySummary(me: CurrentUser, now = new Date()) {
+    const user = await this.meVerifier(me);
+    const coordinators: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT c."personCedula" AS cedula, p."firstName", p."lastName",
+              (SELECT count(*) FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+                WHERE s."fromCoordinator" = c."personCedula" AND d.pending AND d."verifyStatus" = 'pending')::int AS "toVerify"
+         FROM coordinators c LEFT JOIN persons p ON p.cedula = c."personCedula"
+        WHERE c.verifier = $1
+        ORDER BY 4 DESC, p."firstName", p."lastName"`,
+      [user.username],
+    );
+    const [{ today }] = await this.draftsRepository.query(
+      `SELECT count(*)::int AS today FROM digitizer_drafts WHERE "verifiedBy" = $1 AND "verifiedAt" >= $2`,
+      [user.username, colombiaDayStart(now)],
+    );
+    return {
+      today,
+      coordinators: coordinators.map((r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName) || r.cedula, toVerify: r.toVerify })),
+    };
+  }
+
+  // El siguiente por verificar (el más viejo primero), de todos sus
+  // coordinadores o de uno; after: el que se saltó (sigue con el de después)
+  async nextToVerify(me: CurrentUser, query: { coordinator?: unknown; after?: unknown }) {
+    const user = await this.meVerifier(me);
+    const params: unknown[] = [user.username];
+    const where = [`c.verifier = $1`, `d.pending`, `d."verifyStatus" = 'pending'`];
+    const coordinator = text(query.coordinator);
+    if (coordinator) {
+      params.push(coordinator);
+      where.push(`s."fromCoordinator" = $${params.length}`);
+    }
+    const after = Number(query.after);
+    if (Number.isInteger(after) && after > 0) {
+      params.push(after);
+      where.push(`d.id > $${params.length}`);
+    }
+    const [row] = await this.draftsRepository.query(
+      `SELECT d.*, s."fromCoordinator", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+         LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+        WHERE ${where.join(' AND ')}
+        ORDER BY d.id
+        LIMIT 1`,
+      params,
+    );
+    if (!row) return { record: null };
+    return { record: await this.verifyView(row) };
+  }
+
+  private async verifyView(r: Record<string, any>) {
+    // Si ya vino antes y no entró: cuándo y por qué (el «2.º intento»)
+    const before: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT "verifyReason", "verifyNote", "verifiedAt", "verifiedByName" FROM digitizer_drafts
+        WHERE "personCedula" = $1 AND "verifyStatus" = 'rejected' AND id <> $2
+        ORDER BY "verifiedAt" DESC LIMIT 5`,
+      [r.personCedula, r.id],
+    );
+    return {
+      id: r.id,
+      cedula: r.personCedula,
+      firstName: r.firstName,
+      lastName: r.lastName,
+      phone: r.phone,
+      phone2: r.phone2,
+      email: r.email,
+      address: r.address,
+      neighborhood: r.neighborhood,
+      municipality: r.municipality,
+      birthDate: r.birthDate,
+      sex: r.sex,
+      registeredAt: r.createdAt,
+      coordinatorCedula: r.fromCoordinator,
+      coordinatorName: fullName(r.coordFirst, r.coordLast),
+      leaderName: fullName(r.leaderFirst, r.leaderLast),
+      photo: r.photoPath ? await photoViewUrl(r.photoPath, r.photoAt) : null,
+      attempt: before.length + 1,
+      before: before.map((b) => ({ reason: rejectText(b.verifyReason, b.verifyNote), at: b.verifiedAt, by: b.verifiedByName })),
+    };
+  }
+
+  // Uno de sus coordinadores (si se lo pasaron a otro verificador, ya no)
+  private async verifiableDraft(username: string, id: number) {
+    const [row] = await this.draftsRepository.query(
+      `SELECT d.*, s.status AS "sheetStatus" FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+        WHERE d.id = $1 AND c.verifier = $2`,
+      [id, username],
+    );
+    if (!row) throw new NotFoundException('Ese registro no está entre los que verificas');
+    return row as Record<string, any>;
+  }
+
+  // ✓ entra · ⚠ entra para verificar después · ✗ no entra (con su motivo).
+  // Con ✓ o ⚠ se guarda lo que corrigió (los nombres completos, etc.; la
+  // cédula no se cambia) y se recuerdan los nombres como los escribió el coordinador.
+  async decide(me: CurrentUser, id: number, input: Record<string, unknown>, now = new Date()) {
+    const user = await this.meVerifier(me);
+    const clean = cleanDecision(input);
+    if ('error' in clean) throw new BadRequestException(clean.error);
+    const draft = await this.verifiableDraft(user.username, id);
+    if (!draft.pending || draft.verifyStatus !== 'pending') throw new ConflictException('Ese registro ya se verificó');
+    const by = { verifiedBy: user.username, verifiedByName: user.name, verifiedAt: now };
+
+    let changes: Partial<DigitizerDraft>;
+    if (clean.decision === 'rejected') {
+      changes = {
+        ...by,
+        verifyStatus: 'rejected',
+        verifyReason: clean.reason,
+        verifyNote: clean.note,
+        pending: false,
+        result: 'rejected',
+        resultMessage: rejectText(clean.reason, clean.note),
+      };
+    } else {
+      const fields = Object.fromEntries(Object.entries(input).filter(([k]) => Object.hasOwn(EDITABLE, k))) as Partial<DraftData>;
+      const columns = draftColumns({ ...draft, ...fields } as Partial<DraftData>);
+      if (!columns.firstName || !columns.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
+      const renamed = columns.firstName !== draft.firstName || columns.lastName !== draft.lastName;
+      changes = {
+        ...by,
+        ...columns,
+        verifyStatus: clean.decision,
+        ...(renamed && draft.typedFirstName === null ? { typedFirstName: draft.firstName, typedLastName: draft.lastName } : {}),
+      };
+    }
+    const done = await this.draftsRepository.update({ id, pending: true, verifyStatus: 'pending' }, changes);
+    if (!done.affected) throw new ConflictException('Ese registro ya se verificó');
+    if (clean.decision === 'rejected') await this.sheets.closeIfDone(draft.sheetId, user.username, now);
+    return { ok: true, decision: clean.decision };
+  }
+
+  // Deshacer una decisión suya mientras no se haya integrado: vuelve a quedar
+  // por verificar (con los nombres como los escribió el coordinador)
+  async undo(me: CurrentUser, id: number) {
+    const user = await this.meVerifier(me);
+    const draft = await this.verifiableDraft(user.username, id);
+    if (draft.verifiedBy !== user.username) throw new ForbiddenException('Esa decisión no la tomaste tú');
+    const integrated = !draft.pending && draft.result !== 'rejected';
+    if (draft.verifyStatus === 'pending' || integrated) throw new ConflictException('Ya no se puede deshacer: ese registro ya se integró');
+    if (draft.sheetStatus === 'discarded') throw new ConflictException('Ya no se puede deshacer: la planilla se descartó');
+    try {
+      const done = await this.draftsRepository.update(
+        { id, verifyStatus: draft.verifyStatus },
+        {
+          verifyStatus: 'pending',
+          verifyReason: null,
+          verifyNote: null,
+          verifiedBy: null,
+          verifiedByName: null,
+          verifiedAt: null,
+          pending: true,
+          result: null,
+          resultMessage: null,
+          ...(draft.typedFirstName !== null ? { firstName: draft.typedFirstName, lastName: draft.typedLastName ?? draft.lastName, typedFirstName: null, typedLastName: null } : {}),
+        },
+      );
+      if (!done.affected) throw new ConflictException('Ese registro cambió mientras tanto');
+    } catch (err) {
+      if (isUniqueViolation(err)) throw new ConflictException('El coordinador ya la volvió a digitar: decide sobre la nueva');
+      throw err;
+    }
+    // Si su planilla se había cerrado sola (todo lo que quedaba no entró), se abre otra vez
+    await this.sheetsRepository.update({ id: draft.sheetId, status: 'integrated' }, { status: 'open', closedAt: null, closedBy: null });
+    return { ok: true };
+  }
+
+  // ======================= El Admin =======================
+
+  // La pestaña «Coordinadores»: cada uno con lo que le dejó y cómo va, y los verificadores con su carga
+  async accessList() {
+    const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT c."personCedula" AS cedula, p."firstName", p."lastName", g.name AS "groupName",
+              c."digitEnabled", c."digitUntil", c."showRejected", c."showLeaders", c.verifier,
+              EXISTS (SELECT 1 FROM users u WHERE u."personCedula" = c."personCedula" AND u.role = 'coordinator') AS "hasAccount",
+              coalesce(st.sent, 0) AS sent, coalesce(st."toVerify", 0) AS "toVerify", coalesce(st.verified, 0) AS verified,
+              coalesce(st."notIn", 0) AS "notIn", coalesce(st."inBase", 0) AS "inBase", st."lastAt"
+         FROM coordinators c
+         LEFT JOIN persons p ON p.cedula = c."personCedula"
+         LEFT JOIN groups g ON g.code = c."groupCode"
+         LEFT JOIN (
+           SELECT s."fromCoordinator",
+                  count(*)::int AS sent,
+                  (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+                  (count(*) FILTER (WHERE d.pending AND d."verifyStatus" IN ('ok', 'unlisted')))::int AS verified,
+                  (count(*) FILTER (WHERE NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error'))))::int AS "notIn",
+                  (count(*) FILTER (WHERE d.result IN ('new', 'existing')))::int AS "inBase",
+                  max(d."createdAt") AS "lastAt"
+             FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+            WHERE s."fromCoordinator" IS NOT NULL
+            GROUP BY s."fromCoordinator"
+         ) st ON st."fromCoordinator" = c."personCedula"
+        ORDER BY p."firstName", p."lastName", c."personCedula"`,
+    );
+    const verifiers = await this.verifiers();
+    const names = new Map(verifiers.map((v) => [v.username, v.name]));
+    return {
+      coordinators: rows.map((r) => ({
+        cedula: r.cedula,
+        name: fullName(r.firstName, r.lastName) || r.cedula,
+        groupName: r.groupName ?? null,
+        hasAccount: r.hasAccount,
+        digitEnabled: r.digitEnabled,
+        digitUntil: r.digitUntil ?? null,
+        showRejected: r.showRejected,
+        showLeaders: r.showLeaders,
+        verifier: r.verifier ?? null,
+        // Si el verificador ya no tiene el permiso (o se quitó su cuenta), sale como «sin verificador»
+        verifierName: r.verifier ? (names.get(r.verifier) ?? null) : null,
+        sent: r.sent,
+        toVerify: r.toVerify,
+        verified: r.verified,
+        notIn: r.notIn,
+        inBase: r.inBase,
+        lastAt: r.lastAt ?? null,
+      })),
+      verifiers,
+    };
+  }
+
+  // Los digitadores con el permiso «Verificar», con cuántos coordinadores y registros tiene cada uno
+  async verifiers() {
+    const rows: Array<Record<string, any>> = await this.usersRepository.query(
+      `SELECT u.username, p."firstName", p."lastName", u."digitizerScope",
+              (SELECT count(*) FROM coordinators c WHERE c.verifier = u.username)::int AS coordinators,
+              (SELECT count(*) FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId" JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+                WHERE c.verifier = u.username AND d.pending AND d."verifyStatus" = 'pending')::int AS "toVerify"
+         FROM users u LEFT JOIN persons p ON p.cedula = u."personCedula"
+        WHERE u.role = 'digitador'
+        ORDER BY p."firstName", p."lastName"`,
+    );
+    return rows
+      .filter((r) => parseScope(r.digitizerScope).verify)
+      .map((r) => ({ username: r.username, name: fullName(r.firstName, r.lastName) || r.username, coordinators: r.coordinators, toVerify: r.toVerify }));
+  }
+
+  // Cambiar a uno o a varios a la vez (solo lo que se manda)
+  async updateAccess(input: unknown) {
+    const clean = cleanAccessChange(input);
+    if ('error' in clean) throw new BadRequestException(clean.error);
+    if (typeof clean.set.verifier === 'string') {
+      const verifiers = await this.verifiers();
+      if (!verifiers.some((v) => v.username === clean.set.verifier)) throw new BadRequestException('Ese digitador no tiene el permiso de verificar');
+    }
+    const result = await this.coordinatorsRepository
+      .createQueryBuilder()
+      .update(Coordinator)
+      .set(clean.set)
+      .where(`"personCedula" = ANY(:cedulas)`, { cedulas: clean.cedulas })
+      .execute();
+    return { updated: result.affected ?? 0 };
+  }
+
+  // «⬇ No entraron»: lo de los coordinadores que no entró (de uno o de todos), para el Excel
+  async notInRows(coordinatorInput: unknown) {
+    const coordinator = text(coordinatorInput);
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d."personCedula", d."firstName", d."lastName", d."typedFirstName", d."typedLastName", d."leaderCedula",
+              d.result, d."verifyReason", d."verifyNote", d."verifiedAt", d."verifiedByName", d."createdAt", s."closedAt",
+              s."fromCoordinator", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+        WHERE s."fromCoordinator" IS NOT NULL ${coordinator ? `AND s."fromCoordinator" = $1` : ''}
+          AND NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error'))
+        ORDER BY cp."firstName", cp."lastName", s."fromCoordinator", lp."firstName", lp."lastName", d.id`,
+      coordinator ? [coordinator] : [],
+    );
+    return rows.map((r) => ({
+      coordinatorCedula: r.fromCoordinator,
+      coordinatorName: fullName(r.coordFirst, r.coordLast),
+      leaderCedula: r.leaderCedula,
+      leaderName: fullName(r.leaderFirst, r.leaderLast),
+      cedula: r.personCedula,
+      name: fullName(r.typedFirstName ?? r.firstName, r.typedLastName ?? r.lastName),
+      reason: this.stateFor({ ...r, pending: false }, true).reason,
+      verifiedByName: r.verifiedByName ?? null,
+      registeredAt: r.createdAt,
+      decidedAt: r.verifiedAt ?? r.closedAt ?? null,
+    }));
+  }
+
+  // «⚠ Por verificar después»: los que entraron sin aparecer en ningún
+  // sistema y nadie ha vuelto a revisar
+  async followUps() {
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.id, d."personCedula", d."firstName", d."lastName", d."leaderCedula", d."verifiedAt", d."verifiedByName",
+              s."fromCoordinator", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
+              (a."leaderCedula" = d."leaderCedula") AS "stillThere"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+         LEFT JOIN affiliates a ON a."personCedula" = d."personCedula"
+        WHERE d."verifyStatus" = 'unlisted' AND d.result IN ('new', 'existing') AND d."followUpAt" IS NULL
+        ORDER BY d."verifiedAt", d.id
+        LIMIT 5000`,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      cedula: r.personCedula,
+      name: fullName(r.firstName, r.lastName),
+      leaderName: fullName(r.leaderFirst, r.leaderLast),
+      coordinatorName: fullName(r.coordFirst, r.coordLast),
+      verifiedAt: r.verifiedAt,
+      verifiedByName: r.verifiedByName ?? null,
+      stillThere: !!r.stillThere,
+    }));
+  }
+
+  // Ya se revisó: «Confirmar» (se queda) o «Quitar» (sale de la base, si
+  // sigue con ese líder). Sale de la lista en los dos casos.
+  async resolveFollowUp(id: number, action: unknown, now = new Date()) {
+    if (action !== 'confirm' && action !== 'remove') throw new BadRequestException('Escoge si se queda o se quita');
+    const draft = await this.draftsRepository.findOneBy({ id, verifyStatus: 'unlisted' });
+    if (!draft || !['new', 'existing'].includes(draft.result ?? '') || draft.followUpAt) throw new NotFoundException('Ese registro ya no está por verificar');
+    if (action === 'remove') {
+      const affiliate = await this.affiliatesRepository.findOneBy({ personCedula: draft.personCedula });
+      if (affiliate && affiliate.leaderCedula === draft.leaderCedula) await this.affiliatesService.remove(draft.personCedula);
+    }
+    await this.draftsRepository.update({ id }, { followUpAt: now, resultMessage: action === 'remove' ? 'Se quitó después de verificar' : 'Confirmado después de verificar' });
+    return { ok: true };
+  }
+}
+
+// Lo que el verificador puede corregir (la cédula no)
+const EDITABLE: Record<string, true> = {
+  firstName: true,
+  lastName: true,
+  phone: true,
+  phone2: true,
+  email: true,
+  address: true,
+  neighborhood: true,
+  municipality: true,
+  birthDate: true,
+  sex: true,
+};

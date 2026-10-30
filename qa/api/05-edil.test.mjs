@@ -45,6 +45,8 @@ describe('Campaña Edil', { skip }, () => {
     '/calls',
     '/transport/report?scope=coordinator&cedula=1',
     '/census/status',
+    // Sin credenciales, sus coordinadores no entran: no hay coordinadores que digiten
+    '/coordinator-access',
   ]
   for (const path of forbidden) {
     it(`[edi-menu] no puede usar ${path.split('?')[0]}`, async () => {

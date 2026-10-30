@@ -128,7 +128,7 @@ function DigitizerCoordinatorsTab() {
 
   const markedCedulas = marked.map((r) => r.cedula)
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-3">
       <section className={card} aria-labelledby="coordinadores-titulo">
         <h3 id="coordinadores-titulo" className="text-[17px] font-semibold text-ink">
           Coordinadores
@@ -232,8 +232,9 @@ function DigitizerCoordinatorsTab() {
       )}
 
       {marked.length > 0 && (
-        <div className="fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-hairline shadow-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="max-w-5xl mx-auto flex flex-wrap items-center gap-2">
+        // Pegada abajo mientras se ve la lista (dentro del panel: no la tapa el menú)
+        <div className="sticky bottom-0 z-30 rounded-card bg-surface/95 backdrop-blur border border-hairline shadow-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex flex-wrap items-center gap-2">
             <p className="text-[14px] text-ink mr-auto">
               <b>{marked.length === 1 ? '1 marcado' : `${n(marked.length)} marcados`}</b>{' '}
               <button type="button" onClick={() => setSelected(new Set())} className="ml-2 text-accent font-medium">

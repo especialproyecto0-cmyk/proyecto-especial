@@ -89,7 +89,7 @@ export async function fillPath(path, role) {
       case 'id':
         return '1'
       case 'cedula':
-        if (/^\/(leaders|pedagogy\/leaders|system\/wipe-leader)/.test(path)) return o.leader ?? b.leader
+        if (/^\/(leaders|pedagogy\/leaders|system\/wipe-leader|coordinator-digit\/leaders)/.test(path)) return o.leader ?? b.leader
         if (/^\/(coordinators|pedagogy\/coordinators|system\/wipe-coordinator)/.test(path)) return o.coordinator ?? b.coordinator
         return o.affiliate ?? b.affiliate
       default:

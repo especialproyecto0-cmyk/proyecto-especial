@@ -32,9 +32,9 @@ describe('Permisos por rol (consultas)', () => {
         const allowed = isOpen(r) ? role !== 'superadmin' : r.roles.includes(role)
         it(`[permisos] ${role} ${allowed ? 'entra' : 'es rechazado'}`, async () => {
           const path = await fillPath(r.path, allowed ? role : null)
-          const r = await get(path, { role })
-          const { status } = r
-          if (allowed) assert.ok(![401, 403].includes(status) || isFeatureGated(role, r), `${role} debería entrar a ${path} y recibió ${status}`)
+          const res = await get(path, { role })
+          const { status } = res
+          if (allowed) assert.ok(![401, 403].includes(status) || isFeatureGated(role, res), `${role} debería entrar a ${path} y recibió ${status}`)
           else assert.equal(status, 403, `${role} NO debería entrar a ${path} y recibió ${status}`)
         })
       }

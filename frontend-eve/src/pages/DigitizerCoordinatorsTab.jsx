@@ -314,7 +314,7 @@ function DigitizerCoordinatorsTab() {
       )}
 
       {dialog?.kind === 'digit' && (
-        <DigitSheet dialog={dialog} rows={rows.filter((r) => dialog.cedulas.includes(r.cedula))} busy={busy} onClose={() => setDialog(null)} onSave={change} />
+        <DigitSheet dialog={dialog} rows={markedRows(rows, dialog.cedulas)} busy={busy} onClose={() => setDialog(null)} onSave={change} />
       )}
       {dialog?.kind === 'verifier' && (
         <ChoiceSheet
@@ -496,6 +496,12 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
       </div>
     </li>
   )
+}
+
+// Los de la lista que van en la ventana (pueden ser miles marcados)
+function markedRows(rows, cedulas) {
+  const wanted = new Set(cedulas)
+  return rows.filter((r) => wanted.has(r.cedula))
 }
 
 // Su foto, o sus iniciales (si no tiene, o sin señal)

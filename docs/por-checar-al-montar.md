@@ -372,6 +372,13 @@ Quedaron, en orden:
       Al montar: en un celular real, poner la foto propia y la de un líder
       con la cámara, también sin señal; y en el computador cargar un .zip
       de prueba y revisar «Puestas por coordinadores».
+      **La pantalla del coordinador ya va en la copia sin señal** (como la
+      del digitador): abre sin señal aunque en ese celular no se haya
+      abierto con la versión nueva. Sus datos (sus líderes) sí necesitan
+      haberse bajado una vez con señal. La copia ahora ignora el encabezado
+      «Vary» del servidor de las pantallas (si lo manda, antes no
+      reconocía los archivos). Al montar: en un celular de coordinador,
+      abrir EVE con señal, cerrar, poner modo avión y volver a abrir.
       **Foto de registro:** la que toma el coordinador al digitar a un
       afiliado pasa a ser su foto (arriba en la ficha, «Foto de registro»)
       cuando el registro entra a la base, si no tenía otra; y queda siempre

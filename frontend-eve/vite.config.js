@@ -20,11 +20,12 @@ function versionFile() {
 }
 
 // La copia de EVE en el equipo, para que abra sin internet (ver sw/sw.js): el
-// sw.js con la lista de lo que se guarda al abrir EVE — la entrada y la
-// pantalla del digitador con todo lo que cargan, sus estilos, las letras y
-// los íconos. Lo demás (informes, PDF, mapas…) se guarda al usarlo. Nada del
-// servidor de datos.
-const COPY_SCREENS = /DigitizerDashboard\.jsx$/
+// sw.js con la lista de lo que se guarda al abrir EVE — la entrada, la
+// pantalla del digitador y la del coordinador (Digitar) con todo lo que
+// cargan, sus estilos, las letras y los íconos: así abren sin señal aunque
+// en ese equipo nunca se hayan abierto con esta versión. Lo demás (informes,
+// PDF, mapas…) se guarda al usarlo. Nada del servidor de datos.
+const COPY_SCREENS = /(DigitizerDashboard|CoordinatorHome)\.jsx$/
 const COPY_PUBLIC = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
 const COPY_MAX_ASSET = 200_000
 

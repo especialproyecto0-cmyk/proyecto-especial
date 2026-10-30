@@ -56,7 +56,10 @@ async function openApp(request) {
 }
 
 async function appFile(request) {
-  const copy = await caches.match(request)
+  // ignoreVary: si el servidor responde «Vary: Origin», el navegador pide los
+  // módulos con Origin y la copia no los reconocería (cada archivo tiene un
+  // nombre único por versión: no hay nada que distinguir)
+  const copy = await caches.match(request, { ignoreVary: true })
   if (copy) return copy
   const response = await fetch(request)
   // Si ya se activó una versión más nueva, esta copia se borró: no se vuelve a crear

@@ -15,6 +15,22 @@ export const SOON_MS = DAY
 // Aviso que manda el heartbeat con el plazo de quien está adentro (ver useHeartBeat).
 export const ACCESS_UNTIL_EVENT = 'eve:access-until'
 
+// Mientras el coordinador está en Digitar, el plazo de su cuenta va junto con
+// el de digitar en una sola línea (ver digitBanner en coordinatorDigit.js): el
+// aviso de arriba (AccessDeadlineBanner) se esconde. hideAccessBanner()
+// devuelve con qué volver a mostrarlo.
+export const ACCESS_BANNER_EVENT = 'eve:access-banner'
+let hiders = 0
+export const accessBannerHidden = () => hiders > 0
+export function hideAccessBanner() {
+  hiders++
+  window.dispatchEvent(new Event(ACCESS_BANNER_EVENT))
+  return () => {
+    hiders--
+    window.dispatchEvent(new Event(ACCESS_BANNER_EVENT))
+  }
+}
+
 // Atajos del diálogo de plazo, en orden.
 export const PLAZO_OPTIONS = [
   ['8h', '8 horas'],
@@ -126,7 +142,7 @@ export function accessExpiresSoon(user, now = Date.now()) {
 }
 
 // "3 h 20 min" · "25 min"
-function remainingText(ms) {
+export function remainingText(ms) {
   const totalMin = Math.max(1, Math.ceil(ms / 60000))
   const h = Math.floor(totalMin / 60)
   const min = totalMin % 60

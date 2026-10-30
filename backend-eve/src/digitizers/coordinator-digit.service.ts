@@ -18,6 +18,8 @@ import { colombiaDayStart, parseScope } from './digitizer-rules.js';
 import { colombiaDay } from './digitizer-sheets.rules.js';
 import { RATE_LIMITS, RateLimiter } from './digitizer-rate.js';
 import { cleanAccessChange, cleanDecision, digitState, rejectText } from './coordinator-digit.rules.js';
+import { SystemSetting } from '../system/system-setting.entity.js';
+import { PersonPhotoService } from '../people/person-photo.service.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
 // cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
@@ -33,6 +35,10 @@ import { cleanAccessChange, cleanDecision, digitState, rejectText } from './coor
 // ⚠ entra para verificar después, ✗ no entra (con su motivo; para corregirlo,
 // el coordinador lo vuelve a digitar completo y pasa otra vez por lo mismo).
 // El coordinador no ve de quién es una cédula que ya está con otro líder.
+//
+// Con «Foto obligatoria para digitar» (prendida desde el comienzo), la
+// pantalla le pide primero su foto y la de cada líder (ver PersonPhotoService):
+// solo si no tienen; después solo el Admin la cambia.
 
 export interface CurrentUser {
   username: string;
@@ -55,6 +61,20 @@ const shortDate = (at: Date | string) => {
   const day = colombiaDay(new Date(at));
   return `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
 };
+// "15 nov 2026 a las 6:00 p. m."
+const shortDateTime = (at: Date | string) => {
+  const bogota = new Date(new Date(at).getTime() - 5 * 3600 * 1000);
+  const h = bogota.getUTCHours();
+  const min = String(bogota.getUTCMinutes()).padStart(2, '0');
+  return `${shortDate(at)} a las ${h % 12 === 0 ? 12 : h % 12}:${min} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+};
+
+// Lo de hoy de cada coordinador: los registros de sus planillas de hoy ($1 es
+// el día en Colombia; la planilla es de un día, así que no cuenta todo)
+const TODAY_SQL = `SELECT s."fromCoordinator" AS cedula, count(d.id)::int AS today, max(d."createdAt") AS "lastAt"
+    FROM digitizer_sheets s JOIN digitizer_drafts d ON d."sheetId" = s.id
+   WHERE s."fromCoordinator" IS NOT NULL AND s.day = $1
+   GROUP BY s."fromCoordinator"`;
 
 @Injectable()
 export class CoordinatorDigitService {
@@ -69,7 +89,9 @@ export class CoordinatorDigitService {
     @InjectRepository(AffiliateClaimAttempt) private readonly claimAttemptsRepository: Repository<AffiliateClaimAttempt>,
     @InjectRepository(DigitizerSheet) private readonly sheetsRepository: Repository<DigitizerSheet>,
     @InjectRepository(DigitizerDraft) private readonly draftsRepository: Repository<DigitizerDraft>,
+    @InjectRepository(SystemSetting) private readonly settingsRepository: Repository<SystemSetting>,
     private readonly sheets: DigitizerSheetsService,
+    private readonly personPhotos: PersonPhotoService,
     private readonly affiliatesService: AffiliatesService,
     private readonly tenancy: TenancyService,
   ) {}
@@ -85,8 +107,8 @@ export class CoordinatorDigitService {
   // Digitar, corregir, borrar o subir una foto: solo con el plazo abierto
   private assertOpen(c: Coordinator, now = new Date()) {
     const state = digitState(c, now);
-    if (state === 'off') throw new ForbiddenException('Todavía no tienes habilitado digitar. Tu campaña te avisará.');
-    if (state === 'closed') throw new ForbiddenException(`El plazo para digitar se cerró el ${shortDate(c.digitUntil!)}.`);
+    if (state === 'off') throw new ForbiddenException('Todavía no tienes habilitado digitar. El admin te avisará.');
+    if (state === 'closed') throw new ForbiddenException(`El plazo para digitar se cerró el ${shortDateTime(c.digitUntil!)}.`);
   }
 
   private async assertMyLeader(c: Coordinator, leaderCedula: string) {
@@ -104,15 +126,31 @@ export class CoordinatorDigitService {
     if (!out.ok) throw new HttpException(RATE_LIMITS.check.message, HttpStatus.TOO_MANY_REQUESTS);
   }
 
-  // Lo que le dejó el Admin (la pantalla decide qué mostrarle)
+  // «Foto obligatoria para digitar» (prendida si todavía no se ha tocado)
+  private async photoRequired() {
+    const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    return setting?.coordinatorPhotoRequired ?? true;
+  }
+
+  // Lo que le dejó el Admin (la pantalla decide qué mostrarle). accessUntil es
+  // el plazo de su cuenta (Credenciales): en Digitar se muestra solo el que se
+  // vence primero, el de la cuenta o el de digitar.
   async me(me: CurrentUser, now = new Date()) {
     const c = await this.meCoordinator(me);
+    const [user, photoRequired] = await Promise.all([
+      this.usersRepository.findOne({ where: { username: me.username }, select: ['username', 'accessUntil'] }),
+      this.photoRequired(),
+    ]);
     return {
       name: c.name,
+      cedula: c.personCedula,
       digit: digitState(c, now),
       digitUntil: c.digitUntil ?? null,
+      accessUntil: user?.accessUntil ?? null,
       showRejected: c.showRejected,
       showLeaders: c.showLeaders,
+      photoRequired,
+      photo: await this.personPhotos.view(c.person),
     };
   }
 
@@ -120,7 +158,7 @@ export class CoordinatorDigitService {
   async myLeaders(me: CurrentUser) {
     const c = await this.meCoordinator(me);
     const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
-      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName",
+      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt",
               count(d.id)::int AS sent,
               (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
               (count(d.id) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn"
@@ -128,17 +166,43 @@ export class CoordinatorDigitService {
          LEFT JOIN persons p ON p.cedula = l."personCedula"
          LEFT JOIN digitizer_drafts d ON d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2
         WHERE l."coordinatorCedula" = $1
-        GROUP BY l."personCedula", p."firstName", p."lastName"
+        GROUP BY l."personCedula", p."firstName", p."lastName", p."photoPath", p."photoAt"
         ORDER BY p."firstName", p."lastName"`,
       [c.personCedula, me.username],
     );
-    return rows.map((r) => ({
-      cedula: r.cedula,
-      name: fullName(r.firstName, r.lastName) || r.cedula,
-      sent: r.sent,
-      toVerify: r.toVerify,
-      notIn: c.showRejected ? r.notIn : null,
-    }));
+    return Promise.all(
+      rows.map(async (r) => ({
+        cedula: r.cedula,
+        name: fullName(r.firstName, r.lastName) || r.cedula,
+        sent: r.sent,
+        toVerify: r.toVerify,
+        notIn: c.showRejected ? r.notIn : null,
+        hasPhoto: !!r.photoPath,
+        photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
+      })),
+    );
+  }
+
+  // La foto de la persona: la suya o la de uno de sus líderes, solo si no
+  // tiene (después solo el Admin la cambia). Con el plazo de digitar abierto.
+  private async assertPhotoTarget(me: CurrentUser, cedulaInput: unknown) {
+    const c = await this.meCoordinator(me);
+    this.assertOpen(c);
+    const cedula = text(cedulaInput);
+    if (cedula !== c.personCedula) await this.assertMyLeader(c, cedula);
+    return { c, cedula };
+  }
+
+  async personPhotoTicket(me: CurrentUser, cedulaInput: unknown) {
+    const { cedula } = await this.assertPhotoTarget(me, cedulaInput);
+    return this.personPhotos.ticket(cedula, { onlyIfEmpty: true });
+  }
+
+  async savePersonPhoto(me: CurrentUser, cedulaInput: unknown, key: unknown) {
+    const { c, cedula } = await this.assertPhotoTarget(me, cedulaInput);
+    const out = await this.personPhotos.save(cedula, key, { name: c.name, role: 'coordinator', cedula: c.personCedula }, { replace: false });
+    const person = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath', 'photoAt', 'photoByName', 'photoByRole'] });
+    return { ...out, photo: await this.personPhotos.view(person) };
   }
 
   // Al escribir la cédula. Sin nombres de otros líderes ni de quién la digitó.
@@ -546,17 +610,30 @@ export class CoordinatorDigitService {
 
   // ======================= El Admin =======================
 
-  // La pestaña «Coordinadores»: cada uno con lo que le dejó y cómo va, y los verificadores con su carga
-  async accessList() {
+  // La pestaña «Coordinadores»: cada uno con lo que le dejó y cómo va (si
+  // está en línea, lo de hoy, el plazo de su cuenta, si le faltan fotos), los
+  // verificadores con su carga y el interruptor de la foto obligatoria
+  async accessList(now = new Date()) {
     const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
       `SELECT c."personCedula" AS cedula, p."firstName", p."lastName", g.name AS "groupName",
               c."digitEnabled", c."digitUntil", c."showRejected", c."showLeaders", c.verifier,
               EXISTS (SELECT 1 FROM users u WHERE u."personCedula" = c."personCedula" AND u.role = 'coordinator') AS "hasAccount",
+              acc."lastSeenAt", acc."accessUntil",
+              (p."photoPath" IS NOT NULL) AS "hasPhoto", p."photoPath", p."photoAt",
+              coalesce(ld.leaders, 0) AS leaders, coalesce(ld."noPhoto", 0) AS "leadersNoPhoto",
               coalesce(st.sent, 0) AS sent, coalesce(st."toVerify", 0) AS "toVerify", coalesce(st.verified, 0) AS verified,
-              coalesce(st."notIn", 0) AS "notIn", coalesce(st."inBase", 0) AS "inBase", st."lastAt"
+              coalesce(st."notIn", 0) AS "notIn", coalesce(st."inBase", 0) AS "inBase", st."lastAt",
+              coalesce(td.today, 0) AS today
          FROM coordinators c
          LEFT JOIN persons p ON p.cedula = c."personCedula"
          LEFT JOIN groups g ON g.code = c."groupCode"
+         LEFT JOIN LATERAL (SELECT max(u."lastSeenAt") AS "lastSeenAt", max(u."accessUntil") AS "accessUntil"
+                              FROM users u WHERE u."personCedula" = c."personCedula") acc ON true
+         LEFT JOIN (SELECT l."coordinatorCedula", count(*)::int AS leaders,
+                           (count(*) FILTER (WHERE lp."photoPath" IS NULL))::int AS "noPhoto"
+                      FROM leaders l LEFT JOIN persons lp ON lp.cedula = l."personCedula"
+                     GROUP BY l."coordinatorCedula") ld ON ld."coordinatorCedula" = c."personCedula"
+         LEFT JOIN (${TODAY_SQL}) td ON td.cedula = c."personCedula"
          LEFT JOIN (
            SELECT s."fromCoordinator",
                   count(*)::int AS sent,
@@ -570,11 +647,12 @@ export class CoordinatorDigitService {
             GROUP BY s."fromCoordinator"
          ) st ON st."fromCoordinator" = c."personCedula"
         ORDER BY p."firstName", p."lastName", c."personCedula"`,
+      [colombiaDay(now)],
     );
-    const verifiers = await this.verifiers();
+    const [verifiers, photoRequired] = await Promise.all([this.verifiers(), this.photoRequired()]);
     const names = new Map(verifiers.map((v) => [v.username, v.name]));
     return {
-      coordinators: rows.map((r) => ({
+      coordinators: await Promise.all(rows.map(async (r) => ({
         cedula: r.cedula,
         name: fullName(r.firstName, r.lastName) || r.cedula,
         groupName: r.groupName ?? null,
@@ -592,9 +670,46 @@ export class CoordinatorDigitService {
         notIn: r.notIn,
         inBase: r.inBase,
         lastAt: r.lastAt ?? null,
-      })),
+        today: r.today,
+        lastSeenAt: r.lastSeenAt ?? null,
+        accessUntil: r.accessUntil ?? null,
+        hasPhoto: r.hasPhoto,
+        photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
+        leaders: r.leaders,
+        leadersNoPhoto: r.leadersNoPhoto,
+      }))),
       verifiers,
+      settings: { photoRequired },
+      now,
     };
+  }
+
+  // Lo liviano que se pide cada 30 s mientras el Admin mira la pestaña: quién
+  // está en línea y lo de hoy (no vuelve a contar todo lo de cada coordinador)
+  async presence(now = new Date()) {
+    const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT c."personCedula" AS cedula, acc."lastSeenAt", coalesce(td.today, 0) AS today, td."lastAt"
+         FROM coordinators c
+         LEFT JOIN LATERAL (SELECT max(u."lastSeenAt") AS "lastSeenAt" FROM users u WHERE u."personCedula" = c."personCedula") acc ON true
+         LEFT JOIN (${TODAY_SQL}) td ON td.cedula = c."personCedula"
+        WHERE acc."lastSeenAt" IS NOT NULL OR td.today > 0`,
+      [colombiaDay(now)],
+    );
+    return {
+      now,
+      coordinators: rows.map((r) => ({ cedula: r.cedula, lastSeenAt: r.lastSeenAt ?? null, today: r.today, lastAt: r.lastAt ?? null })),
+    };
+  }
+
+  // «Foto obligatoria para digitar»
+  async updateSettings(input: unknown) {
+    const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+    if (typeof obj.photoRequired !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
+    let setting = await this.settingsRepository.findOneBy({ id: 1 });
+    if (!setting) setting = this.settingsRepository.create({ id: 1 });
+    setting.coordinatorPhotoRequired = obj.photoRequired;
+    await this.settingsRepository.save(setting);
+    return { photoRequired: setting.coordinatorPhotoRequired };
   }
 
   // Los digitadores con el permiso «Verificar», con cuántos coordinadores y registros tiene cada uno
@@ -621,13 +736,28 @@ export class CoordinatorDigitService {
       const verifiers = await this.verifiers();
       if (!verifiers.some((v) => v.username === clean.set.verifier)) throw new BadRequestException('Ese digitador no tiene el permiso de verificar');
     }
+    if (clean.set.digitUntil && clean.set.digitUntil.getTime() <= Date.now()) throw new BadRequestException('Esa fecha ya pasó: escoge una más adelante');
     const result = await this.coordinatorsRepository
       .createQueryBuilder()
       .update(Coordinator)
       .set(clean.set)
       .where(`"personCedula" = ANY(:cedulas)`, { cedulas: clean.cedulas })
       .execute();
-    return { updated: result.affected ?? 0 };
+    // «Alargar también su cuenta»: la de los que tienen un plazo de cuenta que
+    // se vence antes que el de digitar (sin fecha límite: se les quita el plazo)
+    let accounts = 0;
+    if (clean.extendAccount && clean.set.digitEnabled !== false && 'digitUntil' in clean.set) {
+      const until = clean.set.digitUntil ?? null;
+      const changed: unknown[] = await this.usersRepository.query(
+        `UPDATE users SET "accessUntil" = $1
+          WHERE "personCedula" = ANY($2) AND role <> 'admin' AND "accessUntil" IS NOT NULL
+            AND ($1::timestamptz IS NULL OR "accessUntil" < $1::timestamptz)
+          RETURNING "personCedula"`,
+        [until, clean.cedulas],
+      );
+      accounts = Array.isArray(changed[0]) ? (changed[0] as unknown[]).length : changed.length;
+    }
+    return { updated: result.affected ?? 0, accounts };
   }
 
   // «⬇ No entraron»: lo de los coordinadores que no entró (de uno o de todos), para el Excel

@@ -1,26 +1,35 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
+import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { control } from './assignmentsUi.jsx'
 import {
   ACCESS_FILTERS,
   accessCounts,
-  dayOf,
+  accountEndsFirst,
   digitState,
   digitText,
   downloadNotIn,
-  endOfDay,
   filterAccess,
+  lacksPhotos,
   lacksVerifier,
+  mergePresence,
   noVerifierWarning,
   notInFilename,
+  photosText,
+  presenceSummary,
+  presenceText,
   verifierLoadText,
 } from '../utils/coordinatorDigit.js'
+import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhrase } from '../utils/accessDeadline.js'
+import { initials } from '../utils/digitizers.js'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
 // (todo empieza apagado), uno por uno o a varios a la vez: digitar los
-// afiliados de sus líderes (con fecha límite), ver lo que no entró y por qué,
-// ver «Mis Líderes», y quién le verifica lo que digita.
+// afiliados de sus líderes (con plazo), ver lo que no entró y por qué, ver
+// «Mis Líderes», y quién le verifica lo que digita. También quién está en
+// línea (se pone al día sola cada 30 s), lo de hoy, y si le faltan fotos
+// (la suya o la de sus líderes) con «Foto obligatoria para digitar».
 // Ver backend-eve/src/digitizers/coordinator-digit.service.ts.
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
@@ -56,11 +65,13 @@ function DigitizerCoordinatorsTab() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [dialog, setDialog] = useState(null) // { kind: 'digit' | 'verifier' | 'rejected' | 'leaders', cedulas, current? }
+  const [presence, setPresence] = useState(null)
 
   const load = useCallback(async () => {
     try {
       const res = await api.get('/coordinator-access')
       setData(res.data)
+      setPresence(null)
       setError('')
     } catch {
       setError('No se pudo cargar la lista de coordinadores. Revisa tu conexión e inténtalo de nuevo.')
@@ -70,19 +81,29 @@ function DigitizerCoordinatorsTab() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await)
     load()
   }, [load])
+  // Quién está en línea y lo de hoy: liviano, cada 30 s mientras se ve la pestaña
+  const loadPresence = useCallback(() => {
+    api
+      .get('/coordinator-access/presence')
+      .then((res) => setPresence(res.data))
+      .catch(() => {})
+  }, [])
+  useVisibleInterval(loadPresence, 30_000)
 
-  const rows = useMemo(() => data?.coordinators ?? [], [data])
+  const rows = useMemo(() => mergePresence(data?.coordinators ?? [], presence), [data, presence])
   const shown = useMemo(() => filterAccess(rows, filter, query), [rows, filter, query])
   const counts = useMemo(() => accessCounts(rows), [rows])
+  const summary = useMemo(() => presenceSummary(rows), [rows])
   const warning = useMemo(() => noVerifierWarning(rows), [rows])
+  const photoRequired = data?.settings?.photoRequired ?? true
   const verifiers = data?.verifiers ?? []
   const marked = rows.filter((r) => selected.has(r.cedula))
   const allShownMarked = shown.length > 0 && shown.every((r) => selected.has(r.cedula))
 
-  async function change(cedulas, set, okText) {
+  async function change(cedulas, set, okText, extra = {}) {
     setBusy(true)
     try {
-      await api.patch('/coordinator-access', { cedulas, set })
+      await api.patch('/coordinator-access', { cedulas, set, ...extra })
       setNotice(okText)
       setDialog(null)
       await load()
@@ -114,6 +135,23 @@ function DigitizerCoordinatorsTab() {
     })
   }
 
+  async function setPhotoRequired(on) {
+    setBusy(true)
+    try {
+      await api.patch('/coordinator-access/settings', { photoRequired: on })
+      setNotice(
+        on
+          ? 'Foto obligatoria: antes de digitar, cada coordinador pone su foto y la de cada líder.'
+          : 'La foto ya no es obligatoria para digitar.',
+      )
+      await load()
+    } catch (err) {
+      setNotice(err.response?.data?.message ?? 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function downloadOne(row) {
     try {
       const res = await api.get('/coordinator-access/not-in', { params: { coordinator: row.cedula } })
@@ -135,9 +173,23 @@ function DigitizerCoordinatorsTab() {
         </h3>
         <p className="text-[13px] text-ink-2 mt-0.5">
           Cada coordinador entra con su cuenta de coordinador (la de Credenciales). Aquí decides qué ve: <b>digitar</b> los afiliados de sus
-          líderes (hasta una fecha, si quieres), <b>lo que no entró</b> y por qué, y <b>Mis Líderes</b>. Todo empieza apagado. Lo que
+          líderes (con plazo, si quieres), <b>lo que no entró</b> y por qué, y <b>Mis Líderes</b>. Todo empieza apagado. Lo que
           digitan pasa por un verificador antes de que lo puedas integrar.
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-[14px] text-ink flex items-center gap-2" role="status" aria-label="Quién está en línea">
+            <span className={`w-2 h-2 rounded-full ${summary.online ? 'bg-green-600' : 'bg-gray-300'}`} aria-hidden="true" />
+            <b>{summary.online === 1 ? '1 en línea ahora' : `${n(summary.online)} en línea ahora`}</b>
+            <span className="text-ink-2">·</span>
+            <span>{summary.today === 1 ? '1 registro hoy' : `${n(summary.today)} registros hoy`}</span>
+          </p>
+          <label className="flex items-center gap-2.5 text-[14px] text-ink">
+            <Switch on={photoRequired} label="Foto obligatoria para digitar" disabled={busy} onChange={setPhotoRequired} />
+            <span>
+              <b>Foto obligatoria para digitar</b> <span className="text-ink-2">· la suya y la de cada líder</span>
+            </span>
+          </label>
+        </div>
         {verifiers.length === 0 && (
           <p className="mt-3 text-[13px] rounded-card-sm bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
             Todavía no tienes verificadores: en «Equipo», dale «Editar» a un digitador y marca «Verificar lo que llenan los coordinadores».
@@ -261,7 +313,9 @@ function DigitizerCoordinatorsTab() {
         </div>
       )}
 
-      {dialog?.kind === 'digit' && <DigitSheet dialog={dialog} busy={busy} onClose={() => setDialog(null)} onSave={change} />}
+      {dialog?.kind === 'digit' && (
+        <DigitSheet dialog={dialog} rows={rows.filter((r) => dialog.cedulas.includes(r.cedula))} busy={busy} onClose={() => setDialog(null)} onSave={change} />
+      )}
       {dialog?.kind === 'verifier' && (
         <ChoiceSheet
           title={`¿Quién les verifica? · ${people(dialog.cedulas.length)}`}
@@ -336,6 +390,8 @@ function DigitizerCoordinatorsTab() {
 function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigit, onDownload }) {
   const state = digitState(row)
   const noVerifier = state !== 'off' && lacksVerifier(row)
+  const presence = presenceText(row)
+  const photos = lacksPhotos(row) ? photosText(row) : ''
   const verifierValue = row.verifier && row.verifierName ? row.verifier : ''
   return (
     <li
@@ -348,14 +404,19 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
         aria-label={`Marcar a ${row.name}`}
         className="w-5 h-5 mt-0.5 lg:mt-0 accent-[var(--color-accent)]"
       />
-      <div className="min-w-0">
-        <p className="text-[15px] font-semibold text-ink break-words">{row.name}</p>
-        <p className="text-[12px] text-ink-2">
-          {row.groupName ?? 'Sin grupo'}
-          {!row.hasAccount && (
-            <span className="ml-1.5 rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-[11px] font-semibold">Sin cuenta</span>
-          )}
-        </p>
+      <div className="min-w-0 flex items-start gap-2.5">
+        <Avatar row={row} />
+        <div className="min-w-0">
+          <p className="text-[15px] font-semibold text-ink break-words">{row.name}</p>
+          {presence && <p className={`text-[12px] ${presence.online ? 'text-green-700 font-medium' : 'text-ink-2'}`}>{presence.text}</p>}
+          <p className="text-[12px] text-ink-2">
+            {row.groupName ?? 'Sin grupo'}
+            {!row.hasAccount && (
+              <span className="ml-1.5 rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-[11px] font-semibold">Sin cuenta</span>
+            )}
+          </p>
+          {photos && <p className="text-[12px] text-amber-900">{photos}</p>}
+        </div>
       </div>
 
       <div className="col-start-2 lg:col-start-auto flex items-center gap-2.5">
@@ -418,12 +479,12 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
       </div>
 
       <div className="col-start-2 lg:col-start-auto text-[13px] text-ink-2">
-        {row.sent === 0 ? (
+        {row.sent === 0 && !row.today ? (
           'Sin registros'
         ) : (
           <>
             <p>
-              <b className="text-ink">{n(row.toVerify)}</b> por verificar · {n(row.sent)} enviados
+              <b className="text-ink">{n(row.today)} hoy</b> · {n(row.toVerify)} por verificar · {n(row.sent)} enviados
             </p>
             {row.notIn > 0 && (
               <button type="button" onClick={onDownload} className="text-bad font-medium hover:underline">
@@ -437,36 +498,62 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
   )
 }
 
-// Digitar: prender (con o sin fecha límite) o apagar, a uno o a varios
-function DigitSheet({ dialog, busy, onClose, onSave }) {
+// Su foto, o sus iniciales (si no tiene, o sin señal)
+function Avatar({ row }) {
+  const [broken, setBroken] = useState(false)
+  if (row.photo && !broken)
+    return <img src={row.photo} alt="" onError={() => setBroken(true)} className="w-10 h-10 rounded-full object-cover shrink-0 bg-field" />
+  return (
+    <span
+      className="w-10 h-10 rounded-full bg-accent/10 text-accent font-bold text-[13px] flex items-center justify-center shrink-0"
+      aria-hidden="true"
+    >
+      {initials(row.name)}
+    </span>
+  )
+}
+
+// Los atajos de Credenciales, más «Sin fecha límite»
+const DIGIT_OPTIONS = [...PLAZO_OPTIONS, ['none', 'Sin fecha límite']]
+
+// Digitar: prender (con plazo o sin fecha límite) o apagar, a uno o a varios.
+// Si su cuenta (Credenciales) se vence antes, avisa y ofrece alargarla también.
+function DigitSheet({ dialog, rows, busy, onClose, onSave }) {
   const current = dialog.current
   const [on, setOn] = useState(true)
-  const [until, setUntil] = useState(dayOf(current?.digitUntil))
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+  const [option, setOption] = useState('1w')
+  const [customDate, setCustomDate] = useState(() => bogotaDateInput())
+  const [customTime, setCustomTime] = useState('18:00')
+  const [extend, setExtend] = useState(true)
+  const now = new Date()
+  const many = dialog.cedulas.length > 1
   const who = current ? current.name : people(dialog.cedulas.length)
-  const pastDate = until && until < today
+  const until = option === 'none' ? null : deadlineFor(option, now, { date: customDate, time: customTime })
+  const problem = on && option !== 'none' ? deadlineProblem(until, now) : ''
+  const shortAccount = on ? rows.filter((r) => accountEndsFirst(r, until)) : []
+  const nowText = current && digitState(current, now) === 'open' ? digitText(current, now) : ''
 
   function save(e) {
     e.preventDefault()
     if (!on) return onSave(dialog.cedulas, { digitEnabled: false }, `${who}: digitar apagado`)
-    const okText = until
-      ? `${who}: digitar hasta el ${new Date(`${until}T12:00:00-05:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}`
-      : `${who}: digitar sin fecha límite`
-    return onSave(dialog.cedulas, { digitEnabled: true, digitUntil: endOfDay(until) }, okText)
+    if (problem) return
+    const okText = until ? `${who}: digitar ${untilPhrase(until, now)}` : `${who}: digitar sin fecha límite`
+    return onSave(
+      dialog.cedulas,
+      { digitEnabled: true, digitUntil: until ? until.toISOString() : null },
+      okText,
+      shortAccount.length > 0 && extend ? { extendAccount: true } : {},
+    )
   }
 
   return (
-    <Sheet
-      title={`Digitar · ${who}`}
-      subtitle="Los afiliados de sus propios líderes, en su planilla. Pasada la fecha, se cierra solo."
-      onClose={onClose}
-    >
+    <Sheet title={`Digitar · ${who}`} subtitle="Los afiliados de sus propios líderes, en su planilla. Pasado el plazo, se cierra solo." onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
         <fieldset className="space-y-1">
           <legend className="sr-only">¿Puede digitar?</legend>
           <label className="flex items-center gap-3 py-1.5 text-[15px] text-ink">
             <input type="radio" name="digit" checked={on} onChange={() => setOn(true)} className="w-5 h-5 accent-[var(--color-accent)]" />
-            Puede digitar
+            {many ? 'Pueden digitar' : 'Puede digitar'}
           </label>
           <label className="flex items-center gap-3 py-1.5 text-[15px] text-ink">
             <input type="radio" name="digit" checked={!on} onChange={() => setOn(false)} className="w-5 h-5 accent-[var(--color-accent)]" />
@@ -474,21 +561,80 @@ function DigitSheet({ dialog, busy, onClose, onSave }) {
           </label>
         </fieldset>
         {on && (
-          <label className="block text-[13px] text-ink-2">
-            Hasta (opcional)
-            <div className="flex gap-2 mt-1.5">
-              <input type="date" min={today} value={until} onChange={(e) => setUntil(e.target.value)} className={`${control} flex-1`} />
-              {until && (
-                <button type="button" onClick={() => setUntil('')} className={small}>
-                  Sin fecha
+          <>
+            {nowText && <p className="text-[12px] text-ink-2">Ahora: {nowText.charAt(0).toLowerCase() + nowText.slice(1)}</p>}
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Hasta cuándo">
+              {DIGIT_OPTIONS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={option === id}
+                  onClick={() => setOption(id)}
+                  className={`h-11 rounded-card-sm text-[14px] ${id === 'none' ? 'col-span-2' : ''} ${
+                    option === id ? 'border-2 border-accent bg-accent/10 text-accent font-semibold' : 'border border-hairline text-ink bg-surface'
+                  }`}
+                >
+                  {label}
                 </button>
-              )}
+              ))}
             </div>
-            <span className="block text-[12px] mt-1">Ese día, al terminar, ya no puede digitar. Lo que ya envió sigue su camino.</span>
-          </label>
+            {option === 'custom' && (
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  value={customDate}
+                  min={bogotaDateInput()}
+                  onChange={(e) => setCustomDate(e.target.value)}
+                  aria-label="Fecha"
+                  className={`${control} flex-1 min-w-0`}
+                />
+                <input
+                  type="time"
+                  value={customTime}
+                  onChange={(e) => setCustomTime(e.target.value)}
+                  aria-label="Hora"
+                  className={`${control} flex-1 min-w-0`}
+                />
+              </div>
+            )}
+            {problem ? (
+              <p className="text-[13px] text-bad bg-red-50 border border-red-200 rounded-card-sm px-3 py-2">{problem}</p>
+            ) : (
+              <p className="text-[14px] text-ink bg-field rounded-card-sm px-3 py-2.5">
+                {many ? 'Pueden' : 'Puede'} digitar <b>{until ? untilPhrase(until, now) : 'sin fecha límite'}</b>
+                {until ? '' : '.'} Lo que ya envió sigue su camino.
+              </p>
+            )}
+            {!problem && shortAccount.length > 0 && (
+              <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-2.5 space-y-2">
+                <p className="text-[13px] text-amber-900">
+                  <b>
+                    ⚠{' '}
+                    {many
+                      ? `${shortAccount.length === 1 ? '1 tiene' : `${n(shortAccount.length)} tienen`} la cuenta con un plazo más corto.`
+                      : `Su cuenta vence antes: ${untilPhrase(new Date(shortAccount[0].accessUntil), now).replace(/^hasta /, '')}`}
+                  </b>{' '}
+                  Desde ese momento no {many ? 'pueden' : 'puede'} entrar a nada, aunque el plazo de digitar siga abierto.
+                </p>
+                <label className="flex items-start gap-2.5 text-[13px] text-amber-900">
+                  <input
+                    type="checkbox"
+                    checked={extend}
+                    onChange={(e) => setExtend(e.target.checked)}
+                    className="w-5 h-5 mt-px shrink-0 accent-[var(--color-accent)]"
+                  />
+                  <span>
+                    {until
+                      ? `Alargar también ${many ? 'sus cuentas' : 'su cuenta'} ${untilPhrase(until, now)}`
+                      : `Quitar también el plazo de ${many ? 'sus cuentas' : 'su cuenta'}`}
+                  </span>
+                </label>
+              </div>
+            )}
+          </>
         )}
-        {pastDate && <p className="text-[13px] text-bad">Esa fecha ya pasó: escoge hoy o una después.</p>}
-        <button type="submit" disabled={busy || pastDate} className={`${primary} w-full`}>
+        <button type="submit" disabled={busy || Boolean(problem)} className={`${primary} w-full`}>
           {busy ? 'Guardando…' : 'Guardar'}
         </button>
       </form>

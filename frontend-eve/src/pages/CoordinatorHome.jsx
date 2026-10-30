@@ -5,6 +5,7 @@ import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import useOfflineQueue from '../hooks/useOfflineQueue.js'
 import useConfirm from '../hooks/useConfirm.jsx'
+import usePersonPhotoQueue from '../hooks/usePersonPhotoQueue.js'
 import { LogoutButton } from './AccountControls.jsx'
 import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
@@ -12,12 +13,14 @@ import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import CoordinatorDashboard from './CoordinatorDashboard.jsx'
 import NoSignalBanner from './NoSignalBanner.jsx'
 import Sheet from './Sheet.jsx'
+import { PersonAvatar, PhotoConfirm, PhotoSources } from './PersonPhotoPicker.jsx'
 import { getKept, readDraft, writeDraft } from '../utils/offlineData.js'
 import { isUnreachable, ownerOf, pendingFor, pendingText } from '../utils/offlineQueue.js'
 import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { correctionPayload, matchesPerson, whenText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
-import { coordinatorNotice, DRAFT_STATES, longDay, shortDay } from '../utils/coordinatorDigit.js'
+import { coordinatorNotice, digitBanner, DRAFT_STATES, longDay } from '../utils/coordinatorDigit.js'
+import { ACCESS_UNTIL_EVENT, hideAccessBanner, timeText } from '../utils/accessDeadline.js'
 import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
 
 // El coordinador con su cuenta. Lo que ve lo decide el Admin, coordinador por
@@ -27,6 +30,12 @@ import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
 // lo revisa un verificador antes de entrar a la base; para corregir algo que
 // no entró, lo vuelve a digitar completo. Sin señal, se guarda en el equipo y
 // se sube solo (ver useOfflineQueue). Ver coordinator-digit.service.ts.
+//
+// En Digitar se ve un solo plazo: el que se vence primero, el de digitar o el
+// de su cuenta (ver digitBanner). Con «Foto obligatoria para digitar», primero
+// pone su foto y, antes de digitarle a un líder, la de ese líder (solo si no
+// tienen; después solo el admin la cambia). Sin señal, la foto se guarda en el
+// equipo y se sube sola (ver usePersonPhotoQueue).
 
 const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres' }
 const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes' }
@@ -103,7 +112,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
         <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
           <p className="text-[17px] font-semibold text-ink">Todavía no tienes nada habilitado</p>
           <p className="text-[14px] text-ink-2 mt-1">
-            Cuando tu campaña te habilite algo, te aparece aquí. Puedes cerrar y volver a entrar más tarde.
+            Cuando el admin te habilite algo, te aparece aquí. Puedes cerrar y volver a entrar más tarde.
           </p>
         </div>
       </Page>
@@ -117,14 +126,15 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
       </>
     )
   }
-  return <DigitPage user={user} me={me} view={view} target={target} switcher={switcher} onLogout={onLogout} />
+  return <DigitPage user={user} me={me} view={view} target={target} switcher={switcher} onLogout={onLogout} onReloadMe={loadMe} />
 }
 
-function Page({ title, name, onLogout, pill, logoutMessage, children }) {
+function Page({ title, name, onLogout, pill, logoutMessage, avatar, children }) {
   return (
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-hairline">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
+          {avatar}
           <div className="flex-1 min-w-0">
             <p className="font-display text-[19px] font-bold tracking-title text-ink leading-tight">{title}</p>
             <p className="text-[12px] text-ink-2 truncate">{name}</p>
@@ -138,7 +148,7 @@ function Page({ title, name, onLogout, pill, logoutMessage, children }) {
   )
 }
 
-function DigitPage({ user, me, view, target, switcher, onLogout }) {
+function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   const [leaders, setLeaders] = useState(null)
   const [reviewing, setReviewing] = useState(false)
   const loadLeaders = useCallback(() => {
@@ -150,6 +160,21 @@ function DigitPage({ user, me, view, target, switcher, onLogout }) {
     loadLeaders()
   }, [loadLeaders])
   const queue = useOfflineQueue(ownerOf(user), { onUploaded: loadLeaders })
+  const reloadPhotos = useCallback(() => {
+    loadLeaders()
+    onReloadMe()
+  }, [loadLeaders, onReloadMe])
+  const photos = usePersonPhotoQueue(ownerOf(user), { onUploaded: reloadPhotos })
+
+  // Un solo plazo a la vista: el de la cuenta va en la misma línea que el de digitar
+  useEffect(() => hideAccessBanner(), [])
+  const [accessUntil, setAccessUntil] = useState(undefined)
+  useEffect(() => {
+    const onUpdate = (e) => setAccessUntil(e.detail ?? null)
+    window.addEventListener(ACCESS_UNTIL_EVENT, onUpdate)
+    return () => window.removeEventListener(ACCESS_UNTIL_EVENT, onUpdate)
+  }, [])
+  const banner = digitBanner({ ...me, accessUntil: accessUntil === undefined ? me.accessUntil : accessUntil })
 
   const open = (cedula) => navigate({ path: [SLUGS.digit, cedula] }, { state: { fromList: true } })
   function back() {
@@ -159,11 +184,15 @@ function DigitPage({ user, me, view, target, switcher, onLogout }) {
   }
   const inPlanilla = view === 'digit' && target
   const closed = me.digit === 'closed'
+  const ownPending = photos.pending[me.cedula]
+  const needsOwnPhoto = view === 'digit' && me.photoRequired && me.digit === 'open' && !me.photo && !ownPending
+  const ownPhoto = ownPending ?? me.photo?.thumbUrl
 
   return (
     <Page
       title={LABELS[view]}
-      name={`${titleCaseName(me.name)}${me.digit === 'open' && me.digitUntil ? ` · hasta el ${shortDay(me.digitUntil)}` : ''}`}
+      name={titleCaseName(me.name)}
+      avatar={ownPhoto ? <PersonAvatar src={ownPhoto} name={me.name} size="w-9 h-9 text-[12px]" /> : null}
       onLogout={onLogout}
       pill={<OfflinePill queue={queue} onOpen={() => setReviewing(true)} />}
       logoutMessage={
@@ -178,25 +207,71 @@ function DigitPage({ user, me, view, target, switcher, onLogout }) {
 
       {view === 'digit' && closed && (
         <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3 text-[14px] text-amber-900">
-          <p className="font-semibold">El plazo para digitar se cerró el {longDay(me.digitUntil)}.</p>
+          <p className="font-semibold">
+            El plazo para digitar se cerró el {longDay(me.digitUntil)} a las {timeText(me.digitUntil)}
+          </p>
           <p className="mt-0.5">
-            Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, pídeselo a tu campaña.
+            Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, comunícate con el admin.
           </p>
         </div>
       )}
+      {view === 'digit' && !closed && banner && (
+        <p
+          role="status"
+          className={`rounded-card-sm px-3.5 py-2.5 text-[14px] flex gap-2 ${
+            banner.tone === 'soon'
+              ? 'bg-orange-50 border border-orange-300 text-orange-900 font-semibold'
+              : 'bg-blue-50 border border-blue-200 text-blue-900'
+          }`}
+        >
+          <span aria-hidden="true">{banner.tone === 'soon' ? '⏱' : '📅'}</span>
+          <span>{banner.text}</span>
+        </p>
+      )}
+      {photos.notice && (
+        <p role="status" className="rounded-card-sm bg-amber-50 border border-amber-300 text-amber-900 px-3.5 py-2.5 text-[13px] flex gap-3">
+          <span className="flex-1">{photos.notice}</span>
+          <button type="button" onClick={photos.clearNotice} aria-label="Cerrar aviso" className="text-lg leading-none">
+            ×
+          </button>
+        </p>
+      )}
+      {view === 'digit' && ownPending && (
+        <p role="status" className="rounded-card-sm bg-amber-50 border border-amber-300 text-amber-900 px-3.5 py-2.5 text-[13px]">
+          📶 Sin señal: tu foto quedó guardada en este celular y se sube sola cuando vuelva la señal.
+        </p>
+      )}
+
+      {needsOwnPhoto && <PersonPhotoStep own cedula={me.cedula} name={titleCaseName(me.name)} photos={photos} onSaved={reloadPhotos} />}
 
       {view === 'digit' &&
+        !needsOwnPhoto &&
         (target ? (
-          <LeaderDigit cedula={target} leaders={leaders} me={me} closed={closed} queue={queue} onBack={back} onSaved={loadLeaders} />
+          <LeaderDigit
+            cedula={target}
+            leaders={leaders}
+            me={me}
+            closed={closed}
+            queue={queue}
+            photos={photos}
+            onBack={back}
+            onSaved={loadLeaders}
+            onPhotoSaved={reloadPhotos}
+          />
         ) : (
           <>
             {!closed && (
               <p className="rounded-card-sm bg-field px-3.5 py-2.5 text-[13px] text-ink-2">
-                📋 Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base
-                {me.digitUntil ? `. Puedes digitar hasta el ${longDay(me.digitUntil)}` : ''}.
+                📋 Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
               </p>
             )}
-            <LeaderList leaders={leaders} showNotIn={me.showRejected} onOpen={open} />
+            <LeaderList
+              leaders={leaders}
+              showNotIn={me.showRejected}
+              photoRequired={me.photoRequired && !closed}
+              pending={photos.pending}
+              onOpen={open}
+            />
           </>
         ))}
 
@@ -205,15 +280,29 @@ function DigitPage({ user, me, view, target, switcher, onLogout }) {
   )
 }
 
-function LeaderList({ leaders, showNotIn, onOpen }) {
+function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
   const [query, setQuery] = useState('')
+  const [onlyNoPhoto, setOnlyNoPhoto] = useState(false)
   if (!leaders) return <p className="text-[14px] text-ink-2">Cargando tus líderes…</p>
   if (leaders.length === 0)
     return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Todavía no tienes líderes a tu cargo.</p>
-  const shown = leaders.filter((l) => matchesPerson(l, query))
+  const lacking = new Set(leaders.filter((l) => !l.hasPhoto && !pending[l.cedula]).map((l) => l.cedula))
+  const filterNoPhoto = photoRequired && onlyNoPhoto && lacking.size > 0
+  const shown = leaders.filter((l) => matchesPerson(l, query) && (!filterNoPhoto || lacking.has(l.cedula)))
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Tus líderes">
       <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Tus líderes · {n(leaders.length)}</p>
+      {photoRequired && lacking.size > 0 && (
+        <p className="mt-2 rounded-card-sm bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] text-amber-900">
+          📷{' '}
+          {lacking.size === 1
+            ? 'A 1 de tus líderes le falta la foto. Sin foto no puedes digitarle.'
+            : `A ${n(lacking.size)} de tus líderes les falta la foto. Sin foto no puedes digitarles.`}{' '}
+          <button type="button" onClick={() => setOnlyNoPhoto((v) => !v)} className="font-semibold text-accent">
+            {filterNoPhoto ? 'Ver todos' : 'Ver cuáles'}
+          </button>
+        </p>
+      )}
       {leaders.length > 6 && (
         <div className="mt-2">
           <SearchBox value={query} onChange={setQuery} placeholder="Buscar líder por nombre o cédula…" />
@@ -227,8 +316,21 @@ function LeaderList({ leaders, showNotIn, onOpen }) {
               onClick={() => onOpen(l.cedula)}
               className="w-full min-h-14 py-2.5 flex items-center gap-3 text-left hover:bg-field -mx-2 px-2 rounded-card-sm"
             >
+              <PersonAvatar src={pending[l.cedula] ?? l.photo} name={l.name} size="w-11 h-11 text-[14px]" />
               <div className="flex-1 min-w-0">
                 <p className="text-[15px] font-medium text-ink truncate">{titleCaseName(l.name)}</p>
+                {pending[l.cedula] ? (
+                  <p className="text-[12px] text-ink-2">📷 Foto por subir (sin señal)</p>
+                ) : (
+                  photoRequired &&
+                  lacking.has(l.cedula) && (
+                    <p>
+                      <span className="inline-block rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-[11px] font-semibold">
+                        📷 Falta la foto
+                      </span>
+                    </p>
+                  )
+                )}
                 <p className="text-[12px] text-ink-2">
                   {l.sent === 0 ? 'Todavía no le has digitado' : `${n(l.sent)} ${l.sent === 1 ? 'enviado' : 'enviados'}`}
                   {l.toVerify > 0 && ` · ${n(l.toVerify)} por verificar`}
@@ -252,9 +354,81 @@ function LeaderList({ leaders, showNotIn, onOpen }) {
   )
 }
 
+// «Antes de digitar, pon tu foto» o «Primero, la foto de Carlos Ruiz»: con la
+// foto obligatoria no sigue hasta guardarla. Sin señal se guarda en el equipo
+// y se sube sola (ver usePersonPhotoQueue). Después solo el admin la cambia.
+function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, onSaved, onCancel }) {
+  const [file, setFile] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function save() {
+    setBusy(true)
+    setError('')
+    try {
+      const out = await photos.save(cedula, file)
+      setFile(null)
+      onSaved(out)
+    } catch (err) {
+      if (err.status === 409) {
+        // Ya tenía (la puso el admin mientras tanto): se recarga y queda la suya
+        setFile(null)
+        onSaved('had')
+      }
+      setError(err.serverMessage || err.message || 'No se pudo guardar la foto. Inténtalo otra vez.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="rounded-card bg-surface shadow-card-sm p-5 flex flex-col items-center text-center gap-3" aria-label="Foto">
+      <span
+        className="w-20 h-20 rounded-full border-2 border-dashed border-hairline bg-field flex items-center justify-center text-[28px]"
+        aria-hidden="true"
+      >
+        📷
+      </span>
+      <p className="text-[17px] font-semibold text-ink">{own ? 'Antes de digitar, pon tu foto' : optional ? `La foto de ${name}` : `Primero, la foto de ${name}`}</p>
+      <p className="text-[14px] text-ink-2 max-w-sm">
+        {own
+          ? 'Así tu admin te reconoce. Que se te vea la cara.'
+          : optional
+            ? 'Una foto de tu líder, que se le vea la cara.'
+            : 'Para digitar sus afiliados, sube una foto de tu líder. Que se le vea la cara.'}
+      </p>
+      <div className="w-full max-w-sm">
+        <PhotoSources who={own ? 'ti' : name} selfie={own} disabled={busy} onPick={setFile} />
+      </div>
+      {!own && !optional && <p className="text-[13px] text-ink-2">¿No la tienes ahora? Puedes digitar los de otro líder.</p>}
+      {optional && (
+        <button type="button" onClick={onCancel} className="text-[14px] font-medium text-accent">
+          Ahora no
+        </button>
+      )}
+      {error && !file && <p className="text-[13px] text-bad">{error}</p>}
+      {file && (
+        <PhotoConfirm
+          file={file}
+          title={own ? '¿Guardar esta foto tuya?' : `¿Es la foto de ${name}?`}
+          note="Después de guardarla, solo el admin la puede cambiar."
+          busy={busy}
+          error={error}
+          onSave={save}
+          onOther={() => setFile(null)}
+          onClose={() => setFile(null)}
+        />
+      )}
+    </section>
+  )
+}
+
 // La planilla de un líder: el formulario (con la foto) y lo suyo con ese líder
-function LeaderDigit({ cedula, leaders, me, closed, queue, onBack, onSaved }) {
+function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSaved, onPhotoSaved }) {
   const leader = leaders?.find((l) => l.cedula === cedula)
+  const [addingPhoto, setAddingPhoto] = useState(false)
+  const pendingPhoto = photos.pending[cedula]
+  const hasPhoto = Boolean(leader?.hasPhoto || pendingPhoto)
+  const needsPhoto = Boolean(leader) && me.photoRequired && !closed && !hasPhoto
+  const leaderName = leader ? titleCaseName(leader.name) : ''
   const [drafts, setDrafts] = useState(null)
   const [error, setError] = useState('')
   const [correcting, setCorrecting] = useState(null)
@@ -321,12 +495,39 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, onBack, onSaved }) {
           ‹ Tus líderes
         </button>
       </div>
-      <div>
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Afiliados de</p>
-        <p className="text-[19px] font-semibold text-ink">{leader ? titleCaseName(leader.name) : 'Cargando…'}</p>
+      <div className="flex items-center gap-3">
+        {leader && <PersonAvatar src={pendingPhoto ?? leader.photo} name={leader.name} size="w-16 h-16 text-[20px]" />}
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Afiliados de</p>
+          <p className="text-[19px] font-semibold text-ink">{leader ? leaderName : 'Cargando…'}</p>
+          {leader && hasPhoto && !pendingPhoto && <p className="text-[12px] text-ink-2">🔒 Para cambiar la foto, comunícate con el admin.</p>}
+          {leader && !hasPhoto && !needsPhoto && !closed && !addingPhoto && (
+            <button type="button" onClick={() => setAddingPhoto(true)} className="mt-1 text-[14px] font-medium text-accent">
+              📷 Ponerle foto
+            </button>
+          )}
+        </div>
       </div>
-      <div className={`grid gap-3 ${closed ? '' : 'lg:grid-cols-[minmax(0,1fr)_380px]'} lg:items-start`}>
-        {!closed && <EntryForm leaderCedula={cedula} leaderName={leader?.name ?? ''} queue={queue} onSaved={saved} />}
+      {pendingPhoto && (
+        <p role="status" className="rounded-card-sm bg-amber-50 border border-amber-300 text-amber-900 px-3.5 py-2.5 text-[13px]">
+          📶 Sin señal: la foto quedó guardada en este celular y se sube sola cuando vuelva la señal.
+        </p>
+      )}
+      {(needsPhoto || (addingPhoto && !hasPhoto)) && (
+        <PersonPhotoStep
+          cedula={cedula}
+          name={leaderName}
+          optional={!needsPhoto}
+          photos={photos}
+          onCancel={() => setAddingPhoto(false)}
+          onSaved={() => {
+            setAddingPhoto(false)
+            onPhotoSaved()
+          }}
+        />
+      )}
+      <div className={`grid gap-3 ${closed || needsPhoto ? '' : 'lg:grid-cols-[minmax(0,1fr)_380px]'} lg:items-start`}>
+        {!closed && !needsPhoto && <EntryForm leaderCedula={cedula} leaderName={leader?.name ?? ''} queue={queue} onSaved={saved} />}
         <Drafts
           drafts={drafts}
           error={error}

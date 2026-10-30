@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import SubTabs from './SubTabs.jsx'
+import { useCampaignHas } from '../hooks/campaignContext.js'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 const CoordinatorsUploadWithGroup = lazy(() => import('./CoordinatorsUploadWithGroup.jsx'))
@@ -8,20 +9,25 @@ const AffiliatesSimpleUpload = lazy(() => import('./AffiliatesSimpleUpload.jsx')
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
 const ExportPanel = lazy(() => import('./ExportPanel.jsx'))
 const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
+const PersonPhotosPanel = lazy(() => import('./PersonPhotosPanel.jsx'))
 
 const TABS = [
   { id: 'excel', label: 'Por Excel' },
   { id: 'manual', label: 'Manual (uno por uno)' },
   { id: 'digitizers', label: 'Digitadores' },
+  { id: 'photos', label: 'Fotos de personas' },
   { id: 'export', label: 'Exportar' },
 ]
 
 // Cargas y exportes (solo Admin) — la sub-pestaña viene de la URL (#/cargas/excel).
+// «Fotos de personas» no sale en las campañas Edil (no tienen fotos).
 function UploadsPanel({ subTab, onSelectSubTab }) {
+  const hasPhotos = useCampaignHas('photos')
+  const tabs = hasPhotos ? TABS : TABS.filter((t) => t.id !== 'photos')
   return (
     <div>
       <h2 className="text-lg font-bold text-gray-800 mb-4">Cargas y exportes</h2>
-      <SubTabs tabs={TABS} active={subTab} onSelect={onSelectSubTab} />
+      <SubTabs tabs={tabs} active={subTab} onSelect={onSelectSubTab} />
 
       <Suspense fallback={null}>
         {subTab === 'excel' && (
@@ -45,6 +51,8 @@ function UploadsPanel({ subTab, onSelectSubTab }) {
         {subTab === 'manual' && <ManualCreatePanel onOpenDigitizers={() => onSelectSubTab('digitizers')} />}
 
         {subTab === 'digitizers' && <DigitizersPanel />}
+
+        {subTab === 'photos' && hasPhotos && <PersonPhotosPanel />}
 
         {subTab === 'export' && <ExportPanel />}
       </Suspense>

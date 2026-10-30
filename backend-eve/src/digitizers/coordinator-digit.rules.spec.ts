@@ -38,11 +38,16 @@ describe('Cambiar a uno o a varios coordinadores a la vez', () => {
     expect(cleanAccessChange({ cedulas: ['1', '1', ' 2 '], set: { digitEnabled: true, digitUntil: '2026-11-15T04:59:59.999Z' } })).toEqual({
       cedulas: ['1', '2'],
       set: { digitEnabled: true, digitUntil: new Date('2026-11-15T04:59:59.999Z') },
+      extendAccount: false,
     });
     expect(cleanAccessChange({ cedulas: ['1'], set: { digitUntil: null, verifier: null } })).toEqual({
       cedulas: ['1'],
       set: { digitUntil: null, verifier: null },
+      extendAccount: false,
     });
+    // «Alargar también su cuenta» solo con un sí claro
+    expect(cleanAccessChange({ cedulas: ['1'], set: { digitEnabled: true }, extendAccount: true })).toMatchObject({ extendAccount: true });
+    expect(cleanAccessChange({ cedulas: ['1'], set: { digitEnabled: true }, extendAccount: 'si' })).toMatchObject({ extendAccount: false });
     expect(cleanAccessChange({ cedulas: ['1'], set: { showRejected: 'si' } })).toEqual({ error: 'Falta decir si se prende o se apaga' });
     expect(cleanAccessChange({ cedulas: [], set: { showLeaders: true } })).toEqual({ error: 'No hay coordinadores marcados' });
     expect(cleanAccessChange({ cedulas: ['1'], set: {} })).toEqual({ error: 'No hay nada que cambiar' });

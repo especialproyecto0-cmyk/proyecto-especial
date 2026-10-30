@@ -89,6 +89,8 @@ PATCH  /coordinator-access                                              admin
 GET    /coordinator-access/follow-ups                                   admin
 POST   /coordinator-access/follow-ups/:id                               admin
 GET    /coordinator-access/not-in                                       admin
+GET    /coordinator-access/presence                                     admin
+PATCH  /coordinator-access/settings                                     admin
 POST   /coordinator-digit/affiliates                                    coordinator
 GET    /coordinator-digit/check                                         coordinator
 DELETE /coordinator-digit/drafts/:id                                    coordinator
@@ -100,6 +102,8 @@ GET    /coordinator-digit/leaders                                       coordina
 GET    /coordinator-digit/leaders/:cedula/drafts                        coordinator
 GET    /coordinator-digit/me                                            coordinator
 GET    /coordinator-digit/not-in                                        coordinator
+POST   /coordinator-digit/person-photo/:cedula                          coordinator
+GET    /coordinator-digit/person-photo/:cedula/ticket                   coordinator
 GET    /coordinator-verify                                              digitador
 POST   /coordinator-verify/drafts/:id                                   digitador
 POST   /coordinator-verify/drafts/:id/undo                              digitador
@@ -219,6 +223,14 @@ GET    /pedagogy/visits                                                 admin, s
 GET    /people                                                          admin
 POST   /people                                                          admin
 GET    /people/:cedula                                                  admin
+DELETE /person-photos/:cedula                                           admin, supervisor
+GET    /person-photos/:cedula                                           admin, supervisor, viewer
+POST   /person-photos/:cedula                                           admin, supervisor
+GET    /person-photos/:cedula/ticket                                    admin, supervisor
+POST   /person-photos/bulk/check                                        admin
+POST   /person-photos/bulk/save                                         admin
+POST   /person-photos/bulk/tickets                                      admin
+GET    /person-photos/recent                                            admin
 GET    /platform/backups                                                superadmin
 POST   /platform/backups                                                superadmin
 DELETE /platform/backups/:id                                            superadmin

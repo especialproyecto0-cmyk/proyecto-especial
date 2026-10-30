@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ACCESS_UNTIL_EVENT, accessBanner } from '../utils/accessDeadline.js'
+import { ACCESS_BANNER_EVENT, ACCESS_UNTIL_EVENT, accessBanner, accessBannerHidden } from '../utils/accessDeadline.js'
 
 // Plazo de acceso de quien está adentro (Credenciales › Plazo), arriba:
 // - azul, mientras falte más de un día: "📅 Tu acceso es hasta el martes 20/10…".
@@ -9,6 +9,7 @@ import { ACCESS_UNTIL_EVENT, accessBanner } from '../utils/accessDeadline.js'
 //   No se cierra.
 // El plazo llega con cada heartbeat (ver useHeartBeat): si el Admin lo cambia,
 // el aviso se actualiza solo en el siguiente. Va pegado arriba al bajar (ver TopBanners).
+// En Digitar del coordinador no sale: ahí va junto con el plazo de digitar (ver hideAccessBanner).
 const DISMISSED_KEY = 'eve:accessInfoDismissed'
 
 function readDismissed() {
@@ -23,20 +24,24 @@ function AccessDeadlineBanner() {
   const [accessUntil, setAccessUntil] = useState(null)
   const [dismissed, setDismissed] = useState(readDismissed)
   const [, setTick] = useState(0)
+  const [hidden, setHidden] = useState(accessBannerHidden)
 
   useEffect(() => {
     const onUpdate = (e) => setAccessUntil(e.detail ?? null)
+    const onHidden = () => setHidden(accessBannerHidden())
     window.addEventListener(ACCESS_UNTIL_EVENT, onUpdate)
+    window.addEventListener(ACCESS_BANNER_EVENT, onHidden)
     // Cada minuto vuelve a mirar la hora (pasar de azul a naranja sin que cambie el plazo)
     const id = setInterval(() => setTick((t) => t + 1), 60_000)
     return () => {
       window.removeEventListener(ACCESS_UNTIL_EVENT, onUpdate)
+      window.removeEventListener(ACCESS_BANNER_EVENT, onHidden)
       clearInterval(id)
     }
   }, [])
 
   const banner = accessBanner(accessUntil)
-  if (!banner) return null
+  if (!banner || hidden) return null
 
   if (banner.tone === 'soon') {
     return (

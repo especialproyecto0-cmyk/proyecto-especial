@@ -352,6 +352,26 @@ Quedaron, en orden:
       Las columnas nuevas se crean solas al arrancar el servidor. Al montar:
       en el celular de un coordinador, prenderle Digitar, guardar uno con
       foto, verificarlo con el verificador e integrarlo.
+- [ ] **Coordinadores en línea, un solo plazo y la foto de la persona**
+      (octubre 2026). En Cargas › Digitadores › Coordinadores se ve quién
+      está en línea y lo de hoy (se pone al día cada 30 s), y el plazo de
+      digitar usa los atajos de Credenciales (8 horas, 1 semana…). En
+      Digitar, el coordinador ve un solo plazo: el que se vence primero, el
+      de digitar o el de su cuenta. **«Foto obligatoria para digitar» empieza
+      prendida:** al montar, cada coordinador que digite pone primero su foto
+      y, antes de digitarle a un líder, la de ese líder. Si eso frena el
+      trabajo en la calle, el Admin lo apaga en la misma pestaña. Para no
+      pedírselas a todos en el primer día, conviene cargar antes las fotos
+      que ya se tengan en Cargas › Fotos de personas (un .zip con la cédula
+      como nombre de cada archivo). Las fotos van a Amazon en
+      `c<campaña>/personas/<cédula>/` (mismo depósito y mismas reglas CORS
+      que las demás). Sin señal, la foto se guarda en el celular (IndexedDB)
+      y sube sola. Las personas con foto sobreviven a «Borrar TODO» (como
+      las geocodificadas) y se borran del todo con Configuración › Borrar
+      historial guardado › «Personas sin usar, con ubicación o con foto».
+      Al montar: en un celular real, poner la foto propia y la de un líder
+      con la cámara, también sin señal; y en el computador cargar un .zip
+      de prueba y revisar «Puestas por coordinadores».
 
 ## Datos para llevar al servidor nuevo
 

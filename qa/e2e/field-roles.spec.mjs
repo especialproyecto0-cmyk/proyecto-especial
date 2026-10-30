@@ -8,7 +8,8 @@ import { enterAs, settle, expectHealthy, resetWatch } from './lib.mjs'
 
 const PANELS = [
   // Lo que ve depende de lo que le habilitó el Admin: Mis Líderes, Digitar, o nada todavía
-  { role: 'coordinator', tag: 'coo-lideres', text: /Líderes a tu cargo|Tus líderes|Todavía no tienes nada habilitado|registros? no entr/ },
+  // (con «Foto obligatoria para digitar», primero le pide su foto)
+  { role: 'coordinator', tag: 'coo-lideres', text: /Líderes a tu cargo|Tus líderes|Todavía no tienes nada habilitado|registros? no entr|Antes de digitar, pon tu foto/ },
   { role: 'leader', tag: 'lid-lista', text: /Fotos subidas|afiliados/i },
   { role: 'reviewer', tag: 'rev-lista', text: /Revisión de Fotos|Revisar fotos/ },
   { role: 'pedagogo', tag: 'pdg-lista', text: /Pedagogía|Líderes/ },
@@ -40,6 +41,21 @@ test('[coo-afil] el coordinador abre un líder y ve sus afiliados', async ({ pag
   if (await card.count()) {
     await card.click()
     await settle(page, 800)
+  }
+  await expectHealthy(page, w)
+})
+
+test('[coo-foto] [coo-plazo] Digitar: un solo plazo y, si falta, primero la foto', async ({ page }) => {
+  test.skip(!CONFIGURED_ROLES.includes('coordinator'), 'sin usuario Coordinador')
+  const w = await enterAs(page, 'coordinator')
+  await page.goto('/#/digitar')
+  await settle(page, 1000)
+  // El aviso de la cuenta de arriba no se repite junto al de digitar
+  await expect(page.getByText(/^Tu acceso (es|vence)/)).toHaveCount(0)
+  const gate = page.getByText('Antes de digitar, pon tu foto')
+  if (await gate.count()) {
+    await expect(page.getByText('Cámara').first()).toBeVisible()
+    await expect(page.getByText('Galería').first()).toBeVisible()
   }
   await expectHealthy(page, w)
 })

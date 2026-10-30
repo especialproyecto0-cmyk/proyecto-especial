@@ -57,6 +57,8 @@ const dateOrNull = (value: unknown): Date | null | undefined => {
 export interface AccessChange {
   cedulas: string[];
   set: Partial<{ digitEnabled: boolean; digitUntil: Date | null; showRejected: boolean; showLeaders: boolean; verifier: string | null }>;
+  // «Alargar también su cuenta» hasta el plazo de digitar (ver updateAccess)
+  extendAccount: boolean;
 }
 
 // Lo que manda la pantalla para cambiar a uno o a varios coordinadores a la vez
@@ -83,7 +85,7 @@ export function cleanAccessChange(input: unknown): AccessChange | { error: strin
     set.verifier = raw.verifier === null ? null : (raw.verifier as string).trim();
   }
   if (Object.keys(set).length === 0) return { error: 'No hay nada que cambiar' };
-  return { cedulas, set };
+  return { cedulas, set, extendAccount: obj.extendAccount === true };
 }
 
 export type VerifyDecision = 'ok' | 'unlisted' | 'rejected';

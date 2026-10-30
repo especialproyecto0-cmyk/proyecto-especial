@@ -78,6 +78,20 @@ export class CoordinatorDigitController {
   removePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.removePhoto(req.user, id);
   }
+
+  // La foto de la persona: la suya o la de uno de sus líderes, solo si no tiene
+  @Get('person-photo/:cedula/ticket')
+  @Roles('coordinator')
+  personPhotoTicket(@Req() req: any, @Param('cedula') cedula: string) {
+    return this.service.personPhotoTicket(req.user, cedula);
+  }
+
+  // POST /coordinator-digit/person-photo/:cedula   body: { photoPath }
+  @Post('person-photo/:cedula')
+  @Roles('coordinator')
+  savePersonPhoto(@Req() req: any, @Param('cedula') cedula: string, @Body('photoPath') photoPath: unknown) {
+    return this.service.savePersonPhoto(req.user, cedula, photoPath);
+  }
 }
 
 // El digitador con el permiso «Verificar»: lo que digitan sus coordinadores, uno a uno
@@ -125,11 +139,25 @@ export class CoordinatorAccessController {
     return this.service.accessList();
   }
 
-  // PATCH /coordinator-access   body: { cedulas, set: { digitEnabled?, digitUntil?, showRejected?, showLeaders?, verifier? } }
+  // Quién está en línea y lo de hoy (liviano: la pestaña lo pide cada 30 s)
+  @Get('presence')
+  @Roles('admin')
+  presence() {
+    return this.service.presence();
+  }
+
+  // PATCH /coordinator-access   body: { cedulas, set: { digitEnabled?, digitUntil?, showRejected?, showLeaders?, verifier? }, extendAccount? }
   @Patch()
   @Roles('admin')
   update(@Body() body: unknown) {
     return this.service.updateAccess(body);
+  }
+
+  // PATCH /coordinator-access/settings   body: { photoRequired }
+  @Patch('settings')
+  @Roles('admin')
+  updateSettings(@Body() body: unknown) {
+    return this.service.updateSettings(body);
   }
 
   // GET /coordinator-access/not-in?coordinator=… — para el Excel de «No entraron»

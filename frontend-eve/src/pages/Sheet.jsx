@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom'
 // Ventana para un formulario corto (pedir digitadores, crear uno, asignarle):
 // en el celular sube desde abajo; en el computador, centrada. Va directo al
 // <body> como ConfirmDialog, y se cierra con Escape o tocando afuera.
-function Sheet({ title, subtitle, onClose, children, wide = false }) {
+// overFicha: abierta desde la ficha de una persona (que va en una capa más
+// alta): va encima de ella, y Escape cierra solo esta ventana.
+function Sheet({ title, subtitle, onClose, children, wide = false, overFicha = false }) {
   const id = useId()
 
   useEffect(() => {
@@ -14,7 +16,11 @@ function Sheet({ title, subtitle, onClose, children, wide = false }) {
   }, [onClose])
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/50 z-[60] flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
+    <div
+      className={`fixed inset-0 bg-black/50 ${overFicha ? 'z-[1250]' : 'z-[60]'} flex items-end sm:items-center justify-center sm:p-4`}
+      data-over-ficha={overFicha || undefined}
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"

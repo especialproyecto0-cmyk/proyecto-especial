@@ -134,7 +134,7 @@ const HISTORY_TYPES = {
     countKey: 'count',
   },
   orphanedPersons: {
-    label: 'Personas geocodificadas sin usar',
+    label: 'Personas sin usar, con ubicación o con foto',
     singular: 'persona',
     plural: 'personas',
     countKey: 'persons',
@@ -825,7 +825,7 @@ function SettingsPanel() {
               <p className="font-medium text-gray-800 mb-1">Borrar historial guardado</p>
               <p className="text-xs text-gray-500 mb-3">
                 Las notas de Pedagogía, las asignaciones Pedagogo-Coordinador, las decisiones de Revisión de Fotos y las Personas ya
-                geocodificadas sobreviven a "Borrar TODOS los datos" (más abajo) y a los borrados de Coordinador/Líder de arriba, a
+                geocodificadas o con foto de la persona sobreviven a "Borrar TODOS los datos" (más abajo) y a los borrados de Coordinador/Líder de arriba, a
                 propósito, para reconectarse solas si vuelves a subir la misma cédula. Usa esto si de verdad quieres borrar algo de eso para
                 siempre.
               </p>
@@ -841,7 +841,7 @@ function SettingsPanel() {
                     <option value="notes">Notas de Pedagogía</option>
                     <option value="assignments">Asignaciones Pedagogo-Coordinador</option>
                     <option value="photoReviews">Decisiones de Revisión de Fotos</option>
-                    <option value="orphanedPersons">Personas geocodificadas sin usar</option>
+                    <option value="orphanedPersons">Personas sin usar, con ubicación o con foto</option>
                   </select>
                 </div>
 

@@ -3,6 +3,7 @@
 // pages/PersonPhotos.jsx, el visor en pages/PhotoViewer.jsx).
 import { STATUS_LABELS } from './pedagogyUtils.js'
 import { PHOTO_STATUS } from './personDetail.js'
+import { titleCaseName } from './homeSummary.js'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -29,6 +30,15 @@ export function photoShortLabel(p) {
   if (p.kind === 'affiliate') return PHOTO_STATUS[p.status]?.label ?? 'Foto'
   if (p.kind === 'leaderVisit' || p.kind === 'house') return join([p.kind === 'house' ? 'Casa' : 'Líder', shortDate(p.date)])
   return join([p.roundName ?? 'Ronda', shortDate(p.date)])
+}
+
+const BY_ROLE = { admin: 'Admin', supervisor: 'Supervisor', coordinator: 'Coordinador' }
+
+// Debajo del nombre en la ficha: "Foto de la persona · la puso Ana Gómez (Coordinador) · 30 oct 2026"
+export function personPhotoCaption(photo) {
+  if (!photo) return ''
+  const by = photo.byName ? `la puso ${titleCaseName(photo.byName)}${BY_ROLE[photo.byRole] ? ` (${BY_ROLE[photo.byRole]})` : ''}` : ''
+  return join(['Foto de la persona', by, shortDate(photo.at)])
 }
 
 const GROUPS = [

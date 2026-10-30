@@ -58,4 +58,30 @@ export class Person {
   // vez de quedarnos con una coordenada vieja apuntando a la dirección anterior.
   @Column({ type: 'text', nullable: true })
   geocodedAddress: string | null
+
+  // La foto de la persona: una por cédula, la misma si es coordinador, líder y
+  // afiliado a la vez (no es la foto del volante que valida el Revisor). La
+  // ponen el Admin o el Supervisor desde la ficha (el Admin también en bloque,
+  // Cargas › Fotos de personas) y el coordinador desde Digitar: la suya y la de
+  // sus líderes, solo si no tienen. En Amazon (ver personPhotoKey).
+  // Ver people/person-photo.service.ts.
+  @Column({ type: 'text', nullable: true })
+  photoPath: string | null
+
+  @Index()
+  @Column({ type: 'timestamptz', nullable: true })
+  photoAt: Date | null
+
+  // Quién la puso: su nombre (para la ficha, aunque luego se borre su cuenta),
+  // su rol ('admin', 'supervisor' o 'coordinator') y su cédula (para filtrar
+  // «Puestas por coordinadores» por coordinador)
+  @Column({ type: 'text', nullable: true })
+  photoByName: string | null
+
+  @Column({ type: 'text', nullable: true })
+  photoByRole: string | null
+
+  @Index()
+  @Column({ type: 'text', nullable: true })
+  photoByCedula: string | null
 }

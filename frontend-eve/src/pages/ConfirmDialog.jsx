@@ -17,6 +17,7 @@ import { createPortal } from 'react-dom'
 // - done(resultado): el texto del final ("Listo. Se borraron…"), con un botón
 //   «Listo».
 // onConfirm recibe lo que devolvió action (o el código, si no hay action).
+// overFicha: abierta desde la ficha de una persona: va encima de ella (ver Sheet).
 function ConfirmDialog({
   title,
   message,
@@ -29,6 +30,7 @@ function ConfirmDialog({
   done,
   onConfirm,
   onCancel,
+  overFicha = false,
 }) {
   const id = useId()
   const [value, setValue] = useState('')
@@ -77,7 +79,11 @@ function ConfirmDialog({
   }
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" onClick={close}>
+    <div
+      className={`fixed inset-0 bg-black/50 flex items-center justify-center ${overFicha ? 'z-[1260]' : 'z-[70]'} p-4`}
+      data-over-ficha={overFicha || undefined}
+      onClick={close}
+    >
       <div
         role="dialog"
         aria-modal="true"

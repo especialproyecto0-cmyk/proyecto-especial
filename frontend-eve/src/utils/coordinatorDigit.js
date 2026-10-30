@@ -1,6 +1,9 @@
 // Coordinadores que digitan los afiliados de sus líderes y su verificación
 // (ver backend-eve/src/digitizers/coordinator-digit.service.ts). Lo que no
 // depende de la pantalla, para probarlo aparte.
+import { isOnline } from './accountStatus.js'
+import { SOON_MS, deadlineSentence, remainingText, timeText, untilPhrase } from './accessDeadline.js'
+import { whenText } from './digitizers.js'
 
 const plural = (n, one, many) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`
 
@@ -24,12 +27,74 @@ export function digitState(row, now = new Date()) {
   return 'open'
 }
 
+// "15 nov" si es al final del día; si no, "15 nov, 6:00 p. m."
+function dayAndTime(iso) {
+  const time = timeText(iso)
+  return time === '11:59 p. m.' ? shortDay(iso) : `${shortDay(iso)}, ${time}`
+}
+
 // Lo que dice la columna «Digitar» de un coordinador
 export function digitText(row, now = new Date()) {
   const state = digitState(row, now)
   if (state === 'off') return 'Apagado'
-  if (state === 'closed') return `Se cerró el ${shortDay(row.digitUntil)}`
-  return row.digitUntil ? `Hasta el ${shortDay(row.digitUntil)}` : 'Sin fecha límite'
+  if (state === 'closed') return `Se cerró el ${dayAndTime(row.digitUntil)}`
+  return row.digitUntil ? `Hasta el ${dayAndTime(row.digitUntil)}` : 'Sin fecha límite'
+}
+
+// Su cuenta (Credenciales › Plazo) se vence antes que el plazo de digitar
+// (until null: sin fecha límite para digitar)
+export const accountEndsFirst = (row, until) =>
+  Boolean(row?.accessUntil) && (!until || new Date(row.accessUntil).getTime() < new Date(until).getTime())
+
+// "hace un momento" · "hace 12 min" · "hace 3 h" · "ayer" · "hace 4 días" · "3 nov"
+export function agoText(value, now = new Date()) {
+  if (!value) return ''
+  const ms = new Date(now).getTime() - new Date(value).getTime()
+  if (ms < 60_000) return 'hace un momento'
+  if (ms < 3_600_000) return `hace ${Math.floor(ms / 60_000)} min`
+  if (ms < 6 * 3_600_000) return `hace ${Math.floor(ms / 3_600_000)} h`
+  return whenText(value, new Date(now))
+}
+
+// Debajo del nombre de cada coordinador: si está en línea (tiene la app
+// abierta) y cuándo guardó lo último. Sin señal sale desconectado aunque esté
+// digitando: lo que guardó llega cuando vuelve la señal.
+export function presenceText(row, now = new Date()) {
+  if (!row?.hasAccount) return null
+  const online = isOnline(row, new Date(now).getTime())
+  const seen = online ? '● En línea' : row.lastSeenAt ? `Entró ${agoText(row.lastSeenAt, now)}` : 'Nunca ha entrado'
+  return { online, text: row.lastAt ? `${seen} · guardó ${agoText(row.lastAt, now)}` : seen }
+}
+
+// Lo liviano que llega cada 30 s (GET /coordinator-access/presence) sobre la lista completa
+export function mergePresence(rows, presence) {
+  if (!presence) return rows
+  const by = new Map((presence.coordinators ?? []).map((p) => [p.cedula, p]))
+  return rows.map((r) => {
+    const p = by.get(r.cedula)
+    if (!p) return { ...r, today: 0 }
+    return { ...r, lastSeenAt: p.lastSeenAt ?? r.lastSeenAt, today: p.today, lastAt: p.lastAt ?? r.lastAt }
+  })
+}
+
+// El resumen de arriba: cuántos en línea y cuántos registros van hoy
+export function presenceSummary(rows, now = new Date()) {
+  return {
+    online: rows.filter((r) => r.hasAccount && isOnline(r, new Date(now).getTime())).length,
+    today: rows.reduce((sum, r) => sum + (r.today ?? 0), 0),
+  }
+}
+
+// Le falta su foto o la de alguno de sus líderes (solo cuenta si digita)
+export const lacksPhotos = (row, now = new Date()) => digitState(row, now) !== 'off' && (!row.hasPhoto || row.leadersNoPhoto > 0)
+
+// «📷 Le falta su foto · 6 líderes sin foto»
+export function photosText(row) {
+  const parts = []
+  if (!row.hasPhoto) parts.push('le falta su foto')
+  if (row.leadersNoPhoto > 0) parts.push(plural(row.leadersNoPhoto, 'líder sin foto', 'líderes sin foto'))
+  const text = parts.join(' · ')
+  return text ? `📷 ${text[0].toUpperCase()}${text.slice(1)}` : ''
 }
 
 // Sin verificador: no tiene, o el que tenía ya no tiene el permiso
@@ -38,12 +103,16 @@ export const lacksVerifier = (row) => !row.verifier || !row.verifierName
 // Los filtros de la pestaña «Coordinadores»
 export const ACCESS_FILTERS = [
   ['all', 'Todos'],
-  ['digit', 'Digitando'],
+  ['online', '● En línea'],
+  ['digit', 'Pueden digitar'],
   ['noVerifier', 'Sin verificador'],
+  ['noPhoto', '📷 Faltan fotos'],
   ['notInHidden', '«No entraron» que aún no ven'],
 ]
 
 export function matchesAccessFilter(row, filter, now = new Date()) {
+  if (filter === 'online') return Boolean(row.hasAccount) && isOnline(row, new Date(now).getTime())
+  if (filter === 'noPhoto') return lacksPhotos(row, now)
   if (filter === 'digit') return digitState(row, now) === 'open'
   if (filter === 'noVerifier') return digitState(row, now) !== 'off' && lacksVerifier(row)
   if (filter === 'notInHidden') return row.notIn > 0 && !row.showRejected
@@ -105,6 +174,25 @@ export function verifyingText(verifying) {
 }
 
 // ---- El coordinador ----
+
+// En Digitar se ve un solo plazo: el que se vence primero, el de digitar o el
+// de su cuenta (Credenciales › Plazo, el del día importante). Pasado
+// cualquiera de los dos, ya no puede digitar.
+export function digitDeadline(me) {
+  const options = [me?.digit === 'open' ? me.digitUntil : null, me?.accessUntil].filter(Boolean).map((at) => new Date(at))
+  if (options.length === 0) return null
+  return new Date(Math.min(...options.map((d) => d.getTime())))
+}
+
+// La línea de arriba en Digitar: azul («Puedes digitar hasta el martes 03/11
+// a las 11:59 p. m.») o, con menos de 24 horas, naranja y con lo que le queda
+export function digitBanner(me, now = new Date()) {
+  const until = digitDeadline(me)
+  if (!until || until.getTime() <= new Date(now).getTime()) return null
+  const left = until.getTime() - new Date(now).getTime()
+  if (left < SOON_MS) return { tone: 'soon', text: `Te quedan ${remainingText(left)} para digitar (hasta ${deadlineSentence(until, now)})` }
+  return { tone: 'info', text: `Puedes digitar ${untilPhrase(until, now)}` }
+}
 
 // Al escribir la cédula (el servidor no dice de quién es ni con qué líder está)
 export function coordinatorNotice(result) {

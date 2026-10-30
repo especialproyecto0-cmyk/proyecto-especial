@@ -1,0 +1,244 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
+import { Person } from './person.entity.js';
+import { findInParts } from '../shared/in-parts.js';
+import { colombiaDayStart } from '../digitizers/digitizer-rules.js';
+import {
+  deletePhoto,
+  isPersonPhotoKey,
+  personPhotoKey,
+  photoThumbUrl,
+  photoUploadTicket,
+  photoViewUrl,
+} from '../storage/photo-storage.js';
+
+// La foto de la persona: una por cédula, la misma si es coordinador, líder y
+// afiliado a la vez (no tiene nada que ver con la foto del volante que valida
+// el Revisor). La ponen:
+// - el Admin o el Supervisor, desde la ficha: ponerla, cambiarla o quitarla;
+// - el Admin en bloque (Cargas › Fotos de personas), con la cédula como nombre
+//   de cada archivo: solo a quien no tiene, salvo que diga «Reemplazar esas»;
+// - el coordinador desde Digitar: la suya y la de sus líderes, solo si no
+//   tienen (ver CoordinatorDigitService). Después solo el Admin la cambia.
+// El navegador la sube directo a Amazon con un permiso firmado y después se
+// guarda aquí el camino (ver personPhotoKey).
+
+export type PhotoByRole = 'admin' | 'supervisor' | 'coordinator';
+export interface PhotoBy {
+  name: string;
+  role: PhotoByRole;
+  cedula: string | null;
+}
+
+export interface PersonPhotoView {
+  url: string | null;
+  thumbUrl: string | null;
+  at: Date | null;
+  byName: string | null;
+  byRole: string | null;
+}
+
+export const ALREADY_HAS_PHOTO = 'Ya tiene foto. Para cambiarla, comunícate con el admin.';
+const MAX_CHECK = 20_000;
+const MAX_BATCH = 50;
+const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
+
+// Las cédulas de una lista que manda la pantalla (sin repetir ni vacías)
+export function cleanCedulaList(input: unknown, max: number): string[] | { error: string } {
+  const list = [...new Set((Array.isArray(input) ? input : []).map((c) => String(c ?? '').trim()).filter(Boolean))];
+  if (list.length === 0) return { error: 'No llegó ninguna cédula' };
+  if (list.length > max) return { error: `Máximo ${max.toLocaleString('es-CO')} a la vez` };
+  return list;
+}
+
+@Injectable()
+export class PersonPhotoService {
+  constructor(@InjectRepository(Person) private readonly peopleRepository: Repository<Person>) {}
+
+  // Quién la pone (Admin o Supervisor), con su nombre para la ficha
+  async byOf(me: { username: string; role: string; personCedula: string }): Promise<PhotoBy> {
+    const p = await this.peopleRepository.findOne({ where: { cedula: me.personCedula }, select: ['cedula', 'firstName', 'lastName'] });
+    return { name: fullName(p?.firstName, p?.lastName) || me.username, role: me.role as PhotoByRole, cedula: me.personCedula ?? null };
+  }
+
+  // Lo que muestra la pantalla de una foto (null si no tiene)
+  async view(p: Pick<Person, 'photoPath' | 'photoAt' | 'photoByName' | 'photoByRole'> | null | undefined): Promise<PersonPhotoView | null> {
+    if (!p?.photoPath) return null;
+    const [url, thumbUrl] = await Promise.all([photoViewUrl(p.photoPath, p.photoAt), photoThumbUrl(p.photoPath, p.photoAt)]);
+    return { url, thumbUrl, at: p.photoAt ?? null, byName: p.photoByName ?? null, byRole: p.photoByRole ?? null };
+  }
+
+  async photoOf(cedula: string) {
+    const person = await this.peopleRepository.findOne({
+      where: { cedula },
+      select: ['cedula', 'photoPath', 'photoAt', 'photoByName', 'photoByRole'],
+    });
+    if (!person) throw new NotFoundException('No hay nadie con esa cédula');
+    return { photo: await this.view(person) };
+  }
+
+  // Permiso para subir una foto nueva de esa persona (cada una con su propio camino)
+  async ticket(cedula: string, { onlyIfEmpty = false } = {}) {
+    const person = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath'] });
+    if (!person) throw new NotFoundException('No hay nadie con esa cédula');
+    if (onlyIfEmpty && person.photoPath) throw new ConflictException(ALREADY_HAS_PHOTO);
+    return photoUploadTicket(personPhotoKey(cedula));
+  }
+
+  // Guarda la foto que ya se subió. replace: false (el coordinador y la carga
+  // en bloque sin «Reemplazar») solo la pone si no tenía: si en el camino otro
+  // la puso, la que acaba de subir se borra y no pisa la que quedó.
+  async save(cedula: string, key: unknown, by: PhotoBy, { replace }: { replace: boolean }, now = new Date()) {
+    if (!isPersonPhotoKey(key, cedula)) throw new BadRequestException('Foto inválida');
+    const patch = { photoPath: key, photoAt: now, photoByName: by.name, photoByRole: by.role, photoByCedula: by.cedula };
+    if (!replace) {
+      const result = await this.peopleRepository
+        .createQueryBuilder()
+        .update(Person)
+        .set(patch)
+        .where('cedula = :cedula AND "photoPath" IS NULL', { cedula })
+        .execute();
+      if (result.affected) return { saved: true, at: now };
+      await this.removeFiles(key);
+      const exists = await this.peopleRepository.exists({ where: { cedula } });
+      if (!exists) throw new NotFoundException('No hay nadie con esa cédula');
+      throw new ConflictException(ALREADY_HAS_PHOTO);
+    }
+    const before = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath'] });
+    if (!before) {
+      await this.removeFiles(key);
+      throw new NotFoundException('No hay nadie con esa cédula');
+    }
+    await this.peopleRepository.update({ cedula }, patch);
+    if (before.photoPath && before.photoPath !== key) await this.removeFiles(before.photoPath);
+    return { saved: true, at: now };
+  }
+
+  async remove(cedula: string) {
+    const before = await this.peopleRepository.findOne({ where: { cedula }, select: ['cedula', 'photoPath'] });
+    if (!before) throw new NotFoundException('No hay nadie con esa cédula');
+    if (!before.photoPath) return { removed: true };
+    await this.peopleRepository.update({ cedula }, { photoPath: null, photoAt: null, photoByName: null, photoByRole: null, photoByCedula: null });
+    await this.removeFiles(before.photoPath);
+    return { removed: true };
+  }
+
+  // La foto y su miniatura. Si Amazon no responde, quedan sueltas pero nadie las usa.
+  async removeFiles(key: string) {
+    await deletePhoto(key).catch(() => undefined);
+  }
+
+  // ---------------- En bloque (Cargas › Fotos de personas) ----------------
+
+  // Antes de subir: de las cédulas de los archivos, cuáles son de alguien de
+  // la campaña y si ya tienen foto (la lista puede ser de miles: por partes)
+  async bulkCheck(cedulasInput: unknown) {
+    const cedulas = cleanCedulaList(cedulasInput, MAX_CHECK);
+    if ('error' in cedulas) throw new BadRequestException(cedulas.error);
+    const found = await findInParts(cedulas, (part) =>
+      this.peopleRepository.find({ where: { cedula: In(part) }, select: ['cedula', 'firstName', 'lastName', 'photoPath'] }),
+    );
+    const byCedula = new Map(found.map((p) => [p.cedula, p]));
+    return {
+      people: cedulas
+        .filter((c) => byCedula.has(c))
+        .map((c) => {
+          const p = byCedula.get(c)!;
+          return { cedula: c, name: fullName(p.firstName, p.lastName), hasPhoto: !!p.photoPath };
+        }),
+      missing: cedulas.filter((c) => !byCedula.has(c)),
+    };
+  }
+
+  // Permisos para subir un grupo de fotos (de a pocas, para que aguante miles)
+  async bulkTickets(cedulasInput: unknown) {
+    const cedulas = cleanCedulaList(cedulasInput, MAX_BATCH);
+    if ('error' in cedulas) throw new BadRequestException(cedulas.error);
+    const found = await this.peopleRepository.find({ where: { cedula: In(cedulas) }, select: ['cedula'] });
+    const exists = new Set(found.map((p) => p.cedula));
+    const tickets = await Promise.all(cedulas.filter((c) => exists.has(c)).map(async (c) => ({ cedula: c, ...(await photoUploadTicket(personPhotoKey(c))) })));
+    return { tickets };
+  }
+
+  // Guarda un grupo ya subido. Cada una dice cómo le fue.
+  async bulkSave(input: unknown, by: PhotoBy) {
+    const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+    const items = (Array.isArray(obj.items) ? obj.items : []) as Array<{ cedula?: unknown; photoPath?: unknown }>;
+    if (items.length === 0) throw new BadRequestException('No llegó ninguna foto');
+    if (items.length > MAX_BATCH) throw new BadRequestException(`Máximo ${MAX_BATCH} fotos a la vez`);
+    const replace = obj.replace === true;
+    const results: Array<{ cedula: string; status: 'saved' | 'had-photo' | 'missing' | 'invalid' }> = [];
+    for (const item of items) {
+      const raw = item?.cedula;
+      const cedula = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+      try {
+        await this.save(cedula, item?.photoPath, by, { replace });
+        results.push({ cedula, status: 'saved' });
+      } catch (err) {
+        if (err instanceof ConflictException) results.push({ cedula, status: 'had-photo' });
+        else if (err instanceof NotFoundException) results.push({ cedula, status: 'missing' });
+        else results.push({ cedula, status: 'invalid' });
+      }
+    }
+    return { results };
+  }
+
+  // ---------------- Puestas por coordinadores ----------------
+
+  // Las últimas que pusieron los coordinadores (las más nuevas primero), para
+  // revisarlas de un vistazo y cambiar las malas. range: today | week | all.
+  async recent(query: Record<string, unknown>, now = new Date()) {
+    const range = query.range === 'week' || query.range === 'all' ? query.range : 'today';
+    const coordinator = typeof query.coordinator === 'string' ? query.coordinator.trim() : '';
+    const limit = Math.min(Math.max(Number(query.limit) || 60, 1), 200);
+    const offset = Math.max(Number(query.offset) || 0, 0);
+    const since = range === 'all' ? null : new Date(colombiaDayStart(now).getTime() - (range === 'week' ? 6 * 24 * 3600 * 1000 : 0));
+
+    const where = [`p."photoByRole" = 'coordinator'`, `p."photoPath" IS NOT NULL`];
+    const params: unknown[] = [];
+    if (since) {
+      params.push(since);
+      where.push(`p."photoAt" >= $${params.length}`);
+    }
+    const base = where.join(' AND ');
+    // El filtro de coordinadores sale de las mismas fotos (con el rango, sin el coordinador)
+    const coordinators: Array<Record<string, any>> = await this.peopleRepository.query(
+      `SELECT p."photoByCedula" AS cedula, max(p."photoByName") AS name, count(*)::int AS photos
+         FROM persons p WHERE ${base} GROUP BY p."photoByCedula" ORDER BY 2`,
+      params,
+    );
+    if (coordinator) {
+      params.push(coordinator);
+      where.push(`p."photoByCedula" = $${params.length}`);
+    }
+    const filtered = where.join(' AND ');
+    const [{ total }] = await this.peopleRepository.query(`SELECT count(*)::int AS total FROM persons p WHERE ${filtered}`, params);
+    const rows: Array<Record<string, any>> = await this.peopleRepository.query(
+      `SELECT p.cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p."photoByName", p."photoByCedula",
+              EXISTS (SELECT 1 FROM coordinators c WHERE c."personCedula" = p.cedula) AS "isCoordinator",
+              EXISTS (SELECT 1 FROM leaders l WHERE l."personCedula" = p.cedula) AS "isLeader"
+         FROM persons p WHERE ${filtered}
+        ORDER BY p."photoAt" DESC, p.cedula
+        LIMIT ${limit} OFFSET ${offset}`,
+      params,
+    );
+    return {
+      total,
+      coordinators: coordinators.map((c) => ({ cedula: c.cedula, name: c.name ?? c.cedula, photos: c.photos })),
+      rows: await Promise.all(
+        rows.map(async (r) => ({
+          cedula: r.cedula,
+          name: fullName(r.firstName, r.lastName) || r.cedula,
+          role: r.isCoordinator ? 'coordinator' : r.isLeader ? 'leader' : null,
+          byName: r.photoByName ?? null,
+          byCedula: r.photoByCedula ?? null,
+          selfie: r.photoByCedula === r.cedula,
+          at: r.photoAt,
+          thumbUrl: await photoThumbUrl(r.photoPath, r.photoAt),
+          url: await photoViewUrl(r.photoPath, r.photoAt),
+        })),
+      ),
+    };
+  }
+}

@@ -1,4 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import type { S3Client } from '@aws-sdk/client-s3';
+import { setPhotoStorageForTests } from '../storage/photo-storage.js';
 import { In } from 'typeorm';
 import { SystemService } from './system.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
@@ -30,10 +32,11 @@ function fluentSelectBuilder() {
     where: vi.fn(),
     andWhere: vi.fn(),
     select: vi.fn(),
+    addSelect: vi.fn(),
     getCount: vi.fn(),
     getRawMany: vi.fn(),
   };
-  for (const key of ['where', 'andWhere', 'select']) qb[key].mockReturnValue(qb);
+  for (const key of ['where', 'andWhere', 'select', 'addSelect']) qb[key].mockReturnValue(qb);
   return qb;
 }
 
@@ -126,6 +129,14 @@ describe('SystemService', () => {
       await service.wipeAll('189220');
 
       expect(personsQb.andWhere).toHaveBeenCalledWith(expect.stringContaining('"geocodedAt" IS NULL'));
+    });
+
+    // Igual quien tiene foto de la persona: si se vuelve a subir la misma cédula, la foto sigue ahí
+    it('al borrar Personas huérfanas, excluye a quien tiene foto de la persona', async () => {
+      const { service, personsQb } = buildService();
+      await service.wipeAll('189220');
+
+      expect(personsQb.andWhere).toHaveBeenCalledWith(expect.stringContaining('"photoPath" IS NULL'));
     });
   });
 
@@ -224,5 +235,27 @@ describe('SystemService', () => {
       expect(result).toEqual({ deleted: 2 });
       expect(peopleRepository.delete).toHaveBeenCalledWith({ cedula: In(['a', 'b']) });
     });
+
+    it('purgeOrphanedGeocodedPersons incluye a las que solo tienen foto, y les borra la foto y su miniatura', async () => {
+      const deleted: string[] = [];
+      const send = vi.fn(async (cmd: { input: { Delete: { Objects: Array<{ Key: string }> } } }) => {
+        deleted.push(...cmd.input.Delete.Objects.map((o) => o.Key));
+        return {};
+      });
+      setPhotoStorageForTests({ client: { send } as unknown as S3Client, bucket: 'eve-imagenes' });
+      const { service, peopleRepository } = buildService();
+      const qb = fluentSelectBuilder();
+      qb.getRawMany.mockResolvedValue([
+        { cedula: 'a', photoPath: 'c1/personas/a/k1.jpg' },
+        { cedula: 'b', photoPath: null },
+      ]);
+      vi.mocked(peopleRepository.createQueryBuilder).mockReturnValue(qb as any);
+
+      expect(await service.purgeOrphanedGeocodedPersons()).toEqual({ deleted: 2 });
+      expect(qb.where).toHaveBeenCalledWith(expect.stringContaining('"photoPath" IS NOT NULL'));
+      expect(deleted.sort()).toEqual(['c1/miniaturas/personas/a/k1.jpg', 'c1/personas/a/k1.jpg']);
+    });
   });
 });
+
+afterEach(() => setPhotoStorageForTests(null));

@@ -10,6 +10,7 @@ import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { sumInParts } from '../shared/in-parts.js';
+import { deletePhoto } from '../storage/photo-storage.js';
 import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.entity.js';
 
 export interface SettingsPatch {
@@ -136,6 +137,9 @@ export class SystemService {
       .andWhere(`cedula NOT IN (SELECT "personCedula" FROM call_logs)`)
       .andWhere(`cedula NOT IN (SELECT "callerCedula" FROM call_logs)`)
       .andWhere(`"geocodedAt" IS NULL`)
+      // Y a quien tiene foto de la persona: si se vuelve a subir la misma
+      // cédula, la foto sigue ahí (ver person-photo.service.ts)
+      .andWhere(`"photoPath" IS NULL`)
       .execute();
     const personsCountAfter = await this.peopleRepository.count();
 
@@ -315,7 +319,7 @@ export class SystemService {
   private orphanedGeocodedPersonsQuery() {
     return this.peopleRepository
       .createQueryBuilder('p')
-      .where('p."geocodedAt" IS NOT NULL')
+      .where('(p."geocodedAt" IS NOT NULL OR p."photoPath" IS NOT NULL)')
       .andWhere('p.cedula NOT IN (SELECT "personCedula" FROM users)')
       .andWhere('p.cedula NOT IN (SELECT "reviewedByCedula" FROM pedagogy_notes)')
       .andWhere('p.cedula NOT IN (SELECT "pedagogoCedula" FROM pedagogy_assignments)')
@@ -336,12 +340,21 @@ export class SystemService {
   }
 
   async purgeOrphanedGeocodedPersons(): Promise<{ deleted: number }> {
-    const rows = await this.orphanedGeocodedPersonsQuery().select('p.cedula', 'cedula').getRawMany<{ cedula: string }>();
+    const rows = await this.orphanedGeocodedPersonsQuery()
+      .select('p.cedula', 'cedula')
+      .addSelect('p."photoPath"', 'photoPath')
+      .getRawMany<{ cedula: string; photoPath: string | null }>();
     const cedulas = rows.map((r) => r.cedula);
     if (cedulas.length === 0) return { deleted: 0 };
 
     // Por partes: en una campaña grande pueden ser más de las que caben en una consulta
     await sumInParts(cedulas, async (part) => (await this.peopleRepository.delete({ cedula: In(part) }))?.affected);
+    // Sus fotos de la persona (con su miniatura), de a 10. Si Amazon no
+    // responde, quedan sueltas sin que nadie las use.
+    const photos = rows.map((r) => r.photoPath).filter((k): k is string => !!k);
+    for (let i = 0; i < photos.length; i += 10) {
+      await Promise.all(photos.slice(i, i + 10).map((k) => deletePhoto(k))).catch(() => undefined);
+    }
     return { deleted: cedulas.length };
   }
 }

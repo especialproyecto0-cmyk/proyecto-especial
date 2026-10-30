@@ -32,4 +32,11 @@ export class SystemSetting {
   // Líderes antes de que existiera este interruptor.
   @Column({ default: true })
   requireLocation: boolean;
+
+  // «Foto obligatoria para digitar» (Cargas › Digitadores › Coordinadores):
+  // el coordinador que digita pone primero su foto y la de cada líder antes de
+  // digitarle. Lo pide la pantalla; el servidor no rechaza afiliados por eso,
+  // para que nunca se pierda lo digitado sin señal. Ver coordinator-digit.service.ts.
+  @Column({ default: true })
+  coordinatorPhotoRequired: boolean;
 }

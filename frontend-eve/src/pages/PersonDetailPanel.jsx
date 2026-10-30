@@ -4,6 +4,9 @@ import PersonLink from './PersonLink.jsx'
 import ClaimsReport from './ClaimsReport.jsx'
 import PersonEditButton from './PersonEditButton.jsx'
 import PersonPhotos from './PersonPhotos.jsx'
+import PersonPhotoHeader from './PersonPhotoHeader.jsx'
+import usePersonPhoto from '../hooks/usePersonPhoto.js'
+import { personPhotoCaption } from '../utils/personPhotos.js'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
@@ -78,20 +81,24 @@ function Chain({ group, coordinator, leader }) {
   )
 }
 
-function PersonCard({ detail, actions }) {
+function PersonCard({ detail, actions, photo, canEdit }) {
   const p = detail.person
   const age = ageFrom(p.birthDate)
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-        <div>
+        <div className="flex items-start gap-3 min-w-0">
+          {photo && <PersonPhotoHeader cedula={p.cedula} name={personName(p)} canEdit={canEdit} state={photo} />}
+          <div className="min-w-0">
           <h3 className="text-lg font-bold text-gray-900">{personName(p)}</h3>
           <p className="text-xs text-gray-500">CC {p.cedula}</p>
+          {photo?.photo && <p className="text-xs text-gray-500 mt-0.5">{personPhotoCaption(photo.photo)}</p>}
           {detail.enteredBy && (
             <p className="text-xs text-gray-500 mt-0.5">
               {enteredByText(detail.enteredBy)} · {formatDate(detail.enteredBy.at)}
             </p>
           )}
+          </div>
         </div>
         <div className="flex flex-wrap gap-1">
           {rolesOf(detail).map((r) => (
@@ -430,6 +437,7 @@ function PrintSheetButton({ detail }) {
 // canEdit: Admin y Supervisor ven "Editar" en la ficha (el Visor no).
 function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) {
   const current = stack[stack.length - 1]
+  const personPhoto = usePersonPhoto(current)
   const [loaded, setLoaded] = useState({ cedula: null, data: null, error: null })
   const [names, setNames] = useState({})
   const [version, setVersion] = useState(0)
@@ -470,9 +478,9 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) 
 
   useEffect(() => {
     function onKey(e) {
-      // Con el formulario de Editar abierto encima, Escape no cierra la ficha
+      // Con el formulario de Editar (o una ventana de la foto) abierto encima, Escape no cierra la ficha
       // (se perdería lo que se estaba escribiendo).
-      if (e.key === 'Escape' && !document.querySelector('[data-modal="entity-edit"].z-\\[1200\\], [data-photo-viewer]')) onClose()
+      if (e.key === 'Escape' && !document.querySelector('[data-modal="entity-edit"].z-\\[1200\\], [data-photo-viewer], [data-over-ficha]')) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -532,6 +540,8 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) 
             <>
               <PersonCard
                 detail={detail}
+                photo={personPhoto}
+                canEdit={canEdit}
                 actions={
                   <div className="flex flex-wrap gap-2">
                     {canEdit && <PersonEditButton key={current} detail={detail} onSaved={reload} onDeleted={reload} />}

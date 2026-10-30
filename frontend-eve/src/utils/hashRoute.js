@@ -63,7 +63,7 @@ export const ITEM_SLUGS = {
 
 export const SUB_SLUGS = {
   organization: { groups: 'grupos', coordinators: 'coordinadores', leaders: 'lideres', affiliates: 'afiliados' },
-  uploads: { excel: 'excel', manual: 'manual', digitizers: 'digitadores', export: 'exportar' },
+  uploads: { excel: 'excel', manual: 'manual', digitizers: 'digitadores', photos: 'fotos', export: 'exportar' },
   pedagogy: { leaders: 'lideres', affiliates: 'afiliados' },
 }
 

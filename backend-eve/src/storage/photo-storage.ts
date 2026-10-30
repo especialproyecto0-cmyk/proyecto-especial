@@ -15,6 +15,8 @@ import { createS3Client, s3Settings } from './s3-settings.js';
 //   c<campaña>/afiliados/<cédula>.jpg
 //   c<campaña>/pedagogia-lideres/<cédula del líder>/<fecha>_visita-<nota>_lider|casa.jpg
 //   c<campaña>/pedagogia-afiliados/ronda-<ronda>/<cédula>.jpg
+//   c<campaña>/planillas/registro-<registro>.jpg
+//   c<campaña>/personas/<cédula>/<marca>.jpg   la foto de la persona (una por cédula)
 //   c<campaña>/miniaturas/…   el mismo camino, versión liviana para las listas
 // La base guarda ese camino (la "llave"). El navegador sube directo a Amazon
 // con un permiso firmado, y para ver una foto se firma una dirección que vence.
@@ -66,6 +68,25 @@ export const draftPhotoKey = (
   draftId: number,
   campaignId = currentCampaignId(),
 ) => `c${campaignId}/planillas/registro-${segment(draftId)}.jpg`;
+
+// La foto de la persona (ver people/person-photo.service.ts). Cada foto nueva
+// lleva su propia marca: si dos personas la ponen casi a la vez, la que no
+// queda no le pisa el archivo a la que sí.
+export const personPhotoKey = (
+  cedula: string,
+  mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/personas/${segment(cedula)}/${segment(mark)}.jpg`;
+
+// Si esa llave es una foto de esa persona en esta campaña
+export const isPersonPhotoKey = (
+  key: unknown,
+  cedula: string,
+  campaignId = currentCampaignId(),
+): key is string =>
+  typeof key === 'string' &&
+  isS3Key(key) &&
+  new RegExp(`^c${campaignId}/personas/${segment(cedula)}/[A-Za-z0-9_-]+\\.jpg$`).test(key);
 
 export const thumbKeyOf = (key: string) =>
   key.replace(/^(c\d+)\//, '$1/miniaturas/');

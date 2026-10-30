@@ -51,6 +51,8 @@ async function uploadOnce({ ticket, save }, photo, thumb) {
   const t = await ticket().catch((err) => {
     const wrapped = new Error(`No se pudo pedir permiso de subida al servidor: ${serverMessage(err)}`)
     wrapped.final = isFinal(err)
+    wrapped.status = err.response?.status
+    wrapped.serverMessage = err.response?.data?.message
     throw wrapped
   })
   // La miniatura también: si quedara la de una foto anterior, la lista mostraría la vieja
@@ -58,22 +60,33 @@ async function uploadOnce({ ticket, save }, photo, thumb) {
   await save(t.key).catch((err) => {
     const wrapped = new Error(`La foto subió, pero no se pudo confirmar en el servidor: ${serverMessage(err)}`)
     wrapped.final = isFinal(err)
+    wrapped.status = err.response?.status
+    wrapped.serverMessage = err.response?.data?.message
     throw wrapped
   })
   return t.key
 }
 
-// Comprime la foto en el navegador y la manda DIRECTO a Amazon (no pasa por
-// nuestro servidor), privada: para verla hace falta una dirección firmada que
-// da el servidor. Reintenta hasta 3 veces con una pequeña pausa — con señal
-// débil, casi siempre es una caída momentánea de la conexión.
-async function uploadPhoto(label, file, steps) {
+// La foto y su miniatura, listas para Amazon
+export async function preparePhoto(file) {
   const photo = await compress(file, PHOTO).catch((err) => {
     throw new Error(`No se pudo comprimir la imagen: ${err.message}`)
   })
   const thumb = await compress(photo, THUMB).catch((err) => {
     throw new Error(`No se pudo comprimir la imagen: ${err.message}`)
   })
+  return { photo, thumb }
+}
+
+// Sube una foto ya preparada con un permiso que ya se pidió (la carga en bloque pide de a varios)
+export const sendPrepared = (ticket, { photo, thumb }) => Promise.all([sendToAmazon(ticket.photo, photo), sendToAmazon(ticket.thumb, thumb)])
+
+// Comprime la foto en el navegador y la manda DIRECTO a Amazon (no pasa por
+// nuestro servidor), privada: para verla hace falta una dirección firmada que
+// da el servidor. Reintenta hasta 3 veces con una pequeña pausa — con señal
+// débil, casi siempre es una caída momentánea de la conexión.
+async function uploadPhoto(label, file, steps) {
+  const { photo, thumb } = await preparePhoto(file)
 
   let lastError
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -118,5 +131,24 @@ export function uploadCoordinatorDraftPhoto(draftId, file) {
   return uploadPhoto(`Registro ${draftId}`, file, {
     ticket: () => api.get(`/coordinator-digit/drafts/${draftId}/photo-ticket`).then((res) => res.data),
     save: (key) => api.post(`/coordinator-digit/drafts/${draftId}/photo`, { photoPath: key }),
+  })
+}
+
+// La foto de la persona que pone el coordinador: la suya o la de uno de sus
+// líderes, solo si no tiene (el servidor responde 409 si ya tiene)
+export function uploadCoordinatorPersonPhoto(cedula, file) {
+  const path = `/coordinator-digit/person-photo/${encodeURIComponent(cedula)}`
+  return uploadPhoto(`Foto de la persona ${cedula}`, file, {
+    ticket: () => api.get(`${path}/ticket`).then((res) => res.data),
+    save: (key) => api.post(path, { photoPath: key }),
+  })
+}
+
+// La foto de la persona desde la ficha (Admin o Supervisor): la pone o la cambia
+export function uploadPersonPhoto(cedula, file) {
+  const path = `/person-photos/${encodeURIComponent(cedula)}`
+  return uploadPhoto(`Foto de la persona ${cedula}`, file, {
+    ticket: () => api.get(`${path}/ticket`).then((res) => res.data),
+    save: (key) => api.post(path, { photoPath: key }),
   })
 }

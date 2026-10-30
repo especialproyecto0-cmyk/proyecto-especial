@@ -5,6 +5,8 @@ import { UsersModule } from '../users/users.module.js';
 import { AffiliatesModule } from '../affiliates/affiliates.module.js';
 import { LeadersModule } from '../leaders/leaders.module.js';
 import { CoordinatorsModule } from '../coordinators/coordinators.module.js';
+import { PeopleModule } from '../people/people.module.js';
+import { SystemSetting } from '../system/system-setting.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -25,12 +27,13 @@ import { CoordinatorAccessController, CoordinatorDigitController, CoordinatorVer
 
 @Module({
   imports: [
-    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest, DigitizerSheet, DigitizerDraft, DigitizerAlert]),
+    TenantDbModule.forFeature([User, Person, Leader, Coordinator, Affiliate, AffiliateClaimAttempt, Group, DigitizerAssignment, DigitizerRequest, DigitizerSheet, DigitizerDraft, DigitizerAlert, SystemSetting]),
     AuthModule,
     UsersModule,
     AffiliatesModule,
     LeadersModule,
     CoordinatorsModule,
+    PeopleModule,
   ],
   controllers: [DigitizersController, DigitizerController, DigitizerRequestsController, CoordinatorDigitController, CoordinatorVerifyController, CoordinatorAccessController],
   providers: [DigitizersService, DigitizerSheetsService, CoordinatorDigitService],

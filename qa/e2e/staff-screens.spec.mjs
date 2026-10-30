@@ -1,4 +1,4 @@
-import { test } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { CONFIGURED_ROLES, EDIL_ADMIN } from '../lib/env.mjs'
 import { menuFor } from '../../frontend-eve/src/utils/navigation.js'
 import { ITEM_SLUGS, SUB_SLUGS } from '../../frontend-eve/src/utils/hashRoute.js'
@@ -50,3 +50,27 @@ for (const { role, menuRole = role, campaignType } of roles) {
     }
   })
 }
+
+// Cargas: los coordinadores que digitan (en línea, lo de hoy, la foto
+// obligatoria) y las fotos de personas. Solo se mira: nada se guarda.
+test('[car-enlinea] [car-fotoobl] [car-fotos] [car-fotoscoord] Admin: coordinadores en línea y fotos de personas', async ({ page }) => {
+  test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/cargas/digitadores')
+  await settle(page, 800)
+  const tab = page.getByRole('tab', { name: 'Coordinadores', exact: true })
+  if (await tab.count()) {
+    await tab.click()
+    await settle(page, 800)
+    await expect(page.getByText(/en línea ahora/).first()).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Foto obligatoria para digitar' })).toBeVisible()
+    await test.step('Coordinadores', () => expectHealthy(page, w))
+  }
+  resetWatch(w)
+  await page.goto('/#/cargas/fotos')
+  await settle(page, 800)
+  await expect(page.getByText('Arrastra aquí las fotos o un .zip')).toBeVisible()
+  await page.getByRole('tab', { name: 'Puestas por coordinadores' }).click()
+  await settle(page, 800)
+  await test.step('Fotos de personas', () => expectHealthy(page, w))
+})

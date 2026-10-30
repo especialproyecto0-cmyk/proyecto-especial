@@ -47,6 +47,10 @@ describe('Campaña Edil', { skip }, () => {
     '/census/status',
     // Sin credenciales, sus coordinadores no entran: no hay coordinadores que digiten
     '/coordinator-access',
+    '/coordinator-access/presence',
+    // Sin fotos: tampoco la foto de la persona
+    '/person-photos/recent',
+    '/person-photos/1',
   ]
   for (const path of forbidden) {
     it(`[edi-menu] no puede usar ${path.split('?')[0]}`, async () => {

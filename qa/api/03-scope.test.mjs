@@ -152,6 +152,61 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     assert.ok(Array.isArray(access.verifiers))
   })
 
+  it('[car-enlinea] Admin: quién está en línea, lo de hoy y las fotos que faltan', { skip: !has('admin') && 'sin usuario Admin' }, async () => {
+    const [access, presence] = await Promise.all([getOk('/coordinator-access', 'admin'), getOk('/coordinator-access/presence', 'admin')])
+    const isDateOrNull = (v) => v === null || !Number.isNaN(new Date(v).getTime())
+    for (const c of access.coordinators) {
+      assert.ok(isDateOrNull(c.lastSeenAt) && isDateOrNull(c.accessUntil), `fechas de ${c.cedula}`)
+      assert.equal(typeof c.hasPhoto, 'boolean', `${c.cedula}.hasPhoto`)
+      assert.ok(c.today >= 0 && c.leadersNoPhoto <= c.leaders, `cifras de hoy y de fotos de ${c.cedula}`)
+    }
+    assert.equal(typeof access.settings?.photoRequired, 'boolean', 'falta «Foto obligatoria para digitar»')
+    // Lo liviano de cada 30 s: solo coordinadores de la lista, con lo de hoy que cuadra
+    const byCedula = new Map(access.coordinators.map((c) => [c.cedula, c]))
+    for (const p of presence.coordinators) {
+      assert.ok(byCedula.has(p.cedula), `presencia de un coordinador que no está: ${p.cedula}`)
+      assert.ok(p.today >= byCedula.get(p.cedula).today, `lo de hoy bajó para ${p.cedula}`)
+    }
+  })
+
+  it(
+    '[coo-plazo] [coo-foto] Coordinador: su plazo de cuenta, la foto obligatoria y la foto de sus líderes',
+    { skip: !has('coordinator') && 'sin usuario Coordinador' },
+    async () => {
+      const me = (await session('coordinator')).user.personCedula
+      const access = await coordinatorAccess()
+      assert.ok(access.accessUntil === null || !Number.isNaN(new Date(access.accessUntil).getTime()), 'plazo de la cuenta')
+      assert.equal(typeof access.photoRequired, 'boolean')
+      assert.ok(access.photo === null || typeof access.photo.url === 'string', 'su foto')
+      if (access.digit !== 'open') return
+      const mine = await getOk('/coordinator-digit/leaders', 'coordinator')
+      for (const l of mine) assert.equal(typeof l.hasPhoto, 'boolean', `${l.cedula}.hasPhoto`)
+      // Permiso para la foto de un líder ajeno: no
+      const other = foreignLeader(me, null)
+      if (other) assert.equal((await get(`/coordinator-digit/person-photo/${other}/ticket`, { role: 'coordinator' })).status, 403, 'foto de un líder ajeno')
+      // De uno suyo: solo si no tiene (si ya tiene, 409: la cambia el admin)
+      if (mine[0]) {
+        const { status } = await get(`/coordinator-digit/person-photo/${mine[0].cedula}/ticket`, { role: 'coordinator' })
+        assert.equal(status, mine[0].hasPhoto ? 409 : 200, `foto de su líder respondió ${status}`)
+      }
+    },
+  )
+
+  it('[fic-foto] La foto de la persona: el Visor la ve y no la cambia; el Revisor no la ve', async () => {
+    const someone = leaders[0]?.personCedula
+    if (!someone) return
+    if (has('viewer')) {
+      const seen = await getOk(`/person-photos/${someone}`, 'viewer')
+      assert.ok(seen.photo === null || typeof seen.photo.url === 'string')
+      assert.equal((await get(`/person-photos/${someone}/ticket`, { role: 'viewer' })).status, 403)
+    }
+    if (has('reviewer')) assert.equal((await get(`/person-photos/${someone}`, { role: 'reviewer' })).status, 403)
+    if (has('admin')) {
+      const recent = await getOk('/person-photos/recent?range=all&limit=5', 'admin')
+      assert.ok(recent.total >= recent.rows.length && recent.rows.every((r) => typeof r.url === 'string'), 'puestas por coordinadores')
+    }
+  })
+
   for (const role of ['reviewer', 'llamador', 'pedagogo', 'pedagogo_afiliados']) {
     it(
       `[permisos] ${role}: no ve el mapa ni baja su Excel con todos los afiliados`,

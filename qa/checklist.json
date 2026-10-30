@@ -172,6 +172,12 @@
     "tag": null
    },
    {
+    "id": "fic-foto",
+    "what": "Como Admin o Supervisor, pon, cambia y quita la foto de la persona en la ficha; luego ábrela como Visor.",
+    "expect": "Sale arriba junto al nombre, con quién la puso y cuándo, y se ve grande al tocarla. El Visor solo la ve.",
+    "tag": null
+   },
+   {
     "id": "fic-cruces",
     "what": "Abre “Cruces con otros líderes” en un líder que tenga cruces.",
     "expect": "Muestra quién se quedó con cada cédula.",
@@ -283,6 +289,36 @@
     "id": "car-coordinadores",
     "what": "Cargas › Digitadores › Coordinadores: prende Digitar con fecha a varios, asígnales verificador y prende «Ve lo que no entró» a uno.",
     "expect": "Los cambios se ven en la fila; el aviso «digitan sin verificador» desaparece al asignar.",
+    "tag": null
+   },
+   {
+    "id": "car-enlinea",
+    "what": "Cargas › Digitadores › Coordinadores: mira quién está en línea y lo de hoy, y usa el filtro «● En línea».",
+    "expect": "Cada coordinador dice ● En línea, Entró hace… o Nunca ha entrado, y cuándo guardó lo último; arriba cuántos están en línea y cuántos registros van hoy. Se pone al día sola cada 30 s.",
+    "tag": null
+   },
+   {
+    "id": "car-plazo",
+    "what": "Ponle el plazo de digitar con los atajos (8 horas, 1 semana, Fecha y hora…) a uno cuya cuenta vence antes.",
+    "expect": "Dice en palabras hasta cuándo; avisa que su cuenta vence antes y ofrece alargarla también (ya marcado).",
+    "tag": null
+   },
+   {
+    "id": "car-fotoobl",
+    "what": "Prende y apaga «Foto obligatoria para digitar», y usa el filtro «📷 Faltan fotos».",
+    "expect": "Con el interruptor prendido, el coordinador pone primero su foto y la de cada líder; el filtro muestra a quién le falta.",
+    "tag": null
+   },
+   {
+    "id": "car-fotos",
+    "what": "Cargas › Fotos de personas: sube fotos sueltas y un .zip, cada archivo con la cédula como nombre.",
+    "expect": "Antes de subir dice cuántas se ponen, cuáles ya tienen foto (y deja reemplazarlas) y cuáles no son de nadie; al final baja la lista de las que no quedaron.",
+    "tag": null
+   },
+   {
+    "id": "car-fotoscoord",
+    "what": "En «Puestas por coordinadores» revisa las de hoy, filtra por un coordinador y cambia una foto.",
+    "expect": "Salen en cuadrícula con quién la puso y cuándo; se ven grandes y se cambian o quitan.",
     "tag": null
    },
    {
@@ -931,6 +967,18 @@
     "id": "coo-digitar",
     "what": "Escoge un líder y guarda un afiliado, con y sin foto. Prueba también sin señal.",
     "expect": "Queda «Por verificar» en «Lo que enviaste». Sin señal se guarda en el equipo y se sube solo al volver (la foto se agrega después).",
+    "tag": "cel"
+   },
+   {
+    "id": "coo-plazo",
+    "what": "Entra como un coordinador con plazo de cuenta (Credenciales) y plazo de digitar.",
+    "expect": "En Digitar ve un solo plazo, el que se vence primero; el último día sale en naranja con lo que le queda.",
+    "tag": null
+   },
+   {
+    "id": "coo-foto",
+    "what": "Con «Foto obligatoria para digitar», entra como un coordinador sin foto y abre un líder sin foto. Prueba también sin señal.",
+    "expect": "Primero pide su foto y luego la del líder (Cámara o Galería, la ve grande y confirma). Ya puesta, no la puede cambiar: «comunícate con el admin». Sin señal se guarda en el celular y sube sola.",
     "tag": "cel"
    },
    {

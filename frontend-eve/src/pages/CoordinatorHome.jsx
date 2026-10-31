@@ -24,6 +24,17 @@ import { ACCESS_UNTIL_EVENT, hideAccessBanner, timeText } from '../utils/accessD
 import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
 import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
 import ReturnedFlow from './ReturnedFlow.jsx'
+import CoordinatorSearch from './CoordinatorSearch.jsx'
+import { FilterChips, ShowMoreButton } from './ListControls.jsx'
+import {
+  draftChipOptions,
+  draftMatchesChip,
+  leaderChipOptions,
+  leaderMatchesChip,
+  leaderTotals,
+  leaderTotalsText,
+  pendingText as leaderPendingText,
+} from '../utils/coordinatorLists.js'
 
 // El coordinador con su cuenta. Lo que ve lo decide el Admin, coordinador por
 // coordinador (Cargas › Digitadores › Coordinadores): «Digitar» los afiliados
@@ -156,6 +167,8 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   // «Corregir ahora»: { leader } (null: de todos sus líderes); version: para recargar lo de un líder después
   const [fixing, setFixing] = useState(null)
   const [version, setVersion] = useState(0)
+  // La cédula que buscó en «Buscar en todo lo que enviaste»: al abrir su líder, queda a la vista
+  const [focus, setFocus] = useState('')
   const loadLeaders = useCallback(() => {
     getKept(() => api.get('/coordinator-digit/leaders'), 'lideres-coordinador')
       .then(setLeaders)
@@ -183,6 +196,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
 
   const open = (cedula) => navigate({ path: [SLUGS.digit, cedula] }, { state: { fromList: true } })
   function back() {
+    setFocus('')
     loadLeaders()
     if (window.history.state?.fromList) window.history.back()
     else navigate({ path: [SLUGS.digit] }, { replace: true })
@@ -278,6 +292,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
             queue={queue}
             photos={photos}
             version={version}
+            focusCedula={focus}
             onFix={() => setFixing({ leader: target })}
             onBack={back}
             onSaved={loadLeaders}
@@ -290,6 +305,12 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
                 📋 Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
               </p>
             )}
+            <CoordinatorSearch
+              onOpen={(leaderCedula, cedula) => {
+                setFocus(cedula)
+                open(leaderCedula)
+              }}
+            />
             <LeaderList
               leaders={leaders}
               showNotIn={me.showRejected}
@@ -308,12 +329,18 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
 function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
   const [query, setQuery] = useState('')
   const [onlyNoPhoto, setOnlyNoPhoto] = useState(false)
+  const [chip, setChip] = useState('all')
+  const [shownCount, setShownCount] = useState(STEP)
   if (!leaders) return <p className="text-[14px] text-ink-2">Cargando tus líderes…</p>
   if (leaders.length === 0)
     return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Todavía no tienes líderes a tu cargo.</p>
   const lacking = new Set(leaders.filter((l) => !l.hasPhoto && !pending[l.cedula]).map((l) => l.cedula))
   const filterNoPhoto = photoRequired && onlyNoPhoto && lacking.size > 0
-  const shown = leaders.filter((l) => matchesPerson(l, query) && (!filterNoPhoto || lacking.has(l.cedula)))
+  const chips = leaderChipOptions(leaders, { showNotIn })
+  const activeChip = chips.some((c) => c.id === chip) ? chip : 'all'
+  const shown = leaders.filter(
+    (l) => matchesPerson(l, query) && (!filterNoPhoto || lacking.has(l.cedula)) && leaderMatchesChip(l, activeChip),
+  )
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Tus líderes">
       <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Tus líderes · {n(leaders.length)}</p>
@@ -328,13 +355,29 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
           </button>
         </p>
       )}
-      {leaders.length > 6 && (
+      {leaders.length > 1 && (
         <div className="mt-2">
-          <SearchBox value={query} onChange={setQuery} placeholder="Buscar líder por nombre o cédula…" />
+          <SearchBox
+            value={query}
+            onChange={(v) => {
+              setQuery(v)
+              setShownCount(STEP)
+            }}
+            placeholder="Buscar líder por nombre o cédula…"
+          />
         </div>
       )}
+      <FilterChips
+        options={chips.map((c) => ({ ...c, count: n(c.count) }))}
+        active={activeChip}
+        onSelect={(id) => {
+          setChip(id)
+          setShownCount(STEP)
+        }}
+        className="mt-2"
+      />
       <ul className="mt-1 divide-y divide-hairline">
-        {shown.map((l) => (
+        {shown.slice(0, shownCount).map((l) => (
           <li key={l.cedula}>
             <button
               type="button"
@@ -357,7 +400,8 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
                   )
                 )}
                 <p className="text-[12px] text-ink-2">
-                  {l.sent === 0 ? 'Todavía no le has digitado' : `${n(l.sent)} ${l.sent === 1 ? 'enviado' : 'enviados'}`}
+                  {n(l.inBase ?? 0)} en la base ·{' '}
+                  {l.sent === 0 ? 'todavía no le has digitado' : `${n(l.sent)} ${l.sent === 1 ? 'enviado' : 'enviados'}`}
                   {l.toVerify > 0 && ` · ${n(l.toVerify)} por verificar`}
                   {l.returned > 0 && <span className="text-amber-800 font-medium"> · ↩ {returnedText(l.returned)}</span>}
                   {showNotIn && l.notIn > 0 && (
@@ -375,7 +419,8 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
           </li>
         ))}
       </ul>
-      {shown.length === 0 && <p className="text-[13px] text-ink-2 mt-2">Ningún líder con ese nombre.</p>}
+      <ShowMoreButton remaining={shown.length - Math.min(shown.length, shownCount)} onClick={() => setShownCount((k) => k + STEP)} />
+      {shown.length === 0 && <p className="text-[13px] text-ink-2 mt-2">Ningún líder con ese filtro.</p>}
     </section>
   )
 }
@@ -448,7 +493,7 @@ function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, 
 }
 
 // La planilla de un líder: el formulario (con la foto) y lo suyo con ese líder
-function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, onFix, onBack, onSaved, onPhotoSaved }) {
+function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focusCedula, onFix, onBack, onSaved, onPhotoSaved }) {
   const leader = leaders?.find((l) => l.cedula === cedula)
   const [addingPhoto, setAddingPhoto] = useState(false)
   const pendingPhoto = photos.pending[cedula]
@@ -539,6 +584,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, onFi
           )}
         </div>
       </div>
+      {leader && <LeaderTotals leader={leader} me={me} />}
       {pendingPhoto && (
         <p role="status" className="rounded-card-sm bg-amber-50 border border-amber-300 text-amber-900 px-3.5 py-2.5 text-[13px]">
           📶 Sin señal: la foto quedó guardada en este celular y se sube sola cuando vuelva la señal.
@@ -566,6 +612,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, onFi
           drafts={drafts}
           error={error}
           kept={kept}
+          focusCedula={focusCedula}
           showRejected={me.showRejected}
           onCorrect={setCorrecting}
           onRemove={remove}
@@ -807,6 +854,28 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
   )
 }
 
+// El total del líder en la base, sin importar quién lo metió («30 en la base
+// · 20 los digitaste tú · 10 los agregó el admin»), y aparte lo suyo que
+// falta. Los nombres de los que agregó el admin, en «Mis Líderes» (si se la prendieron).
+function LeaderTotals({ leader, me }) {
+  const pending = leaderPendingText(leader, { showNotIn: me.showRejected })
+  return (
+    <div className="rounded-card-sm bg-surface shadow-card-sm px-3.5 py-3 text-[14px] text-ink">
+      <p className="font-semibold">{leaderTotalsText(leader)}</p>
+      {pending && <p className="text-[13px] text-ink-2 mt-0.5">Lo tuyo que falta: {pending}</p>}
+      {me.showLeaders && leaderTotals(leader).byAdmin > 0 && (
+        <button
+          type="button"
+          onClick={() => navigate({ path: [SLUGS.leaders] }, { replace: true })}
+          className="mt-1 min-h-9 text-[13px] font-medium text-accent"
+        >
+          Ver todos sus afiliados en Mis Líderes ›
+        </button>
+      )}
+    </div>
+  )
+}
+
 // «Te devolvieron 20 para corregir» (ver ReturnedFlow): con el plazo cerrado
 // no puede corregir; si se lo amplían, el admin le avisa.
 function ReturnedBanner({ count, closed, onFix }) {
@@ -847,11 +916,14 @@ function StateChip({ state }) {
 }
 
 // Lo suyo con este líder: lo por verificar se puede corregir, borrar o ponerle foto
-function Drafts({ drafts, error, kept, showRejected, onCorrect, onRemove, onPhoto }) {
-  const [query, setQuery] = useState('')
+function Drafts({ drafts, error, kept, focusCedula = '', showRejected, onCorrect, onRemove, onPhoto }) {
+  const [query, setQuery] = useState(focusCedula)
+  const [chip, setChip] = useState('all')
   const [shown, setShown] = useState(STEP)
   const list = useMemo(() => (drafts ?? []).map((d) => ({ ...d, name: `${d.firstName} ${d.lastName}` })), [drafts])
-  const filtered = list.filter((d) => matchesPerson(d, query))
+  const chips = draftChipOptions(list)
+  const activeChip = chips.some((c) => c.id === chip) ? chip : 'all'
+  const filtered = list.filter((d) => matchesPerson(d, query) && draftMatchesChip(d, activeChip))
   const toVerify = list.filter((d) => d.state === 'to-verify').length
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Lo que enviaste">
@@ -877,17 +949,18 @@ function Drafts({ drafts, error, kept, showRejected, onCorrect, onRemove, onPhot
           ))}
         </ul>
       )}
-      {list.length > 8 && (
+      {(list.length > 8 || focusCedula) && (
         <div className="mt-2">
           <SearchBox value={query} onChange={setQuery} placeholder="Buscar en lo que enviaste…" />
         </div>
       )}
+      {list.length > 8 && <FilterChips options={chips.map((c) => ({ ...c, count: n(c.count) }))} active={activeChip} onSelect={setChip} className="mt-2" />}
       {drafts && list.length === 0 && kept.length === 0 && (
         <p className="text-[13px] text-ink-2 mt-2">Todavía nada. El primero que guardes aparece aquí.</p>
       )}
       <ul className="mt-1 divide-y divide-hairline">
         {filtered.slice(0, shown).map((d) => (
-          <li key={d.id} className="py-2.5">
+          <li key={d.id} className={`py-2.5 ${focusCedula && d.cedula === focusCedula ? 'bg-amber-50 -mx-2 px-2 rounded-card-sm' : ''}`}>
             <div className="flex items-center gap-3">
               {d.photo ? (
                 <img src={d.photo} alt="" className="w-10 h-10 rounded-card-sm object-cover border border-hairline shrink-0" />

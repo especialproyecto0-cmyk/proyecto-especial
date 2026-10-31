@@ -42,6 +42,13 @@ export class CoordinatorDigitController {
     return this.service.myDrafts(req.user, cedula);
   }
 
+  // GET /coordinator-digit/search?q=… — «Buscar en todo lo que enviaste» (cédula o nombre)
+  @Get('search')
+  @Roles('coordinator')
+  search(@Req() req: any, @Query('q') q: string) {
+    return this.service.searchMine(req.user, q);
+  }
+
   // GET /coordinator-digit/returned — lo que le devolvieron para corregir, de todos sus líderes
   @Get('returned')
   @Roles('coordinator')

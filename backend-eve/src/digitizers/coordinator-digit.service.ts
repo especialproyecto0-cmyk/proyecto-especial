@@ -276,9 +276,30 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     };
   }
 
-  // Sus líderes, con lo suyo de cada uno: enviados, por verificar y (si lo ve) lo que no entró
+  // Sus líderes, con lo suyo de cada uno: enviados, por verificar y (si lo ve) lo que no entró;
+  // y el total del líder en la base («30 en la base · 20 los digitaste tú · 10 los agregó el admin»)
   async myLeaders(me: CurrentUser) {
     const c = await this.meCoordinator(me);
+    const [base, mine] = await Promise.all([
+      this.coordinatorsRepository.query(
+        `SELECT a."leaderCedula" AS leader, count(*)::int AS total
+           FROM affiliates a JOIN leaders l ON l."personCedula" = a."leaderCedula"
+          WHERE l."coordinatorCedula" = $1
+          GROUP BY 1`,
+        [c.personCedula],
+      ) as Promise<Array<{ leader: string; total: number }>>,
+      // Los suyos que entraron y siguen con ese líder
+      this.coordinatorsRepository.query(
+        `SELECT d."leaderCedula" AS leader, count(DISTINCT d."personCedula")::int AS total
+           FROM digitizer_drafts d
+           JOIN affiliates a ON a."personCedula" = d."personCedula" AND a."leaderCedula" = d."leaderCedula"
+          WHERE d."enteredBy" = $1 AND d.result = 'new'
+          GROUP BY 1`,
+        [me.username],
+      ) as Promise<Array<{ leader: string; total: number }>>,
+    ]);
+    const inBase = new Map(base.map((r) => [r.leader, r.total]));
+    const byMe = new Map(mine.map((r) => [r.leader, r.total]));
     const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
       `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address,
               count(d.id)::int AS sent,
@@ -301,6 +322,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         toVerify: r.toVerify,
         // Devueltos para corregir (ver returnDrafts)
         returned: r.returned,
+        // En la base (por cualquier camino) y cuántos de esos digitó él; el resto lo agregó el admin
+        inBase: inBase.get(r.cedula) ?? 0,
+        inBaseByMe: Math.min(byMe.get(r.cedula) ?? 0, inBase.get(r.cedula) ?? 0),
         notIn: c.showRejected ? r.notIn : null,
         hasPhoto: !!r.photoPath,
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
@@ -473,7 +497,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     if (r.result === 'rejected') return { state: 'not-in', reason: rejectText(r.verifyReason, r.verifyNote), decidedAt };
     if (r.result === 'cross') return { state: 'not-in', reason: 'Ya estaba con otro líder', decidedAt };
     if (r.result) return { state: 'not-in', reason: 'No se pudo integrar', decidedAt };
-    return { state: 'not-in', reason: 'La campaña descartó la planilla', decidedAt };
+    return { state: 'not-in', reason: 'El admin descartó la planilla', decidedAt };
   }
 
   // «Lo que no entró»: todo, con su motivo y su fecha (solo si el Admin se lo deja ver)
@@ -536,6 +560,45 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       { verifyStatus: 'pending', correctedAt: now, correctionBefore: before, verifiedBy: null, verifiedByName: null, verifiedAt: null },
     );
     return { ...out, corrected: true };
+  }
+
+  // «Buscar en todo lo que enviaste»: por cédula o por nombre, en todos sus
+  // líderes; dice a qué líder lo puso y en qué va. Hasta 30.
+  async searchMine(me: CurrentUser, queryInput: unknown) {
+    const c = await this.meCoordinator(me);
+    const q = text(queryInput).toUpperCase().replace(/\s+/g, ' ').slice(0, 60);
+    if (q.replace(/[^0-9A-ZÁÉÍÓÚÑ]/g, '').length < 3) return [];
+    const digits = q.replace(/[.\s-]/g, '');
+    const words = q.split(' ').filter(Boolean).slice(0, 4);
+    const params: unknown[] = [me.username];
+    const byName = words.map((w) => {
+      params.push(`%${w}%`);
+      return `(coalesce(d."typedFirstName", d."firstName") || ' ' || coalesce(d."typedLastName", d."lastName")) ILIKE $${params.length}`;
+    });
+    const conditions = [`(${byName.join(' AND ')})`];
+    if (/^\d{3,}$/.test(digits)) {
+      params.push(`${digits}%`);
+      conditions.push(`d."personCedula" LIKE $${params.length}`);
+    }
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.*, s.status AS "sheetStatus", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+        WHERE d."enteredBy" = $1 AND (${conditions.join(' OR ')})
+        ORDER BY d."createdAt" DESC, d.id DESC
+        LIMIT 30`,
+      params,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      cedula: r.personCedula,
+      name: fullName(r.typedFirstName ?? r.firstName, r.typedLastName ?? r.lastName),
+      leaderCedula: r.leaderCedula,
+      leaderName: fullName(r.leaderFirst, r.leaderLast) || r.leaderCedula,
+      registeredAt: r.createdAt,
+      ...this.stateFor(r, c.showRejected),
+    }));
   }
 
   // Lo que le devolvieron para corregir, de todos sus líderes (para «Corregir ahora»)

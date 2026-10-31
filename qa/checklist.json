@@ -982,6 +982,18 @@
     "tag": "datos"
    },
    {
+    "id": "coo-buscar",
+    "what": "En Digitar, con muchos líderes: usa «Buscar en todo lo que enviaste» (cédula o nombre), los filtros de líderes (Por verificar, Por corregir, No entraron, Sin digitar) y, dentro de un líder, los filtros de lo enviado.",
+    "expect": "El buscador dice a qué líder lo puso y en qué va; al tocarlo abre ese líder con la persona resaltada. Los filtros cuentan bien y la lista va de a 30 con «Ver más».",
+    "tag": "cel"
+   },
+   {
+    "id": "coo-totales",
+    "what": "Abre un líder que tenga afiliados que digitaste y otros que agregó el admin (por Excel o un digitador).",
+    "expect": "Arriba: «30 afiliados en la base · 20 los digitaste tú · 10 los agregó el admin», y aparte lo tuyo que falta (por verificar, por corregir, no entró). Con «Mis Líderes» prendido, «Ver todos sus afiliados en Mis Líderes»; apagado, solo el número.",
+    "tag": null
+   },
+   {
     "id": "coo-plazo",
     "what": "Entra como un coordinador con plazo de cuenta (Credenciales) y plazo de digitar.",
     "expect": "En Digitar ve un solo plazo, el que se vence primero; el último día sale en naranja con lo que le queda.",

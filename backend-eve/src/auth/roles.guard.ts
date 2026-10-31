@@ -21,7 +21,7 @@ export class RolesGuard implements CanActivate {
         // Un coordinador con «Mis Líderes» apagado (el Admin lo decide por
         // coordinador) solo usa lo de digitar: lo demás no se le entrega
         if (user?.role === 'coordinator' && !coordinatorRouteAllowed(request.method ?? '', request.path ?? request.url ?? '', user.coordinatorAccess)) {
-            throw new ForbiddenException('Todavía no está disponible para ti. Tu campaña te avisará.');
+            throw new ForbiddenException('Todavía no está disponible para ti. El admin te avisará.');
         }
 
         // Si la ruta no tiene @Roles(...), no restringimos por rol (solo exige estar logueado)

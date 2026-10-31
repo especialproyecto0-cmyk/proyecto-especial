@@ -108,6 +108,7 @@ GET    /coordinator-digit/not-in                                        coordina
 POST   /coordinator-digit/person-photo/:cedula                          coordinator
 GET    /coordinator-digit/person-photo/:cedula/ticket                   coordinator
 GET    /coordinator-digit/returned                                      coordinator
+GET    /coordinator-digit/search                                        coordinator
 GET    /coordinator-verify                                              digitador
 GET    /coordinator-verify/drafts/:id                                   digitador
 POST   /coordinator-verify/drafts/:id                                   digitador

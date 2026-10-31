@@ -187,7 +187,7 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
   })
 
   it(
-    '[coo-plazo] [coo-foto] [coo-corregir] Coordinador: su plazo de cuenta, la foto obligatoria, la foto de sus líderes y lo devuelto',
+    '[coo-plazo] [coo-foto] [coo-corregir] [coo-totales] [coo-buscar] Coordinador: su plazo, las fotos, lo devuelto, los totales y el buscador',
     { skip: !has('coordinator') && 'sin usuario Coordinador' },
     async () => {
       const me = (await session('coordinator')).user.personCedula
@@ -200,7 +200,14 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
       for (const l of mine) {
         assert.equal(typeof l.hasPhoto, 'boolean', `${l.cedula}.hasPhoto`)
         assert.ok(Number.isInteger(l.returned), `${l.cedula}.returned (devueltos para corregir)`)
+        // [coo-totales] En la base, y de esos cuántos digitó él
+        assert.ok(Number.isInteger(l.inBase) && l.inBaseByMe >= 0 && l.inBaseByMe <= l.inBase, `${l.cedula}: totales en la base`)
       }
+      // [coo-buscar] Buscar en todo lo enviado: menos de 3 letras no busca; lo que encuentra es suyo
+      assert.deepEqual(await getOk('/coordinator-digit/search?q=ab', 'coordinator'), [])
+      const found = await getOk('/coordinator-digit/search?q=' + encodeURIComponent('a a a'), 'coordinator')
+      assert.ok(Array.isArray(found) && found.length <= 30)
+      for (const d of found) assert.ok(typeof d.state === 'string' && d.leaderName, `buscado ${d.cedula}`)
       // [coo-corregir] Lo que le devolvieron: cada uno con qué revisar
       const returned = await getOk('/coordinator-digit/returned', 'coordinator')
       assert.ok(Array.isArray(returned))

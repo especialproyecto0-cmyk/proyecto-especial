@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { foldText, matchesAffiliate, highlightParts, photoProgress, takenText } from './affiliateSearch.js'
+import { foldText, matchesAffiliate, highlightParts, photoProgress, takenText, affiliateContact } from './affiliateSearch.js'
 
 const maria = { personCedula: '1045685962', person: { firstName: 'MARÍA FERNANDA', lastName: 'GÓMEZ DE LA HOZ' } }
 const pedro = { personCedula: '72153057', person: { firstName: 'PEDRO', lastName: 'PEÑA RÚA' } }
@@ -59,5 +59,26 @@ describe('cuándo se tomó la foto (hora de Colombia)', () => {
     expect(takenText(new Date('2026-10-14T15:42:00Z'), now)).toBe('hoy a las 10:42 a. m.')
     expect(takenText(new Date('2026-10-14T03:00:00Z'), now)).toBe('ayer a las 10:00 p. m.') // 13/10 en Colombia
     expect(takenText(new Date('2026-10-12T14:00:00Z'), now)).toBe('el 12/10 a las 9:00 a. m.')
+  })
+})
+
+describe('dónde encontrarlo', () => {
+  it('la dirección con el barrio y el celular en grupos, listo para llamar', () => {
+    expect(affiliateContact({ address: 'CALLE 15 #5-5', neighborhood: 'EL PRADO', phone: '3001112233' })).toEqual({
+      place: 'CALLE 15 #5-5 · EL PRADO',
+      phone: '300 111 2233',
+      tel: 'tel:3001112233',
+    })
+    expect(affiliateContact({ address: ' CRA 8 ', phone: '+57 300 111 2233' })).toMatchObject({ place: 'CRA 8', phone: '300 111 2233', tel: 'tel:3001112233' })
+  })
+
+  it('dos números: se ven como vienen y se llama al primero; un fijo también se llama', () => {
+    expect(affiliateContact({ phone: '3001112233 / 3014445566' })).toEqual({ place: '', phone: '3001112233 / 3014445566', tel: 'tel:3001112233' })
+    expect(affiliateContact({ phone: '605 3456789' })).toMatchObject({ phone: '605 3456789', tel: 'tel:6053456789' })
+  })
+
+  it('sin datos no sale nada', () => {
+    expect(affiliateContact({ address: null, neighborhood: '', phone: '' })).toEqual({ place: '', phone: '', tel: null })
+    expect(affiliateContact(undefined)).toEqual({ place: '', phone: '', tel: null })
   })
 })

@@ -54,6 +54,15 @@ describe('tarjeta del afiliado (Pedagogía de Afiliados)', () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>🚩 Marcar<\/button>/)
   })
 
+  it('dónde encontrarlo: dirección con barrio y el celular para llamar; sin datos no sale nada', () => {
+    const html = render({ ...base, person: { ...base.person, address: 'CALLE 15 #5-5', neighborhood: 'EL PRADO', phone: '3001112233' } })
+    expect(html).toContain('CALLE 15 #5-5 · EL PRADO')
+    expect(html).toContain('href="tel:3001112233"')
+    expect(html).toContain('aria-label="Llamar a MARÍA FERNANDA GÓMEZ DE LA HOZ al 300 111 2233"')
+    expect(render(base)).not.toContain('📍')
+    expect(render(base)).not.toContain('tel:')
+  })
+
   it('resalta lo buscado', () => {
     expect(render(base, { query: 'gomez' })).toContain('<mark class="bg-yellow-200 text-inherit rounded-sm">GÓMEZ</mark>')
   })

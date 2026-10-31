@@ -1078,6 +1078,12 @@
     "tag": null
    },
    {
+    "id": "pda-contacto",
+    "what": "En el celular, abre un líder y mira las tarjetas de sus afiliados; toca un celular.",
+    "expect": "Cada afiliado muestra su dirección con el barrio y su celular (si los tiene). Al tocar el celular se abre el marcador con el número; quien no tiene datos no muestra esas líneas.",
+    "tag": null
+   },
+   {
     "id": "pda-marcar",
     "what": "Marca un afiliado para eliminar con un motivo.",
     "expect": "Aparece en Marcados para eliminar del Admin.",

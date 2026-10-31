@@ -527,10 +527,12 @@ export class AffiliatePedagogyService implements OnModuleInit {
   // uploadedByName/uploadedByOther: quién subió la foto — si el Admin cambió de
   // Pedagogo a mitad de ronda, el nuevo ve las fotos del anterior, sabe que no
   // son suyas y que no las puede tocar (ver assertNotSomeoneElsesPhoto).
+  // Con su dirección, barrio y celular: el Pedagogo va casa por casa y a veces
+  // tiene que llamar antes para encontrarlo (null si no lo tiene).
   async getAffiliatesForLeader(leaderCedula: string, roundId: number, viewerCedula?: string): Promise<
     Array<{
       personCedula: string;
-      person: { firstName: string; lastName: string };
+      person: { firstName: string; lastName: string; phone: string | null; address: string | null; neighborhood: string | null };
       hasPhoto: boolean;
       photoUrl: string | null;
       thumbUrl: string | null;
@@ -557,7 +559,13 @@ export class AffiliatePedagogyService implements OnModuleInit {
         const photo = photoByCedula.get(a.personCedula);
         return {
           personCedula: a.personCedula,
-          person: { firstName: a.person.firstName, lastName: a.person.lastName },
+          person: {
+            firstName: a.person.firstName,
+            lastName: a.person.lastName,
+            phone: a.person.phone || null,
+            address: a.person.address || null,
+            neighborhood: a.person.neighborhood || null,
+          },
           hasPhoto: !!photo,
           photoUrl: photo ? await photoViewUrl(photo.photoPath, photo.uploadedAt) : null,
           thumbUrl: photo ? await photoThumbUrl(photo.photoPath, photo.uploadedAt) : null,

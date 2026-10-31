@@ -428,3 +428,26 @@ describe('quitar asignaciones en bloque', () => {
     expect(assignmentsRepository.delete).not.toHaveBeenCalled();
   });
 });
+
+describe('AffiliatePedagogyService — afiliados de un líder', () => {
+  it('trae la dirección, el barrio y el celular de cada uno para ir a buscarlo (null si no lo tiene)', async () => {
+    const { service } = buildService();
+    const affiliatesRepository = (service as any).affiliatesRepository;
+    const photosRepository = (service as any).photosRepository;
+    vi.mocked(affiliatesRepository.find).mockResolvedValue([
+      {
+        personCedula: '30',
+        person: { firstName: 'ANA', lastName: 'PEREZ', phone: '3001112233', address: 'CALLE 15 #5-5', neighborhood: 'EL PRADO' },
+        pedagogyFlagReason: null,
+        pedagogyFlagComment: null,
+      },
+      { personCedula: '31', person: { firstName: 'LUIS', lastName: 'ROJAS', phone: '', address: null }, pedagogyFlagReason: null },
+    ]);
+    vi.mocked(photosRepository.find).mockResolvedValue([]);
+    const rows = await service.getAffiliatesForLeader('20', 1, 'peda');
+    expect(rows.map((r) => r.person)).toEqual([
+      { firstName: 'ANA', lastName: 'PEREZ', phone: '3001112233', address: 'CALLE 15 #5-5', neighborhood: 'EL PRADO' },
+      { firstName: 'LUIS', lastName: 'ROJAS', phone: null, address: null, neighborhood: null },
+    ]);
+  });
+});

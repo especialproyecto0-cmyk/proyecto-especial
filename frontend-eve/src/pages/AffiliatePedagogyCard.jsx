@@ -1,10 +1,11 @@
 import { fullName, AFFILIATE_FLAG_REASONS, AFFILIATE_FLAG_REASON_LABEL } from '../utils/pedagogyUtils.js'
-import { highlightParts, takenText } from '../utils/affiliateSearch.js'
+import { affiliateContact, highlightParts, takenText } from '../utils/affiliateSearch.js'
 import PhotoThumb from './PhotoThumb.jsx'
 
 // Tarjeta de un afiliado en Pedagogía de Afiliados (ver AffiliatePedagogyFieldPanel).
 // El nombre completo siempre (el pedagogo no conoce a la persona: tiene que
-// poder leerlo entero), debajo la cédula y el estado, y botones grandes:
+// poder leerlo entero), debajo la cédula y el estado, dónde encontrarlo
+// (dirección y barrio; el celular se toca para llamar), y botones grandes:
 // "📷 Tomar foto" abre la cámara directo y "🖼️ Galería" las fotos guardadas
 // (con un solo botón sin "capture", Android abre solo la galería).
 
@@ -39,6 +40,38 @@ function StatusBadge({ affiliate, locked }) {
       <span className="w-[7px] h-[7px] rounded-full bg-bad" aria-hidden="true" />
       Sin foto
     </span>
+  )
+}
+
+// La dirección y el celular, si los tiene (ver affiliateContact)
+function Contact({ person, name }) {
+  const { place, phone, tel } = affiliateContact(person)
+  if (!place && !phone) return null
+  return (
+    <div className="mt-1 text-[13.5px] leading-snug">
+      {place && (
+        <p className="text-ink-2 break-words">
+          <span aria-hidden="true">📍 </span>
+          {place}
+        </p>
+      )}
+      {phone &&
+        (tel ? (
+          <a
+            href={tel}
+            aria-label={`Llamar a ${name} al ${phone}`}
+            className="inline-flex items-center min-h-9 font-medium text-purple-700 hover:underline break-all"
+          >
+            <span aria-hidden="true">📞&nbsp;</span>
+            {phone}
+          </a>
+        ) : (
+          <p className="text-ink-2 break-words">
+            <span aria-hidden="true">📞 </span>
+            {phone}
+          </p>
+        ))}
+    </div>
   )
 }
 
@@ -184,6 +217,7 @@ function AffiliatePedagogyCard({
             </span>
             {!uploading && <StatusBadge affiliate={a} locked={locked} />}
           </div>
+          <Contact person={a.person} name={name} />
           {mine && a.uploadedAt && <p className="text-[13px] text-ink-2 mt-0.5">Tomada {takenText(a.uploadedAt)}</p>}
           {error && <p className="text-sm text-red-600 mt-1">{error}</p>}
         </div>

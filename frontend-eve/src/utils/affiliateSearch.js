@@ -84,3 +84,19 @@ export function takenText(date, now = new Date()) {
   const [, m, d] = day.split('-')
   return `el ${d}/${m} a las ${time}`
 }
+
+// Dónde encontrarlo: la dirección con el barrio, y el celular para llamarlo antes
+// de ir. Un celular se ve en grupos ("300 111 2233"); si trae dos números
+// ("300… / 301…"), se ve como viene y se llama al primero.
+export function affiliateContact(person) {
+  const place = [person?.address, person?.neighborhood]
+    .map((v) => String(v ?? '').trim())
+    .filter(Boolean)
+    .join(' · ')
+  const raw = String(person?.phone ?? '').trim()
+  const digits = (raw.split(/[/,;]| y /)[0] ?? '').replace(/\D/g, '')
+  const local = digits.length === 12 && digits.startsWith('57') ? digits.slice(2) : digits
+  const alone = raw.replace(/\D/g, '').length === digits.length
+  const phone = alone && /^3\d{9}$/.test(local) ? `${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}` : raw
+  return { place, phone, tel: local.length >= 7 ? `tel:${local}` : null }
+}

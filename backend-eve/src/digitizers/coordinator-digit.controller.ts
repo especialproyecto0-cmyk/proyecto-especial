@@ -195,6 +195,20 @@ export class CoordinatorAccessController {
     return this.service.updateSettings(body);
   }
 
+  // GET /coordinator-access/:cedula/activity — el calendario de actividad de un coordinador
+  @Get(':cedula/activity')
+  @Roles('admin')
+  activity(@Param('cedula') cedula: string) {
+    return this.service.activityOf(cedula);
+  }
+
+  // GET /coordinator-access/:cedula/activity/typed?day=2026-10-14&offset=0 — lo que digitó ese día
+  @Get(':cedula/activity/typed')
+  @Roles('admin')
+  activityTyped(@Param('cedula') cedula: string, @Query('day') day: unknown, @Query('offset') offset: unknown) {
+    return this.service.typedOn(cedula, day, offset);
+  }
+
   // GET /coordinator-access/not-in?coordinator=… — para el Excel de «No entraron»
   @Get('not-in')
   @Roles('admin')

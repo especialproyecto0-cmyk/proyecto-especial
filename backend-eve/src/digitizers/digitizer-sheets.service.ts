@@ -21,6 +21,7 @@ import {
   type SheetFilter,
 } from './digitizer-sheets.rules.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
+import { recordActivity } from './coordinator-activity.js';
 
 // Modo planilla. Con él, los afiliados que digitan los Digitadores no entran
 // directo a la base: quedan en planillas (una por digitador, líder y día) que
@@ -632,6 +633,14 @@ export class DigitizerSheetsService {
     }
     const waiting = sheet.fromCoordinator ? await this.draftsRepository.countBy({ sheetId, pending: true }) : 0;
     if (waiting === 0) await this.sheetsRepository.update({ id: sheetId }, { status: 'integrated', closedAt: now, closedBy: adminUsername });
+    // El calendario de actividad del coordinador: lo que quedó en la base
+    if (sheet.fromCoordinator && counts.new + counts.existing > 0) {
+      await recordActivity(
+        this.draftsRepository,
+        [{ coordinator: sheet.fromCoordinator, username: adminUsername, role: 'admin', at: now, counts: { integrated: counts.new + counts.existing } }],
+        now,
+      );
+    }
     return { sheetId, ...counts, waiting };
   }
 

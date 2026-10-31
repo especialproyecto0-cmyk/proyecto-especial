@@ -133,6 +133,8 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
         '/coordinator-access',
         '/coordinator-access/follow-ups',
         '/coordinator-access/not-in',
+        `/coordinator-access/${me}/activity`,
+        `/coordinator-access/${me}/activity/typed?day=2026-10-14`,
         '/coordinator-verify',
         '/coordinator-verify/next',
         '/coordinator-verify/pending',
@@ -167,6 +169,33 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
       assert.ok(Number.isInteger(c.alerts.withAlerts) && c.alerts.withAlerts <= c.sent, `alertas de ${c.cedula}`)
       assert.equal(typeof c.alerts.kinds, 'object')
     }
+  })
+
+  it('[car-calendario] Admin: el calendario de actividad de un coordinador (plazos y un contador por día)', { skip: !has('admin') && 'sin usuario Admin' }, async () => {
+    const access = await getOk('/coordinator-access', 'admin')
+    const c = access.coordinators[0]
+    if (!c) return
+    const a = await getOk(`/coordinator-access/${c.cedula}/activity`, 'admin')
+    assert.equal(a.coordinator.cedula, c.cedula)
+    assert.match(a.today, /^\d{4}-\d{2}-\d{2}$/)
+    for (const p of a.plazos) {
+      assert.match(p.from, /^\d{4}-\d{2}-\d{2}$/, 'inicio del plazo')
+      assert.ok(p.to === null || p.to >= p.from, `fin del plazo ${p.id}`)
+      assert.equal(typeof p.open, 'boolean')
+    }
+    let last = ''
+    for (const d of a.days) {
+      assert.ok(d.day > last && d.day <= a.today, `días en orden y no después de hoy: ${d.day}`)
+      last = d.day
+      for (const k of ['typed', 'corrected', 'approved', 'notIn', 'returned', 'integrated']) assert.ok(Number.isInteger(d[k]) && d[k] >= 0, `${d.day}.${k}`)
+      assert.equal(d.verifiers.reduce((n, v) => n + v.approved, 0), d.approved, `aprobados de ${d.day}`)
+      assert.equal(d.admins.reduce((n, x) => n + x.integrated, 0), d.integrated, `integrados de ${d.day}`)
+    }
+    // Lo que digitó un día (de a 100); un día que no es fecha, no
+    const typed = await getOk(`/coordinator-access/${c.cedula}/activity/typed?day=${a.today}`, 'admin')
+    assert.ok(typed.total >= typed.items.length && typed.items.length <= 100)
+    assert.equal((await get(`/coordinator-access/${c.cedula}/activity/typed?day=ayer`, { role: 'admin' })).status, 400)
+    assert.equal((await get('/coordinator-access/0000000000/activity', { role: 'admin' })).status, 404)
   })
 
   it('[car-enlinea] Admin: quién está en línea, lo de hoy y las fotos que faltan', { skip: !has('admin') && 'sin usuario Admin' }, async () => {

@@ -40,6 +40,7 @@ import {
   isAlert,
 } from './coordinator-alerts.js';
 import { PersonPhotoService } from '../people/person-photo.service.js';
+import { assembleDays, fillActivityHistory, plazoList, recordActivity, SYNC_PERIODS_SQL, verifierHistory } from './coordinator-activity.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
 // cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
@@ -118,11 +119,17 @@ const affectedRows = (out: unknown): number =>
 // Lo que falta verificar que se manda de una vez a «Uno por uno» y «Tabla»
 const PENDING_LIMIT = 5000;
 
+// «Ver los 32» en el calendario de actividad: lo que digitó un día, de a tantos
+const TYPED_PAGE = 100;
+
 @Injectable()
 export class CoordinatorDigitService implements OnApplicationBootstrap {
   // Freno a «revisar cédula», como el del digitador (ver digitizer-rate.ts)
   private readonly rate = new RateLimiter();
   private readonly logger = new Logger('Fotos de registro');
+  private readonly activityLogger = new Logger('Calendario de actividad');
+  // Lo de antes de arrancar se arma con lo guardado; lo de después se anota al pasar
+  private readonly bootAt = new Date();
 
   constructor(
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
@@ -148,6 +155,15 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           this.logger.log(`Campaña ${campaign.id}: ${filled === 1 ? '1 persona quedó' : `${filled} personas quedaron`} con su foto de registro`);
       })
       .catch((err) => this.logger.error(`No se llenaron las fotos de registro: ${err instanceof Error ? err.message : String(err)}`));
+    // El calendario de actividad: lo de antes, con lo que ya estaba guardado (una sola vez)
+    void this.tenancy.forEachCampaign(async (campaign) => {
+      try {
+        const rows = await fillActivityHistory(this.draftsRepository.manager, this.bootAt);
+        if (rows !== null) this.activityLogger.log(`Campaña ${campaign.id}: se armó lo de antes (${rows} renglones)`);
+      } catch (err) {
+        this.activityLogger.error(`Campaña ${campaign.id}: no se armó lo de antes: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    });
   }
 
   async fillRegistryPhotos(now = new Date()): Promise<number> {
@@ -433,6 +449,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
 
     const roles = await personRoles(this.peopleRepository.manager, data.cedula);
     const draft = await this.sheets.saveDraft({ username: me.username, name: c.name }, leaderCedula, data, now, c.personCedula);
+    await recordActivity(this.draftsRepository, [{ coordinator: c.personCedula, username: me.username, name: c.name, role: 'coordinator', at: now, counts: { typed: 1 } }], now);
     return {
       ok: true,
       pending: true,
@@ -559,6 +576,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       { id, pending: true, verifyStatus: 'returned' },
       { verifyStatus: 'pending', correctedAt: now, correctionBefore: before, verifiedBy: null, verifiedByName: null, verifiedAt: null },
     );
+    await recordActivity(this.draftsRepository, [{ coordinator: me.personCedula, username: me.username, role: 'coordinator', at: now, counts: { corrected: 1 } }], now);
     return { ...out, corrected: true };
   }
 
@@ -885,7 +903,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   // Uno de sus coordinadores (si se lo pasaron a otro verificador, ya no)
   private async verifiableDraft(username: string, id: number) {
     const [row] = await this.draftsRepository.query(
-      `SELECT d.*, s.status AS "sheetStatus" FROM digitizer_drafts d
+      `SELECT d.*, s.status AS "sheetStatus", s."fromCoordinator" FROM digitizer_drafts d
          JOIN digitizer_sheets s ON s.id = d."sheetId"
          JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
         WHERE d.id = $1 AND c.verifier = $2`,
@@ -932,6 +950,11 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const done = await this.draftsRepository.update({ id, pending: true, verifyStatus: 'pending' }, changes);
     if (!done.affected) throw new ConflictException('Ese registro ya se verificó');
     if (clean.decision === 'rejected') await this.sheets.closeIfDone(draft.sheetId, user.username, now);
+    await recordActivity(
+      this.draftsRepository,
+      [{ coordinator: draft.fromCoordinator, username: user.username, name: user.name, role: 'verifier', at: now, counts: clean.decision === 'rejected' ? { notIn: 1 } : { approved: 1 } }],
+      now,
+    );
     return { ok: true, decision: clean.decision };
   }
 
@@ -945,6 +968,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const ids = [...new Set((Array.isArray(input.ids) ? input.ids : []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
     if (ids.length === 0) throw new BadRequestException('Escoge al menos uno');
     if (ids.length > RETURN_MAX) throw new BadRequestException(`Máximo ${RETURN_MAX.toLocaleString('es-CO')} a la vez`);
+    const byCoordinator = new Map<string, number>();
     const returned = await sumInParts(ids, async (part) => {
       const out = await this.draftsRepository.query(
         `UPDATE digitizer_drafts d
@@ -953,12 +977,19 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
            FROM digitizer_sheets s, coordinators c
           WHERE s.id = d."sheetId" AND c."personCedula" = s."fromCoordinator" AND c.verifier = $6
             AND d.pending AND d."verifyStatus" = 'pending' AND d.id = ANY($1)
-          RETURNING d.id`,
+          RETURNING d.id, s."fromCoordinator" AS coordinator`,
         [part, clean.fields.join(','), clean.note, now, user.name, user.username],
       );
+      const rows: Array<{ coordinator: string }> = Array.isArray(out) && Array.isArray(out[0]) ? out[0] : out;
+      for (const r of rows) byCoordinator.set(r.coordinator, (byCoordinator.get(r.coordinator) ?? 0) + 1);
       return affectedRows(out);
     });
     if (returned === 0) throw new ConflictException('Esos registros ya se verificaron');
+    await recordActivity(
+      this.draftsRepository,
+      [...byCoordinator].map(([coordinator, n]) => ({ coordinator, username: user.username, name: user.name, role: 'verifier' as const, at: now, counts: { returned: n } })),
+      now,
+    );
     return { returned };
   }
 
@@ -996,6 +1027,11 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     }
     // Si su planilla se había cerrado sola (todo lo que quedaba no entró), se abre otra vez
     await this.sheetsRepository.update({ id: draft.sheetId, status: 'integrated' }, { status: 'open', closedAt: null, closedBy: null });
+    // En el calendario se resta del día en que lo decidió
+    const status = draft.verifyStatus as string;
+    const decidedAt = new Date((status === 'returned' ? draft.returnedAt : null) ?? draft.verifiedAt ?? Date.now());
+    const counts = status === 'returned' ? { returned: -1 } : status === 'rejected' ? { notIn: -1 } : { approved: -1 };
+    await recordActivity(this.draftsRepository, [{ coordinator: draft.fromCoordinator, username: user.username, role: 'verifier', at: decidedAt, counts }]);
     return { ok: true };
   }
 
@@ -1165,7 +1201,102 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       );
       accounts = Array.isArray(changed[0]) ? (changed[0] as unknown[]).length : changed.length;
     }
+    // El historial de plazos (para el calendario de actividad)
+    if ('digitEnabled' in clean.set || 'digitUntil' in clean.set) {
+      await this.coordinatorsRepository
+        .query(SYNC_PERIODS_SQL, [clean.cedulas, new Date()])
+        .catch((err) => this.activityLogger.warn(`No se anotó el plazo: ${err instanceof Error ? err.message : String(err)}`));
+    }
     return { updated: result.affected ?? 0, accounts };
+  }
+
+  // El calendario de actividad de un coordinador (📅 en Coordinadores): sus
+  // plazos y lo de cada día de toda la campaña. Liviano: un renglón por día
+  // y por quien hizo algo (ver coordinator-activity.ts).
+  async activityOf(cedulaInput: unknown, now = new Date()) {
+    const cedula = text(cedulaInput);
+    const [c]: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT c."personCedula" AS cedula, p."firstName", p."lastName", g.name AS "groupName", c."digitEnabled", c."digitUntil",
+              vp."firstName" AS "verifierFirst", vp."lastName" AS "verifierLast"
+         FROM coordinators c
+         LEFT JOIN persons p ON p.cedula = c."personCedula"
+         LEFT JOIN groups g ON g.code = c."groupCode"
+         LEFT JOIN users vu ON vu.username = c.verifier
+         LEFT JOIN persons vp ON vp.cedula = vu."personCedula"
+        WHERE c."personCedula" = $1`,
+      [cedula],
+    );
+    if (!c) throw new NotFoundException('No se encontró ese coordinador');
+    const [rows, periods, settings] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT a.day, a."actorRole" AS role, a."actorUsername" AS username,
+                coalesce(a."actorName", nullif(trim(coalesce(p."firstName", '') || ' ' || coalesce(p."lastName", '')), '')) AS name,
+                a.typed, a.corrected, a.approved, a."notIn", a.returned, a.integrated, a.login, a."firstAt", a."lastAt"
+           FROM coordinator_activity a
+           LEFT JOIN users u ON u.username = a."actorUsername"
+           LEFT JOIN persons p ON p.cedula = u."personCedula"
+          WHERE a."coordinatorCedula" = $1
+          ORDER BY a.day`,
+        [cedula],
+      ),
+      this.draftsRepository.query(
+        `SELECT id, "startedAt", until, "endedAt", inferred FROM coordinator_digit_periods WHERE "coordinatorCedula" = $1 ORDER BY "startedAt", id`,
+        [cedula],
+      ),
+      this.settingsRepository.query(`SELECT "activitySince" AS since FROM system_settings WHERE id = 1`),
+    ]);
+    const days = assembleDays(rows);
+    return {
+      coordinator: {
+        cedula: c.cedula,
+        name: fullName(c.firstName, c.lastName) || c.cedula,
+        groupName: c.groupName ?? null,
+        verifierName: fullName(c.verifierFirst, c.verifierLast) || null,
+        state: digitState(c as { digitEnabled: boolean; digitUntil: Date | null }, now),
+      },
+      verifiers: verifierHistory(days),
+      plazos: plazoList(periods, now),
+      days,
+      since: settings[0]?.since ?? null,
+      today: colombiaDay(now),
+    };
+  }
+
+  // «Ver los 32»: lo que digitó un día (de a TYPED_PAGE), con en qué va cada uno
+  async typedOn(cedulaInput: unknown, dayInput: unknown, offsetInput: unknown) {
+    const cedula = text(cedulaInput);
+    const day = text(dayInput);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BadRequestException('Ese día no es válido');
+    const offset = Math.max(0, Math.trunc(Number(offsetInput) || 0));
+    const [rows, counted]: [Array<Record<string, any>>, Array<{ total: number }>] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT d.id, d."personCedula", d."firstName", d."lastName", d."leaderCedula", d."createdAt", d.pending, d."verifyStatus", d.result,
+                d."verifyReason", d."verifyNote", d."verifiedAt", d."returnFields", d."returnNote", d."returnedAt",
+                lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+           FROM digitizer_sheets s
+           JOIN digitizer_drafts d ON d."sheetId" = s.id
+           LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+          WHERE s."fromCoordinator" = $1 AND s.day = $2
+          ORDER BY d."createdAt", d.id
+          LIMIT ${TYPED_PAGE} OFFSET $3`,
+        [cedula, day, offset],
+      ),
+      this.draftsRepository.query(
+        `SELECT count(*)::int AS total FROM digitizer_sheets s JOIN digitizer_drafts d ON d."sheetId" = s.id WHERE s."fromCoordinator" = $1 AND s.day = $2`,
+        [cedula, day],
+      ),
+    ]);
+    return {
+      total: counted[0]?.total ?? 0,
+      items: rows.map((r) => ({
+        id: r.id,
+        cedula: r.personCedula,
+        name: fullName(r.firstName, r.lastName) || r.personCedula,
+        leaderName: fullName(r.leaderFirst, r.leaderLast) || r.leaderCedula,
+        at: r.createdAt,
+        ...this.stateFor(r, true),
+      })),
+    };
   }
 
   // «⬇ No entraron»: lo de los coordinadores que no entró (de uno o de todos), para el Excel

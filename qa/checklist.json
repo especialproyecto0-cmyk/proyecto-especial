@@ -334,6 +334,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-calendario",
+    "what": "En Coordinadores, toca el 📅 (o el nombre) de un coordinador que ya digitó. Prueba los plazos de arriba, la tira de meses, toca un día, «Ver los N», «Lo que revisaron» y «Toda la campaña». Apágale y préndele el plazo, y vuelve a abrirlo.",
+    "expect": "Sale cada plazo que le diste (≈ si se armó con lo de antes), los seis números del plazo, el mes en cuadritos (más oscuro, más digitó; gris, sin plazo; punto si devolvieron), y en el día lo que hizo el coordinador, el verificador y el admin, con la hora. «Ver los N» lista lo que digitó ese día y en qué va. Con «Toda la campaña», «Mes a mes». Apagar y prender deja un plazo nuevo; alargar la fecha no.",
+    "tag": "datos"
+   },
+   {
     "id": "car-plancoord",
     "what": "Planillas › De coordinadores: integra lo verificado, baja «No entraron» y revisa «Por verificar después».",
     "expect": "Entra solo lo ✓ y ⚠; lo sin verificar se queda; el Excel trae el motivo.",

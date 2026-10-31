@@ -89,6 +89,8 @@ GET    /census/status                                                   admin, s
 POST   /census/upload                                                   superadmin
 GET    /coordinator-access                                              admin
 PATCH  /coordinator-access                                              admin
+GET    /coordinator-access/:cedula/activity                             admin
+GET    /coordinator-access/:cedula/activity/typed                       admin
 GET    /coordinator-access/follow-ups                                   admin
 POST   /coordinator-access/follow-ups/:id                               admin
 GET    /coordinator-access/not-in                                       admin

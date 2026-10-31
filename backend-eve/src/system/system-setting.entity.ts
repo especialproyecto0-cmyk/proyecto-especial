@@ -52,4 +52,14 @@ export class SystemSetting {
   // una, no vuelve a aparecer sola.
   @Column({ type: 'timestamptz', nullable: true })
   registryPhotosFilledAt: Date | null;
+
+  // El calendario de actividad de los coordinadores (ver
+  // digitizers/coordinator-activity.ts): desde cuándo se anota cada cosa al
+  // pasar, y cuándo se armó, una sola vez, lo de antes con lo que ya estaba
+  // guardado (todo lo anterior a activitySince).
+  @Column({ type: 'timestamptz', nullable: true })
+  activitySince: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  activityFilledAt: Date | null;
 }

@@ -96,7 +96,7 @@ export class UsersController {
   // Responde también su plazo de acceso (lo trae jwt.strategy.ts en cada
   // petición): la app avisa "Tu acceso vence hoy a las…" cuando falta poco.
   async heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
-    await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng);
+    await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng, req.user);
     return { ok: true, accessUntil: req.user.accessUntil ?? null };
   }
 

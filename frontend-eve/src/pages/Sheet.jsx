@@ -5,8 +5,9 @@ import { createPortal } from 'react-dom'
 // en el celular sube desde abajo; en el computador, centrada. Va directo al
 // <body> como ConfirmDialog, y se cierra con Escape o tocando afuera.
 // overFicha: abierta desde la ficha de una persona (que va en una capa más
-// alta): va encima de ella, y Escape cierra solo esta ventana.
-function Sheet({ title, subtitle, onClose, children, wide = false, overFicha = false }) {
+// alta): va encima de ella, y Escape cierra solo esta ventana. xwide: casi
+// todo el ancho del computador (p. ej. el calendario de actividad).
+function Sheet({ title, subtitle, onClose, children, wide = false, xwide = false, overFicha = false }) {
   const id = useId()
 
   useEffect(() => {
@@ -25,7 +26,7 @@ function Sheet({ title, subtitle, onClose, children, wide = false, overFicha = f
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
-        className={`bg-surface w-full ${wide ? 'sm:max-w-xl' : 'sm:max-w-md'} max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]`}
+        className={`bg-surface w-full ${xwide ? 'sm:max-w-6xl' : wide ? 'sm:max-w-xl' : 'sm:max-w-md'} max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-hairline sm:hidden" aria-hidden="true" />

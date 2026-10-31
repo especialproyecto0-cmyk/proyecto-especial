@@ -24,6 +24,7 @@ import {
 import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhrase } from '../utils/accessDeadline.js'
 import { initials } from '../utils/digitizers.js'
 import AlertBadge from './AlertBadge.jsx'
+import CoordinatorActivity from './CoordinatorActivity.jsx'
 import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
@@ -67,6 +68,7 @@ function DigitizerCoordinatorsTab() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [dialog, setDialog] = useState(null) // { kind: 'digit' | 'verifier' | 'rejected' | 'leaders', cedulas, current? }
+  const [activityOf, setActivityOf] = useState(null) // { cedula, name }: su calendario de actividad
   const [presence, setPresence] = useState(null)
 
   const load = useCallback(async () => {
@@ -299,6 +301,7 @@ function DigitizerCoordinatorsTab() {
                 onChange={(set, okText) => change([row.cedula], set, okText)}
                 onDigit={() => setDialog({ kind: 'digit', cedulas: [row.cedula], current: row })}
                 onDownload={() => downloadOne(row)}
+                onActivity={() => setActivityOf({ cedula: row.cedula, name: row.name })}
               />
             ))}
           </ul>
@@ -335,6 +338,7 @@ function DigitizerCoordinatorsTab() {
         </div>
       )}
 
+      {activityOf && <CoordinatorActivity cedula={activityOf.cedula} name={activityOf.name} onClose={() => setActivityOf(null)} />}
       {dialog?.kind === 'digit' && (
         <DigitSheet dialog={dialog} rows={markedRows(rows, dialog.cedulas)} busy={busy} onClose={() => setDialog(null)} onSave={change} />
       )}
@@ -409,7 +413,7 @@ function DigitizerCoordinatorsTab() {
   )
 }
 
-function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigit, onDownload }) {
+function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigit, onDownload, onActivity }) {
   const state = digitState(row)
   const noVerifier = state !== 'off' && lacksVerifier(row)
   const presence = presenceText(row)
@@ -429,7 +433,9 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
       <div className="min-w-0 flex items-start gap-2.5">
         <Avatar row={row} />
         <div className="min-w-0">
-          <p className="text-[15px] font-semibold text-ink break-words">{row.name}</p>
+          <button type="button" onClick={onActivity} className="text-left text-[15px] font-semibold text-ink break-words hover:text-accent hover:underline">
+            {row.name}
+          </button>
           {presence && <p className={`text-[12px] ${presence.online ? 'text-green-700 font-medium' : 'text-ink-2'}`}>{presence.text}</p>}
           <p className="text-[12px] text-ink-2">
             {row.groupName ?? 'Sin grupo'}
@@ -502,17 +508,19 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
 
       <div className="col-start-2 lg:col-start-auto text-[13px] text-ink-2">
         {row.sent === 0 && !row.today ? (
-          'Sin registros'
+          <div className="flex items-center gap-2">
+            Sin registros
+            <ActivityButton name={row.name} onClick={onActivity} />
+          </div>
         ) : (
           <>
             <p>
               <b className="text-ink">{n(row.today)} hoy</b> · {n(row.toVerify)} por verificar · {n(row.sent)} enviados
             </p>
-            {row.alerts?.withAlerts > 0 && (
-              <div className="my-1">
-                <AlertBadge alerts={row.alerts} name={row.name} />
-              </div>
-            )}
+            <div className="my-1 flex items-center gap-2">
+              <ActivityButton name={row.name} onClick={onActivity} />
+              {row.alerts?.withAlerts > 0 && <AlertBadge alerts={row.alerts} name={row.name} />}
+            </div>
             {row.returned > 0 && (
               <p className="text-amber-800 font-medium">
                 ↩ {n(row.returned)} {row.returned === 1 ? 'devuelto' : 'devueltos'} sin corregir
@@ -527,6 +535,24 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
         )}
       </div>
     </li>
+  )
+}
+
+// 📅 El calendario de actividad del coordinador (ver CoordinatorActivity)
+function ActivityButton({ name, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Ver la actividad de ${name}`}
+      title="Ver su actividad"
+      className="h-7 w-7 rounded-full border border-hairline text-accent hover:bg-field inline-flex items-center justify-center shrink-0"
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <path d="M16 2v4M8 2v4M3 10h18" />
+      </svg>
+    </button>
   )
 }
 

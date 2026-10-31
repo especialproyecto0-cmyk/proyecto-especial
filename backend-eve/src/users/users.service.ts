@@ -8,6 +8,7 @@ import { Person } from '../people/person.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
+import { recordActivity } from '../digitizers/coordinator-activity.js';
 import { ROWS_PER_INSERT } from '../shared/in-parts.js';
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
@@ -591,8 +592,9 @@ export class UsersService {
     return { changed: toChange.length, skippedAdmins: admins, accessUntil: until };
   }
 
-  // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend
-  async touchLastSeen(personCedula: string, lat?: number, lng?: number): Promise<{ ok: true }> {
+  // Actualiza la "última vez visto" de un usuario — llamado por el heartbeat del frontend.
+  // Si es un coordinador, marca el día en su calendario de actividad («entró a EVE»).
+  async touchLastSeen(personCedula: string, lat?: number, lng?: number, user?: { username: string; role: string }): Promise<{ ok: true }> {
     const patch: Partial<User> = { lastSeenAt: new Date() };
     if (typeof lat === 'number' && typeof lng === 'number') {
       patch.lat = lat;
@@ -600,6 +602,9 @@ export class UsersService {
       patch.locationUpdatedAt = new Date();
     }
     await this.usersRepository.update({ personCedula }, patch);
+    if (user?.role === 'coordinator') {
+      await recordActivity(this.usersRepository, [{ coordinator: personCedula, username: user.username, role: 'coordinator', at: new Date(), login: true }]);
+    }
     return { ok: true };
   }
 }

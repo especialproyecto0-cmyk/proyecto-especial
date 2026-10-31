@@ -428,6 +428,28 @@ Quedaron, en orden:
       segundos por respaldo (se baja de Amazon y se lee entero). Al montar:
       probarlo con un afiliado de prueba (borrarlo y traerlo de vuelta).
 
+- [ ] **Calendario de actividad de los coordinadores** (octubre 2026).
+      Cargas › Digitadores › Coordinadores › 📅 (o tocando el nombre): sus
+      plazos para digitar, cuánto digitó cada día, lo que aprobó, dejó por
+      fuera o devolvió el verificador, y lo que integró el admin. Un
+      contador por día (tabla `coordinator_activity`, un renglón por día y
+      por persona; ~15 MB en 8 meses con 300 coordinadores) y los plazos en
+      `coordinator_digit_periods`. Las tablas y las columnas nuevas de
+      `system_settings` se crean solas al arrancar.
+      **Al arrancar por primera vez con este cambio**, el servidor arma una
+      sola vez lo de antes con lo que ya estaba guardado en cada registro
+      (el registro del servidor dice «Campaña N: se armó lo de antes (X
+      renglones)»). De esos días no se sabe qué días entró a EVE sin
+      digitar, y si un registro se devolvió dos veces cuenta una. Los
+      plazos de antes no se anotaban: queda uno aproximado por coordinador
+      (con ≈ en la pantalla), desde su primer registro. De ahí en adelante
+      se anota todo al pasar, y alargar la fecha de un plazo abierto no
+      abre uno nuevo; apagar y volver a prender, sí.
+      Lo digitado sin señal cuenta el día en que se envió, no el día en que
+      se digitó en el celular.
+      Al montar: abrir el 📅 de un coordinador que ya digitó y revisar que
+      cuadre con lo que se sabe de él.
+
 ## Datos para llevar al servidor nuevo
 
 - [ ] **La lista de barrios ya revisada, sin las correcciones.** En el

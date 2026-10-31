@@ -330,7 +330,7 @@
    {
     "id": "car-alertas",
     "what": "Haz que un coordinador envíe varios afiliados con el mismo celular, la misma dirección sin apto, el celular del líder, un celular como 3000000000 y cédulas seguidas. Míralo como verificador y como admin.",
-    "expect": "Mientras digita, el coordinador ve el aviso (no lo frena). El verificador ve «Revisa antes de decidir» con cada alerta y «Ver cuáles»; en su lista, «⚠ N con alerta». El admin ve en Coordinadores cuántos tienen alertas y cambia los números en «Alertas de datos raros…».",
+    "expect": "Mientras digita, el coordinador ve el aviso (no lo frena). El verificador ve «Revisa antes de decidir» con cada alerta y «Ver cuáles»; en su lista, «⚠ N con alerta». El admin ve en Coordinadores un ⚠ con el número de cada coordinador: el detalle sale al pasar el mouse (o al tocarlo en el celular); con el filtro «⚠ Con alertas» salen solo esos, del que más tiene al que menos. Cambia los números en «Alertas de datos raros…».",
     "tag": "datos"
    },
    {

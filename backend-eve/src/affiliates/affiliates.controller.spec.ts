@@ -153,5 +153,22 @@ describe('AffiliatesController', () => {
     expect(versions.current).toHaveBeenCalledWith(1);
     expect(sent.map((b) => JSON.parse(gunzipSync(b).toString()))).toEqual(Array(3).fill({ columns: ['personCedula'], rows: [['1001']] }));
   });
+  it('GET /affiliates/report-data: Informes recibe lo armado hace un rato aunque haya cambios; Exportar (?fresh=1), al día', async () => {
+    const service = { reportData: vi.fn().mockResolvedValueOnce({ rows: ['viejo'] }).mockResolvedValueOnce({ rows: ['nuevo'] }) };
+    const versions = { current: vi.fn().mockResolvedValueOnce('3').mockResolvedValue('4') };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService, versions as unknown as DataVersions);
+    const ask = async (query: Record<string, string>) => {
+      let body: Buffer | null = null;
+      const res = { setHeader: vi.fn(), end: (b: Buffer) => (body = b) } as unknown as Response;
+      const req = { headers: { 'accept-encoding': 'gzip' }, query } as unknown as Request;
+      await tenantStorage.run({ campaignId: 1, dataSource: {} as DataSource }, () => controller.reportData(req, res));
+      return JSON.parse(gunzipSync(body as unknown as Buffer).toString()) as unknown;
+    };
+    expect(await ask({})).toEqual({ rows: ['viejo'] });
+    expect(await ask({})).toEqual({ rows: ['viejo'] });
+    expect(await ask({ fresh: '1' })).toEqual({ rows: ['nuevo'] });
+    expect(await ask({})).toEqual({ rows: ['nuevo'] });
+    expect(service.reportData).toHaveBeenCalledTimes(2);
+  });
 });
 

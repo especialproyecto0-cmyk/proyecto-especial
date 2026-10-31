@@ -1,10 +1,12 @@
 import { Entity, PrimaryColumn, Column, Index } from 'typeorm'
-import { PERSON_SEARCH_INDEX } from './person-search.js'
+import { PERSON_NAME_ORDER_INDEX, PERSON_SEARCH_INDEX } from './person-search.js'
 
-// El índice de búsqueda lo arma ensureSearchIndex (TypeORM no sabe armar uno
-// así); synchronize: false para que tampoco lo borre al arrancar.
+// El índice de búsqueda y el de las listas por nombre los arma
+// ensureSearchIndex (TypeORM no sabe armar unos así); synchronize: false para
+// que tampoco los borre al arrancar.
 @Entity('persons')
 @Index(PERSON_SEARCH_INDEX, { synchronize: false })
+@Index(PERSON_NAME_ORDER_INDEX, { synchronize: false })
 export class Person {
   @PrimaryColumn()
   cedula: string

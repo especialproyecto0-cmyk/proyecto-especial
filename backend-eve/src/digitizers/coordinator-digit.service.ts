@@ -263,6 +263,25 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return { byRecord, summary: alertSummary(rows, byRecord) };
   }
 
+  // Las alertas de todos (la lista «Coordinadores» del admin) se guardan un
+  // minuto por campaña: revisarlas todas cuesta (con 300 coordinadores
+  // digitando, ~0,1 s de base y otro tanto de cálculo cada vez que un admin
+  // abre la lista). Lo de cada verificador y cada coordinador sigue al día;
+  // aquí una alerta nueva tarda hasta un minuto en verse. Cambiar los números
+  // de las alertas la borra.
+  private static readonly ALL_ALERTS_MS = 60_000;
+  private allAlertsCache = new Map<number, { at: number; summary: Promise<ReturnType<typeof alertSummary>> }>();
+
+  private allAlertsSummary() {
+    const campaign = this.tenancy.currentCampaignId() ?? 0;
+    const hit = this.allAlertsCache.get(campaign);
+    if (hit && Date.now() - hit.at < CoordinatorDigitService.ALL_ALERTS_MS) return hit.summary;
+    const summary = this.alertsOf('all').then((a) => a.summary);
+    this.allAlertsCache.set(campaign, { at: Date.now(), summary });
+    summary.catch(() => this.allAlertsCache.delete(campaign));
+    return summary;
+  }
+
   // «Foto obligatoria para digitar» (prendida si todavía no se ha tocado)
   private async photoRequired() {
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
@@ -1086,7 +1105,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       this.verifiers(),
       this.photoRequired(),
       this.alertSettings(),
-      this.alertsOf('all'),
+      this.allAlertsSummary(),
     ]);
     const names = new Map(verifiers.map((v) => [v.username, v.name]));
     return {
@@ -1118,7 +1137,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         leaders: r.leaders,
         leadersNoPhoto: r.leadersNoPhoto,
         // Alertas de datos raros en lo que ha enviado: cuántos registros y de qué tipo
-        alerts: { withAlerts: alerts.summary.get(r.cedula)?.withAlerts ?? 0, kinds: alerts.summary.get(r.cedula)?.kinds ?? {} },
+        // (guardadas hasta un minuto: nunca más que los enviados de ahora)
+        alerts: { withAlerts: Math.min(alerts.get(r.cedula)?.withAlerts ?? 0, r.sent), kinds: alerts.get(r.cedula)?.kinds ?? {} },
       }))),
       verifiers,
       settings: { photoRequired, alerts: alertSettings },
@@ -1158,17 +1178,26 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       setting.coordinatorAlerts = { ...alerts };
     }
     await this.settingsRepository.save(setting);
+    this.allAlertsCache.delete(this.tenancy.currentCampaignId() ?? 0);
     return { photoRequired: setting.coordinatorPhotoRequired ?? true, alerts: await this.alertSettings() };
   }
 
   // Los digitadores con el permiso «Verificar», con cuántos coordinadores y registros tiene cada uno
   async verifiers() {
+    // Lo pendiente de una sola pasada, repartido por verificador (antes, una cuenta por digitador)
     const rows: Array<Record<string, any>> = await this.usersRepository.query(
       `SELECT u.username, p."firstName", p."lastName", u."digitizerScope",
-              (SELECT count(*) FROM coordinators c WHERE c.verifier = u.username)::int AS coordinators,
-              (SELECT count(*) FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId" JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
-                WHERE c.verifier = u.username AND d.pending AND d."verifyStatus" = 'pending')::int AS "toVerify"
-         FROM users u LEFT JOIN persons p ON p.cedula = u."personCedula"
+              coalesce(v.coordinators, 0)::int AS coordinators, coalesce(v."toVerify", 0)::int AS "toVerify"
+         FROM users u
+         LEFT JOIN persons p ON p.cedula = u."personCedula"
+         LEFT JOIN (SELECT c.verifier, count(*) AS coordinators, sum(coalesce(t.n, 0)) AS "toVerify"
+                      FROM coordinators c
+                      LEFT JOIN (SELECT s."fromCoordinator" AS cedula, count(*) AS n
+                                   FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+                                  WHERE d.pending AND d."verifyStatus" = 'pending' AND s."fromCoordinator" IS NOT NULL
+                                  GROUP BY 1) t ON t.cedula = c."personCedula"
+                     WHERE c.verifier IS NOT NULL
+                     GROUP BY c.verifier) v ON v.verifier = u.username
         WHERE u.role = 'digitador'
         ORDER BY p."firstName", p."lastName"`,
     );

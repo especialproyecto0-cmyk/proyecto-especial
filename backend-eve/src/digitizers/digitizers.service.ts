@@ -130,20 +130,31 @@ export class DigitizersService {
     throw new HttpException(RATE_LIMITS[kind].message, HttpStatus.TOO_MANY_REQUESTS);
   }
 
-  // Los coordinadores que verifica cada digitador (ver CoordinatorDigitService)
-  private async verifyLoad(now: Date): Promise<Map<string, { coordinators: Array<{ cedula: string; name: string }>; toVerify: number; today: number }>> {
+  // Los coordinadores que verifica cada digitador (ver CoordinatorDigitService).
+  // Lo pendiente se cuenta de una sola pasada y se reparte por coordinador (antes
+  // era una cuenta por coordinador: con 300 y 250 mil afiliados, 1,1 s → 0,02 s).
+  // username: solo el de ese digitador (su calendario).
+  private async verifyLoad(
+    now: Date,
+    username?: string,
+  ): Promise<Map<string, { coordinators: Array<{ cedula: string; name: string }>; toVerify: number; today: number }>> {
     const [coordinators, today]: [Array<Record<string, any>>, Array<{ verifiedBy: string; n: number }>] = await Promise.all([
       this.coordinatorsRepository.query(
-        `SELECT c.verifier, c."personCedula" AS cedula, p."firstName", p."lastName",
-                (SELECT count(*) FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
-                  WHERE s."fromCoordinator" = c."personCedula" AND d.pending AND d."verifyStatus" = 'pending')::int AS "toVerify"
-           FROM coordinators c LEFT JOIN persons p ON p.cedula = c."personCedula"
-          WHERE c.verifier IS NOT NULL
+        `SELECT c.verifier, c."personCedula" AS cedula, p."firstName", p."lastName", coalesce(t.n, 0)::int AS "toVerify"
+           FROM coordinators c
+           LEFT JOIN persons p ON p.cedula = c."personCedula"
+           LEFT JOIN (SELECT s."fromCoordinator" AS cedula, count(*) AS n
+                        FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+                       WHERE d.pending AND d."verifyStatus" = 'pending' AND s."fromCoordinator" IS NOT NULL
+                       GROUP BY 1) t ON t.cedula = c."personCedula"
+          WHERE c.verifier IS NOT NULL ${username ? 'AND c.verifier = $1' : ''}
           ORDER BY p."firstName", p."lastName"`,
+        username ? [username] : [],
       ),
       this.coordinatorsRepository.query(
-        `SELECT "verifiedBy", count(*)::int AS n FROM digitizer_drafts WHERE "verifiedAt" >= $1 AND "verifiedBy" IS NOT NULL GROUP BY "verifiedBy"`,
-        [colombiaDayStart(now)],
+        `SELECT "verifiedBy", count(*)::int AS n FROM digitizer_drafts
+          WHERE "verifiedAt" >= $1 AND "verifiedBy" IS NOT NULL ${username ? 'AND "verifiedBy" = $2' : ''} GROUP BY "verifiedBy"`,
+        username ? [colombiaDayStart(now), username] : [colombiaDayStart(now)],
       ),
     ]);
     const out = new Map<string, { coordinators: Array<{ cedula: string; name: string }>; toVerify: number; today: number }>();
@@ -467,7 +478,7 @@ export class DigitizersService {
         this.usersRepository.query(`SELECT "loginDaysSince" AS since FROM system_settings WHERE id = 1`),
       ]);
     const names = new Map(coordinators.map((c) => [c.cedula, c.name || c.cedula]));
-    const verifying = (await this.verifyLoad(now)).get(user.username);
+    const verifying = (await this.verifyLoad(now, user.username)).get(user.username);
     return {
       digitizer: {
         cedula,

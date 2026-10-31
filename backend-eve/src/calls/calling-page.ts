@@ -99,6 +99,13 @@ export const CALLING_FROM = `
   ) lc ON true
 `;
 
+// Lo mismo sin la última llamada (para contar cuando no se filtra por ella)
+export const CALLING_COUNT_FROM = `
+  FROM affiliates a
+  JOIN persons p ON p.cedula = a."personCedula"
+  LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+`;
+
 export interface CallingRow {
   personCedula: string;
   firstName: string;

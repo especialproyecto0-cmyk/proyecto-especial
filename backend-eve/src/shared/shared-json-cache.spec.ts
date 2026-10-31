@@ -84,6 +84,67 @@ describe('Listas grandes armadas una vez para todos', () => {
   });
 });
 
+describe('Informes: lo armado hace un rato, aunque haya cambios', () => {
+  const STALE = 120_000;
+
+  it('con allowStale sirve lo guardado aunque cambie la versión, hasta maxStaleMs', async () => {
+    const t = clock();
+    const cache = new SharedJsonCache(t.now, STALE);
+    const build = vi.fn().mockResolvedValue({ n: 1 });
+    await cache.get(1, '7', build, true);
+    t.pass(STALE - 1);
+    await cache.get(1, '9', build, true);
+    expect(build).toHaveBeenCalledTimes(1);
+    t.pass(1);
+    await cache.get(1, '10', build, true);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
+  it('sin allowStale (Exportar) se arma de nuevo apenas cambia la versión', async () => {
+    const t = clock();
+    const cache = new SharedJsonCache(t.now, STALE);
+    await cache.get(1, '7', () => Promise.resolve({ name: 'ANA' }), true);
+    t.pass(1_000);
+    expect(
+      unzip(
+        await cache.get(1, '8', () => Promise.resolve({ name: 'ANA MARÍA' })),
+      ),
+    ).toEqual({ name: 'ANA MARÍA' });
+    // Y lo nuevo es lo que reciben después los de Informes
+    expect(
+      unzip(
+        await cache.get(
+          1,
+          '9',
+          () => Promise.reject(new Error('no debería armar')),
+          true,
+        ),
+      ),
+    ).toEqual({ name: 'ANA MARÍA' });
+  });
+
+  it('mientras se arma, los que aceptan algo de hace un rato esperan ese mismo (aunque la versión ya sea otra)', async () => {
+    const cache = new SharedJsonCache(Date.now, STALE);
+    let release: () => void = () => undefined;
+    const build = vi.fn(
+      () => new Promise<unknown>((resolve) => (release = () => resolve({ n: 1 }))),
+    );
+    const first = cache.get(1, '7', build, true);
+    const second = cache.get(1, '8', build, true);
+    release();
+    await Promise.all([first, second]);
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin maxStaleMs, allowStale no cambia nada', async () => {
+    const cache = new SharedJsonCache();
+    const build = vi.fn().mockResolvedValue({ n: 1 });
+    await cache.get(1, '7', build, true);
+    await cache.get(1, '8', build, true);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Responder el JSON ya comprimido', () => {
   function response() {
     const headers: Record<string, string> = {};

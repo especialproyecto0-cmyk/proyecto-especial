@@ -96,6 +96,29 @@ reales. Se van tachando a medida que se hacen.
       solo ~5; con 2 y 25, ~8. Revisar el máximo real de la base (en el
       servicio de Postgres: `SHOW max_connections;`). No bajarlo de más:
       con 15, el panel del líder respondió un 20 % más lento.
+- [ ] **Potencia para la campaña real** (medido con la jornada simulada,
+      `qa/escala/jornada.mjs`, octubre 2026: 250 mil afiliados, 3.000
+      líderes, 300 coordinadores, y hasta 1.500 personas trabajando a la vez):
+      - **Servidor de EVE: mínimo 2 vCPU y 2 GB** en Railway (Settings →
+        Replica Limits). Con 1 GB no alcanza: en la ronda más pesada el
+        servidor llegó a ~950 MB, y armar los datos de Informes con 250 mil
+        afiliados pide de golpe unos 60 MB más. Para pruebas puede quedarse
+        en 1 vCPU / 1 GB.
+      - **La base (servicio de Postgres) es la que más trabaja:** en la
+        ronda «fuerte» (~750 personas) usó 3,5 de 4 núcleos. Darle por lo
+        menos 4 vCPU y 4 GB en la temporada fuerte.
+      - **Conexiones:** cada servidor puede abrir hasta 60 generales más
+        `TENANT_POOL_MAX` (40) por campaña trabajando. Si `SHOW
+        max_connections;` da 100 (lo que trae Postgres si no se toca), con
+        una sola campaña y un servidor apenas cabe (en la prueba se usaron
+        hasta 58 a la vez); con dos campañas activas o dos servidores ya no.
+        Subirlo a 300–500 en el servicio de Postgres, o bajar
+        `TENANT_POOL_MAX` como dice el punto de arriba.
+      - Informes y Gráficas muestran lo armado hasta hace 2 minutos (en plena
+        jornada los datos cambian cada segundo y rearmarlos cada vez tumbaba
+        la base); Exportar siempre baja lo de ese momento. La lista
+        «Coordinadores» del admin muestra las alertas de datos raros de hasta
+        hace 1 minuto.
 
 ## Del análisis a gran escala (octubre 2026)
 

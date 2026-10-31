@@ -8,11 +8,12 @@ import { showError, showInfo } from '../utils/notice.js'
 // de Informes (GET /affiliates/report-data, con su líder y coordinador de
 // GET /leaders), no de GET /affiliates: con 100 mil afiliados eso eran 191 MB y
 // ~30 s (y el servidor subía a más de 1 GB de memoria); así son ~27 MB y un par
-// de segundos, con los mismos datos.
+// de segundos, con los mismos datos. Siempre al día (fresh): lo que se
+// descarga no sale de lo guardado hace un rato para Informes.
 const EXPORTS = [
   { id: 'coordinators', label: 'Coordinadores', load: () => api.get('/coordinators'), sheet: 'Coordinadores', toRow: coordinatorRow },
   { id: 'leaders', label: 'Líderes', load: () => api.get('/leaders'), sheet: 'Lideres', toRow: leaderRow },
-  { id: 'affiliates', label: 'Afiliados', load: () => getReportAffiliates(api), sheet: 'Afiliados', toRow: affiliateRow },
+  { id: 'affiliates', label: 'Afiliados', load: () => getReportAffiliates(api, { fresh: true }), sheet: 'Afiliados', toRow: affiliateRow },
 ]
 
 // Por defecto sale el formato para subir; la info de la relación se marca en «Columnas»

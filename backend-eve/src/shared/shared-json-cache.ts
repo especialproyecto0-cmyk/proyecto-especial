@@ -25,41 +25,64 @@ interface Entry {
 // - lo armado se guarda comprimido hasta 30 s, mientras la versión de los
 //   datos de la campaña no cambie (ver DataVersions): apenas alguien cambia
 //   algo, lo siguiente que se pida se arma de nuevo.
+// - con maxStaleMs (Informes y Gráficas), quien pide con allowStale recibe lo
+//   armado aunque los datos hayan cambiado, mientras tenga menos de
+//   maxStaleMs. En plena jornada (digitadores y coordinadores guardando cada
+//   segundo) la versión cambia todo el tiempo y, sin esto, cada admin que
+//   abre Informes lo arma de nuevo (con 250 mil afiliados: 4–9 s y ~60 MB
+//   cada vez). Lo que no puede salir viejo (Exportar) pide sin allowStale.
 export class SharedJsonCache {
   private readonly entries = new Map<number, Entry>();
   private readonly building = new Map<string, Promise<Buffer>>();
+  // Lo que se está armando ahora por campaña (cualquier versión), para los que aceptan algo de hace un rato
+  private readonly buildingAny = new Map<number, Promise<Buffer>>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly maxStaleMs = 0,
+  ) {}
 
   get(
     campaignId: number,
     version: string,
     build: () => Promise<unknown>,
+    allowStale = false,
   ): Promise<Buffer> {
     const hit = this.entries.get(campaignId);
-    if (
-      hit &&
-      hit.version === version &&
-      this.now() - hit.at < SHARED_CACHE_TTL_MS
-    )
+    const age = hit ? this.now() - hit.at : Infinity;
+    if (hit && hit.version === version && age < SHARED_CACHE_TTL_MS)
       return Promise.resolve(hit.gz);
+    if (hit && allowStale && age < this.maxStaleMs)
+      return Promise.resolve(hit.gz);
+    if (allowStale && this.maxStaleMs > 0) {
+      const any = this.buildingAny.get(campaignId);
+      if (any) return any;
+    }
 
     const key = `${campaignId}:${version}`;
     let pending = this.building.get(key);
     if (!pending) {
       const at = this.now();
+      const keep = Math.max(SHARED_CACHE_TTL_MS, this.maxStaleMs);
       pending = (async () => {
         const gz = await gzipAsync(Buffer.from(JSON.stringify(await build())));
         const entry = { version, at, gz };
-        this.entries.set(campaignId, entry);
+        // Si mientras tanto quedó guardado algo más nuevo, se deja ese
+        const current = this.entries.get(campaignId);
+        if (!current || current.at <= at) this.entries.set(campaignId, entry);
         // Que no quede ocupando memoria si nadie más la pide
         setTimeout(() => {
           if (this.entries.get(campaignId) === entry)
             this.entries.delete(campaignId);
-        }, SHARED_CACHE_TTL_MS).unref();
+        }, keep).unref();
         return gz;
-      })().finally(() => this.building.delete(key));
+      })().finally(() => {
+        this.building.delete(key);
+        if (this.buildingAny.get(campaignId) === pending)
+          this.buildingAny.delete(campaignId);
+      });
       this.building.set(key, pending);
+      this.buildingAny.set(campaignId, pending);
     }
     return pending;
   }
@@ -80,12 +103,14 @@ export function sendGzippedJson(req: Request, res: Response, gz: Buffer): void {
 
 // Responde lo armado para la campaña de la petición (o lo arma). Sin campaña
 // o sin DataVersions (ej. en las pruebas), lo arma y lo responde como siempre.
+// allowStale: sirve lo armado hace un rato aunque haya cambios (ver arriba).
 export async function sendShared(
   req: Request,
   res: Response,
   cache: SharedJsonCache,
   versions: DataVersions | undefined,
   build: () => Promise<unknown>,
+  allowStale = false,
 ): Promise<void> {
   const campaignId = tenantStorage.getStore()?.campaignId;
   if (campaignId === undefined || !versions) {
@@ -93,5 +118,9 @@ export async function sendShared(
     return;
   }
   const version = await versions.current(campaignId);
-  sendGzippedJson(req, res, await cache.get(campaignId, version, build));
+  sendGzippedJson(
+    req,
+    res,
+    await cache.get(campaignId, version, build, allowStale),
+  );
 }

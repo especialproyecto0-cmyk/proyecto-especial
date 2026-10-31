@@ -5,7 +5,8 @@ import { CallLog, CallResult, CALL_RESULTS, CALL_RESULT_LABELS } from './call-lo
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { normalizeUpper } from '../shared/normalize.util.js';
 import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
-import { callingWhere, callerScopeSql, CALLING_FROM, toCallingAffiliate, type CallingPageQuery, type CallingRow } from './calling-page.js';
+import { callingWhere, callerScopeSql, CALLING_COUNT_FROM, CALLING_FROM, toCallingAffiliate, type CallingPageQuery, type CallingRow } from './calling-page.js';
+import { personNameOrder } from '../people/person-search.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 
@@ -67,11 +68,14 @@ export class CallsService {
                 lc.result, lc."calledAt", lc."callerFirstName", lc."callerLastName"
            ${CALLING_FROM}
            ${where.sql}
-          ORDER BY lower(p."firstName" || ' ' || p."lastName") COLLATE "C", a."personCedula"
+          ORDER BY ${personNameOrder('p')}, a."personCedula"
           LIMIT $${n + 1} OFFSET $${n + 2}`,
         [...where.params, q.limit, q.offset],
       ) as Promise<CallingRow[]>,
-      this.callsRepository.query(`SELECT count(*)::int AS total ${CALLING_FROM} ${where.sql}`, where.params) as Promise<{ total: number }[]>,
+      // El total no necesita la última llamada de cada uno, salvo si se filtra por ella
+      this.callsRepository.query(`SELECT count(*)::int AS total ${q.status ? CALLING_FROM : CALLING_COUNT_FROM} ${where.sql}`, where.params) as Promise<
+        { total: number }[]
+      >,
     ]);
     return { rows: rows.map(toCallingAffiliate), total };
   }

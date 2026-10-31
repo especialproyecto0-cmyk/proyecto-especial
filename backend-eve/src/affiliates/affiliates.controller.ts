@@ -15,7 +15,11 @@ import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { DataVersions } from '../tenancy/data-versions.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
+
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
+
+// Informes y Gráficas aceptan lo armado hasta hace 2 minutos (ver SharedJsonCache); Exportar pide ?fresh=1
+const REPORT_MAX_STALE_MS = 120_000;
 
 // Una foto ya aprobada en Revisión de Fotos no la cambia el Líder (en su
 // pantalla tampoco sale el botón): con el permiso de subida podría
@@ -30,7 +34,7 @@ function assertLeaderCanChangePhoto(affiliate: { photoStatus: string }) {
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AffiliatesController {
   // Los datos de Informes, armados una vez para todos (ver shared-json-cache.ts)
-  private readonly reportCache = new SharedJsonCache();
+  private readonly reportCache = new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS);
 
   constructor(
     private readonly affiliatesService: AffiliatesService,
@@ -55,11 +59,13 @@ export class AffiliatesController {
 
   // GET /affiliates/report-data — afiliados en tabla compacta para Informes y
   // Gráficas (ver affiliate-report-data.ts). Mismos roles que GET /affiliates
-  // en esas pantallas.
+  // en esas pantallas. Puede venir de hasta hace 2 minutos (en plena jornada
+  // los datos cambian cada segundo); con ?fresh=1 (Exportar), al día.
   @Get('report-data')
   @Roles('admin', 'supervisor', 'viewer')
   async reportData(@Req() req: Request, @Res() res: Response) {
-    await sendShared(req, res, this.reportCache, this.dataVersions, () => this.affiliatesService.reportData());
+    const fresh = req.query?.fresh === '1';
+    await sendShared(req, res, this.reportCache, this.dataVersions, () => this.affiliatesService.reportData(), !fresh);
   }
 
   // GET /affiliates/counts-by-leader — cuántos afiliados tiene cada líder, por

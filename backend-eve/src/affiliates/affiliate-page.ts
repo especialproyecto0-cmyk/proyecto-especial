@@ -6,6 +6,8 @@
 //
 // Funciones puras (sin base de datos) para poder probar las reglas solas.
 
+import { personNameOrder } from '../people/person-search.js';
+
 export type AffiliateSortField = 'name' | 'cedula' | 'leader' | 'status';
 
 export interface AffiliatePageQuery {
@@ -54,7 +56,7 @@ export function orderByFor(sort: AffiliateSortField): string[] {
     case 'status':
       return ['a."photoStatus"', 'a."personCedula"'];
     default:
-      return [`lower(p."firstName" || ' ' || p."lastName") COLLATE "C"`, 'a."personCedula"'];
+      return [personNameOrder('p'), 'a."personCedula"'];
   }
 }
 

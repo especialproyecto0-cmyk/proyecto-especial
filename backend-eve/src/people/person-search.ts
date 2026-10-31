@@ -21,6 +21,13 @@ import { tenantStorage } from '../tenancy/tenant-context.js';
 export const SEARCH_MIN_LENGTH = 3;
 export const PERSON_SEARCH_INDEX = 'persons_search_trgm';
 
+// Las listas por nombre (Llamadas, Organización › Afiliados) ordenan así; con
+// este índice la base va directo a la página pedida en vez de ordenar a todas
+// las personas (con 270 mil: 0,24 s → 0,05 s el llamador, 0,003 s el admin).
+// La expresión tiene que ser exactamente la del ORDER BY.
+export const PERSON_NAME_ORDER_INDEX = 'persons_name_order';
+export const personNameOrder = (alias: string) => `lower(${alias}."firstName" || ' ' || ${alias}."lastName") COLLATE "C"`;
+
 // Número fijo para el candado de Postgres: con 2 servidores arrancando a la
 // vez, uno arma el índice y el otro espera y luego lo ve listo.
 const SEARCH_LOCK = 724_362;
@@ -153,26 +160,39 @@ async function buildSearchIndex(
         if (!exists) await runner.query(sql);
       }
 
-      const found: Array<{ valid: boolean }> = await runner.query(
-        `SELECT i.indisvalid AS valid FROM pg_index i
-           JOIN pg_class c ON c.oid = i.indexrelid
-           JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname = $1 AND c.relname = $2`,
-        [schema, PERSON_SEARCH_INDEX],
-      );
-      if (found[0]?.valid) return;
-      // A medio armar (se cayó el servidor, o falló la vez anterior): se rehace
-      if (found[0])
-        await runner.query(
-          `DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${PERSON_SEARCH_INDEX}"`,
+      const indexes: Array<[name: string, create: string, label: string]> = [
+        [
+          PERSON_SEARCH_INDEX,
+          `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${PERSON_SEARCH_INDEX}" ON "${schema}".persons
+             USING gin (${personSearchText('persons')} public.gin_trgm_ops)`,
+          'de búsqueda',
+        ],
+        [
+          PERSON_NAME_ORDER_INDEX,
+          `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${PERSON_NAME_ORDER_INDEX}" ON "${schema}".persons
+             ((${personNameOrder('persons')}), cedula)`,
+          'por nombre',
+        ],
+      ];
+      for (const [name, create, label] of indexes) {
+        const found: Array<{ valid: boolean }> = await runner.query(
+          `SELECT i.indisvalid AS valid FROM pg_index i
+             JOIN pg_class c ON c.oid = i.indexrelid
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = $1 AND c.relname = $2`,
+          [schema, name],
         );
-      await runner.query(
-        `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${PERSON_SEARCH_INDEX}" ON "${schema}".persons
-           USING gin (${personSearchText('persons')} public.gin_trgm_ops)`,
-      );
-      logger.log(
-        `Índice de búsqueda listo en la campaña ${campaignId} (${((Date.now() - started) / 1000).toFixed(1)} s)`,
-      );
+        if (found[0]?.valid) continue;
+        // A medio armar (se cayó el servidor, o falló la vez anterior): se rehace
+        if (found[0])
+          await runner.query(
+            `DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${name}"`,
+          );
+        await runner.query(create);
+        logger.log(
+          `Índice ${label} listo en la campaña ${campaignId} (${((Date.now() - started) / 1000).toFixed(1)} s)`,
+        );
+      }
     } finally {
       await runner.query('SELECT pg_advisory_unlock($1)', [SEARCH_LOCK]);
     }

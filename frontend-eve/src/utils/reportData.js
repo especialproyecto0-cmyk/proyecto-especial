@@ -33,8 +33,13 @@ export function hydrateAffiliates(reportData, leaders) {
 const hydrated = new WeakMap()
 
 // Igual que api.get('/affiliates'): resuelve a { data: [afiliados] }.
-export async function getReportAffiliates(api) {
-  const [reportRes, leadersRes] = await Promise.all([api.get('/affiliates/report-data'), api.get('/leaders')])
+// Para Informes y Gráficas el servidor puede dar lo armado hasta hace 2 minutos
+// (en plena jornada los datos cambian cada segundo); fresh (Exportar): al día.
+export const REPORT_DATA_PATH = '/affiliates/report-data'
+export const reportDataPath = (fresh) => (fresh ? `${REPORT_DATA_PATH}?fresh=1` : REPORT_DATA_PATH)
+
+export async function getReportAffiliates(api, { fresh = false } = {}) {
+  const [reportRes, leadersRes] = await Promise.all([api.get(reportDataPath(fresh)), api.get('/leaders')])
   const cached = hydrated.get(reportRes.data)
   if (cached && cached.leaders === leadersRes.data) return { data: cached.affiliates }
   const affiliates = hydrateAffiliates(reportRes.data, leadersRes.data)

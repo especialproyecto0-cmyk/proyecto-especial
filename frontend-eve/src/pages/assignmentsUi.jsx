@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { keysState, toggleKeys } from '../utils/leaderSelection.js'
 import { TriCheckbox } from './ListControls.jsx'
+import useActiveTabInView from '../hooks/useActiveTabInView.js'
 
 // Piezas comunes de Asignaciones (Pedagogía de Líderes y de Afiliados): el
 // mismo buscador, las mismas cifras, los mismos grupos plegables y la misma
@@ -50,9 +51,12 @@ export function Stat({ value, label }) {
   )
 }
 
+// En el celular, si no caben, se deslizan de lado (como SubTabs) y la escogida
+// queda a la vista: así nunca empujan la página más ancha que la pantalla.
 export function Segmented({ options, value, onChange, label }) {
+  const rowRef = useActiveTabInView(value)
   return (
-    <div role="tablist" aria-label={label} className="inline-flex self-start rounded-full bg-field p-1">
+    <div ref={rowRef} role="tablist" aria-label={label} className="inline-flex self-start max-w-full overflow-x-auto rounded-full bg-field p-1">
       {options.map(([id, text]) => (
         <button
           key={id}
@@ -60,7 +64,7 @@ export function Segmented({ options, value, onChange, label }) {
           role="tab"
           aria-selected={value === id}
           onClick={() => onChange(id)}
-          className={`h-9 px-4 rounded-full text-[13px] font-medium transition ${value === id ? 'bg-surface text-ink shadow-card-sm' : 'text-ink-2 hover:text-ink'}`}
+          className={`h-9 px-4 shrink-0 whitespace-nowrap rounded-full text-[13px] font-medium transition ${value === id ? 'bg-surface text-ink shadow-card-sm' : 'text-ink-2 hover:text-ink'}`}
         >
           {text}
         </button>

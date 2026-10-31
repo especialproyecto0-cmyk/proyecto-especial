@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { API_URL, APP_URL, QA_DIR } from './lib/env.mjs'
+import { superadminLogin } from './lib/api.mjs'
 
 // QA completo con un solo comando: pruebas unitarias de la app y del servidor
 // (con la de seguridad de rutas), pruebas de la API y recorrido en el
@@ -59,6 +60,17 @@ if (want('unit')) {
 
 const apiUp = await reachable(`${API_URL}/`)
 const appUp = await reachable(APP_URL)
+
+// El Super Admin entra una sola vez (contraseña y código de su app) y las
+// pruebas de la API y del navegador usan esa sesión: un código no vale dos veces
+if (apiUp && (want('api') || want('e2e')) && !process.env.QA_SUPERADMIN_SESSION) {
+  try {
+    const s = await superadminLogin()
+    if (s) process.env.QA_SUPERADMIN_SESSION = JSON.stringify(s)
+  } catch (err) {
+    console.log(`\n✗ ${err.message}`)
+  }
+}
 if (want('api')) {
   if (!apiUp) console.log(`\n✗ La API no responde en ${API_URL} — se saltan las pruebas de la API`)
   else

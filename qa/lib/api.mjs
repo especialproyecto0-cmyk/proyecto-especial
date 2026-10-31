@@ -1,4 +1,5 @@
-import { API_URL, credentialFor, EDIL_ADMIN } from './env.mjs'
+import { API_URL, credentialFor, EDIL_ADMIN, SUPERADMIN_2FA, SUPERADMIN_SESSION } from './env.mjs'
+import { stepAt, totpCode } from './totp.mjs'
 
 // Cliente de la API para QA. Solo hace lo que se le pide: GET para consultar
 // y, en las pruebas de permisos, intentos que el servidor debe rechazar.
@@ -15,9 +16,45 @@ export async function login(username, password) {
   return { status: res.status, body }
 }
 
+const post = (path, body) =>
+  fetch(`${API_URL}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(
+    async (res) => ({ status: res.status, body: await res.json().catch(() => null) }),
+  )
+
+// Super Admin: después de la contraseña, el código de su app (ver lib/totp.mjs).
+// Un código no vale dos veces: si el de ahora ya se usó, espera el siguiente.
+async function superadminCode(ticket) {
+  if (!SUPERADMIN_2FA)
+    throw new Error('El Super Admin entra con verificación en dos pasos: pon su clave en QA_SUPERADMIN_2FA (qa/.env.qa)')
+  let r = await post('/auth/login/code', { ticket, code: totpCode(SUPERADMIN_2FA) })
+  if (r.status === 401) {
+    const next = (stepAt() + 1) * 30_000 + 1_000
+    await new Promise((resolve) => setTimeout(resolve, next - Date.now()))
+    r = await post('/auth/login/code', { ticket, code: totpCode(SUPERADMIN_2FA) })
+  }
+  return r
+}
+
+// Entrar como Super Admin, con contraseña y código
+export async function superadminLogin() {
+  const cred = credentialFor('superadmin')
+  if (!cred) return null
+  const first = await login(cred.username, cred.password)
+  if (first.body?.twoFactor === 'setup')
+    throw new Error('El Super Admin todavía no tiene activa la verificación en dos pasos: actívala entrando a la app')
+  const r = first.body?.twoFactor === 'code' ? await superadminCode(first.body.ticket) : first
+  if (r.status !== 201 && r.status !== 200) throw new Error(`No se pudo entrar como superadmin (${cred.username}): HTTP ${r.status}`)
+  return { role: 'superadmin', token: r.body.access_token, user: r.body.user }
+}
+
 // La sesión de un rol (se entra una sola vez por corrida)
 export async function session(role) {
   if (sessions.has(role)) return sessions.get(role)
+  if (role === 'superadmin') {
+    const s = SUPERADMIN_SESSION ? JSON.parse(SUPERADMIN_SESSION) : await superadminLogin()
+    if (s) sessions.set(role, s)
+    return s
+  }
   const cred = role === 'edil_admin' ? EDIL_ADMIN : credentialFor(role)
   if (!cred) return null
   const { status, body } = await login(cred.username, cred.password)

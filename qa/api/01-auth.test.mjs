@@ -40,6 +40,22 @@ describe('Entrada (sesión)', () => {
     }
   })
 
+  it('[sup-2fa] Super Admin: la contraseña sola no deja entrar; el pase corto no sirve de sesión', { skip: !credentialFor('superadmin') }, async () => {
+    const cred = credentialFor('superadmin')
+    const r = await login(cred.username, cred.password)
+    assert.equal(r.status, 201)
+    assert.equal(r.body.access_token, undefined, 'con la contraseña sola ya recibió el pase')
+    assert.ok(['code', 'setup'].includes(r.body.twoFactor))
+    assert.equal((await get('/platform/campaigns', { token: r.body.ticket })).status, 401)
+    // El código, sin el pase corto, no deja entrar
+    const noTicket = await fetch(`${API_URL}/auth/login/code`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticket: 'no.es.un.pase', code: '123456' }),
+    })
+    assert.equal(noTicket.status, 401)
+  })
+
   it('[ent-salir] sin sesión, o con una sesión falsa, no se ve nada', async () => {
     for (const path of ['/lookup/summary', '/affiliates/report-data', '/users', '/platform/campaigns']) {
       assert.equal((await get(path)).status, 401, `${path} sin sesión`)

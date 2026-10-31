@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { CONFIGURED_ROLES } from '../lib/env.mjs'
-import { enterAs, settle, expectHealthy, resetWatch } from './lib.mjs'
+import { CONFIGURED_ROLES, credentialFor } from '../lib/env.mjs'
+import { enterAs, settle, expectHealthy, resetWatch, watch } from './lib.mjs'
 
 // Los paneles de cada rol de campo y el del Super Admin: abren, muestran lo
 // suyo, no tienen errores, no intentan guardar nada solo con mirarlos y no se
@@ -66,10 +66,28 @@ test('[sup-campanas] panel del Super Admin y sus pestañas', async ({ page }) =>
   await page.goto('/')
   await settle(page, 800)
   await expect(page.getByText('Campañas').first()).toBeVisible()
-  for (const tab of ['Cruzar', 'Integrar', 'Censo nacional', 'Respaldos', 'Campañas']) {
+  for (const tab of ['Cruzar', 'Integrar', 'Censo nacional', 'Respaldos', 'Seguridad', 'Campañas']) {
     resetWatch(w)
-    await page.getByRole('tab', { name: tab, exact: true }).click()
+    await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
     await settle(page, 800)
+    if (tab === 'Seguridad') await expect(page.getByText('Verificación en dos pasos')).toBeVisible()
     await test.step(tab, () => expectHealthy(page, w))
   }
+})
+
+// Sin escribir el código (un código no vale dos veces): solo que lo pida
+test('[sup-2fa] la contraseña del Super Admin no deja entrar: pide el código de su app', async ({ page }) => {
+  test.skip(!CONFIGURED_ROLES.includes('superadmin'), 'sin usuario Super Admin')
+  const w = watch(page)
+  const cred = credentialFor('superadmin')
+  await page.goto('/')
+  await page.locator('#login-user').fill(cred.username)
+  await page.locator('#login-pass').fill(cred.password)
+  await page.locator('button[type=submit]').click()
+  await expect(page.getByRole('heading', { name: /Verificación en dos pasos|Protege tu cuenta/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Entrar con otro usuario' }).first().click()
+  await expect(page.locator('#login-pass')).toBeVisible()
+  await settle(page)
+  await expectHealthy(page, w)
 })

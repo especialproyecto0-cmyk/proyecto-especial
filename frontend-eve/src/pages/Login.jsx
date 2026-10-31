@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import api, { LOGOUT_REASON_KEY } from '../api/axios.js'
 import { attemptsWarning, countdownText, pauseFrom } from '../utils/loginPause.js'
 import { pendingOnDevice } from '../utils/offlineData.js'
+import { showInfo } from '../utils/notice.js'
+import { recoveryLeftText } from '../utils/twoFactor.js'
+import { LoginCode, LoginSetup } from './TwoFactorScreens.jsx'
 
 // Si la app acaba de sacar a esta persona (suspendida, contraseña cambiada,
 // sesión vencida — ver api/axios.js), se le dice por qué. Se muestra una vez.
@@ -29,6 +32,9 @@ function Login({ onLoginSuccess }) {
   const [loading, setLoading] = useState(false)
   // Lo digitado sin señal que quedó en este equipo (ver utils/offlineQueue.js)
   const [pendingHere] = useState(pendingOnDevice)
+  // Super Admin con la contraseña buena: falta la verificación en dos pasos
+  // ({ step: 'code' | 'setup', ticket }, ver TwoFactorScreens.jsx)
+  const [second, setSecond] = useState(null)
 
   // Mientras está en pausa, el botón cuenta hacia atrás; al terminar, se puede
   // volver a intentar (se borra la contraseña, el usuario queda escrito).
@@ -56,13 +62,12 @@ function Login({ onLoginSuccess }) {
 
     try {
       const response = await api.post('/auth/login', { username, password })
-      const { access_token, user } = response.data
-
-      // Guardamos el token y los datos del usuario para usarlos en el resto de la app
-      localStorage.setItem('token', access_token)
-      localStorage.setItem('user', JSON.stringify(user))
-
-      onLoginSuccess(user) // avisamos al componente padre (App) que el login fue exitoso
+      if (response.data.twoFactor) {
+        setPassword('')
+        setSecond({ step: response.data.twoFactor, ticket: response.data.ticket })
+        return
+      }
+      enter(response.data)
     } catch (err) {
       // 403 lo mandan el interruptor de cuenta suspendida (ver main.ts) y una
       // cuenta suspendida en Credenciales ("Tu cuenta está suspendida.") —
@@ -86,6 +91,44 @@ function Login({ onLoginSuccess }) {
       setLoading(false)
     }
   }
+
+  // Guardamos el token y los datos del usuario para usarlos en el resto de la app
+  // y avisamos al componente padre (App) que el login fue exitoso
+  function enter({ access_token, user, recoveryLeft }) {
+    localStorage.setItem('token', access_token)
+    localStorage.setItem('user', JSON.stringify(user))
+    if (recoveryLeft !== undefined)
+      showInfo(
+        'Entraste con un código de respaldo',
+        `${recoveryLeftText(recoveryLeft)}. Si perdiste el celular, cámbialo en Seguridad.`,
+      )
+    onLoginSuccess(user)
+  }
+
+  // El pase corto venció, o quiere entrar con otro usuario: vuelve a empezar
+  function restart(reason) {
+    setSecond(null)
+    setError(reason)
+    setWarning('')
+  }
+
+  if (second)
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-canvas px-5 py-10">
+        <div className="w-full max-w-sm">
+          <div className="text-center mb-8">
+            <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
+          </div>
+          <div className="bg-surface rounded-card shadow-card p-6 sm:p-8">
+            {second.step === 'code' ? (
+              <LoginCode ticket={second.ticket} onDone={enter} onRestart={restart} />
+            ) : (
+              <LoginSetup ticket={second.ticket} username={username.trim()} onDone={enter} onRestart={restart} />
+            )}
+          </div>
+        </div>
+      </div>
+    )
 
   // Estilo Apple: el título manda (grande, apretado), un subtítulo corto,
   // campos y botón de 48px (cómodos para el dedo) y nada que sobre.

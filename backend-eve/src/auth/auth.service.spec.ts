@@ -13,6 +13,7 @@ import {
   LoginAttempts,
   MAX_CONNECTION_FAILURES,
 } from './login-attempts.service.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 describe('AuthService', () => {
   it('should be defined', () => {
@@ -22,6 +23,7 @@ describe('AuthService', () => {
       mockRepository<Leader>(),
       mockRepository<Coordinator>(),
       {} as unknown as TenancyService,
+      {} as unknown as TwoFactorService,
     );
     expect(service).toBeDefined();
   });
@@ -58,6 +60,7 @@ describe('AuthService', () => {
           }),
           run: (_id: number, fn: () => unknown) => fn(),
         } as unknown as TenancyService,
+        {} as unknown as TwoFactorService,
       );
       return { result: service.login('bladimir', password), sign };
     }
@@ -108,14 +111,38 @@ describe('AuthService', () => {
           locateUsername: vi.fn().mockResolvedValue(location),
           run: (_id: number, fn: () => unknown) => fn(),
         } as unknown as TenancyService,
+        new TwoFactorService(
+          {} as never,
+          { sign: () => 'pase-corto' } as unknown as JwtService,
+        ),
         attempts as unknown as LoginAttempts,
       );
       return { svc, attempts };
     }
 
+    it('Super Admin: la contraseña sola no da el pase; sigue la verificación en dos pasos', async () => {
+      const admin = {
+        id: 1,
+        username: 'jorge.super',
+        passwordHash: await bcrypt.hash('clave', 4),
+        twoFactorEnabledAt: null,
+      };
+      const { svc } = service({ kind: 'platform', admin });
+      const result = await svc.login('jorge.super', 'clave');
+      expect(result).toEqual({ twoFactor: 'setup', ticket: 'pase-corto' });
+      admin.twoFactorEnabledAt = new Date() as never;
+      await expect(svc.login('jorge.super', 'clave')).resolves.toMatchObject({
+        twoFactor: 'code',
+      });
+      await expect(svc.login('jorge.super', 'mala')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
     it('un usuario que no existe responde igual (cuenta y avisa lo que queda)', async () => {
       const { svc } = service(null);
-      for (let i = 0; i < 2; i++) await svc.login('nadie', 'x').catch(() => null);
+      for (let i = 0; i < 2; i++)
+        await svc.login('nadie', 'x').catch(() => null);
       const err = await svc.login('nadie', 'x').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(UnauthorizedException);
       expect((err as UnauthorizedException).getResponse()).toMatchObject({
@@ -131,8 +158,12 @@ describe('AuthService', () => {
       const { svc } = service(null);
       const from = { key: 'ip:sede', mark: 'sede', route: 'afuera › interna' };
       for (let i = 0; i < MAX_CONNECTION_FAILURES - 1; i++)
-        await expect(svc.login(`u${i}`, 'x', from)).rejects.toThrow(UnauthorizedException);
-      const paused = await svc.login('ultimo', 'x', from).catch((e: unknown) => e);
+        await expect(svc.login(`u${i}`, 'x', from)).rejects.toThrow(
+          UnauthorizedException,
+        );
+      const paused = await svc
+        .login('ultimo', 'x', from)
+        .catch((e: unknown) => e);
       expect((paused as { getStatus(): number }).getStatus()).toBe(429);
     });
 

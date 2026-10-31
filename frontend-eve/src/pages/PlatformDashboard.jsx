@@ -9,8 +9,10 @@ import PlatformIntegrate from './PlatformIntegrate.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
 import PlatformPlaces from './PlatformPlaces.jsx'
+import PlatformSecurity from './PlatformSecurity.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
+import { recoveryLeftText, recoveryLow } from '../utils/twoFactor.js'
 
 const TYPE_LABEL = { concejal: 'Concejal', edil: 'Edil' }
 const TYPE_HELP = {
@@ -28,6 +30,7 @@ const TABS = [
   { id: 'integrate', label: 'Integrar' },
   { id: 'census', label: 'Censo nacional' },
   { id: 'backups', label: 'Respaldos' },
+  { id: 'security', label: 'Seguridad' },
 ]
 
 // Panel del Super Admin: todas las campañas (cada una es un universo aparte),
@@ -48,6 +51,21 @@ function PlatformDashboard({ user, onLogout }) {
   const [places, setPlaces] = useState({ neighborhoods: 0, cities: 0 })
   // «Gestionar ›» en una campaña: abre Digitación con esa campaña a la vista
   const [focusCampaign, setFocusCampaign] = useState(null)
+  // Su verificación en dos pasos: con pocos códigos de respaldo, se avisa arriba
+  const [security, setSecurity] = useState(null)
+
+  const loadSecurity = useCallback(async () => {
+    try {
+      setSecurity((await api.get('/platform/security')).data)
+    } catch {
+      // Sin el dato, el panel abre igual
+    }
+  }, [])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await)
+    loadSecurity()
+  }, [loadSecurity])
 
   const loadRequests = useCallback(async () => {
     try {
@@ -142,7 +160,14 @@ function PlatformDashboard({ user, onLogout }) {
 
         <SubTabs
           tabs={TABS.map((t) => {
-            const badge = t.id === 'requests' ? requests?.pendingCount : t.id === 'neighborhoods' ? places.neighborhoods + places.cities : 0
+            const badge =
+              t.id === 'requests'
+                ? requests?.pendingCount
+                : t.id === 'neighborhoods'
+                  ? places.neighborhoods + places.cities
+                  : t.id === 'security' && recoveryLow(security?.recoveryLeft)
+                    ? '!'
+                    : 0
             return badge
               ? {
                   ...t,
@@ -163,8 +188,20 @@ function PlatformDashboard({ user, onLogout }) {
             setFocusCampaign(null)
             if (id === 'requests') loadRequests()
             if (id === 'neighborhoods') loadNeighborhoods()
+            if (id === 'security') loadSecurity()
           }}
         />
+
+        {tab !== 'security' && recoveryLow(security?.recoveryLeft) && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[14px] text-amber-900">
+            <span className="flex-1 min-w-0">{recoveryLeftText(security.recoveryLeft)}. Genera códigos nuevos para no quedarte por fuera si pierdes el celular.</span>
+            <button type="button" onClick={() => setTab('security')} className="min-h-9 font-medium underline">
+              Ir a Seguridad
+            </button>
+          </div>
+        )}
+
+        {tab === 'security' && <PlatformSecurity user={user} status={security} onChanged={loadSecurity} />}
 
         {tab === 'neighborhoods' && <PlatformPlaces pending={places} onChanged={loadNeighborhoods} />}
 

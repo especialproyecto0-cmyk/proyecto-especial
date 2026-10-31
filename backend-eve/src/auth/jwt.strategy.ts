@@ -12,6 +12,9 @@ import { schemaFor } from '../tenancy/entities.js';
 export const SUSPENDED_MESSAGE = 'Tu cuenta está suspendida.';
 export const PASSWORD_CHANGED_MESSAGE = 'Tu contraseña cambió. Pídele la nueva al Admin.';
 export const EXPIRED_MESSAGE = 'Tu plazo de acceso terminó.';
+// El Super Admin entra con verificación en dos pasos (ver two-factor.service.ts):
+// un pase de antes, o de una sesión que se cerró, ya no sirve
+export const SUPERADMIN_SESSION_CLOSED = 'Tu sesión se cerró. Vuelve a entrar con tu código de verificación.';
 
 // Se le venció el plazo de acceso (Credenciales › Plazo)
 export function accessExpired(account: { accessUntil?: Date | null }, now = Date.now()): boolean {
@@ -40,12 +43,20 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // token siga siendo válido por tiempo, aquí se rechaza de inmediato en la
     // siguiente petición que haga.
     async validate(payload: any) {
-        // Super Admin: no es de ninguna campaña — basta con que siga existiendo.
+        // El pase corto de la verificación en dos pasos solo sirve para escribir el código
+        if (payload.purpose) throw new UnauthorizedException('Tu sesión terminó. Vuelve a iniciar sesión.');
+
+        // Super Admin: no es de ninguna campaña. Que siga existiendo, que el
+        // pase venga de la verificación en dos pasos (mfa) y que no se haya
+        // cerrado su sesión desde Seguridad (sv).
         if (payload.role === 'superadmin') {
-            const exists = await this.dataSource.getRepository(PlatformAdmin).existsBy({ username: payload.username });
-            if (!exists) throw new UnauthorizedException('Tu acceso fue revocado');
+            await this.assertSuperadminSession(payload.username, payload.mfa ? payload.sv : undefined);
             return { userId: payload.sub, username: payload.username, role: 'superadmin', personCedula: null, campaignId: null };
         }
+
+        // El Super Admin dando soporte en una campaña (imp): su sesión tiene que
+        // seguir abierta (isv). Los pases de soporte de antes no lo traen.
+        if (payload.imp) await this.assertSuperadminSession(payload.imp, payload.isv);
 
         // Una campaña suspendida deja afuera a todos los suyos, al instante
         // (menos al Super Admin que entró como soporte: imp).
@@ -88,5 +99,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             accessUntil: account.accessUntil ?? null,
             ...(coordinatorAccess ? { coordinatorAccess } : {}),
         };
+    }
+
+    private async assertSuperadminSession(username: string, sessionVersion: number | undefined) {
+        const admin = await this.dataSource
+            .getRepository(PlatformAdmin)
+            .findOne({ where: { username }, select: { id: true, sessionVersion: true } });
+        if (!admin) throw new UnauthorizedException('Tu acceso fue revocado');
+        if (sessionVersion === undefined || sessionVersion !== admin.sessionVersion)
+            throw new UnauthorizedException(SUPERADMIN_SESSION_CLOSED);
     }
 }

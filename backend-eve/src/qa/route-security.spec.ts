@@ -36,7 +36,15 @@ const ROLES = [
 ];
 
 // Rutas abiertas a propósito
-const PUBLIC = ['POST /auth/login', 'GET /'];
+// Entrar: la contraseña y, para el Super Admin, el código de la verificación en
+// dos pasos (con el pase corto que responde la contraseña, ver two-factor.service.ts)
+const PUBLIC = [
+  'POST /auth/login',
+  'POST /auth/login/code',
+  'POST /auth/login/setup',
+  'POST /auth/login/setup/confirm',
+  'GET /',
+];
 // Con sesión pero para cualquier rol, a propósito
 const ANY_ROLE = ['POST /auth/switch-role'];
 

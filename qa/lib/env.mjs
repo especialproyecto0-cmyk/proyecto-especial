@@ -51,5 +51,12 @@ export function credentialFor(role) {
 
 export const EDIL_ADMIN = parseCredential(env.QA_EDIL_ADMIN)
 
+// La clave de la app de autenticación del Super Admin (verificación en dos
+// pasos): la que sale en «Escribe la clave a mano» al activarla
+export const SUPERADMIN_2FA = (env.QA_SUPERADMIN_2FA || '').replace(/\s/g, '')
+// La sesión del Super Admin que abrió run.mjs, para no pedir un código en cada
+// archivo de pruebas (un código no vale dos veces)
+export const SUPERADMIN_SESSION = env.QA_SUPERADMIN_SESSION || ''
+
 // Los roles que tienen usuario configurado
 export const CONFIGURED_ROLES = Object.keys(ROLE_VARS).filter((r) => credentialFor(r))

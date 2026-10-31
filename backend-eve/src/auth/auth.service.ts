@@ -12,6 +12,7 @@ import type { Campaign } from '../tenancy/campaign.entity.js';
 import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 import type { Connection } from './client-connection.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 @Injectable()
 export class AuthService {
@@ -23,6 +24,7 @@ export class AuthService {
     @InjectRepository(Coordinator)
     private readonly coordinatorsRepository: Repository<Coordinator>,
     private readonly tenancy: TenancyService,
+    private readonly twoFactor: TwoFactorService,
     @Optional() loginAttempts?: LoginAttempts,
   ) {
     this.attempts = loginAttempts ?? new InMemoryLoginAttempts();
@@ -46,15 +48,14 @@ export class AuthService {
     return this.attempts.guard(username, async () => {
       if (!location) throw new UnauthorizedException('Usuario o contraseña incorrectos');
 
+      // Super Admin: con la contraseña buena todavía no entra; sigue el código
+      // de la verificación en dos pasos (o activarla). Ver two-factor.service.ts.
       if (location.kind === 'platform') {
         const { admin } = location;
         if (!(await bcrypt.compare(password ?? '', admin.passwordHash))) {
           throw new UnauthorizedException('Usuario o contraseña incorrectos');
         }
-        return {
-          access_token: this.jwtService.sign({ sub: admin.id, username: admin.username, role: 'superadmin' }),
-          user: { username: admin.username, role: 'superadmin', firstName: admin.name, lastName: '' },
-        };
+        return this.twoFactor.afterPassword(admin);
       }
 
       const { campaign } = location;

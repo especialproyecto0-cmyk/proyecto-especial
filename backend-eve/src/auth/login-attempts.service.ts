@@ -123,12 +123,15 @@ export abstract class LoginAttemptsBase {
   // check: revisa usuario y contraseña. Un 401 es contraseña mala (cuenta); un
   // 403 (cuenta suspendida, plazo vencido) es que la contraseña era la buena.
   // from: desde qué conexión llega (ver clientConnection).
+  // wrongText: lo que dice un fallo (el código de la verificación en dos pasos
+  // cuenta aparte, con su propio texto: ver two-factor.service.ts).
   guard<T>(
     username: unknown,
     check: () => Promise<T>,
     from?: Connection,
+    wrongText = BAD_CREDENTIALS,
   ): Promise<T> {
-    const byUser = () => this.queued(loginKey(username), check);
+    const byUser = () => this.queued(loginKey(username), check, wrongText);
     const mode = this.connectionMode();
     if (!from || mode === 'off') return byUser();
     if (from.key === null) return this.unknownConnection(from, byUser);
@@ -219,9 +222,13 @@ export abstract class LoginAttemptsBase {
     }
   }
 
-  private queued<T>(key: string, check: () => Promise<T>): Promise<T> {
+  private queued<T>(
+    key: string,
+    check: () => Promise<T>,
+    wrongText: string,
+  ): Promise<T> {
     const run = (this.queues.get(key) ?? Promise.resolve()).then(() =>
-      this.attempt(key, check),
+      this.attempt(key, check, wrongText),
     );
     const done = run.catch(() => undefined);
     this.queues.set(key, done);
@@ -231,7 +238,11 @@ export abstract class LoginAttemptsBase {
     return run;
   }
 
-  private async attempt<T>(key: string, check: () => Promise<T>): Promise<T> {
+  private async attempt<T>(
+    key: string,
+    check: () => Promise<T>,
+    wrongText: string,
+  ): Promise<T> {
     const { attempts, pausedSeconds } = await this.begin(key);
     if (pausedSeconds > 0) throw new LoginPausedException(pausedSeconds);
     // Varios a la vez con el mismo usuario (en otro servidor) y ya se pasaron
@@ -247,7 +258,7 @@ export abstract class LoginAttemptsBase {
       if (attempts >= MAX_LOGIN_ATTEMPTS)
         throw new LoginPausedException(await this.pause(key), true);
       throw new UnauthorizedException({
-        message: BAD_CREDENTIALS,
+        message: wrongText,
         attemptsLeft: MAX_LOGIN_ATTEMPTS - attempts,
         pauseMinutes: LOGIN_PAUSE_MINUTES,
       });

@@ -5,14 +5,24 @@ import {
   SUSPENDED_MESSAGE,
   PASSWORD_CHANGED_MESSAGE,
   EXPIRED_MESSAGE,
+  SUPERADMIN_SESSION_CLOSED,
 } from './jwt.strategy.js';
 import type { UsersService } from '../users/users.service.js';
 import type { TenancyService } from '../tenancy/tenancy.service.js';
 
 // La revisión que corre en CADA petición: cuenta borrada, suspendida o con la
 // contraseña cambiada → afuera en el siguiente clic.
+// platform: el Super Admin (public.platform_admins), para su pase y el de soporte
 function strategy(
-  account: { suspendedAt: Date | null; sessionVersion: number } | null,
+  account: {
+    suspendedAt: Date | null;
+    sessionVersion: number;
+    accessUntil?: Date | null;
+  } | null,
+  platform: { username: string; sessionVersion: number } | null = {
+    username: 'jorge.super',
+    sessionVersion: 4,
+  },
 ) {
   const usersService = {
     sessionState: vi.fn().mockResolvedValue(account),
@@ -22,7 +32,15 @@ function strategy(
     findCampaign: () => ({ id: 1, active: true }),
     findCampaignFresh: () => Promise.resolve({ id: 1, active: true }),
   } as unknown as TenancyService;
-  return new JwtStrategy(usersService, tenancy, {} as DataSource);
+  const dataSource = {
+    getRepository: () => ({
+      findOne: ({ where }: { where: { username: string } }) =>
+        Promise.resolve(
+          platform && where.username === platform.username ? platform : null,
+        ),
+    }),
+  } as unknown as DataSource;
+  return new JwtStrategy(usersService, tenancy, dataSource);
 }
 const payload = {
   sub: 7,
@@ -78,10 +96,51 @@ describe('JwtStrategy.validate', () => {
         ...payload,
         role: 'admin',
         imp: 'jorge.super',
+        isv: 4,
       }),
     ).resolves.toMatchObject({
       impersonatedBy: 'jorge.super',
     });
+  });
+
+  it('el soporte se cierra cuando el Super Admin cierra sus sesiones (o es de antes)', async () => {
+    const support = { ...payload, role: 'admin', imp: 'jorge.super' };
+    const open = strategy({ suspendedAt: null, sessionVersion: 5 });
+    await expect(open.validate({ ...support, isv: 3 })).rejects.toThrow(
+      SUPERADMIN_SESSION_CLOSED,
+    );
+    await expect(open.validate(support)).rejects.toThrow(
+      SUPERADMIN_SESSION_CLOSED,
+    );
+  });
+
+  it('Super Admin: solo con el pase de la verificación en dos pasos y su sesión abierta', async () => {
+    const superadmin = { sub: 1, username: 'jorge.super', role: 'superadmin' };
+    const s = strategy(null);
+    await expect(
+      s.validate({ ...superadmin, mfa: true, sv: 4 }),
+    ).resolves.toMatchObject({ role: 'superadmin', campaignId: null });
+    // Un pase de antes de la verificación (sin mfa), o de una sesión cerrada
+    await expect(s.validate({ ...superadmin, sv: 4 })).rejects.toThrow(
+      SUPERADMIN_SESSION_CLOSED,
+    );
+    await expect(
+      s.validate({ ...superadmin, mfa: true, sv: 3 }),
+    ).rejects.toThrow(SUPERADMIN_SESSION_CLOSED);
+    await expect(
+      strategy(null, null).validate({ ...superadmin, mfa: true, sv: 4 }),
+    ).rejects.toThrow('Tu acceso fue revocado');
+  });
+
+  it('el pase corto (solo para escribir el código) no sirve para entrar', async () => {
+    await expect(
+      strategy(null).validate({
+        sub: 1,
+        username: 'jorge.super',
+        purpose: '2fa',
+        step: 'code',
+      }),
+    ).rejects.toThrow('Vuelve a iniciar sesión');
   });
 
   it('con el plazo vencido, afuera; con plazo vigente pasa y la app recibe la fecha', async () => {

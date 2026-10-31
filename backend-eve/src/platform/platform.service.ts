@@ -7,6 +7,7 @@ import { UsersService } from '../users/users.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { CAMPAIGN_TYPES, CampaignType, SECURITY_CODE_PATTERN } from '../tenancy/campaign.entity.js';
 import { schemaFor } from '../tenancy/entities.js';
+import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
 import { campaignInfo } from '../auth/auth.service.js';
 import { CensusService } from '../census/census.service.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
@@ -217,6 +218,8 @@ export class PlatformService {
     const campaign = this.tenancy.findCampaign(campaignId);
     if (!campaign) throw new NotFoundException('Esa campaña no existe');
 
+    // Su sesión de Super Admin (isv): si la cierra desde Seguridad, el soporte también se cierra
+    const platformAdmin = await this.main.getRepository(PlatformAdmin).findOne({ where: { username: superadminUsername }, select: { id: true, sessionVersion: true } });
     return this.tenancy.run(campaign.id, async () => {
       const admin = await this.usersRepository.findOne({ where: { role: 'admin' }, order: { id: 'ASC' }, relations: ['person'] });
       if (!admin) throw new BadRequestException('Esa campaña no tiene ningún Admin para entrar como él');
@@ -227,6 +230,7 @@ export class PlatformService {
         personCedula: admin.personCedula,
         cid: campaign.id,
         imp: superadminUsername,
+        isv: platformAdmin?.sessionVersion ?? 0,
         sv: admin.sessionVersion ?? 0,
       };
       return {

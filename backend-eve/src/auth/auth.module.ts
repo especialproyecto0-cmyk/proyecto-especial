@@ -7,6 +7,8 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
 import { LoginAttempts } from './login-attempts.service.js';
+import { TwoFactorService } from './two-factor.service.js';
+import { PlatformSecurityController } from './platform-security.controller.js';
 import { UsersModule } from '../users/users.module.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
@@ -25,8 +27,8 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
       signOptions: { expiresIn: '8h' },
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, LoginAttempts],
+  controllers: [AuthController, PlatformSecurityController],
+  providers: [AuthService, JwtStrategy, LoginAttempts, TwoFactorService],
   // LoginAttempts: Credenciales muestra quién está en pausa y lo desbloquea
   exports: [PassportModule, JwtModule, LoginAttempts],
 })

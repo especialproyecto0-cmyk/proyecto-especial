@@ -1138,6 +1138,36 @@
   "title": "Super Admin (plataforma)",
   "items": [
    {
+    "id": "sup-2fa",
+    "what": "Entra como Super Admin con usuario y contraseña.",
+    "expect": "No entra todavía: pide el código de 6 números de la app de autenticación (con «Entrar con otro usuario» para volver). Con el código bueno entra; el mismo código otra vez, no.",
+    "tag": null
+   },
+   {
+    "id": "sup-2fa-activar",
+    "what": "En un Super Admin sin la verificación activa (o después de apagarla con SUPERADMIN_2FA_RESET), entra en el celular y en el computador.",
+    "expect": "Antes del panel pide activarla: QR (en el celular, también «Agrégala desde aquí»), la clave para escribir a mano y el primer código. Luego muestra 10 códigos de respaldo para descargar o copiar, y no sigue sin marcar «Ya los guardé».",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-2fa-respaldo",
+    "what": "Entra con «¿No tienes el celular? Usa un código de respaldo».",
+    "expect": "Entra y avisa cuántos códigos quedan. El mismo código otra vez no sirve. Con 3 o menos, el panel avisa arriba y la pestaña Seguridad sale con «!».",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-2fa-errores",
+    "what": "Escribe códigos equivocados al entrar.",
+    "expect": "Dice que el código no es correcto y, al quedar 2 o 1, cuántos intentos quedan. Al 5.º espera 15 minutos con cuenta atrás.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-seguridad",
+    "what": "En Seguridad, prueba «Cambiar de celular», «Generar códigos nuevos» y «Cerrar mis otras sesiones», con una sesión abierta también en otro equipo.",
+    "expect": "Cada una pide el código. En este equipo sigue adentro; en el otro, al siguiente clic, sale con «Tu sesión se cerró». Con el celular nuevo, el código del viejo ya no sirve; los códigos de respaldo viejos dejan de servir con los nuevos.",
+    "tag": "datos"
+   },
+   {
     "id": "sup-campanas",
     "what": "Revisa la lista de campañas.",
     "expect": "Cada una con su tipo, responsable y estado.",

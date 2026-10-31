@@ -49,6 +49,27 @@ reales. Se van tachando a medida que se hacen.
       (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`: crear una nueva en IAM,
       ponerla en Railway, y después desactivar la vieja),
       `SUPERADMIN_PASSWORD` y `GOOGLE_MAPS_API_KEY`.
+- [ ] **Verificación en dos pasos del Super Admin** (obligatoria desde
+      octubre 2026; ver `backend-eve/src/auth/two-factor.service.ts`):
+      - **Antes de subir:** crear en Railway la variable `SUPERADMIN_2FA_KEY`,
+        un texto largo al azar (como `JWT_SECRET`). Es la llave con la que se
+        guarda cifrada la clave de la app de autenticación. Si no está, el
+        servidor usa una de desarrollo y lo avisa en los registros. **No
+        cambiarla después:** si cambia, el código de la app deja de servir
+        (se entra con un código de respaldo y se cambia de celular).
+      - **La primera vez que entres después de subirlo**, con el celular a la
+        mano: la app pide activarla (QR y primer código) y muestra 10 códigos
+        de respaldo. Guárdalos fuera del celular. Las sesiones del Super Admin
+        de antes, y las de soporte en las campañas, se cierran solas.
+      - **Si se pierde el celular y los códigos:** en Railway poner
+        `SUPERADMIN_2FA_RESET` con cualquier texto (ej. la fecha), reiniciar,
+        y entrar enseguida a activarla otra vez: mientras no esté activa,
+        quien sepa la contraseña podría activarla con su celular. Se aplica
+        una sola vez por valor (no se vuelve a apagar en cada reinicio), pero
+        conviene quitar la variable después.
+      - **QA contra el servidor real:** poner en `qa/.env.qa` la clave de la
+        app (`QA_SUPERADMIN_2FA`, la de «Escribe la clave a mano»). Solo en ese
+        archivo, nunca en el chat.
 - [ ] **Dos servidores (réplicas) para la temporada electoral**, o antes si se
       nota lento. Un servidor aguanta ~140 consultas por segundo del panel del
       líder (medido con 100 mil afiliados); 2.000 líderes con el panel

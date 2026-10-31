@@ -1,8 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { createHash } from 'node:crypto';
+import { DataSource, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { schemaFor, tenantTableNames } from './entities.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
+import { hasTwoFactorKey, TWO_FACTOR_KEY_VAR } from '../auth/secret-box.js';
 
 const logger = new Logger('Campañas');
 
@@ -59,4 +61,36 @@ export async function ensurePlatformAdmin(main: DataSource): Promise<void> {
     await repo.save(existing);
     logger.log(`Contraseña del Super Admin actualizada: ${username}`);
   }
+
+  if (!hasTwoFactorKey())
+    logger.warn(
+      `Falta ${TWO_FACTOR_KEY_VAR}: la verificación en dos pasos del Super Admin guarda su clave con la llave de desarrollo. Ponla en Railway (un texto largo al azar).`,
+    );
+  if (existing) await resetTwoFactorIfAsked(repo, existing);
+}
+
+// SUPERADMIN_2FA_RESET (cualquier texto, ej. la fecha): apaga la verificación
+// en dos pasos del Super Admin, para cuando perdió el celular y los códigos de
+// respaldo. Al entrar se le pide activarla otra vez. Se aplica una sola vez por
+// valor (se guarda su huella): aunque la variable se quede puesta, no se vuelve
+// a apagar en cada reinicio. Igual hay que quitarla después.
+export async function resetTwoFactorIfAsked(repo: Repository<PlatformAdmin>, admin: PlatformAdmin, value = process.env.SUPERADMIN_2FA_RESET) {
+  const text = value?.trim();
+  if (!text) return false;
+  const mark = createHash('sha256').update(text).digest('hex');
+  if (admin.twoFactorResetMark === mark) return false;
+  Object.assign(admin, {
+    totpSecret: null,
+    totpPendingSecret: null,
+    twoFactorEnabledAt: null,
+    totpLastStep: null,
+    recoveryCodes: [],
+    sessionVersion: (admin.sessionVersion ?? 0) + 1,
+    twoFactorResetMark: mark,
+  });
+  await repo.save(admin);
+  logger.warn(
+    `Verificación en dos pasos del Super Admin apagada por SUPERADMIN_2FA_RESET (${admin.username}). Al entrar, se le pide activarla otra vez. Quita la variable de Railway.`,
+  );
+  return true;
 }

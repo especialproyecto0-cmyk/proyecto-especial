@@ -21,6 +21,7 @@ import DigitizerCoordinatorsTab from './DigitizerCoordinatorsTab.jsx'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { verifyingText } from '../utils/coordinatorDigit.js'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
+import DigitizerActivity from './DigitizerActivity.jsx'
 import { holdingSummary } from '../utils/digitizerAssignments.js'
 import { control, Segmented } from './assignmentsUi.jsx'
 
@@ -56,7 +57,7 @@ async function copyText(text) {
 function DigitizersPanel() {
   const [overview, setOverview] = useState(null)
   const [error, setError] = useState('')
-  const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove', digitizer?, credentials? }
+  const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove'|'activity', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
   const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'offline' (sin internet) | 'sheets' (modo planilla)
   const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
@@ -239,6 +240,7 @@ function DigitizersPanel() {
                   onResetPassword={() => resetPassword(d)}
                   onToggleSuspend={() => toggleSuspend(d)}
                   onRemove={() => setSheet({ kind: 'remove', digitizer: d })}
+                  onActivity={() => setSheet({ kind: 'activity', digitizer: d })}
                 />
               ))}
             </div>
@@ -264,6 +266,7 @@ function DigitizersPanel() {
       )}
       {sheet?.kind === 'credentials' && <CredentialsSheet title={sheet.title} credentials={sheet.credentials} onClose={close} />}
       {sheet?.kind === 'remove' && <RemoveSheet digitizer={sheet.digitizer} onClose={close} onRemoved={done} />}
+      {sheet?.kind === 'activity' && <DigitizerActivity cedula={sheet.digitizer.personCedula} name={sheet.digitizer.name} onClose={close} />}
       {confirmDialog}
     </div>
   )
@@ -306,7 +309,7 @@ function OfflineTab({ digitizers }) {
   )
 }
 
-function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove }) {
+function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onToggleSuspend, onRemove, onActivity }) {
   const online = isOnline(d)
   const summary = holdingSummary(d)
   const digits = scopeList(d.scope).length > 0
@@ -325,13 +328,28 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
           {initials(d.name)}
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-[15px] font-semibold text-ink break-words">{d.name}</p>
+          <button type="button" onClick={onActivity} className="text-left text-[15px] font-semibold text-ink break-words hover:text-accent hover:underline">
+            {d.name}
+          </button>
           <p className="text-[12px] text-ink-2">
             <span className="font-mono">{d.username}</span> ·{' '}
             <span className={online && !d.suspended ? 'text-green-700' : d.suspended ? 'text-bad' : ''}>{state}</span>
             {d.accessUntil ? ` · entra hasta el ${dayLabel(d.accessUntil)}` : ''}
           </p>
         </div>
+        {/* 📅 Su calendario de actividad (ver DigitizerActivity) */}
+        <button
+          type="button"
+          onClick={onActivity}
+          aria-label={`Ver la actividad de ${d.name}`}
+          title="Ver su actividad"
+          className="w-9 h-9 rounded-full border border-hairline text-accent hover:bg-field inline-flex items-center justify-center shrink-0"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-2 mt-3">

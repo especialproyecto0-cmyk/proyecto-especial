@@ -62,4 +62,9 @@ export class SystemSetting {
 
   @Column({ type: 'timestamptz', nullable: true })
   activityFilledAt: Date | null;
+
+  // Desde cuándo se anotan los días que entra cada digitador (login_days;
+  // antes no se sabe). Ver digitizers/digitizer-activity.ts.
+  @Column({ type: 'timestamptz', nullable: true })
+  loginDaysSince: Date | null;
 }

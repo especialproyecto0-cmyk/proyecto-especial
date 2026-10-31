@@ -135,6 +135,7 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
         '/coordinator-access/not-in',
         `/coordinator-access/${me}/activity`,
         `/coordinator-access/${me}/activity/typed?day=2026-10-14`,
+        `/digitizers/${me}/activity`,
         '/coordinator-verify',
         '/coordinator-verify/next',
         '/coordinator-verify/pending',
@@ -196,6 +197,29 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     assert.ok(typed.total >= typed.items.length && typed.items.length <= 100)
     assert.equal((await get(`/coordinator-access/${c.cedula}/activity/typed?day=ayer`, { role: 'admin' })).status, 400)
     assert.equal((await get('/coordinator-access/0000000000/activity', { role: 'admin' })).status, 404)
+  })
+
+  it('[car-digitador-calendario] Admin: el calendario de actividad de un digitador (lo digitado, lo verificado y sus plazos)', { skip: !has('admin') && 'sin usuario Admin' }, async () => {
+    const team = await getOk('/digitizers', 'admin')
+    const d = team.digitizers?.[0]
+    if (!d) return
+    const a = await getOk(`/digitizers/${d.personCedula}/activity`, 'admin')
+    assert.equal(a.digitizer.cedula, d.personCedula)
+    assert.equal(typeof a.digitizer.scope, 'object')
+    assert.ok(Number.isInteger(a.digitizer.waiting) && a.digitizer.waiting >= 0)
+    for (const p of a.plazos) assert.ok(p.to === null || p.to >= p.from, `plazo ${p.id}`)
+    let last = ''
+    for (const x of a.days) {
+      assert.ok(x.day > last && x.day <= a.today, `días en orden: ${x.day}`)
+      last = x.day
+      assert.equal(x.affiliates + x.leaders + x.coordinators, x.typed, `lo digitado de ${x.day}`)
+      assert.equal(x.byCoordinator.reduce((n, c) => n + c.approved, 0), x.approved, `lo verificado de ${x.day}`)
+      for (const k of ['inBase', 'integrated', 'crossed', 'alerts', 'notIn', 'returned']) assert.ok(Number.isInteger(x[k]) && x[k] >= 0, `${x.day}.${k}`)
+    }
+    const typed = await getOk(`/digitizers/${d.personCedula}/activity/typed?day=${a.today}`, 'admin')
+    assert.ok(typed.total >= typed.items.length && typed.items.length <= 100)
+    assert.equal((await get(`/digitizers/${d.personCedula}/activity/typed?day=ayer`, { role: 'admin' })).status, 400)
+    assert.equal((await get('/digitizers/0000000000/activity', { role: 'admin' })).status, 404)
   })
 
   it('[car-enlinea] Admin: quién está en línea, lo de hoy y las fotos que faltan', { skip: !has('admin') && 'sin usuario Admin' }, async () => {

@@ -450,6 +450,25 @@ Quedaron, en orden:
       Al montar: abrir el 📅 de un coordinador que ya digitó y revisar que
       cuadre con lo que se sabe de él.
 
+- [ ] **Calendario de actividad de los digitadores** (octubre 2026).
+      Cargas › Digitadores › Equipo › 📅 (o tocando el nombre): los plazos
+      de su cuenta para entrar, lo que digitó cada día (afiliados, líderes,
+      coordinadores, con la hora), lo que quedó en la base y los cruces, lo
+      que verificó de cada coordinador, los días que lo frenó el límite de
+      velocidad y lo que el admin integró de sus planillas (ese bloque no
+      sale si la campaña digita directo). Lo digitado se cuenta de lo que
+      ya está guardado en cada registro (completo también para lo de
+      antes); lo verificado sale del calendario de los coordinadores. Solo
+      se anotan aparte los días que entra (`login_days`, desde el primer
+      arranque con este cambio: `system_settings.loginDaysSince`) y los
+      plazos de su cuenta (`digitizer_periods`: crearlo, cambiarle la fecha
+      en Equipo o en Credenciales, suspenderlo y reactivarlo). Al arrancar,
+      cada digitador sin plazos anotados queda con uno aproximado (≈) desde
+      lo primero que hizo. Lo de planilla cuenta en la base el día que se
+      integró (la última vez que cambió ese registro).
+      Al montar: abrir el 📅 de un digitador que ya trabajó y revisar que
+      cuadre.
+
 ## Datos para llevar al servidor nuevo
 
 - [ ] **La lista de barrios ya revisada, sin las correcciones.** En el

@@ -42,6 +42,9 @@ import {
   type AssignmentData,
 } from './digitizer-rules.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
+import { assembleDigitizerDays, DIGITIZER_DAYS_SQL, DIGITIZER_TYPED_SQL, FROM_SHEET, REGISTERED_INSTANT, syncDigitizerPeriods } from './digitizer-activity.js';
+import { plazoList } from './coordinator-activity.js';
+import { colombiaDay } from './digitizer-sheets.rules.js';
 import { readSheet, SMALL_LIMITS } from '../shared/spreadsheet-reader.js';
 import {
   EXCEL_SHEET,
@@ -92,15 +95,8 @@ export interface PersonInput {
 const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
 const MIN_ACCESS_MS = 59 * 60 * 1000;
 
-// Para comparar la fecha de registro (timestamp sin zona, en la del servidor
-// de la base) con un instante: se pasa a instante en esa misma zona.
-const REGISTERED_INSTANT = (alias: string) => `(${alias}."registeredAt" AT TIME ZONE current_setting('TimeZone'))`;
-
-// Un afiliado que entró al integrar una planilla suya (modo planilla): para
-// contar lo que digitó se usa la fila de la planilla (con la hora en que lo
-// digitó), no la del afiliado (que tiene la hora en que se integró).
-const FROM_SHEET = (alias: string, schema = '') =>
-  `EXISTS (SELECT 1 FROM ${schema}digitizer_drafts d WHERE d."personCedula" = ${alias}."personCedula" AND d."enteredBy" = ${alias}."enteredBy" AND d.result = 'new')`;
+// La fecha de registro como instante, y si un afiliado entró por una planilla
+// suya: ver digitizer-activity.ts (los usa también el calendario de actividad)
 
 @Injectable()
 export class DigitizersService {
@@ -405,6 +401,7 @@ export class DigitizersService {
 
     const credentials = await this.usersService.createDigitizer(normalizeUpperRequired(firstName), normalizeUpperRequired(lastName));
     await this.usersRepository.update({ personCedula: credentials.personCedula }, { digitizerScope: scope, accessUntil });
+    await syncDigitizerPeriods(this.usersRepository, now);
     return { ...credentials, scope: parseScope(scope), accessUntil };
   }
 
@@ -430,6 +427,7 @@ export class DigitizersService {
     }
     if (input.accessUntil !== undefined) patch.accessUntil = this.parseAccessUntil(input.accessUntil, now);
     if (Object.keys(patch).length) await this.usersRepository.update({ personCedula: cedula }, patch);
+    if ('accessUntil' in patch) await syncDigitizerPeriods(this.usersRepository, now);
     return { ok: true };
   }
 
@@ -441,6 +439,67 @@ export class DigitizersService {
   async resetPassword(cedula: string) {
     await this.digitizerByCedula(cedula);
     return this.usersService.resetPassword(cedula);
+  }
+
+  // El calendario de actividad de un digitador (📅 en Equipo): los plazos de
+  // su cuenta y lo de cada día de toda la campaña (ver digitizer-activity.ts)
+  async activityOf(cedula: string, now = new Date()) {
+    const user = await this.digitizerByCedula(cedula);
+    await syncDigitizerPeriods(this.usersRepository, now);
+    const [rows, periods, coordinators, waiting, settings]: [any[], any[], Array<{ cedula: string; name: string }>, Array<{ n: number }>, any[]] =
+      await Promise.all([
+        this.usersRepository.query(DIGITIZER_DAYS_SQL, [user.username]),
+        this.usersRepository.query(`SELECT id, "startedAt", until, "endedAt", inferred FROM digitizer_periods WHERE username = $1 ORDER BY "startedAt", id`, [
+          user.username,
+        ]),
+        this.usersRepository.query(
+          `SELECT DISTINCT ca."coordinatorCedula" AS cedula, trim(coalesce(p."firstName", '') || ' ' || coalesce(p."lastName", '')) AS name
+             FROM coordinator_activity ca LEFT JOIN persons p ON p.cedula = ca."coordinatorCedula"
+            WHERE ca."actorUsername" = $1 AND ca."actorRole" = 'verifier'`,
+          [user.username],
+        ),
+        // Lo de sus planillas que espera que el admin lo integre
+        this.usersRepository.query(
+          `SELECT count(*)::int AS n FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+            WHERE d."enteredBy" = $1 AND s."fromCoordinator" IS NULL AND d.pending AND s.status = 'open'`,
+          [user.username],
+        ),
+        this.usersRepository.query(`SELECT "loginDaysSince" AS since FROM system_settings WHERE id = 1`),
+      ]);
+    const names = new Map(coordinators.map((c) => [c.cedula, c.name || c.cedula]));
+    const verifying = (await this.verifyLoad(now)).get(user.username);
+    return {
+      digitizer: {
+        cedula,
+        username: user.username,
+        name: fullName(user.person?.firstName, user.person?.lastName) || user.username,
+        scope: parseScope(user.digitizerScope),
+        suspended: !!user.suspendedAt,
+        accessUntil: user.accessUntil ?? null,
+        verifying: verifying?.coordinators ?? [],
+        waiting: waiting[0]?.n ?? 0,
+      },
+      plazos: plazoList(periods, now),
+      days: assembleDigitizerDays(rows, names),
+      since: settings[0]?.since ?? null,
+      today: colombiaDay(now),
+    };
+  }
+
+  // «Ver los 84»: lo que digitó ese día (de a 100), con en qué va cada uno
+  async typedOn(cedula: string, dayInput: unknown, offsetInput: unknown) {
+    const user = await this.digitizerByCedula(cedula);
+    const day = typeof dayInput === 'string' ? dayInput.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BadRequestException('Ese día no es válido');
+    const offset = Math.max(0, Math.trunc(Number(offsetInput) || 0));
+    const [rows, counted]: [Array<Record<string, any>>, Array<{ total: number }>] = await Promise.all([
+      this.usersRepository.query(DIGITIZER_TYPED_SQL(false), [user.username, day, offset]),
+      this.usersRepository.query(DIGITIZER_TYPED_SQL(true), [user.username, day]),
+    ]);
+    return {
+      total: counted[0]?.total ?? 0,
+      items: rows.map((r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName) || r.cedula, kind: r.kind, at: r.at, state: r.state })),
+    };
   }
 
   // Quitar a un digitador libera su cupo. Lo que digitó se queda (con su nombre).

@@ -32,6 +32,8 @@ import { DigitizerDraft } from '../digitizers/digitizer-draft.entity.js';
 import { DigitizerAlert } from '../digitizers/digitizer-alert.entity.js';
 import { CoordinatorActivity } from '../digitizers/coordinator-activity.entity.js';
 import { CoordinatorDigitPeriod } from '../digitizers/coordinator-digit-period.entity.js';
+import { DigitizerPeriod } from '../digitizers/digitizer-period.entity.js';
+import { LoginDay } from '../users/login-day.entity.js';
 import { BackupDownload } from '../backups/backup-download.entity.js';
 import { PlatformJob } from '../jobs/platform-job.entity.js';
 import { LoginAttempt } from '../auth/login-attempt.entity.js';
@@ -87,6 +89,8 @@ export const TENANT_ENTITIES = [
   DigitizerAlert,
   CoordinatorActivity,
   CoordinatorDigitPeriod,
+  DigitizerPeriod,
+  LoginDay,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

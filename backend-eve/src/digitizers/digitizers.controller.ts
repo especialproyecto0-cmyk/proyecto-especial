@@ -146,6 +146,20 @@ export class DigitizersController {
     return this.digitizers.createDigitizer(body ?? {});
   }
 
+  // GET /digitizers/:cedula/activity — su calendario de actividad
+  @Get(':cedula/activity')
+  @Roles('admin')
+  activity(@Param('cedula') cedula: string) {
+    return this.digitizers.activityOf(cedula);
+  }
+
+  // GET /digitizers/:cedula/activity/typed?day=2026-10-14&offset=0 — lo que digitó ese día
+  @Get(':cedula/activity/typed')
+  @Roles('admin')
+  activityTyped(@Param('cedula') cedula: string, @Query('day') day: unknown, @Query('offset') offset: unknown) {
+    return this.digitizers.typedOn(cedula, day, offset);
+  }
+
   @Patch(':cedula')
   @Roles('admin')
   update(@Param('cedula') cedula: string, @Body() body: { firstName?: string; lastName?: string; scope?: unknown; accessUntil?: unknown }) {

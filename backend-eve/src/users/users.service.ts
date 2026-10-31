@@ -9,6 +9,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
 import { recordActivity } from '../digitizers/coordinator-activity.js';
+import { recordLoginDay, syncDigitizerPeriods } from '../digitizers/digitizer-activity.js';
 import { ROWS_PER_INSERT } from '../shared/in-parts.js';
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
@@ -569,6 +570,8 @@ export class UsersService {
       }
     }
     if (toChange.length > 0) await this.usersRepository.save(toChange, { chunk: ROWS_PER_INSERT });
+    // El historial de plazos de los digitadores (su calendario de actividad)
+    if (toChange.some((u) => u.role === 'digitador')) await syncDigitizerPeriods(this.usersRepository);
     return { changed: toChange.length, skippedAdmins: admins };
   }
 
@@ -589,6 +592,7 @@ export class UsersService {
     const toChange = users.filter((u) => u.role !== 'admin');
     toChange.forEach((u) => (u.accessUntil = until));
     if (toChange.length > 0) await this.usersRepository.save(toChange, { chunk: ROWS_PER_INSERT });
+    if (toChange.some((u) => u.role === 'digitador')) await syncDigitizerPeriods(this.usersRepository, now);
     return { changed: toChange.length, skippedAdmins: admins, accessUntil: until };
   }
 
@@ -605,6 +609,7 @@ export class UsersService {
     if (user?.role === 'coordinator') {
       await recordActivity(this.usersRepository, [{ coordinator: personCedula, username: user.username, role: 'coordinator', at: new Date(), login: true }]);
     }
+    if (user?.role === 'digitador') await recordLoginDay(this.usersRepository, user.username);
     return { ok: true };
   }
 }

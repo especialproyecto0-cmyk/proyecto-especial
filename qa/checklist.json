@@ -340,6 +340,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-digitador-calendario",
+    "what": "En Digitadores › Equipo, toca el 📅 (o el nombre) de un digitador que digite y verifique. Prueba sus plazos, «Lo que digitó» / «Lo que verificó», un día, «Ver los N» y «Toda la campaña». Suspéndelo y reactívalo, y vuelve a abrirlo. Abre también uno que solo verifique.",
+    "expect": "Salen los plazos de su cuenta para entrar, los números (días que digitó, digitados, ya en la base, cruces, verificados, devolvió), los afiliados y líderes, cuántos esperan que el admin integre y las veces que lo frenó el límite (cuadrito rojo). El día dice lo que digitó con la hora, lo que verificó de cada coordinador y lo que el admin integró de sus planillas (solo si usa planillas). Suspender cierra el plazo; reactivar abre uno nuevo. Quien solo verifica ve solo lo que verificó.",
+    "tag": "datos"
+   },
+   {
     "id": "car-plancoord",
     "what": "Planillas › De coordinadores: integra lo verificado, baja «No entraron» y revisa «Por verificar después».",
     "expect": "Entra solo lo ✓ y ⚠; lo sin verificar se queda; el Excel trae el motivo.",

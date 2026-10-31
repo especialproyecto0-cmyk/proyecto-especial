@@ -41,6 +41,7 @@ import {
 } from './coordinator-alerts.js';
 import { PersonPhotoService } from '../people/person-photo.service.js';
 import { assembleDays, fillActivityHistory, plazoList, recordActivity, SYNC_PERIODS_SQL, verifierHistory } from './coordinator-activity.js';
+import { syncDigitizerPeriods } from './digitizer-activity.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
 // cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
@@ -160,6 +161,10 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       try {
         const rows = await fillActivityHistory(this.draftsRepository.manager, this.bootAt);
         if (rows !== null) this.activityLogger.log(`Campaña ${campaign.id}: se armó lo de antes (${rows} renglones)`);
+        // Los digitadores: desde cuándo se anotan los días que entran, y sus plazos
+        await this.settingsRepository.query(`INSERT INTO system_settings (id, "loginDaysSince") VALUES (1, $1) ON CONFLICT (id) DO NOTHING`, [this.bootAt]);
+        await this.settingsRepository.query(`UPDATE system_settings SET "loginDaysSince" = $1 WHERE id = 1 AND "loginDaysSince" IS NULL`, [this.bootAt]);
+        await syncDigitizerPeriods(this.draftsRepository, this.bootAt);
       } catch (err) {
         this.activityLogger.error(`Campaña ${campaign.id}: no se armó lo de antes: ${err instanceof Error ? err.message : String(err)}`);
       }

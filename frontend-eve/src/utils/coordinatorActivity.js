@@ -22,7 +22,7 @@ export const MONTH_NAMES = [
   'diciembre',
 ]
 const SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
-const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+export const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 export const WEEKDAY_HEADERS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do']
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
@@ -95,14 +95,30 @@ export function plazoChip(p, today) {
   return `${p.inferred ? '≈ ' : ''}${text}${p.open ? ' · abierto' : ''}`
 }
 
-const empty = () => ({ typed: 0, corrected: 0, approved: 0, notIn: 0, returned: 0, integrated: 0, daysTyped: 0, daysLogin: 0 })
+// Lo que se suma (los del digitador también: ver utils/digitizerActivity.js)
+const KEYS = [
+  'typed',
+  'corrected',
+  'approved',
+  'notIn',
+  'returned',
+  'integrated',
+  'inBase',
+  'crossed',
+  'affiliates',
+  'leaders',
+  'coordinators',
+  'alerts',
+]
+const empty = () => ({ ...Object.fromEntries(KEYS.map((k) => [k, 0])), daysTyped: 0, daysVerified: 0, daysLogin: 0 })
 
-function sumRange(days, from, until) {
+export function sumRange(days, from, until) {
   const t = empty()
   for (const d of days) {
     if (d.day < from || d.day > until) continue
-    for (const k of ['typed', 'corrected', 'approved', 'notIn', 'returned', 'integrated']) t[k] += d[k] ?? 0
+    for (const k of KEYS) t[k] += d[k] ?? 0
     if (d.typed > 0) t.daysTyped += 1
+    if ((d.approved ?? 0) + (d.notIn ?? 0) + (d.returned ?? 0) > 0) t.daysVerified += 1
     if (d.login) t.daysLogin += 1
   }
   return t
@@ -214,8 +230,9 @@ export function heatLevel(value, max) {
   return Math.max(1, Math.min(5, Math.ceil((value / Math.max(max, 1)) * 5)))
 }
 
-// El mes en cuadritos, de lunes a domingo (null: antes del 1). empty: sin plazo ni actividad
-export function monthCells(month, data, view, max) {
+// El mes en cuadritos, de lunes a domingo (null: antes del 1). empty: sin plazo ni actividad.
+// verifies: también verifica (en «Lo que digitó», el día que solo verificó dice cuánto)
+export function monthCells(month, data, view, max, { verifies = false } = {}) {
   const byDay = new Map(data.days.map((d) => [d.day, d]))
   const cells = Array.from({ length: firstWeekday(month) }, () => null)
   const [, m] = parts(month)
@@ -228,7 +245,9 @@ export function monthCells(month, data, view, max) {
     const value = valueOf(d, view)
     if (inPlazo || d) any = true
     let sub = ''
+    const reviewed = d ? d.approved + d.notIn + d.returned : 0
     if (day === data.today) sub = 'hoy'
+    else if (verifies && view === 'coordinator' && inPlazo && !d?.typed && reviewed) sub = `verificó ${n(reviewed)}`
     else if (view === 'coordinator' && inPlazo && !d?.typed && d?.login) sub = 'entró'
     // Sin plazo: lo que igual pasó con lo suyo (en «Lo que revisaron» ya se ve el número)
     else if (!inPlazo && view === 'coordinator' && d && d.approved + d.notIn + d.returned)
@@ -252,6 +271,8 @@ export function monthCells(month, data, view, max) {
       inPlazo,
       future,
       dot: (d?.returned ?? 0) > 0,
+      // Lo frenó el límite por consultar cédulas más rápido de lo normal (digitadores)
+      alert: (d?.alerts ?? 0) > 0,
       sub,
       label: `${k} de ${MONTH_NAMES[m - 1]}: ${said}${d?.returned ? `, devolvieron ${n(d.returned)}` : ''}${d?.integrated ? `, el admin integró ${n(d.integrated)}` : ''}`,
     })
@@ -347,6 +368,9 @@ function row(key, label, t, current = false) {
     approved: dash(t.approved),
     returned: dash(t.returned),
     integrated: dash(t.integrated),
+    inBase: dash(t.inBase),
+    verified: dash(t.approved + t.notIn + t.returned),
+    notIn: dash(t.notIn),
     current,
   }
 }
@@ -376,7 +400,7 @@ export function monthRows(months, data, current) {
       const t = sumRange(data.days, `${month}-01`, monthEnd(month))
       const [, m] = parts(month)
       const plazo = hasPlazoIn(month, data.plazos, data.today)
-      const any = t.typed + t.approved + t.notIn + t.returned + t.integrated + t.corrected + t.daysLogin
+      const any = t.typed + t.approved + t.notIn + t.returned + t.integrated + t.corrected + t.inBase + t.crossed + t.alerts + t.daysLogin
       return any ? row(month, `${cap(MONTH_NAMES[m - 1])}${plazo ? '' : ' (sin plazo)'}`, t, month === current) : null
     })
     .filter(Boolean)

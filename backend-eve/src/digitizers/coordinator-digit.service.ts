@@ -29,6 +29,14 @@ import { colombiaDay } from './digitizer-sheets.rules.js';
 import { RATE_LIMITS, RateLimiter } from './digitizer-rate.js';
 import { cleanAccessChange, cleanDecision, digitState, rejectText } from './coordinator-digit.rules.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
+import {
+  AlertRow,
+  AlertSettings,
+  alertSummary,
+  analyzeCoordinatorRows,
+  cleanAlertSettings,
+  DEFAULT_ALERT_SETTINGS,
+} from './coordinator-alerts.js';
 import { PersonPhotoService } from '../people/person-photo.service.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
@@ -97,6 +105,7 @@ const FILL_REGISTRY_PHOTOS_SQL = `UPDATE persons p
           ORDER BY d."personCedula", d.id DESC) x
   WHERE p.cedula = x.cedula AND p."photoPath" IS NULL
   RETURNING p.cedula`;
+
 
 @Injectable()
 export class CoordinatorDigitService implements OnApplicationBootstrap {
@@ -169,6 +178,59 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     if (!out.ok) throw new HttpException(RATE_LIMITS.check.message, HttpStatus.TOO_MANY_REQUESTS);
   }
 
+  // Los números de las alertas de datos raros (ver coordinator-alerts.ts)
+  private async alertSettings(): Promise<AlertSettings> {
+    const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    const saved = cleanAlertSettings(setting?.coordinatorAlerts ?? {});
+    return 'error' in saved ? DEFAULT_ALERT_SETTINGS : saved;
+  }
+
+  // Lo que han enviado los coordinadores (menos lo que no entró), para las
+  // alertas: de uno, de los de un verificador o de todos. Solo las columnas
+  // que se comparan.
+  private async alertsOf(scope: { coordinator: string } | { verifier: string } | 'all') {
+    const params: unknown[] = [];
+    let where = '';
+    if (scope !== 'all' && 'coordinator' in scope) {
+      params.push(scope.coordinator);
+      where = `AND s."fromCoordinator" = $1`;
+    } else if (scope !== 'all') {
+      params.push(scope.verifier);
+      where = `AND s."fromCoordinator" IN (SELECT "personCedula" FROM coordinators WHERE verifier = $1)`;
+    }
+    const raw: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.id, s."fromCoordinator" AS coordinator, d."leaderCedula" AS leader, d."personCedula" AS cedula,
+              d."firstName", d."lastName", d.phone, d.address,
+              (d.pending AND d."verifyStatus" = 'pending') AS "toVerify",
+              lp.phone AS "leaderPhone", lp.address AS "leaderAddress", cp.phone AS "coordPhone", cp.address AS "coordAddress"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+         LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
+        WHERE s."fromCoordinator" IS NOT NULL AND d."verifyStatus" IS DISTINCT FROM 'rejected' ${where}`,
+      params,
+    );
+    const rows: AlertRow[] = raw.map((r) => ({
+      id: r.id,
+      coordinator: r.coordinator,
+      leader: r.leader,
+      cedula: r.cedula,
+      name: fullName(r.firstName, r.lastName) || r.cedula,
+      phone: r.phone,
+      address: r.address,
+      toVerify: r.toVerify,
+    }));
+    const people = { phone: new Map<string, string | null>(), address: new Map<string, string | null>() };
+    for (const r of raw) {
+      people.phone.set(r.leader, r.leaderPhone);
+      people.address.set(r.leader, r.leaderAddress);
+      people.phone.set(r.coordinator, r.coordPhone);
+      people.address.set(r.coordinator, r.coordAddress);
+    }
+    const { byRecord } = analyzeCoordinatorRows(rows, people, await this.alertSettings());
+    return { byRecord, summary: alertSummary(rows, byRecord) };
+  }
+
   // «Foto obligatoria para digitar» (prendida si todavía no se ha tocado)
   private async photoRequired() {
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
@@ -180,9 +242,10 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   // vence primero, el de la cuenta o el de digitar.
   async me(me: CurrentUser, now = new Date()) {
     const c = await this.meCoordinator(me);
-    const [user, photoRequired] = await Promise.all([
+    const [user, photoRequired, alerts] = await Promise.all([
       this.usersRepository.findOne({ where: { username: me.username }, select: ['username', 'accessUntil'] }),
       this.photoRequired(),
+      this.alertSettings(),
     ]);
     return {
       name: c.name,
@@ -194,6 +257,11 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       showLeaders: c.showLeaders,
       photoRequired,
       photo: await this.personPhotos.view(c.person),
+      // Para avisarle mientras digita (ver utils/coordinatorAlerts.js): su
+      // celular y su dirección, y desde cuántos iguales se avisa
+      phone: c.person?.phone ?? null,
+      address: c.person?.address ?? null,
+      alerts,
     };
   }
 
@@ -201,7 +269,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   async myLeaders(me: CurrentUser) {
     const c = await this.meCoordinator(me);
     const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
-      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt",
+      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address,
               count(d.id)::int AS sent,
               (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
               (count(d.id) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn"
@@ -209,7 +277,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
          LEFT JOIN persons p ON p.cedula = l."personCedula"
          LEFT JOIN digitizer_drafts d ON d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2
         WHERE l."coordinatorCedula" = $1
-        GROUP BY l."personCedula", p."firstName", p."lastName", p."photoPath", p."photoAt"
+        GROUP BY l."personCedula", p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address
         ORDER BY p."firstName", p."lastName"`,
       [c.personCedula, me.username],
     );
@@ -222,6 +290,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         notIn: c.showRejected ? r.notIn : null,
         hasPhoto: !!r.photoPath,
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
+        // Para avisarle si pone el celular o la dirección del líder como del afiliado
+        phone: r.phone ?? null,
+        address: r.address ?? null,
       })),
     );
   }
@@ -489,13 +560,22 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         ORDER BY 4 DESC, p."firstName", p."lastName"`,
       [user.username],
     );
-    const [{ today }] = await this.draftsRepository.query(
-      `SELECT count(*)::int AS today FROM digitizer_drafts WHERE "verifiedBy" = $1 AND "verifiedAt" >= $2`,
-      [user.username, colombiaDayStart(now)],
-    );
+    const [[{ today }], alerts] = await Promise.all([
+      this.draftsRepository.query(`SELECT count(*)::int AS today FROM digitizer_drafts WHERE "verifiedBy" = $1 AND "verifiedAt" >= $2`, [
+        user.username,
+        colombiaDayStart(now),
+      ]),
+      this.alertsOf({ verifier: user.username }),
+    ]);
     return {
       today,
-      coordinators: coordinators.map((r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName) || r.cedula, toVerify: r.toVerify })),
+      coordinators: coordinators.map((r) => ({
+        cedula: r.cedula,
+        name: fullName(r.firstName, r.lastName) || r.cedula,
+        toVerify: r.toVerify,
+        // De los por verificar, cuántos tienen alguna alerta de datos raros
+        withAlerts: alerts.summary.get(r.cedula)?.toVerifyWithAlerts ?? 0,
+      })),
     };
   }
 
@@ -540,9 +620,12 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         ORDER BY "verifiedAt" DESC LIMIT 5`,
       [r.personCedula, r.id],
     );
+    const { byRecord } = await this.alertsOf({ coordinator: r.fromCoordinator });
     return {
       id: r.id,
       cedula: r.personCedula,
+      // Las alertas de datos raros de este registro (ver coordinator-alerts.ts)
+      alerts: byRecord.get(r.id) ?? [],
       firstName: r.firstName,
       lastName: r.lastName,
       phone: r.phone,
@@ -692,7 +775,12 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         ORDER BY p."firstName", p."lastName", c."personCedula"`,
       [colombiaDay(now)],
     );
-    const [verifiers, photoRequired] = await Promise.all([this.verifiers(), this.photoRequired()]);
+    const [verifiers, photoRequired, alertSettings, alerts] = await Promise.all([
+      this.verifiers(),
+      this.photoRequired(),
+      this.alertSettings(),
+      this.alertsOf('all'),
+    ]);
     const names = new Map(verifiers.map((v) => [v.username, v.name]));
     return {
       coordinators: await Promise.all(rows.map(async (r) => ({
@@ -720,9 +808,11 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
         leaders: r.leaders,
         leadersNoPhoto: r.leadersNoPhoto,
+        // Alertas de datos raros en lo que ha enviado: cuántos registros y de qué tipo
+        alerts: { withAlerts: alerts.summary.get(r.cedula)?.withAlerts ?? 0, kinds: alerts.summary.get(r.cedula)?.kinds ?? {} },
       }))),
       verifiers,
-      settings: { photoRequired },
+      settings: { photoRequired, alerts: alertSettings },
       now,
     };
   }
@@ -745,14 +835,21 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   }
 
   // «Foto obligatoria para digitar»
+  // body: { photoRequired?, alerts? } (los números de las alertas, ver coordinator-alerts.ts)
   async updateSettings(input: unknown) {
     const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-    if (typeof obj.photoRequired !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
+    if (obj.photoRequired === undefined && obj.alerts === undefined) throw new BadRequestException('Falta decir qué se cambia');
+    if (obj.photoRequired !== undefined && typeof obj.photoRequired !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
     let setting = await this.settingsRepository.findOneBy({ id: 1 });
     if (!setting) setting = this.settingsRepository.create({ id: 1 });
-    setting.coordinatorPhotoRequired = obj.photoRequired;
+    if (typeof obj.photoRequired === 'boolean') setting.coordinatorPhotoRequired = obj.photoRequired;
+    if (obj.alerts !== undefined) {
+      const alerts = cleanAlertSettings(obj.alerts, await this.alertSettings());
+      if ('error' in alerts) throw new BadRequestException(alerts.error);
+      setting.coordinatorAlerts = { ...alerts };
+    }
     await this.settingsRepository.save(setting);
-    return { photoRequired: setting.coordinatorPhotoRequired };
+    return { photoRequired: setting.coordinatorPhotoRequired ?? true, alerts: await this.alertSettings() };
   }
 
   // Los digitadores con el permiso «Verificar», con cuántos coordinadores y registros tiene cada uno

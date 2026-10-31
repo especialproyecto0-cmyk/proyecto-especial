@@ -40,6 +40,12 @@ export class SystemSetting {
   @Column({ default: true })
   coordinatorPhotoRequired: boolean;
 
+  // Los números de las alertas de datos raros de los coordinadores (desde
+  // cuántos iguales se avisa); sin tocar, los de siempre. Ver
+  // digitizers/coordinator-alerts.ts.
+  @Column({ type: 'jsonb', nullable: true })
+  coordinatorAlerts: Record<string, number> | null;
+
   // Cuándo se llenó, una sola vez, la foto de la persona con la foto de
   // registro de lo que ya había entrado antes de que existiera (ver
   // CoordinatorDigitService.fillRegistryPhotos). Si después el Admin quita

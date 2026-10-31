@@ -22,6 +22,7 @@ import { titleCaseName } from '../utils/homeSummary.js'
 import { coordinatorNotice, digitBanner, DRAFT_STATES, longDay } from '../utils/coordinatorDigit.js'
 import { ACCESS_UNTIL_EVENT, hideAccessBanner, timeText } from '../utils/accessDeadline.js'
 import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
+import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
 
 // El coordinador con su cuenta. Lo que ve lo decide el Admin, coordinador por
 // coordinador (Cargas › Digitadores › Coordinadores): «Digitar» los afiliados
@@ -488,6 +489,11 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSav
     )
   }
   const kept = pendingFor(queue.pending, KIND, cedula)
+  // Lo que ya envió a este líder (también lo guardado sin señal): el aviso mientras digita compara con esto
+  const others = [
+    ...(drafts ?? []).filter((d) => d.state !== 'not-in'),
+    ...kept.map((k) => ({ id: k.id, firstName: k.data?.firstName, phone: k.data?.phone, address: k.data?.address })),
+  ]
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
@@ -527,7 +533,9 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSav
         />
       )}
       <div className={`grid gap-3 ${closed || needsPhoto ? '' : 'lg:grid-cols-[minmax(0,1fr)_380px]'} lg:items-start`}>
-        {!closed && !needsPhoto && <EntryForm leaderCedula={cedula} leaderName={leader?.name ?? ''} queue={queue} onSaved={saved} />}
+        {!closed && !needsPhoto && (
+          <EntryForm leaderCedula={cedula} leaderName={leader?.name ?? ''} queue={queue} onSaved={saved} others={others} leader={leader} me={me} />
+        )}
         <Drafts
           drafts={drafts}
           error={error}
@@ -542,6 +550,9 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSav
       {correcting && (
         <CorrectSheet
           draft={correcting}
+          others={others}
+          leader={leader}
+          me={me}
           onClose={() => setCorrecting(null)}
           onSaved={() => {
             setCorrecting(null)
@@ -563,7 +574,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSav
   )
 }
 
-function EntryForm({ leaderCedula, leaderName, queue, onSaved }) {
+function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, me }) {
   const draftKey = `coordinador:${leaderCedula}`
   const [data, setData] = useState(() => ({ ...EMPTY, ...readDraft(draftKey) }))
   useEffect(() => {
@@ -604,6 +615,8 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved }) {
   }
 
   const notice = coordinatorNotice(check?.result)
+  // Celular o dirección repetidos, del líder o inventados: solo avisa (ver utils/coordinatorAlerts.js)
+  const warnings = typingWarnings(data, { others, leader, me, settings: me?.alerts ?? DEFAULT_ALERTS })
   const blocked = BLOCKING.includes(check?.result?.status)
   const canSubmit = data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && !personProblem(data) && !blocked && !saving
 
@@ -722,6 +735,7 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved }) {
       )}
       <PersonFields data={data} onChange={update} omit={OMIT} cedula={{ inputRef: cedulaRef, onBlur: checkCedula, notice: noticeBox }} />
       <PersonProblem data={data} />
+      <TypingWarnings warnings={warnings} />
 
       <div className="mb-3">
         <p className="text-[13px] text-ink-2 mb-1.5">Foto (opcional)</p>
@@ -764,6 +778,18 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved }) {
         {saving ? 'Guardando…' : 'Guardar y seguir'}
       </button>
     </form>
+  )
+}
+
+// «Este celular ya lo pusiste en 2 afiliados…»: avisa, no frena (se puede guardar igual)
+function TypingWarnings({ warnings }) {
+  if (warnings.length === 0) return null
+  return (
+    <div role="status" className="mb-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13.5px] text-amber-900 space-y-1">
+      {warnings.map((w) => (
+        <p key={w.field}>⚠ {w.text}</p>
+      ))}
+    </div>
   )
 }
 
@@ -867,8 +893,9 @@ function Drafts({ drafts, error, kept, showRejected, onCorrect, onRemove, onPhot
   )
 }
 
-function CorrectSheet({ draft, onClose, onSaved }) {
+function CorrectSheet({ draft, others, leader, me, onClose, onSaved }) {
   const [data, setData] = useState(() => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, draft[k] ?? ''])))
+  const warnings = typingWarnings(data, { others, leader, me, settings: me?.alerts ?? DEFAULT_ALERTS, skipId: draft.id })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const canSave = data.firstName.trim() && data.lastName.trim() && !personProblem(data) && !saving
@@ -892,6 +919,7 @@ function CorrectSheet({ draft, onClose, onSaved }) {
       <form onSubmit={save} noValidate>
         <PersonFields data={data} onChange={(k, v) => setData((p) => ({ ...p, [k]: v }))} omit={OMIT} cedula={{ readOnly: true }} />
         <PersonProblem data={data} />
+        <TypingWarnings warnings={warnings} />
         {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
         <button
           type="submit"

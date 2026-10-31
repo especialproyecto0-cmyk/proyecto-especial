@@ -23,6 +23,8 @@ import {
 } from '../utils/coordinatorDigit.js'
 import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhrase } from '../utils/accessDeadline.js'
 import { initials } from '../utils/digitizers.js'
+import { alertsLine } from '../utils/coordinatorAlerts.js'
+import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
 // (todo empieza apagado), uno por uno o a varios a la vez: digitar los
@@ -96,6 +98,8 @@ function DigitizerCoordinatorsTab() {
   const summary = useMemo(() => presenceSummary(rows), [rows])
   const warning = useMemo(() => noVerifierWarning(rows), [rows])
   const photoRequired = data?.settings?.photoRequired ?? true
+  // «Alertas de datos raros»: la ventana con los números (ver CoordinatorAlertSettings)
+  const [alertSettingsOpen, setAlertSettingsOpen] = useState(false)
   const verifiers = data?.verifiers ?? []
   const marked = rows.filter((r) => selected.has(r.cedula))
   const allShownMarked = shown.length > 0 && shown.every((r) => selected.has(r.cedula))
@@ -189,7 +193,25 @@ function DigitizerCoordinatorsTab() {
               <b>Foto obligatoria para digitar</b> <span className="text-ink-2">· la suya y la de cada líder</span>
             </span>
           </label>
+          <button
+            type="button"
+            onClick={() => setAlertSettingsOpen(true)}
+            className="min-h-9 text-[14px] font-medium text-accent hover:underline"
+          >
+            ⚠ Alertas de datos raros…
+          </button>
         </div>
+        {alertSettingsOpen && (
+          <CoordinatorAlertSettings
+            settings={data.settings?.alerts}
+            onClose={() => setAlertSettingsOpen(false)}
+            onSaved={async () => {
+              setAlertSettingsOpen(false)
+              setNotice('Listo: las alertas avisan con los números nuevos.')
+              await load()
+            }}
+          />
+        )}
         {verifiers.length === 0 && (
           <p className="mt-3 text-[13px] rounded-card-sm bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
             Todavía no tienes verificadores: en «Equipo», dale «Editar» a un digitador y marca «Verificar lo que llenan los coordinadores».
@@ -486,6 +508,7 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
             <p>
               <b className="text-ink">{n(row.today)} hoy</b> · {n(row.toVerify)} por verificar · {n(row.sent)} enviados
             </p>
+            {row.alerts?.withAlerts > 0 && <p className="text-amber-800">⚠ {alertsLine(row.alerts)}</p>}
             {row.notIn > 0 && (
               <button type="button" onClick={onDownload} className="text-bad font-medium hover:underline">
                 ⬇ No entraron ({n(row.notIn)})

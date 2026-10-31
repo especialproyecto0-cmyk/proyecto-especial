@@ -152,6 +152,15 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
     assert.ok(Array.isArray(access.verifiers))
   })
 
+  it('[car-alertas] Admin: las alertas de datos raros de cada coordinador y desde cuántos iguales avisan', { skip: !has('admin') && 'sin usuario Admin' }, async () => {
+    const access = await getOk('/coordinator-access', 'admin')
+    for (const key of ['phoneMin', 'addressMin', 'ownMin', 'sequenceMin']) assert.ok(Number.isInteger(access.settings.alerts[key]), `settings.alerts.${key}`)
+    for (const c of access.coordinators) {
+      assert.ok(Number.isInteger(c.alerts.withAlerts) && c.alerts.withAlerts <= c.sent, `alertas de ${c.cedula}`)
+      assert.equal(typeof c.alerts.kinds, 'object')
+    }
+  })
+
   it('[car-enlinea] Admin: quién está en línea, lo de hoy y las fotos que faltan', { skip: !has('admin') && 'sin usuario Admin' }, async () => {
     const [access, presence] = await Promise.all([getOk('/coordinator-access', 'admin'), getOk('/coordinator-access/presence', 'admin')])
     const isDateOrNull = (v) => v === null || !Number.isNaN(new Date(v).getTime())

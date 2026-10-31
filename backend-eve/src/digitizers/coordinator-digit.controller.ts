@@ -153,7 +153,7 @@ export class CoordinatorAccessController {
     return this.service.updateAccess(body);
   }
 
-  // PATCH /coordinator-access/settings   body: { photoRequired }
+  // PATCH /coordinator-access/settings   body: { photoRequired?, alerts? }
   @Patch('settings')
   @Roles('admin')
   updateSettings(@Body() body: unknown) {

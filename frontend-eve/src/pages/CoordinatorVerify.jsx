@@ -125,7 +125,7 @@ function CoordinatorVerify() {
             <option value="">Todos ({n(total)})</option>
             {coordinators.map((c) => (
               <option key={c.cedula} value={c.cedula}>
-                {titleCaseName(c.name)} ({n(c.toVerify)})
+                {titleCaseName(c.name)} ({n(c.toVerify)}){c.withAlerts > 0 ? ` · ⚠ ${n(c.withAlerts)} con alerta` : ''}
               </option>
             ))}
           </select>
@@ -141,7 +141,12 @@ function CoordinatorVerify() {
                   coordinator === c.cedula ? 'bg-accent/10 text-ink font-semibold' : 'text-ink hover:bg-field'
                 }`}
               >
-                <span className="flex-1 min-w-0 truncate">{c.cedula ? titleCaseName(c.name) : c.name}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate">{c.cedula ? titleCaseName(c.name) : c.name}</span>
+                  {c.withAlerts > 0 && (
+                    <span className="block text-[12px] font-normal text-amber-800">⚠ {n(c.withAlerts)} con alerta</span>
+                  )}
+                </span>
                 <span className={`text-[12px] ${c.toVerify ? 'text-ink' : 'text-ink-2'}`}>{n(c.toVerify)}</span>
               </button>
             </li>
@@ -235,6 +240,7 @@ function RecordCard({ record, onDecided, onSkip }) {
           <b>{attempt}</b>
         </p>
       )}
+      <RecordAlerts alerts={record.alerts} />
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <div>
@@ -386,3 +392,34 @@ function RecordCard({ record, onDecided, onSkip }) {
 }
 
 export default CoordinatorVerify
+
+// Alertas de datos raros de este registro (ver backend digitizers/coordinator-alerts.ts):
+// avisan, no deciden. «Ver cuáles»: los otros con el mismo dato.
+function RecordAlerts({ alerts = [] }) {
+  if (alerts.length === 0) return null
+  const serious = alerts.some((a) => a.tone !== 'info')
+  return (
+    <div
+      role="status"
+      className={`mt-2 rounded-card-sm border px-3 py-2.5 text-[13.5px] ${serious ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-hairline bg-field text-ink-2'}`}
+    >
+      {serious && <p className="font-semibold">⚠ Revisa antes de decidir</p>}
+      <ul className={`${serious ? 'mt-1' : ''} space-y-1.5`}>
+        {alerts.map((a, i) => (
+          <li key={`${a.kind}-${i}`} className={a.tone === 'bad' ? 'font-medium' : a.tone === 'info' ? 'text-ink-2' : ''}>
+            {a.text}
+            {a.others?.length > 0 && (
+              <details className="mt-0.5 font-normal">
+                <summary className="cursor-pointer text-accent">Ver cuáles</summary>
+                <p className="mt-0.5 text-ink-2">
+                  {a.others.join(', ')}
+                  {a.count - 1 > a.others.length ? ` y ${n(a.count - 1 - a.others.length)} más` : ''}
+                </p>
+              </details>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

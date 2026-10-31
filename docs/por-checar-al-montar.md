@@ -443,6 +443,20 @@ Quedaron, en orden:
       el servidor también se puede marcar varios en «La lista» (filtro «Sin
       personas») y quitarlos o unirlos de una vez.
 
+## Para decidir con los jefes
+
+- [ ] **¿Celular y dirección obligatorios cuando digita el coordinador?** Hoy
+      solo son obligatorios la cédula, los nombres y los apellidos (el
+      celular y la dirección se revisan si los escribe). Si se decide que sí,
+      es corto de programar: un interruptor en Digitadores › Coordinadores,
+      como «Foto obligatoria para digitar».
+- [ ] **Las alertas de datos raros, ¿solo avisan o frenan?** Desde octubre
+      2026 avisan (al coordinador mientras digita, al verificador en cada
+      registro y al admin por coordinador) pero no frenan. Los números
+      (desde cuántos iguales) se cambian en Digitadores › Coordinadores ›
+      «Alertas de datos raros…». Ver
+      `backend-eve/src/digitizers/coordinator-alerts.ts`.
+
 ## Funciones que quedaron para después
 
 - [x] **Datos personales en las tarjetas del Pedagogo de Afiliados**

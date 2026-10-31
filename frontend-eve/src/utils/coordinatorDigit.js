@@ -243,7 +243,12 @@ export const DECISIONS = {
 export const REJECT_OPTIONS = [
   ['name_mismatch', 'La cédula no coincide con el nombre'],
   ['bad_cedula', 'Cédula no existe o mal escrita'],
-  ['duplicate', 'Repetido'],
+  ['duplicate', 'Repetido: ya estaba digitado o en la base'],
+  ['deceased', 'Fallecido'],
+  ['cancelled', 'Cédula cancelada o suspendida: no puede votar'],
+  ['public_force', 'Policía o militar activo: no vota'],
+  ['minor', 'Menor de edad'],
+  ['fake_data', 'Datos repetidos o inventados'],
   ['other', 'Otro (escribe el motivo)'],
 ]
 

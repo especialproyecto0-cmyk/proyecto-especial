@@ -36,6 +36,7 @@ import {
   analyzeCoordinatorRows,
   cleanAlertSettings,
   DEFAULT_ALERT_SETTINGS,
+  isAlert,
 } from './coordinator-alerts.js';
 import { PersonPhotoService } from '../people/person-photo.service.js';
 
@@ -106,6 +107,8 @@ const FILL_REGISTRY_PHOTOS_SQL = `UPDATE persons p
   WHERE p.cedula = x.cedula AND p."photoPath" IS NULL
   RETURNING p.cedula`;
 
+// Lo que falta verificar que se manda de una vez a «Uno por uno» y «Tabla»
+const PENDING_LIMIT = 5000;
 
 @Injectable()
 export class CoordinatorDigitService implements OnApplicationBootstrap {
@@ -609,6 +612,103 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       params,
     );
     if (!row) return { record: null };
+    return { record: await this.verifyView(row) };
+  }
+
+  // Todo lo que falta verificar, de líder en líder (primero el líder con lo más
+  // viejo), para «Uno por uno» y «Tabla»: de todos sus coordinadores o de
+  // uno. Con cuánto lleva cada líder («Vas en 12 de 100») y el tipo de alerta
+  // de cada registro. Hasta PENDING_LIMIT filas (truncated: hay más).
+  async pendingList(me: CurrentUser, query: { coordinator?: unknown }) {
+    const user = await this.meVerifier(me);
+    const params: unknown[] = [user.username];
+    let only = '';
+    const coordinator = text(query.coordinator);
+    if (coordinator) {
+      params.push(coordinator);
+      only = `AND s."fromCoordinator" = $2`;
+    }
+    const [rows, leaders, alerts] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT x.* FROM (
+           SELECT d.id, d."personCedula", d."firstName", d."lastName", d.phone, d.address, d.neighborhood, d."leaderCedula",
+                  s."fromCoordinator", d."createdAt", (d."photoPath" IS NOT NULL) AS "hasPhoto",
+                  min(d.id) OVER (PARTITION BY s."fromCoordinator", d."leaderCedula") AS "leaderFirstId"
+             FROM digitizer_drafts d
+             JOIN digitizer_sheets s ON s.id = d."sheetId"
+             JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+            WHERE c.verifier = $1 AND d.pending AND d."verifyStatus" = 'pending' ${only}
+         ) x
+         ORDER BY x."leaderFirstId", x.id
+         LIMIT ${PENDING_LIMIT + 1}`,
+        params,
+      ) as Promise<Array<Record<string, any>>>,
+      this.draftsRepository.query(
+        `SELECT s."fromCoordinator" AS coordinator, d."leaderCedula" AS leader,
+                cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
+                count(*)::int AS total, (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS pending
+           FROM digitizer_drafts d
+           JOIN digitizer_sheets s ON s.id = d."sheetId"
+           JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+           LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
+           LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+          WHERE c.verifier = $1 ${only}
+          GROUP BY 1, 2, 3, 4, 5, 6
+         HAVING count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending') > 0`,
+        params,
+      ) as Promise<Array<Record<string, any>>>,
+      this.alertsOf(coordinator ? { coordinator } : { verifier: user.username }),
+    ]);
+    const names = new Map(leaders.map((l) => [`${l.coordinator}|${l.leader}`, l]));
+    return {
+      truncated: rows.length > PENDING_LIMIT,
+      leaders: leaders.map((l) => ({
+        coordinatorCedula: l.coordinator,
+        coordinatorName: fullName(l.coordFirst, l.coordLast) || l.coordinator,
+        leaderCedula: l.leader,
+        leaderName: fullName(l.leaderFirst, l.leaderLast) || l.leader,
+        total: l.total,
+        pending: l.pending,
+      })),
+      rows: rows.slice(0, PENDING_LIMIT).map((r) => {
+        const leader = names.get(`${r.fromCoordinator}|${r.leaderCedula}`);
+        return {
+          id: r.id,
+          cedula: r.personCedula,
+          firstName: r.firstName,
+          lastName: r.lastName,
+          phone: r.phone,
+          address: r.address,
+          neighborhood: r.neighborhood,
+          leaderCedula: r.leaderCedula,
+          leaderName: leader ? fullName(leader.leaderFirst, leader.leaderLast) || r.leaderCedula : r.leaderCedula,
+          coordinatorCedula: r.fromCoordinator,
+          registeredAt: r.createdAt,
+          hasPhoto: r.hasPhoto,
+          // Solo el tipo (el texto completo sale al abrir el registro)
+          alerts: (alerts.byRecord.get(r.id) ?? []).filter(isAlert).map((a) => ({ kind: a.kind, tone: a.tone })),
+        };
+      }),
+    };
+  }
+
+  // Un registro por verificar, por su número (al tocarlo en la tabla o al
+  // seguir en «Uno por uno»). Si ya se decidió, record: null y done: true.
+  async pendingRecord(me: CurrentUser, id: number) {
+    const user = await this.meVerifier(me);
+    const [row] = await this.draftsRepository.query(
+      `SELECT d.*, s."fromCoordinator", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+         FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+         LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
+         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+        WHERE c.verifier = $1 AND d.id = $2`,
+      [user.username, id],
+    );
+    if (!row) throw new NotFoundException('Ese registro no está entre los que verificas');
+    if (!(row.pending && row.verifyStatus === 'pending')) return { record: null, done: true };
     return { record: await this.verifyView(row) };
   }
 

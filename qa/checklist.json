@@ -323,8 +323,8 @@
    },
    {
     "id": "car-verificar",
-    "what": "Como digitador con «Verificar», decide ✓, ⚠ y ✗ (con motivo) y usa «Deshacer».",
-    "expect": "Sale el siguiente solo; «2.º intento» cuando la cédula ya no había entrado antes. Los motivos de ✗ incluyen fallecido, cédula cancelada o suspendida, policía o militar activo, menor de edad y datos repetidos o inventados.",
+    "what": "Como digitador con «Verificar», decide ✓, ⚠ y ✗ (con motivo) y usa «Deshacer». Prueba «Uno por uno» y «Tabla», salta alguno y abre uno desde la tabla.",
+    "expect": "Sale el siguiente solo, de líder en líder, con «Vas en X de Y» y los saltados contados; al final pregunta si revisar los que saltaste. «2.º intento» cuando la cédula ya no había entrado antes. En la tabla, lo repetido en amarillo, filtros «Por verificar · Con alerta · Saltados», buscador y líder; al tocar una fila se abre ese registro y vuelve a la tabla al decidir. Los motivos de ✗ incluyen fallecido, cédula cancelada o suspendida, policía o militar activo, menor de edad y datos repetidos o inventados.",
     "tag": null
    },
    {

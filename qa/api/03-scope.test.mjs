@@ -129,7 +129,15 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
       const me = (await session('coordinator')).user.personCedula
       const access = await coordinatorAccess()
       assert.ok(['off', 'open', 'closed'].includes(access.digit), `digit: ${access.digit}`)
-      for (const path of ['/coordinator-access', '/coordinator-access/follow-ups', '/coordinator-access/not-in', '/coordinator-verify', '/coordinator-verify/next']) {
+      for (const path of [
+        '/coordinator-access',
+        '/coordinator-access/follow-ups',
+        '/coordinator-access/not-in',
+        '/coordinator-verify',
+        '/coordinator-verify/next',
+        '/coordinator-verify/pending',
+        '/coordinator-verify/drafts/1',
+      ]) {
         assert.equal((await get(path, { role: 'coordinator' })).status, 403, path)
       }
       // Lo digitado con un líder ajeno: no

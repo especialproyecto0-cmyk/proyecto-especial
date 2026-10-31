@@ -6,13 +6,20 @@ import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { whenText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { attemptText, DECISIONS, REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
+import { keepPending, leaderProgress, nextId, progressText, readSkipped, writeSkipped } from '../utils/verifyQueue.js'
+import { Segmented } from './assignmentsUi.jsx'
+import VerifyTable from './VerifyTable.jsx'
 
 // «Verificar» (el digitador con ese permiso): lo que digitan los
-// coordinadores que le asignó el Admin, uno a la vez, del más viejo al más
-// nuevo. Copia la cédula para buscarla donde la revise, completa los
-// nombres, corrige lo demás (la cédula no) y decide: ✓ entra, ⚠ entra para
-// verificar después (no aparece en ningún sistema), ✗ no entra (con su
-// motivo). Al decidir sale el siguiente; la última decisión se puede deshacer.
+// coordinadores que le asignó el Admin, en dos vistas: «Uno por uno», de
+// líder en líder (primero el líder con lo más viejo), diciendo en cuál va y
+// cuántos le faltan; y «Tabla», todo en filas con lo repetido resaltado (al
+// tocar una fila se abre ese registro). Lo saltado queda marcado y vuelve
+// al final (ver utils/verifyQueue.js). Copia la cédula para buscarla donde
+// la revise, completa los nombres, corrige lo demás (la cédula no) y decide:
+// ✓ entra, ⚠ entra para verificar después (no aparece en ningún sistema),
+// ✗ no entra (con su motivo). Al decidir sale el siguiente; la última
+// decisión se puede deshacer.
 // Ver backend-eve/src/digitizers/coordinator-digit.service.ts.
 
 const OMIT = ['phone2', 'email', 'sex', 'birthDate']
@@ -28,13 +35,26 @@ async function copyText(text) {
   }
 }
 
+const VIEW_KEY = 'eve:verificar:vista'
+function readView() {
+  try {
+    return sessionStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'one'
+  } catch {
+    return 'one'
+  }
+}
+
 function CoordinatorVerify() {
   const [summary, setSummary] = useState(null)
   const [coordinator, setCoordinator] = useState('')
+  const [pending, setPending] = useState(null) // { rows, leaders, truncated }: todo lo que falta, de líder en líder
+  const [view, setView] = useState(readView) // 'one' (uno por uno) · 'table'
+  const [openId, setOpenId] = useState(null) // el que se tocó en la tabla (null: el siguiente)
+  const [fromTable, setFromTable] = useState(false)
   const [record, setRecord] = useState(undefined) // undefined: cargando · null: no hay más
   const [error, setError] = useState('')
   const [last, setLast] = useState(null) // { id, name, decision } — para «Deshacer»
-  const [skipped, setSkipped] = useState(0) // el último que saltó (0: ninguno)
+  const [skipped, setSkipped] = useState(readSkipped) // los que saltó (en este equipo)
 
   const loadSummary = useCallback(() => {
     api
@@ -43,52 +63,122 @@ function CoordinatorVerify() {
       .catch((err) => setError(err.response?.data?.message || 'No se pudo cargar. Revisa la conexión e inténtalo otra vez.'))
   }, [])
 
-  const loadNext = useCallback(
-    (after = 0) => {
-      setSkipped(after)
-      setRecord(undefined)
-      api
-        .get('/coordinator-verify/next', { params: { coordinator: coordinator || undefined, after: after || undefined } })
-        .then((res) => {
-          setRecord(res.data.record)
-          setError('')
-        })
-        .catch((err) => {
-          setRecord(null)
-          setError(err.response?.data?.message || 'No se pudo cargar el siguiente. Revisa la conexión e inténtalo otra vez.')
-        })
-    },
-    [coordinator],
-  )
+  const loadPending = useCallback(() => {
+    return api
+      .get('/coordinator-verify/pending', { params: { coordinator: coordinator || undefined } })
+      .then((res) => {
+        setPending(res.data)
+        setError('')
+      })
+      .catch((err) => setError(err.response?.data?.message || 'No se pudo cargar lo que falta. Revisa la conexión e inténtalo otra vez.'))
+  }, [coordinator])
 
   useEffect(() => {
     loadSummary()
   }, [loadSummary])
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- al cambiar de coordinador: «Cargando…» y el primero de él
-    loadNext(0)
-  }, [loadNext])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- al cambiar de coordinador: «Cargando…» y lo suyo
+    setPending(null)
+    setOpenId(null)
+    loadPending()
+  }, [loadPending])
+
+  const rows = pending?.rows ?? []
+  const pendingSkipped = pending ? keepPending(skipped, rows) : skipped
+  const currentId = openId ?? (pending ? nextId(rows, pendingSkipped) : null)
+  const ready = pending !== null
+
+  // El registro que toca (el siguiente, o el que se tocó en la tabla)
+  useEffect(() => {
+    if (!ready) return undefined
+    if (currentId === null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- no queda nada (o solo saltados)
+      setRecord(null)
+      return undefined
+    }
+    let alive = true
+    setRecord(undefined)
+    api
+      .get(`/coordinator-verify/drafts/${currentId}`)
+      .then((res) => {
+        if (!alive) return
+        if (res.data.record) return setRecord(res.data.record)
+        // Ya lo decidió alguien más: sale de la lista y sigue con el siguiente
+        setPending((p) => p && { ...p, rows: p.rows.filter((r) => r.id !== currentId) })
+        setOpenId(null)
+      })
+      .catch((err) => {
+        if (!alive) return
+        setRecord(null)
+        setError(err.response?.data?.message || 'No se pudo cargar el registro. Revisa la conexión e inténtalo otra vez.')
+      })
+    return () => {
+      alive = false
+    }
+  }, [currentId, ready])
+
   // Sin nada en pantalla: cada 30 s mira si llegó algo nuevo
   useVisibleInterval(() => {
-    if (record === null && !skipped) {
+    if (ready && rows.length === 0) {
       loadSummary()
-      loadNext(0)
+      loadPending()
     }
   }, 30_000)
 
+  function saveSkipped(next) {
+    setSkipped(next)
+    writeSkipped(next)
+  }
+
+  function changeView(next) {
+    setView(next)
+    setFromTable(false)
+    setOpenId(null)
+    try {
+      sessionStorage.setItem(VIEW_KEY, next)
+    } catch {
+      // sin almacenamiento: vuelve a «Uno por uno» al recargar
+    }
+  }
+
+  function openFromTable(id) {
+    setOpenId(id)
+    setFromTable(true)
+    setView('one')
+  }
+
   function decided(info) {
     setLast(info)
+    setPending((p) => p && { ...p, rows: p.rows.filter((r) => r.id !== info.id) })
+    setOpenId(null)
+    if (fromTable) {
+      setFromTable(false)
+      setView('table')
+    }
     loadSummary()
-    loadNext(0)
+    loadPending()
+  }
+
+  function skip() {
+    if (currentId === null) return
+    saveSkipped(new Set([...pendingSkipped, currentId]))
+    setOpenId(null)
+    if (fromTable) {
+      setFromTable(false)
+      setView('table')
+    }
   }
 
   async function undo() {
     if (!last) return
     try {
       await api.post(`/coordinator-verify/drafts/${last.id}/undo`)
+      const id = last.id
       setLast(null)
       loadSummary()
-      loadNext(0)
+      await loadPending()
+      setOpenId(id)
+      setView('one')
     } catch (err) {
       setError(err.response?.data?.message || 'No se pudo deshacer')
     }
@@ -108,6 +198,8 @@ function CoordinatorVerify() {
   const coordinators = summary?.coordinators ?? []
   const total = coordinators.reduce((sum, c) => sum + c.toVerify, 0)
   const current = coordinators.find((c) => c.cedula === coordinator)
+  const row = rows.find((r) => r.id === currentId)
+  const progress = view === 'one' && pending ? leaderProgress(pending.leaders, rows, row, pendingSkipped) : null
   return (
     <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
       <aside className="rounded-card bg-surface shadow-card-sm p-3" aria-label="Tus coordinadores">
@@ -143,9 +235,7 @@ function CoordinatorVerify() {
               >
                 <span className="flex-1 min-w-0">
                   <span className="block truncate">{c.cedula ? titleCaseName(c.name) : c.name}</span>
-                  {c.withAlerts > 0 && (
-                    <span className="block text-[12px] font-normal text-amber-800">⚠ {n(c.withAlerts)} con alerta</span>
-                  )}
+                  {c.withAlerts > 0 && <span className="block text-[12px] font-normal text-amber-800">⚠ {n(c.withAlerts)} con alerta</span>}
                 </span>
                 <span className={`text-[12px] ${c.toVerify ? 'text-ink' : 'text-ink-2'}`}>{n(c.toVerify)}</span>
               </button>
@@ -155,6 +245,22 @@ function CoordinatorVerify() {
       </aside>
 
       <div className="space-y-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Segmented
+            label="Cómo ver lo que falta"
+            options={[
+              ['one', 'Uno por uno'],
+              ['table', 'Tabla'],
+            ]}
+            value={view}
+            onChange={changeView}
+          />
+          {fromTable && view === 'one' && (
+            <button type="button" onClick={() => changeView('table')} className="min-h-9 text-[14px] font-medium text-accent hover:underline">
+              ‹ Volver a la tabla
+            </button>
+          )}
+        </div>
         {last && (
           <div role="status" className="rounded-card-sm bg-field px-3.5 py-2.5 text-[14px] text-ink flex items-center gap-3">
             <span className="flex-1 min-w-0">
@@ -166,28 +272,66 @@ function CoordinatorVerify() {
           </div>
         )}
         {error && <p className="rounded-card-sm bg-red-50 px-3.5 py-2.5 text-[14px] text-bad">{error}</p>}
-        {record === undefined && <p className="text-[14px] text-ink-2">Cargando…</p>}
-        {record === null && (
-          <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
-            <p className="text-[17px] font-semibold text-ink">
-              {skipped ? 'No hay más después de los que saltaste' : '✓ No hay nada por verificar'}
-              {current ? ` de ${titleCaseName(current.name)}` : ''}
-            </p>
-            <p className="text-[14px] text-ink-2 mt-1">
-              {skipped ? 'Vuelve al principio para ver los que saltaste.' : 'Cuando tus coordinadores envíen más, aparece aquí solo.'}
-            </p>
-            {skipped > 0 && (
-              <button
-                type="button"
-                onClick={() => loadNext(0)}
-                className="mt-3 h-10 px-4 rounded-full border border-hairline text-[14px] font-medium text-ink"
-              >
-                Volver al principio
-              </button>
-            )}
-          </div>
+        {!pending && !error && <p className="text-[14px] text-ink-2">Cargando…</p>}
+
+        {pending && view === 'table' && (
+          <VerifyTable rows={rows} leaders={pending.leaders} skipped={pendingSkipped} truncated={pending.truncated} onOpen={openFromTable} />
         )}
-        {record && <RecordCard key={record.id} record={record} onDecided={decided} onSkip={() => loadNext(record.id)} />}
+
+        {pending && view === 'one' && (
+          <>
+            {progress && (
+              <div className="rounded-card bg-surface shadow-card-sm px-4 py-3">
+                <p className="text-[13px] text-ink-2">
+                  {titleCaseName(progress.coordinatorName)} › líder <b className="text-ink">{titleCaseName(progress.leaderName)}</b>
+                </p>
+                <div className="flex justify-between text-[13px] text-ink mt-1">
+                  <span>{progressText(progress)}</span>
+                  <span className="text-ink-2">{progress.percent}%</span>
+                </div>
+                <div
+                  className="h-1.5 rounded-full bg-field mt-1.5 overflow-hidden"
+                  role="progressbar"
+                  aria-label={`Verificados de ${titleCaseName(progress.leaderName)}`}
+                  aria-valuenow={progress.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className="h-full rounded-full bg-ok transition-all duration-500" style={{ width: `${progress.percent}%` }} />
+                </div>
+              </div>
+            )}
+            {record === undefined && currentId !== null && <p className="text-[14px] text-ink-2">Cargando…</p>}
+            {record === null && (
+              <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
+                {pendingSkipped.size > 0 ? (
+                  <>
+                    <p className="text-[17px] font-semibold text-ink">
+                      Solo te {pendingSkipped.size === 1 ? 'queda el que saltaste' : `quedan los ${n(pendingSkipped.size)} que saltaste`}
+                      {current ? ` de ${titleCaseName(current.name)}` : ''}
+                    </p>
+                    <p className="text-[14px] text-ink-2 mt-1">Cuando quieras, revísalos.</p>
+                    <button
+                      type="button"
+                      onClick={() => saveSkipped(new Set())}
+                      className="mt-3 h-10 px-4 rounded-full border border-hairline text-[14px] font-medium text-ink"
+                    >
+                      Revisar {pendingSkipped.size === 1 ? 'el que saltaste' : 'los que saltaste'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-[17px] font-semibold text-ink">
+                      ✓ No hay nada por verificar{current ? ` de ${titleCaseName(current.name)}` : ''}
+                    </p>
+                    <p className="text-[14px] text-ink-2 mt-1">Cuando tus coordinadores envíen más, aparece aquí solo.</p>
+                  </>
+                )}
+              </div>
+            )}
+            {record && <RecordCard key={record.id} record={record} onDecided={decided} onSkip={skip} />}
+          </>
+        )}
       </div>
     </div>
   )

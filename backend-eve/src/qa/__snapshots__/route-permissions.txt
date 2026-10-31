@@ -108,9 +108,11 @@ GET    /coordinator-digit/not-in                                        coordina
 POST   /coordinator-digit/person-photo/:cedula                          coordinator
 GET    /coordinator-digit/person-photo/:cedula/ticket                   coordinator
 GET    /coordinator-verify                                              digitador
+GET    /coordinator-verify/drafts/:id                                   digitador
 POST   /coordinator-verify/drafts/:id                                   digitador
 POST   /coordinator-verify/drafts/:id/undo                              digitador
 GET    /coordinator-verify/next                                         digitador
+GET    /coordinator-verify/pending                                      digitador
 GET    /coordinators                                                    admin, supervisor, viewer
 POST   /coordinators                                                    admin
 DELETE /coordinators/:cedula                                            admin, supervisor

@@ -113,6 +113,20 @@ export class CoordinatorVerifyController {
     return this.service.nextToVerify(req.user, query ?? {});
   }
 
+  // GET /coordinator-verify/pending?coordinator=… — todo lo que falta, de líder en líder («Uno por uno» y «Tabla»)
+  @Get('pending')
+  @Roles('digitador')
+  pending(@Req() req: any, @Query() query: Record<string, unknown>) {
+    return this.service.pendingList(req.user, query ?? {});
+  }
+
+  // GET /coordinator-verify/drafts/:id — uno por verificar (al tocarlo en la tabla)
+  @Get('drafts/:id')
+  @Roles('digitador')
+  record(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.service.pendingRecord(req.user, id);
+  }
+
   // POST /coordinator-verify/drafts/:id   body: { decision, reason?, note?, firstName?, lastName?, … }
   @Post('drafts/:id')
   @Roles('digitador')

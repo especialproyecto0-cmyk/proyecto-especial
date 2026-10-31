@@ -19,10 +19,11 @@ import { isUnreachable, ownerOf, pendingFor, pendingText } from '../utils/offlin
 import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { correctionPayload, matchesPerson, whenText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
-import { coordinatorNotice, digitBanner, DRAFT_STATES, longDay } from '../utils/coordinatorDigit.js'
+import { coordinatorNotice, digitBanner, DRAFT_STATES, longDay, returnedText } from '../utils/coordinatorDigit.js'
 import { ACCESS_UNTIL_EVENT, hideAccessBanner, timeText } from '../utils/accessDeadline.js'
 import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
 import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
+import ReturnedFlow from './ReturnedFlow.jsx'
 
 // El coordinador con su cuenta. Lo que ve lo decide el Admin, coordinador por
 // coordinador (Cargas › Digitadores › Coordinadores): «Digitar» los afiliados
@@ -152,6 +153,9 @@ function Page({ title, name, onLogout, pill, logoutMessage, avatar, children }) 
 function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   const [leaders, setLeaders] = useState(null)
   const [reviewing, setReviewing] = useState(false)
+  // «Corregir ahora»: { leader } (null: de todos sus líderes); version: para recargar lo de un líder después
+  const [fixing, setFixing] = useState(null)
+  const [version, setVersion] = useState(0)
   const loadLeaders = useCallback(() => {
     getKept(() => api.get('/coordinator-digit/leaders'), 'lideres-coordinador')
       .then(setLeaders)
@@ -188,6 +192,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   const ownPending = photos.pending[me.cedula]
   const needsOwnPhoto = view === 'digit' && me.photoRequired && me.digit === 'open' && !me.photo && !ownPending
   const ownPhoto = ownPending ?? me.photo?.thumbUrl
+  const totalReturned = (leaders ?? []).reduce((sum, l) => sum + (l.returned ?? 0), 0)
 
   return (
     <Page
@@ -245,6 +250,23 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
 
       {needsOwnPhoto && <PersonPhotoStep own cedula={me.cedula} name={titleCaseName(me.name)} photos={photos} onSaved={reloadPhotos} />}
 
+      {view === 'digit' && !needsOwnPhoto && !inPlanilla && totalReturned > 0 && (
+        <ReturnedBanner count={totalReturned} closed={closed} onFix={() => setFixing({ leader: null })} />
+      )}
+      {fixing && (
+        <ReturnedFlow
+          leaderCedula={fixing.leader}
+          leaders={leaders ?? []}
+          me={me}
+          onClose={() => setFixing(null)}
+          onDone={() => {
+            setFixing(null)
+            loadLeaders()
+            setVersion((v) => v + 1)
+          }}
+          renderPhoto={(draft, done) => <PhotoSheet draft={draft} onClose={done} onDone={done} />}
+        />
+      )}
       {view === 'digit' &&
         !needsOwnPhoto &&
         (target ? (
@@ -255,6 +277,8 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
             closed={closed}
             queue={queue}
             photos={photos}
+            version={version}
+            onFix={() => setFixing({ leader: target })}
             onBack={back}
             onSaved={loadLeaders}
             onPhotoSaved={reloadPhotos}
@@ -335,6 +359,7 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
                 <p className="text-[12px] text-ink-2">
                   {l.sent === 0 ? 'Todavía no le has digitado' : `${n(l.sent)} ${l.sent === 1 ? 'enviado' : 'enviados'}`}
                   {l.toVerify > 0 && ` · ${n(l.toVerify)} por verificar`}
+                  {l.returned > 0 && <span className="text-amber-800 font-medium"> · ↩ {returnedText(l.returned)}</span>}
                   {showNotIn && l.notIn > 0 && (
                     <span className="text-bad">
                       {' '}
@@ -423,7 +448,7 @@ function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, 
 }
 
 // La planilla de un líder: el formulario (con la foto) y lo suyo con ese líder
-function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSaved, onPhotoSaved }) {
+function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, onFix, onBack, onSaved, onPhotoSaved }) {
   const leader = leaders?.find((l) => l.cedula === cedula)
   const [addingPhoto, setAddingPhoto] = useState(false)
   const pendingPhoto = photos.pending[cedula]
@@ -454,7 +479,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSav
   const offline = queue.offline
   useEffect(() => {
     if (!offline) load()
-  }, [load, offline, queue.uploadedAt])
+  }, [load, offline, queue.uploadedAt, version])
 
   function saved() {
     load()
@@ -532,6 +557,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, onBack, onSav
           }}
         />
       )}
+      {leader?.returned > 0 && <ReturnedBanner count={leader.returned} closed={closed} onFix={onFix} />}
       <div className={`grid gap-3 ${closed || needsPhoto ? '' : 'lg:grid-cols-[minmax(0,1fr)_380px]'} lg:items-start`}>
         {!closed && !needsPhoto && (
           <EntryForm leaderCedula={cedula} leaderName={leader?.name ?? ''} queue={queue} onSaved={saved} others={others} leader={leader} me={me} />
@@ -781,6 +807,28 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
   )
 }
 
+// «Te devolvieron 20 para corregir» (ver ReturnedFlow): con el plazo cerrado
+// no puede corregir; si se lo amplían, el admin le avisa.
+function ReturnedBanner({ count, closed, onFix }) {
+  return (
+    <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3 text-amber-900 flex flex-wrap items-center gap-3">
+      <span className="flex-1 min-w-0 text-[14px]">
+        <b>↩ Te devolvieron {count.toLocaleString('es-CO')} para corregir</b>
+        <span className="block text-[13px] mt-0.5">
+          {closed
+            ? 'Tu plazo para digitar terminó. Si te lo amplían, el admin te avisará.'
+            : 'El verificador te dice qué revisar en cada uno. No tienes que digitarlos otra vez.'}
+        </span>
+      </span>
+      {!closed && (
+        <button type="button" onClick={onFix} className="h-10 px-4 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[14px] font-semibold">
+          Corregir ahora
+        </button>
+      )}
+    </div>
+  )
+}
+
 // «Este celular ya lo pusiste en 2 afiliados…»: avisa, no frena (se puede guardar igual)
 function TypingWarnings({ warnings }) {
   if (warnings.length === 0) return null
@@ -852,6 +900,7 @@ function Drafts({ drafts, error, kept, showRejected, onCorrect, onRemove, onPhot
               </div>
               <StateChip state={d.state} />
             </div>
+            {d.state === 'returned' && d.reason && <p className="text-[12px] font-medium text-amber-800 mt-1">↩ {d.reason}</p>}
             {showRejected && d.state === 'not-in' && d.reason && (
               <p className="text-[12px] text-bad mt-1">Motivo: {d.reason}. Para corregirlo, vuelve a digitarla completa.</p>
             )}
@@ -917,6 +966,11 @@ function CorrectSheet({ draft, others, leader, me, onClose, onSaved }) {
   return (
     <Sheet title="Corregir" subtitle={titleCaseName(`${draft.firstName} ${draft.lastName}`)} onClose={onClose}>
       <form onSubmit={save} noValidate>
+        {draft.state === 'returned' && draft.reason && (
+          <p role="note" className="mb-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[14px] font-medium text-amber-900">
+            ↩ {draft.reason}
+          </p>
+        )}
         <PersonFields data={data} onChange={(k, v) => setData((p) => ({ ...p, [k]: v }))} omit={OMIT} cedula={{ readOnly: true }} />
         <PersonProblem data={data} />
         <TypingWarnings warnings={warnings} />

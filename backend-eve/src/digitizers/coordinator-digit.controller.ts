@@ -42,6 +42,13 @@ export class CoordinatorDigitController {
     return this.service.myDrafts(req.user, cedula);
   }
 
+  // GET /coordinator-digit/returned — lo que le devolvieron para corregir, de todos sus líderes
+  @Get('returned')
+  @Roles('coordinator')
+  returned(@Req() req: any) {
+    return this.service.myReturned(req.user);
+  }
+
   // «Lo que no entró» (si el Admin se lo deja ver)
   @Get('not-in')
   @Roles('coordinator')
@@ -132,6 +139,13 @@ export class CoordinatorVerifyController {
   @Roles('digitador')
   decide(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
     return this.service.decide(req.user, id, body ?? {});
+  }
+
+  // POST /coordinator-verify/return   body: { ids, fields, note? } — devolver para corregir (uno o varios)
+  @Post('return')
+  @Roles('digitador')
+  returnDrafts(@Req() req: any, @Body() body: Record<string, unknown>) {
+    return this.service.returnDrafts(req.user, body ?? {});
   }
 
   @Post('drafts/:id/undo')

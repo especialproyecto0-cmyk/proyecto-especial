@@ -10,7 +10,7 @@ import {
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
@@ -27,7 +27,8 @@ import { DigitizerSheetsService, draftColumns, type DraftData } from './digitize
 import { colombiaDayStart, parseScope } from './digitizer-rules.js';
 import { colombiaDay } from './digitizer-sheets.rules.js';
 import { RATE_LIMITS, RateLimiter } from './digitizer-rate.js';
-import { cleanAccessChange, cleanDecision, digitState, rejectText } from './coordinator-digit.rules.js';
+import { cleanAccessChange, cleanDecision, cleanReturn, digitState, rejectText, RETURN_MAX, returnText } from './coordinator-digit.rules.js';
+import { sumInParts } from '../shared/in-parts.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import {
   AlertRow,
@@ -106,6 +107,13 @@ const FILL_REGISTRY_PHOTOS_SQL = `UPDATE persons p
           ORDER BY d."personCedula", d.id DESC) x
   WHERE p.cedula = x.cedula AND p."photoPath" IS NULL
   RETURNING p.cedula`;
+
+// Los datos que se comparan al corregir lo devuelto (antes → ahora)
+const CORRECTION_FIELDS = ['firstName', 'lastName', 'phone', 'address', 'neighborhood', 'municipality'];
+
+// Cuántas filas cambió un UPDATE … RETURNING (TypeORM responde [filas, cuántas])
+const affectedRows = (out: unknown): number =>
+  Array.isArray(out) && Array.isArray(out[0]) ? Number(out[1] ?? out[0].length) : Array.isArray(out) ? out.length : 0;
 
 // Lo que falta verificar que se manda de una vez a «Uno por uno» y «Tabla»
 const PENDING_LIMIT = 5000;
@@ -275,6 +283,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address,
               count(d.id)::int AS sent,
               (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'returned'))::int AS returned,
               (count(d.id) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn"
          FROM leaders l
          LEFT JOIN persons p ON p.cedula = l."personCedula"
@@ -290,6 +299,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         name: fullName(r.firstName, r.lastName) || r.cedula,
         sent: r.sent,
         toVerify: r.toVerify,
+        // Devueltos para corregir (ver returnDrafts)
+        returned: r.returned,
         notIn: c.showRejected ? r.notIn : null,
         hasPhoto: !!r.photoPath,
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
@@ -426,7 +437,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     );
     return Promise.all(
       rows.map(async (r) => {
-        const editable = r.pending && r.verifyStatus === 'pending';
+        const editable = r.pending && (r.verifyStatus === 'pending' || r.verifyStatus === 'returned');
         return {
           id: r.id,
           cedula: r.personCedula,
@@ -454,6 +465,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   private stateFor(r: Record<string, any>, showRejected: boolean): { state: string; reason: string | null; decidedAt: Date | null } {
     const decidedAt = r.verifiedAt ?? null;
     if (r.pending && r.verifyStatus === 'pending') return { state: 'to-verify', reason: null, decidedAt: null };
+    // Devuelto para corregir: siempre lo ve (es trabajo suyo), con lo que hay que revisar
+    if (r.pending && r.verifyStatus === 'returned') return { state: 'returned', reason: returnText(r.returnFields, r.returnNote), decidedAt: r.returnedAt ?? null };
     if (!showRejected) return { state: 'reviewed', reason: null, decidedAt: null };
     if (r.pending) return { state: 'verified', reason: null, decidedAt };
     if (r.result === 'new' || r.result === 'existing') return { state: 'in-base', reason: null, decidedAt };
@@ -500,13 +513,60 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     this.assertOpen(c);
     const draft = await this.draftsRepository.findOneBy({ id: idInput });
     if (!draft || draft.enteredBy !== me.username || draft.verifyStatus === null) throw new NotFoundException('No se encontró ese registro');
-    if (!draft.pending || draft.verifyStatus !== 'pending') throw new ForbiddenException('Ese registro ya se revisó: no se puede cambiar');
+    if (!draft.pending || (draft.verifyStatus !== 'pending' && draft.verifyStatus !== 'returned'))
+      throw new ForbiddenException('Ese registro ya se revisó: no se puede cambiar');
     return draft;
   }
 
-  async correct(me: CurrentUser, id: number, input: Partial<DraftData>) {
-    await this.myEditableDraft(me, id);
-    return this.sheets.correctDraft(me.username, id, input);
+  // Corregir lo suyo. Si se lo habían devuelto, vuelve a quedar por verificar,
+  // con lo que había antes en lo que cambió (el verificador ve «antes → ahora»).
+  async correct(me: CurrentUser, id: number, input: Partial<DraftData>, now = new Date()) {
+    const draft = await this.myEditableDraft(me, id);
+    const out = await this.sheets.correctDraft(me.username, id, input);
+    if (draft.verifyStatus !== 'returned') return out;
+    const after = await this.draftsRepository.findOneBy({ id });
+    const before: Record<string, string | null> = {};
+    for (const key of CORRECTION_FIELDS) {
+      const was = (draft as unknown as Record<string, string | null>)[key] ?? null;
+      const is = (after as unknown as Record<string, string | null> | null)?.[key] ?? null;
+      if ((was ?? '') !== (is ?? '')) before[key] = was;
+    }
+    await this.draftsRepository.update(
+      { id, pending: true, verifyStatus: 'returned' },
+      { verifyStatus: 'pending', correctedAt: now, correctionBefore: before, verifiedBy: null, verifiedByName: null, verifiedAt: null },
+    );
+    return { ...out, corrected: true };
+  }
+
+  // Lo que le devolvieron para corregir, de todos sus líderes (para «Corregir ahora»)
+  async myReturned(me: CurrentUser) {
+    await this.meCoordinator(me);
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.*, lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+         FROM digitizer_drafts d LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+        WHERE d."enteredBy" = $1 AND d.pending AND d."verifyStatus" = 'returned'
+        ORDER BY lp."firstName", lp."lastName", d."returnedAt", d.id
+        LIMIT ${RETURN_MAX}`,
+      [me.username],
+    );
+    return Promise.all(
+      rows.map(async (r) => ({
+        id: r.id,
+        cedula: r.personCedula,
+        leaderCedula: r.leaderCedula,
+        leaderName: fullName(r.leaderFirst, r.leaderLast) || r.leaderCedula,
+        firstName: r.typedFirstName ?? r.firstName,
+        lastName: r.typedLastName ?? r.lastName,
+        phone: r.phone,
+        address: r.address,
+        neighborhood: r.neighborhood,
+        municipality: r.municipality,
+        returnFields: String(r.returnFields ?? '').split(',').filter(Boolean),
+        reason: returnText(r.returnFields, r.returnNote),
+        returnedAt: r.returnedAt,
+        photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
+      })),
+    );
   }
 
   async remove(me: CurrentUser, id: number) {
@@ -526,7 +586,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   async savePhoto(me: CurrentUser, id: number, pathInput: unknown) {
     await this.myEditableDraft(me, id);
     if (pathInput !== draftPhotoKey(id)) throw new BadRequestException('Foto inválida');
-    await this.draftsRepository.update({ id, pending: true, verifyStatus: 'pending' }, { photoPath: pathInput, photoAt: new Date() });
+    await this.draftsRepository.update({ id, pending: true, verifyStatus: In(['pending', 'returned']) }, { photoPath: pathInput, photoAt: new Date() });
     return { saved: true };
   }
 
@@ -743,6 +803,19 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       photo: r.photoPath ? await photoViewUrl(r.photoPath, r.photoAt) : null,
       attempt: before.length + 1,
       before: before.map((b) => ({ reason: rejectText(b.verifyReason, b.verifyNote), at: b.verifiedAt, by: b.verifiedByName })),
+      // Se lo devolvieron al coordinador y lo corrigió: qué se pidió y qué cambió
+      corrected: r.correctedAt
+        ? {
+            at: r.correctedAt,
+            reason: returnText(r.returnFields, r.returnNote),
+            by: r.returnedByName ?? null,
+            changes: Object.entries((r.correctionBefore ?? {}) as Record<string, string | null>).map(([key, was]) => ({
+              key,
+              before: was,
+              after: r[key] ?? null,
+            })),
+          }
+        : null,
     };
   }
 
@@ -799,6 +872,33 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return { ok: true, decision: clean.decision };
   }
 
+  // «Devolver para corregir»: uno o varios (desde la tabla), marcando qué
+  // datos están mal. Siguen pendientes (no se integran) hasta que el
+  // coordinador los corrige; solo de sus coordinadores y lo que falta verificar.
+  async returnDrafts(me: CurrentUser, input: Record<string, unknown>, now = new Date()) {
+    const user = await this.meVerifier(me);
+    const clean = cleanReturn(input);
+    if ('error' in clean) throw new BadRequestException(clean.error);
+    const ids = [...new Set((Array.isArray(input.ids) ? input.ids : []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+    if (ids.length === 0) throw new BadRequestException('Escoge al menos uno');
+    if (ids.length > RETURN_MAX) throw new BadRequestException(`Máximo ${RETURN_MAX.toLocaleString('es-CO')} a la vez`);
+    const returned = await sumInParts(ids, async (part) => {
+      const out = await this.draftsRepository.query(
+        `UPDATE digitizer_drafts d
+            SET "verifyStatus" = 'returned', "returnFields" = $2, "returnNote" = $3, "returnedAt" = $4, "returnedByName" = $5,
+                "verifiedBy" = $6, "verifiedByName" = $5, "verifiedAt" = $4, "correctedAt" = NULL, "correctionBefore" = NULL
+           FROM digitizer_sheets s, coordinators c
+          WHERE s.id = d."sheetId" AND c."personCedula" = s."fromCoordinator" AND c.verifier = $6
+            AND d.pending AND d."verifyStatus" = 'pending' AND d.id = ANY($1)
+          RETURNING d.id`,
+        [part, clean.fields.join(','), clean.note, now, user.name, user.username],
+      );
+      return affectedRows(out);
+    });
+    if (returned === 0) throw new ConflictException('Esos registros ya se verificaron');
+    return { returned };
+  }
+
   // Deshacer una decisión suya mientras no se haya integrado: vuelve a quedar
   // por verificar (con los nombres como los escribió el coordinador)
   async undo(me: CurrentUser, id: number) {
@@ -821,6 +921,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           pending: true,
           result: null,
           resultMessage: null,
+          // Si lo había devuelto, se quita lo que pidió corregir
+          ...(draft.verifyStatus === 'returned' ? { returnFields: null, returnNote: null, returnedAt: null, returnedByName: null } : {}),
           ...(draft.typedFirstName !== null ? { firstName: draft.typedFirstName, lastName: draft.typedLastName ?? draft.lastName, typedFirstName: null, typedLastName: null } : {}),
         },
       );
@@ -847,7 +949,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
               acc."lastSeenAt", acc."accessUntil",
               (p."photoPath" IS NOT NULL) AS "hasPhoto", p."photoPath", p."photoAt",
               coalesce(ld.leaders, 0) AS leaders, coalesce(ld."noPhoto", 0) AS "leadersNoPhoto",
-              coalesce(st.sent, 0) AS sent, coalesce(st."toVerify", 0) AS "toVerify", coalesce(st.verified, 0) AS verified,
+              coalesce(st.sent, 0) AS sent, coalesce(st."toVerify", 0) AS "toVerify", coalesce(st.returned, 0) AS returned, coalesce(st.verified, 0) AS verified,
               coalesce(st."notIn", 0) AS "notIn", coalesce(st."inBase", 0) AS "inBase", st."lastAt",
               coalesce(td.today, 0) AS today
          FROM coordinators c
@@ -864,6 +966,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
            SELECT s."fromCoordinator",
                   count(*)::int AS sent,
                   (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+                  (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'returned'))::int AS returned,
                   (count(*) FILTER (WHERE d.pending AND d."verifyStatus" IN ('ok', 'unlisted')))::int AS verified,
                   (count(*) FILTER (WHERE NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error'))))::int AS "notIn",
                   (count(*) FILTER (WHERE d.result IN ('new', 'existing')))::int AS "inBase",
@@ -897,6 +1000,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         verifierName: r.verifier ? (names.get(r.verifier) ?? null) : null,
         sent: r.sent,
         toVerify: r.toVerify,
+        // Devueltos para corregir que el coordinador no ha corregido
+        returned: r.returned,
         verified: r.verified,
         notIn: r.notIn,
         inBase: r.inBase,

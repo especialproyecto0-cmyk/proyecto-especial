@@ -226,6 +226,7 @@ export function coordinatorNotice(result) {
 // Cómo le sale cada registro suyo
 export const DRAFT_STATES = {
   'to-verify': { label: 'Por verificar', className: 'bg-field text-ink-2' },
+  returned: { label: '↩ Por corregir', className: 'bg-amber-50 text-amber-900' },
   reviewed: { label: 'Revisado', className: 'bg-field text-ink-2' },
   verified: { label: '✓ Verificado', className: 'bg-green-50 text-green-800' },
   'in-base': { label: '✓ Entró', className: 'bg-green-50 text-green-800' },
@@ -238,7 +239,33 @@ export const DECISIONS = {
   ok: { label: '✓ Correcto', done: 'Correcto: entra' },
   unlisted: { label: '⚠ No aparece en ningún sistema', done: 'Entra, para verificar después' },
   rejected: { label: '✗ No entra', done: 'No entra' },
+  returned: { label: '↩ Devolver para corregir', done: 'Devuelto para corregir' },
 }
+
+// «Devolver para corregir»: qué dato está mal (ver backend coordinator-digit.rules.ts)
+export const RETURN_OPTIONS = [
+  ['phone', 'El celular', 'repetido, mal escrito o no es de la persona'],
+  ['address', 'La dirección', 'incompleta (sin apto o casa) o mal escrita'],
+  ['name', 'El nombre', 'mal escrito o incompleto'],
+  ['photo', 'La foto', 'falta o no se ve bien'],
+  ['other', 'Otro dato', 'escribe cuál'],
+]
+
+// Lo que cambió al corregir lo devuelto: «Celular: antes 300… → ahora 301…»
+export const CORRECTION_LABELS = {
+  firstName: 'Nombres',
+  lastName: 'Apellidos',
+  phone: 'Celular',
+  address: 'Dirección',
+  neighborhood: 'Barrio',
+  municipality: 'Ciudad',
+}
+
+// Para resaltar en el formulario lo que hay que corregir
+export const RETURN_FIELD_KEYS = { phone: ['phone'], address: ['address', 'neighborhood'], name: ['firstName', 'lastName'] }
+
+// «20 por corregir» / «1 por corregir»
+export const returnedText = (count) => `${(count ?? 0).toLocaleString('es-CO')} por corregir`
 
 export const REJECT_OPTIONS = [
   ['name_mismatch', 'La cédula no coincide con el nombre'],

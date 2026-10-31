@@ -4,22 +4,30 @@ import { SearchBox } from './assignmentsUi.jsx'
 import useIsPhone from '../hooks/useIsPhone.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { alertLabels, chipCounts, filterRows, flaggedCells, TABLE_CHIPS } from '../utils/verifyQueue.js'
+import Sheet from './Sheet.jsx'
+import ReturnForm from './ReturnForm.jsx'
 
 // «Verificar» › «Tabla»: todo lo que falta verificar en filas, de líder en
 // líder, con lo repetido o raro resaltado (según sus alertas, ver
 // utils/verifyQueue.js). Al tocar una fila se abre ese registro para
 // verificarlo («Uno por uno»). En el celular, tarjetas en vez de tabla.
+// Con las casillas se escogen varios para «Devolver para corregir» de una vez
+// (por ejemplo, los 20 con el mismo celular): devolver no deja entrar nada.
 
 const STEP = 50
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const flag = 'rounded px-1 -mx-1 bg-amber-100 text-amber-900'
 
-function VerifyTable({ rows, leaders, skipped, truncated, onOpen }) {
+function VerifyTable({ rows, leaders, skipped, truncated, onOpen, onReturn }) {
   const phone = useIsPhone()
   const [chip, setChip] = useState('all')
   const [query, setQuery] = useState('')
   const [leader, setLeader] = useState('')
   const [shown, setShown] = useState(STEP)
+  const [selected, setSelected] = useState(() => new Set())
+  const [returning, setReturning] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const counts = chipCounts(rows, skipped)
   const activeChip = counts[chip] > 0 || chip === 'all' ? chip : 'all'
   const list = filterRows(rows, { chip: activeChip, query, leader, skipped })
@@ -27,6 +35,30 @@ function VerifyTable({ rows, leaders, skipped, truncated, onOpen }) {
   const reset = (fn) => (value) => {
     fn(value)
     setShown(STEP)
+  }
+  // Solo cuentan los que siguen en la lista (lo decidido mientras tanto sale)
+  const chosen = rows.filter((r) => selected.has(r.id)).map((r) => r.id)
+  const toggle = (id) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const allShown = visible.length > 0 && visible.every((r) => selected.has(r.id))
+
+  async function sendBack(form) {
+    setBusy(true)
+    setError('')
+    try {
+      await onReturn(chosen, form)
+      setSelected(new Set())
+      setReturning(false)
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo devolver. Revisa la conexión e inténtalo otra vez.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -66,8 +98,17 @@ function VerifyTable({ rows, leaders, skipped, truncated, onOpen }) {
           {visible.map((r) => {
             const cells = flaggedCells(r)
             return (
-              <li key={r.id}>
-                <button type="button" onClick={() => onOpen(r.id)} className="w-full py-3 text-left flex items-start gap-3">
+              <li key={r.id} className="flex items-start gap-1">
+                <label className="shrink-0 w-11 h-12 -ml-2 flex items-center justify-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(r.id)}
+                    onChange={() => toggle(r.id)}
+                    aria-label={`Escoger a ${titleCaseName(`${r.firstName} ${r.lastName}`)}`}
+                    className="w-5 h-5 accent-amber-600"
+                  />
+                </label>
+                <button type="button" onClick={() => onOpen(r.id)} className="flex-1 min-w-0 py-3 text-left flex items-start gap-3">
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] font-medium text-ink break-words">
                       {titleCaseName(`${r.firstName} ${r.lastName}`)}
@@ -99,6 +140,24 @@ function VerifyTable({ rows, leaders, skipped, truncated, onOpen }) {
           <table className="w-full text-[13.5px]">
             <thead>
               <tr className="text-left text-[12px] uppercase tracking-wide text-ink-2 border-b border-hairline">
+                <th className="py-2 pr-2 w-8">
+                  <input
+                    type="checkbox"
+                    checked={allShown}
+                    onChange={() =>
+                      setSelected((prev) => {
+                        const next = new Set(prev)
+                        for (const r of visible) {
+                          if (allShown) next.delete(r.id)
+                          else next.add(r.id)
+                        }
+                        return next
+                      })
+                    }
+                    aria-label="Escoger todos los que se ven"
+                    className="w-4 h-4 accent-amber-600"
+                  />
+                </th>
                 <th className="py-2 pr-3 font-semibold">Cédula</th>
                 <th className="py-2 pr-3 font-semibold">Nombre (como lo escribió)</th>
                 <th className="py-2 pr-3 font-semibold">Celular</th>
@@ -114,8 +173,17 @@ function VerifyTable({ rows, leaders, skipped, truncated, onOpen }) {
                   <tr
                     key={r.id}
                     onClick={() => onOpen(r.id)}
-                    className="border-b border-hairline last:border-0 cursor-pointer hover:bg-field align-top"
+                    className={`border-b border-hairline last:border-0 cursor-pointer hover:bg-field align-top ${selected.has(r.id) ? 'bg-amber-50/60' : ''}`}
                   >
+                    <td className="py-2 pr-2" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(r.id)}
+                        onChange={() => toggle(r.id)}
+                        aria-label={`Escoger a ${titleCaseName(`${r.firstName} ${r.lastName}`)}`}
+                        className="w-4 h-4 accent-amber-600"
+                      />
+                    </td>
                     <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
                       <button type="button" onClick={() => onOpen(r.id)} className="text-accent font-medium hover:underline">
                         <span className={cells.cedula ? flag : ''}>{r.cedula}</span>
@@ -139,6 +207,43 @@ function VerifyTable({ rows, leaders, skipped, truncated, onOpen }) {
         </div>
       )}
       <ShowMoreButton remaining={list.length - visible.length} onClick={() => setShown((s) => s + STEP)} />
+      {chosen.length > 0 && (
+        <div
+          role="status"
+          className="sticky bottom-2 mt-3 rounded-card bg-ink text-white px-3.5 py-2.5 shadow-card flex flex-wrap items-center gap-x-3 gap-y-2"
+        >
+          <span className="flex-1 min-w-0 text-[14px]">
+            <b>{n(chosen.length)}</b> {chosen.length === 1 ? 'escogido' : 'escogidos'}
+            {list.length > chosen.length && (
+              <button
+                type="button"
+                onClick={() => setSelected(new Set([...selected, ...list.map((r) => r.id)]))}
+                className="ml-2 underline text-white/90"
+              >
+                Escoger los {n(list.length)} de este filtro
+              </button>
+            )}
+          </span>
+          <button type="button" onClick={() => setSelected(new Set())} className="h-9 px-3 text-[14px] text-white/90 hover:underline">
+            Quitar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError('')
+              setReturning(true)
+            }}
+            className="h-10 px-4 rounded-full bg-amber-500 text-ink text-[14px] font-semibold hover:bg-amber-400"
+          >
+            ↩ Devolver para corregir
+          </button>
+        </div>
+      )}
+      {returning && (
+        <Sheet title="Devolver para corregir" subtitle={`${n(chosen.length)} ${chosen.length === 1 ? 'registro' : 'registros'}`} onClose={() => setReturning(false)}>
+          <ReturnForm count={chosen.length} busy={busy} error={error} onCancel={() => setReturning(false)} onSubmit={sendBack} />
+        </Sheet>
+      )}
     </section>
   )
 }

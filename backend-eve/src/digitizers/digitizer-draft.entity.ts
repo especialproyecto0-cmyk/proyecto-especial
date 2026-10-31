@@ -110,6 +110,30 @@ export class DigitizerDraft {
   @Column({ type: 'timestamptz', nullable: true })
   photoAt: Date | null;
 
+  // «Devolver para corregir» (ver coordinator-digit.service.ts): el
+  // verificador marca qué datos están mal (returnFields: 'phone,address'…) y
+  // queda verifyStatus 'returned' (sigue pendiente; no se integra). Cuando el
+  // coordinador lo corrige vuelve a 'pending', con lo que había antes en los
+  // datos que cambió (correctionBefore). returnFields/returnNote quedan como
+  // historia para el verificador.
+  @Column({ type: 'text', nullable: true })
+  returnFields: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  returnNote: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  returnedAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  returnedByName: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  correctedAt: Date | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  correctionBefore: Record<string, string | null> | null;
+
   // Un 'unlisted' ya integrado que alguien confirmó (o quitó) después
   @Column({ type: 'timestamptz', nullable: true })
   followUpAt: Date | null;

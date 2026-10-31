@@ -20,6 +20,38 @@ export const rejectText = (reason: string | null | undefined, note?: string | nu
   return reason === 'other' && note ? note : label;
 };
 
+// «Devolver para corregir»: los datos que el verificador marca como malos
+export const RETURN_FIELDS = {
+  phone: 'el celular',
+  address: 'la dirección',
+  name: 'el nombre',
+  photo: 'la foto',
+  other: 'otro dato',
+} as const;
+export type ReturnField = keyof typeof RETURN_FIELDS;
+const RETURN_ORDER = Object.keys(RETURN_FIELDS) as ReturnField[];
+export const RETURN_MAX = 5000;
+
+export function cleanReturn(input: unknown): { fields: ReturnField[]; note: string | null } | { error: string } {
+  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const asked = new Set(Array.isArray(obj.fields) ? obj.fields : []);
+  const fields = RETURN_ORDER.filter((f) => asked.has(f));
+  if (fields.length === 0) return { error: 'Marca qué dato está mal' };
+  const note = typeof obj.note === 'string' ? obj.note.trim().slice(0, 200) : '';
+  if (fields.includes('other') && !note) return { error: 'Escribe qué otro dato está mal' };
+  return { fields, note: note || null };
+}
+
+// «Revisa el celular y la dirección. Está repetido en 20.»
+export function returnText(fieldsCsv: string | null | undefined, note?: string | null): string {
+  const names = String(fieldsCsv ?? '')
+    .split(',')
+    .filter((f): f is ReturnField => f in RETURN_FIELDS)
+    .map((f) => RETURN_FIELDS[f]);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : (names[0] ?? 'los datos');
+  return `Revisa ${list}.${note ? ` ${note}` : ''}`;
+}
+
 export interface CoordinatorAccess {
   digitEnabled: boolean;
   digitUntil: Date | string | null;

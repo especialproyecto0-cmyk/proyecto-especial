@@ -372,10 +372,10 @@ export class DigitizerSheetsService {
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
               l."coordinatorCedula", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
               count(d.id)::int AS total,
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."personCedula" IS NULL))::int AS "new",
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+              (count(d.id) FILTER (WHERE d.pending AND coalesce(d."verifyStatus", '') NOT IN ('pending', 'returned') AND a."personCedula" IS NULL))::int AS "new",
+              (count(d.id) FILTER (WHERE d.pending AND coalesce(d."verifyStatus", '') NOT IN ('pending', 'returned') AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
+              (count(d.id) FILTER (WHERE d.pending AND coalesce(d."verifyStatus", '') NOT IN ('pending', 'returned') AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IN ('pending', 'returned')))::int AS "toVerify",
               (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'ok'))::int AS "verifiedOk",
               (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'unlisted'))::int AS "verifiedUnlisted",
               (count(d.id) FILTER (WHERE d."verifyStatus" = 'rejected'))::int AS rejected,
@@ -433,10 +433,10 @@ export class DigitizerSheetsService {
     const days: Array<Record<string, any>> = await this.sheetsRepository.query(
       `SELECT s.day, count(DISTINCT s.id)::int AS sheets, count(d.id)::int AS total,
               count(DISTINCT s."enteredBy")::int AS digitizers, min(s."enteredByName") AS "oneDigitizer",
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."personCedula" IS NULL))::int AS "new",
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IS DISTINCT FROM 'pending' AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+              (count(d.id) FILTER (WHERE d.pending AND coalesce(d."verifyStatus", '') NOT IN ('pending', 'returned') AND a."personCedula" IS NULL))::int AS "new",
+              (count(d.id) FILTER (WHERE d.pending AND coalesce(d."verifyStatus", '') NOT IN ('pending', 'returned') AND a."leaderCedula" = d."leaderCedula"))::int AS existing,
+              (count(d.id) FILTER (WHERE d.pending AND coalesce(d."verifyStatus", '') NOT IN ('pending', 'returned') AND a."leaderCedula" <> d."leaderCedula"))::int AS "cross",
+              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" IN ('pending', 'returned')))::int AS "toVerify",
               (count(d.id) FILTER (WHERE d.result = 'new'))::int AS integrated,
               (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected')))::int AS "notIntegrated"
          ${SHEETS_FROM}
@@ -559,6 +559,8 @@ export class DigitizerSheetsService {
   private rowState(r: Record<string, any>): { state: RowState; stateDetail: string | null } {
     if (r.pending) {
       if (r.verifyStatus === 'pending') return { state: 'to-verify', stateDetail: null };
+      // Devuelto para corregir: todavía no está verificado
+      if (r.verifyStatus === 'returned') return { state: 'to-verify', stateDetail: 'devuelto al coordinador para corregir' };
       if (!r.ownerCedula) return { state: 'new', stateDetail: null };
       if (r.ownerCedula === r.leaderCedula) return { state: 'existing', stateDetail: null };
       return { state: 'cross', stateDetail: fullName(r.ownerFirst, r.ownerLast) || r.ownerCedula };

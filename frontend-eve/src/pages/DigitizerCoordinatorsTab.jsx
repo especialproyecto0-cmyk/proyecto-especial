@@ -509,6 +509,11 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
               <b className="text-ink">{n(row.today)} hoy</b> · {n(row.toVerify)} por verificar · {n(row.sent)} enviados
             </p>
             {row.alerts?.withAlerts > 0 && <p className="text-amber-800">⚠ {alertsLine(row.alerts)}</p>}
+            {row.returned > 0 && (
+              <p className="text-amber-800 font-medium">
+                ↩ {n(row.returned)} {row.returned === 1 ? 'devuelto' : 'devueltos'} sin corregir
+              </p>
+            )}
             {row.notIn > 0 && (
               <button type="button" onClick={onDownload} className="text-bad font-medium hover:underline">
                 ⬇ No entraron ({n(row.notIn)})

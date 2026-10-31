@@ -187,7 +187,7 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
   })
 
   it(
-    '[coo-plazo] [coo-foto] Coordinador: su plazo de cuenta, la foto obligatoria y la foto de sus líderes',
+    '[coo-plazo] [coo-foto] [coo-corregir] Coordinador: su plazo de cuenta, la foto obligatoria, la foto de sus líderes y lo devuelto',
     { skip: !has('coordinator') && 'sin usuario Coordinador' },
     async () => {
       const me = (await session('coordinator')).user.personCedula
@@ -197,7 +197,15 @@ describe('Alcance: cada rol de campo ve solo lo suyo', () => {
       assert.ok(access.photo === null || typeof access.photo.url === 'string', 'su foto')
       if (access.digit !== 'open') return
       const mine = await getOk('/coordinator-digit/leaders', 'coordinator')
-      for (const l of mine) assert.equal(typeof l.hasPhoto, 'boolean', `${l.cedula}.hasPhoto`)
+      for (const l of mine) {
+        assert.equal(typeof l.hasPhoto, 'boolean', `${l.cedula}.hasPhoto`)
+        assert.ok(Number.isInteger(l.returned), `${l.cedula}.returned (devueltos para corregir)`)
+      }
+      // [coo-corregir] Lo que le devolvieron: cada uno con qué revisar
+      const returned = await getOk('/coordinator-digit/returned', 'coordinator')
+      assert.ok(Array.isArray(returned))
+      for (const d of returned) assert.ok(d.reason.startsWith('Revisa') && Array.isArray(d.returnFields), `devuelto ${d.cedula}`)
+      assert.equal(returned.length, mine.reduce((sum, l) => sum + l.returned, 0), 'los devueltos no cuadran con los de cada líder')
       // Permiso para la foto de un líder ajeno: no
       const other = foreignLeader(me, null)
       if (other) assert.equal((await get(`/coordinator-digit/person-photo/${other}/ticket`, { role: 'coordinator' })).status, 403, 'foto de un líder ajeno')

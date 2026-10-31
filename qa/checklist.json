@@ -976,6 +976,12 @@
     "tag": "cel"
    },
    {
+    "id": "coo-corregir",
+    "what": "Como verificador, devuelve para corregir uno (desde la tarjeta) y varios (escogiéndolos en la tabla). Entra como ese coordinador, toca «Corregir ahora» y corrige algunos; luego míralos como verificador y como admin.",
+    "expect": "El coordinador ve «Te devolvieron N para corregir» (y en cada líder), corrige uno por uno con todo lleno y lo que hay que revisar arriba, sin volver a digitar. Al verificador le llegan marcados «Corregido» con «antes → ahora». El admin ve los devueltos sin corregir. Con el plazo cerrado, el coordinador no puede corregir y se le dice. «Deshacer» devuelve el último al verificador.",
+    "tag": "datos"
+   },
+   {
     "id": "coo-plazo",
     "what": "Entra como un coordinador con plazo de cuenta (Credenciales) y plazo de digitar.",
     "expect": "En Digitar ve un solo plazo, el que se vence primero; el último día sale en naranja con lo que le queda.",

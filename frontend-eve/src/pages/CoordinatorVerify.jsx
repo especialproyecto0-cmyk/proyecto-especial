@@ -5,10 +5,11 @@ import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { whenText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
-import { attemptText, DECISIONS, REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
+import { attemptText, CORRECTION_LABELS, DECISIONS, REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
 import { keepPending, leaderProgress, nextId, progressText, readSkipped, writeSkipped } from '../utils/verifyQueue.js'
 import { Segmented } from './assignmentsUi.jsx'
 import VerifyTable from './VerifyTable.jsx'
+import ReturnForm from './ReturnForm.jsx'
 
 // «Verificar» (el digitador con ese permiso): lo que digitan los
 // coordinadores que le asignó el Admin, en dos vistas: «Uno por uno», de
@@ -55,6 +56,7 @@ function CoordinatorVerify() {
   const [error, setError] = useState('')
   const [last, setLast] = useState(null) // { id, name, decision } — para «Deshacer»
   const [skipped, setSkipped] = useState(readSkipped) // los que saltó (en este equipo)
+  const [notice, setNotice] = useState('') // «Devolviste 20 para corregir…»
 
   const loadSummary = useCallback(() => {
     api
@@ -117,9 +119,10 @@ function CoordinatorVerify() {
     }
   }, [currentId, ready])
 
-  // Sin nada en pantalla: cada 30 s mira si llegó algo nuevo
+  // Sin nada en pantalla, o mirando la tabla: cada 30 s mira si llegó algo
+  // nuevo (lo que el coordinador corrigió vuelve a la lista)
   useVisibleInterval(() => {
-    if (ready && rows.length === 0) {
+    if (ready && (rows.length === 0 || view === 'table')) {
       loadSummary()
       loadPending()
     }
@@ -134,6 +137,7 @@ function CoordinatorVerify() {
     setView(next)
     setFromTable(false)
     setOpenId(null)
+    loadPending()
     try {
       sessionStorage.setItem(VIEW_KEY, next)
     } catch {
@@ -155,6 +159,16 @@ function CoordinatorVerify() {
       setFromTable(false)
       setView('table')
     }
+    loadSummary()
+    loadPending()
+  }
+
+  // Desde la tabla: varios de una vez (ver VerifyTable)
+  async function returnMany(ids, form) {
+    const res = await api.post('/coordinator-verify/return', { ids, ...form })
+    setLast(null)
+    setPending((p) => p && { ...p, rows: p.rows.filter((r) => !ids.includes(r.id)) })
+    setNotice(`Devolviste ${n(res.data.returned)} para corregir. Le llegan al coordinador con lo que marcaste.`)
     loadSummary()
     loadPending()
   }
@@ -271,11 +285,26 @@ function CoordinatorVerify() {
             </button>
           </div>
         )}
+        {notice && (
+          <div role="status" className="rounded-card-sm bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[14px] text-amber-900 flex items-center gap-3">
+            <span className="flex-1 min-w-0">↩ {notice}</span>
+            <button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso" className="shrink-0 text-amber-900/80">
+              ×
+            </button>
+          </div>
+        )}
         {error && <p className="rounded-card-sm bg-red-50 px-3.5 py-2.5 text-[14px] text-bad">{error}</p>}
         {!pending && !error && <p className="text-[14px] text-ink-2">Cargando…</p>}
 
         {pending && view === 'table' && (
-          <VerifyTable rows={rows} leaders={pending.leaders} skipped={pendingSkipped} truncated={pending.truncated} onOpen={openFromTable} />
+          <VerifyTable
+            rows={rows}
+            leaders={pending.leaders}
+            skipped={pendingSkipped}
+            truncated={pending.truncated}
+            onOpen={openFromTable}
+            onReturn={returnMany}
+          />
         )}
 
         {pending && view === 'one' && (
@@ -341,6 +370,7 @@ function RecordCard({ record, onDecided, onSkip }) {
   const [data, setData] = useState(() => Object.fromEntries(['cedula', ...FIELDS].map((k) => [k, record[k] ?? ''])))
   const [copied, setCopied] = useState(false)
   const [rejecting, setRejecting] = useState(false)
+  const [returning, setReturning] = useState(false) // «Devolver para corregir»
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -349,6 +379,20 @@ function RecordCard({ record, onDecided, onSkip }) {
   const typed = `${record.firstName} ${record.lastName}`
   const attempt = attemptText(record)
   const namesOk = data.firstName.trim() && data.lastName.trim() && !personProblem(data)
+
+  // Vuelve al coordinador con lo que se marcó (ver ReturnForm)
+  async function returnIt(form) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await api.post('/coordinator-verify/return', { ids: [record.id], ...form })
+      onDecided({ id: record.id, name: typed, decision: 'returned' })
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo devolver. Revisa la conexión e inténtalo otra vez.')
+      setBusy(false)
+    }
+  }
 
   async function decide(decision) {
     if (busy) return
@@ -384,6 +428,7 @@ function RecordCard({ record, onDecided, onSkip }) {
           <b>{attempt}</b>
         </p>
       )}
+      <CorrectedBox corrected={record.corrected} />
       <RecordAlerts alerts={record.alerts} />
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -473,6 +518,10 @@ function RecordCard({ record, onDecided, onSkip }) {
             </button>
           </div>
         </div>
+      ) : returning ? (
+        <div className="mt-2">
+          <ReturnForm busy={busy} error={error} onCancel={() => setReturning(false)} onSubmit={returnIt} />
+        </div>
       ) : (
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <button
@@ -502,9 +551,20 @@ function RecordCard({ record, onDecided, onSkip }) {
           >
             {DECISIONS.rejected.label}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReturning(true)
+              setError('')
+            }}
+            disabled={busy}
+            className="sm:col-span-3 min-h-11 rounded-card-sm border border-amber-300 text-amber-900 bg-surface text-[14px] font-semibold hover:bg-amber-50 disabled:opacity-50"
+          >
+            {DECISIONS.returned.label} <span className="font-normal text-ink-2">· un dato está mal y el coordinador lo arregla</span>
+          </button>
         </div>
       )}
-      {!rejecting && (
+      {!rejecting && !returning && (
         <p className="mt-2 text-[12px] text-ink-2">
           ⚠ entra a la base y queda en la lista del admin para verificarlo después.{' '}
           <button type="button" onClick={onSkip} className="text-accent font-medium">
@@ -564,6 +624,33 @@ function RecordAlerts({ alerts = [] }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+// Se lo devolvieron al coordinador y lo corrigió: qué se pidió y qué cambió
+function CorrectedBox({ corrected }) {
+  if (!corrected) return null
+  return (
+    <div role="status" className="mt-2 rounded-card-sm border border-blue-200 bg-blue-50 px-3 py-2.5 text-[13.5px] text-blue-900">
+      <p className="font-semibold">
+        ↩ Corregido por el coordinador · {whenText(corrected.at)}
+      </p>
+      <p className="mt-0.5">
+        Se le pidió: {corrected.reason}
+        {corrected.by ? ` (lo devolvió ${titleCaseName(corrected.by)})` : ''}
+      </p>
+      {corrected.changes.length === 0 ? (
+        <p className="mt-1 font-medium">No cambió ningún dato: revisa si de verdad quedó bien.</p>
+      ) : (
+        <ul className="mt-1 space-y-0.5">
+          {corrected.changes.map((c) => (
+            <li key={c.key}>
+              {CORRECTION_LABELS[c.key] ?? c.key}: antes <s className="text-blue-900/70">{c.before || '(vacío)'}</s> → ahora <b>{c.after || '(vacío)'}</b>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

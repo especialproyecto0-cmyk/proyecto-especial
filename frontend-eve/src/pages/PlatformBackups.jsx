@@ -7,6 +7,7 @@ import {
   agoText,
   backupIcon,
   backupTitle,
+  campaignOptionLabel,
   campaignOptions,
   copyAge,
   expiryText,
@@ -299,6 +300,7 @@ function PlatformBackups() {
       {dialog?.kind === 'people' && (
         <PersonRestoreSheet
           backups={data.backups}
+          live={data.campaigns}
           now={data.now}
           initialBackup={dialog.backup}
           onClose={() => setDialog(null)}
@@ -495,7 +497,10 @@ function Stat({ label, value, detail, action, warn = false }) {
 // Abajo: la lista por día, con filtros por tipo y por campaña
 function BackupList({ data, phone, busy, kind, onKind, campaignId, onCampaign, actions }) {
   const counts = kindCounts(data.backups)
-  const campaigns = campaignOptions(data.backups)
+  // Las de hoy y, aparte, las eliminadas (solo quedan en respaldos)
+  const options = campaignOptions(data.backups, data.campaigns)
+  const campaigns = [...options.current, ...options.gone]
+  const liveIds = data.campaigns ? new Set(data.campaigns.map((c) => c.id)) : null
   // Si el filtro elegido se quedó sin respaldos (ej. se borró el último subido), se ven todos
   const activeKind = counts[kind] ? kind : 'all'
   const activeCampaign = campaigns.some((c) => c.id === campaignId) ? campaignId : null
@@ -532,14 +537,27 @@ function BackupList({ data, phone, busy, kind, onKind, campaignId, onCampaign, a
                 aria-label="Campaña"
                 value={activeCampaign ?? ''}
                 onChange={(e) => onCampaign(e.target.value === '' ? null : Number(e.target.value))}
-                className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm sm:w-56"
+                className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm sm:w-80"
               >
                 <option value="">Todas las campañas</option>
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {options.current.length > 0 && (
+                  <optgroup label={options.gone.length > 0 ? 'Campañas de hoy' : 'Campañas'}>
+                    {options.current.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {campaignOptionLabel(c, data.now)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {options.gone.length > 0 && (
+                  <optgroup label="Eliminadas (solo quedan en respaldos)">
+                    {options.gone.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {campaignOptionLabel(c, data.now)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             )}
           </div>
@@ -552,7 +570,7 @@ function BackupList({ data, phone, busy, kind, onKind, campaignId, onCampaign, a
               <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{g.title}</h3>
               <ul className="divide-y divide-gray-100">
                 {g.items.map((b) => (
-                  <BackupRow key={b.id} backup={b} now={data.now} phone={phone} busy={busy} actions={actions} />
+                  <BackupRow key={b.id} backup={b} now={data.now} phone={phone} busy={busy} actions={actions} liveIds={liveIds} />
                 ))}
               </ul>
             </div>
@@ -591,7 +609,7 @@ function Tags({ backup: b, now }) {
   )
 }
 
-function BackupRow({ backup: b, now, phone, busy, actions }) {
+function BackupRow({ backup: b, now, phone, busy, actions, liveIds }) {
   const when = ofText(b.createdAt, now)
   const special = b.onlyCopy || b.lastWithData
   const progress =
@@ -630,7 +648,7 @@ function BackupRow({ backup: b, now, phone, busy, actions }) {
           // En el celular, una sola línea: de qué campañas y cuándo vence (el tamaño y quién, en Ver detalles)
           <>
             <p className="text-xs text-gray-500 break-words">
-              {scopeText(b)}
+              {scopeText(b, liveIds)}
               {!special && expiryText(b, now) ? ` · ${expiryText(b, now)}` : ''}
             </p>
             {special && (
@@ -641,7 +659,7 @@ function BackupRow({ backup: b, now, phone, busy, actions }) {
           </>
         ) : (
           <p className="text-xs text-gray-500 break-words">
-            {scopeText(b)} · {size(b.bytes)}
+            {scopeText(b, liveIds)} · {size(b.bytes)}
             {b.by ? ` · por ${b.by}` : ''}
           </p>
         )}

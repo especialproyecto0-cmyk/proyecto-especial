@@ -36,6 +36,12 @@ describe('Super Admin', { skip }, () => {
   it('[sup-resp] lista de respaldos', async () => {
     const list = await getOk('/platform/backups', 'superadmin')
     assert.ok(Array.isArray(list) || Array.isArray(list?.backups), 'la lista de respaldos no es una lista')
+    // Las campañas de hoy: el filtro separa las eliminadas y «Restaurar personas» ofrece solo estas
+    const campaigns = await getOk('/platform/campaigns', 'superadmin')
+    assert.deepEqual(
+      list.campaigns.map((c) => c.id).sort((a, b) => a - b),
+      campaigns.map((c) => c.id).sort((a, b) => a - b),
+    )
   })
 
   // Solo se consulta: ¿está una cédula en un respaldo? (no se restaura nada)

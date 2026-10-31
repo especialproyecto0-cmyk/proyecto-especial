@@ -34,10 +34,16 @@ const field =
 const TONE = { gain: 'text-green-700', warn: 'text-amber-700', same: 'text-gray-500' }
 const STEPS = ['A quién', 'De qué respaldo', 'Qué traer', 'Listo']
 
-function PersonRestoreSheet({ backups, now, initialBackup, onClose, onRestored }) {
-  const campaigns = useMemo(() => campaignOptions(backups), [backups])
+// live: las campañas de hoy. Solo a esas se les pueden devolver personas (una
+// eliminada se trae entera, con «Restaurar…» en su respaldo).
+function PersonRestoreSheet({ backups, live, now, initialBackup, onClose, onRestored }) {
+  const campaigns = useMemo(() => campaignOptions(backups, live).current, [backups, live])
   const [step, setStep] = useState(1)
-  const [campaignId, setCampaignId] = useState(() => initialBackup?.campaigns[0]?.id ?? campaigns[0]?.id ?? null)
+  const [campaignId, setCampaignId] = useState(() =>
+    initialBackup
+      ? (initialBackup.campaigns.find((c) => campaigns.some((o) => o.id === c.id))?.id ?? null)
+      : (campaigns[0]?.id ?? null),
+  )
   const [mode, setMode] = useState('one')
   const [cedula, setCedula] = useState('')
   const [listText, setListText] = useState('')
@@ -175,6 +181,21 @@ function PersonRestoreSheet({ backups, now, initialBackup, onClose, onRestored }
     },
     [],
   )
+
+  // Desde el respaldo de una campaña que ya no existe (o sin ninguna campaña de hoy con respaldos)
+  if (campaignId === null)
+    return (
+      <Sheet title="Restaurar personas" onClose={onClose}>
+        <p className="text-sm text-gray-700">
+          {initialBackup
+            ? 'Esa campaña se eliminó: para traerla, usa «Restaurar…» en su respaldo.'
+            : 'Ninguna campaña de hoy tiene respaldos todavía.'}
+        </p>
+        <button type="button" onClick={onClose} className={`${ghost} mt-4 w-full`}>
+          Entendido
+        </button>
+      </Sheet>
+    )
 
   return (
     <Sheet title="Restaurar personas" subtitle={`Paso ${step} de 4 · ${STEPS[step - 1]}`} onClose={busy ? () => {} : onClose} wide>

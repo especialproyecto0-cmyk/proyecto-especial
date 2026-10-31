@@ -1217,8 +1217,8 @@
    },
    {
     "id": "sup-resp",
-    "what": "En Respaldos revisa la lista y descarga un respaldo y el Excel completo.",
-    "expect": "Los archivos abren.",
+    "what": "En Respaldos revisa la lista y el filtro de campañas; descarga un respaldo y el Excel completo.",
+    "expect": "Los archivos abren. El filtro separa «Campañas de hoy» de «Eliminadas (solo quedan en respaldos)», cada una con cuántos respaldos tiene; las eliminadas con la fecha en que se eliminaron (y la hora si hay dos con el mismo nombre ese día). En la lista, la campaña eliminada sale «(eliminada)». «Restaurar personas…» solo ofrece campañas de hoy.",
     "tag": null
    },
    {

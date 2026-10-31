@@ -445,8 +445,8 @@ Quedaron, en orden:
 
 ## Funciones que quedaron para después
 
-- [ ] **Datos personales en las tarjetas del Pedagogo de Afiliados**
-      (dirección, teléfono): se dejó en «todavía no».
+- [x] **Datos personales en las tarjetas del Pedagogo de Afiliados**
+      (dirección con barrio y celular para llamar): hecho en octubre 2026.
 
 ## A futuro (solo si la base crece mucho)
 

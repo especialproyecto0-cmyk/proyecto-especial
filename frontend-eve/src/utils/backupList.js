@@ -101,9 +101,10 @@ export function backupIcon(b) {
   return b.deletedCampaignId ? '🗑' : '⚠'
 }
 
-// "Las 3 campañas" / "Campaña Concejo" / "Concejo, Edil Norte"
-export function scopeText(b) {
-  const names = b.campaigns.map((c) => c.name)
+// "Las 3 campañas" / "Campaña Concejo" / "Concejo, Edil Norte" / "Cámara repre (eliminada)"
+// liveIds: las campañas de hoy (las que no están, se marcan como eliminadas)
+export function scopeText(b, liveIds = null) {
+  const names = b.campaigns.map((c) => (liveIds && !liveIds.has(c.id) ? `${c.name} (eliminada)` : c.name))
   if (b.scope === 'all') return names.length === 1 ? names[0] : `Las ${names.length} campañas`
   return names.join(', ')
 }
@@ -129,11 +130,59 @@ export function kindCounts(backups) {
   return counts
 }
 
-// Las campañas que aparecen en los respaldos (con el nombre del más nuevo)
-export function campaignOptions(backups) {
-  const byId = new Map()
-  for (const b of backups) for (const c of b.campaigns) if (!byId.has(c.id)) byId.set(c.id, c.name)
-  return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'))
+// Las campañas que aparecen en los respaldos, en dos grupos:
+// - current: las de hoy, con el nombre que tienen hoy, de la A a la Z;
+// - gone: las que ya no existen (solo quedan en respaldos), de la más reciente
+//   a la más vieja, con la fecha en que se eliminaron (deletedAt) o la de su
+//   último respaldo (lastAt): es lo que distingue dos con el mismo nombre.
+// Cada una con cuántos respaldos tiene. live: las campañas de hoy ({ id, name });
+// sin el dato, todas cuentan como de hoy. Los respaldos llegan del más nuevo al más viejo.
+export function campaignOptions(backups, live = null) {
+  const seen = new Map()
+  for (const b of backups) {
+    for (const c of b.campaigns) {
+      const o = seen.get(c.id) ?? { id: c.id, name: c.name, count: 0, lastAt: b.createdAt, deletedAt: null }
+      o.count += 1
+      seen.set(c.id, o)
+    }
+    const deleted = seen.get(b.deletedCampaignId)
+    if (deleted && !deleted.deletedAt) deleted.deletedAt = b.createdAt
+  }
+  const liveNames = live ? new Map(live.map((c) => [c.id, c.name])) : null
+  const all = [...seen.values()]
+  const current = all
+    .filter((o) => !liveNames || liveNames.has(o.id))
+    .map((o) => ({ ...o, name: liveNames?.get(o.id) ?? o.name, gone: false }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  const gone = all
+    .filter((o) => liveNames && !liveNames.has(o.id))
+    .map((o) => ({ ...o, gone: true }))
+    .sort((a, b) => (b.deletedAt ?? b.lastAt).localeCompare(a.deletedAt ?? a.lastAt))
+  // Mismo nombre y mismo día: también la hora; y si hasta el minuto coincide, su número
+  const repeats = (key) => {
+    const count = new Map()
+    for (const o of gone) count.set(key(o), (count.get(key(o)) ?? 0) + 1)
+    return (o) => count.get(key(o)) > 1
+  }
+  const at = (o) => o.deletedAt ?? o.lastAt
+  const sameDay = repeats((o) => `${o.name}|${Boolean(o.deletedAt)}|${dayNumber(at(o))}`)
+  const sameMinute = repeats((o) => `${o.name}|${Boolean(o.deletedAt)}|${Math.floor(new Date(at(o)).getTime() / 60_000)}`)
+  for (const o of gone) {
+    o.withTime = sameDay(o)
+    o.withNumber = sameMinute(o)
+  }
+  return { current, gone }
+}
+
+const backupsText = (n) => (n === 1 ? '1 respaldo' : `${number(n)} respaldos`)
+
+// «RC · 12 respaldos» / «Rachid · eliminada el 27 oct · 3 respaldos»
+export function campaignOptionLabel(o, now) {
+  if (!o.gone) return `${o.name} · ${backupsText(o.count)}`
+  const at = o.deletedAt ?? o.lastAt
+  const day = `${shortDate(at, now)}${o.withTime ? `, ${timeText(at)}` : ''}`
+  const when = o.deletedAt ? `eliminada el ${day}` : `último respaldo del ${day}`
+  return `${o.name}${o.withNumber ? ` (n.º ${o.id})` : ''} · ${when} · ${backupsText(o.count)}`
 }
 
 export function filterBackups(backups, kind, campaignId) {

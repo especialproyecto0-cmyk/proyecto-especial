@@ -10,6 +10,7 @@ import {
   groupByDay,
   kindCounts,
   campaignOptions,
+  campaignOptionLabel,
   newestFull,
   protection,
   restoreRows,
@@ -102,10 +103,45 @@ describe('la lista', () => {
     expect(kindCounts(list)).toEqual({ all: 4, before: 2, auto: 1, uploaded: 1 })
     expect(filterBackups(list, 'before', null).map((x) => x.id)).toEqual(['a', 'c'])
     expect(filterBackups(list, 'all', 2).map((x) => x.id)).toEqual(['b', 'c', 'd'])
-    expect(campaignOptions(list)).toEqual([
-      { id: 1, name: 'Concejo' },
-      { id: 2, name: 'Edil Norte' },
+    expect(campaignOptions(list).current.map((o) => [o.id, o.name, o.count])).toEqual([
+      [1, 'Concejo', 3],
+      [2, 'Edil Norte', 3],
     ])
+    expect(campaignOptions(list).gone).toEqual([])
+  })
+  it('el filtro de campañas: las de hoy con su nombre de hoy, y las eliminadas aparte, con su fecha', () => {
+    const backups = [
+      { id: 'n2', createdAt: '2026-10-30T07:16:00Z', campaigns: [{ id: 5, name: 'RC' }] },
+      { id: 'del9', createdAt: '2026-10-29T01:59:00Z', deletedCampaignId: 9, campaigns: [{ id: 9, name: 'Rachid' }] },
+      { id: 'n1', createdAt: '2026-10-28T07:54:00Z', campaigns: [{ id: 5, name: 'RC viejo' }, { id: 9, name: 'Rachid' }, { id: 7, name: 'Rachid' }] },
+    ]
+    const { current, gone } = campaignOptions(backups, [{ id: 5, name: 'RC' }, { id: 6, name: 'Sin respaldos' }])
+    expect(current.map((o) => [o.name, o.count])).toEqual([['RC', 2]])
+    expect(gone.map((o) => [o.id, o.name])).toEqual([
+      [9, 'Rachid'],
+      [7, 'Rachid'],
+    ])
+    expect(campaignOptionLabel(current[0], NOW)).toBe('RC · 2 respaldos')
+    expect(campaignOptionLabel(gone[0], NOW)).toBe('Rachid · eliminada el 28 oct · 2 respaldos')
+    expect(campaignOptionLabel(gone[1], NOW)).toBe('Rachid · último respaldo del 28 oct · 1 respaldo')
+    expect(scopeText(backups[2], new Set([5]))).toBe('RC viejo, Rachid (eliminada), Rachid (eliminada)')
+  })
+  it('dos eliminadas con el mismo nombre el mismo día: también la hora', () => {
+    const backups = [
+      { id: 'x', createdAt: '2026-10-30T03:42:00Z', deletedCampaignId: 3, campaigns: [{ id: 3, name: 'Rachid' }] },
+      { id: 'y', createdAt: '2026-10-29T22:10:00Z', deletedCampaignId: 2, campaigns: [{ id: 2, name: 'Rachid' }] },
+      { id: 'z', createdAt: '2026-10-29T21:00:00Z', deletedCampaignId: 4, campaigns: [{ id: 4, name: 'Otra' }] },
+    ]
+    const { gone } = campaignOptions(backups, [])
+    // La hora va sin partirse (espacios que no se cortan)
+    expect(gone.map((o) => campaignOptionLabel(o, NOW).replace(/\u00a0/g, ' '))).toEqual([
+      'Rachid · eliminada el 29 oct, 10:42 p. m. · 1 respaldo',
+      'Rachid · eliminada el 29 oct, 5:10 p. m. · 1 respaldo',
+      'Otra · eliminada el 29 oct · 1 respaldo',
+    ])
+    // Hasta el minuto igual: su número
+    const twin = campaignOptions([backups[0], { ...backups[0], id: 'w', deletedCampaignId: 8, campaigns: [{ id: 8, name: 'Rachid' }] }], [])
+    expect(twin.gone.map((o) => campaignOptionLabel(o, NOW).split(' · ')[0])).toEqual(['Rachid (n.º 3)', 'Rachid (n.º 8)'])
   })
   it('el más reciente de todas las campañas (no uno subido)', () => {
     expect(newestFull(list).id).toBe('b')

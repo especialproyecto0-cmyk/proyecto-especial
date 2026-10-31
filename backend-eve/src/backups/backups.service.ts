@@ -427,6 +427,9 @@ export class BackupsService
     nightly: NightlyStatus;
     lastAuto: BackupMeta | null;
     lastCopy: LastCopy | null;
+    // Las campañas de hoy: en la pantalla, el filtro separa las que ya no
+    // existen (solo quedan en respaldos) y «Restaurar personas» ofrece solo estas
+    campaigns: Array<{ id: number; name: string }>;
   }> {
     const store = await this.store();
     const [stored, uploaded, downloads] = await Promise.all([
@@ -434,7 +437,7 @@ export class BackupsService
       (await this.uploads()).list(),
       this.downloads(),
     ]);
-    await this.tenancy.refreshCampaigns();
+    const live = await this.tenancy.refreshCampaigns();
     const expiry = backupExpiry(stored);
     const listed = (b: BackupMeta, isUpload: boolean): ListedBackup => ({
       ...b,
@@ -463,6 +466,7 @@ export class BackupsService
       nightly: this.nightly,
       lastAuto,
       lastCopy: downloads.lastCopy,
+      campaigns: live.map((c) => ({ id: c.id, name: c.name })),
     };
   }
 

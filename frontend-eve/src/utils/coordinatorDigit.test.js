@@ -65,10 +65,23 @@ describe('la pestaña «Coordinadores» del Admin', () => {
     row({ cedula: '4', name: 'PEDRO GIL', notIn: 2, showRejected: true }),
   ]
   it('los filtros y cuántos hay en cada uno', () => {
-    expect(accessCounts(rows, now)).toEqual({ all: 4, online: 0, digit: 3, noVerifier: 2, noPhoto: 3, notInHidden: 1 })
+    expect(accessCounts(rows, now)).toEqual({ all: 4, online: 0, digit: 3, noVerifier: 2, noPhoto: 3, alerts: 0, notInHidden: 1 })
     expect(filterAccess(rows, 'noVerifier', '', now).map((r) => r.cedula)).toEqual(['2', '3'])
     expect(filterAccess(rows, 'all', 'rios', now).map((r) => r.cedula)).toEqual(['2'])
     expect(filterAccess(rows, 'all', '3', now).map((r) => r.cedula)).toEqual(['3'])
+  })
+  it('«⚠ Con alertas»: solo los que tienen, el que más tiene primero', () => {
+    const withAlerts = [
+      row({ cedula: '1', alerts: { withAlerts: 3, kinds: {} } }),
+      row({ cedula: '2' }),
+      row({ cedula: '3', alerts: { withAlerts: 56, kinds: {} } }),
+      row({ cedula: '4', alerts: { withAlerts: 0, kinds: {} } }),
+      row({ cedula: '5', alerts: { withAlerts: 12, kinds: {} } }),
+    ]
+    expect(accessCounts(withAlerts, now).alerts).toBe(3)
+    expect(filterAccess(withAlerts, 'alerts', '', now).map((r) => r.cedula)).toEqual(['3', '5', '1'])
+    // En «Todos» no cambia el orden
+    expect(filterAccess(withAlerts, 'all', '', now).map((r) => r.cedula)).toEqual(['1', '2', '3', '4', '5'])
   })
   it('el aviso de los que digitan sin verificador', () => {
     expect(noVerifierWarning(rows, now)).toEqual({

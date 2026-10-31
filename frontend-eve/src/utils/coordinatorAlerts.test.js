@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressKey, alertsLine, fakePhone, phoneKey, typingWarnings } from './coordinatorAlerts.js'
+import { addressKey, alertsDetail, alertsTitle, fakePhone, phoneKey, typingWarnings } from './coordinatorAlerts.js'
 
 const leader = { phone: '3157094821', address: 'CALLE 1 #1-1' }
 const me = { phone: '3204445566', address: 'CARRERA 50 #10-20' }
@@ -60,11 +60,15 @@ describe('el aviso mientras digita', () => {
 })
 
 describe('para el admin', () => {
-  it('la línea de cada coordinador: cuántos con alertas y las 2 más comunes', () => {
-    expect(alertsLine({ withAlerts: 0, kinds: {} })).toBe('')
-    expect(alertsLine({ withAlerts: 47, kinds: { phone_repeated: 20, address_incomplete: 18, phone_fake: 3, cedula_sequence: 5 } })).toBe(
-      '47 con alertas · 20 celular repetido · 18 dirección sin apartamento · y más',
-    )
-    expect(alertsLine({ withAlerts: 1, kinds: { phone_own: 1 } })).toBe('1 con alerta · 1 celular del líder o del coordinador')
+  it('el recuadro del ⚠ de cada coordinador: el total y todos los tipos, del más común al menos', () => {
+    expect(alertsTitle({ withAlerts: 1047, kinds: {} })).toBe('1.047 registros con alertas')
+    expect(alertsTitle({ withAlerts: 1, kinds: {} })).toBe('1 registro con alerta')
+    expect(alertsDetail({ withAlerts: 0, kinds: {} })).toEqual([])
+    expect(alertsDetail({ withAlerts: 47, kinds: { phone_repeated: 20, address_incomplete: 18, phone_fake: 3, cedula_sequence: 5, raro: 9, phone_own: 0 } })).toEqual([
+      { kind: 'phone_repeated', label: 'celular repetido', count: 20 },
+      { kind: 'address_incomplete', label: 'dirección sin apartamento', count: 18 },
+      { kind: 'cedula_sequence', label: 'cédulas seguidas', count: 5 },
+      { kind: 'phone_fake', label: 'celular inventado', count: 3 },
+    ])
   })
 })

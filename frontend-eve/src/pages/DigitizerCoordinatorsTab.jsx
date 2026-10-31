@@ -23,7 +23,7 @@ import {
 } from '../utils/coordinatorDigit.js'
 import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhrase } from '../utils/accessDeadline.js'
 import { initials } from '../utils/digitizers.js'
-import { alertsLine } from '../utils/coordinatorAlerts.js'
+import AlertBadge from './AlertBadge.jsx'
 import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
@@ -508,7 +508,11 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
             <p>
               <b className="text-ink">{n(row.today)} hoy</b> · {n(row.toVerify)} por verificar · {n(row.sent)} enviados
             </p>
-            {row.alerts?.withAlerts > 0 && <p className="text-amber-800">⚠ {alertsLine(row.alerts)}</p>}
+            {row.alerts?.withAlerts > 0 && (
+              <div className="my-1">
+                <AlertBadge alerts={row.alerts} name={row.name} />
+              </div>
+            )}
             {row.returned > 0 && (
               <p className="text-amber-800 font-medium">
                 ↩ {n(row.returned)} {row.returned === 1 ? 'devuelto' : 'devueltos'} sin corregir

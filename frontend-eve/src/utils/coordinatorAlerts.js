@@ -124,15 +124,18 @@ export const ALERT_KIND_LABELS = {
   cedula_sequence: 'cédulas seguidas',
 }
 
-// «47 con alertas · 20 celular repetido · 18 dirección sin apartamento · y más»
-export function alertsLine(alerts, top = 2) {
-  if (!alerts?.withAlerts) return ''
-  const kinds = Object.entries(alerts.kinds ?? {})
-    .filter(([kind]) => ALERT_KIND_LABELS[kind])
+// El recuadro del ⚠ 56 de cada coordinador: «56 registros con alertas» y
+// debajo cada tipo, del más común al menos (ver pages/AlertBadge.jsx)
+export function alertsTitle(alerts) {
+  const total = alerts?.withAlerts ?? 0
+  return `${total.toLocaleString('es-CO')} ${total === 1 ? 'registro con alerta' : 'registros con alertas'}`
+}
+
+export function alertsDetail(alerts) {
+  return Object.entries(alerts?.kinds ?? {})
+    .filter(([kind, count]) => ALERT_KIND_LABELS[kind] && count > 0)
     .sort((a, b) => b[1] - a[1])
-  const parts = kinds.slice(0, top).map(([kind, count]) => `${count.toLocaleString('es-CO')} ${ALERT_KIND_LABELS[kind]}`)
-  const head = `${alerts.withAlerts.toLocaleString('es-CO')} con ${alerts.withAlerts === 1 ? 'alerta' : 'alertas'}`
-  return [head, ...parts, ...(kinds.length > top ? ['y más'] : [])].join(' · ')
+    .map(([kind, count]) => ({ kind, label: ALERT_KIND_LABELS[kind], count }))
 }
 
 // Los números de las alertas, como los escribe el Admin

@@ -107,6 +107,7 @@ export const ACCESS_FILTERS = [
   ['digit', 'Pueden digitar'],
   ['noVerifier', 'Sin verificador'],
   ['noPhoto', '📷 Faltan fotos'],
+  ['alerts', '⚠ Con alertas'],
   ['notInHidden', '«No entraron» que aún no ven'],
 ]
 
@@ -116,6 +117,7 @@ export function matchesAccessFilter(row, filter, now = new Date()) {
   if (filter === 'digit') return digitState(row, now) === 'open'
   if (filter === 'noVerifier') return digitState(row, now) !== 'off' && lacksVerifier(row)
   if (filter === 'notInHidden') return row.notIn > 0 && !row.showRejected
+  if (filter === 'alerts') return row.alerts?.withAlerts > 0
   return true
 }
 
@@ -125,14 +127,16 @@ const fold = (text) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
 
+// Con «⚠ Con alertas», primero el que más tiene
 export function filterAccess(rows, filter, query, now = new Date()) {
   const q = fold(query).trim()
   const digits = q.replace(/[\s.]/g, '')
-  return rows.filter(
+  const shown = rows.filter(
     (r) =>
       matchesAccessFilter(r, filter, now) &&
       (!q || fold(`${r.name} ${r.groupName ?? ''}`).includes(q) || (/^\d+$/.test(digits) && r.cedula.includes(digits))),
   )
+  return filter === 'alerts' ? shown.sort((a, b) => b.alerts.withAlerts - a.alerts.withAlerts) : shown
 }
 
 export function accessCounts(rows, now = new Date()) {

@@ -128,6 +128,34 @@ reales. Se van tachando a medida que se hacen.
         la base); Exportar siempre baja lo de ese momento. La lista
         «Coordinadores» del admin muestra las alertas de datos raros de hasta
         hace 1 minuto.
+- [ ] **Prueba de carga en Railway, en un ambiente aparte** (pendiente, para
+      hacerla con el compañero). La jornada simulada de octubre 2026 corrió
+      en un computador local; falta medir con las máquinas y el plan de
+      Railway que se van a usar en la campaña. Lo acordado:
+      - **Un ambiente aparte, nunca el real:** en el proyecto de Railway,
+        un ambiente nuevo (ej. «prueba-carga») con su propio servidor de EVE
+        y su propia base de Postgres, con la misma potencia que se piensa
+        usar en la campaña (EVE 2 vCPU / 2 GB, base 4 vCPU / 4 GB).
+      - **Sin datos reales:** la base de prueba se llena con datos
+        inventados (`qa/escala/jornada-base.sql`: 250 mil afiliados, 3.000
+        líderes, 300 coordinadores). Nada de copiar la base real.
+      - **Variables propias:** si el ambiente se crea duplicando el real,
+        revisar que `DATABASE_URL` sea la de la base de prueba, poner otro
+        `JWT_SECRET`, y que las fotos vayan a un bucket de prueba (o a
+        ninguno), nunca al de la campaña. Las claves no se escriben en el
+        chat.
+      - **Ajustar el simulador** (`qa/escala/jornada.mjs`): hoy solo acepta
+        servidor y base en el mismo computador (para no escribir nunca sobre
+        algo real). Hay que permitirle, a propósito, la dirección de ese
+        ambiente de prueba y nada más. También adaptar `jornada-base.sql`,
+        que hoy asume la copia local.
+      - **Qué correr:** las rondas «normal», «fuerte» y «doble», desde un
+        computador con buen internet, y comparar con lo local (en el
+        commit 2bbe42c: con 1.500 personas, 0 errores; el día a día por
+        debajo de 0,1 s). Si hay tiempo, una ronda que además suba fotos,
+        importe un Excel grande y cruce con el censo al mismo tiempo.
+      - **Al terminar, apagar o borrar el ambiente** para que no siga
+        cobrando.
 
 ## Del análisis a gran escala (octubre 2026)
 

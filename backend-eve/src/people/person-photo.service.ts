@@ -53,6 +53,7 @@ export interface PersonPhotoView {
 export const ALREADY_HAS_PHOTO = 'Ya tiene foto. Para cambiarla, comunícate con el admin.';
 const MAX_CHECK = 20_000;
 const MAX_BATCH = 50;
+const MAX_IMAGES = 30;
 const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
 
 // Las cédulas de una lista que manda la pantalla (sin repetir ni vacías)
@@ -157,6 +158,50 @@ export class PersonPhotoService {
   async removeFiles(key: string) {
     if (isRegistryPhotoKey(key)) return;
     await deletePhoto(key).catch(() => undefined);
+  }
+
+  // ---------------- Las fotos de los líderes de un coordinador ----------------
+
+  // Para la ficha del coordinador («📷 Fotos de sus líderes»): cada líder con
+  // su foto (enlaces firmados, la miniatura y la grande), ordenados por
+  // nombre. Las fotos las carga el navegador a medida que se ven.
+  async leadersOf(cedula: string) {
+    const rows: Array<Record<string, any>> = await this.peopleRepository.query(
+      `SELECT p.cedula, p."firstName", p."lastName", p.phone, p."photoPath", p."photoAt", p."photoByName", p."photoByRole"
+         FROM leaders l JOIN persons p ON p.cedula = l."personCedula"
+        WHERE l."coordinatorCedula" = $1
+        ORDER BY p."firstName", p."lastName", p.cedula`,
+      [cedula],
+    );
+    if (rows.length === 0 && !(await this.peopleRepository.query(`SELECT 1 FROM coordinators WHERE "personCedula" = $1`, [cedula])).length) {
+      throw new NotFoundException('Ese coordinador no está en la campaña');
+    }
+    const leaders = await Promise.all(
+      rows.map(async (r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName) || r.cedula, phone: r.phone ?? null, photo: await this.view(r as Person) })),
+    );
+    return { leaders, total: leaders.length, withPhoto: leaders.filter((l) => l.photo).length };
+  }
+
+  // Las miniaturas de varias personas, para armar un PDF en el navegador (la
+  // hoja de fotos de los líderes). De a pocas: image null si no tiene o no está.
+  async images(cedulasInput: unknown) {
+    const cedulas = cleanCedulaList(cedulasInput, MAX_IMAGES);
+    if ('error' in cedulas) throw new BadRequestException(cedulas.error);
+    const people = await this.peopleRepository.find({ where: { cedula: In(cedulas) }, select: ['cedula', 'photoPath'] });
+    const paths = new Map(people.map((p) => [p.cedula, p.photoPath]));
+    const out: Array<{ cedula: string; image: string | null }> = [];
+    for (let i = 0; i < cedulas.length; i += 8) {
+      out.push(
+        ...(await Promise.all(
+          cedulas.slice(i, i + 8).map(async (cedula) => {
+            const path = paths.get(cedula);
+            const bytes = path ? await readPhoto(path, 600 * 1024).catch(() => null) : null;
+            return { cedula, image: bytes ? `data:image/jpeg;base64,${bytes.toString('base64')}` : null };
+          }),
+        )),
+      );
+    }
+    return { images: out };
   }
 
   // ---------------- En bloque (Cargas › Fotos de personas) ----------------

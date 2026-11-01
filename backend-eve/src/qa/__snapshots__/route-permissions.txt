@@ -250,9 +250,11 @@ GET    /person-photos/:cedula                                           admin, s
 POST   /person-photos/:cedula                                           admin, supervisor
 GET    /person-photos/:cedula/image                                     admin, supervisor, viewer
 GET    /person-photos/:cedula/ticket                                    admin, supervisor
+POST   /person-photos/batch/images                                      admin, supervisor, viewer
 POST   /person-photos/bulk/check                                        admin
 POST   /person-photos/bulk/save                                         admin
 POST   /person-photos/bulk/tickets                                      admin
+GET    /person-photos/leaders-of/:cedula                                admin, supervisor, viewer
 GET    /person-photos/recent                                            admin
 GET    /platform/backups                                                superadmin
 POST   /platform/backups                                                superadmin

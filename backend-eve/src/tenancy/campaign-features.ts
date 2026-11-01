@@ -39,8 +39,8 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // La foto de la persona (una por cédula): la ficha, Manual (uno por uno) y
   // Cargas › Fotos de personas. Cada ruta revisa el rol (PersonPhotoController).
-  ['GET', new RegExp(`^/person-photos/(recent|${SEG}(/image|/ticket)?)$`)],
-  ['POST', new RegExp(`^/person-photos/(bulk/(check|tickets|save)|${SEG})$`)],
+  ['GET', new RegExp(`^/person-photos/(recent|leaders-of/${SEG}|${SEG}(/image|/ticket)?)$`)],
+  ['POST', new RegExp(`^/person-photos/(bulk/(check|tickets|save)|batch/images|${SEG})$`)],
   ['DELETE', new RegExp(`^/person-photos/${SEG}$`)],
 
   // «Por corregir»: lo que le devolvió la verificación antes de integrarla en

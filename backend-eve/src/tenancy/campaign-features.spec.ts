@@ -69,6 +69,8 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       ['POST', '/person-photos/bulk/check'],
       ['POST', '/person-photos/bulk/tickets'],
       ['POST', '/person-photos/bulk/save'],
+      ['GET', '/person-photos/leaders-of/123'],
+      ['POST', '/person-photos/batch/images'],
     ])
       expect(edil(m, p), `${m} ${p}`).toBe(true);
     // Ni más allá de esas rutas

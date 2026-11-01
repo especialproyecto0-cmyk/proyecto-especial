@@ -40,6 +40,20 @@ export class PersonPhotoController {
     return this.service.bulkSave(body, await this.service.byOf(req.user));
   }
 
+  // GET /person-photos/leaders-of/:cedula — los líderes de un coordinador con su foto (su ficha)
+  @Get('leaders-of/:cedula')
+  @Roles('admin', 'supervisor', 'viewer')
+  leadersOf(@Param('cedula') cedula: string) {
+    return this.service.leadersOf(cedula);
+  }
+
+  // POST /person-photos/batch/images   body: { cedulas } (hasta 30) — miniaturas para un PDF
+  @Post('batch/images')
+  @Roles('admin', 'supervisor', 'viewer')
+  images(@Body('cedulas') cedulas: unknown) {
+    return this.service.images(cedulas);
+  }
+
   @Get(':cedula')
   @Roles('admin', 'supervisor', 'viewer')
   photo(@Param('cedula') cedula: string) {

@@ -5,6 +5,7 @@ import ClaimsReport from './ClaimsReport.jsx'
 import PersonEditButton from './PersonEditButton.jsx'
 import PersonPhotos from './PersonPhotos.jsx'
 import PersonPhotoHeader from './PersonPhotoHeader.jsx'
+import LeaderPhotos from './LeaderPhotos.jsx'
 import usePersonPhoto from '../hooks/usePersonPhoto.js'
 import { personPhotoCaption } from '../utils/personPhotos.js'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
@@ -190,6 +191,10 @@ function CoordinatorSection({ data, cedula, name }) {
           <StatTile label="Fotos aprobadas" value={t.photoApproved} hint={t.photoPending > 0 ? `${t.photoPending} por validar` : null} />
         )}
       </div>
+
+      {data.leaders.length > 0 && (
+        <LeaderPhotos cedula={cedula} coordinatorName={name} count={data.leaders.length} matches={(l) => matchesSearch(l, search)} />
+      )}
 
       <SectionTitle>Sus líderes</SectionTitle>
       {data.leaders.length > 8 && (

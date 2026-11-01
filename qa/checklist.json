@@ -1188,7 +1188,7 @@
    {
     "id": "rol-sup-menu",
     "what": "Entra como Supervisor.",
-    "expect": "No ve Cargas, Revisión de fotos, Censo, Llamadas, Transporte, Credenciales ni Configuración.",
+    "expect": "No ve Cargas, Revisión de fotos, Censo, Transporte, Credenciales ni Configuración. Ve Llamadas solo para consultar (sin borrar, subir ni asignar).",
     "tag": null
    },
    {

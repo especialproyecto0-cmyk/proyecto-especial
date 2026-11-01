@@ -112,7 +112,8 @@ for (const t of tests) {
   }
 }
 const totalItems = ITEM_IDS.size
-const covered = [...byItem.keys()].length
+// Un punto cuenta como revisado solo si alguna de sus pruebas corrió (no si todas se saltaron)
+const covered = [...byItem.values()].filter((ts) => ts.some((t) => t.status !== 'skip')).length
 
 const suiteRows = ran
   .map(({ name, ran: wasRun }) => {
@@ -148,7 +149,9 @@ const coverage = checklist
             ? ['manual', 'Solo manual']
             : c.fail
               ? ['bad', `Falla (${c.fail} de ${ts.length})`]
-              : ['ok', `Automatizado (${c.pass})`]
+              : c.pass === 0
+                ? ['manual', 'Se saltó (falta un usuario o datos para probarlo)']
+                : ['ok', `Automatizado (${c.pass})`]
         return `<tr><td class="id">${esc(i.id)}</td><td>${esc(i.what)}</td><td><span class="chip ${state[0]}">${state[1]}</span></td></tr>`
       })
       .join('')

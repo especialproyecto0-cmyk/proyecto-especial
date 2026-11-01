@@ -38,7 +38,7 @@ for (const { role, menuRole = role, campaignType } of roles) {
   test.describe(`Pantallas de ${role}`, () => {
     for (const item of items) {
       const subs = SUB_SLUGS[item.id] ? Object.values(SUB_SLUGS[item.id]) : [null]
-      test(`[ent-menu] [${TAGS[item.id] ?? item.id}] ${role} · ${item.label}`, async ({ page }) => {
+      test(`[ent-menu] [cel-anchos] [${TAGS[item.id] ?? item.id}] ${role} · ${item.label}`, async ({ page }) => {
         const w = await enterAs(page, role)
         for (const sub of subs) {
           resetWatch(w)

@@ -216,8 +216,19 @@ const done = []
 
 // 7. Pedagogía: visitas del pedagogo a sus líderes (bien, volver a ver y para eliminar)
 {
-  const mine = (await call('pedagogo', 'GET', '/pedagogy/my-leaders').catch(() => [])) ?? []
-  const list = Array.isArray(mine) ? mine : (mine.leaders ?? [])
+  const myLeaders = async () => {
+    const mine = (await call('pedagogo', 'GET', '/pedagogy/my-leaders').catch(() => [])) ?? []
+    return Array.isArray(mine) ? mine : (mine.leaders ?? [])
+  }
+  let list = await myLeaders()
+  if (list.length < 4) {
+    // Con pocos líderes no alcanzan los tres resultados: se le asigna un coordinador más
+    const pedagogoCedula = (await session('pedagogo')).user.personCedula
+    const mineSet = new Set(list.map((l) => l.personCedula ?? l.cedula))
+    const other = coordinators.find((c) => !leaders.some((l) => l.coord === c.c && mineSet.has(l.c)))
+    if (other) await call('admin', 'POST', '/pedagogy/assignments', { pedagogoCedula, coordinatorCedula: other.c })
+    list = await myLeaders()
+  }
   const STATUS = ['ok', 'revisit', 'ok', 'flagged']
   let n = 0
   let photos = 0
@@ -284,6 +295,20 @@ const done = []
       WHERE name LIKE 'COLEGIO DE PRUEBA %' AND lat IS NULL`,
   )
   done.push(`puestos ubicados en el mapa: ${r.rowCount}`)
+}
+
+// 10. Dos afiliados nuevos del líder de prueba, todavía sin cruzar con el censo (entraron después del cruce)
+{
+  const me = (await session('leader'))?.user?.personCedula
+  let n = 0
+  for (const [i, name] of [['SOFIA', 'NUEVA CRUCE'], ['MATEO', 'NUEVO CRUCE']].entries()) {
+    const cedula = `10990000${String(i + 1).padStart(2, '0')}`
+    const exists = await db.query(`SELECT 1 FROM ${schema}.affiliates WHERE "personCedula" = $1`, [cedula])
+    if (exists.rowCount) continue
+    await call('admin', 'POST', '/affiliates', { cedula, firstName: name[0], lastName: name[1], phone: `30099900${i}${i}`, leaderCedula: me })
+    n++
+  }
+  done.push(`afiliados sin cruzar del líder de prueba: ${n}`)
 }
 
 await db.end()

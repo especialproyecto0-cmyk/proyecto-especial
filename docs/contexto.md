@@ -41,7 +41,7 @@ para imprimir.
 | Rol | Qué hace |
 |---|---|
 | Super Admin | La plataforma: campañas, censo nacional, cruzar listas, integrar campañas, respaldos, barrios y ciudades, solicitudes de digitación, seguridad. Entra con verificación en dos pasos (obligatoria). |
-| Admin | Todo lo de su campaña. |
+| Admin | Todo lo de su campaña. También verifica él mismo lo de los coordinadores (Cargas › Digitadores › Verificar). |
 | Supervisor | Casi todo para consultar e informes (guarda formatos). Ve Llamadas solo para consultar. No ve Cargas, Revisión de fotos, Censo, Transporte, Credenciales ni Configuración. |
 | Visor | Solo consulta: Inicio, Organización, Buscar, Informes, Gráficas, Pedagogía, Transporte y Mapa. No edita ni guarda formatos. |
 | Coordinador | Su panel en el celular: digitar afiliados de sus líderes (lo revisa un verificador), «Lo que no entró», «Mis Líderes» (lo que el admin le habilite), con plazo y, si se pide, su foto antes de digitar. |
@@ -72,6 +72,11 @@ para imprimir.
 - **Coordinadores que digitan**: plazo, foto obligatoria opcional, en línea; lo digitado lo revisa
   un verificador (uno por uno o en tabla): ✓, ✗ con motivo, «Devolver para corregir»; el admin
   integra lo verificado. Alertas de datos raros (solo avisan). Calendario por coordinador.
+- **El admin verifica** en Cargas › Digitadores › «Verificar»: la misma pantalla del verificador,
+  con lo de todos los coordinadores (primero «Solo tú · sin verificador», después «Con verificador ·
+  puedes ayudar»). Queda «EL ADMIN» como quien verificó y no se le suma a ningún verificador. Si dos
+  abren el mismo registro, gana el primero y al otro le sale «Este ya lo verificó …». El número rojo
+  de «Cargas y exportes» es lo que espera de coordinadores sin verificador.
 - **Ayudantes del coordinador**: el admin le da cuentas a un coordinador que tiene mucho por digitar
   («+ Ayudantes» en Digitadores › Coordinadores). Digitan por el mismo camino que él y cada registro
   dice quién lo digitó; el coordinador ve «Tus ayudantes para digitar» con usuario, contraseña,
@@ -208,23 +213,29 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    ¿Las alertas de datos raros solo avisan o también frenan?
 7. **A futuro (solo si la base crece mucho)** — Respaldos por partes en vez de completos en memoria.
 8. **Montaje** — Los puntos de `docs/por-checar-al-montar.md`.
-9. **Verificar desde el panel del admin** — **Por definir** (propuesta del 1 nov 2026; falta el
-   «dale»). Maqueta: https://claude.ai/artifact/9gwVv6A4wpTgW5ug8Mf4aA (privada). Hoy solo un
-   digitador con permiso de verificar revisa lo de los coordinadores y sus ayudantes; el admin solo
-   integra. Propuesta:
+9. **Verificar desde el panel del admin** — **Hecha** (1 nov 2026; en la rama, falta subir a
+   main). Maqueta: https://claude.ai/artifact/9gwVv6A4wpTgW5ug8Mf4aA (privada). Antes solo un
+   digitador con permiso de verificar revisaba lo de los coordinadores y sus ayudantes; el admin solo
+   integraba. Lo que se hizo:
    - Nueva pestaña «Verificar» en Cargas › Digitadores, con cuántos esperan. Es la misma pantalla
      del verificador (uno por uno o tabla, los mismos botones, avisos y «Digitó: …»), en computador
      y en celular.
    - El admin puede verificar lo de cualquier coordinador, sin asignarse: arriba los que no tienen
      verificador («Solo tú») y después los que sí tienen («Puedes ayudar»). «Sin verificador» pasa a
-     decir «Nadie más: lo verificas tú», y el aviso de Coordinadores lleva a «Verificarlos tú ›».
+     decir «Lo verificas tú» (más corto que en la maqueta, para que quepa en la columna), y el aviso
+     de Coordinadores lleva a «Verificarlos tú ›».
    - Si el admin y el verificador abren el mismo registro, gana el primero que decide; al otro le
      sale «Este ya lo verificó …» y sigue con el siguiente.
    - Lo que decide el admin queda «Verificó: el admin»: no se le suma a ningún verificador (su
      calendario y sus números son solo su trabajo). Lo «Correcto» se integra en Planillas como hoy.
+   - El número rojo de «Cargas y exportes» cuenta solo lo de coordinadores sin verificador (lo que
+     nadie más puede verificar); la pestaña «Verificar (N)» dice todo lo que espera.
 
 ## 10. Historial de entregas
 
+- **1 nov 2026 (en la rama)** — El admin verifica desde su panel: pestaña «Verificar» en Cargas ›
+  Digitadores (computador y celular), «Solo tú» y «Puedes ayudar», el número rojo del menú, «Este
+  ya lo verificó …» cuando otro llega primero, y «EL ADMIN» como quien verificó.
 - **1 nov 2026** — Ayudantes del coordinador: el admin los crea, les cambia la
   contraseña, los suspende y los quita; digitan como el coordinador; el coordinador ve sus usuarios
   y contraseñas; el verificador y el calendario dicen quién digitó.

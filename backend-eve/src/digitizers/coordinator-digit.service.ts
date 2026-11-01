@@ -27,7 +27,19 @@ import { DigitizerSheetsService, draftColumns, type DraftData } from './digitize
 import { colombiaDayStart, parseScope } from './digitizer-rules.js';
 import { colombiaDay } from './digitizer-sheets.rules.js';
 import { RATE_LIMITS, RateLimiter } from './digitizer-rate.js';
-import { cleanAccessChange, cleanDecision, cleanReturn, digitState, rejectText, RETURN_MAX, returnText } from './coordinator-digit.rules.js';
+import {
+  ADMIN_VERIFIER_NAME,
+  alreadyDecidedText,
+  cleanAccessChange,
+  cleanDecision,
+  cleanReturn,
+  digitState,
+  rejectText,
+  RETURN_MAX,
+  returnText,
+  type Verifier,
+  verifierScope,
+} from './coordinator-digit.rules.js';
 import { sumInParts } from '../shared/in-parts.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import {
@@ -252,12 +264,16 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   // Lo que han enviado los coordinadores (menos lo que no entró), para las
   // alertas: de uno, de los de un verificador o de todos. Solo las columnas
   // que se comparan.
-  private async alertsOf(scope: { coordinator: string } | { verifier: string } | 'all') {
+  private async alertsOf(scope: { coordinator: string } | { coordinators: string[] } | { verifier: string } | 'all') {
     const params: unknown[] = [];
     let where = '';
     if (scope !== 'all' && 'coordinator' in scope) {
       params.push(scope.coordinator);
       where = `AND s."fromCoordinator" = $1`;
+    } else if (scope !== 'all' && 'coordinators' in scope) {
+      // Las alertas se calculan por coordinador: basta con los que están en la lista
+      params.push(scope.coordinators);
+      where = `AND s."fromCoordinator" = ANY($1)`;
     } else if (scope !== 'all') {
       params.push(scope.verifier);
       where = `AND s."fromCoordinator" IN (SELECT "personCedula" FROM coordinators WHERE verifier = $1)`;
@@ -770,15 +786,17 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
 
   // ======================= El verificador =======================
 
-  private async meVerifier(me: CurrentUser) {
+  private async meVerifier(me: CurrentUser): Promise<Verifier> {
+    if (me.role === 'admin') return { username: me.username, name: ADMIN_VERIFIER_NAME, admin: true };
     const user = await this.usersRepository.findOne({ where: { username: me.username, role: 'digitador' }, relations: ['person'] });
     if (!user || !parseScope(user.digitizerScope).verify) throw new ForbiddenException('No tienes el permiso de verificar');
-    return Object.assign(user, { name: fullName(user.person?.firstName, user.person?.lastName) || user.username });
+    return { username: user.username, name: fullName(user.person?.firstName, user.person?.lastName) || user.username, admin: false };
   }
 
   // Sus coordinadores, con lo que le falta de cada uno, y lo que lleva hoy
   async verifySummary(me: CurrentUser, now = new Date()) {
     const user = await this.meVerifier(me);
+    if (user.admin) return this.adminVerifySummary(user, now);
     const coordinators: Array<Record<string, any>> = await this.coordinatorsRepository.query(
       `SELECT c."personCedula" AS cedula, p."firstName", p."lastName",
               (SELECT count(*) FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
@@ -807,12 +825,73 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     };
   }
 
+  // El admin: los coordinadores que tienen algo por verificar, de toda la
+  // campaña, cada uno con su verificador (null: no tiene, «solo tú»)
+  private async adminVerifySummary(user: Verifier, now: Date) {
+    const [rows, verifiers, alerts, [{ today }]] = await Promise.all([
+      this.coordinatorsRepository.query(
+        `SELECT c."personCedula" AS cedula, p."firstName", p."lastName", c.verifier, t."toVerify"
+           FROM (SELECT s."fromCoordinator" AS cedula, count(*)::int AS "toVerify"
+                   FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+                  WHERE d.pending AND d."verifyStatus" = 'pending' AND s."fromCoordinator" IS NOT NULL
+                  GROUP BY 1) t
+           JOIN coordinators c ON c."personCedula" = t.cedula
+           LEFT JOIN persons p ON p.cedula = c."personCedula"
+          ORDER BY t."toVerify" DESC, p."firstName", p."lastName"`,
+      ) as Promise<Array<Record<string, any>>>,
+      this.verifiers(),
+      this.allAlertsSummary(),
+      this.draftsRepository.query(`SELECT count(*)::int AS today FROM digitizer_drafts WHERE "verifiedBy" = $1 AND "verifiedAt" >= $2`, [
+        user.username,
+        colombiaDayStart(now),
+      ]) as Promise<Array<{ today: number }>>,
+    ]);
+    const names = new Map(verifiers.map((v) => [v.username, v.name]));
+    return {
+      admin: true,
+      today,
+      coordinators: rows.map((r) => ({
+        cedula: r.cedula,
+        name: fullName(r.firstName, r.lastName) || r.cedula,
+        toVerify: r.toVerify,
+        // (las alertas de todos se guardan hasta un minuto: nunca más que los por verificar de ahora)
+        withAlerts: Math.min(alerts.get(r.cedula)?.toVerifyWithAlerts ?? 0, r.toVerify),
+        // Si su verificador ya no tiene el permiso (o se quitó su cuenta), sale sin verificador
+        verifierName: r.verifier ? (names.get(r.verifier) ?? null) : null,
+      })),
+    };
+  }
+
+  // El número del menú del admin («Cargas y exportes»): lo que espera de
+  // coordinadores sin verificador, que nadie más puede verificar (total: todo)
+  async verifyCount() {
+    const [rows, users] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT c.verifier, count(*)::int AS n
+           FROM digitizer_drafts d
+           JOIN digitizer_sheets s ON s.id = d."sheetId"
+           JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+          WHERE d.pending AND d."verifyStatus" = 'pending'
+          GROUP BY 1`,
+      ) as Promise<Array<{ verifier: string | null; n: number }>>,
+      this.usersRepository.find({ where: { role: 'digitador' }, select: ['id', 'username', 'digitizerScope'] }),
+    ]);
+    const canVerify = new Set(users.filter((u) => parseScope(u.digitizerScope).verify).map((u) => u.username));
+    let total = 0;
+    let alone = 0;
+    for (const r of rows) {
+      total += r.n;
+      if (!r.verifier || !canVerify.has(r.verifier)) alone += r.n;
+    }
+    return { total, alone };
+  }
+
   // El siguiente por verificar (el más viejo primero), de todos sus
   // coordinadores o de uno; after: el que se saltó (sigue con el de después)
   async nextToVerify(me: CurrentUser, query: { coordinator?: unknown; after?: unknown }) {
     const user = await this.meVerifier(me);
     const params: unknown[] = [user.username];
-    const where = [`c.verifier = $1`, `d.pending`, `d."verifyStatus" = 'pending'`];
+    const where = [verifierScope(user, '$1'), `d.pending`, `d."verifyStatus" = 'pending'`];
     const coordinator = text(query.coordinator);
     if (coordinator) {
       params.push(coordinator);
@@ -853,8 +932,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       params.push(coordinator);
       only = `AND s."fromCoordinator" = $2`;
     }
-    const [rows, leaders, alerts] = await Promise.all([
-      this.draftsRepository.query(
+    const rowsQuery = this.draftsRepository.query(
         `SELECT x.* FROM (
            SELECT d.id, d."personCedula", d."firstName", d."lastName", d.phone, d.address, d.neighborhood, d."leaderCedula",
                   s."fromCoordinator", s."enteredByName" AS "sheetBy", d."createdAt", (d."photoPath" IS NOT NULL) AS "hasPhoto",
@@ -862,12 +940,19 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
              FROM digitizer_drafts d
              JOIN digitizer_sheets s ON s.id = d."sheetId"
              JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
-            WHERE c.verifier = $1 AND d.pending AND d."verifyStatus" = 'pending' ${only}
+            WHERE ${verifierScope(user, '$1')} AND d.pending AND d."verifyStatus" = 'pending' ${only}
          ) x
          ORDER BY x."leaderFirstId", x.id
          LIMIT ${PENDING_LIMIT + 1}`,
         params,
-      ) as Promise<Array<Record<string, any>>>,
+      ) as Promise<Array<Record<string, any>>>;
+    // El admin con «Todos»: las alertas de los coordinadores que salen en la lista (no de toda la campaña)
+    const alertsQuery =
+      coordinator || !user.admin
+        ? this.alertsOf(coordinator ? { coordinator } : { verifier: user.username })
+        : rowsQuery.then((list) => this.alertsOf({ coordinators: [...new Set(list.map((r) => r.fromCoordinator as string))] }));
+    const [rows, leaders, alerts] = await Promise.all([
+      rowsQuery,
       this.draftsRepository.query(
         `SELECT s."fromCoordinator" AS coordinator, d."leaderCedula" AS leader,
                 cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
@@ -877,12 +962,12 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
            JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
            LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
            LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
-          WHERE c.verifier = $1 ${only}
+          WHERE ${verifierScope(user, '$1')} ${only}
           GROUP BY 1, 2, 3, 4, 5, 6
          HAVING count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending') > 0`,
         params,
       ) as Promise<Array<Record<string, any>>>,
-      this.alertsOf(coordinator ? { coordinator } : { verifier: user.username }),
+      alertsQuery,
     ]);
     const names = new Map(leaders.map((l) => [`${l.coordinator}|${l.leader}`, l]));
     return {
@@ -931,7 +1016,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
          JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
          LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
          LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
-        WHERE c.verifier = $1 AND d.id = $2`,
+        WHERE ${verifierScope(user, '$1')} AND d.id = $2`,
       [user.username, id],
     );
     if (!row) throw new NotFoundException('Ese registro no está entre los que verificas');
@@ -989,16 +1074,25 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   }
 
   // Uno de sus coordinadores (si se lo pasaron a otro verificador, ya no)
-  private async verifiableDraft(username: string, id: number) {
+  private async verifiableDraft(user: Verifier, id: number) {
     const [row] = await this.draftsRepository.query(
       `SELECT d.*, s.status AS "sheetStatus", s."fromCoordinator" FROM digitizer_drafts d
          JOIN digitizer_sheets s ON s.id = d."sheetId"
          JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
-        WHERE d.id = $1 AND c.verifier = $2`,
-      [id, username],
+        WHERE d.id = $1 AND ${verifierScope(user, '$2')}`,
+      [id, user.username],
     );
     if (!row) throw new NotFoundException('Ese registro no está entre los que verificas');
     return row as Record<string, any>;
+  }
+
+  // Quién decidió un registro (para decirlo cuando otro llegó primero)
+  private async decidedBy(id: number) {
+    const [row] = await this.draftsRepository.query(
+      `SELECT "verifyStatus", "verifiedBy", "verifiedByName" FROM digitizer_drafts WHERE id = $1`,
+      [id],
+    );
+    return row as Record<string, any> | undefined;
   }
 
   // ✓ entra · ⚠ entra para verificar después · ✗ no entra (con su motivo).
@@ -1008,8 +1102,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const user = await this.meVerifier(me);
     const clean = cleanDecision(input);
     if ('error' in clean) throw new BadRequestException(clean.error);
-    const draft = await this.verifiableDraft(user.username, id);
-    if (!draft.pending || draft.verifyStatus !== 'pending') throw new ConflictException('Ese registro ya se verificó');
+    const draft = await this.verifiableDraft(user, id);
+    if (!draft.pending || draft.verifyStatus !== 'pending') throw new ConflictException(alreadyDecidedText(draft, user));
     const by = { verifiedBy: user.username, verifiedByName: user.name, verifiedAt: now };
 
     let changes: Partial<DigitizerDraft>;
@@ -1036,7 +1130,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       };
     }
     const done = await this.draftsRepository.update({ id, pending: true, verifyStatus: 'pending' }, changes);
-    if (!done.affected) throw new ConflictException('Ese registro ya se verificó');
+    if (!done.affected) throw new ConflictException(alreadyDecidedText(await this.decidedBy(id), user));
     if (clean.decision === 'rejected') await this.sheets.closeIfDone(draft.sheetId, user.username, now);
     await recordActivity(
       this.draftsRepository,
@@ -1063,7 +1157,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
             SET "verifyStatus" = 'returned', "returnFields" = $2, "returnNote" = $3, "returnedAt" = $4, "returnedByName" = $5,
                 "verifiedBy" = $6, "verifiedByName" = $5, "verifiedAt" = $4, "correctedAt" = NULL, "correctionBefore" = NULL
            FROM digitizer_sheets s, coordinators c
-          WHERE s.id = d."sheetId" AND c."personCedula" = s."fromCoordinator" AND c.verifier = $6
+          WHERE s.id = d."sheetId" AND c."personCedula" = s."fromCoordinator" AND ${verifierScope(user, '$6')}
             AND d.pending AND d."verifyStatus" = 'pending' AND d.id = ANY($1)
           RETURNING d.id, s."fromCoordinator" AS coordinator`,
         [part, clean.fields.join(','), clean.note, now, user.name, user.username],
@@ -1072,7 +1166,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       for (const r of rows) byCoordinator.set(r.coordinator, (byCoordinator.get(r.coordinator) ?? 0) + 1);
       return affectedRows(out);
     });
-    if (returned === 0) throw new ConflictException('Esos registros ya se verificaron');
+    if (returned === 0) {
+      throw new ConflictException(ids.length === 1 ? alreadyDecidedText(await this.decidedBy(ids[0]), user) : 'Esos registros ya se verificaron');
+    }
     await recordActivity(
       this.draftsRepository,
       [...byCoordinator].map(([coordinator, n]) => ({ coordinator, username: user.username, name: user.name, role: 'verifier' as const, at: now, counts: { returned: n } })),
@@ -1085,7 +1181,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   // por verificar (con los nombres como los escribió el coordinador)
   async undo(me: CurrentUser, id: number) {
     const user = await this.meVerifier(me);
-    const draft = await this.verifiableDraft(user.username, id);
+    const draft = await this.verifiableDraft(user, id);
     if (draft.verifiedBy !== user.username) throw new ForbiddenException('Esa decisión no la tomaste tú');
     const integrated = !draft.pending && draft.result !== 'rejected';
     if (draft.verifyStatus === 'pending' || integrated) throw new ConflictException('Ya no se puede deshacer: ese registro ya se integró');

@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { colombiaDay } from './digitizer-sheets.rules.js';
+import { ADMIN_VERIFIER_NAME } from './coordinator-digit.rules.js';
 
 // El calendario de actividad de los coordinadores (Cargas › Digitadores ›
 // Coordinadores › 📅): un contador por día. Cada vez que el coordinador
@@ -347,9 +348,15 @@ export function assembleDays(rows: ActivityDbRow[]): ActivityDay[] {
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 
-// Los verificadores que ha tenido, el más reciente primero (para «antes Ana»)
+// Los verificadores que ha tenido, el más reciente primero (para «antes Ana»).
+// El admin no cuenta: él verifica cuando quiere, no es «su verificador».
 export function verifierHistory(days: ActivityDay[]): string[] {
   const last = new Map<string, string>();
-  for (const d of days) for (const v of d.verifiers) if (!last.has(v.name) || d.day > last.get(v.name)!) last.set(v.name, d.day);
+  for (const d of days) {
+    for (const v of d.verifiers) {
+      if (v.name === ADMIN_VERIFIER_NAME) continue;
+      if (!last.has(v.name) || d.day > last.get(v.name)!) last.set(v.name, d.day);
+    }
+  }
   return [...last.entries()].sort((a, b) => b[1].localeCompare(a[1])).map(([name]) => name);
 }

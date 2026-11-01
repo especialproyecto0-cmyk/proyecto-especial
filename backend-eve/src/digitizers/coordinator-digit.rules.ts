@@ -145,3 +145,33 @@ export function cleanDecision(input: unknown): CleanDecision | { error: string }
   if (reason === 'other' && !note) return { error: 'Escribe el motivo' };
   return { decision, reason, note: note || null };
 }
+
+// Quien verifica: un digitador con el permiso «Verificar» (solo los
+// coordinadores que le asignó el admin) o el admin (cualquiera: los que no
+// tienen verificador y, para ayudar, los que sí). Lo que decide el admin
+// queda a nombre de «EL ADMIN» y no se le suma a ningún verificador.
+export interface Verifier {
+  username: string;
+  name: string;
+  admin: boolean;
+}
+export const ADMIN_VERIFIER_NAME = 'EL ADMIN';
+
+// Los coordinadores que le tocan a quien verifica (param: su usuario). Al
+// admin, todos: el parámetro sigue en la consulta para que lleve los mismos.
+export const verifierScope = (v: Verifier, param: string) => (v.admin ? `${param}::text IS NOT NULL` : `c.verifier = ${param}`);
+
+// «Laura Torres» (los nombres se guardan en mayúsculas)
+export const titleCase = (name: string) => name.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, letter: string) => sep + letter.toUpperCase());
+
+// Cuando el admin y el verificador abren el mismo registro, gana el primero
+// que decide; al otro se le dice quién (y sigue con el siguiente)
+export function alreadyDecidedText(draft: Record<string, any> | undefined, me: Verifier) {
+  if (!draft) return 'Ese registro ya no está por verificar';
+  if (draft.verifiedBy === me.username) return 'Este ya lo habías verificado tú';
+  const name = draft.verifiedByName as string | null;
+  const who = name ? (name === ADMIN_VERIFIER_NAME ? 'el admin' : titleCase(name)) : null;
+  if (!who) return 'Ese registro ya se verificó';
+  if (draft.verifyStatus === 'returned') return `${who.charAt(0).toUpperCase()}${who.slice(1)} ya lo devolvió para corregir`;
+  return `Este ya lo verificó ${who}`;
+}

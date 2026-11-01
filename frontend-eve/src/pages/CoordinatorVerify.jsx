@@ -6,7 +6,7 @@ import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { whenText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { attemptText, CORRECTION_LABELS, DECISIONS, REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
-import { keepPending, leaderProgress, nextId, progressText, readSkipped, writeSkipped } from '../utils/verifyQueue.js'
+import { keepPending, leaderProgress, nextId, progressText, readSkipped, verifyGroups, writeSkipped } from '../utils/verifyQueue.js'
 import { Segmented } from './assignmentsUi.jsx'
 import VerifyTable from './VerifyTable.jsx'
 import ReturnForm from './ReturnForm.jsx'
@@ -22,6 +22,10 @@ import { helperShortName } from '../utils/coordinatorHelpers.js'
 // ✓ entra, ⚠ entra para verificar después (no aparece en ningún sistema),
 // ✗ no entra (con su motivo). Al decidir sale el siguiente; la última
 // decisión se puede deshacer.
+// El admin usa esta misma pantalla (Cargas › Digitadores › Verificar): ve lo
+// de todos los coordinadores, primero los que no tienen verificador («solo
+// tú») y después los que sí («puedes ayudar»). Si dos abren el mismo
+// registro, gana el primero que decide y al otro se le dice quién.
 // Ver backend-eve/src/digitizers/coordinator-digit.service.ts.
 
 const OMIT = ['phone2', 'email', 'sex', 'birthDate']
@@ -46,7 +50,8 @@ function readView() {
   }
 }
 
-function CoordinatorVerify() {
+// onChanged: después de cada decisión (el admin actualiza sus números)
+function CoordinatorVerify({ onChanged }) {
   const [summary, setSummary] = useState(null)
   const [coordinator, setCoordinator] = useState('')
   const [pending, setPending] = useState(null) // { rows, leaders, truncated }: todo lo que falta, de líder en líder
@@ -154,7 +159,12 @@ function CoordinatorVerify() {
 
   function decided(info) {
     setLast(info)
-    setPending((p) => p && { ...p, rows: p.rows.filter((r) => r.id !== info.id) })
+    gone(info.id)
+  }
+
+  // Ya no está por verificar (lo decidió esta persona u otra): sale de la lista y sigue
+  function gone(id) {
+    setPending((p) => p && { ...p, rows: p.rows.filter((r) => r.id !== id) })
     setOpenId(null)
     if (fromTable) {
       setFromTable(false)
@@ -162,6 +172,7 @@ function CoordinatorVerify() {
     }
     loadSummary()
     loadPending()
+    onChanged?.()
   }
 
   // Desde la tabla: varios de una vez (ver VerifyTable)
@@ -172,6 +183,7 @@ function CoordinatorVerify() {
     setNotice(`Devolviste ${n(res.data.returned)} para corregir. Le llegan al coordinador con lo que marcaste.`)
     loadSummary()
     loadPending()
+    onChanged?.()
   }
 
   function skip() {
@@ -191,6 +203,7 @@ function CoordinatorVerify() {
       const id = last.id
       setLast(null)
       loadSummary()
+      onChanged?.()
       await loadPending()
       setOpenId(id)
       setView('one')
@@ -199,7 +212,16 @@ function CoordinatorVerify() {
     }
   }
 
+  const admin = !!summary?.admin
   if (!summary && !error) return <p className="text-[14px] text-ink-2">Cargando…</p>
+  if (admin && summary.coordinators.length === 0) {
+    return (
+      <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
+        <p className="text-[17px] font-semibold text-ink">✓ No hay nada por verificar</p>
+        <p className="text-[14px] text-ink-2 mt-1">Cuando los coordinadores o sus ayudantes envíen algo, aparece aquí, uno por uno.</p>
+      </div>
+    )
+  }
   if (summary && summary.coordinators.length === 0) {
     return (
       <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
@@ -212,12 +234,14 @@ function CoordinatorVerify() {
   }
   const coordinators = summary?.coordinators ?? []
   const total = coordinators.reduce((sum, c) => sum + c.toVerify, 0)
+  const groups = verifyGroups(coordinators, admin)
+  const whose = (c) => (!admin ? '' : c.verifierName ? ` · lo verifica ${titleCaseName(c.verifierName)}` : ' · solo tú')
   const current = coordinators.find((c) => c.cedula === coordinator)
   const row = rows.find((r) => r.id === currentId)
   const progress = view === 'one' && pending ? leaderProgress(pending.leaders, rows, row, pendingSkipped) : null
   return (
     <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
-      <aside className="rounded-card bg-surface shadow-card-sm p-3" aria-label="Tus coordinadores">
+      <aside className="rounded-card bg-surface shadow-card-sm p-3" aria-label={admin ? 'Coordinadores' : 'Tus coordinadores'}>
         <p className="px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">
           Por verificar · {n(total)}
           {summary?.today > 0 && <span className="normal-case font-normal"> · hoy verificaste {n(summary.today)}</span>}
@@ -232,31 +256,41 @@ function CoordinatorVerify() {
             <option value="">Todos ({n(total)})</option>
             {coordinators.map((c) => (
               <option key={c.cedula} value={c.cedula}>
-                {titleCaseName(c.name)} ({n(c.toVerify)}){c.withAlerts > 0 ? ` · ⚠ ${n(c.withAlerts)} con alerta` : ''}
+                {titleCaseName(c.name)} ({n(c.toVerify)}){whose(c)}
+                {c.withAlerts > 0 ? ` · ⚠ ${n(c.withAlerts)} con alerta` : ''}
               </option>
             ))}
           </select>
         </label>
-        <ul className="hidden lg:block mt-1">
-          {[{ cedula: '', name: 'Todos', toVerify: total }, ...coordinators].map((c) => (
-            <li key={c.cedula || 'all'}>
-              <button
-                type="button"
-                onClick={() => setCoordinator(c.cedula)}
-                aria-pressed={coordinator === c.cedula}
-                className={`w-full min-h-10 px-2.5 py-2 rounded-card-sm flex items-center gap-2 text-left text-[14px] ${
-                  coordinator === c.cedula ? 'bg-accent/10 text-ink font-semibold' : 'text-ink hover:bg-field'
-                }`}
-              >
-                <span className="flex-1 min-w-0">
-                  <span className="block truncate">{c.cedula ? titleCaseName(c.name) : c.name}</span>
-                  {c.withAlerts > 0 && <span className="block text-[12px] font-normal text-amber-800">⚠ {n(c.withAlerts)} con alerta</span>}
-                </span>
-                <span className={`text-[12px] ${c.toVerify ? 'text-ink' : 'text-ink-2'}`}>{n(c.toVerify)}</span>
-              </button>
-            </li>
+        <div className="hidden lg:block mt-1">
+          <CoordinatorButton c={{ cedula: '', name: 'Todos', toVerify: total }} active={coordinator === ''} onPick={setCoordinator} />
+          {groups.map(([title, list]) => (
+            <div key={title || 'mine'}>
+              {title && (
+                <p
+                  className={`px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide ${
+                    list[0].verifierName ? 'text-ink-2' : 'text-amber-800'
+                  }`}
+                >
+                  {title}
+                </p>
+              )}
+              <ul>
+                {list.map((c) => (
+                  <li key={c.cedula}>
+                    <CoordinatorButton c={c} active={coordinator === c.cedula} onPick={setCoordinator} />
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
+        {admin && (
+          <p className="hidden lg:block mt-3 px-1 text-[12px] text-ink-2 leading-relaxed">
+            Lo que decides queda «Verificó: el admin» y no se le suma a ningún verificador. Lo «Correcto» queda listo para integrar en
+            Planillas.
+          </p>
+        )}
       </aside>
 
       <div className="space-y-3 min-w-0">
@@ -354,12 +388,14 @@ function CoordinatorVerify() {
                     <p className="text-[17px] font-semibold text-ink">
                       ✓ No hay nada por verificar{current ? ` de ${titleCaseName(current.name)}` : ''}
                     </p>
-                    <p className="text-[14px] text-ink-2 mt-1">Cuando tus coordinadores envíen más, aparece aquí solo.</p>
+                    <p className="text-[14px] text-ink-2 mt-1">
+                      Cuando {admin ? 'los coordinadores' : 'tus coordinadores'} envíen más, aparece aquí solo.
+                    </p>
                   </>
                 )}
               </div>
             )}
-            {record && <RecordCard key={record.id} record={record} onDecided={decided} onSkip={skip} />}
+            {record && <RecordCard key={record.id} record={record} admin={admin} onDecided={decided} onGone={gone} onSkip={skip} />}
           </>
         )}
       </div>
@@ -367,7 +403,28 @@ function CoordinatorVerify() {
   )
 }
 
-function RecordCard({ record, onDecided, onSkip }) {
+// Un coordinador en la lista de la izquierda (en computador)
+function CoordinatorButton({ c, active, onPick }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(c.cedula)}
+      aria-pressed={active}
+      className={`w-full min-h-10 px-2.5 py-2 rounded-card-sm flex items-center gap-2 text-left text-[14px] ${
+        active ? 'bg-accent/10 text-ink font-semibold' : 'text-ink hover:bg-field'
+      }`}
+    >
+      <span className="flex-1 min-w-0">
+        <span className="block truncate">{c.cedula ? titleCaseName(c.name) : c.name}</span>
+        {c.verifierName && <span className="block truncate text-[12px] font-normal text-ink-2">Lo verifica {titleCaseName(c.verifierName)}</span>}
+        {c.withAlerts > 0 && <span className="block text-[12px] font-normal text-amber-800">⚠ {n(c.withAlerts)} con alerta</span>}
+      </span>
+      <span className={`text-[12px] ${c.toVerify ? 'text-ink' : 'text-ink-2'}`}>{n(c.toVerify)}</span>
+    </button>
+  )
+}
+
+function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
   const [data, setData] = useState(() => Object.fromEntries(['cedula', ...FIELDS].map((k) => [k, record[k] ?? ''])))
   const [copied, setCopied] = useState(false)
   const [rejecting, setRejecting] = useState(false)
@@ -377,6 +434,7 @@ function RecordCard({ record, onDecided, onSkip }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [zoom, setZoom] = useState(false)
+  const [taken, setTaken] = useState('') // «Este ya lo verificó Laura Torres»: otro llegó primero
   const typed = `${record.firstName} ${record.lastName}`
   const attempt = attemptText(record)
   const namesOk = data.firstName.trim() && data.lastName.trim() && !personProblem(data)
@@ -390,6 +448,7 @@ function RecordCard({ record, onDecided, onSkip }) {
       await api.post('/coordinator-verify/return', { ids: [record.id], ...form })
       onDecided({ id: record.id, name: typed, decision: 'returned' })
     } catch (err) {
+      if (err.response?.status === 409) return setTaken(err.response.data?.message || 'Este ya lo verificó otra persona')
       setError(err.response?.data?.message || 'No se pudo devolver. Revisa la conexión e inténtalo otra vez.')
       setBusy(false)
     }
@@ -413,9 +472,33 @@ function RecordCard({ record, onDecided, onSkip }) {
       const name = decision === 'rejected' ? typed : `${data.firstName} ${data.lastName}`.trim().toUpperCase()
       onDecided({ id: record.id, name, decision })
     } catch (err) {
+      if (err.response?.status === 409) return setTaken(err.response.data?.message || 'Este ya lo verificó otra persona')
       setError(err.response?.data?.message || 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.')
       setBusy(false)
     }
+  }
+
+  if (taken) {
+    return (
+      <article className="rounded-card bg-surface shadow-card-sm p-4 space-y-3" aria-label={`Registro de ${typed}`}>
+        <div role="status" className="rounded-card-sm border border-blue-200 bg-blue-50 px-3.5 py-3">
+          <p className="text-[14px] font-semibold text-blue-900">{taken}</p>
+          <p className="text-[13px] text-blue-900 mt-0.5">Lo decidió mientras lo tenías abierto. No se cambió nada: sigues con el siguiente.</p>
+        </div>
+        <div className="opacity-60">
+          <p className="text-[12px] text-ink-2">Cédula</p>
+          <p className="text-[22px] font-semibold tracking-wide text-ink tabular-nums leading-tight">{record.cedula}</p>
+          <p className="text-[14px] text-ink">{typed}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onGone(record.id)}
+          className="w-full h-12 rounded-card-sm bg-accent hover:bg-accent-hover text-white text-[15px] font-semibold"
+        >
+          Seguir con el siguiente
+        </button>
+      </article>
+    )
   }
 
   return (
@@ -572,7 +655,9 @@ function RecordCard({ record, onDecided, onSkip }) {
       )}
       {!rejecting && !returning && (
         <p className="mt-2 text-[12px] text-ink-2">
-          ⚠ entra a la base y queda en la lista del admin para verificarlo después.{' '}
+          {admin
+            ? '⚠ entra a la base y queda en «Por verificar después» (Planillas).'
+            : '⚠ entra a la base y queda en la lista del admin para verificarlo después.'}{' '}
           <button type="button" onClick={onSkip} className="text-accent font-medium">
             Saltar este ›
           </button>

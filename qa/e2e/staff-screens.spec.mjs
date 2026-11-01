@@ -74,3 +74,17 @@ test('[car-enlinea] [car-fotoobl] [car-fotos] [car-fotoscoord] Admin: coordinado
   await settle(page, 800)
   await test.step('Fotos de personas', () => expectHealthy(page, w))
 })
+
+test('[car-admin-verifica] Admin: verifica él mismo lo de los coordinadores (Digitadores › Verificar)', async ({ page }) => {
+  test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/cargas/digitadores')
+  await settle(page, 800)
+  const tab = page.getByRole('tab', { name: /^Verificar/ })
+  test.skip(!(await tab.count()), 'la campaña no tiene coordinadores que digitan')
+  await tab.click()
+  await settle(page, 1000)
+  // O no hay nada, o la lista con «Uno por uno» (sin decidir nada: la QA solo mira)
+  await expect(page.getByText(/No hay nada por verificar|^Por verificar ·/i).first()).toBeVisible()
+  await test.step('Verificar', () => expectHealthy(page, w))
+})

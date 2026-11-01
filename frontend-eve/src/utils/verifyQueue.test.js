@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  verifyGroups,
   alertLabels,
   chipCounts,
   filterRows,
@@ -77,5 +78,20 @@ describe('la tabla', () => {
       'celular del líder o del coordinador',
       'celular inventado',
     ])
+  })
+})
+
+describe('verificar: el admin ve lo de todos', () => {
+  const carlos = { cedula: '1', name: 'CARLOS RUIZ', toVerify: 8, verifierName: 'LAURA TORRES' }
+  const jorge = { cedula: '2', name: 'JORGE SILVA', toVerify: 34, verifierName: null }
+  it('primero los que solo él puede verificar', () => {
+    expect(verifyGroups([carlos, jorge], true)).toEqual([
+      ['Solo tú · sin verificador', [jorge]],
+      ['Con verificador · puedes ayudar', [carlos]],
+    ])
+    expect(verifyGroups([carlos], true)).toEqual([['Con verificador · puedes ayudar', [carlos]]])
+  })
+  it('el verificador ve sus coordinadores sin títulos', () => {
+    expect(verifyGroups([carlos, jorge], false)).toEqual([['', [carlos, jorge]]])
   })
 })

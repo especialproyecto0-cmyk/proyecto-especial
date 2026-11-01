@@ -60,7 +60,7 @@ function Switch({ on, label, onChange, disabled }) {
   )
 }
 
-function DigitizerCoordinatorsTab() {
+function DigitizerCoordinatorsTab({ onVerify }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
@@ -225,11 +225,18 @@ function DigitizerCoordinatorsTab() {
           <div role="note" className="mt-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-2.5">
             <p className="text-[14px] font-semibold text-amber-900">⚠ {warning.title}</p>
             <p className="text-[13px] text-amber-900 mt-0.5">{warning.text}</p>
-            {filter !== 'noVerifier' && (
-              <button type="button" onClick={() => setFilter('noVerifier')} className="mt-1.5 text-[13px] font-semibold text-accent">
-                Ver cuáles ›
-              </button>
-            )}
+            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+              {warning.waiting > 0 && onVerify && (
+                <button type="button" onClick={onVerify} className="min-h-9 text-[13px] font-semibold text-accent">
+                  Verificarlos tú ›
+                </button>
+              )}
+              {filter !== 'noVerifier' && (
+                <button type="button" onClick={() => setFilter('noVerifier')} className="min-h-9 text-[13px] font-semibold text-accent">
+                  Ver cuáles ›
+                </button>
+              )}
+            </div>
           </div>
         )}
         <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Filtrar coordinadores">
@@ -363,8 +370,8 @@ function DigitizerCoordinatorsTab() {
               key: '-',
               label: 'Quitar verificador',
               danger: true,
-              detail: 'Lo que digiten se queda esperando hasta que les asignes uno.',
-              pick: () => change(dialog.cedulas, { verifier: null }, `${people(dialog.cedulas.length)} sin verificador`),
+              detail: 'Lo que digiten lo verificas tú (en «Verificar»), hasta que les asignes uno.',
+              pick: () => change(dialog.cedulas, { verifier: null }, `${people(dialog.cedulas.length)}: lo verificas tú`),
             },
           ]}
           empty="Todavía no tienes verificadores: en «Equipo», dale «Editar» a un digitador y marca «Verificar lo que llenan los coordinadores»."
@@ -500,11 +507,11 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
           aria-label={`Verificador de ${row.name}`}
           onChange={(e) => {
             const v = verifiers.find((x) => x.username === e.target.value)
-            onChange({ verifier: v ? v.username : null }, v ? `${v.name} verifica a ${row.name}` : `${row.name} quedó sin verificador`)
+            onChange({ verifier: v ? v.username : null }, v ? `${v.name} verifica a ${row.name}` : `Lo de ${row.name} lo verificas tú`)
           }}
           className={`h-10 w-full rounded-card-sm border px-2 text-[14px] ${noVerifier ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-hairline bg-field text-ink'}`}
         >
-          <option value="">{noVerifier ? '⚠ Sin verificador' : 'Sin verificador'}</option>
+          <option value="">{noVerifier ? '⚠ Lo verificas tú' : 'Lo verificas tú'}</option>
           {verifiers.map((v) => (
             <option key={v.username} value={v.username}>
               {v.name}

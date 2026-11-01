@@ -140,7 +140,10 @@ describe('lo que se le entrega a la pantalla', () => {
       row({ day: '2026-01-15', role: 'verifier', username: 'ana', name: 'Ana Gómez', approved: 5 }),
       row({ day: '2026-08-20', role: 'verifier', username: 'pedro', name: 'Pedro Mora', approved: 14 }),
       row({ day: '2026-03-21', role: 'verifier', username: 'ana', name: 'Ana Gómez', returned: 3 }),
+      // El admin también verificó: sale en su día, pero no es «su verificador de antes»
+      row({ day: '2026-09-01', role: 'verifier', username: 'admin.qa', name: 'EL ADMIN', approved: 2 }),
     ]);
     expect(verifierHistory(days)).toEqual(['Pedro Mora', 'Ana Gómez']);
+    expect(days.find((d) => d.day === '2026-09-01')?.verifiers).toEqual([{ name: 'EL ADMIN', approved: 2, notIn: 0, returned: 0 }]);
   });
 });

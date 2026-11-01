@@ -120,55 +120,63 @@ export class CoordinatorDigitController {
   }
 }
 
-// El digitador con el permiso «Verificar»: lo que digitan sus coordinadores, uno a uno
+// El digitador con el permiso «Verificar»: lo que digitan sus coordinadores, uno a uno.
+// El admin también (Cargas › Digitadores › Verificar): lo de cualquier coordinador.
 @Controller('coordinator-verify')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CoordinatorVerifyController {
   constructor(private readonly service: CoordinatorDigitService) {}
 
   @Get()
-  @Roles('digitador')
+  @Roles('digitador', 'admin')
   summary(@Req() req: any) {
     return this.service.verifySummary(req.user);
   }
 
+  // GET /coordinator-verify/count — el número del menú del admin (lo que solo él puede verificar) y el total
+  @Get('count')
+  @Roles('admin')
+  count() {
+    return this.service.verifyCount();
+  }
+
   // GET /coordinator-verify/next?coordinator=…&after=…
   @Get('next')
-  @Roles('digitador')
+  @Roles('digitador', 'admin')
   next(@Req() req: any, @Query() query: Record<string, unknown>) {
     return this.service.nextToVerify(req.user, query ?? {});
   }
 
   // GET /coordinator-verify/pending?coordinator=… — todo lo que falta, de líder en líder («Uno por uno» y «Tabla»)
   @Get('pending')
-  @Roles('digitador')
+  @Roles('digitador', 'admin')
   pending(@Req() req: any, @Query() query: Record<string, unknown>) {
     return this.service.pendingList(req.user, query ?? {});
   }
 
   // GET /coordinator-verify/drafts/:id — uno por verificar (al tocarlo en la tabla)
   @Get('drafts/:id')
-  @Roles('digitador')
+  @Roles('digitador', 'admin')
   record(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.pendingRecord(req.user, id);
   }
 
   // POST /coordinator-verify/drafts/:id   body: { decision, reason?, note?, firstName?, lastName?, … }
   @Post('drafts/:id')
-  @Roles('digitador')
+  @Roles('digitador', 'admin')
   decide(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
     return this.service.decide(req.user, id, body ?? {});
   }
 
   // POST /coordinator-verify/return   body: { ids, fields, note? } — devolver para corregir (uno o varios)
   @Post('return')
-  @Roles('digitador')
+  @Roles('digitador', 'admin')
   returnDrafts(@Req() req: any, @Body() body: Record<string, unknown>) {
     return this.service.returnDrafts(req.user, body ?? {});
   }
 
   @Post('drafts/:id/undo')
-  @Roles('digitador')
+  @Roles('digitador', 'admin')
   undo(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.undo(req.user, id);
   }

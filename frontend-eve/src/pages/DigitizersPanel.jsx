@@ -18,6 +18,7 @@ import DigitizerRequestSheet from './DigitizerRequestSheet.jsx'
 import DigitizerSheetsPanel from './DigitizerSheetsPanel.jsx'
 import DigitizerAssignmentsTab from './DigitizerAssignmentsTab.jsx'
 import DigitizerCoordinatorsTab from './DigitizerCoordinatorsTab.jsx'
+import CoordinatorVerify from './CoordinatorVerify.jsx'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { verifyingText } from '../utils/coordinatorDigit.js'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
@@ -31,7 +32,9 @@ import { control, Segmented } from './assignmentsUi.jsx'
 // coordinadores completos o líderes sueltos (Asignaciones, como Pedagogía) y
 // revisa las planillas (Planillas, si el Super Admin lo habilitó). En
 // «Coordinadores» decide qué ve cada coordinador con su cuenta (digitar sus
-// afiliados, lo que no entró, Mis Líderes) y quién le verifica.
+// afiliados, lo que no entró, Mis Líderes) y quién le verifica. En
+// «Verificar» el admin verifica él mismo lo de cualquier coordinador (la
+// misma pantalla del verificador, ver CoordinatorVerify).
 // Ver backend-eve/src/digitizers.
 
 const card = 'bg-surface rounded-card shadow-card-sm p-4'
@@ -54,12 +57,14 @@ async function copyText(text) {
   }
 }
 
-function DigitizersPanel() {
+// onVerifyCount: lo que solo el admin puede verificar (el número del menú)
+function DigitizersPanel({ onVerifyCount }) {
   const [overview, setOverview] = useState(null)
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove'|'activity', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'offline' (sin internet) | 'sheets' (modo planilla)
+  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'verify' | 'offline' (sin internet) | 'sheets' (modo planilla)
+  const [toVerify, setToVerify] = useState(0) // lo que espera verificación, de todos los coordinadores
   const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
   const [confirm, confirmDialog] = useConfirm()
   // Los coordinadores entran con su cuenta: solo donde hay Credenciales (no en Edil)
@@ -78,6 +83,20 @@ function DigitizersPanel() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial async estándar (setState llega después del await)
     load()
   }, [load])
+
+  const loadVerifyCount = useCallback(() => {
+    if (!withCoordinators) return
+    api
+      .get('/coordinator-verify/count')
+      .then((res) => {
+        setToVerify(res.data.total)
+        onVerifyCount?.(res.data.alone)
+      })
+      .catch(() => {})
+  }, [withCoordinators, onVerifyCount])
+  useEffect(() => {
+    loadVerifyCount()
+  }, [loadVerifyCount])
 
   const close = () => setSheet(null)
   const done = (text) => {
@@ -139,6 +158,7 @@ function DigitizersPanel() {
     ['team', 'Equipo'],
     ...(showAssign ? [['assign', 'Asignaciones']] : []),
     ...(withCoordinators ? [['coordinators', 'Coordinadores']] : []),
+    ...(withCoordinators ? [['verify', toVerify ? `Verificar (${toVerify.toLocaleString('es-CO')})` : 'Verificar']] : []),
     ...(offlineDigitizers.length ? [['offline', 'Sin internet']] : []),
     ...(showSheets ? [['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas']] : []),
   ]
@@ -164,7 +184,9 @@ function DigitizersPanel() {
       {shown === 'sheets' ? (
         <DigitizerSheetsPanel settings={sheets} onChanged={load} />
       ) : shown === 'coordinators' ? (
-        <DigitizerCoordinatorsTab />
+        <DigitizerCoordinatorsTab onVerify={() => setTab('verify')} />
+      ) : shown === 'verify' ? (
+        <CoordinatorVerify onChanged={loadVerifyCount} />
       ) : shown === 'assign' ? (
         <DigitizerAssignmentsTab key={assignFor} digitizers={overview.digitizers} initialDigitizer={assignFor} onChanged={load} />
       ) : shown === 'offline' ? (

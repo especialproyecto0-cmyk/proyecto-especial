@@ -61,7 +61,7 @@ function StaffDashboard({ user, onLogout }) {
   // utils/campaignFeatures.js). Viene con el login, y el Admin lo confirma con
   // el servidor junto con el modo cliente (por si su sesión es de antes).
   const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
-  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0 })
+  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0 })
   // Otra campaña verifica esta antes de integrarla: sale «Por corregir» (ver
   // VerifyReturnsPanel). undefined: todavía no se sabe (el menú espera, para
   // que un enlace directo a #/por-corregir no se pierda)
@@ -72,6 +72,7 @@ function StaffDashboard({ user, onLogout }) {
   }, [])
   const setPhotoBadge = useCallback((n) => setBadges((b) => ({ ...b, photos: n })), [])
   const setCensusBadge = useCallback((n) => setBadges((b) => ({ ...b, census: n })), [])
+  const setVerifyBadge = useCallback((n) => setBadges((b) => ({ ...b, verify: n })), [])
   const loadVerifyReturns = useCallback(() => {
     api
       .get('/verify-returns')
@@ -97,7 +98,12 @@ function StaffDashboard({ user, onLogout }) {
       .then((res) => updateBadges(res.data))
       .catch(() => {})
     loadVerifyReturns()
-  }, [isAdmin, updateBadges, loadVerifyReturns])
+    // Lo de los coordinadores sin verificador: solo el admin lo puede verificar (Cargas › Digitadores › Verificar)
+    api
+      .get('/coordinator-verify/count')
+      .then((res) => setVerifyBadge(res.data.alone ?? 0))
+      .catch(() => {})
+  }, [isAdmin, updateBadges, loadVerifyReturns, setVerifyBadge])
 
   const menuItems =
     clientMode === null || verifyReturns === undefined
@@ -143,7 +149,7 @@ function StaffDashboard({ user, onLogout }) {
               />
             )}
 
-            {activeItem === 'uploads' && <UploadsPanel subTab={nav.uploadsSubTab} onSelectSubTab={nav.selectUploadsSubTab} />}
+            {activeItem === 'uploads' && <UploadsPanel subTab={nav.uploadsSubTab} onSelectSubTab={nav.selectUploadsSubTab} onVerifyCount={setVerifyBadge} />}
 
             {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPhotoBadge} />}
 

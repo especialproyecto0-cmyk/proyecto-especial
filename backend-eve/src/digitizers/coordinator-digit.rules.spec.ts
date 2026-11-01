@@ -7,6 +7,10 @@ import {
   rejectText,
   cleanReturn,
   returnText,
+  ADMIN_VERIFIER_NAME,
+  alreadyDecidedText,
+  titleCase,
+  verifierScope,
 } from './coordinator-digit.rules.js';
 
 describe('Coordinadores que digitan: el plazo', () => {
@@ -199,5 +203,38 @@ describe('Devolver para corregir', () => {
     );
     expect(returnText('name')).toBe('Revisa el nombre.');
     expect(returnText(null)).toBe('Revisa los datos.');
+  });
+});
+
+describe('Verificar: el verificador y el admin', () => {
+  const laura = { username: 'laura.torres', name: 'LAURA TORRES', admin: false };
+  const admin = { username: 'admin.qa', name: ADMIN_VERIFIER_NAME, admin: true };
+
+  it('al verificador le tocan sus coordinadores; al admin, todos', () => {
+    expect(verifierScope(laura, '$1')).toBe('c.verifier = $1');
+    // el parámetro sigue en la consulta (lleva los mismos)
+    expect(verifierScope(admin, '$6')).toBe('$6::text IS NOT NULL');
+  });
+
+  it('dice quién llegó primero', () => {
+    expect(alreadyDecidedText({ verifyStatus: 'ok', verifiedBy: 'laura.torres', verifiedByName: 'LAURA TORRES' }, admin)).toBe(
+      'Este ya lo verificó Laura Torres',
+    );
+    expect(alreadyDecidedText({ verifyStatus: 'rejected', verifiedBy: 'admin.qa', verifiedByName: ADMIN_VERIFIER_NAME }, laura)).toBe(
+      'Este ya lo verificó el admin',
+    );
+    expect(alreadyDecidedText({ verifyStatus: 'returned', verifiedBy: 'admin.qa', verifiedByName: ADMIN_VERIFIER_NAME }, laura)).toBe(
+      'El admin ya lo devolvió para corregir',
+    );
+    expect(alreadyDecidedText({ verifyStatus: 'ok', verifiedBy: 'laura.torres', verifiedByName: 'LAURA TORRES' }, laura)).toBe(
+      'Este ya lo habías verificado tú',
+    );
+    expect(alreadyDecidedText({ verifyStatus: 'ok', verifiedBy: null, verifiedByName: null }, laura)).toBe('Ese registro ya se verificó');
+    expect(alreadyDecidedText(undefined, laura)).toBe('Ese registro ya no está por verificar');
+  });
+
+  it('los nombres en tipo título', () => {
+    expect(titleCase('MARÍA JOSÉ GÓMEZ-ARIZA')).toBe('María José Gómez-Ariza');
+    expect(titleCase('ÁNGEL ÑAÑEZ')).toBe('Ángel Ñañez');
   });
 });

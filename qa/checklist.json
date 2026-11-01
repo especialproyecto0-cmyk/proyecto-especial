@@ -370,6 +370,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-admin-verifica",
+    "what": "Como admin, en Cargas › Digitadores abre «Verificar». Quítale el verificador a un coordinador que digita (Coordinadores) y mira el aviso y el número del menú; verifica uno «Correcto». Abre el mismo registro como admin y como su verificador, y decide primero con el verificador.",
+    "expect": "Sale lo de todos los coordinadores: arriba «Solo tú · sin verificador» y después «Con verificador · puedes ayudar». «Cargas y exportes» muestra cuántos esperan sin verificador y el aviso de Coordinadores lleva a «Verificarlos tú ›». Lo que decide el admin queda «Verificó: el admin» (no se le suma al verificador); al que llega segundo le sale «Este ya lo verificó …» y sigue con el siguiente.",
+    "tag": "datos"
+   },
+   {
     "id": "car-digitador-calendario-campana",
     "what": "Abre el 📅 de un digitador que verificó otra campaña antes de integrarla y toca un día en que lo hizo.",
     "expect": "Sale aparte «De la campaña …: N aprobados · M no entran · K devueltos» con «Ver los N» (cada persona con cómo quedó); la línea de abajo dice cuántos fueron de otra campaña.",

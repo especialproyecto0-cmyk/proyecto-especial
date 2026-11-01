@@ -113,3 +113,14 @@ export function flaggedCells(row) {
 
 // «celular repetido · dirección sin apartamento»
 export const alertLabels = (row) => [...new Set((row.alerts ?? []).map((a) => ALERT_KIND_LABELS[a.kind]).filter(Boolean))]
+
+// El admin verifica lo de todos (Cargas › Digitadores › Verificar): primero
+// los coordinadores que solo él puede verificar (sin verificador) y después
+// los que tienen («puedes ayudar»). El verificador: sus coordinadores, sin títulos.
+export function verifyGroups(coordinators, admin) {
+  if (!admin) return [['', coordinators]]
+  return [
+    ['Solo tú · sin verificador', coordinators.filter((c) => !c.verifierName)],
+    ['Con verificador · puedes ayudar', coordinators.filter((c) => c.verifierName)],
+  ].filter(([, list]) => list.length > 0)
+}

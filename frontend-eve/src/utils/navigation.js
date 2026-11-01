@@ -14,7 +14,8 @@ const NAV = [
 
   { id: 'organization', label: 'Organización', section: 'Personas', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'search', label: 'Buscar y cumpleaños', section: 'Personas', roles: ['admin', 'supervisor', 'viewer'] },
-  { id: 'uploads', label: 'Cargas y exportes', section: 'Personas', roles: ['admin'] },
+  // badge: lo que espera verificación de coordinadores sin verificador (solo el admin lo puede verificar)
+  { id: 'uploads', label: 'Cargas y exportes', section: 'Personas', roles: ['admin'], badge: 'verify' },
 
   { id: 'review', label: 'Revisión de fotos', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'photos', feature: 'photos' },
   { id: 'census', label: 'Censo electoral', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'census', feature: 'census' },

@@ -86,7 +86,8 @@ describe('la pestaña «Coordinadores» del Admin', () => {
   it('el aviso de los que digitan sin verificador', () => {
     expect(noVerifierWarning(rows, now)).toEqual({
       title: '2 coordinadores digitan sin verificador',
-      text: '12 registros están esperando: nadie los puede verificar hasta que les asignes uno.',
+      waiting: 12,
+      text: '12 registros están esperando. Los puedes verificar tú, o asignarles un verificador.',
     })
     expect(noVerifierWarning([rows[0]], now)).toBeNull()
   })

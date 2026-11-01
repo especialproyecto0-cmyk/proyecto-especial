@@ -150,9 +150,10 @@ export function noVerifierWarning(rows, now = new Date()) {
   const waiting = lacking.reduce((sum, r) => sum + (r.toVerify ?? 0), 0)
   return {
     title: `${plural(lacking.length, 'coordinador digita', 'coordinadores digitan')} sin verificador`,
+    waiting,
     text: waiting
-      ? `${plural(waiting, 'registro está esperando', 'registros están esperando')}: nadie los puede verificar hasta que les asignes uno.`
-      : 'Lo que digiten se queda esperando hasta que les asignes uno.',
+      ? `${plural(waiting, 'registro está esperando', 'registros están esperando')}. Los puedes verificar tú, o asignarles un verificador.`
+      : 'Lo que digiten lo verificas tú (en «Verificar»), hasta que les asignes un verificador.',
   }
 }
 

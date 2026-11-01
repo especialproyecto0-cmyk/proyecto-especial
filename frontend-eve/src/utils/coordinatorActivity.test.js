@@ -206,6 +206,30 @@ describe('el detalle de un día', () => {
     expect(detail.blocks[2].lines[0].text).toBe('No integró nada de Carlos este día')
   })
 
+  it('lo que verificó el admin él mismo sale a su nombre', () => {
+    const withAdmin = {
+      ...data,
+      days: [
+        ...data.days,
+        {
+          day: '2026-08-22',
+          typed: 0,
+          corrected: 0,
+          login: false,
+          approved: 3,
+          verifiers: [
+            { name: 'EL ADMIN', approved: 2, notIn: 0, returned: 0 },
+            { name: 'PEDRO MORA', approved: 1, notIn: 0, returned: 0 },
+          ],
+        },
+      ],
+    }
+    const blocks = dayDetail('2026-08-22', withAdmin).blocks
+    expect(blocks[1]).toMatchObject({ who: 'El admin · verificó él mismo', role: 'admin', initials: 'AD' })
+    expect(blocks[1].lines[0].text).toBe('2 aprobados')
+    expect(blocks[2]).toMatchObject({ who: 'Pedro Mora · verificador', role: 'verifier' })
+  })
+
   it('con ayudantes: cuánto fue de él y cuánto de cada uno', () => {
     const withHelpers = {
       ...data,

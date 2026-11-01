@@ -2,6 +2,9 @@ import { timeText } from './accessDeadline.js'
 import { titleCaseName } from './homeSummary.js'
 import { helperShortName } from './coordinatorHelpers.js'
 
+// Así queda lo que verifica el admin (ver backend coordinator-digit.rules.ts)
+const ADMIN_VERIFIER_NAME = 'EL ADMIN'
+
 // El calendario de actividad de un coordinador (pages/CoordinatorActivity.jsx,
 // desde Cargas › Digitadores › Coordinadores): sus plazos con su resumen, la
 // tira de meses, el mes en cuadritos, el detalle de un día y las tablas.
@@ -334,9 +337,11 @@ export function dayDetail(day, data) {
     coordinator.push({ key: 'none', text, sub: '' })
   }
 
+  // Lo que verificó el admin él mismo (Cargas › Digitadores › Verificar) sale a su nombre, no como un verificador más
   const verifiers = (d?.verifiers ?? []).map((v) => ({
     key: `v-${v.name}`,
-    who: `${titleCaseName(v.name)} · verificador`,
+    who: v.name === ADMIN_VERIFIER_NAME ? 'El admin · verificó él mismo' : `${titleCaseName(v.name)} · verificador`,
+    ...(v.name === ADMIN_VERIFIER_NAME ? { role: 'admin', initials: 'AD' } : {}),
     lines: [
       v.approved && { key: 'approved', text: `${n(v.approved)} ${v.approved === 1 ? 'aprobado' : 'aprobados'}`, sub: '' },
       v.notIn && { key: 'notIn', text: `${n(v.notIn)} no ${v.notIn === 1 ? 'entra' : 'entran'}`, sub: '' },
@@ -362,7 +367,7 @@ export function dayDetail(day, data) {
     title: `${weekday} ${k} de ${MONTH_NAMES[m - 1]}${day === data.today ? ' · hoy' : ''}${inPlazo ? '' : ' · sin plazo'}`,
     blocks: [
       { key: 'c', who: `${coordName} · coordinador`, role: 'coordinator', lines: coordinator },
-      ...verifiers.map((v) => ({ ...v, role: 'verifier' })),
+      ...verifiers.map((v) => ({ role: 'verifier', ...v })),
       ...admins.map((a) => ({ ...a, role: 'admin' })),
     ],
   }

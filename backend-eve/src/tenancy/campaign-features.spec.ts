@@ -58,7 +58,29 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       expect(edil(m, p), `${m} ${p}`).toBe(true);
   });
 
-  it('Edil: nada de fotos, credenciales, pedagogía, llamadas, transporte, censo ni comparar', () => {
+  it('Edil: la foto de la persona (ficha, Manual y Fotos de personas en bloque)', () => {
+    for (const [m, p] of [
+      ['GET', '/person-photos/123'],
+      ['GET', '/person-photos/123/image'],
+      ['GET', '/person-photos/123/ticket'],
+      ['POST', '/person-photos/123'],
+      ['DELETE', '/person-photos/123'],
+      ['GET', '/person-photos/recent'],
+      ['POST', '/person-photos/bulk/check'],
+      ['POST', '/person-photos/bulk/tickets'],
+      ['POST', '/person-photos/bulk/save'],
+    ])
+      expect(edil(m, p), `${m} ${p}`).toBe(true);
+    // Ni más allá de esas rutas
+    for (const [m, p] of [
+      ['GET', '/person-photos/123/otra'],
+      ['POST', '/person-photos/bulk/borrar'],
+      ['DELETE', '/person-photos/bulk/save'],
+    ])
+      expect(edil(m, p), `${m} ${p}`).toBe(false);
+  });
+
+  it('Edil: nada del volante (Revisión de fotos), credenciales, pedagogía, llamadas, transporte, censo ni comparar', () => {
     const denied = [
       ['GET', '/affiliates/123/upload-signature'],
       ['GET', '/affiliates/123/photo-url'],

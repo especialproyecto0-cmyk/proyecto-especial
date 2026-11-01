@@ -40,6 +40,20 @@ reales. Se van tachando a medida que se hacen.
       que el usuario de Amazon del servidor tenga `s3:GetObject` sobre
       `S3_BUCKET_IMAGENES` (los enlaces firmados ya lo necesitan) y que una
       ficha con foto se imprima con la foto arriba a la derecha.
+- [ ] **Fotos al integrar una campaña en otra** (noviembre 2026): la foto de
+      cada persona se COPIA dentro del mismo bucket de fotos, a la carpeta de
+      la campaña destino (`c<id>/personas/…`), solo a quien en el destino no
+      tiene foto; va en segundo plano después de integrar
+      (`backend-eve/src/platform/integration-photos.ts`). Copiar usa los
+      mismos permisos que ya tiene el servidor (`s3:GetObject` y
+      `s3:PutObject` sobre `S3_BUCKET_IMAGENES`). Después de montar: integrar
+      una campaña de prueba con fotos en otra y revisar, a los pocos minutos,
+      que las fotos se vean en las fichas del destino (en los registros del
+      servidor sale «Fotos de la campaña X a la Y: N copiadas»).
+- [ ] **Las campañas Edil ya ponen la foto de la persona** (ficha, Cargas ›
+      Manual y Cargas › Fotos de personas). La foto del volante (Revisión de
+      fotos) sigue cerrada para ellas. Revisar en una Edil que la pestaña
+      «Fotos de personas» salga y que una foto subida se vea en la ficha.
 
 ## Servidores y base de datos (Railway)
 

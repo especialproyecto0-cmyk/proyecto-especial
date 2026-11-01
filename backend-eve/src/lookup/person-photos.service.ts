@@ -18,11 +18,11 @@ export class PersonPhotosService {
   async getPhotos(cedula: string, role: string): Promise<PersonPhoto[]> {
     const m = this.affiliatesRepository.manager;
     const [registry, affiliateRows, notes, rounds] = await Promise.all([
-      // La de registro: la que tomó el coordinador en cada registro suyo que entró
+      // La de registro: la que tomó el coordinador (o el digitador) en cada registro suyo que entró
       m.query(
         `SELECT d.id, d."photoPath", coalesce(d."photoAt", d."createdAt") AS "photoAt", coalesce(s."enteredByName", s."enteredBy") AS "byName"
            FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
-          WHERE d."personCedula" = $1 AND s."fromCoordinator" IS NOT NULL AND d."photoPath" IS NOT NULL AND d.result IN ('new', 'existing')
+          WHERE d."personCedula" = $1 AND d."photoPath" IS NOT NULL AND d.result IN ('new', 'existing')
           ORDER BY d.id DESC
           LIMIT 20`,
         [cedula],

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
+import { useCampaignHas } from '../hooks/campaignContext.js'
 import Sheet from './Sheet.jsx'
 import PersonLink from './PersonLink.jsx'
 import { Segmented } from './assignmentsUi.jsx'
@@ -30,6 +31,15 @@ const PARALLEL = 3
 
 function PersonPhotosPanel() {
   const [tab, setTab] = useState('bulk')
+  // «Puestas por coordinadores» solo donde los coordinadores entran a digitar
+  // (con cuenta, en Credenciales); una campaña Edil no tiene eso
+  const hasCoordinators = useCampaignHas('credentials')
+  if (!hasCoordinators)
+    return (
+      <div className="space-y-4 max-w-5xl">
+        <BulkUpload />
+      </div>
+    )
   return (
     <div className="space-y-4 max-w-5xl">
       <Segmented

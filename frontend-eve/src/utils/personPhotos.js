@@ -34,7 +34,7 @@ export function photoShortLabel(p) {
   return join([p.roundName ?? 'Ronda', shortDate(p.date)])
 }
 
-const BY_ROLE = { admin: 'Admin', supervisor: 'Supervisor', coordinator: 'Coordinador' }
+const BY_ROLE = { admin: 'Admin', supervisor: 'Supervisor', coordinator: 'Coordinador', digitador: 'Digitador' }
 
 // Debajo del nombre en la ficha: "Foto de la persona · la puso Ana Gómez (Coordinador) · 30 oct 2026",
 // o la de registro: "Foto de registro · la tomó Ana Gómez (Coordinador) al digitar · 30 oct 2026"
@@ -49,7 +49,7 @@ export function personPhotoCaption(photo) {
 }
 
 const GROUPS = [
-  { id: 'registry', title: 'Foto de registro (la tomó el coordinador al digitar)', kinds: ['registry'] },
+  { id: 'registry', title: 'Foto de registro (la tomó quien lo digitó)', kinds: ['registry'] },
   { id: 'affiliate', title: 'Foto del volante (día importante)', kinds: ['affiliate'] },
   { id: 'visits', title: 'Visitas de Pedagogía de Líderes', kinds: ['leaderVisit', 'house'] },
   { id: 'rounds', title: 'Rondas de Pedagogía de Afiliados', kinds: ['affiliateRound'] },

@@ -37,7 +37,7 @@ describe('fotos de la ficha', () => {
     ]
     const groups = groupPersonPhotos(photos)
     expect(groups.map((g) => [g.title, g.items.map((p) => p.index)])).toEqual([
-      ['Foto de registro (la tomó el coordinador al digitar)', [0]],
+      ['Foto de registro (la tomó quien lo digitó)', [0]],
       ['Foto del volante (día importante)', [1]],
       ['Visitas de Pedagogía de Líderes', [2, 3]],
       ['Rondas de Pedagogía de Afiliados', [4]],

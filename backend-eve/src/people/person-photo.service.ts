@@ -23,14 +23,17 @@ import {
 //   de cada archivo: solo a quien no tiene, salvo que diga «Reemplazar esas»;
 // - el coordinador desde Digitar: la suya y la de sus líderes, solo si no
 //   tienen (ver CoordinatorDigitService). Después solo el Admin la cambia;
-// - y la foto de registro: la que tomó el coordinador al digitar a un
-//   afiliado, cuando ese registro entra a la base y la persona no tenía (ver
-//   DigitizerSheetsService.integrate). Esa sigue siendo la del registro: al
+// - el digitador, al digitar a alguien (opcional): la de esa persona, solo
+//   si no tiene (ver DigitizersService.savePersonPhoto); en modo planilla va
+//   con el registro y queda como foto de registro al integrarla;
+// - y la foto de registro: la que tomó el coordinador (o el digitador, en
+//   modo planilla) al digitar a un afiliado, cuando ese registro entra a la
+//   base y la persona no tenía (ver DigitizerSheetsService.integrate). Esa sigue siendo la del registro: al
 //   cambiarla o quitarla no se borra el archivo (ver isRegistryPhotoKey).
 // El navegador la sube directo a Amazon con un permiso firmado y después se
 // guarda aquí el camino (ver personPhotoKey).
 
-export type PhotoByRole = 'admin' | 'supervisor' | 'coordinator';
+export type PhotoByRole = 'admin' | 'supervisor' | 'coordinator' | 'digitador';
 export interface PhotoBy {
   name: string;
   role: PhotoByRole;

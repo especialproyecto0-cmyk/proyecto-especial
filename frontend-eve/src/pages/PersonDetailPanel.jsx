@@ -436,15 +436,13 @@ async function sheetPhoto(cedula) {
 // aquí y no se toma de la ficha, por si se imprime antes de que la ficha la termine de cargar)
 function PrintSheetButton({ detail }) {
   const hasPhotos = useCampaignHas('photos')
+  const hasPersonPhotos = useCampaignHas('personPhotos')
   const hasCalls = useCampaignHas('calls')
   const [busy, setBusy] = useState(false)
   async function print() {
     setBusy(true)
     try {
-      const [{ printPersonSheet }, image] = await Promise.all([
-        import('../utils/personSheetPdf.js'),
-        hasPhotos ? sheetPhoto(detail.person.cedula) : null,
-      ])
+      const [{ printPersonSheet }, image] = await Promise.all([import('../utils/personSheetPdf.js'), hasPersonPhotos ? sheetPhoto(detail.person.cedula) : null])
       printPersonSheet(detail, { hasPhotos, hasCalls }, image)
     } finally {
       setBusy(false)

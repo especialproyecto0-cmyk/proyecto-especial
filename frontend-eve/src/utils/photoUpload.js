@@ -152,3 +152,38 @@ export function uploadPersonPhoto(cedula, file) {
     save: (key) => api.post(path, { photoPath: key }),
   })
 }
+
+// Cargas › Manual: la foto (opcional) de quien se acaba de agregar. Si ya
+// tenía foto (p. ej. ya era líder y ahora también afiliado), se deja la que
+// tenía: para cambiarla está su ficha. Resuelve a 'ok' o 'had'.
+export async function addPersonPhotoIfEmpty(cedula, file) {
+  const res = await api.get(`/person-photos/${encodeURIComponent(cedula)}`)
+  if (res.data?.photo) return 'had'
+  await uploadPersonPhoto(cedula, file)
+  return 'ok'
+}
+
+// El digitador: la foto (opcional) de quien acaba de digitar. En modo
+// planilla va con el registro (queda como foto de la persona cuando el admin
+// integra la planilla, si no tenía); si no, a la persona, solo si no tiene.
+// Resuelve a 'ok' o 'had' (ya tenía foto: se deja la suya).
+export async function uploadDigitizerPhoto({ draftId, cedula }, file) {
+  if (draftId) {
+    await uploadPhoto(`Registro ${draftId}`, file, {
+      ticket: () => api.get(`/digitizer/drafts/${draftId}/photo-ticket`).then((res) => res.data),
+      save: (key) => api.post(`/digitizer/drafts/${draftId}/photo`, { photoPath: key }),
+    })
+    return 'ok'
+  }
+  const path = `/digitizer/person-photo/${encodeURIComponent(cedula)}`
+  try {
+    await uploadPhoto(`Foto de la persona ${cedula}`, file, {
+      ticket: () => api.get(`${path}/ticket`).then((res) => res.data),
+      save: (key) => api.post(path, { photoPath: key }),
+    })
+    return 'ok'
+  } catch (err) {
+    if (err?.status === 409) return 'had'
+    throw err
+  }
+}

@@ -20,9 +20,9 @@ const TABS = [
 ]
 
 // Cargas y exportes (solo Admin) — la sub-pestaña viene de la URL (#/cargas/excel).
-// «Fotos de personas» no sale en las campañas Edil (no tienen fotos).
+// «Fotos de personas» (la foto de cada persona) sale en todas, también en las Edil.
 function UploadsPanel({ subTab, onSelectSubTab }) {
-  const hasPhotos = useCampaignHas('photos')
+  const hasPhotos = useCampaignHas('personPhotos')
   const tabs = hasPhotos ? TABS : TABS.filter((t) => t.id !== 'photos')
   return (
     <div>

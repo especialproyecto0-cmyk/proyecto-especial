@@ -351,6 +351,35 @@ export class DigitizerController {
     return this.digitizers.leaderDrafts(req.user, cedula);
   }
 
+  // La foto (opcional) de uno de su planilla, mientras no se haya revisado:
+  // el permiso para subirla y después guardarla (ver DigitizerSheetsService)
+  @Get('drafts/:id/photo-ticket')
+  @Roles('digitador')
+  draftPhotoTicket(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.sheets.draftPhotoTicket(req.user.username, id);
+  }
+
+  // POST /digitizer/drafts/:id/photo   body: { photoPath }
+  @Post('drafts/:id/photo')
+  @Roles('digitador')
+  saveDraftPhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('photoPath') photoPath: unknown) {
+    return this.sheets.saveDraftPhoto(req.user.username, id, photoPath);
+  }
+
+  // La foto (opcional) de alguien que acaba de digitar, solo si no tiene (ver DigitizersService)
+  @Get('person-photo/:cedula/ticket')
+  @Roles('digitador')
+  personPhotoTicket(@Req() req: any, @Param('cedula') cedula: string) {
+    return this.digitizers.personPhotoTicket(req.user, cedula);
+  }
+
+  // POST /digitizer/person-photo/:cedula   body: { photoPath }
+  @Post('person-photo/:cedula')
+  @Roles('digitador')
+  savePersonPhoto(@Req() req: any, @Param('cedula') cedula: string, @Body('photoPath') photoPath: unknown) {
+    return this.digitizers.savePersonPhoto(req.user, cedula, photoPath);
+  }
+
   // Corregir o borrar uno suyo mientras su planilla no se haya revisado
   @Patch('drafts/:id')
   @Roles('digitador')

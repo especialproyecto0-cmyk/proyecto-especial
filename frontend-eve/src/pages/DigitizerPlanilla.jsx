@@ -10,6 +10,8 @@ import { dayLabel, sheetFileName } from '../utils/digitizerSheets.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { isNetworkError, isUnreachable, pendingFor } from '../utils/offlineQueue.js'
 import { readDraft, writeDraft } from '../utils/offlineData.js'
+import { uploadDigitizerPhoto } from '../utils/photoUpload.js'
+import OptionalPhotoField, { PhotoResult } from './OptionalPhotoField.jsx'
 
 // Qué se digita en cada planilla del Digitador (ver DigitizerDashboard.jsx):
 // afiliados de un líder, líderes de un coordinador o coordinadores de un grupo.
@@ -209,6 +211,8 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(null)
   const [error, setError] = useState('')
+  // La foto (opcional, ver OptionalPhotoField): se sube después de guardar
+  const [photo, setPhoto] = useState(null)
   const cedulaRef = useRef(null)
   const currentCedula = useRef('')
 
@@ -252,6 +256,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     // La ciudad de la anterior queda puesta: casi siempre es la misma
     setData((prev) => ({ ...EMPTY, municipality: prev.municipality }))
     setCheck(null)
+    setPhoto(null)
     currentCedula.current = ''
     cedulaRef.current?.focus()
   }
@@ -287,7 +292,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     })
     if (kept.duplicate) return setError('Esa cédula ya está guardada en este equipo para esta planilla: se sube cuando vuelva la señal.')
     if (kept.full) return setError('Este equipo ya no tiene espacio para guardar más sin señal. Espera a que vuelva y se suba lo guardado.')
-    setDone({ name, queued: true })
+    setDone({ name, queued: true, photo: photo ? 'lost' : null })
     ready()
     queue.sync()
   }
@@ -302,12 +307,22 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     // Sin señal, o con lo de antes todavía por subir (para no saltarse el orden): al equipo
     if (queue && (queue.offline || queue.pending.length > 0)) return keepHere(payload, name)
     setSaving(true)
+    const file = photo
     try {
       const res = await api.post(config.post, payload, { timeout: SAVE_TIMEOUT_MS })
       // kept: ya estaba en la base con otro rol; el nombre es el que quedó, no el que se escribió
-      setDone({ name: res.data?.name || name, message: res.data?.message || null, kept: !!res.data?.kept, pending: !!res.data?.pending })
+      const saved = { name: res.data?.name || name, message: res.data?.message || null, kept: !!res.data?.kept, pending: !!res.data?.pending }
+      setDone({ ...saved, photo: file ? 'uploading' : null })
       ready()
       onSaved()
+      // La foto, sin hacer esperar para seguir con el siguiente (a la persona, o al registro de la planilla)
+      if (file) {
+        const target = { draftId: res.data?.draftId, cedula: res.data?.cedula || payload.cedula }
+        const mark = (status) => setDone((d) => (d?.name === saved.name && d?.photo === 'uploading' ? { ...d, photo: status } : d))
+        uploadDigitizerPhoto(target, file)
+          .then(mark)
+          .catch(() => mark('failed'))
+      }
     } catch (err) {
       if (queue && isUnreachable(err)) {
         queue.markOffline()
@@ -323,7 +338,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA') return
     if (e.target === cedulaRef.current) {
       e.preventDefault()
-      const fields = [...e.currentTarget.querySelectorAll('input:not([type=hidden]), select')]
+      const fields = [...e.currentTarget.querySelectorAll('input:not([type=hidden]):not([type=file]), select')]
       fields[fields.indexOf(e.target) + 1]?.focus()
     }
   }
@@ -383,6 +398,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
             ✓ Guardado en este equipo: <b>{done.name}</b>
           </p>
           <p className="text-ink-2 mt-0.5">{queue?.offline ? 'Sin señal: se sube solo cuando vuelva.' : 'Se sube en un momento, en orden con lo demás.'}</p>
+          <PhotoResult status={done.photo} />
         </div>
       )}
       {done && !done.cross && !done.queued && (
@@ -391,6 +407,10 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
             ✓ {done.pending ? 'Guardado en tu planilla' : 'Guardado'}: <b>{done.name}</b>
           </p>
           {done.message && <p className={done.kept ? 'mt-1 font-medium' : 'text-ink-2 mt-0.5'}>{done.kept ? `⚠ ${done.message}` : done.message}</p>}
+          <PhotoResult
+            status={done.photo}
+            failedText={done.pending ? 'La foto no subió: se guardó sin foto en tu planilla.' : 'La foto no subió: se guardó sin foto.'}
+          />
         </div>
       )}
       <PersonFields
@@ -400,6 +420,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
         cedula={{ inputRef: cedulaRef, onBlur: checkCedula, notice: noticeBox }}
       />
       <PersonProblem data={data} />
+      {!crossing && <OptionalPhotoField file={photo} onChange={setPhoto} who={`este ${config.one}`} disabled={saving} />}
       {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
       {crossing ? (
         <button

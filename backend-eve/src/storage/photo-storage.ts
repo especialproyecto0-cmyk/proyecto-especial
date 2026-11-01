@@ -1,5 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import {
+  CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -258,6 +259,40 @@ export async function readPhoto(key: string, maxBytes = 3 * 1024 * 1024): Promis
     }
   }
   return null;
+}
+
+// Copia una foto y su miniatura a otro camino, dentro del mismo bucket (ej.
+// al integrar una campaña en otra: cada campaña tiene sus propios archivos,
+// así borrar una no le quita la foto a la otra). Si la miniatura no está, se
+// copia solo la grande. false si la foto ya no está en Amazon.
+export async function copyPhoto(fromKey: string, toKey: string): Promise<boolean> {
+  if (!isS3Key(fromKey) || !isS3Key(toKey))
+    throw new Error(`Camino inválido para copiar: ${fromKey} → ${toKey}`);
+  const { client, bucket: Bucket } = bucket();
+  const copy = async (from: string, to: string) => {
+    try {
+      await client.send(
+        new CopyObjectCommand({
+          Bucket,
+          Key: to,
+          CopySource: `${Bucket}/${from}`,
+          ContentType: 'image/jpeg',
+          CacheControl: CACHE,
+          MetadataDirective: 'REPLACE',
+        }),
+      );
+      return true;
+    } catch (err) {
+      const status = (err as { $metadata?: { httpStatusCode?: number } })
+        ?.$metadata?.httpStatusCode;
+      if (status === 404 || (err as { name?: string })?.name === 'NoSuchKey')
+        return false;
+      throw err;
+    }
+  };
+  if (!(await copy(fromKey, toKey))) return false;
+  await copy(thumbKeyOf(fromKey), thumbKeyOf(toKey));
+  return true;
 }
 
 // Borra una foto y su miniatura (ej. el Líder quita la foto de un afiliado):

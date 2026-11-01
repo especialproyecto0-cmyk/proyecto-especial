@@ -218,6 +218,16 @@ function IntegrateAll({ source, destination, onIntegrated }) {
                 <strong>{fmt(summary.skipped)}</strong> filas del origen sin su líder o coordinador se saltan
               </li>
             )}
+            {done ? (
+              done.photos > 0 && (
+                <li>
+                  📷 Se están copiando <strong>{fmt(done.photos)}</strong> fotos de «{done.source.name}» (de quien aquí no tenía). Toma unos
+                  minutos; si alguna no queda, integrar otra vez la completa.
+                </li>
+              )
+            ) : (
+              <li>📷 La foto de cada persona pasa también, a quien en el destino no tiene foto (si ya tiene, se deja la suya)</li>
+            )}
           </ul>
           {preview && (
             <button

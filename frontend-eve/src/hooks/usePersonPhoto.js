@@ -3,9 +3,10 @@ import api from '../api/axios.js'
 import { useCampaignHas } from './campaignContext.js'
 
 // La foto de la persona de una cédula, para la ficha (ver PersonPhotoHeader.jsx).
-// Las campañas Edil no tienen fotos: ahí no se pide.
+// Todas las campañas la tienen, también las Edil (lo que no tienen es la foto
+// del volante, ver utils/campaignFeatures.js).
 export default function usePersonPhoto(cedula) {
-  const hasPhotos = useCampaignHas('photos')
+  const hasPhotos = useCampaignHas('personPhotos')
   const [loaded, setLoaded] = useState({ cedula: null, photo: null })
   const [version, setVersion] = useState(0)
   useEffect(() => {

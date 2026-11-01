@@ -132,6 +132,8 @@ GET    /digitizer/coordinators/:cedula/entries                          digitado
 POST   /digitizer/crosses                                               digitador
 DELETE /digitizer/drafts/:id                                            digitador
 PATCH  /digitizer/drafts/:id                                            digitador
+POST   /digitizer/drafts/:id/photo                                      digitador
+GET    /digitizer/drafts/:id/photo-ticket                               digitador
 POST   /digitizer/excel/check                                           digitador
 POST   /digitizer/excel/import                                          digitador
 GET    /digitizer/groups                                                digitador
@@ -141,6 +143,8 @@ GET    /digitizer/leaders/:cedula/drafts                                digitado
 GET    /digitizer/leaders/:cedula/entries                               digitador
 GET    /digitizer/me                                                    digitador
 PATCH  /digitizer/people/:cedula                                        digitador
+POST   /digitizer/person-photo/:cedula                                  digitador
+GET    /digitizer/person-photo/:cedula/ticket                           digitador
 GET    /digitizer/sheets                                                digitador
 GET    /digitizer/sheets/:id/rows                                       digitador
 GET    /digitizers                                                      admin

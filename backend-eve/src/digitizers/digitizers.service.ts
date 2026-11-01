@@ -26,6 +26,7 @@ import { DigitizerRequest } from './digitizer-request.entity.js';
 import { DigitizerAlert } from './digitizer-alert.entity.js';
 import { RATE_LIMITS, RateLimiter, type RateKind } from './digitizer-rate.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
+import { PersonPhotoService } from '../people/person-photo.service.js';
 import {
   DigitizerScope,
   assignmentData,
@@ -118,6 +119,7 @@ export class DigitizersService {
     private readonly sheets: DigitizerSheetsService,
     private readonly tenancy: TenancyService,
     private readonly main: DataSource,
+    private readonly personPhotos: PersonPhotoService,
   ) {}
 
   // Freno a «revisar cédula», «anotar cruce» y revisar su Excel (ver digitizer-rate.ts)
@@ -1174,8 +1176,12 @@ export class DigitizersService {
     if (out.kind === 'same' || out.kind === 'cross') {
       throw new ConflictException({ statusCode: 409, error: 'Conflict', message: out.message, kind: out.kind });
     }
-    const kept = out.kept ? await this.keptResult(String(input.cedula ?? '').trim()) : {};
-    return out.kind === 'pending' ? { ok: true, pending: true, message: out.message, ...kept } : { ok: true, message: out.message, ...kept };
+    const cedula = String(input.cedula ?? '').trim();
+    const kept = out.kept ? await this.keptResult(cedula) : {};
+    // cedula / draftId: para subir enseguida la foto (opcional), a la persona o al registro de la planilla
+    return out.kind === 'pending'
+      ? { ok: true, pending: true, message: out.message, cedula, draftId: out.draftId, ...kept }
+      : { ok: true, message: out.message, cedula, ...kept };
   }
 
   // Un afiliado en la planilla de un líder (desde la app o desde su Excel sin
@@ -1185,7 +1191,9 @@ export class DigitizersService {
   private async addAffiliate(
     user: User,
     input: PersonInput & { leaderCedula?: string },
-  ): Promise<{ kind: 'created' | 'pending'; message: string | null; kept: boolean } | { kind: 'same' | 'cross'; message: string; kept?: undefined }> {
+  ): Promise<
+    { kind: 'created' | 'pending'; message: string | null; kept: boolean; draftId?: number } | { kind: 'same' | 'cross'; message: string; kept?: undefined }
+  > {
     const leaderCedula = String(input.leaderCedula ?? '').trim();
     await this.assertLeaderInScope(user, leaderCedula);
     const data = this.personData(input);
@@ -1213,8 +1221,8 @@ export class DigitizersService {
     // Modo planilla: a la planilla de hoy; entra a la base cuando el Admin la
     // integre (y ahí se miran otra vez sus roles, ver DigitizerSheetsService.integrate)
     if (inSheets) {
-      await this.sheets.saveDraft(this.entryOptions(user).enteredBy!, leaderCedula, data);
-      return { kind: 'pending', message: existingPersonMessage(roles, 'afiliado', true), kept: !!roles?.length };
+      const draft = await this.sheets.saveDraft(this.entryOptions(user).enteredBy!, leaderCedula, data);
+      return { kind: 'pending', message: existingPersonMessage(roles, 'afiliado', true), kept: !!roles?.length, draftId: draft.id };
     }
     await this.affiliatesService.create({ ...data, leaderCedula }, this.entryOptions(user, roles));
     return { kind: 'created', message: existingPersonMessage(roles, 'afiliado'), kept: !!roles?.length };
@@ -1424,7 +1432,7 @@ export class DigitizersService {
     }
     const roles = await personRoles(this.peopleRepository.manager, data.cedula);
     await this.leadersService.create({ ...data, coordinatorCedula }, this.entryOptions(user, roles));
-    return { ok: true, message: existingPersonMessage(roles, 'líder'), ...(roles?.length ? await this.keptResult(data.cedula) : {}) };
+    return { ok: true, message: existingPersonMessage(roles, 'líder'), cedula: data.cedula, ...(roles?.length ? await this.keptResult(data.cedula) : {}) };
   }
 
   async createCoordinator(me: CurrentUser, input: PersonInput & { groupCode?: string }) {
@@ -1441,7 +1449,35 @@ export class DigitizersService {
     if (existing) throw new ConflictException(existing.enteredBy === user.username ? 'Ya lo digitaste' : 'Ya es coordinador');
     const roles = await personRoles(this.peopleRepository.manager, data.cedula);
     await this.coordinatorsService.create({ ...data, groupCode }, this.entryOptions(user, roles));
-    return { ok: true, message: existingPersonMessage(roles, 'coordinador'), ...(roles?.length ? await this.keptResult(data.cedula) : {}) };
+    return { ok: true, message: existingPersonMessage(roles, 'coordinador'), cedula: data.cedula, ...(roles?.length ? await this.keptResult(data.cedula) : {}) };
+  }
+
+  // La foto de la persona que acaba de digitar (opcional, ver PersonPhotoService):
+  // solo de alguien que él digitó (afiliado, líder o coordinador) y solo si
+  // no tiene foto. Después solo el Admin la cambia. En modo planilla la foto
+  // va con el registro (ver DigitizerSheetsService.saveDraftPhoto).
+  private async assertMyPerson(me: CurrentUser, cedulaInput: unknown) {
+    const user = await this.meUser(me);
+    const cedula = String(cedulaInput ?? '').trim();
+    const where = { personCedula: cedula, enteredBy: user.username };
+    const found =
+      !!cedula &&
+      ((await this.affiliatesRepository.exists({ where })) ||
+        (await this.leadersRepository.exists({ where })) ||
+        (await this.coordinatorsRepository.exists({ where })));
+    if (!found) throw new ForbiddenException('Solo puedes poner la foto de alguien que tú digitaste');
+    return { user, cedula };
+  }
+
+  async personPhotoTicket(me: CurrentUser, cedulaInput: unknown) {
+    const { cedula } = await this.assertMyPerson(me, cedulaInput);
+    return this.personPhotos.ticket(cedula, { onlyIfEmpty: true });
+  }
+
+  async savePersonPhoto(me: CurrentUser, cedulaInput: unknown, key: unknown) {
+    const { user, cedula } = await this.assertMyPerson(me, cedulaInput);
+    const name = fullName(user.person?.firstName, user.person?.lastName) || user.username;
+    return this.personPhotos.save(cedula, key, { name, role: 'digitador', cedula: user.personCedula ?? null }, { replace: false });
   }
 
   // Corregir lo suyo: solo una persona que él mismo digitó (y que no sea

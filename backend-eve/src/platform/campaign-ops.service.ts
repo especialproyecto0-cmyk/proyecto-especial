@@ -20,6 +20,7 @@ import {
 import { campaignResponsibles } from './campaign-responsibles.js';
 import { CampaignHits, LeaderInfo, ListCrossHit, listCedulas, summarizeListCross } from './list-cross.js';
 import { BackupsService } from '../backups/backups.service.js';
+import { copyIntegrationPhotosLater, photosToCopy } from './integration-photos.js';
 
 const fullName = (alias: string) => `NULLIF(TRIM(COALESCE(${alias}."firstName", '') || ' ' || COALESCE(${alias}."lastName", '')), '')`;
 
@@ -638,14 +639,20 @@ export class CampaignOpsService {
           [plan.newClaims.map((c) => c.cedula), plan.newClaims.map((c) => c.attemptedLeaderCedula)],
         );
       }
-      return summarizePlan(plan);
+      return { ...summarizePlan(plan), people: [...plan.newPersons, ...plan.existingPersons] };
     });
+
+    // 6. Las fotos de la persona, en segundo plano (ver integration-photos.ts)
+    const { people, ...counts } = summary;
+    const photos = await photosToCopy(this.main, source.id, destination.id, people);
+    copyIntegrationPhotosLater(this.main, source.id, destination.id, photos);
 
     return {
       source: { id: source.id, name: source.name },
       destination: { id: destination.id, name: destination.name },
       groupCode,
-      ...summary,
+      ...counts,
+      photos: photos.length,
     };
   }
 
@@ -877,10 +884,14 @@ export class CampaignOpsService {
         );
       }
 
-      return { ...(await this.describeTree(m, source, destination, plan, newGroupCode, true)), notCrossed };
+      return { ...(await this.describeTree(m, source, destination, plan, newGroupCode, true)), notCrossed, people: [...ops.newPersons, ...ops.existingPersons] };
     });
 
     if (result.notCrossed > 0) this.autoCross.schedule(destination.id);
-    return { ...result, autoCross: result.notCrossed > 0 && destination.type === 'edil' };
+    // Las fotos de la persona, en segundo plano (ver integration-photos.ts)
+    const { people, ...rest } = result;
+    const photos = await photosToCopy(this.main, source.id, destination.id, people);
+    copyIntegrationPhotosLater(this.main, source.id, destination.id, photos);
+    return { ...rest, photos: photos.length, autoCross: result.notCrossed > 0 && destination.type === 'edil' };
   }
 }

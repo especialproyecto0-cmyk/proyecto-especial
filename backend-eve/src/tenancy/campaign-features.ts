@@ -6,9 +6,11 @@ import type { CampaignType } from './campaign.entity.js';
 // Concejal: todo, como EVE de siempre.
 // Edil: una LISTA BLANCA — solo cargar su información (organización, cargas,
 // exportes) y ver lo relacionado con el censo (informes, gráficas, mapa por
-// prioridad, buscar y cumpleaños), más los borrados de Configuración. Nada de
-// fotos, credenciales, pedagogía, llamadas, transporte, censo (lo maneja el
-// Super Admin) ni comparar bases. Cualquier ruta nueva que se agregue queda
+// prioridad, buscar y cumpleaños), más los borrados de Configuración, y la
+// foto de cada persona (la ficha, Manual y Cargas › Fotos de personas; al
+// integrar la campaña, pasa con la persona). Nada de la foto del volante
+// (Revisión de fotos), credenciales, pedagogía, llamadas, transporte, censo
+// (lo maneja el Super Admin) ni comparar bases. Cualquier ruta nueva que se agregue queda
 // cerrada para el Edil hasta que se ponga aquí a propósito.
 const SEG = '[^/]+';
 const EDIL_ROUTES: Array<[string, RegExp]> = [
@@ -34,6 +36,12 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // Buscar, cumpleaños, ficha e Inicio
   ['GET', new RegExp(`^/lookup/(search|summary|person/${SEG})$`)],
+
+  // La foto de la persona (una por cédula): la ficha, Manual (uno por uno) y
+  // Cargas › Fotos de personas. Cada ruta revisa el rol (PersonPhotoController).
+  ['GET', new RegExp(`^/person-photos/(recent|${SEG}(/image|/ticket)?)$`)],
+  ['POST', new RegExp(`^/person-photos/(bulk/(check|tickets|save)|${SEG})$`)],
+  ['DELETE', new RegExp(`^/person-photos/${SEG}$`)],
 
   // Mapa de planeación (solo la vista de prioridad — los colores por fotos
   // salen de los mismos datos, pero el Edil no tiene fotos que mostrar)

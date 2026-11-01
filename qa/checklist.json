@@ -274,6 +274,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-manualfoto",
+    "what": "En Cargas › Manual agrega un coordinador, un líder y un afiliado con foto (es opcional), y otro sin foto. Prueba también con alguien que ya tenía foto.",
+    "expect": "Se guardan los cuatro; la foto queda en su ficha («la puso … (Admin)»). Sin foto se guarda igual. Si ya tenía foto, dice que se dejó la suya.",
+    "tag": "datos"
+   },
+   {
     "id": "car-direccion",
     "what": "Escribe una dirección por partes y un celular con espacios o +57.",
     "expect": "Se guardan en el formato estándar.",
@@ -343,6 +349,12 @@
     "id": "car-digitador-calendario",
     "what": "En Digitadores › Equipo, toca el 📅 (o el nombre) de un digitador que digite y verifique. Prueba sus plazos, «Lo que digitó» / «Lo que verificó», un día, «Ver los N» y «Toda la campaña». Suspéndelo y reactívalo, y vuelve a abrirlo. Abre también uno que solo verifique.",
     "expect": "Salen los plazos de su cuenta para entrar, los números (días que digitó, digitados, ya en la base, cruces, verificados, devolvió), los afiliados y líderes, cuántos esperan que el admin integre y las veces que lo frenó el límite (cuadrito rojo). El día dice lo que digitó con la hora, lo que verificó de cada coordinador y lo que el admin integró de sus planillas (solo si usa planillas). Suspender cierra el plazo; reactivar abre uno nuevo. Quien solo verifica ve solo lo que verificó.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-digitadorfoto",
+    "what": "Como digitador, digita un afiliado con foto en modo directo y otro en modo planilla; integra la planilla. Prueba también un líder con foto.",
+    "expect": "En modo directo la foto queda enseguida en su ficha («(Digitador)»); en planilla, al integrarla, como foto de registro. Sin foto se guarda igual.",
     "tag": "datos"
    },
    {
@@ -1252,6 +1264,12 @@
     "tag": "datos"
    },
    {
+    "id": "sup-integrarfotos",
+    "what": "Integra una campaña de prueba con fotos en otra donde algunos ya tienen foto.",
+    "expect": "Al terminar dice cuántas fotos se están copiando; en unos minutos aparecen en las fichas del destino. A quien ya tenía foto se le deja la suya.",
+    "tag": "datos"
+   },
+   {
     "id": "sup-resp",
     "what": "En Respaldos revisa la lista y el filtro de campañas; descarga un respaldo y el Excel completo.",
     "expect": "Los archivos abren. El filtro separa «Campañas de hoy» de «Eliminadas (solo quedan en respaldos)», cada una con cuántos respaldos tiene; las eliminadas con la fecha en que se eliminaron (y la hora si hay dos con el mismo nombre ese día). En la lista, la campaña eliminada sale «(eliminada)». «Restaurar personas…» solo ofrece campañas de hoy.",
@@ -1284,7 +1302,7 @@
    {
     "id": "edi-menu",
     "what": "Entra al panel de una campaña Edil.",
-    "expect": "No aparecen Fotos, Credenciales, Pedagogía, Llamadas, Transporte ni Censo.",
+    "expect": "No aparecen Revisión de fotos, Credenciales, Pedagogía, Llamadas, Transporte ni Censo. Sí aparece Cargas › Fotos de personas.",
     "tag": null
    },
    {
@@ -1298,6 +1316,12 @@
     "what": "Abre Informes y Gráficas en la Edil.",
     "expect": "Funcionan sin las columnas de fotos.",
     "tag": null
+   },
+   {
+    "id": "edi-fotos",
+    "what": "En la Edil, pon la foto de una persona desde su ficha, desde Cargas › Manual y en bloque en Cargas › Fotos de personas.",
+    "expect": "Se guarda y se ve en su ficha. En Fotos de personas no sale «Puestas por coordinadores».",
+    "tag": "datos"
    }
   ]
  },

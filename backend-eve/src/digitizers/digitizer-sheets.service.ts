@@ -22,6 +22,7 @@ import {
 } from './digitizer-sheets.rules.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { recordActivity } from './coordinator-activity.js';
+import { deletePhoto, draftPhotoKey, photoUploadTicket } from '../storage/photo-storage.js';
 
 // Modo planilla. Con él, los afiliados que digitan los Digitadores no entran
 // directo a la base: quedan en planillas (una por digitador, líder y día) que
@@ -92,7 +93,7 @@ const VERIFIED = ['ok', 'unlisted'];
 
 // La foto de registro como foto de la persona, solo si no tenía ($1 cédula,
 // $2 la foto, $3 cuándo se tomó, $4 quién, $5 la cédula del coordinador)
-export const REGISTRY_PHOTO_SQL = `UPDATE persons SET "photoPath" = $2, "photoAt" = $3, "photoByName" = $4, "photoByRole" = 'coordinator', "photoByCedula" = $5
+export const REGISTRY_PHOTO_SQL = `UPDATE persons SET "photoPath" = $2, "photoAt" = $3, "photoByName" = $4, "photoByRole" = $6, "photoByCedula" = $5
   WHERE cedula = $1 AND "photoPath" IS NULL`;
 
 @Injectable()
@@ -298,11 +299,33 @@ export class DigitizerSheetsService {
     return { ok: true };
   }
 
+  // La foto del registro (opcional), mientras su planilla no se haya
+  // revisado: permiso para subirla directo a Amazon y después guardarla. Al
+  // integrar la planilla queda como foto de la persona si no tenía.
+  async draftPhotoTicket(username: string, id: number) {
+    await this.myPendingDraft(username, id);
+    return photoUploadTicket(draftPhotoKey(id));
+  }
+
+  async saveDraftPhoto(username: string, id: number, pathInput: unknown, now = new Date()) {
+    await this.myPendingDraft(username, id);
+    if (pathInput !== draftPhotoKey(id)) throw new BadRequestException('Foto inválida');
+    await this.draftsRepository.update({ id, pending: true }, { photoPath: pathInput, photoAt: now });
+    return { saved: true };
+  }
+
+  // La cédula de la persona de una cuenta (quién puso la foto)
+  private async personCedulaOf(username: string): Promise<string | null> {
+    const rows: Array<{ personCedula: string | null }> = await this.draftsRepository.query(`SELECT "personCedula" FROM users WHERE username = $1`, [username]);
+    return rows[0]?.personCedula ?? null;
+  }
+
   // Borrar uno suyo pendiente (ej. una cédula mal escrita). Si la planilla
-  // queda vacía, se va también.
+  // queda vacía, se va también (y su foto, si tenía).
   async removeDraft(username: string, id: number) {
     const draft = await this.myPendingDraft(username, id);
     await this.draftsRepository.delete({ id });
+    if (draft.photoPath) await deletePhoto(draft.photoPath).catch(() => undefined);
     const left = await this.draftsRepository.count({ where: { sheetId: draft.sheetId } });
     if (left === 0) await this.sheetsRepository.delete({ id: draft.sheetId, status: 'open' });
     return { ok: true };
@@ -589,6 +612,7 @@ export class DigitizerSheetsService {
     }
     const enteredBy = { username: sheet.enteredBy, name: sheet.enteredByName ?? sheet.enteredBy };
     const counts = { new: 0, existing: 0, cross: 0, error: 0 };
+    let digitizerCedula: string | null | undefined;
     for (const d of drafts) {
       // Se toma la fila antes de integrarla: si dos integran a la vez, cada una entra una sola vez
       const claimed = await this.draftsRepository.update({ id: d.id, pending: true, ...verified }, { pending: false });
@@ -623,11 +647,13 @@ export class DigitizerSheetsService {
       }
       counts[result] += 1;
       await this.draftsRepository.update({ id: d.id }, { result, resultMessage: message });
-      // La foto que tomó el coordinador al digitarlo queda como foto de la
-      // persona, si no tenía (ver PersonPhotoService). Si eso falla, igual entra.
-      if ((result === 'new' || result === 'existing') && sheet.fromCoordinator && d.photoPath) {
+      // La foto que tomó el coordinador (o el digitador) al digitarlo queda
+      // como foto de la persona, si no tenía (ver PersonPhotoService). Si eso
+      // falla, igual entra.
+      if ((result === 'new' || result === 'existing') && d.photoPath) {
+        const by = sheet.fromCoordinator ?? (digitizerCedula ??= await this.personCedulaOf(sheet.enteredBy));
         await this.draftsRepository
-          .query(REGISTRY_PHOTO_SQL, [d.personCedula, d.photoPath, d.photoAt ?? d.createdAt, enteredBy.name, sheet.fromCoordinator])
+          .query(REGISTRY_PHOTO_SQL, [d.personCedula, d.photoPath, d.photoAt ?? d.createdAt, enteredBy.name, by, sheet.fromCoordinator ? 'coordinator' : 'digitador'])
           .catch(() => undefined);
       }
     }

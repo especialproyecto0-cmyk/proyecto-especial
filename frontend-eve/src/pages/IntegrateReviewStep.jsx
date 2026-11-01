@@ -414,6 +414,12 @@ function IntegrateDone({ result, source, destination, onStartOver }) {
           {counts.kept > 0 && <li>{plural(counts.kept, 'persona se quedó', 'personas se quedaron')} donde estaba.</li>}
           {counts.already > 0 && <li>{plural(counts.already, 'ya estaba', 'ya estaban')} ahí.</li>}
           {result.autoCross && <li>Los afiliados que entraron sin cruzar se están cruzando con el censo.</li>}
+          {result.photos > 0 && (
+            <li>
+              📷 Se están copiando {plural(result.photos, 'foto', 'fotos')} de «{source.name}» (de quien aquí no tenía). Toma unos minutos;
+              si alguna no queda, integrar otra vez la completa.
+            </li>
+          )}
           <li>Antes de integrar se guardó un respaldo de «{destination.name}».</li>
         </ul>
         <div className="flex flex-wrap gap-2">

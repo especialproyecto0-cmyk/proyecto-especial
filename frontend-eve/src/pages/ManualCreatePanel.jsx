@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import api from '../api/axios.js'
 import { PersonFields, Field, PersonProblem } from './PersonFormFields.jsx'
 import { cleanPayload, personProblem } from '../utils/personForm.js'
+import { addPersonPhotoIfEmpty } from '../utils/photoUpload.js'
 import DigitizerTeamCard from './DigitizerTeamCard.jsx'
+import OptionalPhotoField, { PhotoResult } from './OptionalPhotoField.jsx'
 
 // onOpenDigitizers: lleva a Cargas › Digitadores (desde la tarjeta de arriba)
 function ManualCreatePanel({ onOpenDigitizers }) {
@@ -121,6 +123,30 @@ function WarningMessage({ message }) {
   return <p className="text-sm text-amber-600 mt-2">⚠ {message}</p>
 }
 
+// La foto (opcional) de quien se agrega (ver OptionalPhotoField): se sube
+// después de guardarlo, sin hacer esperar para seguir con el siguiente. Si ya
+// tenía foto, se deja la suya (para cambiarla está su ficha).
+function useManualPhoto() {
+  const [file, setFile] = useState(null)
+  const [status, setStatus] = useState(null)
+  const last = useRef(0)
+  function upload(cedula) {
+    const chosen = file
+    const turn = ++last.current
+    setFile(null)
+    if (!chosen) return setStatus(null)
+    setStatus('uploading')
+    addPersonPhotoIfEmpty(cedula, chosen)
+      .then((result) => turn === last.current && setStatus(result))
+      .catch(() => turn === last.current && setStatus('failed'))
+  }
+  function clear() {
+    last.current += 1
+    setStatus(null)
+  }
+  return { file, setFile, status, upload, clear }
+}
+
 // coordinators/leaders/affiliates hacen upsert por cédula (para poder mover a
 // alguien de grupo/coordinador/líder sin duplicar), así que un "creado" genérico
 // puede en realidad ser: alguien nuevo, o una cédula que YA era otra persona en
@@ -200,6 +226,7 @@ function CoordinatorForm() {
   const [success, setSuccess] = useState('')
   const [warning, setWarning] = useState('')
   const [error, setError] = useState('')
+  const photo = useManualPhoto()
 
   useEffect(() => {
     api.get('/groups').then((res) => setGroups(res.data))
@@ -214,8 +241,10 @@ function CoordinatorForm() {
     setSuccess('')
     setWarning('')
     setError('')
+    photo.clear()
     try {
       const response = await api.post('/coordinators', cleanPayload(data))
+      photo.upload(String(data.cedula).trim())
       const result = describeUpsertResult(response.data, 'Coordinador', `${data.firstName} ${data.lastName}`, data.cedula)
       if (result.kind === 'warning') setWarning(result.text)
       else setSuccess(result.text)
@@ -262,6 +291,7 @@ function CoordinatorForm() {
         </select>
       </div>
 
+      <OptionalPhotoField file={photo.file} onChange={photo.setFile} who="este coordinador" disabled={saving} />
       <PersonProblem data={data} />
       <button
         onClick={handleSubmit}
@@ -273,6 +303,9 @@ function CoordinatorForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
+      <div className="text-sm">
+        <PhotoResult status={photo.status} />
+      </div>
     </FormWithSidebar>
   )
 }
@@ -297,6 +330,7 @@ function LeaderForm() {
   const [success, setSuccess] = useState('')
   const [warning, setWarning] = useState('')
   const [error, setError] = useState('')
+  const photo = useManualPhoto()
 
   useEffect(() => {
     api.get('/coordinators').then((res) => setCoordinators(res.data))
@@ -311,8 +345,10 @@ function LeaderForm() {
     setSuccess('')
     setWarning('')
     setError('')
+    photo.clear()
     try {
       const response = await api.post('/leaders', cleanPayload(data))
+      photo.upload(String(data.cedula).trim())
       const result = describeUpsertResult(response.data, 'Líder', `${data.firstName} ${data.lastName}`, data.cedula)
       if (result.kind === 'warning') setWarning(result.text)
       else setSuccess(result.text)
@@ -359,6 +395,7 @@ function LeaderForm() {
 
       <PersonFields data={data} onChange={updateField} />
 
+      <OptionalPhotoField file={photo.file} onChange={photo.setFile} who="este líder" disabled={saving} />
       <PersonProblem data={data} />
       <button
         onClick={handleSubmit}
@@ -370,6 +407,9 @@ function LeaderForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
+      <div className="text-sm">
+        <PhotoResult status={photo.status} />
+      </div>
     </FormWithSidebar>
   )
 }
@@ -394,6 +434,7 @@ function AffiliateForm() {
   const [success, setSuccess] = useState('')
   const [warning, setWarning] = useState('')
   const [error, setError] = useState('')
+  const photo = useManualPhoto()
 
   useEffect(() => {
     api.get('/coordinators').then((res) => setCoordinators(res.data))
@@ -419,8 +460,10 @@ function AffiliateForm() {
     setSuccess('')
     setWarning('')
     setError('')
+    photo.clear()
     try {
       const response = await api.post('/affiliates', cleanPayload(data))
+      photo.upload(String(data.cedula).trim())
       const result = describeUpsertResult(response.data, 'Afiliado', `${data.firstName} ${data.lastName}`, data.cedula)
       if (result.kind === 'warning') setWarning(result.text)
       else setSuccess(result.text)
@@ -487,6 +530,7 @@ function AffiliateForm() {
 
       <PersonFields data={data} onChange={updateField} omit={['phone2', 'email', 'sex', 'birthDate']} />
 
+      <OptionalPhotoField file={photo.file} onChange={photo.setFile} who="este afiliado" disabled={saving} />
       <PersonProblem data={data} />
       <button
         onClick={handleSubmit}
@@ -498,6 +542,9 @@ function AffiliateForm() {
       <SuccessMessage message={success} />
       <WarningMessage message={warning} />
       <ErrorMessage message={error} />
+      <div className="text-sm">
+        <PhotoResult status={photo.status} />
+      </div>
     </FormWithSidebar>
   )
 }

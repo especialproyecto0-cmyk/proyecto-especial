@@ -137,9 +137,21 @@ reales. Se van tachando a medida que se hacen.
           fuerte, y siempre que se cambie el plan de Railway, se cree una
           base nueva o se restaure la base en otro servicio: una base nueva
           puede venir con 100.
+      - **Tareas pesadas del admin en plena jornada** (ronda mezclada,
+        `qa/escala/pesadas.mjs`, noviembre 2026, con ~750 personas
+        trabajando y 287 mil afiliados): un Excel de 20.000 afiliados entró
+        en 3,8 s; 500 fotos en bloque, 5 s; cruzar todos con el censo, 18 s;
+        exportar 3 a la vez, 7 s; «Hacer respaldo ahora» (todas las
+        campañas, 20 MB), 10 s. Ninguna dio error y a los demás no se les
+        cayó nada: lo más lento de su día a día subió a ~0,3 s menos de un
+        minuto y volvió a lo normal. El servidor llegó a ~920 MB (cabe en
+        los 2 GB de arriba).
       - Informes y Gráficas muestran lo armado hasta hace 2 minutos (en plena
         jornada los datos cambian cada segundo y rearmarlos cada vez tumbaba
-        la base); Exportar siempre baja lo de ese momento. La lista
+        la base). Si lo armado tiene entre 2 y 15 minutos, sale enseguida y
+        lo nuevo se arma por detrás para quien entre después (nadie espera);
+        más viejo, se espera a lo de ese momento. Exportar siempre baja lo de
+        ese momento. La lista
         «Coordinadores» del admin muestra las alertas de datos raros de hasta
         hace 1 minuto.
 - [ ] **Prueba de carga en Railway, en un ambiente aparte** (pendiente, para

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { campaignOptionLabel } from '../utils/platformItems.js'
 import PlatformIntegrateSelected from './PlatformIntegrateSelected.jsx'
+import PlatformVerify from './PlatformVerify.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 
 const fmt = (n) => n.toLocaleString('es-CO')
@@ -21,6 +22,9 @@ function PlatformIntegrate({ onIntegrated }) {
   const [destinationId, setDestinationId] = useState('')
   const [mode, setMode] = useState('all')
   const [error, setError] = useState('')
+  // «Verificar antes de integrar» prendido para este origen y destino (ver PlatformVerify)
+  const [verifying, setVerifying] = useState(false)
+  const [verifyVersion, setVerifyVersion] = useState(0)
 
   useEffect(() => {
     api
@@ -36,6 +40,7 @@ function PlatformIntegrate({ onIntegrated }) {
     'w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400'
 
   function handleIntegrated() {
+    setVerifyVersion((v) => v + 1)
     api
       .get('/platform/campaigns')
       .then((res) => setCampaigns(res.data))
@@ -50,7 +55,7 @@ function PlatformIntegrate({ onIntegrated }) {
         <p className="text-xs text-gray-500 mb-3">
           Es una copia: el origen no cambia. Lo que el destino ya tiene no se mueve (salvo que tú lo pidas en «Personas específicas»): si un
           afiliado ya es de otro líder, gana quien lo tenía primero y queda en el reporte de Cruces. De las personas que ya existen solo se
-          rellenan los datos vacíos. Fotos, pedagogía, llamadas y usuarios no se copian.
+          rellenan los datos vacíos; la foto de cada persona pasa a quien aquí no tiene. Pedagogía, llamadas y usuarios no se copian.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-start mb-3">
@@ -104,10 +109,30 @@ function PlatformIntegrate({ onIntegrated }) {
         {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mt-3">{error}</p>}
       </div>
 
-      {ready && mode === 'all' && (
-        <IntegrateAll key={`${source.id}-${destination.id}`} source={source} destination={destination} onIntegrated={handleIntegrated} />
+      {ready && (
+        <PlatformVerify
+          key={`${source.id}-${destination.id}-${verifyVersion}`}
+          source={source}
+          destination={destination}
+          onStatus={setVerifying}
+        />
       )}
-      {ready && mode === 'selected' && (
+      {ready && mode === 'all' && (
+        <IntegrateAll
+          key={`${source.id}-${destination.id}-${verifying}`}
+          source={source}
+          destination={destination}
+          verifying={verifying}
+          onIntegrated={handleIntegrated}
+        />
+      )}
+      {ready && mode === 'selected' && verifying && (
+        <div className="bg-white rounded-lg shadow p-4 text-sm text-gray-700">
+          Con «Verificar antes de integrar» prendido no se integran personas sueltas: pasarían sin verificar. Integra lo verificado en «Toda la
+          campaña», o apaga la verificación.
+        </div>
+      )}
+      {ready && mode === 'selected' && !verifying && (
         <PlatformIntegrateSelected
           key={`${source.id}-${destination.id}`}
           source={source}
@@ -120,7 +145,7 @@ function PlatformIntegrate({ onIntegrated }) {
 }
 
 // Toda la estructura del origen, como un Grupo nuevo con su nombre.
-function IntegrateAll({ source, destination, onIntegrated }) {
+function IntegrateAll({ source, destination, verifying, onIntegrated }) {
   // Preguntas en una ventana de la app, no la del navegador
   const [confirm, confirmDialog] = useConfirm()
   const [preview, setPreview] = useState(null)
@@ -171,8 +196,8 @@ function IntegrateAll({ source, destination, onIntegrated }) {
       {confirmDialog}
       <div className="bg-white rounded-lg shadow p-4">
         <p className="text-sm text-gray-600 mb-3">
-          Copia todos los coordinadores, líderes y afiliados de «{source.name}» dentro de «{destination.name}», en un Grupo nuevo llamado «
-          {source.name}». Repetirla más adelante solo agrega lo nuevo.
+          {verifying ? 'Copia lo ya verificado' : 'Copia todos los coordinadores, líderes y afiliados'} de «{source.name}» dentro de «
+          {destination.name}», en un Grupo nuevo llamado «{source.name}». Repetirla más adelante solo agrega lo nuevo.
         </p>
         <button
           onClick={handlePreview}
@@ -216,6 +241,12 @@ function IntegrateAll({ source, destination, onIntegrated }) {
             {summary.skipped > 0 && (
               <li className="text-amber-700">
                 <strong>{fmt(summary.skipped)}</strong> filas del origen sin su líder o coordinador se saltan
+              </li>
+            )}
+            {summary.verification && (
+              <li className="text-blue-900">
+                Solo lo verificado. <strong>{fmt(summary.verification.waiting)}</strong> aprobados esperan a que se apruebe su líder o
+                coordinador · <strong>{fmt(summary.verification.notVerified)}</strong> no pasan todavía (por verificar, devueltos o «No entra»)
               </li>
             )}
             {done ? (

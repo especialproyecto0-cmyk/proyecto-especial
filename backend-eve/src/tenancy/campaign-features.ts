@@ -43,6 +43,11 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   ['POST', new RegExp(`^/person-photos/(bulk/(check|tickets|save)|${SEG})$`)],
   ['DELETE', new RegExp(`^/person-photos/${SEG}$`)],
 
+  // «Por corregir»: lo que le devolvió la verificación antes de integrarla en
+  // otra campaña (ver campaign-verify/verify-rules.ts)
+  ['GET', /^\/verify-returns(\/list)?$/],
+  ['POST', new RegExp(`^/verify-returns/${SEG}/(correct|remove)$`)],
+
   // Mapa de planeación (solo la vista de prioridad — los colores por fotos
   // salen de los mismos datos, pero el Edil no tiene fotos que mostrar)
   ['GET', new RegExp(`^/map/(voting-places(/${SEG}/affiliates)?|unlocated/${SEG}|export\\.xlsx)$`)],

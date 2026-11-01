@@ -358,6 +358,12 @@
     "tag": "datos"
    },
    {
+    "id": "ver-campana",
+    "what": "Como digitador con «Verificar» y coordinadores asignados de otra campaña: arriba escoge «Campaña …» y verifica uno por uno (✓, ⚠, ✗ con motivo, ↩ devolver y Deshacer); prueba también la Tabla (buscar, marcar varios y devolverlos).",
+    "expect": "Va de arriba hacia abajo (coordinador, sus líderes, los afiliados de cada líder). Lo que corrijas queda en la campaña de origen. Lo devuelto le llega a esa campaña en «Por corregir». En el celular se ve completo.",
+    "tag": "datos"
+   },
+   {
     "id": "car-plancoord",
     "what": "Planillas › De coordinadores: integra lo verificado, baja «No entraron» y revisa «Por verificar después».",
     "expect": "Entra solo lo ✓ y ⚠; lo sin verificar se queda; el Excel trae el motivo.",
@@ -1270,6 +1276,18 @@
     "tag": "datos"
    },
    {
+    "id": "sup-verificar",
+    "what": "En Integrar, escoge una campaña de prueba como origen, prende «Verificar antes de integrar» y asígnale verificador a sus coordinadores (uno por uno y varios marcados).",
+    "expect": "Sale cómo va (verificados, devueltos, por verificar, listos para entrar) y quién verifica a quién; los que no tienen verificador salen en rojo. «Personas específicas» avisa que con la verificación prendida no se usa.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-integrarverificado",
+    "what": "Con la verificación prendida, «Ver qué pasaría» e «Integrar».",
+    "expect": "Entra solo lo aprobado, de arriba hacia abajo (un afiliado no antes que su líder). Lo que no entra, está devuelto o falta verificar no pasa. Repetirla agrega solo lo nuevo verificado.",
+    "tag": "datos"
+   },
+   {
     "id": "sup-resp",
     "what": "En Respaldos revisa la lista y el filtro de campañas; descarga un respaldo y el Excel completo.",
     "expect": "Los archivos abren. El filtro separa «Campañas de hoy» de «Eliminadas (solo quedan en respaldos)», cada una con cuántos respaldos tiene; las eliminadas con la fecha en que se eliminaron (y la hora si hay dos con el mismo nombre ese día). En la lista, la campaña eliminada sale «(eliminada)». «Restaurar personas…» solo ofrece campañas de hoy.",
@@ -1321,6 +1339,12 @@
     "id": "edi-fotos",
     "what": "En la Edil, pon la foto de una persona desde su ficha, desde Cargas › Manual y en bloque en Cargas › Fotos de personas.",
     "expect": "Se guarda y se ve en su ficha. En Fotos de personas no sale «Puestas por coordinadores».",
+    "tag": "datos"
+   },
+   {
+    "id": "cor-lista",
+    "what": "En la campaña que se está verificando, abre «Por corregir» (en el menú, con cuántos hay): corrige uno, cambia la cédula de un afiliado y quita uno que no es de la campaña.",
+    "expect": "Al guardar vuelve al verificador marcado «Corregido». La cédula nueva queda con su mismo líder y su foto. Quitar pide confirmación y guarda un respaldo antes.",
     "tag": "datos"
    }
   ]

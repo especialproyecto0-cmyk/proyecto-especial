@@ -19,6 +19,8 @@ const NAV = [
   { id: 'review', label: 'Revisión de fotos', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'photos', feature: 'photos' },
   { id: 'census', label: 'Censo electoral', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'census', feature: 'census' },
   { id: 'externalCross', label: 'Comparar base externa', section: 'Validación', roles: ['admin', 'supervisor'], feature: 'externalCross' },
+  // Solo mientras otra campaña la verifica antes de integrarla (ver VerifyReturnsPanel)
+  { id: 'verifyReturns', label: 'Por corregir', section: 'Validación', roles: ['admin'], badge: 'verifyReturns', when: 'verifyReturns' },
 
   { id: 'reports', label: 'Informes', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'graphs', label: 'Gráficas', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
@@ -35,9 +37,11 @@ const NAV = [
 ]
 
 // badges: { photos: n, census: n } — números para mostrar junto a la opción.
-export function menuFor(role, { clientMode = false, badges = {}, campaignType = 'concejal' } = {}) {
+// when: opciones que solo salen si pasa algo (ej. { verifyReturns: true }: otra campaña la está verificando).
+export function menuFor(role, { clientMode = false, badges = {}, campaignType = 'concejal', when = {} } = {}) {
   return NAV.filter(
-    (item) => item.roles.includes(role) && !(clientMode && item.hiddenInClientMode) && campaignHas(campaignType, item.feature),
+    (item) =>
+      item.roles.includes(role) && !(clientMode && item.hiddenInClientMode) && campaignHas(campaignType, item.feature) && (!item.when || when[item.when]),
   ).map(
     ({ id, label, section, badge }) => ({ id, label, section, badge: badge ? (badges[badge] ?? 0) : 0 }),
   )

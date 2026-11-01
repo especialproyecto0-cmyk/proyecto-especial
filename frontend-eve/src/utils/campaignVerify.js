@@ -1,0 +1,88 @@
+import { foldText } from './affiliateSearch.js'
+import { titleCaseName } from './homeSummary.js'
+
+// Verificar una campaña entera antes de integrarla (ver pages/CampaignVerify.jsx
+// y backend campaign-verify/verify-rules.ts). Lo que falta llega de arriba
+// hacia abajo: cada coordinador y sus líderes, y después los afiliados de cada
+// líder («grupos»). Lo saltado se marca mientras la pantalla esté abierta.
+
+const n = (value) => (value ?? 0).toLocaleString('es-CO')
+
+// «Devolver para corregir» a la campaña de origen: qué hay que corregir
+export const CAMPAIGN_RETURN_OPTIONS = [
+  ['cedula', 'La cédula', 'mal escrita, o en el censo sale con otra'],
+  ['name', 'El nombre', 'no corresponde a la cédula'],
+  ['phone', 'El celular', 'repetido, mal escrito o no es de la persona'],
+  ['address', 'La dirección', 'incompleta o mal escrita'],
+  ['other', 'Otro dato', 'escribe cuál'],
+]
+
+export const CAMPAIGN_RETURN_LABELS = Object.fromEntries(CAMPAIGN_RETURN_OPTIONS.map(([id, label]) => [id, label]))
+
+// Avisos de cada persona (ver backend alertsFor): cómo se pintan
+export const ALERT_TONES = {
+  bad: 'bg-red-50 text-red-900 border-red-200',
+  warn: 'bg-amber-50 text-amber-900 border-amber-200',
+  info: 'bg-field text-ink border-hairline',
+}
+export const ALERT_SHORT = {
+  census: 'No está en el censo',
+  cross: 'Ya está en tu campaña',
+  inDestination: 'Ya está en tu campaña',
+  phone: 'Celular repetido',
+  address: 'Dirección repetida',
+}
+
+// «El coordinador y sus líderes» o «Líder Carlos Ruiz»
+export const groupTitle = (group) => (group?.leaderName ? `Líder ${titleCaseName(group.leaderName)}` : 'El coordinador y sus líderes')
+
+// El siguiente: el primero que no se saltó (null: no queda nada, o solo saltados)
+export const nextCedula = (rows, skipped) => rows.find((r) => !skipped.has(r.cedula))?.cedula ?? null
+
+// Los saltados que siguen por verificar
+export const keepSkipped = (skipped, rows) => new Set(rows.filter((r) => skipped.has(r.cedula)).map((r) => r.cedula))
+
+// «Vas en 13 de 150 · 2 saltados» del grupo de la persona que se ve
+export function groupProgress(groups, rows, row, skipped) {
+  if (!row) return null
+  const group = groups.find((g) => g.key === row.group)
+  if (!group) return null
+  const done = Math.max(0, group.total - group.pending)
+  const mine = rows.filter((r) => r.group === row.group)
+  return {
+    title: groupTitle(group),
+    coordinatorName: group.coordinatorName,
+    position: Math.min(group.total, done + 1),
+    total: group.total,
+    percent: group.total > 0 ? Math.round((done / group.total) * 100) : 0,
+    skipped: mine.filter((r) => skipped.has(r.cedula)).length,
+  }
+}
+
+export function progressLine(p) {
+  if (!p) return ''
+  const parts = [`Vas en ${n(p.position)} de ${n(p.total)}`]
+  if (p.skipped > 0) parts.push(p.skipped === 1 ? '1 saltado' : `${n(p.skipped)} saltados`)
+  return parts.join(' · ')
+}
+
+// La tabla: por nombre, cédula o celular (sin importar tildes), por grupo, con aviso o saltados
+export function filterCampaignRows(rows, { query = '', group = '', chip = 'all', skipped = new Set() } = {}) {
+  const q = foldText(query).trim()
+  const digits = q.replace(/[.\s-]/g, '')
+  return rows.filter((r) => {
+    if (group && r.group !== group) return false
+    if (chip === 'alerts' && !(r.alerts?.length > 0)) return false
+    if (chip === 'skipped' && !skipped.has(r.cedula)) return false
+    if (!q) return true
+    const name = foldText(`${r.firstName ?? ''} ${r.lastName ?? ''}`)
+    if (q.split(/\s+/).every((word) => name.includes(word))) return true
+    return (
+      digits !== '' &&
+      (String(r.cedula).includes(digits) ||
+        String(r.phone ?? '')
+          .replace(/\D/g, '')
+          .includes(digits))
+    )
+  })
+}

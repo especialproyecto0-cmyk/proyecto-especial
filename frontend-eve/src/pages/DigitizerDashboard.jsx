@@ -6,7 +6,7 @@ import { LogoutButton } from './AccountControls.jsx'
 import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import DigitizerPlanilla from './DigitizerPlanilla.jsx'
 import DigitizerMyWork from './DigitizerMyWork.jsx'
-import CoordinatorVerify from './CoordinatorVerify.jsx'
+import VerifyHub from './VerifyHub.jsx'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
 import { DeviceReady, InstallCard } from './WorkOffline.jsx'
@@ -103,7 +103,8 @@ function DigitizerDashboard({ user, onLogout }) {
   const kinds = scope ? SCOPE_KEYS.filter((k) => scope[k]) : []
   // "Mi trabajo": en modo planilla, o si ya tiene planillas de antes
   // «Sin internet»: para quien digita afiliados
-  // «Verificar»: lo que digitan los coordinadores que le asignaron (ver CoordinatorVerify)
+  // «Verificar»: lo que digitan los coordinadores que le asignaron (ver CoordinatorVerify) y
+  // las campañas que el Super Admin le asignó para verificar antes de integrarlas (ver VerifyHub)
   const tabs = [
     ...kinds,
     ...(scope?.verify ? ['verify'] : []),
@@ -236,7 +237,7 @@ function DigitizerDashboard({ user, onLogout }) {
 
             {kind === 'coordinators' && <GroupPlanilla queue={queue} onSaved={saved} />}
 
-            {kind === 'verify' && <CoordinatorVerify />}
+            {kind === 'verify' && <VerifyHub />}
 
             {kind === 'work' && <DigitizerMyWork columns={me.columns} name={me.name} />}
 

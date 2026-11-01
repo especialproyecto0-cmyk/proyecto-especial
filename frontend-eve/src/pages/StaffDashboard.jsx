@@ -26,6 +26,7 @@ const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const UploadsPanel = lazy(() => import('./UploadsPanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
 const TransportPanel = lazy(() => import('./TransportPanel.jsx'))
+const VerifyReturnsPanel = lazy(() => import('./VerifyReturnsPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -60,13 +61,26 @@ function StaffDashboard({ user, onLogout }) {
   // utils/campaignFeatures.js). Viene con el login, y el Admin lo confirma con
   // el servidor junto con el modo cliente (por si su sesión es de antes).
   const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
-  const [badges, setBadges] = useState({ photos: 0, census: 0 })
+  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0 })
+  // Otra campaña verifica esta antes de integrarla: sale «Por corregir» (ver
+  // VerifyReturnsPanel). undefined: todavía no se sabe (el menú espera, para
+  // que un enlace directo a #/por-corregir no se pierda)
+  const [verifyReturns, setVerifyReturns] = useState(isAdmin ? undefined : null)
 
   const updateBadges = useCallback((summary) => {
-    setBadges({ photos: summary.photos.uploaded, census: summary.census.notCrossed })
+    setBadges((b) => ({ ...b, photos: summary.photos.uploaded, census: summary.census.notCrossed }))
   }, [])
   const setPhotoBadge = useCallback((n) => setBadges((b) => ({ ...b, photos: n })), [])
   const setCensusBadge = useCallback((n) => setBadges((b) => ({ ...b, census: n })), [])
+  const loadVerifyReturns = useCallback(() => {
+    api
+      .get('/verify-returns')
+      .then((res) => {
+        setVerifyReturns(res.data)
+        setBadges((b) => ({ ...b, verifyReturns: res.data.returned ?? 0 }))
+      })
+      .catch(() => setVerifyReturns(null))
+  }, [])
 
   useEffect(() => {
     if (!isAdmin) return
@@ -82,10 +96,14 @@ function StaffDashboard({ user, onLogout }) {
       .get('/lookup/summary')
       .then((res) => updateBadges(res.data))
       .catch(() => {})
-  }, [isAdmin, updateBadges])
+    loadVerifyReturns()
+  }, [isAdmin, updateBadges, loadVerifyReturns])
 
-  const menuItems = clientMode === null ? [] : menuFor(role, { clientMode, badges: isAdmin ? badges : {}, campaignType })
-  const nav = useDashboardNav(clientMode === null ? null : menuItems.map((i) => i.id))
+  const menuItems =
+    clientMode === null || verifyReturns === undefined
+      ? []
+      : menuFor(role, { clientMode, badges: isAdmin ? badges : {}, campaignType, when: { verifyReturns: isAdmin && !!verifyReturns?.active } })
+  const nav = useDashboardNav(clientMode === null || verifyReturns === undefined ? null : menuItems.map((i) => i.id))
   const { activeItem } = nav
 
   if (activeItem === null) return <PanelFallback />
@@ -132,6 +150,8 @@ function StaffDashboard({ user, onLogout }) {
             {activeItem === 'census' && <CensusPanel onCountChange={setCensusBadge} />}
 
             {activeItem === 'externalCross' && <ExternalCrossPanel />}
+
+            {activeItem === 'verifyReturns' && <VerifyReturnsPanel status={verifyReturns} onChange={loadVerifyReturns} />}
 
             {activeItem === 'reports' && (
               <ReportsPanel hideReportIds={isAdmin && campaignHas(campaignType, 'credentials') ? undefined : ['credentials']} />

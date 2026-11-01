@@ -7,9 +7,10 @@ import { User } from '../users/user.entity.js';
 import { PlatformController } from './platform.controller.js';
 import { PlatformService } from './platform.service.js';
 import { CampaignOpsService } from './campaign-ops.service.js';
+import { CampaignVerifyModule } from '../campaign-verify/campaign-verify.module.js';
 
 @Module({
-  imports: [TenantDbModule.forFeature([User]), AuthModule, UsersModule, CensusModule],
+  imports: [TenantDbModule.forFeature([User]), AuthModule, UsersModule, CensusModule, CampaignVerifyModule],
   controllers: [PlatformController],
   providers: [PlatformService, CampaignOpsService],
 })

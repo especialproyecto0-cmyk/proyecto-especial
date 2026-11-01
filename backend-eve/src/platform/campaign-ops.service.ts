@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { schemaFor } from '../tenancy/entities.js';
@@ -21,6 +21,8 @@ import { campaignResponsibles } from './campaign-responsibles.js';
 import { CampaignHits, LeaderInfo, ListCrossHit, listCedulas, summarizeListCross } from './list-cross.js';
 import { BackupsService } from '../backups/backups.service.js';
 import { copyIntegrationPhotosLater, photosToCopy } from './integration-photos.js';
+import { CampaignVerifyService } from '../campaign-verify/campaign-verify.service.js';
+import { onlyVerified } from '../campaign-verify/verify-rules.js';
 
 const fullName = (alias: string) => `NULLIF(TRIM(COALESCE(${alias}."firstName", '') || ' ' || COALESCE(${alias}."lastName", '')), '')`;
 
@@ -35,7 +37,30 @@ export class CampaignOpsService {
     private readonly main: DataSource,
     private readonly autoCross: AutoCrossService,
     private readonly backups: BackupsService,
+    @Optional() private readonly verify?: CampaignVerifyService,
   ) {}
+
+  // «Verificar antes de integrar» (ver campaign-verify/verify-rules.ts): si
+  // está prendido para esa campaña de origen, solo entra lo aprobado y de
+  // arriba hacia abajo. Se verifica para una sola destino.
+  private async verification(source: Campaign, destination: Campaign) {
+    const setup = await this.verify?.setupOf(source.id);
+    if (!setup?.enabled) return null;
+    if (setup.destinationId !== destination.id) {
+      const other = this.tenancy.findCampaign(setup.destinationId)?.name ?? 'otra campaña';
+      throw new ConflictException(`«${source.name}» se está verificando para entrar a «${other}»: apaga la verificación o escoge esa campaña`);
+    }
+    return setup;
+  }
+
+  private async sourceToIntegrate(m: EntityManager, source: Campaign, verified: boolean) {
+    const all = await this.loadSource(m, schemaFor(source.id));
+    if (!verified || !this.verify) return { source: all, waiting: 0, notVerified: 0 };
+    const { source: only, waiting } = onlyVerified(all, await this.verify.approved(source.id, m));
+    const total = new Set([...all.coordinators, ...all.leaders, ...all.affiliates].map((p) => p.cedula)).size;
+    const kept = new Set([...only.coordinators, ...only.leaders, ...only.affiliates].map((p) => p.cedula)).size;
+    return { source: only, waiting, notVerified: total - kept - waiting };
+  }
 
   private pair(aId: number, bId: number): [Campaign, Campaign] {
     const a = this.tenancy.findCampaign(aId);
@@ -534,14 +559,18 @@ export class CampaignOpsService {
   // Vista previa: qué pasaría, sin escribir nada.
   async previewIntegration(sourceId: number, destinationId: number) {
     const [source, destination] = this.pair(sourceId, destinationId);
-    const plan = await this.main.transaction('REPEATABLE READ', async (m) =>
-      planIntegration(await this.loadSource(m, schemaFor(source.id)), await this.loadDestination(m, schemaFor(destination.id))),
-    );
+    const verified = !!(await this.verification(source, destination));
+    const { plan, waiting, notVerified } = await this.main.transaction('REPEATABLE READ', async (m) => {
+      const s = await this.sourceToIntegrate(m, source, verified);
+      return { ...s, plan: planIntegration(s.source, await this.loadDestination(m, schemaFor(destination.id))) };
+    });
     return {
       source: { id: source.id, name: source.name },
       destination: { id: destination.id, name: destination.name },
       groupCode: integrationGroupCode(source.id),
       ...summarizePlan(plan),
+      // Con la verificación: lo aprobado que espera a su líder o coordinador, y lo que falta verificar (o no entra)
+      verification: verified ? { waiting, notVerified } : null,
     };
   }
 
@@ -581,10 +610,12 @@ export class CampaignOpsService {
     const dst = `"${schemaFor(destination.id)}"`;
     const groupCode = integrationGroupCode(source.id);
 
+    const verified = !!(await this.verification(source, destination));
     const summary = await this.main.transaction(async (m) => {
       // Una integración a la vez sobre el mismo destino.
       await m.query('SELECT pg_advisory_xact_lock($1, $2)', [918_273, destination.id]);
-      const plan = planIntegration(await this.loadSource(m, schemaFor(source.id)), await this.loadDestination(m, schemaFor(destination.id)));
+      const toIntegrate = await this.sourceToIntegrate(m, source, verified);
+      const plan = planIntegration(toIntegrate.source, await this.loadDestination(m, schemaFor(destination.id)));
 
       // 1. Personas: las nuevas, completas; las que ya existían, solo se les
       //    rellena lo que el destino tiene vacío.
@@ -639,7 +670,16 @@ export class CampaignOpsService {
           [plan.newClaims.map((c) => c.cedula), plan.newClaims.map((c) => c.attemptedLeaderCedula)],
         );
       }
-      return { ...summarizePlan(plan), people: [...plan.newPersons, ...plan.existingPersons] };
+      // Lo verificado que entró ya no se deshace
+      if (verified && this.verify) {
+        const s = toIntegrate.source;
+        await this.verify.markIntegrated(m, source.id, [...s.coordinators, ...s.leaders, ...s.affiliates].map((p) => p.cedula));
+      }
+      return {
+        ...summarizePlan(plan),
+        verification: verified ? { waiting: toIntegrate.waiting, notVerified: toIntegrate.notVerified } : null,
+        people: [...plan.newPersons, ...plan.existingPersons],
+      };
     });
 
     // 6. Las fotos de la persona, en segundo plano (ver integration-photos.ts)
@@ -785,8 +825,17 @@ export class CampaignOpsService {
     };
   }
 
+  // Con «Verificar antes de integrar» prendido no se integran personas sueltas:
+  // pasarían sin verificar (se integra lo verificado desde «Integrar»)
+  private async noSelectedWhileVerifying(source: Campaign) {
+    if ((await this.verify?.setupOf(source.id))?.enabled) {
+      throw new ConflictException(`«${source.name}» se está verificando antes de integrarla: integra lo verificado desde «Integrar», o apaga la verificación`);
+    }
+  }
+
   async previewSelected(body: Record<string, unknown>) {
     const { source, destination, request } = this.treeRequest(body);
+    await this.noSelectedWhileVerifying(source);
     return this.main.transaction('REPEATABLE READ', async (m) => {
       const { plan, newGroupCode } = await this.planFor(m, source, destination, request);
       return this.describeTree(m, source, destination, plan, newGroupCode);
@@ -795,6 +844,7 @@ export class CampaignOpsService {
 
   async integrateSelected(body: Record<string, unknown>, by: string | null = null) {
     const { source, destination, request } = this.treeRequest(body);
+    await this.noSelectedWhileVerifying(source);
     await this.backups.beforeAction(destination.id, `Integrar personas de "${source.name}" en esta campaña`, by);
     const src = `"${schemaFor(source.id)}"`;
     const dst = `"${schemaFor(destination.id)}"`;

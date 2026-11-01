@@ -80,6 +80,19 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       expect(edil(m, p), `${m} ${p}`).toBe(false);
   });
 
+  it('Edil: «Por corregir» (lo que le devolvió la verificación de la campaña donde va a entrar)', () => {
+    for (const [m, p] of [
+      ['GET', '/verify-returns'],
+      ['GET', '/verify-returns/list'],
+      ['POST', '/verify-returns/123/correct'],
+      ['POST', '/verify-returns/123/remove'],
+    ])
+      expect(edil(m, p), `${m} ${p}`).toBe(true);
+    expect(edil('POST', '/verify-returns/123/otra')).toBe(false);
+    // Verificar otra campaña es de la campaña destino, no del Edil
+    expect(edil('GET', '/campaign-verify/sources')).toBe(false);
+  });
+
   it('Edil: nada del volante (Revisión de fotos), credenciales, pedagogía, llamadas, transporte, censo ni comparar', () => {
     const denied = [
       ['GET', '/affiliates/123/upload-signature'],

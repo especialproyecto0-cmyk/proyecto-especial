@@ -170,6 +170,23 @@ reales. Se van tachando a medida que se hacen.
         importe un Excel grande y cruce con el censo al mismo tiempo.
       - **Al terminar, apagar o borrar el ambiente** para que no siga
         cobrando.
+- [ ] **Verificar una campaña antes de integrarla** (noviembre 2026; ver
+      `backend-eve/src/campaign-verify/verify-rules.ts`). Al arrancar se crean
+      solas sus tablas: `public.campaign_verify_setups` y
+      `public.campaign_verify_assignments` (qué se verifica y quién verifica a
+      quién) y `campaign_verify_records` en cada campaña (lo decidido de cada
+      persona). Después de montar, con una campaña de prueba:
+      - En Super Admin › Integrar, prender «Verificar antes de integrar» y
+        asignar un verificador (digitador con «Verificar» de la campaña
+        destino) a un coordinador de la de origen.
+      - Como ese digitador, en «Verificar» escoger la campaña y decidir unos
+        cuantos (✓, ✗, devolver uno por la cédula).
+      - Como admin de la campaña de origen, en «Por corregir», corregir la
+        cédula devuelta: debe volver al verificador marcado «Corregido».
+      - Integrar: solo debe entrar lo aprobado.
+      Medido con 270 mil personas en la campaña de origen: la lista del
+      verificador ~0,01 s; el avance del Super Admin ~1,3 s; integrar suma
+      ~0,8 s para saber qué está aprobado.
 
 ## Del análisis a gran escala (octubre 2026)
 

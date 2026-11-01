@@ -53,6 +53,7 @@ export const ITEM_SLUGS = {
   graphs: 'graficas',
   census: 'censo',
   externalCross: 'comparar',
+  verifyReturns: 'por-corregir',
   pedagogy: 'pedagogia',
   calls: 'llamadas',
   map: 'mapa',

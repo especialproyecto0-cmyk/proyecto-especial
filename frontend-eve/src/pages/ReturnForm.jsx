@@ -5,7 +5,9 @@ import { RETURN_OPTIONS } from '../utils/coordinatorDigit.js'
 // qué dato está mal, y una nota si hace falta. Sirve para uno (en la tarjeta)
 // o para varios (desde la tabla). El coordinador lo corrige sin volver a
 // digitar todo; vuelve marcado «Corregido».
-function ReturnForm({ count = 1, busy, error, onCancel, onSubmit }) {
+// Al verificar una campaña entera (CampaignVerify): options, intro y to
+// cambian qué se puede marcar y a quién le llega.
+function ReturnForm({ count = 1, busy, error, onCancel, onSubmit, options = RETURN_OPTIONS, intro, to = 'el coordinador', title = '¿Qué dato está mal?' }) {
   const [fields, setFields] = useState([])
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState('')
@@ -20,13 +22,17 @@ function ReturnForm({ count = 1, busy, error, onCancel, onSubmit }) {
 
   return (
     <div className="rounded-card-sm border border-amber-300 bg-amber-50/60 p-3">
-      <p className="text-[14px] font-semibold text-ink">¿Qué dato está mal?</p>
+      <p className="text-[14px] font-semibold text-ink">{title}</p>
       <p className="text-[12.5px] text-ink-2 mt-0.5">
-        {count === 1 ? 'Vuelve' : `Vuelven los ${count.toLocaleString('es-CO')}`} al coordinador con lo que marques, para que lo corrija sin
-        volver a digitar todo. Cuando lo corrija, te llega otra vez marcado «Corregido».
+        {intro ?? (
+          <>
+            {count === 1 ? 'Vuelve' : `Vuelven los ${count.toLocaleString('es-CO')}`} al coordinador con lo que marques, para que lo corrija sin
+            volver a digitar todo. Cuando lo corrija, te llega otra vez marcado «Corregido».
+          </>
+        )}
       </p>
-      <div className="mt-2 space-y-1" role="group" aria-label="Qué dato está mal">
-        {RETURN_OPTIONS.map(([id, label, help]) => (
+      <div className="mt-2 space-y-1" role="group" aria-label={title}>
+        {options.map(([id, label, help]) => (
           <label key={id} className="flex items-start gap-3 py-1.5 text-[15px] text-ink cursor-pointer">
             <input
               type="checkbox"
@@ -50,8 +56,8 @@ function ReturnForm({ count = 1, busy, error, onCancel, onSubmit }) {
           setProblem('')
         }}
         maxLength={200}
-        placeholder={fields.includes('other') ? 'Escribe qué otro dato está mal' : 'Nota para el coordinador (opcional)'}
-        aria-label="Nota para el coordinador"
+        placeholder={fields.includes('other') ? 'Escribe qué otro dato está mal' : `Nota para ${to} (opcional)`}
+        aria-label={`Nota para ${to}`}
         className="mt-2 h-11 w-full rounded-card-sm border border-hairline bg-surface px-3 text-[15px] text-ink"
       />
       {(problem || error) && <p className="text-[13px] text-bad mt-2">{problem || error}</p>}

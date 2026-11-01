@@ -79,6 +79,12 @@ POST   /calls/bulk-delete                                               admin
 POST   /calls/bulk-upload                                               admin
 GET    /calls/llamadores                                                admin, supervisor
 GET    /calls/my-assignments                                            llamador
+GET    /campaign-verify/:sourceId/pending                               digitador
+GET    /campaign-verify/:sourceId/records/:cedula                       digitador
+POST   /campaign-verify/:sourceId/records/:cedula                       digitador
+POST   /campaign-verify/:sourceId/records/:cedula/undo                  digitador
+POST   /campaign-verify/:sourceId/return                                digitador
+GET    /campaign-verify/sources                                         digitador
 GET    /census/censo-import-status                                      admin, superadmin
 POST   /census/censo-reimport                                           superadmin
 POST   /census/cross                                                    admin
@@ -316,6 +322,9 @@ POST   /platform/security/recovery-codes                                superadm
 POST   /platform/storage/s3-check                                       superadmin
 POST   /platform/storage/s3-check/browser-ticket                        superadmin
 POST   /platform/storage/s3-check/browser-verify                        superadmin
+GET    /platform/verify                                                 superadmin
+PATCH  /platform/verify                                                 superadmin
+PATCH  /platform/verify/assignments                                     superadmin
 GET    /report-formats                                                  admin, supervisor, viewer
 POST   /report-formats                                                  admin, supervisor
 DELETE /report-formats/:id                                              admin, supervisor
@@ -356,3 +365,7 @@ POST   /users/supervisores                                              admin
 POST   /users/suspend                                                   admin
 POST   /users/unlock-login                                              admin
 POST   /users/visores                                                   admin
+GET    /verify-returns                                                  admin
+POST   /verify-returns/:cedula/correct                                  admin
+POST   /verify-returns/:cedula/remove                                   admin
+GET    /verify-returns/list                                             admin

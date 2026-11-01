@@ -114,6 +114,15 @@ reales. Se van tachando a medida que se hacen.
         hasta 58 a la vez); con dos campañas activas o dos servidores ya no.
         Subirlo a 300–500 en el servicio de Postgres, o bajar
         `TENANT_POOL_MAX` como dice el punto de arriba.
+        - [x] **Revisado el 1 de noviembre de 2026:** en Railway
+          `max_connections` da **500**. Alcanza: con un servidor caben ~11
+          campañas trabajando a la vez; con dos servidores, ~5 (o ~8 con
+          `TENANT_POOL_MAX` = 25).
+        - [ ] **Volver a verificarlo** (servicio de Postgres, pestaña
+          Database/Data: `SHOW max_connections;`) antes de la temporada
+          fuerte, y siempre que se cambie el plan de Railway, se cree una
+          base nueva o se restaure la base en otro servicio: una base nueva
+          puede venir con 100.
       - Informes y Gráficas muestran lo armado hasta hace 2 minutos (en plena
         jornada los datos cambian cada segundo y rearmarlos cada vez tumbaba
         la base); Exportar siempre baja lo de ese momento. La lista

@@ -36,7 +36,9 @@ export async function ownFixtures(role) {
   if (role === 'leader') {
     out.leader = me
     const mine = await getOk(`/affiliates/by-leader/${me}`, 'leader')
-    out.affiliate = mine[0]?.personCedula
+    // Uno con foto que todavía se puede cambiar (la aprobada ya no se cambia: ahí el 403 es lo correcto)
+    const open = mine.filter((a) => a.photoStatus !== 'approved')
+    out.affiliate = (open.find((a) => a.photoPath) ?? open[0] ?? mine[0])?.personCedula
   }
   if (role === 'coordinator') {
     out.coordinator = me

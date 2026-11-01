@@ -98,12 +98,18 @@ function StaffDashboard({ user, onLogout }) {
       .then((res) => updateBadges(res.data))
       .catch(() => {})
     loadVerifyReturns()
-    // Lo de los coordinadores sin verificador: solo el admin lo puede verificar (Cargas › Digitadores › Verificar)
+  }, [isAdmin, updateBadges, loadVerifyReturns])
+
+  // Lo de los coordinadores sin verificador: solo el admin lo puede verificar (Cargas ›
+  // Digitadores › Verificar). Solo donde los coordinadores digitan con su cuenta (no en Edil).
+  const coordinatorsDigit = isAdmin && campaignHas(campaignType, 'credentials')
+  useEffect(() => {
+    if (!coordinatorsDigit) return
     api
       .get('/coordinator-verify/count')
       .then((res) => setVerifyBadge(res.data.alone ?? 0))
       .catch(() => {})
-  }, [isAdmin, updateBadges, loadVerifyReturns, setVerifyBadge])
+  }, [coordinatorsDigit, setVerifyBadge])
 
   const menuItems =
     clientMode === null || verifyReturns === undefined

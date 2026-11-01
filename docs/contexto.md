@@ -213,8 +213,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    ¿Las alertas de datos raros solo avisan o también frenan?
 7. **A futuro (solo si la base crece mucho)** — Respaldos por partes en vez de completos en memoria.
 8. **Montaje** — Los puntos de `docs/por-checar-al-montar.md`.
-9. **Verificar desde el panel del admin** — **Hecha** (1 nov 2026; en la rama, falta subir a
-   main). Maqueta: https://claude.ai/artifact/9gwVv6A4wpTgW5ug8Mf4aA (privada). Antes solo un
+9. **Verificar desde el panel del admin** — **Hecha** (1 nov 2026, en main). Maqueta: https://claude.ai/artifact/9gwVv6A4wpTgW5ug8Mf4aA (privada). Antes solo un
    digitador con permiso de verificar revisaba lo de los coordinadores y sus ayudantes; el admin solo
    integraba. Lo que se hizo:
    - Nueva pestaña «Verificar» en Cargas › Digitadores, con cuántos esperan. Es la misma pantalla
@@ -233,7 +232,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **1 nov 2026 (en la rama)** — El admin verifica desde su panel: pestaña «Verificar» en Cargas ›
+- **1 nov 2026** — El admin verifica desde su panel: pestaña «Verificar» en Cargas ›
   Digitadores (computador y celular), «Solo tú» y «Puedes ayudar», el número rojo del menú, «Este
   ya lo verificó …» cuando otro llega primero, y «EL ADMIN» como quien verificó.
 - **1 nov 2026** — Ayudantes del coordinador: el admin los crea, les cambia la

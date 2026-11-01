@@ -172,7 +172,7 @@ cada ruta del servidor dice qué roles la usan (la QA lo revisa).
 Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»), **Por definir** o
 **Hecha** (con fecha). Al hacerla, se pasa al historial.
 
-1. **Ayudantes del coordinador** — **Hecha** (1 nov 2026; en la rama, falta subir a main). Maqueta:
+1. **Ayudantes del coordinador** — **Hecha** (1 nov 2026, en main). Maqueta:
    https://claude.ai/artifact/7BPUADPxUvydWZTSsToLeZ (privada; para que otro la vea hay que
    compartirla desde el menú «Compartir» de la página). El admin también ve la contraseña de cada
    ayudante (decidido).
@@ -211,7 +211,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **1 nov 2026 (en la rama)** — Ayudantes del coordinador: el admin los crea, les cambia la
+- **1 nov 2026** — Ayudantes del coordinador: el admin los crea, les cambia la
   contraseña, los suspende y los quita; digitan como el coordinador; el coordinador ve sus usuarios
   y contraseñas; el verificador y el calendario dicen quién digitó.
 - **1 nov 2026** — Dos errores: un Excel de afiliados con una cédula de otro líder ya no le cambia

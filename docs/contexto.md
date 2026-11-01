@@ -206,7 +206,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 - **1 nov 2026** — Dos errores: un Excel de afiliados con una cédula de otro líder ya no le cambia
   los datos a esa persona; el censo con una cédula repetida ya no se cae (se toma la última y se avisa
-  cuántas venían repetidas).
+  cuántas venían repetidas). Tres pruebas de la QA que suponían ver toda la lista de una vez (los
+  líderes de Organización en el celular y los cumpleaños de la semana) ahora buscan y usan «Ver más».
 
 - **1 nov 2026** — QA fase 1: la QA usa las pantallas como cada rol (145 de 202 puntos solos);
   datos de la campaña de prueba; el reporte no cuenta lo saltado. Informes livianos y sin esperas;

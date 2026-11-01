@@ -10,6 +10,15 @@ import { enterAs, settle, expectHealthy, resetWatch, ficha, firstRealOption, sho
 const desktop = (info) => info.project.name === 'computador'
 const nameOf = (p) => `${p.person.firstName} ${p.person.lastName}`.trim()
 
+// Abrir la ficha de un líder de la lista: la lista muestra de a 30 (sobre todo
+// en el celular), así que primero se busca por su nombre, como lo haría alguien
+async function openLeader(page, name) {
+  const search = page.locator('main').getByPlaceholder('Buscar por nombre o cédula...')
+  await search.fill(name)
+  await settle(page, 300)
+  await page.locator('main').getByRole('button', { name, exact: true }).first().click()
+}
+
 test.describe('Organización y fichas', () => {
   test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
 
@@ -158,7 +167,7 @@ test.describe('Organización y fichas', () => {
     const c = claims[0]
     await page.goto('/#/organizacion/lideres')
     await settle(page)
-    await page.locator('main').getByRole('button', { name: c.loser.name, exact: true }).first().click()
+    await openLeader(page, c.loser.name)
     const f = ficha(page)
     await f.getByRole('button', { name: /Cruces con otros líderes/ }).click()
     await expect(f.getByText(/^Cruzado no ingresado/)).toBeVisible()
@@ -183,7 +192,7 @@ test.describe('Organización y fichas', () => {
     // Un líder con varias fotos (la foto de la visita del pedagogo y la de la casa)
     let opened = false
     for (const l of leaders) {
-      await page.locator('main').getByRole('button', { name: nameOf(l), exact: true }).first().click()
+      await openLeader(page, nameOf(l))
       const button = ficha(page).getByRole('button', { name: /^📷 Fotos \((\d+)\)/ })
       await expect(ficha(page).getByRole('heading', { name: nameOf(l), level: 3 })).toBeVisible()
       await settle(page, 300)

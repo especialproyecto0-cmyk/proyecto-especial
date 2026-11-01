@@ -26,7 +26,7 @@ function buildService() {
     photoReviewsRepository,
   );
 
-  return { service, affiliatesRepository, photoReviewsRepository, settingsRepository };
+  return { service, affiliatesRepository, peopleRepository, claimAttemptsRepository, photoReviewsRepository, settingsRepository };
 }
 
 // Query builder "de mentira" con los mismos métodos encadenados (fluent) que
@@ -45,6 +45,52 @@ describe('AffiliatesService', () => {
   it('should be defined', () => {
     const { service } = buildService();
     expect(service).toBeDefined();
+  });
+
+  describe('carga por Excel: la fila que pierde el cruce no toca a la persona', () => {
+    // A ya es afiliado del líder L1; esta carga lo trae con L2 (cruce) y trae a B, nuevo, con L2
+    function setup() {
+      const built = buildService();
+      vi.mocked(built.affiliatesRepository.createQueryBuilder).mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        getRawMany: vi.fn().mockResolvedValue([{ personCedula: 'A', leaderCedula: 'L1' }]),
+      } as never);
+      return built;
+    }
+    const runBatch = (service: AffiliatesService, rows: unknown[], results: unknown[]) =>
+      (service as unknown as { processBatch(b: unknown[], r: unknown[], o: Map<string, string>): Promise<void> }).processBatch(rows, results, new Map());
+
+    it('solo la fila que entra cambia nombres y datos; el cruce queda anotado', async () => {
+      const { service, peopleRepository, claimAttemptsRepository } = setup();
+      const results: Array<{ cedula: string; success: boolean }> = [];
+      await runBatch(
+        service,
+        [
+          { cedula: 'A', firstName: 'Maria G', lastName: 'X', birthDate: '1990-01-01', phone: '3001112233', leaderCedula: 'L2' },
+          { cedula: 'B', firstName: 'Pedro', lastName: 'Ruiz', birthDate: '1985-05-05', leaderCedula: 'L2' },
+        ],
+        results,
+      );
+      const personCalls = vi.mocked(peopleRepository.manager.query).mock.calls;
+      const insert = personCalls.find(([sql]) => String(sql).includes('INSERT INTO persons'))!;
+      expect(insert[1]).toContain('B');
+      expect(insert[1]).not.toContain('A');
+      expect(insert[1]).not.toContain('MARIA G');
+      const birth = personCalls.find(([sql]) => String(sql).includes('"birthDate"'))!;
+      expect(birth[1]).toEqual(['B', '1985-05-05']);
+      expect(vi.mocked(claimAttemptsRepository.manager.query).mock.calls[0][1]).toEqual(['A', 'L2']);
+      expect(results.map((r) => [r.cedula, r.success])).toEqual([
+        ['B', true],
+        ['A', false],
+      ]);
+    });
+
+    it('si todas pierden el cruce, la persona no se toca para nada', async () => {
+      const { service, peopleRepository } = setup();
+      await runBatch(service, [{ cedula: 'A', firstName: 'Otra', lastName: 'Persona', birthDate: '1990-01-01', leaderCedula: 'L2' }], []);
+      expect(peopleRepository.manager.query).not.toHaveBeenCalled();
+    });
   });
 
   describe('lo que ven los Líderes (Configuración)', () => {

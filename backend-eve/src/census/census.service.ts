@@ -73,12 +73,14 @@ export class CensusService {
     // Anotada en la base (ver PlatformJobs): con varios servidores cualquiera
     // ve el avance, y no arrancan dos a la vez. Si el servidor se cae a mitad,
     // a los 5 minutos se puede volver a arrancar y corre completa otra vez.
-    async getCensoImportStatus(): Promise<{ running: boolean; imported: number; total: number; recordsInDb: number }> {
+    // duplicates: cédulas que el archivo traía más de una vez (se tomó la última)
+    async getCensoImportStatus(): Promise<{ running: boolean; imported: number; total: number; duplicates: number; recordsInDb: number }> {
         const job = await this.jobs.status(CENSO_JOB);
         return {
             running: job.running,
             imported: job.progress?.imported ?? 0,
             total: job.progress?.total ?? 0,
+            duplicates: job.progress?.duplicates ?? 0,
             recordsInDb: await this.censusRecordsRepository.count(),
         };
     }
@@ -129,7 +131,7 @@ export class CensusService {
     // que se importe completo.
     private async importCensoToDb(): Promise<void> {
         const runId = `${Date.now()}`;
-        const progress = { imported: 0, total: (await DBFFile.open(CENSO_PATH)).recordCount };
+        const progress = { imported: 0, total: (await DBFFile.open(CENSO_PATH)).recordCount, duplicates: 0 };
         await this.jobs.progress(CENSO_JOB, progress);
 
         let affiliateCedulas: Set<string> | null = null;
@@ -146,15 +148,24 @@ export class CensusService {
             console.warn(`Censo: filtrando solo ${affiliateCedulas.size} afiliado(s) actuales (CENSO_FULL=true para el censo completo).`);
         }
 
+        // Una cédula repetida en el archivo: se queda la ÚLTIMA. Dentro de un
+        // mismo bloque se deja una sola (dos veces en el mismo upsert, Postgres
+        // rechaza el bloque y se caía toda la importación); entre bloques, el
+        // de después pisa al de antes. Las repetidas se cuentan al final.
         const BATCH_SIZE = 5000;
-        let batch: CensusRecord[] = [];
+        let batch = new Map<string, CensusRecord>();
+        const flush = async () => {
+            await this.censusRecordsRepository.upsert([...batch.values()], ['cedula']);
+            await this.jobs.progress(CENSO_JOB, progress);
+            batch = new Map();
+        };
 
         for (const record of readDbfRecords(CENSO_PATH)) {
             const cedula = String(record.CENCED ?? '').trim();
             if (!cedula) continue;
             if (affiliateCedulas && !affiliateCedulas.has(cedula)) continue;
 
-            batch.push({
+            batch.set(cedula, {
                 cedula,
                 depCode: this.normalizeCode(record.CENDEP, 2),
                 munCode: this.normalizeCode(record.CENMUN, 3),
@@ -163,26 +174,25 @@ export class CensusService {
                 mesa: record.CENMESA != null ? String(record.CENMESA) : null,
                 importRunId: runId,
             } as CensusRecord);
+            progress.imported += 1;
 
-            if (batch.length >= BATCH_SIZE) {
-                await this.censusRecordsRepository.upsert(batch, ['cedula']);
-                progress.imported += batch.length;
-                await this.jobs.progress(CENSO_JOB, progress);
-                batch = [];
-            }
+            if (batch.size >= BATCH_SIZE) await flush();
         }
-        if (batch.length > 0) {
-            await this.censusRecordsRepository.upsert(batch, ['cedula']);
-            progress.imported += batch.length;
-            await this.jobs.progress(CENSO_JOB, progress);
-        }
+        if (batch.size > 0) await flush();
+
+        // Lo que se leyó menos lo que quedó guardado de esta corrida: las repetidas
+        const stored = await this.censusRecordsRepository.count({ where: { importRunId: runId } });
+        progress.duplicates = Math.max(0, progress.imported - stored);
+        await this.jobs.progress(CENSO_JOB, progress);
 
         const { affected } = await this.censusRecordsRepository
             .createQueryBuilder()
             .delete()
             .where('"importRunId" != :runId', { runId })
             .execute();
-        console.warn(`Censo: importación completa — ${progress.imported} registros, ${affected ?? 0} de una corrida anterior eliminados.`);
+        console.warn(
+            `Censo: importación completa — ${progress.imported} registros (${progress.duplicates} cédulas repetidas: se tomó la última), ${affected ?? 0} de una corrida anterior eliminados.`,
+        );
     }
 
     // Antes el frontend pedía TODOS los afiliados solo para contar cuántos

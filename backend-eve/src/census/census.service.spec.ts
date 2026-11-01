@@ -275,6 +275,32 @@ describe('CensusService', () => {
       expect(status.total).toBe(3);
     });
 
+    it('una cédula repetida en el archivo: se queda la última y la importación sigue, y dice cuántas', async () => {
+      vi.mocked(DBFFile.open).mockResolvedValue({ recordCount: 4 } as never);
+      vi.mocked(readDbfRecords).mockReturnValue([
+        { CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 5 },
+        { CENCED: 'A200', CENDEP: 3, CENMUN: 1, CENZON: 2, CENPUE: 10, CENMESA: 2 },
+        { CENCED: 'A100', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 7, CENMESA: 9 }, // otra vez, con otro puesto
+        { CENCED: 'A300', CENDEP: 1, CENMUN: 1, CENZON: 1, CENPUE: 1, CENMESA: 1 },
+      ] as never);
+      const { service, censusRecordsRepository } = buildService({ affiliateRows: [{ personCedula: 'A100' }, { personCedula: 'A200' }, { personCedula: 'A300' }] });
+      vi.mocked(censusRecordsRepository.upsert).mockResolvedValue({} as never);
+      vi.mocked(censusRecordsRepository.count).mockResolvedValue(3);
+      vi.mocked(censusRecordsRepository.createQueryBuilder).mockReturnValue({
+        delete: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        execute: vi.fn().mockResolvedValue({ affected: 0 }),
+      } as never);
+
+      await (service as unknown as { importCensoToDb(): Promise<void> }).importCensoToDb();
+
+      const [rows] = vi.mocked(censusRecordsRepository.upsert).mock.calls[0];
+      expect(rows.map((r) => (r as CensusRecord).cedula).sort()).toEqual(['A100', 'A200', 'A300']);
+      expect(rows.find((r) => (r as CensusRecord).cedula === 'A100')).toMatchObject({ pueCode: '07', mesa: '9' });
+      const status = await service.getCensoImportStatus();
+      expect(status).toMatchObject({ running: false, imported: 4, total: 4, duplicates: 1 });
+    });
+
     it('sin CENSO_FULL, descarta cédulas del censo que no son afiliados (para no llenar el disco de un plan gratis)', async () => {
       vi.mocked(DBFFile.open).mockResolvedValue({ recordCount: 2 } as never);
       vi.mocked(readDbfRecords).mockReturnValue([

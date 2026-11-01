@@ -696,8 +696,11 @@ export class AffiliatesService {
       else rowsToUpsert.push(row);
     }
 
+    // Los datos de la persona solo cambian con las filas que entran: la que
+    // pierde el cruce no toca a la persona (antes le pisaba el nombre y la
+    // fecha de nacimiento, y le llenaba lo vacío, aunque siguiera con su líder)
     const personValues: any[] = [];
-    const personPlaceholders = batch.map((row, i) => {
+    const personPlaceholders = rowsToUpsert.map((row, i) => {
       const b = i * 10;
       personValues.push(
         row.cedula,
@@ -714,7 +717,7 @@ export class AffiliatesService {
       return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10})`;
     });
 
-    await this.peopleRepository.manager.query(
+    if (rowsToUpsert.length > 0) await this.peopleRepository.manager.query(
       `INSERT INTO persons (cedula, "firstName", "lastName", phone, phone2, email, address, neighborhood, municipality, sex)
        VALUES ${personPlaceholders.join(', ')}
        ON CONFLICT (cedula) DO UPDATE SET
@@ -732,7 +735,7 @@ export class AffiliatesService {
 
     // birthDate aparte, igual que en coordinators/leaders.service.ts: como es
     // tipo 'date', un valor vacío puede romper el INSERT si se manda como texto vacío.
-    const rowsWithBirthDate = batch.filter((r) => r.birthDate);
+    const rowsWithBirthDate = rowsToUpsert.filter((r) => r.birthDate);
     if (rowsWithBirthDate.length > 0) {
       const bdValues: any[] = [];
       const bdPlaceholders = rowsWithBirthDate.map((row, i) => {

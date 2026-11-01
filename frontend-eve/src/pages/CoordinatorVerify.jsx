@@ -10,6 +10,7 @@ import { keepPending, leaderProgress, nextId, progressText, readSkipped, writeSk
 import { Segmented } from './assignmentsUi.jsx'
 import VerifyTable from './VerifyTable.jsx'
 import ReturnForm from './ReturnForm.jsx'
+import { helperShortName } from '../utils/coordinatorHelpers.js'
 
 // «Verificar» (el digitador con ese permiso): lo que digitan los
 // coordinadores que le asignó el Admin, en dos vistas: «Uno por uno», de
@@ -423,6 +424,11 @@ function RecordCard({ record, onDecided, onSkip }) {
         De <b className="text-ink">{titleCaseName(record.coordinatorName)}</b> · líder {titleCaseName(record.leaderName)} · digitado{' '}
         {whenText(record.registeredAt)}
       </p>
+      {record.typedBy && (
+        <p className="mt-1.5 inline-block rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[12px] font-medium text-blue-900">
+          Digitó: {titleCaseName(record.typedBy)}
+        </p>
+      )}
       {attempt && (
         <p className="mt-2 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
           <b>{attempt}</b>
@@ -458,7 +464,7 @@ function RecordCard({ record, onDecided, onSkip }) {
         )}
         <div className="min-w-0">
           <p className="mb-2 rounded-card-sm bg-field px-3 py-2 text-[13px] text-ink-2">
-            Como lo escribió el coordinador: <b className="text-ink">{typed}</b>. Si está incompleto, escribe los nombres y apellidos
+            Como lo escribió {record.typedBy ? helperShortName(record.typedBy) : 'el coordinador'}: <b className="text-ink">{typed}</b>. Si está incompleto, escribe los nombres y apellidos
             completos.
           </p>
           <PersonFields data={data} onChange={(k, v) => setData((p) => ({ ...p, [k]: v }))} omit={OMIT} cedula={{ readOnly: true, hidden: true }} />

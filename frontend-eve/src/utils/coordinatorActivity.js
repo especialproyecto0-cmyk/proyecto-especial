@@ -1,5 +1,6 @@
 import { timeText } from './accessDeadline.js'
 import { titleCaseName } from './homeSummary.js'
+import { helperShortName } from './coordinatorHelpers.js'
 
 // El calendario de actividad de un coordinador (pages/CoordinatorActivity.jsx,
 // desde Cargas › Digitadores › Coordinadores): sus plazos con su resumen, la
@@ -315,6 +316,13 @@ export function dayDetail(day, data) {
           : `de ${timeText(new Date(d.firstAt))} a ${timeText(new Date(d.lastAt))}`
         : ''
     coordinator.push({ key: 'typed', text: `Digitó ${n(d.typed)}`, sub, list: 'typed', count: d.typed })
+    // Con ayudantes: cuánto fue de él y cuánto de cada uno («Él 40 · María Pérez 24»)
+    const helpers = (d.helpers ?? []).filter((h) => h.typed > 0)
+    if (helpers.length) {
+      const own = Math.max(0, d.typed - helpers.reduce((s, h) => s + h.typed, 0))
+      const parts = [`Él ${n(own)}`, ...helpers.map((h) => `${helperShortName(h.name)} ${n(h.typed)}`)]
+      coordinator.push({ key: 'byWho', text: parts.join(' · '), sub: helpers.length === 1 ? 'Con su ayudante' : 'Con sus ayudantes' })
+    }
   }
   if (d?.corrected) coordinator.push({ key: 'corrected', text: `Corrigió ${n(d.corrected)} de los que le devolvieron`, sub: '' })
   if (!d?.typed && !d?.corrected) {

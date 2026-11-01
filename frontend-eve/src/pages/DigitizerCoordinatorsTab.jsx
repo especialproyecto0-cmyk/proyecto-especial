@@ -25,6 +25,7 @@ import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhra
 import { initials } from '../utils/digitizers.js'
 import AlertBadge from './AlertBadge.jsx'
 import CoordinatorActivity from './CoordinatorActivity.jsx'
+import CoordinatorHelpersSheet from './CoordinatorHelpersSheet.jsx'
 import CoordinatorAlertSettings from './CoordinatorAlertSettings.jsx'
 
 // Cargas › Digitadores › Coordinadores: qué ve cada coordinador con su cuenta
@@ -69,6 +70,7 @@ function DigitizerCoordinatorsTab() {
   const [notice, setNotice] = useState('')
   const [dialog, setDialog] = useState(null) // { kind: 'digit' | 'verifier' | 'rejected' | 'leaders', cedulas, current? }
   const [activityOf, setActivityOf] = useState(null) // { cedula, name }: su calendario de actividad
+  const [helpersOf, setHelpersOf] = useState(null) // { cedula, name }: sus ayudantes (ver CoordinatorHelpersSheet)
   const [presence, setPresence] = useState(null)
 
   const load = useCallback(async () => {
@@ -302,6 +304,7 @@ function DigitizerCoordinatorsTab() {
                 onDigit={() => setDialog({ kind: 'digit', cedulas: [row.cedula], current: row })}
                 onDownload={() => downloadOne(row)}
                 onActivity={() => setActivityOf({ cedula: row.cedula, name: row.name })}
+                onHelpers={() => setHelpersOf({ cedula: row.cedula, name: row.name })}
               />
             ))}
           </ul>
@@ -339,6 +342,7 @@ function DigitizerCoordinatorsTab() {
       )}
 
       {activityOf && <CoordinatorActivity cedula={activityOf.cedula} name={activityOf.name} onClose={() => setActivityOf(null)} />}
+      {helpersOf && <CoordinatorHelpersSheet cedula={helpersOf.cedula} name={helpersOf.name} onClose={() => setHelpersOf(null)} onChanged={load} />}
       {dialog?.kind === 'digit' && (
         <DigitSheet dialog={dialog} rows={markedRows(rows, dialog.cedulas)} busy={busy} onClose={() => setDialog(null)} onSave={change} />
       )}
@@ -413,7 +417,7 @@ function DigitizerCoordinatorsTab() {
   )
 }
 
-function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigit, onDownload, onActivity }) {
+function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigit, onDownload, onActivity, onHelpers }) {
   const state = digitState(row)
   const noVerifier = state !== 'off' && lacksVerifier(row)
   const presence = presenceText(row)
@@ -444,6 +448,9 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
             )}
           </p>
           {photos && <p className="text-[12px] text-amber-900">{photos}</p>}
+          <button type="button" onClick={onHelpers} className="mt-0.5 text-[12px] font-medium text-accent hover:underline">
+            {row.helpers > 0 ? `${row.helpers === 1 ? '1 ayudante' : `${n(row.helpers)} ayudantes`} ›` : '+ Ayudantes'}
+          </button>
         </div>
       </div>
 
@@ -515,7 +522,8 @@ function CoordinatorRow({ row, verifiers, marked, busy, onMark, onChange, onDigi
         ) : (
           <>
             <p>
-              <b className="text-ink">{n(row.today)} hoy</b> · {n(row.toVerify)} por verificar · {n(row.sent)} enviados
+              <b className="text-ink">{n(row.today)} hoy</b>
+              {row.helpersToday > 0 && ` (${n(row.helpersToday)} de sus ayudantes)`} · {n(row.toVerify)} por verificar · {n(row.sent)} enviados
             </p>
             <div className="my-1 flex items-center gap-2">
               <ActivityButton name={row.name} onClick={onActivity} />

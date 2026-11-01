@@ -54,7 +54,7 @@ function HelperRow({ helper }) {
               href={whatsappLink(text)}
               target="_blank"
               rel="noreferrer"
-              className="flex-1 min-h-11 inline-flex items-center justify-center rounded-card-sm bg-green-700 text-white text-[14px] font-semibold hover:bg-green-800"
+              className="flex-1 min-h-11 inline-flex items-center justify-center text-center leading-tight px-3 rounded-card-sm bg-green-700 text-white text-[14px] font-semibold hover:bg-green-800"
             >
               Mandar por WhatsApp
             </a>

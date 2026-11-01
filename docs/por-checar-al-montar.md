@@ -71,6 +71,11 @@ reales. Se van tachando a medida que se hacen.
         servidor usa una de desarrollo y lo avisa en los registros. **No
         cambiarla después:** si cambia, el código de la app deja de servir
         (se entra con un código de respaldo y se cambia de celular).
+        Con la misma llave se guardan cifradas las contraseñas de los
+        **ayudantes de los coordinadores** (para que el coordinador y el admin
+        las vean): si cambia, salen como «(dale «Nueva contraseña»)» y hay que
+        darles una nueva desde la ventana «Ayudantes»; sus ayudantes siguen
+        entrando con la de antes hasta que se cambie.
       - **La primera vez que entres después de subirlo**, con el celular a la
         mano: la app pide activarla (QR y primer código) y muestra 10 códigos
         de respaldo. Guárdalos fuera del celular. Las sesiones del Super Admin

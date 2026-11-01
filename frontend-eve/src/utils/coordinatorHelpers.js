@@ -32,3 +32,10 @@ export function helperShareText(helper, appUrl) {
 }
 
 export const whatsappLink = (text) => `https://wa.me/?text=${encodeURIComponent(text)}`
+
+// Corto, para las listas: «María Pérez» o «Ayudante 2» (como helperShortName del servidor)
+export function helperShortName(label) {
+  const name = String(label ?? '').trim()
+  if (name.includes(',')) return titleCaseName(name.split(',')[0])
+  return titleCaseName(name.replace(/ DE .*$/i, ''))
+}

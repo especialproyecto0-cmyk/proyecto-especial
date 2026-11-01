@@ -47,6 +47,7 @@ para imprimir.
 | Coordinador | Su panel en el celular: digitar afiliados de sus líderes (lo revisa un verificador), «Lo que no entró», «Mis Líderes» (lo que el admin le habilite), con plazo y, si se pide, su foto antes de digitar. |
 | Líder | Sus afiliados: sube la foto del volante (la aprobada ya no se cambia), ve dónde vota cada uno. |
 | Digitador | Equipo del admin: digita en «modo directo» o en planillas que integra el admin; puede «Verificar» lo de los coordinadores; trabaja sin señal. |
+| Ayudante de coordinador | Digita para UN coordinador, como él: solo sus líderes, con su plazo, y lo revisa su verificador. Lo crea y lo quita el admin; el coordinador ve su usuario y su contraseña. |
 | Revisor de fotos | Aprueba o rechaza fotos de volantes. |
 | Pedagogo de Líderes | Visita líderes de sus coordinadores: nota, fotos del líder y de la casa, correcciones de dirección y celular. Puede exigírsele la ubicación. |
 | Pedagogo de Afiliados | Rondas de visita a afiliados: foto, marcar para eliminar con motivo; tarjetas con dirección y celular para llamar. |
@@ -71,6 +72,10 @@ para imprimir.
 - **Coordinadores que digitan**: plazo, foto obligatoria opcional, en línea; lo digitado lo revisa
   un verificador (uno por uno o en tabla): ✓, ✗ con motivo, «Devolver para corregir»; el admin
   integra lo verificado. Alertas de datos raros (solo avisan). Calendario por coordinador.
+- **Ayudantes del coordinador**: el admin le da cuentas a un coordinador que tiene mucho por digitar
+  («+ Ayudantes» en Digitadores › Coordinadores). Digitan por el mismo camino que él y cada registro
+  dice quién lo digitó; el coordinador ve «Tus ayudantes para digitar» con usuario, contraseña,
+  «Copiar» y «Mandar por WhatsApp». Su contraseña se guarda cifrada con `SUPERADMIN_2FA_KEY`.
 
 **Fotos**
 - Del volante (la sube el líder; Revisión de fotos aprueba o rechaza), de la persona (admin,
@@ -167,9 +172,10 @@ cada ruta del servidor dice qué roles la usan (la QA lo revisa).
 Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»), **Por definir** o
 **Hecha** (con fecha). Al hacerla, se pasa al historial.
 
-1. **Ayudantes del coordinador** — Aprobada con las recomendaciones; **falta definir detalles antes
-   de programar**. Maqueta: https://claude.ai/artifact/7BPUADPxUvydWZTSsToLeZ (privada; para que
-   otro la vea hay que compartirla desde el menú «Compartir» de la página).
+1. **Ayudantes del coordinador** — **Hecha** (1 nov 2026; en la rama, falta subir a main). Maqueta:
+   https://claude.ai/artifact/7BPUADPxUvydWZTSsToLeZ (privada; para que otro la vea hay que
+   compartirla desde el menú «Compartir» de la página). El admin también ve la contraseña de cada
+   ayudante (decidido).
    - El admin crea, desde Cargas › Digitadores › Coordinadores («Ayudantes»), cuentas que digitan
      para un coordinador, solo sus líderes, por el mismo camino que lo del coordinador (verificador
      y luego el admin integra). El coordinador no puede pedirlos ni crearlos.
@@ -183,7 +189,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
      sesión y lo digitado se queda.
    - La contraseña se guarda cifrada con una llave del servidor (no se puede leer de la base) y solo
      se le muestra al coordinador.
-   - Por definir: si el admin también ve la contraseña en su ventana (recomendado: sí).
+   - Al borrar un coordinador (Configuración) sus ayudantes no se borran, como las demás cuentas: si
+     se vuelve a subir con la misma cédula, siguen funcionando; mientras tanto no pueden digitar.
 2. **Error: un Excel con una cédula de otro líder le cambia el nombre a esa persona** — Por definir.
    Hoy la fila sale «Cruzado no ingresado», pero igual actualiza nombre y datos vacíos de la persona
    (`backend-eve/src/affiliates/affiliates.service.ts`, `processBatch`: el `INSERT INTO persons` usa
@@ -207,6 +214,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **1 nov 2026 (en la rama)** — Ayudantes del coordinador: el admin los crea, les cambia la
+  contraseña, los suspende y los quita; digitan como el coordinador; el coordinador ve sus usuarios
+  y contraseñas; el verificador y el calendario dicen quién digitó.
 - **1 nov 2026** — QA fase 1: la QA usa las pantallas como cada rol (145 de 202 puntos solos);
   datos de la campaña de prueba; el reporte no cuenta lo saltado. Informes livianos y sin esperas;
   ronda de carga con tareas pesadas; fotos de los líderes en la ficha del coordinador (con PDF);

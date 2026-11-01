@@ -358,6 +358,18 @@
     "tag": "datos"
    },
    {
+    "id": "car-ayudantes",
+    "what": "En Cargas › Digitadores › Coordinadores, toca «+ Ayudantes» en un coordinador: agrega uno con nombre y otro sin nombre; cámbiale la contraseña a uno, suspéndelo, reactívalo y quítalo.",
+    "expect": "Cada uno sale con su usuario (tipo «carlos.ruiz.ay1») y su contraseña; el sin nombre queda «Ayudante 2 de Carlos». La fila del coordinador dice cuántos ayudantes tiene. Suspender, cambiar la contraseña o quitar le cierra la sesión al ayudante; lo que digitó se queda.",
+    "tag": "datos"
+   },
+   {
+    "id": "coo-ayudantes",
+    "what": "Entra como el coordinador que tiene ayudantes y mira «Tus ayudantes para digitar»; toca «Copiar» y «Mandar por WhatsApp». Entra como uno de sus ayudantes y digita un afiliado.",
+    "expect": "El coordinador ve el usuario y la contraseña de cada uno (sin nada para pedirlos). El ayudante ve «Digitas para …», solo los líderes de ese coordinador y su plazo; el verificador ve «Digitó: …, ayudante de …» y el calendario del coordinador separa lo de cada ayudante.",
+    "tag": "datos"
+   },
+   {
     "id": "car-digitador-calendario-campana",
     "what": "Abre el 📅 de un digitador que verificó otra campaña antes de integrarla y toca un día en que lo hizo.",
     "expect": "Sale aparte «De la campaña …: N aprobados · M no entran · K devueltos» con «Ver los N» (cada persona con cómo quedó); la línea de abajo dice cuántos fueron de otra campaña.",

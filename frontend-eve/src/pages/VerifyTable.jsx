@@ -124,7 +124,10 @@ function VerifyTable({ rows, leaders, skipped, truncated, onOpen, onReturn }) {
                       )}
                     </span>
                     {r.address && <span className={`block text-[13px] text-ink-2 ${cells.address ? flag : ''}`}>{r.address}</span>}
-                    <span className="block text-[12px] text-ink-2">Líder {titleCaseName(r.leaderName)}</span>
+                    <span className="block text-[12px] text-ink-2">
+                      Líder {titleCaseName(r.leaderName)}
+                      {r.typedBy && ` · digitó ${titleCaseName(String(r.typedBy).split(',')[0])}`}
+                    </span>
                     {r.alerts.length > 0 && <span className="block text-[12px] text-amber-800">⚠ {alertLabels(r).join(' · ')}</span>}
                   </span>
                   <span className="text-ink-2 text-xl" aria-hidden="true">

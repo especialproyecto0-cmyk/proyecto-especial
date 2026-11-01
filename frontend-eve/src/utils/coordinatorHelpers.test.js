@@ -18,7 +18,9 @@ describe('los ayudantes de un coordinador', () => {
 
   it('el mensaje para pasarle su usuario y su contraseña', () => {
     const text = helperShareText({ name: 'MARÍA PÉREZ', username: 'carlos.ruiz.ay1', password: 'Kx7m29pq' }, 'https://eve.app')
-    expect(text).toBe('Hola María, para digitar en EVE como mi ayudante:\nEntra a https://eve.app\nUsuario: carlos.ruiz.ay1\nContraseña: Kx7m29pq')
+    expect(text).toBe(
+      'Hola María, para digitar en EVE como mi ayudante:\nEntra a https://eve.app\nUsuario: carlos.ruiz.ay1\nContraseña: Kx7m29pq',
+    )
     // Sin nombre propio no saluda con «Ayudante»
     expect(helperShareText({ name: 'AYUDANTE 2 DE CARLOS RUIZ', username: 'u', password: 'p' }, 'x').split('\n')[0]).toBe(
       'Hola, para digitar en EVE como mi ayudante:',

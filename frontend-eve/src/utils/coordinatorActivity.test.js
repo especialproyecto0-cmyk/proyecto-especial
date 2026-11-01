@@ -206,6 +206,19 @@ describe('el detalle de un día', () => {
     expect(detail.blocks[2].lines[0].text).toBe('No integró nada de Carlos este día')
   })
 
+  it('con ayudantes: cuánto fue de él y cuánto de cada uno', () => {
+    const withHelpers = {
+      ...data,
+      days: [
+        ...data.days,
+        { day: '2026-08-21', typed: 76, corrected: 0, login: true, helpers: [{ name: 'MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ', typed: 24 }, { name: 'AYUDANTE 2 DE CARLOS RUIZ', typed: 12 }] },
+      ],
+    }
+    const lines = dayDetail('2026-08-21', withHelpers).blocks[0].lines
+    expect(lines[0]).toMatchObject({ text: 'Digitó 76', list: 'typed' })
+    expect(lines[1]).toMatchObject({ key: 'byWho', text: 'Él 40 · María Pérez 24 · Ayudante 2 12', sub: 'Con sus ayudantes' })
+  })
+
   it('sin plazo, entró sin digitar, y antes del calendario no se sabe si entró', () => {
     expect(dayDetail('2026-03-25', data).title).toBe('Miércoles 25 de marzo · sin plazo')
     expect(dayDetail('2026-03-25', data).blocks[0].lines[0].text).toBe('No tenía plazo para digitar')

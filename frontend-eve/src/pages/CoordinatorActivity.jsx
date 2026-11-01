@@ -7,6 +7,7 @@ import { isUnreachable } from '../utils/offlineQueue.js'
 import { DRAFT_STATES } from '../utils/coordinatorDigit.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { timeText } from '../utils/accessDeadline.js'
+import { helperShortName } from '../utils/coordinatorHelpers.js'
 import {
   dayDetail,
   defaultDay,
@@ -206,6 +207,7 @@ function DayDetail({ data, day, cedula, first }) {
                   <span className="block text-[13.5px] text-ink break-words">{titleCaseName(d.name)}</span>
                   <span className="block text-[12px] text-ink-2">
                     CC {d.cedula} · líder {titleCaseName(d.leaderName)} · {timeText(new Date(d.at))}
+                    {d.typedBy && ` · digitó ${helperShortName(d.typedBy)}`}
                   </span>
                 </span>
                 <span className={`shrink-0 text-[11.5px] font-semibold rounded-full px-2 py-0.5 ${state.className}`}>{state.label}</span>

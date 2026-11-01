@@ -144,6 +144,7 @@ const ROLE_LABELS = {
   reviewer: 'Revisor de fotos',
   llamador: 'Llamador',
   digitador: 'Digitador',
+  ayudante: 'Ayudante de coordinador',
 }
 
 // Fechas en hora de Colombia (en la base están en UTC), legibles.

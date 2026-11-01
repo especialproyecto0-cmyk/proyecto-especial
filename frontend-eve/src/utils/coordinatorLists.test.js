@@ -38,6 +38,19 @@ describe('sus líderes', () => {
     expect(leaderTotals({ inBase: 2, inBaseByMe: 5 })).toEqual({ inBase: 2, mine: 2, byAdmin: 0 })
   })
 
+  it('al coordinador con ayudantes: lo de cada uno, que no es del admin', () => {
+    const l = { inBase: 48, inBaseByMe: 20, helpers: [{ name: 'MARÍA PÉREZ', inBase: 12 }, { name: 'AYUDANTE 2', inBase: 0 }] }
+    expect(leaderTotals(l)).toEqual({ inBase: 48, mine: 20, byAdmin: 16, helpers: [{ name: 'MARÍA PÉREZ', inBase: 12 }] })
+    expect(leaderTotalsText(l)).toBe('48 afiliados en la base · 20 los digitaste tú · 12 María Pérez · 16 los agregó el admin')
+    // Nunca más de lo que hay en la base
+    expect(leaderTotals({ inBase: 5, inBaseByMe: 4, helpers: [{ name: 'MARÍA PÉREZ', inBase: 3 }] })).toEqual({
+      inBase: 5,
+      mine: 4,
+      byAdmin: 0,
+      helpers: [{ name: 'MARÍA PÉREZ', inBase: 1 }],
+    })
+  })
+
   it('lo pendiente, aparte', () => {
     expect(pendingText(leaders[0])).toBe('3 por verificar · 1 por corregir')
     expect(pendingText(leaders[0], { showNotIn: true })).toBe('3 por verificar · 1 por corregir · 1 no entró')

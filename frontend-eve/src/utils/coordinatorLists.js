@@ -1,6 +1,8 @@
 // El coordinador al digitar (ver pages/CoordinatorHome.jsx): los filtros de
 // sus líderes y de lo que envió a cada uno, y el total de cada líder en la base.
 
+import { titleCaseName } from './homeSummary.js'
+
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 
 // ---- Sus líderes ----
@@ -22,18 +24,28 @@ export function leaderChipOptions(leaders, { showNotIn = false } = {}) {
 
 export const leaderMatchesChip = (leader, chip) => (LEADER_CHIPS.find((c) => c.id === chip) ?? LEADER_CHIPS[0]).match(leader)
 
-// El total del líder: «30 en la base · 20 los digitaste tú · 10 los agregó el admin»
+// El total del líder: «30 en la base · 20 los digitaste tú · 10 los agregó el admin». Al
+// coordinador con ayudantes, también lo de cada uno («6 María Pérez»): no es del admin.
 export function leaderTotals(l) {
   const inBase = l?.inBase ?? 0
   const mine = Math.min(l?.inBaseByMe ?? 0, inBase)
-  return { inBase, mine, byAdmin: inBase - mine }
+  let left = inBase - mine
+  const helpers = []
+  for (const h of l?.helpers ?? []) {
+    const count = Math.min(h.inBase ?? 0, left)
+    if (count <= 0) continue
+    helpers.push({ name: h.name, inBase: count })
+    left -= count
+  }
+  return { inBase, mine, byAdmin: left, ...(helpers.length ? { helpers } : {}) }
 }
 
 export function leaderTotalsText(l) {
-  const { inBase, mine, byAdmin } = leaderTotals(l)
+  const { inBase, mine, byAdmin, helpers = [] } = leaderTotals(l)
   if (inBase === 0) return 'Todavía no tiene afiliados en la base'
   const parts = [`${n(inBase)} ${inBase === 1 ? 'afiliado' : 'afiliados'} en la base`]
   if (mine > 0) parts.push(`${n(mine)} los digitaste tú`)
+  for (const h of helpers) parts.push(`${n(h.inBase)} ${titleCaseName(h.name)}`)
   if (byAdmin > 0) parts.push(`${n(byAdmin)} ${byAdmin === 1 ? 'lo agregó' : 'los agregó'} el admin`)
   return parts.join(' · ')
 }

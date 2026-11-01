@@ -24,6 +24,7 @@ import { ACCESS_UNTIL_EVENT, hideAccessBanner, timeText } from '../utils/accessD
 import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
 import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
 import ReturnedFlow from './ReturnedFlow.jsx'
+import CoordinatorHelpersCard from './CoordinatorHelpersCard.jsx'
 import CoordinatorSearch from './CoordinatorSearch.jsx'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import {
@@ -49,6 +50,11 @@ import {
 // pone su foto y, antes de digitarle a un líder, la de ese líder (solo si no
 // tienen; después solo el admin la cambia). Sin señal, la foto se guarda en el
 // equipo y se sube sola (ver usePersonPhotoQueue).
+//
+// El Ayudante de un coordinador (me.helperOf) usa esta misma pantalla: digita
+// para los líderes de su coordinador, con su plazo; sin «Mis Líderes» ni fotos
+// obligatorias. Al coordinador que tiene ayudantes le sale «Tus ayudantes para
+// digitar», con el usuario y la contraseña de cada uno (CoordinatorHelpersCard).
 
 const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres' }
 const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes' }
@@ -120,12 +126,14 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
 
   if (!view) {
     return (
-      <Page title="Coordinador" name={titleCaseName(me.name)} onLogout={onLogout}>
+      <Page title={me.helperOf ? 'Ayudante' : 'Coordinador'} name={personLine(me)} onLogout={onLogout}>
         <NoSignalBanner />
         <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
-          <p className="text-[17px] font-semibold text-ink">Todavía no tienes nada habilitado</p>
+          <p className="text-[17px] font-semibold text-ink">
+            {me.helperOf ? `${titleCaseName(me.helperOf.name)} todavía no tiene habilitado digitar` : 'Todavía no tienes nada habilitado'}
+          </p>
           <p className="text-[14px] text-ink-2 mt-1">
-            Cuando el admin te habilite algo, te aparece aquí. Puedes cerrar y volver a entrar más tarde.
+            Cuando el admin {me.helperOf ? 'se lo habilite' : 'te habilite algo'}, te aparece aquí. Puedes cerrar y volver a entrar más tarde.
           </p>
         </div>
       </Page>
@@ -141,6 +149,10 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   }
   return <DigitPage user={user} me={me} view={view} target={target} switcher={switcher} onLogout={onLogout} onReloadMe={loadMe} />
 }
+
+// Debajo del título: su nombre (el Ayudante, también de quién es ayudante)
+const personLine = (me) =>
+  me.helperOf ? `${titleCaseName(me.name)} · ayudante de ${titleCaseName(me.helperOf.name)}` : titleCaseName(me.name)
 
 function Page({ title, name, onLogout, pill, logoutMessage, avatar, children }) {
   return (
@@ -211,7 +223,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   return (
     <Page
       title={LABELS[view]}
-      name={titleCaseName(me.name)}
+      name={personLine(me)}
       avatar={ownPhoto ? <PersonAvatar src={ownPhoto} name={me.name} size="w-9 h-9 text-[12px]" /> : null}
       onLogout={onLogout}
       pill={<OfflinePill queue={queue} onOpen={() => setReviewing(true)} />}
@@ -228,10 +240,13 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
       {view === 'digit' && closed && (
         <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3 text-[14px] text-amber-900">
           <p className="font-semibold">
-            El plazo para digitar se cerró el {longDay(me.digitUntil)} a las {timeText(me.digitUntil)}
+            {me.helperOf ? `El plazo para digitar de ${titleCaseName(me.helperOf.name)}` : 'El plazo para digitar'} se cerró el{' '}
+            {longDay(me.digitUntil)} a las {timeText(me.digitUntil)}
           </p>
           <p className="mt-0.5">
-            Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, comunícate con el admin.
+            {me.helperOf
+              ? `Lo que enviaste sigue su camino: lo revisa el verificador. Cuando el admin le dé más tiempo a ${titleCaseName(me.helperOf.name)}, puedes seguir.`
+              : 'Lo que enviaste sigue su camino: lo revisa el verificador. Si necesitas más tiempo, comunícate con el admin.'}
           </p>
         </div>
       )}
@@ -300,11 +315,18 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
           />
         ) : (
           <>
-            {!closed && (
-              <p className="rounded-card-sm bg-field px-3.5 py-2.5 text-[13px] text-ink-2">
-                📋 Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
-              </p>
-            )}
+            {!me.helperOf && <CoordinatorHelpersCard />}
+            {!closed &&
+              (me.helperOf ? (
+                <p className="rounded-card-sm bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-[14px] text-blue-900">
+                  <span className="font-semibold">Digitas para {titleCaseName(me.helperOf.name)}.</span> Escoge uno de sus líderes y digita
+                  sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
+                </p>
+              ) : (
+                <p className="rounded-card-sm bg-field px-3.5 py-2.5 text-[13px] text-ink-2">
+                  📋 Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
+                </p>
+              ))}
             <CoordinatorSearch
               onOpen={(leaderCedula, cedula) => {
                 setFocus(cedula)
@@ -312,6 +334,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
               }}
             />
             <LeaderList
+              title={me.helperOf ? `Líderes de ${titleCaseName(me.helperOf.name)}` : 'Tus líderes'}
               leaders={leaders}
               showNotIn={me.showRejected}
               photoRequired={me.photoRequired && !closed}
@@ -326,7 +349,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   )
 }
 
-function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
+function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title = 'Tus líderes' }) {
   const [query, setQuery] = useState('')
   const [onlyNoPhoto, setOnlyNoPhoto] = useState(false)
   const [chip, setChip] = useState('all')
@@ -342,8 +365,10 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen }) {
     (l) => matchesPerson(l, query) && (!filterNoPhoto || lacking.has(l.cedula)) && leaderMatchesChip(l, activeChip),
   )
   return (
-    <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Tus líderes">
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Tus líderes · {n(leaders.length)}</p>
+    <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label={title}>
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">
+        {title} · {n(leaders.length)}
+      </p>
       {photoRequired && lacking.size > 0 && (
         <p className="mt-2 rounded-card-sm bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] text-amber-900">
           📷{' '}

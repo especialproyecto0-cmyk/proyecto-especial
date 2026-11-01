@@ -42,6 +42,7 @@ const KNOWN_ROLES = [
   'viewer',
   'llamador',
   'digitador',
+  'ayudante',
 ]
 
 function FullPageSpinner() {
@@ -111,7 +112,8 @@ function App() {
         </TopBanners>
         {user.role === 'superadmin' && <PlatformDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'leader' && <LeaderDashboard user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
-        {user.role === 'coordinator' && <CoordinatorHome user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
+        {/* El Ayudante de un coordinador digita en la misma pantalla, para él (ver CoordinatorHome) */}
+        {['coordinator', 'ayudante'].includes(user.role) && <CoordinatorHome user={user} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />}
         {['admin', 'supervisor', 'viewer'].includes(user.role) && <StaffDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'reviewer' && <ReviewerDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'pedagogo' && <PedagogoDashboard user={user} onLogout={handleLogout} />}

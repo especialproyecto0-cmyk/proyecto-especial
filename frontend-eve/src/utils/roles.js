@@ -11,6 +11,7 @@ export const ROLE_LABELS = {
   viewer: 'Visor',
   llamador: 'Llamador',
   digitador: 'Digitador',
+  ayudante: 'Ayudante de coordinador',
 }
 
 export function roleLabel(role) {

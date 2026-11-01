@@ -9,6 +9,9 @@ import { session } from '../lib/api.mjs'
 // hora de última conexión, y QA no cambia nada.
 const ALLOWED_WRITES = [/\/auth\/login$/, /\/auth\/switch-role$/]
 const SILENT_BLOCK = [/\/users\/heartbeat$/]
+// Consultas que van por POST porque llevan una lista (no guardan nada): las fotos de varias personas
+// a la vez y comparar una base externa
+const READ_POSTS = [/\/affiliates\/photo-urls$/, /\/person-photos\/batch\/images$/, /\/external-cross$/]
 
 // Entra como un rol sin pasar por el formulario (la prueba del formulario va
 // aparte): deja la sesión en el navegador como lo hace la pantalla de entrada.
@@ -54,7 +57,7 @@ export function watch(page) {
   page.route(`${API_URL}/**`, (route) => {
     const req = route.request()
     const path = req.url().slice(API_URL.length).split('?')[0]
-    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || ALLOWED_WRITES.some((r) => r.test(path))) return route.continue()
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || [...ALLOWED_WRITES, ...READ_POSTS].some((r) => r.test(path))) return route.continue()
     if (!SILENT_BLOCK.some((r) => r.test(path))) w.blockedWrites.push(`${req.method()} ${path}`)
     return route.fulfill({ status: 204, body: '' })
   })
@@ -94,4 +97,63 @@ export function resetWatch(w) {
   w.apiErrors.length = 0
   w.blockedWrites.length = 0
   w.consoleErrors.length = 0
+}
+
+// La ficha de una persona: el panel que se abre encima de la pantalla al tocar un nombre
+export const ficha = (page) =>
+  page.getByText(/^(Ficha de la persona|Ficha de consulta)/).locator('xpath=ancestor::div[contains(@class,"overflow-y-auto")][1]')
+
+// La vista previa de un PDF o un Excel
+export const preview = (page) => page.getByRole('dialog', { name: 'Vista previa' })
+
+// Espera a que la vista previa termine de armarse
+export async function previewReady(page) {
+  const dialog = preview(page)
+  await expect(dialog).toBeVisible({ timeout: 120_000 })
+  await expect(dialog.getByText('Preparando…')).toBeHidden({ timeout: 90_000 })
+  return dialog
+}
+
+// Imprimir y Compartir abren ventanas del sistema que una prueba no puede ver: se anota que la app
+// las pidió (con el PDF) y no se abre nada. window.__qa.printed / window.__qa.shared
+export async function watchPrintAndShare(page, { share = false } = {}) {
+  await page.addInitScript((share) => {
+    window.__qa = { printed: [], shared: [] }
+    new MutationObserver((changes) => {
+      for (const c of changes)
+        for (const n of c.addedNodes) if (n.tagName === 'IFRAME' && String(n.src).startsWith('blob:')) window.__qa.printed.push(n.src)
+    }).observe(document.documentElement, { childList: true, subtree: true })
+    window.open = (url) => {
+      window.__qa.printed.push(String(url))
+      return null
+    }
+    if (share) {
+      navigator.canShare = () => true
+      navigator.share = async (data) => {
+        window.__qa.shared.push(...(data.files ?? []).map((f) => `${f.name} (${f.type})`))
+      }
+    }
+  }, share)
+}
+
+// La primera opción de un desplegable que no sea «Todos…»
+export async function firstRealOption(select) {
+  const options = await select.locator('option').evaluateAll((os) => os.map((o) => ({ value: o.value, label: o.textContent.trim() })))
+  return options.find((o) => o.value && !/^(Todos|Todas|Elegir|Elige)/i.test(o.label))
+}
+
+// «Mostrando 4 de 10 filtrados (70 en total)» → { shown: 4, filtered: 10, total: 70 }
+export async function shownCount(page) {
+  const text = await page.getByText(/^Mostrando \d/).first().innerText()
+  const [shown, filtered, total] = (text.match(/\d+/g) ?? []).map(Number)
+  return { shown, filtered, total }
+}
+
+// Deslizar con el dedo sobre algo (dx < 0: hacia la izquierda)
+export async function swipe(locator, dx) {
+  await locator.evaluate((el, dx) => {
+    const touch = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 })
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [touch(200)], changedTouches: [touch(200)], bubbles: true }))
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [touch(200 + dx)], bubbles: true }))
+  }, dx)
 }

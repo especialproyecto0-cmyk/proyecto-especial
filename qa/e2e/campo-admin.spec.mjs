@@ -88,7 +88,7 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     // Totales de la Campaña (Informes) dice lo mismo
     const p2 = await page.context().newPage()
     const w2 = await enterAs(p2, 'admin')
-    await p2.goto('/#/informes?informe=totales')
+    await p2.goto('/#/informes?informe=totales-campana')
     await settle(p2, 1200)
     const first = p2.locator('main table tbody tr').first()
     await expect(first, 'el total de afiliados en Informes').toContainText(String(totals.rows.length))

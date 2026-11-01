@@ -114,19 +114,12 @@ export async function previewReady(page) {
   return dialog
 }
 
-// Imprimir y Compartir abren ventanas del sistema que una prueba no puede ver: se anota que la app
-// las pidió (con el PDF) y no se abre nada. window.__qa.printed / window.__qa.shared
+// Compartir abre una ventana del sistema que una prueba no puede ver: se anota lo que la app pidió
+// compartir (el PDF) en window.__qa.shared, sin abrir nada. Imprimir se revisa por el marco oculto
+// con el PDF que la app arma para la impresión del navegador.
 export async function watchPrintAndShare(page, { share = false } = {}) {
   await page.addInitScript((share) => {
-    window.__qa = { printed: [], shared: [] }
-    new MutationObserver((changes) => {
-      for (const c of changes)
-        for (const n of c.addedNodes) if (n.tagName === 'IFRAME' && String(n.src).startsWith('blob:')) window.__qa.printed.push(n.src)
-    }).observe(document.documentElement, { childList: true, subtree: true })
-    window.open = (url) => {
-      window.__qa.printed.push(String(url))
-      return null
-    }
+    window.__qa = { shared: [] }
     if (share) {
       navigator.canShare = () => true
       navigator.share = async (data) => {

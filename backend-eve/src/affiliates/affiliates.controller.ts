@@ -18,8 +18,11 @@ import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
 
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 
-// Informes y Gráficas aceptan lo armado hasta hace 2 minutos (ver SharedJsonCache); Exportar pide ?fresh=1
+// Informes y Gráficas aceptan lo armado hasta hace 2 minutos; hasta 15 minutos
+// se sirve enseguida y se arma lo nuevo por detrás (ver SharedJsonCache).
+// Exportar pide ?fresh=1.
 const REPORT_MAX_STALE_MS = 120_000;
+const REPORT_REFRESH_MS = 15 * 60_000;
 
 // Una foto ya aprobada en Revisión de Fotos no la cambia el Líder (en su
 // pantalla tampoco sale el botón): con el permiso de subida podría
@@ -34,7 +37,7 @@ function assertLeaderCanChangePhoto(affiliate: { photoStatus: string }) {
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AffiliatesController {
   // Los datos de Informes, armados una vez para todos (ver shared-json-cache.ts)
-  private readonly reportCache = new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS);
+  private readonly reportCache = new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS, REPORT_REFRESH_MS);
 
   constructor(
     private readonly affiliatesService: AffiliatesService,

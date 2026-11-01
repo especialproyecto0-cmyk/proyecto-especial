@@ -11,15 +11,38 @@
 
 // { columns: ['personCedula', ..., 'person.firstName', ...], rows: [[...], ...] }
 // leaders: GET /leaders (con person y coordinator.person)
+// Más liviana (v: 2, ver backend affiliate-report-data.ts › compactReport): los
+// textos repetidos llegan una vez en dict[columna] y en cada fila su número;
+// las fechas, en milisegundos. Aquí vuelven a ser exactamente lo de antes
+// (el texto, y la fecha como "2026-10-14T13:20:05.123Z"), así cada informe
+// sale igual.
 export function hydrateAffiliates(reportData, leaders) {
   const leaderByCedula = new Map(leaders.map((l) => [l.personCedula, l]))
-  const fields = reportData.columns.map((c) => (c.startsWith('person.') ? { person: true, key: c.slice(7) } : { person: false, key: c }))
+  const dict = reportData.dict ?? {}
+  const time = new Set(reportData.time ?? [])
+  const fields = reportData.columns.map((c) => ({
+    person: c.startsWith('person.'),
+    key: c.startsWith('person.') ? c.slice(7) : c,
+    list: dict[c] ?? null,
+    time: time.has(c),
+  }))
+  // Las fechas se repiten mucho (todo un Excel entra con la misma): cada una se convierte una vez
+  const iso = new Map()
+  const toIso = (ms) => {
+    let text = iso.get(ms)
+    if (text === undefined) {
+      text = new Date(ms).toISOString()
+      iso.set(ms, text)
+    }
+    return text
+  }
+  const value = (f, v) => (v === null || v === undefined ? null : f.list ? (f.list[v] ?? null) : f.time ? toIso(v) : v)
   return reportData.rows.map((row) => {
     const affiliate = {}
     const person = {}
     fields.forEach((f, i) => {
-      if (f.person) person[f.key] = row[i]
-      else affiliate[f.key] = row[i]
+      if (f.person) person[f.key] = value(f, row[i])
+      else affiliate[f.key] = value(f, row[i])
     })
     person.cedula = affiliate.personCedula
     affiliate.person = person

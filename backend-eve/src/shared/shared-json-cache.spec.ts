@@ -145,6 +145,38 @@ describe('Informes: lo armado hace un rato, aunque haya cambios', () => {
   });
 });
 
+describe('Informes: lo de hace unos minutos ya, lo nuevo por detrás', () => {
+  const STALE = 120_000;
+  const REFRESH = 15 * 60_000;
+
+  it('entre maxStaleMs y refreshMs: responde lo guardado enseguida y arma lo nuevo para el siguiente', async () => {
+    const t = clock();
+    const cache = new SharedJsonCache(t.now, STALE, REFRESH);
+    await cache.get(1, '7', () => Promise.resolve({ n: 'viejo' }), true);
+    t.pass(5 * 60_000);
+    let release: () => void = () => undefined;
+    const build = vi.fn(() => new Promise<unknown>((resolve) => (release = () => resolve({ n: 'nuevo' }))));
+    // No espera a que se arme: le llega lo de hace 5 minutos
+    expect(unzip(await cache.get(1, '9', build, true))).toEqual({ n: 'viejo' });
+    // Mientras se arma, otro tampoco espera ni lo arma otra vez
+    expect(unzip(await cache.get(1, '9', build, true))).toEqual({ n: 'viejo' });
+    expect(build).toHaveBeenCalledTimes(1);
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(unzip(await cache.get(1, '9', () => Promise.reject(new Error('no debería armar')), true))).toEqual({ n: 'nuevo' });
+  });
+
+  it('más viejo que refreshMs, o sin allowStale (Exportar): se espera a lo nuevo', async () => {
+    const t = clock();
+    const cache = new SharedJsonCache(t.now, STALE, REFRESH);
+    await cache.get(1, '7', () => Promise.resolve({ n: 'viejo' }), true);
+    t.pass(REFRESH);
+    expect(unzip(await cache.get(1, '8', () => Promise.resolve({ n: 'nuevo' }), true))).toEqual({ n: 'nuevo' });
+    t.pass(5 * 60_000);
+    expect(unzip(await cache.get(1, '9', () => Promise.resolve({ n: 'al día' })))).toEqual({ n: 'al día' });
+  });
+});
+
 describe('Responder el JSON ya comprimido', () => {
   function response() {
     const headers: Record<string, string> = {};

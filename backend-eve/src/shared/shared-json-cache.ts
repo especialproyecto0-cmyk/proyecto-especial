@@ -31,6 +31,10 @@ interface Entry {
 //   segundo) la versión cambia todo el tiempo y, sin esto, cada admin que
 //   abre Informes lo arma de nuevo (con 250 mil afiliados: 4–9 s y ~60 MB
 //   cada vez). Lo que no puede salir viejo (Exportar) pide sin allowStale.
+// - con refreshMs (más largo que maxStaleMs), lo que tiene entre maxStaleMs
+//   y refreshMs se sirve enseguida y se arma lo nuevo por detrás, para el
+//   siguiente: nadie se queda esperando los segundos que toma armarlo. Más
+//   viejo que refreshMs (o si no hay nada), se espera a que se arme.
 export class SharedJsonCache {
   private readonly entries = new Map<number, Entry>();
   private readonly building = new Map<string, Promise<Buffer>>();
@@ -40,6 +44,7 @@ export class SharedJsonCache {
   constructor(
     private readonly now: () => number = Date.now,
     private readonly maxStaleMs = 0,
+    private readonly refreshMs = 0,
   ) {}
 
   get(
@@ -54,36 +59,42 @@ export class SharedJsonCache {
       return Promise.resolve(hit.gz);
     if (hit && allowStale && age < this.maxStaleMs)
       return Promise.resolve(hit.gz);
+    if (hit && allowStale && age < this.refreshMs) {
+      // Lo de hace un rato, ya; lo nuevo, por detrás (una sola vez a la vez)
+      if (!this.buildingAny.has(campaignId))
+        this.startBuild(campaignId, version, build).catch(() => undefined);
+      return Promise.resolve(hit.gz);
+    }
     if (allowStale && this.maxStaleMs > 0) {
       const any = this.buildingAny.get(campaignId);
       if (any) return any;
     }
+    return this.building.get(`${campaignId}:${version}`) ?? this.startBuild(campaignId, version, build);
+  }
 
+  private startBuild(campaignId: number, version: string, build: () => Promise<unknown>): Promise<Buffer> {
     const key = `${campaignId}:${version}`;
-    let pending = this.building.get(key);
-    if (!pending) {
-      const at = this.now();
-      const keep = Math.max(SHARED_CACHE_TTL_MS, this.maxStaleMs);
-      pending = (async () => {
-        const gz = await gzipAsync(Buffer.from(JSON.stringify(await build())));
-        const entry = { version, at, gz };
-        // Si mientras tanto quedó guardado algo más nuevo, se deja ese
-        const current = this.entries.get(campaignId);
-        if (!current || current.at <= at) this.entries.set(campaignId, entry);
-        // Que no quede ocupando memoria si nadie más la pide
-        setTimeout(() => {
-          if (this.entries.get(campaignId) === entry)
-            this.entries.delete(campaignId);
-        }, keep).unref();
-        return gz;
-      })().finally(() => {
-        this.building.delete(key);
-        if (this.buildingAny.get(campaignId) === pending)
-          this.buildingAny.delete(campaignId);
-      });
-      this.building.set(key, pending);
-      this.buildingAny.set(campaignId, pending);
-    }
+    const at = this.now();
+    const keep = Math.max(SHARED_CACHE_TTL_MS, this.maxStaleMs, this.refreshMs);
+    const pending: Promise<Buffer> = (async () => {
+      const gz = await gzipAsync(Buffer.from(JSON.stringify(await build())));
+      const entry = { version, at, gz };
+      // Si mientras tanto quedó guardado algo más nuevo, se deja ese
+      const current = this.entries.get(campaignId);
+      if (!current || current.at <= at) this.entries.set(campaignId, entry);
+      // Que no quede ocupando memoria si nadie más la pide
+      setTimeout(() => {
+        if (this.entries.get(campaignId) === entry)
+          this.entries.delete(campaignId);
+      }, keep).unref();
+      return gz;
+    })().finally(() => {
+      this.building.delete(key);
+      if (this.buildingAny.get(campaignId) === pending)
+        this.buildingAny.delete(campaignId);
+    });
+    this.building.set(key, pending);
+    this.buildingAny.set(campaignId, pending);
     return pending;
   }
 }

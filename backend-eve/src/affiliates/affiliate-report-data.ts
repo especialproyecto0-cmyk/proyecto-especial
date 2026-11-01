@@ -60,3 +60,72 @@ const SQL_KEYS = REPORT_COLUMNS.map((c) => (c.startsWith('person.') ? c.slice('p
 export function toReportRow(r: Record<string, unknown>): unknown[] {
   return SQL_KEYS.map((key) => r[key] ?? null);
 }
+
+// Más liviano (v: 2). Con 250 mil afiliados la tabla pesaba ~60 MB sin
+// comprimir, y el navegador tenía que leerla entera (en el celular, mucha
+// memoria). Ahora:
+// - los textos que se repiten miles de veces (el líder, el puesto de
+//   votación y su dirección, la localidad, el municipio, el barrio…) van una
+//   sola vez en dict[columna], y en cada fila solo su número en esa lista;
+// - las fechas van como milisegundos (un número) en vez de texto.
+// El navegador lo vuelve exactamente a lo de antes (ver frontend
+// utils/reportData.js), así que cada informe sale igual.
+export const REPORT_DICT_COLUMNS = [
+  'leaderCedula',
+  'crossStatus',
+  'photoStatus',
+  'votingDepartment',
+  'votingMunicipality',
+  'votingZone',
+  'votingLocality',
+  'votingPlace',
+  'votingAddress',
+  'votingTable',
+  'person.neighborhood',
+  'person.municipality',
+  'person.sex',
+] as const;
+export const REPORT_TIME_COLUMNS = ['registeredAt', 'uploadedAt', 'reviewedAt'] as const;
+
+export interface CompactReport {
+  v: 2;
+  columns: readonly string[];
+  dict: Record<string, unknown[]>;
+  time: readonly string[];
+  rows: unknown[][];
+}
+
+export function compactReport(sqlRows: Record<string, unknown>[]): CompactReport {
+  const dictIndex = new Map<number, Map<unknown, number>>();
+  const dict: Record<string, unknown[]> = {};
+  const timeAt = new Set<number>();
+  REPORT_COLUMNS.forEach((c, i) => {
+    if ((REPORT_DICT_COLUMNS as readonly string[]).includes(c)) {
+      dictIndex.set(i, new Map());
+      dict[c] = [];
+    }
+    if ((REPORT_TIME_COLUMNS as readonly string[]).includes(c)) timeAt.add(i);
+  });
+  const rows = sqlRows.map((r) =>
+    SQL_KEYS.map((key, i) => {
+      const value = r[key] ?? null;
+      if (value === null) return null;
+      const index = dictIndex.get(i);
+      if (index) {
+        let n = index.get(value);
+        if (n === undefined) {
+          n = index.size;
+          index.set(value, n);
+          dict[REPORT_COLUMNS[i]].push(value);
+        }
+        return n;
+      }
+      if (timeAt.has(i)) {
+        const ms = value instanceof Date ? value.getTime() : Date.parse(String(value));
+        return Number.isNaN(ms) ? null : ms;
+      }
+      return value;
+    }),
+  );
+  return { v: 2, columns: REPORT_COLUMNS, dict, time: REPORT_TIME_COLUMNS, rows };
+}

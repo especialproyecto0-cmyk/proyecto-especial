@@ -43,6 +43,35 @@ describe('hydrateAffiliates', () => {
   })
 })
 
+describe('hydrateAffiliates con la tabla liviana (v: 2)', () => {
+  it('los textos de la lista y las fechas en milisegundos vuelven a ser exactamente lo de antes', () => {
+    const compact = {
+      v: 2,
+      columns: ['personCedula', 'leaderCedula', 'crossStatus', 'votingPlace', 'registeredAt', 'uploadedAt', 'person.firstName', 'person.neighborhood'],
+      dict: { leaderCedula: ['2001', '9999'], crossStatus: ['found', 'not_found'], votingPlace: ['COLEGIO SAN JOSÉ'], 'person.neighborhood': ['BOSTON'] },
+      time: ['registeredAt', 'uploadedAt', 'reviewedAt'],
+      rows: [
+        ['3001', 0, 0, 0, Date.parse('2026-10-14T13:20:05.123Z'), null, 'ANA', 0],
+        ['3002', 1, 1, null, Date.parse('2026-10-15T00:00:00.000Z'), Date.parse('2026-10-16T08:00:00.000Z'), 'BETO', null],
+      ],
+    }
+    const [a, b] = hydrateAffiliates(compact, leaders)
+    expect(a).toMatchObject({
+      personCedula: '3001',
+      leaderCedula: '2001',
+      crossStatus: 'found',
+      votingPlace: 'COLEGIO SAN JOSÉ',
+      registeredAt: '2026-10-14T13:20:05.123Z',
+      uploadedAt: null,
+      person: { cedula: '3001', firstName: 'ANA', neighborhood: 'BOSTON' },
+    })
+    expect(a.leader).toBe(leaders[0])
+    expect(b).toMatchObject({ leaderCedula: '9999', crossStatus: 'not_found', votingPlace: null, uploadedAt: '2026-10-16T08:00:00.000Z' })
+    expect(b.person.neighborhood).toBe(null)
+    expect(b.leader).toBe(null)
+  })
+})
+
 describe('getReportAffiliates', () => {
   it('responde como api.get (resuelve a { data }) y no rearma si la respuesta es la misma', async () => {
     const api = { get: vi.fn((url) => Promise.resolve({ data: url === '/leaders' ? leaders : reportData })) }

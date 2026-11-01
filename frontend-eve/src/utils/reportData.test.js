@@ -84,8 +84,8 @@ describe('getReportAffiliates', () => {
   it('Informes pide lo de siempre (puede ser de hace un rato); Exportar, al día', async () => {
     const api = { get: vi.fn((url) => Promise.resolve({ data: url === '/leaders' ? leaders : reportData })) }
     await getReportAffiliates(api)
-    expect(api.get).toHaveBeenCalledWith('/affiliates/report-data')
+    expect(api.get).toHaveBeenCalledWith('/affiliates/report-data?v=2')
     await getReportAffiliates(api, { fresh: true })
-    expect(api.get).toHaveBeenCalledWith('/affiliates/report-data?fresh=1')
+    expect(api.get).toHaveBeenCalledWith('/affiliates/report-data?v=2&fresh=1')
   })
 })

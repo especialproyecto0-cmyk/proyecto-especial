@@ -84,7 +84,7 @@ api.interceptors.response.use(
 // borrado" de Pedagogía de Afiliados (borra afiliados) o "aplicar
 // correcciones" de Pedagogía (cambia direcciones y teléfonos): Organización
 // seguía mostrando lo viejo hasta 30s. Ver shouldInvalidateCache en apiCache.js.
-const CACHEABLE_PATHS = new Set(['/affiliates', '/affiliates/report-data', '/leaders', '/coordinators', '/groups'])
+const CACHEABLE_PATHS = new Set(['/affiliates', '/affiliates/report-data?v=2', '/leaders', '/coordinators', '/groups'])
 const CACHE_TTL_MS = 30_000
 const getCache = new Map() // path -> { promise, timestamp }
 

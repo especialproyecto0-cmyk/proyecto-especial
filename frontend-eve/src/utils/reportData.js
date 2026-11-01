@@ -58,8 +58,9 @@ const hydrated = new WeakMap()
 // Igual que api.get('/affiliates'): resuelve a { data: [afiliados] }.
 // Para Informes y Gráficas el servidor puede dar lo armado hasta hace 2 minutos
 // (en plena jornada los datos cambian cada segundo); fresh (Exportar): al día.
-export const REPORT_DATA_PATH = '/affiliates/report-data'
-export const reportDataPath = (fresh) => (fresh ? `${REPORT_DATA_PATH}?fresh=1` : REPORT_DATA_PATH)
+// ?v=2: la tabla liviana (sin v, el servidor manda la de antes: para una pantalla vieja abierta)
+export const REPORT_DATA_PATH = '/affiliates/report-data?v=2'
+export const reportDataPath = (fresh) => (fresh ? `${REPORT_DATA_PATH}&fresh=1` : REPORT_DATA_PATH)
 
 export async function getReportAffiliates(api, { fresh = false } = {}) {
   const [reportRes, leadersRes] = await Promise.all([api.get(reportDataPath(fresh)), api.get('/leaders')])

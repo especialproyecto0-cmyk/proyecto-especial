@@ -18,7 +18,7 @@ import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
 import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
-import { compactReport, REPORT_DATA_SQL, type CompactReport } from './affiliate-report-data.js';
+import { compactReport, REPORT_COLUMNS, REPORT_DATA_SQL, toReportRow, type CompactReport } from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
 
@@ -297,10 +297,12 @@ export class AffiliatesService {
   }
 
   // Informes y Gráficas: tabla compacta de afiliados (ver affiliate-report-data.ts).
-  // Más liviana: textos repetidos una vez y fechas como número (ver compactReport)
-  async reportData(): Promise<CompactReport> {
+  // Más liviana (v2): textos repetidos una vez y fechas como número (ver
+  // compactReport). La de antes (columns y rows) solo para una pantalla vieja
+  // que siga abierta después de montar una versión nueva, hasta que recargue.
+  async reportData(compact = true): Promise<CompactReport | { columns: readonly string[]; rows: unknown[][] }> {
     const rows: Record<string, unknown>[] = await this.affiliatesRepository.manager.query(REPORT_DATA_SQL);
-    return compactReport(rows);
+    return compact ? compactReport(rows) : { columns: REPORT_COLUMNS, rows: rows.map(toReportRow) };
   }
 
   findAll(): Promise<Affiliate[]> {

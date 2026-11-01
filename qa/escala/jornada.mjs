@@ -255,7 +255,7 @@ async function admin(vu, i) {
   } else {
     // Informes, Organización y Exportar (lo pesado)
     while (live()) {
-      await call(token, 'GET', '/affiliates/report-data', null, 'admin: informes (tabla de todos)')
+      await call(token, 'GET', '/affiliates/report-data?v=2', null, 'admin: informes (tabla de todos)')
       await call(token, 'GET', '/affiliates/counts-by-leader', null, 'admin: organización (cuántos por líder)')
       await call(token, 'GET', '/affiliates/page?limit=50&offset=0', null, 'admin: organización (afiliados)')
       await nap(between(180_000, 300_000))

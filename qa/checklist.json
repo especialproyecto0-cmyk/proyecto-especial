@@ -178,6 +178,12 @@
     "tag": null
    },
    {
+    "id": "fic-fotoslideres",
+    "what": "En la ficha de un coordinador, abre «📷 Fotos de sus líderes», toca una foto y pasa a la siguiente (flechas o deslizando). Imprime la hoja de fotos.",
+    "expect": "Sale cerrada y dice cuántos no tienen foto. Abierta: cada líder con su foto o sus iniciales y «Sin foto»; el buscador de líderes también filtra. El PDF trae a todos con nombre, cédula y celular.",
+    "tag": null
+   },
+   {
     "id": "fic-cruces",
     "what": "Abre “Cruces con otros líderes” en un líder que tenga cruces.",
     "expect": "Muestra quién se quedó con cada cédula.",
@@ -352,6 +358,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-digitador-calendario-campana",
+    "what": "Abre el 📅 de un digitador que verificó otra campaña antes de integrarla y toca un día en que lo hizo.",
+    "expect": "Sale aparte «De la campaña …: N aprobados · M no entran · K devueltos» con «Ver los N» (cada persona con cómo quedó); la línea de abajo dice cuántos fueron de otra campaña.",
+    "tag": "datos"
+   },
+   {
     "id": "car-digitadorfoto",
     "what": "Como digitador, digita un afiliado con foto en modo directo y otro en modo planilla; integra la planilla. Prueba también un líder con foto.",
     "expect": "En modo directo la foto queda enseguida en su ficha («(Digitador)»); en planilla, al integrarla, como foto de registro. Sin foto se guarda igual.",
@@ -499,6 +511,12 @@
     "id": "inf-grupo",
     "what": "Filtra por un Grupo en varios informes.",
     "expect": "Las cifras coinciden entre informes.",
+    "tag": null
+   },
+   {
+    "id": "inf-rapido",
+    "what": "Con gente digitando, abre un informe, sal y vuelve a abrirlo a los pocos minutos; luego usa Exportar.",
+    "expect": "La segunda vez sale enseguida (con lo de hace unos minutos). Exportar trae lo de ese momento.",
     "tag": null
    }
   ]

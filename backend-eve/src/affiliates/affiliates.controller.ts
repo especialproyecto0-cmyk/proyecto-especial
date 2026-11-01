@@ -38,6 +38,8 @@ function assertLeaderCanChangePhoto(affiliate: { photoStatus: string }) {
 export class AffiliatesController {
   // Los datos de Informes, armados una vez para todos (ver shared-json-cache.ts)
   private readonly reportCache = new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS, REPORT_REFRESH_MS);
+  // La de antes, para una pantalla vieja todavía abierta (no pide ?v=2)
+  private readonly legacyReportCache = new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS, REPORT_REFRESH_MS);
 
   constructor(
     private readonly affiliatesService: AffiliatesService,
@@ -68,7 +70,9 @@ export class AffiliatesController {
   @Roles('admin', 'supervisor', 'viewer')
   async reportData(@Req() req: Request, @Res() res: Response) {
     const fresh = req.query?.fresh === '1';
-    await sendShared(req, res, this.reportCache, this.dataVersions, () => this.affiliatesService.reportData(), !fresh);
+    const compact = req.query?.v === '2';
+    const cache = compact ? this.reportCache : this.legacyReportCache;
+    await sendShared(req, res, cache, this.dataVersions, () => this.affiliatesService.reportData(compact), !fresh);
   }
 
   // GET /affiliates/counts-by-leader — cuántos afiliados tiene cada líder, por

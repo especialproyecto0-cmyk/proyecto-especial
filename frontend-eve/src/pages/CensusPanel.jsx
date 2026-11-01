@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
-import { showError } from '../utils/notice.js'
+import { showError, showInfo } from '../utils/notice.js'
 
 // Punto de partida: 'not_crossed' es el valor por defecto de TODO afiliado nuevo,
 // venga de Excel o de "Manual" — nadie lo pone a mano, así que contar cuántos
@@ -83,6 +83,16 @@ function CensusPanel({ onCountChange, platform = false }) {
             }
             if (!data.running) {
                 loadStatus() // refresca "Censo en la base de datos" con el conteo final
+                // El archivo traía la misma cédula más de una vez: se tomó la última (ver census.service.ts)
+                if (data.duplicates > 0) {
+                    const n = data.duplicates.toLocaleString('es-CO')
+                    showInfo(
+                        'Censo importado',
+                        data.duplicates === 1
+                            ? 'El archivo traía 1 cédula repetida: se tomó la última vez que aparece.'
+                            : `El archivo traía ${n} cédulas repetidas: de cada una se tomó la última vez que aparece.`,
+                    )
+                }
                 break
             }
             const importedLabel = data.imported.toLocaleString('es-CO')

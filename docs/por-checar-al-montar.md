@@ -577,6 +577,16 @@ Quedaron, en orden:
       Al montar: abrir el 📅 de un digitador que ya trabajó y revisar que
       cuadre.
 
+- [ ] **Excel de afiliados con cédulas de otro líder, y censo con cédulas
+      repetidas** (noviembre 2026). Antes, una fila «Cruzado no ingresado»
+      igual le cambiaba a esa persona el nombre, el celular y la fecha de
+      nacimiento (y le llenaba lo vacío); ahora no la toca. No queda registro
+      de los nombres que se cambiaron así: si se sospecha de alguien, el Super
+      Admin trae sus datos de un respaldo con «Restaurar personas». El censo
+      con una cédula repetida ya no se cae: se toma la última y, al terminar,
+      se dice cuántas venían repetidas. Al montar: si la importación del
+      censo había fallado antes por esto, volver a darle «Reimportar censo».
+
 ## Datos para llevar al servidor nuevo
 
 - [ ] **La lista de barrios ya revisada, sin las correcciones.** En el

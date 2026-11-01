@@ -490,7 +490,15 @@ test.describe('Informes uno por uno', () => {
       const n = Number((await button.innerText()).match(/(\d+)\s*$/)?.[1] ?? 0)
       await button.click()
       await settle(page, 300)
-      if (desktop(test.info())) await expect(rows(page), `${await button.innerText()}`).toHaveCount(n)
+      if (desktop(test.info())) {
+        // La tabla muestra de a 100: «Ver más» hasta que salgan todas
+        const more = main(page).getByRole('button', { name: /^Ver más/ })
+        while (await more.count()) {
+          await more.first().click()
+          await settle(page, 200)
+        }
+        await expect(rows(page), `${await button.innerText()}`).toHaveCount(n)
+      }
     }
     await page.getByRole('group', { name: 'Vista' }).getByRole('button', { name: 'Edades' }).click()
     await settle(page, 400)

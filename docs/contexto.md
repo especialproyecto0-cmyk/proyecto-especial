@@ -188,18 +188,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    - El admin suspende, cambia la contraseña o quita cuando quiera; al quitarlo se le cierra la
      sesión y lo digitado se queda.
    - La contraseña se guarda cifrada con una llave del servidor (no se puede leer de la base) y solo
-     se le muestra al coordinador.
+     se le muestra al coordinador y al admin.
    - Al borrar un coordinador (Configuración) sus ayudantes no se borran, como las demás cuentas: si
      se vuelve a subir con la misma cédula, siguen funcionando; mientras tanto no pueden digitar.
-2. **Error: un Excel con una cédula de otro líder le cambia el nombre a esa persona** — Por definir.
-   Hoy la fila sale «Cruzado no ingresado», pero igual actualiza nombre y datos vacíos de la persona
-   (`backend-eve/src/affiliates/affiliates.service.ts`, `processBatch`: el `INSERT INTO persons` usa
-   todo el lote). Propuesta: la fila que no entra no toca a la persona; la que sí entra se actualiza
-   como hoy.
-3. **Error: el censo se cae si trae una cédula repetida** — Por definir. Con la misma cédula dos
-   veces en el archivo, la importación falla entera («ON CONFLICT DO UPDATE command cannot affect row
-   a second time», `backend-eve/src/census/census.service.ts`). Propuesta: quedarse con la última y
-   seguir.
+2. **Error: un Excel con una cédula de otro líder le cambia el nombre a esa persona** — **Hecha (1
+   nov 2026).** La fila «Cruzado no ingresado» ya no toca a la persona (antes le pisaba nombres,
+   celular y fecha de nacimiento, y le llenaba lo vacío); las que entran se actualizan como siempre.
+3. **Error: el censo se cae si trae una cédula repetida** — **Hecha (1 nov 2026).** Se queda la
+   última vez que aparece cada cédula y la importación sigue; al terminar, la pantalla del censo dice
+   cuántas venían repetidas.
 4. **QA fases 2 y 3** — Aprobadas. Una QA aparte que sí escribe, solo local, sobre una copia de la
    base de prueba con su propio servidor (se borra al terminar): fase 2, lo del día a día (cargas,
    digitar, fotos, censo, formatos, ficha, paneles de campo); fase 3, lo delicado (Configuración,
@@ -217,6 +214,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **1 nov 2026 (en la rama)** — Ayudantes del coordinador: el admin los crea, les cambia la
   contraseña, los suspende y los quita; digitan como el coordinador; el coordinador ve sus usuarios
   y contraseñas; el verificador y el calendario dicen quién digitó.
+- **1 nov 2026** — Dos errores: un Excel de afiliados con una cédula de otro líder ya no le cambia
+  los datos a esa persona; el censo con una cédula repetida ya no se cae (se toma la última y se avisa
+  cuántas venían repetidas). Tres pruebas de la QA que suponían ver toda la lista de una vez (los
+  líderes de Organización en el celular y los cumpleaños de la semana) ahora buscan y usan «Ver más».
 - **1 nov 2026** — QA fase 1: la QA usa las pantallas como cada rol (145 de 202 puntos solos);
   datos de la campaña de prueba; el reporte no cuenta lo saltado. Informes livianos y sin esperas;
   ronda de carga con tareas pesadas; fotos de los líderes en la ficha del coordinador (con PDF);

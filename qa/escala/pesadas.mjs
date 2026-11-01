@@ -12,7 +12,7 @@
 // Nunca contra la real. El censo de prueba lo arma aparte quien corre la ronda.
 //
 //   QA_ESCALA=1 QA_DATABASE_URL=postgres://…@localhost/evecarga QA_CARGA_CLAVE=… \
-//     node escala/pesadas.mjs <minuto en que empieza> <ronda 1-9>
+//     node escala/pesadas.mjs <minuto en que empieza> <ronda 1-9> [solo: excel,fotos,censo,exportar,respaldo]
 import { createRequire } from 'node:module'
 import { writeFileSync } from 'node:fs'
 
@@ -24,7 +24,8 @@ if (process.env.QA_ESCALA !== '1' || !isLocal(API) || !isLocal(DB_URL) || !PASS)
   console.error('Las tareas pesadas escriben: solo con QA_ESCALA=1, la API y QA_DATABASE_URL en localhost, y QA_CARGA_CLAVE.')
   process.exit(1)
 }
-const [START = '7', ROUND = '1'] = process.argv.slice(2)
+const [START = '7', ROUND = '1', ONLY = ''] = process.argv.slice(2)
+const only = new Set(ONLY.split(',').filter(Boolean))
 const GAP_MS = 60_000
 // Una foto de 1×1 (las fotos van del navegador directo a Amazon: al servidor de EVE no le pesa su tamaño)
 const PHOTO = Buffer.from(
@@ -60,7 +61,8 @@ async function call(token, method, path, body, { form } = {}) {
   return { status: res.status, data, bytes: text.length }
 }
 
-async function task(name, run) {
+async function task(id, name, run) {
+  if (only.size && !only.has(id)) return
   const from = minute()
   const t = performance.now()
   console.log(`min ${from} · empieza: ${name}`)
@@ -88,7 +90,7 @@ console.log(`Tareas pesadas (ronda ${ROUND}): empiezan en el minuto ${START}`)
 await sleep(Number(START) * 60_000)
 
 // 1. Un Excel de 20 mil afiliados nuevos, repartidos entre 200 líderes
-await task('subir un Excel de 20.000 afiliados', async () => {
+await task('excel', 'subir un Excel de 20.000 afiliados', async () => {
   const { rows: leaders } = await db.query(`SELECT "personCedula" AS c FROM campaign_1.leaders ORDER BY random() LIMIT 200`)
   const sheet = [['LIDER', 'CEDULA', 'NOMBRES', 'APELLIDOS', 'TELCELU', 'DIRECCION', 'BARRIO', 'CIUDAD']]
   for (let i = 0; i < 20_000; i++)
@@ -109,12 +111,12 @@ await task('subir un Excel de 20.000 afiliados', async () => {
   form.append('file', new Blob([file]), 'afiliados.xlsx')
   const r = await call(admin, 'POST', '/affiliates/bulk-upload', null, { form })
   if (r.status >= 300) throw new Error(`HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`)
-  const d = r.data ?? {}
-  return { creados: d.created ?? d.inserted ?? d.success ?? null, errores: Array.isArray(d.errors) ? d.errors.length : (d.errors ?? null) }
+  const each = Array.isArray(r.data) ? r.data : []
+  return { filas: each.length, entraron: each.filter((x) => x.success).length, noEntraron: each.filter((x) => !x.success).length }
 })
 
 // 2. 500 fotos de personas en bloque (a quien no tiene), como Cargas › Fotos de personas
-await task('subir 500 fotos en bloque', async () => {
+await task('fotos', 'subir 500 fotos en bloque', async () => {
   const { rows } = await db.query(`SELECT cedula FROM campaign_1.persons WHERE "photoPath" IS NULL ORDER BY random() LIMIT 500`)
   const cedulas = rows.map((r) => r.cedula)
   await call(admin, 'POST', '/person-photos/bulk/check', { cedulas })
@@ -141,14 +143,14 @@ await task('subir 500 fotos en bloque', async () => {
 })
 
 // 3. Cruzar todos los afiliados con el censo
-await task('cruzar todos los afiliados con el censo', async () => {
+await task('censo', 'cruzar todos los afiliados con el censo', async () => {
   const r = await call(admin, 'POST', '/census/cross')
   if (r.status >= 300) throw new Error(`HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`)
   return r.data
 })
 
 // 4. Exportar los afiliados, 3 a la vez (Exportar pide lo de ese momento)
-await task('exportar los afiliados (3 a la vez)', async () => {
+await task('exportar', 'exportar los afiliados (3 a la vez)', async () => {
   const each = await Promise.all(
     [1, 2, 3].map(async () => {
       const t = performance.now()
@@ -160,11 +162,11 @@ await task('exportar los afiliados (3 a la vez)', async () => {
 })
 
 // 5. «Hacer respaldo ahora» (Super Admin: todas las campañas)
-await task('hacer respaldo ahora (todas las campañas)', async () => {
+await task('respaldo', 'hacer respaldo ahora (todas las campañas)', async () => {
   const { superadminLogin } = await import('../lib/api.mjs')
   const s = await superadminLogin()
   if (!s) throw new Error('Sin QA_SUPERADMIN en qa/.env.qa')
-  const r = await call(s.token, 'POST', '/backups')
+  const r = await call(s.token, 'POST', '/platform/backups')
   if (r.status >= 300) throw new Error(`HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`)
   return r.data
 })

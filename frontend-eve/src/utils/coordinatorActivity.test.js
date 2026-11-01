@@ -165,6 +165,15 @@ describe('los meses', () => {
       ['feb', '–', false],
       ['sep', 'revisión', false],
     ])
+    expect(strip.every((m) => !m.withYear)).toBe(true)
+    expect(strip[0].label).toMatch(/^enero: /)
+  })
+
+  it('la tira de meses de más de un año dice el año (el primero y cada enero)', () => {
+    const strip = monthStrip(['2026-11', '2026-12', '2027-01', '2027-02', '2027-11'], data)
+    expect(strip.map((m) => m.short)).toEqual(['nov 2026', 'dic', 'ene 2027', 'feb', 'nov'])
+    expect(strip.map((m) => m.withYear)).toEqual([true, false, true, false, false])
+    expect(strip[4].label).toMatch(/^noviembre de 2027: /)
   })
 
   it('el mes en cuadritos: de lunes a domingo, gris sin plazo, punto si devolvieron', () => {

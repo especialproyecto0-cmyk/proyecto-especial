@@ -207,19 +207,25 @@ export function monthList(data) {
 const monthEnd = (month) => `${month}-${two(daysInMonth(month))}`
 const hasPlazoIn = (month, plazos, today) => plazos.some((p) => p.from <= monthEnd(month) && (p.to ?? today) >= `${month}-01`)
 
-// La tira de meses: cuánto digitó en cada uno ('revisión' si solo revisaron o integraron)
+// La tira de meses: cuánto digitó en cada uno ('revisión' si solo revisaron o integraron).
+// Si pasa de un año a otro (campañas de más de 8 meses), el primer mes y cada enero dicen el
+// año («ene 2027»), para que no salgan dos «nov» sin saber cuál es cuál.
 export function monthStrip(months, data) {
-  return months.map((month) => {
+  const multiYear = new Set(months.map((month) => month.slice(0, 4))).size > 1
+  return months.map((month, i) => {
     const t = sumRange(data.days, `${month}-01`, monthEnd(month))
     const other = t.approved + t.notIn + t.returned + t.integrated + t.corrected + t.daysLogin
     const plazo = hasPlazoIn(month, data.plazos, data.today)
-    const [, m] = parts(month)
+    const [year, m] = parts(month)
+    const withYear = multiYear && (i === 0 || m === 1)
+    const name = multiYear ? `${MONTH_NAMES[m - 1]} de ${year}` : MONTH_NAMES[m - 1]
     return {
       month,
-      short: SHORT[m - 1],
+      short: withYear ? `${SHORT[m - 1]} ${year}` : SHORT[m - 1],
+      withYear,
       value: t.typed ? n(t.typed) : other ? 'revisión' : '–',
       hasPlazo: plazo,
-      label: `${MONTH_NAMES[m - 1]}: ${t.typed ? `digitó ${n(t.typed)}` : plazo ? 'no digitó' : other ? 'sin plazo, pero hubo revisión' : 'sin plazo ni actividad'}`,
+      label: `${name}: ${t.typed ? `digitó ${n(t.typed)}` : plazo ? 'no digitó' : other ? 'sin plazo, pero hubo revisión' : 'sin plazo ni actividad'}`,
     }
   })
 }

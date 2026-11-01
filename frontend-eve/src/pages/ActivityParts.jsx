@@ -120,7 +120,7 @@ export function ActivityCalendar({
             onClick={() => onMonth(s.month)}
             aria-pressed={s.month === month}
             aria-label={s.label}
-            className={`shrink-0 w-[54px] h-12 rounded-card-sm border flex flex-col items-center justify-center leading-tight ${
+            className={`shrink-0 ${s.withYear ? 'min-w-[54px] px-2' : 'w-[54px]'} h-12 rounded-card-sm border flex flex-col items-center justify-center leading-tight ${
               s.month === month
                 ? 'bg-ink text-surface border-ink'
                 : s.hasPlazo

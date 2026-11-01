@@ -234,14 +234,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 10. **Campañas de más de 8 meses** — **Por definir** (propuesta del 1 nov 2026). Revisado: no hay
     fechas fijas; los plazos pueden quedar sin fecha; los respaldos se rotan solos (14 de cada noche
     y los demás 30 días, máximo 60); los calendarios llegan hasta 5 años. Dos cosas a cuidar:
-    - La tira de meses del calendario muestra «oct», «nov»… sin el año: pasado un año se repiten.
-      Propuesta: cuando cambia el año, decirlo («ene 2027»).
+    - La tira de meses del calendario mostraba «oct», «nov»… sin el año: pasado un año se repetían.
+      **Hecho** (1 nov 2026, en la rama): si pasa de un año a otro, el primer mes y cada enero dicen
+      el año («dic 2025», «ene 2026»); sirve para coordinadores y digitadores.
     - El respaldo se arma completo en memoria y crece con lo que se va digitando (en la prueba,
       20 MB en 10 s). Propuesta: mirar su tamaño cada mes en Respaldos y, si crece mucho, hacer el
       punto 7 (respaldos por partes).
 
 ## 10. Historial de entregas
 
+- **1 nov 2026 (en la rama)** — Calendarios de actividad: el año en la tira de meses cuando la campaña
+  pasa de un año a otro.
 - **1 nov 2026** — El admin verifica desde su panel: pestaña «Verificar» en Cargas ›
   Digitadores (computador y celular), «Solo tú» y «Puedes ayudar», el número rojo del menú, «Este
   ya lo verificó …» cuando otro llega primero, y «EL ADMIN» como quien verificó.

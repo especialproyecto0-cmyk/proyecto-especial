@@ -7,7 +7,7 @@ Plataforma de campañas electorales: `backend-eve/` (NestJS + Postgres, una base
 - Al empezar, leer `docs/contexto.md`: qué es EVE, qué decidimos y qué está pendiente. Cada propuesta, decisión y entrega se anota ahí (sección «Propuestas y pendientes» e historial) y se sube junto con el cambio.
 - Responder siempre en español.
 - Proponer y explicar antes de programar; empezar solo cuando el usuario apruebe («dale, hazlo así»).
-- Diseñar todo a gran escala: mejor que sobre a que falte (campañas de 200–300 mil afiliados, digitadores trabajando todos los días durante 8 meses).
+- Diseñar todo a gran escala: mejor que sobre a que falte (campañas de 200–300 mil afiliados, digitadores trabajando todos los días durante 8 meses o más: los 8 meses son aproximados).
 - Actuar como experto en UX/UI: textos claros, en español, desde el lado de quien usa la pantalla. Usar las ventanas de la app, nunca `alert`, `confirm` ni `prompt` del navegador.
 - Nunca pedir ni aceptar valores de claves en el chat. No mostrar el código de seguridad de una campaña (tampoco en capturas).
 

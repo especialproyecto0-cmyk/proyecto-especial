@@ -16,7 +16,8 @@ campaña en cadena — **Grupo → Coordinador → Líder → Afiliado** —, la
 para imprimir.
 
 - Escala para la que se diseña todo: campañas de **200–300 mil afiliados**, con digitadores
-  trabajando todos los días durante **8 meses**, y cientos de personas conectadas a la vez.
+  trabajando todos los días durante **8 meses o más** (los 8 meses son aproximados: la campaña puede
+  durar más), y cientos de personas conectadas a la vez. Nada en la app depende de una fecha de fin.
 - Varias campañas en el mismo servidor, cada una en su propia base (`campaign_N`), más una base
   común (`public`) con usuarios, censo, puestos de votación, barrios y lo del Super Admin.
 - Se usa en computador y, sobre todo en campo, en celular. Se instala como app y algunas partes
@@ -229,6 +230,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
      calendario y sus números son solo su trabajo). Lo «Correcto» se integra en Planillas como hoy.
    - El número rojo de «Cargas y exportes» cuenta solo lo de coordinadores sin verificador (lo que
      nadie más puede verificar); la pestaña «Verificar (N)» dice todo lo que espera.
+
+10. **Campañas de más de 8 meses** — **Por definir** (propuesta del 1 nov 2026). Revisado: no hay
+    fechas fijas; los plazos pueden quedar sin fecha; los respaldos se rotan solos (14 de cada noche
+    y los demás 30 días, máximo 60); los calendarios llegan hasta 5 años. Dos cosas a cuidar:
+    - La tira de meses del calendario muestra «oct», «nov»… sin el año: pasado un año se repiten.
+      Propuesta: cuando cambia el año, decirlo («ene 2027»).
+    - El respaldo se arma completo en memoria y crece con lo que se va digitando (en la prueba,
+      20 MB en 10 s). Propuesta: mirar su tamaño cada mes en Respaldos y, si crece mucho, hacer el
+      punto 7 (respaldos por partes).
 
 ## 10. Historial de entregas
 

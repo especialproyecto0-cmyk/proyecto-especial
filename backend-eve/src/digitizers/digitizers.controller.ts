@@ -160,6 +160,13 @@ export class DigitizersController {
     return this.digitizers.typedOn(cedula, day, offset);
   }
 
+  // GET /digitizers/:cedula/activity/verified?day=…&source=3&offset=0 — lo que verificó de otra campaña ese día
+  @Get(':cedula/activity/verified')
+  @Roles('admin')
+  activityVerified(@Param('cedula') cedula: string, @Query('day') day: unknown, @Query('source') source: unknown, @Query('offset') offset: unknown) {
+    return this.digitizers.verifiedOn(cedula, day, source, offset);
+  }
+
   @Patch(':cedula')
   @Roles('admin')
   update(@Param('cedula') cedula: string, @Body() body: { firstName?: string; lastName?: string; scope?: unknown; accessUntil?: unknown }) {

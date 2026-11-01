@@ -159,6 +159,7 @@ DELETE /digitizers/:cedula                                              admin
 PATCH  /digitizers/:cedula                                              admin
 GET    /digitizers/:cedula/activity                                     admin
 GET    /digitizers/:cedula/activity/typed                               admin
+GET    /digitizers/:cedula/activity/verified                            admin
 POST   /digitizers/:cedula/assignments                                  admin
 POST   /digitizers/:cedula/excel/check                                  admin
 POST   /digitizers/:cedula/excel/import                                 admin

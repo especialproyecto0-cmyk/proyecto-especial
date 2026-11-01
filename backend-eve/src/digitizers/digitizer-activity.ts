@@ -70,6 +70,8 @@ export const SYNC_DIGITIZER_PERIODS_SQL = `WITH cur AS (
           UNION ALL SELECT ${REGISTERED_INSTANT('c')} FROM coordinators c WHERE c."enteredBy" = cur.username
           UNION ALL SELECT (ca.day || ' 12:00')::timestamp AT TIME ZONE 'America/Bogota' FROM coordinator_activity ca
                      WHERE ca."actorUsername" = cur.username AND ca."actorRole" = 'verifier'
+          UNION ALL SELECT (cv.day || ' 12:00')::timestamp AT TIME ZONE 'America/Bogota' FROM campaign_verify_activity cv
+                     WHERE cv.username = cur.username
         ) t
       ) x ON true
      WHERE NOT EXISTS (SELECT 1 FROM known WHERE known.username = cur.username)
@@ -119,6 +121,10 @@ export const DIGITIZER_DAYS_SQL = `SELECT x.day, x.kind, x.coordinator, x.a::int
     SELECT ca.day, 'verified', ca."coordinatorCedula", sum(ca.approved), sum(ca."notIn"), sum(ca.returned), NULL, NULL
       FROM coordinator_activity ca WHERE ca."actorUsername" = $1 AND ca."actorRole" = 'verifier' GROUP BY 1, 3
     UNION ALL
+    -- Lo que verificó de otra campaña antes de integrarla (ver campaign-verify)
+    SELECT cv.day, 'verifiedCampaign', 'campaign:' || cv."sourceId", sum(cv.approved), sum(cv."notIn"), sum(cv.returned), NULL, NULL
+      FROM campaign_verify_activity cv WHERE cv.username = $1 GROUP BY 1, 3
+    UNION ALL
     -- Los frenos por consultar cédulas más rápido de lo normal
     SELECT ${DAY('al.at')}, 'alerts', NULL, count(*), 0, 0, NULL, NULL FROM digitizer_alerts al WHERE al.username = $1 GROUP BY 1
     UNION ALL
@@ -167,11 +173,13 @@ export interface DigitizerDay {
   // De planilla: integrado y cruces (ya eran de otro líder)
   integrated: number;
   crossed: number;
-  // Lo que verificó, en total y por coordinador
+  // Lo que verificó, en total y por coordinador (o por campaña: lo de otra
+  // campaña antes de integrarla, con campaign y sourceId); otherCampaign: de eso, cuánto
   approved: number;
   notIn: number;
   returned: number;
-  byCoordinator: Array<{ cedula: string; name: string; approved: number; notIn: number; returned: number }>;
+  otherCampaign: number;
+  byCoordinator: Array<{ cedula: string; name: string; approved: number; notIn: number; returned: number; campaign?: boolean; sourceId?: number }>;
   alerts: number;
   login: boolean;
 }
@@ -196,6 +204,7 @@ export function assembleDigitizerDays(rows: DigitizerDayRow[], coordinatorNames:
       approved: 0,
       notIn: 0,
       returned: 0,
+      otherCampaign: 0,
       byCoordinator: [],
       alerts: 0,
       login: false,
@@ -223,6 +232,16 @@ export function assembleDigitizerDays(rows: DigitizerDayRow[], coordinatorNames:
         d.approved += v.approved;
         d.notIn += v.notIn;
         d.returned += v.returned;
+      }
+    } else if (r.kind === 'verifiedCampaign' && r.coordinator) {
+      const sourceId = Number(String(r.coordinator).replace('campaign:', ''));
+      const v = { cedula: r.coordinator, name: coordinatorNames.get(r.coordinator) ?? 'otra campaña', approved: n, notIn: pos(r.b), returned: pos(r.c), campaign: true, sourceId };
+      if (v.approved || v.notIn || v.returned) {
+        d.byCoordinator.push(v);
+        d.approved += v.approved;
+        d.notIn += v.notIn;
+        d.returned += v.returned;
+        d.otherCampaign += v.approved + v.notIn + v.returned;
       }
     } else if (r.kind === 'alerts') d.alerts += n;
     else if (r.kind === 'login') d.login = true;

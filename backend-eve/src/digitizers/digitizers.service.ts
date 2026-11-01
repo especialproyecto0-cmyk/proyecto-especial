@@ -480,6 +480,12 @@ export class DigitizersService {
         this.usersRepository.query(`SELECT "loginDaysSince" AS since FROM system_settings WHERE id = 1`),
       ]);
     const names = new Map(coordinators.map((c) => [c.cedula, c.name || c.cedula]));
+    // Las campañas que verificó antes de integrarlas, por su nombre
+    const sources: Array<{ sourceId: number }> = await this.usersRepository.query(
+      `SELECT DISTINCT "sourceId" FROM campaign_verify_activity WHERE username = $1`,
+      [user.username],
+    );
+    for (const s of sources) names.set(`campaign:${s.sourceId}`, this.tenancy.findCampaign(s.sourceId)?.name ?? 'otra campaña');
     const verifying = (await this.verifyLoad(now, user.username)).get(user.username);
     return {
       digitizer: {
@@ -512,6 +518,38 @@ export class DigitizersService {
     return {
       total: counted[0]?.total ?? 0,
       items: rows.map((r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName) || r.cedula, kind: r.kind, at: r.at, state: r.state })),
+    };
+  }
+
+  // «Ver los N» de lo que verificó un día de otra campaña (antes de
+  // integrarla en esta): cada persona con lo que quedó decidido. Se lee de la
+  // campaña de origen; solo de una que se verifica para entrar a esta.
+  async verifiedOn(cedula: string, dayInput: unknown, sourceIdInput: unknown, offsetInput: unknown) {
+    const user = await this.digitizerByCedula(cedula);
+    const day = typeof dayInput === 'string' ? dayInput.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BadRequestException('Ese día no es válido');
+    const sourceId = Math.trunc(Number(sourceIdInput));
+    const campaignId = this.tenancy.currentCampaignId();
+    const [setup] = (await this.main.query(`SELECT 1 FROM public.campaign_verify_setups WHERE "sourceId" = $1 AND "destinationId" = $2`, [
+      sourceId,
+      campaignId,
+    ])) as unknown[];
+    if (!Number.isInteger(sourceId) || !setup || !this.tenancy.findCampaign(sourceId)) throw new NotFoundException('Esa campaña no se verifica para entrar a esta');
+    const offset = Math.max(0, Math.trunc(Number(offsetInput) || 0));
+    const S = `"campaign_${sourceId}"`;
+    const where = `FROM ${S}.campaign_verify_records v JOIN ${S}.persons p ON p.cedula = v.cedula
+                   WHERE v."decidedBy" = $1 AND v.status <> 'pending' AND (v."decidedAt" AT TIME ZONE 'America/Bogota')::date = $2::date`;
+    const [rows, counted]: [Array<Record<string, any>>, Array<{ total: number }>] = await Promise.all([
+      this.main.query(`SELECT v.cedula, p."firstName", p."lastName", v.status, v."decidedAt" ${where} ORDER BY v."decidedAt", v.cedula LIMIT 100 OFFSET $3`, [
+        user.username,
+        day,
+        offset,
+      ]),
+      this.main.query(`SELECT count(*)::int AS total ${where}`, [user.username, day]),
+    ]);
+    return {
+      total: counted[0]?.total ?? 0,
+      items: rows.map((r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName) || r.cedula, status: r.status, at: r.decidedAt })),
     };
   }
 

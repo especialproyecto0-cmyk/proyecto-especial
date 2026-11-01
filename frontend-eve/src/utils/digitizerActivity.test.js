@@ -156,6 +156,34 @@ describe('el calendario y el día', () => {
     })
   })
 
+  it('lo que verificó de otra campaña antes de integrarla: aparte, con «Ver los N», y en la línea de abajo', () => {
+    const withCampaign = {
+      ...data,
+      days: [
+        ...data.days,
+        day('2026-10-28', {
+          approved: 350,
+          notIn: 14,
+          returned: 8,
+          otherCampaign: 330,
+          login: true,
+          byCoordinator: [
+            { cedula: '1040000001', name: 'CARLOS RUIZ ORTIZ', approved: 40, notIn: 2, returned: 0 },
+            { cedula: 'campaign:3', name: 'Edil · Localidad Norte', approved: 310, notIn: 12, returned: 8, campaign: true, sourceId: 3 },
+          ],
+        }),
+      ],
+    }
+    const lines = digitizerDayDetail('2026-10-28', withCampaign, digitizerKind(withCampaign), true).blocks[1].lines
+    expect(lines.map((l) => l.text)).toEqual([
+      'De Carlos Ruiz Ortiz: 40 aprobados · 2 no entran',
+      'De la campaña Edil · Localidad Norte: 310 aprobados · 12 no entran · 8 devueltos',
+    ])
+    expect(lines[0].list).toBeUndefined()
+    expect(lines[1]).toMatchObject({ list: 'campaign:3', count: 330 })
+    expect(digitizerLine({ daysLogin: 1, otherCampaign: 330 }, { types: false })).toBe('Entró a EVE 1 día · 330 verificados de otra campaña')
+  })
+
   it('entró sin digitar, no entró, y antes de anotarse no se sabe si entró', () => {
     const kind = digitizerKind(data)
     expect(digitizerDayDetail('2026-10-22', data, kind, false).blocks[0].lines[0].text).toBe('Entró a EVE, pero no digitó')

@@ -43,4 +43,20 @@ describe('el calendario de un digitador', () => {
     expect(days[1]).toMatchObject({ integrated: 232, inBase: 232, crossed: 6, login: false });
     expect(days[2]).toMatchObject({ login: true, typed: 0 });
   });
+
+  it('lo que verificó de otra campaña antes de integrarla: aparte, con su nombre, y suma en lo verificado', () => {
+    const names = new Map([
+      ['1040000001', 'CARLOS RUIZ ORTIZ'],
+      ['campaign:3', 'Edil · Localidad Norte'],
+    ]);
+    const [d] = assembleDigitizerDays(
+      [
+        row({ day: '2026-10-20', kind: 'verified', coordinator: '1040000001', a: 40, b: 2 }),
+        row({ day: '2026-10-20', kind: 'verifiedCampaign', coordinator: 'campaign:3', a: 310, b: 12, c: 8 }),
+      ],
+      names,
+    );
+    expect(d).toMatchObject({ approved: 350, notIn: 14, returned: 8, otherCampaign: 330, login: true });
+    expect(d.byCoordinator[1]).toEqual({ cedula: 'campaign:3', name: 'Edil · Localidad Norte', approved: 310, notIn: 12, returned: 8, campaign: true, sourceId: 3 });
+  });
 });

@@ -109,6 +109,8 @@ const KEYS = [
   'leaders',
   'coordinators',
   'alerts',
+  // El digitador: lo que verificó de otra campaña antes de integrarla (va también en approved/notIn/returned)
+  'otherCampaign',
 ]
 const empty = () => ({ ...Object.fromEntries(KEYS.map((k) => [k, 0])), daysTyped: 0, daysVerified: 0, daysLogin: 0 })
 

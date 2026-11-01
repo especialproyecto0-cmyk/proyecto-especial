@@ -223,9 +223,11 @@ export function ActivityCalendar({
   )
 }
 
-// El detalle de un día: un bloque por quien hizo algo. renderList(line): lo
+// El detalle de un día: un bloque por quien hizo algo. renderList(list): lo
 // que va debajo de la línea con lista («Ver los N»), si está abierta.
+// listOpen: true/false (una sola lista) o cuál está abierta (line.list), si hay varias.
 export function DayBlocks({ detail, footer, listOpen, onToggleList, renderList }) {
+  const isOpen = (l) => (typeof listOpen === 'string' ? listOpen === l.list : !!listOpen)
   return (
     <section aria-label="El día" className="rounded-card border border-hairline px-4 pt-3.5 pb-1">
       <h3 className="text-[17px] font-semibold text-ink mb-1">{detail.title}</h3>
@@ -257,15 +259,15 @@ export function DayBlocks({ detail, footer, listOpen, onToggleList, renderList }
                   {l.list && (
                     <button
                       type="button"
-                      aria-expanded={listOpen}
-                      onClick={onToggleList}
+                      aria-expanded={isOpen(l)}
+                      onClick={() => onToggleList(l.list)}
                       className="text-[13px] font-semibold text-accent hover:underline"
                     >
-                      {listOpen ? 'Ocultar' : `Ver los ${l.count.toLocaleString('es-CO')}`}
+                      {isOpen(l) ? 'Ocultar' : `Ver los ${l.count.toLocaleString('es-CO')}`}
                     </button>
                   )}
                 </p>
-                {l.list && listOpen && renderList()}
+                {l.list && isOpen(l) && renderList(l.list)}
               </div>
             ))}
           </div>

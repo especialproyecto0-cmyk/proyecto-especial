@@ -82,8 +82,17 @@ export function digitizerLine(t, kind, waiting = 0) {
   }
   parts.push(`Entró a EVE ${t.daysLogin === 1 ? '1 día' : `${n(t.daysLogin)} días`}`)
   if (waiting > 0) parts.push(`${n(waiting)} ${waiting === 1 ? 'espera' : 'esperan'} que el admin integre`)
+  if (t.otherCampaign > 0) parts.push(`${n(t.otherCampaign)} ${t.otherCampaign === 1 ? 'verificado' : 'verificados'} de otra campaña`)
   if (t.alerts > 0) parts.push(`${t.alerts === 1 ? '1 vez' : `${n(t.alerts)} veces`} consultó cédulas más rápido de lo normal`)
   return parts.join(' · ')
+}
+
+// Lo que decidió de cada persona de otra campaña («Ver los N» de lo verificado)
+export const VERIFIED_STATES = {
+  ok: { label: '✓ Entra', className: 'bg-green-50 text-green-800' },
+  unlisted: { label: '⚠ Verificar después', className: 'bg-amber-50 text-amber-900' },
+  rejected: { label: '✗ No entra', className: 'bg-red-50 text-red-800' },
+  returned: { label: '↩ Devuelto', className: 'bg-blue-50 text-blue-900' },
 }
 
 // En qué va cada uno de «Ver los N»
@@ -152,6 +161,15 @@ export function digitizerDayDetail(day, data, kind, showAdmin) {
       const bits = [`${n(c.approved)} ${c.approved === 1 ? 'aprobado' : 'aprobados'}`]
       if (c.notIn) bits.push(`${n(c.notIn)} no ${c.notIn === 1 ? 'entra' : 'entran'}`)
       if (c.returned) bits.push(`${n(c.returned)} ${c.returned === 1 ? 'devuelto' : 'devueltos'}`)
+      // De otra campaña antes de integrarla: con su lista («Ver los N»)
+      if (c.campaign)
+        return {
+          key: `v-${c.cedula}`,
+          text: `De la campaña ${c.name}: ${bits.join(' · ')}`,
+          sub: '',
+          list: `campaign:${c.sourceId}`,
+          count: c.approved + c.notIn + c.returned,
+        }
       return { key: `v-${c.cedula}`, text: `De ${titleCaseName(c.name)}: ${bits.join(' · ')}`, sub: '' }
     })
     if (lines.length === 0) {

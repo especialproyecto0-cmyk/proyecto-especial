@@ -16,6 +16,7 @@ import {
   scopeLine,
   TYPED_STATES,
   usesSheets,
+  VERIFIED_STATES,
 } from '../utils/digitizerActivity.js'
 
 // El calendario de actividad de un digitador (Cargas › Digitadores › Equipo ›
@@ -176,12 +177,18 @@ function sinceNote(data) {
 }
 
 function DayDetail({ data, day, cedula, kind }) {
+  // La lista abierta («Ver los N»): 'typed' (lo que digitó) o 'campaign:3' (lo que verificó de otra campaña)
+  const [open, setOpen] = useState(null)
   const [list, setList] = useState(null) // { items, total, loading, error }
 
-  async function loadTyped(offset = 0) {
-    setList((l) => ({ items: offset ? (l?.items ?? []) : [], total: l?.total ?? 0, loading: true, error: '' }))
+  async function load(which, offset = 0) {
+    setList((l) => ({ items: offset ? (l?.items ?? []) : [], total: offset ? (l?.total ?? 0) : 0, loading: true, error: '' }))
     try {
-      const res = await api.get(`/digitizers/${encodeURIComponent(cedula)}/activity/typed`, { params: { day, offset } })
+      const base = `/digitizers/${encodeURIComponent(cedula)}/activity`
+      const res =
+        which === 'typed'
+          ? await api.get(`${base}/typed`, { params: { day, offset } })
+          : await api.get(`${base}/verified`, { params: { day, source: which.replace('campaign:', ''), offset } })
       setList((l) => ({
         items: [...(offset ? (l?.items ?? []) : []), ...res.data.items],
         total: res.data.total,
@@ -197,22 +204,46 @@ function DayDetail({ data, day, cedula, kind }) {
     }
   }
 
+  function toggle(which = 'typed') {
+    if (open === which) {
+      setOpen(null)
+      setList(null)
+      return
+    }
+    setOpen(which)
+    load(which, 0)
+  }
+
   const sheets = usesSheets(data)
   return (
     <DayBlocks
       detail={digitizerDayDetail(day, data, kind, sheets)}
       footer={
         kind.types
-          ? `${sheets ? 'Los afiliados van en planillas que integra el admin; los líderes y coordinadores entran directo. ' : ''}De lo que verificó se ve cuántos; la lista, solo de lo que digitó.`
-          : 'Lo que aprueba sigue en la planilla del coordinador hasta que el admin la integra: eso se ve en el calendario de cada coordinador.'
+          ? `${sheets ? 'Los afiliados van en planillas que integra el admin; los líderes y coordinadores entran directo. ' : ''}De lo que verificó de sus coordinadores se ve cuántos; la lista, de lo que digitó y de lo que verificó de otra campaña.`
+          : 'Lo que aprueba sigue en la planilla del coordinador hasta que el admin la integra: eso se ve en el calendario de cada coordinador. De otra campaña, la lista muestra cómo quedó cada persona.'
       }
-      listOpen={!!list}
-      onToggleList={() => (list ? setList(null) : loadTyped(0))}
-      renderList={() => (
+      listOpen={open ?? false}
+      onToggleList={toggle}
+      renderList={(which) => (
         <PagedList
           list={list}
-          onMore={() => loadTyped(list.items.length)}
+          onMore={() => load(which, list.items.length)}
           renderItem={(d) => {
+            if (which !== 'typed') {
+              const state = VERIFIED_STATES[d.status] ?? VERIFIED_STATES.ok
+              return (
+                <li key={`v-${d.cedula}`} className="py-2 flex items-center gap-2">
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[13.5px] text-ink break-words">{titleCaseName(d.name)}</span>
+                    <span className="block text-[12px] text-ink-2">
+                      CC {d.cedula} · {timeText(new Date(d.at))}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-[11.5px] font-semibold rounded-full px-2 py-0.5 ${state.className}`}>{state.label}</span>
+                </li>
+              )
+            }
             const state = TYPED_STATES[d.state] ?? TYPED_STATES['in-base']
             return (
               <li key={`${d.kind}-${d.cedula}`} className="py-2 flex items-center gap-2">

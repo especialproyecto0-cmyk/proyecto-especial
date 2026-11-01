@@ -40,6 +40,7 @@ import { LoginAttempt } from '../auth/login-attempt.entity.js';
 import { CampaignDataVersion } from './data-version.entity.js';
 import { CampaignVerifyAssignment, CampaignVerifySetup } from '../campaign-verify/verify-setup.entity.js';
 import { VerifyRecord } from '../campaign-verify/verify-record.entity.js';
+import { CampaignVerifyActivity } from '../campaign-verify/verify-activity.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, los datos "de país" — censo, puestos de votación, la lista
@@ -96,6 +97,7 @@ export const TENANT_ENTITIES = [
   DigitizerPeriod,
   LoginDay,
   VerifyRecord,
+  CampaignVerifyActivity,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

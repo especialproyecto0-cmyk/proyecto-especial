@@ -8,6 +8,7 @@ import { DataVersions } from '../tenancy/data-versions.js';
 import { AutoCrossService } from '../census/auto-cross.service.js';
 import { draftColumns } from '../digitizers/digitizer-sheets.service.js';
 import { colombiaDayStart, parseScope } from '../digitizers/digitizer-rules.js';
+import { colombiaDay } from '../digitizers/digitizer-sheets.rules.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { inParts, sumInParts } from '../shared/in-parts.js';
 import { photoViewUrl } from '../storage/photo-storage.js';
@@ -316,6 +317,27 @@ export class CampaignVerifyService {
 
   // ================= El verificador =================
 
+  // Su calendario de actividad (ver CampaignVerifyActivity): suma (o resta, al
+  // deshacer) lo de ese día. Con m, dentro de la misma transacción.
+  private async recordActivity(
+    m: EntityManager | DataSource,
+    destinationId: number,
+    username: string,
+    sourceId: number,
+    at: Date,
+    counts: { approved?: number; notIn?: number; returned?: number },
+  ) {
+    await m.query(
+      `INSERT INTO ${schemaOf(destinationId)}.campaign_verify_activity (day, username, "sourceId", approved, "notIn", returned)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (day, username, "sourceId") DO UPDATE SET
+         approved = GREATEST(0, campaign_verify_activity.approved + EXCLUDED.approved),
+         "notIn" = GREATEST(0, campaign_verify_activity."notIn" + EXCLUDED."notIn"),
+         returned = GREATEST(0, campaign_verify_activity.returned + EXCLUDED.returned)`,
+      [colombiaDay(at), username, sourceId, counts.approved ?? 0, counts.notIn ?? 0, counts.returned ?? 0],
+    );
+  }
+
   private async meVerifier(me: CurrentUser) {
     const campaignId = this.tenancy.currentCampaignId();
     const user = await this.usersRepository.findOne({ where: { username: me.username, role: 'digitador' }, relations: ['person'] });
@@ -541,6 +563,7 @@ export class CampaignVerifyService {
                 "decidedAt" = $7, fingerprint = EXCLUDED.fingerprint, before = $8::jsonb, "integratedAt" = NULL, "updatedAt" = now()`,
         [cedula, clean.decision, clean.reason, clean.note, a.user.username, a.user.name, now, before ? JSON.stringify(before) : null],
       );
+      await this.recordActivity(m, a.destinationId, a.user.username, a.sourceId, now, clean.decision === 'rejected' ? { notIn: 1 } : { approved: 1 });
     });
     if (edited) await this.dataVersions?.bump([a.sourceId]);
     return { ok: true, decision: clean.decision };
@@ -568,6 +591,7 @@ export class CampaignVerifyService {
       return rowsOf(out).length;
     });
     if (returned === 0) throw new ConflictException('Esas personas ya se verificaron');
+    await this.recordActivity(this.main, a.destinationId, a.user.username, a.sourceId, now, { returned });
     return { returned };
   }
 
@@ -582,6 +606,9 @@ export class CampaignVerifyService {
       if (!rec || rec.status === 'pending') throw new ConflictException('Esa persona no tiene una decisión que deshacer');
       if (rec.decidedBy !== a.user.username) throw new ForbiddenException('Esa decisión no la tomaste tú');
       if (rec.integratedAt) throw new ConflictException('Ya no se puede deshacer: esa persona ya entró a tu campaña');
+      // En su calendario se resta del día en que lo decidió
+      const was = rec.status === 'returned' ? { returned: -1 } : rec.status === 'rejected' ? { notIn: -1 } : { approved: -1 };
+      await this.recordActivity(m, a.destinationId, a.user.username, a.sourceId, new Date(rec.decidedAt ?? Date.now()), was);
       const before = (rec.before ?? {}) as Record<string, string | null>;
       const keys = Object.keys(before).filter((k) => (VERIFY_EDITABLE as readonly string[]).includes(k));
       if (keys.length) {

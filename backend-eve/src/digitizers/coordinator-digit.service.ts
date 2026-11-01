@@ -42,6 +42,7 @@ import {
 import { PersonPhotoService } from '../people/person-photo.service.js';
 import { assembleDays, fillActivityHistory, plazoList, recordActivity, SYNC_PERIODS_SQL, verifierHistory } from './coordinator-activity.js';
 import { syncDigitizerPeriods } from './digitizer-activity.js';
+import { helperLabel, helperShortName } from './coordinator-helpers.rules.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
 // cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
@@ -66,7 +67,20 @@ export interface CurrentUser {
   username: string;
   role: string;
   personCedula: string;
+  // El Ayudante: el coordinador para quien digita (ver CoordinatorHelpersService)
+  helperOf?: string | null;
 }
+
+// Quien digita: el coordinador o uno de sus ayudantes (así queda en la planilla y en el calendario)
+interface Typist {
+  username: string;
+  name: string;
+  role: 'coordinator' | 'helper';
+}
+
+// Lo digitado por un ayudante se reconoce por el nombre de su planilla (ver typist):
+// «MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ» o «AYUDANTE 2 DE CARLOS RUIZ»
+const typedByHelper = (sheetName: string | null | undefined) => (sheetName && /\bAYUDANTE\b/i.test(sheetName) ? sheetName : null);
 
 type PersonInput = Partial<Record<keyof DraftData, unknown>> & { leaderCedula?: unknown };
 
@@ -97,6 +111,14 @@ const TODAY_SQL = `SELECT s."fromCoordinator" AS cedula, count(d.id)::int AS tod
     FROM digitizer_sheets s JOIN digitizer_drafts d ON d."sheetId" = s.id
    WHERE s."fromCoordinator" IS NOT NULL AND s.day = $1
    GROUP BY s."fromCoordinator"`;
+
+// Los ayudantes de cada coordinador y lo que digitaron hoy ($1: el día en Colombia)
+const HELPERS_SQL = `SELECT u."helperOf" AS cedula, count(DISTINCT u.id)::int AS helpers,
+         (SELECT count(*) FROM digitizer_sheets s JOIN digitizer_drafts d ON d."sheetId" = s.id
+           WHERE s.day = $1 AND d."enteredBy" IN (SELECT h.username FROM users h WHERE h.role = 'ayudante' AND h."helperOf" = u."helperOf"))::int AS "helpersToday"
+    FROM users u
+   WHERE u.role = 'ayudante' AND u."helperOf" IS NOT NULL
+   GROUP BY u."helperOf"`;
 
 // Una sola vez: lo que ya había entrado con foto de registro antes de que
 // esa foto pasara a la ficha (la más nueva de cada cédula, solo a quien no tiene)
@@ -182,10 +204,20 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
 
   // ======================= El coordinador =======================
 
+  // El coordinador de quien entra (el Ayudante digita para el suyo)
   private async meCoordinator(me: CurrentUser) {
-    const coordinator = await this.coordinatorsRepository.findOne({ where: { personCedula: me.personCedula }, relations: ['person'] });
-    if (!coordinator) throw new ForbiddenException('Tu cuenta ya no es de coordinador');
+    const helper = me.role === 'ayudante';
+    const cedula = helper ? me.helperOf : me.personCedula;
+    const coordinator = cedula ? await this.coordinatorsRepository.findOne({ where: { personCedula: cedula }, relations: ['person'] }) : null;
+    if (!coordinator) throw new ForbiddenException(helper ? 'El coordinador para quien digitabas ya no está' : 'Tu cuenta ya no es de coordinador');
     return Object.assign(coordinator, { name: fullName(coordinator.person?.firstName, coordinator.person?.lastName) || me.username });
+  }
+
+  // Quién digita: el coordinador, con su nombre, o su ayudante («MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ»)
+  private async typist(me: CurrentUser, c: { name: string }): Promise<Typist> {
+    if (me.role !== 'ayudante') return { username: me.username, name: c.name, role: 'coordinator' };
+    const user = await this.usersRepository.findOne({ where: { username: me.username }, relations: ['person'] });
+    return { username: me.username, name: helperLabel(fullName(user?.person?.firstName, user?.person?.lastName), c.name), role: 'helper' };
   }
 
   // Digitar, corregir, borrar o subir una foto: solo con el plazo abierto
@@ -293,21 +325,25 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   // vence primero, el de la cuenta o el de digitar.
   async me(me: CurrentUser, now = new Date()) {
     const c = await this.meCoordinator(me);
+    const helper = me.role === 'ayudante';
     const [user, photoRequired, alerts] = await Promise.all([
-      this.usersRepository.findOne({ where: { username: me.username }, select: ['username', 'accessUntil'] }),
+      this.usersRepository.findOne({ where: { username: me.username }, select: ['id', 'username', 'accessUntil'], relations: ['person'] }),
       this.photoRequired(),
       this.alertSettings(),
     ]);
     return {
-      name: c.name,
+      name: helper ? fullName(user?.person?.firstName, user?.person?.lastName) || me.username : c.name,
       cedula: c.personCedula,
+      // El Ayudante: para quién digita (su pantalla lo dice arriba)
+      helperOf: helper ? { cedula: c.personCedula, name: c.name } : null,
       digit: digitState(c, now),
       digitUntil: c.digitUntil ?? null,
       accessUntil: user?.accessUntil ?? null,
       showRejected: c.showRejected,
-      showLeaders: c.showLeaders,
-      photoRequired,
-      photo: await this.personPhotos.view(c.person),
+      // El Ayudante solo digita: ni «Mis Líderes» ni fotos obligatorias
+      showLeaders: helper ? false : c.showLeaders,
+      photoRequired: helper ? false : photoRequired,
+      photo: helper ? null : await this.personPhotos.view(c.person),
       // Para avisarle mientras digita (ver utils/coordinatorAlerts.js): su
       // celular y su dirección, y desde cuántos iguales se avisa
       phone: c.person?.phone ?? null,
@@ -320,7 +356,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   // y el total del líder en la base («30 en la base · 20 los digitaste tú · 10 los agregó el admin»)
   async myLeaders(me: CurrentUser) {
     const c = await this.meCoordinator(me);
-    const [base, mine] = await Promise.all([
+    const [base, mine, byHelpers] = await Promise.all([
       this.coordinatorsRepository.query(
         `SELECT a."leaderCedula" AS leader, count(*)::int AS total
            FROM affiliates a JOIN leaders l ON l."personCedula" = a."leaderCedula"
@@ -337,9 +373,28 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           GROUP BY 1`,
         [me.username],
       ) as Promise<Array<{ leader: string; total: number }>>,
+      // Al coordinador: los de sus ayudantes que entraron (también los de un ayudante que ya se quitó)
+      me.role === 'coordinator'
+        ? (this.coordinatorsRepository.query(
+            `SELECT d."leaderCedula" AS leader, s."enteredByName" AS name, count(DISTINCT d."personCedula")::int AS total
+               FROM digitizer_sheets s
+               JOIN digitizer_drafts d ON d."sheetId" = s.id
+               JOIN affiliates a ON a."personCedula" = d."personCedula" AND a."leaderCedula" = d."leaderCedula"
+              WHERE s."fromCoordinator" = $1 AND d."enteredBy" <> $2 AND d.result = 'new' AND s."enteredByName" ~* '\mAYUDANTE\M'
+              GROUP BY 1, 2
+              ORDER BY 2`,
+            [c.personCedula, me.username],
+          ) as Promise<Array<{ leader: string; name: string; total: number }>>)
+        : Promise.resolve([] as Array<{ leader: string; name: string; total: number }>),
     ]);
     const inBase = new Map(base.map((r) => [r.leader, r.total]));
     const byMe = new Map(mine.map((r) => [r.leader, r.total]));
+    const helpersOf = new Map<string, Array<{ name: string; inBase: number }>>();
+    for (const h of byHelpers) {
+      const list = helpersOf.get(h.leader) ?? [];
+      list.push({ name: helperShortName(h.name), inBase: h.total });
+      helpersOf.set(h.leader, list);
+    }
     const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
       `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address,
               count(d.id)::int AS sent,
@@ -365,6 +420,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         // En la base (por cualquier camino) y cuántos de esos digitó él; el resto lo agregó el admin
         inBase: inBase.get(r.cedula) ?? 0,
         inBaseByMe: Math.min(byMe.get(r.cedula) ?? 0, inBase.get(r.cedula) ?? 0),
+        // Los de cada ayudante que están en la base (solo se le muestran al coordinador)
+        helpers: helpersOf.get(r.cedula) ?? [],
         notIn: c.showRejected ? r.notIn : null,
         hasPhoto: !!r.photoPath,
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
@@ -472,8 +529,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     }
 
     const roles = await personRoles(this.peopleRepository.manager, data.cedula);
-    const draft = await this.sheets.saveDraft({ username: me.username, name: c.name }, leaderCedula, data, now, c.personCedula);
-    await recordActivity(this.draftsRepository, [{ coordinator: c.personCedula, username: me.username, name: c.name, role: 'coordinator', at: now, counts: { typed: 1 } }], now);
+    const who = await this.typist(me, c);
+    const draft = await this.sheets.saveDraft({ username: who.username, name: who.name }, leaderCedula, data, now, c.personCedula);
+    await recordActivity(this.draftsRepository, [{ coordinator: c.personCedula, username: who.username, name: who.name, role: who.role, at: now, counts: { typed: 1 } }], now);
     return {
       ok: true,
       pending: true,
@@ -587,6 +645,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   // con lo que había antes en lo que cambió (el verificador ve «antes → ahora»).
   async correct(me: CurrentUser, id: number, input: Partial<DraftData>, now = new Date()) {
     const draft = await this.myEditableDraft(me, id);
+    const c = await this.meCoordinator(me);
     const out = await this.sheets.correctDraft(me.username, id, input);
     if (draft.verifyStatus !== 'returned') return out;
     const after = await this.draftsRepository.findOneBy({ id });
@@ -600,7 +659,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       { id, pending: true, verifyStatus: 'returned' },
       { verifyStatus: 'pending', correctedAt: now, correctionBefore: before, verifiedBy: null, verifiedByName: null, verifiedAt: null },
     );
-    await recordActivity(this.draftsRepository, [{ coordinator: me.personCedula, username: me.username, role: 'coordinator', at: now, counts: { corrected: 1 } }], now);
+    const who = await this.typist(me, c);
+    await recordActivity(this.draftsRepository, [{ coordinator: c.personCedula, username: who.username, name: who.name, role: who.role, at: now, counts: { corrected: 1 } }], now);
     return { ...out, corrected: true };
   }
 
@@ -764,7 +824,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       where.push(`d.id > $${params.length}`);
     }
     const [row] = await this.draftsRepository.query(
-      `SELECT d.*, s."fromCoordinator", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+      `SELECT d.*, s."fromCoordinator", s."enteredByName" AS "sheetBy", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
          FROM digitizer_drafts d
          JOIN digitizer_sheets s ON s.id = d."sheetId"
@@ -797,7 +857,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       this.draftsRepository.query(
         `SELECT x.* FROM (
            SELECT d.id, d."personCedula", d."firstName", d."lastName", d.phone, d.address, d.neighborhood, d."leaderCedula",
-                  s."fromCoordinator", d."createdAt", (d."photoPath" IS NOT NULL) AS "hasPhoto",
+                  s."fromCoordinator", s."enteredByName" AS "sheetBy", d."createdAt", (d."photoPath" IS NOT NULL) AS "hasPhoto",
                   min(d.id) OVER (PARTITION BY s."fromCoordinator", d."leaderCedula") AS "leaderFirstId"
              FROM digitizer_drafts d
              JOIN digitizer_sheets s ON s.id = d."sheetId"
@@ -848,6 +908,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           leaderCedula: r.leaderCedula,
           leaderName: leader ? fullName(leader.leaderFirst, leader.leaderLast) || r.leaderCedula : r.leaderCedula,
           coordinatorCedula: r.fromCoordinator,
+          // Si lo digitó un ayudante del coordinador: quién
+          typedBy: typedByHelper(r.sheetBy),
           registeredAt: r.createdAt,
           hasPhoto: r.hasPhoto,
           // Solo el tipo (el texto completo sale al abrir el registro)
@@ -862,7 +924,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
   async pendingRecord(me: CurrentUser, id: number) {
     const user = await this.meVerifier(me);
     const [row] = await this.draftsRepository.query(
-      `SELECT d.*, s."fromCoordinator", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+      `SELECT d.*, s."fromCoordinator", s."enteredByName" AS "sheetBy", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
          FROM digitizer_drafts d
          JOIN digitizer_sheets s ON s.id = d."sheetId"
@@ -904,6 +966,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       registeredAt: r.createdAt,
       coordinatorCedula: r.fromCoordinator,
       coordinatorName: fullName(r.coordFirst, r.coordLast),
+      // Si lo digitó un ayudante del coordinador: quién («MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ»)
+      typedBy: typedByHelper(r.sheetBy),
       leaderName: fullName(r.leaderFirst, r.leaderLast),
       photo: r.photoPath ? await photoViewUrl(r.photoPath, r.photoAt) : null,
       attempt: before.length + 1,
@@ -1074,7 +1138,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
               coalesce(ld.leaders, 0) AS leaders, coalesce(ld."noPhoto", 0) AS "leadersNoPhoto",
               coalesce(st.sent, 0) AS sent, coalesce(st."toVerify", 0) AS "toVerify", coalesce(st.returned, 0) AS returned, coalesce(st.verified, 0) AS verified,
               coalesce(st."notIn", 0) AS "notIn", coalesce(st."inBase", 0) AS "inBase", st."lastAt",
-              coalesce(td.today, 0) AS today
+              coalesce(td.today, 0) AS today,
+              coalesce(hp.helpers, 0) AS helpers, coalesce(hp."helpersToday", 0) AS "helpersToday"
          FROM coordinators c
          LEFT JOIN persons p ON p.cedula = c."personCedula"
          LEFT JOIN groups g ON g.code = c."groupCode"
@@ -1085,6 +1150,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
                       FROM leaders l LEFT JOIN persons lp ON lp.cedula = l."personCedula"
                      GROUP BY l."coordinatorCedula") ld ON ld."coordinatorCedula" = c."personCedula"
          LEFT JOIN (${TODAY_SQL}) td ON td.cedula = c."personCedula"
+         LEFT JOIN (${HELPERS_SQL}) hp ON hp.cedula = c."personCedula"
          LEFT JOIN (
            SELECT s."fromCoordinator",
                   count(*)::int AS sent,
@@ -1130,6 +1196,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         inBase: r.inBase,
         lastAt: r.lastAt ?? null,
         today: r.today,
+        // Sus ayudantes (ver CoordinatorHelpersService) y de lo de hoy, cuánto digitaron ellos
+        helpers: r.helpers,
+        helpersToday: r.helpersToday,
         lastSeenAt: r.lastSeenAt ?? null,
         accessUntil: r.accessUntil ?? null,
         hasPhoto: r.hasPhoto,
@@ -1306,7 +1375,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       this.draftsRepository.query(
         `SELECT d.id, d."personCedula", d."firstName", d."lastName", d."leaderCedula", d."createdAt", d.pending, d."verifyStatus", d.result,
                 d."verifyReason", d."verifyNote", d."verifiedAt", d."returnFields", d."returnNote", d."returnedAt",
-                lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+                s."enteredByName" AS "sheetBy", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
            FROM digitizer_sheets s
            JOIN digitizer_drafts d ON d."sheetId" = s.id
            LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
@@ -1328,6 +1397,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         name: fullName(r.firstName, r.lastName) || r.personCedula,
         leaderName: fullName(r.leaderFirst, r.leaderLast) || r.leaderCedula,
         at: r.createdAt,
+        // Si lo digitó un ayudante (lo demás, el coordinador)
+        typedBy: typedByHelper(r.sheetBy),
         ...this.stateFor(r, true),
       })),
     };

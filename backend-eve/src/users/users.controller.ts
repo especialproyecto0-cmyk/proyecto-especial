@@ -92,7 +92,7 @@ export class UsersController {
   // logueado puede llamarlo (es sobre sí mismo, identificado por su propio token).
   // Hoy solo el Pedagogo manda lat/lng (ver useHeartbeat), para el mapa de Pedagogía.
   @Patch('heartbeat')
-  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador', 'digitador')
+  @Roles('admin', 'coordinator', 'leader', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador', 'digitador', 'ayudante')
   // Responde también su plazo de acceso (lo trae jwt.strategy.ts en cada
   // petición): la app avisa "Tu acceso vence hoy a las…" cuando falta poco.
   async heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {

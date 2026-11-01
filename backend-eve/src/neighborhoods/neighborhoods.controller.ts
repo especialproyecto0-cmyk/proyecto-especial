@@ -26,7 +26,7 @@ export class NeighborhoodsController {
   // Manual (admin), el digitador, el coordinador que digita y la visita del
   // pedagogo (dirección corregida)
   @Get('neighborhoods')
-  @Roles('admin', 'digitador', 'pedagogo', 'coordinator')
+  @Roles('admin', 'digitador', 'pedagogo', 'coordinator', 'ayudante')
   names() {
     return this.neighborhoods.names();
   }

@@ -112,7 +112,7 @@ export class SystemController {
   // de la campaña («Municipio que ven los líderes», sale de primero) y las
   // ciudades que agregó el Super Admin (la lista oficial viene en la app)
   @Get('cities')
-  @Roles('admin', 'supervisor', 'digitador', 'coordinator')
+  @Roles('admin', 'supervisor', 'digitador', 'coordinator', 'ayudante')
   async cities() {
     const campaign = officialMunicipality((await this.systemService.getSettings()).leadersMunicipality) ?? null;
     return { campaign, added: addedMunicipalities() };

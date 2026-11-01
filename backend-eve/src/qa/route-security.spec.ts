@@ -32,6 +32,7 @@ const ROLES = [
   'viewer',
   'llamador',
   'digitador',
+  'ayudante',
   'superadmin',
 ];
 

@@ -102,21 +102,27 @@ POST   /coordinator-access/follow-ups/:id                               admin
 GET    /coordinator-access/not-in                                       admin
 GET    /coordinator-access/presence                                     admin
 PATCH  /coordinator-access/settings                                     admin
-POST   /coordinator-digit/affiliates                                    coordinator
-GET    /coordinator-digit/check                                         coordinator
-DELETE /coordinator-digit/drafts/:id                                    coordinator
-PATCH  /coordinator-digit/drafts/:id                                    coordinator
-DELETE /coordinator-digit/drafts/:id/photo                              coordinator
-POST   /coordinator-digit/drafts/:id/photo                              coordinator
-GET    /coordinator-digit/drafts/:id/photo-ticket                       coordinator
-GET    /coordinator-digit/leaders                                       coordinator
-GET    /coordinator-digit/leaders/:cedula/drafts                        coordinator
-GET    /coordinator-digit/me                                            coordinator
-GET    /coordinator-digit/not-in                                        coordinator
+POST   /coordinator-digit/affiliates                                    coordinator, ayudante
+GET    /coordinator-digit/check                                         coordinator, ayudante
+DELETE /coordinator-digit/drafts/:id                                    coordinator, ayudante
+PATCH  /coordinator-digit/drafts/:id                                    coordinator, ayudante
+DELETE /coordinator-digit/drafts/:id/photo                              coordinator, ayudante
+POST   /coordinator-digit/drafts/:id/photo                              coordinator, ayudante
+GET    /coordinator-digit/drafts/:id/photo-ticket                       coordinator, ayudante
+GET    /coordinator-digit/helpers                                       coordinator
+GET    /coordinator-digit/leaders                                       coordinator, ayudante
+GET    /coordinator-digit/leaders/:cedula/drafts                        coordinator, ayudante
+GET    /coordinator-digit/me                                            coordinator, ayudante
+GET    /coordinator-digit/not-in                                        coordinator, ayudante
 POST   /coordinator-digit/person-photo/:cedula                          coordinator
 GET    /coordinator-digit/person-photo/:cedula/ticket                   coordinator
-GET    /coordinator-digit/returned                                      coordinator
-GET    /coordinator-digit/search                                        coordinator
+GET    /coordinator-digit/returned                                      coordinator, ayudante
+GET    /coordinator-digit/search                                        coordinator, ayudante
+POST   /coordinator-helpers                                             admin
+DELETE /coordinator-helpers/:id                                         admin
+POST   /coordinator-helpers/:id/password                                admin
+POST   /coordinator-helpers/:id/suspend                                 admin
+GET    /coordinator-helpers/of/:cedula                                  admin
 GET    /coordinator-verify                                              digitador
 GET    /coordinator-verify/drafts/:id                                   digitador
 POST   /coordinator-verify/drafts/:id                                   digitador
@@ -206,7 +212,7 @@ GET    /map/unlocated/:kind                                             admin, s
 GET    /map/voting-places                                               admin, supervisor, viewer, coordinator, leader
 GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
-GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator
+GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator, ayudante
 DELETE /pedagogy/assignments                                            admin
 GET    /pedagogy/assignments                                            admin, supervisor, viewer
 POST   /pedagogy/assignments                                            admin, supervisor
@@ -331,7 +337,7 @@ PATCH  /platform/verify/assignments                                     superadm
 GET    /report-formats                                                  admin, supervisor, viewer
 POST   /report-formats                                                  admin, supervisor
 DELETE /report-formats/:id                                              admin, supervisor
-GET    /system/cities                                                   admin, supervisor, digitador, coordinator
+GET    /system/cities                                                   admin, supervisor, digitador, coordinator, ayudante
 DELETE /system/orphaned-persons                                         admin
 GET    /system/orphaned-persons/preview-delete                          admin
 GET    /system/settings                                                 admin, pedagogo, pedagogo_afiliados
@@ -357,7 +363,7 @@ POST   /users/bulk-generate                                             admin
 POST   /users/bulk-reset-password                                       admin
 DELETE /users/by-cedula/:personCedula                                   admin
 PATCH  /users/by-cedula/:personCedula/reset-password                    admin
-PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador
+PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante
 POST   /users/llamadores                                                admin
 POST   /users/pedagogos                                                 admin
 POST   /users/pedagogos-afiliados                                       admin

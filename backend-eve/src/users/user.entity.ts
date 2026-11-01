@@ -14,6 +14,11 @@ import { Person } from '../people/person.entity.js'
 // afiliados de los líderes que le asignaron (y líderes o coordinadores si se
 // lo permiten). Lo crea el Admin, dentro del cupo que le aprobó el Super
 // Admin (ver DigitizersService). No ve nada más del sistema.
+//
+// ayudante: digita para UN coordinador, como él (solo sus líderes, con su
+// plazo, y lo revisa el mismo verificador). Lo crea el Admin en Cargas ›
+// Digitadores › Coordinadores; el coordinador no los pide ni los crea. Ver
+// coordinator-helpers.service.ts.
 export type UserRole =
   | 'admin'
   | 'coordinator'
@@ -25,6 +30,7 @@ export type UserRole =
   | 'viewer'
   | 'llamador'
   | 'digitador'
+  | 'ayudante'
 
 @Entity('users')
 export class User {
@@ -94,15 +100,25 @@ export class User {
     // solo cuando cambia (una respuesta del Super Admin). Ver DigitizerTeamCard.
     @Column({ type: 'text', nullable: true })
     digitizerCardDismissed: string | null
+
+    // Solo para un Ayudante: de qué coordinador es (su cédula)…
+    @Column({ type: 'text', nullable: true })
+    helperOf: string | null
+
+    // …y su contraseña, cifrada con la llave del servidor (ver secret-box.ts),
+    // para que el coordinador y el admin se la puedan ver y pasar. Nunca sale
+    // en las listas de usuarios (ver publicUser).
+    @Column({ type: 'text', nullable: true })
+    helperSecret: string | null
 }
 
 // Una cuenta tal como sale hacia la pantalla: nunca con la contraseña cifrada
-// (passwordHash) ni la versión de sesión, que son solo del servidor. Toda
-// lista de usuarios que se devuelva en una respuesta pasa por aquí.
-export type PublicUser = Omit<User, 'passwordHash' | 'sessionVersion'>
+// (passwordHash, helperSecret) ni la versión de sesión, que son solo del
+// servidor. Toda lista de usuarios que se devuelva en una respuesta pasa por aquí.
+export type PublicUser = Omit<User, 'passwordHash' | 'sessionVersion' | 'helperSecret'>
 
 export function publicUser(user: User): PublicUser {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash, sessionVersion, ...rest } = user
+    const { passwordHash, sessionVersion, helperSecret, ...rest } = user
     return rest
 }

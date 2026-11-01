@@ -15,7 +15,8 @@ import { colombiaDay } from './digitizer-sheets.rules.js';
 //
 // Anotar nunca frena lo que se está haciendo: si falla, se avisa en el log y sigue.
 
-export type ActivityRole = 'coordinator' | 'verifier' | 'admin';
+// helper: un Ayudante del coordinador (cuenta como lo que digitó el coordinador, y se ve aparte)
+export type ActivityRole = 'coordinator' | 'helper' | 'verifier' | 'admin';
 export const ACTIVITY_COUNTERS = ['typed', 'corrected', 'approved', 'notIn', 'returned', 'integrated'] as const;
 export type ActivityCounter = (typeof ACTIVITY_COUNTERS)[number];
 
@@ -273,6 +274,8 @@ export interface ActivityDay {
   integrated: number;
   verifiers: Array<{ name: string; approved: number; notIn: number; returned: number }>;
   admins: Array<{ name: string; integrated: number }>;
+  // Lo de cada ayudante (ya va sumado en typed y corrected)
+  helpers: Array<{ name: string; typed: number; corrected: number }>;
 }
 
 const iso = (v: Date | string | null) => (v ? new Date(v).toISOString() : null);
@@ -297,9 +300,20 @@ export function assembleDays(rows: ActivityDbRow[]): ActivityDay[] {
       integrated: 0,
       verifiers: [],
       admins: [],
+      helpers: [],
     };
     const name = (r.name ?? '').trim() || (r.username.startsWith('~') ? r.username.slice(1) : r.username);
-    if (r.role === 'coordinator') {
+    if (r.role === 'helper') {
+      const h = d.helpers.find((x) => x.name === name) ?? (d.helpers.push({ name, typed: 0, corrected: 0 }), d.helpers[d.helpers.length - 1]);
+      h.typed += pos(r.typed);
+      h.corrected += pos(r.corrected);
+      d.typed += pos(r.typed);
+      d.corrected += pos(r.corrected);
+      const first = iso(r.firstAt);
+      const last = iso(r.lastAt);
+      if (first && (!d.firstAt || first < d.firstAt)) d.firstAt = first;
+      if (last && (!d.lastAt || last > d.lastAt)) d.lastAt = last;
+    } else if (r.role === 'coordinator') {
       d.typed += pos(r.typed);
       d.corrected += pos(r.corrected);
       d.login = d.login || !!r.login || pos(r.typed) > 0 || pos(r.corrected) > 0;
@@ -323,7 +337,12 @@ export function assembleDays(rows: ActivityDbRow[]): ActivityDay[] {
     days.set(r.day, d);
   }
   return [...days.values()]
-    .map((d) => ({ ...d, verifiers: d.verifiers.filter((v) => v.approved || v.notIn || v.returned), admins: d.admins.filter((a) => a.integrated) }))
+    .map((d) => ({
+      ...d,
+      verifiers: d.verifiers.filter((v) => v.approved || v.notIn || v.returned),
+      admins: d.admins.filter((a) => a.integrated),
+      helpers: d.helpers.filter((h) => h.typed || h.corrected),
+    }))
     .filter((d) => d.typed || d.corrected || d.login || d.approved || d.notIn || d.returned || d.integrated)
     .sort((a, b) => a.day.localeCompare(b.day));
 }

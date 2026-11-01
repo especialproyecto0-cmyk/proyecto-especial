@@ -98,6 +98,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             impersonatedBy: payload.imp ?? null,
             accessUntil: account.accessUntil ?? null,
             ...(coordinatorAccess ? { coordinatorAccess } : {}),
+            // El Ayudante: para qué coordinador digita (ver CoordinatorHelpersService)
+            ...(payload.role === 'ayudante' ? { helperOf: account.helperOf ?? null } : {}),
         };
     }
 

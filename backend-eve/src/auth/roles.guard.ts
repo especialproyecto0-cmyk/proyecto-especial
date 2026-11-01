@@ -24,6 +24,12 @@ export class RolesGuard implements CanActivate {
             throw new ForbiddenException('Todavía no está disponible para ti. El admin te avisará.');
         }
 
+        // El Ayudante de un coordinador solo digita: nunca más que lo de un
+        // coordinador con «Mis Líderes» apagado (y además, cada ruta lo dice)
+        if (user?.role === 'ayudante' && !coordinatorRouteAllowed(request.method ?? '', request.path ?? request.url ?? '', { showLeaders: false })) {
+            throw new ForbiddenException('Como ayudante solo puedes digitar.');
+        }
+
         // Si la ruta no tiene @Roles(...), no restringimos por rol (solo exige estar logueado)
         if (!requiredRoles) {
             return true;

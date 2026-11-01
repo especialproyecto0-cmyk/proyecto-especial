@@ -111,6 +111,24 @@ describe('lo que se le entrega a la pantalla', () => {
     expect(days[2]).toMatchObject({ typed: 0, login: true });
   });
 
+  it('lo de sus ayudantes suma en lo digitado del día y se ve aparte; no cuenta como que el coordinador entró', () => {
+    const [d] = assembleDays([
+      row({ typed: 40, firstAt: '2026-11-10T14:00:00Z', lastAt: '2026-11-10T20:00:00Z' }),
+      row({ role: 'helper', username: 'carlos.ruiz.ay1', name: 'MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ', typed: 24, corrected: 2, lastAt: '2026-11-10T22:30:00Z' }),
+      row({ role: 'helper', username: 'carlos.ruiz.ay2', name: 'AYUDANTE 2 DE CARLOS RUIZ', typed: 12 }),
+      // Un ayudante que ese día no hizo nada no sale
+      row({ role: 'helper', username: 'carlos.ruiz.ay3', name: 'AYUDANTE 3 DE CARLOS RUIZ', typed: 0 }),
+    ]);
+    expect(d).toMatchObject({ typed: 76, corrected: 2, login: true, lastAt: '2026-11-10T22:30:00.000Z' });
+    expect(d.helpers).toEqual([
+      { name: 'MARÍA PÉREZ, AYUDANTE DE CARLOS RUIZ', typed: 24, corrected: 2 },
+      { name: 'AYUDANTE 2 DE CARLOS RUIZ', typed: 12, corrected: 0 },
+    ]);
+    // Solo un ayudante digitó: el día sale, pero el coordinador no entró
+    const [only] = assembleDays([row({ role: 'helper', username: 'carlos.ruiz.ay1', name: 'MARÍA PÉREZ', typed: 5 })]);
+    expect(only).toMatchObject({ typed: 5, login: false });
+  });
+
   it('nunca da negativo, y sin nombre usa el usuario', () => {
     const [d] = assembleDays([row({ role: 'verifier', username: 'pedro', approved: -1, notIn: 1 })]);
     expect(d.approved).toBe(0);

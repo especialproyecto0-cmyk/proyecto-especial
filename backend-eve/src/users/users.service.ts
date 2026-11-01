@@ -11,6 +11,7 @@ import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
 import { recordActivity } from '../digitizers/coordinator-activity.js';
 import { recordLoginDay, syncDigitizerPeriods } from '../digitizers/digitizer-activity.js';
 import { ROWS_PER_INSERT } from '../shared/in-parts.js';
+import { seal } from '../auth/secret-box.js';
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
 // diferencia de reloj entre el celular del Admin y el servidor.
@@ -57,8 +58,11 @@ const STAFF_ID_PREFIX: Partial<Record<UserRole, string>> = {
 // Un Digitador solo se crea desde Cargas › Digitadores, dentro del cupo
 // (ver DigitizersService) — nunca por Credenciales ni por la API de usuarios.
 const DIGITIZER_ONLY_FROM_TEAM = 'Los digitadores se crean en Cargas › Digitadores';
+// Lo mismo un Ayudante de coordinador (ver CoordinatorHelpersService)
+const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Cargas › Digitadores › Coordinadores';
 function assertNotDigitizer(role: UserRole) {
   if (role === 'digitador') throw new BadRequestException(DIGITIZER_ONLY_FROM_TEAM);
+  if (role === 'ayudante') throw new BadRequestException(HELPER_ONLY_FROM_COORDINATORS);
 }
 
 @Injectable()
@@ -111,8 +115,9 @@ export class UsersService {
   // petición autenticada (ver jwt.strategy.ts) para saber si a alguien le
   // quitaron el acceso, lo suspendieron o le cambiaron la contraseña, así que
   // debe ser lo más rápida posible. null = ya no tiene cuenta.
-  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion' | 'accessUntil'> | null> {
-    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil'] });
+  // helperOf: el coordinador de un Ayudante (ver CoordinatorHelpersService)
+  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf'> | null> {
+    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil', 'helperOf'] });
   }
 
   async create(data: CreateUserInput): Promise<PublicUser> {
@@ -192,6 +197,8 @@ export class UsersService {
 
   // Genera y crea credenciales automáticas para UNA persona
   async generateCredentials(personCedula: string, role: UserRole) {
+    // Los digitadores sí pasan por aquí (los crea DigitizersService); los ayudantes, no
+    if (role === 'ayudante') throw new BadRequestException(HELPER_ONLY_FROM_COORDINATORS);
     const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
     if (!person) {
       throw new Error(`No existe una persona con cédula ${personCedula}`);
@@ -505,6 +512,8 @@ export class UsersService {
 
     const plainPassword = this.generateRandomPassword();
     user.passwordHash = await bcrypt.hash(plainPassword, 10);
+    // El Ayudante: su coordinador y el admin la siguen viendo (cifrada en la base)
+    if (user.role === 'ayudante') user.helperSecret = seal(plainPassword);
     user.sessionVersion = (user.sessionVersion ?? 0) + 1; // la sesión abierta con la contraseña vieja se cierra
     await this.usersRepository.save(user);
     await this.clearLoginAttempts([user]);
@@ -533,6 +542,7 @@ export class UsersService {
     const hashes = await Promise.all(passwords.map((p) => bcrypt.hash(p, 10)));
     toReset.forEach((u, i) => {
       u.passwordHash = hashes[i];
+      if (u.role === 'ayudante') u.helperSecret = seal(passwords[i]);
       u.sessionVersion = (u.sessionVersion ?? 0) + 1;
     });
     if (toReset.length > 0) await this.usersRepository.save(toReset, { chunk: ROWS_PER_INSERT });

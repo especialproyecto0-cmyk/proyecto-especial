@@ -3,92 +3,104 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { CoordinatorDigitService } from './coordinator-digit.service.js';
+import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
 import type { DraftData } from './digitizer-sheets.service.js';
 
-// El coordinador que digita los afiliados de sus líderes (ver CoordinatorDigitService)
+// El coordinador que digita los afiliados de sus líderes (ver CoordinatorDigitService).
+// Sus ayudantes usan lo mismo (menos las fotos de personas): digitan para él.
 @Controller('coordinator-digit')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CoordinatorDigitController {
-  constructor(private readonly service: CoordinatorDigitService) {}
+  constructor(
+    private readonly service: CoordinatorDigitService,
+    private readonly helpers: CoordinatorHelpersService,
+  ) {}
+
+  // GET /coordinator-digit/helpers — «Tus ayudantes para digitar»: los que le dio el admin, con su usuario y su contraseña
+  @Get('helpers')
+  @Roles('coordinator')
+  myHelpers(@Req() req: any) {
+    return this.helpers.mine(req.user);
+  }
 
   @Get('me')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   me(@Req() req: any) {
     return this.service.me(req.user);
   }
 
   @Get('leaders')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   leaders(@Req() req: any) {
     return this.service.myLeaders(req.user);
   }
 
   // GET /coordinator-digit/check?cedula=…&leader=…
   @Get('check')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   check(@Req() req: any, @Query('cedula') cedula: unknown, @Query('leader') leader: unknown) {
     return this.service.check(req.user, cedula, leader);
   }
 
   @Post('affiliates')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   add(@Req() req: any, @Body() body: Record<string, unknown>) {
     return this.service.add(req.user, body ?? {});
   }
 
   @Get('leaders/:cedula/drafts')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   drafts(@Req() req: any, @Param('cedula') cedula: string) {
     return this.service.myDrafts(req.user, cedula);
   }
 
   // GET /coordinator-digit/search?q=… — «Buscar en todo lo que enviaste» (cédula o nombre)
   @Get('search')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   search(@Req() req: any, @Query('q') q: string) {
     return this.service.searchMine(req.user, q);
   }
 
   // GET /coordinator-digit/returned — lo que le devolvieron para corregir, de todos sus líderes
   @Get('returned')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   returned(@Req() req: any) {
     return this.service.myReturned(req.user);
   }
 
   // «Lo que no entró» (si el Admin se lo deja ver)
   @Get('not-in')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   notIn(@Req() req: any) {
     return this.service.myNotIn(req.user);
   }
 
   @Patch('drafts/:id')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   correct(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Partial<DraftData>) {
     return this.service.correct(req.user, id, body ?? {});
   }
 
   @Delete('drafts/:id')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   remove(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.remove(req.user, id);
   }
 
   @Get('drafts/:id/photo-ticket')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   photoTicket(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.photoTicket(req.user, id);
   }
 
   @Post('drafts/:id/photo')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   savePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('photoPath') photoPath: unknown) {
     return this.service.savePhoto(req.user, id, photoPath);
   }
 
   @Delete('drafts/:id/photo')
-  @Roles('coordinator')
+  @Roles('coordinator', 'ayudante')
   removePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.service.removePhoto(req.user, id);
   }
@@ -227,5 +239,48 @@ export class CoordinatorAccessController {
   @Roles('admin')
   resolveFollowUp(@Param('id', ParseIntPipe) id: number, @Body('action') action: unknown) {
     return this.service.resolveFollowUp(id, action);
+  }
+}
+
+// Los ayudantes de los coordinadores (ver CoordinatorHelpersService): solo el Admin,
+// en Cargas › Digitadores › Coordinadores
+@Controller('coordinator-helpers')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class CoordinatorHelpersController {
+  constructor(private readonly helpers: CoordinatorHelpersService) {}
+
+  // GET /coordinator-helpers/of/:cedula — los de un coordinador, con usuario, contraseña y lo que llevan
+  @Get('of/:cedula')
+  @Roles('admin')
+  list(@Param('cedula') cedula: string) {
+    return this.helpers.listFor(cedula);
+  }
+
+  // POST /coordinator-helpers   body: { coordinator, name? } — uno nuevo
+  @Post()
+  @Roles('admin')
+  create(@Body() body: { coordinator?: unknown; name?: unknown }) {
+    return this.helpers.create(body ?? {});
+  }
+
+  // POST /coordinator-helpers/:id/password — contraseña nueva (la de antes deja de servir)
+  @Post(':id/password')
+  @Roles('admin')
+  newPassword(@Param('id', ParseIntPipe) id: number) {
+    return this.helpers.newPassword(id);
+  }
+
+  // POST /coordinator-helpers/:id/suspend   body: { suspended } — suspender o reactivar
+  @Post(':id/suspend')
+  @Roles('admin')
+  suspend(@Param('id', ParseIntPipe) id: number, @Body('suspended') suspended: unknown) {
+    return this.helpers.setSuspended(id, suspended !== false);
+  }
+
+  // DELETE /coordinator-helpers/:id — quitarlo (lo que digitó se queda)
+  @Delete(':id')
+  @Roles('admin')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.helpers.remove(id);
   }
 }

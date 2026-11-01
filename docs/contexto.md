@@ -241,6 +241,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       20 MB en 10 s). Propuesta: mirar su tamaño cada mes en Respaldos y, si crece mucho, hacer el
       punto 7 (respaldos por partes).
 
+11. **Ideas de lo que podría faltar** — **Por definir** (propuestas del 1 nov 2026; revisado en el
+    código que no existen):
+    - **Día de elecciones**: marcar quién ya votó (el líder o el coordinador desde el celular) y
+      ver en vivo, por líder, coordinador y puesto, a quién falta movilizar, unido a Transporte y
+      Llamadas. Hoy ya se esconde al líder quien no tiene dónde votar (pedido de Jorge).
+    - **Testigos electorales**: si la campaña los usa, que reporten el preconteo de cada mesa.
+    - **Verificación en dos pasos también para el admin** (hoy solo la tiene el Super Admin), porque
+      el admin ve los datos de toda la campaña.
+    - **Historial de lo delicado**: quién borró, movió, cambió permisos o exportó datos (Excel con
+      celulares y direcciones), para saber quién fue si algo se pierde o se filtra.
+    - **Datos personales (Ley 1581 de 2012)**: constancia de que cada persona autorizó el uso de sus
+      datos (¿el volante firmado la trae?) y cómo atender a quien pide que lo borren. Revisarlo con
+      el abogado de la campaña.
+
 ## 10. Historial de entregas
 
 - **1 nov 2026** — Calendarios de actividad: el año en la tira de meses cuando la campaña

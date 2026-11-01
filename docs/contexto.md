@@ -1,0 +1,225 @@
+# Contexto de EVE
+
+Para cualquier persona, o sesión de Claude con cualquier cuenta, que empiece a trabajar en el
+proyecto: qué es EVE, cómo trabajamos, qué tiene, qué decidimos y qué está pendiente. **Se lee
+al empezar** y **se actualiza en cada entrega y cada vez que se propone o se decide algo**
+(sección 9). Las reglas de trabajo obligatorias están en `CLAUDE.md`; lo que hay que revisar el día
+del montaje, en `docs/por-checar-al-montar.md`.
+
+Última actualización: 1 de noviembre de 2026.
+
+## 1. Qué es EVE
+
+Plataforma para campañas electorales en Colombia (concejo y edil). Organiza la gente de una
+campaña en cadena — **Grupo → Coordinador → Líder → Afiliado** —, la cruza con el censo electoral
+(dónde vota cada uno: puesto, mesa, localidad), valida con fotos y llamadas, y saca informes listos
+para imprimir.
+
+- Escala para la que se diseña todo: campañas de **200–300 mil afiliados**, con digitadores
+  trabajando todos los días durante **8 meses**, y cientos de personas conectadas a la vez.
+- Varias campañas en el mismo servidor, cada una en su propia base (`campaign_N`), más una base
+  común (`public`) con usuarios, censo, puestos de votación, barrios y lo del Super Admin.
+- Se usa en computador y, sobre todo en campo, en celular. Se instala como app y algunas partes
+  funcionan sin internet.
+
+## 2. Cómo trabajamos
+
+- Siempre en español, claro y sin palabras técnicas; desde el lado de quien usa la pantalla.
+- **Proponer y explicar antes de programar**, con recomendación. Solo se empieza con «dale».
+  Cuando hay pantallas nuevas, primero una **maqueta** (un lienzo de diseño en claude.ai).
+- Textos para el coordinador: dicen «el admin». Nunca `alert`/`confirm`/`prompt` del navegador:
+  ventanas de la app.
+- Trabajo en la rama de la sesión. **A main solo cuando el dueño dice «súbelo a main»** y con la
+  QA completa pasada. Antes de entregar: pruebas, lint, compilación, revisión en el navegador en
+  computador y celular (con capturas) y la QA completa.
+- Claves: nunca se piden, aceptan ni muestran en el chat. No se muestra el código de seguridad de
+  una campaña (tampoco en capturas). `qa/.env.qa` no se sube.
+- Al terminar algo: decir qué se hizo, qué pasó en la QA y preguntar «¿Lo subo a main?».
+
+## 3. Roles y qué ve cada uno
+
+| Rol | Qué hace |
+|---|---|
+| Super Admin | La plataforma: campañas, censo nacional, cruzar listas, integrar campañas, respaldos, barrios y ciudades, solicitudes de digitación, seguridad. Entra con verificación en dos pasos (obligatoria). |
+| Admin | Todo lo de su campaña. |
+| Supervisor | Casi todo para consultar e informes (guarda formatos). Ve Llamadas solo para consultar. No ve Cargas, Revisión de fotos, Censo, Transporte, Credenciales ni Configuración. |
+| Visor | Solo consulta: Inicio, Organización, Buscar, Informes, Gráficas, Pedagogía, Transporte y Mapa. No edita ni guarda formatos. |
+| Coordinador | Su panel en el celular: digitar afiliados de sus líderes (lo revisa un verificador), «Lo que no entró», «Mis Líderes» (lo que el admin le habilite), con plazo y, si se pide, su foto antes de digitar. |
+| Líder | Sus afiliados: sube la foto del volante (la aprobada ya no se cambia), ve dónde vota cada uno. |
+| Digitador | Equipo del admin: digita en «modo directo» o en planillas que integra el admin; puede «Verificar» lo de los coordinadores; trabaja sin señal. |
+| Revisor de fotos | Aprueba o rechaza fotos de volantes. |
+| Pedagogo de Líderes | Visita líderes de sus coordinadores: nota, fotos del líder y de la casa, correcciones de dirección y celular. Puede exigírsele la ubicación. |
+| Pedagogo de Afiliados | Rondas de visita a afiliados: foto, marcar para eliminar con motivo; tarjetas con dirección y celular para llamar. |
+| Llamador | Llama a los afiliados de sus coordinadores y anota el resultado. |
+
+## 4. Qué tiene EVE (módulos y reglas importantes)
+
+**Personas y cruces**
+- Una persona es una cédula; puede ser coordinador, líder y afiliado a la vez. Sus datos son uno solo.
+- Un afiliado es de **un solo líder por campaña: el primero que lo ingresa se queda con él**. Los
+  demás intentos quedan como «cruces» (cruzado ingresado / no ingresado) y se ven en la ficha y en el
+  informe de Cruces.
+- La ficha de una persona se abre encima de cualquier pantalla: datos, foto, dónde vota, sus
+  líderes o afiliados, cruces, fotos, «Imprimir ficha». En la del coordinador: «Fotos de sus líderes»
+  (plegable, visor y hoja en PDF).
+
+**Cargas y exportes** (admin)
+- Excel de coordinadores, líderes y afiliados (leídos por partes, a gran escala), «Manual» con foto
+  opcional, «Fotos de personas» en bloque y «Exportar».
+- **Digitadores**: asignados a coordinadores; calendario de actividad; límite de velocidad; sin
+  señal (cola y plantilla de Excel); planillas que el admin integra.
+- **Coordinadores que digitan**: plazo, foto obligatoria opcional, en línea; lo digitado lo revisa
+  un verificador (uno por uno o en tabla): ✓, ✗ con motivo, «Devolver para corregir»; el admin
+  integra lo verificado. Alertas de datos raros (solo avisan). Calendario por coordinador.
+
+**Fotos**
+- Del volante (la sube el líder; Revisión de fotos aprueba o rechaza), de la persona (admin,
+  supervisor, en bloque, «puestas por coordinadores»), de registro (digitador) y de visitas
+  (pedagogos). Van directo del celular a Amazon con permisos firmados.
+
+**Censo** (`censo.dbf` y `divipol.dbf`, los sube el Super Admin; sirven a todas las campañas)
+- El admin «cruza» su campaña: cada afiliado queda en censo (puesto, mesa, localidad), no
+  encontrado o sin cruzar. La Edil cruza sola al cargar. Registros a mano para cédulas que faltan.
+
+**Informes y Gráficas**
+- Catálogo de informes con buscador, asistente «¿Qué informe necesito?», recientes, formatos
+  guardados y sugeridos, vista previa de PDF y Excel (papel, orientación, letra, columnas; se
+  recuerda), imprimir, compartir y descargar.
+- Los datos de Informes se arman una vez para todos: muestran lo de hasta hace 2 minutos (entre 2 y
+  15 minutos sale enseguida y se rearma por detrás); Exportar trae siempre lo de ese momento.
+  Formato liviano (`?v=2`).
+
+**Campo**: Pedagogía (líderes y afiliados), Llamadas, Transporte (piloto: distancia al puesto,
+con Google), Mapa de planeación (puestos con prioridad, cubiertos, sin ubicar, Excel).
+
+**Administración**: Credenciales (generar, staff, carga masiva, plazos, suspender, desbloquear) y
+Configuración (interruptores y borrados). Todo borrado grande pide el **código de seguridad** de la
+campaña y hace antes un **respaldo automático**.
+
+**Super Admin**: crear, suspender, editar y eliminar campañas; cambiar el código de seguridad;
+integrar una campaña en otra (toda o personas específicas, con fotos), con **verificación previa
+opcional** persona por persona; respaldos (hacer, subir, restaurar toda o solo personas); cruzar
+una lista de cédulas contra todas las campañas; barrios y ciudades; censo nacional.
+
+**Campaña Edil**: lista blanca en el servidor (`backend-eve/src/tenancy/campaign-features.ts`):
+organización, cargas y exportes, informes, gráficas, mapa, buscar y la foto de cada persona. Sin
+fotos de volante, credenciales, pedagogía, llamadas, transporte, censo propio ni comparar.
+
+**Seguridad**: 5 intentos fallidos y 15 minutos de pausa por usuario (100 por conexión),
+«Desbloquear» en Credenciales; verificación en dos pasos del Super Admin con códigos de respaldo;
+cada ruta del servidor dice qué roles la usan (la QA lo revisa).
+
+## 5. Cómo está hecho
+
+- `backend-eve/`: NestJS + TypeORM + Postgres. Una base por campaña (`campaign_N`) y `public`.
+  Las listas que pueden crecer van a la base por partes (`backend-eve/src/shared/in-parts.ts`).
+- `frontend-eve/`: React + Vite + Tailwind, se instala como app (funciona sin internet en partes).
+- `qa/`: pruebas de la API, del navegador (computador y celular) y de escala.
+- Fotos y respaldos en Amazon S3 (`S3_BUCKET_IMAGENES`, `S3_BUCKET_RESPALDOS`); producción en
+  Railway (ver `docs/por-checar-al-montar.md`).
+- Variables del servidor (solo los nombres): `DATABASE_URL`, `JWT_SECRET`, `PORT`, `CORS_ORIGIN`,
+  `SUPERADMIN_USERNAME`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_2FA_RESET`, `TENANT_POOL_MAX`,
+  `BACKUP_STORE`, `BACKUP_DIR`, `BACKUP_AUTO`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_BUCKET_IMAGENES`, `S3_BUCKET_RESPALDOS`,
+  `GOOGLE_MAPS_API_KEY`, `NOMINATIM_URL`, `LOGIN_IP_LIMIT`, `CLIENT_MODE`, `CENSO_FULL`.
+- Para entender el código: Graphify primero (ver `CLAUDE.md`).
+
+## 6. Ambiente de pruebas y QA
+
+- Local: Postgres con una base de prueba (`evesim`), el servidor (`backend-eve`, `node dist/main.js`),
+  las pantallas (`vite` en el 5173) y un simulador de Amazon (`moto_server` en el 4566, con los
+  baldes `eve-fotos-local` y `eve-respaldos-local`). El simulador guarda en memoria: si se reinicia,
+  hay que volver a crear los baldes y poner las fotos.
+- `qa/.env.qa` (no se sube): un usuario por rol de una **campaña de prueba**.
+- `qa/datos/campana-prueba.mjs` llena la campaña de prueba (censo, fotos, llamadas, cruces,
+  cumpleaños, visitas, marcados, mapa). Solo local, con `QA_DATOS=1`.
+- `cd qa && npm run qa`: unitarias, API y navegador; reporte en `qa/report/index.html`, con cuántos
+  puntos de `qa/checklist.json` revisa sola. Hoy: **145 de 202** (los 57 restantes cambian datos o
+  les faltan datos de prueba).
+- Escala (escriben, solo local): `qa/escala/listas-largas.mjs` (listas de más de 65.535),
+  `qa/escala/jornada.mjs` (un día de trabajo simulado) y `qa/escala/pesadas.mjs` (tareas pesadas del
+  admin en plena jornada).
+
+## 7. Lo medido a gran escala (computador local, octubre–noviembre 2026)
+
+- Jornada «fuerte» (~750 personas a la vez, 250–287 mil afiliados): sin errores; lo más lento del
+  día a día por debajo de 0,3 s; Informes en ~0,9 s la mitad de las veces.
+- Tareas pesadas en plena jornada: Excel de 20.000 en 3,8 s; 500 fotos en 5 s; cruce con el censo en
+  18 s; exportar 3 a la vez en 7 s; respaldo de todas las campañas (20 MB) en 10 s. El servidor llegó
+  a ~920 MB.
+- Potencia recomendada para la campaña real: EVE 2 vCPU / 2 GB; base 4 vCPU / 4 GB;
+  `max_connections` de Postgres en Railway = 500 (revisado).
+
+## 8. Decisiones tomadas
+
+- Informes muestran lo de hasta hace 2 minutos (15 con lo armado por detrás); Exportar, lo de ese
+  momento. Formato liviano para la app nueva; la vieja abierta sigue recibiendo el de antes.
+- Verificar una campaña antes de integrarla es **opcional**, por campaña, y va de arriba abajo
+  (coordinador → líderes → afiliados).
+- Fotos opcionales en Manual y en el digitador; al integrar una campaña pasan las fotos.
+- El Supervisor ve Llamadas solo para consultar.
+- Alertas de datos raros: por ahora solo avisan (ver pendientes con los jefes).
+- La QA nunca escribe contra la base real; las pruebas que escriben son solo locales y dejan la base
+  como estaba.
+
+## 9. Propuestas y pendientes
+
+Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»), **Por definir** o
+**Hecha** (con fecha). Al hacerla, se pasa al historial.
+
+1. **Ayudantes del coordinador** — Aprobada con las recomendaciones; **falta definir detalles antes
+   de programar**. Maqueta: https://claude.ai/artifact/7BPUADPxUvydWZTSsToLeZ (privada; para que
+   otro la vea hay que compartirla desde el menú «Compartir» de la página).
+   - El admin crea, desde Cargas › Digitadores › Coordinadores («Ayudantes»), cuentas que digitan
+     para un coordinador, solo sus líderes, por el mismo camino que lo del coordinador (verificador
+     y luego el admin integra). El coordinador no puede pedirlos ni crearlos.
+   - El coordinador ve en su panel «Tus ayudantes para digitar» con usuario y contraseña a la vista,
+     «Copiar» y «Mandar por WhatsApp». Si no tiene, la tarjeta no existe.
+   - Nombre opcional (si no: «Ayudante N de Carlos»), usuario tipo `carlos.ruiz.ay1`, sin tope de
+     ayudantes, sin foto obligatoria, el mismo plazo del coordinador.
+   - Cada registro dice quién lo digitó; el calendario del coordinador lo separa; las alertas se
+     cuentan por ayudante.
+   - El admin suspende, cambia la contraseña o quita cuando quiera; al quitarlo se le cierra la
+     sesión y lo digitado se queda.
+   - La contraseña se guarda cifrada con una llave del servidor (no se puede leer de la base) y solo
+     se le muestra al coordinador.
+   - Por definir: si el admin también ve la contraseña en su ventana (recomendado: sí).
+2. **Error: un Excel con una cédula de otro líder le cambia el nombre a esa persona** — Por definir.
+   Hoy la fila sale «Cruzado no ingresado», pero igual actualiza nombre y datos vacíos de la persona
+   (`backend-eve/src/affiliates/affiliates.service.ts`, `processBatch`: el `INSERT INTO persons` usa
+   todo el lote). Propuesta: la fila que no entra no toca a la persona; la que sí entra se actualiza
+   como hoy.
+3. **Error: el censo se cae si trae una cédula repetida** — Por definir. Con la misma cédula dos
+   veces en el archivo, la importación falla entera («ON CONFLICT DO UPDATE command cannot affect row
+   a second time», `backend-eve/src/census/census.service.ts`). Propuesta: quedarse con la última y
+   seguir.
+4. **QA fases 2 y 3** — Aprobadas. Una QA aparte que sí escribe, solo local, sobre una copia de la
+   base de prueba con su propio servidor (se borra al terminar): fase 2, lo del día a día (cargas,
+   digitar, fotos, censo, formatos, ficha, paneles de campo); fase 3, lo delicado (Configuración,
+   Credenciales, Super Admin, verificación en dos pasos, Edil). Incluir ahí un coordinador que
+   también sea líder y registros que «no entraron» (hoy sin datos para probarlos).
+5. **Prueba de carga en Railway, en un ambiente aparte** — Pendiente, para hacerla con el compañero
+   (detalle en `docs/por-checar-al-montar.md`).
+6. **Para decidir con los jefes** — ¿Celular y dirección obligatorios cuando digita el coordinador?
+   ¿Las alertas de datos raros solo avisan o también frenan?
+7. **A futuro (solo si la base crece mucho)** — Respaldos por partes en vez de completos en memoria.
+8. **Montaje** — Los puntos de `docs/por-checar-al-montar.md`.
+
+## 10. Historial de entregas
+
+- **1 nov 2026** — QA fase 1: la QA usa las pantallas como cada rol (145 de 202 puntos solos);
+  datos de la campaña de prueba; el reporte no cuenta lo saltado. Informes livianos y sin esperas;
+  ronda de carga con tareas pesadas; fotos de los líderes en la ficha del coordinador (con PDF);
+  calendario del digitador con lo verificado de otra campaña; verificar una campaña antes de
+  integrarla; fotos opcionales (Manual, digitador, edil) que pasan al integrar; arreglos de
+  rendimiento en plena jornada.
+- **31 oct 2026** — Calendarios de coordinadores y digitadores; verificador con dos vistas y
+  «Devolver para corregir»; alertas de datos raros; coordinador con totales, buscador y filtros;
+  verificación en dos pasos del Super Admin; tarjetas del pedagogo de afiliados con dirección y
+  celular.
+- **30 oct 2026** — Coordinadores que digitan con verificador; en línea y plazos; foto de la
+  persona y de registro; restaurar personas desde un respaldo.
+- **19–29 oct 2026** — Barrios y ciudades; listas largas por partes; lector de Excel a gran escala;
+  digitadores (asignar, sin señal, plantilla Excel); EVE sin internet; límites de intentos al
+  entrar; búsqueda rápida; Informes armados una vez para todos; listo para 2 servidores; respaldos;
+  cruzar listas; exportar.

@@ -4,6 +4,7 @@ Plataforma de campañas electorales: `backend-eve/` (NestJS + Postgres, una base
 
 ## Cómo trabajar
 
+- Al empezar, leer `docs/contexto.md`: qué es EVE, qué decidimos y qué está pendiente. Cada propuesta, decisión y entrega se anota ahí (sección «Propuestas y pendientes» e historial) y se sube junto con el cambio.
 - Responder siempre en español.
 - Proponer y explicar antes de programar; empezar solo cuando el usuario apruebe («dale, hazlo así»).
 - Diseñar todo a gran escala: mejor que sobre a que falte (campañas de 200–300 mil afiliados, digitadores trabajando todos los días durante 8 meses).

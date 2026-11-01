@@ -208,6 +208,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    ¿Las alertas de datos raros solo avisan o también frenan?
 7. **A futuro (solo si la base crece mucho)** — Respaldos por partes en vez de completos en memoria.
 8. **Montaje** — Los puntos de `docs/por-checar-al-montar.md`.
+9. **Verificar desde el panel del admin** — **Por definir** (propuesta del 1 nov 2026; falta el
+   «dale»). Maqueta: https://claude.ai/artifact/9gwVv6A4wpTgW5ug8Mf4aA (privada). Hoy solo un
+   digitador con permiso de verificar revisa lo de los coordinadores y sus ayudantes; el admin solo
+   integra. Propuesta:
+   - Nueva pestaña «Verificar» en Cargas › Digitadores, con cuántos esperan. Es la misma pantalla
+     del verificador (uno por uno o tabla, los mismos botones, avisos y «Digitó: …»), en computador
+     y en celular.
+   - El admin puede verificar lo de cualquier coordinador, sin asignarse: arriba los que no tienen
+     verificador («Solo tú») y después los que sí tienen («Puedes ayudar»). «Sin verificador» pasa a
+     decir «Nadie más: lo verificas tú», y el aviso de Coordinadores lleva a «Verificarlos tú ›».
+   - Si el admin y el verificador abren el mismo registro, gana el primero que decide; al otro le
+     sale «Este ya lo verificó …» y sigue con el siguiente.
+   - Lo que decide el admin queda «Verificó: el admin»: no se le suma a ningún verificador (su
+     calendario y sus números son solo su trabajo). Lo «Correcto» se integra en Planillas como hoy.
 
 ## 10. Historial de entregas
 

@@ -274,7 +274,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       lugar de «Cerrar mis otras sesiones», y cerrar le pide el código de 6 números como hoy. Los
       roles de campo no la tienen, ni el admin les cierra la sesión desde Credenciales.
 
-13. **«Cuándo fue» sin cifras enormes** — **Hecho** (2 nov 2026, en la rama; falta subir a main).
+13. **«Cuándo fue» sin cifras enormes** — **Hecho** (2 nov 2026, en main).
     El mapa de los pedagogos decía «Desconectado — actualizado hace 43200 minutos», y Credenciales y
     el Mapa de planeación «hace 240 d». Ahora, en hora de Colombia: «hace 12 minutos», «hoy a las
     3:40 p. m.», «ayer a las 6:15 p. m.», «el martes a las 9:10 a. m.» (esta semana) y, más atrás,

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, PREVIEW_ROWS } from './reportUtils.js'
+import { exportToExcel, exportToPdf, exportGroupedToExcel, exportGroupedToPdf, PREVIEW_ROWS, todayStamp } from './reportUtils.js'
 import { setPreviewListener } from './exportPreview.js'
 import { DEFAULT_OPTIONS } from './exportOptions.js'
 
@@ -96,5 +96,12 @@ describe('reportUtils', () => {
       expect(n).not.toMatch(/[:\\/?*[\]]/)
     }
     expect(built.sheets[2].rows).toEqual([{ ' ': 'Sin datos' }])
+  })
+})
+
+describe('la fecha en el nombre de los archivos', () => {
+  it('es la de Colombia: a las 9:30 p. m. del 1 de noviembre todavía es el 1', () => {
+    expect(todayStamp(new Date('2026-11-02T02:30:00Z'))).toBe('2026-11-01')
+    expect(todayStamp(new Date('2026-11-02T15:00:00Z'))).toBe('2026-11-02')
   })
 })

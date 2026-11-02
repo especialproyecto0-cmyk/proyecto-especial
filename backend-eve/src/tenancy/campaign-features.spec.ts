@@ -37,6 +37,11 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       ['GET', '/lookup/summary'],
       ['GET', '/lookup/person/123'],
       ['PATCH', '/users/heartbeat'],
+      // Dónde tiene abierta su sesión y salir
+      ['GET', '/auth/sessions'],
+      ['POST', '/auth/sessions/6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b/close'],
+      ['POST', '/auth/sessions/close-others'],
+      ['POST', '/auth/logout'],
     ];
     for (const [m, p] of allowed) expect(edil(m, p), `${m} ${p}`).toBe(true);
   });

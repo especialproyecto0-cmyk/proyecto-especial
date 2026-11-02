@@ -4,6 +4,7 @@ import { applyColumns, columnsOf } from './exportOptions.js'
 import { addPageNumbers, newDoc } from './pdfTables.js'
 import { countPdfRows, firstPdfRows, renderPdf } from './pdfRender.js'
 import { ROSTER_CHOOSABLE } from './rosterPdf.js'
+import { bogotaDateInput } from './accessDeadline.js'
 
 export { addPageNumbers, newDoc }
 
@@ -122,8 +123,10 @@ export function buildFullPdf(kind, job, choice, onProgress) {
     return { promise, cancel: () => worker.terminate() }
 }
 
-export function todayStamp() {
-    return new Date().toISOString().slice(0, 10)
+// La fecha de hoy en Colombia para el nombre del archivo (antes salía en hora
+// universal: después de las 7 de la noche, los archivos llevaban la de mañana)
+export function todayStamp(now = new Date()) {
+    return bogotaDateInput(now)
 }
 
 // ---- Exportación AGRUPADA: para reportes donde cada "grupo" (ej. un Coordinador)

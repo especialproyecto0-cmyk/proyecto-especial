@@ -67,6 +67,11 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   // "En línea" del propio usuario
   ['PATCH', /^\/users\/heartbeat$/],
 
+  // Dónde tiene abierta su sesión el admin (abajo en el menú) y «Cerrar
+  // sesión», que la saca de esa lista (ver auth/login-sessions.service.ts)
+  ['GET', /^\/auth\/sessions$/],
+  ['POST', new RegExp(`^/auth/(logout|sessions/close-others|sessions/${SEG}/close)$`)],
+
   // Digitadores: el Admin maneja su equipo (Cargas › Digitadores) y el
   // Digitador digita lo suyo — cada ruta revisa el rol (DigitizersModule)
   ['GET', /^\/digitizers?(\/.*)?$/],

@@ -279,7 +279,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **2 nov 2026** — Dónde tienes tu sesión abierta: el admin, el supervisor y el visor (abajo en el
   menú, computador y celular) y el Super Admin (Seguridad) ven en qué equipos entraron y cierran uno
   o «las otras»; el equipo cerrado sale con el aviso en la entrada; «Cerrar sesión» lo saca de la
-  lista; el admin que se da contraseña nueva a sí mismo sigue adentro.
+  lista; el admin que se da contraseña nueva a sí mismo sigue adentro. Arreglo de paso: los Excel y PDF
+  que se descargan llevaban en el nombre la fecha de mañana después de las 7 p. m. (hora
+  universal); ahora llevan la de Colombia.
 - **1 nov 2026** — Calendarios de actividad: el año en la tira de meses cuando la campaña
   pasa de un año a otro.
 - **1 nov 2026** — El admin verifica desde su panel: pestaña «Verificar» en Cargas ›

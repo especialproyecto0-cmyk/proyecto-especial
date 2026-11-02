@@ -64,7 +64,7 @@ export async function ensurePlatformAdmin(main: DataSource): Promise<void> {
 
   if (!hasTwoFactorKey())
     logger.warn(
-      `Falta ${TWO_FACTOR_KEY_VAR}: la verificación en dos pasos del Super Admin guarda su clave con la llave de desarrollo. Ponla en Railway (un texto largo al azar).`,
+      `Falta ${TWO_FACTOR_KEY_VAR}: la clave de la verificación en dos pasos del Super Admin y las contraseñas de los ayudantes de los coordinadores se guardan con la llave de desarrollo, que está en el código (con una copia de la base se pueden leer). Ponla en Railway (un texto largo al azar) antes de crear ayudantes.`,
     );
   if (existing) await resetTwoFactorIfAsked(repo, existing);
 }

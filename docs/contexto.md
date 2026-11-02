@@ -303,8 +303,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       a quién); un PDF con una ficha por hoja, por la misma vista previa. Hasta 100 por archivo (si son
       más, pide escoger un coordinador o un líder); mientras se arman dice «12 de 42» y se puede
       cancelar. Para listas largas siguen los informes de Planillas.
+16. **Revisión de lo nuevo de la otra sesión (f2aa36c..cd0d3b2)** — **Hecha (2 nov 2026).** Sin
+    huecos de seguridad: el ayudante solo digita (lo frena el RolesGuard aunque una ruta se olvide) y
+    su coordinador sale de la base en cada petición; las contraseñas cifradas nunca salen en las
+    listas de usuarios; las rutas de ayudantes son solo del Admin; una sesión cerrada desde otro
+    equipo deja de servir en la siguiente petición; el verificador solo alcanza lo de sus
+    coordinadores. Arreglado (aprobado el 2 nov): la prueba «Cargar una lista» de barrios fallaba a
+    veces (cargaba el servicio dentro de la prueba y con la máquina ocupada pasaba de 5 s), y el
+    aviso al arrancar sin `SUPERADMIN_2FA_KEY` ahora dice que también las contraseñas de los
+    ayudantes quedan con la llave de desarrollo. Para saber: como el coordinador conoce la
+    contraseña de su ayudante, podría entrar como él; «quién digitó» no prueba quién lo hizo (no le
+    da más permisos).
 
 ## 10. Historial de entregas
+
+- **2 nov 2026** — Revisión de lo nuevo de la otra sesión: sin huecos de seguridad. Arreglos: la
+  prueba de barrios «Cargar una lista» ya no falla a veces, y el aviso al arrancar sin
+  `SUPERADMIN_2FA_KEY` menciona las contraseñas de los ayudantes. QA completa: corriendo.
 
 - **2 nov 2026** — Fichas: «Imprimir ficha» deja escoger qué sale («Qué sale ▾» en la vista
   previa: foto, datos personales, dónde vota, como coordinador o líder y sus listas, con «Todo» y

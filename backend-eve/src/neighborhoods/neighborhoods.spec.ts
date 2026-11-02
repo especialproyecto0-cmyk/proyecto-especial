@@ -14,6 +14,9 @@ import {
   type NewNeighborhood,
 } from './neighborhood-registry.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
+// Arriba y no dentro de la prueba: cargarlo tarda (1–2 s) y dentro de la
+// prueba se comía su límite de 5 s cuando la máquina estaba ocupada
+import { NeighborhoodsService } from './neighborhoods.service.js';
 
 describe('cómo se escribe un barrio', () => {
   it('en mayúscula, sin tildes y sin espacios de más; la Ñ se queda', () => {
@@ -107,7 +110,6 @@ describe('al guardar un barrio', () => {
 
 describe('«Cargar una lista» (Super Admin)', () => {
   async function plan(names: unknown) {
-    const { NeighborhoodsService } = await import('./neighborhoods.service.js');
     const rows = [
       { id: 1, key: 'EL HIPODROMO', name: 'EL HIPODROMO', status: 'ok', aliasOf: null },
       { id: 2, key: 'HIPODROMO', name: 'HIPODROMO', status: 'alias', aliasOf: 1 },

@@ -25,17 +25,13 @@ import { accessExpired, accessLabel } from '../utils/accessDeadline.js'
 import AccessDeadlineDialog from './AccessDeadlineDialog.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
+import { sinceSentence } from '../utils/sinceText.js'
 
+// "Hace 12 minutos", "Ayer a las 6:15 p. m.", "El 12 de octubre" (ver utils/sinceText.js;
+// antes, a los 8 meses, decía «Hace 240 d»)
 function formatLastSeen(lastSeenAt) {
   if (!lastSeenAt) return 'Nunca ha entrado'
-  const diffMs = Date.now() - new Date(lastSeenAt).getTime()
-  const diffMin = Math.floor(diffMs / 60000)
-  if (diffMin < 1) return 'Hace un momento'
-  if (diffMin < 60) return `Hace ${diffMin} min`
-  const diffHours = Math.floor(diffMin / 60)
-  if (diffHours < 24) return `Hace ${diffHours} h`
-  const diffDays = Math.floor(diffHours / 24)
-  return `Hace ${diffDays} d`
+  return sinceSentence(lastSeenAt)
 }
 
 function CredentialsPanel() {

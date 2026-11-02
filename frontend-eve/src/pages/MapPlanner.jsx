@@ -19,6 +19,7 @@ import {
   cleanLocality,
 } from '../utils/mapEncoding.js'
 import { showError } from '../utils/notice.js'
+import { sinceText } from '../utils/sinceText.js'
 
 // Mapa de planeación: un círculo por puesto de votación, con los afiliados que votan ahí.
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).
@@ -422,14 +423,9 @@ function MapPlanner({ user }) {
 const UPLOAD_STATUS_DOT = { uploaded: 'bg-amber-400', approved: 'bg-green-500', rejected: 'bg-red-500' }
 const UPLOAD_STATUS_LABEL = { uploaded: 'por revisar', approved: 'aprobada', rejected: 'rechazada' }
 
-function relativeTime(dateStr) {
-  const diffMin = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000)
-  if (diffMin < 1) return 'hace un momento'
-  if (diffMin < 60) return `hace ${diffMin} min`
-  const diffHours = Math.floor(diffMin / 60)
-  if (diffHours < 24) return `hace ${diffHours} h`
-  return `hace ${Math.floor(diffHours / 24)} d`
-}
+// Cuándo se subió la foto: "hace 12 minutos", "ayer a las 6:15 p. m.", "el 12 de octubre"
+// (ver utils/sinceText.js; antes, a los meses, decía «hace 240 d»)
+const relativeTime = (dateStr) => sinceText(dateStr)
 
 function initials(firstName, lastName) {
   return `${firstName?.[0] ?? ''}${lastName?.[0] ?? ''}`.toUpperCase() || '?'

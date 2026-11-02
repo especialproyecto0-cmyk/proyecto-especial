@@ -274,8 +274,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       lugar de «Cerrar mis otras sesiones», y cerrar le pide el código de 6 números como hoy. Los
       roles de campo no la tienen, ni el admin les cierra la sesión desde Credenciales.
 
+13. **«Cuándo fue» sin cifras enormes** — **Hecho** (2 nov 2026, en la rama; falta subir a main).
+    El mapa de los pedagogos decía «Desconectado — actualizado hace 43200 minutos», y Credenciales y
+    el Mapa de planeación «hace 240 d». Ahora, en hora de Colombia: «hace 12 minutos», «hoy a las
+    3:40 p. m.», «ayer a las 6:15 p. m.», «el martes a las 9:10 a. m.» (esta semana) y, más atrás,
+    «el 12 de octubre» (con el año si no es este). En el mapa: «Desconectado · última ubicación: …».
+
 ## 10. Historial de entregas
 
+- **2 nov 2026** — «Cuándo fue» legible en el mapa de los pedagogos, Credenciales («Última
+  conexión») y el Mapa de planeación: minutos, hoy, ayer, el día de la semana o la fecha.
 - **2 nov 2026** — Dónde tienes tu sesión abierta: el admin, el supervisor y el visor (abajo en el
   menú, computador y celular) y el Super Admin (Seguridad) ven en qué equipos entraron y cierran uno
   o «las otras»; el equipo cerrado sale con el aviso en la entrada; «Cerrar sesión» lo saca de la

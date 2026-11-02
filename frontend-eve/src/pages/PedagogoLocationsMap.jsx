@@ -4,6 +4,7 @@ import api from '../api/axios.js'
 import { fullName } from '../utils/pedagogyUtils.js'
 import { PersonSearchList } from './pedagogyShared.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
+import { sinceText } from '../utils/sinceText.js'
 
 const BARRANQUILLA = [10.98, -74.8]
 const ONLINE_COLOR = '#22c55e' // verde — mismo criterio que CredentialsPanel.jsx
@@ -12,12 +13,11 @@ const SELECTED_RING_COLOR = '#0066cc' // azul de la marca, para no confundirse c
 const LOCATIONS_POLL_MS = 20_000
 const ONLINE_THRESHOLD_MS = 90_000 // mismo umbral que CredentialsPanel.jsx (heartbeat cada 30s, con margen)
 
-function minutesAgo(dateString) {
-  const diffMs = Date.now() - new Date(dateString).getTime()
-  const minutes = Math.round(diffMs / 60_000)
-  if (minutes < 1) return 'hace un momento'
-  if (minutes === 1) return 'hace 1 minuto'
-  return `hace ${minutes} minutos`
+// "Desconectado · última ubicación: ayer a las 6:15 p. m." (antes contaba solo en
+// minutos: quien llevaba un mes sin conectarse salía «hace 43200 minutos»)
+function offlineText(pedagogo) {
+  const when = sinceText(pedagogo.locationUpdatedAt)
+  return when ? `Desconectado · última ubicación: ${when}` : 'Desconectado'
 }
 
 function isOnline(pedagogo) {
@@ -64,7 +64,7 @@ function PedagogoLocationsMap({ endpoint, title = 'Dónde están los Pedagogos a
   const searchItems = locations.map((p) => ({
     cedula: p.personCedula,
     name: fullName(p.person),
-    subtitle: isOnline(p) ? 'En línea' : `Desconectado — actualizado ${minutesAgo(p.locationUpdatedAt)}`,
+    subtitle: isOnline(p) ? 'En línea' : offlineText(p),
   }))
 
   return (
@@ -114,7 +114,7 @@ function PedagogoLocationsMap({ endpoint, title = 'Dónde están los Pedagogos a
                         {fullName(p.person)}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {online ? 'En línea ahora' : `Desconectado — actualizado ${minutesAgo(p.locationUpdatedAt)}`}
+                        {online ? 'En línea ahora' : offlineText(p)}
                       </p>
                     </Popup>
                   </CircleMarker>

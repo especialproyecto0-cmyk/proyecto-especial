@@ -248,6 +248,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     quién borró, movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para
     saber quién fue si algo se pierde o se filtra. Hoy la app no lo guarda.
 
+12. **Dónde tienes tu sesión abierta** — **Propuesta**, maqueta mostrada (2 nov 2026), esperando
+    el visto bueno. Hoy cualquiera puede tener la sesión abierta en varios equipos a la vez; cada
+    entrada dura 8 horas; «Cerrar sesión» cierra solo ese equipo, y lo único que cierra todas es
+    cambiar la contraseña. El admin no ve dónde la tiene abierta.
+    - Abajo en el menú, junto al nombre: «Abierta en 3 equipos ›» abre la lista (computador y
+      celular): equipo, navegador o app, a qué hora entró, cuándo la usó por última vez y «Este
+      equipo».
+    - «Cerrar» en cada uno y «Cerrar las otras N», con ventana para confirmar; el equipo cerrado
+      ve al entrar «Tu sesión en este equipo se cerró desde otro equipo».
+    - «¿No reconoces alguno? Ciérralo y cambia tu contraseña».
+    - No se guarda la IP (como hoy en los intentos de entrar). Primero para el admin; se puede dar a
+      los demás roles después. No va: dejar una sola sesión (el admin usa computador y celular).
+
 ## 10. Historial de entregas
 
 - **1 nov 2026** — Calendarios de actividad: el año en la tira de meses cuando la campaña

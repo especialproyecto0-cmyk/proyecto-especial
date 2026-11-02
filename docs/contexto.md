@@ -293,15 +293,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Credenciales: el filtro de rol suma «Ayudante de coordinador» y «Digitador» (no estaban), y
       cada ayudante dice de qué coordinador es.
 
-15. **Fichas: imprimir sin foto y muchas a la vez** — **Propuesta**, maqueta mostrada (2 nov 2026),
+15. **Fichas: escoger qué sale y muchas a la vez** — **Propuesta**, maqueta mostrada (2 nov 2026),
     esperando el visto bueno. Maqueta: https://claude.ai/artifact/QnvzTwyBkygbafWkt46rhi (privada).
-    - «Imprimir ficha»: en la vista previa, «Foto: Con foto | Sin foto» junto a papel y orientación;
-      el PDF cambia al instante.
-    - Informes › «Fichas para imprimir»: de quién (los coordinadores, los líderes de un
-      coordinador o los afiliados de un líder), con o sin foto; un PDF con una ficha por hoja, por la
-      misma vista previa. Hasta 100 por archivo (si son más, pide escoger un coordinador o un líder);
-      mientras se arman dice «12 de 42» y se puede cancelar. Para listas largas siguen los informes de
-      Planillas.
+    - «Imprimir ficha»: en la vista previa, «Qué sale: 3 de 5 ▾» (como «Columnas» en los informes):
+      casillas con las partes que tiene esa ficha (Foto, Datos personales, Dónde vota, Como
+      coordinador, Sus líderes, Como líder, Sus afiliados, con cuántos), atajos «Todo» y «Solo los
+      datos»; el PDF cambia al instante. Siempre arranca con todo; el nombre y la cédula salen siempre.
+    - Informes › «Fichas para imprimir»: 1) de quién (los coordinadores, los líderes de un
+      coordinador o los afiliados de un líder); 2) qué sale en cada ficha (las mismas casillas, según
+      a quién); un PDF con una ficha por hoja, por la misma vista previa. Hasta 100 por archivo (si son
+      más, pide escoger un coordinador o un líder); mientras se arman dice «12 de 42» y se puede
+      cancelar. Para listas largas siguen los informes de Planillas.
 
 ## 10. Historial de entregas
 

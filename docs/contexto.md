@@ -258,8 +258,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - «Cerrar» en cada uno y «Cerrar las otras N», con ventana para confirmar; el equipo cerrado
       ve al entrar «Tu sesión en este equipo se cerró desde otro equipo».
     - «¿No reconoces alguno? Ciérralo y cambia tu contraseña».
-    - No se guarda la IP (como hoy en los intentos de entrar). Primero para el admin; se puede dar a
-      los demás roles después. No va: dejar una sola sesión (el admin usa computador y celular).
+    - No se guarda la IP (como hoy en los intentos de entrar). No va: dejar una sola sesión (el
+      admin usa computador y celular).
+    - Para quién (decidido el 2 nov 2026): **admin, supervisor, visor y Super Admin**, los roles
+      con más poder y por donde se puede sacar información. El Super Admin la ve en Seguridad, en
+      lugar de «Cerrar mis otras sesiones», y cerrar le pide el código de 6 números como hoy. Los
+      roles de campo no la tienen, ni el admin les cierra la sesión desde Credenciales.
 
 ## 10. Historial de entregas
 

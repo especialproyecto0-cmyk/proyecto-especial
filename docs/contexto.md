@@ -280,6 +280,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     3:40 p. m.», «ayer a las 6:15 p. m.», «el martes a las 9:10 a. m.» (esta semana) y, más atrás,
     «el 12 de octubre» (con el año si no es este). En el mapa: «Desconectado · última ubicación: …».
 
+14. **Ayudantes: foto del líder, lista plegable y filtro** — **Propuesta**, maqueta mostrada (2 nov
+    2026), esperando el visto bueno. Maqueta: https://claude.ai/artifact/EJfFxkaLBpvijyBoZkz8dq
+    (privada).
+    - Con «Foto obligatoria para digitar» prendida, hoy el ayudante digita aunque el líder no tenga
+      foto (y aunque el coordinador no haya puesto la suya). Propuesta: igual que el coordinador. Los
+      líderes sin foto le salen con «Le falta la foto · se la toma Carlos» y no los puede digitar; la
+      foto la toma el coordinador (el ayudante no sube fotos). Si al coordinador le falta su propia
+      foto, el ayudante tampoco digita hasta que la ponga. Se revisa también en el servidor.
+    - Panel del coordinador: «Tus ayudantes para digitar» queda cerrado en una línea («· 12 · 3 en
+      línea · hoy digitaron 64»); al abrirlo, una fila por ayudante y, al tocar uno, su usuario y
+      contraseña con Copiar y WhatsApp (uno a la vez); con muchos, «Ver los otros N».
+    - Credenciales: el filtro de rol suma «Ayudante de coordinador» y «Digitador» (no estaban), y
+      cada ayudante dice de qué coordinador es.
+
 ## 10. Historial de entregas
 
 - **2 nov 2026** — «Cuándo fue» legible en el mapa de los pedagogos, Credenciales («Última

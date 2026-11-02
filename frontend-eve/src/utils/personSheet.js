@@ -221,6 +221,10 @@ export function partsOfSheets(sheets, withPhoto = false) {
   return [...(withPhoto ? [{ id: 'photo', label: 'Foto', hint: PART_HINTS.photo }] : []), ...order.filter((id) => seen.has(id)).map((id) => seen.get(id))]
 }
 
+// Lo que se quita cuando sale solo lo marcado (keep: null es todo). Lo que no estaba entre las
+// casillas tampoco sale: por ejemplo, «Como líder» de una coordinadora que también es líder
+export const hiddenExcept = (parts, keep) => (keep ? parts.map((p) => p.id).filter((id) => !keep.includes(id)) : [])
+
 // Lo que se quita: la ficha sin esas partes
 export function withoutParts(sheet, hidden = []) {
   if (!hidden.length) return sheet

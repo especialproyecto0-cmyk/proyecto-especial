@@ -314,6 +314,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     ayudantes quedan con la llave de desarrollo. Para saber: como el coordinador conoce la
     contraseña de su ayudante, podría entrar como él; «quién digitó» no prueba quién lo hizo (no le
     da más permisos).
+17. **Fichas para imprimir: personas con dos roles** — **Aprobado (2 nov 2026), en la rama; falta subir a
+    main.** Error que vio el usuario: escogiendo solo Foto y Datos personales, a la primera coordinadora
+    le salían también «Como líder» y «Sus afiliados» (también es líder), porque esas partes no tenían
+    casilla. Arreglo: si alguno de la lista tiene otro rol, sus casillas salen aparte con «1 de los 9
+    también es líder. En su ficha sale además:»; sale solo lo marcado (lo que no tiene casilla no sale;
+    «Todo» saca todo y «Solo los datos» deja datos personales y dónde vota, también a quien tiene dos
+    roles). Prueba de QA `[inf-fichas-roles]`.
 
 ## 10. Historial de entregas
 

@@ -4,12 +4,26 @@ import { useCampaignHas } from '../hooks/campaignContext.js'
 import { sheetPhoto } from '../utils/sheetPhoto.js'
 // La fecha de Colombia sin cargar las herramientas de Excel/PDF al abrir Informes (pesan con datos lentos)
 import { bogotaDateInput } from '../utils/accessDeadline.js'
-import { MAX_SHEETS, WHO, countText, dataOnlyHidden, partsFor, peopleOf, sheetsFilename } from '../utils/personSheetsPick.js'
+import {
+  MAX_SHEETS,
+  WHO,
+  alsoCounts,
+  alsoText,
+  countText,
+  dataOnlyShown,
+  isShown,
+  partsFor,
+  peopleOf,
+  sheetsFilename,
+  toggleShown,
+} from '../utils/personSheetsPick.js'
 
 // Informes › Fichas para imprimir: muchas fichas en un solo PDF, una por hoja, iguales a «Imprimir
 // ficha» (ver utils/personSheetPdf.js). 1) De quién: los coordinadores, los líderes de un
-// coordinador o los afiliados de un líder. 2) Qué sale en cada ficha (por defecto, todo). Cada ficha
-// se pide al servidor (de a 4 a la vez), por eso hay un tope por archivo (MAX_SHEETS).
+// coordinador o los afiliados de un líder. 2) Qué sale en cada ficha (por defecto, todo); si alguno
+// tiene otro rol (una coordinadora que también es líder), sus partes salen aparte, con cuántos son, y
+// sale solo lo marcado. Cada ficha se pide al servidor (de a 4 a la vez), por eso hay un tope por
+// archivo (MAX_SHEETS).
 
 const AT_ONCE = 4
 
@@ -57,7 +71,8 @@ export default function PersonSheetsReport() {
   const [coordinator, setCoordinator] = useState('')
   const [leader, setLeader] = useState('')
   const [affiliates, setAffiliates] = useState(null)
-  const [hidden, setHidden] = useState([])
+  // Lo marcado: null es todo (también las partes de otro rol que aparezcan al escoger)
+  const [shown, setShown] = useState(null)
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState('')
   const cancelled = useRef(false)
@@ -84,7 +99,6 @@ export default function PersonSheetsReport() {
     }
   }, [who, leader])
 
-  const parts = useMemo(() => partsFor(who, hasPersonPhotos), [who, hasPersonPhotos])
   const coordinatorList = useMemo(() => peopleOf(coordinators), [coordinators])
   const leadersOfCoordinator = useMemo(
     () => peopleOf((leaders ?? []).filter((l) => l.coordinatorCedula === coordinator)),
@@ -95,6 +109,8 @@ export default function PersonSheetsReport() {
     if (who === 'leaders') return coordinator ? leadersOfCoordinator : []
     return leader && affiliates ? peopleOf(affiliates) : []
   }, [who, coordinatorList, coordinator, leadersOfCoordinator, leader, affiliates])
+  const also = useMemo(() => alsoCounts(who, people, coordinators, leaders), [who, people, coordinators, leaders])
+  const parts = useMemo(() => partsFor(who, hasPersonPhotos, also), [who, hasPersonPhotos, also])
 
   const coordinatorName = coordinatorList.find((c) => c.cedula === coordinator)?.name ?? ''
   const leaderName = leadersOfCoordinator.find((l) => l.cedula === leader)?.name ?? ''
@@ -105,11 +121,11 @@ export default function PersonSheetsReport() {
         ? `los líderes de ${coordinatorName}`
         : `los afiliados de ${leaderName}`
   const ready = who === 'coordinators' || (who === 'leaders' ? Boolean(coordinator) : Boolean(leader && affiliates))
-  const summary = ready ? countText(people.length, whoText, hidden) : null
+  const summary = ready ? countText(people.length, whoText, parts, shown) : null
 
   function pickWho(id) {
     setWho(id)
-    setHidden([])
+    setShown(null)
     setLeader('')
     setAffiliates(null)
   }
@@ -118,7 +134,7 @@ export default function PersonSheetsReport() {
     cancelled.current = false
     const total = people.length
     setProgress({ done: 0, total })
-    const withPhoto = hasPersonPhotos && !hidden.includes('photo')
+    const withPhoto = hasPersonPhotos && isShown(shown, 'photo')
     const out = new Array(total)
     let next = 0
     let done = 0
@@ -140,7 +156,7 @@ export default function PersonSheetsReport() {
       if (cancelled.current) return
       const { printPersonSheets } = await import('../utils/personSheetPdf.js')
       const ofName = who === 'leaders' ? coordinatorName : who === 'affiliates' ? leaderName : ''
-      printPersonSheets(out, { hasPhotos, hasCalls }, { filename: sheetsFilename(who, ofName, bogotaDateInput()), hiddenParts: hidden })
+      printPersonSheets(out, { hasPhotos, hasCalls }, { filename: sheetsFilename(who, ofName, bogotaDateInput()), keepParts: shown })
     } catch {
       setError('No se pudieron preparar todas las fichas. Vuelve a intentarlo.')
     } finally {
@@ -151,6 +167,28 @@ export default function PersonSheetsReport() {
   const select =
     'w-full sm:w-72 border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400'
   const pill = 'text-xs px-2.5 py-1 rounded-full border border-purple-200 text-purple-700 hover:bg-purple-50'
+  const box = (p) => {
+    const on = isShown(shown, p.id)
+    return (
+      <label
+        key={p.id}
+        className={`flex items-center gap-2.5 text-sm rounded-lg border px-3 py-2.5 cursor-pointer ${
+          on ? 'border-purple-200 bg-purple-50/50 text-gray-800' : 'border-gray-200 text-gray-600'
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={() => setShown((s) => toggleShown(s, parts, p.id))}
+          className="accent-purple-600 w-4 h-4"
+        />
+        {p.label}
+      </label>
+    )
+  }
+  const otherRoles = ['coordinator', 'leader']
+    .map((role) => ({ role, parts: parts.filter((p) => p.group === role) }))
+    .filter((g) => g.parts.length > 0)
 
   return (
     <div>
@@ -238,35 +276,21 @@ export default function PersonSheetsReport() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium text-gray-800">2. ¿Qué sale en cada ficha?</p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setHidden([])} className={pill}>
+              <button type="button" onClick={() => setShown(null)} className={pill}>
                 Todo
               </button>
-              <button type="button" onClick={() => setHidden(dataOnlyHidden(parts))} className={pill}>
+              <button type="button" onClick={() => setShown(dataOnlyShown())} className={pill}>
                 Solo los datos
               </button>
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {parts.map((p) => {
-              const on = !hidden.includes(p.id)
-              return (
-                <label
-                  key={p.id}
-                  className={`flex items-center gap-2.5 text-sm rounded-lg border px-3 py-2.5 cursor-pointer ${
-                    on ? 'border-purple-200 bg-purple-50/50 text-gray-800' : 'border-gray-200 text-gray-600'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() => setHidden((h) => (on ? [...h, p.id] : h.filter((x) => x !== p.id)))}
-                    className="accent-purple-600 w-4 h-4"
-                  />
-                  {p.label}
-                </label>
-              )
-            })}
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{parts.filter((p) => !p.group).map(box)}</div>
+          {otherRoles.map((g) => (
+            <div key={g.role} className="space-y-2 pt-1">
+              <p className="text-xs text-gray-600">{alsoText(g.role, also[g.role], people.length)}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{g.parts.map(box)}</div>
+            </div>
+          ))}
           <p className="text-xs text-gray-500">Sale lo que marques, en todas. El nombre y la cédula salen siempre.</p>
         </div>
 

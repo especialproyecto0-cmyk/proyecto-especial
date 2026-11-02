@@ -560,3 +560,43 @@ test('[inf-fichas] Fichas para imprimir: los líderes de un coordinador, escogie
   await page.getByRole('button', { name: 'Cerrar vista previa' }).click()
   await expectHealthy(page, w)
 })
+
+test('[inf-fichas-roles] Fichas para imprimir: sale solo lo marcado, aunque alguien tenga dos roles', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computador', 'la vista previa se prueba en el computador')
+  test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/informes?informe=fichas')
+  await settle(page, 800)
+  // Los afiliados de un líder: el líder suele ser afiliado de sí mismo (también es líder)
+  await page.getByRole('button', { name: 'Los afiliados de un líder', exact: true }).click()
+  const coordinator = page.getByLabel('Coordinador')
+  await coordinator.selectOption(await coordinator.locator('option').nth(1).getAttribute('value'))
+  const leader = page.getByLabel('Líder')
+  const summary = page.getByText(/^Salen \d+ fichas?$|^No hay a quién/)
+  const options = await leader.locator('option').count()
+  let found = false
+  for (let i = 1; i < Math.min(options, 6) && !found; i++) {
+    await leader.selectOption(await leader.locator('option').nth(i).getAttribute('value'))
+    await expect(summary).toBeVisible({ timeout: 20_000 })
+    found = /^Salen/.test(await summary.innerText())
+  }
+  test.skip(!found, 'los primeros líderes no tienen afiliados')
+  await page.getByRole('button', { name: 'Solo los datos' }).click()
+  await page.getByRole('button', { name: 'Ver las fichas' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Vista previa' })
+  await expect(dialog.getByRole('button', { name: 'Descargar PDF' }).last()).toBeEnabled({ timeout: 120_000 })
+  // En la vista previa solo están marcados los datos, también para quien es además líder
+  await dialog.getByRole('button', { name: /^Qué sale/ }).click()
+  const picker = page.getByRole('dialog', { name: 'Qué sale en la ficha' })
+  const boxes = picker.getByRole('checkbox')
+  await expect(boxes.first()).toBeVisible()
+  for (let i = 0; i < (await boxes.count()); i++) {
+    const box = boxes.nth(i)
+    const label = (await box.locator('xpath=ancestor::label[1]').innerText()).split('\n')[0]
+    expect(await box.isChecked(), label).toBe(/^(Datos personales|Dónde vota|Como afiliado)/.test(label))
+  }
+  await page.keyboard.press('Escape')
+  const close = page.getByRole('button', { name: 'Cerrar vista previa' })
+  if (await close.count()) await close.click()
+  await expectHealthy(page, w)
+})

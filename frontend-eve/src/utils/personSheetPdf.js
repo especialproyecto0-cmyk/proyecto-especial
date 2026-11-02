@@ -1,7 +1,7 @@
 import autoTable from 'jspdf-autotable'
 import { TABLE_FONT } from './exportOptions.js'
 import { addPageNumbers, newDoc, previewPdf, todayStamp } from './reportUtils.js'
-import { DATA_ONLY_PARTS, partsOfSheets, personSheet, personSheetFilename, photoBox, sheetParts, withoutParts } from './personSheet.js'
+import { DATA_ONLY_PARTS, hiddenExcept, partsOfSheets, personSheet, personSheetFilename, photoBox, sheetParts, withoutParts } from './personSheet.js'
 import { BRAND } from './pdfTables.js'
 
 // La ficha de una persona en PDF (el contenido lo arma personSheet.js). Sale
@@ -132,17 +132,19 @@ export function printPersonSheet(detail, features, photo = null) {
 }
 
 // Muchas fichas en un PDF (Informes › Fichas para imprimir). people: [{ detail, photo }];
-// hiddenParts: lo que se escogió quitar antes (en la vista previa se puede cambiar)
-export function printPersonSheets(people, features, { filename, hiddenParts = [] } = {}) {
+// keepParts: lo que se marcó antes (null: todo). Sale solo eso, aunque alguien tenga otro rol
+// con partes que no estaban entre las casillas; en la vista previa se puede cambiar
+export function printPersonSheets(people, features, { filename, keepParts = null } = {}) {
   const items = people.map(({ detail, photo }) => ({ sheet: personSheet(detail, features), photo }))
   const withPhoto = items.some((it) => it.photo)
+  const parts = partsOfSheets(
+    items.map((it) => it.sheet),
+    withPhoto,
+  )
   previewPdf(filename, [], (choice) => render(items, choice), {
     defaultPage: { orientation: 'portrait' },
-    parts: partsOfSheets(
-      items.map((it) => it.sheet),
-      withPhoto,
-    ),
+    parts,
     dataOnlyParts: DATA_ONLY_PARTS,
-    startHiddenParts: hiddenParts.filter((id) => id !== 'photo'),
+    startHiddenParts: hiddenExcept(parts, keepParts),
   })
 }

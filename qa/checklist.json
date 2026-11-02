@@ -550,6 +550,12 @@
     "tag": null
    },
    {
+    "id": "inf-fichas-roles",
+    "what": "En Fichas para imprimir, escoge «Los afiliados de un líder» (el líder suele ser afiliado de sí mismo) o los coordinadores, si alguno es también líder. Toca «Solo los datos» y luego «Ver las fichas».",
+    "expect": "Si alguno tiene otro rol, salen aparte sus casillas («Como líder», «Sus afiliados (la lista)») con «1 de los 9 también es líder. En su ficha sale además:». Sale solo lo marcado: en la vista previa «Qué sale» trae marcados solo los datos, también en la ficha de quien tiene dos roles. Con «Todo» sale todo.",
+    "tag": null
+   },
+   {
     "id": "inf-grupo",
     "what": "Filtra por un Grupo en varios informes.",
     "expect": "Las cifras coinciden entre informes.",

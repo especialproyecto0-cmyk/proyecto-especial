@@ -314,8 +314,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     ayudantes quedan con la llave de desarrollo. Para saber: como el coordinador conoce la
     contraseña de su ayudante, podría entrar como él; «quién digitó» no prueba quién lo hizo (no le
     da más permisos).
-17. **Fichas para imprimir: personas con dos roles** — **Aprobado (2 nov 2026), en la rama; falta subir a
-    main.** Error que vio el usuario: escogiendo solo Foto y Datos personales, a la primera coordinadora
+17. **Fichas para imprimir: personas con dos roles** — **Hecho (2 nov 2026, en main).** Error que vio el usuario: escogiendo solo Foto y Datos personales, a la primera coordinadora
     le salían también «Como líder» y «Sus afiliados» (también es líder), porque esas partes no tenían
     casilla. Arreglo: si alguno de la lista tiene otro rol, sus casillas salen aparte con «1 de los 9
     también es líder. En su ficha sale además:»; sale solo lo marcado (lo que no tiene casilla no sale;
@@ -323,6 +322,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     roles). Prueba de QA `[inf-fichas-roles]`.
 
 ## 10. Historial de entregas
+
+- **2 nov 2026** — Fichas para imprimir: sale solo lo marcado, aunque alguien tenga dos roles (una
+  coordinadora que también es líder ya no trae «Como líder» ni «Sus afiliados» si no se marcaron); si
+  alguno de la lista tiene otro rol, sus casillas salen aparte con cuántos son. QA completa: 3569
+  pasaron, 0 fallaron.
 
 - **2 nov 2026** — Revisión de lo nuevo de la otra sesión: sin huecos de seguridad. Arreglos: la
   prueba de barrios «Cargar una lista» ya no falla a veces, y el aviso al arrancar sin

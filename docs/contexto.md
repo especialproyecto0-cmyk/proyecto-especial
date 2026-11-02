@@ -319,7 +319,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 - **2 nov 2026** — Revisión de lo nuevo de la otra sesión: sin huecos de seguridad. Arreglos: la
   prueba de barrios «Cargar una lista» ya no falla a veces, y el aviso al arrancar sin
-  `SUPERADMIN_2FA_KEY` menciona las contraseñas de los ayudantes. QA completa: corriendo.
+  `SUPERADMIN_2FA_KEY` menciona las contraseñas de los ayudantes. QA completa: 3462 pasaron, 0 fallaron (con los datos de prueba de `qa/datos/campana-prueba.mjs` cargados; sin ellos fallan 9 del navegador que necesitan fotos, censo y cumpleaños).
 
 - **2 nov 2026** — Fichas: «Imprimir ficha» deja escoger qué sale («Qué sale ▾» en la vista
   previa: foto, datos personales, dónde vota, como coordinador o líder y sus listas, con «Todo» y

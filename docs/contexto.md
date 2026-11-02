@@ -280,8 +280,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     3:40 p. m.», «ayer a las 6:15 p. m.», «el martes a las 9:10 a. m.» (esta semana) y, más atrás,
     «el 12 de octubre» (con el año si no es este). En el mapa: «Desconectado · última ubicación: …».
 
-14. **Ayudantes: foto del líder, lista plegable y filtro** — **Hecho** (2 nov 2026, en la rama;
-    falta subir a main). Maqueta: https://claude.ai/artifact/EJfFxkaLBpvijyBoZkz8dq (privada). El
+14. **Ayudantes: foto del líder, lista plegable y filtro** — **Hecho** (2 nov 2026, en main). Maqueta: https://claude.ai/artifact/EJfFxkaLBpvijyBoZkz8dq (privada). El
     ayudante ve «La foto la toma Carlos desde su celular» (sin explicar por qué).
     - Con «Foto obligatoria para digitar» prendida, hoy el ayudante digita aunque el líder no tenga
       foto (y aunque el coordinador no haya puesto la suya). Propuesta: igual que el coordinador. Los

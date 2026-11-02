@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { sheetPhoto } from '../utils/sheetPhoto.js'
-import { todayStamp } from '../utils/reportUtils.js'
+// La fecha de Colombia sin cargar las herramientas de Excel/PDF al abrir Informes (pesan con datos lentos)
+import { bogotaDateInput } from '../utils/accessDeadline.js'
 import { MAX_SHEETS, WHO, countText, dataOnlyHidden, partsFor, peopleOf, sheetsFilename } from '../utils/personSheetsPick.js'
 
 // Informes › Fichas para imprimir: muchas fichas en un solo PDF, una por hoja, iguales a «Imprimir
@@ -139,7 +140,7 @@ export default function PersonSheetsReport() {
       if (cancelled.current) return
       const { printPersonSheets } = await import('../utils/personSheetPdf.js')
       const ofName = who === 'leaders' ? coordinatorName : who === 'affiliates' ? leaderName : ''
-      printPersonSheets(out, { hasPhotos, hasCalls }, { filename: sheetsFilename(who, ofName, todayStamp()), hiddenParts: hidden })
+      printPersonSheets(out, { hasPhotos, hasCalls }, { filename: sheetsFilename(who, ofName, bogotaDateInput()), hiddenParts: hidden })
     } catch {
       setError('No se pudieron preparar todas las fichas. Vuelve a intentarlo.')
     } finally {

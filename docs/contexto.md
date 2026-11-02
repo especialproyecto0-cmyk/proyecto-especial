@@ -320,8 +320,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     también es líder. En su ficha sale además:»; sale solo lo marcado (lo que no tiene casilla no sale;
     «Todo» saca todo y «Solo los datos» deja datos personales y dónde vota, también a quien tiene dos
     roles). Prueba de QA `[inf-fichas-roles]`.
+18. **Guía de pruebas a mano (el usuario, en Railway)** — **Hecha (2 nov 2026).** Página:
+    https://claude.ai/artifact/JbjrWSB8CLNWY9o7fP5Ewr (privada). 9 sesiones y 266 pasos, armados con
+    `qa/checklist.json` y lo nuevo, para 3 portátiles, un iPhone y un Android: 0 Preparar, 1 Armar la
+    campaña (con el Excel de 40 mil del usuario), 2 Entrada y seguridad, 3 Consultar con 40 mil,
+    4 Digitadores, 5 Coordinadores que digitan, 6 Campo, 7 Super Admin y borrados, 8 Celulares y
+    cierre. Cada paso se marca ✓ / ✗ / No aplica con nota y captura; todo queda en la base de la
+    página (colección `pasos`, con id del paso; `extras` para lo que no está en la guía).
+    - **Cómo seguir:** cuando el usuario diga «revisa la sesión N», leer `pasos` y `extras` con
+      ArtifactData, proponer los arreglos y, hechos y con QA, escribir en cada paso
+      `arreglo: {texto, fecha}` (la página lo muestra «Volver a probar» hasta que lo vuelva a marcar).
+    - Se prueba en campañas de prueba (PRUEBA EVE, PRUEBA EVE 2, PRUEBA EDIL), sin subir el censo ni
+      tocar Barrios y ciudades (son de toda la plataforma); `SUPERADMIN_2FA_KEY` ya está en Railway.
 
 ## 10. Historial de entregas
+
+- **2 nov 2026** — Guía de pruebas a mano (9 sesiones, 266 pasos) para que el usuario pruebe en
+  Railway con 5 equipos, con marcas, notas y capturas que Claude lee para los arreglos. Antes, QA
+  completa sobre main con los cambios de la otra sesión (cd4b029): 3468 pasaron, 0 fallaron.
 
 - **2 nov 2026** — Fichas para imprimir: sale solo lo marcado, aunque alguien tenga dos roles (una
   coordinadora que también es líder ya no trae «Como líder» ni «Sus afiliados» si no se marcaron); si

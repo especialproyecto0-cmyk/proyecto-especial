@@ -118,7 +118,12 @@ fotos de volante, credenciales, pedagogía, llamadas, transporte, censo propio n
 
 **Seguridad**: 5 intentos fallidos y 15 minutos de pausa por usuario (100 por conexión),
 «Desbloquear» en Credenciales; verificación en dos pasos del Super Admin con códigos de respaldo;
-cada ruta del servidor dice qué roles la usan (la QA lo revisa).
+cada ruta del servidor dice qué roles la usan (la QA lo revisa). **Dónde tienes tu sesión
+abierta**: el admin, el supervisor y el visor (abajo en el menú) y el Super Admin (Seguridad) ven
+en qué equipos entraron (equipo, navegador o app, cuándo entraron y cuándo la usaron) y cierran
+uno o «las otras»; el equipo cerrado sale al siguiente clic con «Tu sesión en este equipo se cerró
+desde otro equipo». Cada entrada dura 8 horas; «Cerrar sesión» la saca de la lista. Los roles de
+campo no la tienen. No se guarda la IP.
 
 ## 5. Cómo está hecho
 
@@ -248,16 +253,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     quién borró, movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para
     saber quién fue si algo se pierde o se filtra. Hoy la app no lo guarda.
 
-12. **Dónde tienes tu sesión abierta** — **Propuesta**, maqueta mostrada (2 nov 2026), esperando
-    el visto bueno. Hoy cualquiera puede tener la sesión abierta en varios equipos a la vez; cada
-    entrada dura 8 horas; «Cerrar sesión» cierra solo ese equipo, y lo único que cierra todas es
-    cambiar la contraseña. El admin no ve dónde la tiene abierta.
+12. **Dónde tienes tu sesión abierta** — **Hecho** (2 nov 2026, en la rama; falta subir a main).
+    Antes cualquiera podía tener la sesión abierta en varios equipos a la vez; cada entrada dura 8
+    horas; «Cerrar sesión» cerraba solo ese equipo, y lo único que cerraba todas era cambiar la
+    contraseña. El admin no veía dónde la tenía abierta.
     - Abajo en el menú, junto al nombre: «Abierta en 3 equipos ›» abre la lista (computador y
       celular): equipo, navegador o app, a qué hora entró, cuándo la usó por última vez y «Este
       equipo».
     - «Cerrar» en cada uno y «Cerrar las otras N», con ventana para confirmar; el equipo cerrado
       ve al entrar «Tu sesión en este equipo se cerró desde otro equipo».
-    - «¿No reconoces alguno? Ciérralo y cambia tu contraseña».
+    - «¿No reconoces alguno? Ciérralo y cambia tu contraseña» (el admin, en Credenciales; el
+      supervisor y el visor se la piden al admin; el Super Admin, en Railway). El admin que se da
+      contraseña nueva a sí mismo sigue adentro en ese equipo y los demás se cierran.
+    - «Cerrar sesión» saca ese equipo de la lista. El Super Admin dando soporte en una campaña no ve
+      ni cierra las sesiones del admin.
     - No se guarda la IP (como hoy en los intentos de entrar). No va: dejar una sola sesión (el
       admin usa computador y celular).
     - Para quién (decidido el 2 nov 2026): **admin, supervisor, visor y Super Admin**, los roles
@@ -267,6 +276,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **2 nov 2026** — Dónde tienes tu sesión abierta: el admin, el supervisor y el visor (abajo en el
+  menú, computador y celular) y el Super Admin (Seguridad) ven en qué equipos entraron y cierran uno
+  o «las otras»; el equipo cerrado sale con el aviso en la entrada; «Cerrar sesión» lo saca de la
+  lista; el admin que se da contraseña nueva a sí mismo sigue adentro.
 - **1 nov 2026** — Calendarios de actividad: el año en la tira de meses cuando la campaña
   pasa de un año a otro.
 - **1 nov 2026** — El admin verifica desde su panel: pestaña «Verificar» en Cargas ›

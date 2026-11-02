@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UsersService } from '../users/users.service.js';
@@ -7,6 +7,7 @@ import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
 import { DataSource } from 'typeorm';
 import { jwtSecret } from './jwt-secret.js';
 import { schemaFor } from '../tenancy/entities.js';
+import { LoginSessions } from './login-sessions.service.js';
 
 // Lo que ve quien queda por fuera (ver Login.jsx y el 401 de api/axios.js).
 export const SUSPENDED_MESSAGE = 'Tu cuenta está suspendida.';
@@ -27,6 +28,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         private readonly usersService: UsersService,
         private readonly tenancy: TenancyService,
         private readonly dataSource: DataSource,
+        // Dónde tiene abierta su sesión (admin, supervisor, visor y Super Admin)
+        @Optional() private readonly sessions?: LoginSessions,
     ) {
         super({
             // Busca el token en el header "Authorization: Bearer <token>"
@@ -51,7 +54,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         // cerrado su sesión desde Seguridad (sv).
         if (payload.role === 'superadmin') {
             await this.assertSuperadminSession(payload.username, payload.mfa ? payload.sv : undefined);
-            return { userId: payload.sub, username: payload.username, role: 'superadmin', personCedula: null, campaignId: null };
+            if (payload.sid) await this.sessions?.assertOpen(payload.sid, 'superadmin');
+            return {
+                userId: payload.sub,
+                username: payload.username,
+                role: 'superadmin',
+                personCedula: null,
+                campaignId: null,
+                sessionId: payload.sid ?? null,
+                sessionVersion: payload.sv ?? 0,
+            };
         }
 
         // El Super Admin dando soporte en una campaña (imp): su sesión tiene que
@@ -77,6 +89,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             if (accessExpired(account)) throw new UnauthorizedException(EXPIRED_MESSAGE);
             // Los pases de antes de esta función no traen sv: valen como 0.
             if ((payload.sv ?? 0) !== account.sessionVersion) throw new UnauthorizedException(PASSWORD_CHANGED_MESSAGE);
+            // La cerró desde otro equipo (ver LoginSessions). Los pases de antes no traen sid.
+            if (payload.sid) await this.sessions?.assertOpen(payload.sid, payload.role);
         }
 
         // El coordinador: qué le dejó ver el Admin (ver coordinatorRouteAllowed en RolesGuard)
@@ -97,6 +111,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             campaignId,
             impersonatedBy: payload.imp ?? null,
             accessUntil: account.accessUntil ?? null,
+            sessionId: payload.imp ? null : (payload.sid ?? null),
+            sessionVersion: payload.sv ?? 0,
             ...(coordinatorAccess ? { coordinatorAccess } : {}),
             // El Ayudante: para qué coordinador digita (ver CoordinatorHelpersService)
             ...(payload.role === 'ayudante' ? { helperOf: account.helperOf ?? null } : {}),

@@ -89,6 +89,19 @@ reales. Se van tachando a medida que se hacen.
       - **QA contra el servidor real:** poner en `qa/.env.qa` la clave de la
         app (`QA_SUPERADMIN_2FA`, la de «Escribe la clave a mano»). Solo en ese
         archivo, nunca en el chat.
+- [ ] **Dónde tienes tu sesión abierta** (noviembre 2026; ver
+      `backend-eve/src/auth/login-sessions.service.ts`). La tabla
+      `public.login_sessions` la crea el servidor solo al arrancar. Al subir:
+      - Las sesiones que ya estaban abiertas no salen en la lista ni se pueden
+        cerrar desde ella; se vencen solas en 8 horas. Mejor subir de noche, o
+        pedirle al admin, al supervisor y al visor que vuelvan a entrar.
+      - Probar en el servidor real: entrar como admin en el computador y en el
+        celular (también con la app instalada), ver los dos en la lista con el
+        equipo bien escrito, cerrar el del celular y ver el aviso en él.
+      - Con dos servidores funciona igual (la lista vive en la base). No usa la
+        IP: un intermediario (Cloudflare) no lo afecta.
+      - Cambiar `SUPERADMIN_PASSWORD` en Railway no cierra las sesiones del
+        Super Admin: para eso, «Cerrar las otras» en Seguridad.
 - [ ] **Dos servidores (réplicas) para la temporada electoral**, o antes si se
       nota lento. Un servidor aguanta ~140 consultas por segundo del panel del
       líder (medido con 100 mil afiliados); 2.000 líderes con el panel

@@ -70,7 +70,10 @@ test('[sup-campanas] panel del Super Admin y sus pestañas', async ({ page }) =>
     resetWatch(w)
     await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
     await settle(page, 800)
-    if (tab === 'Seguridad') await expect(page.getByText('Verificación en dos pasos')).toBeVisible()
+    if (tab === 'Seguridad') {
+      await expect(page.getByText('Verificación en dos pasos')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Dónde tienes tu sesión abierta' })).toBeVisible()
+    }
     await test.step(tab, () => expectHealthy(page, w))
   }
 })

@@ -88,3 +88,22 @@ test('[car-admin-verifica] Admin: verifica él mismo lo de los coordinadores (Di
   await expect(page.getByText(/No hay nada por verificar|^Por verificar ·/i).first()).toBeVisible()
   await test.step('Verificar', () => expectHealthy(page, w))
 })
+
+// Dónde tiene abierta su sesión: abajo en el menú (en el celular, dentro de ☰). Solo mira la lista.
+for (const role of ['admin', 'supervisor', 'viewer']) {
+  test(`[ent-sesiones] ${role}: dónde tiene abierta la sesión (abajo en el menú)`, async ({ page }) => {
+    test.skip(!CONFIGURED_ROLES.includes(role), `sin usuario ${role}`)
+    const w = await enterAs(page, role)
+    await page.goto('/')
+    await settle(page, 800)
+    const menu = page.getByRole('button', { name: 'Abrir menú' })
+    if (await menu.isVisible()) await menu.click()
+    await page.getByRole('button', { name: /^Abierta (en \d+ equipos|solo en este equipo)/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'Dónde tienes tu sesión abierta' })
+    await expect(dialog.getByText('Este equipo', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('¿No reconoces alguno?')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Listo' }).click()
+    await expect(dialog).toBeHidden()
+    await test.step('Verificar', () => expectHealthy(page, w))
+  })
+}

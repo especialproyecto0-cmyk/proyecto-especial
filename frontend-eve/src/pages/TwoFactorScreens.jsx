@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import { countdownText } from '../utils/loginPause.js'
 import { isPhone } from '../utils/screen.js'
+import { installedApp } from '../utils/openSessions.js'
 import {
   cleanAppCode,
   cleanBackupCode,
@@ -169,7 +170,7 @@ export function LoginCode({ ticket, onDone, onRestart }) {
         submitLabel="Entrar"
         allowBackup
         onRestart={onRestart}
-        onSubmit={async (code) => onDone((await api.post('/auth/login/code', { ticket, code })).data)}
+        onSubmit={async (code) => onDone((await api.post('/auth/login/code', { ticket, code, app: installedApp() })).data)}
       />
       <button type="button" onClick={() => onRestart('')} className={`${linkButton} w-full`}>
         Entrar con otro usuario
@@ -373,7 +374,7 @@ export function LoginSetup({ ticket, username, onDone, onRestart }) {
       />
       <QrSetup
         load={async () => (await api.post('/auth/login/setup', { ticket })).data}
-        confirm={async (code) => setDone((await api.post('/auth/login/setup/confirm', { ticket, code })).data)}
+        confirm={async (code) => setDone((await api.post('/auth/login/setup/confirm', { ticket, code, app: installedApp() })).data)}
         confirmLabel="Activar"
         onRestart={onRestart}
       />

@@ -63,6 +63,10 @@ POST   /auth/login                                                      (cualqui
 POST   /auth/login/code                                                 (cualquiera con sesión)
 POST   /auth/login/setup                                                (cualquiera con sesión)
 POST   /auth/login/setup/confirm                                        (cualquiera con sesión)
+POST   /auth/logout                                                     (cualquiera con sesión)
+GET    /auth/sessions                                                   admin, supervisor, viewer
+POST   /auth/sessions/:id/close                                         admin, supervisor, viewer
+POST   /auth/sessions/close-others                                      admin, supervisor, viewer
 POST   /auth/switch-role                                                (cualquiera con sesión)
 GET    /calls                                                           admin, supervisor
 POST   /calls                                                           admin, llamador
@@ -329,6 +333,8 @@ POST   /platform/security/close-other-sessions                          superadm
 POST   /platform/security/phone                                         superadmin
 POST   /platform/security/phone/confirm                                 superadmin
 POST   /platform/security/recovery-codes                                superadmin
+GET    /platform/security/sessions                                      superadmin
+POST   /platform/security/sessions/:id/close                            superadmin
 POST   /platform/storage/s3-check                                       superadmin
 POST   /platform/storage/s3-check/browser-ticket                        superadmin
 POST   /platform/storage/s3-check/browser-verify                        superadmin

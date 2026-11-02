@@ -14,10 +14,11 @@ const api = axios.create({
 })
 
 // Interceptor: antes de CADA petición, si hay un token guardado,
-// lo agrega automáticamente al header Authorization
+// lo agrega automáticamente al header Authorization (salvo que la petición
+// traiga el suyo: al salir, App.jsx avisa con el pase de antes, ver closeOnServer)
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
@@ -45,8 +46,9 @@ api.interceptors.response.use(
   (error) => {
     // Un 401 al ENTRAR es "usuario o contraseña incorrectos" — lo muestra la
     // pantalla de entrada; no es una sesión que terminó.
-    // También el código de la verificación en dos pasos del Super Admin (/auth/login/…).
-    const isLogin = /\/auth\/login(\/|$)/.test(error.config?.url ?? '')
+    // También el código de la verificación en dos pasos del Super Admin (/auth/login/…),
+    // y el aviso de salir (/auth/logout): ya está saliendo.
+    const isLogin = /\/auth\/(login(\/|$)|logout$)/.test(error.config?.url ?? '')
     if (error.response && error.response.status === 401 && !isLogin) {
       // Hay que borrar los DOS. App.jsx decide si hay sesion leyendo 'user', no
       // el token: si solo borramos el token, al recargar vuelve a montar el

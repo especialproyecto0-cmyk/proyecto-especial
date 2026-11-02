@@ -13,6 +13,7 @@ import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strateg
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 import type { Connection } from './client-connection.js';
 import { TwoFactorService } from './two-factor.service.js';
+import { DeviceInfo, LoginSessions, tracksSessions } from './login-sessions.service.js';
 
 @Injectable()
 export class AuthService {
@@ -26,6 +27,8 @@ export class AuthService {
     private readonly tenancy: TenancyService,
     private readonly twoFactor: TwoFactorService,
     @Optional() loginAttempts?: LoginAttempts,
+    // Dónde tiene abierta su sesión el admin, el supervisor y el visor
+    @Optional() private readonly sessions?: LoginSessions,
   ) {
     this.attempts = loginAttempts ?? new InMemoryLoginAttempts();
   }
@@ -37,7 +40,8 @@ export class AuthService {
   // El usuario no dice de qué campaña es: se encuentra (los nombres de
   // usuario son únicos entre todas). El Super Admin no es de ninguna.
   // from: desde qué conexión de internet llega (ver clientConnection).
-  async login(username: string, password: string, from?: Connection) {
+  // device: el equipo, para «Dónde tienes tu sesión abierta» (ver LoginSessions).
+  async login(username: string, password: string, from?: Connection, device?: DeviceInfo) {
     const location = await this.tenancy.locateUsername(username ?? '');
     // Esto no revisa la contraseña: no cuenta como intento
     if (location?.kind === 'campaign' && !location.campaign.active) {
@@ -59,11 +63,11 @@ export class AuthService {
       }
 
       const { campaign } = location;
-      return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign));
+      return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign, device));
     }, from);
   }
 
-  private async loginInCampaign(username: string, password: string, campaign: Campaign) {
+  private async loginInCampaign(username: string, password: string, campaign: Campaign, device?: DeviceInfo) {
     const user = await this.usersService.findByUsername(username);
 
     if (!user) {
@@ -80,13 +84,20 @@ export class AuthService {
     if (user.suspendedAt) throw new ForbiddenException(SUSPENDED_MESSAGE);
     if (accessExpired(user)) throw new ForbiddenException(EXPIRED_MESSAGE);
 
+    const sv = user.sessionVersion ?? 0; // ver jwt.strategy.ts
+    // Las cuentas que ven todo quedan en la lista de dónde tienen la sesión abierta
+    const sid =
+      this.sessions && tracksSessions(user.role)
+        ? await this.sessions.open({ username: user.username, campaignId: campaign.id, role: user.role, sv }, device)
+        : undefined;
     const payload = {
       sub: user.id,
       username: user.username,
       role: user.role,
       personCedula: user.personCedula,
       cid: campaign.id,
-      sv: user.sessionVersion ?? 0, // ver jwt.strategy.ts
+      sv,
+      ...(sid ? { sid } : {}),
     };
 
     const otherRole = await this.findOtherRole(user.role, user.personCedula);

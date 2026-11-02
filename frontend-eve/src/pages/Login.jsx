@@ -4,10 +4,13 @@ import { attemptsWarning, countdownText, pauseFrom } from '../utils/loginPause.j
 import { pendingOnDevice } from '../utils/offlineData.js'
 import { showInfo } from '../utils/notice.js'
 import { recoveryLeftText } from '../utils/twoFactor.js'
+import { installedApp } from '../utils/openSessions.js'
 import { LoginCode, LoginSetup } from './TwoFactorScreens.jsx'
 
 // Si la app acaba de sacar a esta persona (suspendida, contraseña cambiada,
-// sesión vencida — ver api/axios.js), se le dice por qué. Se muestra una vez.
+// sesión vencida, cerrada desde otro equipo — ver api/axios.js), se le dice por
+// qué, en un recuadro arriba del formulario (no es un error de lo que escribió).
+// Se muestra una vez.
 function takeLogoutReason() {
   try {
     const reason = sessionStorage.getItem(LOGOUT_REASON_KEY)
@@ -22,7 +25,8 @@ function Login({ onLoginSuccess }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState(takeLogoutReason)
+  const [notice, setNotice] = useState(takeLogoutReason)
+  const [error, setError] = useState('')
   // Debajo del error: «Te quedan 2 intentos…» (ver utils/loginPause.js)
   const [warning, setWarning] = useState('')
   // Demasiados intentos con este usuario: { until, text } mientras dura la pausa
@@ -55,13 +59,15 @@ function Login({ onLoginSuccess }) {
   async function handleSubmit(e) {
     e.preventDefault() // evita que el formulario recargue la página (comportamiento normal de HTML)
     if (pause) return
+    setNotice('')
     setError('')
     setWarning('')
     setPauseEnded(false)
     setLoading(true)
 
     try {
-      const response = await api.post('/auth/login', { username, password })
+      // app: entra desde la app instalada (para «Dónde tienes tu sesión abierta»)
+      const response = await api.post('/auth/login', { username, password, app: installedApp() })
       if (response.data.twoFactor) {
         setPassword('')
         setSecond({ step: response.data.twoFactor, ticket: response.data.ticket })
@@ -148,6 +154,7 @@ function Login({ onLoginSuccess }) {
             subir. Se suben solos cuando entre, con internet, quien los digitó.
           </p>
         )}
+        {notice && <LogoutNotice text={notice} />}
         <form onSubmit={handleSubmit} className="bg-surface rounded-card shadow-card p-6 sm:p-8">
           <label htmlFor="login-user" className="block text-sm font-medium text-ink-2 mb-1.5">
             Usuario
@@ -231,6 +238,24 @@ function Login({ onLoginSuccess }) {
             {pause ? countdownText(pause.until, now) : loading ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
+      </div>
+    </div>
+  )
+}
+
+// Por qué salió: la primera frase resaltada ("Tu sesión en este equipo se
+// cerró desde otro equipo.") y lo demás debajo ("Si no fuiste tú, …")
+function LogoutNotice({ text }) {
+  const [first, ...rest] = text.split(/(?<=\.)\s+/)
+  return (
+    <div role="status" className="mb-3 flex gap-2.5 rounded-card-sm border border-accent/30 bg-accent/5 px-3.5 py-3 text-[14px] text-ink">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-accent mt-px" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4M12 8h.01" />
+      </svg>
+      <div className="leading-snug">
+        <p className="font-semibold">{first}</p>
+        {rest.length > 0 && <p className="mt-0.5">{rest.join(' ')}</p>}
       </div>
     </div>
   )

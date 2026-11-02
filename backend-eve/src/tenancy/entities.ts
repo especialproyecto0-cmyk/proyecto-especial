@@ -37,6 +37,7 @@ import { LoginDay } from '../users/login-day.entity.js';
 import { BackupDownload } from '../backups/backup-download.entity.js';
 import { PlatformJob } from '../jobs/platform-job.entity.js';
 import { LoginAttempt } from '../auth/login-attempt.entity.js';
+import { LoginSession } from '../auth/login-session.entity.js';
 import { CampaignDataVersion } from './data-version.entity.js';
 import { CampaignVerifyAssignment, CampaignVerifySetup } from '../campaign-verify/verify-setup.entity.js';
 import { VerifyRecord } from '../campaign-verify/verify-record.entity.js';
@@ -46,8 +47,8 @@ import { CampaignVerifyActivity } from '../campaign-verify/verify-activity.entit
 // el Super Admin, los datos "de país" — censo, puestos de votación, la lista
 // de barrios y las ciudades que agregó el Super Admin —, que son los mismos
 // para todos, las descargas de respaldos, las corridas largas (censo,
-// direcciones) y los intentos de entrar (los usuarios son únicos entre todas
-// las campañas).
+// direcciones), los intentos de entrar y las sesiones abiertas (los usuarios
+// son únicos entre todas las campañas).
 export const GLOBAL_ENTITIES = [
   Campaign,
   PlatformAdmin,
@@ -60,6 +61,7 @@ export const GLOBAL_ENTITIES = [
   BackupDownload,
   PlatformJob,
   LoginAttempt,
+  LoginSession,
   CampaignDataVersion,
   CampaignVerifySetup,
   CampaignVerifyAssignment,

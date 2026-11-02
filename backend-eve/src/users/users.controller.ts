@@ -4,11 +4,17 @@ import { UserRole } from './user.entity.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { JwtService } from '@nestjs/jwt';
+import { LoginSessions } from '../auth/login-sessions.service.js';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwt: JwtService,
+    private readonly sessions: LoginSessions,
+  ) {}
 
   @Get()
   @Roles('admin')
@@ -145,7 +151,24 @@ export class UsersController {
   // PATCH /users/by-cedula/:personCedula/reset-password   body opcional: { specialCode }
   @Patch('by-cedula/:personCedula/reset-password')
   @Roles('admin')
-  resetPassword(@Param('personCedula') personCedula: string, @Body('specialCode') specialCode?: string) {
-    return this.usersService.resetPassword(personCedula, specialCode);
+  async resetPassword(@Param('personCedula') personCedula: string, @Body('specialCode') specialCode: string | undefined, @Req() req: any) {
+    const result = await this.usersService.resetPassword(personCedula, specialCode);
+    // El admin que se da una contraseña nueva a sí mismo (por ejemplo, porque en
+    // «Dónde tienes tu sesión abierta» vio un equipo que no conoce): sus otras
+    // sesiones se cierran, y este equipo recibe un pase nuevo y sigue adentro.
+    const me = req.user;
+    if (result.username !== me?.username || me.impersonatedBy) return result;
+    const sv = (await this.usersService.sessionState(me.username))?.sessionVersion ?? 0;
+    await this.sessions.renew(me.sessionId, sv);
+    const access_token = this.jwt.sign({
+      sub: me.userId,
+      username: me.username,
+      role: me.role,
+      personCedula: me.personCedula,
+      cid: me.campaignId,
+      sv,
+      ...(me.sessionId ? { sid: me.sessionId } : {}),
+    });
+    return { ...result, access_token };
   }
 }

@@ -6,9 +6,10 @@ import { session } from '../lib/api.mjs'
 
 // Lo único que la app puede mandar al servidor fuera de consultas durante QA:
 // entrar. El "estoy en línea" (heartbeat) se bloquea en silencio — cambia la
-// hora de última conexión, y QA no cambia nada.
+// hora de última conexión, y QA no cambia nada. Salir también: cerraría la
+// sesión que comparten las pruebas de ese rol (ver lib/api.mjs).
 const ALLOWED_WRITES = [/\/auth\/login$/, /\/auth\/switch-role$/]
-const SILENT_BLOCK = [/\/users\/heartbeat$/]
+const SILENT_BLOCK = [/\/users\/heartbeat$/, /\/auth\/logout$/]
 // Consultas que van por POST porque llevan una lista (no guardan nada): las fotos de varias personas
 // a la vez y comparar una base externa
 const READ_POSTS = [/\/affiliates\/photo-urls$/, /\/person-photos\/batch\/images$/, /\/external-cross$/]

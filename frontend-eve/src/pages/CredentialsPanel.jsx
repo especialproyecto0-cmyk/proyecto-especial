@@ -422,7 +422,13 @@ function CredentialsPanel() {
         busyLabel: 'Generando…',
         action: (specialCode) => api.patch(`/users/by-cedula/${personCedula}/reset-password`, { specialCode }).then((r) => r.data),
       })
-      if (data) setGenerated([{ ...data, success: true }])
+      if (data) {
+        // Su propia cuenta: el servidor manda un pase nuevo para este equipo (sigue
+        // adentro; sus otras sesiones se cierran)
+        const { access_token: keepHere, ...shown } = data
+        if (keepHere) localStorage.setItem('token', keepHere)
+        setGenerated([{ ...shown, success: true }])
+      }
       return
     }
 

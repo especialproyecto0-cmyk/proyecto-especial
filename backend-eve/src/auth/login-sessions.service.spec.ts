@@ -1,0 +1,198 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { DataSource } from 'typeorm';
+import {
+  CLOSE_HERE,
+  LoginSessions,
+  SESSION_ENDED,
+  isSessionId,
+  sessionClosedMessage,
+  tracksSessions,
+} from './login-sessions.service.js';
+import { describeDevice } from './session-device.js';
+import { JwtStrategy } from './jwt.strategy.js';
+import type { UsersService } from '../users/users.service.js';
+import type { TenancyService } from '../tenancy/tenancy.service.js';
+
+const SID = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+const OTHER = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+
+// La base, de mentiras: responde la fila de la sesión y anota cada consulta
+function sessions(row: Record<string, unknown> | undefined) {
+  const query = vi.fn((sql: string) => Promise.resolve(sql.startsWith('SELECT') ? (row ? [row] : []) : [[], 1]));
+  return { service: new LoginSessions({ query } as unknown as DataSource), query };
+}
+
+describe('Sesiones abiertas: quién las tiene', () => {
+  it('admin, supervisor, visor y Super Admin; los de campo no', () => {
+    expect(['admin', 'supervisor', 'viewer', 'superadmin'].every(tracksSessions)).toBe(true);
+    expect(['coordinator', 'leader', 'digitador', 'ayudante', 'llamador', 'pedagogo', 'reviewer'].some(tracksSessions)).toBe(false);
+  });
+});
+
+describe('Sesiones abiertas: el equipo', () => {
+  const cases: Array<[string, boolean, ReturnType<typeof describeDevice>]> = [
+    [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
+      false,
+      { device: 'computer', os: 'Windows', browser: 'Chrome', app: false },
+    ],
+    [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36 Edg/129.0.0.0',
+      false,
+      { device: 'computer', os: 'Windows', browser: 'Edge', app: false },
+    ],
+    [
+      'Mozilla/5.0 (Linux; Android 14; SM-A145M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36',
+      true,
+      { device: 'phone', os: 'Android', browser: 'Chrome', app: true },
+    ],
+    [
+      'Mozilla/5.0 (Linux; Android 13; SAMSUNG SM-A325M) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36',
+      false,
+      { device: 'phone', os: 'Android', browser: 'Samsung Internet', app: false },
+    ],
+    [
+      'Mozilla/5.0 (Linux; Android 13; Tab S8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
+      false,
+      { device: 'tablet', os: 'Android', browser: 'Chrome', app: false },
+    ],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+      false,
+      { device: 'phone', os: 'iPhone', browser: 'Safari', app: false },
+    ],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/129.0 Mobile/15E148 Safari/604.1',
+      false,
+      { device: 'phone', os: 'iPhone', browser: 'Chrome', app: false },
+    ],
+    [
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+      false,
+      { device: 'computer', os: 'macOS', browser: 'Safari', app: false },
+    ],
+    [
+      'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0',
+      false,
+      { device: 'computer', os: 'Linux', browser: 'Firefox', app: false },
+    ],
+  ];
+  for (const [ua, app, expected] of cases) {
+    it(`${expected.os} · ${expected.browser}${app ? ' · app' : ''}`, () => {
+      expect(describeDevice(ua, app)).toEqual(expected);
+    });
+  }
+
+  it('sin navegador conocido: un computador sin más datos; «app» solo si viene true', () => {
+    expect(describeDevice(undefined, 'sí')).toEqual({ device: 'computer', os: null, browser: null, app: false });
+  });
+});
+
+describe('Sesiones abiertas: el equipo que se cerró', () => {
+  it('le dice qué hacer según quién es', () => {
+    expect(sessionClosedMessage('admin')).toBe(
+      'Tu sesión en este equipo se cerró desde otro equipo. Si no fuiste tú, cambia tu contraseña cuanto antes (en Credenciales).',
+    );
+    expect(sessionClosedMessage('supervisor')).toMatch(/pídele al admin una contraseña nueva/);
+    expect(sessionClosedMessage('viewer')).toMatch(/pídele al admin una contraseña nueva/);
+    expect(sessionClosedMessage('superadmin')).toMatch(/cambia tu contraseña en Railway/);
+  });
+
+  it('cerrada desde otro equipo: afuera, con ese aviso', async () => {
+    const { service } = sessions({ closedAt: new Date(), closedHow: 'other', lastSeenAt: new Date() });
+    await expect(service.assertOpen(SID, 'admin')).rejects.toThrow(sessionClosedMessage('admin'));
+  });
+
+  it('salió con «Cerrar sesión», o ya no está: el aviso de siempre', async () => {
+    await expect(sessions({ closedAt: new Date(), closedHow: 'logout', lastSeenAt: new Date() }).service.assertOpen(SID, 'admin')).rejects.toThrow(
+      SESSION_ENDED,
+    );
+    await expect(sessions(undefined).service.assertOpen(SID, 'viewer')).rejects.toThrow(SESSION_ENDED);
+    await expect(sessions(undefined).service.assertOpen('no-es-un-id', 'viewer')).rejects.toThrow(SESSION_ENDED);
+  });
+
+  it('abierta: sigue, y anota el uso como mucho una vez por minuto', async () => {
+    const now = new Date('2026-11-02T15:00:00Z');
+    const fresh = sessions({ closedAt: null, closedHow: null, lastSeenAt: new Date(now.getTime() - 30_000) });
+    await fresh.service.assertOpen(SID, 'admin', now);
+    expect(fresh.query).toHaveBeenCalledTimes(1);
+
+    const stale = sessions({ closedAt: null, closedHow: null, lastSeenAt: new Date(now.getTime() - 61_000) });
+    await stale.service.assertOpen(SID, 'admin', now);
+    expect(stale.query).toHaveBeenCalledTimes(2);
+    expect(stale.query.mock.calls[1][0]).toMatch(/^UPDATE public.login_sessions SET "lastSeenAt"/);
+  });
+});
+
+describe('Sesiones abiertas: cerrar', () => {
+  const owner = { username: 'ana.admin', campaignId: 3 };
+
+  it('la de este equipo no se cierra desde la lista (para eso, «Cerrar sesión»)', async () => {
+    const { service, query } = sessions(undefined);
+    await expect(service.close(owner, SID, SID)).rejects.toThrow(CLOSE_HERE);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('otra: solo si es de la misma cuenta y campaña', async () => {
+    const { service, query } = sessions(undefined);
+    await expect(service.close(owner, OTHER, SID)).resolves.toEqual({ closed: 1 });
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toMatch(/username = \$2 AND "campaignId" IS NOT DISTINCT FROM \$3/);
+    expect(params.slice(0, 3)).toEqual([OTHER, 'ana.admin', 3]);
+  });
+
+  it('un id que no es de una sesión: «ya no está abierta», sin ir a la base', async () => {
+    const { service, query } = sessions(undefined);
+    await expect(service.close(owner, "1' OR '1'='1", SID)).rejects.toThrow('Esa sesión ya no está abierta.');
+    expect(query).not.toHaveBeenCalled();
+    expect(isSessionId(SID)).toBe(true);
+  });
+
+  it('«Cerrar sesión» con un pase sin sid (de antes): no hace nada', async () => {
+    const { service, query } = sessions(undefined);
+    await expect(service.logout(null)).resolves.toEqual({ closed: 0 });
+    expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe('Sesiones abiertas: en cada petición', () => {
+  function strategy(assertOpen: (id: unknown, role: string) => Promise<void>) {
+    const usersService = {
+      sessionState: vi.fn().mockResolvedValue({ suspendedAt: null, sessionVersion: 2 }),
+    } as unknown as UsersService;
+    const tenancy = {
+      currentCampaignId: () => 1,
+      findCampaignFresh: () => Promise.resolve({ id: 1, active: true }),
+    } as unknown as TenancyService;
+    const dataSource = {
+      getRepository: () => ({ findOne: () => Promise.resolve({ id: 1, sessionVersion: 4 }) }),
+    } as unknown as DataSource;
+    return new JwtStrategy(usersService, tenancy, dataSource, { assertOpen } as unknown as LoginSessions);
+  }
+  const admin = { sub: 1, username: 'ana.admin', role: 'admin', personCedula: '1', cid: 1, sv: 2 };
+
+  it('el pase con sid: si la cerraron desde otro equipo, afuera', async () => {
+    const closed = vi.fn().mockRejectedValue(new Error(sessionClosedMessage('admin')));
+    await expect(strategy(closed).validate({ ...admin, sid: SID })).rejects.toThrow(sessionClosedMessage('admin'));
+    expect(closed).toHaveBeenCalledWith(SID, 'admin');
+  });
+
+  it('abierta: entra y sabe cuál es su sesión', async () => {
+    const open = vi.fn().mockResolvedValue(undefined);
+    await expect(strategy(open).validate({ ...admin, sid: SID })).resolves.toMatchObject({ sessionId: SID, sessionVersion: 2 });
+  });
+
+  it('los pases de antes (sin sid) y el soporte del Super Admin no se miran', async () => {
+    const never = vi.fn();
+    await expect(strategy(never).validate(admin)).resolves.toMatchObject({ sessionId: null });
+    await expect(strategy(never).validate({ ...admin, sid: SID, imp: 'jorge.super', isv: 4 })).resolves.toMatchObject({ sessionId: null });
+    expect(never).not.toHaveBeenCalled();
+  });
+
+  it('el Super Admin también', async () => {
+    const closed = vi.fn().mockRejectedValue(new Error(sessionClosedMessage('superadmin')));
+    await expect(
+      strategy(closed).validate({ sub: 1, username: 'jorge.super', role: 'superadmin', sv: 4, mfa: true, sid: SID }),
+    ).rejects.toThrow(/cambia tu contraseña en Railway/);
+  });
+});

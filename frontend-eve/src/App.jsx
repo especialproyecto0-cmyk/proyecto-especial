@@ -10,7 +10,7 @@ import NoSignalBanner from './pages/NoSignalBanner.jsx'
 import ScreenBoundary from './pages/ScreenBoundary.jsx'
 import UpdateBanner from './pages/UpdateBanner.jsx'
 import NoticeHost from './pages/NoticeHost.jsx'
-import { clearPlatformSession } from './utils/platformSession.js'
+import { clearPlatformSession, platformSession } from './utils/platformSession.js'
 import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js'
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
 
@@ -45,6 +45,16 @@ const KNOWN_ROLES = [
   'ayudante',
 ]
 
+// «Cerrar sesión»: le avisa al servidor para que este equipo salga de la lista
+// «Dónde tienes tu sesión abierta» (ver OpenSessions.jsx). También la del Super
+// Admin guardada mientras da soporte. Sin señal no pasa nada: se vence sola.
+function closeOnServer() {
+  const tokens = [localStorage.getItem('token'), platformSession()?.token].filter(Boolean)
+  for (const token of tokens) {
+    api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
+  }
+}
+
 function FullPageSpinner() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -71,6 +81,7 @@ function App() {
   }
 
   function handleLogout() {
+    closeOnServer()
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     clearPlatformSession()

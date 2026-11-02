@@ -62,6 +62,18 @@
     "what": "Cierra sesión.",
     "expect": "Vuelve a la entrada; con Atrás no se ven datos.",
     "tag": null
+   },
+   {
+    "id": "ent-sesiones",
+    "what": "Como admin, supervisor o visor, toca abajo en el menú «Abierta en N equipos» (en el celular, en el menú ☰).",
+    "expect": "Sale la lista de equipos donde está abierta tu sesión: el de ahora dice «Este equipo», los otros cuándo entraste y cuándo la usaste. Los roles de campo no lo tienen.",
+    "tag": null
+   },
+   {
+    "id": "ent-sesiones-cerrar",
+    "what": "Entra con el mismo usuario en otro equipo y, desde el primero, toca «Cerrar» en ese otro (o «Cerrar las otras»).",
+    "expect": "«Cerrar las otras» pregunta antes y dice cuáles. El otro equipo, al siguiente clic, sale a la entrada con «Tu sesión en este equipo se cerró desde otro equipo». «Cerrar sesión» saca ese equipo de la lista.",
+    "tag": "datos"
    }
   ]
  },
@@ -1253,8 +1265,8 @@
    },
    {
     "id": "sup-seguridad",
-    "what": "En Seguridad, prueba «Cambiar de celular», «Generar códigos nuevos» y «Cerrar mis otras sesiones», con una sesión abierta también en otro equipo.",
-    "expect": "Cada una pide el código. En este equipo sigue adentro; en el otro, al siguiente clic, sale con «Tu sesión se cerró». Con el celular nuevo, el código del viejo ya no sirve; los códigos de respaldo viejos dejan de servir con los nuevos.",
+    "what": "En Seguridad, prueba «Cambiar de celular», «Generar códigos nuevos» y, en «Dónde tienes tu sesión abierta», «Cerrar» en un equipo y «Cerrar las otras», con una sesión abierta también en otro equipo.",
+    "expect": "Cada una pide el código. La lista muestra cada equipo y «Este equipo». En este equipo sigue adentro; en el otro, al siguiente clic, sale a la entrada con el aviso. Con el celular nuevo, el código del viejo ya no sirve; los códigos de respaldo viejos dejan de servir con los nuevos.",
     "tag": "datos"
    },
    {

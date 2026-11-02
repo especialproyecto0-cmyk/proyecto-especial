@@ -26,15 +26,17 @@ import {
   RECOVERY_CODES,
 } from './totp.js';
 import { seal, unseal } from './secret-box.js';
+import { DeviceInfo, LoginSessions } from './login-sessions.service.js';
 
 // Verificación en dos pasos del Super Admin (obligatoria). Con la contraseña
 // buena todavía no entra: recibe un pase corto (ticket, 10 minutos) que solo
 // sirve para escribir el código de la app de autenticación (o uno de
 // respaldo) o, si aún no la activó, para activarla. Solo entonces recibe el
 // pase de 8 horas, marcado como verificado (mfa) y con su sessionVersion (sv):
-// al activarla, cambiar de celular, generar códigos nuevos o «Cerrar mis otras
-// sesiones», sube sessionVersion y los pases de antes dejan de servir (ver
-// jwt.strategy.ts). Los códigos cuentan como intentos aparte de la contraseña
+// al activarla, cambiar de celular, generar códigos nuevos o «Cerrar las
+// otras», sube sessionVersion y los pases de antes dejan de servir (ver
+// jwt.strategy.ts). Cada entrada queda en la lista «Dónde tienes tu sesión
+// abierta» (ver LoginSessions); cerrar una o las otras pide el código. Los códigos cuentan como intentos aparte de la contraseña
 // (5 malos seguidos: pausa de 15 minutos, ver LoginAttempts).
 // Si nadie puede entrar (perdió el celular y los códigos), se apaga desde
 // Railway con SUPERADMIN_2FA_RESET (ver tenancy.bootstrap.ts).
@@ -73,6 +75,7 @@ export class TwoFactorService {
     private readonly main: DataSource,
     private readonly jwt: JwtService,
     @Optional() attempts?: LoginAttempts,
+    @Optional() private readonly sessions?: LoginSessions,
   ) {
     this.attempts = attempts ?? new InMemoryLoginAttempts();
   }
@@ -93,11 +96,11 @@ export class TwoFactorService {
   }
 
   // Con el código: el pase de 8 horas. Con uno de respaldo, cuántos le quedan.
-  async loginWithCode(ticket: unknown, code: unknown, from?: Connection) {
+  async loginWithCode(ticket: unknown, code: unknown, from?: Connection, device?: DeviceInfo) {
     const admin = await this.fromTicket(ticket, 'code');
     const { usedRecovery } = await this.check(admin, code, from);
     return {
-      ...this.session(admin),
+      ...(await this.openSession(admin, device)),
       ...(usedRecovery ? { recoveryLeft: admin.recoveryCodes.length } : {}),
     };
   }
@@ -111,13 +114,13 @@ export class TwoFactorService {
 
   // Con el primer código de la app queda activa; los códigos de respaldo se
   // muestran esta única vez
-  async setupConfirm(ticket: unknown, code: unknown, from?: Connection) {
+  async setupConfirm(ticket: unknown, code: unknown, from?: Connection, device?: DeviceInfo) {
     const admin = await this.fromTicket(ticket, 'setup');
     if (admin.twoFactorEnabledAt) throw new BadRequestException(ALREADY_ON);
     const step = await this.checkPending(admin, code, from);
     const recoveryCodes = newRecoveryCodes();
     await this.usePending(admin, step, recoveryCodes);
-    return { ...this.session(admin), recoveryCodes };
+    return { ...(await this.openSession(admin, device)), recoveryCodes };
   }
 
   // ---- Super Admin › Seguridad (ya adentro) ----
@@ -137,41 +140,76 @@ export class TwoFactorService {
     return this.newPending(admin);
   }
 
-  async changePhoneConfirm(username: string, code: unknown, from?: Connection) {
+  // sid: la sesión de este equipo, que sigue abierta (las otras se cierran)
+  async changePhoneConfirm(username: string, code: unknown, from?: Connection, sid?: string | null) {
     const admin = await this.byUsername(username);
     const step = await inPanel(() => this.checkPending(admin, code, from));
     await this.usePending(admin, step, null);
-    return this.session(admin);
+    return this.keepThisDevice(admin, sid);
   }
 
-  async newCodes(username: string, code: unknown, from?: Connection) {
+  async newCodes(username: string, code: unknown, from?: Connection, sid?: string | null) {
     const admin = await this.byUsername(username);
     await inPanel(() => this.check(admin, code, from));
     const recoveryCodes = newRecoveryCodes();
     admin.recoveryCodes = await hashCodes(recoveryCodes);
     admin.sessionVersion = (admin.sessionVersion ?? 0) + 1;
     await this.repo().save(admin);
-    return { ...this.session(admin), recoveryCodes };
+    return { ...(await this.keepThisDevice(admin, sid)), recoveryCodes };
   }
 
-  async closeOtherSessions(username: string, code: unknown, from?: Connection) {
+  // «Dónde tienes tu sesión abierta» (ver LoginSessions)
+  async sessionsOf(username: string, sv: number, sid: string | null) {
+    if (!this.sessions) return { total: 0, sessions: [] };
+    return this.sessions.list({ username, campaignId: null }, sv, sid);
+  }
+
+  // «Cerrar las otras»: también los pases de antes de la lista (sube sv)
+  async closeOtherSessions(username: string, code: unknown, from?: Connection, sid?: string | null) {
     const admin = await this.byUsername(username);
     await inPanel(() => this.check(admin, code, from));
     admin.sessionVersion = (admin.sessionVersion ?? 0) + 1;
     await this.repo().save(admin);
-    return this.session(admin);
+    return this.keepThisDevice(admin, sid);
+  }
+
+  // «Cerrar» una, desde este equipo
+  async closeSession(username: string, code: unknown, id: unknown, from?: Connection, sid?: string | null) {
+    const admin = await this.byUsername(username);
+    await inPanel(() => this.check(admin, code, from));
+    if (!this.sessions) return { closed: 0 };
+    return this.sessions.close({ username: admin.username, campaignId: null }, id, sid ?? null);
   }
 
   // ---- Por dentro ----
 
+  // Entró: su sesión queda en la lista, con este equipo
+  private async openSession(admin: PlatformAdmin, device?: DeviceInfo) {
+    const sid = this.sessions
+      ? await this.sessions.open({ username: admin.username, campaignId: null, role: 'superadmin', sv: admin.sessionVersion ?? 0 }, device)
+      : undefined;
+    return this.session(admin, sid);
+  }
+
+  // Ya subió sessionVersion: este equipo recibe un pase nuevo con la misma
+  // sesión; las otras de la lista quedan cerradas
+  private async keepThisDevice(admin: PlatformAdmin, sid?: string | null) {
+    if (this.sessions) {
+      await this.sessions.closeOthers({ username: admin.username, campaignId: null }, sid ?? null);
+      await this.sessions.renew(sid, admin.sessionVersion ?? 0);
+    }
+    return this.session(admin, sid ?? undefined);
+  }
+
   // El pase de 8 horas, ya verificado
-  private session(admin: PlatformAdmin) {
+  private session(admin: PlatformAdmin, sid?: string) {
     const payload = {
       sub: admin.id,
       username: admin.username,
       role: 'superadmin',
       sv: admin.sessionVersion ?? 0,
       mfa: true,
+      ...(sid ? { sid } : {}),
     };
     return {
       access_token: this.jwt.sign(payload),

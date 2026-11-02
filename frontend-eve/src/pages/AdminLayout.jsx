@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Avatar, LogoutButton } from './AccountControls.jsx'
+import { SessionsButton } from './OpenSessions.jsx'
 import { personName } from '../utils/accountName.js'
 import { roleLabel } from '../utils/roles.js'
 
@@ -116,6 +117,8 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
               <p className="text-xs text-ink-2 truncate">{roleLabel(user.role)}</p>
             </div>
           </div>
+          {/* Admin, supervisor y visor: dónde tienen abierta la sesión (ver OpenSessions.jsx) */}
+          <SessionsButton user={user} />
           <LogoutButton onLogout={onLogout} label="Cerrar sesión" className="w-full" />
         </div>
       </aside>

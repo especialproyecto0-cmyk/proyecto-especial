@@ -46,8 +46,10 @@ const PUBLIC = [
   'POST /auth/login/setup/confirm',
   'GET /',
 ];
-// Con sesión pero para cualquier rol, a propósito
-const ANY_ROLE = ['POST /auth/switch-role'];
+// Con sesión pero para cualquier rol, a propósito. Salir: cierra la sesión de
+// este equipo en la lista de sesiones abiertas (ver LoginSessions); también la
+// del Super Admin, que no entra a rutas sin @Roles('superadmin').
+const ANY_ROLE = ['POST /auth/switch-role', 'POST /auth/logout'];
 
 interface Route {
   method: string;

@@ -29,6 +29,7 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
   const blocks = []
 
   blocks.push({
+    id: 'personal',
     title: 'Datos personales',
     fields: present([
       ['Cédula', p.cedula],
@@ -56,6 +57,7 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
       ['Departamento', a.votingDepartment],
     ])
     blocks.push({
+      id: 'voting',
       title: alsoLeader ? 'Dónde vota' : 'Como afiliado',
       fields: [
         ...present(
@@ -120,6 +122,7 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
       })
     }
     blocks.push({
+      id: 'coordinator',
       title: 'Como coordinador',
       fields: present([
         ['Grupo', c.group?.name],
@@ -129,7 +132,7 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
         ['Fotos aprobadas', hasPhotos ? `${fmt(t.photoApproved)}${t.photoPending > 0 ? ` (${fmt(t.photoPending)} por validar)` : ''}` : ''],
       ]),
     })
-    blocks.push({ title: 'Sus líderes', table, empty: 'Todavía no tiene líderes.' })
+    blocks.push({ id: 'leaders', title: 'Sus líderes', table, empty: 'Todavía no tiene líderes.' })
   }
 
   const l = detail.leader
@@ -153,6 +156,7 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
       })
     }
     blocks.push({
+      id: 'leader',
       title: 'Como líder',
       fields: present([
         ['Coordinador', l.coordinator ? `${l.coordinator.name} (CC ${l.coordinator.cedula})` : ''],
@@ -167,7 +171,7 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
         ['Fotos aprobadas', hasPhotos ? `${fmt(t.photoApproved)}${t.photoPending > 0 ? ` (${fmt(t.photoPending)} por validar)` : ''}` : ''],
       ]),
     })
-    blocks.push({ title: 'Sus afiliados', table, empty: 'Todavía no tiene afiliados.' })
+    blocks.push({ id: 'affiliates', title: 'Sus afiliados', table, empty: 'Todavía no tiene afiliados.' })
   }
 
   return {
@@ -175,6 +179,52 @@ export function personSheet(detail, { hasPhotos = true, hasCalls = true } = {}) 
     subtitle: [`CC ${p.cedula}`, roles.length > 0 ? roles.join(' · ') : 'Sin rol en la campaña'].join(' · '),
     blocks,
   }
+}
+
+// «Qué sale en la ficha» (vista previa e Informes › Fichas para imprimir): cada parte
+// se puede quitar; el nombre y la cédula salen siempre. Por defecto, todo.
+const PART_HINTS = {
+  photo: 'Arriba, junto al nombre',
+  personal: 'Celular, dirección, barrio, nacimiento',
+  voting: 'Puesto, mesa, localidad',
+  affiliateOf: 'Su líder, dónde vota, censo',
+  coordinator: 'Sus totales: líderes, afiliados, censo',
+  leaders: 'La lista completa',
+  leader: 'Su coordinador, cuántos afiliados, censo',
+  affiliates: 'La lista completa',
+}
+// «Solo los datos»: los datos personales y dónde vota (sin foto, totales ni listas)
+export const DATA_ONLY_PARTS = ['personal', 'voting']
+
+// Las partes de una ficha ya armada (personSheet), en orden; withPhoto: si tiene foto.
+// Las listas dicen cuántos son («Sus afiliados · 48»).
+export function sheetParts(sheet, withPhoto = false) {
+  const rows = (block) => (block.table ?? []).filter((r) => !Object.values(r).some((v) => String(v).startsWith('TOTAL'))).length
+  return [
+    ...(withPhoto ? [{ id: 'photo', label: 'Foto', hint: PART_HINTS.photo }] : []),
+    ...sheet.blocks.map((b) => ({
+      id: b.id,
+      label: b.table ? `${b.title} · ${rows(b).toLocaleString('es-CO')}` : b.title,
+      hint: b.id === 'voting' && b.title === 'Como afiliado' ? PART_HINTS.affiliateOf : PART_HINTS[b.id],
+    })),
+  ]
+}
+
+// Las partes de muchas fichas juntas (Fichas para imprimir): las de todas, sin repetir y sin
+// contar (cada ficha tiene su número)
+export function partsOfSheets(sheets, withPhoto = false) {
+  const seen = new Map()
+  for (const sheet of sheets) {
+    for (const b of sheet.blocks) if (!seen.has(b.id)) seen.set(b.id, { id: b.id, label: b.table ? `${b.title} (la lista)` : b.title, hint: PART_HINTS[b.id] })
+  }
+  const order = ['personal', 'voting', 'coordinator', 'leaders', 'leader', 'affiliates']
+  return [...(withPhoto ? [{ id: 'photo', label: 'Foto', hint: PART_HINTS.photo }] : []), ...order.filter((id) => seen.has(id)).map((id) => seen.get(id))]
+}
+
+// Lo que se quita: la ficha sin esas partes
+export function withoutParts(sheet, hidden = []) {
+  if (!hidden.length) return sheet
+  return { ...sheet, blocks: sheet.blocks.filter((b) => !hidden.includes(b.id)) }
 }
 
 export function personSheetFilename(detail, stamp) {

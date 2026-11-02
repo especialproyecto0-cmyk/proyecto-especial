@@ -204,7 +204,7 @@
    {
     "id": "fic-imprimir",
     "what": "Toca “🖨 Imprimir ficha” en un coordinador, un líder y un afiliado.",
-    "expect": "Vista previa en carta vertical con sus datos y, si tiene gente, su lista con TOTAL. Si tiene foto, sale arriba a la derecha («Foto de la persona» o «Foto de registro»); sin foto, la hoja sale igual, sin el espacio.",
+    "expect": "Vista previa en carta vertical con sus datos y, si tiene gente, su lista con TOTAL. Si tiene foto, sale arriba a la derecha («Foto de la persona» o «Foto de registro»); sin foto, la hoja sale igual, sin el espacio. «Qué sale: todo ▾» deja quitar partes (foto, datos personales, dónde vota, como coordinador o líder, sus listas) con «Todo» y «Solo los datos»; el PDF cambia al instante y al volver a abrir arranca con todo.",
     "tag": null
    },
    {
@@ -541,6 +541,12 @@
     "id": "inf-total",
     "what": "Saca el PDF y el Excel de varios informes.",
     "expect": "Todos terminan con su fila TOTAL (y Subtotales donde aplica).",
+    "tag": null
+   },
+   {
+    "id": "inf-fichas",
+    "what": "En Informes › Fichas para imprimir, escoge «Los líderes de un coordinador» (y prueba también los coordinadores y los afiliados de un líder), quita la foto y la lista de afiliados y toca «Ver las fichas».",
+    "expect": "Dice cuántas salen; con más de 100 pide escoger menos. Mientras se arman dice «X de N» y se puede cancelar. El PDF trae una ficha por hoja, en orden alfabético, sin lo que quitaste; en la vista previa «Qué sale» se puede cambiar.",
     "tag": null
    },
    {

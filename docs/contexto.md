@@ -293,8 +293,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Credenciales: el filtro de rol suma «Ayudante de coordinador» y «Digitador» (no estaban), y
       cada ayudante dice de qué coordinador es.
 
-15. **Fichas: escoger qué sale y muchas a la vez** — **Propuesta**, maqueta mostrada (2 nov 2026),
-    esperando el visto bueno. Maqueta: https://claude.ai/artifact/QnvzTwyBkygbafWkt46rhi (privada).
+15. **Fichas: escoger qué sale y muchas a la vez** — **Hecho** (2 nov 2026, en la rama; falta subir
+    a main). Maqueta: https://claude.ai/artifact/QnvzTwyBkygbafWkt46rhi (privada).
     - «Imprimir ficha»: en la vista previa, «Qué sale: 3 de 5 ▾» (como «Columnas» en los informes):
       casillas con las partes que tiene esa ficha (Foto, Datos personales, Dónde vota, Como
       coordinador, Sus líderes, Como líder, Sus afiliados, con cuántos), atajos «Todo» y «Solo los
@@ -307,6 +307,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **2 nov 2026** — Fichas: «Imprimir ficha» deja escoger qué sale («Qué sale ▾» en la vista
+  previa: foto, datos personales, dónde vota, como coordinador o líder y sus listas, con «Todo» y
+  «Solo los datos»); Informes › «Fichas para imprimir»: las de los coordinadores, los líderes de un
+  coordinador o los afiliados de un líder, una por hoja, hasta 100 por archivo, escogiendo qué sale.
 - **2 nov 2026** — Ayudantes: con la foto obligatoria, el ayudante no digita a líderes sin foto ni
   si al coordinador le falta la suya (la toma el coordinador; también lo revisa el servidor); «Tus
   ayudantes para digitar» del coordinador queda plegable (una línea cerrada, uno a la vez abierto);

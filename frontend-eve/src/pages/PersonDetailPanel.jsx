@@ -10,6 +10,7 @@ import usePersonPhoto from '../hooks/usePersonPhoto.js'
 import { personPhotoCaption } from '../utils/personPhotos.js'
 import { STATUS_LABELS, STATUS_BADGE_CLASSES, AFFILIATE_FLAG_REASON_LABEL, formatDate } from '../utils/pedagogyUtils.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
+import { sheetPhoto } from '../utils/sheetPhoto.js'
 import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
 import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch, enteredByText } from '../utils/personDetail.js'
 
@@ -415,25 +416,6 @@ function AffiliateSection({ data, alsoLeader }) {
       )}
     </div>
   )
-}
-
-// La foto para el PDF, con su tamaño (si no se puede, la ficha sale sin foto)
-async function sheetPhoto(cedula) {
-  try {
-    const res = await api.get(`/person-photos/${encodeURIComponent(cedula)}/image`)
-    if (!res.data.image) return null
-    const img = new Image()
-    img.src = res.data.image
-    await img.decode()
-    return {
-      dataUrl: res.data.image,
-      width: img.naturalWidth,
-      height: img.naturalHeight,
-      label: res.data.kind === 'registro' ? 'Foto de registro' : 'Foto de la persona',
-    }
-  } catch {
-    return null
-  }
 }
 
 // "Imprimir ficha": la ficha en PDF, por la vista previa (ver utils/personSheetPdf.js),

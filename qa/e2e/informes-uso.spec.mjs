@@ -536,3 +536,27 @@ test.describe('Informes uno por uno', () => {
     await done(page, w)
   })
 })
+
+// Fichas para imprimir: los líderes de un coordinador, sin foto ni lista de afiliados. Solo mira:
+// arma el PDF en la vista previa y la cierra.
+test('[inf-fichas] Fichas para imprimir: los líderes de un coordinador, escogiendo qué sale', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computador', 'la vista previa se prueba en el computador')
+  test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/informes?informe=fichas')
+  await settle(page, 800)
+  await page.getByRole('button', { name: 'Los líderes de un coordinador', exact: true }).click()
+  const select = page.getByLabel('Coordinador')
+  const first = await select.locator('option').nth(1).getAttribute('value')
+  await select.selectOption(first)
+  await page.getByLabel(/^Sus afiliados/).uncheck()
+  if (await page.getByLabel('Foto', { exact: true }).count()) await page.getByLabel('Foto', { exact: true }).uncheck()
+  await expect(page.getByText(/^Salen \d+ fichas?$/)).toBeVisible()
+  await page.getByRole('button', { name: 'Ver las fichas' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Vista previa' })
+  await expect(dialog).toBeVisible({ timeout: 120_000 })
+  await expect(dialog.getByRole('button', { name: /^Qué sale: \d+ de \d+/ })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Descargar PDF' }).last()).toBeEnabled({ timeout: 90_000 })
+  await page.getByRole('button', { name: 'Cerrar vista previa' }).click()
+  await expectHealthy(page, w)
+})

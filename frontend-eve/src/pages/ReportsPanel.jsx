@@ -21,6 +21,7 @@ import NotFoundReport from './NotFoundReport.jsx'
 import CoordinatorTotalsReport from './CoordinatorTotalsReport.jsx'
 import CampaignSummaryReport from './CampaignSummaryReport.jsx'
 import DetailedRosterReport from './DetailedRosterReport.jsx'
+import PersonSheetsReport from './PersonSheetsReport.jsx'
 import DirectoryReport from './DirectoryReport.jsx'
 import ConsolidatedReport from './ConsolidatedReport.jsx'
 import BirthdayReport from './BirthdayReport.jsx'
@@ -96,6 +97,7 @@ const REPORT_COMPONENTS = {
   affiliates: GeneralAffiliatesReport,
   leaders: LeadersReport,
   detailedRoster: DetailedRosterReport,
+  personSheets: PersonSheetsReport,
   directory: DirectoryReport,
   consolidated: ConsolidatedReport,
   birthdays: BirthdayReport,
@@ -413,7 +415,8 @@ function ReportsPanel({ hideReportIds = [] }) {
         </div>
       )}
 
-      {canSaveFormats() && <SaveFormatBar report={activeReport} onSaved={loadFormats} />}
+      {/* Las fichas no tienen columnas ni orden que guardar: se escoge cada vez */}
+      {canSaveFormats() && activeReport?.id !== 'personSheets' && <SaveFormatBar report={activeReport} onSaved={loadFormats} />}
 
       <ActiveComponent />
     </div>

@@ -89,8 +89,58 @@ function canShare(blob, filename) {
   }
 }
 
+// «Qué sale: todo» · «Qué sale: 3 de 5»
+const partsLabel = (parts, hidden) => {
+  const shown = parts.filter((p) => !hidden.includes(p.id)).length
+  return shown === parts.length ? 'Qué sale: todo' : `Qué sale: ${shown} de ${parts.length}`
+}
+
 const chip = (active) =>
   `text-xs px-2.5 py-1.5 whitespace-nowrap ${active ? 'bg-purple-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`
+
+// «Qué sale» (la ficha de una persona, ver utils/personSheetPdf.js): las partes que
+// salen, con los atajos «Todo» y «Solo los datos». Siempre arranca con todo.
+function PartsPicker({ parts, hidden, dataOnly, onChange, onClose }) {
+  const hiddenSet = new Set(hidden)
+  const toggle = (id) => onChange(hiddenSet.has(id) ? hidden.filter((h) => h !== id) : [...hidden, id])
+  const pill = 'text-xs px-2.5 py-1 rounded-full border border-purple-200 text-purple-700 hover:bg-purple-50'
+  return (
+    <div
+      role="dialog"
+      aria-label="Qué sale en la ficha"
+      className="absolute z-10 left-2 right-2 sm:left-4 sm:right-auto top-full mt-1 sm:w-80 bg-white border border-gray-200 rounded-lg shadow-xl p-3"
+    >
+      <div className="flex justify-between items-center gap-2 mb-2">
+        <p className="text-sm font-medium text-gray-800">Qué sale en la ficha</p>
+        <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 px-1" aria-label="Cerrar qué sale">
+          ✕
+        </button>
+      </div>
+      <div className="flex gap-2 mb-2">
+        <button type="button" onClick={() => onChange([])} className={pill}>
+          Todo
+        </button>
+        {dataOnly?.length > 0 && (
+          <button type="button" onClick={() => onChange(parts.map((p) => p.id).filter((id) => !dataOnly.includes(id)))} className={pill}>
+            Solo los datos
+          </button>
+        )}
+      </div>
+      <div className="max-h-72 overflow-y-auto -mx-1 px-1 space-y-0.5">
+        {parts.map((p) => (
+          <label key={p.id} className="flex items-start gap-2 py-1.5 px-1 rounded hover:bg-gray-50 cursor-pointer">
+            <input type="checkbox" checked={!hiddenSet.has(p.id)} onChange={() => toggle(p.id)} className="accent-purple-600 mt-0.5" />
+            <span className="min-w-0">
+              <span className="block text-sm text-gray-800">{p.label}</span>
+              {p.hint && <span className="block text-xs text-gray-500">{p.hint}</span>}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-gray-500 mt-2 pt-2 border-t border-gray-100">El nombre y la cédula salen siempre.</p>
+    </div>
+  )
+}
 
 // Elegir columnas: cuáles salen y (si se puede) en qué orden. El # siempre va.
 // resetTo: lo que deja «Restablecer» (si no, todas las columnas en su orden)
@@ -242,6 +292,11 @@ function ExportPreview() {
   const [pages, setPages] = useState(null)
   const [zoom, setZoom] = useState(1)
   const [picking, setPicking] = useState(false)
+  // «Qué sale» (la ficha): las partes que se quitan. No se guarda: cada vez arranca con
+  // todo (o con lo que se escogió en Fichas para imprimir)
+  const [hiddenParts, setHiddenParts] = useState([])
+  const [pickingParts, setPickingParts] = useState(false)
+  const buildOptions = useMemo(() => (hiddenParts.length ? { ...options, hiddenParts } : options), [options, hiddenParts])
 
   useEffect(
     () =>
@@ -254,6 +309,8 @@ function ExportPreview() {
         setPages(null)
         setZoom(1)
         setPicking(false)
+        setHiddenParts(p.startHiddenParts ?? [])
+        setPickingParts(false)
       }),
     [],
   )
@@ -262,9 +319,9 @@ function ExportPreview() {
   // columnas elegidas. Un instante después de pintar, para que se vea "Preparando…".
   useEffect(() => {
     if (!preview?.build) return
-    const timer = setTimeout(() => setResult({ preview, options, value: preview.build(options) }), 30)
+    const timer = setTimeout(() => setResult({ preview, options: buildOptions, value: preview.build(buildOptions) }), 30)
     return () => clearTimeout(timer)
-  }, [preview, options])
+  }, [preview, buildOptions])
 
   // Apenas sale la vista previa de un informe grande, se empieza a armar el
   // archivo completo (y se cancela si se cierra o se cambian las opciones)
@@ -294,7 +351,7 @@ function ExportPreview() {
   }, [preview])
 
   if (!preview) return null
-  const built = result && result.preview === preview && result.options === options ? result.value : null
+  const built = result && result.preview === preview && result.options === buildOptions ? result.value : null
 
   const isPdf = preview.kind === 'pdf'
   const isEmpty = preview.kind === 'empty'
@@ -412,6 +469,21 @@ function ExportPreview() {
         {!isEmpty && (
           <div className="relative bg-white border-b border-gray-200">
             <div className="px-3 sm:px-4 py-2 flex items-center gap-2 overflow-x-auto">
+              {preview.parts?.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickingParts((v) => !v)
+                    setPicking(false)
+                  }}
+                  aria-expanded={pickingParts}
+                  className={`shrink-0 text-xs px-3 py-1.5 rounded border ${
+                    hiddenParts.length ? 'border-purple-400 bg-purple-50 text-purple-700 font-medium' : 'border-gray-300 bg-white text-gray-700'
+                  } hover:bg-gray-50`}
+                >
+                  {partsLabel(preview.parts, hiddenParts)} ▾
+                </button>
+              )}
               {choosable.length > 1 && (
                 <button
                   type="button"
@@ -477,10 +549,25 @@ function ExportPreview() {
                 onClose={() => setPicking(false)}
               />
             )}
+            {pickingParts && (
+              <PartsPicker
+                parts={preview.parts}
+                hidden={hiddenParts}
+                dataOnly={preview.dataOnlyParts}
+                onChange={setHiddenParts}
+                onClose={() => setPickingParts(false)}
+              />
+            )}
           </div>
         )}
 
-        <div className="flex-1 overflow-auto p-3 sm:p-6" onClick={() => picking && setPicking(false)}>
+        <div
+          className="flex-1 overflow-auto p-3 sm:p-6"
+          onClick={() => {
+            if (picking) setPicking(false)
+            if (pickingParts) setPickingParts(false)
+          }}
+        >
           {isEmpty ? (
             <div className="bg-white rounded-lg shadow-md max-w-md mx-auto mt-6 p-6 text-center">
               <p className="text-base font-medium text-gray-800 mb-1">No hay datos con esta selección</p>

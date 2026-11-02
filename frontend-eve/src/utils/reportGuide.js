@@ -1,7 +1,7 @@
 // Asistente "¿Qué informe necesito?" de Informes: dos preguntas (¿de quién?
 // y ¿qué necesitas?) que llevan a los informes que ya existen. No reemplaza
 // ninguno — cada informe sigue exportando exactamente sus mismas columnas —,
-// solo ayuda a encontrar el correcto entre los 17 sin conocerlos de antemano.
+// solo ayuda a encontrar el correcto entre los 18 sin conocerlos de antemano.
 
 export const GUIDE_SCOPES = [
   { id: 'campaign', label: 'Toda la campaña' },
@@ -26,13 +26,13 @@ const GUIDE = {
   },
   coordinator: {
     totals: ['coordinatorTotals', 'consolidated', 'summary', 'coordinators'],
-    list: ['coordinators', 'fullCoordinator', 'directory', 'birthdays'],
+    list: ['coordinators', 'fullCoordinator', 'directory', 'birthdays', 'personSheets'],
     where: ['byCoordinatorVoting', 'locality', 'consolidated'],
     quality: ['claims', 'fullCoordinator'],
   },
   leader: {
     totals: ['coordinators', 'summary'],
-    list: ['leaders', 'detailedRoster'],
+    list: ['leaders', 'detailedRoster', 'personSheets'],
     where: ['detailedRoster'],
     quality: ['claims', 'notfound'],
   },

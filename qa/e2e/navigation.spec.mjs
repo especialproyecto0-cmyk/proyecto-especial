@@ -68,6 +68,13 @@ test.describe('Navegación', () => {
     await expect(dialog).toBeVisible({ timeout: 60_000 })
     await expect(dialog.getByText(/carta vertical/i).first()).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Descargar PDF' }).last()).toBeEnabled({ timeout: 60_000 })
+    // «Qué sale»: arranca con todo; sin la lista de afiliados, el PDF se vuelve a armar
+    const parts = dialog.getByRole('button', { name: /^Qué sale: todo/ })
+    await expect(parts).toBeVisible()
+    await parts.click()
+    await page.getByRole('dialog', { name: 'Qué sale en la ficha' }).getByLabel(/^Sus afiliados/).uncheck()
+    await expect(dialog.getByRole('button', { name: /^Qué sale: \d+ de \d+/ })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Descargar PDF' }).last()).toBeEnabled({ timeout: 60_000 })
     await page.getByRole('button', { name: 'Cerrar vista previa' }).click()
     await expectHealthy(page, w)
   })

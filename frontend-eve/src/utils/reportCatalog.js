@@ -96,6 +96,13 @@ export const REPORT_CATALOG = [
         label: 'Detallado de Planillas',
         description: 'Un afiliado por fila con todo su dato de censo (puesto, mesa, localidad). Filtra por Coordinador, Líder, Departamento y Municipio — sale una hoja por Líder, lista para imprimir.',
       },
+      {
+        id: 'personSheets',
+        slug: 'fichas',
+        label: 'Fichas para imprimir',
+        description:
+          'La ficha de cada persona, una por hoja, en un solo PDF: los coordinadores, los líderes de un coordinador o los afiliados de un líder. Escoges qué sale (foto, datos, dónde vota, sus listas).',
+      },
     ],
   },
   {

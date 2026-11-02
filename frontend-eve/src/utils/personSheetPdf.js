@@ -1,18 +1,31 @@
 import autoTable from 'jspdf-autotable'
 import { TABLE_FONT } from './exportOptions.js'
 import { addPageNumbers, newDoc, previewPdf, todayStamp } from './reportUtils.js'
-import { personSheet, personSheetFilename, photoBox } from './personSheet.js'
+import { DATA_ONLY_PARTS, partsOfSheets, personSheet, personSheetFilename, photoBox, sheetParts, withoutParts } from './personSheet.js'
 import { BRAND } from './pdfTables.js'
 
 // La ficha de una persona en PDF (el contenido lo arma personSheet.js). Sale
 // por la vista previa como los informes, en carta vertical la primera vez.
 // photo: la foto de la persona arriba a la derecha, junto al nombre
 // ({ dataUrl, width, height, label }; ver PrintSheetButton en PersonDetailPanel).
+// «Qué sale» (choice.hiddenParts, ver ExportPreview): las partes que se quitan; el
+// nombre y la cédula salen siempre. Muchas fichas juntas: una detrás de otra, cada una
+// desde una hoja nueva (Informes › Fichas para imprimir).
 
 const PHOTO_BOX = { width: 72, height: 90 }
 
-function render(sheet, choice, photo) {
+function render(items, choice) {
   const doc = newDoc(choice?.page)
+  const hidden = choice?.hiddenParts ?? []
+  items.forEach(({ sheet, photo }, i) => {
+    if (i > 0) doc.addPage()
+    drawSheet(doc, withoutParts(sheet, hidden), choice, hidden.includes('photo') ? null : photo)
+  })
+  addPageNumbers(doc)
+  return doc
+}
+
+function drawSheet(doc, sheet, choice, photo) {
   const font = TABLE_FONT[choice?.page?.size] ?? TABLE_FONT.normal
   const margin = { left: 40, right: 40, bottom: 34 }
   const width = doc.internal.pageSize.getWidth()
@@ -106,15 +119,30 @@ function render(sheet, choice, photo) {
       y = doc.lastAutoTable.finalY + 8
     }
   }
-
-  addPageNumbers(doc)
-  return doc
 }
 
 export function printPersonSheet(detail, features, photo = null) {
   const sheet = personSheet(detail, features)
-  // columns vacío: la ficha no tiene columnas que elegir, solo papel y letra
-  previewPdf(personSheetFilename(detail, todayStamp()), [], (choice) => render(sheet, choice, photo), {
+  // columns vacío: la ficha no tiene columnas que elegir, solo papel, letra y qué sale
+  previewPdf(personSheetFilename(detail, todayStamp()), [], (choice) => render([{ sheet, photo }], choice), {
     defaultPage: { orientation: 'portrait' },
+    parts: sheetParts(sheet, !!photo),
+    dataOnlyParts: DATA_ONLY_PARTS,
+  })
+}
+
+// Muchas fichas en un PDF (Informes › Fichas para imprimir). people: [{ detail, photo }];
+// hiddenParts: lo que se escogió quitar antes (en la vista previa se puede cambiar)
+export function printPersonSheets(people, features, { filename, hiddenParts = [] } = {}) {
+  const items = people.map(({ detail, photo }) => ({ sheet: personSheet(detail, features), photo }))
+  const withPhoto = items.some((it) => it.photo)
+  previewPdf(filename, [], (choice) => render(items, choice), {
+    defaultPage: { orientation: 'portrait' },
+    parts: partsOfSheets(
+      items.map((it) => it.sheet),
+      withPhoto,
+    ),
+    dataOnlyParts: DATA_ONLY_PARTS,
+    startHiddenParts: hiddenParts.filter((id) => id !== 'photo'),
   })
 }

@@ -253,7 +253,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     quién borró, movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para
     saber quién fue si algo se pierde o se filtra. Hoy la app no lo guarda.
 
-12. **Dónde tienes tu sesión abierta** — **Hecho** (2 nov 2026, en la rama; falta subir a main).
+12. **Dónde tienes tu sesión abierta** — **Hecho** (2 nov 2026, en main).
     Antes cualquiera podía tener la sesión abierta en varios equipos a la vez; cada entrada dura 8
     horas; «Cerrar sesión» cerraba solo ese equipo, y lo único que cerraba todas era cambiar la
     contraseña. El admin no veía dónde la tenía abierta.

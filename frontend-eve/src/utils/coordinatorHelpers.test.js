@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { helperCountsText, helperShareText, helperStatus, whatsappLink } from './coordinatorHelpers.js'
+import {
+  coordinatorFirstName,
+  helperCountsText,
+  helperLacksPhotosText,
+  helperShareText,
+  helperStatus,
+  helpersSummaryText,
+  whatsappLink,
+} from './coordinatorHelpers.js'
 
 const now = new Date('2026-11-10T20:00:00Z')
 
@@ -26,5 +34,39 @@ describe('los ayudantes de un coordinador', () => {
       'Hola, para digitar en EVE como mi ayudante:',
     )
     expect(whatsappLink('a b\nc')).toBe('https://wa.me/?text=a%20b%0Ac')
+  })
+})
+
+describe('el ayudante y la foto obligatoria', () => {
+  it('el primer nombre del coordinador', () => {
+    expect(coordinatorFirstName('CARLOS RUIZ ORTIZ')).toBe('Carlos')
+    expect(coordinatorFirstName('')).toBe('El coordinador')
+  })
+
+  it('el aviso de la lista: las fotos las toma el coordinador', () => {
+    expect(helperLacksPhotosText(3, 'Carlos')).toBe(
+      'A 3 de los líderes de Carlos les falta la foto. Sin foto no se les puede digitar: Carlos se la toma desde su celular.',
+    )
+    expect(helperLacksPhotosText(1, 'Carlos')).toBe(
+      'A 1 de los líderes de Carlos le falta la foto. Sin foto no se le puede digitar: Carlos se la toma desde su celular.',
+    )
+  })
+})
+
+describe('«Tus ayudantes para digitar» cerrado', () => {
+  const now = new Date('2026-11-10T20:00:00Z')
+  const online = { lastSeenAt: '2026-11-10T19:59:40Z' }
+  const away = { lastSeenAt: '2026-11-10T15:00:00Z' }
+
+  it('cuántos están en línea y cuánto digitaron hoy', () => {
+    expect(helpersSummaryText([{ ...online, today: 24 }, { ...online, today: 40 }, { ...away, today: 0 }], now)).toBe(
+      '● 2 en línea · hoy digitaron 64',
+    )
+  })
+
+  it('nadie en línea ni nada hoy; uno solo; el suspendido no cuenta como en línea', () => {
+    expect(helpersSummaryText([{ ...away }, { ...away }], now)).toBe('Nadie en línea · hoy no han digitado')
+    expect(helpersSummaryText([{ ...away, today: 5 }], now)).toBe('Nadie en línea · hoy digitó 5')
+    expect(helpersSummaryText([{ ...online, suspended: true }], now)).toBe('Nadie en línea · hoy no ha digitado')
   })
 })

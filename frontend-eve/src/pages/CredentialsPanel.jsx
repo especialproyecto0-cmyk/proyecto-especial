@@ -762,7 +762,9 @@ function CredentialsPanel() {
           <option value="todos">Todos los roles</option>
           <option value="admin">Admin</option>
           <option value="coordinator">Coordinador</option>
+          <option value="ayudante">Ayudante de coordinador</option>
           <option value="leader">Líder</option>
+          <option value="digitador">Digitador</option>
           <option value="reviewer">Revisor</option>
           <option value="pedagogo">Pedagogo de Líderes</option>
           <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
@@ -915,6 +917,7 @@ function CredentialsPanel() {
                       {u.role === 'leader' &&
                         coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] &&
                         ` · Coord. ${coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]]}`}
+                      {u.role === 'ayudante' && coordinatorNameByCedula[u.helperOf] && ` · de ${coordinatorNameByCedula[u.helperOf]}`}
                       {isSuspended(u) && ` · ${suspendedSince(u)}`}
                     </p>
                     {u.accessUntil && <PlazoPill user={u} />}
@@ -1041,6 +1044,10 @@ function CredentialsPanel() {
                       <span className="block text-xs text-gray-400">
                         Coord. {coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]]}
                       </span>
+                    )}
+                    {/* El Ayudante: de qué coordinador es (ver Cargas › Digitadores › Coordinadores) */}
+                    {u.role === 'ayudante' && coordinatorNameByCedula[u.helperOf] && (
+                      <span className="block text-xs text-gray-400">de {coordinatorNameByCedula[u.helperOf]}</span>
                     )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">

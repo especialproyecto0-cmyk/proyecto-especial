@@ -175,3 +175,14 @@ export function alreadyDecidedText(draft: Record<string, any> | undefined, me: V
   if (draft.verifyStatus === 'returned') return `${who.charAt(0).toUpperCase()}${who.slice(1)} ya lo devolvió para corregir`;
   return `Este ya lo verificó ${who}`;
 }
+
+// El Ayudante con «Foto obligatoria para digitar»: como el coordinador, no digita si al
+// coordinador le falta su foto ni a un líder sin foto. Las fotos las toma el coordinador
+// (el Ayudante no sube fotos). null: puede digitar.
+export function helperPhotoProblem(input: { required: boolean; coordinatorName: string; coordinatorHasPhoto: boolean; leaderHasPhoto: boolean }): string | null {
+  if (!input.required) return null;
+  const first = titleCase(input.coordinatorName.trim().split(/\s+/)[0] ?? '');
+  if (!input.coordinatorHasPhoto) return `${first || 'El coordinador'} todavía no ha puesto su foto. Cuando la ponga, puedes digitar.`;
+  if (!input.leaderHasPhoto) return `Este líder todavía no tiene foto: la toma ${first || 'el coordinador'} desde su celular. Cuando la tome, puedes digitarle.`;
+  return null;
+}

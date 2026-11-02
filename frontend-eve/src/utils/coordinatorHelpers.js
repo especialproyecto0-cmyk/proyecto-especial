@@ -39,3 +39,22 @@ export function helperShortName(label) {
   if (name.includes(',')) return titleCaseName(name.split(',')[0])
   return titleCaseName(name.replace(/ DE .*$/i, ''))
 }
+
+// El Ayudante con «Foto obligatoria para digitar» (ver backend helperPhotoProblem): las
+// fotos las toma el coordinador. first: su primer nombre («Carlos»).
+export const coordinatorFirstName = (name) => titleCaseName(String(name ?? '').trim().split(/\s+/)[0] ?? '') || 'El coordinador'
+
+// El aviso de la lista: «A 3 de los líderes de Carlos les falta la foto…»
+export function helperLacksPhotosText(count, first) {
+  const one = count === 1
+  return `A ${n(count)} de los líderes de ${first} ${one ? 'le' : 'les'} falta la foto. Sin foto no se ${one ? 'le' : 'les'} puede digitar: ${first} se la toma desde su celular.`
+}
+
+// La línea de «Tus ayudantes para digitar» cerrada: «● 3 en línea · hoy digitaron 64»
+export function helpersSummaryText(helpers, now = new Date()) {
+  const list = helpers ?? []
+  const online = list.filter((h) => !h.suspended && isOnline(h, new Date(now).getTime())).length
+  const today = list.reduce((sum, h) => sum + (h.today ?? 0), 0)
+  const verb = list.length === 1 ? 'digitó' : 'digitaron'
+  return [online ? `● ${n(online)} en línea` : 'Nadie en línea', today ? `hoy ${verb} ${n(today)}` : `hoy no ${list.length === 1 ? 'ha' : 'han'} digitado`].join(' · ')
+}

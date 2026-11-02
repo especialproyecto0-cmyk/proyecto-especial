@@ -377,8 +377,14 @@
    },
    {
     "id": "coo-ayudantes",
-    "what": "Entra como el coordinador que tiene ayudantes y mira «Tus ayudantes para digitar»; toca «Copiar» y «Mandar por WhatsApp». Entra como uno de sus ayudantes y digita un afiliado.",
-    "expect": "El coordinador ve el usuario y la contraseña de cada uno (sin nada para pedirlos). El ayudante ve «Digitas para …», solo los líderes de ese coordinador y su plazo; el verificador ve «Digitó: …, ayudante de …» y el calendario del coordinador separa lo de cada ayudante.",
+    "what": "Entra como el coordinador que tiene ayudantes y abre «Tus ayudantes para digitar» (sale cerrado, en una línea); toca uno y prueba «Copiar» y «Mandar por WhatsApp». Entra como uno de sus ayudantes y digita un afiliado.",
+    "expect": "Cerrado dice cuántos son, cuántos están en línea y cuánto digitaron hoy; abierto, una fila por ayudante y, al tocarla, su usuario y su contraseña (uno a la vez; con más de 6, «Ver los otros N»). El ayudante ve «Digitas para …», solo los líderes de ese coordinador y su plazo; el verificador ve «Digitó: …, ayudante de …» y el calendario del coordinador separa lo de cada ayudante.",
+    "tag": "datos"
+   },
+   {
+    "id": "coo-ayudante-foto",
+    "what": "Con «Foto obligatoria para digitar» prendida, entra como ayudante de un coordinador que tiene líderes sin foto (y prueba también con un coordinador que todavía no ha puesto la suya).",
+    "expect": "Los líderes sin foto salen con «Le falta la foto · se la toma …» y no se les puede digitar («Escoger otro líder»); el ayudante no tiene botón para poner fotos. Si al coordinador le falta su foto, el ayudante ve «… todavía no ha puesto su foto» y no digita. Cuando el coordinador las pone, el ayudante digita.",
     "tag": "datos"
    },
    {
@@ -941,8 +947,8 @@
    },
    {
     "id": "cre-filtros",
-    "what": "Filtra por rol y por coordinador.",
-    "expect": "La lista y lo que se exporta respetan el filtro.",
+    "what": "Filtra por rol (también «Ayudante de coordinador» y «Digitador») y por coordinador.",
+    "expect": "La lista y lo que se exporta respetan el filtro. Cada ayudante dice de qué coordinador es («de …»).",
     "tag": null
    },
    {

@@ -11,6 +11,7 @@ import {
   alreadyDecidedText,
   titleCase,
   verifierScope,
+  helperPhotoProblem,
 } from './coordinator-digit.rules.js';
 
 describe('Coordinadores que digitan: el plazo', () => {
@@ -236,5 +237,27 @@ describe('Verificar: el verificador y el admin', () => {
   it('los nombres en tipo título', () => {
     expect(titleCase('MARÍA JOSÉ GÓMEZ-ARIZA')).toBe('María José Gómez-Ariza');
     expect(titleCase('ÁNGEL ÑAÑEZ')).toBe('Ángel Ñañez');
+  });
+});
+
+describe('El ayudante y la foto obligatoria para digitar', () => {
+  const base = { required: true, coordinatorName: 'CARLOS RUIZ ORTIZ', coordinatorHasPhoto: true, leaderHasPhoto: true };
+
+  it('con las dos fotos, digita', () => {
+    expect(helperPhotoProblem(base)).toBeNull();
+  });
+
+  it('sin la foto del coordinador, no digita (como el coordinador)', () => {
+    expect(helperPhotoProblem({ ...base, coordinatorHasPhoto: false })).toBe('Carlos todavía no ha puesto su foto. Cuando la ponga, puedes digitar.');
+  });
+
+  it('a un líder sin foto, no le digita: la foto la toma el coordinador', () => {
+    expect(helperPhotoProblem({ ...base, leaderHasPhoto: false })).toBe(
+      'Este líder todavía no tiene foto: la toma Carlos desde su celular. Cuando la tome, puedes digitarle.',
+    );
+  });
+
+  it('con la foto obligatoria apagada, digita igual', () => {
+    expect(helperPhotoProblem({ ...base, required: false, coordinatorHasPhoto: false, leaderHasPhoto: false })).toBeNull();
   });
 });

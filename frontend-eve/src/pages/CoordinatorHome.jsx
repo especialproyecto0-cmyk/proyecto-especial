@@ -25,6 +25,7 @@ import { uploadCoordinatorDraftPhoto } from '../utils/photoUpload.js'
 import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
 import ReturnedFlow from './ReturnedFlow.jsx'
 import CoordinatorHelpersCard from './CoordinatorHelpersCard.jsx'
+import { coordinatorFirstName, helperLacksPhotosText } from '../utils/coordinatorHelpers.js'
 import CoordinatorSearch from './CoordinatorSearch.jsx'
 import { FilterChips, ShowMoreButton } from './ListControls.jsx'
 import {
@@ -216,7 +217,10 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   const inPlanilla = view === 'digit' && target
   const closed = me.digit === 'closed'
   const ownPending = photos.pending[me.cedula]
-  const needsOwnPhoto = view === 'digit' && me.photoRequired && me.digit === 'open' && !me.photo && !ownPending
+  const needsOwnPhoto = view === 'digit' && me.photoRequired && me.digit === 'open' && !me.helperOf && !me.photo && !ownPending
+  // El Ayudante con la foto obligatoria: sin la foto del coordinador tampoco digita
+  const waitsForCoordinator = view === 'digit' && me.photoRequired && me.digit === 'open' && Boolean(me.helperOf) && !me.helperOf.hasPhoto
+  const blocked = needsOwnPhoto || waitsForCoordinator
   const ownPhoto = ownPending ?? me.photo?.thumbUrl
   const totalReturned = (leaders ?? []).reduce((sum, l) => sum + (l.returned ?? 0), 0)
 
@@ -278,8 +282,9 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
       )}
 
       {needsOwnPhoto && <PersonPhotoStep own cedula={me.cedula} name={titleCaseName(me.name)} photos={photos} onSaved={reloadPhotos} />}
+      {waitsForCoordinator && <WaitingCoordinatorPhoto first={coordinatorFirstName(me.helperOf.name)} onRecheck={reloadPhotos} />}
 
-      {view === 'digit' && !needsOwnPhoto && !inPlanilla && totalReturned > 0 && (
+      {view === 'digit' && !blocked && !inPlanilla && totalReturned > 0 && (
         <ReturnedBanner count={totalReturned} closed={closed} onFix={() => setFixing({ leader: null })} />
       )}
       {fixing && (
@@ -297,7 +302,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
         />
       )}
       {view === 'digit' &&
-        !needsOwnPhoto &&
+        !blocked &&
         (target ? (
           <LeaderDigit
             cedula={target}
@@ -340,6 +345,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
               photoRequired={me.photoRequired && !closed}
               pending={photos.pending}
               onOpen={open}
+              takenBy={me.helperOf ? coordinatorFirstName(me.helperOf.name) : null}
             />
           </>
         ))}
@@ -349,7 +355,8 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
   )
 }
 
-function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title = 'Tus líderes' }) {
+// takenBy: el Ayudante (las fotos las toma el coordinador: «Carlos»)
+function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title = 'Tus líderes', takenBy = null }) {
   const [query, setQuery] = useState('')
   const [onlyNoPhoto, setOnlyNoPhoto] = useState(false)
   const [chip, setChip] = useState('all')
@@ -372,9 +379,11 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
       {photoRequired && lacking.size > 0 && (
         <p className="mt-2 rounded-card-sm bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] text-amber-900">
           📷{' '}
-          {lacking.size === 1
-            ? 'A 1 de tus líderes le falta la foto. Sin foto no puedes digitarle.'
-            : `A ${n(lacking.size)} de tus líderes les falta la foto. Sin foto no puedes digitarles.`}{' '}
+          {takenBy
+            ? helperLacksPhotosText(lacking.size, takenBy)
+            : lacking.size === 1
+              ? 'A 1 de tus líderes le falta la foto. Sin foto no puedes digitarle.'
+              : `A ${n(lacking.size)} de tus líderes les falta la foto. Sin foto no puedes digitarles.`}{' '}
           <button type="button" onClick={() => setOnlyNoPhoto((v) => !v)} className="font-semibold text-accent">
             {filterNoPhoto ? 'Ver todos' : 'Ver cuáles'}
           </button>
@@ -419,7 +428,7 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
                   lacking.has(l.cedula) && (
                     <p>
                       <span className="inline-block rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-[11px] font-semibold">
-                        📷 Falta la foto
+                        📷 {takenBy ? `Le falta la foto · se la toma ${takenBy}` : 'Falta la foto'}
                       </span>
                     </p>
                   )
@@ -446,6 +455,51 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
       </ul>
       <ShowMoreButton remaining={shown.length - Math.min(shown.length, shownCount)} onClick={() => setShownCount((k) => k + STEP)} />
       {shown.length === 0 && <p className="text-[13px] text-ink-2 mt-2">Ningún líder con ese filtro.</p>}
+    </section>
+  )
+}
+
+// El Ayudante, con la foto obligatoria: las fotos las toma el coordinador. Mientras le
+// falte la suya, no digita; a un líder sin foto, tampoco (ver backend helperPhotoProblem).
+function WaitingCoordinatorPhoto({ first, onRecheck }) {
+  return (
+    <section className="rounded-card bg-surface shadow-card-sm p-5 flex flex-col items-center text-center gap-3" aria-label="Todavía no puedes digitar">
+      <span
+        className="w-20 h-20 rounded-full border-2 border-dashed border-hairline bg-field flex items-center justify-center text-[28px]"
+        aria-hidden="true"
+      >
+        👤
+      </span>
+      <p className="text-[17px] font-semibold text-ink">{first} todavía no ha puesto su foto</p>
+      <p className="text-[15px] text-ink max-w-sm">Para digitar, primero {first} tiene que poner su propia foto desde su celular.</p>
+      <p className="text-[14px] text-ink-2 max-w-sm">Cuando la ponga, aquí te salen sus líderes para digitar.</p>
+      <button type="button" onClick={onRecheck} className="min-h-11 px-5 rounded-full border border-hairline text-[15px] font-medium text-ink hover:bg-field">
+        Ya la puso: revisar otra vez
+      </button>
+    </section>
+  )
+}
+
+function LeaderPhotoMissing({ name, first, onBack, onRecheck }) {
+  return (
+    <section className="rounded-card bg-surface shadow-card-sm p-5 flex flex-col items-center text-center gap-3" aria-label="Le falta la foto">
+      <span
+        className="w-20 h-20 rounded-full border-2 border-dashed border-hairline bg-field flex items-center justify-center text-[28px]"
+        aria-hidden="true"
+      >
+        📷
+      </span>
+      <p className="text-[17px] font-semibold text-ink">{name.split(' ')[0]} todavía no tiene foto</p>
+      <p className="text-[15px] text-ink max-w-sm">Sin la foto del líder no se le puede digitar.</p>
+      <p className="text-[14px] text-ink-2 max-w-sm">
+        La foto la toma {first} desde su celular. Apenas la tome, aquí mismo puedes digitar sus afiliados.
+      </p>
+      <button type="button" onClick={onBack} className="w-full max-w-sm min-h-12 rounded-full bg-accent text-white text-[16px] font-semibold hover:bg-accent-hover">
+        Escoger otro líder
+      </button>
+      <button type="button" onClick={onRecheck} className="text-[14px] font-medium text-accent">
+        Ya se la tomó: revisar otra vez
+      </button>
     </section>
   )
 }
@@ -602,7 +656,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
           <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Afiliados de</p>
           <p className="text-[19px] font-semibold text-ink">{leader ? leaderName : 'Cargando…'}</p>
           {leader && hasPhoto && !pendingPhoto && <p className="text-[12px] text-ink-2">🔒 Para cambiar la foto, comunícate con el admin.</p>}
-          {leader && !hasPhoto && !needsPhoto && !closed && !addingPhoto && (
+          {leader && !hasPhoto && !needsPhoto && !closed && !addingPhoto && !me.helperOf && (
             <button type="button" onClick={() => setAddingPhoto(true)} className="mt-1 text-[14px] font-medium text-accent">
               📷 Ponerle foto
             </button>
@@ -615,7 +669,10 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
           📶 Sin señal: la foto quedó guardada en este celular y se sube sola cuando vuelva la señal.
         </p>
       )}
-      {(needsPhoto || (addingPhoto && !hasPhoto)) && (
+      {needsPhoto && me.helperOf && (
+        <LeaderPhotoMissing name={leaderName} first={coordinatorFirstName(me.helperOf.name)} onBack={onBack} onRecheck={onSaved} />
+      )}
+      {!me.helperOf && (needsPhoto || (addingPhoto && !hasPhoto)) && (
         <PersonPhotoStep
           cedula={cedula}
           name={leaderName}

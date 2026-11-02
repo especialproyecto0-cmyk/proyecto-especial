@@ -280,9 +280,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     3:40 p. m.», «ayer a las 6:15 p. m.», «el martes a las 9:10 a. m.» (esta semana) y, más atrás,
     «el 12 de octubre» (con el año si no es este). En el mapa: «Desconectado · última ubicación: …».
 
-14. **Ayudantes: foto del líder, lista plegable y filtro** — **Propuesta**, maqueta mostrada (2 nov
-    2026), esperando el visto bueno. Maqueta: https://claude.ai/artifact/EJfFxkaLBpvijyBoZkz8dq
-    (privada).
+14. **Ayudantes: foto del líder, lista plegable y filtro** — **Hecho** (2 nov 2026, en la rama;
+    falta subir a main). Maqueta: https://claude.ai/artifact/EJfFxkaLBpvijyBoZkz8dq (privada). El
+    ayudante ve «La foto la toma Carlos desde su celular» (sin explicar por qué).
     - Con «Foto obligatoria para digitar» prendida, hoy el ayudante digita aunque el líder no tenga
       foto (y aunque el coordinador no haya puesto la suya). Propuesta: igual que el coordinador. Los
       líderes sin foto le salen con «Le falta la foto · se la toma Carlos» y no los puede digitar; la
@@ -296,6 +296,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **2 nov 2026** — Ayudantes: con la foto obligatoria, el ayudante no digita a líderes sin foto ni
+  si al coordinador le falta la suya (la toma el coordinador; también lo revisa el servidor); «Tus
+  ayudantes para digitar» del coordinador queda plegable (una línea cerrada, uno a la vez abierto);
+  Credenciales filtra «Ayudante de coordinador» y «Digitador» y dice de qué coordinador es cada
+  ayudante.
 - **2 nov 2026** — «Cuándo fue» legible en el mapa de los pedagogos, Credenciales («Última
   conexión») y el Mapa de planeación: minutos, hoy, ayer, el día de la semana o la fecha.
 - **2 nov 2026** — Dónde tienes tu sesión abierta: el admin, el supervisor y el visor (abajo en el

@@ -39,6 +39,7 @@ import {
   returnText,
   type Verifier,
   verifierScope,
+  helperPhotoProblem,
 } from './coordinator-digit.rules.js';
 import { sumInParts } from '../shared/in-parts.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
@@ -350,15 +351,17 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return {
       name: helper ? fullName(user?.person?.firstName, user?.person?.lastName) || me.username : c.name,
       cedula: c.personCedula,
-      // El Ayudante: para quién digita (su pantalla lo dice arriba)
-      helperOf: helper ? { cedula: c.personCedula, name: c.name } : null,
+      // El Ayudante: para quién digita (su pantalla lo dice arriba) y si él ya puso su foto
+      // (con la foto obligatoria, sin la del coordinador el Ayudante tampoco digita)
+      helperOf: helper ? { cedula: c.personCedula, name: c.name, hasPhoto: !!c.person?.photoPath } : null,
       digit: digitState(c, now),
       digitUntil: c.digitUntil ?? null,
       accessUntil: user?.accessUntil ?? null,
       showRejected: c.showRejected,
-      // El Ayudante solo digita: ni «Mis Líderes» ni fotos obligatorias
+      // El Ayudante solo digita: ni «Mis Líderes» ni foto propia. Con la foto obligatoria,
+      // no digita a un líder sin foto (la toma el coordinador, ver helperPhotoProblem)
       showLeaders: helper ? false : c.showLeaders,
-      photoRequired: helper ? false : photoRequired,
+      photoRequired,
       photo: helper ? null : await this.personPhotos.view(c.person),
       // Para avisarle mientras digita (ver utils/coordinatorAlerts.js): su
       // celular y su dirección, y desde cuántos iguales se avisa
@@ -511,6 +514,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     this.limit(me, 'add');
     const leaderCedula = text(input.leaderCedula);
     await this.assertMyLeader(c, leaderCedula);
+    if (me.role === 'ayudante') await this.assertHelperPhotos(c, leaderCedula);
     const data: DraftData = {
       cedula: text(input.cedula),
       firstName: text(input.firstName),
@@ -554,6 +558,23 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       id: draft.id,
       message: roles?.length ? 'Ya está en la base: al integrarla queda como afiliado sin cambiar sus nombres ni sus datos.' : null,
     };
+  }
+
+  // El Ayudante, con la foto obligatoria: ni sin la foto del coordinador ni a un líder sin foto
+  private async assertHelperPhotos(c: Coordinator & { name: string }, leaderCedula: string) {
+    const [required, rows] = await Promise.all([
+      this.photoRequired(),
+      this.peopleRepository.query(`SELECT ("photoPath" IS NOT NULL) AS "hasPhoto" FROM persons WHERE cedula = $1`, [leaderCedula]) as Promise<
+        Array<{ hasPhoto: boolean }>
+      >,
+    ]);
+    const problem = helperPhotoProblem({
+      required,
+      coordinatorName: c.name,
+      coordinatorHasPhoto: !!c.person?.photoPath,
+      leaderHasPhoto: !!rows[0]?.hasPhoto,
+    });
+    if (problem) throw new BadRequestException(problem);
   }
 
   private async claimCross(personCedula: string, attemptedLeaderCedula: string) {

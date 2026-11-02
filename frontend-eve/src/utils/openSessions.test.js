@@ -78,6 +78,10 @@ describe('Dónde tienes tu sesión abierta: textos', () => {
     expect(countLabel(1)).toBe('Abierta solo en este equipo')
     expect(countLabel(null)).toBe('Dónde está abierta tu sesión')
     expect(subtitleText(3)).toBe('En 3 equipos. Cada uno se cierra solo 8 horas después de entrar.')
+    expect(subtitleText(1)).toBe('Solo en este equipo. Cada uno se cierra solo 8 horas después de entrar.')
+    // Entró antes de que EVE anotara los equipos: este no está en la lista
+    expect(subtitleText(0, false)).toBe('Ninguno en la lista. Cada uno se cierra solo 8 horas después de entrar.')
+    expect(subtitleText(1, false)).toBe('1 equipo en la lista. Cada uno se cierra solo 8 horas después de entrar.')
   })
 
   it('cerrar las otras: dice cuáles', () => {

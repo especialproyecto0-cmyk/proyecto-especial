@@ -4,6 +4,7 @@ import Sheet from './Sheet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
 import {
+  NOT_LISTED_HERE,
   closeOthersQuestion,
   countLabel,
   deviceShort,
@@ -123,6 +124,14 @@ export function UnknownDeviceTip({ role }) {
 }
 
 // Las que no se alcanzan a ver (más de 50): igual las cierra «Cerrar las otras»
+// Entró antes de esta función: su equipo no está en la lista
+export function NotListedHere({ sessions }) {
+  if (sessions.some((s) => s.current)) return null
+  return (
+    <p className="rounded-card-sm bg-accent/5 border border-accent/30 px-3.5 py-2.5 text-[13px] text-ink leading-snug">{NOT_LISTED_HERE}</p>
+  )
+}
+
 export function MoreSessions({ shown, total }) {
   if (total <= shown) return null
   return (
@@ -182,7 +191,7 @@ function SessionsSheet({ role, onClose }) {
   }
 
   return (
-    <Sheet title="Dónde tienes tu sesión abierta" subtitle={data ? subtitleText(data.total) : undefined} onClose={onClose} wide>
+    <Sheet title="Dónde tienes tu sesión abierta" subtitle={data ? subtitleText(data.total, !!current) : undefined} onClose={onClose} wide>
       {confirmDialog}
       {!data ? (
         failed ? (
@@ -197,6 +206,7 @@ function SessionsSheet({ role, onClose }) {
         )
       ) : (
         <div className="space-y-3">
+          <NotListedHere sessions={sessions} />
           <SessionsList sessions={sessions} busy={busy} onClose={closeOne} />
           <MoreSessions shown={sessions.length} total={data.total} />
           <UnknownDeviceTip role={role} />

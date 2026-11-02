@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import { CodeForm, QrSetup, RecoveryCodes } from './TwoFactorScreens.jsx'
-import { MoreSessions, SessionsList, UnknownDeviceTip } from './OpenSessions.jsx'
+import { MoreSessions, NotListedHere, SessionsList, UnknownDeviceTip } from './OpenSessions.jsx'
 import { showSuccess } from '../utils/notice.js'
 import { recoveryLeftText, recoveryLow } from '../utils/twoFactor.js'
 import { deviceShort, othersLabel, subtitleText } from '../utils/openSessions.js'
@@ -149,7 +149,7 @@ function PlatformSessions({ reloadKey, onCloseOne, onCloseOthers }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-[17px] font-semibold text-ink">Dónde tienes tu sesión abierta</h2>
-          {data && <p className="text-[14px] text-ink-2 mt-0.5">{subtitleText(data.total)}</p>}
+          {data && <p className="text-[14px] text-ink-2 mt-0.5">{subtitleText(data.total, sessions.some((s) => s.current))}</p>}
         </div>
         {othersTotal > 0 && (
           <button
@@ -176,6 +176,7 @@ function PlatformSessions({ reloadKey, onCloseOne, onCloseOthers }) {
         </p>
       ) : (
         <>
+          <NotListedHere sessions={sessions} />
           <SessionsList sessions={sessions} onClose={onCloseOne} />
           <MoreSessions shown={sessions.length} total={data.total} />
           <p className="text-[13px] text-ink-2">Para cerrar, EVE te pide el código de 6 números de tu app.</p>

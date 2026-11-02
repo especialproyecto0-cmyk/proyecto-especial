@@ -97,5 +97,18 @@ export function unknownDeviceTip(role) {
   return 'Ciérralo y pídele al admin una contraseña nueva: puede que alguien más tenga la tuya.'
 }
 
-export const subtitleText = (total) =>
-  `${total === 1 ? 'Solo en este equipo' : `En ${total} equipos`}. Cada uno se cierra solo 8 horas después de entrar.`
+// here: este equipo está en la lista (no lo está si entró antes de que EVE anotara los equipos)
+export function subtitleText(total, here = true) {
+  const where = here
+    ? total === 1
+      ? 'Solo en este equipo'
+      : `En ${total} equipos`
+    : total === 0
+      ? 'Ninguno en la lista'
+      : `${total} ${total === 1 ? 'equipo' : 'equipos'} en la lista`
+  return `${where}. Cada uno se cierra solo 8 horas después de entrar.`
+}
+
+// Los primeros días: entró antes de esta función y su pase no dice cuál es su sesión
+export const NOT_LISTED_HERE =
+  'Este equipo no sale en la lista porque entraste antes de que EVE anotara los equipos. Si sales y vuelves a entrar, aparece.'

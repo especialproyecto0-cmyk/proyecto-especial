@@ -293,8 +293,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Credenciales: el filtro de rol suma «Ayudante de coordinador» y «Digitador» (no estaban), y
       cada ayudante dice de qué coordinador es.
 
-15. **Fichas: escoger qué sale y muchas a la vez** — **Hecho** (2 nov 2026, en la rama; falta subir
-    a main). Maqueta: https://claude.ai/artifact/QnvzTwyBkygbafWkt46rhi (privada).
+15. **Fichas: escoger qué sale y muchas a la vez** — **Hecho** (2 nov 2026, en main). Maqueta: https://claude.ai/artifact/QnvzTwyBkygbafWkt46rhi (privada).
     - «Imprimir ficha»: en la vista previa, «Qué sale: 3 de 5 ▾» (como «Columnas» en los informes):
       casillas con las partes que tiene esa ficha (Foto, Datos personales, Dónde vota, Como
       coordinador, Sus líderes, Como líder, Sus afiliados, con cuántos), atajos «Todo» y «Solo los

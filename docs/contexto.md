@@ -303,7 +303,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       a quién); un PDF con una ficha por hoja, por la misma vista previa. Hasta 100 por archivo (si son
       más, pide escoger un coordinador o un líder); mientras se arman dice «12 de 42» y se puede
       cancelar. Para listas largas siguen los informes de Planillas.
-16. **Revisión de lo nuevo de la otra sesión (f2aa36c..cd0d3b2)** — **Hecha (2 nov 2026).** Sin
+16. **Revisión de lo nuevo de la otra sesión (f2aa36c..cd0d3b2)** — **Hecha (2 nov 2026, en main).** Sin
     huecos de seguridad: el ayudante solo digita (lo frena el RolesGuard aunque una ruta se olvide) y
     su coordinador sale de la base en cada petición; las contraseñas cifradas nunca salen en las
     listas de usuarios; las rutas de ayudantes son solo del Admin; una sesión cerrada desde otro

@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test'
+import { settle } from '../../e2e/lib.mjs'
+import { FOTOS } from '../../datos/fotos-prueba.mjs'
+import { RUN, enterAs, expectHealthy, getOk, saved } from '../lib.mjs'
+
+// Lo de campo que cambia datos: el mapa (puesto cubierto), el llamador, los pedagogos.
+
+test('[map-cubierto] Marca un puesto como cubierto y cambia la cobertura', async ({ page }) => {
+  const data = await getOk('/map/voting-places', 'admin')
+  const places = data.places ?? data
+  const before = places.filter((p) => p.covered).length
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/mapa')
+  await settle(page, 2000)
+  const side = page.locator('main aside, main [role=complementary]').first()
+  const placeButtons = side.getByRole('button', { name: /· / })
+  test.skip(!(await placeButtons.count()), 'no hay puestos ubicados en el mapa')
+  const name = (await placeButtons.first().innerText()).split('\n')[0].trim()
+  const place = places.find((p) => p.name === name)
+  await placeButtons.first().click()
+  await settle(page, 800)
+  const box = page.locator(`[id="covered-${place.key}"]`)
+  const done = saved(page, new RegExp(`/map/voting-places/.+/covered$`), 'PATCH')
+  // La casilla cambia cuando responde el servidor
+  const was = await box.isChecked()
+  await box.click()
+  expect((await done).status()).toBeLessThan(300)
+  await expect(box).toBeChecked({ checked: !was })
+  const after = (await getOk('/map/voting-places', 'admin'))
+  const now = (after.places ?? after).filter((p) => p.covered).length
+  expect(Math.abs(now - before), 'la cobertura cambia en uno').toBe(1)
+  await expect(page.getByText(`${now}/${(after.places ?? after).length}`).first()).toBeVisible()
+  await expectHealthy(page, w)
+})
+
+test('[llm-registrar] El llamador registra el resultado de una llamada y el Admin la ve', async ({ page, browser }) => {
+  const first = await getOk('/calls/affiliates/page?limit=1', 'llamador')
+  const a = first?.rows?.[0]
+  test.skip(!a, 'el llamador no tiene afiliados para llamar')
+  const note = `Llamada de prueba ${RUN}`
+  const w = await enterAs(page, 'llamador')
+  await page.goto('/')
+  await settle(page, 800)
+  await page.getByPlaceholder('Buscar por nombre, cédula, celular o barrio...').fill(a.personCedula)
+  await page.getByRole('button', { name: new RegExp(`CC ${a.personCedula}`) }).first().click()
+  await page.locator('select').filter({ has: page.locator('option', { hasText: '— Elegir resultado —' }) }).selectOption('confirmado')
+  await page.getByPlaceholder('Nota (opcional)').fill(note)
+  const done = saved(page, /\/calls$/)
+  await page.getByRole('button', { name: 'Registrar llamada' }).click()
+  expect((await done).status()).toBeLessThan(300)
+  await expectHealthy(page, w)
+
+  // El Admin la ve en Llamadas y en la ficha
+  const admin = await browser.newContext({ viewport: { width: 1366, height: 900 }, baseURL: page.url().split('/#')[0] })
+  const ap = await admin.newPage()
+  const aw = await enterAs(ap, 'admin')
+  await ap.goto(`/#/llamadas?ficha=${a.personCedula}`)
+  await settle(ap, 1000)
+  await expect(ap.getByText(note).first()).toBeVisible()
+  await expect(ap.getByText('Confirmado — sí apoya', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await expectHealthy(ap, aw)
+  await admin.close()
+})
+
+const jpeg = (i) => ({ name: `foto${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(FOTOS[i % FOTOS.length], 'base64') })
+
+test('[pdg-nota] [pdg-correccion] El pedagogo deja una nota con fotos y corrige el celular; el Admin la ve', async ({ page, browser }) => {
+  const mine = await getOk('/pedagogy/my-leaders', 'pedagogo')
+  const leader = (Array.isArray(mine) ? mine : (mine?.leaders ?? []))[0]
+  test.skip(!leader, 'el pedagogo no tiene líderes asignados')
+  const cedula = leader.personCedula ?? leader.cedula
+  const text = `Visita de prueba ${RUN}`
+  const w = await enterAs(page, 'pedagogo')
+  await page.goto('/')
+  await settle(page, 800)
+  await page.getByPlaceholder('Buscar líder...').fill(cedula)
+  await page.getByRole('button', { name: new RegExp(cedula) }).first().click()
+  await page.locator('input[name=status]').first().check()
+  await page.locator('input[name=hasPublicity]').first().check()
+  await page.locator('input[name=addressCorrect]').first().check()
+  // El celular no es: el correcto, con espacios y +57, queda en el formato de siempre
+  await page.locator('input[name=phoneCorrect]').nth(1).check()
+  await page.getByText('Sí, sé el número correcto').click()
+  await page.getByLabel('Número correcto', { exact: true }).fill('+57 300 765 4321')
+  await page.getByLabel('Elegir la foto del líder de la galería').setInputFiles(jpeg(0))
+  await page.getByLabel('Elegir la foto de la casa de la galería').setInputFiles(jpeg(1))
+  await page.getByPlaceholder('Cómo te fue con este líder...').fill(text)
+  await page.getByRole('button', { name: 'Guardar nota' }).click()
+  const done = saved(page, /\/pedagogy\/notes$/)
+  await page.getByRole('button', { name: 'Enviar', exact: true }).click()
+  expect((await done).status()).toBeLessThan(300)
+  await expect(page.getByText(text).first()).toBeVisible({ timeout: 60_000 })
+  await expectHealthy(page, w)
+
+  // En el servidor: la nota, sus dos fotos y el celular en el formato estándar
+  // (las fotos se suben después de guardar la nota)
+  const noteNow = async () => {
+    const notes = await getOk(`/pedagogy/leaders/${cedula}/notes`, 'admin')
+    return (notes.notes ?? notes).find((n) => n.notes === text)
+  }
+  await expect.poll(async () => {
+    const n = await noteNow()
+    return n ? [n.leaderPhotoPath, n.housePhotoPath].filter(Boolean).length : -1
+  }, { message: 'la nota con sus dos fotos', timeout: 30_000 }).toBe(2)
+  expect((await noteNow()).suggestedPhone).toBe('3007654321')
+
+  // El Admin la ve en Pedagogía
+  const admin = await browser.newContext({ viewport: { width: 1366, height: 900 }, baseURL: page.url().split('/#')[0] })
+  const ap = await admin.newPage()
+  const aw = await enterAs(ap, 'admin')
+  await ap.goto('/#/pedagogia/lideres')
+  await settle(ap, 1000)
+  await ap.getByRole('tab', { name: /^Visitas/ }).first().click()
+  await ap.getByLabel('Buscar en las visitas').fill(text)
+  await expect(ap.getByText(text).first()).toBeVisible()
+  // Y la corrección del celular queda para aplicarla, en el formato estándar
+  await ap.getByRole('tab', { name: /^Correcciones/ }).first().click()
+  await expect(ap.getByText('3007654321').first()).toBeVisible()
+  await expectHealthy(ap, aw)
+  await admin.close()
+})

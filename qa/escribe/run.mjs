@@ -259,6 +259,16 @@ try {
     QA_APP_URL: COPY_APP,
     QA_DATABASE_URL: copyUrl,
   }
+  // El Super Admin entra una sola vez a la copia (un código de su app no vale dos veces) y todas las
+  // pruebas usan esa sesión. Lo que sale por la consola es solo el pase, que nunca se muestra.
+  delete testEnv.QA_SUPERADMIN_SESSION
+  const sa = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', "const m = await import('./lib/api.mjs'); const s = await m.superadminLogin(); if (s) process.stdout.write(JSON.stringify(s))"],
+    { cwd: QA_DIR, env: testEnv, encoding: 'utf8' },
+  )
+  if (sa.status === 0 && sa.stdout.trim()) testEnv.QA_SUPERADMIN_SESSION = sa.stdout.trim()
+  else console.log('   ⚠ El Super Admin no pudo entrar a la copia: las pruebas que lo necesitan van a fallar.')
   console.log('3. Corriendo las pruebas que escriben…')
   const results = [
     runTests(

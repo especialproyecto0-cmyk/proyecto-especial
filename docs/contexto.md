@@ -231,6 +231,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    externa), mapa, llamadas, pedagogos (nota con fotos, corrección, marcar para eliminar, asignar) y
    un coordinador que también es líder. Sin automatizar todavía: Transporte (calcula con Google, que
    la copia tiene apagado a propósito), recorrer el catálogo de Informes, y lo de la fase 3.
+   **Fase 3: aprobada («dale, hazlo así», 4 nov 2026) y en curso, en la rama.** Mismas reglas. Lo
+   destructivo, solo en campañas que crea la prueba en la copia (las que existen no se tocan); sin
+   capturas, videos ni trazas en esas pruebas (el código de seguridad no queda guardado). Parte 1,
+   hecha (`30-configuracion`): los borrados de Configuración con el código (y que con el código mal
+   no borre nada), el historial, «Ocultar a los Líderes los afiliados sin censo», BORRAR CREDENCIALES,
+   BORRAR TODO con su respaldo y cerrar la sesión abierta en otro equipo. Parte 2: Super Admin
+   (crear, suspender, editar, código, integrar, restaurar, eliminar), el calendario del digitador de
+   otra campaña y la Edil. Parte 3: la verificación en dos pasos con un Super Admin que existe solo en
+   la copia. Transporte (Google) queda a mano en Railway.
    Una QA aparte que sí escribe, solo local, sobre una copia de la
    base de prueba con su propio servidor (se borra al terminar): fase 2, lo del día a día (cargas,
    digitar, fotos, censo, formatos, ficha, paneles de campo); fase 3, lo delicado (Configuración,
@@ -359,6 +368,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     no le prende «Mis Líderes», nunca puede pasar a su panel de líder. La prueba `[coo-rol] Desde
     «Digitar»…` (`qa/escribe/e2e/15-dos-roles.spec.mjs`) está como `test.fixme`: al arreglarlo, quitarle
     el fixme.
+20. **Error: con «Ocultar a los Líderes los afiliados sin censo» prendido, «Fichas para imprimir» le
+    esconde afiliados al Admin** — **Por arreglar (lo arregla la otra sesión)**; lo encontró la QA que
+    escribe, fase 3 (4 nov 2026). Informes › «Fichas para imprimir» › «Los afiliados de un líder» pide
+    la lista a `/affiliates/by-leader/:cédula`, la misma del panel del líder, que quita a los que no
+    están en el censo (y, con «Mostrar a los Líderes solo los afiliados de un municipio», a los de
+    otros municipios). Los informes deben mostrar a todos. En la prueba, un líder con 3 afiliados (uno
+    en el censo, uno que no y él mismo) daba «Salen 1 ficha». La prueba `[con-ocultar] Con el
+    interruptor prendido, Fichas para imprimir…` (`qa/escribe/e2e/30-configuracion.spec.mjs`) está como
+    `test.fixme`: al arreglarlo, quitarle el fixme.
 
 ## 10. Historial de entregas
 

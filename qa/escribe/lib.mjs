@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { spawnSync } from 'node:child_process'
 import { API_URL, APP_URL } from '../lib/env.mjs'
 import { request, session } from '../lib/api.mjs'
 
@@ -15,20 +16,25 @@ if (!/^eve_qa_escribe_\d+$/.test(COPY) || !isLocal(API_URL) || !isLocal(APP_URL)
 // Un sufijo para lo que crean las pruebas (nombres de grupos, formatos…), distinto en cada corrida
 export const RUN = COPY.slice(-6)
 
+// Quién hace la llamada: un rol de qa/.env.qa ('admin') o una sesión ({ token, user }) de alguien
+// creado en la prueba (el Admin de una campaña nueva, un líder con su cuenta…)
+const asWho = (who) => (typeof who === 'string' ? { role: who } : { token: who.token })
+const whoText = (who) => (typeof who === 'string' ? who : (who.user?.username ?? 'otra sesión'))
+
 // Una llamada a la API que debe salir bien; si no, la prueba falla con el detalle
-export async function ok(method, path, role, body) {
-  const r = await request(method, path, { role, body })
+export async function ok(method, path, who, body) {
+  const r = await request(method, path, { ...asWho(who), body })
   if (r.status >= 300) {
     const detail = typeof r.data === 'string' ? r.data.slice(0, 300) : JSON.stringify(r.data)?.slice(0, 300)
-    throw new Error(`${method} ${path} como ${role}: HTTP ${r.status} ${detail}`)
+    throw new Error(`${method} ${path} como ${whoText(who)}: HTTP ${r.status} ${detail}`)
   }
   return r.data
 }
 export const getOk = (path, role) => ok('GET', path, role)
 
 // Subir un archivo como lo hace la pantalla (multipart), con campos extra
-export async function upload(path, role, { field = 'file', name, type, bytes, fields = {} }) {
-  const s = await session(role)
+export async function upload(path, who, { field = 'file', name, type, bytes, fields = {} }) {
+  const s = typeof who === 'string' ? await session(who) : who
   const form = new FormData()
   for (const [k, v] of Object.entries(fields)) form.append(k, String(v))
   form.append(field, new Blob([bytes], { type }), name)
@@ -120,20 +126,21 @@ export async function closeNotice(page, button = /^(Entendido|Listo|Aceptar|Cerr
 // corrida (5) + un número (2). Así dos archivos nunca se pisan, aunque Playwright reinicie.
 export const cedulaOf = (file, n) => `9${String(file).padStart(2, '0')}${RUN.slice(-5)}${String(n).padStart(2, '0')}`
 const cedulaFor = cedulaOf
-export async function makeCoordinator(kind, n, extra = {}) {
-  const groupCode = extra.groupCode ?? (await getOk('/groups', 'admin'))[0]?.code
+// Con `as` (una sesión) se crean en otra campaña; si no, en la de qa/.env.qa
+export async function makeCoordinator(kind, n, { as = 'admin', ...extra } = {}) {
+  const groupCode = extra.groupCode ?? (await getOk('/groups', as))[0]?.code
   const p = { cedula: cedulaFor(kind, n), firstName: `COORD ${kind}${n}`, lastName: `QA ${RUN}`, groupCode, ...extra }
-  await ok('POST', '/coordinators', 'admin', p)
+  await ok('POST', '/coordinators', as, p)
   return p
 }
-export async function makeLeader(kind, n, coordinatorCedula, extra = {}) {
+export async function makeLeader(kind, n, coordinatorCedula, { as = 'admin', ...extra } = {}) {
   const p = { cedula: cedulaFor(kind, n), firstName: `LIDER ${kind}${n}`, lastName: `QA ${RUN}`, coordinatorCedula, ...extra }
-  await ok('POST', '/leaders', 'admin', p)
+  await ok('POST', '/leaders', as, p)
   return p
 }
-export async function makeAffiliate(kind, n, leaderCedula, extra = {}) {
+export async function makeAffiliate(kind, n, leaderCedula, { as = 'admin', ...extra } = {}) {
   const p = { cedula: cedulaFor(kind, n), firstName: `AFILIADO ${kind}${n}`, lastName: `QA ${RUN}`, leaderCedula, ...extra }
-  await ok('POST', '/affiliates', 'admin', p)
+  await ok('POST', '/affiliates', as, p)
   return p
 }
 export const fullName = (p) => `${p.firstName} ${p.lastName}`
@@ -164,8 +171,8 @@ export async function enterWith(page, token, user) {
 }
 
 // Ponerle foto a una persona como lo hace el Admin (permiso firmado, el simulador y guardar)
-export async function putPersonPhoto(cedula, jpegBytes) {
-  const { tickets } = await ok('POST', '/person-photos/bulk/tickets', 'admin', { cedulas: [cedula] })
+export async function putPersonPhoto(cedula, jpegBytes, as = 'admin') {
+  const { tickets } = await ok('POST', '/person-photos/bulk/tickets', as, { cedulas: [cedula] })
   const [ticket] = tickets
   for (const part of [ticket.photo, ticket.thumb]) {
     const form = new FormData()
@@ -174,12 +181,12 @@ export async function putPersonPhoto(cedula, jpegBytes) {
     const res = await fetch(part.url, { method: 'POST', body: form })
     if (!res.ok) throw new Error(`El simulador de fotos respondió ${res.status}`)
   }
-  await ok('POST', '/person-photos/bulk/save', 'admin', { items: [{ cedula, photoPath: ticket.key }], replace: true })
+  await ok('POST', '/person-photos/bulk/save', as, { items: [{ cedula, photoPath: ticket.key }], replace: true })
 }
 
 // El líder sube la foto (volante) de uno de sus afiliados, como lo hace su pantalla
-export async function leaderUploadsPhoto(affiliateCedula, jpegBytes) {
-  const ticket = await ok('GET', `/affiliates/${affiliateCedula}/upload-signature`, 'leader')
+export async function leaderUploadsPhoto(affiliateCedula, jpegBytes, as = 'leader') {
+  const ticket = await ok('GET', `/affiliates/${affiliateCedula}/upload-signature`, as)
   for (const part of [ticket.photo, ticket.thumb].filter(Boolean)) {
     const form = new FormData()
     for (const [k, v] of Object.entries(part.fields)) form.append(k, v)
@@ -187,5 +194,43 @@ export async function leaderUploadsPhoto(affiliateCedula, jpegBytes) {
     const res = await fetch(part.url, { method: 'POST', body: form })
     if (!res.ok) throw new Error(`El simulador de fotos respondió ${res.status}`)
   }
-  await ok('PATCH', `/affiliates/${affiliateCedula}/upload-photo`, 'leader', { photoUrl: ticket.key })
+  await ok('PATCH', `/affiliates/${affiliateCedula}/upload-photo`, as, { photoUrl: ticket.key })
+}
+
+// ---- Fase 3: lo delicado ----
+
+// Pruebas que manejan códigos de seguridad o pantallas del Super Admin (que muestran los códigos de
+// las campañas): sin capturas, ni videos, ni trazas que los guarden. test.use(PRIVATE)
+export const PRIVATE = { screenshot: 'off', video: 'off', trace: 'off' }
+
+// Una campaña nueva en la copia, solo para la prueba (lo destructivo se hace aquí, nunca en las
+// campañas que ya existen): { id, name, code, admin: { token, user } }. El código nunca se escribe en
+// el reporte ni en la consola.
+export async function makeCampaign(label, { type = 'concejal' } = {}) {
+  const name = `${label} ${RUN}`
+  const r = await ok('POST', '/platform/campaigns', 'superadmin', { name, type, adminFirstName: 'ADMIN', adminLastName: `${label} ${RUN}` })
+  const login = await loginAs(r.credentials.username, r.credentials.password)
+  if (login.status >= 300) throw new Error(`El Admin de la campaña nueva no pudo entrar: HTTP ${login.status}`)
+  return {
+    id: r.campaign.id,
+    name,
+    code: r.securityCode,
+    credentials: r.credentials,
+    admin: { token: login.body.access_token, user: login.body.user },
+  }
+}
+
+// Le genera la cuenta a una persona de esa campaña (coordinador o líder) y entra con ella
+export async function accountFor(as, cedula, role) {
+  const [account] = await ok('POST', '/users/bulk-generate', as, { candidates: [{ personCedula: cedula, role }] })
+  const login = await loginAs(account.username, account.password)
+  if (login.status >= 300) throw new Error(`La cuenta nueva (${role}) no pudo entrar: HTTP ${login.status}`)
+  return { token: login.body.access_token, user: login.body.user, username: account.username, password: account.password }
+}
+
+// Una consulta directa a la copia (para revisar lo que la pantalla no muestra). Solo la copia.
+export function sqlCopy(query) {
+  const r = spawnSync('psql', [DB, '-X', '-tAc', query], { encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`psql: ${(r.stderr || '').split('\n')[0]}`)
+  return r.stdout.trim()
 }

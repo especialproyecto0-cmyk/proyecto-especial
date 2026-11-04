@@ -362,6 +362,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **4 nov 2026** — QA fase 2, en la rama (falta subir a main): `npm run qa -- escribe`, la QA que sí
+  escribe, sobre una copia local que se borra al final (43 pruebas, 47 puntos; con la QA que mira,
+  184 de 210). Encontró un error para la otra sesión (punto 19: «Ver como» en «Digitar»). Corridas:
+  la que escribe, 43 pasaron, 0 fallaron, 1 pendiente (ese error); la QA completa que mira, 3569
+  pasaron, 0 fallaron.
+
 - **2 nov 2026** — Guía de pruebas a mano (9 sesiones, 266 pasos) para que el usuario pruebe en
   Railway con 5 equipos, con marcas, notas y capturas que Claude lee para los arreglos. Antes, QA
   completa sobre main con los cambios de la otra sesión (cd4b029): 3468 pasaron, 0 fallaron.

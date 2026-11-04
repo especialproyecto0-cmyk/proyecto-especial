@@ -217,6 +217,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    reiniciarse y cortar una carga); si sale un error de verdad en la app, se le cuenta al usuario y
    no se arregla aquí (lo arregla la otra sesión); antes de subir, traer lo último de main, QA
    completa y anotarlo aquí; `qa/.env.qa` no se toca ni se sube, y nada de claves en el chat.
+   **Fase 2: hecha en la rama (4 nov 2026), falta subir a main.** `npm run qa -- escribe`
+   (`qa/escribe/`): copia la base de prueba, prende su propio servidor (3100) y pantallas (5273), corre
+   las pruebas y borra todo al final; se niega si la API, la app, la base o el almacén de fotos no son
+   locales. 43 pruebas que cambian datos (47 puntos de la lista; con la QA que mira, 184 de 210):
+   Organización (grupos, editar y transferir en la ficha, buscar, la lista de coordinadores con más de
+   una página), Cargas (Excel de coordinadores, líderes y afiliados, archivo equivocado, bloqueo
+   mientras sube, Manual con y sin foto, dirección y celular, Exportar), Credenciales (generar, staff,
+   carga masiva, filtros), ayudantes, el coordinador y su ayudante digitando (con foto, sin foto y sin
+   señal, la regla de la foto), verificar, plazos, planillas de coordinadores («No entraron», «Por
+   verificar después»), digitador con fotos en directo y en planilla, revisión de fotos (Admin y
+   revisor), foto del líder en el celular, formatos, censo (DBF, cruce, registros a mano, base
+   externa), mapa, llamadas, pedagogos (nota con fotos, corrección, marcar para eliminar, asignar) y
+   un coordinador que también es líder. Sin automatizar todavía: Transporte (calcula con Google, que
+   la copia tiene apagado a propósito), recorrer el catálogo de Informes, y lo de la fase 3.
    Una QA aparte que sí escribe, solo local, sobre una copia de la
    base de prueba con su propio servidor (se borra al terminar): fase 2, lo del día a día (cargas,
    digitar, fotos, censo, formatos, ficha, paneles de campo); fase 3, lo delicado (Configuración,
@@ -338,6 +352,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `arreglo: {texto, fecha}` (la página lo muestra «Volver a probar» hasta que lo vuelva a marcar).
     - Se prueba en campañas de prueba (PRUEBA EVE, PRUEBA EVE 2, PRUEBA EDIL), sin subir el censo ni
       tocar Barrios y ciudades (son de toda la plataforma); `SUPERADMIN_2FA_KEY` ya está en Railway.
+19. **Error: el coordinador que también es líder no ve «Ver como» en «Digitar»** — **Por arreglar (lo
+    arregla la otra sesión)**; lo encontró la QA que escribe (4 nov 2026). El cambio «Ver como:
+    Coordinador | Líder» solo sale en «Mis Líderes»: en «Digitar» y en «Lo que no entró» no aparece,
+    porque esa pantalla (`DigitPage`, en `CoordinatorHome.jsx`) no recibe `onSwitchRole`. Si el Admin
+    no le prende «Mis Líderes», nunca puede pasar a su panel de líder. La prueba `[coo-rol] Desde
+    «Digitar»…` (`qa/escribe/e2e/15-dos-roles.spec.mjs`) está como `test.fixme`: al arreglarlo, quitarle
+    el fixme.
 
 ## 10. Historial de entregas
 

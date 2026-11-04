@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
 import { FOTOS } from '../../datos/fotos-prueba.mjs'
-import { RUN, enterAs, expectHealthy, getOk, saved } from '../lib.mjs'
+import { request } from '../../lib/api.mjs'
+import { RUN, enterAs, expectHealthy, fullName, getOk, loginAs, makeCoordinator, makeLeader, ok, saved } from '../lib.mjs'
 
 // Lo de campo que cambia datos: el mapa (puesto cubierto), el llamador, los pedagogos.
 
@@ -118,4 +119,69 @@ test('[pdg-nota] [pdg-correccion] El pedagogo deja una nota con fotos y corrige 
   await expect(ap.getByText('3007654321').first()).toBeVisible()
   await expectHealthy(ap, aw)
   await admin.close()
+})
+
+test('[pda-marcar] El pedagogo de afiliados marca uno para eliminar con un motivo; el Admin lo ve en Marcados', async ({ page, browser }) => {
+  const w = await enterAs(page, 'pedagogo_afiliados')
+  await page.goto('/')
+  await settle(page, 1000)
+  const coords = page.locator('main').getByRole('button', { name: /^Coordinador: / })
+  test.skip(!(await coords.count()), 'el pedagogo de prueba no tiene líderes asignados en la ronda')
+  await coords.first().click()
+  await page.locator('main').getByRole('button', { name: /^(?!Coordinador:).* CC \d+ .*Tel:/ }).first().click()
+  await settle(page, 1000)
+  await page.getByRole('button', { name: '🚩 Marcar para eliminar' }).first().click()
+  const form = page.locator('fieldset').filter({ has: page.locator('legend', { hasText: /^Motivo para eliminar a / }) })
+  const name = (await form.locator('legend').innerText()).replace('Motivo para eliminar a ', '').trim()
+  await form.getByText('Falleció', { exact: true }).click()
+  const done = saved(page, /\/affiliate-pedagogy\/affiliates\/\d+\/flag$/, 'PATCH')
+  await form.getByRole('button', { name: '🚩 Marcar' }).click()
+  expect((await done).status()).toBeLessThan(300)
+  await expectHealthy(page, w)
+
+  const admin = await browser.newContext({ viewport: { width: 1366, height: 900 }, baseURL: page.url().split('/#')[0] })
+  const ap = await admin.newPage()
+  const aw = await enterAs(ap, 'admin')
+  await ap.goto('/#/pedagogia/afiliados')
+  await settle(ap, 1000)
+  await ap.getByRole('tab', { name: /^Marcados/ }).first().click()
+  await settle(ap, 800)
+  await expect(ap.getByText(new RegExp(name, 'i')).filter({ visible: true }).first()).toBeVisible()
+  await expect(ap.getByText('Falleció').filter({ visible: true }).first()).toBeVisible()
+  await expectHealthy(ap, aw)
+  await admin.close()
+})
+
+test('[ped-asig] Asigna y quita un coordinador a un pedagogo: ve solo esos líderes', async ({ page }) => {
+  const p = await ok('POST', '/users/pedagogos', 'admin', { firstName: 'PEDAGOGA', lastName: `ASIGNADA ${RUN}` })
+  const c = await makeCoordinator(4, 1)
+  const l1 = await makeLeader(4, 2, c.cedula)
+  const l2 = await makeLeader(4, 3, c.cedula)
+  const login = await loginAs(p.username, p.password)
+  const myLeaders = async () => {
+    const r = await request('GET', '/pedagogy/my-leaders', { token: login.body.access_token })
+    const list = Array.isArray(r.data) ? r.data : (r.data?.leaders ?? [])
+    return list.map((x) => x.personCedula ?? x.cedula).sort()
+  }
+  expect(await myLeaders(), 'sin asignar no ve a nadie').toEqual([])
+
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/pedagogia/lideres')
+  await settle(page, 1000)
+  const pick = page.getByLabel('Pedagogo', { exact: true })
+  const options = await pick.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]))
+  await pick.selectOption(options.find(([, t]) => new RegExp(`PEDAGOGA ASIGNADA ${RUN}`, 'i').test(t))[0])
+  await page.getByPlaceholder('Buscar líder o coordinador').fill(fullName(c))
+  await page.getByRole('checkbox', { name: new RegExp(`^Todos los líderes de ${fullName(c)}$`, 'i') }).click()
+  const done = saved(page, /\/pedagogy\/(leader-)?assignments(\/bulk)?$/)
+  await page.getByRole('button', { name: 'Asignar', exact: true }).click()
+  expect((await done).status()).toBeLessThan(300)
+  await expect.poll(myLeaders, { message: 've los líderes de ese coordinador' }).toEqual([l1.cedula, l2.cedula].sort())
+
+  // Quitarlo: deja de verlos
+  await page.getByPlaceholder('Buscar en los asignados').fill(fullName(c))
+  await page.getByRole('button', { name: /^Quitar / }).first().click()
+  await page.getByRole('dialog', { name: /^¿Quitarle a / }).getByRole('button', { name: 'Quitar', exact: true }).click()
+  await expect.poll(myLeaders, { message: 'ya no ve a nadie' }).toEqual([])
+  await expectHealthy(page, w)
 })

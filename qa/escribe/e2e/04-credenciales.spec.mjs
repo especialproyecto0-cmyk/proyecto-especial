@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
-import { request } from '../../lib/api.mjs'
+import { request, session } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
-import { RUN, enterAs, expectHealthy, fullName, loginAs, makeCoordinator, makeLeader } from '../lib.mjs'
+import { RUN, enterAs, expectHealthy, fullName, getOk, loginAs, makeCoordinator, makeLeader, ok } from '../lib.mjs'
 
 // Credenciales: generar las de coordinadores y líderes, crear cuentas de staff (y que cada una entre
 // con su rol) y la carga masiva de staff por Excel. Las contraseñas que salen en pantalla se usan
@@ -90,5 +90,39 @@ test('[cre-masiva] Carga masiva de staff por Excel (NOMBRES, APELLIDOS)', async 
   const rows = await generatedRows(page)
   expect(rows.map((r) => r.name).sort()).toEqual(people.map((p) => `${p.NOMBRES} ${p.APELLIDOS}`).sort())
   for (const row of rows) await expectAccount(row, 'llamador')
+  await expectHealthy(page, w)
+})
+
+test('[cre-filtros] Filtra por rol (también ayudantes y digitadores) y por coordinador', async ({ page }) => {
+  const coordinator = (await session('coordinator')).user.personCedula
+  await ok('POST', '/coordinator-helpers', 'admin', { coordinator, name: 'Filtro Prueba' })
+  await ok('POST', '/digitizers', 'admin', { firstName: 'DIGITADOR', lastName: `FILTRO ${RUN}`, scope: { affiliates: true } })
+  const users = await getOk('/users', 'admin')
+  const all = users.users ?? users
+  const coordName = (await getOk(`/lookup/person/${coordinator}`, 'admin')).person
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/credenciales')
+  await settle(page, 800)
+  const role = page.locator('select').filter({ has: page.locator('option', { hasText: 'Todos los roles' }) })
+  const shown = async () => Number((await page.getByText(/^Mostrando \d+ de \d+/).innerText()).match(/\d+/)[0])
+  const tableRows = page.locator('table').last().locator('tbody tr')
+
+  // Ayudantes: cada uno dice de qué coordinador es
+  await role.selectOption('ayudante')
+  await expect.poll(shown).toBe(all.filter((u) => u.role === 'ayudante').length)
+  for (const row of await tableRows.all()) await expect(row.getByText(/^de /)).toBeVisible()
+  await expect(page.getByText(`de ${coordName.firstName} ${coordName.lastName}`, { exact: false }).first()).toBeVisible()
+
+  // Digitadores
+  await role.selectOption('digitador')
+  await expect.poll(shown).toBe(all.filter((u) => u.role === 'digitador').length)
+  await expect(tableRows.filter({ hasText: `FILTRO ${RUN}` })).toHaveCount(1)
+
+  // Líderes de un coordinador
+  await role.selectOption('leader')
+  const byCoordinator = page.locator('select').filter({ has: page.locator('option', { hasText: 'Todos los coordinadores' }) }).first()
+  await byCoordinator.selectOption(coordinator)
+  const leadersOf = new Set((await getOk(`/leaders/by-coordinator/${coordinator}`, 'admin')).map((l) => l.personCedula))
+  await expect.poll(shown).toBe(all.filter((u) => u.role === 'leader' && leadersOf.has(u.personCedula)).length)
   await expectHealthy(page, w)
 })

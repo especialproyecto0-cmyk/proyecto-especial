@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { API_URL, APP_URL, QA_DIR } from '../lib/env.mjs'
@@ -190,8 +190,41 @@ let photosBefore = null
 let interrupted = false
 let ok = false
 
+// Si una prueba falla, Playwright deja un resumen de la pantalla (error-context.md) y el reporte trae
+// los mensajes de error: en las pantallas del Super Admin pueden salir los códigos de seguridad de las
+// campañas. Antes de borrar la copia se leen sus códigos y se tapan en todo lo que dejó la corrida.
+function redactCodes(codes) {
+  if (codes.length === 0) return
+  const pattern = new RegExp(`(?<![A-Za-z0-9])(${codes.map((c) => c.replace(/[^A-Za-z0-9]/g, '')).join('|')})(?![A-Za-z0-9])`, 'g')
+  const files = [join(REPORT, 'escribe-e2e.json'), join(REPORT, 'escribe-api.xml')]
+  const walk = (dir) => {
+    if (!existsSync(dir)) return
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name)
+      if (e.isDirectory()) walk(p)
+      else if (/\.(md|txt|json)$/.test(e.name)) files.push(p)
+    }
+  }
+  walk(join(QA_DIR, 'test-results', 'escribe'))
+  for (const f of files.filter((f) => existsSync(f))) {
+    const text = readFileSync(f, 'utf8')
+    const safe = text.replace(pattern, '••••••')
+    if (safe !== text) writeFileSync(f, safe)
+  }
+}
+const copyCodes = () =>
+  sql(copyUrl, `select "securityCode" from public.campaigns where "securityCode" is not null`)
+    .split('\n')
+    .map((c) => c.trim())
+    .filter((c) => /^[A-Za-z0-9]{4,12}$/.test(c))
+
 async function cleanup() {
   stopAll()
+  try {
+    redactCodes(copyCodes())
+  } catch (err) {
+    console.log(`  ⚠ No se pudieron tapar los códigos de seguridad en los resúmenes de error: ${err.message}`)
+  }
   await new Promise((r) => setTimeout(r, 1500))
   sh('dropdb', ['--maintenance-db', SOURCE_DB, '--if-exists', '--force', copy], { quiet: true })
   if (backupDir) rmSync(backupDir, { recursive: true, force: true })

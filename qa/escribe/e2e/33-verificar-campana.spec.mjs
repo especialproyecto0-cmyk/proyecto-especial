@@ -1,0 +1,158 @@
+import { expect, test } from '@playwright/test'
+import { settle } from '../../e2e/lib.mjs'
+import {
+  PRIVATE,
+  RUN,
+  enterAs,
+  enterWith,
+  expectHealthy,
+  loginAs,
+  makeAffiliate,
+  makeCampaign,
+  makeCoordinator,
+  makeLeader,
+  ok,
+  saved,
+  sqlCopy,
+} from '../lib.mjs'
+
+// Verificar una campaña antes de integrarla: el Super Admin lo prende, un digitador del destino con
+// «Verificar» decide persona por persona y, al integrar, entra solo lo aprobado y de arriba hacia
+// abajo (un afiliado no antes que su líder). Repetirla agrega solo lo nuevo verificado. Después, el
+// calendario de ese digitador en el destino muestra lo que verificó de la otra campaña.
+
+test.use(PRIVATE)
+test.describe.configure({ mode: 'serial' })
+
+const F = 33
+const S = {} // origen
+const D = {} // destino
+const p = {} // la gente del origen
+const V = {} // el verificador (digitador del destino)
+
+test.beforeAll(async () => {
+  Object.assign(S, await makeCampaign('QA VERIF ORIGEN'))
+  Object.assign(D, await makeCampaign('QA VERIF DESTINO'))
+  await ok('POST', '/groups', S.admin, { code: `V${RUN}`, name: `GRUPO VERIF ${RUN}` })
+  await ok('POST', '/groups', D.admin, { code: `W${RUN}`, name: `GRUPO DESTINO ${RUN}` })
+  p.c = await makeCoordinator(F, 1, { as: S.admin })
+  p.l1 = await makeLeader(F, 2, p.c.cedula, { as: S.admin })
+  p.l2 = await makeLeader(F, 3, p.c.cedula, { as: S.admin })
+  p.ok1 = await makeAffiliate(F, 4, p.l1.cedula, { as: S.admin, firstName: 'APROBADO' })
+  p.no = await makeAffiliate(F, 5, p.l1.cedula, { as: S.admin, firstName: 'FALLECIDO' })
+  p.waits = await makeAffiliate(F, 6, p.l2.cedula, { as: S.admin, firstName: 'ESPERA SU LIDER' })
+  p.back = await makeAffiliate(F, 7, p.l2.cedula, { as: S.admin, firstName: 'DEVUELTO' })
+  // El Super Admin le aprueba un digitador al destino
+  await ok('PATCH', `/platform/campaigns/${D.id}/digitizer-quota`, 'superadmin', { quota: 2 })
+  const d = await ok('POST', '/digitizers', D.admin, { firstName: 'VERIFICADOR', lastName: `CAMPANA ${RUN}`, scope: { verify: true } })
+  const login = await loginAs(d.username, d.password)
+  Object.assign(V, { username: d.username, name: `VERIFICADOR CAMPANA ${RUN}`, token: login.body.access_token, user: login.body.user })
+})
+
+const inD = (cedula, table) => Number(sqlCopy(`select count(*) from campaign_${D.id}.${table} where "personCedula" = '${cedula}'`))
+const decide = (cedula, body) => ok('POST', `/campaign-verify/${S.id}/records/${cedula}`, V, body)
+
+async function openIntegrate(page) {
+  const w = await enterAs(page, 'superadmin')
+  await page.goto('/')
+  await settle(page, 800)
+  await page.getByRole('tab', { name: 'Integrar' }).click()
+  await page.getByLabel('Origen', { exact: true }).selectOption(String(S.id))
+  await page.getByLabel('Destino', { exact: true }).selectOption(String(D.id))
+  return w
+}
+const line = (box, text) => box.locator('li').filter({ hasText: text })
+
+async function previewAndIntegrate(page) {
+  await page.getByRole('button', { name: 'Ver qué pasaría' }).click()
+  const box = page.locator('div.rounded-lg.shadow').filter({ hasText: 'Vista previa — todavía no se ha cambiado nada' })
+  await expect(box).toBeVisible()
+  const text = (await box.innerText()).replace(/\s+/g, ' ')
+  await box.getByRole('button', { name: 'Integrar', exact: true }).click()
+  const done = saved(page, /\/platform\/integrate$/)
+  await page.getByRole('dialog', { name: /^¿Integrar «/ }).getByRole('button', { name: 'Integrar', exact: true }).click()
+  expect((await done).status()).toBeLessThan(300)
+  await expect(page.getByText(`Listo: «${S.name}» dentro de «${D.name}»`)).toBeVisible({ timeout: 60_000 })
+  return { box, text }
+}
+
+test('[sup-integrarverificado] Con la verificación prendida entra solo lo aprobado, de arriba hacia abajo; repetirla agrega lo nuevo', async ({
+  page,
+}) => {
+  const w = await openIntegrate(page)
+
+  // Prenderla y asignarle el coordinador al verificador del destino
+  const section = page.getByRole('region', { name: 'Verificar antes de integrar' })
+  await expect(section.getByText('Apagado', { exact: true })).toBeVisible()
+  const on = saved(page, /\/platform\/verify$/, 'PATCH')
+  // (cambia cuando responde el servidor)
+  await section.getByRole('checkbox').click()
+  expect((await on).status()).toBeLessThan(300)
+  await expect(section.getByRole('checkbox')).toBeChecked()
+  await expect(section.getByText('Prendido', { exact: true })).toBeVisible()
+  await ok('PATCH', '/platform/verify/assignments', 'superadmin', { sourceId: S.id, coordinators: [p.c.cedula], verifierUsername: V.username })
+
+  // El verificador decide: coordinador y primer líder ✓; un afiliado ✓, otro ✗ (fallecido); del
+  // segundo líder (sin verificar todavía) un afiliado ✓ y otro devuelto para corregir
+  const sources = await ok('GET', '/campaign-verify/sources', V)
+  expect(JSON.stringify(sources), 'el verificador ve la campaña de origen').toContain(S.name)
+  for (const who of [p.c, p.l1, p.ok1, p.waits]) await decide(who.cedula, { decision: 'ok' })
+  await decide(p.no.cedula, { decision: 'rejected', reason: 'deceased' })
+  await ok('POST', `/campaign-verify/${S.id}/return`, V, { cedulas: [p.back.cedula], fields: ['phone'], note: 'Prueba' })
+
+  // Integrar: la vista previa dice cuántos esperan a su líder y cuántos no pasan todavía
+  await page.reload()
+  await settle(page, 800)
+  await page.getByRole('tab', { name: 'Integrar' }).click()
+  await page.getByLabel('Origen', { exact: true }).selectOption(String(S.id))
+  await page.getByLabel('Destino', { exact: true }).selectOption(String(D.id))
+  await expect(page.getByText(`Copia lo ya verificado de «${S.name}»`, { exact: false })).toBeVisible()
+  const first = await previewAndIntegrate(page)
+  expect(first.text).toMatch(/Solo lo verificado\. 1 aprobados esperan a que se apruebe su líder o coordinador · \d+ no pasan todavía/)
+
+  // En el destino: solo lo aprobado y con todo lo de arriba aprobado
+  expect(inD(p.c.cedula, 'coordinators'), 'el coordinador aprobado').toBe(1)
+  expect(inD(p.l1.cedula, 'leaders'), 'el líder aprobado').toBe(1)
+  expect(inD(p.ok1.cedula, 'affiliates'), 'el afiliado aprobado').toBe(1)
+  expect(inD(p.no.cedula, 'affiliates'), '«No entra» no pasa').toBe(0)
+  expect(inD(p.l2.cedula, 'leaders'), 'el líder sin verificar no pasa').toBe(0)
+  expect(inD(p.waits.cedula, 'affiliates'), 'el aprobado espera a su líder').toBe(0)
+  expect(inD(p.back.cedula, 'affiliates'), 'el devuelto no pasa').toBe(0)
+
+  // Se aprueba el segundo líder: al repetirla entra él y el afiliado que esperaba; el devuelto no
+  await decide(p.l2.cedula, { decision: 'ok' })
+  const second = await previewAndIntegrate(page)
+  expect(second.text).toMatch(/1 líderes nuevos/)
+  expect(inD(p.l2.cedula, 'leaders'), 'ahora entra el líder').toBe(1)
+  expect(inD(p.waits.cedula, 'affiliates'), 'y el que esperaba').toBe(1)
+  expect(inD(p.back.cedula, 'affiliates'), 'el devuelto sigue sin pasar').toBe(0)
+  expect(inD(p.ok1.cedula, 'affiliates'), 'lo de antes no se repite').toBe(1)
+  await expectHealthy(page, w)
+})
+
+test('[car-digitador-calendario-campana] El calendario del verificador muestra lo que verificó de la otra campaña', async ({ page }) => {
+  const w = await enterWith(page, D.admin.token, D.admin.user)
+  await page.goto('/#/cargas/digitadores')
+  await settle(page, 1000)
+  await page.getByRole('button', { name: `Ver la actividad de ${V.name}`, exact: false }).first().click()
+  const sheet = page.getByRole('dialog', { name: /^Actividad de / })
+  await expect(sheet).toBeVisible()
+
+  // Hoy: «De la campaña …: N aprobados · M no entran · K devueltos», con «Ver los N»
+  const day = sheet.getByRole('region', { name: 'El día' })
+  const line = day.getByText(new RegExp(`^De la campaña ${S.name}: `))
+  await expect(line).toBeVisible()
+  await expect(line).toHaveText(`De la campaña ${S.name}: 5 aprobados · 1 no entra · 1 devuelto`)
+  await day.getByRole('button', { name: 'Ver los 7' }).click()
+  for (const [who, state] of [
+    [p.ok1, '✓ Entra'],
+    [p.no, '✗ No entra'],
+    [p.back, '↩ Devuelto'],
+  ])
+    await expect(day.locator('li').filter({ hasText: who.firstName }).getByText(state)).toBeVisible()
+
+  // El resumen dice cuántos fueron de otra campaña
+  await expect(sheet.getByText(/7 verificados de otra campaña/).first()).toBeVisible()
+  await expectHealthy(page, w)
+})
+

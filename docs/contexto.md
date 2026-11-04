@@ -231,15 +231,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    externa), mapa, llamadas, pedagogos (nota con fotos, corrección, marcar para eliminar, asignar) y
    un coordinador que también es líder. Sin automatizar todavía: Transporte (calcula con Google, que
    la copia tiene apagado a propósito), recorrer el catálogo de Informes, y lo de la fase 3.
-   **Fase 3: aprobada («dale, hazlo así», 4 nov 2026) y en curso, en la rama.** Mismas reglas. Lo
-   destructivo, solo en campañas que crea la prueba en la copia (las que existen no se tocan); sin
-   capturas, videos ni trazas en esas pruebas (el código de seguridad no queda guardado). Parte 1,
-   hecha (`30-configuracion`): los borrados de Configuración con el código (y que con el código mal
-   no borre nada), el historial, «Ocultar a los Líderes los afiliados sin censo», BORRAR CREDENCIALES,
-   BORRAR TODO con su respaldo y cerrar la sesión abierta en otro equipo. Parte 2: Super Admin
-   (crear, suspender, editar, código, integrar, restaurar, eliminar), el calendario del digitador de
-   otra campaña y la Edil. Parte 3: la verificación en dos pasos con un Super Admin que existe solo en
-   la copia. Transporte (Google) queda a mano en Railway.
+   **Fase 3: hecha en la rama (4 nov 2026), falta subir a main** (aprobada con «dale, hazlo así»).
+   Mismas reglas. Lo destructivo, solo en campañas que crea la prueba en la copia (las que existen no
+   se tocan); sin capturas, videos ni trazas en esas pruebas, y al terminar se tapan los códigos de
+   seguridad en todo lo que deja la corrida. `30-configuracion`: los borrados de Configuración con el
+   código (con el código mal no borra nada), el historial, «Ocultar a los Líderes los afiliados sin
+   censo», BORRAR CREDENCIALES, BORRAR TODO con su respaldo y cerrar la sesión abierta en otro equipo.
+   `31-superadmin`: crear Concejal y Edil, suspender, editar, nueva contraseña, cambiar el código y
+   eliminar. `32-integrar`: toda la campaña (vista previa con los motivos, repetirla), fotos y
+   personas específicas. `33-verificar-campana`: integrar con la verificación prendida y el calendario
+   del verificador. `34-respaldos`: restaurar. `35-edil`: la carga se cruza sola. `36-dos-pasos` (y
+   `37`, celular): activar, código de respaldo, códigos equivocados y Seguridad, con Super Admins que
+   existen solo en la copia. Con las dos QA juntas quedan cubiertos los 210 puntos de la lista.
+   Transporte calcula con Google (apagado en la copia): su prueba solo mira; calcular, a mano en Railway.
    Una QA aparte que sí escribe, solo local, sobre una copia de la
    base de prueba con su propio servidor (se borra al terminar): fase 2, lo del día a día (cargas,
    digitar, fotos, censo, formatos, ficha, paneles de campo); fase 3, lo delicado (Configuración,
@@ -390,6 +394,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **4 nov 2026** — QA fase 3, en la rama (falta subir a main): 23 pruebas nuevas en `qa/escribe/e2e/30`
+  a `37` (Configuración, credenciales, sesiones, Super Admin, integrar, verificar campaña, respaldos,
+  Edil y verificación en dos pasos), cada una en campañas que crea en la copia. Main no había avanzado
+  (aa72c83). QA que escribe completa (fases 2 y 3): 68 pasaron, 0 fallaron, 2 saltadas (las dos con
+  error de la app, puntos 19 y 20); 70 puntos. QA que solo mira: 3569 pasaron, 0 fallaron, 17 saltadas
+  (las de siempre); 149 puntos. Juntas: 210 de 210. Error encontrado (lo arregla la otra sesión):
+  punto 20. Observaciones por decidir: punto 21.
 - **4 nov 2026** — QA fase 2, en la rama (falta subir a main): `npm run qa -- escribe`, la QA que sí
   escribe, sobre una copia local que se borra al final (43 pruebas, 47 puntos; con la QA que mira,
   184 de 210). Encontró un error para la otra sesión (punto 19: «Ver como» en «Digitar»). Corridas:

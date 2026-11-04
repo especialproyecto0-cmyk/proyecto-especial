@@ -87,12 +87,19 @@ function fromPlaywright(file, suite) {
   return true
 }
 
-const SUITES = [
-  ['Unitarias de la app', () => fromVitest('unit-front.json', 'Unitarias de la app')],
-  ['Unitarias y seguridad del servidor', () => fromVitest('unit-back.json', 'Unitarias y seguridad del servidor')],
-  ['API (solo consultas)', () => fromJunit('api.xml', 'API (solo consultas)')],
-  ['Navegador', () => fromPlaywright('e2e.json', 'Navegador')],
-]
+// `node report.mjs escribe`: el de la QA que escribe (copia local), en report/escribe.html
+const WRITING = process.argv[2] === 'escribe'
+const SUITES = WRITING
+  ? [
+      ['API que escribe (copia local)', () => fromJunit('escribe-api.xml', 'API que escribe (copia local)')],
+      ['Navegador que escribe (copia local)', () => fromPlaywright('escribe-e2e.json', 'Navegador que escribe (copia local)')],
+    ]
+  : [
+      ['Unitarias de la app', () => fromVitest('unit-front.json', 'Unitarias de la app')],
+      ['Unitarias y seguridad del servidor', () => fromVitest('unit-back.json', 'Unitarias y seguridad del servidor')],
+      ['API (solo consultas)', () => fromJunit('api.xml', 'API (solo consultas)')],
+      ['Navegador', () => fromPlaywright('e2e.json', 'Navegador')],
+    ]
 const ran = SUITES.map(([name, load]) => ({ name, ran: load() }))
 
 const count = (list) => ({
@@ -160,7 +167,7 @@ const coverage = checklist
   .join('')
 
 const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Reporte de QA de EVE</title>
+<title>${WRITING ? 'QA que escribe de EVE' : 'Reporte de QA de EVE'}</title>
 <style>
 :root{--bg:#f6f5fa;--fg:#1d1a2b;--muted:#6b6680;--line:#e4e1ee;--surface:#fff;--ok:#16794c;--ok-soft:#e3f4ea;--bad:#c23030;--bad-soft:#fde7e7;--accent:#6d32e0}
 @media (prefers-color-scheme:dark){:root{--bg:#15131d;--fg:#ece9f5;--muted:#a29db6;--line:#322e42;--surface:#1e1b29;--ok:#5fd39a;--ok-soft:#173126;--bad:#ff8a8a;--bad-soft:#3a1c1f;--accent:#a78bfa;color-scheme:dark}}
@@ -179,18 +186,22 @@ details.fail{background:var(--bad-soft);border-radius:8px;margin:8px 0;padding:8
 .chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.manual{background:var(--line);color:var(--muted)}
 .notes{font-size:13px;color:var(--muted)}
 </style></head><body><div class="wrap">
-<h1>Reporte de QA de EVE</h1>
+<h1>${WRITING ? 'QA que escribe (copia local)' : 'Reporte de QA de EVE'}</h1>
 <p class="muted">${esc(new Date().toLocaleString('es-CO'))} · API ${esc(API_URL)} · App ${esc(APP_URL)} · Roles con usuario: ${esc([...CONFIGURED_ROLES, ...(EDIL_ADMIN ? ['admin Edil'] : [])].join(', ') || 'ninguno')} · Intentos de cambio rechazados: ${WRITE_PROBES ? 'sí' : 'no'}</p>
 <div class="big"><div><b class="ok">${all.pass}</b>pasaron</div><div><b class="${all.fail ? 'bad' : ''}">${all.fail}</b>fallaron</div><div><b class="muted">${all.skip}</b>se saltaron</div><div><b>${covered}/${totalItems}</b>puntos del checklist automatizados</div></div>
 <table><tr><th>Pruebas</th><th class="n">Pasaron</th><th class="n">Fallaron</th><th class="n">Saltadas</th></tr>${suiteRows}</table>
 <h2>Lo que falló</h2>${failureList}
 ${notesList ? `<h2>Notas (tiempos de la vista previa)</h2>${notesList}` : ''}
 <h2>Checklist: qué revisan las pruebas automáticas</h2>
-<p class="muted">Un punto "Automatizado" lo revisa al menos una prueba en cada corrida. Los "Solo manual" (los que cambian datos, sobre todo) siguen en el checklist para probar a mano en una campaña de prueba.</p>
+<p class="muted">${
+  WRITING
+    ? 'Los puntos que revisa la QA que escribe: crea, cambia y borra en una copia local de la base de prueba, que se borra al terminar. Los que no salen aquí los revisa la QA que solo mira (npm run qa) o siguen siendo a mano.'
+    : 'Un punto "Automatizado" lo revisa al menos una prueba en cada corrida. Los "Solo manual" (los que cambian datos, sobre todo) siguen en el checklist para probar a mano en una campaña de prueba.'
+}</p>
 ${coverage}
 </div></body></html>`
 
-writeFileSync(join(REPORT, 'index.html'), html)
+writeFileSync(join(REPORT, WRITING ? 'escribe.html' : 'index.html'), html)
 console.log(
-  `${all.pass} pasaron · ${all.fail} fallaron · ${all.skip} saltadas · ${covered}/${totalItems} puntos del checklist automatizados`,
+  `${all.pass} pasaron · ${all.fail} fallaron · ${all.skip} saltadas · ${covered}/${totalItems} puntos del checklist ${WRITING ? 'con la QA que escribe' : 'automatizados'}`,
 )

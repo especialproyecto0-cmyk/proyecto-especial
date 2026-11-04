@@ -11,8 +11,17 @@ import { superadminLogin } from './lib/api.mjs'
 //   npm run qa                 todo
 //   npm run qa -- unit         solo las unitarias (no necesitan servidor)
 //   npm run qa -- api e2e      solo API y navegador
+//   npm run qa -- escribe      la QA QUE ESCRIBE, aparte: solo local, sobre una copia de la base de
+//                              prueba que se borra al final (ver escribe/run.mjs)
 
 const only = process.argv.slice(2)
+if (only.includes('escribe')) {
+  if (only.length > 1) {
+    console.error('«escribe» va solo: npm run qa -- escribe')
+    process.exit(2)
+  }
+  await import('./escribe/run.mjs')
+}
 const want = (k) => only.length === 0 || only.includes(k)
 const REPORT = join(QA_DIR, 'report')
 mkdirSync(REPORT, { recursive: true })

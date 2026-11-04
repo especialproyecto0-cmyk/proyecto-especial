@@ -69,7 +69,8 @@ test('[sup-restaurar] Restaura un respaldo en una campaña de prueba: vuelven lo
 
   // Volvió lo de ese momento y se fue lo de después
   expect({ coordinators: count('coordinators'), leaders: count('leaders'), affiliates: count('affiliates') }).toEqual(before)
-  for (const p of [c, l, ...a]) expect(Number(sqlCopy(`select count(*) from campaign_${R.id}.persons where cedula = '${p.cedula}'`)), p.cedula).toBe(1)
+  for (const p of [c, l, ...a])
+    expect(Number(sqlCopy(`select count(*) from campaign_${R.id}.persons where cedula = '${p.cedula}'`)), p.cedula).toBe(1)
   expect(
     Number(sqlCopy(`select count(*) from campaign_${R.id}.coordinators where "personCedula" = '${later.cedula}'`)),
     'lo de después del respaldo ya no está',

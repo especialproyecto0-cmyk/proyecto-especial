@@ -70,7 +70,10 @@ async function previewAndIntegrate(page) {
   const text = (await box.innerText()).replace(/\s+/g, ' ')
   await box.getByRole('button', { name: 'Integrar', exact: true }).click()
   const done = saved(page, /\/platform\/integrate$/)
-  await page.getByRole('dialog', { name: /^¿Integrar «/ }).getByRole('button', { name: 'Integrar', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: /^¿Integrar «/ })
+    .getByRole('button', { name: 'Integrar', exact: true })
+    .click()
   expect((await done).status()).toBeLessThan(300)
   await expect(page.getByText(`Listo: «${S.name}» dentro de «${D.name}»`)).toBeVisible({ timeout: 60_000 })
   return { box, text }
@@ -90,7 +93,11 @@ test('[sup-integrarverificado] Con la verificación prendida entra solo lo aprob
   expect((await on).status()).toBeLessThan(300)
   await expect(section.getByRole('checkbox')).toBeChecked()
   await expect(section.getByText('Prendido', { exact: true })).toBeVisible()
-  await ok('PATCH', '/platform/verify/assignments', 'superadmin', { sourceId: S.id, coordinators: [p.c.cedula], verifierUsername: V.username })
+  await ok('PATCH', '/platform/verify/assignments', 'superadmin', {
+    sourceId: S.id,
+    coordinators: [p.c.cedula],
+    verifierUsername: V.username,
+  })
 
   // El verificador decide: coordinador y primer líder ✓; un afiliado ✓, otro ✗ (fallecido); del
   // segundo líder (sin verificar todavía) un afiliado ✓ y otro devuelto para corregir
@@ -134,7 +141,10 @@ test('[car-digitador-calendario-campana] El calendario del verificador muestra l
   const w = await enterWith(page, D.admin.token, D.admin.user)
   await page.goto('/#/cargas/digitadores')
   await settle(page, 1000)
-  await page.getByRole('button', { name: `Ver la actividad de ${V.name}`, exact: false }).first().click()
+  await page
+    .getByRole('button', { name: `Ver la actividad de ${V.name}`, exact: false })
+    .first()
+    .click()
   const sheet = page.getByRole('dialog', { name: /^Actividad de / })
   await expect(sheet).toBeVisible()
 
@@ -155,4 +165,3 @@ test('[car-digitador-calendario-campana] El calendario del verificador muestra l
   await expect(sheet.getByText(/7 verificados de otra campaña/).first()).toBeVisible()
   await expectHealthy(page, w)
 })
-

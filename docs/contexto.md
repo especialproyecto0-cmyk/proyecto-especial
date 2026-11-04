@@ -377,6 +377,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     en el censo, uno que no y él mismo) daba «Salen 1 ficha». La prueba `[con-ocultar] Con el
     interruptor prendido, Fichas para imprimir…` (`qa/escribe/e2e/30-configuracion.spec.mjs`) está como
     `test.fixme`: al arreglarlo, quitarle el fixme.
+21. **Lo que notó la QA fase 3 (no son errores)** — **Por definir** (4 nov 2026):
+    - «BORRAR CREDENCIALES» (Credenciales) no pide el código de seguridad, y todos los demás borrados
+      sí. Además, la pantalla quita las cuentas de a una (una petición por cuenta): con miles de líderes
+      son miles de peticiones desde el navegador, y si se corta a la mitad quedan unas sí y otras no.
+      Propuesta: que pida el código y que el servidor las quite todas de una vez, por partes.
+    - En los borrados, cada líder cuenta también como afiliado suyo (se registra solo): «Se borrarán:
+      3 afiliados» cuando en su lista se ven 2. Está bien contado, pero puede confundir; se podría
+      decir «3 afiliados (contando al líder)».
+    - Textos con el plural cuando es uno: «Se borrarán: 1 líderes y 2 afiliados» (Configuración) y
+      «Llevas ninguno de sus líderes y 1 afiliados» (Integrar › Personas específicas).
 
 ## 10. Historial de entregas
 

@@ -88,7 +88,10 @@ test('[sup-suspender] Suspende y reactiva: suspendida no deja entrar (ni sigue e
   expect(next.status, 'el que ya estaba adentro sale en su próxima acción').toBe(401)
 
   await card.getByRole('button', { name: 'Reactivar', exact: true }).click()
-  await page.getByRole('dialog', { name: `¿Reactivar «${c.name}»?` }).getByRole('button', { name: 'Reactivar', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: `¿Reactivar «${c.name}»?` })
+    .getByRole('button', { name: 'Reactivar', exact: true })
+    .click()
   await expect(card.getByText('Suspendida', { exact: true })).toHaveCount(0)
   expect((await loginAs(c.username, c.password)).status, 'reactivada: entra otra vez').toBeLessThan(300)
   await expectHealthy(page, w)
@@ -116,7 +119,10 @@ test('[sup-editar] Edita el nombre y el tipo, y da contraseña nueva al responsa
   await card.getByRole('button', { name: 'Editar', exact: true }).click()
   await page.getByLabel('Tipo', { exact: true }).selectOption('concejal')
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
-  await page.getByRole('dialog', { name: `¿Pasar «${c.name}» a Concejal?` }).getByRole('button', { name: 'Cambiar', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: `¿Pasar «${c.name}» a Concejal?` })
+    .getByRole('button', { name: 'Cambiar', exact: true })
+    .click()
   await expect(card.getByText('Concejal', { exact: true })).toBeVisible()
 
   // Contraseña nueva del responsable: sale una vez; la de antes deja de servir
@@ -161,9 +167,7 @@ test('[sup-codigo] Cambia el código de seguridad: los borrados de esa campaña 
   await expectHealthy(page, w)
 })
 
-test('[sup-eliminar] Elimina una campaña: activa no se puede; suspendida, escribiendo su nombre, y queda un respaldo', async ({
-  page,
-}) => {
+test('[sup-eliminar] Elimina una campaña: activa no se puede; suspendida, escribiendo su nombre, y queda un respaldo', async ({ page }) => {
   test.skip(!created.edil, 'necesita la campaña Edil de [sup-crear]')
   const c = created.edil
   // El servidor tampoco deja eliminar una activa
@@ -175,7 +179,10 @@ test('[sup-eliminar] Elimina una campaña: activa no se puede; suspendida, escri
   await card.getByRole('button', { name: 'Eliminar', exact: true }).click()
   await expect(card.getByText(/Primero suspéndela \(botón «Suspender»\)/)).toBeVisible()
   await card.getByRole('button', { name: 'Suspender', exact: true }).click()
-  await page.getByRole('dialog', { name: `¿Suspender «${c.name}»?` }).getByRole('button', { name: 'Suspender', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: `¿Suspender «${c.name}»?` })
+    .getByRole('button', { name: 'Suspender', exact: true })
+    .click()
 
   // Suspendida: pide escribir su nombre
   const danger = card.locator('div.bg-red-50')

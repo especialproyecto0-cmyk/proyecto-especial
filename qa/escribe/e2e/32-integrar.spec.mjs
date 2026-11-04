@@ -95,18 +95,27 @@ test('[sup-integrar] Integra toda una campaña en otra: vista previa con los mot
   expect((await done).status()).toBeLessThan(300)
   const result = page.locator('div.rounded-lg.shadow').filter({ hasText: `Listo: «${S.name}» dentro de «${D.name}»` })
   await expect(result).toBeVisible({ timeout: 60_000 })
-  shared.photosText = (await line(result, '📷').innerText().catch(() => '')).replace(/\s+/g, ' ')
+  shared.photosText = (
+    await line(result, '📷')
+      .innerText()
+      .catch(() => '')
+  ).replace(/\s+/g, ' ')
 
   // En el destino: el coordinador en un grupo con el nombre del origen, sus líderes y afiliados;
   // el que ya era de otro líder se queda donde estaba
-  const group = sqlCopy(`select g.name from campaign_${D.id}.coordinators c join campaign_${D.id}.groups g on g.code = c."groupCode" where c."personCedula" = '${cS.cedula}'`)
+  const group = sqlCopy(
+    `select g.name from campaign_${D.id}.coordinators c join campaign_${D.id}.groups g on g.code = c."groupCode" where c."personCedula" = '${cS.cedula}'`,
+  )
   expect(group, 'el coordinador, en el grupo con el nombre del origen').toBe(S.name)
   expect(inD('leaders', `"personCedula" in ('${lS1.cedula}','${lS2.cedula}') and "coordinatorCedula" = '${cS.cedula}'`)).toBe(2)
   expect(inD('affiliates', `"personCedula" in ('${a1.cedula}','${a2.cedula}') and "leaderCedula" = '${lS1.cedula}'`)).toBe(2)
   expect(inD('affiliates', `"personCedula" = '${a4.cedula}' and "leaderCedula" = '${lS2.cedula}'`)).toBe(1)
   expect(inD('affiliates', `"personCedula" = '${a3.cedula}' and "leaderCedula" = '${lD.cedula}'`), 'el que ya estaba no se mueve').toBe(1)
   // El origen no cambia
-  expect(Number(sqlCopy(`select count(*) from campaign_${S.id}.affiliates where "personCedula" = '${a3.cedula}'`)), 'el origen no cambia').toBe(1)
+  expect(
+    Number(sqlCopy(`select count(*) from campaign_${S.id}.affiliates where "personCedula" = '${a3.cedula}'`)),
+    'el origen no cambia',
+  ).toBe(1)
 
   // Otra vez: ya no hay nada nuevo
   await page.getByRole('button', { name: 'Ver qué pasaría' }).click()
@@ -150,7 +159,11 @@ test('[sup-integrar] Personas específicas: marca por cédula, escoge dónde ent
   const leaderSearch = page.getByPlaceholder(`Buscar el líder de ${D.name}...`).first()
   if (await leaderSearch.isVisible().catch(() => false)) {
     await leaderSearch.fill(lD.cedula)
-    await page.getByRole('option', { name: new RegExp(lD.cedula) }).or(page.getByRole('button', { name: new RegExp(lD.cedula) })).first().click()
+    await page
+      .getByRole('option', { name: new RegExp(lD.cedula) })
+      .or(page.getByRole('button', { name: new RegExp(lD.cedula) }))
+      .first()
+      .click()
   }
   await expect(page.getByText('Todos tienen dónde entrar. Todavía no se ha cambiado nada.')).toBeVisible()
   await page.getByRole('button', { name: 'Ver qué pasaría →' }).click()
@@ -159,10 +172,13 @@ test('[sup-integrar] Personas específicas: marca por cédula, escoge dónde ent
   const done = saved(page, /\/platform\/integrate\/selected$/)
   await page.getByRole('button', { name: `Integrar en «${D.name}»` }).click()
   const ask = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: /Integrar/ }) })
-  if (await ask.isVisible().catch(() => false)) await ask.getByRole('button', { name: /Integrar/ }).last().click()
+  if (await ask.isVisible().catch(() => false))
+    await ask
+      .getByRole('button', { name: /Integrar/ })
+      .last()
+      .click()
   expect((await done).status()).toBeLessThan(300)
   await expect(page.getByText(`Así quedó en «${D.name}»`)).toBeVisible({ timeout: 60_000 })
   expect(inD('affiliates', `"personCedula" = '${late.cedula}'`), 'entró al destino').toBe(1)
   await expectHealthy(page, w)
 })
-

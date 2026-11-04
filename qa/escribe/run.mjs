@@ -297,7 +297,11 @@ try {
   delete testEnv.QA_SUPERADMIN_SESSION
   const sa = spawnSync(
     process.execPath,
-    ['--input-type=module', '-e', "const m = await import('./lib/api.mjs'); const s = await m.superadminLogin(); if (s) process.stdout.write(JSON.stringify(s))"],
+    [
+      '--input-type=module',
+      '-e',
+      "const m = await import('./lib/api.mjs'); const s = await m.superadminLogin(); if (s) process.stdout.write(JSON.stringify(s))",
+    ],
     { cwd: QA_DIR, env: testEnv, encoding: 'utf8' },
   )
   if (sa.status === 0 && sa.stdout.trim()) testEnv.QA_SUPERADMIN_SESSION = sa.stdout.trim()

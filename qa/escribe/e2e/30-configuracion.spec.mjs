@@ -161,7 +161,11 @@ test('[con-cedulas] Borra afiliados y líderes por lista de cédulas: antes dice
   const c = await makeCoordinator(F, 30, { as: A })
   const l1 = await makeLeader(F, 31, c.cedula, { as: A })
   const l2 = await makeLeader(F, 32, c.cedula, { as: A })
-  const [a1, a2, a3] = [await makeAffiliate(F, 33, l1.cedula, { as: A }), await makeAffiliate(F, 34, l1.cedula, { as: A }), await makeAffiliate(F, 35, l1.cedula, { as: A })]
+  const [a1, a2, a3] = [
+    await makeAffiliate(F, 33, l1.cedula, { as: A }),
+    await makeAffiliate(F, 34, l1.cedula, { as: A }),
+    await makeAffiliate(F, 35, l1.cedula, { as: A }),
+  ]
   const a4 = await makeAffiliate(F, 36, l2.cedula, { as: A })
   const w = await openPage(page, 'configuracion')
 
@@ -200,7 +204,8 @@ test('[con-historial] Borra el historial guardado: notas, asignaciones, decision
   const [l1, l2] = [await makeLeader(F, 41, c1.cedula, { as: A }), await makeLeader(F, 42, c1.cedula, { as: A })]
   const c2 = await makeCoordinator(F, 43, { as: A })
   const l3 = await makeLeader(F, 44, c2.cedula, { as: A })
-  for (const c of [c1, c2]) await ok('POST', '/pedagogy/assignments', A, { pedagogoCedula: P.user.personCedula, coordinatorCedula: c.cedula })
+  for (const c of [c1, c2])
+    await ok('POST', '/pedagogy/assignments', A, { pedagogoCedula: P.user.personCedula, coordinatorCedula: c.cedula })
   for (const l of [l1, l2, l3])
     await ok('POST', '/pedagogy/notes', P, {
       leaderCedula: l.cedula,
@@ -274,7 +279,10 @@ test('[con-historial] Borra el historial guardado: notas, asignaciones, decision
 
 const hidden = {} // lo de [con-ocultar], para la prueba de Fichas para imprimir
 
-test('[con-ocultar] «Ocultar a los Líderes los afiliados sin censo»: el líder deja de ver a los no encontrados', async ({ page, browser }) => {
+test('[con-ocultar] «Ocultar a los Líderes los afiliados sin censo»: el líder deja de ver a los no encontrados', async ({
+  page,
+  browser,
+}) => {
   const inCensus = sqlCopy('select cedula from public.census_records order by cedula limit 1')
   test.skip(!inCensus, 'el censo de la copia está vacío')
   const c = await makeCoordinator(F, 50, { as: A })
@@ -344,7 +352,10 @@ test.fixme('[con-ocultar] Con el interruptor prendido, Fichas para imprimir sigu
   }
 })
 
-test('[ent-sesiones-cerrar] Cierra la sesión abierta en otro equipo: ese equipo sale a la entrada con el aviso', async ({ page, browser }) => {
+test('[ent-sesiones-cerrar] Cierra la sesión abierta en otro equipo: ese equipo sale a la entrada con el aviso', async ({
+  page,
+  browser,
+}) => {
   const s = await ok('POST', '/users/supervisores', A, { firstName: 'SUPERVISORA', lastName: `SESIONES ${RUN}` })
   const logins = []
   for (let i = 0; i < 3; i++) logins.push((await loginAs(s.username, s.password)).body)
@@ -458,7 +469,10 @@ test('[con-todo] BORRAR TODO en una campaña de prueba: pide escribirlo y el có
   await box.getByPlaceholder('BORRAR TODO').fill('BORRAR TODO')
   await button.click()
   await confirmWithCode(page, '¿Borrar TODOS los datos?', t.code, 'Borrar todo')
-  await expectDone(page, new RegExp(`^Se borraron: 1 grupos, 1 coordinadores, 1 líderes, ${2 + SELF} afiliados, \\d+ cruces y \\d+ personas\\.$`))
+  await expectDone(
+    page,
+    new RegExp(`^Se borraron: 1 grupos, 1 coordinadores, 1 líderes, ${2 + SELF} afiliados, \\d+ cruces y \\d+ personas\\.$`),
+  )
   await settle(page, 1000)
 
   // Quedó vacía, las cuentas siguen y hay un respaldo de antes de borrar

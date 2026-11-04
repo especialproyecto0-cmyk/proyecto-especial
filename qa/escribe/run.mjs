@@ -18,7 +18,8 @@ import { API_URL, APP_URL, QA_DIR } from '../lib/env.mjs'
 //   5. Pase lo que pase, apaga lo que prendió, borra la copia, la carpeta temporal y las fotos que
 //      se subieron al simulador. La base de prueba queda como estaba.
 //
-// Reporte: qa/report/escribe.html. Variables opcionales: QA_ESCRIBE_API_PORT, QA_ESCRIBE_APP_PORT.
+// Reporte: qa/report/escribe.html. Variables opcionales: QA_ESCRIBE_API_PORT, QA_ESCRIBE_APP_PORT y
+// QA_ESCRIBE_SOLO (solo las pruebas cuyo nombre lo tenga, ej. QA_ESCRIBE_SOLO=car-).
 
 const ROOT = join(QA_DIR, '..')
 const BACKEND = join(ROOT, 'backend-eve')
@@ -29,6 +30,7 @@ const APP_PORT = Number(process.env.QA_ESCRIBE_APP_PORT || 5273)
 const COPY_API = `http://localhost:${API_PORT}`
 const COPY_APP = `http://localhost:${APP_PORT}`
 const COPY_PREFIX = 'eve_qa_escribe_'
+const ONLY = process.env.QA_ESCRIBE_SOLO?.trim() ?? ''
 
 const isLocal = (url) => /^[a-z+]+:\/\/([^@/]*@)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(String(url ?? ''))
 
@@ -267,11 +269,12 @@ try {
         '--test-reporter-destination=stdout',
         '--test-reporter=junit',
         `--test-reporter-destination=${join(REPORT, 'escribe-api.xml')}`,
+        ...(ONLY ? [`--test-name-pattern=${ONLY}`] : []),
         'escribe/api/*.test.mjs',
       ],
       testEnv,
     ),
-    runTests('Navegador que escribe (copia local)', ['npx', 'playwright', 'test', '-c', 'escribe/playwright.config.mjs'], testEnv),
+    runTests('Navegador que escribe (copia local)', ['npx', 'playwright', 'test', '-c', 'escribe/playwright.config.mjs', ...(ONLY ? ['-g', ONLY, '--pass-with-no-tests'] : [])], testEnv),
   ]
   ok = results.every(Boolean)
 } catch (err) {

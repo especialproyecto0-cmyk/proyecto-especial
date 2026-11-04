@@ -110,3 +110,63 @@ export async function closeNotice(page, button = /^(Entendido|Listo|Aceptar|Cerr
   await dialog.getByRole('button', { name: button }).click()
   return text
 }
+
+// Personas de prueba creadas por la API (para que cada prueba tenga lo suyo y no dependa de otra).
+// Cédulas de 10 cifras: 9 + el tipo + la corrida + un número, que no chocan con las de la campaña.
+const cedulaFor = (kind, n) => `9${kind}${RUN}${String(n).padStart(2, '0')}`
+export async function makeCoordinator(kind, n, extra = {}) {
+  const groupCode = extra.groupCode ?? (await getOk('/groups', 'admin'))[0]?.code
+  const p = { cedula: cedulaFor(kind, n), firstName: `COORD ${kind}${n}`, lastName: `QA ${RUN}`, groupCode, ...extra }
+  await ok('POST', '/coordinators', 'admin', p)
+  return p
+}
+export async function makeLeader(kind, n, coordinatorCedula, extra = {}) {
+  const p = { cedula: cedulaFor(kind, n), firstName: `LIDER ${kind}${n}`, lastName: `QA ${RUN}`, coordinatorCedula, ...extra }
+  await ok('POST', '/leaders', 'admin', p)
+  return p
+}
+export async function makeAffiliate(kind, n, leaderCedula, extra = {}) {
+  const p = { cedula: cedulaFor(kind, n), firstName: `AFILIADO ${kind}${n}`, lastName: `QA ${RUN}`, leaderCedula, ...extra }
+  await ok('POST', '/affiliates', 'admin', p)
+  return p
+}
+export const fullName = (p) => `${p.firstName} ${p.lastName}`
+
+// Entrar por la API con un usuario recién creado (para ver que su cuenta sirve y qué rol tiene)
+export async function loginAs(username, password) {
+  const res = await fetch(`${API_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  return { status: res.status, body: await res.json().catch(() => null) }
+}
+
+// Entrar en el navegador con una sesión que no es de qa/.env.qa (un ayudante recién creado…)
+export async function enterWith(page, token, user) {
+  await page.addInitScript(
+    ([t, u]) => {
+      if (!sessionStorage.getItem('qa-session-set')) {
+        localStorage.setItem('token', t)
+        localStorage.setItem('user', JSON.stringify(u))
+        sessionStorage.setItem('qa-session-set', '1')
+      }
+    },
+    [token, user],
+  )
+  return watch(page)
+}
+
+// Ponerle foto a una persona como lo hace el Admin (permiso firmado, el simulador y guardar)
+export async function putPersonPhoto(cedula, jpegBytes) {
+  const { tickets } = await ok('POST', '/person-photos/bulk/tickets', 'admin', { cedulas: [cedula] })
+  const [ticket] = tickets
+  for (const part of [ticket.photo, ticket.thumb]) {
+    const form = new FormData()
+    for (const [k, v] of Object.entries(part.fields)) form.append(k, v)
+    form.append('file', new Blob([jpegBytes], { type: 'image/jpeg' }), 'foto.jpg')
+    const res = await fetch(part.url, { method: 'POST', body: form })
+    if (!res.ok) throw new Error(`El simulador de fotos respondió ${res.status}`)
+  }
+  await ok('POST', '/person-photos/bulk/save', 'admin', { items: [{ cedula, photoPath: ticket.key }], replace: true })
+}

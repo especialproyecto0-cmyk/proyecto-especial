@@ -1,0 +1,94 @@
+import { expect, test } from '@playwright/test'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { QA_DIR } from '../../lib/env.mjs'
+import { request } from '../../lib/api.mjs'
+import { settle } from '../../e2e/lib.mjs'
+import { RUN, enterAs, expectHealthy, fullName, loginAs, makeCoordinator, makeLeader } from '../lib.mjs'
+
+// Credenciales: generar las de coordinadores y líderes, crear cuentas de staff (y que cada una entre
+// con su rol) y la carga masiva de staff por Excel. Las contraseñas que salen en pantalla se usan
+// solo aquí, para entrar; nunca se escriben en el reporte.
+
+const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
+
+// La tabla amarilla de «Guarda esto ahora»: [{ name, role, username, password }]
+async function generatedRows(page) {
+  const rows = page.locator('div.bg-yellow-50 table tbody tr')
+  await expect(rows.first()).toBeVisible({ timeout: 30_000 })
+  return rows.evaluateAll((trs) =>
+    trs.map((tr) => {
+      const [name, role, username, password] = [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())
+      return { name, role, username, password }
+    }),
+  )
+}
+
+// Entra con la cuenta nueva y revisa su rol; un rol que no es Admin no puede crear grupos
+async function expectAccount(row, role) {
+  expect(row.username, `${row.name}: usuario`).not.toBe('—')
+  const r = await loginAs(row.username, row.password)
+  expect(r.status, `${row.name} entra`).toBeLessThan(300)
+  expect(r.body.user.role, `${row.name}: rol`).toBe(role)
+  if (role !== 'admin') {
+    const denied = await request('POST', '/groups', { token: r.body.access_token, body: { code: 'NO', name: 'NO' } })
+    expect(denied.status, `${row.name} no puede lo del Admin`).toBe(403)
+  }
+}
+
+test('[cre-generar] Genera credenciales de coordinadores y líderes', async ({ page }) => {
+  const coordinator = await makeCoordinator(3, 1)
+  const leader = await makeLeader(3, 2, coordinator.cedula)
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/credenciales')
+  await settle(page)
+  await page.getByLabel(new RegExp(`${fullName(coordinator)}.*CC ${coordinator.cedula}`)).check()
+  await page.getByPlaceholder('Buscar por nombre o cédula...').fill(leader.cedula)
+  await page.getByLabel(new RegExp(`${fullName(leader)}.*CC ${leader.cedula}`)).check()
+  await page.getByRole('button', { name: 'Generar credenciales (2 seleccionados)' }).click()
+  const rows = await generatedRows(page)
+  expect(rows.map((r) => r.name).sort()).toEqual([fullName(coordinator), fullName(leader)].sort())
+  await expectAccount(rows.find((r) => r.name === fullName(coordinator)), 'coordinator')
+  await expectAccount(rows.find((r) => r.name === fullName(leader)), 'leader')
+  // Ya no salen entre los que no tienen credenciales
+  await expect(page.getByLabel(new RegExp(`CC ${coordinator.cedula}`))).toBeHidden()
+  await expectHealthy(page, w)
+})
+
+test('[cre-staff] Crea un Supervisor, un Revisor, un Pedagogo de líderes, uno de afiliados y un Llamador', async ({ page }) => {
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/credenciales')
+  await settle(page)
+  for (const role of ['supervisor', 'reviewer', 'pedagogo', 'pedagogo_afiliados', 'llamador']) {
+    await page.locator('#staff-role').selectOption(role)
+    await page.locator('#staff-first').fill(`STAFF ${role.toUpperCase().replace('_', ' ')}`)
+    await page.locator('#staff-last').fill(`QA ${RUN}`)
+    await page.locator('button[type=submit]', { hasText: /^Crear .+ y generar credenciales$/ }).click()
+    await expect(page.locator('div.bg-yellow-50 table tbody tr td').first()).toHaveText(`STAFF ${role.toUpperCase().replace('_', ' ')} QA ${RUN}`)
+    const [row] = await generatedRows(page)
+    await expectAccount(row, role)
+  }
+  await expectHealthy(page, w)
+})
+
+test('[cre-masiva] Carga masiva de staff por Excel (NOMBRES, APELLIDOS)', async ({ page }) => {
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/credenciales')
+  await settle(page)
+  const people = [1, 2, 3].map((n) => ({ NOMBRES: `LLAMADOR MASIVO ${n}`, APELLIDOS: `QA ${RUN}` }))
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(people), 'Hoja1')
+  const c = page.locator('div.bg-white.rounded-lg.shadow').filter({ has: page.getByText('Carga masiva de staff', { exact: true }) })
+  await c.locator('label:text-is("Rol") + select').selectOption('llamador')
+  await c.locator('input[type=file]').setInputFiles({
+    name: 'staff.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }),
+  })
+  await expect(c.getByText('✓ staff.xlsx — 3 personas detectadas')).toBeVisible()
+  await c.getByRole('button', { name: 'Crear 3 cuentas y generar credenciales' }).click()
+  const rows = await generatedRows(page)
+  expect(rows.map((r) => r.name).sort()).toEqual(people.map((p) => `${p.NOMBRES} ${p.APELLIDOS}`).sort())
+  for (const row of rows) await expectAccount(row, 'llamador')
+  await expectHealthy(page, w)
+})

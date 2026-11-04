@@ -170,3 +170,16 @@ export async function putPersonPhoto(cedula, jpegBytes) {
   }
   await ok('POST', '/person-photos/bulk/save', 'admin', { items: [{ cedula, photoPath: ticket.key }], replace: true })
 }
+
+// El líder sube la foto (volante) de uno de sus afiliados, como lo hace su pantalla
+export async function leaderUploadsPhoto(affiliateCedula, jpegBytes) {
+  const ticket = await ok('GET', `/affiliates/${affiliateCedula}/upload-signature`, 'leader')
+  for (const part of [ticket.photo, ticket.thumb].filter(Boolean)) {
+    const form = new FormData()
+    for (const [k, v] of Object.entries(part.fields)) form.append(k, v)
+    form.append('file', new Blob([jpegBytes], { type: 'image/jpeg' }), 'foto.jpg')
+    const res = await fetch(part.url, { method: 'POST', body: form })
+    if (!res.ok) throw new Error(`El simulador de fotos respondió ${res.status}`)
+  }
+  await ok('PATCH', `/affiliates/${affiliateCedula}/upload-photo`, 'leader', { photoUrl: ticket.key })
+}

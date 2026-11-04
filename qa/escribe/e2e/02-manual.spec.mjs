@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
 import { FOTOS } from '../../datos/fotos-prueba.mjs'
-import { RUN, enterAs, expectHealthy, getOk, saved } from '../lib.mjs'
+import { RUN, cedulaOf, enterAs, expectHealthy, getOk, saved } from '../lib.mjs'
 
 // Cargas › Manual: un grupo, un coordinador (con foto), un líder (sin foto) y un afiliado (con la
 // dirección por partes y un celular con +57), y después buscarlos. Se crean en la copia.
 
 const P = {
   group: { code: `QM${RUN}`, name: `GRUPO MANUAL ${RUN}` },
-  coordinator: { cedula: `91${RUN}01`, firstName: 'COORDINADORA', lastName: `MANUAL ${RUN}` },
-  leader: { cedula: `91${RUN}02`, firstName: 'LIDER', lastName: `MANUAL ${RUN}` },
-  affiliate: { cedula: `91${RUN}03`, firstName: 'AFILIADA', lastName: `MANUAL ${RUN}` },
+  coordinator: { cedula: cedulaOf(12, 1), firstName: 'COORDINADORA', lastName: `MANUAL ${RUN}` },
+  leader: { cedula: cedulaOf(12, 2), firstName: 'LIDER', lastName: `MANUAL ${RUN}` },
+  affiliate: { cedula: cedulaOf(12, 3), firstName: 'AFILIADA', lastName: `MANUAL ${RUN}` },
 }
 const photo = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(FOTOS[0], 'base64') }
 const selectAfter = (page, label) => page.locator(`label:text-is("${label}") + select`)
@@ -26,7 +26,9 @@ async function person(page, p) {
 
 test.describe.configure({ mode: 'serial' })
 
-test('[car-manual] [car-manualfoto] En Manual crea un grupo, un coordinador con foto, un líder sin foto y un afiliado', async ({ page }) => {
+test('[car-manual] [car-manualfoto] En Manual crea un grupo, un coordinador con foto, un líder sin foto y un afiliado', async ({
+  page,
+}) => {
   const w = await enterAs(page, 'admin')
   await page.goto('/#/cargas/manual')
   await settle(page)
@@ -78,7 +80,7 @@ test('[car-manual] [car-manualfoto] En Manual crea un grupo, un coordinador con 
 
 test('[car-direccion] Escribe una dirección por partes y un celular con espacios y +57', async ({ page }) => {
   const w = await enterAs(page, 'admin')
-  const p = { cedula: `91${RUN}04`, firstName: 'DIRECCION', lastName: `PRUEBA ${RUN}` }
+  const p = { cedula: cedulaOf(12, 4), firstName: 'DIRECCION', lastName: `PRUEBA ${RUN}` }
   await page.goto('/#/cargas/manual')
   await settle(page)
   await typeTab(page, 'Afiliado')

@@ -12,16 +12,21 @@ const jpeg = (i) => Buffer.from(FOTOS[i % FOTOS.length], 'base64')
 // Dos afiliados nuevos del líder de prueba, con la foto subida (por validar)
 async function twoToReview(kind) {
   const leader = (await session('leader')).user.personCedula
-  const a = await makeAffiliate(kind, 1, leader)
-  const b = await makeAffiliate(kind, 2, leader)
+  const a = await makeAffiliate(19, kind * 10 + 1, leader)
+  const b = await makeAffiliate(19, kind * 10 + 2, leader)
   await leaderUploadsPhoto(a.cedula, jpeg(0))
   await leaderUploadsPhoto(b.cedula, jpeg(1))
   return { leader, a, b }
 }
-const statusOf = async (leader, cedula) => (await getOk(`/affiliates/by-leader/${leader}`, 'leader')).find((x) => x.personCedula === cedula)?.photoStatus
+const statusOf = async (leader, cedula) =>
+  (await getOk(`/affiliates/by-leader/${leader}`, 'leader')).find((x) => x.personCedula === cedula)?.photoStatus
 
 async function decide(page, person, button) {
-  const row = page.locator('div').filter({ has: page.getByText(new RegExp(`^${fullName(person)}$`, 'i')) }).filter({ has: page.getByRole('button', { name: button, exact: true }) }).last()
+  const row = page
+    .locator('div')
+    .filter({ has: page.getByText(new RegExp(`^${fullName(person)}$`, 'i')) })
+    .filter({ has: page.getByRole('button', { name: button, exact: true }) })
+    .last()
   const done = saved(page, new RegExp(`/affiliates/${person.cedula}/review$`), 'PATCH')
   await row.getByRole('button', { name: button, exact: true }).click()
   expect((await done).status()).toBeLessThan(300)
@@ -37,7 +42,10 @@ async function reviewFlow(page, role, kind) {
   const coordName = l.leader.coordinator.name
   const leaderName = `${l.person.firstName} ${l.person.lastName}`
   await page.getByRole('button', { name: new RegExp(`Coordinador: ${coordName}`, 'i') }).click()
-  await page.getByRole('button', { name: new RegExp(`Líder: ${leaderName}`, 'i') }).first().click()
+  await page
+    .getByRole('button', { name: new RegExp(`Líder: ${leaderName}`, 'i') })
+    .first()
+    .click()
   await expect(page.getByText(new RegExp(`^${fullName(a)}$`, 'i')).first()).toBeVisible()
   await decide(page, a, 'Aprobar')
   await decide(page, b, 'Rechazar')

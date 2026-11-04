@@ -8,7 +8,7 @@ import { enterAs, expectHealthy, getOk, makeAffiliate, saved } from '../lib.mjs'
 
 test('[lid-foto] El líder sube la foto de un afiliado desde el celular', async ({ page }) => {
   const leader = (await session('leader')).user.personCedula
-  const a = await makeAffiliate(0, 1, leader)
+  const a = await makeAffiliate(20, 1, leader)
   const w = await enterAs(page, 'leader')
   await page.goto('/')
   await settle(page, 800)

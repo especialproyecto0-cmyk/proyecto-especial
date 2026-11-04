@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
 import { settle } from '../../e2e/lib.mjs'
-import { RUN, enterAs, expectHealthy, getOk } from '../lib.mjs'
+import { RUN, cedulaOf, enterAs, expectHealthy, getOk } from '../lib.mjs'
 
 // Cargas › Por Excel: coordinadores, líderes (los dos modos) y afiliados (con jerarquía y eligiendo
 // el líder), un archivo equivocado y el bloqueo mientras sube. Los Excel se arman aquí mismo con la
@@ -13,10 +13,18 @@ const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('
 function excel(rows, name = 'carga.xlsx') {
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), 'Hoja1')
-  return { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) }
+  return {
+    name,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }),
+  }
 }
-const ced = (n) => `92${RUN}${String(n).padStart(2, '0')}`
-const card = (page, title) => page.locator('div.bg-white.rounded-lg.shadow').filter({ has: page.getByText(title, { exact: true }) }).first()
+const ced = (n) => cedulaOf(13, n)
+const card = (page, title) =>
+  page
+    .locator('div.bg-white.rounded-lg.shadow')
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .first()
 const selectAfter = (scope, label) => scope.locator(`label:text-is("${label}") + select`)
 
 // Sube el Excel en una tarjeta y espera el resultado: «N de N cargados», «N nuevos»
@@ -28,9 +36,19 @@ async function uploadIn(scope, file, rows) {
   await expect(scope.getByText(`${rows} nuevos`)).toBeVisible()
 }
 
-const COORDS = [1, 2].map((n) => ({ CEDULA: ced(n), NOMBRES: 'COORD EXCEL', APELLIDOS: `NUMERO ${n} ${RUN}`, TELCELU: `30012${RUN.slice(-3)}0${n}` }))
+const COORDS = [1, 2].map((n) => ({
+  CEDULA: ced(n),
+  NOMBRES: 'COORD EXCEL',
+  APELLIDOS: `NUMERO ${n} ${RUN}`,
+  TELCELU: `30012${RUN.slice(-3)}0${n}`,
+}))
 const LEADERS_FIXED = [3, 4, 5].map((n) => ({ CEDULA: ced(n), NOMBRES: 'LIDER EXCEL', APELLIDOS: `NUMERO ${n} ${RUN}` }))
-const LEADERS_MIXED = [6, 7].map((n, i) => ({ COORDINA: COORDS[i].CEDULA, CEDULA: ced(n), NOMBRES: 'LIDER MIXTO', APELLIDOS: `NUMERO ${n} ${RUN}` }))
+const LEADERS_MIXED = [6, 7].map((n, i) => ({
+  COORDINA: COORDS[i].CEDULA,
+  CEDULA: ced(n),
+  NOMBRES: 'LIDER MIXTO',
+  APELLIDOS: `NUMERO ${n} ${RUN}`,
+}))
 const AFF_TREE = [8, 9, 10].map((n) => ({ LIDER: ced(6), CEDULA: ced(n), NOMBRES: 'AFILIADO EXCEL', APELLIDOS: `NUMERO ${n} ${RUN}` }))
 const AFF_PICKED = [11, 12].map((n) => ({ CEDULA: ced(n), NOMBRES: 'AFILIADO ELEGIDO', APELLIDOS: `NUMERO ${n} ${RUN}` }))
 
@@ -76,8 +94,16 @@ test('[car-afil] Carga un Excel de afiliados, con y sin columna de líder', asyn
   await uploadIn(c, excel(AFF_PICKED), AFF_PICKED.length)
   const tree = await getOk(`/affiliates/by-leader/${ced(6)}`, 'admin')
   const picked = await getOk(`/affiliates/by-leader/${LEADERS_FIXED[0].CEDULA}`, 'admin')
-  for (const row of AFF_TREE) expect(tree.some((a) => a.personCedula === row.CEDULA), row.CEDULA).toBe(true)
-  for (const row of AFF_PICKED) expect(picked.some((a) => a.personCedula === row.CEDULA), row.CEDULA).toBe(true)
+  for (const row of AFF_TREE)
+    expect(
+      tree.some((a) => a.personCedula === row.CEDULA),
+      row.CEDULA,
+    ).toBe(true)
+  for (const row of AFF_PICKED)
+    expect(
+      picked.some((a) => a.personCedula === row.CEDULA),
+      row.CEDULA,
+    ).toBe(true)
   await expectHealthy(page, w)
 })
 
@@ -98,13 +124,22 @@ test('[car-malo] Carga un archivo equivocado: otras columnas, vacío o que no es
   // Vacío (solo los encabezados): tampoco deja subir
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['LIDER', 'CEDULA', 'NOMBRES', 'APELLIDOS']]), 'Hoja1')
-  await input.setInputFiles({ name: 'vacio.xlsx', mimeType: 'application/octet-stream', buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) })
+  await input.setInputFiles({
+    name: 'vacio.xlsx',
+    mimeType: 'application/octet-stream',
+    buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }),
+  })
   await expect(upload).toBeDisabled()
   await c.getByRole('button', { name: 'Cancelar' }).click()
 
   // Un archivo que no es un Excel: o no se puede leer, o no trae las columnas; nunca deja subir
   await input.setInputFiles({ name: 'foto.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('esto no es un excel') })
-  await expect(c.getByRole('alert').or(c.getByText(/⚠ Faltan columnas obligatorias/)).first()).toBeVisible()
+  await expect(
+    c
+      .getByRole('alert')
+      .or(c.getByText(/⚠ Faltan columnas obligatorias/))
+      .first(),
+  ).toBeVisible()
   await expect(upload).toBeDisabled()
   await expectHealthy(page, w)
 })
@@ -147,11 +182,16 @@ test('[car-export] En Exportar descarga Coordinadores, Líderes, Afiliados y Tod
     const button = dialog.getByRole('button', { name: 'Descargar Excel' }).last()
     await expect(button).toBeEnabled({ timeout: 90_000 })
     const [file] = await Promise.all([page.waitForEvent('download'), button.click()])
-    const book = XLSX.read(await file.createReadStream().then((st) => new Promise((ok) => {
-      const parts = []
-      st.on('data', (d) => parts.push(d))
-      st.on('end', () => ok(Buffer.concat(parts)))
-    })))
+    const book = XLSX.read(
+      await file.createReadStream().then(
+        (st) =>
+          new Promise((ok) => {
+            const parts = []
+            st.on('data', (d) => parts.push(d))
+            st.on('end', () => ok(Buffer.concat(parts)))
+          }),
+      ),
+    )
     await page.getByRole('button', { name: 'Cerrar vista previa' }).click()
     return book
   }

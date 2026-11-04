@@ -4,10 +4,9 @@ import { enterAs, expectHealthy, fullName, getOk, makeCoordinator, ok, saved } f
 
 // El plazo para digitar de un coordinador, con los atajos, cuando su cuenta vence antes.
 
-
 test('[car-plazo] Ponle el plazo de digitar con los atajos a uno cuya cuenta vence antes', async ({ page }) => {
   // Un coordinador con cuenta que vence en 2 días
-  const c = await makeCoordinator(7, 1)
+  const c = await makeCoordinator(17, 1)
   await ok('POST', '/users/bulk-generate', 'admin', { candidates: [{ personCedula: c.cedula, role: 'coordinator' }] })
   const soon = new Date(Date.now() + 2 * 24 * 3600 * 1000)
   await ok('POST', '/users/access-until', 'admin', { cedulas: [c.cedula], until: soon.toISOString() })
@@ -43,7 +42,7 @@ test('[car-plazo] Ponle el plazo de digitar con los atajos a uno cuya cuenta ven
   await expect(sheet).toBeHidden()
 
   // En el servidor: puede digitar una semana, y su cuenta quedó hasta ese mismo momento
-  const access = (await getOk('/coordinator-access', 'admin'))
+  const access = await getOk('/coordinator-access', 'admin')
   const mine = (access.rows ?? access.coordinators ?? access).find((r) => r.cedula === c.cedula || r.personCedula === c.cedula)
   const until = new Date(mine.digitUntil)
   expect(until.getTime() - Date.now()).toBeGreaterThan(6 * 24 * 3600 * 1000)

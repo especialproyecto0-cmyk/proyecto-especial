@@ -3,6 +3,7 @@ import { request, session } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
 import { FOTOS } from '../../datos/fotos-prueba.mjs'
 import {
+  cedulaOf,
   enterAs,
   enterWith,
   expectHealthy,
@@ -38,7 +39,9 @@ async function confirmWith(page, label) {
   await expect(dialog).toBeHidden()
 }
 
-test('[car-ayudantes] El Admin agrega ayudantes a un coordinador, les cambia la contraseña, los suspende, reactiva y quita', async ({ page }) => {
+test('[car-ayudantes] El Admin agrega ayudantes a un coordinador, les cambia la contraseña, los suspende, reactiva y quita', async ({
+  page,
+}) => {
   const s = await session('coordinator')
   const person = (await getOk(`/lookup/person/${s.user.personCedula}`, 'admin')).person
   coordinator = { cedula: person.cedula, name: `${person.firstName} ${person.lastName}` }
@@ -79,7 +82,9 @@ test('[car-ayudantes] El Admin agrega ayudantes a un coordinador, les cambia la 
   await named.li.getByRole('button', { name: 'Suspender' }).click()
   await confirmWith(page, 'Suspender')
   await expect(named.li.getByRole('button', { name: 'Reactivar' })).toBeVisible()
-  expect((await request('GET', '/coordinator-digit/me', { token: live.body.access_token })).status, 'suspendido: su sesión se cerró').toBe(401)
+  expect((await request('GET', '/coordinator-digit/me', { token: live.body.access_token })).status, 'suspendido: su sesión se cerró').toBe(
+    401,
+  )
   expect((await loginAs(helpers.named.username, helpers.named.password)).status, 'suspendido no entra').toBeGreaterThanOrEqual(400)
   await named.li.getByRole('button', { name: 'Reactivar' }).click()
   await expect(named.li.getByRole('button', { name: 'Suspender' })).toBeVisible()
@@ -127,10 +132,14 @@ test.describe('El coordinador y su ayudante', () => {
   test('[coo-digitar] El coordinador escoge un líder y guarda afiliados con y sin foto, y uno sin señal', async ({ page, context }) => {
     const s = await session('coordinator')
     await putPersonPhoto(s.user.personCedula, jpeg(0))
-    leader = await makeLeader(5, 1, s.user.personCedula)
+    leader = await makeLeader(15, 1, s.user.personCedula)
     await putPersonPhoto(leader.cedula, jpeg(2))
     await allowDigit(s.user.personCedula, false)
-    const people = [1, 2, 3].map((n) => ({ cedula: `95${leader.cedula.slice(2, 8)}${n}${n}`, firstName: `DIGITADO ${n}`, lastName: 'POR COORDINADOR' }))
+    const people = [1, 2, 3].map((n) => ({
+      cedula: cedulaOf(15, 10 + n),
+      firstName: `DIGITADO ${n}`,
+      lastName: 'POR COORDINADOR',
+    }))
     const w = await enterAs(page, 'coordinator')
     await page.goto('/')
     await settle(page, 800)
@@ -150,7 +159,12 @@ test.describe('El coordinador y su ayudante', () => {
     await expect(page.getByRole('list', { name: 'Por subir' })).toBeHidden({ timeout: 60_000 })
 
     for (const p of people) {
-      await expect(sent(page).locator('li').filter({ hasText: new RegExp(titleCase(fullName(p)), 'i') }).getByText('Por verificar')).toBeVisible()
+      await expect(
+        sent(page)
+          .locator('li')
+          .filter({ hasText: new RegExp(titleCase(fullName(p)), 'i') })
+          .getByText('Por verificar'),
+      ).toBeVisible()
     }
     const drafts = await getOk(`/coordinator-digit/leaders/${leader.cedula}/drafts`, 'coordinator')
     expect((drafts.drafts ?? drafts).length).toBe(3)
@@ -164,7 +178,7 @@ test.describe('El coordinador y su ayudante', () => {
     await page.goto('/')
     await settle(page, 800)
     const card = page.getByRole('region', { name: 'Tus ayudantes para digitar' })
-    const head = card.getByRole('button', { name: /Tus ayudantes para digitar · 1/ })
+    const head = card.getByRole('button', { name: /Tus ayudantes para digitar · \d+/ })
     await expect(head).toHaveAttribute('aria-expanded', 'false')
     await head.click()
     await card.getByRole('button', { name: /Mariana Prueba/ }).click()
@@ -177,14 +191,19 @@ test.describe('El coordinador y su ayudante', () => {
 
     // El ayudante: «Digitas para …», los líderes de ese coordinador, y digita uno
     const h = await loginAs(helpers.named.username, helpers.named.password)
-    const helperContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: page.url().split('/#')[0] })
+    const helperContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      baseURL: page.url().split('/#')[0],
+    })
     const hp = await helperContext.newPage()
     const hw = await enterWith(hp, h.body.access_token, h.body.user)
     await hp.goto('/')
     await settle(hp, 800)
     await expect(hp.getByText(/^Digitas para /)).toBeVisible()
     await openLeader(hp, leader)
-    const p = { cedula: `95${leader.cedula.slice(2, 8)}44`, firstName: 'DIGITADO', lastName: 'POR AYUDANTE' }
+    const p = { cedula: cedulaOf(15, 44), firstName: 'DIGITADO', lastName: 'POR AYUDANTE' }
     const done = saved(hp, /\/coordinator-digit\/affiliates$/)
     await digit(hp, p)
     expect((await done).status()).toBeLessThan(300)
@@ -193,11 +212,14 @@ test.describe('El coordinador y su ayudante', () => {
     await helperContext.close()
   })
 
-  test('[coo-ayudante-foto] Con la foto obligatoria, el ayudante no digita a un líder sin foto ni si el coordinador no tiene la suya', async ({ page, browser }) => {
+  test('[coo-ayudante-foto] Con la foto obligatoria, el ayudante no digita a un líder sin foto ni si el coordinador no tiene la suya', async ({
+    page,
+    browser,
+  }) => {
     test.skip(!helpers.named, 'necesita el ayudante de [car-ayudantes]')
     const s = await session('coordinator')
     const coordFirst = titleCase((await getOk(`/lookup/person/${s.user.personCedula}`, 'admin')).person.firstName.split(' ')[0])
-    const noPhoto = await makeLeader(5, 2, s.user.personCedula)
+    const noPhoto = await makeLeader(15, 2, s.user.personCedula)
     await allowDigit(s.user.personCedula, true)
     const h = await loginAs(helpers.named.username, helpers.named.password)
     const w = await enterWith(page, h.body.access_token, h.body.user)
@@ -217,14 +239,19 @@ test.describe('El coordinador y su ayudante', () => {
     await expectHealthy(page, w)
 
     // Un coordinador que todavía no ha puesto su foto: su ayudante espera
-    const c2 = await makeCoordinator(5, 3)
-    const l2 = await makeLeader(5, 4, c2.cedula)
+    const c2 = await makeCoordinator(15, 3)
+    const l2 = await makeLeader(15, 4, c2.cedula)
     await putPersonPhoto(l2.cedula, jpeg(2))
     await allowDigit(c2.cedula, true)
     const list = await ok('POST', '/coordinator-helpers', 'admin', { coordinator: c2.cedula, name: 'Ayudante Espera' })
     const h2 = list.helpers.find((x) => /Espera/i.test(x.name))
     const login2 = await loginAs(h2.username, h2.password)
-    const other = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: page.url().split('/#')[0] })
+    const other = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      baseURL: page.url().split('/#')[0],
+    })
     const p2 = await other.newPage()
     const w2 = await enterWith(p2, login2.body.access_token, login2.body.user)
     await p2.goto('/')

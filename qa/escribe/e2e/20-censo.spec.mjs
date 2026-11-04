@@ -31,31 +31,51 @@ const shared = {}
 async function censusFiles(cedulas) {
   const dir = mkdtempSync(join(tmpdir(), 'qa-escribe-censo-'))
   const puestos = [1, 2].map((k) => ({
-    DIVDEP: '08', DIVMUN: '001', DIVZON: '01', DIVPUE: String(k).padStart(2, '0'),
-    DIVNOMDEP: 'ATLANTICO', DIVNOMMUN: 'BARRANQUILLA', DIVNOMPUE: `COLEGIO QA ${k}`, DIVDIRPUE: `CALLE ${k} # 1-1`, DIVNOMLOC: 'RIOMAR',
+    DIVDEP: '08',
+    DIVMUN: '001',
+    DIVZON: '01',
+    DIVPUE: String(k).padStart(2, '0'),
+    DIVNOMDEP: 'ATLANTICO',
+    DIVNOMMUN: 'BARRANQUILLA',
+    DIVNOMPUE: `COLEGIO QA ${k}`,
+    DIVDIRPUE: `CALLE ${k} # 1-1`,
+    DIVNOMLOC: 'RIOMAR',
   }))
   const divipol = await DBFFile.create(join(dir, 'divipol.dbf'), [
-    { name: 'DIVDEP', type: 'C', size: 2 }, { name: 'DIVMUN', type: 'C', size: 3 }, { name: 'DIVZON', type: 'C', size: 2 },
-    { name: 'DIVPUE', type: 'C', size: 2 }, { name: 'DIVNOMDEP', type: 'C', size: 30 }, { name: 'DIVNOMMUN', type: 'C', size: 30 },
-    { name: 'DIVNOMPUE', type: 'C', size: 60 }, { name: 'DIVDIRPUE', type: 'C', size: 60 }, { name: 'DIVNOMLOC', type: 'C', size: 30 },
+    { name: 'DIVDEP', type: 'C', size: 2 },
+    { name: 'DIVMUN', type: 'C', size: 3 },
+    { name: 'DIVZON', type: 'C', size: 2 },
+    { name: 'DIVPUE', type: 'C', size: 2 },
+    { name: 'DIVNOMDEP', type: 'C', size: 30 },
+    { name: 'DIVNOMMUN', type: 'C', size: 30 },
+    { name: 'DIVNOMPUE', type: 'C', size: 60 },
+    { name: 'DIVDIRPUE', type: 'C', size: 60 },
+    { name: 'DIVNOMLOC', type: 'C', size: 30 },
   ])
   await divipol.appendRecords(puestos)
   const censo = await DBFFile.create(join(dir, 'censo.dbf'), [
-    { name: 'CENCED', type: 'C', size: 15 }, { name: 'CENDEP', type: 'C', size: 2 }, { name: 'CENMUN', type: 'C', size: 3 },
-    { name: 'CENZON', type: 'C', size: 2 }, { name: 'CENPUE', type: 'C', size: 2 }, { name: 'CENMESA', type: 'C', size: 4 },
+    { name: 'CENCED', type: 'C', size: 15 },
+    { name: 'CENDEP', type: 'C', size: 2 },
+    { name: 'CENMUN', type: 'C', size: 3 },
+    { name: 'CENZON', type: 'C', size: 2 },
+    { name: 'CENPUE', type: 'C', size: 2 },
+    { name: 'CENMESA', type: 'C', size: 4 },
   ])
-  await censo.appendRecords(cedulas.map((c, i) => ({ CENCED: c, CENDEP: '08', CENMUN: '001', CENZON: '01', CENPUE: i % 2 ? '02' : '01', CENMESA: '1' })))
+  await censo.appendRecords(
+    cedulas.map((c, i) => ({ CENCED: c, CENDEP: '08', CENMUN: '001', CENZON: '01', CENPUE: i % 2 ? '02' : '01', CENMESA: '1' })),
+  )
   const read = (name) => ({ name, mimeType: 'application/octet-stream', buffer: readFileSync(join(dir, name)) })
   const files = { censo: read('censo.dbf'), divipol: read('divipol.dbf') }
   rmSync(dir, { recursive: true, force: true })
   return files
 }
-const crossOf = async (leader, cedula) => (await getOk(`/affiliates/by-leader/${leader}`, 'admin')).find((a) => a.personCedula === cedula)?.crossStatus
+const crossOf = async (leader, cedula) =>
+  (await getOk(`/affiliates/by-leader/${leader}`, 'admin')).find((a) => a.personCedula === cedula)?.crossStatus
 
 test('[cen-subir] [cen-estado] El Super Admin sube censo.DBF y divipol.DBF; el Admin ve el censo cargado', async ({ page, browser }) => {
   const leader = (await session('leader')).user.personCedula
-  const inCenso = await makeAffiliate(1, 41, leader)
-  const outside = await makeAffiliate(1, 42, leader)
+  const inCenso = await makeAffiliate(30, 1, leader)
+  const outside = await makeAffiliate(30, 2, leader)
   const theirs = (await getOk(`/affiliates/by-leader/${leader}`, 'admin')).map((a) => a.personCedula).filter((c) => c !== outside.cedula)
   Object.assign(shared, { leader, inCenso, outside })
   const files = await censusFiles([...new Set([...theirs, inCenso.cedula])])
@@ -64,7 +84,11 @@ test('[cen-subir] [cen-estado] El Super Admin sube censo.DBF y divipol.DBF; el A
   const w = await enterAs(page, 'superadmin')
   await page.goto('/')
   await settle(page, 800)
-  await page.getByRole('button', { name: 'Censo nacional' }).or(page.getByRole('tab', { name: 'Censo nacional' })).first().click()
+  await page
+    .getByRole('button', { name: 'Censo nacional' })
+    .or(page.getByRole('tab', { name: 'Censo nacional' }))
+    .first()
+    .click()
   await settle(page)
   const inputs = page.locator('input[type=file][accept=".dbf"]')
   await inputs.nth(0).setInputFiles(files.censo)
@@ -107,10 +131,24 @@ test('[cen-mano] El Super Admin agrega un registro a mano al censo y se aplica a
   const w = await enterAs(page, 'superadmin')
   await page.goto('/')
   await settle(page, 800)
-  await page.getByRole('button', { name: 'Censo nacional' }).or(page.getByRole('tab', { name: 'Censo nacional' })).first().click()
+  await page
+    .getByRole('button', { name: 'Censo nacional' })
+    .or(page.getByRole('tab', { name: 'Censo nacional' }))
+    .first()
+    .click()
   await settle(page)
-  const row = { CEDULA: shared.outside.cedula, DEPARTAMENTO: 'ATLANTICO', MUNICIPIO: 'BARRANQUILLA', PUESTO: 'COLEGIO QA 1', DIRECCION: 'CALLE 1 # 1-1', MESA: '2' }
-  await page.locator('input[type=file][accept=".xlsx,.xls"]').last().setInputFiles(xlsxFile([row], 'extra.xlsx'))
+  const row = {
+    CEDULA: shared.outside.cedula,
+    DEPARTAMENTO: 'ATLANTICO',
+    MUNICIPIO: 'BARRANQUILLA',
+    PUESTO: 'COLEGIO QA 1',
+    DIRECCION: 'CALLE 1 # 1-1',
+    MESA: '2',
+  }
+  await page
+    .locator('input[type=file][accept=".xlsx,.xls"]')
+    .last()
+    .setInputFiles(xlsxFile([row], 'extra.xlsx'))
   await page.getByRole('button', { name: 'Subir registros' }).click()
   await expect(page.getByText(/Guardados:\s*1/)).toBeVisible({ timeout: 60_000 })
   await expectHealthy(page, w)
@@ -136,7 +174,15 @@ test('[ext-subir] Compara una base externa: cuántas coinciden con afiliados y c
   const w = await enterAs(page, 'admin')
   await page.goto('/#/comparar')
   await settle(page, 800)
-  await page.locator('input[type=file]').first().setInputFiles(xlsxFile([...mine, ...strangers].map((c) => ({ CEDULA: c })), 'externa.xlsx'))
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(
+      xlsxFile(
+        [...mine, ...strangers].map((c) => ({ CEDULA: c })),
+        'externa.xlsx',
+      ),
+    )
   await page.getByRole('button', { name: 'Comparar', exact: true }).click()
   const box = (label) => page.getByText(label, { exact: true }).locator('xpath=..')
   await expect(box('Cédulas en la lista')).toContainText(String(mine.length + strangers.length))

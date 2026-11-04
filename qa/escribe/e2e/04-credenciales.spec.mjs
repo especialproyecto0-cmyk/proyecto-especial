@@ -37,8 +37,8 @@ async function expectAccount(row, role) {
 }
 
 test('[cre-generar] Genera credenciales de coordinadores y líderes', async ({ page }) => {
-  const coordinator = await makeCoordinator(3, 1)
-  const leader = await makeLeader(3, 2, coordinator.cedula)
+  const coordinator = await makeCoordinator(14, 1)
+  const leader = await makeLeader(14, 2, coordinator.cedula)
   const w = await enterAs(page, 'admin')
   await page.goto('/#/credenciales')
   await settle(page)
@@ -48,8 +48,14 @@ test('[cre-generar] Genera credenciales de coordinadores y líderes', async ({ p
   await page.getByRole('button', { name: 'Generar credenciales (2 seleccionados)' }).click()
   const rows = await generatedRows(page)
   expect(rows.map((r) => r.name).sort()).toEqual([fullName(coordinator), fullName(leader)].sort())
-  await expectAccount(rows.find((r) => r.name === fullName(coordinator)), 'coordinator')
-  await expectAccount(rows.find((r) => r.name === fullName(leader)), 'leader')
+  await expectAccount(
+    rows.find((r) => r.name === fullName(coordinator)),
+    'coordinator',
+  )
+  await expectAccount(
+    rows.find((r) => r.name === fullName(leader)),
+    'leader',
+  )
   // Ya no salen entre los que no tienen credenciales
   await expect(page.getByLabel(new RegExp(`CC ${coordinator.cedula}`))).toBeHidden()
   await expectHealthy(page, w)
@@ -64,7 +70,9 @@ test('[cre-staff] Crea un Supervisor, un Revisor, un Pedagogo de líderes, uno d
     await page.locator('#staff-first').fill(`STAFF ${role.toUpperCase().replace('_', ' ')}`)
     await page.locator('#staff-last').fill(`QA ${RUN}`)
     await page.locator('button[type=submit]', { hasText: /^Crear .+ y generar credenciales$/ }).click()
-    await expect(page.locator('div.bg-yellow-50 table tbody tr td').first()).toHaveText(`STAFF ${role.toUpperCase().replace('_', ' ')} QA ${RUN}`)
+    await expect(page.locator('div.bg-yellow-50 table tbody tr td').first()).toHaveText(
+      `STAFF ${role.toUpperCase().replace('_', ' ')} QA ${RUN}`,
+    )
     const [row] = await generatedRows(page)
     await expectAccount(row, role)
   }
@@ -120,7 +128,10 @@ test('[cre-filtros] Filtra por rol (también ayudantes y digitadores) y por coor
 
   // Líderes de un coordinador
   await role.selectOption('leader')
-  const byCoordinator = page.locator('select').filter({ has: page.locator('option', { hasText: 'Todos los coordinadores' }) }).first()
+  const byCoordinator = page
+    .locator('select')
+    .filter({ has: page.locator('option', { hasText: 'Todos los coordinadores' }) })
+    .first()
   await byCoordinator.selectOption(coordinator)
   const leadersOf = new Set((await getOk(`/leaders/by-coordinator/${coordinator}`, 'admin')).map((l) => l.personCedula))
   await expect.poll(shown).toBe(all.filter((u) => u.role === 'leader' && leadersOf.has(u.personCedula)).length)

@@ -1,6 +1,7 @@
 # QA de EVE
 
-Pruebas automáticas que **solo consultan**: no crean, no cambian y no borran registros.
+Pruebas automáticas que **solo consultan**: no crean, no cambian y no borran registros. La QA que
+sí escribe va aparte, solo local y sobre una copia (ver «QA que escribe» más abajo).
 
 | Tipo | Dónde | Qué revisa |
 |---|---|---|
@@ -42,6 +43,37 @@ Solo corre con la API y la base en `localhost`. Sube el censo como Super Admin (
 de toda la base local). Se corre una vez sobre la base de prueba y después se guarda una copia de esa
 base. Lo que una prueba necesite y la campaña no tenga, la prueba lo salta diciendo por qué (en el
 reporte sale «Se saltó»), sin contarlo como revisado.
+
+## QA que escribe (solo local, sobre una copia que se borra)
+
+`npm run qa -- escribe` prueba lo que cambia datos: cargas (Excel y Manual), digitar (coordinador,
+ayudante y digitador, con y sin foto, sin señal), verificar, planillas, fotos, censo, formatos,
+credenciales, ayudantes, plazos, pedagogos, llamadas y el mapa. `npm run qa` (sin «escribe») no
+cambia: solo mira.
+
+Cómo lo hace, sin tocar la base de prueba:
+
+1. Se niega si algo no es local: la API y la app de `qa/.env.qa`, la base (`QA_DATABASE_URL`, o la
+   `DATABASE_URL` del servidor) y, si hay fotos, su almacén (`S3_ENDPOINT` del simulador).
+2. Copia la base de prueba en una base nueva (`eve_qa_escribe_…`).
+3. Prende su propio servidor (puerto 3100) y sus propias pantallas (5273) sobre la copia, con los
+   respaldos en una carpeta temporal y sin consultas a Google.
+4. Corre `qa/escribe/api` y `qa/escribe/e2e`; cada archivo se niega a correr si no está contra la copia.
+5. Al final, pase lo que pase, apaga lo que prendió y borra la copia, la carpeta temporal y las fotos
+   que se subieron al simulador. Reporte: `qa/report/escribe.html`.
+
+Necesita: Postgres con sus herramientas (`pg_dump`, `pg_restore`, `createdb`, `dropdb`), el servidor
+compilado (si tiene cambios sin compilar, lo compila), las variables del servidor (las mismas con
+que corre el servidor local) y, para las fotos, el simulador de S3 prendido. La base de prueba debe
+tener los datos de `qa/datos/campana-prueba.mjs`.
+
+```
+QA_DATABASE_URL=postgres://postgres@localhost:5433/evesim npm run qa -- escribe
+```
+
+Solo algunas: `QA_ESCRIBE_SOLO=car- npm run qa -- escribe` (las que tengan «car-» en el nombre).
+Un error conocido de la app queda como prueba pendiente (`test.fixme`) con su explicación, para que
+salga en el reporte hasta que se arregle.
 
 ## Prueba de escala (solo local, esta sí escribe)
 

@@ -1,31 +1,39 @@
 import { expect, test } from '@playwright/test'
-import { session } from '../../lib/api.mjs'
+import { request } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
-import { RUN, enterAs, enterWith, expectHealthy, getOk, loginAs, makeLeader, ok, saved } from '../lib.mjs'
+import { RUN, cedulaOf, enterAs, enterWith, expectHealthy, getOk, loginAs, makeCoordinator, makeLeader, ok, saved } from '../lib.mjs'
 
 const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
 
 // Verificar lo que digitan los coordinadores, como un digitador con «Verificar»: ✓, ⚠ y ✗ (con
 // motivo), Deshacer, saltar uno, la Tabla y abrir uno desde ella.
 
-
 test.describe.configure({ mode: 'serial' })
 const shared = {} // lo que car-verificar deja para car-plancoord
 
 test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, deshace, salta y usa la Tabla', async ({ page }) => {
-  // Lo que va a verificar: 5 afiliados que digitó el coordinador de prueba para un líder nuevo
-  const s = await session('coordinator')
-  const coordinator = s.user.personCedula
+  // Lo que va a verificar: 5 afiliados que digitó un coordinador nuevo (solo suyo, para que el
+  // verificador no vea lo que digitaron las otras pruebas) para su líder
+  const c = await makeCoordinator(16, 1)
+  const [account] = await ok('POST', '/users/bulk-generate', 'admin', { candidates: [{ personCedula: c.cedula, role: 'coordinator' }] })
+  const cLogin = await loginAs(account.username, account.password)
   await ok('PATCH', '/coordinator-access/settings', 'admin', { photoRequired: false })
   const until = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
   const d = await ok('POST', '/digitizers', 'admin', { firstName: 'VERIFICADORA', lastName: `QA ${RUN}`, scope: { verify: true } })
-  await ok('PATCH', '/coordinator-access', 'admin', { cedulas: [coordinator], set: { digitEnabled: true, digitUntil: until, verifier: d.username } })
-  const leader = await makeLeader(6, 1, coordinator)
-  const people = [1, 2, 3, 4, 5].map((n) => ({ cedula: `96${leader.cedula.slice(2, 8)}${n}${n}`, firstName: `PARA VERIFICAR ${n}`, lastName: `QA ${RUN}` }))
-  for (const p of people) await ok('POST', '/coordinator-digit/affiliates', 'coordinator', { leaderCedula: leader.cedula, ...p })
+  await ok('PATCH', '/coordinator-access', 'admin', {
+    cedulas: [c.cedula],
+    set: { digitEnabled: true, digitUntil: until, verifier: d.username, showRejected: true },
+  })
+  const leader = await makeLeader(16, 2, c.cedula)
+  const people = [1, 2, 3, 4, 5].map((n) => ({ cedula: cedulaOf(16, 10 + n), firstName: `PARA VERIFICAR ${n}`, lastName: `QA ${RUN}` }))
+  const asCoordinator = (method, path, body) => request(method, path, { token: cLogin.body.access_token, body })
+  for (const p of people) {
+    const r = await asCoordinator('POST', '/coordinator-digit/affiliates', { leaderCedula: leader.cedula, ...p })
+    expect(r.status, JSON.stringify(r.data)?.slice(0, 200)).toBeLessThan(300)
+  }
 
   const login = await loginAs(d.username, d.password)
   expect(login.status).toBeLessThan(300)
@@ -49,7 +57,13 @@ test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, desh
   decided.push(await current())
   await record.getByRole('button', { name: '✗ No entra' }).first().click()
   const reasons = record.getByRole('radiogroup', { name: 'Motivo' })
-  for (const r of ['Fallecido', 'Cédula cancelada o suspendida: no puede votar', 'Policía o militar activo: no vota', 'Menor de edad', 'Datos repetidos o inventados'])
+  for (const r of [
+    'Fallecido',
+    'Cédula cancelada o suspendida: no puede votar',
+    'Policía o militar activo: no vota',
+    'Menor de edad',
+    'Datos repetidos o inventados',
+  ])
     await expect(reasons.getByText(r)).toBeVisible()
   await record.getByRole('button', { name: 'No entra', exact: true }).click()
   await expect(record.getByText('Escoge el motivo')).toBeVisible()
@@ -79,14 +93,17 @@ test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, desh
   await table.getByPlaceholder('Buscar por nombre, cédula o celular').fill(skipped)
   await expect(table.getByText(skipped).first()).toBeVisible()
   await table.getByPlaceholder('Buscar por nombre, cédula o celular').fill('')
-  await table.getByRole('button', { name: /^Saltados/ }).first().click()
+  await table
+    .getByRole('button', { name: /^Saltados/ })
+    .first()
+    .click()
   await table.getByText(skipped).first().click()
   await expect(record).toHaveAttribute('aria-label', `Registro de ${skipped}`)
   await record.getByRole('button', { name: '✓ Correcto' }).click()
   await expect(table).toBeVisible()
 
   // Lo que quedó en el servidor: de los 5, 1 no entra (menor de edad), 1 sigue por verificar y 3 se decidieron
-  const drafts = await getOk(`/coordinator-digit/leaders/${leader.cedula}/drafts`, 'coordinator')
+  const drafts = (await asCoordinator('GET', `/coordinator-digit/leaders/${leader.cedula}/drafts`)).data
   const list = drafts.drafts ?? drafts
   const count = (state) => list.filter((x) => (x.state ?? x.status) === state).length
   expect(list.length).toBe(5)
@@ -96,7 +113,9 @@ test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, desh
   await expectHealthy(page, w)
 })
 
-test('[car-plancoord] Planillas › De coordinadores: integra lo verificado, baja «No entraron» y revisa «Por verificar después»', async ({ page }) => {
+test('[car-plancoord] Planillas › De coordinadores: integra lo verificado, baja «No entraron» y revisa «Por verificar después»', async ({
+  page,
+}) => {
   test.skip(!shared.leader, 'necesita lo que verificó [car-verificar]')
   const { leader, list } = shared
   const stateOf = (state) => list.filter((x) => (x.state ?? x.status) === state)
@@ -108,7 +127,10 @@ test('[car-plancoord] Planillas › De coordinadores: integra lo verificado, baj
   await settle(page)
 
   // «⬇ No entraron»: el Excel trae al que no entró, con su motivo
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '⬇ No entraron (Excel con el motivo)' }).click()])
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '⬇ No entraron (Excel con el motivo)' }).click(),
+  ])
   const stream = await file.createReadStream()
   const bytes = await new Promise((done) => {
     const parts = []
@@ -122,7 +144,10 @@ test('[car-plancoord] Planillas › De coordinadores: integra lo verificado, baj
   expect(rows).toContain('Menor de edad')
 
   // Integrar lo verificado de la planilla de ese líder
-  await page.getByRole('checkbox', { name: new RegExp(`^Marcar la planilla de ${leader.firstName}`, 'i') }).first().check()
+  await page
+    .getByRole('checkbox', { name: new RegExp(`^Marcar la planilla de ${leader.firstName}`, 'i') })
+    .first()
+    .check()
   await page.getByRole('button', { name: /^Integrar \d+$/ }).click()
   const dialog = page.getByRole('dialog', { name: /^Integrar lo verificado/ })
   await expect(dialog).toBeVisible()

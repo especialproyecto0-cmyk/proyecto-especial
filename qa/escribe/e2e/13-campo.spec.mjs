@@ -27,7 +27,7 @@ test('[map-cubierto] Marca un puesto como cubierto y cambia la cobertura', async
   await box.click()
   expect((await done).status()).toBeLessThan(300)
   await expect(box).toBeChecked({ checked: !was })
-  const after = (await getOk('/map/voting-places', 'admin'))
+  const after = await getOk('/map/voting-places', 'admin')
   const now = (after.places ?? after).filter((p) => p.covered).length
   expect(Math.abs(now - before), 'la cobertura cambia en uno').toBe(1)
   await expect(page.getByText(`${now}/${(after.places ?? after).length}`).first()).toBeVisible()
@@ -43,8 +43,14 @@ test('[llm-registrar] El llamador registra el resultado de una llamada y el Admi
   await page.goto('/')
   await settle(page, 800)
   await page.getByPlaceholder('Buscar por nombre, cédula, celular o barrio...').fill(a.personCedula)
-  await page.getByRole('button', { name: new RegExp(`CC ${a.personCedula}`) }).first().click()
-  await page.locator('select').filter({ has: page.locator('option', { hasText: '— Elegir resultado —' }) }).selectOption('confirmado')
+  await page
+    .getByRole('button', { name: new RegExp(`CC ${a.personCedula}`) })
+    .first()
+    .click()
+  await page
+    .locator('select')
+    .filter({ has: page.locator('option', { hasText: '— Elegir resultado —' }) })
+    .selectOption('confirmado')
   await page.getByPlaceholder('Nota (opcional)').fill(note)
   const done = saved(page, /\/calls$/)
   await page.getByRole('button', { name: 'Registrar llamada' }).click()
@@ -63,6 +69,7 @@ test('[llm-registrar] El llamador registra el resultado de una llamada y el Admi
   await admin.close()
 })
 
+const noteForViews = {} // la nota de [pdg-nota], para [ped-lideres]
 const jpeg = (i) => ({ name: `foto${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(FOTOS[i % FOTOS.length], 'base64') })
 
 test('[pdg-nota] [pdg-correccion] El pedagogo deja una nota con fotos y corrige el celular; el Admin la ve', async ({ page, browser }) => {
@@ -75,7 +82,10 @@ test('[pdg-nota] [pdg-correccion] El pedagogo deja una nota con fotos y corrige 
   await page.goto('/')
   await settle(page, 800)
   await page.getByPlaceholder('Buscar líder...').fill(cedula)
-  await page.getByRole('button', { name: new RegExp(cedula) }).first().click()
+  await page
+    .getByRole('button', { name: new RegExp(cedula) })
+    .first()
+    .click()
   await page.locator('input[name=status]').first().check()
   await page.locator('input[name=hasPublicity]').first().check()
   await page.locator('input[name=addressCorrect]').first().check()
@@ -99,10 +109,15 @@ test('[pdg-nota] [pdg-correccion] El pedagogo deja una nota con fotos y corrige 
     const notes = await getOk(`/pedagogy/leaders/${cedula}/notes`, 'admin')
     return (notes.notes ?? notes).find((n) => n.notes === text)
   }
-  await expect.poll(async () => {
-    const n = await noteNow()
-    return n ? [n.leaderPhotoPath, n.housePhotoPath].filter(Boolean).length : -1
-  }, { message: 'la nota con sus dos fotos', timeout: 30_000 }).toBe(2)
+  await expect
+    .poll(
+      async () => {
+        const n = await noteNow()
+        return n ? [n.leaderPhotoPath, n.housePhotoPath].filter(Boolean).length : -1
+      },
+      { message: 'la nota con sus dos fotos', timeout: 30_000 },
+    )
+    .toBe(2)
   expect((await noteNow()).suggestedPhone).toBe('3007654321')
 
   // El Admin la ve en Pedagogía
@@ -111,24 +126,39 @@ test('[pdg-nota] [pdg-correccion] El pedagogo deja una nota con fotos y corrige 
   const aw = await enterAs(ap, 'admin')
   await ap.goto('/#/pedagogia/lideres')
   await settle(ap, 1000)
-  await ap.getByRole('tab', { name: /^Visitas/ }).first().click()
+  await ap
+    .getByRole('tab', { name: /^Visitas/ })
+    .first()
+    .click()
   await ap.getByLabel('Buscar en las visitas').fill(text)
   await expect(ap.getByText(text).first()).toBeVisible()
   // Y la corrección del celular queda para aplicarla, en el formato estándar
-  await ap.getByRole('tab', { name: /^Correcciones/ }).first().click()
+  await ap
+    .getByRole('tab', { name: /^Correcciones/ })
+    .first()
+    .click()
   await expect(ap.getByText('3007654321').first()).toBeVisible()
   await expectHealthy(ap, aw)
+  noteForViews.text = text
+  noteForViews.cedula = cedula
   await admin.close()
 })
 
-test('[pda-marcar] El pedagogo de afiliados marca uno para eliminar con un motivo; el Admin lo ve en Marcados', async ({ page, browser }) => {
+test('[pda-marcar] El pedagogo de afiliados marca uno para eliminar con un motivo; el Admin lo ve en Marcados', async ({
+  page,
+  browser,
+}) => {
   const w = await enterAs(page, 'pedagogo_afiliados')
   await page.goto('/')
   await settle(page, 1000)
   const coords = page.locator('main').getByRole('button', { name: /^Coordinador: / })
   test.skip(!(await coords.count()), 'el pedagogo de prueba no tiene líderes asignados en la ronda')
   await coords.first().click()
-  await page.locator('main').getByRole('button', { name: /^(?!Coordinador:).* CC \d+ .*Tel:/ }).first().click()
+  await page
+    .locator('main')
+    .getByRole('button', { name: /^(?!Coordinador:).* CC \d+ .*Tel:/ })
+    .first()
+    .click()
   await settle(page, 1000)
   await page.getByRole('button', { name: '🚩 Marcar para eliminar' }).first().click()
   const form = page.locator('fieldset').filter({ has: page.locator('legend', { hasText: /^Motivo para eliminar a / }) })
@@ -144,7 +174,10 @@ test('[pda-marcar] El pedagogo de afiliados marca uno para eliminar con un motiv
   const aw = await enterAs(ap, 'admin')
   await ap.goto('/#/pedagogia/afiliados')
   await settle(ap, 1000)
-  await ap.getByRole('tab', { name: /^Marcados/ }).first().click()
+  await ap
+    .getByRole('tab', { name: /^Marcados/ })
+    .first()
+    .click()
   await settle(ap, 800)
   await expect(ap.getByText(new RegExp(name, 'i')).filter({ visible: true }).first()).toBeVisible()
   await expect(ap.getByText('Falleció').filter({ visible: true }).first()).toBeVisible()
@@ -154,9 +187,9 @@ test('[pda-marcar] El pedagogo de afiliados marca uno para eliminar con un motiv
 
 test('[ped-asig] Asigna y quita un coordinador a un pedagogo: ve solo esos líderes', async ({ page }) => {
   const p = await ok('POST', '/users/pedagogos', 'admin', { firstName: 'PEDAGOGA', lastName: `ASIGNADA ${RUN}` })
-  const c = await makeCoordinator(4, 1)
-  const l1 = await makeLeader(4, 2, c.cedula)
-  const l2 = await makeLeader(4, 3, c.cedula)
+  const c = await makeCoordinator(23, 1)
+  const l1 = await makeLeader(23, 2, c.cedula)
+  const l2 = await makeLeader(23, 3, c.cedula)
   const login = await loginAs(p.username, p.password)
   const myLeaders = async () => {
     const r = await request('GET', '/pedagogy/my-leaders', { token: login.body.access_token })
@@ -180,8 +213,35 @@ test('[ped-asig] Asigna y quita un coordinador a un pedagogo: ve solo esos líde
 
   // Quitarlo: deja de verlos
   await page.getByPlaceholder('Buscar en los asignados').fill(fullName(c))
-  await page.getByRole('button', { name: /^Quitar / }).first().click()
-  await page.getByRole('dialog', { name: /^¿Quitarle a / }).getByRole('button', { name: 'Quitar', exact: true }).click()
+  await page
+    .getByRole('button', { name: /^Quitar / })
+    .first()
+    .click()
+  await page
+    .getByRole('dialog', { name: /^¿Quitarle a / })
+    .getByRole('button', { name: 'Quitar', exact: true })
+    .click()
   await expect.poll(myLeaders, { message: 'ya no ve a nadie' }).toEqual([])
+  await expectHealthy(page, w)
+})
+
+test('[ped-lideres] Pedagogía › Líderes: Visitas (con el historial), Consultar por Coordinador y Mapa', async ({ page }) => {
+  test.skip(!noteForViews.text, 'necesita la nota de [pdg-nota]')
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/pedagogia/lideres')
+  await settle(page, 1000)
+  await page
+    .getByRole('tab', { name: /^Visitas/ })
+    .first()
+    .click()
+  await page.getByLabel('Buscar en las visitas').fill(noteForViews.text)
+  await expect(page.getByText(noteForViews.text).first()).toBeVisible()
+  await page
+    .getByRole('tab', { name: /^Consultar por Coordinador/ })
+    .first()
+    .click()
+  await settle(page, 800)
+  await page.getByRole('tab', { name: /^Mapa/ }).first().click()
+  await settle(page, 1500)
   await expectHealthy(page, w)
 })

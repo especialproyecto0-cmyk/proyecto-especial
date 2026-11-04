@@ -75,7 +75,8 @@ export function watch(page) {
   })
   page.on('requestfailed', (req) => {
     const error = req.failure()?.errorText ?? ''
-    if (req.url().startsWith(API_URL) && !/ERR_ABORTED/.test(error)) w.apiErrors.push(`sin respuesta (${error}) ${req.method()} ${req.url().slice(API_URL.length)}`)
+    if (req.url().startsWith(API_URL) && !/ERR_ABORTED/.test(error))
+      w.apiErrors.push(`sin respuesta (${error}) ${req.method()} ${req.url().slice(API_URL.length)}`)
   })
   return w
 }
@@ -104,7 +105,10 @@ export const saved = (page, pattern, method = 'POST') =>
 
 // Un aviso de la app («Listo», «Entendido»…): lo cierra y devuelve su texto
 export async function closeNotice(page, button = /^(Entendido|Listo|Aceptar|Cerrar)$/) {
-  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: button }) }).last()
+  const dialog = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('button', { name: button }) })
+    .last()
   await expect(dialog).toBeVisible()
   const text = (await dialog.innerText()).replace(/\s+/g, ' ')
   await dialog.getByRole('button', { name: button }).click()
@@ -112,8 +116,10 @@ export async function closeNotice(page, button = /^(Entendido|Listo|Aceptar|Cerr
 }
 
 // Personas de prueba creadas por la API (para que cada prueba tenga lo suyo y no dependa de otra).
-// Cédulas de 10 cifras: 9 + el tipo + la corrida + un número, que no chocan con las de la campaña.
-const cedulaFor = (kind, n) => `9${kind}${RUN}${String(n).padStart(2, '0')}`
+// Cédulas de 10 cifras: 9 + el código del archivo (2 cifras, uno distinto por archivo) + la
+// corrida (5) + un número (2). Así dos archivos nunca se pisan, aunque Playwright reinicie.
+export const cedulaOf = (file, n) => `9${String(file).padStart(2, '0')}${RUN.slice(-5)}${String(n).padStart(2, '0')}`
+const cedulaFor = cedulaOf
 export async function makeCoordinator(kind, n, extra = {}) {
   const groupCode = extra.groupCode ?? (await getOk('/groups', 'admin'))[0]?.code
   const p = { cedula: cedulaFor(kind, n), firstName: `COORD ${kind}${n}`, lastName: `QA ${RUN}`, groupCode, ...extra }

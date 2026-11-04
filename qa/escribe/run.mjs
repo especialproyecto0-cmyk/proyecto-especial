@@ -71,7 +71,14 @@ const withDb = (url, name) => {
 function sh(cmd, args, { input, quiet } = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', input, shell: process.platform === 'win32' })
   if (r.error) throw new Error(`No se pudo correr ${cmd}: ${r.error.message} (¿está instalado Postgres con sus herramientas?)`)
-  if (r.status !== 0 && !quiet) throw new Error(`${cmd} falló: ${(r.stderr || '').split('\n').slice(0, 3).join(' ').replace(/postgres(ql)?:\/\/\S+/g, '…')}`)
+  if (r.status !== 0 && !quiet)
+    throw new Error(
+      `${cmd} falló: ${(r.stderr || '')
+        .split('\n')
+        .slice(0, 3)
+        .join(' ')
+        .replace(/postgres(ql)?:\/\/\S+/g, '…')}`,
+    )
   return r
 }
 const sql = (url, query) => sh('psql', [url, '-X', '-tAc', query]).stdout.trim()
@@ -228,21 +235,16 @@ try {
   }
 
   console.log(`2. Prendiendo el servidor de la copia (${COPY_API}) y sus pantallas (${COPY_APP})…`)
-  const server = start(
-    'servidor',
-    ['dist/main.js'],
-    BACKEND,
-    {
-      ...process.env,
-      DATABASE_URL: copyUrl,
-      PORT: String(API_PORT),
-      CORS_ORIGIN: COPY_APP,
-      BACKUP_STORE: 'local',
-      BACKUP_DIR: backupDir,
-      BACKUP_AUTO: 'false',
-      GOOGLE_MAPS_API_KEY: '',
-    },
-  )
+  const server = start('servidor', ['dist/main.js'], BACKEND, {
+    ...process.env,
+    DATABASE_URL: copyUrl,
+    PORT: String(API_PORT),
+    CORS_ORIGIN: COPY_APP,
+    BACKUP_STORE: 'local',
+    BACKUP_DIR: backupDir,
+    BACKUP_AUTO: 'false',
+    GOOGLE_MAPS_API_KEY: '',
+  })
   const app = start('pantallas', [join('node_modules', 'vite', 'bin', 'vite.js'), '--port', String(APP_PORT), '--strictPort'], FRONTEND, {
     ...process.env,
     VITE_API_URL: COPY_API,
@@ -274,7 +276,11 @@ try {
       ],
       testEnv,
     ),
-    runTests('Navegador que escribe (copia local)', ['npx', 'playwright', 'test', '-c', 'escribe/playwright.config.mjs', ...(ONLY ? ['-g', ONLY, '--pass-with-no-tests'] : [])], testEnv),
+    runTests(
+      'Navegador que escribe (copia local)',
+      ['npx', 'playwright', 'test', '-c', 'escribe/playwright.config.mjs', ...(ONLY ? ['-g', ONLY, '--pass-with-no-tests'] : [])],
+      testEnv,
+    ),
   ]
   ok = results.every(Boolean)
 } catch (err) {

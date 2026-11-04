@@ -211,13 +211,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 3. **Error: el censo se cae si trae una cédula repetida** — **Hecha (1 nov 2026).** Se queda la
    última vez que aparece cada cédula y la importación sigue; al terminar, la pantalla del censo dice
    cuántas venían repetidas.
-4. **QA fases 2 y 3** — Aprobadas. **Fase 2 en curso (4 nov 2026)**, con estas condiciones del usuario:
+4. **QA fases 2 y 3** — **Hechas y en main (4 nov 2026)**, con estas condiciones del usuario:
    va en un comando aparte (`npm run qa -- escribe`) que se niega si no es local, y `npm run qa` queda
    igual, solo mirando; nada a main hasta «súbelo a main», aunque solo cambie `qa/` (Railway puede
    reiniciarse y cortar una carga); si sale un error de verdad en la app, se le cuenta al usuario y
    no se arregla aquí (lo arregla la otra sesión); antes de subir, traer lo último de main, QA
    completa y anotarlo aquí; `qa/.env.qa` no se toca ni se sube, y nada de claves en el chat.
-   **Fase 2: hecha en la rama (4 nov 2026), falta subir a main.** `npm run qa -- escribe`
+   **Fase 2: hecha y en main (4 nov 2026).** `npm run qa -- escribe`
    (`qa/escribe/`): copia la base de prueba, prende su propio servidor (3100) y pantallas (5273), corre
    las pruebas y borra todo al final; se niega si la API, la app, la base o el almacén de fotos no son
    locales. 43 pruebas que cambian datos (47 puntos de la lista; con la QA que mira, 184 de 210):
@@ -231,7 +231,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    externa), mapa, llamadas, pedagogos (nota con fotos, corrección, marcar para eliminar, asignar) y
    un coordinador que también es líder. Sin automatizar todavía: Transporte (calcula con Google, que
    la copia tiene apagado a propósito), recorrer el catálogo de Informes, y lo de la fase 3.
-   **Fase 3: hecha en la rama (4 nov 2026), falta subir a main** (aprobada con «dale, hazlo así»).
+   **Fase 3: hecha y en main (4 nov 2026)** (aprobada con «dale, hazlo así»).
    Mismas reglas. Lo destructivo, solo en campañas que crea la prueba en la copia (las que existen no
    se tocan); sin capturas, videos ni trazas en esas pruebas, y al terminar se tapan los códigos de
    seguridad en todo lo que deja la corrida. `30-configuracion`: los borrados de Configuración con el
@@ -394,6 +394,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **4 nov 2026** — QA fases 2 y 3 subidas a main (con «súbelo a main»). Solo cambian `qa/` y
+  `docs/`; la app no cambia. Antes de subir: main no había avanzado (aa72c83); lint y compilación del
+  servidor y las pantallas sin errores; QA que solo mira, 3569 pasaron, 0 fallaron, 17 saltadas (las
+  de siempre); QA que escribe, 68 pasaron, 0 fallaron, 2 saltadas (los errores de los puntos 19 y 20,
+  que siguen por arreglar en la otra sesión). Juntas: 210 de 210 puntos.
 - **4 nov 2026** — QA fase 3, en la rama (falta subir a main): 23 pruebas nuevas en `qa/escribe/e2e/30`
   a `37` (Configuración, credenciales, sesiones, Super Admin, integrar, verificar campaña, respaldos,
   Edil y verificación en dos pasos), cada una en campañas que crea en la copia. Main no había avanzado

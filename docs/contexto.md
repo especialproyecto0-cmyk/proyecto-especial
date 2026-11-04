@@ -211,7 +211,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 3. **Error: el censo se cae si trae una cédula repetida** — **Hecha (1 nov 2026).** Se queda la
    última vez que aparece cada cédula y la importación sigue; al terminar, la pantalla del censo dice
    cuántas venían repetidas.
-4. **QA fases 2 y 3** — Aprobadas. Una QA aparte que sí escribe, solo local, sobre una copia de la
+4. **QA fases 2 y 3** — Aprobadas. **Fase 2 en curso (4 nov 2026)**, con estas condiciones del usuario:
+   va en un comando aparte (`npm run qa -- escribe`) que se niega si no es local, y `npm run qa` queda
+   igual, solo mirando; nada a main hasta «súbelo a main», aunque solo cambie `qa/` (Railway puede
+   reiniciarse y cortar una carga); si sale un error de verdad en la app, se le cuenta al usuario y
+   no se arregla aquí (lo arregla la otra sesión); antes de subir, traer lo último de main, QA
+   completa y anotarlo aquí; `qa/.env.qa` no se toca ni se sube, y nada de claves en el chat.
+   Una QA aparte que sí escribe, solo local, sobre una copia de la
    base de prueba con su propio servidor (se borra al terminar): fase 2, lo del día a día (cargas,
    digitar, fotos, censo, formatos, ficha, paneles de campo); fase 3, lo delicado (Configuración,
    Credenciales, Super Admin, verificación en dos pasos, Edil). Incluir ahí un coordinador que

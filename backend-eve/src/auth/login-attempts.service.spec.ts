@@ -197,6 +197,16 @@ describe('Límite de intentos al entrar', () => {
     await expect(attempts.guard('lider23', right)).resolves.toBe('adentro');
   });
 
+  it('sin usuario (vacío o solo espacios) no hay cuenta que pausar: siempre el fallo de siempre, nunca 429', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    for (const username of ['', '   ', undefined, '', '', '  ', ''])
+      expect(await bodyOf(attempts.guard(username, wrong))).toMatchObject({
+        status: 401,
+        message: 'mala',
+      });
+    expect(await attempts.paused()).toEqual(new Map());
+  });
+
   it('la pausa es un 429 con los segundos que faltan', () => {
     const e = new LoginPausedException(61);
     expect(e.getStatus()).toBe(429);
@@ -250,6 +260,15 @@ describe('Límite de intentos por conexión de internet', () => {
     await expect(attempts.guard('otro', right, net('sede2'))).resolves.toBe(
       'adentro',
     );
+  });
+
+  it('sin usuario también cuenta para la conexión', async () => {
+    const attempts = new InMemoryLoginAttempts();
+    const statuses = [];
+    for (let i = 0; i < N; i++)
+      statuses.push(await status(attempts.guard('', wrong, net('sede1'))));
+    expect(statuses.slice(0, N - 1)).toEqual(Array(N - 1).fill(401));
+    expect(statuses[N - 1]).toBe(429);
   });
 
   it('la conexión en pausa no gasta los intentos del usuario', async () => {

@@ -425,6 +425,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     maqueta: la hoja «Resumen» y la lista agrupada en pantalla. Código: `utils/notFoundReport.js` (con
     su prueba) y `pages/NotFoundReport.jsx`; QA: `[rep-noenc]` en `qa/e2e/informes-uso.spec.mjs`. Falta
     anotar el resultado de la QA completa.
+24. **Entrar con el usuario vacío no cuenta para la pausa** — **Hecho, en la rama** («dale, hazlo
+    así», 5 nov 2026). Lo encontró la QA al correrla dos veces en menos de 15 minutos: `[ent-login]`
+    manda entradas sin usuario, y el «usuario vacío» juntaba 5 fallos y respondía 429 («Demasiados
+    intentos») en vez de 401. Ahora, sin usuario (vacío o solo espacios), no hay cuenta que poner en
+    pausa: responde el fallo de siempre y no cuenta por usuario; por conexión sí cuenta, igual que
+    antes. Código: `guard` en `backend-eve/src/auth/login-attempts.service.ts`, con sus pruebas.
 
 ## 10. Historial de entregas
 

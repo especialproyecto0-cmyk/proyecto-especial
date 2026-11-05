@@ -131,7 +131,11 @@ export abstract class LoginAttemptsBase {
     from?: Connection,
     wrongText = BAD_CREDENTIALS,
   ): Promise<T> {
-    const byUser = () => this.queued(loginKey(username), check, wrongText);
+    // Sin usuario (vacío o solo espacios) no hay cuenta que poner en pausa:
+    // responde el fallo de siempre y no cuenta por usuario; por conexión, sí.
+    const key = loginKey(username);
+    const byUser = () =>
+      key === '' ? check() : this.queued(key, check, wrongText);
     const mode = this.connectionMode();
     if (!from || mode === 'off') return byUser();
     if (from.key === null) return this.unknownConnection(from, byUser);

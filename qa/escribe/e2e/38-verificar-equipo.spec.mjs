@@ -98,6 +98,15 @@ test('[sup-verificar-equipo] El admin del destino escoge su equipo y a cada uno 
 })
 
 test('[car-verificar-ver-los-n] «Ver los N», corregir en la celda y deshacer, y decidir varios', async () => {
+  // Los avisos usan los números de la campaña destino: con los de fábrica (celular desde 3), dos con
+  // el mismo celular no avisan; con 2, sí. Y nunca «No está en el censo» (el cruce es después)
+  const kinds = async (cedula) =>
+    (await ok('GET', `/campaign-verify/${S.id}/records/${cedula}`, V[0])).record.alerts.map((x) => `${x.kind}:${x.count ?? ''}`)
+  expect(await kinds(p.a1.cedula)).not.toContain('phone:2')
+  expect((await kinds(p.a1.cedula)).some((k) => k.startsWith('census'))).toBe(false)
+  await ok('PATCH', '/coordinator-access/settings', D.admin, { alerts: { phoneMin: 2 } })
+  expect(await kinds(p.a1.cedula)).toContain('phone:2')
+
   // El grupo con la misma dirección: los dos, con cómo va cada uno
   const group = await ok('GET', `/campaign-verify/${S.id}/group?cedula=${p.a1.cedula}&kind=address`, V[0])
   expect(group.total).toBe(2)

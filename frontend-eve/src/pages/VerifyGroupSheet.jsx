@@ -66,10 +66,18 @@ function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, 
       setBusy(false)
     }
   }
-  const approve = () =>
+  // ✓ o ⚠ (los dos entran a la campaña; ⚠ queda para verificarlo después)
+  const approve = (decision = 'ok') =>
     act(
-      () => api.post(`${base}/decide`, { cedulas: chosen, decision: 'ok' }),
-      (d) => (d.decided === 1 ? '✓ 1 quedó correcto.' : `✓ ${n(d.decided)} quedaron correctos.`),
+      () => api.post(`${base}/decide`, { cedulas: chosen, decision }),
+      (d) =>
+        decision === 'ok'
+          ? d.decided === 1
+            ? '✓ 1 quedó correcto.'
+            : `✓ ${n(d.decided)} quedaron correctos.`
+          : d.decided === 1
+            ? '⚠ 1 quedó como «No aparece en ningún sistema».'
+            : `⚠ ${n(d.decided)} quedaron como «No aparece en ningún sistema».`,
     )
   const reject = (form) =>
     act(
@@ -237,7 +245,15 @@ function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, 
                   </button>
                   <button
                     type="button"
-                    onClick={approve}
+                    onClick={() => approve('unlisted')}
+                    disabled={chosen.length === 0 || busy}
+                    className="min-h-10 px-4 rounded-full border border-warn/50 bg-warn/10 text-ink text-[14px] font-semibold disabled:opacity-40"
+                  >
+                    ⚠ No aparecen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => approve('ok')}
                     disabled={chosen.length === 0 || busy}
                     className="min-h-10 px-4 rounded-full bg-ok text-white text-[14px] font-semibold disabled:opacity-40"
                   >

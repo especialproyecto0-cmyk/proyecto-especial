@@ -44,6 +44,8 @@ test.beforeAll(async () => {
   const d = await ok('POST', '/digitizers', D.admin, { firstName: 'VERIFICADOR', lastName: `CELULAR ${RUN}`, scope: { verify: true } })
   const login = await loginAs(d.username, d.password)
   Object.assign(V, { username: d.username, token: login.body.access_token, user: login.body.user })
+  // Los avisos de repetidos, con los números de la destino: celular desde 2 y dirección desde 3
+  await ok('PATCH', '/coordinator-access/settings', D.admin, { alerts: { phoneMin: 2, addressMin: 3 } })
   await ok('PATCH', '/platform/verify', 'superadmin', { sourceId: S.id, destinationId: D.id, enabled: true })
   await ok('PATCH', `/campaign-verify-team/${S.id}/team`, D.admin, { usernames: [V.username], member: true })
   // El coordinador y su líder ya verificados: el paquete que le llega es el de los afiliados

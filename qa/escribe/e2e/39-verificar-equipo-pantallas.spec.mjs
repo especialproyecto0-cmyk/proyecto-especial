@@ -65,6 +65,8 @@ test.beforeAll(async () => {
     const login = await loginAs(d.username, d.password)
     V.push({ username: d.username, name: `VERIFICADOR ${i} PANTALLA ${RUN}`, token: login.body.access_token, user: login.body.user })
   }
+  // Los avisos de repetidos, con los números de la destino: celular desde 2 y dirección desde 3
+  await ok('PATCH', '/coordinator-access/settings', D.admin, { alerts: { phoneMin: 2, addressMin: 3 } })
   await ok('PATCH', '/platform/verify', 'superadmin', { sourceId: S.id, destinationId: D.id, enabled: true })
 })
 
@@ -164,6 +166,17 @@ test('[car-verificar-paquete] El verificador recibe su paquete, decide con atajo
   // La tabla: corregir el celular en la celda y deshacer; después ✓ de a varios (sin aviso)
   await page.getByRole('tab', { name: 'Tabla' }).click()
   const table = page.getByRole('table', { name: 'Personas por verificar' })
+  // En una pantalla ancha la tabla usa más que el ancho de la página (hasta 1.600 px), sin salirse
+  const width = (await page.getByRole('region', { name: 'Lo que falta verificar' }).boundingBox()).width
+  expect(width, 'la tabla aprovecha el ancho de la pantalla').toBeGreaterThan(1200)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    'sin barra de lado a lado',
+  ).toBeLessThanOrEqual(0)
+  // ✓ ⚠ ✗ ↩ en cada fila
+  for (const name of [/^Correcto: Sin Aviso/, /^No aparece en ningún sistema: Sin Aviso/, /^No entra: Sin Aviso/, /^Devolver: Sin Aviso/])
+    await expect(table.getByRole('button', { name })).toBeVisible()
+
   await expect(table.getByRole('row')).toHaveCount(2) // el encabezado y SIN AVISO
   const fix = saved(page, /\/records\/\d+\/fix$/)
   await table.getByRole('button', { name: /^Corregir celular de Sin Aviso/ }).click()
@@ -176,20 +189,14 @@ test('[car-verificar-paquete] El verificador recibe su paquete, decide con atajo
   await table.getByRole('button', { name: 'Deshacer' }).click()
   expect((await unfix).status()).toBeLessThan(300)
   await expect(table.getByText('corregido ·')).toHaveCount(0)
-  // Si tiene un aviso (en la copia, «no está en el censo»), de a varios no se aprueba: se mira y se
-  // aprueba en su fila
+  // Sin aviso (el del censo ya no sale): ⚠ «No aparecen» de a varios
+  await expect(table.getByText('No está en el censo')).toHaveCount(0)
   await table.getByRole('checkbox', { name: /^Marcar a Sin Aviso/ }).check()
-  if (await table.getByText('No está en el censo').isVisible()) {
-    await page.getByRole('button', { name: '✓ Correctos (0)' }).click()
-    await expect(page.getByRole('alert')).toContainText('tienen avisos')
-    const one = saved(page, /\/campaign-verify\/\d+\/records\/\d+$/)
-    await table.getByRole('button', { name: /^Correcto: Sin Aviso/ }).click()
-    expect((await one).status()).toBeLessThan(300)
-  } else {
-    const approve = saved(page, /\/campaign-verify\/\d+\/decide$/)
-    await page.getByRole('button', { name: '✓ Correctos (1)' }).click()
-    expect((await approve).status()).toBeLessThan(300)
-  }
+  const unlisted = saved(page, /\/campaign-verify\/\d+\/decide$/)
+  await page.getByRole('button', { name: '⚠ No aparecen (1)' }).click()
+  const sent = await unlisted
+  expect(sent.status()).toBeLessThan(300)
+  expect(sent.request().postDataJSON().decision).toBe('unlisted')
   await expect(page.getByText(/Por ahora no hay nada por verificar/)).toBeVisible()
   await expectHealthy(page, w)
 })

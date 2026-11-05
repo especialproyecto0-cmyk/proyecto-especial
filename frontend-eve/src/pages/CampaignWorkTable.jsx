@@ -30,7 +30,12 @@ const COLUMNS = [
   ['municipality', 'Municipio'],
 ]
 const GRID =
-  'grid grid-cols-[30px_96px_minmax(0,1fr)_minmax(0,1fr)_100px_minmax(0,1.2fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1fr)_128px] gap-2'
+  'grid grid-cols-[30px_96px_minmax(0,1fr)_minmax(0,1fr)_100px_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1fr)_172px] gap-2'
+// ✓ y ⚠ entran a la campaña (⚠ para verificarla después): de a varios, solo los que no tienen aviso
+const APPROVALS = {
+  ok: { icon: '✓', one: 'correcto', many: 'correctos' },
+  unlisted: { icon: '⚠', one: 'no aparece en ningún sistema', many: 'no aparecen en ningún sistema' },
+}
 const nameOf = (r) => titleCaseName(`${r.firstName ?? ''} ${r.lastName ?? ''}`)
 
 function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged, onGroup }) {
@@ -101,25 +106,27 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
       return next
     })
 
-  // ✓ de a varios: solo los que no tienen aviso
-  async function approveMarked() {
+  // ✓ o ⚠ de a varios: solo los que no tienen aviso
+  async function approveMarked(decision = 'ok') {
+    const label = APPROVALS[decision]
     const { ok, withAlerts } = splitForApproval(rows, chosen)
     if (ok.length === 0) return setError('Los que marcaste tienen avisos: míralos uno por uno o con «Ver los N».')
     if (withAlerts.length > 0) {
       const names = withAlerts.slice(0, 3).map(nameOf)
       const more = withAlerts.length > 3 ? ` y ${n(withAlerts.length - 3)} más` : ''
       const go = await confirm({
-        title: `¿Marcar ${ok.length === 1 ? '1 como correcto' : `${n(ok.length)} como correctos`}?`,
-        message: `Marcaste ${n(chosen.length)}, pero ${withAlerts.length === 1 ? '1 tiene aviso y no se aprueba' : `${n(withAlerts.length)} tienen aviso y no se aprueban`} de a varios: ${names.join(', ')}${more}. Míralos uno por uno o con «Ver los N»: siguen marcados en la tabla.`,
-        confirmLabel: `✓ Marcar ${n(ok.length)} como ${ok.length === 1 ? 'correcto' : 'correctos'}`,
+        title: `¿Marcar ${ok.length === 1 ? `1 como ${label.one}` : `${n(ok.length)} como ${label.many}`}?`,
+        message: `Marcaste ${n(chosen.length)}, pero ${withAlerts.length === 1 ? '1 tiene aviso y no se marca' : `${n(withAlerts.length)} tienen aviso y no se marcan`} de a varios: ${names.join(', ')}${more}. Míralos uno por uno o con «Ver los N»: siguen marcados en la tabla.`,
+        confirmLabel: `${label.icon} Marcar ${n(ok.length)}`,
       })
       if (!go) return
     }
     const cedulas = ok.map((r) => r.cedula)
     if (
       await run(
-        () => api.post(`${base}/decide`, { cedulas, decision: 'ok' }),
-        (d) => (d.decided === 1 ? '✓ 1 quedó correcto.' : `✓ ${n(d.decided)} quedaron correctos.`),
+        () => api.post(`${base}/decide`, { cedulas, decision }),
+        (d) =>
+          d.decided === 1 ? `${label.icon} 1 quedó como ${label.one}.` : `${label.icon} ${n(d.decided)} quedaron como ${label.many}.`,
       )
     )
       unmark(cedulas)
@@ -146,10 +153,10 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
       setAction(null)
     }
   }
-  const approveOne = (r) =>
+  const approveOne = (r, decision = 'ok') =>
     run(
-      () => api.post(`${base}/records/${encodeURIComponent(r.cedula)}`, { decision: 'ok' }),
-      () => `✓ ${nameOf(r)}: correcto.`,
+      () => api.post(`${base}/records/${encodeURIComponent(r.cedula)}`, { decision }),
+      () => `${APPROVALS[decision].icon} ${nameOf(r)}: ${APPROVALS[decision].one}.`,
     )
 
   // Corregir en la celda: guarda, y con Enter baja a la siguiente fila (el mismo dato)
@@ -184,7 +191,11 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
   ].filter(([id]) => id === 'all' || counts[id] > 0)
 
   return (
-    <section className="rounded-card bg-surface shadow-card-sm p-3 sm:p-4 space-y-3" aria-label="Lo que falta verificar">
+    // En pantallas grandes la tabla usa el ancho de la pantalla (hasta 1.600 px), no solo el de la página
+    <section
+      className="rounded-card bg-surface shadow-card-sm p-3 sm:p-4 space-y-3 lg:relative lg:left-1/2 lg:w-[min(1600px,calc(100vw-3rem))] lg:-translate-x-1/2"
+      aria-label="Lo que falta verificar"
+    >
       {confirmDialog}
       <div className="flex flex-wrap items-center gap-2">
         {chips.map(([id, label]) => (
@@ -273,7 +284,15 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
             </button>
             <button
               type="button"
-              onClick={approveMarked}
+              onClick={() => approveMarked('unlisted')}
+              disabled={busy}
+              className="min-h-10 px-4 rounded-full border border-warn/50 bg-warn/10 text-ink text-[14px] font-semibold disabled:opacity-50"
+            >
+              ⚠ No aparecen ({n(splitForApproval(rows, chosen).ok.length)})
+            </button>
+            <button
+              type="button"
+              onClick={() => approveMarked('ok')}
               disabled={busy}
               className="min-h-10 px-4 rounded-full bg-ok text-white text-[14px] font-semibold disabled:opacity-50"
             >
@@ -329,7 +348,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
           <div
             role="table"
             aria-label="Personas por verificar"
-            className="min-w-[920px] border border-hairline rounded-card-sm overflow-hidden text-[13px]"
+            className="min-w-[980px] border border-hairline rounded-card-sm overflow-hidden text-[13px]"
           >
             <div role="row" className={`${GRID} items-center px-3 py-2 bg-field text-[12px] font-semibold text-ink-2`}>
               <span role="columnheader">
@@ -467,7 +486,8 @@ function Cell({ row, field, label, editing, setEditing, onSave, onUnfix, busy })
         type="button"
         onClick={() => setEditing({ cedula: row.cedula, field, value: row[field] ?? '' })}
         aria-label={`Corregir ${label.toLowerCase()} de ${nameOf(row)}`}
-        className={`w-full text-left truncate rounded px-1 -mx-1 py-0.5 hover:bg-field ${fixed ? 'bg-ok/10 text-ink' : alert ? 'bg-warn/15 text-ink' : 'text-ink'}`}
+        title={row[field] || undefined}
+        className={`w-full text-left line-clamp-2 break-words rounded px-1 -mx-1 py-0.5 hover:bg-field ${fixed ? 'bg-ok/10 text-ink' : alert ? 'bg-warn/15 text-ink' : 'text-ink'}`}
       >
         {row[field] || <span className="text-ink-2">—</span>}
       </button>
@@ -510,15 +530,17 @@ function AlertChips({ row, onGroup, big = false }) {
   )
 }
 
+// ✓ ⚠ ✗ ↩, en el mismo orden que «Uno por uno»; en el celular, en dos filas de dos
 function RowButtons({ row, busy, onOk, onAction, big = false }) {
-  const size = big ? 'min-h-11 flex-1 text-[14px]' : 'w-10 h-9 text-[15px]'
+  const size = big ? 'min-h-11 text-[14px]' : 'w-10 h-9 text-[15px]'
   return (
-    <span className="flex gap-1">
+    <span className={big ? 'grid grid-cols-2 gap-1.5' : 'flex gap-1'}>
       <button
         type="button"
         disabled={busy}
-        onClick={() => onOk(row)}
+        onClick={() => onOk(row, 'ok')}
         aria-label={`Correcto: ${nameOf(row)}`}
+        title="Correcto"
         className={`${size} rounded-lg border border-ok/40 bg-ok/10 text-ok font-bold disabled:opacity-50`}
       >
         {big ? '✓ Correcto' : '✓'}
@@ -526,8 +548,19 @@ function RowButtons({ row, busy, onOk, onAction, big = false }) {
       <button
         type="button"
         disabled={busy}
+        onClick={() => onOk(row, 'unlisted')}
+        aria-label={`No aparece en ningún sistema: ${nameOf(row)}`}
+        title="No aparece en ningún sistema (entra, para verificarla después)"
+        className={`${size} rounded-lg border border-warn/50 bg-warn/10 text-ink font-bold disabled:opacity-50`}
+      >
+        {big ? '⚠ No aparece' : '⚠'}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
         onClick={() => onAction({ kind: 'reject', cedula: row.cedula })}
         aria-label={`No entra: ${nameOf(row)}`}
+        title="No entra"
         className={`${size} rounded-lg border border-bad/40 bg-bad/10 text-bad font-bold disabled:opacity-50`}
       >
         {big ? '✗ No entra' : '✗'}
@@ -537,6 +570,7 @@ function RowButtons({ row, busy, onOk, onAction, big = false }) {
         disabled={busy}
         onClick={() => onAction({ kind: 'return', cedula: row.cedula })}
         aria-label={`Devolver: ${nameOf(row)}`}
+        title="Devolver para corregir"
         className={`${size} rounded-lg border border-accent/40 bg-accent/10 text-accent font-bold disabled:opacity-50`}
       >
         {big ? '↩ Devolver' : '↩'}

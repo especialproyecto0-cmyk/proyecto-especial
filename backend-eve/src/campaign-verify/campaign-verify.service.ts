@@ -9,6 +9,7 @@ import { AutoCrossService } from '../census/auto-cross.service.js';
 import { draftColumns } from '../digitizers/digitizer-sheets.service.js';
 import { parseScope } from '../digitizers/digitizer-rules.js';
 import { colombiaDay } from '../digitizers/digitizer-sheets.rules.js';
+import { cleanAlertSettings, DEFAULT_ALERT_SETTINGS, type AlertSettings } from '../digitizers/coordinator-alerts.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { inParts, sumInParts } from '../shared/in-parts.js';
 import { photoViewUrl } from '../storage/photo-storage.js';
@@ -115,9 +116,21 @@ export class CampaignVerifyService {
     }
   }
 
-  // Los avisos de unas personas de la campaña de origen (al verificarlas):
-  // cédula que no está en el censo, ya está en la campaña destino, celular o
-  // dirección repetidos en la campaña de origen. Solo ayudan: se verifica todo.
+  // Los avisos de unas personas de la campaña de origen (al verificarlas): ya
+  // está en la campaña destino, celular o dirección repetidos en la campaña de
+  // origen, desde los números que puso la destino (Digitadores › Coordinadores,
+  // ver coordinator-alerts.ts). Solo ayudan: se verifica todo. «No está en el
+  // censo» no: el cruce con el censo es después, y confundía.
+  // Desde cuántas personas con el mismo celular o la misma dirección se avisa:
+  // los números de la campaña destino (los de fábrica si no los ha cambiado)
+  private async alertLimits(destinationId: number): Promise<AlertSettings> {
+    const [row] = (await this.main.query(`SELECT "coordinatorAlerts" FROM ${schemaOf(destinationId)}.system_settings WHERE id = 1`)) as Array<{
+      coordinatorAlerts: Record<string, number> | null;
+    }>;
+    const saved = cleanAlertSettings(row?.coordinatorAlerts ?? {});
+    return 'error' in saved ? DEFAULT_ALERT_SETTINGS : saved;
+  }
+
   async alertsFor(sourceId: number, destinationId: number, cedulas: string[]) {
     const out = new Map<string, Array<{ kind: string; tone: 'bad' | 'warn' | 'info'; text: string; count?: number }>>();
     if (cedulas.length === 0) return out;
@@ -127,9 +140,8 @@ export class CampaignVerifyService {
       if (!out.has(cedula)) out.set(cedula, []);
       out.get(cedula)!.push(alert);
     };
-    const [[{ census }], inCensus, inDestination, phones, addresses] = await Promise.all([
-      this.main.query(`SELECT EXISTS (SELECT 1 FROM public.census_records) AS census`) as Promise<Array<{ census: boolean }>>,
-      this.main.query(`SELECT cedula FROM public.census_records WHERE cedula = ANY($1)`, [cedulas]) as Promise<Array<{ cedula: string }>>,
+    const limits = await this.alertLimits(destinationId);
+    const [inDestination, phones, addresses] = await Promise.all([
       this.main.query(
         `SELECT x.cedula, x.role, NULLIF(TRIM(COALESCE(lp."firstName", '') || ' ' || COALESCE(lp."lastName", '')), '') AS "leaderName"
            FROM (
@@ -143,24 +155,19 @@ export class CampaignVerifyService {
         `SELECT p.cedula, d.n FROM ${S}.persons p
            JOIN (SELECT phone, count(*)::int AS n FROM ${S}.persons
                   WHERE phone IN (SELECT phone FROM ${S}.persons WHERE cedula = ANY($1) AND phone IS NOT NULL AND phone <> '')
-                  GROUP BY phone HAVING count(*) > 1) d ON d.phone = p.phone
+                  GROUP BY phone HAVING count(*) >= $2) d ON d.phone = p.phone
           WHERE p.cedula = ANY($1)`,
-        [cedulas],
+        [cedulas, limits.phoneMin],
       ) as Promise<Array<{ cedula: string; n: number }>>,
       this.main.query(
         `SELECT p.cedula, d.n FROM ${S}.persons p
            JOIN (SELECT address, count(*)::int AS n FROM ${S}.persons
                   WHERE address IN (SELECT address FROM ${S}.persons WHERE cedula = ANY($1) AND address IS NOT NULL AND address <> '')
-                  GROUP BY address HAVING count(*) > 2) d ON d.address = p.address
+                  GROUP BY address HAVING count(*) >= $2) d ON d.address = p.address
           WHERE p.cedula = ANY($1)`,
-        [cedulas],
+        [cedulas, limits.addressMin],
       ) as Promise<Array<{ cedula: string; n: number }>>,
     ]);
-    if (census) {
-      const found = new Set(inCensus.map((r) => r.cedula));
-      for (const c of cedulas)
-        if (!found.has(c)) add(c, { kind: 'census', tone: 'bad', text: 'La cédula no está en el censo: puede estar mal escrita, o no vota en el municipio.' });
-    }
     const destinationName = this.tenancy.findCampaign(destinationId)?.name ?? 'tu campaña';
     for (const r of inDestination) {
       if (r.role === 'affiliate')
@@ -180,7 +187,12 @@ export class CampaignVerifyService {
         text: r.n - 1 === 1 ? 'El mismo celular lo tiene otra persona de esta campaña.' : `El mismo celular lo tienen ${r.n - 1} personas más de esta campaña.`,
       });
     for (const r of addresses)
-      add(r.cedula, { kind: 'address', tone: 'warn', count: r.n, text: `La misma dirección la tienen ${r.n - 1} personas más de esta campaña.` });
+      add(r.cedula, {
+        kind: 'address',
+        tone: 'warn',
+        count: r.n,
+        text: r.n - 1 === 1 ? 'La misma dirección la tiene otra persona de esta campaña.' : `La misma dirección la tienen ${r.n - 1} personas más de esta campaña.`,
+      });
     return out;
   }
 

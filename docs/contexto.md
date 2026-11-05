@@ -551,7 +551,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `StaffDashboard.jsx`, `utils/navigation.js` (`labels`), `utils/hashRoute.js`, `UploadsPanel.jsx`,
     `DigitizersPanel.jsx`, `SubTabs.jsx`. QA: `33` (prender desde Verificación y saltar a Integrar),
     `39` (el admin entra por el menú; el Super Admin por Verificación), y las demás con la dirección
-    nueva.
+    nueva. Verificado en la rama (ae883da): pruebas del servidor 813 y de pantallas 636, lint sin
+    errores, compilación bien; revisado con capturas (Super Admin › Verificación y el admin entrando
+    por el menú); QA que mira 3708 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron, 0
+    fallaron.
 
 
 ## 10. Historial de entregas

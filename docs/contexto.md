@@ -431,7 +431,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     pausa: responde el fallo de siempre y no cuenta por usuario; por conexión sí cuenta, igual que
     antes. Código: `guard` en `backend-eve/src/auth/login-attempts.service.ts`, con sus pruebas.
 25. **Verificar otra campaña: en equipo, ver los repetidos, tabla de trabajo, integrar con progreso**
-    — **Por definir** (idea del usuario, 5 nov 2026; propuesta de esta sesión). Lo que vio el usuario:
+    — **Hecho en la rama (5 nov 2026; aprobado con «dale, hazlo así, haz todo esto que hablamos»),
+    falta subir a main.** Quedó como la maqueta, con estos detalles: los atajos son 1 ✓ · 2 ⚠ · 3 ✗ ·
+    4 ↩ · S saltar (con números, porque los botones son «Correcto», «No aparece», «No entra» y
+    «Devolver»); «Ver los N» sale en el celular repetido (desde 2) y en la dirección repetida (desde
+    3), igual que esos avisos; las verificaciones que ya estaban prendidas quedan en «Solo» con su
+    equipo vacío y sus asignaciones como coordinadores fijos; «Personas específicas» tapa la pantalla
+    mientras integra (sin pasos: su resultado detallado sigue igual); un resultado de integración de
+    antes sale como aviso, sin tapar la pantalla; una campaña Edil puede verificarse (ve su
+    «Verificación») pero no verificar a otras. `#/por-corregir` lleva a «Verificación». Código:
+    `campaign-verify/verify-team.service.ts` (equipo y paquetes), `verify-origin.service.ts` (la
+    campaña de origen), `campaign-ops.service.ts › startIntegration`; pantallas `VerifyTeamPanel`,
+    `VerifyTeamTab`, `CampaignWorkTable`, `VerifyGroupSheet`, `RejectForm`, `IntegrationProgress`,
+    `VerifyOriginPanel`. QA: `qa/escribe/e2e/38` (API), `39` (computador) y `40` (celular); cuatro
+    puntos nuevos en la lista (214). Propuesta original (idea del usuario, 5 nov 2026): Lo que vio el usuario:
     con una campaña grande, un verificador por coordinador es demasiado trabajo; el aviso «la misma
     dirección la tienen 9 personas más» no deja ver cuáles son; la tabla solo deja devolver; al
     integrar solo cambia el botón («Integrando…») y da miedo moverse; y la campaña destino no puede
@@ -472,6 +485,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       digitador de la otra campaña. Listas por páginas y Excel armado en el servidor por partes.
 
 ## 10. Historial de entregas
+
+- **5 nov 2026** — Verificar otra campaña en equipo (punto 25), en la rama (falta subir a main):
+  el admin de la campaña destino escoge su equipo y a cada verificador le llega su paquete solo (hasta
+  200, sin repetir; quieto, vuelve a la bolsa; «Liberar»; coordinadores fijos; «A mano»); el
+  verificador tiene «Tu paquete», atajos, «Ver los N» y una tabla de trabajo (corregir en la celda,
+  decidir varios, aprobar de a varios solo sin aviso; tarjetas en el celular); integrar toda la
+  campaña corre en el servidor con pantalla de progreso; la campaña de origen tiene «Verificación»
+  (resumen, por corregir, no entraron con pedir revisión, entraron, Excel), sin el nombre del
+  verificador. Medido con 288 mil: apartar un paquete ~1 s, el paquete o una ficha milisegundos, el
+  resumen ~1 s. Pruebas: servidor 811, pantallas 631; lint sin errores; compilación bien; revisado en
+  el navegador (computador y celular, con la QA que escribe y capturas). QA que mira: 3687 pasaron,
+  0 fallaron, 17 saltadas (la primera corrida encontró un 403 en Digitadores de una Edil: arreglado).
+  QA que escribe: 80 pasaron, 0 fallaron. Juntas: 214 de 214 puntos. Main no había avanzado (f4b126e).
 
 - **5 nov 2026** — «No encontrados en censo» por coordinador (punto 23, la versión sencilla) y entrar
   con el usuario vacío sin poner en pausa al «usuario vacío» (punto 24). Pruebas: servidor

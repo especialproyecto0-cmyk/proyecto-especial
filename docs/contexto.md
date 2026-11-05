@@ -414,7 +414,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 23. **«No encontrados en censo» por coordinador** — **Por definir** (idea del usuario, 5 nov 2026, en la
     guía de pruebas, paso 3.62): hoy el informe solo filtra por grupo y busca por nombre o cédula. Pide
     poder ver solo los de un coordinador (o un líder), y sacar todos pero separados: una hoja de Excel
-    (y una página del PDF) por coordinador, con su total. Falta proponerlo con maqueta.
+    (y una página del PDF) por coordinador, con su total. Maqueta (5 nov 2026):
+    https://claude.ai/artifact/9qoxD52FJWrWnzn3k2xrLQ (privada) — filtros Coordinador y Líder (como en
+    Detallado de Planillas), casilla «Cada coordinador en hoja aparte» (como en Consolidado) con
+    «Subtotal por líder»; Excel con hoja «Resumen» y una por coordinador; PDF con cada coordinador en
+    su página y su TOTAL; en pantalla, por coordinador del que más tiene al que menos. Falta el «dale».
 
 ## 10. Historial de entregas
 

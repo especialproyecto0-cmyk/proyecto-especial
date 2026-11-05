@@ -556,6 +556,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     por el menú); QA que mira 3708 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron, 0
     fallaron.
 
+28. **Historial de digitación del coordinador: verlo y descargarlo (PDF y Excel)** — **Por definir**
+    (idea del usuario, 5 nov 2026). Hoy el calendario del coordinador (Digitadores › Coordinadores ›
+    📅) muestra sus plazos, cuánto digitó cada día (él y sus ayudantes), lo que el verificador aprobó,
+    dejó por fuera o devolvió y lo que integró el admin, y la lista de lo de un día; no hay una lista
+    de todo ni se puede descargar. Propuesta: una pestaña «Historial» junto al calendario (todo lo que
+    digitó, por páginas, con buscar por nombre o cédula, filtrar por cómo va y por quién lo digitó, y
+    desde/hasta) y «Descargar» con dos opciones: Excel armado en el servidor por partes (hojas: por
+    día, todo lo que digitó con cómo va y quién lo verificó, y sus plazos) y PDF de resumen (totales,
+    plazos y la tabla por día; el detalle de miles de registros va en el Excel). Lo mismo serviría
+    para el calendario del digitador.
+29. **La cédula de un líder o coordinador que la otra campaña devolvió o dejó por fuera** — **Por
+    definir** (visto el 5 nov 2026). En «Por corregir» y en «No entraron» la cédula de un afiliado se
+    cambia ahí mismo (queda con su líder y su foto); la de un líder o coordinador no, y el texto dice
+    «se cambia en Organización», pero Organización no tiene esa opción: hoy no hay cómo. Es raro (los
+    líderes y coordinadores son gente conocida), pero cambiarla implica mover a sus afiliados o
+    líderes, su usuario y lo demás que lo nombra. Por decidir: construir «Cambiar la cédula» de un
+    líder o coordinador, o por ahora solo decir la verdad en ese texto.
+
 
 ## 10. Historial de entregas
 

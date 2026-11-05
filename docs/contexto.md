@@ -411,14 +411,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     (`orderByFor` en `affiliates/affiliate-page.ts`, `a."personCedula"`). Con cédulas reales de 7 a 10
     números quedan mezcladas. Propuesta: comparar como número (primero el largo, después la cédula),
     en las tres listas; en Afiliados, medir con 300 mil antes de entregar.
-23. **«No encontrados en censo» por coordinador** — **Por definir** (idea del usuario, 5 nov 2026, en la
-    guía de pruebas, paso 3.62): hoy el informe solo filtra por grupo y busca por nombre o cédula. Pide
-    poder ver solo los de un coordinador (o un líder), y sacar todos pero separados: una hoja de Excel
-    (y una página del PDF) por coordinador, con su total. Maqueta (5 nov 2026):
-    https://claude.ai/artifact/9qoxD52FJWrWnzn3k2xrLQ (privada) — filtros Coordinador y Líder (como en
-    Detallado de Planillas), casilla «Cada coordinador en hoja aparte» (como en Consolidado) con
-    «Subtotal por líder»; Excel con hoja «Resumen» y una por coordinador; PDF con cada coordinador en
-    su página y su TOTAL; en pantalla, por coordinador del que más tiene al que menos. Falta el «dale».
+23. **«No encontrados en censo» por coordinador** — **Hecho, en la rama** (idea del usuario, 5 nov
+    2026, en la guía de pruebas, paso 3.62). Se hizo la versión sencilla que pidió el usuario al ver la
+    maqueta (https://claude.ai/artifact/9qoxD52FJWrWnzn3k2xrLQ, privada): «no me refería algo tan
+    complejo… el botón de por hoja o todo junto, y ya el filtro coordinadores, líderes». Quedó:
+    filtros **Coordinador** y **Líder** al lado de Grupo y Buscar (solo salen los que tienen no
+    encontrados, con cuántos; Líder se habilita al escoger un coordinador, porque con miles de líderes
+    la lista no serviría); **«Todo junto» | «Por coordinador (hoja/página aparte)»**, como en Coordinador
+    por Localidad y Cruces (Excel: una hoja por coordinador, de la A a la Z; PDF: cada uno en su
+    página, sin las columnas del coordinador y con su TOTAL); casilla **«Subtotal por líder»**
+    (prendida; los de cada líder van juntos en el orden elegido, con su subtotal). La lista en pantalla
+    es la de antes, solo filtrada, con «N no encontrados · de N líderes». Se dejó por fuera de la
+    maqueta: la hoja «Resumen» y la lista agrupada en pantalla. Código: `utils/notFoundReport.js` (con
+    su prueba) y `pages/NotFoundReport.jsx`; QA: `[rep-noenc]` en `qa/e2e/informes-uso.spec.mjs`. Falta
+    anotar el resultado de la QA completa.
 
 ## 10. Historial de entregas
 

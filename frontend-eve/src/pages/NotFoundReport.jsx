@@ -10,6 +10,17 @@ import useShowMore from '../hooks/useShowMore.js'
 import useReportSort from '../hooks/useReportSort.js'
 import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
 import { affiliateSortFields, orderLine } from '../utils/reportSortFields.js'
+import { plural } from '../utils/plural.js'
+import {
+  coordinatorOptions,
+  leaderOptions,
+  optionLabel,
+  keepIfListed,
+  filterByPeople,
+  leaderKey,
+  notFoundRows,
+  notFoundGroups,
+} from '../utils/notFoundReport.js'
 
 // Todos están "no encontrados", así que no hay orden por estado en censo
 const FIELDS = affiliateSortFields({ photos: false }).filter((f) => f.id !== 'censo')
@@ -21,6 +32,10 @@ function NotFoundReport() {
   const [search, setSearch] = useState('')
   const [groupCode, setGroupCode] = useState('')
   const [groups, setGroups] = useState([])
+  const [pickedCoordinator, setCoordinator] = useState('')
+  const [pickedLeader, setLeader] = useState('')
+  const [format, setFormat] = useState('combined') // 'combined' | 'separate'
+  const [subtotals, setSubtotals] = useState(true)
   const sort = useReportSort('notFound', LEVELS)
   const specs = [sort.values.orden, sort.values.orden2]
   const byLastName = lastNameFirst(specs)
@@ -37,11 +52,19 @@ function NotFoundReport() {
 
   // not_found: se cruzó pero la cédula no está en el censo.
   // not_crossed: todavía no se ha corrido el cruce para este afiliado.
-  const notFound = affiliates.filter((a) => a.crossStatus === 'not_found')
-  const notCrossed = affiliates.filter((a) => a.crossStatus === 'not_crossed')
+  const notFound = useMemo(() => affiliates.filter((a) => a.crossStatus === 'not_found'), [affiliates])
+  const notCrossed = useMemo(() => affiliates.filter((a) => a.crossStatus === 'not_crossed'), [affiliates])
+
+  // Coordinador y Líder: solo los que tienen no encontrados en el grupo elegido.
+  // Los líderes salen cuando ya hay un coordinador (con miles de líderes la lista no serviría).
+  const coordinators = useMemo(() => coordinatorOptions(notFound), [notFound])
+  const coordinator = keepIfListed(pickedCoordinator, coordinators)
+  const ofCoordinator = useMemo(() => (coordinator ? filterByPeople(notFound, coordinator, '') : notFound), [notFound, coordinator])
+  const leaders = useMemo(() => (coordinator ? leaderOptions(ofCoordinator) : []), [coordinator, ofCoordinator])
+  const leader = keepIfListed(pickedLeader, leaders)
 
   const filtered = sortRows(
-    notFound.filter((a) => {
+    filterByPeople(ofCoordinator, '', leader).filter((a) => {
       if (search === '') return true
       const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
       return fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
@@ -52,49 +75,36 @@ function NotFoundReport() {
   )
 
   // En pantalla de a 100 (con miles de filas el navegador se congelaba); el PDF y el Excel traen todas
-  const { visible, remaining, showMore } = useShowMore(filtered, `${groupCode}|${search}|${specs.join()}`, 100)
+  const { visible, remaining, showMore } = useShowMore(filtered, `${groupCode}|${coordinator}|${leader}|${search}|${specs.join()}`, 100)
+  const leaderCount = new Set(filtered.map(leaderKey)).size
 
-  function buildRows() {
-    const rows = filtered.map((a, index) => ({
-      '#': index + 1,
-      'CC Afiliado': a.personCedula,
-      [nameHeader]: personName(a.person, byLastName),
-      Teléfono: a.person.phone || '',
-      'CC Líder': a.leaderCedula || '',
-      'Nombre Líder': personName(a.leader?.person),
-      'CC Coordinador': a.leader?.coordinator?.personCedula || '',
-      'Nombre Coordinador': personName(a.leader?.coordinator?.person),
-    }))
-    if (rows.length > 0) {
-      const leaders = new Set(filtered.map((a) => a.leaderCedula)).size
-      rows.push({
-        '#': '',
-        'CC Afiliado': '',
-        [nameHeader]: `TOTAL: ${rows.length} no encontrados`,
-        Teléfono: '',
-        'CC Líder': '',
-        'Nombre Líder': `${leaders} líder${leaders === 1 ? '' : 'es'}`,
-        'CC Coordinador': '',
-        'Nombre Coordinador': '',
-      })
-    }
-    return rows
-  }
+  const rowOptions = { nameHeader, byLastName, subtotals }
+  const separate = format === 'separate'
+  const fileName = (date, ext) => `no_encontrados_censo${separate ? '_por_coordinador' : ''}_${date}.${ext}`
 
   async function handleDownloadExcel() {
-    const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
-    exportToExcel(buildRows(), 'No encontrados', `no_encontrados_censo_${todayStamp()}.xlsx`)
+    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
+    const name = fileName(todayStamp(), 'xlsx')
+    if (separate) exportGroupedToExcel(notFoundGroups(filtered, rowOptions), name)
+    else exportToExcel(notFoundRows(filtered, rowOptions), 'No encontrados', name)
   }
 
   async function handleDownloadPdf() {
-    const { exportToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    exportToPdf(`No Encontrados en el Censo — ${groupLabel(groups, groupCode)}`, buildRows(), `no_encontrados_censo_${todayStamp()}.pdf`, {
+    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+    const name = fileName(todayStamp(), 'pdf')
+    const title = `No Encontrados en el Censo — ${groupLabel(groups, groupCode)}`
+    const options = {
       subtitle: [
+        coordinator && !separate && `Coordinador: ${coordinators.find((o) => o.key === coordinator)?.name}`,
+        leader && `Líder: ${leaders.find((o) => o.key === leader)?.name}`,
         search.trim() && `Búsqueda: "${search.trim()}"`,
-        notCrossed.length > 0 && `Además, ${notCrossed.length} afiliados aún sin cruzar con el censo (no salen aquí)`,
+        notCrossed.length > 0 && `Además, ${plural(notCrossed.length, 'afiliado', 'afiliados')} aún sin cruzar con el censo (no salen aquí)`,
         orderLine([{ specs, fields: FIELDS }]),
+        subtotals && 'Los de cada líder van juntos, con su subtotal',
       ].filter(Boolean),
-    })
+    }
+    if (separate) exportGroupedToPdf(title, notFoundGroups(filtered, rowOptions), name, options)
+    else exportToPdf(title, notFoundRows(filtered, rowOptions), name, options)
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
@@ -110,6 +120,37 @@ function NotFoundReport() {
 
       <div className="flex flex-wrap gap-2 mb-3">
         <GroupSelect value={groupCode} onChange={setGroupCode} onGroupsLoaded={setGroups} />
+        <select
+          aria-label="Coordinador"
+          value={coordinator}
+          onChange={(e) => {
+            setCoordinator(e.target.value)
+            setLeader('')
+          }}
+          disabled={coordinators.length === 0}
+          className="w-full sm:w-auto sm:max-w-xs border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400 disabled:bg-gray-50 disabled:text-gray-400"
+        >
+          <option value="">Todos los coordinadores</option>
+          {coordinators.map((o) => (
+            <option key={o.key} value={o.key}>
+              {optionLabel(o)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Líder"
+          value={leader}
+          onChange={(e) => setLeader(e.target.value)}
+          disabled={!coordinator}
+          className="w-full sm:w-auto sm:max-w-xs border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400 disabled:bg-gray-50 disabled:text-gray-400"
+        >
+          <option value="">{coordinator ? `Todos sus líderes (${leaders.length.toLocaleString('es-CO')})` : 'Líder: escoge primero un coordinador'}</option>
+          {leaders.map((o) => (
+            <option key={o.key} value={o.key}>
+              {optionLabel(o)}
+            </option>
+          ))}
+        </select>
         <input
           type="text"
           placeholder="Buscar por nombre o cédula..."
@@ -128,6 +169,21 @@ function NotFoundReport() {
         ]}
       />
 
+      <div className="flex flex-wrap gap-x-4 gap-y-2 mb-3 text-sm">
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="notFoundFormat" checked={!separate} onChange={() => setFormat('combined')} className="accent-purple-600" />
+          <span className="text-gray-700">Todo junto</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="notFoundFormat" checked={separate} onChange={() => setFormat('separate')} className="accent-purple-600" />
+          <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" checked={subtotals} onChange={(e) => setSubtotals(e.target.checked)} className="accent-purple-600" />
+          <span className="text-gray-700">Subtotal por líder</span>
+        </label>
+      </div>
+
       <div className="flex gap-2 mb-4">
         <button
           onClick={handleDownloadExcel}
@@ -144,6 +200,12 @@ function NotFoundReport() {
           Ver PDF
         </button>
       </div>
+
+      {filtered.length > 0 && (
+        <p className="text-sm text-gray-600 mb-2">
+          {plural(filtered.length, 'no encontrado', 'no encontrados')} · de {plural(leaderCount, 'líder', 'líderes')}
+        </p>
+      )}
 
       <div className="max-h-96 overflow-y-auto border border-gray-100 rounded">
         <table className="w-full text-sm">

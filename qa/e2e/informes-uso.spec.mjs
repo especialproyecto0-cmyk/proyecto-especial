@@ -535,6 +535,33 @@ test.describe('Informes uno por uno', () => {
     }
     await done(page, w)
   })
+
+  test('[rep-noenc] No encontrados en censo: por coordinador y líder, y una hoja por coordinador', async ({ page }) => {
+    const w = await enterAs(page, 'admin')
+    await openReport(page, 'no-encontrados')
+    const coord = main(page).getByLabel('Coordinador', { exact: true })
+    const leader = main(page).getByLabel('Líder', { exact: true })
+    await expect(leader, 'Líder espera a que se escoja un coordinador').toBeDisabled()
+    const options = await coord.locator('option').allInnerTexts()
+    if (options.length > 1) {
+      // «MARÍA GÓMEZ (58)»: al escogerlo, la lista queda con esos 58
+      const count = options[1].match(/\(([\d.]+)\)$/)[1].replace(/\./g, '\\.')
+      await coord.selectOption({ index: 1 })
+      await settle(page, 300)
+      await expect(leader).toBeEnabled()
+      await expect(main(page).getByText(new RegExp(`^${count} no encontrados? · de`))).toBeVisible()
+      await coord.selectOption({ index: 0 })
+      await expect(leader).toBeDisabled()
+      if (desktop(test.info())) {
+        await main(page).getByLabel('Por coordinador (hoja/página aparte)').check()
+        const dialog = await openPreview(page, 'Excel')
+        const sheets = options.length - 1
+        await expect(dialog.getByText(sheets > 1 ? new RegExp(`^Excel · ${sheets} hojas`) : /^Excel · [\d.]+ filas/)).toBeVisible()
+        await closePreview(page)
+      }
+    }
+    await done(page, w)
+  })
 })
 
 // Fichas para imprimir: los líderes de un coordinador, sin foto ni lista de afiliados. Solo mira:

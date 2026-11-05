@@ -602,6 +602,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **5 nov 2026 (noche)** — Revisión de lo que subió la otra sesión (puntos 26 a 29, main 370cbd8),
+  antes de quedar solo esta sesión: pruebas del servidor 818 y de pantallas 640; lint sin errores;
+  compilación bien. En el código nuevo, nada riesgoso: las rutas nuevas (historial y su Excel) son solo
+  del Admin, el nombre del archivo se limpia y las búsquedas van con parámetros, de un solo coordinador
+  o digitador. QA que mira: 3648 pasaron, 0 fallaron, 22 saltadas (147 de 215 puntos). QA que escribe:
+  84 pasaron, 0 fallaron (75 de 215 puntos). La base local quedó como estaba.
+
 - **5 nov 2026** — Subido a main («perfecto hazlo, y subes a main»; main no había avanzado, f392d5c,
   y las dos QA de abajo se corrieron con este mismo código): (1) verificar otra campaña: ↩ «La foto»
   en Devolver (en «Por corregir» se pone una nueva con «Cambiar la foto»; sin ella no se manda) y ✗

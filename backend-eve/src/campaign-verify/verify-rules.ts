@@ -94,6 +94,9 @@ export const CAMPAIGN_RETURN_FIELDS = {
   name: 'el nombre (no corresponde a la cédula)',
   phone: 'el celular',
   address: 'la dirección',
+  // La foto de registro (no la del volante): no se ve la cara, borrosa, es de otra persona o falta.
+  // La campaña de origen tiene que poner una nueva para mandarla otra vez (ver correct).
+  photo: 'la foto',
   other: 'otro dato',
 } as const;
 export type CampaignReturnField = keyof typeof CAMPAIGN_RETURN_FIELDS;
@@ -178,7 +181,7 @@ export const releasesAt = (touchedAt: Date, idleDays: number) => new Date(touche
 // Los motivos de «No entra» que pueden ser un error (se corrige y se pide
 // revisarlo otra vez); los demás (fallecido, menor, policía o militar, cédula
 // cancelada) son definitivos: solo se informan.
-export const REVIEWABLE_REASONS = ['name_mismatch', 'bad_cedula', 'duplicate', 'fake_data', 'other'] as const;
+export const REVIEWABLE_REASONS = ['name_mismatch', 'bad_cedula', 'duplicate', 'fake_data', 'fake_photo', 'other'] as const;
 export const canAskReview = (reason: string | null | undefined) => (REVIEWABLE_REASONS as readonly string[]).includes(String(reason));
 
 export function cleanReviewNote(input: unknown): { note: string } | { error: string } {

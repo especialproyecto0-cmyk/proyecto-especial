@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
+import { CAMPAIGN_REJECT_OPTIONS } from '../utils/campaignVerify.js'
 
 // «No entra» para una o varias personas (la tabla de verificar otra campaña y «Ver los N»): el motivo y, si es «Otro», cuál.
 
@@ -19,7 +19,7 @@ function RejectForm({ count = 1, busy, onCancel, onSubmit }) {
         ¿Por qué no {count === 1 ? 'entra' : `entran los ${count.toLocaleString('es-CO')}`}?
       </p>
       <div className="mt-2 grid gap-1 sm:grid-cols-2" role="radiogroup" aria-label="Motivo">
-        {REJECT_OPTIONS.map(([id, label]) => (
+        {CAMPAIGN_REJECT_OPTIONS.map(([id, label]) => (
           <label key={id} className="flex items-start gap-3 py-1.5 text-[15px] text-ink cursor-pointer">
             <input
               type="radio"

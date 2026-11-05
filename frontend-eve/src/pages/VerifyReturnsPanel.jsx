@@ -6,6 +6,7 @@ import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { whenText } from '../utils/digitizers.js'
 import { CAMPAIGN_RETURN_LABELS, CAMPAIGN_RETURN_OPTIONS } from '../utils/campaignVerify.js'
+import ReplacePersonPhoto from './ReplacePersonPhoto.jsx'
 
 // «Verificación › Por corregir» (Admin de la campaña de origen; ver
 // VerifyOriginPanel): otra campaña la está
@@ -175,7 +176,11 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const name = `${row.firstName} ${row.lastName}`
-  const ok = data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && !personProblem(data)
+  // Devuelta por la foto: no se manda otra vez sin una nueva (el servidor también lo revisa)
+  const askPhoto = row.fields.includes('photo')
+  const [photo, setPhoto] = useState({ now: row.photo ?? null, changed: !!row.photoChanged })
+  const missingPhoto = askPhoto && !photo.changed
+  const ok = data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && !personProblem(data) && !missingPhoto
   const asked = row.fields.map((f) => CAMPAIGN_RETURN_LABELS[f]).filter(Boolean)
 
   async function save() {
@@ -228,6 +233,18 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
         <b>Te piden revisar {asked.length ? asked.join(', ').toLowerCase() : 'los datos'}.</b>
         {row.note ? ` «${row.note}»` : ''} — «{destination}» · {whenText(row.at)}
       </p>
+      {askPhoto && (
+        <div className="max-w-md">
+          <ReplacePersonPhoto
+            cedula={row.cedula}
+            name={titleCaseName(name)}
+            photo={photo.now}
+            changed={photo.changed}
+            required
+            onChanged={(now) => setPhoto({ now, changed: true })}
+          />
+        </div>
+      )}
       <div className="max-w-md">
         <Field
           label={row.canChangeCedula ? 'Cédula' : 'Cédula (la de un líder o coordinador se corrige en Organización)'}
@@ -240,6 +257,7 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
         <PersonProblem data={data} />
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
+      {missingPhoto && <p className="text-sm text-gray-600">Para mandarla otra vez a verificar, primero ponle la foto nueva.</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {row.canChangeCedula ? (
           <button

@@ -507,19 +507,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Se muestra «lo decidió «Campaña X»», no el nombre del verificador, para que nadie presione a un
       digitador de la otra campaña. Listas por páginas y Excel armado en el servidor por partes.
 
-26. **Verificar otra campaña: devolver o «No entra» por la foto** — **Por definir** (idea del usuario,
-    5 nov 2026). Hoy el verificador ve la foto de registro de cada persona, pero no tiene cómo decir
-    que está mal: «Devolver» solo ofrece cédula, nombre, celular, dirección u otro dato; «No entra» no
-    tiene un motivo de foto; «Por corregir» no deja cambiar la foto; y cambiar la foto no hace que la
-    persona vuelva a verificarse (la huella no la incluye). Propuesta: (1) ↩ «La foto» en «Devolver»
-    (no se ve la cara, borrosa, es de otra persona o falta); en «Por corregir» la campaña de origen la
-    cambia (cámara o archivo) y vuelve al verificador marcada «corregido», con la foto nueva; no se
-    puede mandar sin foto nueva. (2) ✗ «La foto es falsa o repetida» en «No entra» (foto de una foto,
-    de internet, la misma cara en varias personas), con «pedir revisión». (3) Después, si se quiere:
-    el aviso «La misma foto en N personas» con «Ver los N» (solo copias exactas del mismo archivo; las
-    fotos que ya están se revisan una vez en el servidor). Sin foto no es motivo para «No entra». No
-    se propone que cambiar la foto de una persona ya aprobada la devuelva a verificar: si la campaña
-    sube fotos de a miles, mandaría miles otra vez a la cola.
+26. **Verificar otra campaña: devolver o «No entra» por la foto** — **Hecho, en la rama** (idea del
+    usuario, 5 nov 2026; aprobado con «dale»). Antes el verificador veía la foto de registro pero no
+    tenía cómo decir que estaba mal. No hay botones nuevos: son opciones dentro de los que ya están, en
+    «Uno por uno», la tabla, el celular y «Ver los N». (1) ↩ Devolver tiene «La foto» (no se ve la
+    cara, borrosa, es de otra persona o falta), sola o con otros datos. En «Por corregir» la campaña
+    de origen ve la foto que tiene y «Cambiar la foto» (cámara o galería; es la misma de su ficha);
+    «Guardar y mandar a verificar» no se deja tocar hasta que tenga una nueva, y el servidor también
+    lo revisa («Te pidieron cambiar la foto…»). Vuelve al verificador con «Revisa la foto.». (2) ✗ No
+    entra tiene «La foto es falsa o repetida» (foto de una foto, de internet, la misma cara en varias
+    personas), que se puede pedir revisar; en «No entraron» se puede cambiar la foto al pedirlo. Sin
+    foto no es motivo para «No entra». Cambiar la foto de alguien ya aprobado no lo devuelve a
+    verificar (si la campaña sube fotos de a miles, mandaría miles otra vez a la cola). Queda para
+    después, si se quiere: el aviso «La misma foto en N personas». Código: `verify-rules.ts`
+    (`CAMPAIGN_RETURN_FIELDS.photo`, `REVIEWABLE_REASONS`), `coordinator-digit.rules.ts`
+    (`fake_photo`), `campaign-verify.service.ts` (`correct`, `returnsList`), `verify-origin.service.ts`,
+    `ReplacePersonPhoto.jsx`, `utils/campaignVerify.js` (`CAMPAIGN_REJECT_OPTIONS`). QA:
+    `qa/escribe/e2e/41` (servidor), `39` (computador: poner la foto en «Por corregir») y `40` (celular).
 
 ## 10. Historial de entregas
 

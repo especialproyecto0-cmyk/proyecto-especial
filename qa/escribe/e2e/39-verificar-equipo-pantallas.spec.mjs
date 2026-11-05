@@ -26,6 +26,7 @@ import {
 test.describe.configure({ mode: 'serial' })
 
 const F = 39
+const PHOTO = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(FOTOS[1], 'base64') }
 const S = {}
 const D = {}
 const p = {}
@@ -256,6 +257,34 @@ test('[ver-origen-verificacion] La campaña de origen ve el resumen y pide revis
   expect((await review).status()).toBeLessThan(300)
   await expect(list.getByRole('status')).toContainText('vuelve a la verificación con tu nota')
   await shot(page, 'p25-origen-no-entraron')
+
+  // ↩ Devuelta por la foto: en «Por corregir» no se manda sin una foto nueva; se pone aquí mismo
+  p.a7 = await makeAffiliate(F, 12, p.l3.cedula, { as: S.admin, firstName: 'FOTO MALA' })
+  await ok('POST', `/campaign-verify/${S.id}/return`, V[1], { cedulas: [p.a7.cedula], fields: ['photo'] })
+  await page.reload()
+  await settle(page, 800)
+  await page.getByRole('tab', { name: /^Por corregir/ }).click()
+  const returned = page.getByRole('region', { name: 'Lista por corregir' })
+  await expect(returned).toContainText(/FOTO MALA/)
+  await expect(returned).toContainText('Revisa la foto.')
+  await returned.getByRole('button', { name: 'Corregir' }).click()
+  const form = page.getByLabel(/^Corregir a FOTO MALA/)
+  await expect(form).toContainText('Te piden revisar la foto')
+  const send = form.getByRole('button', { name: 'Guardar y mandar a verificar' })
+  await expect(send, 'sin foto nueva no se manda').toBeDisabled()
+  await expect(form.getByText('Sin foto')).toBeVisible()
+  await form.getByRole('button', { name: 'Cambiar la foto' }).click()
+  await page.getByLabel(/^Escoger la foto de .+ de la galería$/).setInputFiles(PHOTO)
+  const upload = saved(page, /\/person-photos\/\d+$/)
+  await page.getByRole('button', { name: 'Guardar foto' }).click()
+  expect((await upload).status()).toBeLessThan(300)
+  await expect(form.getByText('✓ Ya tiene la foto nueva.')).toBeVisible()
+  await expect(form.getByRole('button', { name: /^Ver la foto de / })).toBeVisible()
+  await shot(page, 'p25-origen-devuelta-por-foto')
+  const corrected = saved(page, /\/verify-returns\/\d+\/correct$/)
+  await send.click()
+  expect((await corrected).status()).toBeLessThan(300)
+  await expect(page.getByText(/Corregiste a Foto Mala .*: vuelve al verificador\./)).toBeVisible()
   await expectHealthy(page, w)
 })
 

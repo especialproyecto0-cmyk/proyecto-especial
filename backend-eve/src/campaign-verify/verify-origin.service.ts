@@ -2,7 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DataSource } from 'typeorm';
 import * as XLSX from 'xlsx';
 import { TenancyService } from '../tenancy/tenancy.service.js';
-import { approvedIn, CampaignVerifyService, fullName, text } from './campaign-verify.service.js';
+import { approvedIn, CampaignVerifyService, fullName, photoAfter, text } from './campaign-verify.service.js';
+import { personPhotos } from './verify-photos.js';
 import { canAskReview, recordsWhere, REJECT_REASONS, rejectText, ROLE_LABELS, schemaOf, statusesSql } from './verify-rules.js';
 
 // La campaña de origen: «Verificación» (la otra campaña la está verificando
@@ -112,7 +113,7 @@ export class VerifyOriginService {
     }
     const { limit, offset } = all ? { limit: EXPORT_PART, offset: Number(query.offset) || 0 } : page(query);
     const rows: Array<Record<string, any>> = await this.main.query(
-      `SELECT s.cedula, s.level, v.reason, v.note, v."decidedAt", v."reviewAskedAt", p."firstName", p."lastName",
+      `SELECT s.cedula, s.level, v.reason, v.note, v."decidedAt", v."reviewAskedAt", p."firstName", p."lastName", p."photoPath", p."photoAt",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
               count(*) OVER () AS "totalRows"
          FROM (${statusesSql(S, undefined, recordsWhere(S, "status = 'rejected'"))}) s
@@ -125,6 +126,8 @@ export class VerifyOriginService {
         LIMIT ${limit} OFFSET ${offset}`,
       params,
     );
+    // Los que no entraron por la foto la traen (para verla y cambiarla al pedir revisión); el Excel no
+    const photos = all ? new Map() : await personPhotos(rows.filter((r) => r.reason === 'fake_photo'));
     return {
       total: rows[0] ? Number(rows[0].totalRows) : 0,
       rows: rows.map((r) => {
@@ -133,6 +136,7 @@ export class VerifyOriginService {
           cedula: r.cedula,
           firstName: r.firstName,
           lastName: r.lastName,
+          ...(r.reason === 'fake_photo' && !all ? { photo: photos.get(r.cedula) ?? null, photoChanged: photoAfter(r.photoAt, r.decidedAt) } : {}),
           role: ROLE_LABELS[level],
           level,
           leaderName: level === 2 ? fullName(r.leaderFirst, r.leaderLast) || null : null,

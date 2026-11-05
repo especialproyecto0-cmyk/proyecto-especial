@@ -5,6 +5,7 @@ import { whenText } from '../utils/digitizers.js'
 import { foldText } from '../utils/affiliateSearch.js'
 import { Segmented, control } from './assignmentsUi.jsx'
 import VerifyReturnsPanel from './VerifyReturnsPanel.jsx'
+import ReplacePersonPhoto from './ReplacePersonPhoto.jsx'
 
 // «Verificación» (Admin de la campaña de origen): otra campaña la está verificando antes de integrarla. Todo lo que pasó con
 // su gente: el resumen (cuántos entraron, esperan, por corregir, no entraron y por verificar; por coordinador y por qué no
@@ -484,6 +485,9 @@ function ReviewForm({ row, onCancel, onDone }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // No entró por la foto: aquí se le puede poner otra antes de pedir que lo revisen
+  const byPhoto = row.reason === 'fake_photo'
+  const [photo, setPhoto] = useState({ now: row.photo ?? null, changed: !!row.photoChanged })
   async function send() {
     if (note.trim().length < 5) return setError('Escribe por qué hay que revisarlo otra vez')
     setBusy(true)
@@ -505,6 +509,15 @@ function ReviewForm({ row, onCancel, onDone }) {
   return (
     <div className="mx-3.5 mb-3.5 rounded-card-sm border border-accent/30 bg-surface p-3 space-y-3">
       <p className="text-[14px] font-semibold text-ink">Corrige y pide que lo revisen otra vez</p>
+      {byPhoto && (
+        <ReplacePersonPhoto
+          cedula={row.cedula}
+          name={titleCaseName(`${row.firstName ?? ''} ${row.lastName ?? ''}`)}
+          photo={photo.now}
+          changed={photo.changed}
+          onChanged={(now) => setPhoto({ now, changed: true })}
+        />
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-[12px] text-ink-2">
           Cédula
@@ -532,7 +545,9 @@ function ReviewForm({ row, onCancel, onDone }) {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={300}
-          placeholder="Ej.: la cédula estaba mal escrita; ya la revisamos con la planilla"
+          placeholder={
+            byPhoto ? 'Ej.: le tomamos la foto otra vez; sí es ella' : 'Ej.: la cédula estaba mal escrita; ya la revisamos con la planilla'
+          }
           className={field}
         />
       </label>

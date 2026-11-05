@@ -7,8 +7,8 @@ import ReturnForm from './ReturnForm.jsx'
 import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { whenText } from '../utils/digitizers.js'
-import { DECISIONS, REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
-import { ALERT_TONES, CAMPAIGN_RETURN_OPTIONS, groupAlerts, keepSkipped, nextCedula, packetTitle, shortcutFor } from '../utils/campaignVerify.js'
+import { DECISIONS } from '../utils/coordinatorDigit.js'
+import { ALERT_TONES, CAMPAIGN_REJECT_OPTIONS, CAMPAIGN_RETURN_OPTIONS, groupAlerts, keepSkipped, nextCedula, packetTitle, shortcutFor } from '../utils/campaignVerify.js'
 import CampaignWorkTable from './CampaignWorkTable.jsx'
 import VerifyGroupSheet from './VerifyGroupSheet.jsx'
 
@@ -520,7 +520,7 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip, onGro
         <div className="mt-2 rounded-card-sm border border-red-200 bg-red-50/60 p-3">
           <p className="text-[14px] font-semibold text-ink">¿Por qué no entra?</p>
           <div className="mt-2 space-y-1" role="radiogroup" aria-label="Motivo">
-            {REJECT_OPTIONS.map(([value, label]) => (
+            {CAMPAIGN_REJECT_OPTIONS.map(([value, label]) => (
               <label key={value} className="flex items-center gap-3 py-1.5 text-[15px] text-ink">
                 <input
                   type="radio"

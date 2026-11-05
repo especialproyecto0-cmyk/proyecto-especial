@@ -74,7 +74,12 @@ test('[car-verificar-paquete] En el celular: su paquete en tarjetas, «Ver los 3
     .click()
   const group = page.getByRole('dialog', { name: /^La misma dirección: / })
   await expect(group.getByText('3 marcadas')).toBeVisible()
+  // En «No entra» está el motivo de la foto; y en «Devolver», «La foto»
+  await group.getByRole('button', { name: '✗ No entra…' }).click()
+  await expect(group.getByRole('radio', { name: 'La foto es falsa o repetida' })).toBeVisible()
+  await group.getByRole('button', { name: 'Cancelar' }).click()
   await group.getByRole('button', { name: '↩ Devolver…' }).click()
+  await expect(group.getByRole('checkbox', { name: /^La foto/ })).toBeVisible()
   await group.getByRole('checkbox', { name: /La dirección/ }).check()
   const back = saved(page, /\/campaign-verify\/\d+\/return$/)
   await group.getByRole('button', { name: '↩ Devolver 3' }).click()

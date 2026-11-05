@@ -6,15 +6,14 @@ import RejectForm from './RejectForm.jsx'
 import { PersonPhotoThumb } from './PersonPhotoThumb.jsx'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { whenText } from '../utils/digitizers.js'
-import { REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
-import { CAMPAIGN_RETURN_OPTIONS, groupStatusText } from '../utils/campaignVerify.js'
+import { CAMPAIGN_REJECT_OPTIONS, CAMPAIGN_RETURN_OPTIONS, groupStatusText } from '../utils/campaignVerify.js'
 
 // «Ver los N» (verificar otra campaña): las personas de la campaña de origen con el mismo celular o la misma dirección que
 // una, con cómo va cada una y quién la decidió. Se marcan las que siguen por verificar (aunque estén en el paquete de
 // otro) y se devuelven, se dejan por fuera o se dan por correctas de una vez: se está mirando justo ese aviso.
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
-const REJECT_LABELS = Object.fromEntries(REJECT_OPTIONS)
+const REJECT_LABELS = Object.fromEntries(CAMPAIGN_REJECT_OPTIONS)
 // Persona · Líder · Celular · Dirección · Cómo va
 const GROUP_GRID = 'sm:grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.5fr)]'
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canAskReview,
   campaignReturnText,
   cleanCampaignReturn,
   cleanDecision,
@@ -74,6 +75,7 @@ describe('Devolver a la campaña de origen para corregir', () => {
   it('el texto para la campaña de origen', () => {
     expect(campaignReturnText('cedula,phone', 'Revisa la planilla.')).toBe('Revisa la cédula y el celular. Revisa la planilla.');
     expect(campaignReturnText('name')).toBe('Revisa el nombre (no corresponde a la cédula).');
+    expect(campaignReturnText('phone,photo')).toBe('Revisa el celular y la foto.');
   });
 
   it('decidir usa las mismas reglas que lo de un coordinador', () => {
@@ -137,5 +139,17 @@ describe('En equipo: paquetes y cómo se reparte', () => {
     const both = universeSql('"campaign_3"', '$1', '$2');
     expect(both).toContain('l."coordinatorCedula" = ANY($1) AND l."personCedula" = ANY($2)');
     expect(statusesSql('"campaign_3"', undefined, '$1')).toContain('a."personCedula" = ANY($1)');
+  });
+});
+
+describe('la foto en devolver y en «No entra»', () => {
+  it('se puede devolver por la foto, sola o con otros datos', () => {
+    expect(cleanCampaignReturn({ fields: ['photo'] })).toEqual({ fields: ['photo'], note: null });
+    expect(cleanCampaignReturn({ fields: ['photo', 'cedula'] })).toEqual({ fields: ['cedula', 'photo'], note: null });
+  });
+  it('«La foto es falsa o repetida» es un motivo de «No entra» que se puede pedir revisar', () => {
+    expect(cleanDecision({ decision: 'rejected', reason: 'fake_photo' })).toEqual({ decision: 'rejected', reason: 'fake_photo', note: null });
+    expect(canAskReview('fake_photo')).toBe(true);
+    expect(canAskReview('deceased')).toBe(false);
   });
 });

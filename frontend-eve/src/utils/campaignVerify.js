@@ -1,5 +1,6 @@
 import { foldText } from './affiliateSearch.js'
 import { titleCaseName } from './homeSummary.js'
+import { REJECT_OPTIONS } from './coordinatorDigit.js'
 
 // Verificar una campaña entera antes de integrarla (ver pages/CampaignVerify.jsx
 // y backend campaign-verify/verify-rules.ts). Lo que falta llega de arriba
@@ -14,10 +15,19 @@ export const CAMPAIGN_RETURN_OPTIONS = [
   ['name', 'El nombre', 'no corresponde a la cédula'],
   ['phone', 'El celular', 'repetido, mal escrito o no es de la persona'],
   ['address', 'La dirección', 'incompleta o mal escrita'],
+  ['photo', 'La foto', 'no se ve la cara, borrosa, es de otra persona o falta'],
   ['other', 'Otro dato', 'escribe cuál'],
 ]
 
 export const CAMPAIGN_RETURN_LABELS = Object.fromEntries(CAMPAIGN_RETURN_OPTIONS.map(([id, label]) => [id, label]))
+
+// «No entra» al verificar otra campaña: los motivos de siempre y, antes de «Otro», el de la foto de
+// registro (de una foto, de internet o la misma en varias personas). Ver backend REJECT_REASONS.
+export const CAMPAIGN_REJECT_OPTIONS = [
+  ...REJECT_OPTIONS.filter(([id]) => id !== 'other'),
+  ['fake_photo', 'La foto es falsa o repetida'],
+  ...REJECT_OPTIONS.filter(([id]) => id === 'other'),
+]
 
 // Avisos de cada persona (ver backend alertsFor): cómo se pintan
 export const ALERT_TONES = {

@@ -11,6 +11,8 @@ export const REJECT_REASONS = {
   public_force: 'Policía o militar activo: no vota',
   minor: 'Menor de edad',
   fake_data: 'Datos repetidos o inventados',
+  // Verificar otra campaña: la foto de registro es de una foto, de internet o la misma en varias personas
+  fake_photo: 'La foto es falsa o repetida',
   other: 'Otro',
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;

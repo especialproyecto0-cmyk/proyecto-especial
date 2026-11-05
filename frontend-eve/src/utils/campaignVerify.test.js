@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CAMPAIGN_REJECT_OPTIONS,
+  CAMPAIGN_RETURN_OPTIONS,
   filterCampaignRows,
   groupAlerts,
   groupProgress,
@@ -92,5 +94,19 @@ describe('En equipo: paquete, aprobar de a varios, «Ver los N» y atajos', () =
     expect(shortcutFor({ key: '1', target: { tagName: 'DIV', isContentEditable: true } })).toBeNull()
     expect(shortcutFor({ key: '1', ctrlKey: true, target: { tagName: 'BODY' } })).toBeNull()
     expect(shortcutFor({ key: 'x', target: { tagName: 'BODY' } })).toBeNull()
+  })
+})
+
+describe('la foto en devolver y en «No entra»', () => {
+  it('«La foto» está en devolver, antes de «Otro dato»', () => {
+    const ids = CAMPAIGN_RETURN_OPTIONS.map(([id]) => id)
+    expect(ids).toContain('photo')
+    expect(ids.indexOf('photo')).toBe(ids.indexOf('other') - 1)
+  })
+  it('«La foto es falsa o repetida» está en «No entra», antes de «Otro»', () => {
+    const ids = CAMPAIGN_REJECT_OPTIONS.map(([id]) => id)
+    expect(ids.at(-2)).toBe('fake_photo')
+    expect(ids.at(-1)).toBe('other')
+    expect(ids).toContain('deceased')
   })
 })

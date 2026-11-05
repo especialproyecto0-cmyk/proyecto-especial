@@ -69,6 +69,9 @@ export interface VerifierAccess {
 const GROUP_LIMIT = 300;
 export const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
 export const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+// La foto se puso después de ese momento (p. ej. después de que se la devolvieran)
+export const photoAfter = (photoAt: Date | string | null | undefined, when: Date | string | null | undefined) =>
+  !!photoAt && !!when && new Date(photoAt).getTime() > new Date(when).getTime();
 export const approvedIn = `('${APPROVED.join("','")}')`;
 export const rowsOf = (out: unknown): Array<Record<string, any>> => (Array.isArray(out) && Array.isArray(out[0]) ? out[0] : (out as Array<Record<string, any>>));
 
@@ -649,7 +652,7 @@ export class CampaignVerifyService {
                        WHERE s.status = 'returned'`;
     const [rows, counts] = await Promise.all([
       this.main.query(
-        `SELECT r.*, p."firstName", p."lastName", p.phone, p.phone2, p.email, p.address, p.neighborhood, p.municipality,
+        `SELECT r.*, p."firstName", p."lastName", p.phone, p.phone2, p.email, p.address, p.neighborhood, p.municipality, p."photoPath", p."photoAt",
                 lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
                 count(*) OVER () AS "totalRows"
            FROM (${returned}) r
@@ -665,7 +668,10 @@ export class CampaignVerifyService {
         Array<{ f: string; n: number }>
       >,
     ]);
-    const all = await this.main.query(`SELECT count(*)::int AS n FROM (${returned}) r`);
+    const [all, photos] = await Promise.all([
+      this.main.query(`SELECT count(*)::int AS n FROM (${returned}) r`) as Promise<Array<{ n: number }>>,
+      personPhotos(rows),
+    ]);
     return {
       total: rows[0] ? Number(rows[0].totalRows) : 0,
       all: all[0]?.n ?? 0,
@@ -686,6 +692,9 @@ export class CampaignVerifyService {
           coordinatorName: fullName(r.coordFirst, r.coordLast) || r.coord,
           fields: String(r.returnFields ?? '').split(',').filter(Boolean),
           reason: campaignReturnText(r.returnFields, null),
+          // La foto de registro, y si ya le pusieron una nueva después de que se la devolvieran
+          photo: photos.get(r.cedula) ?? null,
+          photoChanged: photoAfter(r.photoAt, r.decidedAt),
           note: r.note,
           // Lo decidió la otra campaña: no se dice qué digitador (para que nadie lo presione)
           at: r.decidedAt,
@@ -743,6 +752,9 @@ export class CampaignVerifyService {
     await this.main.transaction(async (m) => {
       const rec = review ? await this.rejectedRow(m, S, cedula) : await this.returnedRow(m, S, cedula);
       const [person] = (await m.query(`SELECT * FROM ${S}.persons WHERE cedula = $1 FOR UPDATE`, [cedula])) as Array<Record<string, any>>;
+      // Se la devolvieron por la foto: no vuelve al verificador con la misma
+      if (!review && String(rec.returnFields ?? '').split(',').includes('photo') && !photoAfter(person?.photoAt, rec.decidedAt))
+        throw new BadRequestException('Te pidieron cambiar la foto: ponle una nueva antes de mandarla');
       const sent = Object.fromEntries(Object.entries(input).filter(([k]) => (VERIFY_EDITABLE as readonly string[]).includes(k)));
       const cleaned = draftColumns({ ...person, ...sent, cedula } as never) as Record<VerifyEditable, string | null>;
       if (!cleaned.firstName || !cleaned.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');

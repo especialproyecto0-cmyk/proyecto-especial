@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { PRIVATE, RUN, loginAs, makeAffiliate, makeCampaign, makeCoordinator, makeLeader, ok } from '../lib.mjs'
+import { request } from '../../lib/api.mjs'
+import { FOTOS } from '../../datos/fotos-prueba.mjs'
+import { PRIVATE, RUN, loginAs, makeAffiliate, makeCampaign, makeCoordinator, makeLeader, ok, putPersonPhoto } from '../lib.mjs'
 
 // Verificar otra campaña en equipo: lo que la campaña de origen agrega a un líder mientras un
 // verificador tiene abierto el paquete de ese líder se le suma a él, al final de su lista (sin pasar
 // de 200), y no le sale a otro como un paquete aparte. Si ya lo terminó, sale para el siguiente que
-// pida. Campañas nuevas en la copia.
+// pida. Y la foto: devolverla («La foto») o «No entra» porque es falsa o repetida. Campañas nuevas
+// en la copia.
 
 test.use(PRIVATE)
 test.describe.configure({ mode: 'serial' })
@@ -69,4 +72,51 @@ test('[car-verificar-paquete] Lo nuevo de un líder se suma al paquete abierto d
   expect(order(other), 'el que lo terminó no lo retiene').toEqual([p.a4.cedula])
   expect(other.packet).toMatchObject({ total: 1, joined: 0 })
   expect((await pending(V[0])).packet, 'y al primero no le llega repetido').toBeNull()
+})
+
+test('[ver-origen-verificacion] Devolver por la foto (no vuelve sin una nueva) y «La foto es falsa o repetida»', async () => {
+  // El segundo tiene abierto el paquete del líder (DELTA): lo nuevo le llega a él
+  p.a5 = await makeAffiliate(F, 7, p.l.cedula, { as: S.admin, firstName: 'EPSILON' })
+  expect((await pending(V[1])).rows.map((r) => r.cedula)).toEqual([p.a4.cedula, p.a5.cedula])
+
+  // ↩ «La foto»: le llega a la campaña de origen con su foto (no tiene) y sin una nueva todavía
+  await ok('POST', `/campaign-verify/${S.id}/return`, V[1], { cedulas: [p.a4.cedula], fields: ['photo'] })
+  let list = await ok('GET', '/verify-returns/list', S.admin)
+  const row = list.rows.find((r) => r.cedula === p.a4.cedula)
+  expect(row).toMatchObject({ fields: ['photo'], reason: 'Revisa la foto.', photo: null, photoChanged: false })
+  expect(list.byField.photo).toBe(1)
+  const fix = { firstName: 'DELTA', lastName: p.a4.lastName }
+  const same = await request('POST', `/verify-returns/${p.a4.cedula}/correct`, { token: S.admin.token, body: fix })
+  expect(same.status, 'sin foto nueva no se manda').toBe(400)
+  expect(JSON.stringify(same.data)).toContain('Te pidieron cambiar la foto')
+
+  // Con la foto nueva sí: vuelve al verificador, marcada corregida
+  await putPersonPhoto(p.a4.cedula, Buffer.from(FOTOS[0], 'base64'), S.admin)
+  list = await ok('GET', '/verify-returns/list', S.admin)
+  const after = list.rows.find((r) => r.cedula === p.a4.cedula)
+  expect(after.photoChanged).toBe(true)
+  expect(after.photo?.full, 'trae la foto nueva para verla').toBeTruthy()
+  await ok('POST', `/verify-returns/${p.a4.cedula}/correct`, S.admin, fix)
+  const back = await ok('GET', `/campaign-verify/${S.id}/records/${p.a4.cedula}`, V[1])
+  expect(back.record.corrected.asked).toBe('Revisa la foto.')
+
+  // ✗ «La foto es falsa o repetida»: la campaña de origen la ve con su motivo y puede pedir revisarla
+  await ok('POST', `/campaign-verify/${S.id}/decide`, V[1], { cedulas: [p.a5.cedula], decision: 'rejected', reason: 'fake_photo' })
+  const rejected = await ok('GET', '/verify-returns/rejected', S.admin)
+  expect(rejected.rows.find((r) => r.cedula === p.a5.cedula)).toMatchObject({
+    reason: 'fake_photo',
+    reasonText: 'La foto es falsa o repetida',
+    canReview: true,
+    photo: null,
+    photoChanged: false,
+  })
+  const summary = await ok('GET', '/verify-returns/summary', S.admin)
+  expect(summary.reasons.find((r) => r.reason === 'fake_photo')).toMatchObject({
+    label: 'La foto es falsa o repetida',
+    n: 1,
+    reviewable: true,
+  })
+  await ok('POST', `/verify-returns/${p.a5.cedula}/review`, S.admin, { note: 'Le tomamos la foto otra vez' })
+  const again = await ok('GET', `/campaign-verify/${S.id}/records/${p.a5.cedula}`, V[1])
+  expect(again.record.review).toMatchObject({ note: 'Le tomamos la foto otra vez', was: 'La foto es falsa o repetida' })
 })

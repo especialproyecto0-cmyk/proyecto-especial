@@ -458,6 +458,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       pasos (respaldo, personas, coordinadores y líderes, afiliados, fotos), cuánto va y «puedes
       cerrar esta ventana: sigue en el servidor»; al volver se ve cómo va o el resumen; si falla, no
       entró nada y se puede intentar otra vez.
+    - **La campaña de origen ve todo** (lo pidió el usuario el 5 nov 2026; pantallas 10 a 12 de la
+      maqueta): «Por corregir» pasa a llamarse «Verificación», con el número de por corregir en el
+      menú, y trae cuatro pestañas. **Resumen**: entraron, aprobados que esperan, por corregir, no
+      entraron y por verificar; la última integración; una tabla por coordinador (con Excel) y por qué
+      no entraron, por motivo. **Por corregir**: como hoy. **No entraron**: cada uno con su motivo y
+      nota, filtros por motivo y coordinador, y Excel; si el motivo se puede corregir (la cédula no
+      coincide, mal escrita, repetido, datos inventados), «Corregir y pedir revisión» con una nota, y
+      vuelve a «Por verificar» marcado «La campaña pide revisarlo otra vez»; lo definitivo (fallecido,
+      menor, policía o militar, cédula cancelada) solo se informa. **Entraron**: los que ya están en la
+      destino (con su mismo líder, como cruce o «ya estaba») y los aprobados que esperan integrar.
+      Se muestra «lo decidió «Campaña X»», no el nombre del verificador, para que nadie presione a un
+      digitador de la otra campaña. Listas por páginas y Excel armado en el servidor por partes.
 
 ## 10. Historial de entregas
 

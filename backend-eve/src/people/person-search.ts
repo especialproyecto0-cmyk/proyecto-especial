@@ -28,6 +28,11 @@ export const PERSON_SEARCH_INDEX = 'persons_search_trgm';
 export const PERSON_NAME_ORDER_INDEX = 'persons_name_order';
 export const personNameOrder = (alias: string) => `lower(${alias}."firstName" || ' ' || ${alias}."lastName") COLLATE "C"`;
 
+// Organización › Afiliados ordenada por cédula como número (primero el largo; ver orderByFor en
+// affiliates/affiliate-page.ts): con 300 mil, sin el índice la primera página tardaba 0,18 s; con
+// él, 0,0003 s. La expresión tiene que ser exactamente la del ORDER BY.
+export const AFFILIATE_CEDULA_ORDER_INDEX = 'affiliates_cedula_order';
+
 // Número fijo para el candado de Postgres: con 2 servidores arrancando a la
 // vez, uno arma el índice y el otro espera y luego lo ve listo.
 const SEARCH_LOCK = 724_362;
@@ -172,6 +177,12 @@ async function buildSearchIndex(
           `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${PERSON_NAME_ORDER_INDEX}" ON "${schema}".persons
              ((${personNameOrder('persons')}), cedula)`,
           'por nombre',
+        ],
+        [
+          AFFILIATE_CEDULA_ORDER_INDEX,
+          `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${AFFILIATE_CEDULA_ORDER_INDEX}" ON "${schema}".affiliates
+             ((length("personCedula")), "personCedula")`,
+          'de afiliados por cédula',
         ],
       ];
       for (const [name, create, label] of indexes) {

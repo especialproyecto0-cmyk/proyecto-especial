@@ -7,6 +7,7 @@ import { pageSizeForScreen } from '../utils/screen.js'
 import useIsPhone from '../hooks/useIsPhone.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
+import { cedulaSortKey } from '../utils/cedulaOrder.js'
 
 // Mismo criterio que Afiliados/Líderes: se muestran de a PAGE_SIZE.
 const PAGE_SIZE = pageSizeForScreen(200)
@@ -106,8 +107,9 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
       valueA = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
       valueB = `${b.person.firstName} ${b.person.lastName}`.toLowerCase()
     } else if (sortField === 'cedula') {
-      valueA = a.personCedula
-      valueB = b.personCedula
+      // Como número: «1, 2, 10» y no «1, 10, 2»
+      valueA = cedulaSortKey(a.personCedula)
+      valueB = cedulaSortKey(b.personCedula)
     } else if (sortField === 'group') {
       valueA = (a.group?.name || a.groupCode || '').toLowerCase()
       valueB = (b.group?.name || b.groupCode || '').toLowerCase()

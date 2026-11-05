@@ -276,8 +276,9 @@ export class AffiliatesService {
     if (query.photoStatus) qb.andWhere('a."photoStatus" = :photoStatus', { photoStatus: query.photoStatus });
 
     orderByFor(query.sort).forEach((expr, i) => {
-      // La cédula (desempate) siempre ascendente, para que el orden sea estable
-      const dir = i === 0 ? query.dir : 'ASC';
+      // La cédula (desempate) siempre ascendente, para que el orden sea estable; al ordenar
+      // por cédula (largo y cédula) los dos van en la dirección escogida
+      const dir = i === 0 || query.sort === 'cedula' ? query.dir : 'ASC';
       if (i === 0) qb.orderBy(expr, dir);
       else qb.addOrderBy(expr, dir);
     });

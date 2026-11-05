@@ -49,8 +49,10 @@ export function parseAffiliatePageQuery(raw: Record<string, unknown>): Affiliate
 // nunca repita ni salte a nadie.
 export function orderByFor(sort: AffiliateSortField): string[] {
   switch (sort) {
+    // Como número: primero el largo y después la cédula («1, 2, 10» y no «1, 10, 2»).
+    // Los dos van en la dirección escogida (ver findPage).
     case 'cedula':
-      return ['a."personCedula"'];
+      return ['length(a."personCedula")', 'a."personCedula"'];
     case 'leader':
       return [`lower(coalesce(lp."firstName", '') || ' ' || coalesce(lp."lastName", '')) COLLATE "C"`, 'a."personCedula"'];
     case 'status':

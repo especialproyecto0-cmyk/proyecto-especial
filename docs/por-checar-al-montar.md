@@ -57,6 +57,12 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **Índice de afiliados por cédula** (noviembre 2026): al arrancar, cada servidor arma en cada
+      campaña el índice `affiliates_cedula_order` (para ordenar Organización › Afiliados por cédula
+      como número). Se arma sin frenar a nadie (CONCURRENTLY) y una sola vez; en los registros sale
+      «Índice de afiliados por cédula listo en la campaña N». Con campañas de cientos de miles puede
+      tardar unos segundos la primera vez. Si no sale, ordenar por cédula funciona igual, solo más lento.
+
 - [ ] **Cambiar todas las claves de Railway** por el incidente de seguridad de
       Railway (21 de octubre de 2026): `JWT_SECRET` (todos vuelven a entrar),
       la contraseña de la base (`DATABASE_URL`), las claves de Amazon

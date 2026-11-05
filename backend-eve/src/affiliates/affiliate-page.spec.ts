@@ -39,7 +39,8 @@ describe('orderByFor', () => {
     expect(orderByFor('name').at(-1)).toBe('a."personCedula"');
     expect(orderByFor('leader').at(-1)).toBe('a."personCedula"');
     expect(orderByFor('status')).toEqual(['a."photoStatus"', 'a."personCedula"']);
-    expect(orderByFor('cedula')).toEqual(['a."personCedula"']);
+    // La cédula como número: primero el largo y después la cédula
+    expect(orderByFor('cedula')).toEqual(['length(a."personCedula")', 'a."personCedula"']);
   });
 });
 

@@ -7,6 +7,7 @@ import { pageSizeForScreen } from '../utils/screen.js'
 import useIsPhone from '../hooks/useIsPhone.js'
 import PersonLink from './PersonLink.jsx'
 import { ENTITY_EDIT, initialValues, parentProps, DATA_CHANGED_EVENT } from '../utils/entityEdit.js'
+import { cedulaSortKey } from '../utils/cedulaOrder.js'
 
 // Igual que en Afiliados: con muchos líderes, pintarlos todos de una cuelga
 // el navegador un rato — se muestran de a PAGE_SIZE con un botón "Ver más".
@@ -94,8 +95,9 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
       valueA = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
       valueB = `${b.person.firstName} ${b.person.lastName}`.toLowerCase()
     } else if (sortField === 'cedula') {
-      valueA = a.personCedula
-      valueB = b.personCedula
+      // Como número: «1, 2, 10» y no «1, 10, 2»
+      valueA = cedulaSortKey(a.personCedula)
+      valueB = cedulaSortKey(b.personCedula)
     } else if (sortField === 'coordinator') {
       valueA = (coordinatorsByCedula[a.coordinatorCedula] || '').toLowerCase()
       valueB = (coordinatorsByCedula[b.coordinatorCedula] || '').toLowerCase()

@@ -400,7 +400,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       decir «3 afiliados (contando al líder)».
     - Textos con el plural cuando es uno: «Se borrarán: 1 líderes y 2 afiliados» (Configuración) y
       «Llevas ninguno de sus líderes y 1 afiliados» (Integrar › Personas específicas).
-22. **Error: ordenar por cédula pone «1, 10, 2…»** — **Propuesto (5 nov 2026), falta el «dale».** Lo
+22. **Error: ordenar por cédula pone «1, 10, 2…»** — **Hecho (5 nov 2026; aprobado con «dale, arregla
+    el orden por cédula»).** Coordinadores y Líderes comparan la cédula como número en la pantalla
+    (`utils/cedulaOrder.js`); Afiliados, en el servidor, por el largo y después la cédula, los dos en la
+    dirección escogida, con su índice (`affiliates_cedula_order`, lo arma `ensureSearchIndex` al
+    arrancar). Medido con 300 mil: la primera página pasó de 0,18 s sin índice a 0,0003 s con él. Lo
     encontró la QA que escribe (`[org-coord]`, `qa/escribe/e2e/14-listas.spec.mjs`) en una base con
     cédulas de distinto largo. Organización › Coordinadores y Líderes ordenan la cédula como texto en
     la pantalla (`CoordinatorsPanel.jsx`, `LeadersPanel.jsx`), y Afiliados en el servidor
@@ -409,6 +413,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     en las tres listas; en Afiliados, medir con 300 mil antes de entregar.
 
 ## 10. Historial de entregas
+
+- **5 nov 2026** — Orden por cédula como número (punto 22) en Coordinadores, Líderes y Afiliados, con
+  un índice nuevo para Afiliados (medido con 300 mil). Pruebas: servidor 805, pantallas 618; lint sin
+  errores; compilación bien; revisado en el navegador (computador: las tres listas ▲ y ▼; celular:
+  Coordinadores). QA: corriendo.
 
 - **5 nov 2026** — Arreglos de lo que encontró la QA que escribe (puntos 19, 20 y 21), en la rama:
   «Ver como» en «Digitar»; «Fichas para imprimir» con todos los afiliados aunque «Ocultar a los

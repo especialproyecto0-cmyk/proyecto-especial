@@ -2,6 +2,7 @@ import { Entity, PrimaryColumn, Column, OneToOne, ManyToOne, JoinColumn, CreateD
 import { Person } from '../people/person.entity.js'
 import { Leader } from '../leaders/leader.entity.js'
 import { VotingPlace } from '../voting-places/voting-place.entity.js'
+import { AFFILIATE_CEDULA_ORDER_INDEX } from '../people/person-search.js'
 
 export type PhotoStatus = 'pending' | 'uploaded' | 'approved' | 'rejected'
 export type CrossStatus = 'not_crossed' | 'found' | 'not_found'
@@ -16,6 +17,9 @@ export type PedagogyFlagReason = 'fallecio' | 'no_vive_aqui' | 'otro_compromiso'
 // último): sin este índice, con meses de trabajo, se cruza su lista entera.
 @Entity('affiliates')
 @Index(['leaderCedula', 'enteredBy'])
+// El de ordenar por cédula como número lo arma ensureSearchIndex (TypeORM no sabe armar uno así);
+// synchronize: false para que tampoco lo borre al arrancar
+@Index(AFFILIATE_CEDULA_ORDER_INDEX, { synchronize: false })
 export class Affiliate {
   @PrimaryColumn()
   personCedula: string

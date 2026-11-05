@@ -452,10 +452,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     censo» (el cruce es después); ⚠ «No aparece en ningún sistema» en cada fila de la tabla, en la
     barra de varios y en «Ver los N»; la tabla usa el ancho de la pantalla (hasta 1.600 px), con
     nombres y direcciones en dos líneas. El reparto queda como está (por líder con «Solo», o un
-    coordinador fijo entero): el usuario no quiere «líderes fijos». **Por definir:** la miniatura de
-    la foto de la persona en la tabla, «Ver los N» y el celular (la del volante no: es otro
-    ejercicio), y que lo nuevo de un líder se sume al paquete de quien lo tiene (hoy queda en la
-    bolsa para el siguiente paquete). Propuesta original (idea del usuario, 5 nov 2026): Lo que vio el usuario:
+    coordinador fijo entero): el usuario no quiere «líderes fijos». Miniatura de la foto de la
+    persona (la de registro; la del volante no, es otro ejercicio) en cada fila de la tabla, en las
+    tarjetas del celular y en «Ver los N»: se toca y se ve grande; sin foto dice «Sin foto»
+    (`campaign-verify/verify-photos.ts`, `PersonPhotoThumb.jsx`). **Por definir:** que lo nuevo de
+    un líder se sume al paquete de quien lo tiene. Hoy el paquete es la lista que se apartó al
+    entregarlo (hasta 200): un afiliado que se agrega después a ese líder no entra, aunque el paquete
+    tenga menos de 200; queda sin dueño y sale como un paquete aparte de ese líder para el primero
+    del equipo que pida el siguiente (puede ser otro verificador). Propuesta: sumarlo al final del
+    paquete de quien tiene ese líder, en unos 30 s, sin pasar de 200. Propuesta original (idea del usuario, 5 nov 2026): Lo que vio el usuario:
     con una campaña grande, un verificador por coordinador es demasiado trabajo; el aviso «la misma
     dirección la tienen 9 personas más» no deja ver cuáles son; la tabla solo deja devolver; al
     integrar solo cambia el botón («Integrando…») y da miedo moverse; y la campaña destino no puede

@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import ReturnForm from './ReturnForm.jsx'
 import RejectForm from './RejectForm.jsx'
+import { PersonPhotoThumb } from './PersonPhotoThumb.jsx'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { whenText } from '../utils/digitizers.js'
 import { REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
@@ -118,6 +119,7 @@ function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, 
               {/* Los títulos de las columnas (en el celular, cada dato dice qué es) */}
               <li aria-hidden="true" className="hidden sm:flex gap-3 px-3 py-2 bg-field text-[12px] font-semibold text-ink-2">
                 <span className="w-5 shrink-0" />
+                <span className="w-10 shrink-0">Foto</span>
                 <span className={`flex-1 min-w-0 grid gap-x-4 ${GROUP_GRID}`}>
                   <span>Persona</span>
                   <span>Líder</span>
@@ -139,6 +141,7 @@ function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, 
                       aria-label={isPending ? `Marcar a ${name}` : `${name}, ya decidido`}
                       className="w-5 h-5 mt-0.5 accent-[var(--apple-accent)]"
                     />
+                    <PersonPhotoThumb photo={r.photo} name={name} />
                     <div className={`flex-1 min-w-0 grid gap-x-4 gap-y-0.5 ${GROUP_GRID}`}>
                       <span className="min-w-0">
                         <span className="block text-[14px] font-semibold text-ink truncate">{name}</span>

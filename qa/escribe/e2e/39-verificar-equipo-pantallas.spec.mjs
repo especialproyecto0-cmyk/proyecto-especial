@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
+import { FOTOS } from '../../datos/fotos-prueba.mjs'
 import {
   RUN,
   enterAs,
@@ -12,6 +13,7 @@ import {
   makeCoordinator,
   makeLeader,
   ok,
+  putPersonPhoto,
   saved,
   shot,
 } from '../lib.mjs'
@@ -45,6 +47,8 @@ test.beforeAll(async () => {
   p.a1 = await makeAffiliate(F, 4, p.l1.cedula, { as: S.admin, firstName: 'MISMA DIR UNO', address: 'CRA 12 # 34-56', phone: '3104567890' })
   p.a2 = await makeAffiliate(F, 5, p.l1.cedula, { as: S.admin, firstName: 'MISMA DIR DOS', address: 'CRA 12 # 34-56', phone: '3104567890' })
   p.a3 = await makeAffiliate(F, 6, p.l1.cedula, { as: S.admin, firstName: 'SIN AVISO', phone: '3150000006', address: 'CL 1 # 2-3' })
+  // La foto de la persona de SIN AVISO (la del volante no sale al verificar otra campaña)
+  await putPersonPhoto(p.a3.cedula, Buffer.from(FOTOS[0], 'base64'), S.admin)
   // (la misma dirección avisa desde 3 personas)
   p.a5 = await makeAffiliate(F, 10, p.l2.cedula, {
     as: S.admin,
@@ -173,6 +177,12 @@ test('[car-verificar-paquete] El verificador recibe su paquete, decide con atajo
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     'sin barra de lado a lado',
   ).toBeLessThanOrEqual(0)
+  // La miniatura de su foto: se toca y se ve grande
+  await table.getByRole('button', { name: /^Ver la foto de Sin Aviso/ }).click()
+  const big = page.getByRole('dialog', { name: /^Foto de Sin Aviso/ })
+  await expect(big.getByRole('img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(big).toBeHidden()
   // ✓ ⚠ ✗ ↩ en cada fila
   for (const name of [/^Correcto: Sin Aviso/, /^No aparece en ningún sistema: Sin Aviso/, /^No entra: Sin Aviso/, /^Devolver: Sin Aviso/])
     await expect(table.getByRole('button', { name })).toBeVisible()

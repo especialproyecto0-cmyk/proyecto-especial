@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { colombiaDayStart } from '../digitizers/digitizer-rules.js';
 import { approvedIn, CampaignVerifyService, fullName, text, type Setup, type VerifierAccess } from './campaign-verify.service.js';
+import { personPhotos } from './verify-photos.js';
 import { cleanVerifySettings, PACKET_SIZE, packetsFor, releasesAt, ROLE_LABELS, schemaOf, statusesSql } from './verify-rules.js';
 
 // Verificar otra campaña en equipo (ver verify-rules.ts, «En equipo»):
@@ -83,7 +84,7 @@ export class VerifyTeamService {
     );
     const rows: Array<Record<string, any>> = await this.main.query(
       `SELECT s.cedula, s.coord, s.leader, s.level, p."firstName", p."lastName", p.phone, p.address, p.neighborhood, p.municipality,
-              (p."photoPath" IS NOT NULL) AS "hasPhoto", v."correctedAt", v."reviewAskedAt", v.before
+              (p."photoPath" IS NOT NULL) AS "hasPhoto", p."photoPath", p."photoAt", v."correctedAt", v."reviewAskedAt", v.before
          FROM (${statusesSql(S, undefined, '$1')}) s
          JOIN ${S}.persons p ON p.cedula = s.cedula
          LEFT JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
@@ -96,7 +97,7 @@ export class VerifyTeamService {
     const coordinatorName = names.get(group.groupCoord) || group.groupCoord;
     const leaderName = group.groupLeader ? names.get(group.groupLeader) || group.groupLeader : null;
     const key = `${group.groupCoord}|${group.groupLeader ?? ''}`;
-    const alerts = await this.verify.alertsFor(a.sourceId, a.destinationId, rows.map((r) => r.cedula));
+    const [alerts, photos] = await Promise.all([this.verify.alertsFor(a.sourceId, a.destinationId, rows.map((r) => r.cedula)), personPhotos(rows)]);
     return {
       truncated: false,
       packet: {
@@ -137,6 +138,8 @@ export class VerifyTeamService {
           leaderCedula: level === 2 ? r.leader : null,
           leaderName: level === 2 ? leaderName : null,
           hasPhoto: r.hasPhoto,
+          // La foto de la persona (no la del volante): pequeña para la lista y grande para verla
+          photo: photos.get(r.cedula) ?? null,
           corrected: !!r.correctedAt,
           review: !!r.reviewAskedAt,
           fixed: r.before && typeof r.before === 'object' ? r.before : {},

@@ -62,6 +62,8 @@ test('[car-verificar-paquete] En el celular: su paquete en tarjetas, «Ver los 3
   await page.getByRole('tab', { name: 'Tabla' }).click()
   const cards = page.getByRole('list', { name: 'Personas por verificar' })
   await expect(cards.getByRole('listitem')).toHaveCount(3)
+  // Sin foto de la persona, cada tarjeta lo dice
+  await expect(cards.getByText('Sin foto')).toHaveCount(3)
   await shot(page, 'p25-celular-verificador-tarjetas')
 
   // «Ver los 3» desde la tarjeta: devolverlos de una vez (la dirección)

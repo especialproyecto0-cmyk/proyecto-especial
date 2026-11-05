@@ -13,6 +13,7 @@ import { cleanAlertSettings, DEFAULT_ALERT_SETTINGS, type AlertSettings } from '
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { inParts, sumInParts } from '../shared/in-parts.js';
 import { photoViewUrl } from '../storage/photo-storage.js';
+import { personPhotos } from './verify-photos.js';
 import {
   APPROVED,
   CAMPAIGN_RETURN_FIELDS,
@@ -531,7 +532,7 @@ export class CampaignVerifyService {
     const same: Array<{ cedula: string }> = await this.main.query(`SELECT cedula FROM ${S}.persons WHERE ${kind === 'phone' ? 'phone' : 'address'} = $1`, [value]);
     const cedulas = same.map((r) => r.cedula);
     const rows: Array<Record<string, any>> = await this.main.query(
-      `SELECT s.cedula, s.level, s.status, p."firstName", p."lastName", p.phone, p.address, p.neighborhood,
+      `SELECT s.cedula, s.level, s.status, p."firstName", p."lastName", p.phone, p.address, p.neighborhood, p."photoPath", p."photoAt",
               v.reason, v.note, v."returnFields", v."decidedBy", v."decidedByName", v."decidedAt", v."integratedAt",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
               h."verifierUsername" AS "heldBy"
@@ -546,6 +547,7 @@ export class CampaignVerifyService {
       [cedulas, a.sourceId, cedula],
     );
     const holders = [...new Set(rows.map((r) => r.heldBy).filter((u) => u && u !== a.user.username))];
+    const photos = await personPhotos(rows);
     const names = new Map((await this.destinationVerifiers(a.destinationId)).map((v) => [v.username, v.name]));
     return {
       kind,
@@ -574,6 +576,7 @@ export class CampaignVerifyService {
           decidedAt: r.status === 'pending' ? null : r.decidedAt,
           mine: r.status !== 'pending' && r.decidedBy === a.user.username,
           integrated: !!r.integratedAt,
+          photo: photos.get(r.cedula) ?? null,
           // En el paquete de otro verificador (se puede decidir igual)
           heldByName: r.status === 'pending' && r.heldBy && r.heldBy !== a.user.username ? (names.get(r.heldBy) ?? null) : null,
         };

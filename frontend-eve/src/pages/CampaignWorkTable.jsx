@@ -13,6 +13,7 @@ import {
 } from '../utils/campaignVerify.js'
 import ReturnForm from './ReturnForm.jsx'
 import RejectForm from './RejectForm.jsx'
+import { PersonPhotoThumb } from './PersonPhotoThumb.jsx'
 
 // «Verificar» otra campaña › «Tabla»: su paquete en filas con todas las columnas. Un dato se corrige en la misma celda
 // (Enter guarda y baja a la siguiente fila, Esc cancela; la cédula no: esa se devuelve) y queda en la campaña de origen con
@@ -30,7 +31,7 @@ const COLUMNS = [
   ['municipality', 'Municipio'],
 ]
 const GRID =
-  'grid grid-cols-[30px_96px_minmax(0,1fr)_minmax(0,1fr)_100px_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1fr)_172px] gap-2'
+  'grid grid-cols-[30px_44px_96px_minmax(0,1fr)_minmax(0,1fr)_100px_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1fr)_172px] gap-2'
 // ✓ y ⚠ entran a la campaña (⚠ para verificarla después): de a varios, solo los que no tienen aviso
 const APPROVALS = {
   ok: { icon: '✓', one: 'correcto', many: 'correctos' },
@@ -318,6 +319,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
                   aria-label={`Marcar a ${nameOf(r)}`}
                   className="w-6 h-6 mt-0.5 accent-[var(--apple-accent)]"
                 />
+                <PersonPhotoThumb photo={r.photo} name={nameOf(r)} size="w-14 h-14" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[15px] font-semibold text-ink">{nameOf(r)}</p>
                   <p className="text-[13px] text-ink-2">
@@ -348,7 +350,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
           <div
             role="table"
             aria-label="Personas por verificar"
-            className="min-w-[980px] border border-hairline rounded-card-sm overflow-hidden text-[13px]"
+            className="min-w-[1030px] border border-hairline rounded-card-sm overflow-hidden text-[13px]"
           >
             <div role="row" className={`${GRID} items-center px-3 py-2 bg-field text-[12px] font-semibold text-ink-2`}>
               <span role="columnheader">
@@ -362,6 +364,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
                   className="w-4 h-4 accent-[var(--apple-accent)]"
                 />
               </span>
+              <span role="columnheader">Foto</span>
               <span role="columnheader">Cédula</span>
               {COLUMNS.map(([, label]) => (
                 <span key={label} role="columnheader">
@@ -382,6 +385,9 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
                       aria-label={`Marcar a ${nameOf(r)}`}
                       className="w-4 h-4 accent-[var(--apple-accent)]"
                     />
+                  </span>
+                  <span role="cell">
+                    <PersonPhotoThumb photo={r.photo} name={nameOf(r)} />
                   </span>
                   <span role="cell" className="min-w-0">
                     <button

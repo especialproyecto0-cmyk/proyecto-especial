@@ -507,6 +507,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Se muestra «lo decidió «Campaña X»», no el nombre del verificador, para que nadie presione a un
       digitador de la otra campaña. Listas por páginas y Excel armado en el servidor por partes.
 
+26. **Verificar otra campaña: devolver o «No entra» por la foto** — **Por definir** (idea del usuario,
+    5 nov 2026). Hoy el verificador ve la foto de registro de cada persona, pero no tiene cómo decir
+    que está mal: «Devolver» solo ofrece cédula, nombre, celular, dirección u otro dato; «No entra» no
+    tiene un motivo de foto; «Por corregir» no deja cambiar la foto; y cambiar la foto no hace que la
+    persona vuelva a verificarse (la huella no la incluye). Propuesta: (1) ↩ «La foto» en «Devolver»
+    (no se ve la cara, borrosa, es de otra persona o falta); en «Por corregir» la campaña de origen la
+    cambia (cámara o archivo) y vuelve al verificador marcada «corregido», con la foto nueva; no se
+    puede mandar sin foto nueva. (2) ✗ «La foto es falsa o repetida» en «No entra» (foto de una foto,
+    de internet, la misma cara en varias personas), con «pedir revisión». (3) Después, si se quiere:
+    el aviso «La misma foto en N personas» con «Ver los N» (solo copias exactas del mismo archivo; las
+    fotos que ya están se revisan una vez en el servidor). Sin foto no es motivo para «No entra». No
+    se propone que cambiar la foto de una persona ya aprobada la devuelva a verificar: si la campaña
+    sube fotos de a miles, mandaría miles otra vez a la cola.
+
 ## 10. Historial de entregas
 
 - **5 nov 2026** — Ajustes de verificar otra campaña en equipo, subidos a main («dale sube a

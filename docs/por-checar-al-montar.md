@@ -206,6 +206,32 @@ reales. Se van tachando a medida que se hacen.
         importe un Excel grande y cruce con el censo al mismo tiempo.
       - **Al terminar, apagar o borrar el ambiente** para que no siga
         cobrando.
+- [ ] **Verificar otra campaña en equipo** (noviembre 2026; ver
+      `backend-eve/src/campaign-verify/verify-rules.ts`, «En equipo»). Al
+      arrancar se crean solas `public.campaign_verify_team` (quiénes
+      verifican) y `public.campaign_verify_holds` (el paquete de cada uno), y
+      las columnas `mode` e `idleDays` en `campaign_verify_setups` y
+      `reviewAskedAt`, `reviewNote`, `reviewWas` en `campaign_verify_records`.
+      Las verificaciones que ya estaban prendidas quedan en «Solo» con el
+      equipo vacío: siguen recibiendo trabajo los que tenían coordinadores
+      asignados (ahora «coordinadores fijos»); para repartir entre varios, el
+      admin de la campaña destino marca su equipo. Después de montar, con una
+      campaña de prueba:
+      - Admin de la destino › Cargas › Digitadores › «Verificar «X»»: marcar
+        a dos verificadores; cada uno, en «Verificar», recibe un paquete
+        distinto.
+      - Integrar toda la campaña: sale la pantalla con los pasos y, al
+        terminar, el resumen. Corre como trabajo del servidor (en
+        `public.platform_jobs`, clave `integrate:<id de la destino>`): con
+        dos servidores, cualquiera la ve y no arrancan dos a la vez en la
+        misma destino. Si un servidor se reinicia a mitad, no entra nada y a
+        los 5 minutos se puede volver a intentar.
+      - Admin de la de origen › «Verificación» (antes «Por corregir»;
+        `#/por-corregir` sigue llevando ahí): Resumen, No entraron (pedir
+        revisión), Entraron y los Excel.
+      Medido con 288 mil personas: apartar un paquete ~1 s (una vez cada
+      ~200 decisiones), abrir el paquete o una ficha unos milisegundos, el
+      resumen ~1 s.
 - [ ] **Verificar una campaña antes de integrarla** (noviembre 2026; ver
       `backend-eve/src/campaign-verify/verify-rules.ts`). Al arrancar se crean
       solas sus tablas: `public.campaign_verify_setups` y

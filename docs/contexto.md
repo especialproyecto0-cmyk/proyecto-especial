@@ -557,7 +557,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     fallaron.
 
 28. **Historial de digitación del coordinador: verlo y descargarlo (PDF y Excel)** — **Por definir**
-    (idea del usuario, 5 nov 2026). Hoy el calendario del coordinador (Digitadores › Coordinadores ›
+    (idea del usuario, 5 nov 2026; maqueta https://claude.ai/artifact/VEuH7ajUcGZkMJ9ypVYHL4). Hoy el calendario del coordinador (Digitadores › Coordinadores ›
     📅) muestra sus plazos, cuánto digitó cada día (él y sus ayudantes), lo que el verificador aprobó,
     dejó por fuera o devolvió y lo que integró el admin, y la lista de lo de un día; no hay una lista
     de todo ni se puede descargar. Propuesta: una pestaña «Historial» junto al calendario (todo lo que

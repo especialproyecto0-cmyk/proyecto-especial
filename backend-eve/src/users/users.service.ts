@@ -489,6 +489,14 @@ export class UsersService {
     return { deleted: true, personCedula };
   }
 
+  // «BORRAR CREDENCIALES»: todas las cuentas menos las de Admin, en una sola
+  // orden a la base (sin mandarle la lista de cuentas). Sus sesiones abiertas
+  // dejan de servir en la siguiente petición: la cuenta ya no existe.
+  async deleteAllAccess(): Promise<{ deleted: number }> {
+    const result = await this.usersRepository.createQueryBuilder().delete().from(User).where('role <> :admin', { admin: 'admin' }).execute();
+    return { deleted: result.affected ?? 0 };
+  }
+
   // Genera una contraseña NUEVA para alguien que ya tenía usuario.
   // Si es un Admin, exige un código especial adicional — restablecer el acceso
   // del propio Admin es una acción sensible que no debería hacerse por accidente.

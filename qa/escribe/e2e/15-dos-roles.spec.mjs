@@ -51,11 +51,9 @@ test('[coo-rol] Si el coordinador también es líder, pasa al panel de líder y 
   await expectHealthy(page, w)
 })
 
-// Error conocido (4 nov 2026), para que lo arregle la otra sesión: en «Digitar» (y en «Lo que no
-// entró») no sale «Ver como: Coordinador | Líder»; solo en «Mis Líderes». Si el Admin no le prende
-// «Mis Líderes», no puede pasar a su panel de líder. Cuando se arregle, quitar el fixme.
+// Era un error (4 nov 2026, arreglado el 5 nov): en «Digitar» (y en «Lo que no entró») no salía
+// «Ver como: Coordinador | Líder», solo en «Mis Líderes»; sin «Mis Líderes» no podía pasar a su panel.
 test('[coo-rol] Desde «Digitar» también puede pasar al panel de líder', async ({ page }) => {
-  test.fixme(true, 'Error conocido: en «Digitar» no sale «Ver como» (lo arregla la otra sesión)')
   const w = await enterWith(page, creds.token, creds.user)
   await page.goto('/')
   await settle(page, 800)

@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
+import { plural } from '../utils/plural.js'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
 // "buscador" del navegador solo salta al que empieza igual que lo tecleado,
@@ -308,7 +309,7 @@ function SettingsPanel() {
     // Pregunta, pide el código y borra en la misma ventana (ver ConfirmDialog)
     const data = await confirm({
       title: `¿Borrar a ${coordName}?`,
-      message: `Junto con sus ${preview.leaders} líderes y ${preview.affiliates} afiliados. Esta acción no se puede deshacer.`,
+      message: `Junto con ${plural(preview.leaders, 'líder', 'líderes')} y ${plural(preview.affiliates, 'afiliado', 'afiliados')} (contando a cada líder como afiliado suyo). Esta acción no se puede deshacer.`,
       confirmLabel: 'Borrar',
       danger: true,
       code: true,
@@ -316,7 +317,7 @@ function SettingsPanel() {
       action: (specialCode) =>
         api.delete(`/system/wipe-coordinator/${selectedCoordinator}`, { data: { specialCode } }).then((r) => r.data),
       done: (d) =>
-        `Se borraron: ${d.deleted.coordinators} coordinador, ${d.deleted.leaders} líderes y ${d.deleted.affiliates} afiliados.`,
+        `Se borraron: ${plural(d.deleted.coordinators, 'coordinador', 'coordinadores')}, ${plural(d.deleted.leaders, 'líder', 'líderes')} y ${plural(d.deleted.affiliates, 'afiliado', 'afiliados')}.`,
     })
     if (!data) return
     setSelectedCoordinator('')
@@ -349,13 +350,13 @@ function SettingsPanel() {
 
     const data = await confirm({
       title: `¿Borrar a ${leaderName}?`,
-      message: `Junto con sus ${leaderPreview.affiliates} afiliados. Esta acción no se puede deshacer.`,
+      message: `Junto con ${plural(leaderPreview.affiliates, 'afiliado', 'afiliados')} (contando al líder). Esta acción no se puede deshacer.`,
       confirmLabel: 'Borrar',
       danger: true,
       code: true,
       busyLabel: 'Borrando…',
       action: (specialCode) => api.delete(`/system/wipe-leader/${selectedLeader}`, { data: { specialCode } }).then((r) => r.data),
-      done: (d) => `Se borraron: ${d.deleted.leaders} líder y ${d.deleted.affiliates} afiliados.`,
+      done: (d) => `Se borraron: ${plural(d.deleted.leaders, 'líder', 'líderes')} y ${plural(d.deleted.affiliates, 'afiliado', 'afiliados')}.`,
     })
     if (!data) return
     setSelectedLeader('')
@@ -387,14 +388,14 @@ function SettingsPanel() {
     const { cedulas, found, notFound } = affiliateCedulasPreview
 
     const data = await confirm({
-      title: `¿Borrar ${found} afiliado(s) de esta lista?`,
+      title: `¿Borrar ${plural(found, 'afiliado', 'afiliados')} de esta lista?`,
       message: `${notFound > 0 ? `${notFound} cédula(s) no se encontraron y se ignoran. ` : ''}Esta acción no se puede deshacer.`,
       confirmLabel: 'Borrar',
       danger: true,
       code: true,
       busyLabel: 'Borrando…',
       action: (specialCode) => api.delete('/system/wipe-affiliates-by-cedulas', { data: { cedulas, specialCode } }).then((r) => r.data),
-      done: (d) => `Se borraron ${d.deleted} afiliado(s).`,
+      done: (d) => `Se borraron ${plural(d.deleted, 'afiliado', 'afiliados')}.`,
     })
     if (!data) return
     setAffiliateCedulasText('')
@@ -422,14 +423,14 @@ function SettingsPanel() {
     const { cedulas, leaders: leaderCount, affiliates: affiliateCount } = leaderCedulasPreview
 
     const data = await confirm({
-      title: `¿Borrar ${leaderCount} líder(es) de esta lista?`,
-      message: `Junto con sus ${affiliateCount} afiliado(s). Esta acción no se puede deshacer.`,
+      title: `¿Borrar ${plural(leaderCount, 'líder', 'líderes')} de esta lista?`,
+      message: `Junto con ${plural(affiliateCount, 'afiliado', 'afiliados')} (contando a cada líder como afiliado suyo). Esta acción no se puede deshacer.`,
       confirmLabel: 'Borrar',
       danger: true,
       code: true,
       busyLabel: 'Borrando…',
       action: (specialCode) => api.delete('/system/wipe-leaders-by-cedulas', { data: { cedulas, specialCode } }).then((r) => r.data),
-      done: (d) => `Se borraron: ${d.leaders} líder(es) y ${d.affiliates} afiliado(s).`,
+      done: (d) => `Se borraron: ${plural(d.leaders, 'líder', 'líderes')} y ${plural(d.affiliates, 'afiliado', 'afiliados')}.`,
     })
     if (!data) return
     setLeaderCedulasText('')
@@ -493,7 +494,7 @@ function SettingsPanel() {
       code: true,
       busyLabel: 'Borrando…',
       action: (specialCode) => api.delete(req.deleteUrl, { params: req.params, data: { specialCode } }).then((r) => r.data),
-      done: (d) => `Se borraron ${d.deleted} ${d.deleted === 1 ? info.singular : info.plural}.`,
+      done: (d) => (d.deleted === 1 ? `Se borró 1 ${info.singular}.` : `Se borraron ${plural(d.deleted, info.singular, info.plural)}.`),
     })
     if (!data) return
     setHistoryPreview({ [info.countKey]: 0 })
@@ -512,7 +513,7 @@ function SettingsPanel() {
       busyLabel: 'Borrando…',
       action: (specialCode) => api.delete('/system/wipe-all', { data: { specialCode } }).then((r) => r.data),
       done: ({ deleted: d }) =>
-        `Se borraron: ${d.groups} grupos, ${d.coordinators} coordinadores, ${d.leaders} líderes, ${d.affiliates} afiliados, ${d.claimAttempts} cruces y ${d.persons} personas.`,
+        `Se borraron: ${plural(d.groups, 'grupo', 'grupos')}, ${plural(d.coordinators, 'coordinador', 'coordinadores')}, ${plural(d.leaders, 'líder', 'líderes')}, ${plural(d.affiliates, 'afiliado', 'afiliados')}, ${plural(d.claimAttempts, 'cruce', 'cruces')} y ${plural(d.persons, 'persona', 'personas')}.`,
     })
     if (!data) return
     setConfirmText('')
@@ -676,7 +677,8 @@ function SettingsPanel() {
             {preview && (
               <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
                 <p className="text-orange-800">
-                  Se borrarán: <strong>{preview.leaders}</strong> líderes y <strong>{preview.affiliates}</strong> afiliados
+                  Se borrarán: <strong>{plural(preview.leaders, 'líder', 'líderes')}</strong> y{' '}
+                  <strong>{plural(preview.affiliates, 'afiliado', 'afiliados')}</strong> (contando a cada líder como afiliado suyo)
                 </p>
               </div>
             )}
@@ -706,7 +708,7 @@ function SettingsPanel() {
             {leaderPreview && (
               <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
                 <p className="text-orange-800">
-                  Se borrarán: <strong>{leaderPreview.affiliates}</strong> afiliados
+                  Se borrarán: <strong>{plural(leaderPreview.affiliates, 'afiliado', 'afiliados')}</strong> (contando al líder)
                 </p>
               </div>
             )}
@@ -751,9 +753,15 @@ function SettingsPanel() {
             {affiliateCedulasPreview && (
               <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
                 <p className="text-orange-800">
-                  Se borrarán: <strong>{affiliateCedulasPreview.found}</strong> afiliado(s)
+                  Se borrarán: <strong>{plural(affiliateCedulasPreview.found, 'afiliado', 'afiliados')}</strong>
                   {affiliateCedulasPreview.notFound > 0 && (
-                    <> — {affiliateCedulasPreview.notFound} cédula(s) de la lista no son afiliados y se ignoran</>
+                    <>
+                      {' '}
+                      —{' '}
+                      {affiliateCedulasPreview.notFound === 1
+                        ? '1 cédula de la lista no es afiliado y se ignora'
+                        : `${plural(affiliateCedulasPreview.notFound, 'cédula', 'cédulas')} de la lista no son afiliados y se ignoran`}
+                    </>
                   )}
                 </p>
               </div>
@@ -798,8 +806,8 @@ function SettingsPanel() {
             {leaderCedulasPreview && (
               <div className="bg-orange-50 border border-orange-200 rounded p-3 mb-3 text-sm">
                 <p className="text-orange-800">
-                  Se borrarán: <strong>{leaderCedulasPreview.leaders}</strong> líder(es) y{' '}
-                  <strong>{leaderCedulasPreview.affiliates}</strong> afiliado(s)
+                  Se borrarán: <strong>{plural(leaderCedulasPreview.leaders, 'líder', 'líderes')}</strong> y{' '}
+                  <strong>{plural(leaderCedulasPreview.affiliates, 'afiliado', 'afiliados')}</strong> (contando a cada líder como afiliado suyo)
                 </p>
               </div>
             )}

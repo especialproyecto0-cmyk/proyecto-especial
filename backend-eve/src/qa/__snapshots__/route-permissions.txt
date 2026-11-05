@@ -370,6 +370,7 @@ POST   /users/bulk-generate                                             admin
 POST   /users/bulk-reset-password                                       admin
 DELETE /users/by-cedula/:personCedula                                   admin
 PATCH  /users/by-cedula/:personCedula/reset-password                    admin
+POST   /users/delete-all-access                                         admin
 PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante
 POST   /users/llamadores                                                admin
 POST   /users/pedagogos                                                 admin

@@ -11,6 +11,8 @@ import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import CoordinatorDashboard from './CoordinatorDashboard.jsx'
+import { RoleSwitch } from './Header.jsx'
+import { canSwitchRole } from '../utils/roleSwitch.js'
 import NoSignalBanner from './NoSignalBanner.jsx'
 import Sheet from './Sheet.jsx'
 import { PersonAvatar, PhotoConfirm, PhotoSources } from './PersonPhotoPicker.jsx'
@@ -129,6 +131,8 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     return (
       <Page title={me.helperOf ? 'Ayudante' : 'Coordinador'} name={personLine(me)} onLogout={onLogout}>
         <NoSignalBanner />
+        {/* También es Líder: aunque aquí no tenga nada, su panel de líder sí */}
+        {!me.helperOf && canSwitchRole(user, onSwitchRole) && <RoleSwitch current={user.role} onSwitchRole={onSwitchRole} />}
         <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
           <p className="text-[17px] font-semibold text-ink">
             {me.helperOf ? `${titleCaseName(me.helperOf.name)} todavía no tiene habilitado digitar` : 'Todavía no tienes nada habilitado'}
@@ -148,7 +152,18 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
       </>
     )
   }
-  return <DigitPage user={user} me={me} view={view} target={target} switcher={switcher} onLogout={onLogout} onReloadMe={loadMe} />
+  return (
+    <DigitPage
+      user={user}
+      me={me}
+      view={view}
+      target={target}
+      switcher={switcher}
+      onLogout={onLogout}
+      onReloadMe={loadMe}
+      onSwitchRole={me.helperOf ? undefined : onSwitchRole}
+    />
+  )
 }
 
 // Debajo del título: su nombre (el Ayudante, también de quién es ayudante)
@@ -174,7 +189,7 @@ function Page({ title, name, onLogout, pill, logoutMessage, avatar, children }) 
   )
 }
 
-function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
+function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onSwitchRole }) {
   const [leaders, setLeaders] = useState(null)
   const [reviewing, setReviewing] = useState(false)
   // «Corregir ahora»: { leader } (null: de todos sus líderes); version: para recargar lo de un líder después
@@ -239,6 +254,8 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe }) {
     >
       <OfflineBanner queue={queue} onOpen={() => setReviewing(true)} />
       {reviewing && <OfflineReview queue={queue} onClose={() => setReviewing(false)} />}
+      {/* También es Líder: «Ver como» también aquí, no solo en «Mis Líderes» (que el admin puede no prenderle) */}
+      {!inPlanilla && canSwitchRole(user, onSwitchRole) && <RoleSwitch current={user.role} onSwitchRole={onSwitchRole} />}
       {!inPlanilla && switcher}
 
       {view === 'digit' && closed && (

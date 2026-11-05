@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
 import { isSelected, nodeKey } from '../utils/integrateSelection.js'
 import { ROLE_LABEL, parseCedulaList } from '../utils/platformItems.js'
+import { plural } from '../utils/plural.js'
 
 const fmt = (n) => n.toLocaleString('es-CO')
 const AFFILIATES_STEP = 100
@@ -264,25 +265,26 @@ function IntegrateTreeStep({
 
 function coordinatorInfo(pc, on) {
   if (!pc) return { text: 'Sin líderes' }
-  const leaders = (n) => `${fmt(n)} ${n === 1 ? 'líder' : 'líderes'}`
-  const all = `${leaders(pc.totalLeaders)} · ${fmt(pc.totalAffiliates)} afiliados`
+  const leaders = (n) => plural(n, 'líder', 'líderes')
+  const affiliates = (n) => plural(n, 'afiliado', 'afiliados')
+  const all = `${leaders(pc.totalLeaders)} · ${affiliates(pc.totalAffiliates)}`
   if (on)
     return pc.leaders === pc.totalLeaders && pc.affiliates === pc.totalAffiliates
       ? { text: all }
-      : { text: `${pc.leaders} de ${leaders(pc.totalLeaders)} · ${fmt(pc.affiliates)} de ${fmt(pc.totalAffiliates)} afiliados` }
-  if (pc.leaders || pc.affiliates)
-    return {
-      text: `Llevas ${pc.leaders ? `${pc.leaders} de sus ${leaders(pc.totalLeaders)}` : 'ninguno de sus líderes'}${pc.affiliates ? ` y ${fmt(pc.affiliates)} afiliados` : ''}`,
-      partial: true,
-    }
+      : { text: `${fmt(pc.leaders)} de ${leaders(pc.totalLeaders)} · ${fmt(pc.affiliates)} de ${affiliates(pc.totalAffiliates)}` }
+  if (pc.leaders)
+    return { text: `Llevas ${fmt(pc.leaders)} de sus ${leaders(pc.totalLeaders)}${pc.affiliates ? ` y ${affiliates(pc.affiliates)}` : ''}`, partial: true }
+  // Solo afiliados sueltos: «Llevas 1 afiliado y ninguno de sus 3 líderes»
+  if (pc.affiliates) return { text: `Llevas ${affiliates(pc.affiliates)} y ninguno de sus ${leaders(pc.totalLeaders)}`, partial: true }
   return { text: all }
 }
 
 function leaderInfo(pl, on) {
   if (!pl) return null
-  if (on) return { text: pl.affiliates === pl.total ? `${fmt(pl.total)} afiliados` : `${fmt(pl.affiliates)} de ${fmt(pl.total)} afiliados` }
-  if (pl.affiliates) return { text: `Llevas ${fmt(pl.affiliates)} de ${fmt(pl.total)} afiliados`, partial: true }
-  return { text: `${fmt(pl.total)} afiliados` }
+  const affiliates = (n) => plural(n, 'afiliado', 'afiliados')
+  if (on) return { text: pl.affiliates === pl.total ? affiliates(pl.total) : `${fmt(pl.affiliates)} de ${affiliates(pl.total)}` }
+  if (pl.affiliates) return { text: `Llevas ${fmt(pl.affiliates)} de ${affiliates(pl.total)}`, partial: true }
+  return { text: affiliates(pl.total) }
 }
 
 const INDENT = ['pl-4', 'pl-12', 'pl-24']

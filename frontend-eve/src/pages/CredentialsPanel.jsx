@@ -391,15 +391,18 @@ function CredentialsPanel() {
     if (deleteAllConfirmText !== 'BORRAR CREDENCIALES') return
     const targets = users.filter((u) => u.role !== 'admin')
     if (targets.length === 0) return
+    // Como los demás borrados grandes: con el código de seguridad, un respaldo antes
+    // y todo de una vez en el servidor (antes iba una petición por cuenta)
     const done = await confirm({
-      title: `¿Quitar el acceso a ${targets.length} credenciales?`,
-      message: 'Todas las que NO son de Admin. Esta acción no se puede deshacer.',
+      title: `¿Quitar el acceso a ${targets.length.toLocaleString('es-CO')} ${targets.length === 1 ? 'credencial' : 'credenciales'}?`,
+      message: 'Todas las que no son de Admin. Las personas y sus datos se quedan; solo se van las cuentas. Antes se guarda un respaldo.',
       confirmLabel: 'Quitar el acceso',
       danger: true,
+      code: true,
       busyLabel: 'Borrando…',
-      action: () => Promise.all(targets.map((u) => api.delete(`/users/by-cedula/${u.personCedula}`))),
+      action: (specialCode) => api.post('/users/delete-all-access', { specialCode }).then((r) => r.data),
+      done: (d) => (d.deleted === 1 ? 'Se quitó el acceso a 1 credencial.' : `Se quitó el acceso a ${d.deleted.toLocaleString('es-CO')} credenciales.`),
     })
-    // Aunque falle a mitad, algunas ya se borraron: se recarga la lista igual
     if (done) {
       setDeleteAllConfirmText('')
       setSelectedUserCedulas(new Set())
@@ -1166,9 +1169,10 @@ function CredentialsPanel() {
       <div className="bg-white rounded-lg shadow p-4 mt-6 border-2 border-red-300">
         <p className="font-medium text-red-700 mb-1">⚠ Borrar TODAS las credenciales</p>
         <p className="text-xs text-gray-500 mb-3">
-          Quita el acceso de TODOS los Coordinadores, Líderes, Revisores, Pedagogos (de Líderes y de Afiliados), Supervisores, Visores y
-          Llamadores ({users.filter((u) => u.role !== 'admin').length} en total) — la cuenta de Admin nunca se toca. Nadie más va a poder
-          iniciar sesión hasta que generes credenciales nuevas. Esta acción es irreversible.
+          Quita el acceso de TODOS los Coordinadores, Líderes, Revisores, Pedagogos (de Líderes y de Afiliados), Supervisores, Visores,
+          Llamadores, Digitadores y Ayudantes ({users.filter((u) => u.role !== 'admin').length.toLocaleString('es-CO')} en total) — la cuenta
+          de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales nuevas. Antes de borrar te pide el código
+          de seguridad y guarda un respaldo.
         </p>
 
         <label className="text-xs text-gray-600 block mb-1">

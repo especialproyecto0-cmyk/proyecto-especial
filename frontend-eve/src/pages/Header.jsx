@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Avatar, LogoutButton } from './AccountControls.jsx'
 import { personName } from '../utils/accountName.js'
+import { canSwitchRole } from '../utils/roleSwitch.js'
 
 const ROLE_LABELS = { coordinator: 'Coordinador', leader: 'Líder' }
 const ROLE_ICONS = { coordinator: '👥', leader: '🙋' }
@@ -11,7 +12,7 @@ const ROLE_ICONS = { coordinator: '👥', leader: '🙋' }
 // cuenta), user.otherRole trae el otro y aparece "Ver como: Coordinador | Líder"
 // con los dos a la vista — sin eso, simplemente no se muestra.
 function Header({ title, user, onLogout, onSwitchRole }) {
-  const canSwitch = Boolean(ROLE_LABELS[user.otherRole] && onSwitchRole)
+  const canSwitch = canSwitchRole(user, onSwitchRole)
 
   return (
     <div className="mb-5">
@@ -30,8 +31,9 @@ function Header({ title, user, onLogout, onSwitchRole }) {
 }
 
 // Los dos roles siempre a la vista; el de fondo blanco es donde está. Un toque
-// cambia de vista sin cerrar sesión (ver handleSwitchRole en App.jsx).
-function RoleSwitch({ current, onSwitchRole }) {
+// cambia de vista sin cerrar sesión (ver handleSwitchRole en App.jsx). También
+// lo usan «Digitar» y «Lo que no entró» del Coordinador (CoordinatorHome.jsx).
+export function RoleSwitch({ current, onSwitchRole }) {
   const [switching, setSwitching] = useState(null)
   const [error, setError] = useState('')
 

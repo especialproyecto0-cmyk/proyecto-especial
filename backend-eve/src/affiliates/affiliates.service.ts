@@ -373,12 +373,16 @@ export class AffiliatesService {
     return leader?.coordinatorCedula === coordinatorCedula;
   }
 
-  async findByLeader(leaderCedula: string): Promise<Affiliate[]> {
+  // forLeaders: lo pide el Líder o el Coordinador (sus paneles), y entonces se
+  // aplican los interruptores. El Admin, el Supervisor y el Visor (Informes ›
+  // «Fichas para imprimir») ven a todos, como en Organización y en Exportar.
+  async findByLeader(leaderCedula: string, forLeaders = true): Promise<Affiliate[]> {
     const affiliates = await this.affiliatesRepository.find({
       where: { leaderCedula },
       relations: ['person'],
       order: { person: { firstName: 'ASC', lastName: 'ASC' } },
     });
+    if (!forLeaders) return affiliates;
 
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
     return affiliates.filter((a) => visibleToLeaders(a, setting));

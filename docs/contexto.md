@@ -365,23 +365,32 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `arreglo: {texto, fecha}` (la página lo muestra «Volver a probar» hasta que lo vuelva a marcar).
     - Se prueba en campañas de prueba (PRUEBA EVE, PRUEBA EVE 2, PRUEBA EDIL), sin subir el censo ni
       tocar Barrios y ciudades (son de toda la plataforma); `SUPERADMIN_2FA_KEY` ya está en Railway.
-19. **Error: el coordinador que también es líder no ve «Ver como» en «Digitar»** — **Por arreglar (lo
-    arregla la otra sesión)**; lo encontró la QA que escribe (4 nov 2026). El cambio «Ver como:
+19. **Error: el coordinador que también es líder no ve «Ver como» en «Digitar»** — **Hecho (5 nov
+    2026, en la rama; aprobado con «dale, hazlo así»).** «Ver como» sale también en «Digitar», en «Lo
+    que no entró» y en «Todavía no tienes nada habilitado» (al Ayudante no). Sin fixme en la prueba.
+    Lo encontró la QA que escribe (4 nov 2026). El cambio «Ver como:
     Coordinador | Líder» solo sale en «Mis Líderes»: en «Digitar» y en «Lo que no entró» no aparece,
     porque esa pantalla (`DigitPage`, en `CoordinatorHome.jsx`) no recibe `onSwitchRole`. Si el Admin
     no le prende «Mis Líderes», nunca puede pasar a su panel de líder. La prueba `[coo-rol] Desde
     «Digitar»…` (`qa/escribe/e2e/15-dos-roles.spec.mjs`) está como `test.fixme`: al arreglarlo, quitarle
     el fixme.
 20. **Error: con «Ocultar a los Líderes los afiliados sin censo» prendido, «Fichas para imprimir» le
-    esconde afiliados al Admin** — **Por arreglar (lo arregla la otra sesión)**; lo encontró la QA que
-    escribe, fase 3 (4 nov 2026). Informes › «Fichas para imprimir» › «Los afiliados de un líder» pide
+    esconde afiliados al Admin** — **Hecho (5 nov 2026, en la rama).** `/affiliates/by-leader` aplica
+    los interruptores solo al Líder y al Coordinador (sus paneles); el Admin, el Supervisor y el Visor
+    ven a todos. Sin fixme en la prueba. Lo encontró la QA que escribe, fase 3 (4 nov 2026). Informes › «Fichas para imprimir» › «Los afiliados de un líder» pide
     la lista a `/affiliates/by-leader/:cédula`, la misma del panel del líder, que quita a los que no
     están en el censo (y, con «Mostrar a los Líderes solo los afiliados de un municipio», a los de
     otros municipios). Los informes deben mostrar a todos. En la prueba, un líder con 3 afiliados (uno
     en el censo, uno que no y él mismo) daba «Salen 1 ficha». La prueba `[con-ocultar] Con el
     interruptor prendido, Fichas para imprimir…` (`qa/escribe/e2e/30-configuracion.spec.mjs`) está como
     `test.fixme`: al arreglarlo, quitarle el fixme.
-21. **Lo que notó la QA fase 3 (no son errores)** — **Por definir** (4 nov 2026):
+21. **Lo que notó la QA fase 3** — **Hecho (5 nov 2026, en la rama; aprobado con «dale, hazlo
+    así»):** «BORRAR CREDENCIALES» pide el código de seguridad, guarda un respaldo antes («Borrar
+    credenciales») y el servidor quita todas las cuentas menos las de Admin en una sola orden
+    (`POST /users/delete-all-access`); los borrados dicen «(contando al líder)» / «(contando a cada
+    líder como afiliado suyo)»; plurales con `utils/plural.js` en Configuración, Integrar y Llamadas
+    («1 líder», «Se borró 1 nota», «Llevas 1 afiliado y ninguno de sus 3 líderes»). Lo que se había
+    visto (4 nov 2026):
     - «BORRAR CREDENCIALES» (Credenciales) no pide el código de seguridad, y todos los demás borrados
       sí. Además, la pantalla quita las cuentas de a una (una petición por cuenta): con miles de líderes
       son miles de peticiones desde el navegador, y si se corta a la mitad quedan unas sí y otras no.
@@ -393,6 +402,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       «Llevas ninguno de sus líderes y 1 afiliados» (Integrar › Personas específicas).
 
 ## 10. Historial de entregas
+
+- **5 nov 2026** — Arreglos de lo que encontró la QA que escribe (puntos 19, 20 y 21), en la rama:
+  «Ver como» en «Digitar»; «Fichas para imprimir» con todos los afiliados aunque «Ocultar a los
+  Líderes…» esté prendido; «BORRAR CREDENCIALES» con código, respaldo y de una vez en el servidor;
+  plurales y «(contando al líder)». Pruebas: servidor 805, pantallas 616; lint sin errores;
+  compilación bien; revisado en el navegador (celular: coordinador con dos roles en «Digitar»;
+  computador: Credenciales y Configuración). QA: corriendo.
+  - Para correr la QA que escribe en esta máquina hay que pasarle las variables del servidor local
+    (simulador de fotos y demás): sin ellas, 14 pruebas fallan por «faltan variables… S3_BUCKET».
 
 - **4 nov 2026** — QA fases 2 y 3 subidas a main (con «súbelo a main»). Solo cambian `qa/` y
   `docs/`; la app no cambia. Antes de subir: main no había avanzado (aa72c83); lint y compilación del

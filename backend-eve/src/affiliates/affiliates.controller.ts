@@ -135,7 +135,8 @@ export class AffiliatesController {
       throw new ForbiddenException('No puedes ver los afiliados de un líder que no es tuyo');
     }
 
-    return this.affiliatesService.findByLeader(leaderCedula);
+    // «Ocultar a los Líderes…» solo cuenta en los paneles del Líder y del Coordinador
+    return this.affiliatesService.findByLeader(leaderCedula, role === 'leader' || role === 'coordinator');
   }
 
   // GET /affiliates/progress/by-coordinator/:coordinatorCedula — avance de fotos

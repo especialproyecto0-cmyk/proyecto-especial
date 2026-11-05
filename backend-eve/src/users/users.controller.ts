@@ -6,6 +6,8 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { JwtService } from '@nestjs/jwt';
 import { LoginSessions } from '../auth/login-sessions.service.js';
+import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
+import { BackupBefore } from '../backups/backup-before.interceptor.js';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -111,6 +113,19 @@ export class UsersController {
   @Roles('admin')
   deleteByCedula(@Param('personCedula') personCedula: string) {
     return this.usersService.deleteByPersonCedula(personCedula);
+  }
+
+  // POST /users/delete-all-access   body: { specialCode } — «BORRAR CREDENCIALES»:
+  // quita todas las cuentas menos las de Admin, de una vez en el servidor (antes
+  // la pantalla mandaba una petición por cuenta y, si se cortaba, quedaban unas sí
+  // y otras no). Como los demás borrados grandes: con el código de seguridad y un
+  // respaldo antes. Las personas y sus datos se quedan; solo se van las cuentas.
+  @Post('delete-all-access')
+  @Roles('admin')
+  @RequireSecurityCode()
+  @BackupBefore('Borrar credenciales')
+  deleteAllAccess() {
+    return this.usersService.deleteAllAccess();
   }
 
   // POST /users/bulk-reset-password   body: { cedulas: [] } — contraseña nueva a varios (nunca a un Admin)

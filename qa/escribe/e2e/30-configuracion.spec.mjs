@@ -85,7 +85,7 @@ test('[con-codigo] Con el código mal escrito no borra nada y avisa', async ({ p
   const w = await openPage(page, 'configuracion')
   const box = card(page, 'Borrar datos de un Coordinador específico')
   await box.locator('select').selectOption(c.cedula)
-  await expect(box.getByText(`Se borrarán: 1 líderes y ${1 + SELF} afiliados`)).toBeVisible()
+  await expect(box.getByText(`Se borrarán: 1 líder y ${1 + SELF} afiliados (contando a cada líder como afiliado suyo)`)).toBeVisible()
   await box.getByRole('button', { name: 'Borrar este Coordinador y todo lo suyo' }).click()
   const dialog = await confirmWithCode(page, `¿Borrar a ${fullName(c)}?`, wrong)
   await expect(dialog.getByRole('alert')).toHaveText('Código de seguridad incorrecto')
@@ -173,19 +173,19 @@ test('[con-cedulas] Borra afiliados y líderes por lista de cédulas: antes dice
   const affBox = card(page, 'Borrar Afiliados por lista de cédulas')
   await affBox.locator('textarea').fill(`${a1.cedula}\n${a2.cedula}, 9999999999`)
   await affBox.getByRole('button', { name: 'Consultar' }).click()
-  await expect(affBox.getByText(/Se borrarán: 2 afiliado\(s\) — 1 cédula\(s\) de la lista no son afiliados y se ignoran/)).toBeVisible()
+  await expect(affBox.getByText(/Se borrarán: 2 afiliados — 1 cédula de la lista no es afiliado y se ignora/)).toBeVisible()
   await affBox.getByRole('button', { name: 'Borrar estos Afiliados' }).click()
-  await confirmWithCode(page, '¿Borrar 2 afiliado(s) de esta lista?', camp.code)
-  await expectDone(page, 'Se borraron 2 afiliado(s).')
+  await confirmWithCode(page, '¿Borrar 2 afiliados de esta lista?', camp.code)
+  await expectDone(page, 'Se borraron 2 afiliados.')
 
   // Líderes: uno, con su afiliado (y él mismo como afiliado)
   const leadBox = card(page, 'Borrar Líderes por lista de cédulas')
   await leadBox.locator('textarea').fill(l2.cedula)
   await leadBox.getByRole('button', { name: 'Consultar' }).click()
-  await expect(leadBox.getByText(`Se borrarán: 1 líder(es) y ${1 + SELF} afiliado(s)`)).toBeVisible()
+  await expect(leadBox.getByText(`Se borrarán: 1 líder y ${1 + SELF} afiliados (contando a cada líder como afiliado suyo)`)).toBeVisible()
   await leadBox.getByRole('button', { name: 'Borrar estos Líderes' }).click()
-  await confirmWithCode(page, '¿Borrar 1 líder(es) de esta lista?', camp.code)
-  await expectDone(page, `Se borraron: 1 líder(es) y ${1 + SELF} afiliado(s).`)
+  await confirmWithCode(page, '¿Borrar 1 líder de esta lista?', camp.code)
+  await expectDone(page, `Se borraron: 1 líder y ${1 + SELF} afiliados.`)
 
   expect(count('affiliates', inList([a1, a2, a4])), 'los de la lista').toBe(0)
   expect(count('affiliates', inList([a3])), 'el que no estaba en la lista sigue').toBe(1)
@@ -240,15 +240,15 @@ test('[con-historial] Borra el historial guardado: notas, asignaciones, decision
   await where.selectOption('leader')
   await pickLeader(l1)
   await expect(box.getByText(/^Hay: 1 nota$/)).toBeVisible()
-  await remove('¿Borrar 1 nota?', 'Se borraron 1 nota.')
+  await remove('¿Borrar 1 nota?', 'Se borró 1 nota.')
   await box.getByRole('button', { name: 'Cambiar' }).click()
   await where.selectOption('coordinator')
   await box.locator('select').nth(2).selectOption(c1.cedula)
   await expect(box.getByText(/^Hay: 1 nota$/)).toBeVisible()
-  await remove('¿Borrar 1 nota?', 'Se borraron 1 nota.')
+  await remove('¿Borrar 1 nota?', 'Se borró 1 nota.')
   await where.selectOption('all')
   await expect(box.getByText(/^Hay: 1 nota$/)).toBeVisible()
-  await remove('¿Borrar 1 nota?', 'Se borraron 1 nota.')
+  await remove('¿Borrar 1 nota?', 'Se borró 1 nota.')
   expect(count('pedagogy_notes', `"leaderCedula" in ('${l1.cedula}','${l2.cedula}','${l3.cedula}')`), 'las notas').toBe(0)
 
   // Asignaciones de un coordinador: la del otro se queda
@@ -256,7 +256,7 @@ test('[con-historial] Borra el historial guardado: notas, asignaciones, decision
   await where.selectOption('coordinator')
   await box.locator('select').nth(2).selectOption(c1.cedula)
   await expect(box.getByText(/^Hay: 1 asignación$/)).toBeVisible()
-  await remove('¿Borrar 1 asignación?', 'Se borraron 1 asignación.')
+  await remove('¿Borrar 1 asignación?', 'Se borró 1 asignación.')
   expect(count('pedagogy_assignments', `"coordinatorCedula" = '${c1.cedula}'`), 'la de ese coordinador').toBe(0)
   expect(count('pedagogy_assignments', `"coordinatorCedula" = '${c2.cedula}'`), 'la del otro sigue').toBe(1)
 
@@ -265,13 +265,13 @@ test('[con-historial] Borra el historial guardado: notas, asignaciones, decision
   await where.selectOption('leader')
   await pickLeader(l1)
   await expect(box.getByText(/^Hay: 1 decisión$/)).toBeVisible()
-  await remove('¿Borrar 1 decisión?', 'Se borraron 1 decisión.')
+  await remove('¿Borrar 1 decisión?', 'Se borró 1 decisión.')
   expect(count('affiliate_photo_reviews', `"affiliateCedula" = '${reviewed.cedula}'`), 'la decisión').toBe(0)
 
   // Personas sin usar: la que tiene foto y ya no es de nadie
   await what.selectOption('orphanedPersons')
   await expect(box.getByText(/^Hay: 1 persona$/)).toBeVisible()
-  await remove('¿Borrar 1 persona?', 'Se borraron 1 persona.')
+  await remove('¿Borrar 1 persona?', 'Se borró 1 persona.')
   expect(count('persons', `cedula = '${orphan.cedula}'`), 'la persona sin usar').toBe(0)
   await expect(box.getByText(/^Hay: 0 personas$/)).toBeVisible()
   await expectHealthy(page, w)
@@ -330,11 +330,10 @@ test('[con-ocultar] «Ocultar a los Líderes los afiliados sin censo»: el líde
   await expectHealthy(page, lw)
 })
 
-// ERROR DE LA APP (para la otra sesión; ver docs/contexto.md, punto 20): con el interruptor prendido,
-// Informes › «Fichas para imprimir» tampoco le muestra al Admin los afiliados de un líder que no están
-// en el censo, porque usa la misma consulta que el panel del líder (/affiliates/by-leader). Los
-// informes deben mostrar a todos. Al arreglarlo, quitarle el fixme.
-test.fixme('[con-ocultar] Con el interruptor prendido, Fichas para imprimir sigue mostrando a todos los afiliados del líder', async ({
+// Era un error (docs/contexto.md, punto 20; arreglado el 5 nov): con el interruptor prendido,
+// Informes › «Fichas para imprimir» tampoco le mostraba al Admin los afiliados de un líder que no
+// están en el censo (/affiliates/by-leader los quitaba para todos). Los informes muestran a todos.
+test('[con-ocultar] Con el interruptor prendido, Fichas para imprimir sigue mostrando a todos los afiliados del líder', async ({
   page,
 }) => {
   test.skip(!hidden.l, 'necesita lo de [con-ocultar]')
@@ -412,7 +411,7 @@ test('[ent-sesiones-cerrar] Cierra la sesión abierta en otro equipo: ese equipo
   await expectHealthy(page, w, { allowApi: [/401/] })
 })
 
-test('[cre-borrar] BORRAR CREDENCIALES: pide escribirlo y confirmar; quita todas menos la del Admin', async ({ page }) => {
+test('[cre-borrar] BORRAR CREDENCIALES: pide escribirlo, confirmar y el código; quita todas menos la del Admin', async ({ page }) => {
   const c = await makeCoordinator(F, 60, { as: A })
   const l = await makeLeader(F, 61, c.cedula, { as: A })
   const accounts = [await accountFor(A, c.cedula, 'coordinator'), await accountFor(A, l.cedula, 'leader')]
@@ -435,13 +434,26 @@ test('[cre-borrar] BORRAR CREDENCIALES: pide escribirlo y confirmar; quita todas
   await button.click()
 
   // Pregunta antes, con cuántas son; «Cancelar» no borra nada
-  const ask = page.getByRole('dialog', { name: `¿Quitar el acceso a ${others} credenciales?` })
-  await expect(ask.getByText('Todas las que NO son de Admin. Esta acción no se puede deshacer.')).toBeVisible()
+  const title = `¿Quitar el acceso a ${others} credenciales?`
+  const ask = page.getByRole('dialog', { name: title })
+  await expect(
+    ask.getByText(
+      'Todas las que no son de Admin. Las personas y sus datos se quedan; solo se van las cuentas. Antes se guarda un respaldo.',
+    ),
+  ).toBeVisible()
   await ask.getByRole('button', { name: 'Cancelar' }).click()
   expect((await usersNow()).filter((u) => u.role !== 'admin').length, 'Cancelar no borra').toBe(others)
+  // Como los demás borrados grandes: con el código mal escrito no borra nada
   await button.click()
-  await ask.getByRole('button', { name: 'Quitar el acceso' }).click()
-  await expect(ask).toBeHidden({ timeout: 60_000 })
+  await confirmWithCode(page, title, wrongCode(camp.code), 'Quitar el acceso')
+  await expect(ask.getByRole('alert')).toHaveText('Código de seguridad incorrecto')
+  expect((await usersNow()).filter((u) => u.role !== 'admin').length, 'con el código mal no borra').toBe(others)
+  await ask.getByRole('button', { name: 'Cancelar' }).click()
+  // Sin el código, la ruta no deja (aunque alguien la llame sin la pantalla)
+  expect((await request('POST', '/users/delete-all-access', { token: A.token, body: {} })).status, 'sin código').toBe(400)
+  await button.click()
+  await confirmWithCode(page, title, camp.code, 'Quitar el acceso')
+  await expectDone(page, `Se quitó el acceso a ${others} credenciales.`)
 
   // Solo queda el Admin; las cuentas borradas ya no entran y el Admin sí
   await expect.poll(async () => (await usersNow()).filter((u) => u.role !== 'admin').length).toBe(0)
@@ -471,7 +483,7 @@ test('[con-todo] BORRAR TODO en una campaña de prueba: pide escribirlo y el có
   await confirmWithCode(page, '¿Borrar TODOS los datos?', t.code, 'Borrar todo')
   await expectDone(
     page,
-    new RegExp(`^Se borraron: 1 grupos, 1 coordinadores, 1 líderes, ${2 + SELF} afiliados, \\d+ cruces y \\d+ personas\\.$`),
+    new RegExp(`^Se borraron: 1 grupo, 1 coordinador, 1 líder, ${2 + SELF} afiliados, \\d+ cruces? y \\d+ personas?\\.$`),
   )
   await settle(page, 1000)
 

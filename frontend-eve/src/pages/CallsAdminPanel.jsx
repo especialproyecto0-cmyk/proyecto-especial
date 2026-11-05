@@ -8,6 +8,7 @@ import useIsPhone from '../hooks/useIsPhone.js'
 import { pageSizeForScreen } from '../utils/screen.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showInfo } from '../utils/notice.js'
+import { plural } from '../utils/plural.js'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
 
@@ -118,7 +119,7 @@ function CallsHistoryTab({ canDelete }) {
       code: true,
       busyLabel: 'Borrando…',
       action: (specialCode) => api.post('/calls/bulk-delete', { ids, specialCode }).then((r) => r.data),
-      done: (d) => `Se borraron ${d.deleted.toLocaleString('es-CO')} llamada(s).`,
+      done: (d) => `Se borraron ${plural(d.deleted, 'llamada', 'llamadas')}.`,
     })
     if (!data) return
     const gone = new Set(ids)

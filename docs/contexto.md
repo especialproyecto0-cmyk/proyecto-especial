@@ -525,6 +525,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `ReplacePersonPhoto.jsx`, `utils/campaignVerify.js` (`CAMPAIGN_REJECT_OPTIONS`). QA:
     `qa/escribe/e2e/41` (servidor), `39` (computador: poner la foto en «Por corregir») y `40` (celular).
 
+27. **Ordenar el menú: la verificación a la vista y «Digitadores» aparte** — **Por definir** (idea del
+    usuario, 5 nov 2026). Lo que se vio: para prender «Verificar antes de integrar», el Super Admin
+    tiene que entrar a Integrar y escoger origen y destino para que aparezca; no hay una lista de las
+    verificaciones que van. Y «Cargas y exportes» mezcla mover datos (Excel, Manual, Fotos, Exportar)
+    con manejar gente (Digitadores, que adentro tiene 5 a 7 pestañas, entre ellas dos «Verificar»):
+    «Verificar «X»» queda a tres niveles (Cargas › Digitadores › Verificar «X») y el número de
+    «Verificar» sale en «Cargas y exportes». Propuesta: (1) Super Admin: pestaña «Verificación»
+    propia con la lista de las que van (origen → destino, cuánto va, por verificar, devueltas, no
+    entraron, aprobados que esperan, quiénes verifican, última integración) y «+ Nueva verificación»
+    (origen, destino y lo que va a pasar, en una ventana); desde cada una, «Ver cómo va», «Integrar lo
+    verificado» (abre Integrar ya escogido) y «Apagar». En Integrar queda solo una línea «Verificación
+    prendida: pasa solo lo aprobado · Ver cómo va». (2) Admin de la campaña: «Cargas y exportes» con
+    Excel, Manual, Fotos y Exportar; «Digitadores» como opción propia del menú (Equipo, Asignaciones,
+    Coordinadores, Verificar, Planillas, Sin internet), con el número de por verificar; y «Verificar
+    «X»» como opción propia en Validación, solo mientras se verifica (cómo va, equipo y reparto). Los
+    enlaces viejos siguen funcionando.
+
+
 ## 10. Historial de entregas
 
 - **5 nov 2026** — Ajustes de verificar otra campaña en equipo, subidos a main («dale sube a

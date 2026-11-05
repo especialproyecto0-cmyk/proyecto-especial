@@ -445,7 +445,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `VerifyTeamTab`, `CampaignWorkTable`, `VerifyGroupSheet`, `RejectForm`, `IntegrationProgress`,
     `VerifyOriginPanel`. QA: `qa/escribe/e2e/38` (API), `39` (computador) y `40` (celular); cuatro
     puntos nuevos en la lista (214).
-    **Ajustes pedidos por el usuario (5 nov 2026, en la rama, falta subir a main):** «Ver los N»
+    **Ajustes pedidos por el usuario (5 nov 2026, subidos a main):** «Ver los N»
     muestra el celular y la dirección cada uno en su columna con título (salía el otro dato y parecía
     al revés); los avisos de celular y dirección repetidos usan los números de la campaña destino
     (Digitadores › Coordinadores; de fábrica 3 y 6) en vez de números fijos; sin «No está en el
@@ -509,6 +509,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **5 nov 2026** — Ajustes de verificar otra campaña en equipo, subidos a main («dale sube a
+  main»; main no había avanzado, beca4e4, y las dos QA de abajo se corrieron con este mismo
+  código): «Ver los N» con el celular y la dirección cada uno en su columna; los avisos de
+  repetidos con los números de la campaña destino y sin «No está en el censo»; ⚠ «No aparece» en
+  cada fila de la tabla; la tabla usa el ancho de la pantalla; la miniatura de la foto de registro
+  de cada persona (tabla, celular y «Ver los N»; se toca y se ve grande); y lo nuevo de un líder se
+  suma al paquete abierto de quien lo tiene (al final, en unos 30 s, sin pasar de 200, con aviso;
+  no se le reparte a otro mientras tanto). Pruebas: servidor 811, pantallas 631; lint sin errores;
+  compilación bien; revisado en el navegador (computador y celular, con la QA que escribe y
+  capturas). QA que mira: 3687 pasaron, 0 fallaron, 17 saltadas. QA que escribe: 81 pasaron, 0
+  fallaron. Juntas: 214 de 214 puntos.
 - **5 nov 2026** — Verificar otra campaña en equipo (punto 25), subido a main («súbelo a main»;
   main no había avanzado, f4b126e, y las dos QA de abajo se corrieron con este mismo código):
   el admin de la campaña destino escoge su equipo y a cada verificador le llega su paquete solo (hasta

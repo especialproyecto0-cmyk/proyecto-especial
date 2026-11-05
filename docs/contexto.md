@@ -524,6 +524,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     (`fake_photo`), `campaign-verify.service.ts` (`correct`, `returnsList`), `verify-origin.service.ts`,
     `ReplacePersonPhoto.jsx`, `utils/campaignVerify.js` (`CAMPAIGN_REJECT_OPTIONS`). QA:
     `qa/escribe/e2e/41` (servidor), `39` (computador: poner la foto en «Por corregir») y `40` (celular).
+    Verificado en la rama (2c4634f): pruebas del servidor 813 y de pantallas 633, lint sin errores,
+    compilación bien; QA que mira 3691 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron,
+    0 fallaron.
 
 27. **Ordenar el menú: la verificación a la vista y «Digitadores» aparte** — **Por definir** (idea del
     usuario, 5 nov 2026). Lo que se vio: para prender «Verificar antes de integrar», el Super Admin

@@ -49,7 +49,8 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
 
   test('[ext-detalle] [ext-nada] comparar una lista externa: las cifras suman el total y no cambia ningún afiliado', async ({ page }) => {
     const w = await enterAs(page, 'admin')
-    const affiliates = await getOk('/affiliates/report-data?v=2', 'admin')
+    // Al día (fresh=1), igual que «después»: sin eso puede venir lo armado hace un rato para Informes
+    const affiliates = await getOk('/affiliates/report-data?v=2&fresh=1', 'admin')
     const before = affiliates.rows.length
     const ours = affiliates.rows.slice(0, 8).map((r) => r[affiliates.columns.indexOf('cedula')] ?? r[0])
     const strangers = ['9990000001', '9990000002', '9990000003', '9990000004']

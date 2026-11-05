@@ -100,12 +100,14 @@ function DigitizersPanel({ onVerifyCount }) {
   useEffect(() => {
     loadVerifyCount()
   }, [loadVerifyCount])
+  // (no en una Edil: sus digitadores no verifican otras campañas)
   useEffect(() => {
+    if (!withCoordinators) return
     api
       .get('/campaign-verify-team')
       .then((res) => setVerifySources(res.data.sources ?? []))
       .catch(() => {})
-  }, [])
+  }, [withCoordinators])
 
   const close = () => setSheet(null)
   const done = (text) => {

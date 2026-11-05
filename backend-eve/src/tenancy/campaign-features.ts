@@ -43,10 +43,12 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   ['POST', new RegExp(`^/person-photos/(bulk/(check|tickets|save)|batch/images|${SEG})$`)],
   ['DELETE', new RegExp(`^/person-photos/${SEG}$`)],
 
-  // «Por corregir»: lo que le devolvió la verificación antes de integrarla en
-  // otra campaña (ver campaign-verify/verify-rules.ts)
-  ['GET', /^\/verify-returns(\/list)?$/],
-  ['POST', new RegExp(`^/verify-returns/${SEG}/(correct|remove)$`)],
+  // «Verificación»: lo que pasó con su gente mientras otra campaña la verifica
+  // antes de integrarla (resumen, por corregir, no entraron, entraron, Excel;
+  // ver campaign-verify/verify-origin.service.ts). Verificar otras campañas
+  // (como destino) no: sus digitadores no tienen /campaign-verify.
+  ['GET', /^\/verify-returns(\/(list|summary|rejected|integrated|export\.xlsx))?$/],
+  ['POST', new RegExp(`^/verify-returns/${SEG}/(correct|remove|review)$`)],
 
   // Mapa de planeación (solo la vista de prioridad — los colores por fotos
   // salen de los mismos datos, pero el Edil no tiene fotos que mostrar)

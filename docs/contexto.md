@@ -579,12 +579,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 29. **La cédula de un líder o coordinador que la otra campaña devolvió o dejó por fuera** — **El
     texto, hecho; cambiarla, por definir** (visto el 5 nov 2026). Ahora dice la verdad: «no se cambia
     aquí: de ella dependen sus afiliados o líderes y su usuario» (antes mandaba a Organización, que no
-    tiene esa opción). En «Por corregir» y en «No entraron» la cédula de un afiliado se
-    cambia ahí mismo (queda con su líder y su foto); la de un líder o coordinador no, y el texto dice
-    «se cambia en Organización», pero Organización no tiene esa opción: hoy no hay cómo. Es raro (los
-    líderes y coordinadores son gente conocida), pero cambiarla implica mover a sus afiliados o
-    líderes, su usuario y lo demás que lo nombra. Por decidir: construir «Cambiar la cédula» de un
-    líder o coordinador, o por ahora solo decir la verdad en ese texto.
+    tiene esa opción). En «Por corregir» y en «No entraron» la cédula de un afiliado se cambia ahí
+    mismo (queda con su líder y su foto); la de un líder o coordinador hoy no se puede cambiar en EVE.
+    Es raro (los líderes y coordinadores son gente conocida), pero cambiarla implica mover a sus
+    afiliados o líderes, su usuario y lo demás que lo nombra. Por decidir: construir «Cambiar la
+    cédula» de un líder o coordinador (en Organización y desde la verificación) si llega a hacer falta.
 
 
 ## 10. Historial de entregas

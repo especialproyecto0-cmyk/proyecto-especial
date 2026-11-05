@@ -199,11 +199,30 @@ test('[car-verificar-paquete] El verificador recibe su paquete, decide con atajo
   await table.getByRole('button', { name: 'Deshacer' }).click()
   expect((await unfix).status()).toBeLessThan(300)
   await expect(table.getByText('corregido ·')).toHaveCount(0)
+
+  // La campaña de origen agrega una persona a LIDER A1: se le suma a su paquete, al final (aunque en
+  // orden iría de primera), con un aviso. La pantalla lo mira cada 30 s; aquí, al cambiar de vista.
+  p.a6 = await makeAffiliate(F, 11, p.l1.cedula, { as: S.admin, firstName: 'ANA NUEVA', phone: '3150000011', address: 'CL 9 # 9-9' })
+  await page.getByRole('tab', { name: 'Uno por uno' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Llegó 1 persona nueva a tu paquete' })).toContainText(
+    `«${S.name}» la agregó a este líder. Te sale al final.`,
+  )
+  await expect(record, '«Uno por uno» sigue en la que iba').toHaveAttribute('aria-label', /Sin Aviso/i)
+  await expect(
+    page.getByRole('button', { name: new RegExp(`^Campaña ${S.name} · tu paquete: 2 por verificar`) }),
+    'el menú también',
+  ).toBeVisible()
+  await page.getByRole('tab', { name: 'Tabla' }).click()
+  await expect(table.getByRole('row')).toHaveCount(3)
+  await expect(table.getByRole('row').last()).toContainText(/Ana Nueva/i)
+  await shot(page, 'p25-verificador-llego-nueva')
+
   // Sin aviso (el del censo ya no sale): ⚠ «No aparecen» de a varios
   await expect(table.getByText('No está en el censo')).toHaveCount(0)
   await table.getByRole('checkbox', { name: /^Marcar a Sin Aviso/ }).check()
+  await table.getByRole('checkbox', { name: /^Marcar a Ana Nueva/ }).check()
   const unlisted = saved(page, /\/campaign-verify\/\d+\/decide$/)
-  await page.getByRole('button', { name: '⚠ No aparecen (1)' }).click()
+  await page.getByRole('button', { name: '⚠ No aparecen (2)' }).click()
   const sent = await unlisted
   expect(sent.status()).toBeLessThan(300)
   expect(sent.request().postDataJSON().decision).toBe('unlisted')

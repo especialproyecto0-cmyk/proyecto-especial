@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
@@ -56,11 +56,26 @@ function CampaignVerify({ source, onChanged }) {
   const [last, setLast] = useState(null) // { cedula, name, decision } — para «Deshacer»
   const [skipped, setSkipped] = useState(() => new Set())
   const [notice, setNotice] = useState('')
+  const [arrived, setArrived] = useState(0) // personas nuevas que se le sumaron al paquete abierto
+  const lastPacket = useRef(null) // { start, joined } de la última vez, para saber si llegó alguien
+  const changed = useRef(onChanged) // para poner al día el menú sin volver a pedir el paquete en cada render
+  useEffect(() => {
+    changed.current = onChanged
+  }, [onChanged])
 
   const loadPending = useCallback(() => {
     return api
       .get(`${base}/pending`)
       .then((res) => {
+        const p = res.data.packet
+        const before = lastPacket.current
+        const start = p ? String(p.heldAt) : null
+        if (!p || !before || before.start !== start) setArrived(0)
+        else if (p.joined > before.joined) {
+          setArrived((n) => n + p.joined - before.joined)
+          changed.current?.() // el menú también cuenta las nuevas
+        }
+        lastPacket.current = p ? { start, joined: p.joined ?? 0 } : null
         setPending(res.data)
         setError('')
       })
@@ -103,9 +118,12 @@ function CampaignVerify({ source, onChanged }) {
     }
   }, [base, currentCedula, ready])
 
-  // Sin nada en pantalla, o mirando la tabla: cada 30 s mira si llegó algo (lo corregido vuelve)
+  // Cada 30 s mira si llegó algo: lo corregido vuelve y lo nuevo de su líder se suma al final del paquete.
+  // En «Uno por uno» se queda en la persona que está mirando (no salta aunque otro la decida).
   useVisibleInterval(() => {
-    if (ready && (rows.length === 0 || view === 'table')) loadPending()
+    if (!ready) return
+    if (view === 'one' && currentCedula !== null) setOpenCedula(currentCedula)
+    loadPending()
   }, 30_000)
 
   function changeView(next) {
@@ -237,6 +255,21 @@ function CampaignVerify({ source, onChanged }) {
         >
           <span className="flex-1 min-w-0">↩ {notice}</span>
           <button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso" className="shrink-0 text-amber-900/80">
+            ×
+          </button>
+        </div>
+      )}
+      {arrived > 0 && packet && (
+        <div
+          role="status"
+          className="rounded-card-sm bg-surface shadow-card-sm border-l-4 border-accent px-3.5 py-2.5 text-[14px] text-ink flex items-center gap-3"
+        >
+          <span className="flex-1 min-w-0">
+            {arrived === 1 ? 'Llegó 1 persona nueva' : `Llegaron ${n(arrived)} personas nuevas`} a tu paquete: «{source.name}»{' '}
+            {arrived === 1 ? 'la' : 'las'} agregó a {packet.leaderName ? 'este líder' : 'este coordinador'}.{' '}
+            {arrived === 1 ? 'Te sale' : 'Te salen'} al final.
+          </span>
+          <button type="button" onClick={() => setArrived(0)} aria-label="Cerrar aviso" className="shrink-0 text-ink-2">
             ×
           </button>
         </div>

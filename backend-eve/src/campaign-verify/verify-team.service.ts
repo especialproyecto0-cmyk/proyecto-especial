@@ -75,6 +75,8 @@ export class VerifyTeamService {
     if (counts.pending === 0) {
       await this.claimPacket(a);
       counts = await this.packetCounts(a.sourceId, a.user.username);
+    } else if (counts.total < PACKET_SIZE && (await this.topUpPacket(a, PACKET_SIZE - counts.total))) {
+      counts = await this.packetCounts(a.sourceId, a.user.username);
     }
     if (counts.total === 0) return { truncated: false, groups: [], rows: [], packet: null };
     const S = a.S;
@@ -82,6 +84,7 @@ export class VerifyTeamService {
       `SELECT cedula, "groupCoord", "groupLeader", "heldAt" FROM public.campaign_verify_holds WHERE "sourceId" = $1 AND "verifierUsername" = $2`,
       [a.sourceId, a.user.username],
     );
+    if (held.length === 0) return { truncated: false, groups: [], rows: [], packet: null };
     const rows: Array<Record<string, any>> = await this.main.query(
       `SELECT s.cedula, s.coord, s.leader, s.level, p."firstName", p."lastName", p.phone, p.address, p.neighborhood, p.municipality,
               (p."photoPath" IS NOT NULL) AS "hasPhoto", p."photoPath", p."photoAt", v."correctedAt", v."reviewAskedAt", v.before
@@ -92,6 +95,10 @@ export class VerifyTeamService {
         ORDER BY s.level, p."firstName", p."lastName", s.cedula`,
       [held.map((h) => h.cedula)],
     );
+    // Lo que llegó después de entregarle el paquete (topUpPacket) va al final de la lista: así «Uno por uno» no salta
+    const heldAt = new Map(held.map((h) => [h.cedula, new Date(h.heldAt).getTime()]));
+    rows.sort((x, y) => (heldAt.get(x.cedula) ?? 0) - (heldAt.get(y.cedula) ?? 0));
+    const start = Math.min(...heldAt.values());
     const group = held[0];
     const names = await this.personNames(S, [group.groupCoord, group.groupLeader].filter((c): c is string => !!c));
     const coordinatorName = names.get(group.groupCoord) || group.groupCoord;
@@ -107,7 +114,9 @@ export class VerifyTeamService {
         leaderName,
         total: counts.total,
         done: counts.total - counts.pending,
-        heldAt: held.reduce((min, h) => (h.heldAt < min ? h.heldAt : min), held[0].heldAt),
+        heldAt: new Date(start),
+        // Cuántas se le sumaron después de entregárselo (personas nuevas de ese líder o coordinador)
+        joined: held.filter((h) => (heldAt.get(h.cedula) ?? 0) > start).length,
       },
       groups: [
         {
@@ -180,6 +189,21 @@ export class VerifyTeamService {
         const taken = new Set(pinned.map((r) => r.c));
         tries.push(all.map((r) => r.c).filter((c) => !taken.has(c)));
       }
+      // Lo nuevo de un líder (o coordinador) que otro tiene abierto (le falta por decidir) y con
+      // espacio es para ese otro (topUpPacket): no sale como un paquete aparte de una o dos personas.
+      // Si ya lo terminó, no se le guarda: sale para el siguiente que pida.
+      const others = `ARRAY(SELECT cedula FROM public.campaign_verify_holds WHERE "sourceId" = $1 AND "verifierUsername" <> $2)`;
+      const busy = (
+        (await m.query(
+          `SELECT h."groupCoord" || '|' || coalesce(h."groupLeader", '') AS key
+             FROM public.campaign_verify_holds h
+             LEFT JOIN (${statusesSql(S, undefined, others)}) s ON s.cedula = h.cedula
+            WHERE h."sourceId" = $1 AND h."verifierUsername" <> $2
+            GROUP BY h."verifierUsername", h."groupCoord", h."groupLeader"
+           HAVING count(*) < ${PACKET_SIZE} AND bool_or(s.status = 'pending')`,
+          [a.sourceId, a.user.username],
+        )) as Array<{ key: string }>
+      ).map((r) => r.key);
       for (const coords of tries) {
         if (coords.length === 0) continue;
         const [next] = (await m.query(
@@ -191,20 +215,13 @@ export class VerifyTeamService {
               GROUP BY 1, 2) g
            LEFT JOIN ${S}.persons cp ON cp.cedula = g.coord
            LEFT JOIN ${S}.persons lp ON lp.cedula = g.leader
+          WHERE (g.coord || '|' || coalesce(g.leader, '')) <> ALL($3::text[])
           ORDER BY (g.leader IS NOT NULL), ${nameOrder('cp')}, g.coord, ${nameOrder('lp')}, g.leader
           LIMIT 1`,
-          [coords, a.sourceId],
+          [coords, a.sourceId, busy],
         )) as Array<{ coord: string; leader: string | null }>;
         if (!next) continue;
-        const picked: Array<{ cedula: string }> = await m.query(
-          `SELECT s.cedula FROM (${statusesSql(S, '$1')}) s
-             JOIN ${S}.persons p ON p.cedula = s.cedula
-             LEFT JOIN public.campaign_verify_holds h ON h."sourceId" = $2 AND h.cedula = s.cedula
-            WHERE s.status = 'pending' AND h.cedula IS NULL AND (CASE WHEN s.level = 2 THEN s.leader END) IS NOT DISTINCT FROM $3::text
-            ORDER BY s.level, p."firstName", p."lastName", s.cedula
-            LIMIT ${PACKET_SIZE}`,
-          [[next.coord], a.sourceId, next.leader],
-        );
+        const picked = await this.freeOf(m, a, next.coord, next.leader, PACKET_SIZE);
         if (picked.length === 0) continue;
         await m.query(
           `INSERT INTO public.campaign_verify_holds ("sourceId", cedula, "verifierUsername", "groupCoord", "groupLeader", "heldAt", "touchedAt")
@@ -215,6 +232,52 @@ export class VerifyTeamService {
         return true;
       }
       return false;
+    });
+  }
+
+  // Lo que sigue por verificar de un grupo (un coordinador con sus líderes, o
+  // los afiliados de un líder) y no está en el paquete de nadie, en orden
+  private freeOf(m: EntityManager, a: VerifierAccess, coord: string, leader: string | null, limit: number): Promise<Array<{ cedula: string }>> {
+    const S = a.S;
+    return m.query(
+      `SELECT s.cedula FROM (${statusesSql(S, '$1')}) s
+         JOIN ${S}.persons p ON p.cedula = s.cedula
+         LEFT JOIN public.campaign_verify_holds h ON h."sourceId" = $2 AND h.cedula = s.cedula
+        WHERE s.status = 'pending' AND h.cedula IS NULL AND (CASE WHEN s.level = 2 THEN s.leader END) IS NOT DISTINCT FROM $3::text
+        ORDER BY s.level, p."firstName", p."lastName", s.cedula
+        LIMIT ${Math.max(1, Math.min(PACKET_SIZE, Math.floor(limit)))}`,
+      [[coord], a.sourceId, leader],
+    );
+  }
+
+  // Con el paquete abierto (le falta por decidir), lo nuevo de ese mismo líder
+  // o coordinador se le suma al final, sin pasar de PACKET_SIZE: así a un líder
+  // lo ve una sola persona y no salen paquetes de una o dos. Si otro está
+  // apartando un paquete en ese momento, no espera: lo intenta en la próxima
+  // vuelta (la pantalla pregunta cada 30 s). No cuenta como actividad: las
+  // nuevas quedan con el mismo «touchedAt» del paquete (ver releasesAt).
+  private async topUpPacket(a: VerifierAccess, room: number): Promise<boolean> {
+    if (room <= 0) return false;
+    return this.main.transaction(async (m) => {
+      const [{ locked }] = (await m.query('SELECT pg_try_advisory_xact_lock($1, $2) AS locked', [CLAIM_LOCK, a.sourceId])) as Array<{
+        locked: boolean;
+      }>;
+      if (!locked) return false;
+      const [group] = (await m.query(
+        `SELECT "groupCoord", "groupLeader", max("touchedAt") AS "touchedAt" FROM public.campaign_verify_holds
+          WHERE "sourceId" = $1 AND "verifierUsername" = $2 GROUP BY 1, 2 LIMIT 1`,
+        [a.sourceId, a.user.username],
+      )) as Array<{ groupCoord: string; groupLeader: string | null; touchedAt: Date }>;
+      if (!group) return false;
+      const picked = await this.freeOf(m, a, group.groupCoord, group.groupLeader, room);
+      if (picked.length === 0) return false;
+      await m.query(
+        `INSERT INTO public.campaign_verify_holds ("sourceId", cedula, "verifierUsername", "groupCoord", "groupLeader", "heldAt", "touchedAt")
+         SELECT $1, c, $2, $3, $4, now(), $6 FROM unnest($5::text[]) AS c
+         ON CONFLICT ("sourceId", cedula) DO NOTHING`,
+        [a.sourceId, a.user.username, group.groupCoord, group.groupLeader, picked.map((r) => r.cedula), group.touchedAt],
+      );
+      return true;
     });
   }
 

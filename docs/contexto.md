@@ -455,12 +455,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     coordinador fijo entero): el usuario no quiere «líderes fijos». Miniatura de la foto de la
     persona (la de registro; la del volante no, es otro ejercicio) en cada fila de la tabla, en las
     tarjetas del celular y en «Ver los N»: se toca y se ve grande; sin foto dice «Sin foto»
-    (`campaign-verify/verify-photos.ts`, `PersonPhotoThumb.jsx`). **Por definir:** que lo nuevo de
-    un líder se sume al paquete de quien lo tiene. Hoy el paquete es la lista que se apartó al
-    entregarlo (hasta 200): un afiliado que se agrega después a ese líder no entra, aunque el paquete
-    tenga menos de 200; queda sin dueño y sale como un paquete aparte de ese líder para el primero
-    del equipo que pida el siguiente (puede ser otro verificador). Propuesta: sumarlo al final del
-    paquete de quien tiene ese líder, en unos 30 s, sin pasar de 200. Propuesta original (idea del usuario, 5 nov 2026): Lo que vio el usuario:
+    (`campaign-verify/verify-photos.ts`, `PersonPhotoThumb.jsx`). Lo nuevo de un líder va al
+    paquete de quien lo tiene (aprobado con «dale hazlo»): antes el paquete era fijo y un afiliado
+    agregado después a ese líder le salía a otro como un paquete aparte de una o dos personas. Ahora,
+    mientras el paquete esté abierto (le falta por decidir) y tenga menos de 200, lo nuevo de ese
+    líder (o coordinador) se le suma al final de la lista en unos 30 s (la pantalla pregunta cada
+    30 s, también en «Uno por uno», sin cambiar la persona que está mirando), con el aviso «Llegó 1
+    persona nueva a tu paquete…», y el menú lo cuenta. A los demás del equipo no se les reparte
+    mientras tanto. Si ya lo terminó, no se le guarda: sale para el siguiente que pida. Las nuevas
+    no cuentan como actividad para «a los cuántos días vuelve». Medido con 288 mil: revisar si hay
+    nuevas tarda milisegundos (`verify-team.service.ts`: `topUpPacket`, `freeOf`; QA
+    `qa/escribe/e2e/41` y `39`). Propuesta original (idea del usuario, 5 nov 2026): Lo que vio el usuario:
     con una campaña grande, un verificador por coordinador es demasiado trabajo; el aviso «la misma
     dirección la tienen 9 personas más» no deja ver cuáles son; la tabla solo deja devolver; al
     integrar solo cambia el botón («Integrando…») y da miedo moverse; y la campaña destino no puede

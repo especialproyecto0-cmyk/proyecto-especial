@@ -194,7 +194,7 @@ function Summary({ summary, destination, onGo }) {
                 <span className="block text-[12px] text-ink-2">{hint}</span>
               </>
             )
-            const box = `text-left rounded-card-sm border px-3 py-2.5 ${key === 'returned' && value > 0 ? 'border-warn/40 bg-warn/5' : 'border-hairline'}`
+            const box = `flex flex-col items-start justify-start text-left rounded-card-sm border px-3 py-2.5 ${key === 'returned' && value > 0 ? 'border-warn/40 bg-warn/5' : 'border-hairline'}`
             return link && value > 0 ? (
               <button key={key} type="button" onClick={() => open(link)} className={`${box} hover:bg-field`}>
                 {body}
@@ -225,12 +225,13 @@ function Summary({ summary, destination, onGo }) {
             />
           )}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-[14px]">
+            <table className="w-full min-w-[600px] text-[14px]">
               <thead>
                 <tr className="text-[12px] text-ink-2 text-right">
                   <th className="text-left font-semibold py-2">Coordinador</th>
                   <th className="font-semibold">Personas</th>
                   <th className="font-semibold">Entraron</th>
+                  <th className="font-semibold">Aprobados</th>
                   <th className="font-semibold">Por corregir</th>
                   <th className="font-semibold">No entraron</th>
                   <th className="font-semibold">Por verificar</th>
@@ -243,6 +244,9 @@ function Summary({ summary, destination, onGo }) {
                     <td className="text-ink">{n(c.total)}</td>
                     <td>
                       <NumberLink value={c.integrated} onClick={() => onGo('integrated', { mode: 'in', coordinator: c.cedula })} />
+                    </td>
+                    <td>
+                      <NumberLink value={c.approved} onClick={() => onGo('integrated', { mode: 'waiting', coordinator: c.cedula })} />
                     </td>
                     <td className={c.returned > 0 ? 'font-semibold text-warn' : 'text-ink-2'}>{n(c.returned)}</td>
                     <td>
@@ -459,7 +463,11 @@ function Rejected({ summary, initial, destination, onChanged }) {
             )}
           </li>
         ))}
-        {!list.loading && list.rows.length === 0 && <li className="px-3.5 py-4 text-[14px] text-ink-2">Nadie con ese filtro.</li>}
+        {!list.loading && list.rows.length === 0 && (
+          <li className="px-3.5 py-4 text-[14px] text-ink-2">
+            {reason || coordinator || query.trim() ? 'Nadie con ese filtro.' : 'Por ahora nadie quedó por fuera.'}
+          </li>
+        )}
       </ul>
       <More list={list} />
       <p className="text-[13px] text-ink-2">

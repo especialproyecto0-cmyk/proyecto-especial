@@ -626,7 +626,7 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip, onGro
 // La tecla de un atajo, en el botón (no en el celular, que no tiene teclado)
 function Kbd({ children }) {
   return (
-    <kbd className="hidden sm:inline-block ml-1.5 rounded-md bg-black/10 px-1.5 py-px text-[12px] font-semibold not-italic align-middle">
+    <kbd aria-hidden="true" className="hidden sm:inline-block ml-1.5 rounded-md bg-black/10 px-1.5 py-px text-[12px] font-semibold not-italic align-middle">
       {children}
     </kbd>
   )

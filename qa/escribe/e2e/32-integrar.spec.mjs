@@ -6,6 +6,7 @@ import {
   RUN,
   enterAs,
   expectHealthy,
+  finishIntegration,
   makeAffiliate,
   makeCampaign,
   makeCoordinator,
@@ -90,9 +91,10 @@ test('[sup-integrar] Integra toda una campaña en otra: vista previa con los mot
   await box.getByRole('button', { name: 'Integrar', exact: true }).click()
   const ask = page.getByRole('dialog', { name: `¿Integrar «${S.name}» dentro de «${D.name}»?` })
   await expect(ask.getByText(`«${S.name}» no cambia.`, { exact: false })).toBeVisible()
-  const done = saved(page, /\/platform\/integrate$/)
+  const done = saved(page, /\/platform\/integrate\/start$/)
   await ask.getByRole('button', { name: 'Integrar', exact: true }).click()
   expect((await done).status()).toBeLessThan(300)
+  await finishIntegration(page)
   const result = page.locator('div.rounded-lg.shadow').filter({ hasText: `Listo: «${S.name}» dentro de «${D.name}»` })
   await expect(result).toBeVisible({ timeout: 60_000 })
   shared.photosText = (

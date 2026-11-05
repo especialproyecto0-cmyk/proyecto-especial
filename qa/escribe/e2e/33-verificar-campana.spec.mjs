@@ -6,6 +6,7 @@ import {
   enterAs,
   enterWith,
   expectHealthy,
+  finishIntegration,
   loginAs,
   makeAffiliate,
   makeCampaign,
@@ -69,12 +70,13 @@ async function previewAndIntegrate(page) {
   await expect(box).toBeVisible()
   const text = (await box.innerText()).replace(/\s+/g, ' ')
   await box.getByRole('button', { name: 'Integrar', exact: true }).click()
-  const done = saved(page, /\/platform\/integrate$/)
+  const done = saved(page, /\/platform\/integrate\/start$/)
   await page
     .getByRole('dialog', { name: /^¿Integrar «/ })
     .getByRole('button', { name: 'Integrar', exact: true })
     .click()
   expect((await done).status()).toBeLessThan(300)
+  await finishIntegration(page)
   await expect(page.getByText(`Listo: «${S.name}» dentro de «${D.name}»`)).toBeVisible({ timeout: 60_000 })
   return { box, text }
 }

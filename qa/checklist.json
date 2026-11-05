@@ -412,6 +412,24 @@
     "tag": "datos"
    },
    {
+    "id": "car-verificar-paquete",
+    "what": "Como verificador del equipo, entra a «Verificar» › la otra campaña y decide con los atajos (1 ✓, 2 ⚠, 3 ✗, 4 ↩, S saltar).",
+    "expect": "Arriba sale «Tu paquete» (un coordinador con sus líderes, o los afiliados de un líder) con cuánto va; al terminarlo llega el siguiente solo. Los atajos no cuentan mientras se escribe en un dato. En el celular, la tabla sale en tarjetas con los mismos botones.",
+    "tag": "datos"
+   },
+   {
+    "id": "car-verificar-ver-los-n",
+    "what": "Con un aviso de la misma dirección o el mismo celular, toca «Ver los N»; en «Tabla» corrige un dato en la celda y deshazlo; marca varios y decide.",
+    "expect": "«Ver los N» muestra el grupo con cómo va cada uno y quién lo decidió, y deja devolver, «No entra» o dar por correctos a los que siguen por verificar. En la tabla, Enter guarda y baja, Esc cancela, lo corregido sale en verde con «Deshacer». Aprobar de a varios solo pasa a los que no tienen aviso.",
+    "tag": "datos"
+   },
+   {
+    "id": "ver-origen-verificacion",
+    "what": "Como Admin de la campaña que se verifica, abre «Verificación»: Resumen, Por corregir, No entraron y Entraron; descarga los Excel y pide revisar uno que no entró.",
+    "expect": "El resumen dice cuántos entraron, esperan, por corregir, no entraron y por verificar, por coordinador y por motivo. Lo definitivo (fallecido, menor…) solo se informa; lo demás se corrige y vuelve a la verificación con la nota. Nunca dice qué digitador lo decidió.",
+    "tag": "datos"
+   },
+   {
     "id": "car-plancoord",
     "what": "Planillas › De coordinadores: integra lo verificado, baja «No entraron» y revisa «Por verificar después».",
     "expect": "Entra solo lo ✓ y ⚠; lo sin verificar se queda; el Excel trae el motivo.",
@@ -1343,14 +1361,20 @@
    },
    {
     "id": "sup-verificar",
-    "what": "En Integrar, escoge una campaña de prueba como origen, prende «Verificar antes de integrar» y asígnale verificador a sus coordinadores (uno por uno y varios marcados).",
-    "expect": "Sale cómo va (verificados, devueltos, por verificar, listos para entrar) y quién verifica a quién; los que no tienen verificador salen en rojo. «Personas específicas» avisa que con la verificación prendida no se usa.",
+    "what": "En Integrar, escoge una campaña de prueba como origen y prende «Verificar antes de integrar».",
+    "expect": "Sale cómo va (verificados, devueltos, por verificar, listos para entrar) y el mismo reparto que ve el admin del destino (quiénes verifican, cómo se reparte, coordinadores fijos). «Personas específicas» avisa que con la verificación prendida no se usa.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-verificar-equipo",
+    "what": "Como Admin de la campaña destino, en Cargas › Digitadores › «Verificar «X»»: marca quiénes verifican, escoge a los cuántos días vuelve un paquete quieto, dale un coordinador fijo a alguien, libera un paquete y prueba «A mano».",
+    "expect": "Cada verificador marcado recibe su paquete solo, sin repetir con los demás; el coordinador fijo solo le llega a esa persona; «Liberar paquete» lo devuelve a la bolsa; en «A mano» solo reciben quienes tienen coordinadores fijos. Un admin de otra campaña no ve este reparto.",
     "tag": "datos"
    },
    {
     "id": "sup-integrarverificado",
     "what": "Con la verificación prendida, «Ver qué pasaría» e «Integrar».",
-    "expect": "Entra solo lo aprobado, de arriba hacia abajo (un afiliado no antes que su líder). Lo que no entra, está devuelto o falta verificar no pasa. Repetirla agrega solo lo nuevo verificado.",
+    "expect": "Entra solo lo aprobado, de arriba hacia abajo (un afiliado no antes que su líder). Lo que no entra, está devuelto o falta verificar no pasa. Repetirla agrega solo lo nuevo verificado. Mientras integra sale una pantalla con los pasos y cuánto va («puedes cerrar esta ventana»); al terminar, el resumen, o «no entró nada» si falló.",
     "tag": "datos"
    },
    {

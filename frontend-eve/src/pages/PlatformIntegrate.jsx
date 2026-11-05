@@ -221,7 +221,11 @@ function IntegrateAll({ source, destination, verifying, onIntegrated }) {
   return (
     <>
       {confirmDialog}
-      {job && !(hidden && job.state === 'running') && <IntegrationProgress job={job} onClose={closeJob} onRetry={retry} />}
+      {/* Tapa la pantalla solo mientras integra (o si la arrancó aquí y terminó); un resultado de antes, como aviso */}
+      {job && ((job.state === 'running' && !hidden) || (watching && job.state !== 'running')) && (
+        <IntegrationProgress job={job} onClose={closeJob} onRetry={retry} />
+      )}
+      {job && job.state !== 'running' && !watching && <IntegrationProgress job={job} onClose={closeJob} onRetry={retry} inline />}
       {job?.state === 'running' && hidden && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-950">
           <span className="flex-1 min-w-0">

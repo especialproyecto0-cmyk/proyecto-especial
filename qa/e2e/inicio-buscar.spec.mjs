@@ -22,7 +22,7 @@ test.describe('Inicio y Buscar', () => {
       await expect(page.getByText('Nada pendiente por ahora.')).toBeVisible()
       return
     }
-    const where = { fotos: /#\/fotos/, pedagog: /#\/pedagogia/, censo: /#\/censo/, digit: /#\/cargas/, llam: /#\/llamadas/, corregir: /#\/por-corregir/ }
+    const where = { fotos: /#\/fotos/, pedagog: /#\/pedagogia/, censo: /#\/censo/, digit: /#\/cargas/, llam: /#\/llamadas/, corregir: /#\/verificacion/ }
     for (let i = 0; i < count; i++) {
       const button = box.getByRole('button').nth(i)
       const label = (await button.innerText()).toLowerCase()

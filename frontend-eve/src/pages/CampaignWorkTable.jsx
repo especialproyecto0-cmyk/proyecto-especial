@@ -30,7 +30,7 @@ const COLUMNS = [
   ['municipality', 'Municipio'],
 ]
 const GRID =
-  'grid grid-cols-[34px_104px_minmax(0,1.1fr)_minmax(0,1fr)_110px_minmax(0,1.3fr)_minmax(0,.9fr)_minmax(0,.9fr)_minmax(0,1.2fr)_140px] gap-2'
+  'grid grid-cols-[30px_96px_minmax(0,1fr)_minmax(0,1fr)_100px_minmax(0,1.2fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1fr)_128px] gap-2'
 const nameOf = (r) => titleCaseName(`${r.firstName ?? ''} ${r.lastName ?? ''}`)
 
 function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged, onGroup }) {
@@ -329,7 +329,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
           <div
             role="table"
             aria-label="Personas por verificar"
-            className="min-w-[1080px] border border-hairline rounded-card-sm overflow-hidden text-[13px]"
+            className="min-w-[920px] border border-hairline rounded-card-sm overflow-hidden text-[13px]"
           >
             <div role="row" className={`${GRID} items-center px-3 py-2 bg-field text-[12px] font-semibold text-ink-2`}>
               <span role="columnheader">

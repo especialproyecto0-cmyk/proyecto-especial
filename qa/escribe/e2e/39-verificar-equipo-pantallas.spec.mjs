@@ -1,0 +1,245 @@
+import { expect, test } from '@playwright/test'
+import { settle } from '../../e2e/lib.mjs'
+import {
+  RUN,
+  enterAs,
+  enterWith,
+  expectHealthy,
+  finishIntegration,
+  loginAs,
+  makeAffiliate,
+  makeCampaign,
+  makeCoordinator,
+  makeLeader,
+  ok,
+  saved,
+  shot,
+} from '../lib.mjs'
+
+// Verificar otra campaña en equipo, en las pantallas (computador): el admin del destino arma su
+// equipo en Digitadores; el verificador recibe su paquete, decide con atajos, abre «Ver los N» y
+// corrige en la tabla; la campaña de origen ve el resumen y pide revisar lo que no entró; el Super
+// Admin integra con la pantalla de progreso. Campañas nuevas en la copia.
+
+test.describe.configure({ mode: 'serial' })
+
+const F = 39
+const S = {}
+const D = {}
+const p = {}
+const V = []
+const title = (text) =>
+  text
+    .toLowerCase()
+    .split(' ')
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(' ')
+
+test.beforeAll(async () => {
+  Object.assign(S, await makeCampaign('QA EQUIPO PANT ORIGEN'))
+  Object.assign(D, await makeCampaign('QA EQUIPO PANT DESTINO'))
+  await ok('POST', '/groups', S.admin, { code: `P${RUN}`, name: `GRUPO PANT ${RUN}` })
+  p.c1 = await makeCoordinator(F, 1, { as: S.admin, firstName: 'COORD A' })
+  p.l1 = await makeLeader(F, 2, p.c1.cedula, { as: S.admin, firstName: 'LIDER A1' })
+  p.l2 = await makeLeader(F, 3, p.c1.cedula, { as: S.admin, firstName: 'LIDER A2' })
+  p.a1 = await makeAffiliate(F, 4, p.l1.cedula, { as: S.admin, firstName: 'MISMA DIR UNO', address: 'CRA 12 # 34-56', phone: '3104567890' })
+  p.a2 = await makeAffiliate(F, 5, p.l1.cedula, { as: S.admin, firstName: 'MISMA DIR DOS', address: 'CRA 12 # 34-56', phone: '3104567890' })
+  p.a3 = await makeAffiliate(F, 6, p.l1.cedula, { as: S.admin, firstName: 'SIN AVISO', phone: '3150000006', address: 'CL 1 # 2-3' })
+  // (la misma dirección avisa desde 3 personas)
+  p.a5 = await makeAffiliate(F, 10, p.l2.cedula, {
+    as: S.admin,
+    firstName: 'MISMA DIR TRES',
+    address: 'CRA 12 # 34-56',
+    phone: '3150000010',
+  })
+  p.c2 = await makeCoordinator(F, 7, { as: S.admin, firstName: 'COORD B' })
+  p.l3 = await makeLeader(F, 8, p.c2.cedula, { as: S.admin, firstName: 'LIDER B1' })
+  p.a4 = await makeAffiliate(F, 9, p.l3.cedula, { as: S.admin, firstName: 'REPETIDO' })
+  await ok('PATCH', `/platform/campaigns/${D.id}/digitizer-quota`, 'superadmin', { quota: 2 })
+  for (const i of [1, 2]) {
+    const d = await ok('POST', '/digitizers', D.admin, {
+      firstName: `VERIFICADOR ${i}`,
+      lastName: `PANTALLA ${RUN}`,
+      scope: { verify: true },
+    })
+    const login = await loginAs(d.username, d.password)
+    V.push({ username: d.username, name: `VERIFICADOR ${i} PANTALLA ${RUN}`, token: login.body.access_token, user: login.body.user })
+  }
+  await ok('PATCH', '/platform/verify', 'superadmin', { sourceId: S.id, destinationId: D.id, enabled: true })
+})
+
+test('[sup-verificar-equipo] El admin del destino arma su equipo en Digitadores: quiénes, cada cuánto y un coordinador fijo', async ({
+  page,
+}) => {
+  const w = await enterWith(page, D.admin.token, D.admin.user)
+  await page.goto('/#/cargas/digitadores')
+  await settle(page, 800)
+  await page.getByRole('tab', { name: `Verificar «${S.name}»` }).click()
+  await expect(page.getByRole('heading', { name: `Verificar «${S.name}»` })).toBeVisible()
+
+  // El equipo: los dos verificadores
+  const team = page.getByRole('region', { name: 'Quiénes verifican' })
+  for (const v of V) {
+    const box = team.getByRole('checkbox', { name: title(v.name) })
+    const done = saved(page, /\/campaign-verify-team\/\d+\/team$/, 'PATCH')
+    await box.click()
+    expect((await done).status()).toBeLessThan(300)
+    await expect(box).toBeChecked()
+  }
+  await expect(team.getByText('Sin paquete: le llega uno cuando entre a «Verificar».').first()).toBeVisible()
+
+  // A los cuántos días vuelve un paquete quieto
+  const how = page.getByRole('region', { name: 'Cómo se reparte' })
+  const idle = saved(page, /\/campaign-verify-team\/\d+\/settings$/, 'PATCH')
+  await how.getByLabel('Un paquete quieto vuelve a la bolsa a los').selectOption('3')
+  expect((await idle).status()).toBeLessThan(300)
+
+  // Un coordinador fijo para el segundo
+  await how.getByRole('button', { name: 'Darle un coordinador a alguien' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Darle un coordinador a alguien' })
+  await sheet.getByLabel('A quién').selectOption(V[1].username)
+  await sheet.getByText(title(`COORD B QA ${RUN}`), { exact: true }).click()
+  const pinned = saved(page, /\/campaign-verify-team\/\d+\/assignments$/, 'PATCH')
+  await sheet.getByRole('button', { name: 'Dárselo' }).click()
+  expect((await pinned).status()).toBeLessThan(300)
+  await expect(how.getByText(`→ ${title(V[1].name)}`)).toBeVisible()
+  await shot(page, 'p25-admin-destino-reparto')
+  await expectHealthy(page, w)
+})
+
+test('[car-verificar-paquete] El verificador recibe su paquete, decide con atajos, abre «Ver los N» y corrige en la tabla', async ({
+  page,
+}) => {
+  const w = await enterWith(page, V[0].token, V[0].user)
+  await page.goto('/')
+  await settle(page, 800)
+  await page.getByRole('button', { name: new RegExp(`^Campaña ${S.name}`) }).click()
+
+  // Su paquete: COORD A y sus líderes (COORD B es fijo del otro)
+  const packet = page.getByRole('region', { name: 'Tu paquete' })
+  await expect(packet).toContainText('Coord A')
+  await expect(packet).toContainText('y sus líderes')
+  await shot(page, 'p25-verificador-uno-por-uno')
+
+  // Con el atajo 1 (✓) los tres: al terminar, le llega el siguiente paquete solo (los afiliados de LIDER A1)
+  const record = page.getByRole('article', { name: /^Verificar a / })
+  for (let i = 0; i < 3; i++) {
+    const before = await record.getAttribute('aria-label')
+    const done = saved(page, /\/campaign-verify\/\d+\/records\/\d+$/)
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.keyboard.press('1')
+    expect((await done).status()).toBeLessThan(300)
+    await expect(record).not.toHaveAttribute('aria-label', before ?? '')
+  }
+  await expect(packet).toContainText('Líder Lider A1')
+
+  // «Ver los 3»: los tres con la misma dirección (uno es de otro líder), de una vez
+  await expect(record).toHaveAttribute('aria-label', /Misma Dir Dos/i)
+  await record.getByRole('listitem').filter({ hasText: 'misma dirección' }).getByRole('button', { name: 'Ver los 3' }).click()
+  const group = page.getByRole('dialog', { name: /^La misma dirección: / })
+  await expect(group.getByRole('list', { name: 'Las personas del grupo' }).getByRole('listitem')).toHaveCount(3)
+  await expect(group.getByText('3 marcadas')).toBeVisible()
+  await shot(page, 'p25-verificador-ver-los-n')
+  const many = saved(page, /\/campaign-verify\/\d+\/decide$/)
+  await group.getByRole('button', { name: '✓ Correctos' }).click()
+  expect((await many).status()).toBeLessThan(300)
+  await expect(group.getByText('✓ 3 quedaron correctos.')).toBeVisible()
+  await expect(group.getByText('✓ Correcto', { exact: true })).toHaveCount(3)
+  await page.keyboard.press('Escape')
+
+  // La tabla: corregir el celular en la celda y deshacer; después ✓ de a varios (sin aviso)
+  await page.getByRole('tab', { name: 'Tabla' }).click()
+  const table = page.getByRole('table', { name: 'Personas por verificar' })
+  await expect(table.getByRole('row')).toHaveCount(2) // el encabezado y SIN AVISO
+  const fix = saved(page, /\/records\/\d+\/fix$/)
+  await table.getByRole('button', { name: /^Corregir celular de Sin Aviso/ }).click()
+  await table.getByLabel(/^Celular de Sin Aviso/).fill('3001234567')
+  await page.keyboard.press('Enter')
+  expect((await fix).status()).toBeLessThan(300)
+  await expect(table.getByText('corregido ·')).toBeVisible()
+  await shot(page, 'p25-verificador-tabla')
+  const unfix = saved(page, /\/records\/\d+\/unfix$/)
+  await table.getByRole('button', { name: 'Deshacer' }).click()
+  expect((await unfix).status()).toBeLessThan(300)
+  await expect(table.getByText('corregido ·')).toHaveCount(0)
+  // Si tiene un aviso (en la copia, «no está en el censo»), de a varios no se aprueba: se mira y se
+  // aprueba en su fila
+  await table.getByRole('checkbox', { name: /^Marcar a Sin Aviso/ }).check()
+  if (await table.getByText('No está en el censo').isVisible()) {
+    await page.getByRole('button', { name: '✓ Correctos (0)' }).click()
+    await expect(page.getByRole('alert')).toContainText('tienen avisos')
+    const one = saved(page, /\/campaign-verify\/\d+\/records\/\d+$/)
+    await table.getByRole('button', { name: /^Correcto: Sin Aviso/ }).click()
+    expect((await one).status()).toBeLessThan(300)
+  } else {
+    const approve = saved(page, /\/campaign-verify\/\d+\/decide$/)
+    await page.getByRole('button', { name: '✓ Correctos (1)' }).click()
+    expect((await approve).status()).toBeLessThan(300)
+  }
+  await expect(page.getByText(/Por ahora no hay nada por verificar/)).toBeVisible()
+  await expectHealthy(page, w)
+})
+
+test('[ver-origen-verificacion] La campaña de origen ve el resumen y pide revisar lo que no entró', async ({ page }) => {
+  // El otro verificador decide lo de su coordinador fijo: uno queda por fuera («repetido»)
+  for (const x of [p.c2, p.l3]) await ok('POST', `/campaign-verify/${S.id}/records/${x.cedula}`, V[1], { decision: 'ok' })
+  await ok('POST', `/campaign-verify/${S.id}/decide`, V[1], { cedulas: [p.a4.cedula], decision: 'rejected', reason: 'duplicate' })
+
+  const w = await enterWith(page, S.admin.token, S.admin.user)
+  await page.goto('/#/verificacion')
+  await settle(page, 800)
+  await expect(page.getByRole('heading', { name: `Verificación de «${D.name}»` })).toBeVisible()
+  const people = page.getByRole('region', { name: 'Tu campaña, persona por persona' })
+  await expect(people.getByRole('button', { name: /No entraron\s*1/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Por qué no entraron' })).toContainText('Repetido: ya estaba digitado o en la base')
+  await shot(page, 'p25-origen-resumen')
+
+  await page.getByRole('tab', { name: /^No entraron/ }).click()
+  const list = page.getByRole('region', { name: 'No entraron' })
+  const row = list.getByRole('listitem').filter({ hasText: 'Repetido Qa' })
+  await expect(row).toContainText('✗ Repetido: ya estaba digitado o en la base')
+  await expect(list, 'no dice qué digitador lo decidió').not.toContainText('Verificador')
+  await row.getByRole('button', { name: 'Pedir que lo revisen' }).click()
+  await row.getByLabel('Nota para quien lo revise').fill('No está repetido: es otra persona')
+  const review = saved(page, /\/verify-returns\/\d+\/review$/)
+  await row.getByRole('button', { name: 'Mandar a revisar' }).click()
+  expect((await review).status()).toBeLessThan(300)
+  await expect(list.getByRole('status')).toContainText('vuelve a la verificación con tu nota')
+  await shot(page, 'p25-origen-no-entraron')
+  await expectHealthy(page, w)
+})
+
+test('[sup-integrarverificado] Integrar con la pantalla de progreso; después el origen ve lo que entró', async ({ page }) => {
+  const w = await enterAs(page, 'superadmin')
+  await page.goto('/')
+  await settle(page, 800)
+  await page.getByRole('tab', { name: 'Integrar' }).click()
+  await page.getByLabel('Origen', { exact: true }).selectOption(String(S.id))
+  await page.getByLabel('Destino', { exact: true }).selectOption(String(D.id))
+  // El Super Admin ve el mismo reparto
+  await expect(page.getByRole('region', { name: 'Quiénes verifican' })).toBeVisible()
+  await page.getByRole('button', { name: 'Ver qué pasaría' }).click()
+  const box = page.locator('div.rounded-lg.shadow').filter({ hasText: 'Vista previa — todavía no se ha cambiado nada' })
+  await box.getByRole('button', { name: 'Integrar', exact: true }).click()
+  const start = saved(page, /\/platform\/integrate\/start$/)
+  await page
+    .getByRole('dialog', { name: /^¿Integrar «/ })
+    .getByRole('button', { name: 'Integrar', exact: true })
+    .click()
+  expect((await start).status()).toBeLessThan(300)
+  await finishIntegration(page)
+  await expect(page.getByText(`Listo: «${S.name}» dentro de «${D.name}»`)).toBeVisible()
+  await expectHealthy(page, w)
+
+  // El origen: «Entraron»
+  const origin = await page.context().newPage()
+  const w2 = await enterWith(origin, S.admin.token, S.admin.user)
+  await origin.goto('/#/verificacion')
+  await settle(origin, 800)
+  await origin.getByRole('tab', { name: /^Entraron/ }).click()
+  const entered = origin.getByRole('region', { name: 'Entraron' })
+  await expect(entered.getByText('Misma Dir Uno Qa', { exact: false })).toBeVisible()
+  await expect(entered.getByText('Con su mismo líder').first()).toBeVisible()
+  await shot(origin, 'p25-origen-entraron')
+  await expectHealthy(origin, w2)
+})

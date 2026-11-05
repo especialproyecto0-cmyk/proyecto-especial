@@ -243,3 +243,19 @@ export function sqlCopy(query) {
   if (r.status !== 0) throw new Error(`psql: ${(r.stderr || '').split('\n')[0]}`)
   return r.stdout.trim()
 }
+
+// Integrar toda la campaña corre en el servidor (ver frontend IntegrationProgress): la pantalla de
+// progreso hasta «Listo: …» y «Entendido»; después queda el resumen en la pantalla
+export async function finishIntegration(page) {
+  const dialog = page.getByRole('dialog', { name: /^Listo: / })
+  await expect(dialog).toBeVisible({ timeout: 120_000 })
+  await dialog.getByRole('button', { name: 'Entendido' }).click()
+  await expect(dialog).toBeHidden()
+}
+
+// Una captura para revisar la pantalla a mano: solo si QA_CAPTURAS dice dónde (nunca en el reporte)
+export async function shot(page, name) {
+  const dir = process.env.QA_CAPTURAS
+  if (!dir) return
+  await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true })
+}

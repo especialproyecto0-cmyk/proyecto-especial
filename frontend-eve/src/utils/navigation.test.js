@@ -51,10 +51,10 @@ describe('menuFor', () => {
     expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'reports', 'graphs', 'map', 'settings'])
   })
 
-  it('«Por corregir» solo mientras otra campaña la verifica antes de integrarla (también una Edil), con cuántos hay', () => {
+  it('«Verificación» (con Por corregir) solo mientras otra campaña la verifica antes de integrarla (también una Edil), con cuántos hay', () => {
     expect(menuFor('admin').some((i) => i.id === 'verifyReturns')).toBe(false)
     const menu = menuFor('admin', { campaignType: 'edil', when: { verifyReturns: true }, badges: { verifyReturns: 150 } })
-    expect(menu.find((i) => i.id === 'verifyReturns')).toMatchObject({ label: 'Por corregir', section: 'Validación', badge: 150 })
+    expect(menu.find((i) => i.id === 'verifyReturns')).toMatchObject({ label: 'Verificación', section: 'Validación', badge: 150 })
     expect(menuFor('supervisor', { when: { verifyReturns: true } }).some((i) => i.id === 'verifyReturns')).toBe(false)
   })
 

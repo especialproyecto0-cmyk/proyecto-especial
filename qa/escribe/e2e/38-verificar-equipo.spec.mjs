@@ -60,7 +60,9 @@ test('[sup-verificar-equipo] El admin del destino escoge su equipo y a cada uno 
   expect(overview.mode).toBe('team')
   expect(overview.idleDays).toBe(2)
   expect(overview.verifiers.map((v) => v.username).sort(), 'solo los que tienen «Verificar»').toEqual([V[0].username, V[1].username].sort())
-  expect((await call('PATCH', `/campaign-verify-team/${S.id}/team`, D.admin, { usernames: [V[2].username], member: true })).status).toBe(400)
+  expect((await call('PATCH', `/campaign-verify-team/${S.id}/team`, D.admin, { usernames: [V[2].username], member: true })).status).toBe(
+    400,
+  )
 
   // Sin estar en el equipo, el verificador no la ve
   expect((await ok('GET', '/campaign-verify/sources', V[0])).sources).toEqual([])
@@ -112,7 +114,9 @@ test('[car-verificar-ver-los-n] «Ver los N», corregir en la celda y deshacer, 
   expect(record.record.fixed).toEqual({ phone: '3104567890' })
   await ok('POST', `/campaign-verify/${S.id}/records/${p.a1.cedula}/unfix`, V[0], { field: 'phone' })
   expect(phoneOf(p.a1.cedula), '«Deshacer» lo deja como estaba').toBe('3104567890')
-  expect((await call('POST', `/campaign-verify/${S.id}/records/${p.a1.cedula}/fix`, V[0], { field: 'cedula', value: '1' })).status).toBe(400)
+  expect((await call('POST', `/campaign-verify/${S.id}/records/${p.a1.cedula}/fix`, V[0], { field: 'cedula', value: '1' })).status).toBe(
+    400,
+  )
 
   // Corregido y aprobado: deshacer la decisión devuelve también lo corregido en la celda
   await ok('POST', `/campaign-verify/${S.id}/records/${p.a1.cedula}/fix`, V[0], { field: 'phone', value: '3009998877' })

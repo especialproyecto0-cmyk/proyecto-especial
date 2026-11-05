@@ -7,7 +7,8 @@ import { titleCaseName } from '../utils/homeSummary.js'
 import { whenText } from '../utils/digitizers.js'
 import { CAMPAIGN_RETURN_LABELS, CAMPAIGN_RETURN_OPTIONS } from '../utils/campaignVerify.js'
 
-// «Por corregir» (Admin de la campaña de origen): otra campaña la está
+// «Verificación › Por corregir» (Admin de la campaña de origen; ver
+// VerifyOriginPanel): otra campaña la está
 // verificando antes de integrarla, persona por persona, y le devolvió estas
 // para que las corrija con sus planillas (ver backend campaign-verify). Al
 // corregir, vuelven solas al verificador. La cédula de un afiliado se puede
@@ -56,13 +57,9 @@ function VerifyReturnsPanel({ status, onChange }) {
 
   return (
     <div className="space-y-4 max-w-4xl">
-      <div>
-        <h2 className="text-lg font-bold text-gray-800">Por corregir</h2>
-        <p className="text-sm text-gray-600 mt-1">
-          «{destination}» está verificando tu campaña antes de integrarla, persona por persona. Esto te lo devolvieron para que lo corrijas
-          con tus planillas: al guardar, vuelve solo a su verificador.
-        </p>
-      </div>
+      <p className="text-sm text-gray-600">
+        Esto te lo devolvió «{destination}» para que lo corrijas con tus planillas: al guardar, vuelve solo a la verificación.
+      </p>
 
       <div role="group" aria-label="Qué hay que corregir" className="flex flex-wrap gap-2">
         {chips.map(([id, label, count]) => (
@@ -128,7 +125,7 @@ function VerifyReturnsPanel({ status, onChange }) {
                   {r.note ? <span className="text-gray-600"> «{r.note}»</span> : null}
                 </p>
                 <p className="text-xs text-gray-500 min-w-[120px]">
-                  {r.by ? titleCaseName(r.by) : 'El verificador'} · {whenText(r.at)}
+                  «{destination}» · {whenText(r.at)}
                 </p>
                 <button
                   type="button"
@@ -229,7 +226,7 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
       </div>
       <p className="text-sm text-blue-900 bg-blue-50 rounded px-3 py-2">
         <b>Te piden revisar {asked.length ? asked.join(', ').toLowerCase() : 'los datos'}.</b>
-        {row.note ? ` «${row.note}»` : ''} — {row.by ? titleCaseName(row.by) : 'el verificador'} de «{destination}» · {whenText(row.at)}
+        {row.note ? ` «${row.note}»` : ''} — «{destination}» · {whenText(row.at)}
       </p>
       <div className="max-w-md">
         <Field

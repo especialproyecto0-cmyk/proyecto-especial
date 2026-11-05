@@ -19,6 +19,7 @@ import DigitizerSheetsPanel from './DigitizerSheetsPanel.jsx'
 import DigitizerAssignmentsTab from './DigitizerAssignmentsTab.jsx'
 import DigitizerCoordinatorsTab from './DigitizerCoordinatorsTab.jsx'
 import CoordinatorVerify from './CoordinatorVerify.jsx'
+import VerifyTeamTab from './VerifyTeamTab.jsx'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { verifyingText } from '../utils/coordinatorDigit.js'
 import OfflineExcelPanel from './OfflineExcelPanel.jsx'
@@ -63,7 +64,9 @@ function DigitizersPanel({ onVerifyCount }) {
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(null) // { kind: 'request'|'create'|'edit'|'credentials'|'remove'|'activity', digitizer?, credentials? }
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'verify' | 'offline' (sin internet) | 'sheets' (modo planilla)
+  const [tab, setTab] = useState('team') // 'team' | 'assign' | 'coordinators' | 'verify' | 'campaign' (verificar otra campaña) | 'offline' (sin internet) | 'sheets' (modo planilla)
+  // Otras campañas que se verifican para entrar a esta (ver VerifyTeamTab): su pestaña sale solo si hay alguna
+  const [verifySources, setVerifySources] = useState([])
   const [toVerify, setToVerify] = useState(0) // lo que espera verificación, de todos los coordinadores
   const [assignFor, setAssignFor] = useState('') // «Ver y asignar» desde la tarjeta: ese digitador ya elegido
   const [confirm, confirmDialog] = useConfirm()
@@ -97,6 +100,12 @@ function DigitizersPanel({ onVerifyCount }) {
   useEffect(() => {
     loadVerifyCount()
   }, [loadVerifyCount])
+  useEffect(() => {
+    api
+      .get('/campaign-verify-team')
+      .then((res) => setVerifySources(res.data.sources ?? []))
+      .catch(() => {})
+  }, [])
 
   const close = () => setSheet(null)
   const done = (text) => {
@@ -159,6 +168,7 @@ function DigitizersPanel({ onVerifyCount }) {
     ...(showAssign ? [['assign', 'Asignaciones']] : []),
     ...(withCoordinators ? [['coordinators', 'Coordinadores']] : []),
     ...(withCoordinators ? [['verify', toVerify ? `Verificar (${toVerify.toLocaleString('es-CO')})` : 'Verificar']] : []),
+    ...(verifySources.length ? [['campaign', verifySources.length === 1 ? `Verificar «${verifySources[0].name}»` : 'Verificar otras campañas']] : []),
     ...(offlineDigitizers.length ? [['offline', 'Sin internet']] : []),
     ...(showSheets ? [['sheets', sheets.open ? `Planillas (${sheets.open})` : 'Planillas']] : []),
   ]
@@ -187,6 +197,8 @@ function DigitizersPanel({ onVerifyCount }) {
         <DigitizerCoordinatorsTab onVerify={() => setTab('verify')} />
       ) : shown === 'verify' ? (
         <CoordinatorVerify onChanged={loadVerifyCount} />
+      ) : shown === 'campaign' ? (
+        <VerifyTeamTab sources={verifySources} onGoTeam={() => setTab('team')} />
       ) : shown === 'assign' ? (
         <DigitizerAssignmentsTab key={assignFor} digitizers={overview.digitizers} initialDigitizer={assignFor} onChanged={load} />
       ) : shown === 'offline' ? (

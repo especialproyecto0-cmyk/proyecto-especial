@@ -21,7 +21,7 @@ const NAV = [
   { id: 'census', label: 'Censo electoral', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'census', feature: 'census' },
   { id: 'externalCross', label: 'Comparar base externa', section: 'Validación', roles: ['admin', 'supervisor'], feature: 'externalCross' },
   // Solo mientras otra campaña la verifica antes de integrarla (ver VerifyReturnsPanel)
-  { id: 'verifyReturns', label: 'Por corregir', section: 'Validación', roles: ['admin'], badge: 'verifyReturns', when: 'verifyReturns' },
+  { id: 'verifyReturns', label: 'Verificación', section: 'Validación', roles: ['admin'], badge: 'verifyReturns', when: 'verifyReturns' },
 
   { id: 'reports', label: 'Informes', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'graphs', label: 'Gráficas', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },

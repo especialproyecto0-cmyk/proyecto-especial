@@ -5,6 +5,7 @@ import { ShowMoreButton } from './ListControls.jsx'
 import { BottomBar } from './platformShared.jsx'
 import { ROLE_LABEL, invalidReasonText, conflictTexts, outcomeLabel } from '../utils/platformItems.js'
 import { exportToExcel, todayStamp } from '../utils/reportUtils.js'
+import { IntegratingCover } from './IntegrationProgress.jsx'
 
 const fmt = (n) => n.toLocaleString('es-CO')
 const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`
@@ -88,6 +89,7 @@ function IntegrateReviewStep({ source, destination, body, bring, onBring, onBack
 
   return (
     <div className="space-y-4">
+      {integrating && <IntegratingCover source={source.name} destination={destination.name} />}
       <div className="bg-white rounded-lg shadow p-4 space-y-4">
         <div>
           <p className="font-medium text-gray-800 text-lg">

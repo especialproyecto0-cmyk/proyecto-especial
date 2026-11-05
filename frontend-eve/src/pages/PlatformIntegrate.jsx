@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../api/axios.js'
+import IntegrationProgress from './IntegrationProgress.jsx'
+import useIntegrationJob from '../hooks/useIntegrationJob.js'
 import { campaignOptionLabel } from '../utils/platformItems.js'
 import PlatformIntegrateSelected from './PlatformIntegrateSelected.jsx'
 import PlatformVerify from './PlatformVerify.jsx'
@@ -152,6 +154,11 @@ function IntegrateAll({ source, destination, verifying, onIntegrated }) {
   const [done, setDone] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Integrar corre en el servidor (ver IntegrationProgress): watching = acaba de arrancar, mirar seguido; hidden = la cerró
+  // mientras corre (sigue un aviso aquí)
+  const [watching, setWatching] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  const { job, reload, dismiss } = useIntegrationJob(destination.id, watching)
   const ids = { sourceId: source.id, destinationId: destination.id }
 
   async function handlePreview() {
@@ -177,16 +184,36 @@ function IntegrateAll({ source, destination, verifying, onIntegrated }) {
     if (!ok) return
     setBusy(true)
     setError('')
+    setDone(null)
     try {
-      const res = await api.post('/platform/integrate', ids)
-      setDone(res.data)
+      await api.post('/platform/integrate/start', ids)
       setPreview(null)
-      onIntegrated?.()
+      setHidden(false)
+      setWatching(true)
+      await reload()
     } catch (err) {
       setError(err.response?.data?.message ?? 'No se pudo integrar')
+      await reload()
     } finally {
       setBusy(false)
     }
+  }
+
+  // Cerró la pantalla de la integración: si terminó bien, el resumen queda aquí abajo
+  function closeJob() {
+    if (job?.state === 'running') return setHidden(true)
+    if (job?.state === 'done') {
+      setDone({ source: job.source, destination: job.destination, ...job.summary })
+      onIntegrated?.()
+    }
+    setWatching(false)
+    setHidden(false)
+    dismiss()
+  }
+  function retry() {
+    setWatching(false)
+    dismiss()
+    handleIntegrate()
   }
 
   const summary = preview ?? done
@@ -194,6 +221,17 @@ function IntegrateAll({ source, destination, verifying, onIntegrated }) {
   return (
     <>
       {confirmDialog}
+      {job && !(hidden && job.state === 'running') && <IntegrationProgress job={job} onClose={closeJob} onRetry={retry} />}
+      {job?.state === 'running' && hidden && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-950">
+          <span className="flex-1 min-w-0">
+            Integrando «{job.source.name}» en «{job.destination.name}»: sigue en el servidor.
+          </span>
+          <button type="button" onClick={() => setHidden(false)} className="font-semibold text-blue-900 underline">
+            Ver cómo va
+          </button>
+        </div>
+      )}
       <div className="bg-white rounded-lg shadow p-4">
         <p className="text-sm text-gray-600 mb-3">
           {verifying ? 'Copia lo ya verificado' : 'Copia todos los coordinadores, líderes y afiliados'} de «{source.name}» dentro de «
@@ -201,7 +239,7 @@ function IntegrateAll({ source, destination, verifying, onIntegrated }) {
         </p>
         <button
           onClick={handlePreview}
-          disabled={busy}
+          disabled={busy || job?.state === 'running'}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
           {busy && !preview ? 'Calculando...' : 'Ver qué pasaría'}
@@ -263,10 +301,10 @@ function IntegrateAll({ source, destination, verifying, onIntegrated }) {
           {preview && (
             <button
               onClick={handleIntegrate}
-              disabled={busy}
+              disabled={busy || job?.state === 'running'}
               className="bg-green-600 text-white text-sm px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
             >
-              {busy ? 'Integrando...' : 'Integrar'}
+              {busy ? 'Empezando…' : 'Integrar'}
             </button>
           )}
         </div>

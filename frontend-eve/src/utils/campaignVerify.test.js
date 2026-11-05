@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { filterCampaignRows, groupProgress, groupTitle, keepSkipped, nextCedula, progressLine } from './campaignVerify.js'
+import {
+  filterCampaignRows,
+  groupAlerts,
+  groupProgress,
+  groupStatusText,
+  groupTitle,
+  keepSkipped,
+  nextCedula,
+  packetTitle,
+  progressLine,
+  shortcutFor,
+  splitForApproval,
+} from './campaignVerify.js'
 
 const rows = [
   { cedula: '1', group: 'C1|', firstName: 'ANDREA', lastName: 'MOLINA', phone: '3001112233', alerts: [] },
@@ -33,5 +45,52 @@ describe('verificar una campaña: la cola', () => {
     expect(filterCampaignRows(rows, { group: 'C1|' }).map((r) => r.cedula)).toEqual(['1', '2'])
     expect(filterCampaignRows(rows, { chip: 'alerts' }).map((r) => r.cedula)).toEqual(['2'])
     expect(filterCampaignRows(rows, { chip: 'skipped', skipped: new Set(['3']) }).map((r) => r.cedula)).toEqual(['3'])
+  })
+})
+
+describe('En equipo: paquete, aprobar de a varios, «Ver los N» y atajos', () => {
+  it('el título del paquete: un líder, o un coordinador con sus líderes', () => {
+    expect(packetTitle({ leaderName: 'CARLOS RUIZ', coordinatorName: 'ANA GOMEZ' })).toBe('Líder Carlos Ruiz')
+    expect(packetTitle({ leaderName: null, coordinatorName: 'ANA GOMEZ' })).toBe('Ana Gomez y sus líderes')
+  })
+
+  it('aprobar de a varios: solo los que no tienen aviso', () => {
+    const rows = [
+      { cedula: '1', alerts: [] },
+      { cedula: '2', alerts: [{ kind: 'phone', count: 2 }] },
+      { cedula: '3' },
+      { cedula: '4', alerts: [] },
+    ]
+    const { ok, withAlerts } = splitForApproval(rows, ['1', '2', '3'])
+    expect(ok.map((r) => r.cedula)).toEqual(['1', '3'])
+    expect(withAlerts.map((r) => r.cedula)).toEqual(['2'])
+  })
+
+  it('«Ver los N» solo para el celular o la dirección repetidos', () => {
+    const alerts = [
+      { kind: 'census', tone: 'bad' },
+      { kind: 'phone', count: 2 },
+      { kind: 'address', count: 10 },
+      { kind: 'address', count: 1 },
+    ]
+    expect(groupAlerts(alerts).map((a) => `${a.kind}:${a.count}`)).toEqual(['phone:2', 'address:10'])
+    expect(groupAlerts(undefined)).toEqual([])
+  })
+
+  it('cómo va cada uno del grupo', () => {
+    expect(groupStatusText({ status: 'pending' })).toBe('Por verificar')
+    expect(groupStatusText({ status: 'ok' })).toBe('✓ Correcto')
+    expect(groupStatusText({ status: 'rejected', reason: 'deceased' }, { deceased: 'Fallecido' })).toBe('✗ No entra: fallecido')
+    expect(groupStatusText({ status: 'returned', returnFields: ['phone', 'address'] })).toBe('↩ Devuelto: el celular, la dirección')
+  })
+
+  it('los atajos no cuentan mientras se escribe en un dato', () => {
+    expect(shortcutFor({ key: '1', target: { tagName: 'BODY' } })).toBe('ok')
+    expect(shortcutFor({ key: '3', target: { tagName: 'DIV' } })).toBe('rejected')
+    expect(shortcutFor({ key: 's', target: { tagName: 'BUTTON' } })).toBe('skip')
+    expect(shortcutFor({ key: '1', target: { tagName: 'INPUT' } })).toBeNull()
+    expect(shortcutFor({ key: '1', target: { tagName: 'DIV', isContentEditable: true } })).toBeNull()
+    expect(shortcutFor({ key: '1', ctrlKey: true, target: { tagName: 'BODY' } })).toBeNull()
+    expect(shortcutFor({ key: 'x', target: { tagName: 'BODY' } })).toBeNull()
   })
 })

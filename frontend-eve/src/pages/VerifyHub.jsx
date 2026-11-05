@@ -4,9 +4,9 @@ import CoordinatorVerify from './CoordinatorVerify.jsx'
 import CampaignVerify from './CampaignVerify.jsx'
 
 // «Verificar» del digitador: lo de sus coordinadores (CoordinatorVerify) y,
-// si el Super Admin le asignó coordinadores de otra campaña que se está
-// verificando antes de integrarla, esa campaña (CampaignVerify). Arriba se
-// escoge cuál; sin campañas asignadas, se ve como siempre.
+// si está en el equipo que verifica otra campaña antes de integrarla (o le
+// dieron coordinadores fijos de ella), esa campaña (CampaignVerify), con su
+// paquete. Arriba se escoge cuál; sin otras campañas, se ve como siempre.
 
 const PICK_KEY = 'eve:verificar:que'
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
@@ -70,7 +70,8 @@ export default function VerifyHub() {
                 : 'bg-surface text-ink border-hairline hover:bg-field'
             }`}
           >
-            Campaña {s.name} · {n(s.pending)} por verificar
+            Campaña {s.name}
+            {s.packet?.pending > 0 ? ` · tu paquete: ${n(s.packet.pending)} por verificar` : ''}
           </button>
         ))}
       </div>

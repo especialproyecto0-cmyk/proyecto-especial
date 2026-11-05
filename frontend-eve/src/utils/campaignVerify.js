@@ -86,3 +86,49 @@ export function filterCampaignRows(rows, { query = '', group = '', chip = 'all',
     )
   })
 }
+
+// ---- En equipo: el paquete, decidir varios, «Ver los N» y atajos ----
+
+// «Líder Carlos Ruiz» o «Ana Gómez y sus líderes» (el paquete que tiene)
+export const packetTitle = (packet) =>
+  packet?.leaderName ? `Líder ${titleCaseName(packet.leaderName)}` : `${titleCaseName(packet?.coordinatorName ?? '')} y sus líderes`
+
+// Aprobar de a varios: solo los que no tienen avisos (los de aviso se miran uno por uno o con «Ver los N»)
+export function splitForApproval(rows, cedulas) {
+  const wanted = new Set(cedulas)
+  const marked = rows.filter((r) => wanted.has(r.cedula))
+  return { ok: marked.filter((r) => !(r.alerts?.length > 0)), withAlerts: marked.filter((r) => r.alerts?.length > 0) }
+}
+
+// Los avisos que se pueden abrir en grupo («Ver los N»): el mismo celular o la misma dirección
+export const groupAlerts = (alerts) => (alerts ?? []).filter((a) => (a.kind === 'phone' || a.kind === 'address') && a.count > 1)
+
+// Cómo va una persona del grupo de «Ver los N»
+export function groupStatusText(row, rejectLabels = {}, returnLabels = CAMPAIGN_RETURN_LABELS) {
+  switch (row.status) {
+    case 'ok':
+      return '✓ Correcto'
+    case 'unlisted':
+      return '⚠ Entra, para verificar después'
+    case 'rejected':
+      return `✗ No entra${row.reason ? `: ${(rejectLabels[row.reason] ?? 'otro motivo').toLowerCase()}` : ''}`
+    case 'returned': {
+      const fields = (row.returnFields ?? []).map((f) => (returnLabels[f] ?? f).toLowerCase())
+      return `↩ Devuelto${fields.length ? `: ${fields.join(', ')}` : ''}`
+    }
+    default:
+      return 'Por verificar'
+  }
+}
+
+// Atajos de «Uno por uno» (solo cuando no se está escribiendo en un dato)
+export const SHORTCUTS = { 1: 'ok', 2: 'unlisted', 3: 'rejected', 4: 'returned', s: 'skip', S: 'skip' }
+export function isTyping(target) {
+  if (!target || typeof target !== 'object') return false
+  const tag = String(target.tagName ?? '').toUpperCase()
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable === true
+}
+export function shortcutFor(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return null
+  return SHORTCUTS[event.key] ?? null
+}

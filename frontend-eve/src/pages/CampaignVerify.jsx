@@ -8,29 +8,22 @@ import { cleanPayload, personProblem } from '../utils/personForm.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { whenText } from '../utils/digitizers.js'
 import { DECISIONS, REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
-import {
-  ALERT_SHORT,
-  ALERT_TONES,
-  CAMPAIGN_RETURN_OPTIONS,
-  filterCampaignRows,
-  groupProgress,
-  groupTitle,
-  keepSkipped,
-  nextCedula,
-  progressLine,
-} from '../utils/campaignVerify.js'
+import { ALERT_TONES, CAMPAIGN_RETURN_OPTIONS, groupAlerts, keepSkipped, nextCedula, packetTitle, shortcutFor } from '../utils/campaignVerify.js'
+import CampaignWorkTable from './CampaignWorkTable.jsx'
+import VerifyGroupSheet from './VerifyGroupSheet.jsx'
 
-// Verificar una campaña entera antes de integrarla (la asigna el Super Admin;
-// ver backend campaign-verify/verify-rules.ts). Igual que lo de un
-// coordinador: «Uno por uno» y «Tabla», de arriba hacia abajo (cada
-// coordinador y sus líderes, después los afiliados de cada líder). Copia la
+// Verificar una campaña entera antes de integrarla (ver backend
+// campaign-verify/verify-rules.ts). Le llega su paquete solo (un coordinador
+// con sus líderes, o los afiliados de un líder; al terminarlo, el siguiente).
+// «Uno por uno» (con atajos: 1 ✓ · 2 ⚠ · 3 ✗ · 4 ↩ · S saltar) y «Tabla»
+// (corregir en la celda, decidir varios; ver CampaignWorkTable). Copia la
 // cédula, confirma que corresponda al nombre, corrige lo demás (la cédula no)
 // y decide: ✓ · ⚠ · ✗ · ↩ devolver a la campaña de origen («Por corregir»).
-// Lo que corrige queda en la campaña de origen, con su nombre.
+// Los avisos de celular o dirección repetidos abren «Ver los N»
+// (VerifyGroupSheet). Lo que corrige queda en la campaña de origen.
 
 const OMIT = ['phone2', 'email', 'sex', 'birthDate']
 const FIELDS = ['firstName', 'lastName', 'phone', 'address', 'neighborhood', 'municipality']
-const STEP = 50
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const VIEW_KEY = 'eve:verificar-campana:vista'
 
@@ -53,7 +46,7 @@ async function copyText(text) {
 
 function CampaignVerify({ source, onChanged }) {
   const base = `/campaign-verify/${source.sourceId}`
-  const [coordinator, setCoordinator] = useState('')
+  const [group, setGroup] = useState(null) // «Ver los N»: { cedula, kind }
   const [pending, setPending] = useState(null) // { rows, groups, truncated }
   const [view, setView] = useState(readView)
   const [openCedula, setOpenCedula] = useState(null)
@@ -66,18 +59,15 @@ function CampaignVerify({ source, onChanged }) {
 
   const loadPending = useCallback(() => {
     return api
-      .get(`${base}/pending`, { params: { coordinator: coordinator || undefined } })
+      .get(`${base}/pending`)
       .then((res) => {
         setPending(res.data)
         setError('')
       })
       .catch((err) => setError(err.response?.data?.message || 'No se pudo cargar lo que falta. Revisa la conexión e inténtalo otra vez.'))
-  }, [base, coordinator])
+  }, [base])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- al cambiar de coordinador: «Cargando…» y lo suyo
-    setPending(null)
-    setOpenCedula(null)
     loadPending()
   }, [loadPending])
 
@@ -149,12 +139,10 @@ function CampaignVerify({ source, onChanged }) {
     onChanged?.()
   }
 
-  async function returnMany(cedulas, form) {
-    const res = await api.post(`${base}/return`, { cedulas, ...form })
+  // La tabla y «Ver los N» guardan solos: después, su paquete otra vez (y lo del menú)
+  async function refresh() {
     setLast(null)
-    setPending((p) => p && { ...p, rows: p.rows.filter((r) => !cedulas.includes(r.cedula)) })
-    setNotice(`Devolviste ${n(res.data.returned)} para corregir: le llegan a «${source.name}» en «Por corregir».`)
-    loadPending()
+    await loadPending()
     onChanged?.()
   }
 
@@ -183,16 +171,37 @@ function CampaignVerify({ source, onChanged }) {
     }
   }
 
-  const row = rows.find((r) => r.cedula === currentCedula)
-  const progress = view === 'one' && pending ? groupProgress(pending.groups, rows, row, pendingSkipped) : null
-  const names = source.coordinators.map((c) => titleCaseName(c.name))
+  const packet = pending?.packet ?? null
+  const packetPercent = packet && packet.total > 0 ? Math.round((packet.done / packet.total) * 100) : 0
 
   return (
     <div className="space-y-3 min-w-0">
-      <p className="text-[14px] text-ink-2">
-        Te la asignó el Super Admin: {names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0]}.
-        Primero cada coordinador y sus líderes, después los afiliados de cada líder.
-      </p>
+      {packet && (
+        <section aria-label="Tu paquete" className="rounded-card bg-surface shadow-card-sm px-4 py-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="text-[15px] text-ink">
+              <span className="text-[12px] font-semibold tracking-wide text-ink-2 mr-2">TU PAQUETE</span>
+              <b>{packetTitle(packet)}</b>
+              {packet.leaderName && <span className="text-ink-2"> · coordinador {titleCaseName(packet.coordinatorName)}</span>}
+            </p>
+            <span className="text-[13px] text-ink-2">
+              Vas en {n(Math.min(packet.total, packet.done + 1))} de {n(packet.total)}
+              {pendingSkipped.size > 0 && ` · ${pendingSkipped.size === 1 ? '1 saltado' : `${n(pendingSkipped.size)} saltados`}`}
+            </span>
+          </div>
+          <div
+            className="h-1.5 rounded-full bg-field mt-2 overflow-hidden"
+            role="progressbar"
+            aria-label="Lo que llevas de tu paquete"
+            aria-valuenow={packetPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${packetPercent}%` }} />
+          </div>
+          <p className="text-[12px] text-ink-2 mt-1.5">Al terminarlo te llega el siguiente solo.</p>
+        </section>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
@@ -204,23 +213,6 @@ function CampaignVerify({ source, onChanged }) {
             value={view}
             onChange={changeView}
           />
-          {source.coordinators.length > 1 && (
-            <label>
-              <span className="sr-only">Coordinador</span>
-              <select
-                value={coordinator}
-                onChange={(e) => setCoordinator(e.target.value)}
-                className="h-10 rounded-card-sm border border-hairline bg-surface px-3 text-[14px] text-ink"
-              >
-                <option value="">Todos sus coordinadores</option>
-                {source.coordinators.map((c) => (
-                  <option key={c.cedula} value={c.cedula}>
-                    {titleCaseName(c.name)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
         </div>
         {fromTable && view === 'one' && (
           <button type="button" onClick={() => changeView('table')} className="min-h-9 text-[14px] font-medium text-accent hover:underline">
@@ -252,41 +244,40 @@ function CampaignVerify({ source, onChanged }) {
       {error && <p className="rounded-card-sm bg-red-50 px-3.5 py-2.5 text-[14px] text-bad">{error}</p>}
       {!pending && !error && <p className="text-[14px] text-ink-2">Cargando…</p>}
 
-      {pending && view === 'table' && (
-        <CampaignTable
+      {pending && view === 'table' && rows.length > 0 && (
+        <CampaignWorkTable
+          base={base}
           rows={rows}
-          groups={pending.groups}
           skipped={pendingSkipped}
-          truncated={pending.truncated}
           sourceName={source.name}
           onOpen={openFromTable}
-          onReturn={returnMany}
+          onChanged={refresh}
+          onGroup={setGroup}
+        />
+      )}
+      {pending && view === 'table' && rows.length === 0 && (
+        <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
+          <p className="text-[17px] font-semibold text-ink">✓ Por ahora no hay nada por verificar de «{source.name}»</p>
+          <p className="text-[14px] text-ink-2 mt-1">Lo que la campaña corrija o agregue te llega solo.</p>
+        </div>
+      )}
+      {group && (
+        <VerifyGroupSheet
+          base={base}
+          sourceName={source.name}
+          cedula={group.cedula}
+          kind={group.kind}
+          onClose={() => setGroup(null)}
+          onChanged={refresh}
+          onOpen={(cedula) => {
+            setGroup(null)
+            openFromTable(cedula)
+          }}
         />
       )}
 
       {pending && view === 'one' && (
         <>
-          {progress && (
-            <div className="rounded-card bg-surface shadow-card-sm px-4 py-3">
-              <p className="text-[13px] text-ink-2">
-                {titleCaseName(progress.coordinatorName)} › <b className="text-ink">{progress.title}</b>
-              </p>
-              <div className="flex justify-between text-[13px] text-ink mt-1">
-                <span>{progressLine(progress)}</span>
-                <span className="text-ink-2">{progress.percent}%</span>
-              </div>
-              <div
-                className="h-1.5 rounded-full bg-field mt-1.5 overflow-hidden"
-                role="progressbar"
-                aria-label={`Verificados de ${progress.title}`}
-                aria-valuenow={progress.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div className="h-full rounded-full bg-ok transition-all duration-500" style={{ width: `${progress.percent}%` }} />
-              </div>
-            </div>
-          )}
           {record === undefined && currentCedula !== null && <p className="text-[14px] text-ink-2">Cargando…</p>}
           {record === null && (
             <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
@@ -305,8 +296,8 @@ function CampaignVerify({ source, onChanged }) {
                 </>
               ) : (
                 <>
-                  <p className="text-[17px] font-semibold text-ink">✓ No hay nada por verificar de «{source.name}»</p>
-                  <p className="text-[14px] text-ink-2 mt-1">Lo que la campaña corrija o agregue te aparece aquí solo.</p>
+                  <p className="text-[17px] font-semibold text-ink">✓ Por ahora no hay nada por verificar de «{source.name}»</p>
+                  <p className="text-[14px] text-ink-2 mt-1">Lo que la campaña corrija o agregue te llega solo.</p>
                 </>
               )}
             </div>
@@ -319,6 +310,7 @@ function CampaignVerify({ source, onChanged }) {
               record={record}
               onDecided={decided}
               onSkip={skip}
+              onGroup={setGroup}
             />
           )}
         </>
@@ -327,7 +319,7 @@ function CampaignVerify({ source, onChanged }) {
   )
 }
 
-function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
+function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip, onGroup }) {
   const [data, setData] = useState(() => Object.fromEntries(['cedula', ...FIELDS].map((k) => [k, record[k] ?? ''])))
   const [copied, setCopied] = useState(false)
   const [rejecting, setRejecting] = useState(false)
@@ -339,6 +331,27 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
   const [zoom, setZoom] = useState(false)
   const name = `${record.firstName ?? ''} ${record.lastName ?? ''}`.trim()
   const namesOk = data.firstName.trim() && data.lastName.trim() && !personProblem(data)
+
+  // Atajos: 1 ✓ · 2 ⚠ · 3 ✗ (motivo) · 4 ↩ (qué corregir) · S saltar. No mientras se escribe en un dato.
+  // (se vuelve a escuchar en cada cambio: así usa lo que se ve ahora)
+  useEffect(() => {
+    const onKey = (event) => {
+      if (busy || rejecting || returning || zoom || document.querySelector('[role="dialog"]')) return
+      const action = shortcutFor(event)
+      if (!action) return
+      event.preventDefault()
+      if (action === 'ok' || action === 'unlisted') decide(action)
+      else if (action === 'rejected') {
+        setRejecting(true)
+        setError('')
+      } else if (action === 'returned') {
+        setReturning(true)
+        setError('')
+      } else if (action === 'skip') onSkip()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   async function returnIt(form) {
     if (busy) return
@@ -396,13 +409,35 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
           )}
         </p>
       )}
+      {record.review && (
+        <p className="mt-2 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">
+          <b>«{sourceName}» pide revisarlo otra vez</b> · {whenText(record.review.at)}
+          <span className="block mt-0.5">«{record.review.note}»</span>
+          {record.review.was && <span className="block mt-0.5 text-amber-900/80">Antes había quedado: No entra — {record.review.was}</span>}
+        </p>
+      )}
       {record.alerts?.length > 0 && (
         <ul className="mt-2 space-y-1.5" aria-label="Avisos">
-          {record.alerts.map((a) => (
-            <li key={a.kind} className={`rounded-card-sm border px-3 py-2 text-[13px] ${ALERT_TONES[a.tone] ?? ALERT_TONES.info}`}>
-              {a.text}
-            </li>
-          ))}
+          {record.alerts.map((a) => {
+            const canGroup = groupAlerts([a]).length > 0
+            return (
+              <li
+                key={a.kind}
+                className={`flex items-center gap-3 rounded-card-sm border px-3 py-2 text-[13px] ${ALERT_TONES[a.tone] ?? ALERT_TONES.info}`}
+              >
+                <span className="flex-1 min-w-0">{a.text}</span>
+                {canGroup && onGroup && (
+                  <button
+                    type="button"
+                    onClick={() => onGroup({ cedula: record.cedula, kind: a.kind })}
+                    className="shrink-0 min-h-9 px-3 rounded-full bg-surface border border-current/30 font-semibold hover:underline"
+                  >
+                    Ver los {n(a.count)}
+                  </button>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
 
@@ -519,7 +554,7 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
             disabled={busy || !namesOk}
             className="h-12 rounded-card-sm bg-ok text-white text-[15px] font-semibold disabled:opacity-50"
           >
-            {DECISIONS.ok.label}
+            {DECISIONS.ok.label} <Kbd>1</Kbd>
           </button>
           <button
             type="button"
@@ -527,7 +562,7 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
             disabled={busy || !namesOk}
             className="min-h-12 px-2 rounded-card-sm bg-amber-100 text-amber-900 border border-amber-300 text-[14px] font-semibold disabled:opacity-50"
           >
-            {DECISIONS.unlisted.label}
+            {DECISIONS.unlisted.label} <Kbd>2</Kbd>
           </button>
           <button
             type="button"
@@ -538,7 +573,7 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
             disabled={busy}
             className="h-12 rounded-card-sm bg-red-50 text-bad border border-red-200 text-[15px] font-semibold disabled:opacity-50"
           >
-            {DECISIONS.rejected.label}
+            {DECISIONS.rejected.label} <Kbd>3</Kbd>
           </button>
           <button
             type="button"
@@ -549,7 +584,7 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
             disabled={busy}
             className="sm:col-span-3 min-h-11 rounded-card-sm border border-blue-300 text-blue-900 bg-surface text-[14px] font-semibold hover:bg-blue-50 disabled:opacity-50"
           >
-            ↩ Devolver para corregir{' '}
+            ↩ Devolver para corregir <Kbd>4</Kbd>{' '}
             <span className="font-normal text-ink-2">· la cédula u otro dato está mal y «{sourceName}» lo arregla</span>
           </button>
         </div>
@@ -558,8 +593,11 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
         <p className="mt-2 text-[12px] text-ink-2">
           ⚠ entra a tu campaña y queda para verificarla después.{' '}
           <button type="button" onClick={onSkip} className="text-accent font-medium">
-            Saltar esta ›
+            Saltar esta › <Kbd>S</Kbd>
           </button>
+          <span className="hidden sm:block mt-1">
+            Atajos: 1 a 4 deciden y S salta. Funcionan cuando no estás escribiendo en un dato (Esc para salir del dato).
+          </span>
         </p>
       )}
 
@@ -585,182 +623,12 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip }) {
   )
 }
 
-// La tabla: todo lo que falta, para buscar, ver los avisos de un vistazo y
-// devolver varios a la vez. Tocar un nombre lo abre en «Uno por uno».
-function CampaignTable({ rows, groups, skipped, truncated, sourceName, onOpen, onReturn }) {
-  const [query, setQuery] = useState('')
-  const [group, setGroup] = useState('')
-  const [chip, setChip] = useState('all')
-  const [shown, setShown] = useState(STEP)
-  const [marked, setMarked] = useState(() => new Set())
-  const [returning, setReturning] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const list = filterCampaignRows(rows, { query, group, chip, skipped })
-  const visible = list.slice(0, shown)
-  const markedNow = [...marked].filter((c) => rows.some((r) => r.cedula === c))
-  const counts = {
-    all: rows.length,
-    alerts: rows.filter((r) => r.alerts?.length > 0).length,
-    skipped: rows.filter((r) => skipped.has(r.cedula)).length,
-  }
-  const toggle = (cedula) =>
-    setMarked((prev) => {
-      const next = new Set(prev)
-      if (next.has(cedula)) next.delete(cedula)
-      else next.add(cedula)
-      return next
-    })
-
-  async function submitReturn(form) {
-    setBusy(true)
-    setError('')
-    try {
-      await onReturn(markedNow, form)
-      setMarked(new Set())
-      setReturning(false)
-    } catch (err) {
-      setError(err.response?.data?.message || 'No se pudo devolver. Revisa la conexión e inténtalo otra vez.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+// La tecla de un atajo, en el botón (no en el celular, que no tiene teclado)
+function Kbd({ children }) {
   return (
-    <section className="rounded-card bg-surface shadow-card-sm p-3 sm:p-4 space-y-3" aria-label="Lo que falta verificar">
-      <div className="flex flex-wrap gap-2">
-        {[
-          ['all', 'Por verificar'],
-          ['alerts', 'Con aviso'],
-          ['skipped', 'Saltados'],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={chip === id}
-            onClick={() => setChip(id)}
-            className={`h-9 px-3 rounded-full text-[13px] font-medium border ${
-              chip === id ? 'bg-accent text-white border-accent' : 'bg-surface text-ink border-hairline hover:bg-field'
-            }`}
-          >
-            {label} · {n(counts[id])}
-          </button>
-        ))}
-      </div>
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_260px]">
-        <input
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setShown(STEP)
-          }}
-          placeholder="Buscar por nombre, cédula o celular"
-          aria-label="Buscar"
-          className="h-11 w-full rounded-card-sm border border-hairline bg-field px-3 text-[15px] text-ink"
-        />
-        <select
-          value={group}
-          onChange={(e) => {
-            setGroup(e.target.value)
-            setShown(STEP)
-          }}
-          aria-label="Grupo"
-          className="h-11 w-full rounded-card-sm border border-hairline bg-surface px-3 text-[14px] text-ink"
-        >
-          <option value="">Todos los grupos</option>
-          {groups.map((g) => (
-            <option key={g.key} value={g.key}>
-              {titleCaseName(g.coordinatorName)} › {groupTitle(g)} ({n(g.pending)})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {markedNow.length > 0 &&
-        (returning ? (
-          <ReturnForm
-            count={markedNow.length}
-            busy={busy}
-            error={error}
-            options={CAMPAIGN_RETURN_OPTIONS}
-            title="¿Qué tienen que corregir?"
-            to={`«${sourceName}»`}
-            intro={`Les llegan a «${sourceName}» en «Por corregir», con lo que marques. Cuando los arregle, vuelven solos a tu lista.`}
-            onCancel={() => setReturning(false)}
-            onSubmit={submitReturn}
-          />
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 rounded-card-sm bg-field px-3 py-2">
-            <span className="text-[14px] text-ink flex-1 min-w-0">
-              {markedNow.length === 1 ? '1 marcada' : `${n(markedNow.length)} marcadas`}
-            </span>
-            <button type="button" onClick={() => setMarked(new Set())} className="h-9 px-3 text-[14px] text-ink-2">
-              Quitar marcas
-            </button>
-            <button
-              type="button"
-              onClick={() => setReturning(true)}
-              className="h-9 px-4 rounded-full border border-blue-300 text-blue-900 bg-surface text-[14px] font-semibold"
-            >
-              ↩ Devolver para corregir
-            </button>
-          </div>
-        ))}
-
-      {list.length === 0 ? (
-        <p className="py-6 text-center text-[14px] text-ink-2">
-          {rows.length === 0 ? '✓ No hay nada por verificar.' : 'Nada con ese filtro.'}
-        </p>
-      ) : (
-        <ul className="divide-y divide-hairline">
-          {visible.map((r) => (
-            <li key={r.cedula} className="flex items-start gap-3 py-2.5">
-              <input
-                type="checkbox"
-                checked={marked.has(r.cedula)}
-                onChange={() => toggle(r.cedula)}
-                aria-label={`Marcar a ${r.firstName} ${r.lastName}`}
-                className="w-5 h-5 mt-1 accent-blue-600 shrink-0"
-              />
-              <div className="flex-1 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => onOpen(r.cedula)}
-                  className="text-left text-[15px] font-semibold text-accent hover:underline"
-                >
-                  {r.firstName} {r.lastName}
-                </button>
-                <p className="text-[13px] text-ink-2">
-                  <span className="capitalize">{r.role}</span> · CC {r.cedula}
-                  {r.phone ? ` · ${r.phone}` : ''}
-                  {r.leaderName ? ` · líder ${titleCaseName(r.leaderName)}` : ''}
-                  {r.corrected ? ' · Corregido' : ''}
-                  {skipped.has(r.cedula) ? ' · Saltado' : ''}
-                </p>
-                {r.alerts?.length > 0 && (
-                  <p className="mt-1 flex flex-wrap gap-1">
-                    {r.alerts.map((a) => (
-                      <span
-                        key={a.kind}
-                        className={`rounded-full border px-2 py-0.5 text-[12px] ${ALERT_TONES[a.tone] ?? ALERT_TONES.info}`}
-                      >
-                        {ALERT_SHORT[a.kind] ?? a.kind}
-                      </span>
-                    ))}
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {list.length > shown && (
-        <button type="button" onClick={() => setShown((s) => s + STEP)} className="w-full h-11 text-[14px] font-medium text-accent">
-          Ver {n(Math.min(STEP, list.length - shown))} más (van {n(shown)} de {n(list.length)})
-        </button>
-      )}
-      {truncated && <p className="text-[12px] text-ink-2">Se muestran los primeros 500. Cuando los verifiques, salen los siguientes.</p>}
-    </section>
+    <kbd className="hidden sm:inline-block ml-1.5 rounded-md bg-black/10 px-1.5 py-px text-[12px] font-semibold not-italic align-middle">
+      {children}
+    </kbd>
   )
 }
 

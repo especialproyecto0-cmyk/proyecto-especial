@@ -119,11 +119,11 @@ export class CampaignVerifyService {
   // cédula que no está en el censo, ya está en la campaña destino, celular o
   // dirección repetidos en la campaña de origen. Solo ayudan: se verifica todo.
   async alertsFor(sourceId: number, destinationId: number, cedulas: string[]) {
-    const out = new Map<string, Array<{ kind: string; tone: 'bad' | 'warn' | 'info'; text: string }>>();
+    const out = new Map<string, Array<{ kind: string; tone: 'bad' | 'warn' | 'info'; text: string; count?: number }>>();
     if (cedulas.length === 0) return out;
     const S = schemaOf(sourceId);
     const D = schemaOf(destinationId);
-    const add = (cedula: string, alert: { kind: string; tone: 'bad' | 'warn' | 'info'; text: string }) => {
+    const add = (cedula: string, alert: { kind: string; tone: 'bad' | 'warn' | 'info'; text: string; count?: number }) => {
       if (!out.has(cedula)) out.set(cedula, []);
       out.get(cedula)!.push(alert);
     };
@@ -175,10 +175,12 @@ export class CampaignVerifyService {
       add(r.cedula, {
         kind: 'phone',
         tone: 'warn',
+        // Cuántas personas tienen ese celular (con ella): «Ver los N»
+        count: r.n,
         text: r.n - 1 === 1 ? 'El mismo celular lo tiene otra persona de esta campaña.' : `El mismo celular lo tienen ${r.n - 1} personas más de esta campaña.`,
       });
     for (const r of addresses)
-      add(r.cedula, { kind: 'address', tone: 'warn', text: `La misma dirección la tienen ${r.n - 1} personas más de esta campaña.` });
+      add(r.cedula, { kind: 'address', tone: 'warn', count: r.n, text: `La misma dirección la tienen ${r.n - 1} personas más de esta campaña.` });
     return out;
   }
 

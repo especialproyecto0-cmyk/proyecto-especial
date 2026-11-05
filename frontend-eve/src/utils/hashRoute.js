@@ -53,7 +53,7 @@ export const ITEM_SLUGS = {
   graphs: 'graficas',
   census: 'censo',
   externalCross: 'comparar',
-  verifyReturns: 'por-corregir',
+  verifyReturns: 'verificacion',
   pedagogy: 'pedagogia',
   calls: 'llamadas',
   map: 'mapa',
@@ -71,6 +71,8 @@ export const SUB_SLUGS = {
 // URLs de antes de juntar las dos Pedagogías en una sola opción del menú —
 // un link guardado o compartido sigue llevando al mismo lugar.
 const LEGACY_PATHS = {
+  // «Por corregir» ahora es «Verificación» (con Por corregir adentro)
+  'por-corregir': { item: 'verifyReturns' },
   'pedagogia-lideres': { item: 'pedagogy', sub: 'leaders' },
   'pedagogia-afiliados': { item: 'pedagogy', sub: 'affiliates' },
 }

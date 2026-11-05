@@ -140,7 +140,7 @@ export class VerifyTeamService {
           corrected: !!r.correctedAt,
           review: !!r.reviewAskedAt,
           fixed: r.before && typeof r.before === 'object' ? r.before : {},
-          alerts: (alerts.get(r.cedula) ?? []).map((x) => ({ kind: x.kind, tone: x.tone })),
+          alerts: (alerts.get(r.cedula) ?? []).map((x) => ({ kind: x.kind, tone: x.tone, count: x.count ?? null })),
         };
       }),
     };
@@ -344,6 +344,8 @@ export class VerifyTeamService {
       ...base,
       enabled: true,
       otherDestination: null,
+      // La hora del servidor (para «Trabajando ahora» y «Quieto desde…» en la pantalla)
+      now,
       mode: setup.mode === 'manual' ? 'manual' : 'team',
       idleDays: setup.idleDays,
       totals,

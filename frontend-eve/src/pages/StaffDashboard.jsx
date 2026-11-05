@@ -26,7 +26,7 @@ const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const UploadsPanel = lazy(() => import('./UploadsPanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
 const TransportPanel = lazy(() => import('./TransportPanel.jsx'))
-const VerifyReturnsPanel = lazy(() => import('./VerifyReturnsPanel.jsx'))
+const VerifyOriginPanel = lazy(() => import('./VerifyOriginPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -62,8 +62,8 @@ function StaffDashboard({ user, onLogout }) {
   // el servidor junto con el modo cliente (por si su sesión es de antes).
   const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
   const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0 })
-  // Otra campaña verifica esta antes de integrarla: sale «Por corregir» (ver
-  // VerifyReturnsPanel). undefined: todavía no se sabe (el menú espera, para
+  // Otra campaña verifica esta antes de integrarla: sale «Verificación» (ver
+  // VerifyOriginPanel). undefined: todavía no se sabe (el menú espera, para
   // que un enlace directo a #/por-corregir no se pierda)
   const [verifyReturns, setVerifyReturns] = useState(isAdmin ? undefined : null)
 
@@ -163,7 +163,7 @@ function StaffDashboard({ user, onLogout }) {
 
             {activeItem === 'externalCross' && <ExternalCrossPanel />}
 
-            {activeItem === 'verifyReturns' && <VerifyReturnsPanel status={verifyReturns} onChange={loadVerifyReturns} />}
+            {activeItem === 'verifyReturns' && <VerifyOriginPanel status={verifyReturns} onChange={loadVerifyReturns} />}
 
             {activeItem === 'reports' && (
               <ReportsPanel hideReportIds={isAdmin && campaignHas(campaignType, 'credentials') ? undefined : ['credentials']} />

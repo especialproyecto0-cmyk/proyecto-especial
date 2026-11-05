@@ -39,7 +39,12 @@ import { PlatformJob } from '../jobs/platform-job.entity.js';
 import { LoginAttempt } from '../auth/login-attempt.entity.js';
 import { LoginSession } from '../auth/login-session.entity.js';
 import { CampaignDataVersion } from './data-version.entity.js';
-import { CampaignVerifyAssignment, CampaignVerifySetup } from '../campaign-verify/verify-setup.entity.js';
+import {
+  CampaignVerifyAssignment,
+  CampaignVerifyHold,
+  CampaignVerifySetup,
+  CampaignVerifyTeamMember,
+} from '../campaign-verify/verify-setup.entity.js';
 import { VerifyRecord } from '../campaign-verify/verify-record.entity.js';
 import { CampaignVerifyActivity } from '../campaign-verify/verify-activity.entity.js';
 
@@ -65,6 +70,8 @@ export const GLOBAL_ENTITIES = [
   CampaignDataVersion,
   CampaignVerifySetup,
   CampaignVerifyAssignment,
+  CampaignVerifyTeamMember,
+  CampaignVerifyHold,
 ];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva

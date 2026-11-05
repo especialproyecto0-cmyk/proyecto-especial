@@ -23,6 +23,19 @@ import { BackupsService } from '../backups/backups.service.js';
 import { copyIntegrationPhotosLater, photosToCopy } from './integration-photos.js';
 import { CampaignVerifyService } from '../campaign-verify/campaign-verify.service.js';
 import { onlyVerified } from '../campaign-verify/verify-rules.js';
+import { PlatformJobs } from '../jobs/platform-jobs.service.js';
+import { inParts } from '../shared/in-parts.js';
+import { errorText } from '../backups/backup-format.js';
+
+// Integrar como trabajo del servidor (ver startIntegration): los pasos, en orden
+export const INTEGRATE_STEPS = ['backup', 'plan', 'persons', 'structure', 'affiliates', 'photos'] as const;
+const INTEGRATE_PART = 5_000;
+type IntegrateReport = (step: (typeof INTEGRATE_STEPS)[number], done?: number, total?: number) => Promise<void>;
+const integrateKey = (destinationId: number) => `integrate:${destinationId}`;
+// state: 1 corriendo · 2 terminó · 3 falló (no entró nada)
+const JOB_RUNNING = 1;
+const JOB_DONE = 2;
+const JOB_FAILED = 3;
 
 const fullName = (alias: string) => `NULLIF(TRIM(COALESCE(${alias}."firstName", '') || ' ' || COALESCE(${alias}."lastName", '')), '')`;
 
@@ -38,6 +51,7 @@ export class CampaignOpsService {
     private readonly autoCross: AutoCrossService,
     private readonly backups: BackupsService,
     @Optional() private readonly verify?: CampaignVerifyService,
+    @Optional() private readonly jobs?: PlatformJobs,
   ) {}
 
   // «Verificar antes de integrar» (ver campaign-verify/verify-rules.ts): si
@@ -602,10 +616,13 @@ export class CampaignOpsService {
   // Integra de verdad. Todo en una transacción: o entra completo, o nada. El
   // plan se vuelve a calcular aquí adentro (no se confía en la vista previa,
   // que pudo quedar vieja).
-  async integrate(sourceId: number, destinationId: number, by: string | null = null) {
+  // report: cómo va (paso, y en personas y afiliados cuántas van de cuántas)
+  async integrate(sourceId: number, destinationId: number, by: string | null = null, report: IntegrateReport = async () => {}) {
     const [source, destination] = this.pair(sourceId, destinationId);
     // Antes de escribir en el destino, un respaldo de cómo estaba.
+    await report('backup');
     await this.backups.beforeAction(destination.id, `Integrar "${source.name}" en esta campaña`, by);
+    await report('plan');
     const src = `"${schemaFor(source.id)}"`;
     const dst = `"${schemaFor(destination.id)}"`;
     const groupCode = integrationGroupCode(source.id);
@@ -618,8 +635,21 @@ export class CampaignOpsService {
       const plan = planIntegration(toIntegrate.source, await this.loadDestination(m, schemaFor(destination.id)));
 
       // 1. Personas: las nuevas, completas; las que ya existían, solo se les
-      //    rellena lo que el destino tiene vacío.
-      await this.copyPersons(m, src, dst, plan.newPersons, plan.existingPersons);
+      //    rellena lo que el destino tiene vacío. Por partes, para ir diciendo cuántas van.
+      const people = plan.newPersons.length + plan.existingPersons.length;
+      let copied = 0;
+      await report('persons', 0, people);
+      for (const part of inParts(plan.newPersons, INTEGRATE_PART)) {
+        await this.copyPersons(m, src, dst, part, []);
+        copied += part.length;
+        await report('persons', copied, people);
+      }
+      for (const part of inParts(plan.existingPersons, INTEGRATE_PART)) {
+        await this.copyPersons(m, src, dst, [], part);
+        copied += part.length;
+        await report('persons', copied, people);
+      }
+      await report('structure');
 
       // 2. El grupo de esta campaña de origen (el mismo si se repite).
       if (plan.newCoordinators.length) {
@@ -644,14 +674,20 @@ export class CampaignOpsService {
 
       // 4. Afiliados nuevos, con su cruce del censo (es el mismo censo para
       //    todas). Fotos, pedagogía y llamadas no se copian.
+      await report('affiliates', 0, plan.newAffiliates.length);
       if (plan.newAffiliates.length) {
         const cols = `"personCedula", "leaderCedula", "votingPlaceKey", "votingDepartment", "votingMunicipality", "votingZone", "votingLocality", "votingPlace", "votingAddress", "votingTable", "crossStatus", "crossedAt", "registeredAt"`;
-        await m.query(
-          `INSERT INTO ${dst}.affiliates (${cols})
-           SELECT ${cols} FROM ${src}.affiliates WHERE "personCedula" = ANY($1)
-           ON CONFLICT ("personCedula") DO NOTHING`,
-          [plan.newAffiliates],
-        );
+        let done = 0;
+        for (const part of inParts(plan.newAffiliates, INTEGRATE_PART)) {
+          await m.query(
+            `INSERT INTO ${dst}.affiliates (${cols})
+             SELECT ${cols} FROM ${src}.affiliates WHERE "personCedula" = ANY($1)
+             ON CONFLICT ("personCedula") DO NOTHING`,
+            [part],
+          );
+          done += part.length;
+          await report('affiliates', done, plan.newAffiliates.length);
+        }
       }
       if (plan.selfAffiliates.length) {
         await m.query(
@@ -683,6 +719,7 @@ export class CampaignOpsService {
     });
 
     // 6. Las fotos de la persona, en segundo plano (ver integration-photos.ts)
+    await report('photos');
     const { people, ...counts } = summary;
     const photos = await photosToCopy(this.main, source.id, destination.id, people);
     copyIntegrationPhotosLater(this.main, source.id, destination.id, photos);
@@ -693,6 +730,94 @@ export class CampaignOpsService {
       groupCode,
       ...counts,
       photos: photos.length,
+    };
+  }
+
+  // ---- Integrar como trabajo del servidor (Super Admin › Integrar) ----
+  // Responde enseguida y sigue sola: si se cierra la ventana no pasa nada. Una
+  // a la vez por campaña destino (anotada en la base, ver PlatformJobs). Es
+  // todo o nada: si falla, no entró nada.
+  async startIntegration(sourceId: number, destinationId: number, by: string | null) {
+    const [source, destination] = this.pair(sourceId, destinationId);
+    if (!this.jobs) throw new ConflictException('No se puede integrar así ahora');
+    const key = integrateKey(destination.id);
+    if (!(await this.jobs.tryStart(key))) throw new ConflictException(`Ya hay una integración en curso en «${destination.name}». Espera a que termine.`);
+    const jobs = this.jobs;
+    const base = { state: JOB_RUNNING, sourceId: source.id, destinationId: destination.id, startedAt: Date.now() };
+    let last = { step: 0, done: 0, total: 0 };
+    await jobs.progress(key, { ...base, ...last, step: 1 });
+    jobs.runApart(key, `Integrar «${source.name}» en «${destination.name}»`, async () => {
+      try {
+        const summary = await this.integrate(source.id, destination.id, by, async (step, done = 0, total = 0) => {
+          last = { step: INTEGRATE_STEPS.indexOf(step) + 1, done, total };
+          await jobs.progress(key, { ...base, ...last });
+        });
+        await jobs.progress(key, {
+          ...base,
+          state: JOB_DONE,
+          step: INTEGRATE_STEPS.length,
+          finishedAt: Date.now(),
+          newCoordinators: summary.newCoordinators,
+          newLeaders: summary.newLeaders,
+          newAffiliates: summary.newAffiliates,
+          existingPersons: summary.existingPersons,
+          conflicts: summary.conflicts,
+          skipped: summary.skipped,
+          photos: summary.photos,
+          waiting: summary.verification?.waiting ?? 0,
+          notVerified: summary.verification?.notVerified ?? 0,
+        });
+      } catch (err) {
+        await jobs.progress(key, { ...base, ...last, state: JOB_FAILED, finishedAt: Date.now() }).catch(() => undefined);
+        throw new Error(errorText(err));
+      }
+    });
+    return { started: true, sourceId: source.id, destinationId: destination.id };
+  }
+
+  // Las integraciones en curso o de las últimas 24 horas (para la pantalla
+  // de progreso al volver). Si un servidor se cayó a mitad, no entró nada.
+  async integrationJobs() {
+    const rows: Array<{ key: string; running: boolean; progress: Record<string, number> | null; updatedAt: Date }> = await this.main.query(
+      `SELECT key, running AND "updatedAt" >= now() - interval '5 minutes' AS running, progress, "updatedAt"
+         FROM public.platform_jobs WHERE key LIKE 'integrate:%' AND "updatedAt" >= now() - interval '1 day'
+        ORDER BY "updatedAt" DESC`,
+    );
+    return {
+      steps: INTEGRATE_STEPS,
+      jobs: rows.flatMap((r) => {
+        const p = r.progress;
+        if (!p) return [];
+        const source = this.tenancy.findCampaign(Number(p.sourceId));
+        const destination = this.tenancy.findCampaign(Number(p.destinationId));
+        const state = p.state === JOB_DONE ? 'done' : p.state === JOB_FAILED ? 'failed' : r.running ? 'running' : 'interrupted';
+        return [
+          {
+            state,
+            source: { id: Number(p.sourceId), name: source?.name ?? '' },
+            destination: { id: Number(p.destinationId), name: destination?.name ?? '' },
+            step: p.step ?? 0,
+            done: p.done ?? 0,
+            total: p.total ?? 0,
+            startedAt: p.startedAt ?? null,
+            finishedAt: p.finishedAt ?? (state === 'interrupted' ? new Date(r.updatedAt).getTime() : null),
+            summary:
+              state === 'done'
+                ? {
+                    newCoordinators: p.newCoordinators ?? 0,
+                    newLeaders: p.newLeaders ?? 0,
+                    newAffiliates: p.newAffiliates ?? 0,
+                    existingPersons: p.existingPersons ?? 0,
+                    conflicts: p.conflicts ?? 0,
+                    skipped: p.skipped ?? 0,
+                    photos: p.photos ?? 0,
+                    waiting: p.waiting ?? 0,
+                    notVerified: p.notVerified ?? 0,
+                  }
+                : null,
+          },
+        ];
+      }),
     };
   }
 

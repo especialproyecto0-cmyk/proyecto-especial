@@ -2,11 +2,19 @@
 // «Verificar antes de integrar»). La misma verificación que lo de un
 // coordinador, pero de una campaña entera, persona por persona:
 //
-// - Cada coordinador de la campaña de origen tiene un verificador, un
-//   digitador con «Verificar» de la campaña destino (lo asigna el Super Admin).
-// - Se verifica de arriba hacia abajo: el coordinador, sus líderes y después
-//   los afiliados de cada líder. Una decisión por cédula (si alguien es líder
-//   y también afiliado, se verifica una vez).
+// - Verifican digitadores con «Verificar» de la campaña destino. En equipo
+//   (lo normal): el admin de la destino (o el Super Admin) escoge quiénes, y a
+//   cada uno le llega su paquete solo: el siguiente grupo por verificar (un
+//   coordinador con sus líderes, o los afiliados de un líder), hasta
+//   PACKET_SIZE personas. Al terminarlo le llega el siguiente; nadie repite.
+//   Un paquete sin movimiento idleDays días vuelve a la bolsa. Además se le
+//   puede dar un coordinador fijo a alguien (solo él lo recibe); «A mano»:
+//   solo eso, sin bolsa.
+// - Se verifica de arriba hacia abajo: primero los coordinadores y sus
+//   líderes, después los afiliados de cada líder. Una decisión por cédula (si
+//   alguien es líder y también afiliado, se verifica una vez). El verificador
+//   puede decidir a cualquiera de la campaña (por ejemplo, el grupo con la
+//   misma dirección), no solo a los de su paquete.
 // - ✓ entra · ⚠ entra para verificar después · ✗ no entra (con motivo) ·
 //   ↩ devolver a la campaña de origen para corregir (le sale en «Por
 //   corregir»). Lo que el verificador corrige queda en la campaña de origen.
@@ -50,25 +58,33 @@ export const schemaOf = (campaignId: number) => `"campaign_${Math.trunc(campaign
 // líder en la campaña no se integran: tampoco se verifican. coords: el
 // parámetro ($n) con los coordinadores de un verificador, para mirar solo lo
 // suyo (mucho menos trabajo que toda la campaña).
-export const universeSql = (schema: string, coords?: string) => `
+// cedulas: el parámetro con unas cédulas, para mirar solo a esas personas
+// (una ficha, decidir varias) sin recorrer la campaña entera.
+export const universeSql = (schema: string, coords?: string, cedulas?: string) => {
+  const where = (coordCol: string, cedulaCol: string) => {
+    const parts = [coords ? `${coordCol} = ANY(${coords})` : '', cedulas ? `${cedulaCol} = ANY(${cedulas})` : ''].filter(Boolean);
+    return parts.length ? `WHERE ${parts.join(' AND ')}` : '';
+  };
+  return `
   SELECT DISTINCT ON (cedula) cedula, coord, leader, level
     FROM (
       SELECT c."personCedula" AS cedula, c."personCedula" AS coord, NULL::text AS leader, 0 AS level FROM ${schema}.coordinators c
-       ${coords ? `WHERE c."personCedula" = ANY(${coords})` : ''}
+       ${where('c."personCedula"', 'c."personCedula"')}
       UNION ALL
       SELECT l."personCedula", l."coordinatorCedula", l."personCedula", 1 FROM ${schema}.leaders l
-       ${coords ? `WHERE l."coordinatorCedula" = ANY(${coords})` : ''}
+       ${where('l."coordinatorCedula"', 'l."personCedula"')}
       UNION ALL
       SELECT a."personCedula", l."coordinatorCedula", a."leaderCedula", 2
         FROM ${schema}.affiliates a JOIN ${schema}.leaders l ON l."personCedula" = a."leaderCedula"
-       ${coords ? `WHERE l."coordinatorCedula" = ANY(${coords})` : ''}
+       ${where('l."coordinatorCedula"', 'a."personCedula"')}
     ) x
    ORDER BY cedula, level`;
+};
 
 // Cada persona con su estado de verdad (ver effectiveStatusSql)
-export const statusesSql = (schema: string, coords?: string) => `
-  SELECT u.cedula, u.coord, u.leader, u.level, ${effectiveStatusSql('v', 'p')} AS status, v."integratedAt"
-    FROM (${universeSql(schema, coords)}) u
+export const statusesSql = (schema: string, coords?: string, cedulas?: string) => `
+  SELECT u.cedula, u.coord, u.leader, u.level, ${effectiveStatusSql('v', 'p')} AS status, v."integratedAt", v.reason AS "decidedReason"
+    FROM (${universeSql(schema, coords, cedulas)}) u
     JOIN ${schema}.persons p ON p.cedula = u.cedula
     LEFT JOIN ${schema}.campaign_verify_records v ON v.cedula = u.cedula`;
 
@@ -123,3 +139,55 @@ export function onlyVerified(source: IntegrationSource, approved: ReadonlySet<st
 export type PersonEdits = Partial<Record<VerifyEditable, string | null>>;
 
 export const ROLE_LABELS = ['coordinador', 'líder', 'afiliado'] as const;
+
+
+// ================= En equipo: paquetes =================
+
+// Hasta cuántas personas trae un paquete (un grupo más grande se reparte en varios)
+export const PACKET_SIZE = 200;
+export const VERIFY_MODES = ['team', 'manual'] as const;
+export type VerifyMode = (typeof VERIFY_MODES)[number];
+// Los días sin movimiento para que un paquete vuelva a la bolsa
+export const IDLE_DAYS_OPTIONS = [1, 2, 3, 5, 7] as const;
+export const DEFAULT_IDLE_DAYS = 2;
+
+export function cleanVerifySettings(input: unknown): { mode?: VerifyMode; idleDays?: number } | { error: string } {
+  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const out: { mode?: VerifyMode; idleDays?: number } = {};
+  if (obj.mode !== undefined) {
+    if (!VERIFY_MODES.includes(obj.mode as VerifyMode)) return { error: 'Escoge cómo se reparte' };
+    out.mode = obj.mode as VerifyMode;
+  }
+  if (obj.idleDays !== undefined) {
+    const days = Number(obj.idleDays);
+    if (!(IDLE_DAYS_OPTIONS as readonly number[]).includes(days)) return { error: 'Escoge a los cuántos días vuelve a la bolsa' };
+    out.idleDays = days;
+  }
+  if (out.mode === undefined && out.idleDays === undefined) return { error: 'No hay nada que cambiar' };
+  return out;
+}
+
+// Cuántos paquetes salen de unos grupos (cada grupo, de PACKET_SIZE en PACKET_SIZE)
+export const packetsFor = (groupSizes: number[]) => groupSizes.reduce((sum, n) => sum + Math.ceil(Math.max(0, n) / PACKET_SIZE), 0);
+
+// Cuándo vuelve a la bolsa un paquete que no se mueve
+export const releasesAt = (touchedAt: Date, idleDays: number) => new Date(touchedAt.getTime() + idleDays * 86_400_000);
+
+// ================= La campaña de origen: «Verificación» =================
+
+// Los motivos de «No entra» que pueden ser un error (se corrige y se pide
+// revisarlo otra vez); los demás (fallecido, menor, policía o militar, cédula
+// cancelada) son definitivos: solo se informan.
+export const REVIEWABLE_REASONS = ['name_mismatch', 'bad_cedula', 'duplicate', 'fake_data', 'other'] as const;
+export const canAskReview = (reason: string | null | undefined) => (REVIEWABLE_REASONS as readonly string[]).includes(String(reason));
+
+export function cleanReviewNote(input: unknown): { note: string } | { error: string } {
+  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const note = typeof obj.note === 'string' ? obj.note.trim().slice(0, 300) : '';
+  if (note.length < 5) return { error: 'Escribe por qué hay que revisarlo otra vez' };
+  return { note };
+}
+
+// Las personas con un registro en ese estado (sin recorrer la campaña
+// entera): para universeSql/statusesSql en el lugar de las cédulas
+export const recordsWhere = (schema: string, where: string) => `ARRAY(SELECT cedula FROM ${schema}.campaign_verify_records WHERE ${where})`;

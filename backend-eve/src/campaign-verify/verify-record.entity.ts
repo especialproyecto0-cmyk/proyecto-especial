@@ -70,6 +70,17 @@ export class VerifyRecord {
   @Column({ type: 'text', nullable: true })
   previousCedula: string | null;
 
+  // La campaña de origen pidió revisar otra vez algo que no entró (desde
+  // «Verificación › No entraron»): cuándo, su nota y qué se había decidido
+  @Column({ type: 'timestamptz', nullable: true })
+  reviewAskedAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  reviewNote: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  reviewWas: string | null;
+
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

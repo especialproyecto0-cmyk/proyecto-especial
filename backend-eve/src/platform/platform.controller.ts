@@ -150,6 +150,21 @@ export class PlatformController {
     return this.campaignOps.integrate(Number(body.sourceId), Number(body.destinationId), req.user.username);
   }
 
+  // POST /platform/integrate/start  { sourceId, destinationId } — integrar como trabajo del servidor:
+  // responde enseguida y sigue sola (ver GET /platform/integrate/jobs)
+  @Post('integrate/start')
+  @Roles('superadmin')
+  startIntegration(@Body() body: { sourceId: number; destinationId: number }, @Req() req: { user: { username: string } }) {
+    return this.campaignOps.startIntegration(Number(body.sourceId), Number(body.destinationId), req.user.username);
+  }
+
+  // GET /platform/integrate/jobs — las integraciones en curso o de las últimas 24 horas, con cómo van
+  @Get('integrate/jobs')
+  @Roles('superadmin')
+  integrationJobs() {
+    return this.campaignOps.integrationJobs();
+  }
+
   // Integrar específico — { sourceId, destinationId, coordinators: [{cedula, group}], leaders: [{cedula, coordinator}],
   //   affiliates: [{cedula, leader}], exclude: [cédulas], bring: [cédulas] } (ver selected-integration.ts)
   @Post('integrate/selected/preview')

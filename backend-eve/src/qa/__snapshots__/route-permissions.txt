@@ -83,10 +83,20 @@ POST   /calls/bulk-delete                                               admin
 POST   /calls/bulk-upload                                               admin
 GET    /calls/llamadores                                                admin, supervisor
 GET    /calls/my-assignments                                            llamador
+GET    /campaign-verify-team                                            admin
+GET    /campaign-verify-team/:sourceId                                  admin
+PATCH  /campaign-verify-team/:sourceId/assignments                      admin
+POST   /campaign-verify-team/:sourceId/release                          admin
+PATCH  /campaign-verify-team/:sourceId/settings                         admin
+PATCH  /campaign-verify-team/:sourceId/team                             admin
+POST   /campaign-verify/:sourceId/decide                                digitador
+GET    /campaign-verify/:sourceId/group                                 digitador
 GET    /campaign-verify/:sourceId/pending                               digitador
 GET    /campaign-verify/:sourceId/records/:cedula                       digitador
 POST   /campaign-verify/:sourceId/records/:cedula                       digitador
+POST   /campaign-verify/:sourceId/records/:cedula/fix                   digitador
 POST   /campaign-verify/:sourceId/records/:cedula/undo                  digitador
+POST   /campaign-verify/:sourceId/records/:cedula/unfix                 digitador
 POST   /campaign-verify/:sourceId/return                                digitador
 GET    /campaign-verify/sources                                         digitador
 GET    /census/censo-import-status                                      admin, superadmin
@@ -313,9 +323,11 @@ GET    /platform/digitizer-requests                                     superadm
 POST   /platform/digitizer-requests/:id/approve                         superadmin
 POST   /platform/digitizer-requests/:id/reject                          superadmin
 POST   /platform/integrate                                              superadmin
+GET    /platform/integrate/jobs                                         superadmin
 POST   /platform/integrate/preview                                      superadmin
 POST   /platform/integrate/selected                                     superadmin
 POST   /platform/integrate/selected/preview                             superadmin
+POST   /platform/integrate/start                                        superadmin
 GET    /platform/neighborhoods                                          superadmin
 POST   /platform/neighborhoods                                          superadmin
 DELETE /platform/neighborhoods/:id                                      superadmin
@@ -341,6 +353,9 @@ POST   /platform/storage/s3-check/browser-verify                        superadm
 GET    /platform/verify                                                 superadmin
 PATCH  /platform/verify                                                 superadmin
 PATCH  /platform/verify/assignments                                     superadmin
+POST   /platform/verify/release                                         superadmin
+PATCH  /platform/verify/settings                                        superadmin
+PATCH  /platform/verify/team                                            superadmin
 GET    /report-formats                                                  admin, supervisor, viewer
 POST   /report-formats                                                  admin, supervisor
 DELETE /report-formats/:id                                              admin, supervisor
@@ -385,4 +400,9 @@ POST   /users/visores                                                   admin
 GET    /verify-returns                                                  admin
 POST   /verify-returns/:cedula/correct                                  admin
 POST   /verify-returns/:cedula/remove                                   admin
+POST   /verify-returns/:cedula/review                                   admin
+GET    /verify-returns/export.xlsx                                      admin
+GET    /verify-returns/integrated                                       admin
 GET    /verify-returns/list                                             admin
+GET    /verify-returns/rejected                                         admin
+GET    /verify-returns/summary                                          admin

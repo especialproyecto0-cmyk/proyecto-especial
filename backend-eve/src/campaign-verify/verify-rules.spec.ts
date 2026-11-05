@@ -3,9 +3,13 @@ import {
   campaignReturnText,
   cleanCampaignReturn,
   cleanDecision,
+  cleanVerifySettings,
   effectiveStatusSql,
   onlyVerified,
+  PACKET_SIZE,
+  packetsFor,
   personFingerprintSql,
+  releasesAt,
   schemaOf,
   statusesSql,
   universeSql,
@@ -100,5 +104,38 @@ describe('Las consultas de la campaña de origen', () => {
     expect(status).toContain("WHEN v.cedula IS NULL THEN 'pending'");
     expect(status).toContain('IS DISTINCT FROM');
     expect(statusesSql('"campaign_3"', '$1')).toContain('campaign_verify_records');
+  });
+});
+
+describe('En equipo: paquetes y cómo se reparte', () => {
+  it('cuántos paquetes salen: cada grupo de PACKET_SIZE en PACKET_SIZE', () => {
+    expect(PACKET_SIZE).toBe(200);
+    expect(packetsFor([])).toBe(0);
+    expect(packetsFor([1, 37, 200])).toBe(3);
+    expect(packetsFor([201])).toBe(2);
+    expect(packetsFor([450, 0, -3])).toBe(3);
+  });
+
+  it('un paquete quieto vuelve a la bolsa a los días escogidos', () => {
+    const touched = new Date('2026-11-02T15:00:00Z');
+    expect(releasesAt(touched, 2).toISOString()).toBe('2026-11-04T15:00:00.000Z');
+  });
+
+  it('cómo se reparte: «Solo» o «A mano», y los días de una lista', () => {
+    expect(cleanVerifySettings({ mode: 'team' })).toEqual({ mode: 'team' });
+    expect(cleanVerifySettings({ mode: 'manual', idleDays: '3' })).toEqual({ mode: 'manual', idleDays: 3 });
+    expect(cleanVerifySettings({ mode: 'todos' })).toEqual({ error: 'Escoge cómo se reparte' });
+    expect(cleanVerifySettings({ idleDays: 4 })).toEqual({ error: 'Escoge a los cuántos días vuelve a la bolsa' });
+    expect(cleanVerifySettings({})).toEqual({ error: 'No hay nada que cambiar' });
+  });
+
+  it('mirar solo unas cédulas (una ficha, decidir varias) filtra cada rol por la cédula', () => {
+    const sql = universeSql('"campaign_3"', undefined, '$1');
+    expect(sql).toContain('c."personCedula" = ANY($1)');
+    expect(sql).toContain('l."personCedula" = ANY($1)');
+    expect(sql).toContain('a."personCedula" = ANY($1)');
+    const both = universeSql('"campaign_3"', '$1', '$2');
+    expect(both).toContain('l."coordinatorCedula" = ANY($1) AND l."personCedula" = ANY($2)');
+    expect(statusesSql('"campaign_3"', undefined, '$1')).toContain('a."personCedula" = ANY($1)');
   });
 });

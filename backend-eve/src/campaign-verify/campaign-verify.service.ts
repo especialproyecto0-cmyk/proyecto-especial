@@ -7,7 +7,7 @@ import type { Campaign } from '../tenancy/campaign.entity.js';
 import { DataVersions } from '../tenancy/data-versions.js';
 import { AutoCrossService } from '../census/auto-cross.service.js';
 import { draftColumns } from '../digitizers/digitizer-sheets.service.js';
-import { colombiaDayStart, parseScope } from '../digitizers/digitizer-rules.js';
+import { parseScope } from '../digitizers/digitizer-rules.js';
 import { colombiaDay } from '../digitizers/digitizer-sheets.rules.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { inParts, sumInParts } from '../shared/in-parts.js';
@@ -16,9 +16,13 @@ import {
   APPROVED,
   CAMPAIGN_RETURN_FIELDS,
   campaignReturnText,
+  canAskReview,
   cleanCampaignReturn,
   cleanDecision,
+  cleanReviewNote,
   personFingerprintSql,
+  recordsWhere,
+  rejectText,
   ROLE_LABELS,
   schemaOf,
   statusesSql,
@@ -40,17 +44,31 @@ interface CurrentUser {
   role: string;
   personCedula?: string;
 }
-interface Setup {
+export interface Setup {
   sourceId: number;
   destinationId: number;
   enabled: boolean;
+  mode: string;
+  idleDays: number;
 }
 
-const PENDING_LIMIT = 500;
-const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-const approvedIn = `('${APPROVED.join("','")}')`;
-const rowsOf = (out: unknown): Array<Record<string, any>> => (Array.isArray(out) && Array.isArray(out[0]) ? out[0] : (out as Array<Record<string, any>>));
+// Lo que puede hacer un verificador en una campaña de origen (ver verifierAccess)
+export interface VerifierAccess {
+  user: { username: string; name: string; campaignId: number };
+  sourceId: number;
+  destinationId: number;
+  setup: Setup;
+  // Los coordinadores que le dieron fijos, y si está en el equipo (con la bolsa prendida)
+  pins: string[];
+  inTeam: boolean;
+  S: string;
+}
+
+const GROUP_LIMIT = 300;
+export const fullName = (first?: string | null, last?: string | null) => (first ? `${first} ${last ?? ''}`.trim() : '');
+export const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+export const approvedIn = `('${APPROVED.join("','")}')`;
+export const rowsOf = (out: unknown): Array<Record<string, any>> => (Array.isArray(out) && Array.isArray(out[0]) ? out[0] : (out as Array<Record<string, any>>));
 
 @Injectable()
 export class CampaignVerifyService {
@@ -72,7 +90,7 @@ export class CampaignVerifyService {
 
   async setupOf(sourceId: number): Promise<Setup | null> {
     const rows: Setup[] = await this.main.query(
-      `SELECT "sourceId", "destinationId", enabled FROM public.campaign_verify_setups WHERE "sourceId" = $1`,
+      `SELECT "sourceId", "destinationId", enabled, mode, "idleDays" FROM public.campaign_verify_setups WHERE "sourceId" = $1`,
       [sourceId],
     );
     return rows[0] ?? null;
@@ -100,7 +118,7 @@ export class CampaignVerifyService {
   // Los avisos de unas personas de la campaña de origen (al verificarlas):
   // cédula que no está en el censo, ya está en la campaña destino, celular o
   // dirección repetidos en la campaña de origen. Solo ayudan: se verifica todo.
-  private async alertsFor(sourceId: number, destinationId: number, cedulas: string[]) {
+  async alertsFor(sourceId: number, destinationId: number, cedulas: string[]) {
     const out = new Map<string, Array<{ kind: string; tone: 'bad' | 'warn' | 'info'; text: string }>>();
     if (cedulas.length === 0) return out;
     const S = schemaOf(sourceId);
@@ -166,7 +184,7 @@ export class CampaignVerifyService {
 
   // ================= El Super Admin =================
 
-  private pair(sourceId: number, destinationId: number): [Campaign, Campaign] {
+  pair(sourceId: number, destinationId: number): [Campaign, Campaign] {
     const source = this.campaign(sourceId);
     const destination = this.campaign(destinationId);
     if (source.id === destination.id) throw new BadRequestException('Escoge dos campañas distintas');
@@ -174,7 +192,7 @@ export class CampaignVerifyService {
   }
 
   // Los digitadores con «Verificar» de la campaña destino (para asignarlos)
-  private async destinationVerifiers(destinationId: number): Promise<Array<{ username: string; name: string }>> {
+  async destinationVerifiers(destinationId: number): Promise<Array<{ username: string; name: string }>> {
     const D = schemaOf(destinationId);
     const rows: Array<Record<string, any>> = await this.main.query(
       `SELECT u.username, u."digitizerScope", p."firstName", p."lastName" FROM ${D}.users u LEFT JOIN ${D}.persons p ON p.cedula = u."personCedula"
@@ -183,99 +201,19 @@ export class CampaignVerifyService {
     return rows.filter((r) => parseScope(r.digitizerScope).verify).map((r) => ({ username: r.username, name: fullName(r.firstName, r.lastName) || r.username }));
   }
 
-  // Cómo va: el total por estado, por nivel, por coordinador (con su
-  // verificador) y lo de cada verificador hoy y en total
-  async overview(sourceIdInput: unknown, destinationIdInput: unknown, now = new Date()) {
-    const [source, destination] = this.pair(Number(sourceIdInput), Number(destinationIdInput));
-    const setup = await this.setupOf(source.id);
-    const base = { source: { id: source.id, name: source.name }, destination: { id: destination.id, name: destination.name } };
-    if (!setup?.enabled || setup.destinationId !== destination.id) {
-      const other = setup?.enabled ? this.tenancy.findCampaign(setup.destinationId) : null;
-      return { ...base, enabled: false, otherDestination: other ? { id: other.id, name: other.name } : null };
-    }
-    const S = schemaOf(source.id);
-    const [groups, coordinators, assignments, verifiers, stats] = await Promise.all([
-      this.main.query(
-        `WITH st AS MATERIALIZED (${statusesSql(S)}),
-              r AS (SELECT st.*, (st.status IN ${approvedIn} AND st."integratedAt" IS NULL
-                                  AND (st.level = 0 OR c.status IN ${approvedIn}) AND (st.level < 2 OR l.status IN ${approvedIn})) AS ready
-                      FROM st LEFT JOIN st c ON c.cedula = st.coord LEFT JOIN st l ON l.cedula = st.leader)
-         SELECT coord, level, status, count(*)::int AS n,
-                (count(*) FILTER (WHERE "integratedAt" IS NOT NULL))::int AS integrated, (count(*) FILTER (WHERE ready))::int AS ready
-           FROM r GROUP BY 1, 2, 3`,
-      ) as Promise<Array<{ coord: string; level: number; status: string; n: number; integrated: number; ready: number }>>,
-      this.main.query(
-        `SELECT c."personCedula" AS cedula, p."firstName", p."lastName" FROM ${S}.coordinators c LEFT JOIN ${S}.persons p ON p.cedula = c."personCedula"
-          ORDER BY p."firstName", p."lastName"`,
-      ) as Promise<Array<Record<string, any>>>,
-      this.main.query(`SELECT "coordinatorCedula", "verifierUsername" FROM public.campaign_verify_assignments WHERE "sourceId" = $1`, [
-        source.id,
-      ]) as Promise<Array<{ coordinatorCedula: string; verifierUsername: string }>>,
-      this.destinationVerifiers(destination.id),
-      this.main.query(
-        `SELECT "decidedBy", (count(*) FILTER (WHERE "decidedAt" >= $1))::int AS today, count(*)::int AS total, max("integratedAt") AS "lastIntegratedAt"
-           FROM ${S}.campaign_verify_records WHERE status <> 'pending' GROUP BY 1`,
-        [colombiaDayStart(now)],
-      ) as Promise<Array<{ decidedBy: string | null; today: number; total: number; lastIntegratedAt: Date | null }>>,
-    ]);
-    const totals = { total: 0, ok: 0, unlisted: 0, rejected: 0, returned: 0, pending: 0, integrated: 0, ready: 0 };
-    const levels = [0, 1, 2].map((level) => ({ level, role: ROLE_LABELS[level], total: 0, decided: 0 }));
-    const byCoord = new Map<string, { total: number; decided: number; returned: number; pending: number }>();
-    for (const g of groups) {
-      totals.total += g.n;
-      totals[g.status as 'ok'] += g.n;
-      totals.integrated += g.integrated;
-      totals.ready += g.ready;
-      const decided = ['ok', 'unlisted', 'rejected'].includes(g.status) ? g.n : 0;
-      levels[g.level].total += g.n;
-      levels[g.level].decided += decided;
-      const c = byCoord.get(g.coord) ?? { total: 0, decided: 0, returned: 0, pending: 0 };
-      c.total += g.n;
-      c.decided += decided;
-      if (g.status === 'returned') c.returned += g.n;
-      if (g.status === 'pending') c.pending += g.n;
-      byCoord.set(g.coord, c);
-    }
-    const assigned = new Map(assignments.map((a) => [a.coordinatorCedula, a.verifierUsername]));
-    const verifierNames = new Map(verifiers.map((v) => [v.username, v.name]));
-    const statsBy = new Map(stats.map((s) => [s.decidedBy, s]));
-    const lastIntegratedAt = stats.reduce<Date | null>((max, s) => (s.lastIntegratedAt && (!max || s.lastIntegratedAt > max) ? s.lastIntegratedAt : max), null);
-    return {
-      ...base,
-      enabled: true,
-      otherDestination: null,
-      totals,
-      levels,
-      lastIntegratedAt,
-      coordinators: coordinators.map((c) => {
-        const username = assigned.get(c.cedula) ?? null;
-        return {
-          cedula: c.cedula,
-          name: fullName(c.firstName, c.lastName) || c.cedula,
-          verifier: username,
-          // Si ese verificador ya no tiene el permiso (o se quitó su cuenta), sale sin nombre
-          verifierName: username ? (verifierNames.get(username) ?? null) : null,
-          ...(byCoord.get(c.cedula) ?? { total: 0, decided: 0, returned: 0, pending: 0 }),
-        };
-      }),
-      verifiers: verifiers.map((v) => ({
-        ...v,
-        coordinators: assignments.filter((a) => a.verifierUsername === v.username).length,
-        today: statsBy.get(v.username)?.today ?? 0,
-        total: statsBy.get(v.username)?.total ?? 0,
-      })),
-    };
-  }
-
   // Prender o apagar. Una campaña de origen se verifica para una sola
-  // destino: si cambia de destino, se quitan las asignaciones (los
-  // verificadores eran de la otra).
+  // destino: si cambia de destino, se quitan los coordinadores fijos, el
+  // equipo y los paquetes (los verificadores eran de la otra).
   async setEnabled(input: Record<string, unknown>) {
     const [source, destination] = this.pair(Number(input.sourceId), Number(input.destinationId));
     if (typeof input.enabled !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
     const before = await this.setupOf(source.id);
     await this.main.transaction(async (m) => {
-      if (before && before.destinationId !== destination.id) await m.query(`DELETE FROM public.campaign_verify_assignments WHERE "sourceId" = $1`, [source.id]);
+      if (before && before.destinationId !== destination.id) {
+        for (const table of ['campaign_verify_assignments', 'campaign_verify_team', 'campaign_verify_holds']) {
+          await m.query(`DELETE FROM public.${table} WHERE "sourceId" = $1`, [source.id]);
+        }
+      }
       await m.query(
         `INSERT INTO public.campaign_verify_setups ("sourceId", "destinationId", enabled, "createdAt", "updatedAt") VALUES ($1, $2, $3, now(), now())
          ON CONFLICT ("sourceId") DO UPDATE SET "destinationId" = $2, enabled = $3, "updatedAt" = now()`,
@@ -283,36 +221,6 @@ export class CampaignVerifyService {
       );
     });
     return { enabled: input.enabled };
-  }
-
-  // Quién verifica a un coordinador de la campaña de origen (o a varios a la vez); null lo quita
-  async setAssignment(input: Record<string, unknown>) {
-    const sourceId = Number(input.sourceId);
-    const setup = await this.setupOf(sourceId);
-    if (!setup?.enabled) throw new ConflictException('Primero prende «Verificar antes de integrar»');
-    const cedulas = [...new Set((Array.isArray(input.coordinators) ? input.coordinators : [input.coordinatorCedula]).map(text).filter(Boolean))];
-    if (cedulas.length === 0) throw new BadRequestException('Escoge el coordinador');
-    const found: Array<{ cedula: string }> = await this.main.query(
-      `SELECT "personCedula" AS cedula FROM ${schemaOf(sourceId)}.coordinators WHERE "personCedula" = ANY($1)`,
-      [cedulas],
-    );
-    if (found.length !== cedulas.length) throw new NotFoundException('Ese coordinador no está en la campaña');
-    const username = input.verifierUsername === null ? null : text(input.verifierUsername);
-    if (username === '') throw new BadRequestException('Escoge el verificador');
-    if (username && !(await this.destinationVerifiers(setup.destinationId)).some((v) => v.username === username)) {
-      throw new BadRequestException('Ese digitador no tiene el permiso «Verificar»');
-    }
-    if (username === null) {
-      await this.main.query(`DELETE FROM public.campaign_verify_assignments WHERE "sourceId" = $1 AND "coordinatorCedula" = ANY($2)`, [sourceId, cedulas]);
-    } else {
-      await this.main.query(
-        `INSERT INTO public.campaign_verify_assignments ("sourceId", "coordinatorCedula", "verifierUsername", "createdAt")
-         SELECT $1, c, $3, now() FROM unnest($2::text[]) AS c
-         ON CONFLICT ("sourceId", "coordinatorCedula") DO UPDATE SET "verifierUsername" = $3`,
-        [sourceId, cedulas, username],
-      );
-    }
-    return { ok: true, coordinators: cedulas.length };
   }
 
   // ================= El verificador =================
@@ -338,153 +246,57 @@ export class CampaignVerifyService {
     );
   }
 
-  private async meVerifier(me: CurrentUser) {
+  async meVerifier(me: CurrentUser) {
     const campaignId = this.tenancy.currentCampaignId();
     const user = await this.usersRepository.findOne({ where: { username: me.username, role: 'digitador' }, relations: ['person'] });
     if (campaignId === undefined || !user || !parseScope(user.digitizerScope).verify) throw new ForbiddenException('No tienes el permiso de verificar');
     return { username: user.username, name: fullName(user.person?.firstName, user.person?.lastName) || user.username, campaignId };
   }
 
-  // Una campaña que le asignaron: sus coordinadores
-  private async myAssignment(me: CurrentUser, sourceIdInput: unknown) {
+  // Una campaña que verifica: tiene que estar en el equipo (con la bolsa
+  // prendida) o tener coordinadores fijos. Puede decidir a cualquiera de esa
+  // campaña (no solo a los de su paquete).
+  async verifierAccess(me: CurrentUser, sourceIdInput: unknown): Promise<VerifierAccess> {
     const user = await this.meVerifier(me);
     const sourceId = Number(sourceIdInput);
     const setup = Number.isInteger(sourceId) ? await this.setupOf(sourceId) : null;
     if (!setup?.enabled || setup.destinationId !== user.campaignId) throw new NotFoundException('Esa campaña no se está verificando');
-    const rows: Array<{ coordinatorCedula: string }> = await this.main.query(
-      `SELECT "coordinatorCedula" FROM public.campaign_verify_assignments WHERE "sourceId" = $1 AND "verifierUsername" = $2`,
-      [sourceId, user.username],
-    );
-    if (rows.length === 0) throw new ForbiddenException('No te asignaron coordinadores de esa campaña');
-    return { user, sourceId, destinationId: setup.destinationId, coords: rows.map((r) => r.coordinatorCedula), S: schemaOf(sourceId) };
-  }
-
-  // Las campañas que le asignaron (para escoger arriba en «Verificar»), con cuánto le falta
-  async mySources(me: CurrentUser) {
-    const user = await this.meVerifier(me);
-    const rows: Array<{ sourceId: number; coordinatorCedula: string }> = await this.main.query(
-      `SELECT a."sourceId", a."coordinatorCedula" FROM public.campaign_verify_assignments a
-         JOIN public.campaign_verify_setups s ON s."sourceId" = a."sourceId"
-        WHERE a."verifierUsername" = $1 AND s.enabled AND s."destinationId" = $2`,
-      [user.username, user.campaignId],
-    );
-    const bySource = new Map<number, string[]>();
-    for (const r of rows) bySource.set(r.sourceId, [...(bySource.get(r.sourceId) ?? []), r.coordinatorCedula]);
-    const sources = [];
-    for (const [sourceId, coords] of bySource) {
-      const campaign = this.tenancy.findCampaign(sourceId);
-      if (!campaign) continue;
-      const S = schemaOf(sourceId);
-      const [[{ pending }], names] = await Promise.all([
-        this.main.query(`SELECT count(*)::int AS pending FROM (${statusesSql(S, '$1')}) s WHERE s.status = 'pending'`, [coords]) as Promise<
-          Array<{ pending: number }>
-        >,
-        this.main.query(`SELECT cedula, "firstName", "lastName" FROM ${S}.persons WHERE cedula = ANY($1) ORDER BY "firstName", "lastName"`, [
-          coords,
-        ]) as Promise<Array<Record<string, any>>>,
-      ]);
-      sources.push({
+    const [pins, team] = await Promise.all([
+      this.main.query(`SELECT "coordinatorCedula" FROM public.campaign_verify_assignments WHERE "sourceId" = $1 AND "verifierUsername" = $2`, [
         sourceId,
-        name: campaign.name,
-        pending,
-        coordinators: names.map((p) => ({ cedula: p.cedula, name: fullName(p.firstName, p.lastName) || p.cedula })),
-      });
-    }
-    return { sources };
+        user.username,
+      ]) as Promise<Array<{ coordinatorCedula: string }>>,
+      this.main.query(`SELECT 1 FROM public.campaign_verify_team WHERE "sourceId" = $1 AND "verifierUsername" = $2`, [sourceId, user.username]) as Promise<
+        unknown[]
+      >,
+    ]);
+    const inTeam = setup.mode !== 'manual' && team.length > 0;
+    if (!inTeam && pins.length === 0) throw new ForbiddenException('No estás verificando esa campaña');
+    return { user, sourceId, destinationId: setup.destinationId, setup, pins: pins.map((r) => r.coordinatorCedula), inTeam, S: schemaOf(sourceId) };
   }
 
-  // Lo que le falta, de arriba hacia abajo: cada coordinador, sus líderes y
-  // los afiliados de cada líder (para «Uno por uno» y «Tabla»). Hasta
-  // PENDING_LIMIT filas (truncated: hay más).
-  async pendingList(me: CurrentUser, sourceIdInput: unknown, query: { coordinator?: unknown }) {
-    const a = await this.myAssignment(me, sourceIdInput);
-    const only = text(query.coordinator);
-    const coords = only ? a.coords.filter((c) => c === only) : a.coords;
-    const S = a.S;
-    const [rows, groups] = await Promise.all([
-      this.main.query(
-        `SELECT s.cedula, s.coord, s.leader, s.level, p."firstName", p."lastName", p.phone, p.address, p.neighborhood,
-                (p."photoPath" IS NOT NULL) AS "hasPhoto", v."correctedAt"
-           FROM (${statusesSql(S, '$1')}) s
-           JOIN ${S}.persons p ON p.cedula = s.cedula
-           LEFT JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
-          WHERE s.status = 'pending'
-          ORDER BY s.coord, s.level, s.leader NULLS FIRST, p."firstName", p."lastName", s.cedula
-          LIMIT ${PENDING_LIMIT + 1}`,
-        [coords],
-      ) as Promise<Array<Record<string, any>>>,
-      this.main.query(
-        `SELECT s.coord, CASE WHEN s.level = 2 THEN s.leader END AS leader, count(*)::int AS total,
-                (count(*) FILTER (WHERE s.status = 'pending'))::int AS pending,
-                cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
-           FROM (${statusesSql(S, '$1')}) s
-           LEFT JOIN ${S}.persons cp ON cp.cedula = s.coord
-           LEFT JOIN ${S}.persons lp ON lp.cedula = CASE WHEN s.level = 2 THEN s.leader END
-          GROUP BY 1, 2, 5, 6, 7, 8`,
-        [coords],
-      ) as Promise<Array<Record<string, any>>>,
-    ]);
-    const page = rows.slice(0, PENDING_LIMIT);
-    const alerts = await this.alertsFor(a.sourceId, a.destinationId, page.map((r) => r.cedula));
-    const groupKey = (coord: string, leader: string | null) => `${coord}|${leader ?? ''}`;
-    const names = new Map(groups.map((g) => [groupKey(g.coord, g.leader), g]));
-    return {
-      truncated: rows.length > PENDING_LIMIT,
-      // «Coordinador y sus líderes» primero, después cada líder con sus afiliados
-      groups: groups
-        .filter((g) => g.pending > 0)
-        .map((g) => ({
-          key: groupKey(g.coord, g.leader),
-          coordinatorCedula: g.coord,
-          coordinatorName: fullName(g.coordFirst, g.coordLast) || g.coord,
-          leaderCedula: g.leader,
-          leaderName: g.leader ? fullName(g.leaderFirst, g.leaderLast) || g.leader : null,
-          total: g.total,
-          pending: g.pending,
-        })),
-      rows: page.map((r) => {
-        const level = Number(r.level);
-        const g = names.get(groupKey(r.coord, level === 2 ? r.leader : null));
-        return {
-          cedula: r.cedula,
-          role: ROLE_LABELS[level],
-          level,
-          group: groupKey(r.coord, level === 2 ? r.leader : null),
-          firstName: r.firstName,
-          lastName: r.lastName,
-          phone: r.phone,
-          address: r.address,
-          neighborhood: r.neighborhood,
-          coordinatorCedula: r.coord,
-          coordinatorName: g ? fullName(g.coordFirst, g.coordLast) || r.coord : r.coord,
-          leaderCedula: level === 2 ? r.leader : null,
-          leaderName: level === 2 && g ? fullName(g.leaderFirst, g.leaderLast) || r.leader : null,
-          hasPhoto: r.hasPhoto,
-          corrected: !!r.correctedAt,
-          alerts: (alerts.get(r.cedula) ?? []).map((x) => ({ kind: x.kind, tone: x.tone })),
-        };
-      }),
-    };
+  // Decidió algo: su paquete sigue vivo (no vuelve a la bolsa por quieto)
+  async touchHolds(m: EntityManager | DataSource, sourceId: number, username: string, now = new Date()) {
+    await m.query(`UPDATE public.campaign_verify_holds SET "touchedAt" = $3 WHERE "sourceId" = $1 AND "verifierUsername" = $2`, [sourceId, username, now]);
   }
 
   // Una persona, completa, para verificarla (o done: true si ya se decidió)
   async record(me: CurrentUser, sourceIdInput: unknown, cedulaInput: unknown) {
-    const a = await this.myAssignment(me, sourceIdInput);
+    const a = await this.verifierAccess(me, sourceIdInput);
     const cedula = text(cedulaInput);
     const S = a.S;
     const [row] = (await this.main.query(
       `SELECT s.cedula, s.coord, s.leader, s.level, s.status, p.*, v."correctedAt", v."correctedByName", v."lastReturnFields", v."lastReturnNote",
-              v."lastReturnByName", v."previousCedula",
+              v."lastReturnByName", v."previousCedula", v."reviewAskedAt", v."reviewNote", v."reviewWas", v.before,
               cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
-         FROM (${statusesSql(S, '$1')}) s
+         FROM (${statusesSql(S, undefined, '$1')}) s
          JOIN ${S}.persons p ON p.cedula = s.cedula
          LEFT JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
          LEFT JOIN ${S}.persons cp ON cp.cedula = s.coord
-         LEFT JOIN ${S}.persons lp ON lp.cedula = s.leader
-        WHERE s.cedula = $2`,
-      [a.coords, cedula],
+         LEFT JOIN ${S}.persons lp ON lp.cedula = s.leader`,
+      [[cedula]],
     )) as Array<Record<string, any>>;
-    if (!row) throw new NotFoundException('Esa persona no está entre las que verificas');
+    if (!row) throw new NotFoundException('Esa persona no está en esa campaña');
     if (row.status !== 'pending') return { record: null, done: true };
     const alerts = (await this.alertsFor(a.sourceId, a.destinationId, [cedula])).get(cedula) ?? [];
     const level = Number(row.level);
@@ -516,17 +328,23 @@ export class CampaignVerifyService {
               previousCedula: row.previousCedula,
             }
           : null,
+        // La campaña de origen pide revisarlo otra vez (no había entrado): su nota y qué se había decidido
+        review: row.reviewAskedAt ? { at: row.reviewAskedAt, note: row.reviewNote, was: row.reviewWas } : null,
+        // Lo que ya se corrigió en la tabla (cómo estaba antes), para «Deshacer»
+        fixed: row.before && typeof row.before === 'object' ? row.before : {},
       },
     };
   }
 
-  // La persona por verificar (de sus coordinadores) con sus datos de ahora
-  private async pendingPerson(m: EntityManager, a: { S: string; coords: string[] }, cedula: string) {
+  // La persona por verificar con sus datos de ahora (y lo que ya se le corrigió en la tabla)
+  private async pendingPerson(m: EntityManager, a: { S: string }, cedula: string) {
     const [row] = (await m.query(
-      `SELECT s.status, p.* FROM (${statusesSql(a.S, '$1')}) s JOIN ${a.S}.persons p ON p.cedula = s.cedula WHERE s.cedula = $2 FOR UPDATE OF p`,
-      [a.coords, cedula],
+      `SELECT s.status, v.before AS "fixedBefore", p.* FROM (${statusesSql(a.S, undefined, '$1')}) s JOIN ${a.S}.persons p ON p.cedula = s.cedula
+         LEFT JOIN ${a.S}.campaign_verify_records v ON v.cedula = s.cedula
+        FOR UPDATE OF p`,
+      [[cedula]],
     )) as Array<Record<string, any>>;
-    if (!row) throw new NotFoundException('Esa persona no está entre las que verificas');
+    if (!row) throw new NotFoundException('Esa persona no está en esa campaña');
     if (row.status !== 'pending') throw new ConflictException('Esa persona ya se verificó');
     return row;
   }
@@ -534,21 +352,23 @@ export class CampaignVerifyService {
   // ✓ entra · ⚠ entra para verificar después · ✗ no entra (con su motivo).
   // Con ✓ o ⚠ se guarda en la campaña de origen lo que corrigió (la cédula no).
   async decide(me: CurrentUser, sourceIdInput: unknown, cedulaInput: unknown, input: Record<string, unknown>, now = new Date()) {
-    const a = await this.myAssignment(me, sourceIdInput);
+    const a = await this.verifierAccess(me, sourceIdInput);
     const clean = cleanDecision(input);
     if ('error' in clean) throw new BadRequestException(clean.error);
     const cedula = text(cedulaInput);
     let edited = false;
     await this.main.transaction(async (m) => {
       const person = await this.pendingPerson(m, a, cedula);
-      let before: Record<string, string | null> | null = null;
+      // Lo corregido antes en la tabla se suma (para que «Deshacer» lo devuelva todo)
+      const fixed = (person.fixedBefore && typeof person.fixedBefore === 'object' ? person.fixedBefore : {}) as Record<string, string | null>;
+      let before: Record<string, string | null> | null = Object.keys(fixed).length ? { ...fixed } : null;
       if (clean.decision !== 'rejected') {
         const sent = Object.fromEntries(Object.entries(input).filter(([k]) => (VERIFY_EDITABLE as readonly string[]).includes(k)));
         const cleaned = draftColumns({ ...person, ...sent, cedula } as never) as Record<VerifyEditable, string | null>;
         if (!cleaned.firstName || !cleaned.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
         const changed = VERIFY_EDITABLE.filter((k) => k in sent && (cleaned[k] ?? null) !== (person[k] ?? null));
         if (changed.length) {
-          before = Object.fromEntries(changed.map((k) => [k, person[k] ?? null]));
+          before = { ...Object.fromEntries(changed.map((k) => [k, person[k] ?? null])), ...fixed };
           await m.query(`UPDATE ${a.S}.persons SET ${changed.map((k, i) => `"${k}" = $${i + 2}`).join(', ')} WHERE cedula = $1`, [
             cedula,
             ...changed.map((k) => cleaned[k] ?? null),
@@ -564,6 +384,7 @@ export class CampaignVerifyService {
         [cedula, clean.decision, clean.reason, clean.note, a.user.username, a.user.name, now, before ? JSON.stringify(before) : null],
       );
       await this.recordActivity(m, a.destinationId, a.user.username, a.sourceId, now, clean.decision === 'rejected' ? { notIn: 1 } : { approved: 1 });
+      await this.touchHolds(m, a.sourceId, a.user.username, now);
     });
     if (edited) await this.dataVersions?.bump([a.sourceId]);
     return { ok: true, decision: clean.decision };
@@ -571,7 +392,7 @@ export class CampaignVerifyService {
 
   // «Devolver para corregir» a la campaña de origen: una o varias (desde la tabla)
   async returnRecords(me: CurrentUser, sourceIdInput: unknown, input: Record<string, unknown>, now = new Date()) {
-    const a = await this.myAssignment(me, sourceIdInput);
+    const a = await this.verifierAccess(me, sourceIdInput);
     const clean = cleanCampaignReturn(input);
     if ('error' in clean) throw new BadRequestException(clean.error);
     const cedulas = [...new Set((Array.isArray(input.cedulas) ? input.cedulas : []).map(text).filter(Boolean))];
@@ -580,25 +401,177 @@ export class CampaignVerifyService {
     const returned = await sumInParts(cedulas, async (part) => {
       const out = await this.main.query(
         `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt")
-         SELECT s.cedula, 'returned', NULL, $3, $4, $5, $6, $7, ${personFingerprintSql('p')}, NULL, now()
-           FROM (${statusesSql(a.S, '$1')}) s JOIN ${a.S}.persons p ON p.cedula = s.cedula
-          WHERE s.status = 'pending' AND s.cedula = ANY($2)
-         ON CONFLICT (cedula) DO UPDATE SET status = 'returned', reason = NULL, note = $3, "returnFields" = $4, "decidedBy" = $5, "decidedByName" = $6,
-                "decidedAt" = $7, fingerprint = EXCLUDED.fingerprint, before = NULL, "integratedAt" = NULL, "updatedAt" = now()
+         SELECT s.cedula, 'returned', NULL, $2, $3, $4, $5, $6, ${personFingerprintSql('p')}, NULL, now()
+           FROM (${statusesSql(a.S, undefined, '$1')}) s JOIN ${a.S}.persons p ON p.cedula = s.cedula
+          WHERE s.status = 'pending'
+         ON CONFLICT (cedula) DO UPDATE SET status = 'returned', reason = NULL, note = $2, "returnFields" = $3, "decidedBy" = $4, "decidedByName" = $5,
+                "decidedAt" = $6, fingerprint = EXCLUDED.fingerprint,
+                before = CASE WHEN campaign_verify_records.status = 'pending' THEN campaign_verify_records.before END, "integratedAt" = NULL, "updatedAt" = now()
          RETURNING cedula`,
-        [a.coords, part, clean.note, clean.fields.join(','), a.user.username, a.user.name, now],
+        [part, clean.note, clean.fields.join(','), a.user.username, a.user.name, now],
       );
       return rowsOf(out).length;
     });
     if (returned === 0) throw new ConflictException('Esas personas ya se verificaron');
     await this.recordActivity(this.main, a.destinationId, a.user.username, a.sourceId, now, { returned });
+    await this.touchHolds(this.main, a.sourceId, a.user.username, now);
     return { returned };
+  }
+
+  // «Tabla»: corregir un dato en la celda, sin decidir todavía. Queda en la
+  // campaña de origen; cómo estaba se guarda (para «Deshacer» y para que
+  // deshacer la decisión después lo devuelva todo).
+  async fix(me: CurrentUser, sourceIdInput: unknown, cedulaInput: unknown, input: Record<string, unknown>) {
+    const a = await this.verifierAccess(me, sourceIdInput);
+    const cedula = text(cedulaInput);
+    const field = text(input.field) as VerifyEditable;
+    if (!(VERIFY_EDITABLE as readonly string[]).includes(field)) throw new BadRequestException('Ese dato no se corrige aquí');
+    const value = typeof input.value === 'string' ? input.value : input.value === null ? null : '';
+    const out = await this.main.transaction(async (m) => {
+      const person = await this.pendingPerson(m, a, cedula);
+      const cleaned = draftColumns({ ...person, [field]: value, cedula } as never) as Record<VerifyEditable, string | null>;
+      if (!cleaned.firstName || !cleaned.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
+      const now = cleaned[field] ?? null;
+      const fixed = (person.fixedBefore && typeof person.fixedBefore === 'object' ? person.fixedBefore : {}) as Record<string, string | null>;
+      if (now === (person[field] ?? null)) return { value: now, changed: false, fixed };
+      const merged = { ...fixed, ...(field in fixed ? {} : { [field]: person[field] ?? null }) };
+      // Volvió a quedar como estaba: ya no cuenta como corregido
+      if (merged[field] === now) delete merged[field];
+      await m.query(`UPDATE ${a.S}.persons SET "${field}" = $2 WHERE cedula = $1`, [cedula, now]);
+      await m.query(
+        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, before, "updatedAt") VALUES ($1, 'pending', $2::jsonb, now())
+         ON CONFLICT (cedula) DO UPDATE SET before = $2::jsonb, "updatedAt" = now()`,
+        [cedula, Object.keys(merged).length ? JSON.stringify(merged) : null],
+      );
+      return { value: now, changed: true, fixed: merged };
+    });
+    if (out.changed) await this.dataVersions?.bump([a.sourceId]);
+    return { field, value: out.value, fixed: out.fixed };
+  }
+
+  // «Deshacer» lo corregido en una celda (mientras siga por verificar)
+  async unfix(me: CurrentUser, sourceIdInput: unknown, cedulaInput: unknown, input: Record<string, unknown>) {
+    const a = await this.verifierAccess(me, sourceIdInput);
+    const cedula = text(cedulaInput);
+    const field = text(input.field) as VerifyEditable;
+    if (!(VERIFY_EDITABLE as readonly string[]).includes(field)) throw new BadRequestException('Ese dato no se corrige aquí');
+    const out = await this.main.transaction(async (m) => {
+      const person = await this.pendingPerson(m, a, cedula);
+      const fixed = { ...((person.fixedBefore && typeof person.fixedBefore === 'object' ? person.fixedBefore : {}) as Record<string, string | null>) };
+      if (!(field in fixed)) return { value: person[field] ?? null, fixed };
+      const was = fixed[field];
+      delete fixed[field];
+      await m.query(`UPDATE ${a.S}.persons SET "${field}" = $2 WHERE cedula = $1`, [cedula, was]);
+      await m.query(`UPDATE ${a.S}.campaign_verify_records SET before = $2::jsonb, "updatedAt" = now() WHERE cedula = $1`, [
+        cedula,
+        Object.keys(fixed).length ? JSON.stringify(fixed) : null,
+      ]);
+      return { value: was, fixed };
+    });
+    await this.dataVersions?.bump([a.sourceId]);
+    return { field, ...out };
+  }
+
+  // Decidir varios a la vez (✓ · ⚠ · ✗ con su motivo), sin corregir datos.
+  // Solo los que siguen por verificar; lo corregido antes en la tabla se
+  // conserva para «Deshacer». La pantalla solo deja aprobar así a los que no
+  // tienen avisos (o a un grupo que se está mirando con «Ver los N»).
+  async decideMany(me: CurrentUser, sourceIdInput: unknown, input: Record<string, unknown>, now = new Date()) {
+    const a = await this.verifierAccess(me, sourceIdInput);
+    const clean = cleanDecision(input);
+    if ('error' in clean) throw new BadRequestException(clean.error);
+    const cedulas = [...new Set((Array.isArray(input.cedulas) ? input.cedulas : []).map(text).filter(Boolean))];
+    if (cedulas.length === 0) throw new BadRequestException('Escoge al menos uno');
+    if (cedulas.length > VERIFY_RETURN_MAX) throw new BadRequestException(`Máximo ${VERIFY_RETURN_MAX.toLocaleString('es-CO')} a la vez`);
+    const decided = await sumInParts(cedulas, async (part) => {
+      const out = await this.main.query(
+        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt")
+         SELECT s.cedula, $2, $3, $4, NULL, $5, $6, $7, ${personFingerprintSql('p')}, NULL, now()
+           FROM (${statusesSql(a.S, undefined, '$1')}) s JOIN ${a.S}.persons p ON p.cedula = s.cedula
+          WHERE s.status = 'pending'
+         ON CONFLICT (cedula) DO UPDATE SET status = $2, reason = $3, note = $4, "returnFields" = NULL, "decidedBy" = $5, "decidedByName" = $6,
+                "decidedAt" = $7, fingerprint = EXCLUDED.fingerprint,
+                before = CASE WHEN campaign_verify_records.status = 'pending' THEN campaign_verify_records.before END, "integratedAt" = NULL, "updatedAt" = now()
+         RETURNING cedula`,
+        [part, clean.decision, clean.reason, clean.note, a.user.username, a.user.name, now],
+      );
+      return rowsOf(out).length;
+    });
+    if (decided === 0) throw new ConflictException('Esas personas ya se verificaron');
+    await this.recordActivity(this.main, a.destinationId, a.user.username, a.sourceId, now, clean.decision === 'rejected' ? { notIn: decided } : { approved: decided });
+    await this.touchHolds(this.main, a.sourceId, a.user.username, now);
+    return { decided, decision: clean.decision };
+  }
+
+  // «Ver los N»: las personas de la campaña de origen con el mismo celular o
+  // la misma dirección que una, con cómo va cada una y quién la decidió.
+  async group(me: CurrentUser, sourceIdInput: unknown, query: { cedula?: unknown; kind?: unknown }) {
+    const a = await this.verifierAccess(me, sourceIdInput);
+    const cedula = text(query.cedula);
+    const kind = text(query.kind);
+    if (kind !== 'phone' && kind !== 'address') throw new BadRequestException('Escoge qué se repite: el celular o la dirección');
+    const S = a.S;
+    const [person] = (await this.main.query(`SELECT phone, address FROM ${S}.persons WHERE cedula = $1`, [cedula])) as Array<Record<string, any>>;
+    const value: string | null = person?.[kind] ?? null;
+    if (!person || !value) throw new NotFoundException('Esa persona no tiene ese dato');
+    const same: Array<{ cedula: string }> = await this.main.query(`SELECT cedula FROM ${S}.persons WHERE ${kind === 'phone' ? 'phone' : 'address'} = $1`, [value]);
+    const cedulas = same.map((r) => r.cedula);
+    const rows: Array<Record<string, any>> = await this.main.query(
+      `SELECT s.cedula, s.level, s.status, p."firstName", p."lastName", p.phone, p.address, p.neighborhood,
+              v.reason, v.note, v."returnFields", v."decidedBy", v."decidedByName", v."decidedAt", v."integratedAt",
+              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
+              h."verifierUsername" AS "heldBy"
+         FROM (${statusesSql(S, undefined, '$1')}) s
+         JOIN ${S}.persons p ON p.cedula = s.cedula
+         LEFT JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
+         LEFT JOIN ${S}.persons lp ON lp.cedula = CASE WHEN s.level = 2 THEN s.leader END
+         LEFT JOIN ${S}.persons cp ON cp.cedula = s.coord
+         LEFT JOIN public.campaign_verify_holds h ON h."sourceId" = $2 AND h.cedula = s.cedula
+        ORDER BY (s.cedula = $3) DESC, (s.status = 'pending') DESC, p."firstName", p."lastName", s.cedula
+        LIMIT ${GROUP_LIMIT}`,
+      [cedulas, a.sourceId, cedula],
+    );
+    const holders = [...new Set(rows.map((r) => r.heldBy).filter((u) => u && u !== a.user.username))];
+    const names = new Map((await this.destinationVerifiers(a.destinationId)).map((v) => [v.username, v.name]));
+    return {
+      kind,
+      value,
+      total: cedulas.length,
+      truncated: cedulas.length > GROUP_LIMIT,
+      leaders: new Set(rows.filter((r) => Number(r.level) === 2).map((r) => fullName(r.leaderFirst, r.leaderLast))).size,
+      rows: rows.map((r) => {
+        const level = Number(r.level);
+        return {
+          cedula: r.cedula,
+          role: ROLE_LABELS[level],
+          level,
+          firstName: r.firstName,
+          lastName: r.lastName,
+          phone: r.phone,
+          address: r.address,
+          neighborhood: r.neighborhood,
+          leaderName: level === 2 ? fullName(r.leaderFirst, r.leaderLast) || null : null,
+          coordinatorName: fullName(r.coordFirst, r.coordLast) || null,
+          status: r.status,
+          // Lo decidido: el motivo de ✗ o qué se devolvió, quién y cuándo
+          reason: r.status === 'rejected' ? r.reason : null,
+          returnFields: r.status === 'returned' ? String(r.returnFields ?? '').split(',').filter(Boolean) : [],
+          decidedByName: r.status === 'pending' ? null : r.decidedByName,
+          decidedAt: r.status === 'pending' ? null : r.decidedAt,
+          mine: r.status !== 'pending' && r.decidedBy === a.user.username,
+          integrated: !!r.integratedAt,
+          // En el paquete de otro verificador (se puede decidir igual)
+          heldByName: r.status === 'pending' && r.heldBy && r.heldBy !== a.user.username ? (names.get(r.heldBy) ?? null) : null,
+        };
+      }),
+      others: holders.length,
+    };
   }
 
   // Deshacer una decisión suya mientras no haya entrado a la campaña destino:
   // vuelve a quedar por verificar, con los datos como estaban antes de corregirlos
   async undo(me: CurrentUser, sourceIdInput: unknown, cedulaInput: unknown) {
-    const a = await this.myAssignment(me, sourceIdInput);
+    const a = await this.verifierAccess(me, sourceIdInput);
     const cedula = text(cedulaInput);
     let restored = false;
     await this.main.transaction(async (m) => {
@@ -615,8 +588,8 @@ export class CampaignVerifyService {
         await m.query(`UPDATE ${a.S}.persons SET ${keys.map((k, i) => `"${k}" = $${i + 2}`).join(', ')} WHERE cedula = $1`, [cedula, ...keys.map((k) => before[k])]);
         restored = true;
       }
-      // Si la campaña de origen lo había corregido antes, eso se conserva (el verificador lo vuelve a ver)
-      if (rec.correctedAt) {
+      // Si la campaña de origen lo había corregido (o pidió revisarlo), eso se conserva (el verificador lo vuelve a ver)
+      if (rec.correctedAt || rec.reviewAskedAt) {
         await m.query(
           `UPDATE ${a.S}.campaign_verify_records SET status = 'pending', reason = NULL, note = NULL, "returnFields" = NULL, "decidedBy" = NULL,
                   "decidedByName" = NULL, "decidedAt" = NULL, fingerprint = NULL, before = NULL, "updatedAt" = now() WHERE cedula = $1`,
@@ -642,7 +615,7 @@ export class CampaignVerifyService {
     const setup = await this.setupOf(campaignId);
     if (!setup?.enabled) return { active: false, destination: null, returned: 0 };
     const [{ returned }] = (await this.main.query(
-      `SELECT count(*)::int AS returned FROM (${statusesSql(S)}) s WHERE s.status = 'returned'`,
+      `SELECT count(*)::int AS returned FROM (${statusesSql(S, undefined, recordsWhere(S, "status = 'returned'"))}) s WHERE s.status = 'returned'`,
     )) as Array<{ returned: number }>;
     return { active: true, destination: { name: this.tenancy.findCampaign(setup.destinationId)?.name ?? '' }, returned };
   }
@@ -654,8 +627,8 @@ export class CampaignVerifyService {
     const filter = field && field in CAMPAIGN_RETURN_FIELDS ? field : null;
     const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 200);
     const offset = Math.max(Number(query.offset) || 0, 0);
-    const returned = `SELECT s.cedula, s.coord, s.leader, s.level, v."returnFields", v.note, v."decidedByName", v."decidedAt"
-                        FROM (${statusesSql(S)}) s JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
+    const returned = `SELECT s.cedula, s.coord, s.leader, s.level, v."returnFields", v.note, v."decidedAt"
+                        FROM (${statusesSql(S, undefined, recordsWhere(S, "status = 'returned'"))}) s JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
                        WHERE s.status = 'returned'`;
     const [rows, counts] = await Promise.all([
       this.main.query(
@@ -697,7 +670,7 @@ export class CampaignVerifyService {
           fields: String(r.returnFields ?? '').split(',').filter(Boolean),
           reason: campaignReturnText(r.returnFields, null),
           note: r.note,
-          by: r.decidedByName,
+          // Lo decidió la otra campaña: no se dice qué digitador (para que nadie lo presione)
           at: r.decidedAt,
           // La cédula solo se cambia aquí si es solo afiliado (la de un líder o coordinador, en Organización)
           canChangeCedula: level === 2,
@@ -708,17 +681,38 @@ export class CampaignVerifyService {
 
   private async returnedRow(m: EntityManager, S: string, cedula: string) {
     const [row] = (await m.query(
-      `SELECT s.level, v.* FROM (${statusesSql(S)}) s JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
-        WHERE s.cedula = $1 AND s.status = 'returned'`,
-      [cedula],
+      `SELECT s.level, v.* FROM (${statusesSql(S, undefined, '$1')}) s JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
+        WHERE s.status = 'returned'`,
+      [[cedula]],
     )) as Array<Record<string, any>>;
     if (!row) throw new ConflictException('Esa persona ya no está por corregir');
     return row;
   }
 
+  // «No entraron» con un motivo que puede ser un error (ver REVIEWABLE_REASONS)
+  private async rejectedRow(m: EntityManager, S: string, cedula: string) {
+    const [row] = (await m.query(
+      `SELECT s.level, v.* FROM (${statusesSql(S, undefined, '$1')}) s JOIN ${S}.campaign_verify_records v ON v.cedula = s.cedula
+        WHERE s.status = 'rejected' AND s."integratedAt" IS NULL`,
+      [[cedula]],
+    )) as Array<Record<string, any>>;
+    if (!row) throw new ConflictException('Esa persona ya no está en «No entraron»');
+    if (!canAskReview(row.reason)) throw new ConflictException('Ese motivo es definitivo: no se puede pedir que lo revisen otra vez');
+    return row;
+  }
+
+  // «Corregir y pedir revisión»: lo que no entró por un motivo que puede ser
+  // un error vuelve a la cola del verificador, con la nota de la campaña
+  async requestReview(me: CurrentUser, cedulaInput: unknown, input: Record<string, unknown>, now = new Date()) {
+    const clean = cleanReviewNote(input);
+    if ('error' in clean) throw new BadRequestException(clean.error);
+    return this.correct(me, cedulaInput, input, now, clean.note);
+  }
+
   // Lo corrige y vuelve a la cola del verificador. Si la cédula estaba mal (y
   // es solo afiliado), queda con la nueva, con su mismo líder, foto y datos.
-  async correct(me: CurrentUser, cedulaInput: unknown, input: Record<string, unknown>, now = new Date()) {
+  // review: es de «No entraron» y se pide revisarlo otra vez (con esa nota).
+  async correct(me: CurrentUser, cedulaInput: unknown, input: Record<string, unknown>, now = new Date(), review: string | null = null) {
     const { campaignId, S } = this.currentSource();
     const cedula = text(cedulaInput);
     const user = await this.usersRepository.findOne({ where: { username: me.username }, relations: ['person'] });
@@ -730,7 +724,7 @@ export class CampaignVerifyService {
     }
     let rekeyed = false;
     await this.main.transaction(async (m) => {
-      const rec = await this.returnedRow(m, S, cedula);
+      const rec = review ? await this.rejectedRow(m, S, cedula) : await this.returnedRow(m, S, cedula);
       const [person] = (await m.query(`SELECT * FROM ${S}.persons WHERE cedula = $1 FOR UPDATE`, [cedula])) as Array<Record<string, any>>;
       const sent = Object.fromEntries(Object.entries(input).filter(([k]) => (VERIFY_EDITABLE as readonly string[]).includes(k)));
       const cleaned = draftColumns({ ...person, ...sent, cedula } as never) as Record<VerifyEditable, string | null>;
@@ -760,6 +754,17 @@ export class CampaignVerifyService {
         ...keys.map((k) => cleaned[k] ?? null),
       ]);
       if (rekeyed) await m.query(`DELETE FROM ${S}.campaign_verify_records WHERE cedula = $1`, [cedula]);
+      if (review) {
+        await m.query(
+          `INSERT INTO ${S}.campaign_verify_records (cedula, status, "reviewAskedAt", "reviewNote", "reviewWas", "correctedByName", "previousCedula", "updatedAt")
+           VALUES ($1, 'pending', $2, $3, $4, $5, $6, now())
+           ON CONFLICT (cedula) DO UPDATE SET status = 'pending', reason = NULL, note = NULL, "returnFields" = NULL, "decidedBy" = NULL, "decidedByName" = NULL,
+                  "decidedAt" = NULL, fingerprint = NULL, before = NULL, "integratedAt" = NULL, "reviewAskedAt" = $2, "reviewNote" = $3, "reviewWas" = $4,
+                  "correctedByName" = $5, "previousCedula" = $6, "updatedAt" = now()`,
+          [target, now, review, rejectText(rec.reason, rec.note), byName, rekeyed ? cedula : null],
+        );
+        return;
+      }
       await m.query(
         `INSERT INTO ${S}.campaign_verify_records (cedula, status, "lastReturnFields", "lastReturnNote", "lastReturnByName", "correctedAt", "correctedByName", "previousCedula", "updatedAt")
          VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7, now())

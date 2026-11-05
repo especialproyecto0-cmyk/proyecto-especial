@@ -438,7 +438,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     repartir el trabajo (solo el Super Admin, en Integrar). Hoy: `campaign_verify_assignments` es un
     verificador por coordinador de la campaña de origen; la lista del verificador trae 500 por vez;
     integrar es una sola petición (todo o nada, con respaldo antes), que sigue en el servidor aunque
-    se cierre la pestaña, pero no se ve cómo va. Propuesta (para ver primero en maqueta):
+    se cierre la pestaña, pero no se ve cómo va. Maqueta (9 pantallas):
+    https://claude.ai/artifact/B6qwHtNXs934hW9scBwRAL (privada). Propuesta:
     - **Equipo que verifica, con reparto solo:** se escogen los verificadores y cada uno recibe su
       «paquete»: el siguiente líder con sus afiliados (los líderes muy grandes, en paquetes de 200),
       de arriba hacia abajo. Al terminar le llega el siguiente; nadie repite ni espera, y el más rápido

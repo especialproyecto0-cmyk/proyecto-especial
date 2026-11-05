@@ -431,8 +431,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     pausa: responde el fallo de siempre y no cuenta por usuario; por conexión sí cuenta, igual que
     antes. Código: `guard` en `backend-eve/src/auth/login-attempts.service.ts`, con sus pruebas.
 25. **Verificar otra campaña: en equipo, ver los repetidos, tabla de trabajo, integrar con progreso**
-    — **Hecho en la rama (5 nov 2026; aprobado con «dale, hazlo así, haz todo esto que hablamos»),
-    falta subir a main.** Quedó como la maqueta, con estos detalles: los atajos son 1 ✓ · 2 ⚠ · 3 ✗ ·
+    — **Hecho y en main (5 nov 2026; aprobado con «dale, hazlo así, haz todo esto que hablamos»;
+    subido con «súbelo a main»).** Quedó como la maqueta, con estos detalles: los atajos son 1 ✓ · 2 ⚠ · 3 ✗ ·
     4 ↩ · S saltar (con números, porque los botones son «Correcto», «No aparece», «No entra» y
     «Devolver»); «Ver los N» sale en el celular repetido (desde 2) y en la dirección repetida (desde
     3), igual que esos avisos; las verificaciones que ya estaban prendidas quedan en «Solo» con su
@@ -486,7 +486,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **5 nov 2026** — Verificar otra campaña en equipo (punto 25), en la rama (falta subir a main):
+- **5 nov 2026** — Verificar otra campaña en equipo (punto 25), subido a main («súbelo a main»;
+  main no había avanzado, f4b126e, y las dos QA de abajo se corrieron con este mismo código):
   el admin de la campaña destino escoge su equipo y a cada verificador le llega su paquete solo (hasta
   200, sin repetir; quieto, vuelve a la bolsa; «Liberar»; coordinadores fijos; «A mano»); el
   verificador tiene «Tu paquete», atajos, «Ver los N» y una tabla de trabajo (corregir en la celda,

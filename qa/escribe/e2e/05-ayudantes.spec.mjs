@@ -17,7 +17,7 @@ import {
   saved,
 } from '../lib.mjs'
 
-// Los ayudantes del coordinador de prueba: el Admin los crea y los maneja en Cargas › Digitadores ›
+// Los ayudantes del coordinador de prueba: el Admin los crea y los maneja en Digitadores ›
 // Coordinadores, y después el coordinador los ve en su panel y uno de ellos digita.
 
 test.describe.configure({ mode: 'serial' })
@@ -47,7 +47,7 @@ test('[car-ayudantes] El Admin agrega ayudantes a un coordinador, les cambia la 
   coordinator = { cedula: person.cedula, name: `${person.firstName} ${person.lastName}` }
   const first = person.firstName.split(' ')[0]
   const w = await enterAs(page, 'admin')
-  await page.goto('/#/cargas/digitadores')
+  await page.goto('/#/digitadores')
   await settle(page, 800)
   await page.getByRole('tab', { name: 'Coordinadores' }).click()
   await settle(page)

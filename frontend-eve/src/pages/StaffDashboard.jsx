@@ -27,6 +27,8 @@ const UploadsPanel = lazy(() => import('./UploadsPanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
 const TransportPanel = lazy(() => import('./TransportPanel.jsx'))
 const VerifyOriginPanel = lazy(() => import('./VerifyOriginPanel.jsx'))
+const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
+const VerifyTeamTab = lazy(() => import('./VerifyTeamTab.jsx'))
 
 function PanelFallback() {
   return (
@@ -100,8 +102,8 @@ function StaffDashboard({ user, onLogout }) {
     loadVerifyReturns()
   }, [isAdmin, updateBadges, loadVerifyReturns])
 
-  // Lo de los coordinadores sin verificador: solo el admin lo puede verificar (Cargas ›
-  // Digitadores › Verificar). Solo donde los coordinadores digitan con su cuenta (no en Edil).
+  // Lo de los coordinadores sin verificador: solo el admin lo puede verificar (Digitadores ›
+  // Verificar). Solo donde los coordinadores digitan con su cuenta (no en Edil).
   const coordinatorsDigit = isAdmin && campaignHas(campaignType, 'credentials')
   useEffect(() => {
     if (!coordinatorsDigit) return
@@ -111,11 +113,32 @@ function StaffDashboard({ user, onLogout }) {
       .catch(() => {})
   }, [coordinatorsDigit, setVerifyBadge])
 
-  const menuItems =
-    clientMode === null || verifyReturns === undefined
-      ? []
-      : menuFor(role, { clientMode, badges: isAdmin ? badges : {}, campaignType, when: { verifyReturns: isAdmin && !!verifyReturns?.active } })
-  const nav = useDashboardNav(clientMode === null || verifyReturns === undefined ? null : menuItems.map((i) => i.id))
+  // Otras campañas que esta verifica antes de integrarlas (lo prende el Super Admin): sale
+  // «Verificar «X»» en Validación. undefined: todavía no se sabe (el menú espera, para que un
+  // enlace directo a #/verificar-campana no se pierda). No en una Edil (no verifica a otras).
+  const [fetchedSources, setFetchedSources] = useState(undefined)
+  useEffect(() => {
+    if (!coordinatorsDigit || clientMode === null) return
+    api
+      .get('/campaign-verify-team')
+      .then((res) => setFetchedSources(res.data.sources ?? []))
+      .catch(() => setFetchedSources([]))
+  }, [coordinatorsDigit, clientMode])
+  const verifySources = !isAdmin ? [] : clientMode === null ? undefined : coordinatorsDigit ? fetchedSources : []
+  const verifyCampaignLabel =
+    verifySources?.length === 1 ? `Verificar «${verifySources[0].name}»` : verifySources?.length > 1 ? 'Verificar otras campañas' : undefined
+
+  const waiting = clientMode === null || verifyReturns === undefined || verifySources === undefined
+  const menuItems = waiting
+    ? []
+    : menuFor(role, {
+        clientMode,
+        badges: isAdmin ? badges : {},
+        campaignType,
+        when: { verifyReturns: isAdmin && !!verifyReturns?.active, verifyCampaign: isAdmin && verifySources.length > 0 },
+        labels: verifyCampaignLabel ? { verifyCampaign: verifyCampaignLabel } : {},
+      })
+  const nav = useDashboardNav(waiting ? null : menuItems.map((i) => i.id))
   const { activeItem } = nav
 
   if (activeItem === null) return <PanelFallback />
@@ -155,7 +178,20 @@ function StaffDashboard({ user, onLogout }) {
               />
             )}
 
-            {activeItem === 'uploads' && <UploadsPanel subTab={nav.uploadsSubTab} onSelectSubTab={nav.selectUploadsSubTab} onVerifyCount={setVerifyBadge} />}
+            {activeItem === 'uploads' && (
+              <UploadsPanel subTab={nav.uploadsSubTab} onSelectSubTab={nav.selectUploadsSubTab} onOpenDigitizers={() => nav.selectItem('digitizers')} />
+            )}
+
+            {activeItem === 'digitizers' && (
+              <div>
+                <h2 className="text-lg font-bold text-gray-800 mb-4">Digitadores</h2>
+                <DigitizersPanel onVerifyCount={setVerifyBadge} />
+              </div>
+            )}
+
+            {activeItem === 'verifyCampaign' && verifySources?.length > 0 && (
+              <VerifyTeamTab sources={verifySources} onGoTeam={() => nav.selectItem('digitizers')} />
+            )}
 
             {activeItem === 'review' && <PhotoReviewPanel onCountChange={setPhotoBadge} />}
 

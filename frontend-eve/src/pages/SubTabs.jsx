@@ -4,11 +4,16 @@ import useActiveTabInView from '../hooks/useActiveTabInView.js'
 // tenía su propia copia de estos botones.
 // tabs: [{ id, label }]
 // En el celular van en UNA fila que se desliza de lado (antes se partían en
-// dos o tres renglones y empujaban todo hacia abajo).
+// dos o tres renglones y empujaban todo hacia abajo). En el computador, si no
+// caben (las del Super Admin), pasan al siguiente renglón: ninguna queda escondida.
 function SubTabs({ tabs, active, onSelect }) {
   const rowRef = useActiveTabInView(active)
   return (
-    <div ref={rowRef} role="tablist" className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto">
+    <div
+      ref={rowRef}
+      role="tablist"
+      className="flex gap-1 mb-4 bg-gray-200 rounded-lg p-1 w-fit max-w-full overflow-x-auto md:flex-wrap md:overflow-visible"
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}

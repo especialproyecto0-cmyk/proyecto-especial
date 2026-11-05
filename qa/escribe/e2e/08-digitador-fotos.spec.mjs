@@ -90,7 +90,7 @@ test('[car-digitadorfoto] Un digitador digita con foto en modo directo y en plan
   const adminContext = await browser.newContext({ viewport: { width: 1366, height: 900 }, baseURL: page.url().split('/#')[0] })
   const ap = await adminContext.newPage()
   const aw = await enterAs(ap, 'admin')
-  await ap.goto('/#/cargas/digitadores')
+  await ap.goto('/#/digitadores')
   await settle(ap, 800)
   await ap.getByRole('tab', { name: /^Planillas/ }).click()
   await settle(ap)

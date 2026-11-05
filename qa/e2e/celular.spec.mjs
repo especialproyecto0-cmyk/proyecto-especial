@@ -48,6 +48,7 @@ test.describe('Celular', () => {
       ['Organización', 'organizacion/afiliados'],
       ['Informes', 'informes?informe=general-de-afiliados'],
       ['Cargas › Manual', 'cargas/manual'],
+      ['Digitadores', 'digitadores'],
       ['Llamadas', 'llamadas'],
     ]) {
       await page.goto(`/#/${hash}`)

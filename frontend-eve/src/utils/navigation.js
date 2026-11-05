@@ -14,14 +14,19 @@ const NAV = [
 
   { id: 'organization', label: 'Organización', section: 'Personas', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'search', label: 'Buscar y cumpleaños', section: 'Personas', roles: ['admin', 'supervisor', 'viewer'] },
-  // badge: lo que espera verificación de coordinadores sin verificador (solo el admin lo puede verificar)
-  { id: 'uploads', label: 'Cargas y exportes', section: 'Personas', roles: ['admin'], badge: 'verify' },
+  { id: 'uploads', label: 'Cargas y exportes', section: 'Personas', roles: ['admin'] },
+  // Su equipo de digitación (antes dentro de Cargas y exportes). badge: lo que espera verificación de
+  // coordinadores sin verificador (solo el admin lo puede verificar)
+  { id: 'digitizers', label: 'Digitadores', section: 'Personas', roles: ['admin'], badge: 'verify' },
 
   { id: 'review', label: 'Revisión de fotos', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'photos', feature: 'photos' },
   { id: 'census', label: 'Censo electoral', section: 'Validación', roles: ['admin'], hiddenInClientMode: true, badge: 'census', feature: 'census' },
   { id: 'externalCross', label: 'Comparar base externa', section: 'Validación', roles: ['admin', 'supervisor'], feature: 'externalCross' },
   // Solo mientras otra campaña la verifica antes de integrarla (ver VerifyReturnsPanel)
   { id: 'verifyReturns', label: 'Verificación', section: 'Validación', roles: ['admin'], badge: 'verifyReturns', when: 'verifyReturns' },
+  // Solo mientras esta campaña verifica a otra antes de integrarla (lo prende el Super Admin; ver
+  // VerifyTeamTab). El nombre lleva el de la otra campaña (labels.verifyCampaign)
+  { id: 'verifyCampaign', label: 'Verificar otra campaña', section: 'Validación', roles: ['admin'], when: 'verifyCampaign' },
 
   { id: 'reports', label: 'Informes', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'graphs', label: 'Gráficas', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
@@ -39,12 +44,13 @@ const NAV = [
 
 // badges: { photos: n, census: n } — números para mostrar junto a la opción.
 // when: opciones que solo salen si pasa algo (ej. { verifyReturns: true }: otra campaña la está verificando).
-export function menuFor(role, { clientMode = false, badges = {}, campaignType = 'concejal', when = {} } = {}) {
+// labels: el nombre de una opción que depende de algo (ej. { verifyCampaign: 'Verificar «Edil X»' }).
+export function menuFor(role, { clientMode = false, badges = {}, campaignType = 'concejal', when = {}, labels = {} } = {}) {
   return NAV.filter(
     (item) =>
       item.roles.includes(role) && !(clientMode && item.hiddenInClientMode) && campaignHas(campaignType, item.feature) && (!item.when || when[item.when]),
   ).map(
-    ({ id, label, section, badge }) => ({ id, label, section, badge: badge ? (badges[badge] ?? 0) : 0 }),
+    ({ id, label, section, badge }) => ({ id, label: labels[id] ?? label, section, badge: badge ? (badges[badge] ?? 0) : 0 }),
   )
 }
 

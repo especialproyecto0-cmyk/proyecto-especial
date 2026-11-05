@@ -8,21 +8,19 @@ const LeadersUploadWithCoordinator = lazy(() => import('./LeadersUploadWithCoord
 const AffiliatesSimpleUpload = lazy(() => import('./AffiliatesSimpleUpload.jsx'))
 const ManualCreatePanel = lazy(() => import('./ManualCreatePanel.jsx'))
 const ExportPanel = lazy(() => import('./ExportPanel.jsx'))
-const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
 const PersonPhotosPanel = lazy(() => import('./PersonPhotosPanel.jsx'))
 
 const TABS = [
   { id: 'excel', label: 'Por Excel' },
   { id: 'manual', label: 'Manual (uno por uno)' },
-  { id: 'digitizers', label: 'Digitadores' },
   { id: 'photos', label: 'Fotos de personas' },
   { id: 'export', label: 'Exportar' },
 ]
 
 // Cargas y exportes (solo Admin) — la sub-pestaña viene de la URL (#/cargas/excel).
 // «Fotos de personas» (la foto de cada persona) sale en todas, también en las Edil.
-// onVerifyCount: el número del menú (lo que solo el admin puede verificar, ver DigitizersPanel)
-function UploadsPanel({ subTab, onSelectSubTab, onVerifyCount }) {
+// Digitadores es una opción propia del menú: onOpenDigitizers lleva allá (desde Manual).
+function UploadsPanel({ subTab, onSelectSubTab, onOpenDigitizers }) {
   const hasPhotos = useCampaignHas('personPhotos')
   const tabs = hasPhotos ? TABS : TABS.filter((t) => t.id !== 'photos')
   return (
@@ -49,9 +47,7 @@ function UploadsPanel({ subTab, onSelectSubTab, onVerifyCount }) {
           </div>
         )}
 
-        {subTab === 'manual' && <ManualCreatePanel onOpenDigitizers={() => onSelectSubTab('digitizers')} />}
-
-        {subTab === 'digitizers' && <DigitizersPanel onVerifyCount={onVerifyCount} />}
+        {subTab === 'manual' && <ManualCreatePanel onOpenDigitizers={onOpenDigitizers} />}
 
         {subTab === 'photos' && hasPhotos && <PersonPhotosPanel />}
 

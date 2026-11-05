@@ -528,22 +528,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     compilación bien; QA que mira 3691 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron,
     0 fallaron.
 
-27. **Ordenar el menú: la verificación a la vista y «Digitadores» aparte** — **Por definir** (idea del
-    usuario, 5 nov 2026). Lo que se vio: para prender «Verificar antes de integrar», el Super Admin
-    tiene que entrar a Integrar y escoger origen y destino para que aparezca; no hay una lista de las
-    verificaciones que van. Y «Cargas y exportes» mezcla mover datos (Excel, Manual, Fotos, Exportar)
-    con manejar gente (Digitadores, que adentro tiene 5 a 7 pestañas, entre ellas dos «Verificar»):
-    «Verificar «X»» queda a tres niveles (Cargas › Digitadores › Verificar «X») y el número de
-    «Verificar» sale en «Cargas y exportes». Propuesta: (1) Super Admin: pestaña «Verificación»
-    propia con la lista de las que van (origen → destino, cuánto va, por verificar, devueltas, no
-    entraron, aprobados que esperan, quiénes verifican, última integración) y «+ Nueva verificación»
-    (origen, destino y lo que va a pasar, en una ventana); desde cada una, «Ver cómo va», «Integrar lo
-    verificado» (abre Integrar ya escogido) y «Apagar». En Integrar queda solo una línea «Verificación
-    prendida: pasa solo lo aprobado · Ver cómo va». (2) Admin de la campaña: «Cargas y exportes» con
-    Excel, Manual, Fotos y Exportar; «Digitadores» como opción propia del menú (Equipo, Asignaciones,
-    Coordinadores, Verificar, Planillas, Sin internet), con el número de por verificar; y «Verificar
-    «X»» como opción propia en Validación, solo mientras se verifica (cómo va, equipo y reparto). Los
-    enlaces viejos siguen funcionando.
+27. **Ordenar el menú: la verificación a la vista y «Digitadores» aparte** — **Hecho, en la rama**
+    (idea del usuario, 5 nov 2026; maqueta https://claude.ai/artifact/QHy33tjUvzSCvawZvjGo6B, aprobada
+    con «mucho mejor dale»). Antes: para prender «Verificar antes de integrar» había que entrar a
+    Integrar y escoger origen y destino; no había una lista de las verificaciones que van; y «Cargas y
+    exportes» mezclaba mover datos con manejar el equipo (Digitadores adentro, con «Verificar «X»» a
+    tres pasos y el número de «Verificar» en Cargas). Ahora: (1) Super Admin › **Verificación**
+    (pestaña propia, antes de Integrar): una tarjeta por verificación con cuánto va, por verificar,
+    por corregir, no entraron, listos para entrar, verificadores, hoy y última integración; «Ver cómo
+    va» (el reparto de siempre), «Integrar lo verificado (N)» (abre Integrar con las dos campañas ya
+    escogidas) y «Apagar…» (con confirmación); las apagadas con «Prender otra vez». «+ Nueva
+    verificación»: origen, destino y en palabras qué va a pasar; avisa si esa campaña ya la verifica
+    otra. En Integrar queda una línea: «✓ Verificación prendida: pasa solo lo aprobado» o «Sin
+    verificación: pasa todo…», con «Ver cómo va ›» / «Ir a Verificación ›». (2) Admin: **Cargas y
+    exportes** con Excel, Manual, Fotos y Exportar; **Digitadores** opción propia del menú (Personas)
+    con el número de por verificar; **Verificar «X»** opción propia en Validación, solo mientras esa
+    campaña verifica a otra (si son varias, «Verificar otras campañas»). Direcciones: `#/digitadores`
+    y `#/verificar-campana`; `#/cargas/digitadores` sigue llevando a Digitadores. En el computador,
+    las pestañas que no caben pasan al siguiente renglón (en el celular siguen en una fila que se
+    desliza). Servidor: `GET /platform/verify/list` (`VerifyTeamService.list`). Pantallas:
+    `PlatformVerifications.jsx` (nuevo), `PlatformIntegrate.jsx` (`VerifyLine`), `PlatformDashboard.jsx`,
+    `StaffDashboard.jsx`, `utils/navigation.js` (`labels`), `utils/hashRoute.js`, `UploadsPanel.jsx`,
+    `DigitizersPanel.jsx`, `SubTabs.jsx`. QA: `33` (prender desde Verificación y saltar a Integrar),
+    `39` (el admin entra por el menú; el Super Admin por Verificación), y las demás con la dirección
+    nueva.
 
 
 ## 10. Historial de entregas

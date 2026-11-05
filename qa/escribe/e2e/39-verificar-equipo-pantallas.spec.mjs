@@ -75,13 +75,17 @@ test.beforeAll(async () => {
   await ok('PATCH', '/platform/verify', 'superadmin', { sourceId: S.id, destinationId: D.id, enabled: true })
 })
 
-test('[sup-verificar-equipo] El admin del destino arma su equipo en Digitadores: quiénes, cada cuánto y un coordinador fijo', async ({
+test('[sup-verificar-equipo] El admin del destino arma su equipo en «Verificar «X»»: quiénes, cada cuánto y un coordinador fijo', async ({
   page,
 }) => {
   const w = await enterWith(page, D.admin.token, D.admin.user)
-  await page.goto('/#/cargas/digitadores')
+  await page.goto('/#/inicio')
   await settle(page, 800)
-  await page.getByRole('tab', { name: `Verificar «${S.name}»` }).click()
+  // Es su propia opción del menú, en Validación (ya no está dentro de Digitadores)
+  const menu = page.getByRole('navigation').first()
+  await expect(menu.getByRole('button', { name: /^Digitadores/ })).toBeVisible()
+  await menu.getByRole('button', { name: `Verificar «${S.name}»` }).click()
+  await expect(page).toHaveURL(/#\/verificar-campana/)
   await expect(page.getByRole('heading', { name: `Verificar «${S.name}»` })).toBeVisible()
 
   // El equipo: los dos verificadores
@@ -292,11 +296,18 @@ test('[sup-integrarverificado] Integrar con la pantalla de progreso; después el
   const w = await enterAs(page, 'superadmin')
   await page.goto('/')
   await settle(page, 800)
-  await page.getByRole('tab', { name: 'Integrar' }).click()
-  await page.getByLabel('Origen', { exact: true }).selectOption(String(S.id))
-  await page.getByLabel('Destino', { exact: true }).selectOption(String(D.id))
-  // El Super Admin ve el mismo reparto
+  // Super Admin › Verificación: la tarjeta con cómo va; «Ver cómo va» muestra el mismo reparto
+  await page.getByRole('tab', { name: 'Verificación' }).click()
+  const card = page.getByRole('region', { name: `«${S.name}» la verifica «${D.name}»` })
+  await expect(card).toContainText('verificados')
+  await card.getByRole('button', { name: 'Ver cómo va' }).click()
   await expect(page.getByRole('region', { name: 'Quiénes verifican' })).toBeVisible()
+  await page.getByRole('button', { name: '‹ Todas las verificaciones' }).click()
+  // «Integrar lo verificado» abre Integrar con las dos campañas ya escogidas
+  await card.getByRole('button', { name: /^Integrar lo verificado/ }).click()
+  await expect(page.getByLabel('Origen', { exact: true })).toHaveValue(String(S.id))
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(String(D.id))
+  await expect(page.getByText('✓ Verificación prendida:', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Ver qué pasaría' }).click()
   const box = page.locator('div.rounded-lg.shadow').filter({ hasText: 'Vista previa — todavía no se ha cambiado nada' })
   await box.getByRole('button', { name: 'Integrar', exact: true }).click()

@@ -12,7 +12,7 @@ test('[car-plazo] Ponle el plazo de digitar con los atajos a uno cuya cuenta ven
   await ok('POST', '/users/access-until', 'admin', { cedulas: [c.cedula], until: soon.toISOString() })
 
   const w = await enterAs(page, 'admin')
-  await page.goto('/#/cargas/digitadores')
+  await page.goto('/#/digitadores')
   await settle(page, 800)
   await page.getByRole('tab', { name: 'Coordinadores' }).click()
   await settle(page)

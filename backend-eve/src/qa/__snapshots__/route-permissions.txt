@@ -353,6 +353,7 @@ POST   /platform/storage/s3-check/browser-verify                        superadm
 GET    /platform/verify                                                 superadmin
 PATCH  /platform/verify                                                 superadmin
 PATCH  /platform/verify/assignments                                     superadmin
+GET    /platform/verify/list                                            superadmin
 POST   /platform/verify/release                                         superadmin
 PATCH  /platform/verify/settings                                        superadmin
 PATCH  /platform/verify/team                                            superadmin

@@ -283,6 +283,37 @@ export class VerifyTeamService {
 
   // ================= El admin de la destino y el Super Admin =================
 
+  // Super Admin › Verificación: todas las verificaciones (las prendidas primero), y de las prendidas cómo va
+  // (lo mismo que «Ver cómo va», resumido). Son pocas: una por campaña de origen.
+  async list(now = new Date()) {
+    const setups: Array<{ sourceId: number; destinationId: number; enabled: boolean; updatedAt: Date }> = await this.main.query(
+      `SELECT "sourceId", "destinationId", enabled, "updatedAt" FROM public.campaign_verify_setups ORDER BY enabled DESC, "updatedAt" DESC`,
+    );
+    const items = [];
+    for (const s of setups) {
+      const source = this.tenancy.findCampaign(s.sourceId);
+      const destination = this.tenancy.findCampaign(s.destinationId);
+      if (!source || !destination) continue;
+      const base = { source: { id: source.id, name: source.name }, destination: { id: destination.id, name: destination.name }, changedAt: s.updatedAt };
+      if (!s.enabled) {
+        items.push({ ...base, enabled: false });
+        continue;
+      }
+      const o = await this.overview(s.sourceId, s.destinationId, now);
+      if (!('totals' in o)) continue;
+      const working = o.verifiers.filter((v) => v.inTeam || v.coordinators > 0);
+      items.push({
+        ...base,
+        enabled: true,
+        totals: o.totals,
+        lastIntegratedAt: o.lastIntegratedAt,
+        verifiers: working.length,
+        today: o.verifiers.reduce((sum, v) => sum + v.today, 0),
+      });
+    }
+    return { items, now };
+  }
+
   // La campaña de origen (prendida). asAdmin: lo pide el admin de una
   // campaña: tiene que ser la destino.
   private async scoped(sourceIdInput: unknown, asAdmin: boolean): Promise<Setup> {

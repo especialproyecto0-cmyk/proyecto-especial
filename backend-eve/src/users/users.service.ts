@@ -55,11 +55,11 @@ const STAFF_ID_PREFIX: Partial<Record<UserRole, string>> = {
   llamador: 'LLA',
 };
 
-// Un Digitador solo se crea desde Cargas › Digitadores, dentro del cupo
+// Un Digitador solo se crea desde Digitadores, dentro del cupo
 // (ver DigitizersService) — nunca por Credenciales ni por la API de usuarios.
-const DIGITIZER_ONLY_FROM_TEAM = 'Los digitadores se crean en Cargas › Digitadores';
+const DIGITIZER_ONLY_FROM_TEAM = 'Los digitadores se crean en Digitadores';
 // Lo mismo un Ayudante de coordinador (ver CoordinatorHelpersService)
-const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Cargas › Digitadores › Coordinadores';
+const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Digitadores › Coordinadores';
 function assertNotDigitizer(role: UserRole) {
   if (role === 'digitador') throw new BadRequestException(DIGITIZER_ONLY_FROM_TEAM);
   if (role === 'ayudante') throw new BadRequestException(HELPER_ONLY_FROM_COORDINATORS);

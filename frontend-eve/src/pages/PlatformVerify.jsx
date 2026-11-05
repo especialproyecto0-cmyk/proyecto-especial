@@ -3,12 +3,12 @@ import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import VerifyTeamPanel from './VerifyTeamPanel.jsx'
 
-// Super Admin › Integrar › «Verificar antes de integrar» (ver backend
+// Super Admin › Verificación › «Ver cómo va» (ver backend
 // campaign-verify/verify-rules.ts): prendido, a la campaña destino solo pasa
 // lo que ya se verificó, persona por persona. Aquí se prende y se ve cómo va;
 // el reparto (quiénes verifican, cómo, coordinadores fijos) lo hace el admin
 // del destino desde su panel, y también se puede aquí (ver VerifyTeamPanel).
-// Integrar sigue abajo, en «Toda la campaña».
+// Integrar se hace en su pestaña (ver PlatformIntegrate).
 
 function PlatformVerify({ source, destination, onStatus }) {
   const [confirm, confirmDialog] = useConfirm()
@@ -104,7 +104,7 @@ function PlatformVerify({ source, destination, onStatus }) {
       {data.enabled && (
         <>
           <p className="text-[14px] text-ink bg-field rounded-card-sm px-3 py-2">
-            <strong>El trabajo lo reparte el Admin de «{destination.name}»</strong>, desde su panel (Cargas › Digitadores › «Verificar «
+            <strong>El trabajo lo reparte el Admin de «{destination.name}»</strong>, desde su panel (Validación › «Verificar «
             {source.name}»»). Tú también puedes verlo y cambiarlo aquí.
           </p>
           <VerifyTeamPanel

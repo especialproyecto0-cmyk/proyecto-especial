@@ -56,7 +56,7 @@ for (const { role, menuRole = role, campaignType } of roles) {
 test('[car-enlinea] [car-fotoobl] [car-fotos] [car-fotoscoord] Admin: coordinadores en línea y fotos de personas', async ({ page }) => {
   test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
   const w = await enterAs(page, 'admin')
-  await page.goto('/#/cargas/digitadores')
+  await page.goto('/#/digitadores')
   await settle(page, 800)
   const tab = page.getByRole('tab', { name: 'Coordinadores', exact: true })
   if (await tab.count()) {
@@ -78,8 +78,10 @@ test('[car-enlinea] [car-fotoobl] [car-fotos] [car-fotoscoord] Admin: coordinado
 test('[car-admin-verifica] Admin: verifica él mismo lo de los coordinadores (Digitadores › Verificar)', async ({ page }) => {
   test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
   const w = await enterAs(page, 'admin')
+  // La dirección de antes (Cargas › Digitadores) sigue llevando a Digitadores, que ahora es su propia opción
   await page.goto('/#/cargas/digitadores')
   await settle(page, 800)
+  await expect(page.getByRole('navigation').first().getByRole('button', { name: /^Digitadores/ })).toHaveAttribute('aria-current', 'page')
   const tab = page.getByRole('tab', { name: /^Verificar/ })
   test.skip(!(await tab.count()), 'la campaña no tiene coordinadores que digitan')
   await tab.click()

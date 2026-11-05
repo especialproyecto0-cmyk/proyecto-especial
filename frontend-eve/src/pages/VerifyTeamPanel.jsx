@@ -7,8 +7,8 @@ import { Segmented, control } from './assignmentsUi.jsx'
 import Sheet from './Sheet.jsx'
 
 // Verificar otra campaña en equipo (ver backend campaign-verify/verify-rules.ts, «En equipo»): cómo va, quiénes
-// verifican, cómo se reparte y los coordinadores fijos. Lo usan el admin de la campaña destino (Cargas › Digitadores ›
-// «Verificar «X»») y el Super Admin (Integrar). endpoints: { team(usernames, member), settings(body), assign(coordinators,
+// verifican, cómo se reparte y los coordinadores fijos. Lo usan el admin de la campaña destino (Validación ›
+// «Verificar «X»») y el Super Admin (Verificación › «Ver cómo va»). endpoints: { team(usernames, member), settings(body), assign(coordinators,
 // username|null), release(username) }, cada uno devuelve una promesa; después se llama onReload.
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
@@ -161,7 +161,7 @@ function Team({ data, manual, busy, onToggle, onRelease, destinationName, onGoTe
               Dáselo a alguno en Equipo
             </button>
           ) : (
-            'Dáselo a alguno en Cargas › Digitadores › Equipo de esa campaña.'
+            'Dáselo a alguno en Digitadores › Equipo de esa campaña.'
           )}
         </p>
       ) : (

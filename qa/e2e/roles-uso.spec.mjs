@@ -183,7 +183,7 @@ test.describe('Supervisor y Visor', () => {
     await openMenu(page)
     const menu = await nav(page).innerText()
     await nav(page).getByRole('button', { name: /Inicio/ }).click()
-    for (const hidden of ['Cargas', 'Revisión de fotos', 'Censo', 'Transporte', 'Credenciales', 'Configuración'])
+    for (const hidden of ['Cargas', 'Digitadores', 'Revisión de fotos', 'Censo', 'Transporte', 'Credenciales', 'Configuración'])
       expect(menu, `el Supervisor no ve «${hidden}»`).not.toContain(hidden)
     // Llamadas sí, pero solo para consultar
     if (menu.includes('Llamadas')) {

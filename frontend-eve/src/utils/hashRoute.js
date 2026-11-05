@@ -54,17 +54,19 @@ export const ITEM_SLUGS = {
   census: 'censo',
   externalCross: 'comparar',
   verifyReturns: 'verificacion',
+  verifyCampaign: 'verificar-campana',
   pedagogy: 'pedagogia',
   calls: 'llamadas',
   map: 'mapa',
   transport: 'transporte',
   uploads: 'cargas',
+  digitizers: 'digitadores',
   settings: 'configuracion',
 }
 
 export const SUB_SLUGS = {
   organization: { groups: 'grupos', coordinators: 'coordinadores', leaders: 'lideres', affiliates: 'afiliados' },
-  uploads: { excel: 'excel', manual: 'manual', digitizers: 'digitadores', photos: 'fotos', export: 'exportar' },
+  uploads: { excel: 'excel', manual: 'manual', photos: 'fotos', export: 'exportar' },
   pedagogy: { leaders: 'lideres', affiliates: 'afiliados' },
 }
 
@@ -75,6 +77,8 @@ const LEGACY_PATHS = {
   'por-corregir': { item: 'verifyReturns' },
   'pedagogia-lideres': { item: 'pedagogy', sub: 'leaders' },
   'pedagogia-afiliados': { item: 'pedagogy', sub: 'affiliates' },
+  // Digitadores era una pestaña de Cargas y exportes; ahora es una opción del menú
+  'cargas/digitadores': { item: 'digitizers' },
 }
 
 const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k]))
@@ -84,7 +88,8 @@ const SUB_BY_SLUG = Object.fromEntries(Object.entries(SUB_SLUGS).map(([item, sub
 // De la URL a la pantalla: { item, sub } — null en lo que no se reconozca, y
 // el que llama decide la pantalla por defecto (depende del rol).
 export function screenFromPath(path) {
-  if (LEGACY_PATHS[path[0]]) return LEGACY_PATHS[path[0]]
+  const legacy = LEGACY_PATHS[path.slice(0, 2).join('/')] ?? LEGACY_PATHS[path[0]]
+  if (legacy) return legacy
   const item = ITEM_BY_SLUG[path[0]] ?? null
   const sub = item && SUB_BY_SLUG[item] ? (SUB_BY_SLUG[item][path[1]] ?? null) : null
   return { item, sub }

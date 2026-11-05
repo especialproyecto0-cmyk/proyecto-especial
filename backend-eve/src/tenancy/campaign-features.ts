@@ -74,7 +74,7 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   ['GET', /^\/auth\/sessions$/],
   ['POST', new RegExp(`^/auth/(logout|sessions/close-others|sessions/${SEG}/close)$`)],
 
-  // Digitadores: el Admin maneja su equipo (Cargas › Digitadores) y el
+  // Digitadores: el Admin maneja su equipo (menú Digitadores) y el
   // Digitador digita lo suyo — cada ruta revisa el rol (DigitizersModule)
   ['GET', /^\/digitizers?(\/.*)?$/],
   ['POST', /^\/digitizers?(\/.*)?$/],

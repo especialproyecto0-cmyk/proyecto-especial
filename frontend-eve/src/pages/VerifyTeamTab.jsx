@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import VerifyTeamPanel from './VerifyTeamPanel.jsx'
 import { control } from './assignmentsUi.jsx'
 
-// Cargas › Digitadores › «Verificar «X»» (admin de la campaña destino): otra campaña se está verificando para entrar a la
+// Validación › «Verificar «X»» (admin de la campaña destino; su propia opción del menú, ver StaffDashboard): otra campaña se está verificando para entrar a la
 // suya (lo prendió el Super Admin). Aquí escoge su equipo y cómo se reparte, y ve cómo va (ver VerifyTeamPanel).
 
 function VerifyTeamTab({ sources, onGoTeam }) {

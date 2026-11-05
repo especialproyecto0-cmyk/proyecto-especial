@@ -14,6 +14,7 @@ import {
   makeLeader,
   ok,
   saved,
+  shot,
   sqlCopy,
 } from '../lib.mjs'
 
@@ -84,17 +85,26 @@ async function previewAndIntegrate(page) {
 test('[sup-integrarverificado] Con la verificación prendida entra solo lo aprobado, de arriba hacia abajo; repetirla agrega lo nuevo', async ({
   page,
 }) => {
+  // Sin verificación, Integrar lo dice en una línea y lleva a Verificación
   const w = await openIntegrate(page)
+  await expect(page.getByText('Sin verificación: pasa todo, verificado o no.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Ir a Verificación ›' }).click()
 
-  // Prenderla y asignarle el coordinador al verificador del destino
-  const section = page.getByRole('region', { name: 'Verificar antes de integrar' })
-  await expect(section.getByText('Apagado', { exact: true })).toBeVisible()
+  // Super Admin › Verificación › «+ Nueva verificación»: origen, destino y qué va a pasar
+  await page.getByRole('button', { name: '+ Nueva verificación' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Nueva verificación' })
+  await sheet.getByLabel(/^1\. La campaña que se revisa/).selectOption(String(S.id))
+  await sheet.getByLabel(/^2\. La campaña que la revisa y la recibe/).selectOption(String(D.id))
+  await expect(sheet.getByText('Qué va a pasar')).toBeVisible()
+  await expect(sheet).toContainText(`A «${D.name}» le sale «Verificar «${S.name}»» en su menú`)
   const on = saved(page, /\/platform\/verify$/, 'PATCH')
-  // (cambia cuando responde el servidor)
-  await section.getByRole('checkbox').click()
+  await sheet.getByRole('button', { name: 'Prender la verificación' }).click()
   expect((await on).status()).toBeLessThan(300)
-  await expect(section.getByRole('checkbox')).toBeChecked()
-  await expect(section.getByText('Prendido', { exact: true })).toBeVisible()
+  const card = page.getByRole('region', { name: `«${S.name}» la verifica «${D.name}»` })
+  await expect(card).toBeVisible()
+  await expect(card.getByText('● Prendida')).toBeVisible()
+  await shot(page, 'p27-superadmin-verificacion')
+  // Asignarle el coordinador al verificador del destino
   await ok('PATCH', '/platform/verify/assignments', 'superadmin', {
     sourceId: S.id,
     coordinators: [p.c.cedula],
@@ -110,11 +120,14 @@ test('[sup-integrarverificado] Con la verificación prendida entra solo lo aprob
   await ok('POST', `/campaign-verify/${S.id}/return`, V, { cedulas: [p.back.cedula], fields: ['phone'], note: 'Prueba' })
 
   // Integrar: la vista previa dice cuántos esperan a su líder y cuántos no pasan todavía
+  // Desde la tarjeta: «Integrar lo verificado» abre Integrar con las dos campañas ya escogidas
   await page.reload()
   await settle(page, 800)
-  await page.getByRole('tab', { name: 'Integrar' }).click()
-  await page.getByLabel('Origen', { exact: true }).selectOption(String(S.id))
-  await page.getByLabel('Destino', { exact: true }).selectOption(String(D.id))
+  await page.getByRole('tab', { name: 'Verificación' }).click()
+  await page.getByRole('region', { name: `«${S.name}» la verifica «${D.name}»` }).getByRole('button', { name: /^Integrar lo verificado/ }).click()
+  await expect(page.getByLabel('Origen', { exact: true })).toHaveValue(String(S.id))
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(String(D.id))
+  await expect(page.getByText('✓ Verificación prendida:', { exact: false })).toBeVisible()
   await expect(page.getByText(`Copia lo ya verificado de «${S.name}»`, { exact: false })).toBeVisible()
   const first = await previewAndIntegrate(page)
   expect(first.text).toMatch(/Solo lo verificado\. 1 aprobados esperan a que se apruebe su líder o coordinador · \d+ no pasan todavía/)
@@ -141,7 +154,7 @@ test('[sup-integrarverificado] Con la verificación prendida entra solo lo aprob
 
 test('[car-digitador-calendario-campana] El calendario del verificador muestra lo que verificó de la otra campaña', async ({ page }) => {
   const w = await enterWith(page, D.admin.token, D.admin.user)
-  await page.goto('/#/cargas/digitadores')
+  await page.goto('/#/digitadores')
   await settle(page, 1000)
   await page
     .getByRole('button', { name: `Ver la actividad de ${V.name}`, exact: false })

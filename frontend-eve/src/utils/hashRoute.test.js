@@ -44,6 +44,13 @@ describe('screenFromPath / pathForScreen', () => {
     expect(screenFromPath(['cargas', 'exportar'])).toEqual({ item: 'uploads', sub: 'export' })
   })
 
+  it('Digitadores es su propia opción, y el enlace viejo (Cargas › Digitadores) sigue llevando allá', () => {
+    expect(pathForScreen('digitizers')).toEqual(['digitadores'])
+    expect(screenFromPath(['digitadores'])).toEqual({ item: 'digitizers', sub: null })
+    expect(screenFromPath(['cargas', 'digitadores'])).toEqual({ item: 'digitizers' })
+    expect(screenFromPath(['verificar-campana'])).toEqual({ item: 'verifyCampaign', sub: null })
+  })
+
   it('lo que no existe se reconoce como null (el dashboard pone la pantalla por defecto)', () => {
     expect(screenFromPath(['no-existe'])).toEqual({ item: null, sub: null })
     expect(screenFromPath(['organizacion', 'no-existe'])).toEqual({ item: 'organization', sub: null })

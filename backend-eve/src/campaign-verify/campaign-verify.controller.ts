@@ -166,7 +166,7 @@ export class VerifyReturnsController {
   }
 }
 
-// El admin de la campaña destino: Cargas › Digitadores › «Verificar «X»»
+// El admin de la campaña destino: Validación › «Verificar «X»»
 // (quiénes verifican, cómo se reparte y cómo va)
 @Controller('campaign-verify-team')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -223,6 +223,13 @@ export class PlatformVerifyController {
     private readonly service: CampaignVerifyService,
     private readonly team: VerifyTeamService,
   ) {}
+
+  // GET /platform/verify/list — todas las verificaciones y cómo va cada una (Super Admin › Verificación)
+  @Get('list')
+  @Roles('superadmin')
+  list() {
+    return this.team.list();
+  }
 
   // GET /platform/verify?source=2&destination=1 — cómo va
   @Get()

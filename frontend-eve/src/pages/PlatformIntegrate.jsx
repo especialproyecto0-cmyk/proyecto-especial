@@ -4,7 +4,6 @@ import IntegrationProgress from './IntegrationProgress.jsx'
 import useIntegrationJob from '../hooks/useIntegrationJob.js'
 import { campaignOptionLabel } from '../utils/platformItems.js'
 import PlatformIntegrateSelected from './PlatformIntegrateSelected.jsx'
-import PlatformVerify from './PlatformVerify.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 
 const fmt = (n) => n.toLocaleString('es-CO')
@@ -17,11 +16,12 @@ const MODES = [
 // Super Admin: copiar gente de una campaña (ej. un Edil) dentro de otra (ej.
 // su Concejal) — toda su estructura de una vez, o personas puntuales donde tú
 // digas. Siempre con vista previa primero, y siempre es una copia: el origen
-// sigue igual.
-function PlatformIntegrate({ onIntegrated }) {
+// sigue igual. preset: { sourceId, destinationId } — llega desde Verificación con las dos ya escogidas.
+// La verificación se prende y se mira en su propia pestaña (onOpenVerify); aquí queda una línea.
+function PlatformIntegrate({ onIntegrated, preset = null, onOpenVerify }) {
   const [campaigns, setCampaigns] = useState([])
-  const [sourceId, setSourceId] = useState('')
-  const [destinationId, setDestinationId] = useState('')
+  const [sourceId, setSourceId] = useState(preset ? String(preset.sourceId) : '')
+  const [destinationId, setDestinationId] = useState(preset ? String(preset.destinationId) : '')
   const [mode, setMode] = useState('all')
   const [error, setError] = useState('')
   // «Verificar antes de integrar» prendido para este origen y destino (ver PlatformVerify)
@@ -112,11 +112,12 @@ function PlatformIntegrate({ onIntegrated }) {
       </div>
 
       {ready && (
-        <PlatformVerify
+        <VerifyLine
           key={`${source.id}-${destination.id}-${verifyVersion}`}
           source={source}
           destination={destination}
           onStatus={setVerifying}
+          onOpenVerify={onOpenVerify}
         />
       )}
       {ready && mode === 'all' && (
@@ -314,6 +315,50 @@ function IntegrateAll({ source, destination, verifying, onIntegrated }) {
         </div>
       )}
     </>
+  )
+}
+
+// Una línea con la verificación de este origen y destino (se prende y se mira en Verificación)
+function VerifyLine({ source, destination, onStatus, onOpenVerify }) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    let alive = true
+    api
+      .get('/platform/verify', { params: { source: source.id, destination: destination.id } })
+      .then((res) => {
+        if (!alive) return
+        setData(res.data)
+        onStatus?.(!!res.data.enabled)
+      })
+      .catch(() => alive && setData({ enabled: false, failed: true }))
+    return () => {
+      alive = false
+    }
+  }, [source.id, destination.id, onStatus])
+  if (!data) return <p className="text-[14px] text-ink-2">Mirando si se está verificando…</p>
+  const link = onOpenVerify && (
+    <button type="button" onClick={onOpenVerify} className="min-h-9 text-[14px] font-semibold text-accent hover:underline whitespace-nowrap">
+      {data.enabled ? 'Ver cómo va ›' : 'Ir a Verificación ›'}
+    </button>
+  )
+  if (data.enabled)
+    return (
+      <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card-sm border border-ok/30 bg-ok/10 px-4 py-2.5">
+        <p className="min-w-0 flex-[1_1_320px] text-[14px] text-ink">
+          <strong>✓ Verificación prendida:</strong> pasa solo lo aprobado ({fmt(data.totals.ready)} listos para entrar, de {fmt(data.totals.total)}).
+        </p>
+        {link}
+      </div>
+    )
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card-sm border border-hairline bg-surface px-4 py-2.5">
+      <p className="min-w-0 flex-[1_1_320px] text-[14px] text-ink-2">
+        {data.otherDestination
+          ? `«${source.name}» se está verificando para entrar a «${data.otherDestination.name}», no a esta: aquí pasaría todo, sin verificar.`
+          : 'Sin verificación: pasa todo, verificado o no. Si quieres que la revisen antes, prende la verificación.'}
+      </p>
+      {link}
+    </div>
   )
 }
 

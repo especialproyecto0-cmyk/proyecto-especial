@@ -4,11 +4,11 @@ import { menuFor } from './navigation.js'
 const ids = (items) => items.map((i) => i.id)
 
 describe('menuFor', () => {
-  it('Admin ve 15 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una', () => {
+  it('Admin ve 16 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una y Digitadores aparte', () => {
     expect(ids(menuFor('admin')).sort()).toEqual(
       [
         'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross',
-        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'settings',
+        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings',
       ].sort(),
     )
   })
@@ -39,6 +39,19 @@ describe('menuFor', () => {
     })
   })
 
+  it('lo que espera verificación de los coordinadores sale en Digitadores, no en Cargas y exportes', () => {
+    const menu = menuFor('admin', { badges: { verify: 7 } })
+    expect(menu.find((i) => i.id === 'digitizers')).toMatchObject({ label: 'Digitadores', section: 'Personas', badge: 7 })
+    expect(menu.find((i) => i.id === 'uploads').badge).toBe(0)
+  })
+
+  it('«Verificar «X»» solo mientras esta campaña verifica a otra, con el nombre de esa campaña', () => {
+    expect(menuFor('admin').some((i) => i.id === 'verifyCampaign')).toBe(false)
+    const menu = menuFor('admin', { when: { verifyCampaign: true }, labels: { verifyCampaign: 'Verificar «Edil Juan»' } })
+    expect(menu.find((i) => i.id === 'verifyCampaign')).toMatchObject({ label: 'Verificar «Edil Juan»', section: 'Validación' })
+    expect(menuFor('supervisor', { when: { verifyCampaign: true } }).some((i) => i.id === 'verifyCampaign')).toBe(false)
+  })
+
   it('los contadores salen en la opción que les toca', () => {
     const menu = menuFor('admin', { badges: { photos: 5, census: 2 } })
     expect(menu.find((i) => i.id === 'review').badge).toBe(5)
@@ -48,7 +61,7 @@ describe('menuFor', () => {
 
   it('campaña Edil: solo cargar su información y ver lo relacionado con el censo', () => {
     const ids = menuFor('admin', { campaignType: 'edil' }).map((i) => i.id)
-    expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'reports', 'graphs', 'map', 'settings'])
+    expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'digitizers', 'reports', 'graphs', 'map', 'settings'])
   })
 
   it('«Verificación» (con Por corregir) solo mientras otra campaña la verifica antes de integrarla (también una Edil), con cuántos hay', () => {

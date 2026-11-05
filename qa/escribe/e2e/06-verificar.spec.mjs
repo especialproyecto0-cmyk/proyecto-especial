@@ -134,7 +134,7 @@ test('[car-plancoord] Planillas › De coordinadores: integra lo verificado, baj
   const { leader, list } = shared
   const stateOf = (state) => list.filter((x) => (x.state ?? x.status) === state)
   const w = await enterAs(page, 'admin')
-  await page.goto('/#/cargas/digitadores')
+  await page.goto('/#/digitadores')
   await settle(page, 800)
   await page.getByRole('tab', { name: /^Planillas/ }).click()
   await page.getByRole('tab', { name: 'De coordinadores' }).click()

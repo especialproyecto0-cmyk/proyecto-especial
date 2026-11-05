@@ -6,6 +6,7 @@ import { LogoutButton } from './AccountControls.jsx'
 import CensusPanel from './CensusPanel.jsx'
 import PlatformCompare from './PlatformCompare.jsx'
 import PlatformIntegrate from './PlatformIntegrate.jsx'
+import PlatformVerifications from './PlatformVerifications.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
 import PlatformPlaces from './PlatformPlaces.jsx'
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'requests', label: 'Digitación' },
   { id: 'neighborhoods', label: 'Barrios y ciudades' },
   { id: 'compare', label: 'Cruzar' },
+  { id: 'verify', label: 'Verificación' },
   { id: 'integrate', label: 'Integrar' },
   { id: 'census', label: 'Censo nacional' },
   { id: 'backups', label: 'Respaldos' },
@@ -51,6 +53,8 @@ function PlatformDashboard({ user, onLogout }) {
   const [places, setPlaces] = useState({ neighborhoods: 0, cities: 0 })
   // «Gestionar ›» en una campaña: abre Digitación con esa campaña a la vista
   const [focusCampaign, setFocusCampaign] = useState(null)
+  // «Integrar lo verificado» desde Verificación: abre Integrar con las dos campañas ya escogidas
+  const [integratePreset, setIntegratePreset] = useState(null)
   // Su verificación en dos pasos: con pocos códigos de respaldo, se avisa arriba
   const [security, setSecurity] = useState(null)
 
@@ -186,6 +190,7 @@ function PlatformDashboard({ user, onLogout }) {
           onSelect={(id) => {
             setTab(id)
             setFocusCampaign(null)
+            setIntegratePreset(null)
             if (id === 'requests') loadRequests()
             if (id === 'neighborhoods') loadNeighborhoods()
             if (id === 'security') loadSecurity()
@@ -218,7 +223,22 @@ function PlatformDashboard({ user, onLogout }) {
 
         {tab === 'census' && <CensusPanel platform />}
         {tab === 'compare' && <PlatformCompare />}
-        {tab === 'integrate' && <PlatformIntegrate onIntegrated={load} />}
+        {tab === 'verify' && (
+          <PlatformVerifications
+            onIntegrate={(sourceId, destinationId) => {
+              setIntegratePreset({ sourceId, destinationId })
+              setTab('integrate')
+            }}
+          />
+        )}
+        {tab === 'integrate' && (
+          <PlatformIntegrate
+            key={integratePreset ? `${integratePreset.sourceId}-${integratePreset.destinationId}` : 'nuevo'}
+            preset={integratePreset}
+            onOpenVerify={() => setTab('verify')}
+            onIntegrated={load}
+          />
+        )}
         {tab === 'backups' && <PlatformBackups />}
 
         {tab === 'campaigns' && (

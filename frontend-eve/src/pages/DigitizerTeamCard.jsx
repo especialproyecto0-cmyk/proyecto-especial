@@ -58,7 +58,7 @@ function DigitizerTeamCard({ onOpenTeam }) {
         <p className="flex-1 min-w-0">
           Listo, no te lo mostramos más. Cuando lo necesites está en{' '}
           <button type="button" onClick={onOpenTeam} className="font-semibold text-accent">
-            Cargas › Digitadores
+            Digitadores
           </button>
           .
         </p>

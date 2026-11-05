@@ -366,7 +366,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Se prueba en campañas de prueba (PRUEBA EVE, PRUEBA EVE 2, PRUEBA EDIL), sin subir el censo ni
       tocar Barrios y ciudades (son de toda la plataforma); `SUPERADMIN_2FA_KEY` ya está en Railway.
 19. **Error: el coordinador que también es líder no ve «Ver como» en «Digitar»** — **Hecho (5 nov
-    2026, en la rama; aprobado con «dale, hazlo así»).** «Ver como» sale también en «Digitar», en «Lo
+    2026, en main; aprobado con «dale, hazlo así»).** «Ver como» sale también en «Digitar», en «Lo
     que no entró» y en «Todavía no tienes nada habilitado» (al Ayudante no). Sin fixme en la prueba.
     Lo encontró la QA que escribe (4 nov 2026). El cambio «Ver como:
     Coordinador | Líder» solo sale en «Mis Líderes»: en «Digitar» y en «Lo que no entró» no aparece,
@@ -375,7 +375,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     «Digitar»…` (`qa/escribe/e2e/15-dos-roles.spec.mjs`) está como `test.fixme`: al arreglarlo, quitarle
     el fixme.
 20. **Error: con «Ocultar a los Líderes los afiliados sin censo» prendido, «Fichas para imprimir» le
-    esconde afiliados al Admin** — **Hecho (5 nov 2026, en la rama).** `/affiliates/by-leader` aplica
+    esconde afiliados al Admin** — **Hecho (5 nov 2026, en main).** `/affiliates/by-leader` aplica
     los interruptores solo al Líder y al Coordinador (sus paneles); el Admin, el Supervisor y el Visor
     ven a todos. Sin fixme en la prueba. Lo encontró la QA que escribe, fase 3 (4 nov 2026). Informes › «Fichas para imprimir» › «Los afiliados de un líder» pide
     la lista a `/affiliates/by-leader/:cédula`, la misma del panel del líder, que quita a los que no
@@ -384,7 +384,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     en el censo, uno que no y él mismo) daba «Salen 1 ficha». La prueba `[con-ocultar] Con el
     interruptor prendido, Fichas para imprimir…` (`qa/escribe/e2e/30-configuracion.spec.mjs`) está como
     `test.fixme`: al arreglarlo, quitarle el fixme.
-21. **Lo que notó la QA fase 3** — **Hecho (5 nov 2026, en la rama; aprobado con «dale, hazlo
+21. **Lo que notó la QA fase 3** — **Hecho (5 nov 2026, en main; aprobado con «dale, hazlo
     así»):** «BORRAR CREDENCIALES» pide el código de seguridad, guarda un respaldo antes («Borrar
     credenciales») y el servidor quita todas las cuentas menos las de Admin en una sola orden
     (`POST /users/delete-all-access`); los borrados dicen «(contando al líder)» / «(contando a cada
@@ -400,7 +400,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       decir «3 afiliados (contando al líder)».
     - Textos con el plural cuando es uno: «Se borrarán: 1 líderes y 2 afiliados» (Configuración) y
       «Llevas ninguno de sus líderes y 1 afiliados» (Integrar › Personas específicas).
-22. **Error: ordenar por cédula pone «1, 10, 2…»** — **Hecho (5 nov 2026; aprobado con «dale, arregla
+22. **Error: ordenar por cédula pone «1, 10, 2…»** — **Hecho (5 nov 2026, en main; aprobado con «dale, arregla
     el orden por cédula»).** Coordinadores y Líderes comparan la cédula como número en la pantalla
     (`utils/cedulaOrder.js`); Afiliados, en el servidor, por el largo y después la cédula, los dos en la
     dirección escogida, con su índice (`affiliates_cedula_order`, lo arma `ensureSearchIndex` al
@@ -417,7 +417,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **5 nov 2026** — Orden por cédula como número (punto 22) en Coordinadores, Líderes y Afiliados, con
   un índice nuevo para Afiliados (medido con 300 mil). Pruebas: servidor 805, pantallas 618; lint sin
   errores; compilación bien; revisado en el navegador (computador: las tres listas ▲ y ▼; celular:
-  Coordinadores). QA: corriendo.
+  Coordinadores). QA que mira: 3477 pasaron, 0 fallaron; QA que escribe: 70 pasaron, 0 fallaron.
+  Subido a main con los arreglos de los puntos 19 a 21 («dale, arregla el orden por cédula y luego súbelo
+  a main»); main no había avanzado.
 
 - **5 nov 2026** — Arreglos de lo que encontró la QA que escribe (puntos 19, 20 y 21), en la rama:
   «Ver como» en «Digitar»; «Fichas para imprimir» con todos los afiliados aunque «Ocultar a los

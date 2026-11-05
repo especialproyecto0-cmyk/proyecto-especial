@@ -354,7 +354,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     «Todo» saca todo y «Solo los datos» deja datos personales y dónde vota, también a quien tiene dos
     roles). Prueba de QA `[inf-fichas-roles]`.
 18. **Guía de pruebas a mano (el usuario, en Railway)** — **Hecha (2 nov 2026).** Página:
-    https://claude.ai/artifact/JbjrWSB8CLNWY9o7fP5Ewr (privada). 9 sesiones y 266 pasos, armados con
+    https://claude.ai/artifact/JbjrWSB8CLNWY9o7fP5Ewr (privada). 9 sesiones y 266 pasos (271 el 5 nov), armados con
     `qa/checklist.json` y lo nuevo, para 3 portátiles, un iPhone y un Android: 0 Preparar, 1 Armar la
     campaña (con el Excel de 40 mil del usuario), 2 Entrada y seguridad, 3 Consultar con 40 mil,
     4 Digitadores, 5 Coordinadores que digitan, 6 Campo, 7 Super Admin y borrados, 8 Celulares y
@@ -485,6 +485,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       digitador de la otra campaña. Listas por páginas y Excel armado en el servidor por partes.
 
 ## 10. Historial de entregas
+
+- **5 nov 2026** — Guía de pruebas al día con lo que hay en main (271 pasos): «No encontrados en censo»
+  (`rep-noenc`) dice qué revisar de los filtros por coordinador y líder, y de la hoja por coordinador
+  (marcado «Volver a probar»); la sesión 7 trae la verificación en equipo del punto 25 (prender
+  «Verificar antes de integrar», el reparto del Admin del destino, «Tu paquete» y los atajos, «Ver los
+  N» y la tabla, «Verificación» de la campaña de origen y la pantalla de progreso al integrar), con 4
+  pasos nuevos que son los de `qa/checklist.json` (`sup-verificar-equipo`, `car-verificar-paquete`,
+  `car-verificar-ver-los-n`, `ver-origen-verificacion`), el Digitador 2 en el iPhone y 2–2,5 h. Nadie
+  había marcado aún los pasos de la sesión 7, así que no quedó ninguno por volver a probar.
 
 - **5 nov 2026** — Verificar otra campaña en equipo (punto 25), subido a main («súbelo a main»;
   main no había avanzado, f4b126e, y las dos QA de abajo se corrieron con este mismo código):

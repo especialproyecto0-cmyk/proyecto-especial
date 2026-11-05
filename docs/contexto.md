@@ -430,6 +430,33 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     intentos») en vez de 401. Ahora, sin usuario (vacío o solo espacios), no hay cuenta que poner en
     pausa: responde el fallo de siempre y no cuenta por usuario; por conexión sí cuenta, igual que
     antes. Código: `guard` en `backend-eve/src/auth/login-attempts.service.ts`, con sus pruebas.
+25. **Verificar otra campaña: en equipo, ver los repetidos, tabla de trabajo, integrar con progreso**
+    — **Por definir** (idea del usuario, 5 nov 2026; propuesta de esta sesión). Lo que vio el usuario:
+    con una campaña grande, un verificador por coordinador es demasiado trabajo; el aviso «la misma
+    dirección la tienen 9 personas más» no deja ver cuáles son; la tabla solo deja devolver; al
+    integrar solo cambia el botón («Integrando…») y da miedo moverse; y la campaña destino no puede
+    repartir el trabajo (solo el Super Admin, en Integrar). Hoy: `campaign_verify_assignments` es un
+    verificador por coordinador de la campaña de origen; la lista del verificador trae 500 por vez;
+    integrar es una sola petición (todo o nada, con respaldo antes), que sigue en el servidor aunque
+    se cierre la pestaña, pero no se ve cómo va. Propuesta (para ver primero en maqueta):
+    - **Equipo que verifica, con reparto solo:** se escogen los verificadores y cada uno recibe su
+      «paquete»: el siguiente líder con sus afiliados (los líderes muy grandes, en paquetes de 200),
+      de arriba hacia abajo. Al terminar le llega el siguiente; nadie repite ni espera, y el más rápido
+      hace más. Un paquete quieto 2 días (o con «Liberar») vuelve a la bolsa. Se puede seguir dando un
+      coordinador a alguien en particular.
+    - **La campaña destino reparte desde su panel:** con «Verificar antes de integrar» prendido, su
+      Admin ve el avance, escoge el equipo y libera paquetes. El Super Admin sigue prendiéndolo y
+      decidiendo cuándo integrar.
+    - **«Ver los N» en cada aviso** (misma dirección, mismo celular, ya está en la destino): abre el
+      grupo con su estado y quién lo decidió; desde ahí, marcar varios y devolver, «No entra» o aprobar.
+    - **Tabla de trabajo:** todas las columnas; corregir en la celda (Enter guarda y baja, Esc
+      cancela; la cédula no se corrige, se devuelve); ✓ ✗ ↩ en cada fila; marcar varios y aprobar,
+      «No entra» o devolver. Aprobar de a varios solo los que no tienen aviso (los de aviso se miran).
+      Atajos en «Uno por uno»: A aprobar, N no entra, D devolver, S saltar.
+    - **Integrar con pantalla de progreso:** corre como trabajo del servidor; una pantalla con los
+      pasos (respaldo, personas, coordinadores y líderes, afiliados, fotos), cuánto va y «puedes
+      cerrar esta ventana: sigue en el servidor»; al volver se ve cómo va o el resumen; si falla, no
+      entró nada y se puede intentar otra vez.
 
 ## 10. Historial de entregas
 

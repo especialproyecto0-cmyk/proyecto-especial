@@ -423,8 +423,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     (prendida; los de cada líder van juntos en el orden elegido, con su subtotal). La lista en pantalla
     es la de antes, solo filtrada, con «N no encontrados · de N líderes». Se dejó por fuera de la
     maqueta: la hoja «Resumen» y la lista agrupada en pantalla. Código: `utils/notFoundReport.js` (con
-    su prueba) y `pages/NotFoundReport.jsx`; QA: `[rep-noenc]` en `qa/e2e/informes-uso.spec.mjs`. Falta
-    anotar el resultado de la QA completa.
+    su prueba) y `pages/NotFoundReport.jsx`; QA: `[rep-noenc]` en `qa/e2e/informes-uso.spec.mjs`.
 24. **Entrar con el usuario vacío no cuenta para la pausa** — **Hecho, en la rama** («dale, hazlo
     así», 5 nov 2026). Lo encontró la QA al correrla dos veces en menos de 15 minutos: `[ent-login]`
     manda entradas sin usuario, y el «usuario vacío» juntaba 5 fallos y respondía 429 («Demasiados
@@ -433,6 +432,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     antes. Código: `guard` en `backend-eve/src/auth/login-attempts.service.ts`, con sus pruebas.
 
 ## 10. Historial de entregas
+
+- **5 nov 2026** — «No encontrados en censo» por coordinador (punto 23, la versión sencilla) y entrar
+  con el usuario vacío sin poner en pausa al «usuario vacío» (punto 24), en la rama. Pruebas: servidor
+  807, pantallas 626; lint sin errores; compilación bien; revisado en el navegador (computador y celular:
+  filtros Coordinador y Líder; computador: Excel todo junto y una hoja por coordinador, sin subtotales,
+  y el PDF con una página por coordinador). QA que mira: 3489 pasaron, 0 fallaron (con `[rep-noenc]`
+  nueva). QA que escribe: 70 pasaron, 0 fallaron. En la QA se ajustó `[ext-detalle]`: cuenta los
+  afiliados al día antes y después de comparar (antes leía «antes» de lo armado para Informes, que puede
+  tener hasta 15 minutos, y no cuadraba si en ese rato se agregaban afiliados). La base local quedó como
+  estaba.
 
 - **5 nov 2026** — Orden por cédula como número (punto 22) en Coordinadores, Líderes y Afiliados, con
   un índice nuevo para Afiliados (medido con 300 mil). Pruebas: servidor 805, pantallas 618; lint sin

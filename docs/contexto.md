@@ -465,7 +465,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     mientras tanto. Si ya lo terminó, no se le guarda: sale para el siguiente que pida. Las nuevas
     no cuentan como actividad para «a los cuántos días vuelve». Medido con 288 mil: revisar si hay
     nuevas tarda milisegundos (`verify-team.service.ts`: `topUpPacket`, `freeOf`; QA
-    `qa/escribe/e2e/41` y `39`). Propuesta original (idea del usuario, 5 nov 2026): Lo que vio el usuario:
+    `qa/escribe/e2e/41` y `39`). Verificado en la rama (e2e4025, con las miniaturas): pruebas del
+    servidor 811 y de pantallas 631, lint sin errores, compilación bien; QA que mira 3687 pasaron,
+    0 fallaron, 17 saltadas; QA que escribe 81 pasaron, 0 fallaron (214 puntos). Propuesta original (idea del usuario, 5 nov 2026): Lo que vio el usuario:
     con una campaña grande, un verificador por coordinador es demasiado trabajo; el aviso «la misma
     dirección la tienen 9 personas más» no deja ver cuáles son; la tabla solo deja devolver; al
     integrar solo cambia el botón («Integrando…») y da miedo moverse; y la campaña destino no puede

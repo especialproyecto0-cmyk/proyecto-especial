@@ -411,7 +411,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     (`orderByFor` en `affiliates/affiliate-page.ts`, `a."personCedula"`). Con cédulas reales de 7 a 10
     números quedan mezcladas. Propuesta: comparar como número (primero el largo, después la cédula),
     en las tres listas; en Afiliados, medir con 300 mil antes de entregar.
-23. **«No encontrados en censo» por coordinador** — **Hecho, en la rama** (idea del usuario, 5 nov
+23. **«No encontrados en censo» por coordinador** — **Hecho, en main** (idea del usuario, 5 nov
     2026, en la guía de pruebas, paso 3.62). Se hizo la versión sencilla que pidió el usuario al ver la
     maqueta (https://claude.ai/artifact/9qoxD52FJWrWnzn3k2xrLQ, privada): «no me refería algo tan
     complejo… el botón de por hoja o todo junto, y ya el filtro coordinadores, líderes». Quedó:
@@ -424,7 +424,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     es la de antes, solo filtrada, con «N no encontrados · de N líderes». Se dejó por fuera de la
     maqueta: la hoja «Resumen» y la lista agrupada en pantalla. Código: `utils/notFoundReport.js` (con
     su prueba) y `pages/NotFoundReport.jsx`; QA: `[rep-noenc]` en `qa/e2e/informes-uso.spec.mjs`.
-24. **Entrar con el usuario vacío no cuenta para la pausa** — **Hecho, en la rama** («dale, hazlo
+24. **Entrar con el usuario vacío no cuenta para la pausa** — **Hecho, en main** («dale, hazlo
     así», 5 nov 2026). Lo encontró la QA al correrla dos veces en menos de 15 minutos: `[ent-login]`
     manda entradas sin usuario, y el «usuario vacío» juntaba 5 fallos y respondía 429 («Demasiados
     intentos») en vez de 401. Ahora, sin usuario (vacío o solo espacios), no hay cuenta que poner en
@@ -434,14 +434,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **5 nov 2026** — «No encontrados en censo» por coordinador (punto 23, la versión sencilla) y entrar
-  con el usuario vacío sin poner en pausa al «usuario vacío» (punto 24), en la rama. Pruebas: servidor
+  con el usuario vacío sin poner en pausa al «usuario vacío» (punto 24). Pruebas: servidor
   807, pantallas 626; lint sin errores; compilación bien; revisado en el navegador (computador y celular:
   filtros Coordinador y Líder; computador: Excel todo junto y una hoja por coordinador, sin subtotales,
   y el PDF con una página por coordinador). QA que mira: 3489 pasaron, 0 fallaron (con `[rep-noenc]`
   nueva). QA que escribe: 70 pasaron, 0 fallaron. En la QA se ajustó `[ext-detalle]`: cuenta los
   afiliados al día antes y después de comparar (antes leía «antes» de lo armado para Informes, que puede
   tener hasta 15 minutos, y no cuadraba si en ese rato se agregaban afiliados). La base local quedó como
-  estaba.
+  estaba. Subido a main («súbelo a main»); main no había avanzado.
 
 - **5 nov 2026** — Orden por cédula como número (punto 22) en Coordinadores, Líderes y Afiliados, con
   un índice nuevo para Afiliados (medido con 300 mil). Pruebas: servidor 805, pantallas 618; lint sin

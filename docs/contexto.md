@@ -36,6 +36,11 @@ para imprimir.
 - Claves: nunca se piden, aceptan ni muestran en el chat. No se muestra el código de seguridad de
   una campaña (tampoco en capturas). `qa/.env.qa` no se sube.
 - Al terminar algo: decir qué se hizo, qué pasó en la QA y preguntar «¿Lo subo a main?».
+- **Desde el 5 nov 2026 (noche) solo esta sesión y el usuario mueven el código** («desde ahora vamos a
+  controlar tú y yo»): la otra sesión (rama `claude/ecstatic-maxwell-ky0tyy`) ya no sube nada; lo que
+  dejó quedó revisado en main (puntos 26 a 29). Los errores que aparezcan se arreglan aquí.
+- **Presentación: sábado 7 nov 2026, 4 p. m.** Hasta entonces, cuidar que Railway quede estable (ver
+  el punto 30).
 
 ## 3. Roles y qué ve cada uno
 
@@ -354,7 +359,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     «Todo» saca todo y «Solo los datos» deja datos personales y dónde vota, también a quien tiene dos
     roles). Prueba de QA `[inf-fichas-roles]`.
 18. **Guía de pruebas a mano (el usuario, en Railway)** — **Hecha (2 nov 2026).** Página:
-    https://claude.ai/artifact/JbjrWSB8CLNWY9o7fP5Ewr (privada). 9 sesiones y 266 pasos (271 el 5 nov), armados con
+    https://claude.ai/artifact/JbjrWSB8CLNWY9o7fP5Ewr (privada). 9 sesiones y 266 pasos (272 el 5 nov), armados con
     `qa/checklist.json` y lo nuevo, para 3 portátiles, un iPhone y un Android: 0 Preparar, 1 Armar la
     campaña (con el Excel de 40 mil del usuario), 2 Entrada y seguridad, 3 Consultar con 40 mil,
     4 Digitadores, 5 Coordinadores que digitan, 6 Campo, 7 Super Admin y borrados, 8 Celulares y
@@ -585,6 +590,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     afiliados o líderes, su usuario y lo demás que lo nombra. Por decidir: construir «Cambiar la
     cédula» de un líder o coordinador (en Organización y desde la verificación) si llega a hacer falta.
 
+30. **Preparar la presentación del sábado 7 nov 2026, 4 p. m.** — **Propuesta (por definir)**, 5 nov 2026:
+    - Desde el viernes al mediodía, nada nuevo grande: solo arreglos de lo que el usuario encuentre en
+      Railway, cada uno con su QA.
+    - El último «súbelo a main», a más tardar el viernes en la noche: al montar, Railway reinicia, y el
+      sábado no se sube nada.
+    - Un guion de la demostración: qué se muestra, en qué orden, con qué usuario y en qué equipo, sobre
+      la campaña de prueba ya cargada.
+    - El sábado en la mañana, una revisión corta en Railway: entrar con cada rol, un informe, digitar en
+      el celular y verificar.
 
 ## 10. Historial de entregas
 
@@ -615,14 +629,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   capturas). QA que mira: 3687 pasaron, 0 fallaron, 17 saltadas. QA que escribe: 81 pasaron, 0
   fallaron. Juntas: 214 de 214 puntos.
 
-- **5 nov 2026** — Guía de pruebas al día con lo que hay en main (271 pasos): «No encontrados en censo»
-  (`rep-noenc`) dice qué revisar de los filtros por coordinador y líder, y de la hoja por coordinador
-  (marcado «Volver a probar»); la sesión 7 trae la verificación en equipo del punto 25 (prender
-  «Verificar antes de integrar», el reparto del Admin del destino, «Tu paquete» y los atajos, «Ver los
-  N» y la tabla, «Verificación» de la campaña de origen y la pantalla de progreso al integrar), con 4
-  pasos nuevos que son los de `qa/checklist.json` (`sup-verificar-equipo`, `car-verificar-paquete`,
-  `car-verificar-ver-los-n`, `ver-origen-verificacion`), el Digitador 2 en el iPhone y 2–2,5 h. Nadie
-  había marcado aún los pasos de la sesión 7, así que no quedó ninguno por volver a probar.
+- **5 nov 2026** — Guía de pruebas al día con lo que hay en main (272 pasos), en dos tandas:
+  (1) «No encontrados en censo» (`rep-noenc`) dice qué revisar de los filtros por coordinador y líder y
+  de la hoja por coordinador (marcado «Volver a probar»); la sesión 7 trae la verificación en equipo del
+  punto 25, con 4 pasos nuevos de `qa/checklist.json` (`sup-verificar-equipo`, `car-verificar-paquete`,
+  `car-verificar-ver-los-n`, `ver-origen-verificacion`), el Digitador 2 en el iPhone y 2–2,5 h.
+  (2) Con lo de los puntos 26 a 28: Super Admin › Verificación («+ Nueva verificación», «Integrar lo
+  verificado»), «Digitadores» y «Verificar «X»» en el menú, devolver por «La foto» y «La foto es falsa o
+  repetida», «Cambiar la foto» en «Por corregir», y el paso nuevo `car-historial` (Historial y Descargar
+  del coordinador y del digitador) en la sesión 5. Ninguno de los pasos que cambiaron estaba marcado,
+  así que solo `rep-noenc` quedó por volver a probar.
 
 - **5 nov 2026** — Verificar otra campaña en equipo (punto 25), subido a main («súbelo a main»;
   main no había avanzado, f4b126e, y las dos QA de abajo se corrieron con este mismo código):

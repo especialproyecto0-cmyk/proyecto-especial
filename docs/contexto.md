@@ -411,6 +411,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     (`orderByFor` en `affiliates/affiliate-page.ts`, `a."personCedula"`). Con cédulas reales de 7 a 10
     números quedan mezcladas. Propuesta: comparar como número (primero el largo, después la cédula),
     en las tres listas; en Afiliados, medir con 300 mil antes de entregar.
+23. **«No encontrados en censo» por coordinador** — **Por definir** (idea del usuario, 5 nov 2026, en la
+    guía de pruebas, paso 3.62): hoy el informe solo filtra por grupo y busca por nombre o cédula. Pide
+    poder ver solo los de un coordinador (o un líder), y sacar todos pero separados: una hoja de Excel
+    (y una página del PDF) por coordinador, con su total. Falta proponerlo con maqueta.
 
 ## 10. Historial de entregas
 

@@ -206,6 +206,20 @@ reales. Se van tachando a medida que se hacen.
         importe un Excel grande y cruce con el censo al mismo tiempo.
       - **Al terminar, apagar o borrar el ambiente** para que no siga
         cobrando.
+- [ ] **Menú nuevo, la foto al verificar y el historial con descargas** (5 nov 2026; no
+      cambia tablas). Después de montar, con una campaña de prueba:
+      - Super Admin › **Verificación**: salen las tarjetas de las verificaciones
+        que van; «+ Nueva verificación» prende una; «Integrar lo verificado»
+        abre Integrar ya escogido. En Integrar queda una sola línea.
+      - Admin: **Digitadores** es una opción del menú (con su número) y
+        «Verificar «X»» sale en Validación mientras se verifica. Los enlaces
+        guardados a `#/cargas/digitadores` siguen llevando a Digitadores.
+      - Devolver por **«La foto»**: en «Por corregir» de la campaña de origen,
+        «Cambiar la foto» sube la nueva (usa el mismo bucket de fotos) y solo
+        así deja mandarla otra vez.
+      - **Historial** y **⬇ Descargar** en la actividad de un coordinador y de un
+        digitador: medir cuánto tarda el Excel con el coordinador que más ha
+        digitado (se arma por partes de 10.000) y abrir el PDF.
 - [ ] **Verificar otra campaña en equipo** (noviembre 2026; ver
       `backend-eve/src/campaign-verify/verify-rules.ts`, «En equipo»). Al
       arrancar se crean solas `public.campaign_verify_team` (quiénes
@@ -217,7 +231,7 @@ reales. Se van tachando a medida que se hacen.
       asignados (ahora «coordinadores fijos»); para repartir entre varios, el
       admin de la campaña destino marca su equipo. Después de montar, con una
       campaña de prueba:
-      - Admin de la destino › Cargas › Digitadores › «Verificar «X»»: marcar
+      - Admin de la destino › Validación › «Verificar «X»»: marcar
         a dos verificadores; cada uno, en «Verificar», recibe un paquete
         distinto.
       - Integrar toda la campaña: sale la pantalla con los pasos y, al

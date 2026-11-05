@@ -507,7 +507,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Se muestra «lo decidió «Campaña X»», no el nombre del verificador, para que nadie presione a un
       digitador de la otra campaña. Listas por páginas y Excel armado en el servidor por partes.
 
-26. **Verificar otra campaña: devolver o «No entra» por la foto** — **Hecho, en la rama** (idea del
+26. **Verificar otra campaña: devolver o «No entra» por la foto** — **Hecho, en main** (idea del
     usuario, 5 nov 2026; aprobado con «dale»). Antes el verificador veía la foto de registro pero no
     tenía cómo decir que estaba mal. No hay botones nuevos: son opciones dentro de los que ya están, en
     «Uno por uno», la tabla, el celular y «Ver los N». (1) ↩ Devolver tiene «La foto» (no se ve la
@@ -528,7 +528,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     compilación bien; QA que mira 3691 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron,
     0 fallaron.
 
-27. **Ordenar el menú: la verificación a la vista y «Digitadores» aparte** — **Hecho, en la rama**
+27. **Ordenar el menú: la verificación a la vista y «Digitadores» aparte** — **Hecho, en main**
     (idea del usuario, 5 nov 2026; maqueta https://claude.ai/artifact/QHy33tjUvzSCvawZvjGo6B, aprobada
     con «mucho mejor dale»). Antes: para prender «Verificar antes de integrar» había que entrar a
     Integrar y escoger origen y destino; no había una lista de las verificaciones que van; y «Cargas y
@@ -556,7 +556,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     por el menú); QA que mira 3708 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron, 0
     fallaron.
 
-28. **Historial de digitación del coordinador: verlo y descargarlo (PDF y Excel)** — **Hecho** (idea
+28. **Historial de digitación del coordinador: verlo y descargarlo (PDF y Excel)** — **Hecho, en main** (idea
     del usuario, 5 nov 2026; maqueta https://claude.ai/artifact/VEuH7ajUcGZkMJ9ypVYHL4, aprobada con
     «perfecto hazlo»). En la actividad del coordinador (Digitadores › Coordinadores › 📅) y en la del
     digitador (Digitadores › Equipo › 📅), arriba: «Calendario | Historial», «Ver datos personales» y
@@ -588,6 +588,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 
 ## 10. Historial de entregas
+
+- **5 nov 2026** — Subido a main («perfecto hazlo, y subes a main»; main no había avanzado, f392d5c,
+  y las dos QA de abajo se corrieron con este mismo código): (1) verificar otra campaña: ↩ «La foto»
+  en Devolver (en «Por corregir» se pone una nueva con «Cambiar la foto»; sin ella no se manda) y ✗
+  «La foto es falsa o repetida» en «No entra» (se puede pedir revisar); (2) el menú: Super Admin ›
+  Verificación con todas las que van, «+ Nueva verificación», «Ver cómo va», «Integrar lo
+  verificado» y una sola línea en Integrar; Digitadores como opción propia del menú y «Verificar
+  «X»» en Validación; las pestañas que no caben en el computador pasan al siguiente renglón; (3) la
+  actividad del coordinador y del digitador con «Historial» (todo lo que digitó y verificó, con
+  buscar y filtros; tarjetas en el celular) y «⬇ Descargar» (Excel por partes en el servidor y PDF de
+  resumen); Escape en una ventana encima de otra cierra solo la de arriba; el texto de la cédula de
+  un líder o coordinador devuelto dice la verdad. Pruebas: servidor 818, pantallas 640; lint sin
+  errores; compilación bien; revisado en el navegador (computador y celular, con la QA que escribe y
+  capturas). QA que mira: 3757 pasaron, 0 fallaron, 17 saltadas (149 de 215 puntos). QA que escribe:
+  84 pasaron, 0 fallaron (75 de 215 puntos).
 
 - **5 nov 2026** — Ajustes de verificar otra campaña en equipo, subidos a main («dale sube a
   main»; main no había avanzado, beca4e4, y las dos QA de abajo se corrieron con este mismo

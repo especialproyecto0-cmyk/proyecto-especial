@@ -528,7 +528,7 @@ function ReviewForm({ row, onCancel, onDone }) {
             inputMode="numeric"
             className={`${field} disabled:bg-field`}
           />
-          {!row.canChangeCedula && <span className="block mt-0.5">La de un líder o coordinador se cambia en Organización.</span>}
+          {!row.canChangeCedula && <span className="block mt-0.5">La de un líder o coordinador no se cambia aquí: de ella dependen sus afiliados o líderes y su usuario.</span>}
         </label>
         <label className="text-[12px] text-ink-2">
           Nombres

@@ -17,6 +17,8 @@ import {
   ok,
   saved,
   ensureDigitizerQuota,
+  downloaded,
+  shot,
 } from '../lib.mjs'
 
 const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
@@ -123,7 +125,7 @@ test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, desh
   expect(list.length).toBe(5)
   expect(count('not-in'), 'uno no entra').toBe(1)
   expect(count('to-verify'), 'uno sigue por verificar').toBe(1)
-  Object.assign(shared, { leader, people, list })
+  Object.assign(shared, { leader, people, list, coordinator: c })
   await expectHealthy(page, w)
 })
 
@@ -187,5 +189,78 @@ test('[car-plancoord] Planillas › De coordinadores: integra lo verificado, baj
   await expect(later).toBeVisible()
   await later.getByRole('button', { name: 'Ver la lista' }).click()
   await expect(later.getByText(/CC \d+ · líder/).first()).toBeVisible()
+  await expectHealthy(page, w)
+})
+
+test('[car-historial] La actividad del coordinador: «Historial» con buscar y filtros, y «Descargar» en Excel y PDF', async ({ page }) => {
+  test.skip(!shared.coordinator, 'necesita lo que verificó [car-verificar]')
+  const { coordinator: c, people, list } = shared
+  const base = `/coordinator-access/${c.cedula}/activity`
+  // Por el servidor: los 5 que digitó, cuántos hay de cada estado, buscar y filtrar
+  const all = await getOk(`${base}/history`, 'admin')
+  expect(all.total).toBe(5)
+  expect(all.counts.all).toBe(5)
+  const rejected = list.find((x) => (x.state ?? x.status) === 'not-in')
+  const notIn = await getOk(`${base}/history?state=not-in`, 'admin')
+  expect(notIn.items.map((r) => r.cedula)).toContain(rejected.cedula)
+  expect(notIn.items.find((r) => r.cedula === rejected.cedula).reason).toContain('Menor de edad')
+  const found = await getOk(`${base}/history?q=${people[1].cedula}`, 'admin')
+  expect(found.items.map((r) => r.cedula)).toEqual([people[1].cedula])
+  expect((await getOk(`${base}/history?from=2000-01-01&to=2000-01-02`, 'admin')).total).toBe(0)
+
+  // En la pantalla: Digitadores › Coordinadores › su actividad › Historial
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/digitadores')
+  await settle(page, 800)
+  await page.getByRole('tab', { name: 'Coordinadores', exact: true }).click()
+  await settle(page, 800)
+  await page
+    .getByRole('button', { name: new RegExp(`^Ver la actividad de ${c.firstName} ${c.lastName}`, 'i') })
+    .filter({ visible: true })
+    .first()
+    .click()
+  const sheet = page.getByRole('dialog', { name: /^Actividad de / })
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('tab', { name: 'Historial' }).click()
+  const table = sheet.getByRole('table', { name: 'Lo que hizo' })
+  await expect(table.getByRole('row')).toHaveCount(6) // el encabezado y los 5
+  await sheet.getByRole('button', { name: /^No entraron · 1$/ }).click()
+  await expect(table.getByRole('row')).toHaveCount(2)
+  await expect(table).toContainText('Menor de edad')
+  await sheet.getByRole('button', { name: /^Todos · 5$/ }).click()
+  await sheet.getByLabel('Buscar').fill(people[2].cedula)
+  await expect(table.getByRole('row')).toHaveCount(2)
+  await expect(table).toContainText(people[2].cedula)
+  await sheet.getByLabel('Buscar').fill('')
+  await expect(table.getByRole('row')).toHaveCount(6)
+  await shot(page, 'p28-historial-coordinador')
+
+  // Descargar › Excel: las tres hojas, con los 5 en «Todo lo que digitó»
+  await sheet.getByRole('button', { name: '⬇ Descargar' }).click()
+  const box = page.getByRole('dialog', { name: /^Descargar la actividad de / })
+  await expect(box).toBeVisible()
+  await shot(page, 'p28-descargar')
+  const excel = await downloaded(page, () => box.getByRole('button', { name: 'Descargar el Excel' }).click())
+  expect(excel.name).toMatch(/^actividad-.+\.xlsx$/)
+  const book = XLSX.read(excel.bytes)
+  expect(book.SheetNames).toEqual(['Por día', 'Todo lo que digitó', 'Plazos'])
+  const typed = XLSX.utils.sheet_to_json(book.Sheets['Todo lo que digitó'])
+  expect(typed).toHaveLength(5)
+  expect(typed.find((r) => r['Cédula'] === rejected.cedula)).toMatchObject({ 'Cómo va': 'No entró' })
+  expect(String(typed.find((r) => r['Cédula'] === rejected.cedula).Motivo)).toContain('Menor de edad')
+  expect(XLSX.utils.sheet_to_json(book.Sheets['Por día']).length).toBeGreaterThan(0)
+
+  // Descargar › PDF de resumen
+  await sheet.getByRole('button', { name: '⬇ Descargar' }).click()
+  await box.getByText('PDF', { exact: true }).click()
+  const pdf = await downloaded(page, () => box.getByRole('button', { name: 'Descargar el PDF' }).click())
+  expect(pdf.name).toMatch(/^actividad-.+\.pdf$/)
+  expect(pdf.bytes.subarray(0, 4).toString()).toBe('%PDF')
+  // Escape en «Descargar» cierra solo esa ventana, no la actividad
+  await sheet.getByRole('button', { name: '⬇ Descargar' }).click()
+  await expect(box).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(box).toBeHidden()
+  await expect(sheet).toBeVisible()
   await expectHealthy(page, w)
 })

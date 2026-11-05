@@ -110,6 +110,8 @@ POST   /census/upload                                                   superadm
 GET    /coordinator-access                                              admin
 PATCH  /coordinator-access                                              admin
 GET    /coordinator-access/:cedula/activity                             admin
+GET    /coordinator-access/:cedula/activity/export.xlsx                 admin
+GET    /coordinator-access/:cedula/activity/history                     admin
 GET    /coordinator-access/:cedula/activity/typed                       admin
 GET    /coordinator-access/follow-ups                                   admin
 POST   /coordinator-access/follow-ups/:id                               admin
@@ -179,6 +181,8 @@ POST   /digitizers                                                      admin
 DELETE /digitizers/:cedula                                              admin
 PATCH  /digitizers/:cedula                                              admin
 GET    /digitizers/:cedula/activity                                     admin
+GET    /digitizers/:cedula/activity/export.xlsx                         admin
+GET    /digitizers/:cedula/activity/history                             admin
 GET    /digitizers/:cedula/activity/typed                               admin
 GET    /digitizers/:cedula/activity/verified                            admin
 POST   /digitizers/:cedula/assignments                                  admin

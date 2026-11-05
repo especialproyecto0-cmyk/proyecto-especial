@@ -259,3 +259,16 @@ export async function shot(page, name) {
   if (!dir) return
   await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true })
 }
+
+// Lo que baja un botón (un Excel, un PDF): { name, bytes }
+export async function downloaded(page, click) {
+  const [file] = await Promise.all([page.waitForEvent('download'), click()])
+  const stream = await file.createReadStream()
+  const bytes = await new Promise((done, fail) => {
+    const parts = []
+    stream.on('data', (d) => parts.push(d))
+    stream.on('end', () => done(Buffer.concat(parts)))
+    stream.on('error', fail)
+  })
+  return { name: file.suggestedFilename(), bytes }
+}

@@ -760,7 +760,7 @@ export class CampaignVerifyService {
       if (!cleaned.firstName || !cleaned.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
       let target = cedula;
       if (newCedula !== cedula) {
-        if (Number(rec.level) !== 2) throw new ConflictException('Es líder o coordinador: su cédula se corrige en Organización');
+        if (Number(rec.level) !== 2) throw new ConflictException('Es líder o coordinador: su cédula no se cambia aquí (de ella dependen sus afiliados o líderes y su usuario)');
         const [taken] = (await m.query(
           `SELECT a."leaderCedula", lp."firstName", lp."lastName" FROM ${S}.affiliates a LEFT JOIN ${S}.persons lp ON lp.cedula = a."leaderCedula"
             WHERE a."personCedula" = $1`,
@@ -771,7 +771,7 @@ export class CampaignVerifyService {
           await this.rekeyAffiliate(m, S, cedula, newCedula);
         } catch (err) {
           // Otra cosa de la campaña la nombra (p. ej. una revisión de su foto): no se puede cambiar aquí
-          if ((err as { code?: string })?.code === '23503') throw new ConflictException('No se pudo cambiar la cédula aquí: corrígela desde Organización');
+          if ((err as { code?: string })?.code === '23503') throw new ConflictException('No se pudo cambiar la cédula aquí: otra parte de tu campaña la nombra (por ejemplo, una revisión de su foto)');
           throw err;
         }
         target = newCedula;

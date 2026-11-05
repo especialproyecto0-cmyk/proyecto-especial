@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -227,6 +228,23 @@ export class CoordinatorAccessController {
   @Roles('admin')
   activityTyped(@Param('cedula') cedula: string, @Query('day') day: unknown, @Query('offset') offset: unknown) {
     return this.service.typedOn(cedula, day, offset);
+  }
+
+  // GET /coordinator-access/:cedula/activity/history?q=&state=&by=&from=&to=&offset= — «Historial»: todo lo que digitó
+  @Get(':cedula/activity/history')
+  @Roles('admin')
+  activityHistory(@Param('cedula') cedula: string, @Query() query: Record<string, unknown>) {
+    return this.service.historyOf(cedula, query ?? {});
+  }
+
+  // GET /coordinator-access/:cedula/activity/export.xlsx?from=&to= — «Descargar» › Excel
+  @Get(':cedula/activity/export.xlsx')
+  @Roles('admin')
+  async activityExcel(@Param('cedula') cedula: string, @Query() query: Record<string, unknown>, @Res() res: Response) {
+    const { buffer, fileName } = await this.service.historyExcel(cedula, query ?? {});
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.send(buffer);
   }
 
   // GET /coordinator-access/not-in?coordinator=… — para el Excel de «No entraron»

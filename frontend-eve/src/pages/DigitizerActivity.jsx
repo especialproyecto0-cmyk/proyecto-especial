@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
+import ActivityHistory from './ActivityHistory.jsx'
+import ActivityDownload from './ActivityDownload.jsx'
+import { Segmented } from './assignmentsUi.jsx'
 import { ActivityCalendar, ActivityTotals, DayBlocks, PagedList, PlazoChips, StatGrid } from './ActivityParts.jsx'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import { isUnreachable } from '../utils/offlineQueue.js'
@@ -34,6 +37,8 @@ function DigitizerActivity({ cedula, name, onClose }) {
   const [month, setMonth] = useState(null)
   const [day, setDay] = useState(null)
   const [view, setView] = useState('coordinator')
+  const [tab, setTab] = useState('calendar') // 'calendar' | 'history' (ver ActivityHistory)
+  const [downloading, setDownloading] = useState(false)
   const person = usePersonDetail()
 
   useEffect(() => {
@@ -80,15 +85,34 @@ function DigitizerActivity({ cedula, name, onClose }) {
       {error && <p className="text-[14px] text-bad">{error}</p>}
       {data && period && (
         <div className="space-y-4">
-          {person && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 -mt-1">
+            <Segmented
+              label="Qué ver"
+              value={tab}
+              onChange={setTab}
+              options={[
+                ['calendar', 'Calendario'],
+                ['history', 'Historial'],
+              ]}
+            />
+            {person && (
+              <button type="button" onClick={() => person.openPerson(cedula)} className="min-h-11 text-[14px] font-semibold text-accent hover:underline">
+                Ver datos personales
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => person.openPerson(cedula)}
-              className="text-[14px] font-semibold text-accent hover:underline -mt-2"
+              onClick={() => setDownloading(true)}
+              className="ml-auto min-h-11 px-4 rounded-full border border-accent/40 bg-surface text-[14px] font-semibold text-accent hover:bg-accent/5"
             >
-              Ver datos personales
+              ⬇ Descargar
             </button>
-          )}
+          </div>
+
+          {tab === 'history' && <ActivityHistory base={`/digitizers/${encodeURIComponent(cedula)}/activity`} mode="digitizer" />}
+
+          {tab === 'calendar' && (
+            <>
 
           <PlazoChips
             title={
@@ -161,7 +185,19 @@ function DigitizerActivity({ cedula, name, onClose }) {
           </div>
 
           {sinceNote(data) && <p className="text-[12px] text-ink-2">{sinceNote(data)}</p>}
+            </>
+          )}
         </div>
+      )}
+      {downloading && data && (
+        <ActivityDownload
+          base={`/digitizers/${encodeURIComponent(cedula)}/activity`}
+          mode="digitizer"
+          name={titleCaseName(name)}
+          subtitle={scopeLine(data.digitizer)}
+          data={data}
+          onClose={() => setDownloading(false)}
+        />
       )}
     </Sheet>
   )

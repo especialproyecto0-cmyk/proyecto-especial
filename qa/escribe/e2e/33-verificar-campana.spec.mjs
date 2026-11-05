@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { QA_DIR } from '../../lib/env.mjs'
 import {
   PRIVATE,
   RUN,
@@ -13,10 +16,13 @@ import {
   makeCoordinator,
   makeLeader,
   ok,
+  downloaded,
   saved,
   shot,
   sqlCopy,
 } from '../lib.mjs'
+
+const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
 
 // Verificar una campaña antes de integrarla: el Super Admin lo prende, un digitador del destino con
 // «Verificar» decide persona por persona y, al integrar, entra solo lo aprobado y de arriba hacia
@@ -178,5 +184,22 @@ test('[car-digitador-calendario-campana] El calendario del verificador muestra l
 
   // El resumen dice cuántos fueron de otra campaña
   await expect(sheet.getByText(/7 verificados de otra campaña/).first()).toBeVisible()
+
+  // «Historial»: lo que verificó de la otra campaña, uno por uno, y el Excel con su hoja
+  await sheet.getByRole('tab', { name: 'Historial' }).click()
+  await sheet.getByRole('button', { name: /^Lo que verificó · 7$/ }).click()
+  const table = sheet.getByRole('table', { name: 'Lo que hizo' })
+  await expect(table.getByRole('row')).toHaveCount(8) // el encabezado y los 7
+  await expect(table.getByText('Verificó de otra campaña').first()).toBeVisible()
+  await expect(table.getByText(new RegExp(S.name, 'i')).first()).toBeVisible()
+  await shot(page, 'p28-historial-digitador')
+  await sheet.getByRole('button', { name: '⬇ Descargar' }).click()
+  const box = page.getByRole('dialog', { name: /^Descargar la actividad de / })
+  const excel = await downloaded(page, () => box.getByRole('button', { name: 'Descargar el Excel' }).click())
+  const book = XLSX.read(excel.bytes)
+  expect(book.SheetNames).toEqual(['Por día', 'Todo lo que digitó', 'Lo que verificó', 'Plazos'])
+  const verified = XLSX.utils.sheet_to_json(book.Sheets['Lo que verificó'])
+  expect(verified).toHaveLength(7)
+  expect(verified.every((r) => r.De === S.name)).toBe(true)
   await expectHealthy(page, w)
 })

@@ -247,7 +247,7 @@ function CorrectForm({ row, destination, onCancel, onDone }) {
       )}
       <div className="max-w-md">
         <Field
-          label={row.canChangeCedula ? 'Cédula' : 'Cédula (la de un líder o coordinador se corrige en Organización)'}
+          label={row.canChangeCedula ? 'Cédula' : 'Cédula (la de un líder o coordinador no se cambia aquí: de ella dependen sus afiliados o líderes y su usuario)'}
           value={data.cedula}
           onChange={(v) => setData((p) => ({ ...p, cedula: v.replace(/\D/g, '') }))}
           inputMode="numeric"

@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 // Ventana para un formulario corto (pedir digitadores, crear uno, asignarle):
@@ -6,18 +6,28 @@ import { createPortal } from 'react-dom'
 // <body> como ConfirmDialog, y se cierra con Escape o tocando afuera.
 // overFicha: abierta desde la ficha de una persona (que va en una capa más
 // alta): va encima de ella, y Escape cierra solo esta ventana. xwide: casi
-// todo el ancho del computador (p. ej. el calendario de actividad).
+// todo el ancho del computador (p. ej. el calendario de actividad). Con una
+// ventana abierta encima de otra (Descargar sobre el calendario), Escape
+// cierra solo la de más arriba.
 function Sheet({ title, subtitle, onClose, children, wide = false, xwide = false, overFicha = false }) {
   const id = useId()
+  const rootRef = useRef(null)
 
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      const open = document.querySelectorAll('[data-sheet]')
+      if (open.length && open[open.length - 1] !== rootRef.current) return
+      onClose()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
   return createPortal(
     <div
+      ref={rootRef}
+      data-sheet=""
       className={`fixed inset-0 bg-black/50 ${overFicha ? 'z-[1250]' : 'z-[60]'} flex items-end sm:items-center justify-center sm:p-4`}
       data-over-ficha={overFicha || undefined}
       onClick={onClose}

@@ -418,6 +418,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-historial",
+    "what": "En la actividad de un coordinador (Digitadores › Coordinadores › 📅) o de un digitador, abre «Historial», busca, filtra y usa «Descargar» en Excel y en PDF.",
+    "expect": "«Historial» trae todo lo que digitó (y el digitador, lo que verificó), lo más nuevo primero, de a 50, con cuántos hay de cada estado; buscar por nombre o cédula, quién lo digitó y desde/hasta filtran. El Excel trae Por día, Todo lo que digitó (con cómo va, el motivo y quién lo revisó) y Plazos (el digitador, también Lo que verificó); el PDF es un resumen con totales, plazos y la tabla por día. En el celular, el historial sale en tarjetas. Escape en «Descargar» cierra solo esa ventana.",
+    "tag": "datos"
+   },
+   {
     "id": "car-verificar-ver-los-n",
     "what": "Con un aviso de la misma dirección o el mismo celular, toca «Ver los N»; en «Tabla» corrige un dato en la celda y deshazlo; marca varios y decide.",
     "expect": "«Ver los N» muestra el grupo con cómo va cada uno y quién lo decidió, y deja devolver, «No entra» o dar por correctos a los que siguen por verificar. En la tabla, Enter guarda y baja, Esc cancela, lo corregido sale en verde con «Deshacer». Aprobar de a varios solo pasa a los que no tienen aviso.",

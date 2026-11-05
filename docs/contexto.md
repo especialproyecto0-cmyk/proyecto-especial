@@ -556,18 +556,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     por el menú); QA que mira 3708 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron, 0
     fallaron.
 
-28. **Historial de digitación del coordinador: verlo y descargarlo (PDF y Excel)** — **Por definir**
-    (idea del usuario, 5 nov 2026; maqueta https://claude.ai/artifact/VEuH7ajUcGZkMJ9ypVYHL4). Hoy el calendario del coordinador (Digitadores › Coordinadores ›
-    📅) muestra sus plazos, cuánto digitó cada día (él y sus ayudantes), lo que el verificador aprobó,
-    dejó por fuera o devolvió y lo que integró el admin, y la lista de lo de un día; no hay una lista
-    de todo ni se puede descargar. Propuesta: una pestaña «Historial» junto al calendario (todo lo que
-    digitó, por páginas, con buscar por nombre o cédula, filtrar por cómo va y por quién lo digitó, y
-    desde/hasta) y «Descargar» con dos opciones: Excel armado en el servidor por partes (hojas: por
-    día, todo lo que digitó con cómo va y quién lo verificó, y sus plazos) y PDF de resumen (totales,
-    plazos y la tabla por día; el detalle de miles de registros va en el Excel). Lo mismo serviría
-    para el calendario del digitador.
-29. **La cédula de un líder o coordinador que la otra campaña devolvió o dejó por fuera** — **Por
-    definir** (visto el 5 nov 2026). En «Por corregir» y en «No entraron» la cédula de un afiliado se
+28. **Historial de digitación del coordinador: verlo y descargarlo (PDF y Excel)** — **Hecho** (idea
+    del usuario, 5 nov 2026; maqueta https://claude.ai/artifact/VEuH7ajUcGZkMJ9ypVYHL4, aprobada con
+    «perfecto hazlo»). En la actividad del coordinador (Digitadores › Coordinadores › 📅) y en la del
+    digitador (Digitadores › Equipo › 📅), arriba: «Calendario | Historial», «Ver datos personales» y
+    «⬇ Descargar». **Historial**: todo lo que digitó (el coordinador, él y sus ayudantes; el digitador,
+    también lo que verificó de coordinadores y de otras campañas), lo más nuevo primero, de a 50, con
+    buscar por nombre o cédula, botones con cuántos hay de cada estado (o de qué hizo), «Lo digitó» y
+    desde/hasta; en el computador una tabla (cuándo, persona, líder, quién lo digitó, cómo va con el
+    motivo, quién lo revisó) y en el celular tarjetas. **Descargar**: de qué fechas (todo, un plazo o
+    desde/hasta) y en qué formato. El Excel lo arma el servidor por partes (de a 10.000): «Por día»,
+    «Todo lo que digitó» y «Plazos» (el digitador, también «Lo que verificó»). El PDF es un resumen
+    que arma la pantalla con lo del calendario: totales, plazos y la tabla día por día (la lista de
+    cada persona va en el Excel, para no sacar cientos de páginas). Escape en «Descargar» cierra solo
+    esa ventana (antes cerraba las dos). Servidor: `digitizers/activity-history.ts`,
+    `CoordinatorDigitService.historyOf/historyExcel`, `DigitizersService.historyOf/historyExcel`; rutas
+    `GET /coordinator-access/:c/activity/history|export.xlsx` y `GET /digitizers/:c/activity/history|
+    export.xlsx` (solo admin). Pantallas: `ActivityHistory.jsx`, `ActivityDownload.jsx`,
+    `utils/activityHistory.js`, `utils/activityPdf.js`, `Sheet.jsx`. QA: `06` ([car-historial]: filtros,
+    Excel y PDF), `33` (el del digitador, con lo verificado de otra campaña) y `42` (celular); punto
+    nuevo en la lista (215).
+29. **La cédula de un líder o coordinador que la otra campaña devolvió o dejó por fuera** — **El
+    texto, hecho; cambiarla, por definir** (visto el 5 nov 2026). Ahora dice la verdad: «no se cambia
+    aquí: de ella dependen sus afiliados o líderes y su usuario» (antes mandaba a Organización, que no
+    tiene esa opción). En «Por corregir» y en «No entraron» la cédula de un afiliado se
     cambia ahí mismo (queda con su líder y su foto); la de un líder o coordinador no, y el texto dice
     «se cambia en Organización», pero Organización no tiene esa opción: hoy no hay cómo. Es raro (los
     líderes y coordinadores son gente conocida), pero cambiarla implica mover a sus afiliados o

@@ -45,6 +45,24 @@ import {
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { assembleDigitizerDays, DIGITIZER_DAYS_SQL, DIGITIZER_TYPED_SQL, FROM_SHEET, REGISTERED_INSTANT, syncDigitizerPeriods } from './digitizer-activity.js';
 import { plazoList } from './coordinator-activity.js';
+import {
+  cleanHistoryFilters,
+  dayText,
+  DIGITIZER_KINDS,
+  DIGITIZER_STATE_TEXT,
+  digitizerHistorySql,
+  historyFileName,
+  HISTORY_EXPORT_PART,
+  HISTORY_PAGE,
+  hourText,
+  inRange,
+  isoDayText,
+  rangeSql,
+  searchSql,
+  WHAT_TEXT,
+  workbook,
+  type HistoryFilters,
+} from './activity-history.js';
 import { colombiaDay } from './digitizer-sheets.rules.js';
 import { readSheet, SMALL_LIMITS } from '../shared/spreadsheet-reader.js';
 import {
@@ -519,6 +537,124 @@ export class DigitizersService {
       total: counted[0]?.total ?? 0,
       items: rows.map((r) => ({ cedula: r.cedula, name: fullName(r.firstName, r.lastName) || r.cedula, kind: r.kind, at: r.at, state: r.state })),
     };
+  }
+
+  // «Historial» (junto al calendario): todo lo que digitó y lo que verificó, lo más nuevo primero, de a
+  // HISTORY_PAGE, con cuántos hay de cada cosa (con los mismos filtros, sin el de qué hizo)
+  async historyOf(cedula: string, query: Record<string, unknown> = {}) {
+    const user = await this.digitizerByCedula(cedula);
+    const f = cleanHistoryFilters(query);
+    const { sql, params } = await this.historySql(user.username, f);
+    const kind = f.kind && (DIGITIZER_KINDS as readonly string[]).includes(f.kind) ? f.kind : null;
+    const [counted, rows] = await Promise.all([
+      this.usersRepository.query(`SELECT x.kind, count(*)::int AS n FROM (${sql}) x GROUP BY 1`, params) as Promise<Array<{ kind: string; n: number }>>,
+      this.historyRows(sql, params, kind, HISTORY_PAGE, f.offset),
+    ]);
+    const counts = { typed: counted.find((c) => c.kind === 'typed')?.n ?? 0, verified: counted.find((c) => c.kind === 'verified')?.n ?? 0 };
+    return { total: kind ? counts[kind as 'typed' | 'verified'] : counts.typed + counts.verified, counts: { all: counts.typed + counts.verified, ...counts }, page: HISTORY_PAGE, items: rows };
+  }
+
+  // «Descargar» › Excel: «Por día», «Todo lo que digitó» y «Lo que verificó» (por partes) y «Plazos»
+  async historyExcel(cedula: string, query: Record<string, unknown> = {}) {
+    const f = cleanHistoryFilters(query);
+    const activity = await this.activityOf(cedula);
+    const days = activity.days.filter((d) => inRange(d.day, f.from, f.to));
+    const perDay = days.map((d) => ({
+      Día: isoDayText(d.day),
+      Digitó: d.typed,
+      Afiliados: d.affiliates,
+      Líderes: d.leaders,
+      Coordinadores: d.coordinators,
+      'A la base': d.inBase,
+      'Ya eran de otro líder': d.crossed,
+      'Verificó: aprobó': d.approved,
+      'Verificó: no entra': d.notIn,
+      'Verificó: devolvió': d.returned,
+      'De otra campaña': d.otherCampaign,
+      'Entró a EVE': d.login ? 'Sí' : 'No',
+      'Primera hora': hourText(d.firstAt),
+      'Última hora': hourText(d.lastAt),
+    }));
+    const { sql, params } = await this.historySql(activity.digitizer.username, { ...f, q: '' });
+    const typed: Array<Record<string, unknown>> = [];
+    const verified: Array<Record<string, unknown>> = [];
+    for (const kind of ['typed', 'verified'] as const) {
+      for (let offset = 0; ; offset += HISTORY_EXPORT_PART) {
+        const part = await this.historyRows(sql, params, kind, HISTORY_EXPORT_PART, offset);
+        for (const r of part)
+          (kind === 'typed' ? typed : verified).push({
+            Día: dayText(r.at),
+            Hora: hourText(r.at),
+            Cédula: r.cedula,
+            Nombre: r.name,
+            Qué: WHAT_TEXT[r.what] ?? r.what,
+            ...(kind === 'verified' ? { De: r.place ?? '' } : {}),
+            'Cómo va': DIGITIZER_STATE_TEXT[r.state] ?? r.state,
+          });
+        if (part.length < HISTORY_EXPORT_PART) break;
+      }
+    }
+    const plazos = activity.plazos
+      .filter((p) => (!f.to || p.from <= f.to) && (!f.from || !p.to || p.to >= f.from))
+      .map((p) => {
+        const inside = activity.days.filter((d) => d.day >= p.from && (!p.to || d.day <= p.to));
+        return {
+          Desde: isoDayText(p.from),
+          Hasta: p.to ? isoDayText(p.to) : 'Sin fecha de cierre',
+          Estado: p.open ? 'Abierto' : 'Cerrado',
+          'Días que digitó': inside.filter((d) => d.typed > 0).length,
+          Digitó: inside.reduce((sum, d) => sum + d.typed, 0),
+          Verificó: inside.reduce((sum, d) => sum + d.approved + d.notIn + d.returned, 0),
+        };
+      });
+    return {
+      buffer: workbook([
+        { name: 'Por día', rows: perDay },
+        { name: 'Todo lo que digitó', rows: typed },
+        { name: 'Lo que verificó', rows: verified },
+        { name: 'Plazos', rows: plazos },
+      ]),
+      fileName: historyFileName(activity.digitizer.name, f.from, f.to),
+    };
+  }
+
+  // La lista de todo (ver digitizerHistorySql) con la búsqueda y las fechas
+  private async historySql(username: string, f: HistoryFilters) {
+    const params: unknown[] = [username];
+    const sources: Array<{ sourceId: number }> = await this.usersRepository.query(
+      `SELECT DISTINCT "sourceId" FROM campaign_verify_activity WHERE username = $1`,
+      [username],
+    );
+    const known = sources
+      .map((s) => ({ id: s.sourceId, name: this.tenancy.findCampaign(s.sourceId)?.name ?? '' }))
+      .filter((s) => s.name && Number.isInteger(s.id));
+    const union = digitizerHistorySql(known, params);
+    const where = rangeSql('x.at', params, f.from, f.to);
+    const search = searchSql(f.q, params, 'x.cedula', 'x."firstName"', 'x."lastName"');
+    if (search) where.push(search);
+    return { sql: `SELECT * FROM (${union}) x${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`, params };
+  }
+
+  private async historyRows(sql: string, params: unknown[], kind: string | null, limit: number, offset: number) {
+    const all = [...params];
+    let filtered = sql;
+    if (kind) {
+      all.push(kind);
+      filtered = `SELECT * FROM (${sql}) k WHERE k.kind = $${all.length}`;
+    }
+    const rows: Array<Record<string, any>> = await this.usersRepository.query(
+      `${filtered} ORDER BY at DESC NULLS LAST, cedula LIMIT ${Math.trunc(limit)} OFFSET ${Math.trunc(offset)}`,
+      all,
+    );
+    return rows.map((r) => ({
+      kind: r.kind as string,
+      what: r.what as string,
+      cedula: r.cedula as string,
+      name: fullName(r.firstName, r.lastName) || r.cedula,
+      at: r.at as Date | null,
+      state: r.state as string,
+      place: (r.place as string | null) ?? null,
+    }));
   }
 
   // «Ver los N» de lo que verificó un día de otra campaña (antes de

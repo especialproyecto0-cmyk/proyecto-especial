@@ -55,6 +55,23 @@ import {
 import { PersonPhotoService } from '../people/person-photo.service.js';
 import { assembleDays, fillActivityHistory, plazoList, recordActivity, SYNC_PERIODS_SQL, verifierHistory } from './coordinator-activity.js';
 import { syncDigitizerPeriods } from './digitizer-activity.js';
+import {
+  cleanHistoryFilters,
+  COORD_STATE_SQL,
+  COORD_STATE_TEXT,
+  COORD_STATES,
+  dayText,
+  historyFileName,
+  HISTORY_EXPORT_PART,
+  HISTORY_PAGE,
+  hourText,
+  inRange,
+  isoDayText,
+  rangeSql,
+  searchSql,
+  workbook,
+  type HistoryFilters,
+} from './activity-history.js';
 import { helperLabel, helperShortName } from './coordinator-helpers.rules.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
@@ -1519,6 +1536,160 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         ...this.stateFor(r, true),
       })),
     };
+  }
+
+  // «Historial» (junto al calendario): todo lo que digitó él o sus ayudantes, lo más nuevo primero, de
+  // a HISTORY_PAGE, con cuántos hay en cada estado (con los mismos filtros, sin el del estado) y quiénes
+  // digitaron (para el filtro «Lo digitó»)
+  async historyOf(cedulaInput: unknown, query: Record<string, unknown> = {}) {
+    const cedula = await this.historyCoordinator(cedulaInput);
+    const f = cleanHistoryFilters(query);
+    const { where, params } = this.historyWhere(cedula, f);
+    const base = `FROM digitizer_sheets s JOIN digitizer_drafts d ON d."sheetId" = s.id WHERE ${where.join(' AND ')}`;
+    const state = f.state && (COORD_STATES as readonly string[]).includes(f.state) ? f.state : null;
+    const [counted, typists, rows] = await Promise.all([
+      this.draftsRepository.query(`SELECT ${COORD_STATE_SQL} AS state, count(*)::int AS n ${base} GROUP BY 1`, params) as Promise<
+        Array<{ state: string; n: number }>
+      >,
+      this.draftsRepository.query(
+        `SELECT s."enteredBy" AS username, max(s."enteredByName") AS name, count(*)::int AS n
+           FROM digitizer_sheets s JOIN digitizer_drafts d ON d."sheetId" = s.id WHERE s."fromCoordinator" = $1 GROUP BY 1 ORDER BY 3 DESC`,
+        [cedula],
+      ) as Promise<Array<{ username: string; name: string | null; n: number }>>,
+      this.historyRows(base, params, state, HISTORY_PAGE, f.offset),
+    ]);
+    const counts = Object.fromEntries(COORD_STATES.map((k) => [k, counted.find((c) => c.state === k)?.n ?? 0]));
+    const all = counted.reduce((sum, c) => sum + c.n, 0);
+    return {
+      total: state ? counts[state] : all,
+      counts: { all, ...counts },
+      typists: typists.map((t) => ({
+        username: t.username,
+        name: typedByHelper(t.name) ?? 'Él (el coordinador)',
+        helper: !!typedByHelper(t.name),
+        n: t.n,
+      })),
+      page: HISTORY_PAGE,
+      items: rows,
+    };
+  }
+
+  // «Descargar» › Excel: «Por día», «Todo lo que digitó» (por partes) y «Plazos», de las fechas escogidas
+  async historyExcel(cedulaInput: unknown, query: Record<string, unknown> = {}) {
+    const cedula = await this.historyCoordinator(cedulaInput);
+    const f = cleanHistoryFilters(query);
+    const activity = await this.activityOf(cedula);
+    const days = activity.days.filter((d) => inRange(d.day, f.from, f.to));
+    const perDay = days.map((d) => ({
+      Día: isoDayText(d.day),
+      Digitó: d.typed,
+      Él: d.typed - d.helpers.reduce((sum, h) => sum + h.typed, 0),
+      Ayudantes: d.helpers.map((h) => `${helperShortName(h.name)} ${h.typed}`).join(' · '),
+      Corregidos: d.corrected,
+      Aprobados: d.approved,
+      'No entraron': d.notIn,
+      Devueltos: d.returned,
+      'A la base': d.integrated,
+      'Entró a EVE': d.login ? 'Sí' : 'No',
+      'Primera hora': hourText(d.firstAt),
+      'Última hora': hourText(d.lastAt),
+    }));
+    const { where, params } = this.historyWhere(cedula, { ...f, q: '', by: null });
+    const base = `FROM digitizer_sheets s JOIN digitizer_drafts d ON d."sheetId" = s.id WHERE ${where.join(' AND ')}`;
+    const all: Array<Record<string, unknown>> = [];
+    for (let offset = 0; ; offset += HISTORY_EXPORT_PART) {
+      const part = await this.historyRows(base, params, null, HISTORY_EXPORT_PART, offset);
+      for (const r of part)
+        all.push({
+          Día: dayText(r.at),
+          Hora: hourText(r.at),
+          Cédula: r.cedula,
+          Nombre: r.name,
+          Líder: r.leaderName,
+          'Lo digitó': r.typedBy ?? 'Él',
+          'Cómo va': COORD_STATE_TEXT[r.state] ?? r.state,
+          Motivo: r.reason ?? '',
+          'Lo revisó': r.reviewedBy ?? '',
+          Revisado: dayText(r.decidedAt),
+        });
+      if (part.length < HISTORY_EXPORT_PART) break;
+    }
+    const plazos = activity.plazos
+      .filter((p) => (!f.to || p.from <= f.to) && (!f.from || !p.to || p.to >= f.from))
+      .map((p) => {
+        const inside = activity.days.filter((d) => d.day >= p.from && (!p.to || d.day <= p.to));
+        return {
+          Desde: isoDayText(p.from),
+          Hasta: p.to ? isoDayText(p.to) : 'Sin fecha de cierre',
+          Estado: p.open ? 'Abierto' : 'Cerrado',
+          'Días que digitó': inside.filter((d) => d.typed > 0).length,
+          Digitó: inside.reduce((sum, d) => sum + d.typed, 0),
+          Aprobados: inside.reduce((sum, d) => sum + d.approved, 0),
+          'No entraron': inside.reduce((sum, d) => sum + d.notIn, 0),
+          Devueltos: inside.reduce((sum, d) => sum + d.returned, 0),
+        };
+      });
+    return {
+      buffer: workbook([
+        { name: 'Por día', rows: perDay },
+        { name: 'Todo lo que digitó', rows: all },
+        { name: 'Plazos', rows: plazos },
+      ]),
+      fileName: historyFileName(activity.coordinator.name, f.from, f.to),
+    };
+  }
+
+  private async historyCoordinator(cedulaInput: unknown): Promise<string> {
+    const cedula = text(cedulaInput);
+    const [c] = (await this.coordinatorsRepository.query(`SELECT 1 FROM coordinators WHERE "personCedula" = $1`, [cedula])) as unknown[];
+    if (!c) throw new NotFoundException('No se encontró ese coordinador');
+    return cedula;
+  }
+
+  private historyWhere(cedula: string, f: HistoryFilters) {
+    const params: unknown[] = [cedula];
+    const where = ['s."fromCoordinator" = $1', ...rangeSql('d."createdAt"', params, f.from, f.to)];
+    const search = searchSql(f.q, params, 'd."personCedula"', 'd."firstName"', 'd."lastName"');
+    if (search) where.push(search);
+    if (f.by) {
+      params.push(f.by);
+      where.push(`s."enteredBy" = $${params.length}`);
+    }
+    return { where, params };
+  }
+
+  private async historyRows(base: string, params: unknown[], state: string | null, limit: number, offset: number) {
+    const all = [...params];
+    let extra = '';
+    if (state) {
+      all.push(state);
+      extra = ` AND ${COORD_STATE_SQL} = $${all.length}`;
+    }
+    const withLeader = base.replace(' WHERE ', ' LEFT JOIN persons lp ON lp.cedula = d."leaderCedula" WHERE ');
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.id, d."personCedula", d."firstName", d."lastName", d."leaderCedula", d."createdAt", d.pending, d."verifyStatus", d.result,
+              d."verifyReason", d."verifyNote", d."verifiedAt", d."verifiedByName", d."returnFields", d."returnNote", d."returnedAt",
+              d."returnedByName", s."enteredByName" AS "sheetBy", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+         ${withLeader}${extra}
+        ORDER BY d."createdAt" DESC, d.id DESC
+        LIMIT ${Math.trunc(limit)} OFFSET ${Math.trunc(offset)}`,
+      all,
+    );
+    return rows.map((r) => {
+      const st = this.stateFor(r, true);
+      return {
+        id: r.id as number,
+        cedula: r.personCedula as string,
+        name: fullName(r.firstName, r.lastName) || r.personCedula,
+        leaderName: fullName(r.leaderFirst, r.leaderLast) || r.leaderCedula,
+        at: r.createdAt as Date,
+        typedBy: typedByHelper(r.sheetBy),
+        state: st.state,
+        reason: st.reason,
+        decidedAt: st.decidedAt,
+        reviewedBy: (st.state === 'returned' ? r.returnedByName : st.state === 'to-verify' ? null : r.verifiedByName) ?? null,
+      };
+    });
   }
 
   // «⬇ No entraron»: lo de los coordinadores que no entró (de uno o de todos), para el Excel

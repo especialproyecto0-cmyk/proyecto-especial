@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
@@ -165,6 +166,23 @@ export class DigitizersController {
   @Roles('admin')
   activityVerified(@Param('cedula') cedula: string, @Query('day') day: unknown, @Query('source') source: unknown, @Query('offset') offset: unknown) {
     return this.digitizers.verifiedOn(cedula, day, source, offset);
+  }
+
+  // GET /digitizers/:cedula/activity/history?q=&kind=typed|verified&from=&to=&offset= — «Historial»
+  @Get(':cedula/activity/history')
+  @Roles('admin')
+  activityHistory(@Param('cedula') cedula: string, @Query() query: Record<string, unknown>) {
+    return this.digitizers.historyOf(cedula, query ?? {});
+  }
+
+  // GET /digitizers/:cedula/activity/export.xlsx?from=&to= — «Descargar» › Excel
+  @Get(':cedula/activity/export.xlsx')
+  @Roles('admin')
+  async activityExcel(@Param('cedula') cedula: string, @Query() query: Record<string, unknown>, @Res() res: Response) {
+    const { buffer, fileName } = await this.digitizers.historyExcel(cedula, query ?? {});
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.send(buffer);
   }
 
   @Patch(':cedula')

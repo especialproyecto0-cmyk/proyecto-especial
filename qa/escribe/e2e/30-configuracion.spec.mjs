@@ -459,7 +459,8 @@ test('[cre-borrar] BORRAR CREDENCIALES: pide escribirlo, confirmar y el código;
   await expect.poll(async () => (await usersNow()).filter((u) => u.role !== 'admin').length).toBe(0)
   for (const a of accounts) expect((await loginAs(a.username, a.password)).status, `${a.username} ya no entra`).toBe(401)
   expect((await loginAs(camp.credentials.username, camp.credentials.password)).status, 'el Admin sigue entrando').toBeLessThan(300)
-  await expectHealthy(page, w)
+  // El 400 del código mal escrito es a propósito
+  await expectHealthy(page, w, { allowRejected: [/POST \/users\/delete-all-access/] })
 })
 
 test('[con-todo] BORRAR TODO en una campaña de prueba: pide escribirlo y el código, y deja un respaldo antes', async ({ page }) => {

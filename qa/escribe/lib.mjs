@@ -51,6 +51,15 @@ export async function upload(path, who, { field = 'file', name, type, bytes, fie
 
 // Entrar como un rol en el navegador (sin el formulario) y vigilar la página: errores de
 // JavaScript, consultas que fallan y respuestas del servidor con error. Aquí sí se guarda.
+// Cupo de digitadores para la campaña de prueba (lo da el Super Admin; en la copia, siempre), para
+// que las pruebas que crean digitadores no dependan de cómo estaba la base que se copió
+export async function ensureDigitizerQuota(quota = 50) {
+  const admin = await session('admin')
+  const id = admin?.user?.campaign?.id
+  if (!id) throw new Error('No se sabe cuál es la campaña de prueba (el Admin de qa/.env.qa)')
+  await ok('PATCH', `/platform/campaigns/${id}/digitizer-quota`, 'superadmin', { quota })
+}
+
 export async function enterAs(page, role) {
   const s = await session(role)
   if (!s) throw new Error(`Sin usuario para ${role}`)

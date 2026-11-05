@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
 import { request, session } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
-import { RUN, enterAs, expectHealthy, fullName, getOk, loginAs, makeCoordinator, makeLeader, ok } from '../lib.mjs'
+import { RUN, enterAs, expectHealthy, fullName, getOk, loginAs, makeCoordinator, makeLeader, ok, ensureDigitizerQuota } from '../lib.mjs'
 
 // Credenciales: generar las de coordinadores y líderes, crear cuentas de staff (y que cada una entre
 // con su rol) y la carga masiva de staff por Excel. Las contraseñas que salen en pantalla se usan
@@ -104,6 +104,7 @@ test('[cre-masiva] Carga masiva de staff por Excel (NOMBRES, APELLIDOS)', async 
 test('[cre-filtros] Filtra por rol (también ayudantes y digitadores) y por coordinador', async ({ page }) => {
   const coordinator = (await session('coordinator')).user.personCedula
   await ok('POST', '/coordinator-helpers', 'admin', { coordinator, name: 'Filtro Prueba' })
+  await ensureDigitizerQuota()
   await ok('POST', '/digitizers', 'admin', { firstName: 'DIGITADOR', lastName: `FILTRO ${RUN}`, scope: { affiliates: true } })
   const users = await getOk('/users', 'admin')
   const all = users.users ?? users

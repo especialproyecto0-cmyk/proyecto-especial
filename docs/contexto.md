@@ -400,6 +400,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       decir «3 afiliados (contando al líder)».
     - Textos con el plural cuando es uno: «Se borrarán: 1 líderes y 2 afiliados» (Configuración) y
       «Llevas ninguno de sus líderes y 1 afiliados» (Integrar › Personas específicas).
+22. **Error: ordenar por cédula pone «1, 10, 2…»** — **Propuesto (5 nov 2026), falta el «dale».** Lo
+    encontró la QA que escribe (`[org-coord]`, `qa/escribe/e2e/14-listas.spec.mjs`) en una base con
+    cédulas de distinto largo. Organización › Coordinadores y Líderes ordenan la cédula como texto en
+    la pantalla (`CoordinatorsPanel.jsx`, `LeadersPanel.jsx`), y Afiliados en el servidor
+    (`orderByFor` en `affiliates/affiliate-page.ts`, `a."personCedula"`). Con cédulas reales de 7 a 10
+    números quedan mezcladas. Propuesta: comparar como número (primero el largo, después la cédula),
+    en las tres listas; en Afiliados, medir con 300 mil antes de entregar.
 
 ## 10. Historial de entregas
 
@@ -408,7 +415,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   Líderes…» esté prendido; «BORRAR CREDENCIALES» con código, respaldo y de una vez en el servidor;
   plurales y «(contando al líder)». Pruebas: servidor 805, pantallas 616; lint sin errores;
   compilación bien; revisado en el navegador (celular: coordinador con dos roles en «Digitar»;
-  computador: Credenciales y Configuración). QA: corriendo.
+  computador: Credenciales y Configuración). QA que mira: 3475 pasaron, 0 fallaron. QA que escribe:
+  69 pasaron, 1 falló (el orden por cédula, punto 22, que no es de estos arreglos), 0 saltadas (las dos
+  que estaban apartadas ya pasan). En la QA que escribe se ajustó: el cupo de digitadores de la
+  campaña de prueba lo pone la prueba en su copia (`ensureDigitizerQuota`; antes dependía de la base
+  copiada) y el 400 del código mal escrito en «BORRAR CREDENCIALES» es a propósito.
   - Para correr la QA que escribe en esta máquina hay que pasarle las variables del servidor local
     (simulador de fotos y demás): sin ellas, 14 pruebas fallan por «faltan variables… S3_BUCKET».
 

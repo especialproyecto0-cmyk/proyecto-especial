@@ -4,7 +4,20 @@ import { settle } from '../../e2e/lib.mjs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
-import { RUN, cedulaOf, enterAs, enterWith, expectHealthy, getOk, loginAs, makeCoordinator, makeLeader, ok, saved } from '../lib.mjs'
+import {
+  RUN,
+  cedulaOf,
+  enterAs,
+  enterWith,
+  expectHealthy,
+  getOk,
+  loginAs,
+  makeCoordinator,
+  makeLeader,
+  ok,
+  saved,
+  ensureDigitizerQuota,
+} from '../lib.mjs'
 
 const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
 
@@ -22,6 +35,7 @@ test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, desh
   const cLogin = await loginAs(account.username, account.password)
   await ok('PATCH', '/coordinator-access/settings', 'admin', { photoRequired: false })
   const until = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
+  await ensureDigitizerQuota()
   const d = await ok('POST', '/digitizers', 'admin', { firstName: 'VERIFICADORA', lastName: `QA ${RUN}`, scope: { verify: true } })
   await ok('PATCH', '/coordinator-access', 'admin', {
     cedulas: [c.cedula],

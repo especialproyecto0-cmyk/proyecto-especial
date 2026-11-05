@@ -2,7 +2,20 @@ import { expect, test } from '@playwright/test'
 import { session } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
 import { FOTOS } from '../../datos/fotos-prueba.mjs'
-import { RUN, cedulaOf, enterAs, enterWith, expectHealthy, fullName, getOk, loginAs, makeLeader, ok, saved } from '../lib.mjs'
+import {
+  RUN,
+  cedulaOf,
+  enterAs,
+  enterWith,
+  expectHealthy,
+  fullName,
+  getOk,
+  loginAs,
+  makeLeader,
+  ok,
+  saved,
+  ensureDigitizerQuota,
+} from '../lib.mjs'
 
 // Un digitador digita afiliados con foto en modo directo (la foto queda enseguida en su ficha) y en
 // modo planilla (entra al integrarla, como foto de registro). Sin foto se guarda igual.
@@ -34,6 +47,7 @@ test('[car-digitadorfoto] Un digitador digita con foto en modo directo y en plan
 }) => {
   const s = await session('coordinator')
   const leader = await makeLeader(18, 1, s.user.personCedula)
+  await ensureDigitizerQuota()
   const d = await ok('POST', '/digitizers', 'admin', { firstName: 'DIGITADORA', lastName: `FOTOS ${RUN}`, scope: { affiliates: true } })
   await ok('POST', `/digitizers/${d.personCedula ?? d.cedula}/assignments`, 'admin', { leaderCedulas: [leader.cedula] })
   const login = await loginAs(d.username, d.password)

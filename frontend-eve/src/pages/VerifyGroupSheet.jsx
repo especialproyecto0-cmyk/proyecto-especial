@@ -14,6 +14,8 @@ import { CAMPAIGN_RETURN_OPTIONS, groupStatusText } from '../utils/campaignVerif
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const REJECT_LABELS = Object.fromEntries(REJECT_OPTIONS)
+// Persona · Líder · Celular · Dirección · Cómo va
+const GROUP_GRID = 'sm:grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.5fr)]'
 
 function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, onOpen }) {
   const [data, setData] = useState(null)
@@ -105,6 +107,17 @@ function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, 
               className="divide-y divide-hairline border border-hairline rounded-card-sm overflow-hidden"
               aria-label="Las personas del grupo"
             >
+              {/* Los títulos de las columnas (en el celular, cada dato dice qué es) */}
+              <li aria-hidden="true" className="hidden sm:flex gap-3 px-3 py-2 bg-field text-[12px] font-semibold text-ink-2">
+                <span className="w-5 shrink-0" />
+                <span className={`flex-1 min-w-0 grid gap-x-4 ${GROUP_GRID}`}>
+                  <span>Persona</span>
+                  <span>Líder</span>
+                  <span className={kind === 'phone' ? 'text-ink' : ''}>Celular</span>
+                  <span className={kind === 'address' ? 'text-ink' : ''}>Dirección</span>
+                  <span>Cómo va</span>
+                </span>
+              </li>
               {data.rows.map((r) => {
                 const isPending = r.status === 'pending'
                 const name = titleCaseName(`${r.firstName ?? ''} ${r.lastName ?? ''}`)
@@ -118,7 +131,7 @@ function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, 
                       aria-label={isPending ? `Marcar a ${name}` : `${name}, ya decidido`}
                       className="w-5 h-5 mt-0.5 accent-[var(--apple-accent)]"
                     />
-                    <div className="flex-1 min-w-0 grid gap-x-4 gap-y-0.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.6fr)]">
+                    <div className={`flex-1 min-w-0 grid gap-x-4 gap-y-0.5 ${GROUP_GRID}`}>
                       <span className="min-w-0">
                         <span className="block text-[14px] font-semibold text-ink truncate">{name}</span>
                         <span className="block text-[12px] text-ink-2">
@@ -137,7 +150,15 @@ function VerifyGroupSheet({ base, sourceName, cedula, kind, onClose, onChanged, 
                       <span className="text-[13px] text-ink-2">
                         {r.leaderName ? `Líder ${titleCaseName(r.leaderName)}` : <span className="capitalize">{r.role}</span>}
                       </span>
-                      <span className="text-[13px] text-ink">{kind === 'phone' ? r.address || '—' : r.phone || '—'}</span>
+                      {/* El celular y la dirección, cada uno en su columna; el repetido (el de este grupo), resaltado */}
+                      <span className="text-[13px] text-ink min-w-0 break-words">
+                        <span className="sm:hidden text-ink-2">Celular: </span>
+                        <span className={kind === 'phone' ? 'rounded px-1 -mx-1 bg-warn/15' : ''}>{r.phone || '—'}</span>
+                      </span>
+                      <span className="text-[13px] text-ink min-w-0 break-words">
+                        <span className="sm:hidden text-ink-2">Dirección: </span>
+                        <span className={kind === 'address' ? 'rounded px-1 -mx-1 bg-warn/15' : ''}>{r.address || '—'}</span>
+                      </span>
                       <span className="text-[13px]">
                         <span
                           className={`block font-semibold ${

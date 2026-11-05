@@ -133,12 +133,26 @@ test('[car-verificar-paquete] El verificador recibe su paquete, decide con atajo
   }
   await expect(packet).toContainText('Líder Lider A1')
 
+  // «Ver los 2» del celular: los dos con ese celular, y en la columna «Celular» sale ese celular
+  await record.getByRole('listitem').filter({ hasText: 'mismo celular' }).getByRole('button', { name: 'Ver los 2' }).click()
+  const phones = page.getByRole('dialog', { name: /^El mismo celular: 3104567890/ })
+  const phoneRows = phones.getByRole('list', { name: 'Las personas del grupo' }).getByRole('listitem')
+  await expect(phoneRows).toHaveCount(2)
+  for (const row of await phoneRows.all()) await expect(row).toContainText('3104567890')
+  await expect(phones.getByText('Celular', { exact: true })).toBeVisible()
+  await expect(phones.getByText('Dirección', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(phones).toBeHidden()
+
   // «Ver los 3»: los tres con la misma dirección (uno es de otro líder), de una vez
   await expect(record).toHaveAttribute('aria-label', /Misma Dir Dos/i)
   await record.getByRole('listitem').filter({ hasText: 'misma dirección' }).getByRole('button', { name: 'Ver los 3' }).click()
   const group = page.getByRole('dialog', { name: /^La misma dirección: / })
   await expect(group.getByRole('list', { name: 'Las personas del grupo' }).getByRole('listitem')).toHaveCount(3)
   await expect(group.getByText('3 marcadas')).toBeVisible()
+  // en la columna «Dirección» sale esa dirección en los tres
+  for (const row of await group.getByRole('list', { name: 'Las personas del grupo' }).getByRole('listitem').all())
+    await expect(row).toContainText(/CARRERA 12 #34-56/i)
   await shot(page, 'p25-verificador-ver-los-n')
   const many = saved(page, /\/campaign-verify\/\d+\/decide$/)
   await group.getByRole('button', { name: '✓ Correctos' }).click()

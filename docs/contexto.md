@@ -646,8 +646,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     que está»). En el computador sigue un solo botón para escoger el archivo. Prueba nueva:
     `OptionalPhotoField.phone.test.jsx`; QA: `[coo-digitar]` revisa que «Cámara» abra la cámara.
 
-33. **Verificar lo de los coordinadores igual que verificar otra campaña** — **Hecho, en la rama**
-    (falta «súbelo a main»; el usuario decide si antes o después de la presentación del sábado). Lo
+33. **Verificar lo de los coordinadores igual que verificar otra campaña** — **Hecho, en main**
+    («súbelo a main», viernes 6 nov 2026 a las 10:48 a. m., antes de la presentación). Lo
     pidió el usuario el 6 nov 2026: en Digitadores › Verificar (el digitador verificador y el Admin)
     seguía la tabla vieja. Sin el reparto automático en paquetes: cada coordinador sigue con su
     verificador, que asigna el Admin. Ahora:
@@ -674,8 +674,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33), en
-  la rama. Pruebas: servidor 830 (12 nuevas), pantallas 647 (3 nuevas); lint sin errores nuevos;
+- **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33).
+  Subido a main («súbelo a main»; main no había avanzado, be07cfc, y las dos QA se corrieron con este
+  mismo código). Después de que Railway lo publique, revisarlo ahí antes de la presentación. Pruebas: servidor 830 (12 nuevas), pantallas 647 (3 nuevas); lint sin errores nuevos;
   compilación bien; revisado en el navegador (computador y celular, como verificador y como Admin con
   su menú lateral, a 1280 y 1440 px: la tabla no se sale ni hay que correrla). Medido: firmar las fotos
   de 5.000 filas tardaba 3,3 s, por eso la tabla pide solo las de las filas que se ven. QA que mira:

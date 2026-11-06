@@ -7,8 +7,11 @@ import { whenText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { attemptText, CORRECTION_LABELS, DECISIONS, REJECT_OPTIONS } from '../utils/coordinatorDigit.js'
 import { keepPending, leaderProgress, nextId, progressText, readSkipped, verifyGroups, writeSkipped } from '../utils/verifyQueue.js'
+import { shortcutFor } from '../utils/campaignVerify.js'
+import { coordinatorAdapter, coordinatorGroupAlerts } from '../utils/verifyAdapters.js'
 import { Segmented } from './assignmentsUi.jsx'
-import VerifyTable from './VerifyTable.jsx'
+import CampaignWorkTable from './CampaignWorkTable.jsx'
+import VerifyGroupSheet from './VerifyGroupSheet.jsx'
 import ReturnForm from './ReturnForm.jsx'
 import { helperShortName } from '../utils/coordinatorHelpers.js'
 
@@ -26,11 +29,17 @@ import { helperShortName } from '../utils/coordinatorHelpers.js'
 // de todos los coordinadores, primero los que no tienen verificador («solo
 // tú») y después los que sí («puedes ayudar»). Si dos abren el mismo
 // registro, gana el primero que decide y al otro se le dice quién.
+// Igual que al verificar otra campaña (sin el reparto en paquetes: cada
+// coordinador tiene su verificador): «Uno por uno» con atajos (1 ✓ · 2 ⚠ ·
+// 3 ✗ · 4 ↩ · S saltar), «Tabla» para corregir en la celda y decidir varios
+// (CampaignWorkTable) y «Ver los N» en las alertas de grupo (VerifyGroupSheet).
 // Ver backend-eve/src/digitizers/coordinator-digit.service.ts.
 
 const OMIT = ['phone2', 'email', 'sex', 'birthDate']
 const FIELDS = ['firstName', 'lastName', 'phone', 'address', 'neighborhood', 'municipality']
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
+// Cómo se guarda desde la tabla y «Ver los N» (ver utils/verifyAdapters.js)
+const ADAPTER = coordinatorAdapter()
 
 async function copyText(text) {
   try {
@@ -62,7 +71,7 @@ function CoordinatorVerify({ onChanged }) {
   const [error, setError] = useState('')
   const [last, setLast] = useState(null) // { id, name, decision } — para «Deshacer»
   const [skipped, setSkipped] = useState(readSkipped) // los que saltó (en este equipo)
-  const [notice, setNotice] = useState('') // «Devolviste 20 para corregir…»
+  const [group, setGroup] = useState(null) // «Ver los N»: { key (el número del registro), kind }
 
   const loadSummary = useCallback(() => {
     api
@@ -175,14 +184,11 @@ function CoordinatorVerify({ onChanged }) {
     onChanged?.()
   }
 
-  // Desde la tabla: varios de una vez (ver VerifyTable)
-  async function returnMany(ids, form) {
-    const res = await api.post('/coordinator-verify/return', { ids, ...form })
+  // La tabla y «Ver los N» guardan solos: después, lo que falta otra vez (y los números)
+  async function refresh() {
     setLast(null)
-    setPending((p) => p && { ...p, rows: p.rows.filter((r) => !ids.includes(r.id)) })
-    setNotice(`Devolviste ${n(res.data.returned)} para corregir. Le llegan al coordinador con lo que marcaste.`)
     loadSummary()
-    loadPending()
+    await loadPending()
     onChanged?.()
   }
 
@@ -240,13 +246,14 @@ function CoordinatorVerify({ onChanged }) {
   const row = rows.find((r) => r.id === currentId)
   const progress = view === 'one' && pending ? leaderProgress(pending.leaders, rows, row, pendingSkipped) : null
   return (
-    <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
+    // En «Tabla», la tabla usa todo el ancho: los coordinadores se escogen arriba, en la lista desplegable
+    <div className={`grid gap-3 ${view === 'table' ? '' : 'lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start'}`}>
       <aside className="rounded-card bg-surface shadow-card-sm p-3" aria-label={admin ? 'Coordinadores' : 'Tus coordinadores'}>
         <p className="px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">
           Por verificar · {n(total)}
           {summary?.today > 0 && <span className="normal-case font-normal"> · hoy verificaste {n(summary.today)}</span>}
         </p>
-        <label className="lg:hidden block mt-2">
+        <label className={`block mt-2 ${view === 'table' ? 'sm:max-w-md' : 'lg:hidden'}`}>
           <span className="sr-only">Coordinador</span>
           <select
             value={coordinator}
@@ -262,7 +269,7 @@ function CoordinatorVerify({ onChanged }) {
             ))}
           </select>
         </label>
-        <div className="hidden lg:block mt-1">
+        <div className={view === 'table' ? 'hidden' : 'hidden lg:block mt-1'}>
           <CoordinatorButton c={{ cedula: '', name: 'Todos', toVerify: total }} active={coordinator === ''} onPick={setCoordinator} />
           {groups.map(([title, list]) => (
             <div key={title || 'mine'}>
@@ -286,7 +293,7 @@ function CoordinatorVerify({ onChanged }) {
           ))}
         </div>
         {admin && (
-          <p className="hidden lg:block mt-3 px-1 text-[12px] text-ink-2 leading-relaxed">
+          <p className={`${view === 'table' ? 'hidden' : 'hidden lg:block'} mt-3 px-1 text-[12px] text-ink-2 leading-relaxed`}>
             Lo que decides queda «Verificó: el admin» y no se le suma a ningún verificador. Lo «Correcto» queda listo para integrar en
             Planillas.
           </p>
@@ -320,25 +327,46 @@ function CoordinatorVerify({ onChanged }) {
             </button>
           </div>
         )}
-        {notice && (
-          <div role="status" className="rounded-card-sm bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[14px] text-amber-900 flex items-center gap-3">
-            <span className="flex-1 min-w-0">↩ {notice}</span>
-            <button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso" className="shrink-0 text-amber-900/80">
-              ×
-            </button>
-          </div>
-        )}
         {error && <p className="rounded-card-sm bg-red-50 px-3.5 py-2.5 text-[14px] text-bad">{error}</p>}
         {!pending && !error && <p className="text-[14px] text-ink-2">Cargando…</p>}
 
-        {pending && view === 'table' && (
-          <VerifyTable
+        {pending && view === 'table' && rows.length > 0 && (
+          <CampaignWorkTable
+            adapter={ADAPTER}
+            // El admin la ve con su menú lateral: del ancho de la página
+            wide={!admin}
             rows={rows}
-            leaders={pending.leaders}
             skipped={pendingSkipped}
             truncated={pending.truncated}
+            leaders={pending.leaders.map((l) => ({
+              key: `${l.coordinatorCedula}|${l.leaderCedula}`,
+              label: titleCaseName(l.leaderName),
+              count: l.pending,
+            }))}
             onOpen={openFromTable}
-            onReturn={returnMany}
+            onChanged={refresh}
+            onGroup={setGroup}
+          />
+        )}
+        {pending && view === 'table' && rows.length === 0 && (
+          <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
+            <p className="text-[17px] font-semibold text-ink">
+              ✓ No hay nada por verificar{current ? ` de ${titleCaseName(current.name)}` : ''}
+            </p>
+            <p className="text-[14px] text-ink-2 mt-1">Cuando {admin ? 'los coordinadores' : 'tus coordinadores'} envíen más, aparece aquí solo.</p>
+          </div>
+        )}
+        {group && (
+          <VerifyGroupSheet
+            adapter={ADAPTER}
+            focus={group.key}
+            kind={group.kind}
+            onClose={() => setGroup(null)}
+            onChanged={refresh}
+            onOpen={(id) => {
+              setGroup(null)
+              openFromTable(id)
+            }}
           />
         )}
 
@@ -395,7 +423,9 @@ function CoordinatorVerify({ onChanged }) {
                 )}
               </div>
             )}
-            {record && <RecordCard key={record.id} record={record} admin={admin} onDecided={decided} onGone={gone} onSkip={skip} />}
+            {record && (
+              <RecordCard key={record.id} record={record} admin={admin} onDecided={decided} onGone={gone} onSkip={skip} onGroup={setGroup} />
+            )}
           </>
         )}
       </div>
@@ -424,7 +454,7 @@ function CoordinatorButton({ c, active, onPick }) {
   )
 }
 
-function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
+function RecordCard({ record, admin, onDecided, onGone, onSkip, onGroup }) {
   const [data, setData] = useState(() => Object.fromEntries(['cedula', ...FIELDS].map((k) => [k, record[k] ?? ''])))
   const [copied, setCopied] = useState(false)
   const [rejecting, setRejecting] = useState(false)
@@ -438,6 +468,27 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
   const typed = `${record.firstName} ${record.lastName}`
   const attempt = attemptText(record)
   const namesOk = data.firstName.trim() && data.lastName.trim() && !personProblem(data)
+
+  // Atajos: 1 ✓ · 2 ⚠ · 3 ✗ (motivo) · 4 ↩ (qué corregir) · S saltar. No mientras se escribe en un dato.
+  // (se vuelve a escuchar en cada cambio: así usa lo que se ve ahora)
+  useEffect(() => {
+    const onKey = (event) => {
+      if (busy || rejecting || returning || zoom || taken || document.querySelector('[role="dialog"]')) return
+      const action = shortcutFor(event)
+      if (!action) return
+      event.preventDefault()
+      if (action === 'ok' || action === 'unlisted') decide(action)
+      else if (action === 'rejected') {
+        setRejecting(true)
+        setError('')
+      } else if (action === 'returned') {
+        setReturning(true)
+        setError('')
+      } else if (action === 'skip') onSkip()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   // Vuelve al coordinador con lo que se marcó (ver ReturnForm)
   async function returnIt(form) {
@@ -518,7 +569,7 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
         </p>
       )}
       <CorrectedBox corrected={record.corrected} />
-      <RecordAlerts alerts={record.alerts} />
+      <RecordAlerts alerts={record.alerts} onGroup={onGroup && ((kind) => onGroup({ key: record.id, kind }))} />
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <div>
@@ -619,7 +670,7 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
             disabled={busy || !namesOk}
             className="h-12 rounded-card-sm bg-ok text-white text-[15px] font-semibold disabled:opacity-50"
           >
-            {DECISIONS.ok.label}
+            {DECISIONS.ok.label} <Kbd>1</Kbd>
           </button>
           <button
             type="button"
@@ -627,7 +678,7 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
             disabled={busy || !namesOk}
             className="min-h-12 px-2 rounded-card-sm bg-amber-100 text-amber-900 border border-amber-300 text-[14px] font-semibold disabled:opacity-50"
           >
-            {DECISIONS.unlisted.label}
+            {DECISIONS.unlisted.label} <Kbd>2</Kbd>
           </button>
           <button
             type="button"
@@ -638,7 +689,7 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
             disabled={busy}
             className="h-12 rounded-card-sm bg-red-50 text-bad border border-red-200 text-[15px] font-semibold disabled:opacity-50"
           >
-            {DECISIONS.rejected.label}
+            {DECISIONS.rejected.label} <Kbd>3</Kbd>
           </button>
           <button
             type="button"
@@ -649,7 +700,7 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
             disabled={busy}
             className="sm:col-span-3 min-h-11 rounded-card-sm border border-amber-300 text-amber-900 bg-surface text-[14px] font-semibold hover:bg-amber-50 disabled:opacity-50"
           >
-            {DECISIONS.returned.label} <span className="font-normal text-ink-2">· un dato está mal y el coordinador lo arregla</span>
+            {DECISIONS.returned.label} <Kbd>4</Kbd> <span className="font-normal text-ink-2">· un dato está mal y el coordinador lo arregla</span>
           </button>
         </div>
       )}
@@ -659,8 +710,11 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
             ? '⚠ entra a la base y queda en «Por verificar después» (Planillas).'
             : '⚠ entra a la base y queda en la lista del admin para verificarlo después.'}{' '}
           <button type="button" onClick={onSkip} className="text-accent font-medium">
-            Saltar este ›
+            Saltar este › <Kbd>S</Kbd>
           </button>
+          <span className="hidden sm:block mt-1">
+            Atajos: 1 a 4 deciden y S salta. Funcionan cuando no estás escribiendo en un dato (Esc para salir del dato).
+          </span>
         </p>
       )}
 
@@ -686,13 +740,24 @@ function RecordCard({ record, admin, onDecided, onGone, onSkip }) {
   )
 }
 
+// La tecla de un atajo, en el botón (no en el celular, que no tiene teclado)
+function Kbd({ children }) {
+  return (
+    <kbd aria-hidden="true" className="hidden sm:inline-block ml-1.5 rounded-md bg-black/10 px-1.5 py-px text-[12px] font-semibold not-italic align-middle">
+      {children}
+    </kbd>
+  )
+}
+
 export default CoordinatorVerify
 
 // Alertas de datos raros de este registro (ver backend digitizers/coordinator-alerts.ts):
-// avisan, no deciden. «Ver cuáles»: los otros con el mismo dato.
-function RecordAlerts({ alerts = [] }) {
+// avisan, no deciden. «Ver los N»: los del mismo coordinador con el mismo dato
+// (se deciden o devuelven de una vez); sin eso, «Ver cuáles» con los nombres.
+function RecordAlerts({ alerts = [], onGroup }) {
   if (alerts.length === 0) return null
   const serious = alerts.some((a) => a.tone !== 'info')
+  const grouped = new Set(coordinatorGroupAlerts(alerts))
   return (
     <div
       role="status"
@@ -702,8 +767,21 @@ function RecordAlerts({ alerts = [] }) {
       <ul className={`${serious ? 'mt-1' : ''} space-y-1.5`}>
         {alerts.map((a, i) => (
           <li key={`${a.kind}-${i}`} className={a.tone === 'bad' ? 'font-medium' : a.tone === 'info' ? 'text-ink-2' : ''}>
-            {a.text}
-            {a.others?.length > 0 && (
+            {onGroup && grouped.has(a) ? (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span className="flex-1 min-w-[12rem]">{a.text}</span>
+                <button
+                  type="button"
+                  onClick={() => onGroup(a.kind)}
+                  className="shrink-0 min-h-9 px-3 rounded-full bg-surface border border-current/30 font-semibold hover:underline"
+                >
+                  Ver los {n(a.count)}
+                </button>
+              </span>
+            ) : (
+              a.text
+            )}
+            {!(onGroup && grouped.has(a)) && a.others?.length > 0 && (
               <details className="mt-0.5 font-normal">
                 <summary className="cursor-pointer text-accent">Ver cuáles</summary>
                 <p className="mt-0.5 text-ink-2">

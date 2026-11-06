@@ -103,6 +103,11 @@ export class DigitizerDraft {
   @Column({ type: 'text', nullable: true })
   typedLastName: string | null;
 
+  // Lo que el verificador corrigió (en la «Tabla» o al decidir): cómo estaba
+  // cada dato antes, para «Deshacer» (ver mergeFixes en coordinator-digit.rules.ts)
+  @Column({ type: 'jsonb', nullable: true })
+  verifierFixes: Record<string, string | null> | null;
+
   // Una foto del registro (opcional, informativa), en Amazon (ver draftPhotoKey)
   @Column({ type: 'text', nullable: true })
   photoPath: string | null;

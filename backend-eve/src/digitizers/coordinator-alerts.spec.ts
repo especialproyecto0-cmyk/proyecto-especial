@@ -7,7 +7,9 @@ import {
   cleanAlertSettings,
   DEFAULT_ALERT_SETTINGS,
   fakePhone,
+  GROUP_KINDS,
   phoneKey,
+  publicAlert,
 } from './coordinator-alerts.js';
 
 let next = 0;
@@ -228,5 +230,22 @@ describe('Alertas: qué es raro', () => {
       toVerifyWithAlerts: 3,
       kinds: { phone_repeated: 4 },
     });
+  });
+});
+
+describe('Alertas: «Ver los N»', () => {
+  it('cada alerta de grupo trae a todos los del grupo (los mismos para todos), y a la pantalla no se le mandan', () => {
+    const same = [1, 2, 3, 4].map(() => row({ phone: '3007778899' }));
+    const seq = ['2045000001', '2045000002', '2045000003'].map((cedula) => row({ cedula }));
+    const out = analyzeCoordinatorRows([...same, ...seq], people, DEFAULT_ALERT_SETTINGS);
+    const a = out.byRecord.get(same[0].id)!.find((x) => x.kind === 'phone_repeated')!;
+    const b = out.byRecord.get(same[3].id)!.find((x) => x.kind === 'phone_repeated')!;
+    expect(a.ids).toEqual(same.map((r) => r.id));
+    expect(b.ids).toBe(a.ids);
+    const s = out.byRecord.get(seq[1].id)!.find((x) => x.kind === 'cedula_sequence')!;
+    expect(s.ids).toEqual(seq.map((r) => r.id));
+    expect(GROUP_KINDS).toContain('cedula_sequence');
+    expect(publicAlert(a)).not.toHaveProperty('ids');
+    expect(publicAlert(a)).toMatchObject({ kind: 'phone_repeated', count: 4 });
   });
 });

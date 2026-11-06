@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   verifyGroups,
-  alertLabels,
-  chipCounts,
-  filterRows,
   flaggedCells,
   keepPending,
   leaderProgress,
@@ -56,17 +53,6 @@ describe('uno por uno', () => {
 })
 
 describe('la tabla', () => {
-  it('filtros: por verificar, con alerta, saltados, un líder y lo buscado', () => {
-    const skipped = new Set([3])
-    expect(chipCounts(rows, skipped)).toEqual({ all: 4, alerts: 1, skipped: 1 })
-    expect(filterRows(rows, { chip: 'alerts' }).map((r) => r.id)).toEqual([2])
-    expect(filterRows(rows, { chip: 'skipped', skipped }).map((r) => r.id)).toEqual([3])
-    expect(filterRows(rows, { leader: 'C1|L2' }).map((r) => r.id)).toEqual([4])
-    expect(filterRows(rows, { query: 'perez 2' }).map((r) => r.id)).toEqual([2])
-    expect(filterRows(rows, { query: '104500003' }).map((r) => r.id)).toEqual([3])
-    expect(filterRows(rows, { query: '301 478' }).map((r) => r.id)).toEqual([1, 2, 3, 4])
-  })
-
   it('lo repetido va resaltado según sus alertas', () => {
     expect(flaggedCells(rows[1])).toEqual({ phone: true, address: false, cedula: false })
     expect(flaggedCells(row(5, { alerts: [{ kind: 'address_incomplete' }, { kind: 'cedula_sequence' }] }))).toEqual({
@@ -74,10 +60,6 @@ describe('la tabla', () => {
       address: true,
       cedula: true,
     })
-    expect(alertLabels(row(6, { alerts: [{ kind: 'phone_own' }, { kind: 'phone_own' }, { kind: 'phone_fake' }] }))).toEqual([
-      'celular del líder o del coordinador',
-      'celular inventado',
-    ])
   })
 })
 

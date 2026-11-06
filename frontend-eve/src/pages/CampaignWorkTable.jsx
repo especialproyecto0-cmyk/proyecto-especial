@@ -1,16 +1,9 @@
-import { useState } from 'react'
-import api from '../api/axios.js'
+import { useEffect, useState } from 'react'
 import useConfirm from '../hooks/useConfirm.jsx'
 import useIsPhone from '../hooks/useIsPhone.js'
 import { titleCaseName } from '../utils/homeSummary.js'
-import {
-  ALERT_SHORT,
-  ALERT_TONES,
-  CAMPAIGN_RETURN_OPTIONS,
-  filterCampaignRows,
-  groupAlerts,
-  splitForApproval,
-} from '../utils/campaignVerify.js'
+import { ALERT_TONES, filterCampaignRows, splitForApproval } from '../utils/campaignVerify.js'
+import { campaignAdapter } from '../utils/verifyAdapters.js'
 import ReturnForm from './ReturnForm.jsx'
 import RejectForm from './RejectForm.jsx'
 import { PersonPhotoThumb } from './PersonPhotoThumb.jsx'
@@ -19,6 +12,9 @@ import { PersonPhotoThumb } from './PersonPhotoThumb.jsx'
 // (Enter guarda y baja a la siguiente fila, Esc cancela; la cédula no: esa se devuelve) y queda en la campaña de origen con
 // «Deshacer». Cada fila trae ✓ ✗ ↩; con las casillas se decide de a varios. Aprobar de a varios solo a los que no tienen
 // aviso: los de aviso se miran uno por uno o con «Ver los N». En el celular, tarjetas con los mismos botones.
+// La misma tabla sirve para verificar lo que digitan los coordinadores (Digitadores › Verificar): adapter dice cómo se
+// guarda y qué se le dice a quien verifica (ver utils/verifyAdapters.js); leaders, el filtro por líder. wide: la tabla usa
+// el ancho de la pantalla (sin el menú lateral del Admin; con él, el de la página).
 
 const STEP = 50
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
@@ -39,47 +35,73 @@ const APPROVALS = {
 }
 const nameOf = (r) => titleCaseName(`${r.firstName ?? ''} ${r.lastName ?? ''}`)
 
-function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged, onGroup }) {
+function CampaignWorkTable({ base, rows: allRows, skipped, sourceName, onOpen, onChanged, onGroup, adapter, leaders, truncated, wide = true }) {
+  const ad = adapter ?? campaignAdapter(base, sourceName)
+  const { keyOf } = ad
   const phone = useIsPhone()
   const [confirm, confirmDialog] = useConfirm()
   const [chip, setChip] = useState('all')
+  const [leader, setLeader] = useState('')
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(STEP)
   const [marked, setMarked] = useState(() => new Set())
-  const [action, setAction] = useState(null) // { kind: 'return'|'reject', cedulas }
-  const [editing, setEditing] = useState(null) // { cedula, field, value }
+  const [action, setAction] = useState(null) // { kind: 'return'|'reject', key } o { kind, many: true }
+  const [editing, setEditing] = useState(null) // { key, field, value }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [photos, setPhotos] = useState({}) // las fotos pedidas aparte (lo de los coordinadores): clave → { thumb, full } o null
 
+  // El filtro por líder (lo de los coordinadores llega de varios líderes a la vez)
+  const activeLeader = leaders?.some((l) => l.key === leader) ? leader : ''
+  const rows = activeLeader ? allRows.filter((r) => ad.leaderOf?.(r) === activeLeader) : allRows
   const clean = rows.filter((r) => !(r.alerts?.length > 0))
   const counts = {
     all: rows.length,
     clean: clean.length,
     alerts: rows.length - clean.length,
-    skipped: rows.filter((r) => skipped.has(r.cedula)).length,
+    skipped: rows.filter((r) => skipped.has(keyOf(r))).length,
   }
   const activeChip = counts[chip] > 0 || chip === 'all' ? chip : 'all'
   const list =
-    activeChip === 'clean' ? filterCampaignRows(clean, { query }) : filterCampaignRows(rows, { query, chip: activeChip, skipped })
+    activeChip === 'clean' ? filterCampaignRows(clean, { query }) : filterCampaignRows(rows, { query, chip: activeChip, skipped, keyOf })
   const visible = list.slice(0, shown)
-  const chosen = rows.filter((r) => marked.has(r.cedula)).map((r) => r.cedula)
+  const chosen = allRows.filter((r) => marked.has(keyOf(r))).map(keyOf)
   const visibleClean = visible.filter((r) => !(r.alerts?.length > 0))
-  const allCleanMarked = visibleClean.length > 0 && visibleClean.every((r) => marked.has(r.cedula))
+  const allCleanMarked = visibleClean.length > 0 && visibleClean.every((r) => marked.has(keyOf(r)))
+  const approvable = splitForApproval(allRows, chosen, keyOf).ok.length
+  // Lo de los coordinadores trae solo «tiene foto»: las de las filas que se ven se piden aparte
+  const loadPhotos = ad.loadPhotos
+  const missingPhotos = loadPhotos ? visible.filter((r) => r.hasPhoto && !r.photo && !(keyOf(r) in photos)).map(keyOf).join(',') : ''
+  useEffect(() => {
+    if (!missingPhotos) return undefined
+    let alive = true
+    const asked = missingPhotos.split(',')
+    const keep = (found) =>
+      alive && setPhotos((prev) => ({ ...prev, ...Object.fromEntries(asked.map((k) => [k, found[k] ?? null])) }))
+    loadPhotos(missingPhotos)
+      .then((res) => keep(res.data?.photos ?? {}))
+      .catch(() => keep({}))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se piden al cambiar las filas que se ven, no el adaptador
+  }, [missingPhotos])
+  const photoOf = (r) => r.photo ?? photos[keyOf(r)] ?? null
 
-  const toggle = (cedula) =>
+  const toggle = (key) =>
     setMarked((prev) => {
       const next = new Set(prev)
-      if (next.has(cedula)) next.delete(cedula)
-      else next.add(cedula)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
   function toggleCleanPage() {
     setMarked((prev) => {
       const next = new Set(prev)
       for (const r of visibleClean) {
-        if (allCleanMarked) next.delete(r.cedula)
-        else next.add(r.cedula)
+        if (allCleanMarked) next.delete(keyOf(r))
+        else next.add(keyOf(r))
       }
       return next
     })
@@ -100,17 +122,17 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
       setBusy(false)
     }
   }
-  const unmark = (cedulas) =>
+  const unmark = (keys) =>
     setMarked((prev) => {
       const next = new Set(prev)
-      for (const c of cedulas) next.delete(c)
+      for (const k of keys) next.delete(k)
       return next
     })
 
   // ✓ o ⚠ de a varios: solo los que no tienen aviso
   async function approveMarked(decision = 'ok') {
     const label = APPROVALS[decision]
-    const { ok, withAlerts } = splitForApproval(rows, chosen)
+    const { ok, withAlerts } = splitForApproval(allRows, chosen, keyOf)
     if (ok.length === 0) return setError('Los que marcaste tienen avisos: míralos uno por uno o con «Ver los N».')
     if (withAlerts.length > 0) {
       const names = withAlerts.slice(0, 3).map(nameOf)
@@ -122,41 +144,36 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
       })
       if (!go) return
     }
-    const cedulas = ok.map((r) => r.cedula)
+    const keys = ok.map(keyOf)
     if (
       await run(
-        () => api.post(`${base}/decide`, { cedulas, decision }),
+        () => ad.decide(keys, decision),
         (d) =>
           d.decided === 1 ? `${label.icon} 1 quedó como ${label.one}.` : `${label.icon} ${n(d.decided)} quedaron como ${label.many}.`,
       )
     )
-      unmark(cedulas)
+      unmark(keys)
   }
-  async function reject(cedulas, form) {
+  async function reject(keys, form) {
     if (
       await run(
-        () => api.post(`${base}/decide`, { cedulas, decision: 'rejected', ...form }),
+        () => ad.decide(keys, 'rejected', form),
         (d) => (d.decided === 1 ? '✗ 1 quedó por fuera.' : `✗ ${n(d.decided)} quedaron por fuera.`),
       )
     ) {
-      unmark(cedulas)
+      unmark(keys)
       setAction(null)
     }
   }
-  async function giveBack(cedulas, form) {
-    if (
-      await run(
-        () => api.post(`${base}/return`, { cedulas, ...form }),
-        (d) => `↩ Devolviste ${n(d.returned)} a «${sourceName}» para corregir: le llegan en «Por corregir».`,
-      )
-    ) {
-      unmark(cedulas)
+  async function giveBack(keys, form) {
+    if (await run(() => ad.giveBack(keys, form), (d) => ad.returnedNotice(d.returned))) {
+      unmark(keys)
       setAction(null)
     }
   }
   const approveOne = (r, decision = 'ok') =>
     run(
-      () => api.post(`${base}/records/${encodeURIComponent(r.cedula)}`, { decision }),
+      () => ad.decideOne(r, decision),
       () => `${APPROVALS[decision].icon} ${nameOf(r)}: ${APPROVALS[decision].one}.`,
     )
 
@@ -164,23 +181,21 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
   async function saveCell(next) {
     const cell = editing
     if (!cell) return
-    const row = rows.find((r) => r.cedula === cell.cedula)
+    const row = allRows.find((r) => keyOf(r) === cell.key)
     const before = row?.[cell.field] ?? ''
-    if (cell.value.trim() !== String(before).trim()) {
-      const okSaved = await run(() =>
-        api.post(`${base}/records/${encodeURIComponent(cell.cedula)}/fix`, { field: cell.field, value: cell.value }),
-      )
+    if (row && cell.value.trim() !== String(before).trim()) {
+      const okSaved = await run(() => ad.fix(row, cell.field, cell.value))
       if (!okSaved) return
     }
     if (next) {
-      const i = visible.findIndex((r) => r.cedula === cell.cedula)
+      const i = visible.findIndex((r) => keyOf(r) === cell.key)
       const below = visible[i + 1]
-      setEditing(below ? { cedula: below.cedula, field: cell.field, value: below[cell.field] ?? '' } : null)
+      setEditing(below ? { key: keyOf(below), field: cell.field, value: below[cell.field] ?? '' } : null)
     } else setEditing(null)
   }
   const unfix = (r, field) =>
     run(
-      () => api.post(`${base}/records/${encodeURIComponent(r.cedula)}/unfix`, { field }),
+      () => ad.unfix(r, field),
       () => 'Quedó como estaba.',
     )
 
@@ -194,7 +209,9 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
   return (
     // En pantallas grandes la tabla usa el ancho de la pantalla (hasta 1.600 px), no solo el de la página
     <section
-      className="rounded-card bg-surface shadow-card-sm p-3 sm:p-4 space-y-3 lg:relative lg:left-1/2 lg:w-[min(1600px,calc(100vw-3rem))] lg:-translate-x-1/2"
+      className={`rounded-card bg-surface shadow-card-sm p-3 sm:p-4 space-y-3 ${
+        wide ? 'lg:relative lg:left-1/2 lg:w-[min(1600px,calc(100vw-3rem))] lg:-translate-x-1/2' : ''
+      }`}
       aria-label="Lo que falta verificar"
     >
       {confirmDialog}
@@ -215,6 +232,24 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
             {label} · {n(counts[id])}
           </button>
         ))}
+        {leaders?.length > 1 && (
+          <select
+            value={activeLeader}
+            onChange={(e) => {
+              setLeader(e.target.value)
+              setShown(STEP)
+            }}
+            aria-label="Líder"
+            className="h-10 w-full sm:w-64 sm:ml-auto rounded-card-sm border border-hairline bg-field px-3 text-[15px] text-ink"
+          >
+            <option value="">Todos los líderes ({n(allRows.length)})</option>
+            {leaders.map((l) => (
+              <option key={l.key} value={l.key}>
+                {l.label} ({n(l.count)})
+              </option>
+            ))}
+          </select>
+        )}
         <input
           value={query}
           onChange={(e) => {
@@ -223,9 +258,12 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
           }}
           placeholder="Buscar por nombre, cédula o celular"
           aria-label="Buscar"
-          className="h-10 w-full sm:w-72 sm:ml-auto rounded-card-sm border border-hairline bg-field px-3 text-[15px] text-ink"
+          className={`h-10 w-full sm:w-72 rounded-card-sm border border-hairline bg-field px-3 text-[15px] text-ink ${leaders?.length > 1 ? '' : 'sm:ml-auto'}`}
         />
       </div>
+      {truncated && (
+        <p className="text-[13px] text-ink-2">Se ven los primeros {n(allRows.length)}: escoge un coordinador para ver solo los suyos.</p>
+      )}
 
       {error && (
         <p role="alert" className="text-[14px] text-bad bg-bad/10 rounded-card-sm px-3 py-2">
@@ -246,15 +284,21 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
           <ReturnForm
             count={chosen.length}
             busy={busy}
-            options={CAMPAIGN_RETURN_OPTIONS}
+            options={ad.returnOptions}
             title="¿Qué tienen que corregir?"
-            to={`«${sourceName}»`}
-            intro={`Les llegan a «${sourceName}» en «Por corregir», con lo que marques. Cuando los arregle, vuelven solos a verificarse.`}
+            to={ad.to}
+            intro={ad.returnIntro(true)}
             onCancel={() => setAction(null)}
             onSubmit={(form) => giveBack(chosen, form)}
           />
         ) : action?.kind === 'reject' && action.many ? (
-          <RejectForm count={chosen.length} busy={busy} onCancel={() => setAction(null)} onSubmit={(form) => reject(chosen, form)} />
+          <RejectForm
+            count={chosen.length}
+            busy={busy}
+            options={ad.rejectOptions}
+            onCancel={() => setAction(null)}
+            onSubmit={(form) => reject(chosen, form)}
+          />
         ) : (
           <div
             className={`flex flex-wrap items-center gap-2 rounded-card-sm border border-accent/30 bg-accent/5 px-3 py-2 ${
@@ -289,7 +333,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
               disabled={busy}
               className="min-h-10 px-4 rounded-full border border-warn/50 bg-warn/10 text-ink text-[14px] font-semibold disabled:opacity-50"
             >
-              ⚠ No aparecen ({n(splitForApproval(rows, chosen).ok.length)})
+              ⚠ No aparecen ({n(approvable)})
             </button>
             <button
               type="button"
@@ -297,7 +341,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
               disabled={busy}
               className="min-h-10 px-4 rounded-full bg-ok text-white text-[14px] font-semibold disabled:opacity-50"
             >
-              ✓ Correctos ({n(splitForApproval(rows, chosen).ok.length)})
+              ✓ Correctos ({n(approvable)})
             </button>
           </div>
         ))}
@@ -308,36 +352,37 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
         <ul className="space-y-2.5" aria-label="Personas por verificar">
           {visible.map((r) => (
             <li
-              key={r.cedula}
-              className={`rounded-card-sm border p-3 space-y-2 ${marked.has(r.cedula) ? 'border-accent' : 'border-hairline'}`}
+              key={keyOf(r)}
+              className={`rounded-card-sm border p-3 space-y-2 ${marked.has(keyOf(r)) ? 'border-accent' : 'border-hairline'}`}
             >
               <div className="flex gap-3 items-start">
                 <input
                   type="checkbox"
-                  checked={marked.has(r.cedula)}
-                  onChange={() => toggle(r.cedula)}
+                  checked={marked.has(keyOf(r))}
+                  onChange={() => toggle(keyOf(r))}
                   aria-label={`Marcar a ${nameOf(r)}`}
                   className="w-6 h-6 mt-0.5 accent-[var(--apple-accent)]"
                 />
-                <PersonPhotoThumb photo={r.photo} name={nameOf(r)} size="w-14 h-14" />
+                <PersonPhotoThumb key={photoOf(r)?.thumb ?? 'sin'} photo={photoOf(r)} name={nameOf(r)} size="w-14 h-14" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[15px] font-semibold text-ink">{nameOf(r)}</p>
                   <p className="text-[13px] text-ink-2">
                     {r.cedula} · {r.phone || 'sin celular'}
                   </p>
                   <p className="text-[13px] text-ink-2">{[r.address, r.neighborhood].filter(Boolean).join(', ') || 'Sin dirección'}</p>
+                  {ad.showLeader && r.leaderName && <p className="text-[12px] text-ink-2">Líder {titleCaseName(r.leaderName)}</p>}
                 </div>
-                <button type="button" onClick={() => onOpen(r.cedula)} className="text-[14px] font-semibold text-accent min-h-9">
+                <button type="button" onClick={() => onOpen(keyOf(r))} className="text-[14px] font-semibold text-accent min-h-9">
                   Corregir
                 </button>
               </div>
-              <AlertChips row={r} onGroup={onGroup} big />
-              <RowButtons row={r} busy={busy} onOk={approveOne} onAction={setAction} big />
+              <AlertChips row={r} ad={ad} onGroup={onGroup} big />
+              <RowButtons row={r} keyOf={keyOf} busy={busy} onOk={approveOne} onAction={setAction} big />
               <RowForm
                 row={r}
+                ad={ad}
                 action={action}
                 busy={busy}
-                sourceName={sourceName}
                 onCancel={() => setAction(null)}
                 reject={reject}
                 giveBack={giveBack}
@@ -350,7 +395,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
           <div
             role="table"
             aria-label="Personas por verificar"
-            className="min-w-[1030px] border border-hairline rounded-card-sm overflow-hidden text-[13px]"
+            className={`${wide ? 'min-w-[1030px]' : 'min-w-[940px]'} border border-hairline rounded-card-sm overflow-hidden text-[13px]`}
           >
             <div role="row" className={`${GRID} items-center px-3 py-2 bg-field text-[12px] font-semibold text-ink-2`}>
               <span role="columnheader">
@@ -375,36 +420,44 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
               <span role="columnheader">Decidir</span>
             </div>
             {visible.map((r) => (
-              <div key={r.cedula} className="border-t border-hairline">
-                <div role="row" className={`${GRID} items-center px-3 py-1.5 ${marked.has(r.cedula) ? 'bg-accent/5' : ''}`}>
+              <div key={keyOf(r)} className="border-t border-hairline">
+                <div role="row" className={`${GRID} items-center px-3 py-1.5 ${marked.has(keyOf(r)) ? 'bg-accent/5' : ''}`}>
                   <span role="cell">
                     <input
                       type="checkbox"
-                      checked={marked.has(r.cedula)}
-                      onChange={() => toggle(r.cedula)}
+                      checked={marked.has(keyOf(r))}
+                      onChange={() => toggle(keyOf(r))}
                       aria-label={`Marcar a ${nameOf(r)}`}
                       className="w-4 h-4 accent-[var(--apple-accent)]"
                     />
                   </span>
                   <span role="cell">
-                    <PersonPhotoThumb photo={r.photo} name={nameOf(r)} />
+                    <PersonPhotoThumb key={photoOf(r)?.thumb ?? 'sin'} photo={photoOf(r)} name={nameOf(r)} />
                   </span>
                   <span role="cell" className="min-w-0">
                     <button
                       type="button"
-                      onClick={() => onOpen(r.cedula)}
-                      className="text-ink hover:text-accent hover:underline tabular-nums"
+                      onClick={() => onOpen(keyOf(r))}
+                      className={`text-ink hover:text-accent hover:underline tabular-nums ${ad.flagged(r, 'cedula') ? 'rounded px-1 -mx-1 bg-warn/15' : ''}`}
                       title="Abrir uno por uno"
                     >
                       {r.cedula}
                     </button>
-                    {r.corrected && <span className="block text-[11px] text-accent">corregida por «{sourceName}»</span>}
+                    {ad.showLeader && r.leaderName && (
+                      <span className="block text-[11px] text-ink-2 truncate" title={`Líder ${titleCaseName(r.leaderName)}`}>
+                        Líder {titleCaseName(r.leaderName)}
+                      </span>
+                    )}
+                    {r.corrected && <span className="block text-[11px] text-accent">{ad.correctedLabel}</span>}
                     {r.review && <span className="block text-[11px] text-warn">pide revisarla otra vez</span>}
+                    {skipped.has(keyOf(r)) && <span className="block text-[11px] text-ink-2">saltado</span>}
                   </span>
                   {COLUMNS.map(([field, label]) => (
                     <Cell
                       key={field}
                       row={r}
+                      rowKey={keyOf(r)}
+                      flagged={ad.flagged(r, field)}
                       field={field}
                       label={label}
                       editing={editing}
@@ -415,17 +468,17 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
                     />
                   ))}
                   <span role="cell">
-                    <AlertChips row={r} onGroup={onGroup} />
+                    <AlertChips row={r} ad={ad} onGroup={onGroup} />
                   </span>
                   <span role="cell">
-                    <RowButtons row={r} busy={busy} onOk={approveOne} onAction={setAction} />
+                    <RowButtons row={r} keyOf={keyOf} busy={busy} onOk={approveOne} onAction={setAction} />
                   </span>
                 </div>
                 <RowForm
                   row={r}
+                  ad={ad}
                   action={action}
                   busy={busy}
-                  sourceName={sourceName}
                   onCancel={() => setAction(null)}
                   reject={reject}
                   giveBack={giveBack}
@@ -437,9 +490,7 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
       )}
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
         {!phone && (
-          <span className="flex-1 min-w-[200px]">
-            Toca un dato para corregirlo (la cédula no: esa se devuelve). Queda en «{sourceName}» con tu nombre.
-          </span>
+          <span className="flex-1 min-w-[200px]">{ad.fixHint}</span>
         )}
         {list.length > shown && (
           <button
@@ -456,12 +507,10 @@ function CampaignWorkTable({ base, rows, skipped, sourceName, onOpen, onChanged,
 }
 
 // Un dato de la fila: se toca para corregirlo; corregido, en verde con «Deshacer»
-function Cell({ row, field, label, editing, setEditing, onSave, onUnfix, busy }) {
-  const isEditing = editing?.cedula === row.cedula && editing.field === field
+function Cell({ row, rowKey, flagged, field, label, editing, setEditing, onSave, onUnfix, busy }) {
+  const isEditing = editing?.key === rowKey && editing.field === field
   const fixed = row.fixed && field in row.fixed
-  const alert =
-    (field === 'phone' && row.alerts?.some((a) => a.kind === 'phone')) ||
-    (field === 'address' && row.alerts?.some((a) => a.kind === 'address'))
+  const alert = flagged
   if (isEditing)
     return (
       <span role="cell" className="min-w-0">
@@ -490,7 +539,7 @@ function Cell({ row, field, label, editing, setEditing, onSave, onUnfix, busy })
     <span role="cell" className="min-w-0">
       <button
         type="button"
-        onClick={() => setEditing({ cedula: row.cedula, field, value: row[field] ?? '' })}
+        onClick={() => setEditing({ key: rowKey, field, value: row[field] ?? '' })}
         aria-label={`Corregir ${label.toLowerCase()} de ${nameOf(row)}`}
         title={row[field] || undefined}
         className={`w-full text-left line-clamp-2 break-words rounded px-1 -mx-1 py-0.5 hover:bg-field ${fixed ? 'bg-ok/10 text-ink' : alert ? 'bg-warn/15 text-ink' : 'text-ink'}`}
@@ -509,8 +558,8 @@ function Cell({ row, field, label, editing, setEditing, onSave, onUnfix, busy })
   )
 }
 
-function AlertChips({ row, onGroup, big = false }) {
-  const groups = groupAlerts(row.alerts)
+function AlertChips({ row, ad, onGroup, big = false }) {
+  const groups = ad.groupAlerts(row.alerts)
   const others = (row.alerts ?? []).filter((a) => !groups.includes(a))
   if (!row.alerts?.length) return <span className="text-ink-2">—</span>
   const size = big ? 'text-[12px] px-2.5 py-1.5' : 'text-[12px] px-2 py-0.5'
@@ -520,16 +569,16 @@ function AlertChips({ row, onGroup, big = false }) {
         <button
           key={a.kind}
           type="button"
-          onClick={() => onGroup({ cedula: row.cedula, kind: a.kind })}
+          onClick={() => onGroup({ key: ad.keyOf(row), kind: a.kind })}
           className={`rounded-full border ${size} ${ALERT_TONES[a.tone] ?? ALERT_TONES.warn} hover:underline`}
         >
-          {a.kind === 'phone' ? 'Celular' : 'Dirección'} ×{n(a.count)}
+          {ad.alertChip(a)} ×{n(a.count)}
           {big ? ' · Ver' : ''}
         </button>
       ))}
       {others.map((a) => (
         <span key={a.kind} className={`rounded-full border ${size} ${ALERT_TONES[a.tone] ?? ALERT_TONES.info}`}>
-          {ALERT_SHORT[a.kind] ?? a.kind}
+          {ad.alertShort(a)}
         </span>
       ))}
     </span>
@@ -537,7 +586,7 @@ function AlertChips({ row, onGroup, big = false }) {
 }
 
 // ✓ ⚠ ✗ ↩, en el mismo orden que «Uno por uno»; en el celular, en dos filas de dos
-function RowButtons({ row, busy, onOk, onAction, big = false }) {
+function RowButtons({ row, keyOf, busy, onOk, onAction, big = false }) {
   const size = big ? 'min-h-11 text-[14px]' : 'w-10 h-9 text-[15px]'
   return (
     <span className={big ? 'grid grid-cols-2 gap-1.5' : 'flex gap-1'}>
@@ -564,7 +613,7 @@ function RowButtons({ row, busy, onOk, onAction, big = false }) {
       <button
         type="button"
         disabled={busy}
-        onClick={() => onAction({ kind: 'reject', cedula: row.cedula })}
+        onClick={() => onAction({ kind: 'reject', key: keyOf(row) })}
         aria-label={`No entra: ${nameOf(row)}`}
         title="No entra"
         className={`${size} rounded-lg border border-bad/40 bg-bad/10 text-bad font-bold disabled:opacity-50`}
@@ -574,7 +623,7 @@ function RowButtons({ row, busy, onOk, onAction, big = false }) {
       <button
         type="button"
         disabled={busy}
-        onClick={() => onAction({ kind: 'return', cedula: row.cedula })}
+        onClick={() => onAction({ kind: 'return', key: keyOf(row) })}
         aria-label={`Devolver: ${nameOf(row)}`}
         title="Devolver para corregir"
         className={`${size} rounded-lg border border-accent/40 bg-accent/10 text-accent font-bold disabled:opacity-50`}
@@ -586,21 +635,22 @@ function RowButtons({ row, busy, onOk, onAction, big = false }) {
 }
 
 // El ✗ o el ↩ de una sola fila, debajo de ella
-function RowForm({ row, action, busy, sourceName, onCancel, reject, giveBack }) {
-  if (!action || action.many || action.cedula !== row.cedula) return null
+function RowForm({ row, ad, action, busy, onCancel, reject, giveBack }) {
+  const key = ad.keyOf(row)
+  if (!action || action.many || action.key !== key) return null
   return (
     <div className="px-3 pb-3">
       {action.kind === 'reject' ? (
-        <RejectForm busy={busy} onCancel={onCancel} onSubmit={(form) => reject([row.cedula], form)} />
+        <RejectForm busy={busy} options={ad.rejectOptions} onCancel={onCancel} onSubmit={(form) => reject([key], form)} />
       ) : (
         <ReturnForm
           busy={busy}
-          options={CAMPAIGN_RETURN_OPTIONS}
+          options={ad.returnOptions}
           title={`¿Qué tiene que corregir ${nameOf(row)}?`}
-          to={`«${sourceName}»`}
-          intro={`Le llega a «${sourceName}» en «Por corregir», con lo que marques. Cuando lo arregle, vuelve solo a verificarse.`}
+          to={ad.to}
+          intro={ad.returnIntro(false)}
           onCancel={onCancel}
-          onSubmit={(form) => giveBack([row.cedula], form)}
+          onSubmit={(form) => giveBack([key], form)}
         />
       )}
     </div>

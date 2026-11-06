@@ -1,7 +1,4 @@
-import { ALERT_KIND_LABELS } from './coordinatorAlerts.js'
-import { foldText } from './affiliateSearch.js'
-
-// «Verificar» con dos vistas (ver pages/CoordinatorVerify.jsx y VerifyTable.jsx):
+// «Verificar» con dos vistas (ver pages/CoordinatorVerify.jsx y CampaignWorkTable.jsx):
 // «Uno por uno» y «Tabla». Lo que falta llega de líder en líder (primero el
 // líder con lo más viejo); lo decidido sale de la lista. Lo saltado se marca
 // en este equipo y vuelve al final («¿Revisar los que saltaste?»).
@@ -59,47 +56,7 @@ export function progressText(p) {
 
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 
-// ---- La tabla ----
-
-export const TABLE_CHIPS = [
-  { id: 'all', label: 'Por verificar' },
-  { id: 'alerts', label: 'Con alerta' },
-  { id: 'skipped', label: 'Saltados' },
-]
-
-export function chipCounts(rows, skipped) {
-  return {
-    all: rows.length,
-    alerts: rows.filter((r) => r.alerts?.length > 0).length,
-    skipped: rows.filter((r) => skipped.has(r.id)).length,
-  }
-}
-
-// Por nombre, cédula o celular, sin importar tildes ni mayúsculas
-function matches(row, query) {
-  const q = foldText(query).trim()
-  if (!q) return true
-  const name = foldText(`${row.firstName ?? ''} ${row.lastName ?? ''}`)
-  if (q.split(/\s+/).every((word) => name.includes(word))) return true
-  const digits = q.replace(/[.\s-]/g, '')
-  return (
-    digits !== '' &&
-    (String(row.cedula).includes(digits) ||
-      String(row.phone ?? '')
-        .replace(/\D/g, '')
-        .includes(digits))
-  )
-}
-
-export function filterRows(rows, { chip = 'all', query = '', leader = '', skipped = new Set() } = {}) {
-  return rows.filter(
-    (r) =>
-      (chip !== 'alerts' || r.alerts?.length > 0) &&
-      (chip !== 'skipped' || skipped.has(r.id)) &&
-      (!leader || `${r.coordinatorCedula}|${r.leaderCedula}` === leader) &&
-      matches(r, query),
-  )
-}
+// ---- La tabla (pages/CampaignWorkTable.jsx, con utils/verifyAdapters.js) ----
 
 // Qué celda resaltar (lo repetido o raro va en amarillo), según las alertas del registro
 export function flaggedCells(row) {
@@ -110,9 +67,6 @@ export function flaggedCells(row) {
     cedula: kinds.has('cedula_sequence'),
   }
 }
-
-// «celular repetido · dirección sin apartamento»
-export const alertLabels = (row) => [...new Set((row.alerts ?? []).map((a) => ALERT_KIND_LABELS[a.kind]).filter(Boolean))]
 
 // El admin verifica lo de todos (Cargas › Digitadores › Verificar): primero
 // los coordinadores que solo él puede verificar (sin verificador) y después

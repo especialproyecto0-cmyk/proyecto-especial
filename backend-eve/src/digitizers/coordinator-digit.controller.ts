@@ -176,6 +176,41 @@ export class CoordinatorVerifyController {
     return this.service.returnDrafts(req.user, body ?? {});
   }
 
+  // POST /coordinator-verify/decide   body: { ids, decision, reason?, note? } — «Tabla»: decidir varios a la vez
+  @Post('decide')
+  @Roles('digitador', 'admin')
+  decideMany(@Req() req: any, @Body() body: Record<string, unknown>) {
+    return this.service.decideMany(req.user, body ?? {});
+  }
+
+  // POST /coordinator-verify/drafts/:id/fix   body: { field, value } — «Tabla»: corregir un dato en la celda
+  @Post('drafts/:id/fix')
+  @Roles('digitador', 'admin')
+  fix(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
+    return this.service.fixDraft(req.user, id, body ?? {});
+  }
+
+  // POST /coordinator-verify/drafts/:id/unfix   body: { field } — «Deshacer» lo corregido en la celda
+  @Post('drafts/:id/unfix')
+  @Roles('digitador', 'admin')
+  unfix(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
+    return this.service.unfixDraft(req.user, id, body ?? {});
+  }
+
+  // GET /coordinator-verify/photos?ids=1,2,3 — «Tabla»: las fotos de las filas que se ven
+  @Get('photos')
+  @Roles('digitador', 'admin')
+  photos(@Req() req: any, @Query('ids') ids: unknown) {
+    return this.service.photosOf(req.user, ids);
+  }
+
+  // GET /coordinator-verify/group?id=…&kind=… — «Ver los N»: los que comparten el dato de una alerta
+  @Get('group')
+  @Roles('digitador', 'admin')
+  group(@Req() req: any, @Query() query: Record<string, unknown>) {
+    return this.service.group(req.user, query ?? {});
+  }
+
   @Post('drafts/:id/undo')
   @Roles('digitador', 'admin')
   undo(@Req() req: any, @Param('id', ParseIntPipe) id: number) {

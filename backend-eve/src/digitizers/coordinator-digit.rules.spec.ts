@@ -12,6 +12,8 @@ import {
   titleCase,
   verifierScope,
   helperPhotoProblem,
+  cleanIds,
+  mergeFixes,
 } from './coordinator-digit.rules.js';
 
 describe('Coordinadores que digitan: el plazo', () => {
@@ -259,5 +261,23 @@ describe('El ayudante y la foto obligatoria para digitar', () => {
 
   it('con la foto obligatoria apagada, digita igual', () => {
     expect(helperPhotoProblem({ ...base, required: false, coordinatorHasPhoto: false, leaderHasPhoto: false })).toBeNull();
+  });
+});
+
+describe('«Tabla» del verificador: lo corregido y «Deshacer»', () => {
+  it('guarda cómo estaba antes de la primera corrección; si vuelve a como estaba, ya no cuenta', () => {
+    const one = mergeFixes(null, { phone: { before: '3001', after: '3002' } });
+    expect(one).toEqual({ phone: '3001' });
+    // Una segunda corrección no cambia lo de antes
+    expect(mergeFixes(one, { phone: { before: '3002', after: '3003' } })).toEqual({ phone: '3001' });
+    // Volvió a quedar igual: nada corregido
+    expect(mergeFixes(one, { phone: { before: '3002', after: '3001' } })).toBeNull();
+    // Lo que no cambió no cuenta; un dato que estaba vacío se recuerda vacío
+    expect(mergeFixes(null, { phone: { before: '3001', after: '3001' }, address: { before: null, after: 'CALLE 1' } })).toEqual({ address: null });
+  });
+
+  it('los números de registro: sin repetir y solo los que sirven', () => {
+    expect(cleanIds([3, '4', 3, 0, -1, 2.5, 'x', null])).toEqual([3, 4]);
+    expect(cleanIds('3')).toEqual([]);
   });
 });

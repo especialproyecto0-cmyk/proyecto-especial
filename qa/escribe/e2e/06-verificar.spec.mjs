@@ -24,7 +24,8 @@ import {
 const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
 
 // Verificar lo que digitan los coordinadores, como un digitador con «Verificar»: ✓, ⚠ y ✗ (con
-// motivo), Deshacer, saltar uno, la Tabla y abrir uno desde ella.
+// motivo), Deshacer, saltar uno, la Tabla (corregir en la celda) y abrir uno desde ella.
+// Decidir varios y «Ver los N» desde la tabla: 43-verificar-coordinadores-tabla.spec.mjs.
 
 test.describe.configure({ mode: 'serial' })
 const shared = {} // lo que car-verificar deja para car-plancoord
@@ -100,22 +101,37 @@ test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, desh
   await expect(record).not.toHaveAttribute('aria-label', `Registro de ${skipped}`)
   await expect(page.getByText(/1 saltado/).first()).toBeVisible()
 
-  // La Tabla: los filtros y abrir el que se saltó desde ella
+  // La Tabla (la misma de verificar otra campaña): los filtros, corregir en la celda con «Deshacer»
+  // y abrir el que se saltó desde ella
   await page.getByRole('tab', { name: 'Tabla' }).click()
-  const table = page.getByRole('region', { name: 'Por verificar, en tabla' })
+  const table = page.getByRole('region', { name: 'Lo que falta verificar' })
   await expect(table).toBeVisible()
   // Los filtros salen cuando hay algo que filtrar: aquí, el saltado (alertas no hay en estos datos)
   await expect(table.getByRole('button', { name: /^Saltados/ }).first()).toBeVisible()
-  await table.getByPlaceholder('Buscar por nombre, cédula o celular').fill(skipped)
-  await expect(table.getByText(skipped).first()).toBeVisible()
-  await table.getByPlaceholder('Buscar por nombre, cédula o celular').fill('')
+  const search = table.getByPlaceholder('Buscar por nombre, cédula o celular')
+  await search.fill(skipped)
+  await expect(table.getByRole('row')).toHaveCount(2) // los títulos y el que se buscó
+  // Corregir el celular en la celda: Enter guarda; queda «corregido» con «Deshacer»
+  await table
+    .getByRole('button', { name: /^Corregir celular de / })
+    .first()
+    .click()
+  await table.getByRole('textbox', { name: /^Celular de / }).fill('3014445566')
+  await table.getByRole('textbox', { name: /^Celular de / }).press('Enter')
+  await expect(table.getByText('corregido ·')).toBeVisible()
+  await expect(table.getByRole('button', { name: /^Corregir celular de / }).first()).toHaveText('3014445566')
+  await table.getByRole('button', { name: 'Deshacer', exact: true }).click()
+  await expect(table.getByText('Quedó como estaba.')).toBeVisible()
+  await expect(table.getByText('corregido ·')).toHaveCount(0)
+  await search.fill('')
   await table
     .getByRole('button', { name: /^Saltados/ })
     .first()
     .click()
-  await table.getByText(skipped).first().click()
+  await table.getByTitle('Abrir uno por uno').first().click()
   await expect(record).toHaveAttribute('aria-label', `Registro de ${skipped}`)
-  await record.getByRole('button', { name: '✓ Correcto' }).click()
+  // Con el atajo: 1 es ✓ Correcto (vuelve a la tabla)
+  await page.keyboard.press('1')
   await expect(table).toBeVisible()
 
   // Lo que quedó en el servidor: de los 5, 1 no entra (menor de edad), 1 sigue por verificar y 3 se decidieron

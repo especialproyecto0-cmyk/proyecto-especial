@@ -55,6 +55,25 @@ export interface RecordAlert {
   // Los otros con el mismo dato (hasta 5 nombres) y cuántos son en total
   others?: string[];
   count?: number;
+  // Todos los del grupo, para «Ver los N» (no se manda a la pantalla: ver publicAlert)
+  ids?: number[];
+}
+
+// Las alertas que se abren en grupo («Ver los N»): los que comparten el dato
+export const GROUP_KINDS: readonly AlertKind[] = [
+  'phone_own',
+  'phone_repeated',
+  'address_own',
+  'address_repeated',
+  'address_incomplete',
+  'address_majority',
+  'cedula_sequence',
+];
+
+// Lo que ve la pantalla de una alerta (sin la lista de los del grupo)
+export function publicAlert(alert: RecordAlert): Omit<RecordAlert, 'ids'> {
+  const { ids: _ids, ...rest } = alert;
+  return rest;
 }
 
 export interface AlertRow {
@@ -167,6 +186,17 @@ function groupBy<T>(
   return map;
 }
 
+// Los del grupo (la misma lista para todos los de un grupo: no se repite en memoria)
+const groupIds = new WeakMap<AlertRow[], number[]>();
+function idsOf(group: AlertRow[]): number[] {
+  let ids = groupIds.get(group);
+  if (!ids) {
+    ids = group.map((r) => r.id);
+    groupIds.set(group, ids);
+  }
+  return ids;
+}
+
 const othersOf = (group: AlertRow[], me: AlertRow) =>
   group
     .filter((r) => r.id !== me.id)
@@ -227,6 +257,7 @@ export function analyzeCoordinatorRows(
           text: `Es el celular ${whose}: lo puso en ${plural(list.length, 'afiliado', 'afiliados')}.`,
           others: othersOf(list, r),
           count: list.length,
+          ids: idsOf(list),
         });
     }
 
@@ -246,6 +277,7 @@ export function analyzeCoordinatorRows(
           text: `El celular ${showPhone(key)} está ${where}.`,
           others: othersOf(list, r),
           count: list.length,
+          ids: idsOf(list),
         });
       }
     }
@@ -274,6 +306,7 @@ export function analyzeCoordinatorRows(
           text: `Es la dirección ${whose}: la puso en ${plural(list.length, 'afiliado', 'afiliados')}.`,
           others: othersOf(list, r),
           count: list.length,
+          ids: idsOf(list),
         });
     }
 
@@ -290,6 +323,7 @@ export function analyzeCoordinatorRows(
             text: `La dirección ${full} (con el mismo apartamento) está en ${plural(list.length, 'afiliado', 'afiliados')}.`,
             others: othersOf(list, r),
             count: list.length,
+            ids: idsOf(list),
           });
     }
     for (const [base, list] of groupBy(own, (r) =>
@@ -306,6 +340,7 @@ export function analyzeCoordinatorRows(
             text: `La dirección ${base} está en ${plural(list.length, 'afiliado', 'afiliados')} y sin apto ni casa. Si es un edificio o un conjunto, falta el apartamento.`,
             others: othersOf(list, r),
             count: list.length,
+            ids: idsOf(list),
           });
     }
 
@@ -323,6 +358,7 @@ export function analyzeCoordinatorRows(
             tone: 'bad',
             text: `Más de la mitad de los afiliados de este líder (${same.length} de ${list.length}) tienen la misma dirección.`,
             count: same.length,
+            ids: idsOf(same),
           });
       }
     }
@@ -341,12 +377,14 @@ export function analyzeCoordinatorRows(
       if (run.length >= settings.sequenceMin) {
         const from = run[0].r.cedula;
         const to = run[run.length - 1].r.cedula;
+        const ids = run.map((x) => x.r.id);
         for (const { r } of run)
           add(r, {
             kind: 'cedula_sequence',
             tone: 'bad',
             text: `Su cédula va seguida de otras: de ${from} a ${to} (${run.length} seguidas).`,
             count: run.length,
+            ids,
           });
       }
       start = i;

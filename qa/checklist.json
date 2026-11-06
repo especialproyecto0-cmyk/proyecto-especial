@@ -347,8 +347,14 @@
    },
    {
     "id": "car-verificar",
-    "what": "Como digitador con «Verificar», decide ✓, ⚠ y ✗ (con motivo) y usa «Deshacer». Prueba «Uno por uno» y «Tabla», salta alguno y abre uno desde la tabla.",
-    "expect": "Sale el siguiente solo, de líder en líder, con «Vas en X de Y» y los saltados contados; al final pregunta si revisar los que saltaste. «2.º intento» cuando la cédula ya no había entrado antes. En la tabla, lo repetido en amarillo, filtros «Por verificar · Con alerta · Saltados», buscador y líder; al tocar una fila se abre ese registro y vuelve a la tabla al decidir. Los motivos de ✗ incluyen fallecido, cédula cancelada o suspendida, policía o militar activo, menor de edad y datos repetidos o inventados.",
+    "what": "Como digitador con «Verificar», decide ✓, ⚠ y ✗ (con motivo) y usa «Deshacer». Prueba «Uno por uno» (también con las teclas 1 a 4 y S) y «Tabla»: corrige un dato en la celda, salta alguno y abre uno desde la tabla.",
+    "expect": "Sale el siguiente solo, de líder en líder, con «Vas en X de Y» y los saltados contados; al final pregunta si revisar los que saltaste. «2.º intento» cuando la cédula ya no había entrado antes. La tabla es la misma de verificar otra campaña: todas las columnas y la foto, lo repetido en amarillo, filtros «Por verificar · Sin aviso · Con aviso · Saltados», buscador y líder; un dato se corrige en la celda (Enter guarda y baja, Esc cancela) y queda «corregido · Deshacer»; al tocar la cédula se abre ese registro y vuelve a la tabla al decidir. Los motivos de ✗ incluyen fallecido, cédula cancelada o suspendida, policía o militar activo, menor de edad y datos repetidos o inventados.",
+    "tag": null
+   },
+   {
+    "id": "car-verificar-tabla",
+    "what": "En «Tabla» de Verificar (lo de los coordinadores): en el celular decide desde una tarjeta; en el computador marca varios y dales ✓, y abre «Ver los N» en un celular repetido y en cédulas seguidas.",
+    "expect": "En el celular, tarjetas con ✓ Correcto, ⚠ No aparece, ✗ No entra y ↩ Devolver. De a varios solo se aprueban los que no tienen alerta (si marcas uno con alerta, lo dice). «Ver los N» muestra a los del mismo coordinador con ese dato, cómo va cada uno y quién lo decidió, y deja decidir o devolver los que siguen por verificar de una vez.",
     "tag": null
    },
    {

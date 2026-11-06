@@ -148,6 +148,31 @@ export function cleanDecision(input: unknown): CleanDecision | { error: string }
   return { decision, reason, note: note || null };
 }
 
+// «Tabla» del verificador: lo que se corrige en la celda, sin decidir todavía (la cédula no)
+export const VERIFY_FIX_FIELDS = ['firstName', 'lastName', 'phone', 'address', 'neighborhood', 'municipality'] as const;
+export type VerifyFixField = (typeof VERIFY_FIX_FIELDS)[number];
+
+// Cómo estaba cada dato antes de que el verificador lo corrigiera (en la celda
+// o al decidir), para «Deshacer»: se guarda el de antes de la primera
+// corrección; si vuelve a quedar como estaba, ya no cuenta. null: nada corregido.
+export function mergeFixes(
+  fixes: Record<string, string | null> | null | undefined,
+  changes: Record<string, { before: string | null; after: string | null }>,
+): Record<string, string | null> | null {
+  const out: Record<string, string | null> = { ...fixes };
+  for (const [field, { before, after }] of Object.entries(changes)) {
+    if ((before ?? null) === (after ?? null)) continue;
+    if (!Object.hasOwn(out, field)) out[field] = before ?? null;
+    if (out[field] === (after ?? null)) delete out[field];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// Los números de registro que llegan de la pantalla (sin repetir)
+export const cleanIds = (input: unknown): number[] => [
+  ...new Set((Array.isArray(input) ? input : []).map(Number).filter((id) => Number.isInteger(id) && id > 0)),
+];
+
 // Quien verifica: un digitador con el permiso «Verificar» (solo los
 // coordinadores que le asignó el admin) o el admin (cualquiera: los que no
 // tienen verificador y, para ayudar, los que sí). Lo que decide el admin

@@ -220,6 +220,13 @@ reales. Se van tachando a medida que se hacen.
       - **Historial** y **⬇ Descargar** en la actividad de un coordinador y de un
         digitador: medir cuánto tarda el Excel con el coordinador que más ha
         digitado (se arma por partes de 10.000) y abrir el PDF.
+- [ ] **Verificar lo de los coordinadores con la tabla de otra campaña** (6 nov 2026; ver
+      `backend-eve/src/digitizers/coordinator-digit.service.ts`). Al arrancar se crea sola la
+      columna `verifierFixes` en `digitizer_drafts` de cada campaña (cómo estaba lo que corrigió el
+      verificador, para «Deshacer»). Después de montar, con una campaña de prueba, en Digitadores ›
+      Verificar › «Tabla»: corregir un dato en la celda y «Deshacer»; marcar varios sin alerta y
+      «✓ Correctos»; «Ver los N» en un celular repetido; que la miniatura de la foto de registro salga
+      (se pide aparte, de a 100 filas). Con el Admin, que la tabla no se salga por el costado.
 - [ ] **Verificar otra campaña en equipo** (noviembre 2026; ver
       `backend-eve/src/campaign-verify/verify-rules.ts`, «En equipo»). Al
       arrancar se crean solas `public.campaign_verify_team` (quiénes

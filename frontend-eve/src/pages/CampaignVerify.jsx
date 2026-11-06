@@ -46,7 +46,7 @@ async function copyText(text) {
 
 function CampaignVerify({ source, onChanged }) {
   const base = `/campaign-verify/${source.sourceId}`
-  const [group, setGroup] = useState(null) // «Ver los N»: { cedula, kind }
+  const [group, setGroup] = useState(null) // «Ver los N»: { key (la cédula), kind }
   const [pending, setPending] = useState(null) // { rows, groups, truncated }
   const [view, setView] = useState(readView)
   const [openCedula, setOpenCedula] = useState(null)
@@ -298,7 +298,7 @@ function CampaignVerify({ source, onChanged }) {
         <VerifyGroupSheet
           base={base}
           sourceName={source.name}
-          cedula={group.cedula}
+          focus={group.key}
           kind={group.kind}
           onClose={() => setGroup(null)}
           onChanged={refresh}
@@ -462,7 +462,7 @@ function CampaignRecordCard({ base, sourceName, record, onDecided, onSkip, onGro
                 {canGroup && onGroup && (
                   <button
                     type="button"
-                    onClick={() => onGroup({ cedula: record.cedula, kind: a.kind })}
+                    onClick={() => onGroup({ key: record.cedula, kind: a.kind })}
                     className="shrink-0 min-h-9 px-3 rounded-full bg-surface border border-current/30 font-semibold hover:underline"
                   >
                     Ver los {n(a.count)}

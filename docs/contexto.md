@@ -646,7 +646,40 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     que está»). En el computador sigue un solo botón para escoger el archivo. Prueba nueva:
     `OptionalPhotoField.phone.test.jsx`; QA: `[coo-digitar]` revisa que «Cámara» abra la cámara.
 
+33. **Verificar lo de los coordinadores igual que verificar otra campaña** — **Hecho, en la rama**
+    (falta «súbelo a main»; el usuario decide si antes o después de la presentación del sábado). Lo
+    pidió el usuario el 6 nov 2026: en Digitadores › Verificar (el digitador verificador y el Admin)
+    seguía la tabla vieja. Sin el reparto automático en paquetes: cada coordinador sigue con su
+    verificador, que asigna el Admin. Ahora:
+    - «Uno por uno» con atajos (1 ✓ · 2 ⚠ · 3 ✗ · 4 ↩ · S saltar, cuando no se está escribiendo en un
+      dato) y «Ver los N» en las alertas de grupo (el mismo celular o la misma dirección, la mitad en la
+      misma dirección, cédulas seguidas).
+    - «Tabla»: la misma de verificar otra campaña (`CampaignWorkTable` con un adaptador,
+      `utils/verifyAdapters.js`): todas las columnas, la foto en miniatura (se pide aparte, solo la de
+      las filas que se ven), corregir en la celda (Enter guarda y baja, Esc cancela, «corregido ·
+      Deshacer»), ✓ ⚠ ✗ ↩ en cada fila, marcar varios y decidir (✓ y ⚠ de a varios solo a los que no
+      tienen alerta), filtro por líder y tarjetas en el celular. En «Tabla» los coordinadores se
+      escogen arriba, para que la tabla use todo el ancho. Con el Admin (menú lateral), la tabla va del
+      ancho de la página.
+    - «Ver los N» (`VerifyGroupSheet`, el mismo de otra campaña): los del mismo coordinador con ese
+      dato, cómo va cada uno y quién lo decidió; se deciden o devuelven los que siguen por verificar.
+    - «Deshacer» una decisión deja el registro como estaba antes de tocarlo (lo corregido en la tabla
+      o al decidir, y los nombres como los escribió el coordinador). Si el coordinador vuelve a escribir
+      un dato, ese ya no se «deshace».
+    Servidor (`coordinator-digit.service.ts`): `POST /coordinator-verify/decide`, `drafts/:id/fix` y
+    `unfix`, `GET group` y `photos`; la columna nueva `verifierFixes` en `digitizer_drafts` (se crea sola).
+    Se quitó la tabla vieja (`VerifyTable.jsx`). QA: `[car-verificar]` usa la tabla nueva (corregir en
+    la celda, «Deshacer» y la tecla 1) y `[car-verificar-tabla]` nueva (tarjeta con foto en el celular,
+    ✓ de a varios sin los de alerta, «Ver los 4» con ✗ y «Ver los 3» de cédulas seguidas con ↩).
+
 ## 10. Historial de entregas
+
+- **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33), en
+  la rama. Pruebas: servidor 830 (12 nuevas), pantallas 647 (3 nuevas); lint sin errores nuevos;
+  compilación bien; revisado en el navegador (computador y celular, como verificador y como Admin con
+  su menú lateral, a 1280 y 1440 px: la tabla no se sale ni hay que correrla). Medido: firmar las fotos
+  de 5.000 filas tardaba 3,3 s, por eso la tabla pide solo las de las filas que se ven. La base local
+  quedó como estaba.
 
 - **6 nov 2026** — Fotos en el celular con «Cámara» y «Galería» también en Digitar del coordinador
   (punto 32). Subido a main («súbelo a main»; main no había avanzado). Pruebas: pantallas 644 (1 nueva); lint sin errores; compilación bien;

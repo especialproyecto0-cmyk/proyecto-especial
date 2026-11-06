@@ -76,14 +76,15 @@ export function progressLine(p) {
   return parts.join(' · ')
 }
 
-// La tabla: por nombre, cédula o celular (sin importar tildes), por grupo, con aviso o saltados
-export function filterCampaignRows(rows, { query = '', group = '', chip = 'all', skipped = new Set() } = {}) {
+// La tabla: por nombre, cédula o celular (sin importar tildes), por grupo, con aviso o saltados.
+// keyOf: la clave de cada fila en «saltados» (la cédula; en lo de los coordinadores, el número de registro)
+export function filterCampaignRows(rows, { query = '', group = '', chip = 'all', skipped = new Set(), keyOf = (r) => r.cedula } = {}) {
   const q = foldText(query).trim()
   const digits = q.replace(/[.\s-]/g, '')
   return rows.filter((r) => {
     if (group && r.group !== group) return false
     if (chip === 'alerts' && !(r.alerts?.length > 0)) return false
-    if (chip === 'skipped' && !skipped.has(r.cedula)) return false
+    if (chip === 'skipped' && !skipped.has(keyOf(r))) return false
     if (!q) return true
     const name = foldText(`${r.firstName ?? ''} ${r.lastName ?? ''}`)
     if (q.split(/\s+/).every((word) => name.includes(word))) return true
@@ -104,9 +105,9 @@ export const packetTitle = (packet) =>
   packet?.leaderName ? `Líder ${titleCaseName(packet.leaderName)}` : `${titleCaseName(packet?.coordinatorName ?? '')} y sus líderes`
 
 // Aprobar de a varios: solo los que no tienen avisos (los de aviso se miran uno por uno o con «Ver los N»)
-export function splitForApproval(rows, cedulas) {
-  const wanted = new Set(cedulas)
-  const marked = rows.filter((r) => wanted.has(r.cedula))
+export function splitForApproval(rows, keys, keyOf = (r) => r.cedula) {
+  const wanted = new Set(keys)
+  const marked = rows.filter((r) => wanted.has(keyOf(r)))
   return { ok: marked.filter((r) => !(r.alerts?.length > 0)), withAlerts: marked.filter((r) => r.alerts?.length > 0) }
 }
 

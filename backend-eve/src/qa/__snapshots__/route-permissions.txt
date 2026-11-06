@@ -141,11 +141,16 @@ POST   /coordinator-helpers/:id/suspend                                 admin
 GET    /coordinator-helpers/of/:cedula                                  admin
 GET    /coordinator-verify                                              digitador, admin
 GET    /coordinator-verify/count                                        admin
+POST   /coordinator-verify/decide                                       digitador, admin
 GET    /coordinator-verify/drafts/:id                                   digitador, admin
 POST   /coordinator-verify/drafts/:id                                   digitador, admin
+POST   /coordinator-verify/drafts/:id/fix                               digitador, admin
 POST   /coordinator-verify/drafts/:id/undo                              digitador, admin
+POST   /coordinator-verify/drafts/:id/unfix                             digitador, admin
+GET    /coordinator-verify/group                                        digitador, admin
 GET    /coordinator-verify/next                                         digitador, admin
 GET    /coordinator-verify/pending                                      digitador, admin
+GET    /coordinator-verify/photos                                       digitador, admin
 POST   /coordinator-verify/return                                       digitador, admin
 GET    /coordinators                                                    admin, supervisor, viewer
 POST   /coordinators                                                    admin

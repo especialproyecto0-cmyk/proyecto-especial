@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { CAMPAIGN_REJECT_OPTIONS } from '../utils/campaignVerify.js'
 
 // «No entra» para una o varias personas (la tabla de verificar otra campaña y «Ver los N»): el motivo y, si es «Otro», cuál.
+// options: los motivos (al verificar lo de los coordinadores, los de siempre, sin el de la foto falsa).
 
-function RejectForm({ count = 1, busy, onCancel, onSubmit }) {
+function RejectForm({ count = 1, busy, onCancel, onSubmit, options = CAMPAIGN_REJECT_OPTIONS }) {
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState('')
@@ -19,7 +20,7 @@ function RejectForm({ count = 1, busy, onCancel, onSubmit }) {
         ¿Por qué no {count === 1 ? 'entra' : `entran los ${count.toLocaleString('es-CO')}`}?
       </p>
       <div className="mt-2 grid gap-1 sm:grid-cols-2" role="radiogroup" aria-label="Motivo">
-        {CAMPAIGN_REJECT_OPTIONS.map(([id, label]) => (
+        {options.map(([id, label]) => (
           <label key={id} className="flex items-start gap-3 py-1.5 text-[15px] text-ink cursor-pointer">
             <input
               type="radio"

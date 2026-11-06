@@ -40,8 +40,12 @@ import {
   type Verifier,
   verifierScope,
   helperPhotoProblem,
+  cleanIds,
+  mergeFixes,
+  VERIFY_FIX_FIELDS,
+  type VerifyFixField,
 } from './coordinator-digit.rules.js';
-import { sumInParts } from '../shared/in-parts.js';
+import { findInParts, sumInParts } from '../shared/in-parts.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import {
   AlertRow,
@@ -50,7 +54,10 @@ import {
   analyzeCoordinatorRows,
   cleanAlertSettings,
   DEFAULT_ALERT_SETTINGS,
+  GROUP_KINDS,
   isAlert,
+  publicAlert,
+  type AlertKind,
 } from './coordinator-alerts.js';
 import { PersonPhotoService } from '../people/person-photo.service.js';
 import { assembleDays, fillActivityHistory, plazoList, recordActivity, SYNC_PERIODS_SQL, verifierHistory } from './coordinator-activity.js';
@@ -175,6 +182,27 @@ const PENDING_LIMIT = 5000;
 // «Ver los 32» en el calendario de actividad: lo que digitó un día, de a tantos
 const TYPED_PAGE = 100;
 
+// «Ver los N» del verificador: hasta tantos del grupo (el que se mira y los por verificar, primero)
+const GROUP_LIMIT = 300;
+
+// Las fotos de la «Tabla» se piden de a tantas (las filas que se ven)
+const PHOTOS_MAX = 100;
+
+// La foto de cada registro de la lista del verificador: la pequeña para la
+// tabla y la grande al tocarla. Firmar las direcciones no consulta a Amazon.
+async function draftPhotos(rows: Array<Record<string, any>>): Promise<Map<number, { thumb: string | null; full: string | null }>> {
+  const out = new Map<number, { thumb: string | null; full: string | null }>();
+  await Promise.all(
+    rows
+      .filter((r) => r.photoPath)
+      .map(async (r) => {
+        const [thumb, full] = await Promise.all([photoThumbUrl(r.photoPath, r.photoAt), photoViewUrl(r.photoPath, r.photoAt)]);
+        if (thumb || full) out.set(Number(r.id), { thumb, full });
+      }),
+  );
+  return out;
+}
+
 @Injectable()
 export class CoordinatorDigitService implements OnApplicationBootstrap {
   // Freno a «revisar cédula», como el del digitador (ver digitizer-rate.ts)
@@ -281,8 +309,12 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
 
   // Lo que han enviado los coordinadores (menos lo que no entró), para las
   // alertas: de uno, de los de un verificador o de todos. Solo las columnas
-  // que se comparan.
-  private async alertsOf(scope: { coordinator: string } | { coordinators: string[] } | { verifier: string } | 'all') {
+  // que se comparan. withRejected: también lo que no entró («Ver los N»
+  // sigue mostrando el grupo después de dejarlo por fuera).
+  private async alertsOf(
+    scope: { coordinator: string } | { coordinators: string[] } | { verifier: string } | 'all',
+    { withRejected = false }: { withRejected?: boolean } = {},
+  ) {
     const params: unknown[] = [];
     let where = '';
     if (scope !== 'all' && 'coordinator' in scope) {
@@ -305,7 +337,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
          JOIN digitizer_sheets s ON s.id = d."sheetId"
          LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
          LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
-        WHERE s."fromCoordinator" IS NOT NULL AND d."verifyStatus" IS DISTINCT FROM 'rejected' ${where}`,
+        WHERE s."fromCoordinator" IS NOT NULL ${withRejected ? '' : `AND d."verifyStatus" IS DISTINCT FROM 'rejected'`} ${where}`,
       params,
     );
     const rows: AlertRow[] = raw.map((r) => ({
@@ -701,8 +733,18 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const draft = await this.myEditableDraft(me, id);
     const c = await this.meCoordinator(me);
     const out = await this.sheets.correctDraft(me.username, id, input);
-    if (draft.verifyStatus !== 'returned') return out;
     const after = await this.draftsRepository.findOneBy({ id });
+    // Lo que el coordinador volvió a escribir ya no se «deshace» a como estaba antes del verificador
+    if (draft.verifierFixes && after) {
+      const keep = Object.fromEntries(
+        Object.entries(draft.verifierFixes).filter(
+          ([k]) => (after as unknown as Record<string, unknown>)[k] === (draft as unknown as Record<string, unknown>)[k],
+        ),
+      );
+      if (Object.keys(keep).length !== Object.keys(draft.verifierFixes).length)
+        await this.draftsRepository.update({ id }, { verifierFixes: Object.keys(keep).length ? keep : null });
+    }
+    if (draft.verifyStatus !== 'returned') return out;
     const before: Record<string, string | null> = {};
     for (const key of CORRECTION_FIELDS) {
       const was = (draft as unknown as Record<string, string | null>)[key] ?? null;
@@ -972,8 +1014,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     }
     const rowsQuery = this.draftsRepository.query(
         `SELECT x.* FROM (
-           SELECT d.id, d."personCedula", d."firstName", d."lastName", d.phone, d.address, d.neighborhood, d."leaderCedula",
-                  s."fromCoordinator", s."enteredByName" AS "sheetBy", d."createdAt", (d."photoPath" IS NOT NULL) AS "hasPhoto",
+           SELECT d.id, d."personCedula", d."firstName", d."lastName", d.phone, d.address, d.neighborhood, d.municipality, d."leaderCedula",
+                  s."fromCoordinator", s."enteredByName" AS "sheetBy", d."createdAt", d."photoPath", d."verifierFixes",
+                  d."correctedAt",
                   min(d.id) OVER (PARTITION BY s."fromCoordinator", d."leaderCedula") AS "leaderFirstId"
              FROM digitizer_drafts d
              JOIN digitizer_sheets s ON s.id = d."sheetId"
@@ -1008,6 +1051,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       alertsQuery,
     ]);
     const names = new Map(leaders.map((l) => [`${l.coordinator}|${l.leader}`, l]));
+    const shown = rows.slice(0, PENDING_LIMIT);
     return {
       truncated: rows.length > PENDING_LIMIT,
       leaders: leaders.map((l) => ({
@@ -1018,7 +1062,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         total: l.total,
         pending: l.pending,
       })),
-      rows: rows.slice(0, PENDING_LIMIT).map((r) => {
+      rows: shown.map((r) => {
         const leader = names.get(`${r.fromCoordinator}|${r.leaderCedula}`);
         return {
           id: r.id,
@@ -1028,15 +1072,23 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           phone: r.phone,
           address: r.address,
           neighborhood: r.neighborhood,
+          municipality: r.municipality,
           leaderCedula: r.leaderCedula,
           leaderName: leader ? fullName(leader.leaderFirst, leader.leaderLast) || r.leaderCedula : r.leaderCedula,
           coordinatorCedula: r.fromCoordinator,
           // Si lo digitó un ayudante del coordinador: quién
           typedBy: typedByHelper(r.sheetBy),
           registeredAt: r.createdAt,
-          hasPhoto: r.hasPhoto,
-          // Solo el tipo (el texto completo sale al abrir el registro)
-          alerts: (alerts.byRecord.get(r.id) ?? []).filter(isAlert).map((a) => ({ kind: a.kind, tone: a.tone })),
+          // La foto se pide aparte, solo de las filas que se ven (ver photosOf)
+          hasPhoto: !!r.photoPath,
+          // Lo que se corrigió en la tabla: cómo estaba (para «Deshacer» en la celda)
+          fixed: r.verifierFixes ?? {},
+          // Se lo devolvieron al coordinador y lo corrigió
+          corrected: !!r.correctedAt,
+          // El tipo y cuántos comparten el dato («Ver los N»; el texto completo sale al abrir el registro)
+          alerts: (alerts.byRecord.get(r.id) ?? [])
+            .filter(isAlert)
+            .map((a) => ({ kind: a.kind, tone: a.tone, ...(a.count !== undefined ? { count: a.count } : {}) })),
         };
       }),
     };
@@ -1075,7 +1127,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       id: r.id,
       cedula: r.personCedula,
       // Las alertas de datos raros de este registro (ver coordinator-alerts.ts)
-      alerts: byRecord.get(r.id) ?? [],
+      alerts: (byRecord.get(r.id) ?? []).map(publicAlert),
       firstName: r.firstName,
       lastName: r.lastName,
       phone: r.phone,
@@ -1160,10 +1212,18 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       const columns = draftColumns({ ...draft, ...fields } as Partial<DraftData>);
       if (!columns.firstName || !columns.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
       const renamed = columns.firstName !== draft.firstName || columns.lastName !== draft.lastName;
+      // Cómo estaba lo que corrigió, para que «Deshacer» lo deje como estaba
+      const fixes = mergeFixes(
+        draft.verifierFixes,
+        Object.fromEntries(
+          VERIFY_FIX_FIELDS.filter((k) => Object.hasOwn(fields, k)).map((k) => [k, { before: draft[k] ?? null, after: columns[k] ?? null }]),
+        ),
+      );
       changes = {
         ...by,
         ...columns,
         verifyStatus: clean.decision,
+        verifierFixes: fixes,
         ...(renamed && draft.typedFirstName === null ? { typedFirstName: draft.firstName, typedLastName: draft.lastName } : {}),
       };
     }
@@ -1185,7 +1245,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     const user = await this.meVerifier(me);
     const clean = cleanReturn(input);
     if ('error' in clean) throw new BadRequestException(clean.error);
-    const ids = [...new Set((Array.isArray(input.ids) ? input.ids : []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+    const ids = cleanIds(input.ids);
     if (ids.length === 0) throw new BadRequestException('Escoge al menos uno');
     if (ids.length > RETURN_MAX) throw new BadRequestException(`Máximo ${RETURN_MAX.toLocaleString('es-CO')} a la vez`);
     const byCoordinator = new Map<string, number>();
@@ -1215,8 +1275,198 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return { returned };
   }
 
+  // «Tabla»: las fotos de las filas que se ven (la miniatura y la grande), de
+  // a PHOTOS_MAX. Firmar las direcciones de miles de fotos de una vez tarda
+  // segundos: por eso no van en la lista de lo que falta.
+  async photosOf(me: CurrentUser, idsInput: unknown) {
+    const user = await this.meVerifier(me);
+    const ids = cleanIds(text(idsInput).split(',')).slice(0, PHOTOS_MAX);
+    if (ids.length === 0) return { photos: {} };
+    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
+      `SELECT d.id, d."photoPath", d."photoAt" FROM digitizer_drafts d
+         JOIN digitizer_sheets s ON s.id = d."sheetId"
+         JOIN coordinators c ON c."personCedula" = s."fromCoordinator"
+        WHERE ${verifierScope(user, '$1')} AND d.id = ANY($2) AND d."photoPath" IS NOT NULL`,
+      [user.username, ids],
+    );
+    return { photos: Object.fromEntries(await draftPhotos(rows)) };
+  }
+
+  // «Tabla»: decidir varios a la vez (✓ · ⚠ · ✗ con su motivo), sin corregir
+  // datos. Solo de sus coordinadores y lo que sigue por verificar (si otro
+  // decidió alguno antes, ese se deja). La pantalla solo deja aprobar así a
+  // los que no tienen alertas (o a un grupo que se está mirando con «Ver los N»).
+  async decideMany(me: CurrentUser, input: Record<string, unknown>, now = new Date()) {
+    const user = await this.meVerifier(me);
+    const clean = cleanDecision(input);
+    if ('error' in clean) throw new BadRequestException(clean.error);
+    const ids = cleanIds(input.ids);
+    if (ids.length === 0) throw new BadRequestException('Escoge al menos uno');
+    if (ids.length > RETURN_MAX) throw new BadRequestException(`Máximo ${RETURN_MAX.toLocaleString('es-CO')} a la vez`);
+    const rejected = clean.decision === 'rejected';
+    const byCoordinator = new Map<string, number>();
+    const sheets = new Set<number>();
+    const decided = await sumInParts(ids, async (part) => {
+      const out = await this.draftsRepository.query(
+        `UPDATE digitizer_drafts d
+            SET "verifyStatus" = $2, "verifyReason" = $3, "verifyNote" = $4, "verifiedBy" = $5, "verifiedByName" = $6, "verifiedAt" = $7
+                ${rejected ? `, pending = false, result = 'rejected', "resultMessage" = $8` : ''}
+           FROM digitizer_sheets s, coordinators c
+          WHERE s.id = d."sheetId" AND c."personCedula" = s."fromCoordinator" AND ${verifierScope(user, '$5')}
+            AND d.pending AND d."verifyStatus" = 'pending' AND d.id = ANY($1)
+          RETURNING d.id, d."sheetId", s."fromCoordinator" AS coordinator`,
+        [part, clean.decision, clean.reason, clean.note, user.username, user.name, now, ...(rejected ? [rejectText(clean.reason, clean.note)] : [])],
+      );
+      const rows: Array<{ sheetId: number; coordinator: string }> = Array.isArray(out) && Array.isArray(out[0]) ? out[0] : out;
+      for (const r of rows) {
+        byCoordinator.set(r.coordinator, (byCoordinator.get(r.coordinator) ?? 0) + 1);
+        sheets.add(Number(r.sheetId));
+      }
+      return affectedRows(out);
+    });
+    if (decided === 0) {
+      throw new ConflictException(ids.length === 1 ? alreadyDecidedText(await this.decidedBy(ids[0]), user) : 'Esos registros ya se verificaron');
+    }
+    // Si en su planilla ya no queda nada por decidir, se cierra sola (como al decidir uno)
+    if (rejected) for (const sheetId of sheets) await this.sheets.closeIfDone(sheetId, user.username, now);
+    await recordActivity(
+      this.draftsRepository,
+      [...byCoordinator].map(([coordinator, n]) => ({
+        coordinator,
+        username: user.username,
+        name: user.name,
+        role: 'verifier' as const,
+        at: now,
+        counts: rejected ? { notIn: n } : { approved: n },
+      })),
+      now,
+    );
+    return { decided, decision: clean.decision };
+  }
+
+  // Uno por verificar de sus coordinadores, para corregirlo en la «Tabla»
+  private async fixableDraft(user: Verifier, id: number, fieldInput: unknown) {
+    const field = text(fieldInput) as VerifyFixField;
+    if (!(VERIFY_FIX_FIELDS as readonly string[]).includes(field)) throw new BadRequestException('Ese dato no se corrige aquí');
+    const draft = await this.verifiableDraft(user, id);
+    if (!draft.pending || draft.verifyStatus !== 'pending') throw new ConflictException(alreadyDecidedText(draft, user));
+    return { draft, field };
+  }
+
+  // «Tabla»: corregir un dato en la celda, sin decidir todavía (la cédula no).
+  // Cómo estaba se guarda (verifierFixes) para «Deshacer» en la celda y para
+  // que deshacer la decisión después lo deje todo como estaba. Los nombres
+  // como los escribió el coordinador quedan aparte, igual que al decidir.
+  async fixDraft(me: CurrentUser, id: number, input: Record<string, unknown>) {
+    const user = await this.meVerifier(me);
+    const { draft, field } = await this.fixableDraft(user, id, input.field);
+    const value = typeof input.value === 'string' ? input.value : '';
+    const columns = draftColumns({ ...draft, [field]: value } as Partial<DraftData>);
+    if (!columns.firstName || !columns.lastName) throw new BadRequestException('Faltan los nombres o los apellidos');
+    const now = columns[field] ?? null;
+    const was = (draft[field] as string | null) ?? null;
+    if (now === was) return { field, value: now, fixed: draft.verifierFixes ?? {} };
+    const fixes = mergeFixes(draft.verifierFixes, { [field]: { before: was, after: now } });
+    const names = (field === 'firstName' || field === 'lastName') && draft.typedFirstName === null ? { typedFirstName: draft.firstName, typedLastName: draft.lastName } : {};
+    const done = await this.draftsRepository.update({ id, pending: true, verifyStatus: 'pending' }, { [field]: now, verifierFixes: fixes, ...names });
+    if (!done.affected) throw new ConflictException(alreadyDecidedText(await this.decidedBy(id), user));
+    return { field, value: now, fixed: fixes ?? {} };
+  }
+
+  // «Deshacer» lo corregido en una celda (mientras siga por verificar)
+  async unfixDraft(me: CurrentUser, id: number, input: Record<string, unknown>) {
+    const user = await this.meVerifier(me);
+    const { draft, field } = await this.fixableDraft(user, id, input.field);
+    const fixes: Record<string, string | null> = { ...draft.verifierFixes };
+    if (!Object.hasOwn(fixes, field)) return { field, value: draft[field] ?? null, fixed: fixes };
+    const was = fixes[field];
+    delete fixes[field];
+    const first = field === 'firstName' ? was : draft.firstName;
+    const last = field === 'lastName' ? was : draft.lastName;
+    // Los nombres volvieron a quedar como los escribió el coordinador
+    const names = draft.typedFirstName !== null && first === draft.typedFirstName && last === (draft.typedLastName ?? last) ? { typedFirstName: null, typedLastName: null } : {};
+    const done = await this.draftsRepository.update(
+      { id, pending: true, verifyStatus: 'pending' },
+      { [field]: was, verifierFixes: Object.keys(fixes).length ? fixes : null, ...names },
+    );
+    if (!done.affected) throw new ConflictException(alreadyDecidedText(await this.decidedBy(id), user));
+    return { field, value: was, fixed: fixes };
+  }
+
+  // «Ver los N»: los que comparten el dato de una alerta de un registro (el
+  // mismo celular, la misma dirección, cédulas seguidas), de su mismo
+  // coordinador, con cómo va cada uno y quién lo decidió. Los que siguen por
+  // verificar se pueden decidir o devolver de una vez desde ahí.
+  async group(me: CurrentUser, query: { id?: unknown; kind?: unknown }) {
+    const user = await this.meVerifier(me);
+    const id = Number(query.id);
+    if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('Falta el registro');
+    const kind = text(query.kind) as AlertKind;
+    if (!GROUP_KINDS.includes(kind)) throw new BadRequestException('Escoge qué se repite');
+    const draft = await this.verifiableDraft(user, id);
+    // Con lo que no entró: el grupo se sigue viendo después de decidirlo desde aquí
+    const { byRecord } = await this.alertsOf({ coordinator: draft.fromCoordinator }, { withRejected: true });
+    const alert = (byRecord.get(id) ?? []).find((a) => a.kind === kind);
+    if (!alert?.ids?.length) throw new NotFoundException('Ese aviso ya no está: puede que ya se haya corregido');
+    const all: Array<Record<string, any>> = await findInParts(alert.ids, (part) =>
+      this.draftsRepository.query(
+        `SELECT d.id, d."personCedula" AS cedula, d."firstName", d."lastName", d.phone, d.address, d.neighborhood, d."leaderCedula",
+                d.pending, d."verifyStatus", d.result, d."verifyReason", d."returnFields", d."verifiedBy", d."verifiedByName", d."verifiedAt",
+                d."photoPath", d."photoAt", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+           FROM digitizer_drafts d
+           LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+          WHERE d.id = ANY($1)`,
+        [part],
+      ),
+    );
+    const statusOf = (r: Record<string, any>) => (r.pending && r.verifyStatus === 'pending' ? 'pending' : ((r.verifyStatus as string | null) ?? 'ok'));
+    const name = (r: Record<string, any>) => fullName(r.firstName, r.lastName);
+    all.sort(
+      (a, b) =>
+        Number(b.id === id) - Number(a.id === id) ||
+        Number(statusOf(b) === 'pending') - Number(statusOf(a) === 'pending') ||
+        name(a).localeCompare(name(b), 'es') ||
+        a.id - b.id,
+    );
+    const rows = all.slice(0, GROUP_LIMIT);
+    const photos = await draftPhotos(rows);
+    const cedulas = all.map((r) => String(r.cedula)).sort((a, b) => a.length - b.length || a.localeCompare(b));
+    const value =
+      kind === 'cedula_sequence' ? `${cedulas[0]} a ${cedulas[cedulas.length - 1]}` : kind.startsWith('phone') ? draft.phone : draft.address;
+    return {
+      kind,
+      value,
+      text: alert.text,
+      total: all.length,
+      truncated: all.length > GROUP_LIMIT,
+      leaders: new Set(all.map((r) => r.leaderCedula)).size,
+      rows: rows.map((r) => {
+        const status = statusOf(r);
+        return {
+          id: r.id,
+          cedula: r.cedula,
+          firstName: r.firstName,
+          lastName: r.lastName,
+          phone: r.phone,
+          address: r.address,
+          neighborhood: r.neighborhood,
+          leaderName: fullName(r.leaderFirst, r.leaderLast) || r.leaderCedula,
+          status,
+          reason: status === 'rejected' ? r.verifyReason : null,
+          returnFields: status === 'returned' ? String(r.returnFields ?? '').split(',').filter(Boolean) : [],
+          decidedByName: status === 'pending' ? null : r.verifiedByName,
+          decidedAt: status === 'pending' ? null : r.verifiedAt,
+          mine: status !== 'pending' && r.verifiedBy === user.username,
+          integrated: !r.pending && r.result !== 'rejected',
+          photo: photos.get(r.id) ?? null,
+        };
+      }),
+    };
+  }
+
   // Deshacer una decisión suya mientras no se haya integrado: vuelve a quedar
-  // por verificar (con los nombres como los escribió el coordinador)
+  // por verificar como estaba antes de que la tocara (lo que corrigió en la
+  // tabla o al decidir, y los nombres como los escribió el coordinador)
   async undo(me: CurrentUser, id: number) {
     const user = await this.meVerifier(me);
     const draft = await this.verifiableDraft(user, id);
@@ -1239,6 +1489,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           resultMessage: null,
           // Si lo había devuelto, se quita lo que pidió corregir
           ...(draft.verifyStatus === 'returned' ? { returnFields: null, returnNote: null, returnedAt: null, returnedByName: null } : {}),
+          // Lo que corrigió, como estaba
+          ...fixedBefore(draft.verifierFixes),
+          verifierFixes: null,
           ...(draft.typedFirstName !== null ? { firstName: draft.typedFirstName, lastName: draft.typedLastName ?? draft.lastName, typedFirstName: null, typedLastName: null } : {}),
         },
       );
@@ -1766,6 +2019,10 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return { ok: true };
   }
 }
+
+// Lo que el verificador corrigió, como estaba (solo los datos que se corrigen)
+const fixedBefore = (fixes: Record<string, string | null> | null | undefined): Record<string, string | null> =>
+  Object.fromEntries(Object.entries(fixes ?? {}).filter(([k]) => (VERIFY_FIX_FIELDS as readonly string[]).includes(k)));
 
 // Lo que el verificador puede corregir (la cédula no)
 const EDITABLE: Record<string, true> = {

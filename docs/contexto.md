@@ -634,6 +634,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `qa/escribe/e2e/15-dos-roles.spec.mjs` y el punto `coo-rol` de `qa/checklist.json`. Queda para
     hablar: una persona tiene un solo usuario; si sus credenciales se crearon como líder, al entrar llega
     primero a su panel de líder (el cambio a coordinador sigue arriba).
+32. **Fotos en el celular: «Cámara» y «Galería» en todas** — **Hecho, en la rama** (lo vio el usuario en
+    Android el 6 nov 2026: en «Digitar» del coordinador siempre abría la galería). Con un solo botón sin
+    `capture`, Android abre solo la galería y no deja tomar la foto (el iPhone sí ofrece las dos). Se
+    revisaron todas las fotos: ya tenían sus dos botones la foto propia y la del líder, la ficha, Fotos de
+    personas, el volante del líder, la pedagogía de líderes y de afiliados, y «Cambiar la foto» de la
+    verificación. Faltaban y quedaron con Cámara y Galería en el celular: la foto del afiliado en
+    «Digitar» (ahora usa `OptionalPhotoField`, como Cargas › Manual y la planilla), la ventana «Agregar /
+    Cambiar la foto» de lo enviado y de «Corregir» (`PhotoSheet` en `CoordinatorHome.jsx`), y
+    «Cambiar» de `OptionalPhotoField` (en el celular vuelve a mostrar Cámara y Galería, con «Dejar la
+    que está»). En el computador sigue un solo botón para escoger el archivo. Prueba nueva:
+    `OptionalPhotoField.phone.test.jsx`; QA: `[coo-digitar]` revisa que «Cámara» abra la cámara.
 
 ## 10. Historial de entregas
 

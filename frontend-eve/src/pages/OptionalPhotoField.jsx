@@ -3,7 +3,7 @@ import useIsPhone from '../hooks/useIsPhone.js'
 import { PhotoSources } from './PersonPhotoPicker.jsx'
 
 // «Foto (opcional)» en los formularios para agregar personas: Cargas › Manual
-// (coordinador, líder y afiliado) y la planilla del digitador. No es
+// (coordinador, líder y afiliado), la planilla del digitador y «Digitar» del coordinador. No es
 // obligatoria: sin foto se guarda igual. Se sube después de guardar a la
 // persona (ver utils/photoUpload.js) y la línea de abajo dice cómo le fue.
 // En el celular, «Cámara» y «Galería» (ver PhotoSources); en el computador,
@@ -13,6 +13,8 @@ export default function OptionalPhotoField({ file, onChange, who = 'esta persona
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
+  // En el celular, «Cambiar» muestra otra vez «Cámara» y «Galería» (con un solo botón, Android abre solo la galería)
+  const [changing, setChanging] = useState(false)
 
   useEffect(() => {
     if (!file) return undefined
@@ -24,6 +26,7 @@ export default function OptionalPhotoField({ file, onChange, who = 'esta persona
 
   function choose(next) {
     setError('')
+    setChanging(false)
     onChange(next)
   }
 
@@ -42,14 +45,23 @@ export default function OptionalPhotoField({ file, onChange, who = 'esta persona
       {file && preview ? (
         <div className="flex flex-wrap items-center gap-3">
           <img src={preview} alt={`Foto escogida de ${who}`} className="w-16 h-16 rounded-card-sm object-cover border border-hairline" />
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={disabled}
-            className="h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field disabled:opacity-50"
-          >
-            Cambiar
-          </button>
+          {isPhone && changing ? (
+            <div className="w-full space-y-1.5">
+              <PhotoSources who={who} disabled={disabled} onPick={choose} />
+              <button type="button" onClick={() => setChanging(false)} className="text-[13px] font-medium text-ink-2 underline">
+                Dejar la que está
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => (isPhone ? setChanging(true) : inputRef.current?.click())}
+              disabled={disabled}
+              className="h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field disabled:opacity-50"
+            >
+              Cambiar
+            </button>
+          )}
           <button
             type="button"
             onClick={() => choose(null)}

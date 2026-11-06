@@ -16,6 +16,8 @@ import { canSwitchRole, canSwitchToLeader } from '../utils/roleSwitch.js'
 import NoSignalBanner from './NoSignalBanner.jsx'
 import Sheet from './Sheet.jsx'
 import { PersonAvatar, PhotoConfirm, PhotoSources } from './PersonPhotoPicker.jsx'
+import OptionalPhotoField from './OptionalPhotoField.jsx'
+import useIsPhone from '../hooks/useIsPhone.js'
 import { getKept, readDraft, writeDraft } from '../utils/offlineData.js'
 import { isUnreachable, ownerOf, pendingFor, pendingText } from '../utils/offlineQueue.js'
 import { cleanPayload, personProblem } from '../utils/personForm.js'
@@ -753,18 +755,16 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
     writeDraft(draftKey, data)
   }, [draftKey, data])
   const [check, setCheck] = useState(null)
-  const [photo, setPhoto] = useState(null) // { file, url }
+  const [photo, setPhoto] = useState(null) // { file }
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(null)
   const [error, setError] = useState('')
   const cedulaRef = useRef(null)
-  const fileRef = useRef(null)
   const currentCedula = useRef('')
 
   useEffect(() => {
     cedulaRef.current?.focus({ preventScroll: true })
   }, [leaderCedula])
-  useEffect(() => () => photo && URL.revokeObjectURL(photo.url), [photo])
 
   function update(key, value) {
     setData((prev) => ({ ...prev, [key]: value }))
@@ -791,14 +791,6 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
   const warnings = typingWarnings(data, { others, leader, me, settings: me?.alerts ?? DEFAULT_ALERTS })
   const blocked = BLOCKING.includes(check?.result?.status)
   const canSubmit = data.cedula.trim() && data.firstName.trim() && data.lastName.trim() && !personProblem(data) && !blocked && !saving
-
-  function pickPhoto(e) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    if (!file.type.startsWith('image/')) return setError('Eso no es una foto. Escoge una imagen.')
-    setPhoto({ file, url: URL.createObjectURL(file) })
-  }
 
   function ready() {
     setData((prev) => ({ ...EMPTY, municipality: prev.municipality }))
@@ -909,37 +901,8 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
       <PersonProblem data={data} />
       <TypingWarnings warnings={warnings} />
 
-      <div className="mb-3">
-        <p className="text-[13px] text-ink-2 mb-1.5">Foto (opcional)</p>
-        <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="hidden" aria-label="Tomar o escoger la foto" />
-        {photo ? (
-          <div className="flex items-center gap-3">
-            <img src={photo.url} alt="Foto escogida" className="w-16 h-16 rounded-card-sm object-cover border border-hairline" />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="h-9 px-3 rounded-full text-[13px] font-medium border border-hairline text-ink hover:bg-field"
-            >
-              Cambiar
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhoto(null)}
-              className="h-9 px-3 rounded-full text-[13px] font-medium text-bad hover:bg-field"
-            >
-              Quitar
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="w-full h-11 rounded-card-sm border border-dashed border-hairline text-[14px] font-medium text-ink-2 hover:bg-field"
-          >
-            📷 Tomar o escoger una foto
-          </button>
-        )}
-      </div>
+      {/* En el celular, «Cámara» y «Galería»: con un solo botón, Android abre solo la galería */}
+      <OptionalPhotoField file={photo?.file ?? null} onChange={(file) => setPhoto(file ? { file } : null)} />
 
       {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
       <button
@@ -1161,6 +1124,7 @@ function CorrectSheet({ draft, others, leader, me, onClose, onSaved }) {
 
 // Agregar, cambiar o quitar la foto de uno que todavía no se ha verificado
 function PhotoSheet({ draft, onClose, onDone }) {
+  const isPhone = useIsPhone()
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -1202,7 +1166,7 @@ function PhotoSheet({ draft, onClose, onDone }) {
         type="file"
         accept="image/*"
         className="hidden"
-        aria-label="Tomar o escoger la foto"
+        aria-label="Escoger la foto"
         onChange={(e) => {
           const f = e.target.files?.[0]
           e.target.value = ''
@@ -1217,14 +1181,26 @@ function PhotoSheet({ draft, onClose, onDone }) {
           className="w-full max-h-72 object-contain rounded-card-sm bg-field mb-3"
         />
       )}
-      <button
-        type="button"
-        onClick={() => fileRef.current?.click()}
-        disabled={busy}
-        className="w-full h-11 rounded-card-sm border border-dashed border-hairline text-[14px] font-medium text-ink hover:bg-field"
-      >
-        📷 {file ? 'Escoger otra' : 'Tomar o escoger una foto'}
-      </button>
+      {/* En el celular, «Cámara» y «Galería»: con un solo botón, Android abre solo la galería */}
+      {isPhone ? (
+        <PhotoSources
+          who={titleCaseName(`${draft.firstName} ${draft.lastName}`)}
+          disabled={busy}
+          onPick={(f) => {
+            setError('')
+            setFile(f)
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          className="w-full h-11 rounded-card-sm border border-dashed border-hairline text-[14px] font-medium text-ink hover:bg-field"
+        >
+          📷 {file ? 'Escoger otra' : 'Escoger una foto'}
+        </button>
+      )}
       {error && <p className="text-[13px] text-bad mt-2">{error}</p>}
       <div className="flex gap-2 mt-3">
         {draft.photo && !file && (

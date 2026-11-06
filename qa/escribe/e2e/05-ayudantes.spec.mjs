@@ -121,7 +121,11 @@ async function digit(page, p, { photo = false } = {}) {
   await page.getByLabel('Cédula *').fill(p.cedula)
   await page.getByLabel('Nombres *').fill(p.firstName)
   await page.getByLabel('Apellidos *').fill(p.lastName)
-  if (photo) await page.getByLabel('Tomar o escoger la foto').first().setInputFiles(photoFile)
+  if (photo) {
+    // En el celular, «Cámara» (abre la cámara: capture) y «Galería»; con un solo botón Android abría solo la galería
+    await expect(page.getByLabel(/^Tomar la foto de .+ con la cámara$/).first()).toHaveAttribute('capture', 'environment')
+    await page.getByLabel(/^Escoger la foto de .+ de la galería$/).first().setInputFiles(photoFile)
+  }
   await page.getByRole('button', { name: 'Guardar y seguir' }).click()
 }
 const sent = (page) => page.getByRole('region', { name: 'Lo que enviaste' })
@@ -231,7 +235,7 @@ test.describe('El coordinador y su ayudante', () => {
     await row.click()
     const lacking = page.getByRole('region', { name: 'Le falta la foto' })
     await expect(lacking.getByRole('button', { name: 'Escoger otro líder' })).toBeVisible()
-    await expect(page.getByLabel('Tomar o escoger la foto')).toHaveCount(0)
+    await expect(page.getByLabel(/^(Tomar|Escoger) la foto de /)).toHaveCount(0)
     // Cuando el coordinador le toma la foto, el ayudante ya puede digitarle
     await putPersonPhoto(noPhoto.cedula, jpeg(1))
     await lacking.getByRole('button', { name: /revisar otra vez/ }).click()

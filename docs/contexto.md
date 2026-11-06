@@ -678,8 +678,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   la rama. Pruebas: servidor 830 (12 nuevas), pantallas 647 (3 nuevas); lint sin errores nuevos;
   compilación bien; revisado en el navegador (computador y celular, como verificador y como Admin con
   su menú lateral, a 1280 y 1440 px: la tabla no se sale ni hay que correrla). Medido: firmar las fotos
-  de 5.000 filas tardaba 3,3 s, por eso la tabla pide solo las de las filas que se ven. La base local
-  quedó como estaba.
+  de 5.000 filas tardaba 3,3 s, por eso la tabla pide solo las de las filas que se ven. QA que mira:
+  3687 pasaron, 0 fallaron, 22 saltadas. QA que escribe: 85 pasaron, 0 fallaron (con
+  `[car-verificar-tabla]` nueva; las búsquedas de la tabla en la QA van por cédula). Guía de pruebas en
+  la versión 9: paso nuevo `car-verificar-tabla` y al día `car-verificar`, `coo-corregir` y
+  `car-admin-verifica`. La base local quedó como estaba.
 
 - **6 nov 2026** — Fotos en el celular con «Cámara» y «Galería» también en Digitar del coordinador
   (punto 32). Subido a main («súbelo a main»; main no había avanzado). Pruebas: pantallas 644 (1 nueva); lint sin errores; compilación bien;

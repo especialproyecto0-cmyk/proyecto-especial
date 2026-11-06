@@ -67,7 +67,8 @@ test('[car-verificar-tabla] La Tabla de Verificar (coordinadores): tarjetas en e
   await settle(page, 800)
   await page.getByRole('tab', { name: 'Tabla' }).click()
   const table = page.getByRole('region', { name: 'Lo que falta verificar' })
-  await table.getByPlaceholder('Buscar por nombre, cédula o celular').fill('limpio 34')
+  // Por la cédula (el nombre lleva el número de la corrida, que puede traer los mismos dígitos)
+  await table.getByPlaceholder('Buscar por nombre, cédula o celular').fill(cedulaOf(43, 34))
   await expect(table.getByRole('list', { name: 'Personas por verificar' }).getByRole('listitem')).toHaveCount(1)
   // La foto se pide solo para las filas que se ven, y se abre grande al tocarla
   await table.getByRole('button', { name: /^Ver la foto de Limpio 34 / }).click()

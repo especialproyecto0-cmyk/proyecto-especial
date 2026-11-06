@@ -109,7 +109,9 @@ test('[car-verificar] Un digitador con «Verificar» decide ✓, ⚠ y ✗, desh
   // Los filtros salen cuando hay algo que filtrar: aquí, el saltado (alertas no hay en estos datos)
   await expect(table.getByRole('button', { name: /^Saltados/ }).first()).toBeVisible()
   const search = table.getByPlaceholder('Buscar por nombre, cédula o celular')
-  await search.fill(skipped)
+  // Por la cédula (el nombre lleva el número de la corrida, que puede traer los mismos dígitos)
+  const skippedCedula = people.find((p) => `${p.firstName} ${p.lastName}` === skipped).cedula
+  await search.fill(skippedCedula)
   await expect(table.getByRole('row')).toHaveCount(2) // los títulos y el que se buscó
   // Corregir el celular en la celda: Enter guarda; queda «corregido» con «Deshacer»
   await table

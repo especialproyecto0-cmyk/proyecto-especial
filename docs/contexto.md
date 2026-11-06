@@ -648,6 +648,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **6 nov 2026** — Fotos en el celular con «Cámara» y «Galería» también en Digitar del coordinador
+  (punto 32), en la rama. Pruebas: pantallas 644 (1 nueva); lint sin errores; compilación bien;
+  revisado en el navegador (Android, iPhone y computador: el formulario de Digitar, «Cambiar» y la
+  ventana «Agregar una foto»). QA que mira: 3652 pasaron, 0 fallaron, 22 saltadas. QA que escribe: 84
+  pasaron, 0 fallaron (`[coo-digitar]` ahora revisa que «Cámara» abra la cámara). La base local quedó
+  como estaba.
+
 - **6 nov 2026** — Coordinador que también es líder: «Ver como» solo con «Mis Líderes» (punto 31). Subido
   a main («súbelo a main»; main no había avanzado). Pruebas: pantallas 643 (3 nuevas); lint sin errores; compilación bien; revisado en el navegador
   (celular y computador: con solo «Digitar» no sale «Ver como»; con «Mis Líderes» sale y pasa al panel de

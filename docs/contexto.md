@@ -561,6 +561,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     por el menú); QA que mira 3708 pasaron, 0 fallaron, 17 saltadas; QA que escribe 82 pasaron, 0
     fallaron.
 
+    **Revisado con el usuario (6 nov 2026): el menú se queda así.** «Verificar «X»» sigue en
+    Validación (con varias campañas es una sola opción, «Verificar otras campañas», y adentro se
+    escoge cuál; en la práctica serán unas 5). «Comparar base externa» también se queda donde está (se
+    pensó quitarla del menú o pasarla a Análisis, y el usuario prefirió dejarla).
+
 28. **Historial de digitación del coordinador: verlo y descargarlo (PDF y Excel)** — **Hecho, en main** (idea
     del usuario, 5 nov 2026; maqueta https://claude.ai/artifact/VEuH7ajUcGZkMJ9ypVYHL4, aprobada con
     «perfecto hazlo»). En la actividad del coordinador (Digitadores › Coordinadores › 📅) y en la del
@@ -581,6 +586,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `utils/activityHistory.js`, `utils/activityPdf.js`, `Sheet.jsx`. QA: `06` ([car-historial]: filtros,
     Excel y PDF), `33` (el del digitador, con lo verificado de otra campaña) y `42` (celular); punto
     nuevo en la lista (215).
+
 29. **La cédula de un líder o coordinador que la otra campaña devolvió o dejó por fuera** — **El
     texto, hecho; cambiarla, por definir** (visto el 5 nov 2026). Ahora dice la verdad: «no se cambia
     aquí: de ella dependen sus afiliados o líderes y su usuario» (antes mandaba a Organización, que no

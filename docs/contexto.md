@@ -614,6 +614,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       la campaña de prueba ya cargada.
     - El sábado en la mañana, una revisión corta en Railway: entrar con cada rol, un informe, digitar en
       el celular y verificar.
+    - **Guion de la demostración (6 nov 2026):** https://claude.ai/artifact/KaT6sPJvfaKt3kBdZFMG45
+      (privado). Por las 5 facetas de cómo se mueve la campaña, como las dijo el usuario: 1. Digitación
+      (cargue de información), 2. Verificación de líderes (pedagogo de líderes), 3. Verificación de
+      pedagogos (pedagogo de afiliados, por rondas), 4. Día de las elecciones (los líderes suben los
+      volantes y los coordinadores siguen a sus líderes), 5. Debate (el equipo revisa los volantes en
+      Revisión de fotos e Informes). Para el equipo de la campaña, en palabras fáciles: cada faceta con
+      qué decir, qué mostrar en vivo (usuario y equipo) y una frase para cerrar; antes de empezar y
+      preguntas probables. En el iPhone, un coordinador que también es líder («Ver como»), para no
+      escribir contraseñas delante de nadie.
 
 ## 10. Historial de entregas
 

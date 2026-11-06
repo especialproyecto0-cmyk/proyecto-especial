@@ -51,17 +51,26 @@ test('[coo-rol] Si el coordinador también es líder, pasa al panel de líder y 
   await expectHealthy(page, w)
 })
 
-// Era un error (4 nov 2026, arreglado el 5 nov): en «Digitar» (y en «Lo que no entró») no salía
-// «Ver como: Coordinador | Líder», solo en «Mis Líderes»; sin «Mis Líderes» no podía pasar a su panel.
-test('[coo-rol] Desde «Digitar» también puede pasar al panel de líder', async ({ page }) => {
-  const w = await enterWith(page, creds.token, creds.user)
+// Su panel de líder es el de los volantes: sale solo cuando el Admin le prende «Mis Líderes» (lo
+// pidió el usuario el 6 nov 2026). Con solo «Digitar» ve solo eso; con «Mis Líderes», «Ver como»
+// sale también en «Digitar».
+test('[coo-rol] Con solo «Digitar» no pasa a líder; con «Mis Líderes» sí, también desde «Digitar»', async ({ page }) => {
+  const verComo = page.getByRole('group', { name: 'Ver como' })
+  await ok('PATCH', '/coordinator-access', 'admin', { cedulas: [person.cedula], set: { showLeaders: false } })
+  let w = await enterWith(page, creds.token, creds.user)
+  await page.goto('/')
+  await settle(page, 800)
+  await expect(page.getByText('Digitar', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Mis Líderes' }), 'sin «Mis Líderes»').toHaveCount(0)
+  await expect(verComo, 'con solo «Digitar» no sale «Ver como»').toHaveCount(0)
+  await expectHealthy(page, w)
+
+  await ok('PATCH', '/coordinator-access', 'admin', { cedulas: [person.cedula], set: { showLeaders: true } })
+  w = await enterWith(page, creds.token, creds.user)
   await page.goto('/')
   await settle(page, 800)
   await expect(page.getByRole('tab', { name: 'Digitar', selected: true })).toBeVisible()
-  await page
-    .getByRole('button', { name: /Cambiar a|Ver como|Pasar a|^Líder$/ })
-    .first()
-    .click()
+  await verComo.getByRole('button', { name: /Líder/ }).click()
   await expect(page.getByRole('heading', { name: 'Mis Afiliados' })).toBeVisible()
   await expectHealthy(page, w)
 })

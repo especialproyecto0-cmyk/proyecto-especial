@@ -1079,8 +1079,8 @@
    },
    {
     "id": "coo-rol",
-    "what": "Si el coordinador también es líder, cambia de rol.",
-    "expect": "Pasa al panel de líder y vuelve.",
+    "what": "Si el coordinador también es líder, cambia de rol: primero con solo «Digitar» y después con «Mis Líderes».",
+    "expect": "Con solo «Digitar» ve solo eso: no sale «Ver como». Con «Mis Líderes» sale «Ver como: Coordinador | Líder» (también en «Digitar»): pasa al panel de líder y vuelve.",
     "tag": null
    },
    {

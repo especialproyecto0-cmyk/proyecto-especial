@@ -371,7 +371,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Se prueba en campañas de prueba (PRUEBA EVE, PRUEBA EVE 2, PRUEBA EDIL), sin subir el censo ni
       tocar Barrios y ciudades (son de toda la plataforma); `SUPERADMIN_2FA_KEY` ya está en Railway.
 19. **Error: el coordinador que también es líder no ve «Ver como» en «Digitar»** — **Hecho (5 nov
-    2026, en main; aprobado con «dale, hazlo así»).** «Ver como» sale también en «Digitar», en «Lo
+    2026, en main; aprobado con «dale, hazlo así»).** **Cambiado el 6 nov 2026 (punto 31):** el usuario no lo quiere así;
+    ahora «Ver como» sale solo con «Mis Líderes». «Ver como» sale también en «Digitar», en «Lo
     que no entró» y en «Todavía no tienes nada habilitado» (al Ayudante no). Sin fixme en la prueba.
     Lo encontró la QA que escribe (4 nov 2026). El cambio «Ver como:
     Coordinador | Líder» solo sale en «Mis Líderes»: en «Digitar» y en «Lo que no entró» no aparece,
@@ -623,6 +624,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       qué decir, qué mostrar en vivo (usuario y equipo) y una frase para cerrar; antes de empezar y
       preguntas probables. En el iPhone, un coordinador que también es líder («Ver como»), para no
       escribir contraseñas delante de nadie.
+31. **Coordinador que también es líder: «Ver como» solo con «Mis Líderes»** — **Hecho, en la rama**
+    («dale, hazlo así», 6 nov 2026). El usuario lo vio en Railway: con solo «Digitar» le salía «Ver
+    como: Coordinador | Líder» y pasaba al panel de líder (el de los volantes), y eso es de otra faceta.
+    Ahora: con solo «Digitar» (y «Lo que no entró») ve solo eso; con «Mis Líderes», «Ver como» sale en
+    «Mis Líderes» y también en «Digitar»; sin nada habilitado, «Todavía no tienes nada habilitado», sin
+    pasar a líder. Quien solo es líder no cambia. Código: `canSwitchToLeader` en
+    `utils/roleSwitch.js` (con su prueba) y `CoordinatorHome.jsx`. QA: `[coo-rol]` en
+    `qa/escribe/e2e/15-dos-roles.spec.mjs` y el punto `coo-rol` de `qa/checklist.json`. Queda para
+    hablar: una persona tiene un solo usuario; si sus credenciales se crearon como líder, al entrar llega
+    primero a su panel de líder (el cambio a coordinador sigue arriba).
 
 ## 10. Historial de entregas
 

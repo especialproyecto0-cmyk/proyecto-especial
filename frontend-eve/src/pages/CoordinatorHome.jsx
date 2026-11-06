@@ -12,7 +12,7 @@ import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import CoordinatorDashboard from './CoordinatorDashboard.jsx'
 import { RoleSwitch } from './Header.jsx'
-import { canSwitchRole } from '../utils/roleSwitch.js'
+import { canSwitchRole, canSwitchToLeader } from '../utils/roleSwitch.js'
 import NoSignalBanner from './NoSignalBanner.jsx'
 import Sheet from './Sheet.jsx'
 import { PersonAvatar, PhotoConfirm, PhotoSources } from './PersonPhotoPicker.jsx'
@@ -115,6 +115,8 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   }
 
   const views = [...(me.digit !== 'off' ? ['digit'] : []), ...(me.showRejected ? ['notIn'] : []), ...(me.showLeaders ? ['leaders'] : [])]
+  // Si también es Líder: «Ver como» solo con «Mis Líderes» (ver canSwitchToLeader)
+  const switchRole = canSwitchToLeader(me) ? onSwitchRole : undefined
   const [slug, target] = route.path
   const view = views.find((v) => SLUGS[v] === slug) ?? views[0]
   const switcher =
@@ -131,8 +133,6 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     return (
       <Page title={me.helperOf ? 'Ayudante' : 'Coordinador'} name={personLine(me)} onLogout={onLogout}>
         <NoSignalBanner />
-        {/* También es Líder: aunque aquí no tenga nada, su panel de líder sí */}
-        {!me.helperOf && canSwitchRole(user, onSwitchRole) && <RoleSwitch current={user.role} onSwitchRole={onSwitchRole} />}
         <div className="rounded-card bg-surface shadow-card-sm p-6 text-center">
           <p className="text-[17px] font-semibold text-ink">
             {me.helperOf ? `${titleCaseName(me.helperOf.name)} todavía no tiene habilitado digitar` : 'Todavía no tienes nada habilitado'}
@@ -148,7 +148,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     return (
       <>
         <NoSignalBanner />
-        <CoordinatorDashboard user={user} onLogout={onLogout} onSwitchRole={onSwitchRole} switcher={switcher} />
+        <CoordinatorDashboard user={user} onLogout={onLogout} onSwitchRole={switchRole} switcher={switcher} />
       </>
     )
   }
@@ -161,7 +161,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
       switcher={switcher}
       onLogout={onLogout}
       onReloadMe={loadMe}
-      onSwitchRole={me.helperOf ? undefined : onSwitchRole}
+      onSwitchRole={switchRole}
     />
   )
 }
@@ -254,7 +254,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
     >
       <OfflineBanner queue={queue} onOpen={() => setReviewing(true)} />
       {reviewing && <OfflineReview queue={queue} onClose={() => setReviewing(false)} />}
-      {/* También es Líder: «Ver como» también aquí, no solo en «Mis Líderes» (que el admin puede no prenderle) */}
+      {/* También es Líder: «Ver como» solo si el admin le prendió «Mis Líderes» (CoordinatorHome no pasa onSwitchRole si no) */}
       {!inPlanilla && canSwitchRole(user, onSwitchRole) && <RoleSwitch current={user.role} onSwitchRole={onSwitchRole} />}
       {!inPlanilla && switcher}
 

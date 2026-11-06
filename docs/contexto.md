@@ -624,7 +624,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       qué decir, qué mostrar en vivo (usuario y equipo) y una frase para cerrar; antes de empezar y
       preguntas probables. En el iPhone, un coordinador que también es líder («Ver como»), para no
       escribir contraseñas delante de nadie.
-31. **Coordinador que también es líder: «Ver como» solo con «Mis Líderes»** — **Hecho, en la rama**
+31. **Coordinador que también es líder: «Ver como» solo con «Mis Líderes»** — **Hecho, en main**
     («dale, hazlo así», 6 nov 2026). El usuario lo vio en Railway: con solo «Digitar» le salía «Ver
     como: Coordinador | Líder» y pasaba al panel de líder (el de los volantes), y eso es de otra faceta.
     Ahora: con solo «Digitar» (y «Lo que no entró») ve solo eso; con «Mis Líderes», «Ver como» sale en
@@ -637,8 +637,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **6 nov 2026** — Coordinador que también es líder: «Ver como» solo con «Mis Líderes» (punto 31), en la
-  rama. Pruebas: pantallas 643 (3 nuevas); lint sin errores; compilación bien; revisado en el navegador
+- **6 nov 2026** — Coordinador que también es líder: «Ver como» solo con «Mis Líderes» (punto 31). Subido
+  a main («súbelo a main»; main no había avanzado). Pruebas: pantallas 643 (3 nuevas); lint sin errores; compilación bien; revisado en el navegador
   (celular y computador: con solo «Digitar» no sale «Ver como»; con «Mis Líderes» sale y pasa al panel de
   líder). QA que mira: 3651 pasaron, 0 fallaron, 22 saltadas. QA que escribe: 84 pasaron, 0 fallaron
   (con `[coo-rol]` ajustada a la regla nueva). La base local quedó como estaba.

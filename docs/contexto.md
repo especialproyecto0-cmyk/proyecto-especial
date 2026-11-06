@@ -587,8 +587,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     tiene esa opción). En «Por corregir» y en «No entraron» la cédula de un afiliado se cambia ahí
     mismo (queda con su líder y su foto); la de un líder o coordinador hoy no se puede cambiar en EVE.
     Es raro (los líderes y coordinadores son gente conocida), pero cambiarla implica mover a sus
-    afiliados o líderes, su usuario y lo demás que lo nombra. Por decidir: construir «Cambiar la
-    cédula» de un líder o coordinador (en Organización y desde la verificación) si llega a hacer falta.
+    afiliados o líderes, su usuario y lo demás que lo nombra. **Pendiente: el usuario lo decide a futuro**
+    («no lo hagamos mejor, igual me parece innecesario por ahora», 6 nov 2026). Lo que se propuso (para
+    cuando se retome, con maqueta primero; ~1 día con las dos QA): «Cambiar la cédula» de un líder o
+    coordinador en la ficha (Organización › Editar) y en la verificación («Corregir la cédula» en «Por
+    corregir» y «No entraron»); el servidor lo cambia todo de una vez (unas 16 tablas lo nombran: sus
+    afiliados o líderes, su usuario, planillas, llamadas, pedagogía, asignaciones, historial), con código
+    de seguridad y respaldo antes; si la nueva ya es de otra persona de la campaña, avisa y no sigue; en la
+    ficha queda «Cédula cambiada: antes X». Por qué importa: al integrar, un afiliado aprobado solo entra
+    si su líder quedó aprobado (`onlyVerified` en `verify-rules.ts`), así que un líder con la cédula mal
+    deja esperando a todos sus afiliados. Mientras tanto, a mano: crear el líder con la cédula buena,
+    pasarle sus afiliados uno por uno (Editar › Transferir) y borrar el malo.
 
 30. **Preparar la presentación del sábado 7 nov 2026, 4 p. m.** — **Propuesta (por definir)**, 5 nov 2026:
     - Desde el viernes al mediodía, nada nuevo grande: solo arreglos de lo que el usuario encuentre en

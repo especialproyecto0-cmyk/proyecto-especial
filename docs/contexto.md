@@ -637,6 +637,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **6 nov 2026** — Coordinador que también es líder: «Ver como» solo con «Mis Líderes» (punto 31), en la
+  rama. Pruebas: pantallas 643 (3 nuevas); lint sin errores; compilación bien; revisado en el navegador
+  (celular y computador: con solo «Digitar» no sale «Ver como»; con «Mis Líderes» sale y pasa al panel de
+  líder). QA que mira: 3651 pasaron, 0 fallaron, 22 saltadas. QA que escribe: 84 pasaron, 0 fallaron
+  (con `[coo-rol]` ajustada a la regla nueva). La base local quedó como estaba.
+
 - **5 nov 2026 (noche)** — Revisión de lo que subió la otra sesión (puntos 26 a 29, main 370cbd8),
   antes de quedar solo esta sesión: pruebas del servidor 818 y de pantallas 640; lint sin errores;
   compilación bien. En el código nuevo, nada riesgoso: las rutas nuevas (historial y su Excel) son solo

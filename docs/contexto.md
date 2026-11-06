@@ -634,7 +634,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `qa/escribe/e2e/15-dos-roles.spec.mjs` y el punto `coo-rol` de `qa/checklist.json`. Queda para
     hablar: una persona tiene un solo usuario; si sus credenciales se crearon como líder, al entrar llega
     primero a su panel de líder (el cambio a coordinador sigue arriba).
-32. **Fotos en el celular: «Cámara» y «Galería» en todas** — **Hecho, en la rama** (lo vio el usuario en
+32. **Fotos en el celular: «Cámara» y «Galería» en todas** — **Hecho, en main** (lo vio el usuario en
     Android el 6 nov 2026: en «Digitar» del coordinador siempre abría la galería). Con un solo botón sin
     `capture`, Android abre solo la galería y no deja tomar la foto (el iPhone sí ofrece las dos). Se
     revisaron todas las fotos: ya tenían sus dos botones la foto propia y la del líder, la ficha, Fotos de
@@ -649,7 +649,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **6 nov 2026** — Fotos en el celular con «Cámara» y «Galería» también en Digitar del coordinador
-  (punto 32), en la rama. Pruebas: pantallas 644 (1 nueva); lint sin errores; compilación bien;
+  (punto 32). Subido a main («súbelo a main»; main no había avanzado). Pruebas: pantallas 644 (1 nueva); lint sin errores; compilación bien;
   revisado en el navegador (Android, iPhone y computador: el formulario de Digitar, «Cambiar» y la
   ventana «Agregar una foto»). QA que mira: 3652 pasaron, 0 fallaron, 22 saltadas. QA que escribe: 84
   pasaron, 0 fallaron (`[coo-digitar]` ahora revisa que «Cámara» abra la cámara). La base local quedó

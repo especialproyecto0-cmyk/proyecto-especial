@@ -672,6 +672,35 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     la celda, «Deshacer» y la tecla 1) y `[car-verificar-tabla]` nueva (tarjeta con foto en el celular,
     ✓ de a varios sin los de alerta, «Ver los 4» con ✗ y «Ver los 3» de cédulas seguidas con ↩).
 
+34. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
+    la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil
+    personas y 300 mil fotos en 10 meses, ~100 personas en línea a diario (o 300) y un día grande de
+    ~1.000, sin Google Maps (solo lo gratis). Servicios: Railway (servidor y base), Vercel Pro (las
+    pantallas, US$20 al mes por persona que publica; el gratis no permite uso comercial) y Amazon S3
+    (fotos y respaldos). Con 100 diarias: ~$132.000 el primer mes, ~$239.000 el último, ~$1,79
+    millones en 10 meses (~$2,14 millones con un 20 % de colchón por banco e IVA), con la TRM de
+    $3.240. Railway es lo que más pesa (cobra cada minuto de procesador y memoria); el día grande suma
+    poco (~$9.000). Fotos: ~20 peticiones por persona por hora (18 miniaturas y 2 grandes); con 100
+    diarias ~600 mil peticiones y ~30 GB al mes; con 300 diarias ~1,8–2 millones y ~89–98 GB, justo en
+    el límite gratis de S3 (100 GB al mes). Excel con fórmulas (promedio, mes a mes, detalle,
+    peticiones de fotos y supuestos con fuentes): se le entregó al usuario, no está en el repositorio.
+    Recomendación:
+    - Quedarse con Railway, Vercel y Amazon (un servidor propio ahorra poco y hay que administrarlo).
+    - **CloudFront por uso** (no el plan fijo) delante de las fotos, antes de los meses fuertes: trae
+      gratis 10 millones de peticiones y 1 TB al mes; con 300 diarias cuesta ~$700 al mes (lo que va a
+      S3). El fijo «Gratis» se queda corto (~1 millón de peticiones) y el «Pro» son US$15 fijos; solo
+      conviene con unas 10 veces más tráfico. Hay que crearlo en Amazon y cambiar la firma de los
+      enlaces de las fotos (`photoViewUrl` en `backend-eve/src/storage/photo-storage.ts`), con su QA
+      (ver `docs/por-checar-al-montar.md`, CloudFront).
+    - Alarmas de gasto: AWS Budgets (aviso en US$10 al mes), límite y alerta de consumo en Railway, tope
+      de ~300 direcciones al día en Google Cloud.
+    - Medir el uso real en Railway › Usage y hacer la prueba de carga en un ambiente aparte (punto 5)
+      con 300 a diario y 1.000 de golpe, antes de agosto.
+    - El día grande: una segunda copia del servidor 2 o 3 días y revisar `max_connections`.
+    - Versionado de las fotos en S3 con regla de 90 días.
+    - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
+    Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
+
 ## 10. Historial de entregas
 
 - **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33).

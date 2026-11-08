@@ -701,6 +701,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
+35. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Propuesta** (8 nov 2026, feedback del jefe
+    después de la presentación; primero los diseños, después el código con «dale»). Solo para el
+    **Visor** (lo usa el jefe o su asistente con el mismo usuario); el Visor sigue sin cambiar los datos
+    de la campaña. Una sección nueva con tres pestañas:
+    - **Notas**: «📝 Anotar» en la ficha de un líder, coordinador o afiliado (lo que le dijeron), con
+      «Recordármelo el…» opcional («Para hoy»); en la ficha, «Mis notas». **Privadas** de quien las escribe.
+    - **Reuniones**: nombre, lugar, fecha; pasar lista (buscar y marcar presentes, o «Traer a los líderes
+      de…» un coordinador); quien no está en EVE se anota ahí y queda en Contactos; fotos de la reunión;
+      registro con Excel o PDF; en la ficha de cada persona, a cuáles reuniones asistió. Que sirva sin señal.
+    - **Contactos**: foto con la persona, nombre, celular, cédula si la tiene, dónde la conoció y una nota;
+      avisa si ya está en la base. «Pasar a afiliado» (con cédula y líder) **lo aprueba el admin** (se
+      aplican las reglas de siempre: repetidos, cruces, censo). Sin la casilla de autorización de datos
+      (decisión del usuario: la campaña ya tiene los permisos).
+    Orden: primero Notas y Reuniones; después Contactos con «Pasar a afiliado».
+
 ## 10. Historial de entregas
 
 - **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33).

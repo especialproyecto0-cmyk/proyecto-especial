@@ -756,6 +756,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **8 nov 2026** — «Mi libreta» del Visor: Notas y Reuniones (punto 35), en la rama (no en main).
+  Pruebas: servidor 861 (31 nuevas), pantallas 664 (16 nuevas); lint sin errores nuevos; compilación
+  bien. Revisado en el navegador como Visor en computador y celular: «Para hoy», Anotar, la ficha,
+  Nueva reunión por grupos, Pasar lista y la tabla de reuniones; sin señal, lo marcado y los de fuera de
+  EVE quedaron en el equipo y se subieron solos al volver la señal (y al abrir EVE otra vez). Medido: con
+  5.000 en la lista, agrupar y filtrar tarda ~3 ms por toque. La QA que escribe encontró que la lista de
+  Mi libreta no se actualizaba al anotar desde una ficha abierta encima: arreglado. QA que mira: 3806
+  pasaron, 0 fallaron, 22 saltadas (con `[lib-abre]`). QA que escribe: 86 pasaron, 0 fallaron (con
+  `[lib-anotar]`…`[lib-ficha]` nueva). Antes de correrlas, la base local de prueba estaba sin censo ni
+  fotos (se recargó con `qa/datos/campana-prueba.mjs`, como siempre); la copia de como estaba quedó
+  aparte. Falta: Contactos y «Pasar a afiliado», y revisar en el celular la app instalada abriendo sin
+  señal (en el servidor de pruebas no se puede).
 - **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33).
   Subido a main («súbelo a main»; main no había avanzado, be07cfc, y las dos QA se corrieron con este
   mismo código). Después de que Railway lo publique, revisarlo ahí antes de la presentación. Pruebas: servidor 830 (12 nuevas), pantallas 647 (3 nuevas); lint sin errores nuevos;

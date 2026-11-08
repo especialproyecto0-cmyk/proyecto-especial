@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import NotebookPersonSearch from './NotebookPersonSearch.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
-import { ROLE_LABEL, colombiaToday, addDays, longDay, remindChoices } from '../utils/notebook.js'
+import { ROLE_LABEL, colombiaToday, addDays, longDay, notifyNotebookChanged, remindChoices } from '../utils/notebook.js'
 
 // «Anotar»: una nota privada sobre alguien (desde su ficha) o suelta (desde
 // Mi libreta, con «¿Sobre quién?» opcional), con «¿Te lo recuerdo?». Con
@@ -39,6 +39,7 @@ export default function NoteSheet({ person = null, note = null, onClose, onSaved
         ? await api.patch(`/notebook/notes/${note.id}`, body)
         : await api.post('/notebook/notes', { ...body, personCedula: about?.cedula ?? null })
       onSaved?.(res.data)
+      notifyNotebookChanged()
       onClose()
     } catch (err) {
       setBusy(false)
@@ -63,6 +64,7 @@ export default function NoteSheet({ person = null, note = null, onClose, onSaved
     try {
       await api.delete(`/notebook/notes/${note.id}`)
       onDeleted?.(note)
+      notifyNotebookChanged()
       onClose()
     } catch (err) {
       setBusy(false)

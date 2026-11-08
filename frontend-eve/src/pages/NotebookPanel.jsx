@@ -5,7 +5,7 @@ import useUrlTab from '../hooks/useUrlTab.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import { ownerOf } from '../utils/offlineQueue.js'
-import { ROLE_LABEL, attendanceView, meetingWhen, remindStatus, rolesLine, shortDate } from '../utils/notebook.js'
+import { NOTEBOOK_CHANGED, ROLE_LABEL, attendanceView, meetingWhen, remindStatus, rolesLine, shortDate } from '../utils/notebook.js'
 import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport.js'
 import NoteSheet from './NoteSheet.jsx'
 import MeetingForm from './MeetingForm.jsx'
@@ -49,6 +49,12 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
   const [version, setVersion] = useState(0)
 
   const reload = useCallback(() => setVersion((v) => v + 1), [])
+
+  // «Anotar» desde una ficha abierta encima (o desde otra ventana): la lista se vuelve a pedir
+  useEffect(() => {
+    window.addEventListener(NOTEBOOK_CHANGED, reload)
+    return () => window.removeEventListener(NOTEBOOK_CHANGED, reload)
+  }, [reload])
 
   useEffect(() => {
     api

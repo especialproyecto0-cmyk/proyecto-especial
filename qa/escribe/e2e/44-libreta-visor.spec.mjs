@@ -33,8 +33,9 @@ test('[lib-anotar] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-p
   await expect(sheet.getByText('Te sale en «Para hoy» hoy mismo.')).toBeVisible()
   await sheet.getByRole('button', { name: 'Guardar nota' }).click()
   await expect(sheet).toBeHidden()
-  await expect(page.getByText(`Pidió transporte para 20 personas (${RUN})`)).toBeVisible()
-  await expect(page.getByText('Recordar: hoy').first()).toBeVisible()
+  const mine = page.getByRole('region', { name: 'Mis notas y reuniones' })
+  await expect(mine.getByText(`Pidió transporte para 20 personas (${RUN})`)).toBeVisible()
+  await expect(mine.getByText('Recordar: hoy')).toBeVisible()
   await page.keyboard.press('Escape')
 
   // En «Para hoy», con «Listo»
@@ -76,6 +77,8 @@ test('[lib-anotar] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-p
 
   // Sin señal: marcar y anotar a alguien de fuera de EVE; con señal se sube solo
   const id = Number(new URL(page.url()).hash.match(/reunion=(\d+)/)[1])
+  // Lo de antes ya subió
+  await expect(page.getByText('✓ Al día')).toBeVisible()
   await page.context().setOffline(true)
   await expect(page.getByText('📴 Sin señal')).toBeVisible()
   await page.getByRole('button', { name: /^LIDER LIBRETA CARO .*toca para marcar que llegó/ }).click()
@@ -113,7 +116,7 @@ test('[lib-anotar] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-p
   // En la ficha: a cuál reunión fue
   await page.goto(`/#/libreta?ver=reuniones&ficha=${l1.cedula}`)
   await settle(page, 800)
-  await expect(page.getByText('Reuniones · asistió a 1')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mis notas y reuniones' }).getByText('Reuniones · asistió a 1')).toBeVisible()
   await expectHealthy(page, w)
 
   // Dejarlo como estaba

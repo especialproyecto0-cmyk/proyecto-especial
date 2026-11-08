@@ -3,6 +3,10 @@
 // (por coordinador, por rol, Faltan/Llegaron) y lo que queda en el celular
 // cuando no hay señal hasta que se sube.
 
+// Una nota cambió en otra ventana (p. ej. «Anotar» en la ficha abierta encima de Mi libreta): la lista se vuelve a pedir
+export const NOTEBOOK_CHANGED = 'eve:libreta-cambio'
+export const notifyNotebookChanged = () => window.dispatchEvent(new Event(NOTEBOOK_CHANGED))
+
 export const ROLE_LABEL = { coordinator: 'Coordinador', leader: 'Líder', affiliate: 'Afiliado', other: 'Sin rol' }
 const ROLE_ORDER = { coordinator: 0, leader: 1, affiliate: 2, other: 3 }
 

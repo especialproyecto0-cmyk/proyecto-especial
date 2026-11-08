@@ -29,7 +29,7 @@ export default function PersonNotebookSection({ cedula, name, role }) {
   const missed = data?.missed ?? []
 
   return (
-    <section aria-label="Mi libreta" className="bg-surface rounded-card shadow-card-sm p-4 space-y-3">
+    <section aria-label="Mis notas y reuniones" className="bg-surface rounded-card shadow-card-sm p-4 space-y-3">
       <div className="flex items-center gap-2">
         <h3 className="text-[16px] font-semibold text-ink">Mis notas{data ? ` · ${notes.length}` : ''}</h3>
         <span className="text-[12px] text-ink-2">🔒 Solo las ves tú</span>

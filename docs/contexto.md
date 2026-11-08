@@ -715,6 +715,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       aplican las reglas de siempre: repetidos, cruces, censo). Sin la casilla de autorización de datos
       (decisión del usuario: la campaña ya tiene los permisos).
     Orden: primero Notas y Reuniones; después Contactos con «Pasar a afiliado».
+    **Diseños** (8 nov 2026, esperando el visto bueno del usuario): lienzo «Mi libreta del Visor»,
+    https://claude.ai/artifact/3TGD93Vp7kieaJsDaro8hV — 9 pantallas: Mi libreta en el celular («Para hoy»,
+    pestañas y notas), ficha con «Anotar», «Mis notas» y reuniones a las que asistió, ventana para anotar con
+    «¿Te lo recuerdo?», nueva reunión («Traer a los líderes de un coordinador» o empezar vacía), pasar lista
+    (se puede tocar: marcar, Faltan/Llegaron, buscar, sin señal, fotos), reuniones en el computador (tabla,
+    detalle, Excel y PDF), nuevo contacto (aviso si la cédula ya está en EVE), contactos con «Pasar a
+    afiliado» y, para el Admin, una opción nueva **«Del Visor»** en Personas (con el número pendiente) para
+    agregar o no agregar con motivo. Los nombres de los diseños son de ejemplo.
 
 ## 10. Historial de entregas
 

@@ -13,6 +13,7 @@ import { useCampaignHas } from '../hooks/campaignContext.js'
 import { sheetPhoto } from '../utils/sheetPhoto.js'
 import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
 import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch, enteredByText } from '../utils/personDetail.js'
+import PersonNotebookSection from './PersonNotebookSection.jsx'
 
 const LIST_PAGE = 50
 
@@ -451,7 +452,8 @@ function PrintSheetButton({ detail }) {
 // desde PersonDetailProvider. stack es el camino recorrido (cédulas); la
 // última es la que se muestra.
 // canEdit: Admin y Supervisor ven "Editar" en la ficha (el Visor no).
-function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) {
+// notebook: el Visor ve «Anotar», sus notas y sus reuniones (ver PersonNotebookSection).
+function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false, notebook = false }) {
   const current = stack[stack.length - 1]
   const personPhoto = usePersonPhoto(current)
   const [loaded, setLoaded] = useState({ cedula: null, data: null, error: null })
@@ -565,6 +567,14 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false }) 
                   </div>
                 }
               />
+              {notebook && (
+                <PersonNotebookSection
+                  key={`n-${current}`}
+                  cedula={current}
+                  name={personName(detail.person)}
+                  role={detail.coordinator ? 'coordinator' : detail.leader ? 'leader' : detail.affiliate ? 'affiliate' : 'other'}
+                />
+              )}
               <PersonPhotos cedula={current} />
               {detail.coordinator && (
                 <CoordinatorSection key={`c-${current}`} data={detail.coordinator} cedula={current} name={personName(detail.person)} />

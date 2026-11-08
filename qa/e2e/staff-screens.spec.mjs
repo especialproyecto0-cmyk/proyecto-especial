@@ -12,6 +12,7 @@ import { enterAs, settle, expectHealthy, resetWatch } from './lib.mjs'
 // Ids del checklist por pantalla
 const TAGS = {
   home: 'ini-cifras',
+  notebook: 'lib-abre',
   organization: 'org-coord',
   search: 'bus-buscar',
   uploads: 'car-export',

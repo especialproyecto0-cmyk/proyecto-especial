@@ -45,6 +45,7 @@ export function parseFichaStack(value) {
 // Pantallas del menú: id interno ↔ palabra en la URL (en español, la ve el usuario).
 export const ITEM_SLUGS = {
   home: 'inicio',
+  notebook: 'libreta',
   review: 'fotos',
   organization: 'organizacion',
   search: 'buscar',

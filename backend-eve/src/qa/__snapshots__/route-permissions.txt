@@ -237,6 +237,27 @@ GET    /map/voting-places                                               admin, s
 GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
 GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator, ayudante
+GET    /notebook/meetings                                               viewer
+POST   /notebook/meetings                                               viewer
+DELETE /notebook/meetings/:id                                           viewer
+GET    /notebook/meetings/:id                                           viewer
+PATCH  /notebook/meetings/:id                                           viewer
+POST   /notebook/meetings/:id/attendees                                 viewer
+DELETE /notebook/meetings/:id/attendees/:cedula                         viewer
+POST   /notebook/meetings/:id/guests                                    viewer
+DELETE /notebook/meetings/:id/guests/:guestId                           viewer
+POST   /notebook/meetings/:id/marks                                     viewer
+GET    /notebook/meetings/:id/photo-ticket                              viewer
+POST   /notebook/meetings/:id/photos                                    viewer
+DELETE /notebook/meetings/:id/photos/:photoId                           viewer
+POST   /notebook/meetings/preview                                       viewer
+GET    /notebook/notes                                                  viewer
+POST   /notebook/notes                                                  viewer
+DELETE /notebook/notes/:id                                              viewer
+PATCH  /notebook/notes/:id                                              viewer
+GET    /notebook/person/:cedula                                         viewer
+GET    /notebook/pick                                                   viewer
+GET    /notebook/today                                                  viewer
 DELETE /pedagogy/assignments                                            admin
 GET    /pedagogy/assignments                                            admin, supervisor, viewer
 POST   /pedagogy/assignments                                            admin, supervisor

@@ -8,6 +8,8 @@ import { menuFor } from '../utils/navigation.js'
 import { campaignHas } from '../utils/campaignFeatures.js'
 import { CampaignContext } from '../hooks/campaignContext.js'
 import api from '../api/axios.js'
+import { useNotebookSync } from '../utils/notebookSync.js'
+import { ownerOf } from '../utils/offlineQueue.js'
 
 // Cada sección se carga sola, solo cuando se abre — así un rol no se baja
 // jspdf, xlsx, leaflet ni html2canvas si no abre Informes, Censo o el Mapa.
@@ -29,6 +31,7 @@ const TransportPanel = lazy(() => import('./TransportPanel.jsx'))
 const VerifyOriginPanel = lazy(() => import('./VerifyOriginPanel.jsx'))
 const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
 const VerifyTeamTab = lazy(() => import('./VerifyTeamTab.jsx'))
+const NotebookPanel = lazy(() => import('./NotebookPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -55,6 +58,8 @@ function StaffDashboard({ user, onLogout }) {
   const role = user.role
   const isAdmin = role === 'admin'
   const readOnly = role === 'viewer'
+  // Lo que el Visor marcó sin señal al pasar lista se sube apenas hay conexión (ver Mi libreta)
+  useNotebookSync(ownerOf(user), readOnly)
 
   // Para Admin, hasta saber si aplica el modo cliente no se arma el menú ni se
   // decide la pantalla (para no mostrar un instante algo que luego se esconde).
@@ -145,7 +150,7 @@ function StaffDashboard({ user, onLogout }) {
 
   return (
     <CampaignContext.Provider value={campaignType}>
-      <PersonDetailProvider canEdit={!readOnly}>
+      <PersonDetailProvider canEdit={!readOnly} notebook={readOnly}>
         <AdminLayout
           items={menuItems}
           activeItem={activeItem}
@@ -165,6 +170,8 @@ function StaffDashboard({ user, onLogout }) {
             )}
 
             {activeItem === 'search' && <ViewerSearchPanel />}
+
+            {activeItem === 'notebook' && <NotebookPanel user={user} />}
 
             {activeItem === 'organization' && (
               <OrganizationPanel

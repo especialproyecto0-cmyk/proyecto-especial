@@ -1260,6 +1260,60 @@
   ]
  },
  {
+  "id": "lib",
+  "title": "Mi libreta (Visor)",
+  "items": [
+   {
+    "id": "lib-abre",
+    "what": "Como Visor, abre «Mi libreta» (en el menú, debajo de Inicio).",
+    "expect": "Sale «Para hoy», las pestañas Notas y Reuniones y los botones «+ Nota» y «+ Reunión». El Admin y el Supervisor no tienen esta opción.",
+    "tag": null
+   },
+   {
+    "id": "lib-anotar",
+    "what": "Abre la ficha de un líder, toca «Anotar», escribe algo y escoge «¿Te lo recuerdo?» → Mañana o una fecha.",
+    "expect": "La nota sale en «Mis notas» de la ficha («Solo las ves tú») y en la pestaña Notas; el día escogido sale en «Para hoy» con «✓ Listo».",
+    "tag": "datos"
+   },
+   {
+    "id": "lib-privada",
+    "what": "Entra con otro usuario (Admin, Supervisor u otro Visor) y busca la nota.",
+    "expect": "Nadie más la ve: la libreta es solo de ese usuario.",
+    "tag": "datos"
+   },
+   {
+    "id": "lib-reunion",
+    "what": "«+ Reunión»: escribe nombre, lugar y hora; agrega «Líderes de…» dos coordinadores, otro coordinador suelto y una persona de EVE.",
+    "expect": "Abajo dice «En la lista: N · X coordinadores, Y líderes…» y que si alguien queda en dos grupos cuenta una vez. «Crear y pasar lista» abre la lista.",
+    "tag": "datos"
+   },
+   {
+    "id": "lib-lista",
+    "what": "Pasa lista: toca a varios, usa los botones por coordinador, Faltan/Llegaron y el buscador.",
+    "expect": "Cada toque marca o desmarca con la hora; los conteos («18 de 27», por coordinador y por rol) cambian al momento.",
+    "tag": "datos"
+   },
+   {
+    "id": "lib-sinsenal",
+    "what": "En el celular, sin señal (modo avión), marca a dos personas y anota a alguien que no está en EVE; después vuelve la señal.",
+    "expect": "Arriba dice «Sin señal» y lo marcado dice «por subir»; con señal se sube solo y queda «✓ Al día».",
+    "tag": "cel"
+   },
+   {
+    "id": "lib-pc",
+    "what": "En el computador, pestaña Reuniones: escoge una reunión de la tabla y baja el Excel y el PDF.",
+    "expect": "Al lado sale el detalle (llegaron, no llegaron, por coordinador). El Excel y el PDF traen nombre, cédula, celular, rol, coordinador, si llegó y a qué hora.",
+    "tag": null
+   },
+   {
+    "id": "lib-ficha",
+    "what": "Abre la ficha de alguien que estaba en la lista de una reunión.",
+    "expect": "Dice a cuáles reuniones asistió y en cuáles estaba en la lista pero no llegó.",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
   "id": "rol",
   "title": "Supervisor y Visor",
   "items": [

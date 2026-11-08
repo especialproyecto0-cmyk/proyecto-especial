@@ -25,7 +25,8 @@ function withStack(route, stack) {
 // La pila vive en la URL (?ficha=c1,l1,a1): se puede recargar o mandar el link.
 //
 // canEdit: Admin y Supervisor ven "Editar" dentro de la ficha.
-function PersonDetailProvider({ children, canEdit = false }) {
+// notebook: el Visor ve en la ficha su libreta (notas y reuniones de esa persona).
+function PersonDetailProvider({ children, canEdit = false, notebook = false }) {
   const route = useHashRoute()
   const stack = useMemo(() => parseFichaStack(route.query.ficha), [route.query.ficha])
 
@@ -56,6 +57,7 @@ function PersonDetailProvider({ children, canEdit = false }) {
           <PersonDetailPanel
             stack={stack}
             canEdit={canEdit}
+            notebook={notebook}
             onBack={() => popFichas(1)}
             onJump={(index) => popFichas(stack.length - 1 - index)}
             onClose={() => popFichas(stack.length)}

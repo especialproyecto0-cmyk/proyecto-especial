@@ -1,0 +1,178 @@
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
+
+// «Mi libreta» del Visor (ver docs/contexto.md, punto 35): sus notas,
+// reuniones con lista de asistencia, la gente de fuera de EVE que llegó y las
+// fotos. Todo es de UN usuario (ownerUserId = users.id de la campaña): nadie
+// más lo ve, ni el Admin. Sin llaves foráneas a propósito: si se borra una
+// persona (o «Borrar TODO»), la libreta queda como estaba, con el nombre que
+// tenía ese día.
+
+@Entity('notebook_notes')
+@Index(['ownerUserId', 'createdAt'])
+@Index(['ownerUserId', 'personCedula'])
+@Index(['ownerUserId', 'remindOn'])
+export class NotebookNote {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  ownerUserId: number;
+
+  // Sobre quién es (null: una nota suelta)
+  @Column({ type: 'text', nullable: true })
+  personCedula: string | null;
+
+  // El nombre como estaba al anotar
+  @Column({ type: 'text', nullable: true })
+  personName: string | null;
+
+  @Column({ type: 'text' })
+  text: string;
+
+  // «¿Te lo recuerdo?»: el día (de Colombia) en que sale en «Para hoy»
+  @Column({ type: 'date', nullable: true })
+  remindOn: string | null;
+
+  // «Listo»: ya no sale en «Para hoy»
+  @Column({ type: 'boolean', default: false })
+  remindDone: boolean;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+}
+
+@Entity('meetings')
+@Index(['ownerUserId', 'startsAt'])
+export class Meeting {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  ownerUserId: number;
+
+  @Column({ type: 'text' })
+  name: string;
+
+  @Column({ type: 'text', default: '' })
+  place: string;
+
+  @Column({ type: 'timestamptz' })
+  startsAt: Date;
+
+  // «Terminar reunión» (después igual se puede seguir marcando)
+  @Column({ type: 'timestamptz', nullable: true })
+  finishedAt: Date | null;
+
+  // Cómo se armó la lista (coordinadores, «Líderes de…», personas sueltas)
+  @Column({ type: 'jsonb', default: () => `'{}'::jsonb` })
+  groups: Record<string, unknown>;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+}
+
+export type AttendeeRole = 'coordinator' | 'leader' | 'affiliate' | 'other';
+
+// Una persona de EVE en la lista de una reunión. Lo que se muestra (nombre,
+// celular, «48 afiliados», «de Ana Pérez») queda como estaba al armar la lista:
+// es el registro de ese día.
+@Entity('meeting_attendees')
+@Index(['meetingId', 'personCedula'], { unique: true })
+@Index(['personCedula'])
+export class MeetingAttendee {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  meetingId: number;
+
+  @Column()
+  personCedula: string;
+
+  @Column({ type: 'text', default: '' })
+  name: string;
+
+  @Column({ type: 'text', nullable: true })
+  phone: string | null;
+
+  @Column({ type: 'text' })
+  role: AttendeeRole;
+
+  // «12 líderes», «48 afiliados», «de Carlos Ruiz»
+  @Column({ type: 'text', default: '' })
+  detail: string;
+
+  // El coordinador del grupo con el que entró a la lista («Ana Pérez y sus
+  // líderes»); null: «Otros coordinadores y sueltos»
+  @Column({ type: 'text', nullable: true })
+  groupCedula: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  groupName: string | null;
+
+  // Su coordinador (para el Excel): el suyo si es líder, el de su líder si es afiliado
+  @Column({ type: 'text', nullable: true })
+  coordinatorName: string | null;
+
+  // A qué hora llegó (null: no ha llegado)
+  @Column({ type: 'timestamptz', nullable: true })
+  arrivedAt: Date | null;
+
+  // Cuándo se marcó o desmarcó en el celular: si llegan dos marcas (una
+  // guardada sin señal), queda la más nueva
+  @Column({ type: 'timestamptz', nullable: true })
+  markedAt: Date | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  addedAt: Date;
+}
+
+// Alguien que llegó y no está en EVE (después pasa a Contactos)
+@Entity('meeting_guests')
+@Index(['meetingId', 'clientId'], { unique: true })
+export class MeetingGuest {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  meetingId: number;
+
+  // Lo pone el celular: si se guardó sin señal y se manda dos veces, entra una
+  @Column({ type: 'text' })
+  clientId: string;
+
+  @Column({ type: 'text' })
+  name: string;
+
+  @Column({ type: 'text', nullable: true })
+  phone: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+}
+
+@Entity('meeting_photos')
+@Index(['meetingId'])
+export class MeetingPhoto {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  meetingId: number;
+
+  // Llave en Amazon (privada, con URL firmada al verla)
+  @Column({ type: 'text' })
+  photoPath: string;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+}

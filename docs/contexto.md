@@ -701,7 +701,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
-35. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Propuesta** (8 nov 2026, feedback del jefe
+35. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas en la rama** (8 nov 2026; Contactos sigue de propuesta). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
     **Visor** (lo usa el jefe o su asistente con el mismo usuario); el Visor sigue sin cambiar los datos
     de la campaña. Una sección nueva con tres pestañas:
@@ -732,6 +732,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Admin: **sin opción fija en el menú**. «Del Visor» sale en Validación solo mientras hay algo por
       revisar, con el número (como «Verificación»), más un aviso en su Inicio; al terminar desaparece.
       Lo agregado queda como cualquier afiliado (en su ficha: «Lo mandó el Visor»).
+    **Cómo quedó (Notas y Reuniones, en la rama):**
+    - Servidor: módulo `backend-eve/src/notebook/` (tablas de la campaña `notebook_notes`, `meetings`,
+      `meeting_attendees`, `meeting_guests`, `meeting_photos`, sin llaves foráneas: si se borra una persona
+      la libreta queda con el nombre de ese día). Todo va por `ownerUserId`: cada usuario ve solo lo suyo.
+      Las 21 rutas `/notebook/...` llevan `@Roles('viewer')` una por una (el RolesGuard no lee el de la
+      clase); el Admin y el Supervisor reciben «no permitido». La lista de una reunión se arma por grupos y
+      se guarda con lo que decía ese día (nombre, celular, rol, «48 afiliados», su coordinador); hasta 5.000
+      personas por reunión. Las marcas llegan en lote y gana la más nueva (`markedAt`), así lo guardado sin
+      señal no pisa algo más reciente. Los de fuera de EVE entran una sola vez (`clientId`). Fotos en
+      `c<campaña>/libreta/reunion-<id>/`, hasta 30 por reunión. Borrar una nota o reunión no hace respaldo
+      completo antes (es del usuario; las copias de cada noche las incluyen).
+    - Pantallas: «Mi libreta» (`#/libreta`) debajo de Inicio, solo Visor: «Para hoy» (recordatorios de hoy o
+      atrasados con «✓ Listo» y las reuniones de hoy con «Pasar lista»), pestañas Notas y Reuniones
+      (`?ver=`), ventana «Anotar» (también desde la ficha, con «Mis notas» y a cuáles reuniones fue o no
+      llegó), Nueva reunión por grupos (`?reunion=nueva`, con el conteo del servidor antes de crear) y Pasar
+      lista (`?reunion=<id>`): por coordinador, Faltan/Llegaron, buscar, «+ De EVE», los de fuera, fotos,
+      Excel y PDF (se arman en el equipo). En el computador, Reuniones es una tabla con el detalle al lado.
+    - Sin señal: la lista de las 3 últimas reuniones abiertas queda en el equipo; lo marcado y los de fuera
+      quedan en `eve:libreta:porSubir:<campaña>:<usuario>` y se suben solos al volver la señal o al abrir EVE
+      (`utils/notebookSync.js`). El aviso de arriba dice que lo marcado queda en el equipo.
+    - Falta: Contactos y «Pasar a afiliado» (con «Del Visor» del Admin), cuando el usuario diga.
 
 ## 10. Historial de entregas
 

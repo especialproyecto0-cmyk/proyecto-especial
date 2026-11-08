@@ -29,6 +29,7 @@ import { NeighborhoodsModule } from './neighborhoods/neighborhoods.module.js';
 import { CitiesModule } from './cities/cities.module.js';
 import { GLOBAL_ENTITIES } from './tenancy/entities.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { NotebookModule } from './notebook/notebook.module.js';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { JobsModule } from './jobs/jobs.module.js';
     MapModule,
     ExternalCrossModule,
     PedagogyModule,
+    NotebookModule,
     AffiliatePedagogyModule,
     TransportModule,
     LookupModule,

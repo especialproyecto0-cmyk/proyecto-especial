@@ -126,6 +126,14 @@ export function uploadAffiliatePedagogyPhoto(cedula, roundId, file) {
   })
 }
 
+// Una foto de una reunión de «Mi libreta» del Visor
+export function uploadMeetingPhoto(meetingId, file) {
+  return uploadPhoto(`Reunión ${meetingId}`, file, {
+    ticket: () => api.get(`/notebook/meetings/${meetingId}/photo-ticket`).then((res) => res.data),
+    save: (key) => api.post(`/notebook/meetings/${meetingId}/photos`, { photoPath: key }),
+  })
+}
+
 // La foto de un registro que digitó un coordinador (opcional, mientras no se haya verificado)
 export function uploadCoordinatorDraftPhoto(draftId, file) {
   return uploadPhoto(`Registro ${draftId}`, file, {

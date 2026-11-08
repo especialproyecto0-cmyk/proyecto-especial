@@ -1,0 +1,563 @@
+import { useCallback, useEffect, useState } from 'react'
+import api from '../api/axios.js'
+import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
+import useUrlTab from '../hooks/useUrlTab.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import { usePersonDetail } from '../hooks/personDetailContext.js'
+import { ownerOf } from '../utils/offlineQueue.js'
+import { ROLE_LABEL, attendanceView, meetingWhen, remindStatus, rolesLine, shortDate } from '../utils/notebook.js'
+import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport.js'
+import NoteSheet from './NoteSheet.jsx'
+import MeetingForm from './MeetingForm.jsx'
+import MeetingAttendance from './MeetingAttendance.jsx'
+
+const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones' }
+
+// «nota de hoy» · «nota de ayer» · «nota del 3 nov»
+const noteOf = (createdAt) => {
+  const day = shortDate(createdAt)
+  return day === 'hoy' || day === 'ayer' ? `nota de ${day}` : `nota del ${day}`
+}
+const PAGE = 30
+
+// «Mi libreta» del Visor (lo usa el jefe o su asistente con el mismo usuario):
+// sus notas privadas con «¿Te lo recuerdo?», «Para hoy» y sus reuniones con
+// lista de asistencia. ?reunion=<id> abre Pasar lista; ?reunion=nueva, Nueva reunión.
+export default function NotebookPanel({ user }) {
+  const route = useHashRoute()
+  const owner = ownerOf(user)
+  const open = route.query.reunion
+
+  const go = useCallback(
+    (reunion, replace = false) => {
+      const current = route
+      navigate({ path: current.path, query: { ...current.query, reunion } }, { replace })
+    },
+    [route],
+  )
+
+  if (open === 'nueva') return <MeetingForm onCancel={() => go(null)} onCreated={(d) => go(String(d.meeting.id), true)} />
+  if (open && Number(open) > 0) return <MeetingAttendance key={open} id={Number(open)} owner={owner} onBack={() => go(null)} />
+  return <NotebookHome onOpenMeeting={(id) => go(String(id))} onNewMeeting={() => go('nueva')} />
+}
+
+function NotebookHome({ onOpenMeeting, onNewMeeting }) {
+  const [tab, selectTab] = useUrlTab('ver', TAB_SLUGS, 'notes')
+  const [today, setToday] = useState(null)
+  const [todayError, setTodayError] = useState('')
+  const [sheet, setSheet] = useState(null)
+  const [version, setVersion] = useState(0)
+
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
+
+  useEffect(() => {
+    api
+      .get('/notebook/today')
+      .then((res) => {
+        setToday(res.data)
+        setTodayError('')
+      })
+      .catch(() =>
+        setTodayError(
+          navigator.onLine === false
+            ? 'Sin señal: tu libreta se ve cuando vuelva la conexión.'
+            : 'No se pudo cargar tu libreta. Intenta de nuevo.',
+        ),
+      )
+  }, [version])
+
+  async function done(note) {
+    await api.patch(`/notebook/notes/${note.id}`, { remindDone: true }).catch(() => {})
+    reload()
+  }
+
+  return (
+    <div className="space-y-5 pb-24 sm:pb-6">
+      <div className="flex items-end gap-3 flex-wrap">
+        <div className="flex-1 min-w-[220px]">
+          <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Mi libreta</h2>
+          <p className="text-[15px] text-ink-2 mt-1">Tus notas, reuniones y recordatorios. Solo los ve este usuario.</p>
+        </div>
+        <div className="hidden sm:flex gap-2">
+          <button
+            type="button"
+            onClick={() => setSheet({})}
+            className="h-11 px-4 rounded-full bg-accent text-white text-[15px] font-semibold hover:bg-accent-hover"
+          >
+            + Nota
+          </button>
+          <button
+            type="button"
+            onClick={onNewMeeting}
+            className="h-11 px-4 rounded-full bg-accent/10 text-accent text-[15px] font-semibold"
+          >
+            + Reunión
+          </button>
+        </div>
+      </div>
+
+      {todayError && <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink">{todayError}</p>}
+      {today && <ForToday today={today} onOpenNote={(n) => setSheet({ note: n })} onDone={done} onOpenMeeting={onOpenMeeting} />}
+
+      <div
+        role="tablist"
+        aria-label="Mi libreta"
+        className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-1 p-1 bg-field rounded-card-sm sm:min-w-[340px]"
+      >
+        {[
+          ['notes', `Notas${today ? ` · ${today.counts.notes}` : ''}`],
+          ['meetings', `Reuniones${today ? ` · ${today.counts.meetings}` : ''}`],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => selectTab(key)}
+            className={`min-h-9 px-4 rounded-[9px] text-[14px] ${tab === key ? 'bg-surface shadow-card-sm font-semibold text-ink' : 'text-ink-2'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'notes' ? (
+        <NotesList version={version} onOpen={(n) => setSheet({ note: n })} />
+      ) : (
+        <MeetingsList version={version} onOpenMeeting={onOpenMeeting} onChanged={reload} />
+      )}
+
+      <nav
+        aria-label="Agregar"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-hairline grid grid-cols-2 gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
+        <button type="button" onClick={() => setSheet({})} className="h-12 rounded-card-sm bg-accent text-white text-[15px] font-semibold">
+          + Nota
+        </button>
+        <button type="button" onClick={onNewMeeting} className="h-12 rounded-card-sm bg-accent/10 text-accent text-[15px] font-semibold">
+          + Reunión
+        </button>
+      </nav>
+
+      {sheet && <NoteSheet {...sheet} onClose={() => setSheet(null)} onSaved={reload} onDeleted={reload} />}
+    </div>
+  )
+}
+
+// «Para hoy»: lo que toca recordar hoy (o quedó atrasado) y las reuniones de hoy
+function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
+  const items = today.reminders.length + today.meetings.length
+  if (items === 0)
+    return <p className="text-[14px] text-ink-2 px-1">Nada para hoy. Lo que te pidas recordar sale aquí el día que escojas.</p>
+  return (
+    <section aria-label="Para hoy" className="bg-surface rounded-card shadow-card-sm px-4 py-3.5">
+      <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-2 mb-1">Para hoy · {items}</h3>
+      <ul className="divide-y divide-hairline">
+        {today.meetings.map((m) => (
+          <li key={`m${m.id}`} className="flex items-start gap-3 py-2.5">
+            <span aria-hidden="true" className="w-8 h-8 shrink-0 rounded-[10px] bg-accent/10 text-accent flex items-center justify-center">
+              👥
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[15px] font-semibold text-ink">{m.name}</span>
+              <span className="block text-[14px] text-ink-2">
+                {[m.place, meetingWhen(m.startsAt).replace(/^hoy · /, '')].filter(Boolean).join(' · ')}
+                {m.total > 0 && ` · ${m.here} de ${m.total} llegaron`}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpenMeeting(m.id)}
+              className="shrink-0 min-h-9 px-3 rounded-full bg-accent text-white text-[13px] font-semibold"
+            >
+              Pasar lista
+            </button>
+          </li>
+        ))}
+        {today.reminders.map((n) => {
+          const remind = remindStatus(n)
+          return (
+            <li key={`n${n.id}`} className="flex items-start gap-3 py-2.5">
+              <span aria-hidden="true" className="w-8 h-8 shrink-0 rounded-[10px] bg-warn/15 text-warn flex items-center justify-center">
+                🔔
+              </span>
+              <button type="button" onClick={() => onOpenNote(n)} className="flex-1 min-w-0 text-left">
+                <span className="block text-[15px] font-semibold text-ink">{n.personName ?? 'Nota'}</span>
+                <span className="block text-[14px] text-ink line-clamp-2">{n.text}</span>
+                <span className="block text-[12px] text-ink-2">
+                  {[n.role ? ROLE_LABEL[n.role] : null, noteOf(n.createdAt), remind?.tone === 'late' ? remind.text : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDone(n)}
+                className="shrink-0 min-h-9 px-3 rounded-full border border-hairline text-[13px] font-semibold text-ink"
+              >
+                ✓ Listo
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+// Páginas de una lista del servidor (notas o reuniones), con buscador
+function usePaged(path, search, version) {
+  const [state, setState] = useState({ rows: [], total: 0, loading: true, error: '', for: null })
+  const load = useCallback(
+    (offset) => {
+      setState((s) => ({ ...s, loading: true }))
+      api
+        .get(path, { params: { search, limit: PAGE, offset } })
+        .then((res) =>
+          setState((s) => ({
+            rows: offset === 0 ? res.data.rows : [...s.rows, ...res.data.rows],
+            total: res.data.total,
+            loading: false,
+            error: '',
+            for: search,
+          })),
+        )
+        .catch(() => setState((s) => ({ ...s, loading: false, error: 'No se pudo cargar. Intenta de nuevo.' })))
+    },
+    [path, search],
+  )
+  useEffect(() => {
+    const timer = setTimeout(() => load(0), search ? 300 : 0)
+    return () => clearTimeout(timer)
+  }, [load, search, version])
+  return [state, () => load(state.rows.length)]
+}
+
+function SearchBox({ value, onChange, placeholder }) {
+  return (
+    <label className="block">
+      <span className="sr-only">{placeholder}</span>
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full sm:max-w-md h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[16px] text-ink"
+      />
+    </label>
+  )
+}
+
+function NotesList({ version, onOpen }) {
+  const [search, setSearch] = useState('')
+  const [state, more] = usePaged('/notebook/notes', search.trim(), version)
+  const ficha = usePersonDetail()
+  return (
+    <div className="space-y-3">
+      <SearchBox value={search} onChange={setSearch} placeholder="Buscar por nombre o lo que anotaste" />
+      {state.error && <p className="text-[14px] text-bad">{state.error}</p>}
+      {!state.loading && state.rows.length === 0 && !state.error && (
+        <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
+          {search.trim()
+            ? `Ninguna nota con «${search.trim()}».`
+            : 'Todavía no tienes notas. Anota desde la ficha de cualquier persona o con «+ Nota».'}
+        </p>
+      )}
+      <ul className="grid gap-2.5 lg:grid-cols-2">
+        {state.rows.map((n) => {
+          const remind = remindStatus(n)
+          return (
+            <li key={n.id} className="bg-surface rounded-card-sm border border-hairline px-4 py-3">
+              <div className="flex items-center gap-2 min-w-0">
+                {n.personCedula ? (
+                  <button
+                    type="button"
+                    onClick={() => ficha?.openPerson(n.personCedula)}
+                    className="text-[15px] font-semibold text-ink hover:text-accent truncate"
+                  >
+                    {n.personName}
+                  </button>
+                ) : (
+                  <span className="text-[15px] font-semibold text-ink">Nota</span>
+                )}
+                {n.role && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-field text-ink-2">{ROLE_LABEL[n.role]}</span>}
+                <span className="ml-auto shrink-0 text-[12px] text-ink-2">{shortDate(n.createdAt)}</span>
+              </div>
+              <button type="button" onClick={() => onOpen(n)} className="block w-full text-left mt-1.5">
+                <span className="block text-[14px] leading-snug text-ink whitespace-pre-line line-clamp-4">{n.text}</span>
+                {remind && (
+                  <span
+                    className={`inline-block mt-2 text-[12px] font-semibold px-2 py-0.5 rounded-md ${remind.tone === 'later' ? 'bg-field text-ink-2' : 'bg-warn/15 text-warn'}`}
+                  >
+                    {remind.text}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {state.rows.length < state.total && (
+        <button
+          type="button"
+          onClick={more}
+          disabled={state.loading}
+          className="w-full min-h-11 rounded-card-sm bg-surface shadow-card-sm text-[14px] font-semibold text-accent"
+        >
+          {state.loading ? 'Cargando…' : `Ver más (van ${state.rows.length} de ${state.total})`}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function MeetingsList({ version, onOpenMeeting, onChanged }) {
+  const [search, setSearch] = useState('')
+  const [state, more] = usePaged('/notebook/meetings', search.trim(), version)
+  const [selected, setSelected] = useState(null)
+  const current = selected ?? state.rows[0]?.id ?? null
+
+  return (
+    <div className="space-y-3">
+      <SearchBox value={search} onChange={setSearch} placeholder="Buscar por reunión, lugar o persona" />
+      {state.error && <p className="text-[14px] text-bad">{state.error}</p>}
+      {!state.loading && state.rows.length === 0 && !state.error && (
+        <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
+          {search.trim()
+            ? `Ninguna reunión con «${search.trim()}».`
+            : 'Todavía no tienes reuniones. Crea una con «+ Reunión» y pasa lista desde el celular.'}
+        </p>
+      )}
+      {state.rows.length > 0 && (
+        <div className="lg:flex lg:items-start lg:gap-4">
+          <div className="flex-1 min-w-0">
+            {/* Celular: tarjetas. Computador: tabla. */}
+            <ul className="lg:hidden space-y-2">
+              {state.rows.map((m) => (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenMeeting(m.id)}
+                    className="w-full text-left bg-surface rounded-card-sm border border-hairline px-4 py-3"
+                  >
+                    <span className="block text-[15px] font-semibold text-ink">{m.name}</span>
+                    <span className="block text-[13px] text-ink-2">{[m.place, meetingWhen(m.startsAt)].filter(Boolean).join(' · ')}</span>
+                    <span className="block text-[13px] text-ink mt-1">
+                      {m.here} de {m.total} llegaron{m.guests ? ` · ${m.guests} de fuera de EVE` : ''}
+                      {m.photos ? ` · ${m.photos} ${m.photos === 1 ? 'foto' : 'fotos'}` : ''}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden lg:block bg-surface rounded-card shadow-card-sm overflow-hidden">
+              <table className="w-full text-[14px]">
+                <thead>
+                  <tr className="text-left text-[12px] text-ink-2 border-b border-hairline">
+                    <th className="px-4 py-3 font-semibold">Fecha</th>
+                    <th className="px-2 py-3 font-semibold">Reunión</th>
+                    <th className="px-2 py-3 font-semibold">Lugar</th>
+                    <th className="px-2 py-3 font-semibold">Llegaron</th>
+                    <th className="px-2 py-3 font-semibold text-right">Fotos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.rows.map((m) => {
+                    const pct = m.total ? Math.round((m.here / m.total) * 100) : 0
+                    const on = m.id === current
+                    return (
+                      <tr
+                        key={m.id}
+                        onClick={() => setSelected(m.id)}
+                        className={`cursor-pointer border-b border-hairline/60 ${on ? 'bg-accent/5 shadow-[inset_3px_0_0_var(--color-accent)]' : 'hover:bg-field'}`}
+                      >
+                        <td className="px-4 py-3 whitespace-nowrap text-ink">{meetingWhen(m.startsAt)}</td>
+                        <td className="px-2 py-3 font-semibold text-ink">
+                          <button type="button" onClick={() => setSelected(m.id)} className="text-left" aria-pressed={on}>
+                            {m.name}
+                          </button>
+                        </td>
+                        <td className="px-2 py-3 text-ink-2">{m.place}</td>
+                        <td className="px-2 py-3 whitespace-nowrap">
+                          {m.here} de {m.total}
+                          <span aria-hidden="true" className="block w-24 h-1.5 mt-1 rounded-full bg-hairline overflow-hidden">
+                            <span className="block h-full bg-ok" style={{ width: `${pct}%` }} />
+                          </span>
+                        </td>
+                        <td className="px-2 py-3 text-right text-ink-2">{m.photos}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {state.rows.length < state.total && (
+              <button
+                type="button"
+                onClick={more}
+                disabled={state.loading}
+                className="mt-3 w-full min-h-11 rounded-card-sm bg-surface shadow-card-sm text-[14px] font-semibold text-accent"
+              >
+                {state.loading ? 'Cargando…' : `Ver más (van ${state.rows.length} de ${state.total})`}
+              </button>
+            )}
+          </div>
+          {current && (
+            <MeetingSummary
+              key={current}
+              id={current}
+              onOpenMeeting={onOpenMeeting}
+              onDeleted={() => {
+                setSelected(null)
+                onChanged()
+              }}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// En el computador, al lado de la tabla: la reunión escogida, con sus números, Excel y PDF
+function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
+  const [detail, setDetail] = useState(null)
+  const [error, setError] = useState('')
+  const [confirm, confirmDialog] = useConfirm()
+
+  useEffect(() => {
+    api
+      .get(`/notebook/meetings/${id}`)
+      .then((res) => setDetail(res.data))
+      .catch(() => setError('No se pudo cargar la reunión.'))
+  }, [id])
+
+  async function remove() {
+    const ok = await confirm({
+      title: '¿Borrar esta reunión?',
+      message: 'Se borran su lista, quién llegó, los de fuera de EVE y las fotos. No se puede deshacer.',
+      confirmLabel: 'Borrar reunión',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await api.delete(`/notebook/meetings/${id}`)
+      onDeleted()
+    } catch {
+      setError('No se pudo borrar la reunión. Intenta de nuevo.')
+    }
+  }
+
+  const view = detail ? attendanceView(detail.attendees) : null
+  const names = (rows) => rows.slice(0, 6).map((a) => a.name)
+
+  return (
+    <aside
+      aria-label="La reunión escogida"
+      className="hidden lg:block w-[380px] shrink-0 bg-surface rounded-card shadow-card-sm p-5 space-y-4"
+    >
+      {error && <p className="text-[14px] text-bad">{error}</p>}
+      {!detail && !error && <p className="text-[14px] text-ink-2">Cargando…</p>}
+      {detail && (
+        <>
+          <div>
+            <h3 className="text-[18px] font-bold tracking-title text-ink">{detail.meeting.name}</h3>
+            <p className="text-[13px] text-ink-2 mt-0.5">
+              {[detail.meeting.place, meetingWhen(detail.meeting.startsAt)].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Stat value={view.here} label="llegaron" tone="ok" />
+            <Stat value={view.missing} label="no llegaron" />
+            <Stat value={detail.guests.length} label="no están en EVE" tone="accent" />
+          </div>
+          {view.total > 0 && (
+            <div className="border border-hairline rounded-card-sm overflow-hidden text-[13px]">
+              <p className="px-3 py-2 bg-field font-semibold text-ink">{rolesLine(view.roles)}</p>
+              {view.sections.length > 1 &&
+                view.sections.map((s) => (
+                  <p key={s.key} className="flex px-3 py-2 border-t border-hairline">
+                    <span className="flex-1 text-ink">{s.title}</span>
+                    <span className="font-semibold text-ink">
+                      {s.here} de {s.total}
+                    </span>
+                  </p>
+                ))}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => downloadMeetingExcel(detail)}
+              className="min-h-10 rounded-card-sm border border-hairline text-[14px] font-semibold text-ink hover:bg-field"
+            >
+              ⬇ Bajar Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadMeetingPdf(detail)}
+              className="min-h-10 rounded-card-sm border border-hairline text-[14px] font-semibold text-ink hover:bg-field"
+            >
+              ⬇ Bajar PDF
+            </button>
+          </div>
+          <p className="-mt-2 text-[12px] text-ink-2">Trae nombre, cédula, celular, rol, su coordinador, si llegó y a qué hora.</p>
+          {view.missing > 0 && (
+            <div>
+              <h4 className="text-[14px] font-semibold text-ink">No llegaron · {view.missing}</h4>
+              <p className="text-[13px] text-ink-2 leading-relaxed">
+                {names(detail.attendees.filter((a) => !a.arrivedAt)).join(', ')}
+                {view.missing > 6 ? '…' : ''}
+              </p>
+            </div>
+          )}
+          {detail.guests.length > 0 && (
+            <div>
+              <h4 className="text-[14px] font-semibold text-ink">No están en EVE · {detail.guests.length}</h4>
+              <p className="text-[13px] text-ink-2 leading-relaxed">
+                {detail.guests.map((g) => [g.name, g.phone].filter(Boolean).join(' · ')).join(' — ')}
+              </p>
+            </div>
+          )}
+          {detail.photos.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {detail.photos.map((p, i) => (
+                <a
+                  key={p.id}
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-[72px] h-14 rounded-card-sm overflow-hidden bg-field"
+                  aria-label={`Ver la foto ${i + 1}`}
+                >
+                  {p.thumbUrl && <img src={p.thumbUrl} alt="" className="w-full h-full object-cover" />}
+                </a>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenMeeting(id)}
+            className="w-full min-h-11 rounded-full bg-accent/10 text-accent text-[14px] font-semibold"
+          >
+            {detail.meeting.finishedAt ? 'Seguir pasando lista' : 'Pasar lista'}
+          </button>
+          <button type="button" onClick={remove} className="w-full min-h-10 text-[13px] font-medium text-bad">
+            Borrar reunión
+          </button>
+        </>
+      )}
+      {confirmDialog}
+    </aside>
+  )
+}
+
+function Stat({ value, label, tone }) {
+  const color = tone === 'ok' ? 'bg-ok/10 text-ok' : tone === 'accent' ? 'bg-accent/10 text-accent' : 'bg-field text-ink'
+  return (
+    <div className={`rounded-card-sm px-3 py-2.5 ${color}`}>
+      <p className="text-[20px] font-bold tabular-nums">{value}</p>
+      <p className="text-[12px] text-ink">{label}</p>
+    </div>
+  )
+}

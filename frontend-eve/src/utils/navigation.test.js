@@ -24,10 +24,13 @@ describe('menuFor', () => {
     )
   })
 
-  it('Visor: lo mismo que tenía antes, más Inicio', () => {
+  it('Visor: lo mismo que tenía antes, más Inicio y «Mi libreta» (justo debajo de Inicio)', () => {
     expect(ids(menuFor('viewer')).sort()).toEqual(
-      ['home', 'search', 'organization', 'reports', 'graphs', 'pedagogy', 'map', 'transport'].sort(),
+      ['home', 'notebook', 'search', 'organization', 'reports', 'graphs', 'pedagogy', 'map', 'transport'].sort(),
     )
+    expect(ids(menuFor('viewer')).slice(0, 2)).toEqual(['home', 'notebook'])
+    expect(ids(menuFor('admin'))).not.toContain('notebook')
+    expect(ids(menuFor('supervisor'))).not.toContain('notebook')
   })
 
   it('las opciones de una misma sección quedan juntas (los títulos de sección se pintan una sola vez)', () => {

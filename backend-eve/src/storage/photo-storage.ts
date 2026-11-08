@@ -95,6 +95,21 @@ export const isPersonPhotoKey = (
   isS3Key(key) &&
   new RegExp(`^c${campaignId}/personas/${segment(cedula)}/[A-Za-z0-9_-]+\\.jpg$`).test(key);
 
+// Una foto de una reunión de «Mi libreta» del Visor (ver notebook/meetings.service.ts)
+export const meetingPhotoKey = (
+  meetingId: number,
+  mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/libreta/reunion-${segment(meetingId)}/${segment(mark)}.jpg`;
+
+export const isMeetingPhotoKey = (
+  key: unknown,
+  meetingId: number,
+  campaignId = currentCampaignId(),
+): key is string =>
+  typeof key === 'string' &&
+  new RegExp(`^c${campaignId}/libreta/reunion-${segment(meetingId)}/[A-Za-z0-9_-]+\\.jpg$`).test(key);
+
 export const thumbKeyOf = (key: string) =>
   key.replace(/^(c\d+)\//, '$1/miniaturas/');
 

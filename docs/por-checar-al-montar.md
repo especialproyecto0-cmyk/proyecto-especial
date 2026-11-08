@@ -57,6 +57,14 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **«Mi libreta» del Visor** (noviembre 2026): al arrancar, cada campaña crea sola sus tablas
+      nuevas (`notebook_notes`, `meetings`, `meeting_attendees`, `meeting_guests`, `meeting_photos`), vacías.
+      Las fotos de las reuniones van al mismo bucket en `c<campaña>/libreta/reunion-<id>/` (y su miniatura
+      en `c<campaña>/miniaturas/libreta/…`); no hay que configurar nada. Revisar en el servidor montado:
+      entrar como Visor → «Mi libreta» (debajo de Inicio), anotar sobre alguien, crear una reunión y pasar
+      lista desde el celular; con el Admin, la opción no sale y el servidor responde «no permitido».
+      Las tablas entran solas en los respaldos (son de la campaña).
+
 - [ ] **Índice de afiliados por cédula** (noviembre 2026): al arrancar, cada servidor arma en cada
       campaña el índice `affiliates_cedula_order` (para ordenar Organización › Afiliados por cédula
       como número). Se arma sin frenar a nadie (CONCURRENTLY) y una sola vez; en los registros sale

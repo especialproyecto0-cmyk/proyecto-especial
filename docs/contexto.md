@@ -723,6 +723,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     detalle, Excel y PDF), nuevo contacto (aviso si la cédula ya está en EVE), contactos con «Pasar a
     afiliado» y, para el Admin, una opción nueva **«Del Visor»** en Personas (con el número pendiente) para
     agregar o no agregar con motivo. Los nombres de los diseños son de ejemplo.
+    **Ajustes propuestos** (8 nov 2026, por lo que dijo el usuario; falta su visto bueno):
+    - Reuniones de **varios coordinadores y líderes**: la lista se arma juntando grupos (coordinadores,
+      uno, varios o todos; los líderes de uno o varios coordinadores; personas sueltas de EVE; copiar la
+      lista de otra reunión) y dice cuántos de cada uno. Al pasar lista, cada fila dice si es coordinador
+      o líder y de quién; filtro por coordinador con su propio conteo. El Excel lleva rol y coordinador.
+    - Admin: **sin opción fija en el menú**. «Del Visor» sale en Validación solo mientras hay algo por
+      revisar, con el número (como «Verificación»), más un aviso en su Inicio; al terminar desaparece.
+      Lo agregado queda como cualquier afiliado (en su ficha: «Lo mandó el Visor»).
 
 ## 10. Historial de entregas
 

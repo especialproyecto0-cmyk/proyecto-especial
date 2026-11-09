@@ -272,6 +272,29 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
     }
   }
 
+  // Borrar la reunión (también desde el celular): su lista, quién llegó, los de fuera de EVE y las fotos
+  async function removeMeeting() {
+    const ok = await confirm({
+      title: '¿Borrar esta reunión?',
+      message: 'Se borran su lista, quién llegó, los de fuera de EVE y las fotos. No se puede deshacer.',
+      confirmLabel: 'Borrar reunión',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await api.delete(`/notebook/meetings/${id}`)
+      // Lo que quedaba por subir de esta reunión ya no hace falta
+      changePending((s) => ({ ...s, marks: s.marks.filter((m) => m.meetingId !== id), guests: s.guests.filter((g) => g.meetingId !== id) }))
+      onBack()
+    } catch (err) {
+      setNotice(
+        navigator.onLine === false
+          ? 'Sin señal: para borrar la reunión hace falta conexión.'
+          : err.response?.data?.message || 'No se pudo borrar la reunión. Intenta de nuevo.',
+      )
+    }
+  }
+
   async function finish() {
     try {
       const res = await api.patch(`/notebook/meetings/${id}`, { finished: !detail.meeting.finishedAt })
@@ -297,7 +320,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
   const exclude = new Set(seen.attendees.map((a) => a.cedula))
 
   return (
-    <div className="max-w-2xl mx-auto space-y-3 pb-28 sm:pb-6">
+    <div className="max-w-2xl mx-auto min-w-0 space-y-3 pb-28 sm:pb-6 [overflow-wrap:anywhere]">
       <div className="flex items-center gap-2">
         <BackLink onBack={onBack} />
         <span className="ml-auto">
@@ -562,6 +585,10 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
           ⬇ Bajar PDF
         </button>
       </div>
+
+      <button type="button" onClick={removeMeeting} className="w-full min-h-11 text-[14px] font-medium text-bad">
+        Borrar esta reunión
+      </button>
 
       <div className="fixed sm:static bottom-0 inset-x-0 z-20 bg-surface sm:bg-transparent border-t border-hairline sm:border-0 px-4 sm:px-0 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-0">
         <button

@@ -63,7 +63,7 @@ export default function MeetingForm({ onCancel, onCreated }) {
   const field = 'w-full h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[16px] text-ink'
 
   return (
-    <form onSubmit={create} className="max-w-2xl mx-auto space-y-4 pb-40 sm:pb-6">
+    <form onSubmit={create} className="max-w-2xl mx-auto min-w-0 space-y-4 pb-40 sm:pb-6 [overflow-wrap:anywhere]">
       <button
         type="button"
         onClick={onCancel}

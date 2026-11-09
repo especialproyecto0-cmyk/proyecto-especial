@@ -1352,6 +1352,12 @@
     "what": "Sin señal, toma una foto de la reunión.",
     "expect": "Queda con borde naranja y «Por subir · 1»; al volver la señal (o al abrir EVE después) se sube sola.",
     "tag": "cel"
+   },
+   {
+    "id": "lib-borrar",
+    "what": "En el celular, entra a una reunión y toca «Borrar esta reunión» (abajo, después de Excel y PDF). Anota también una nota con un enlace largo.",
+    "expect": "Pregunta antes de borrar; al confirmar vuelve a Mi libreta y la reunión ya no está. La nota con el enlace largo no ensancha la pantalla (no sale una franja gris a la derecha).",
+    "tag": "cel"
    }
   ]
  },

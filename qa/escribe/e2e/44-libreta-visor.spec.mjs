@@ -228,3 +228,33 @@ test('[lib-agregar] [lib-todos-coord] [lib-caras] [lib-sus-lideres] [lib-filtros
   await ok('DELETE', `/notebook/meetings/${id}`, 'viewer')
   await ok('DELETE', `/notebook/notes/${note.id}`, 'viewer')
 })
+
+// En el celular: una nota con un enlace largo no ensancha la página, y la reunión se borra desde ahí
+test('[lib-borrar] En el celular: el texto largo no se sale de la pantalla y «Borrar esta reunión» dentro de la reunión', async ({ page }) => {
+  const c = await makeCoordinator(44, 5, { firstName: 'COORD LIBRETA BORRAR' })
+  await makeLeader(44, 51, c.cedula, { firstName: 'LIDER LIBRETA BORRAR' })
+  const note = await ok('POST', '/notebook/notes', 'viewer', {
+    text: `Ver el grupo https://www.facebook.com/groups/lideresdelsurbarranquilla/permalink/1234567890123456789 (${RUN})`,
+  })
+  const meeting = await ok('POST', '/notebook/meetings', 'viewer', {
+    name: `Reunión para borrar ${RUN}`,
+    place: 'Sonalis',
+    startsAt: new Date().toISOString(),
+    groups: { leadersOf: [c.cedula] },
+  })
+  const w = await enterAs(page, 'viewer')
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const path of ['/#/libreta', `/#/libreta?reunion=${meeting.meeting.id}`]) {
+    await page.goto(path)
+    await settle(page, 1000)
+    const width = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth }))
+    expect(width.page, `${path}: la página no es más ancha que la pantalla`).toBeLessThanOrEqual(width.screen)
+  }
+  await page.getByRole('button', { name: 'Borrar esta reunión' }).click()
+  await page.getByRole('dialog', { name: '¿Borrar esta reunión?' }).getByRole('button', { name: 'Borrar reunión' }).click()
+  await expect(page.getByRole('heading', { name: 'Mi libreta' })).toBeVisible()
+  const left = await ok('GET', `/notebook/meetings?search=${RUN}`, 'viewer')
+  expect(left.rows.map((m) => m.id)).not.toContain(meeting.meeting.id)
+  await expectHealthy(page, w)
+  await ok('DELETE', `/notebook/notes/${note.id}`, 'viewer')
+})

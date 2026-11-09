@@ -101,7 +101,7 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
   }
 
   return (
-    <div className="space-y-5 pb-24 sm:pb-6">
+    <div className="min-w-0 space-y-5 pb-24 sm:pb-6 [overflow-wrap:anywhere]">
       <div className="flex items-end gap-3 flex-wrap">
         <div className="flex-1 min-w-[220px]">
           <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Mi libreta</h2>
@@ -431,7 +431,7 @@ function NotesList({ version, onOpen }) {
         </FiltersSheet>
       )}
       {byPerson ? (
-        <ul className="grid gap-2.5 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
           {state.rows.map((p) => (
             <li key={p.personCedula ?? 'sueltas'}>
               <button
@@ -454,7 +454,7 @@ function NotesList({ version, onOpen }) {
           ))}
         </ul>
       ) : (
-      <ul className="grid gap-2.5 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
         {state.rows.map((n) => {
           const remind = remindStatus(n)
           return (

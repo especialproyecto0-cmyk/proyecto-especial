@@ -56,7 +56,7 @@ export default function PersonNotebookSection({ cedula, name, role }) {
   }
 
   return (
-    <section aria-label="Mis notas y reuniones" className="space-y-3">
+    <section aria-label="Mis notas y reuniones" className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
       <div className="bg-surface rounded-card shadow-card-sm p-4 space-y-3">
         <div className="flex items-center gap-2">
           <h3 className="text-[16px] font-semibold text-ink">Mis notas{notes ? ` · ${notes.total}` : ''}</h3>

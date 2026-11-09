@@ -823,6 +823,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       de Nueva reunión (líderes de…, coordinadores, una persona, copiar otra reunión, alguien de
       fuera). Dice antes cuántos entran y cuántos ya estaban, no toca lo marcado y suma los grupos. Más
       «Quitar este grupo» (solo los que no han llegado). Necesita señal.
+      Ajuste del usuario (9 nov):
+      - Pasar lista se queda con el chulito de hoy: se toca la fila y el círculo se pone verde.
+      - Lo que se busca es agregar gente estando dentro de la reunión marcando, igual que al crearla.
+        Por eso «+ Agregar» va donde hoy está «+ De EVE», con estas opciones:
+        - Una persona de EVE (puede entrar ya con chulito);
+        - Líderes de uno o varios coordinadores (con sus coordinadores, si se quiere);
+        - Coordinadores: «Todos los coordinadores» o escogerlos con casillas; los que ya están salen
+          «Ya está»;
+        - Copiar otra reunión;
+        - Alguien que no está en EVE.
     - **Filtros** con su número en cada botón, en el servidor:
       - Notas: Por recordar, Atrasadas, Hechas, Sin recordatorio; sobre quién (rol); la gente de un
         coordinador; cuándo se anotó; orden; «Ver por persona».

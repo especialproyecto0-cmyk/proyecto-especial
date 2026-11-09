@@ -759,7 +759,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
-36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; Contactos sigue de propuesta; ADR 0006). **Lo que ve el Admin: hecho, en la rama** (9 nov 2026; ADR 0007). Feedback del jefe
+36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; Contactos sigue de propuesta; ADR 0006). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
     **Visor** (lo usa el jefe o su asistente con el mismo usuario); el Visor sigue sin cambiar los datos
     de la campaña. Una sección nueva con tres pestañas:
@@ -893,7 +893,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Fotos de reunión sin señal** (`utils/meetingPhotoQueue.js`, IndexedDB): la foto ya achicada
       queda en el equipo con borde naranja y «Por subir · N», y se sube sola al volver la señal, cada 20
       s o al abrir EVE (`flushMeetingPhotos` en `utils/notebookSync.js`). Las miniaturas cargan al verse.
-    **Arreglo hecho** (9 nov 2026, «dale, hazlo así»; en la rama): en la app instalada, en Notas, pasar de «Lista»
+    **Arreglo hecho** (9 nov 2026, «dale, hazlo así»; en main): en la app instalada, en Notas, pasar de «Lista»
     a «Por persona» (o al revés) sacaba «No se pudo abrir esta pantalla» aunque hubiera internet; con
     «Volver a intentar» sí abría. Causa: mientras llegan las filas de la vista nueva, la pantalla dibuja las
     de la vista anterior con el dibujo de la nueva y una fecha vacía rompe `shortDate`. Arreglo: las filas
@@ -901,7 +901,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     (`hooks/usePagedList.js`, ahora común a la libreta del Visor y a la del Admin), y una fecha mala sale
     vacía en vez de romper la pantalla (`shortDate`, `dayLabel`, `timeLabel`, `meetingWhen`,
     `meetingBadge`). Prueba `[lib-vista]` (red lenta, cambiar de vista varias veces).
-    **Lo que ve el Admin: hecho, en la rama** (9 nov 2026, «dale, hazlo así»; ADR 0007; diseño en la
+    **Lo que ve el Admin: hecho, en main** (9 nov 2026, «dale, hazlo así»; ADR 0007; diseño en la
     sección 4 del lienzo https://claude.ai/artifact/3TGD93Vp7kieaJsDaro8hV). El usuario pidió que el Admin
     vea las reuniones y que las notas sean privadas: solo «Notas N» y, para leerlas, el código de seguridad.
     - «Libreta del Visor» en Campo del menú del Admin, con «De: <Visor>» si hay varios. Pestañas
@@ -944,12 +944,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **9 nov 2026** — «Libreta del Visor» para el Admin y arreglo de Notas (punto 36, ADR 0007; en la rama,
-  «dale, hazlo así»). El Admin ve en Campo las reuniones del Visor (solo mirar, con Excel y PDF) y de sus
+- **9 nov 2026** — «Libreta del Visor» para el Admin y arreglo de Notas (punto 36, ADR 0007). Subido a
+  main («súbelo a main cuando pase la QA»; main no había avanzado, 61487c6). El Admin ve en Campo las reuniones del Visor (solo mirar, con Excel y PDF) y de sus
   notas solo cuántas; para leerlas pone el código de seguridad: 15 minutos, solo leer, 5 malos y espera
   de 15 minutos, y el Visor ve «El Admin abrió tus notas». En la ficha del Admin, las reuniones del Visor
   con esa persona y cuántas notas tiene. Arreglado: en la app instalada, pasar de «Lista» a «Por persona»
-  sacaba «No se pudo abrir esta pantalla».
+  sacaba «No se pudo abrir esta pantalla». Pruebas: pantallas 672; servidor 883; lint y compilación sin
+  errores; navegador en computador y celular (sin salirse del ancho). QA que mira: 3999 bien, 0 fallas (22
+  saltadas); QA que escribe: 91 bien, 0 fallas, la base quedó como estaba.
 - **9 nov 2026** — Digitar: mientras dice «Guardando…» los campos quedan quietos y, al terminar, el
   cursor vuelve a la cédula. Antes, con señal débil (hasta 15 s guardando), lo que se escribía de la
   siguiente persona se borraba al limpiarse el formulario. En Digitar del coordinador (y su ayudante) y

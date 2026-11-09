@@ -809,7 +809,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       quedan en `eve:libreta:porSubir:<campaña>:<usuario>` y se suben solos al volver la señal o al abrir EVE
       (`utils/notebookSync.js`). El aviso de arriba dice que lo marcado queda en el equipo.
     - Falta: Contactos y «Pasar a afiliado» (con «Del Visor» del Admin), cuando el usuario diga.
-    **Mejoras propuestas (9 nov 2026, por definir; esperando el visto bueno de la maqueta y el «dale»).**
+    **Mejoras (9 nov 2026): hechas, en la rama** (aprobadas con «dale, hazlo así»; ver «Cómo quedaron las
+    mejoras» más abajo).
     El usuario pidió revisar la libreta a gran escala y como experto en UX/UI. Maqueta (lienzo, 9
     pantallas): https://claude.ai/artifact/4dLVLkRJGgkckUSeF1UuMz (privada).
     - Revisado:
@@ -853,8 +854,55 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       las miniaturas cargan al verse.
     - Orden propuesto: 1) agregar a la lista y la ficha (~3–4 días); 2) filtros (~2–3); 3) fotos sin
       señal (~1–2). Contactos sigue pendiente como estaba.
+    - Pedido del usuario mientras se hacía (9 nov): **la cara de cada persona al pasar lista**, pequeña,
+      para no tener que preguntar el nombre.
+    **Cómo quedaron las mejoras (9 nov 2026, en la rama):**
+    - **Pasar lista**: el chulito de siempre; en cada fila, la cara pequeña de la persona (sin foto, sus
+      iniciales; los coordinadores con borde azul). El servidor da las caras de las filas que se ven, de
+      a 100 (`POST /notebook/faces`); sin señal salen las iniciales (`hooks/useNotebookFaces.js`,
+      `pages/NotebookFace.jsx`).
+    - **«+ Agregar»** (donde estaba «+ De EVE»; `pages/MeetingAddSheet.jsx`):
+      - una persona de EVE (entra con chulito) o alguien que no está en EVE (sirve sin señal);
+      - o grupos, con el mismo armado de Nueva reunión (`pages/MeetingGroupsPicker.jsx`, que ahora usan
+        las dos): líderes de uno o varios coordinadores, coordinadores (todos o algunos; los que ya
+        están salen «Ya está»), copiar otra reunión;
+      - antes de agregar dice cuántos entran y cuántos ya estaban
+        (`POST /notebook/meetings/:id/add-groups/preview`); al agregar no toca los chulitos, los nuevos
+        salen en su grupo (un coordinador o líder cuyo grupo ya está en la reunión entra en ese grupo),
+        con «N nuevos» y «Quitar este grupo», que quita solo a los que no han llegado
+        (`DELETE /notebook/meetings/:id/groups/:cedula`). La reunión guarda lo agregado en
+        `groups.added`. En el computador, el detalle tiene «+ Agregar a la lista» (`?agregar=1`).
+    - **La ficha** (`PersonNotebookSection.jsx` y sus partes, en `GET /notebook/person/:cedula/...`):
+      `summary` (notas: pendientes y 3 últimas; reuniones: fue a X de Y, la tira de las últimas 12, la
+      última, la próxima y las 3 recientes; cuántas fotos; si es coordinador, sus líderes), `meetings`
+      (Todas · Fue · No llegó · Próximas, de a 20, con las fotos de cada una), `photos` (de las reuniones
+      a las que fue, de a 30, firmadas solo las de la página, con el visor de fotos), `leaders` («Sus
+      líderes en tus reuniones»: Todos · Nunca han ido · Faltan mucho · Más cumplidos, de a 30, con la
+      cara; cuenta las reuniones que ya pasaron donde el líder estaba en la lista) y `notes` («Ver las N
+      notas», con buscador). Una reunión de hoy en la que no ha llegado cuenta como próxima, no como
+      «no llegó».
+    - **Filtros** (`pages/NotebookFilters.jsx`, `hooks/useQueryFilters.js`): quedan en la dirección
+      (?estado=, ?sobre=, ?de=, ?anotada=, ?cuando=, ?con=, ?asistencia=, ?fotos=, ?lugar=…); en el
+      celular en la ventana «Filtros» y en el computador a la vista. Notas: Todas · Por recordar ·
+      Atrasadas · Hechas · Sin recordatorio, sobre quién, la gente de un coordinador, cuándo se anotó,
+      orden y «Por persona» (`GET /notebook/notes/by-person`). Reuniones: Todas · Próximas · Hoy ·
+      Pasadas · Sin terminar, con un coordinador, asistencia baja, fotos, lugar (los 12 más usados),
+      fechas, y el resumen de lo filtrado; cada reunión con su marca (Próxima, Hoy, Sin terminar).
+    - **Fotos de reunión sin señal** (`utils/meetingPhotoQueue.js`, IndexedDB): la foto ya achicada
+      queda en el equipo con borde naranja y «Por subir · N», y se sube sola al volver la señal, cada 20
+      s o al abrir EVE (`flushMeetingPhotos` en `utils/notebookSync.js`). Las miniaturas cargan al verse.
 
 ## 10. Historial de entregas
+
+- **9 nov 2026** — «Mi libreta»: «+ Agregar» dentro de la reunión, las caras al pasar lista, la ficha con
+  reuniones, fotos y sus líderes, filtros en Notas y Reuniones, y fotos de reunión sin señal (punto 36,
+  «Cómo quedaron las mejoras»). En la rama. Pruebas: servidor 872 (11 nuevas), pantallas 671 (8
+  nuevas); lint sin errores nuevos; compilación bien; rutas nuevas solo del Visor (foto de permisos al
+  día). Revisado en el navegador (celular y computador) con datos de prueba: pasar lista con caras,
+  «+ Agregar» con líderes de otro coordinador y todos los coordinadores, quitar grupo, foto sin señal
+  que sube al volver la señal, ficha del líder y del coordinador, fotos de sus reuniones en grande y los
+  filtros; nada se sale de la pantalla y sin errores. QA que escribe (solo la libreta): 3 pasaron
+  (con `[lib-agregar]`, `[lib-todos-coord]`, `[lib-caras]`, `[lib-sus-lideres]`, `[lib-filtros]` nuevas).
 
 - **9 nov 2026** — Se usa también la sesión de la rama `claude/ecstatic-maxwell-ky0tyy`; las dos
   sesiones pueden mover el código (ver §2). Se trajo main (444bb82, con «Mi libreta»); pruebas en esta

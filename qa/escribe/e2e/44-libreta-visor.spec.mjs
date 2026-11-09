@@ -113,13 +113,118 @@ test('[lib-anotar] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-p
   expect(pdf.bytes.subarray(0, 4).toString()).toBe('%PDF')
   await shot(page, 'libreta-computador')
 
-  // En la ficha: a cuál reunión fue
+  // En la ficha: a cuál reunión fue (la reunión es de más tarde hoy: cuenta como que fue)
   await page.goto(`/#/libreta?ver=reuniones&ficha=${l1.cedula}`)
   await settle(page, 800)
-  await expect(page.getByRole('region', { name: 'Mis notas y reuniones' }).getByText('Reuniones · asistió a 1')).toBeVisible()
+  const meetingsBox = page.getByRole('region', { name: 'Mis notas y reuniones' }).getByRole('group', { name: 'Mis reuniones con esta persona' })
+  await expect(meetingsBox.getByText('1 de 1')).toBeVisible()
+  await expect(meetingsBox.getByRole('listitem', { name: new RegExp(`^Reunión QA ${RUN}.*: fue$`) })).toBeVisible()
   await expectHealthy(page, w)
 
   // Dejarlo como estaba
   await ok('DELETE', `/notebook/meetings/${id}`, 'viewer')
   for (const n of (await ok('GET', `/notebook/notes?search=${RUN}`, 'viewer')).rows) await ok('DELETE', `/notebook/notes/${n.id}`, 'viewer')
+})
+
+test('[lib-agregar] [lib-todos-coord] [lib-caras] [lib-sus-lideres] [lib-filtros] Mi libreta: agregar gente dentro de la reunión, la ficha y los filtros', async ({
+  page,
+}) => {
+  // Dos coordinadores: el de la reunión (2 líderes) y el que se agrega después (1 líder)
+  const c3 = await makeCoordinator(44, 3, { firstName: 'COORD LIBRETA TRES' })
+  const l31 = await makeLeader(44, 31, c3.cedula, { firstName: 'LIDER LIBRETA DANI' })
+  await makeLeader(44, 32, c3.cedula, { firstName: 'LIDER LIBRETA EVA' })
+  const c4 = await makeCoordinator(44, 4, { firstName: 'COORD LIBRETA CUATRO' })
+  await makeLeader(44, 41, c4.cedula, { firstName: 'LIDER LIBRETA FER' })
+  const name = `Reunión agregar ${RUN}`
+  const created = await ok('POST', '/notebook/meetings', 'viewer', {
+    name,
+    place: 'Sede QA',
+    startsAt: new Date(Date.now() - 3600e3).toISOString(),
+    groups: { leadersOf: [c3.cedula], withCoordinator: true },
+  })
+  const id = created.meeting.id
+  const note = await ok('POST', '/notebook/notes', 'viewer', {
+    text: `Para recordar hoy (${RUN})`,
+    personCedula: l31.cedula,
+    remindOn: colombiaToday(),
+  })
+  const w = await enterAs(page, 'viewer')
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // Las caras: el servidor las da solo al Visor y de a 100
+  const faces = await ok('POST', '/notebook/faces', 'viewer', { cedulas: [c3.cedula, l31.cedula] })
+  expect(Array.isArray(faces.faces)).toBe(true)
+  const notMine = await request('POST', '/notebook/faces', { role: 'admin', body: { cedulas: [c3.cedula] } })
+  if (notMine.status !== 401) expect(notMine.status).toBe(403)
+
+  // Pasar lista: chulito al coordinador y a un líder
+  await page.goto(`/#/libreta?reunion=${id}`)
+  await settle(page, 800)
+  await page.getByRole('button', { name: /^COORD LIBRETA TRES .*toca para marcar que llegó/ }).click()
+  await page.getByRole('button', { name: /^LIDER LIBRETA DANI .*toca para marcar que llegó/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'llegaron' })).toContainText('2 de 3 llegaron')
+
+  // «+ Agregar»: los líderes del otro coordinador, con él; los chulitos no cambian
+  await page.getByRole('button', { name: '+ Agregar' }).click()
+  const add = page.getByRole('dialog', { name: 'Agregar a la lista' })
+  await add.getByRole('button', { name: '+ Líderes de…' }).click()
+  const pick = page.getByRole('dialog', { name: 'Líderes de…' })
+  await pick.getByLabel('Buscar coordinador').fill(c4.cedula)
+  await pick.getByRole('button', { name: /^COORD LIBRETA CUATRO/ }).click()
+  await pick.getByRole('button', { name: 'Listo' }).click()
+  await expect(add.getByRole('status')).toContainText('Se agregan 2: 1 coordinador y 1 líder')
+  await shot(page, 'libreta-agregar')
+  await add.getByRole('button', { name: 'Agregar 2 a la lista' }).click()
+  await expect(add).toBeHidden()
+  await expect(page.getByText('Se agregaron 2 personas a la lista, sin chulito.')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'llegaron' })).toContainText('2 de 5 llegaron')
+  await expect(page.getByText('2 nuevos')).toBeVisible()
+
+  // «Todos los coordinadores»: los que ya están no se repiten (no se agrega, solo se mira)
+  await page.getByRole('button', { name: '+ Agregar' }).click()
+  await add.getByRole('button', { name: '+ Coordinadores' }).click()
+  await page.getByRole('dialog', { name: 'Coordinadores' }).getByRole('button', { name: /Todos los coordinadores/ }).click()
+  await expect(add.getByRole('status')).toContainText('2 ya estaban en la lista')
+  await page.keyboard.press('Escape')
+  await expect(add).toBeHidden()
+
+  // «Quitar este grupo»: se van los dos nuevos (no han llegado)
+  await page.getByRole('button', { name: 'Quitar este grupo (los que no han llegado)' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Quitar de la lista' }).click()
+  await expect(page.getByText('Se quitaron 2 personas de la lista.')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'llegaron' })).toContainText('2 de 3 llegaron')
+  await expect(page.getByText('✓ Al día')).toBeVisible({ timeout: 30_000 })
+
+  // La ficha del coordinador: sus líderes en tus reuniones
+  await page.goto(`/#/libreta?ficha=${c3.cedula}`)
+  await settle(page, 800)
+  const leaders = page.getByRole('group', { name: 'Sus líderes en tus reuniones' })
+  await expect(leaders).toContainText('De sus 2 líderes: 1 han ido al menos a una · 1 nunca')
+  await expect(leaders.getByRole('button', { name: /^LIDER LIBRETA EVA .*Nunca ha ido · 0 de 1/ })).toBeVisible()
+  await leaders.getByRole('button', { name: /^Todos · 2/ }).click()
+  await expect(leaders.getByRole('button', { name: /^LIDER LIBRETA DANI .*Fue a 1 de 1/ })).toBeVisible()
+  await shot(page, 'libreta-ficha-coordinador')
+  await page.keyboard.press('Escape')
+
+  // Filtros: Reuniones de hoy y con ese coordinador; no está en «Próximas»
+  await page.goto(`/#/libreta?ver=reuniones&cuando=today&con=${c3.cedula}&cn=COORD`)
+  await settle(page, 800)
+  await expect(page.getByRole('button', { name: name }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Quitar el filtro: Con COORD' })).toBeVisible()
+  await page.getByRole('group', { name: 'Cuándo' }).getByRole('button', { name: /^Próximas/ }).click()
+  await expect(page.getByRole('button', { name: name })).toHaveCount(0)
+  // Notas: «Por recordar» la trae; «Sobre coordinadores», no
+  await page.goto('/#/libreta?estado=pending')
+  await settle(page, 800)
+  await expect(page.getByText(`Para recordar hoy (${RUN})`).first()).toBeVisible()
+  await expect(page.getByText(/^\d+ notas? · las más nuevas primero$/)).toBeVisible()
+  await page.goto('/#/libreta?estado=pending&sobre=coordinator')
+  await settle(page, 800)
+  await expect(page.getByText('Ninguna nota con esos filtros.')).toBeVisible()
+  await shot(page, 'libreta-filtros')
+  await expectHealthy(page, w)
+
+  // Dejarlo como estaba
+  await ok('DELETE', `/notebook/meetings/${id}`, 'viewer')
+  await ok('DELETE', `/notebook/notes/${note.id}`, 'viewer')
 })

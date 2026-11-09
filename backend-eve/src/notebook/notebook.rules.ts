@@ -13,6 +13,8 @@ export const MAX_MARKS = 5000;
 export const MAX_PICKS = 500;
 export const MAX_PHOTOS = 30;
 export const PAGE_MAX = 100;
+// Caras que se piden a la vez (las filas que se ven al pasar lista)
+export const FACES_MAX = 100;
 
 const DAY = 24 * 3600 * 1000;
 
@@ -28,6 +30,24 @@ export function colombiaDayRange(day: string): { from: Date; to: Date } {
 }
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+
+const shiftDay = (day: string, days: number) => new Date(Date.parse(`${day}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+// Las fechas de un filtro: hoy, los últimos 7 días, este mes o desde–hasta (días
+// de Colombia, el «hasta» incluido). null: sin límite de ese lado.
+export function daysFilter(
+  query: { when?: unknown; from?: unknown; to?: unknown },
+  now = new Date(),
+): { from: Date | null; to: Date | null } {
+  const today = colombiaToday(now);
+  if (query.when === 'today') return colombiaDayRange(today);
+  if (query.when === 'week') return { from: colombiaDayRange(shiftDay(today, -6)).from, to: colombiaDayRange(today).to };
+  if (query.when === 'month') return { from: colombiaDayRange(`${today.slice(0, 8)}01`).from, to: colombiaDayRange(today).to };
+  let a = isDay(query.from) ? query.from : null;
+  let b = isDay(query.to) ? query.to : null;
+  if (a && b && a > b) [a, b] = [b, a];
+  return { from: a ? colombiaDayRange(a).from : null, to: b ? colombiaDayRange(b).to : null };
+}
 
 // Texto limpio: sin espacios de más; null si queda vacío
 export function cleanText(value: unknown, max: number): string | null {
@@ -196,6 +216,10 @@ export function cleanGroups(input: unknown): { error: string } | ListGroups {
     copyFrom,
   };
 }
+
+// ¿Escogió algún grupo? (para agregar a una reunión que ya existe hace falta al menos uno)
+export const hasAnyGroup = (g: ListGroups): boolean =>
+  g.allCoordinators || g.coordinators.length > 0 || g.leadersOf.length > 0 || g.people.length > 0 || g.copyFrom !== null;
 
 // Alguien que entra a la lista, de dónde salió y con qué prioridad (si queda
 // en dos grupos, cuenta una vez: gana el de «Líderes de…», que es su grupo)

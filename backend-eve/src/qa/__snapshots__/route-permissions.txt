@@ -237,13 +237,17 @@ GET    /map/voting-places                                               admin, s
 GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
 GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator, ayudante
+POST   /notebook/faces                                                  viewer
 GET    /notebook/meetings                                               viewer
 POST   /notebook/meetings                                               viewer
 DELETE /notebook/meetings/:id                                           viewer
 GET    /notebook/meetings/:id                                           viewer
 PATCH  /notebook/meetings/:id                                           viewer
+POST   /notebook/meetings/:id/add-groups                                viewer
+POST   /notebook/meetings/:id/add-groups/preview                        viewer
 POST   /notebook/meetings/:id/attendees                                 viewer
 DELETE /notebook/meetings/:id/attendees/:cedula                         viewer
+DELETE /notebook/meetings/:id/groups/:cedula                            viewer
 POST   /notebook/meetings/:id/guests                                    viewer
 DELETE /notebook/meetings/:id/guests/:guestId                           viewer
 POST   /notebook/meetings/:id/marks                                     viewer
@@ -255,7 +259,13 @@ GET    /notebook/notes                                                  viewer
 POST   /notebook/notes                                                  viewer
 DELETE /notebook/notes/:id                                              viewer
 PATCH  /notebook/notes/:id                                              viewer
+GET    /notebook/notes/by-person                                        viewer
 GET    /notebook/person/:cedula                                         viewer
+GET    /notebook/person/:cedula/leaders                                 viewer
+GET    /notebook/person/:cedula/meetings                                viewer
+GET    /notebook/person/:cedula/notes                                   viewer
+GET    /notebook/person/:cedula/photos                                  viewer
+GET    /notebook/person/:cedula/summary                                 viewer
 GET    /notebook/pick                                                   viewer
 GET    /notebook/today                                                  viewer
 DELETE /pedagogy/assignments                                            admin

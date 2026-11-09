@@ -42,6 +42,13 @@ export class NotebookController {
     return this.notebook.notes(ownerOf(req), query);
   }
 
+  // «Ver por persona»: cada persona una vez (con los mismos filtros)
+  @Roles('viewer')
+  @Get('notes/by-person')
+  notesByPerson(@Req() req: any, @Query() query: Record<string, unknown>) {
+    return this.notebook.notesByPerson(ownerOf(req), query);
+  }
+
   @Roles('viewer')
   @Post('notes')
   createNote(@Req() req: any, @Body() body: Record<string, unknown>) {
@@ -65,6 +72,44 @@ export class NotebookController {
   @Get('person/:cedula')
   person(@Req() req: any, @Param('cedula') cedula: string) {
     return this.notebook.personHistory(ownerOf(req), cedulaParam(cedula));
+  }
+
+  // Las caras de las personas que se ven en la lista: { cedulas } → { faces: [{ cedula, thumb }] }
+  @Roles('viewer')
+  @Post('faces')
+  faces(@Body('cedulas') cedulas: unknown) {
+    return this.notebook.faces(cedulas);
+  }
+
+  // La ficha en partes: el resumen y, al abrirlos, las reuniones, las fotos, sus líderes y sus notas
+  @Roles('viewer')
+  @Get('person/:cedula/summary')
+  personSummary(@Req() req: any, @Param('cedula') cedula: string) {
+    return this.notebook.personSummary(ownerOf(req), cedulaParam(cedula));
+  }
+
+  @Roles('viewer')
+  @Get('person/:cedula/meetings')
+  personMeetings(@Req() req: any, @Param('cedula') cedula: string, @Query() query: Record<string, unknown>) {
+    return this.notebook.personMeetings(ownerOf(req), cedulaParam(cedula), query);
+  }
+
+  @Roles('viewer')
+  @Get('person/:cedula/photos')
+  personPhotos(@Req() req: any, @Param('cedula') cedula: string, @Query() query: Record<string, unknown>) {
+    return this.notebook.personPhotos(ownerOf(req), cedulaParam(cedula), query);
+  }
+
+  @Roles('viewer')
+  @Get('person/:cedula/leaders')
+  personLeaders(@Req() req: any, @Param('cedula') cedula: string, @Query() query: Record<string, unknown>) {
+    return this.notebook.personLeaders(ownerOf(req), cedulaParam(cedula), query);
+  }
+
+  @Roles('viewer')
+  @Get('person/:cedula/notes')
+  personNotes(@Req() req: any, @Param('cedula') cedula: string, @Query() query: Record<string, unknown>) {
+    return this.notebook.personNotesPage(ownerOf(req), cedulaParam(cedula), query);
   }
 
   // ---- Reuniones ----
@@ -118,6 +163,26 @@ export class NotebookController {
   @Post('meetings/:id/marks')
   mark(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('marks') marks: unknown) {
     return this.meetings.mark(ownerOf(req), id, marks);
+  }
+
+  // «+ Agregar» dentro de la reunión: cuántos entran con esos grupos, y agregarlos
+  @Roles('viewer')
+  @Post('meetings/:id/add-groups/preview')
+  addPreview(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('groups') groups: unknown) {
+    return this.meetings.addPreview(ownerOf(req), id, groups);
+  }
+
+  @Roles('viewer')
+  @Post('meetings/:id/add-groups')
+  addGroups(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('groups') groups: unknown) {
+    return this.meetings.addGroups(ownerOf(req), id, groups);
+  }
+
+  // «Quitar este grupo»: solo los que no han llegado
+  @Roles('viewer')
+  @Delete('meetings/:id/groups/:cedula')
+  removeGroup(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Param('cedula') cedula: string) {
+    return this.meetings.removeGroup(ownerOf(req), id, cedula);
   }
 
   @Roles('viewer')

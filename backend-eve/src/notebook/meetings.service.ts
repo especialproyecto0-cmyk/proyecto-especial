@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { Meeting, MeetingAttendee, MeetingGuest, MeetingPhoto } from './notebook.entities.js';
 import {
   bestRole,
@@ -9,7 +9,11 @@ import {
   cleanMarks,
   cleanMeetingInput,
   cleanMeetingPatch,
+  colombiaDayRange,
+  colombiaToday,
+  daysFilter,
   detailOf,
+  hasAnyGroup,
   isPersonKey,
   listSummary,
   MAX_ATTENDEES,
@@ -20,7 +24,6 @@ import {
   type Candidate,
   type ListGroups,
 } from './notebook.rules.js';
-import { MEETING_COUNTS_SQL } from './notebook.service.js';
 import { canUseSearchIndex, likePattern, personNameOrder, personSearchCondition } from '../people/person-search.js';
 import { ROWS_PER_INSERT, inParts } from '../shared/in-parts.js';
 import {
@@ -74,7 +77,15 @@ function fromDescribed(r: Described, priority: number): Candidate {
   };
 }
 
-const ATTENDEE_COLUMNS = `a."personCedula" AS cedula, a.name, a.phone, a.role, a.detail, a."groupCedula", a."groupName", a."coordinatorName", a."arrivedAt", a."markedAt"`;
+// Los botones de Reuniones ($2 = ahora, $3 = comienzo de hoy, $4 = comienzo de mañana, en Colombia)
+const MEETING_WHEN: Record<string, string> = {
+  upcoming: `m."startsAt" >= $2`,
+  today: `m."startsAt" >= $3 AND m."startsAt" < $4`,
+  past: `m."startsAt" < $3`,
+  unfinished: `m."finishedAt" IS NULL AND m."startsAt" < $3`,
+};
+
+const ATTENDEE_COLUMNS =`a."personCedula" AS cedula, a.name, a.phone, a.role, a.detail, a."groupCedula", a."groupName", a."coordinatorName", a."arrivedAt", a."markedAt"`;
 
 @Injectable()
 export class MeetingsService {
@@ -91,24 +102,76 @@ export class MeetingsService {
 
   // ---- La lista de reuniones ----
 
-  async list(ownerUserId: number, query: Record<string, unknown>) {
+  // Las reuniones con sus filtros, de a 30: cuántas hay en cada botón (Próximas,
+  // Hoy, Pasadas, Sin terminar), el resumen de lo filtrado y los lugares más usados
+  async list(ownerUserId: number, query: Record<string, unknown>, now = new Date()) {
     const { search, limit, offset } = pageOf(query);
-    const params: unknown[] = [ownerUserId];
-    let where = `m."ownerUserId" = $1`;
+    const { from: todayStart, to: tomorrowStart } = colombiaDayRange(colombiaToday(now));
+    const params: unknown[] = [ownerUserId, now, todayStart, tomorrowStart];
+    const parts = [`m."ownerUserId" = $1`, `$2::timestamptz IS NOT NULL AND $3::timestamptz IS NOT NULL AND $4::timestamptz IS NOT NULL`];
     if (search) {
       params.push(likePattern(search));
-      where += ` AND (m.name ILIKE $2 OR m.place ILIKE $2 OR EXISTS (
-        SELECT 1 FROM meeting_attendees a WHERE a."meetingId" = m.id AND (a.name ILIKE $2 OR a."personCedula" ILIKE $2)))`;
+      const p = `$${params.length}`;
+      parts.push(`(m.name ILIKE ${p} OR m.place ILIKE ${p} OR EXISTS (
+        SELECT 1 FROM meeting_attendees a WHERE a."meetingId" = m.id AND (a.name ILIKE ${p} OR a."personCedula" ILIKE ${p})))`);
     }
-    const [rows, [{ total }]] = await Promise.all([
+    if (isPersonKey(query.coordinator)) {
+      params.push(query.coordinator);
+      const p = `$${params.length}`;
+      parts.push(`EXISTS (SELECT 1 FROM meeting_attendees a WHERE a."meetingId" = m.id AND (a."personCedula" = ${p} OR a."groupCedula" = ${p}
+        OR a."personCedula" IN (SELECT "personCedula" FROM leaders WHERE "coordinatorCedula" = ${p})))`);
+    }
+    if (query.attendance === 'low') parts.push(`m."startsAt" < $2 AND c.total > 0 AND c.here * 2 < c.total`);
+    if (query.photos === 'with') parts.push(`c.photos > 0`);
+    if (query.photos === 'without') parts.push(`c.photos = 0`);
+    if (typeof query.place === 'string' && query.place.trim()) {
+      params.push(query.place.trim().slice(0, 120));
+      parts.push(`lower(m.place) = lower($${params.length})`);
+    }
+    const days = daysFilter({ from: query.from, to: query.to }, now);
+    if (days.from) {
+      params.push(days.from);
+      parts.push(`m."startsAt" >= $${params.length}`);
+    }
+    if (days.to) {
+      params.push(days.to);
+      parts.push(`m."startsAt" < $${params.length}`);
+    }
+    const whenKey = typeof query.when === 'string' && query.when in MEETING_WHEN ? query.when : null;
+    const base = parts.join(' AND ');
+    const where = whenKey ? `${base} AND ${MEETING_WHEN[whenKey]}` : base;
+    const from = `FROM meetings m CROSS JOIN LATERAL (
+        SELECT (SELECT count(*)::int FROM meeting_attendees a WHERE a."meetingId" = m.id) AS total,
+               (SELECT count(*)::int FROM meeting_attendees a WHERE a."meetingId" = m.id AND a."arrivedAt" IS NOT NULL) AS here,
+               (SELECT count(*)::int FROM meeting_guests g WHERE g."meetingId" = m.id) AS guests,
+               (SELECT count(*)::int FROM meeting_photos f WHERE f."meetingId" = m.id) AS photos) c`;
+    const order = whenKey === 'upcoming' ? `m."startsAt", m.id` : `m."startsAt" DESC, m.id DESC`;
+    const [rows, [counts], [summary], places] = await Promise.all([
       this.meetingsRepository.query(
-        `SELECT m.id, m.name, m.place, m."startsAt", m."finishedAt", ${MEETING_COUNTS_SQL}
-           FROM meetings m WHERE ${where} ORDER BY m."startsAt" DESC, m.id DESC LIMIT ${limit} OFFSET ${offset}`,
+        `SELECT m.id, m.name, m.place, m."startsAt", m."finishedAt", c.total, c.here, c.guests, c.photos
+           ${from} WHERE ${where} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`,
         params,
       ),
-      this.meetingsRepository.query(`SELECT count(*)::int AS total FROM meetings m WHERE ${where}`, params) as Promise<Array<{ total: number }>>,
+      this.meetingsRepository.query(
+        `SELECT count(*)::int AS "all", ${Object.entries(MEETING_WHEN)
+          .map(([key, sql]) => `count(*) FILTER (WHERE ${sql})::int AS "${key}"`)
+          .join(', ')}
+           ${from} WHERE ${base}`,
+        params,
+      ) as Promise<Array<Record<string, number>>>,
+      this.meetingsRepository.query(
+        `SELECT count(*)::int AS meetings, coalesce(sum(c.photos), 0)::int AS photos,
+                round(avg(c.here * 100.0 / c.total) FILTER (WHERE c.total > 0 AND m."startsAt" < $2))::int AS "avgPct"
+           ${from} WHERE ${where}`,
+        params,
+      ) as Promise<Array<{ meetings: number; photos: number; avgPct: number | null }>>,
+      this.meetingsRepository.query(
+        `SELECT place, count(*)::int AS meetings FROM meetings WHERE "ownerUserId" = $1 AND place <> ''
+          GROUP BY place ORDER BY count(*) DESC, place LIMIT 12`,
+        [ownerUserId],
+      ) as Promise<Array<{ place: string; meetings: number }>>,
     ]);
-    return { rows, total };
+    return { rows, total: summary.meetings, counts, summary, places };
   }
 
   private async mine(ownerUserId: number, id: number): Promise<Meeting> {
@@ -248,6 +311,94 @@ export class MeetingsService {
       return meeting.id;
     });
     return this.detail(ownerUserId, id);
+  }
+
+  // ---- Agregar a la lista de una reunión que ya existe ----
+
+  // Los que entrarían con esos grupos (sin los que ya están). Si el coordinador
+  // de alguien ya tiene su grupo en esta reunión, entra en ese grupo.
+  private async additions(ownerUserId: number, id: number, groupsInput: unknown) {
+    const meeting = await this.mine(ownerUserId, id);
+    const groups = cleanGroups(groupsInput);
+    if ('error' in groups) throw new BadRequestException(groups.error);
+    if (!hasAnyGroup(groups)) throw new BadRequestException('Escoge a quién agregar');
+    if (groups.copyFrom === id) throw new BadRequestException('Esa es esta misma reunión: escoge otra para copiar');
+    const list = await this.candidates(ownerUserId, groups);
+    const cedulas = list.map((c) => c.personCedula);
+    const [existing, [{ total }], present] = await Promise.all([
+      cedulas.length
+        ? (this.attendeesRepository.query(`SELECT "personCedula" AS cedula FROM meeting_attendees WHERE "meetingId" = $1 AND "personCedula" = ANY($2)`, [
+            id,
+            cedulas,
+          ]) as Promise<Array<{ cedula: string }>>)
+        : Promise.resolve([] as Array<{ cedula: string }>),
+      this.attendeesRepository.query(`SELECT count(*)::int AS total FROM meeting_attendees WHERE "meetingId" = $1`, [id]) as Promise<Array<{ total: number }>>,
+      this.attendeesRepository.query(
+        `SELECT DISTINCT "groupCedula", "groupName" FROM meeting_attendees WHERE "meetingId" = $1 AND "groupCedula" IS NOT NULL`,
+        [id],
+      ) as Promise<Array<{ groupCedula: string; groupName: string | null }>>,
+    ]);
+    const already = new Set(existing.map((r) => r.cedula));
+    const fresh = list.filter((c) => !already.has(c.personCedula));
+    if (total + fresh.length > MAX_ATTENDEES) {
+      throw new BadRequestException(
+        `La lista quedaría de ${(total + fresh.length).toLocaleString('es-CO')} personas: el máximo es ${MAX_ATTENDEES.toLocaleString('es-CO')}. Escoge menos grupos.`,
+      );
+    }
+    const groupNames = new Map(present.map((g) => [g.groupCedula, g.groupName]));
+    const looseLeaders = fresh.filter((c) => c.groupCedula === null && c.role === 'leader').map((c) => c.personCedula);
+    const coordinatorOf = new Map<string, string>();
+    if (looseLeaders.length && groupNames.size) {
+      const rows = (await this.attendeesRepository.query(
+        `SELECT "personCedula" AS cedula, "coordinatorCedula" AS coordinator FROM leaders WHERE "personCedula" = ANY($1)`,
+        [looseLeaders],
+      )) as Array<{ cedula: string; coordinator: string | null }>;
+      for (const r of rows) if (r.coordinator) coordinatorOf.set(r.cedula, r.coordinator);
+    }
+    for (const c of fresh) {
+      if (c.groupCedula !== null) continue;
+      const home = c.role === 'coordinator' ? c.personCedula : coordinatorOf.get(c.personCedula);
+      if (home && groupNames.has(home)) {
+        c.groupCedula = home;
+        c.groupName = groupNames.get(home) ?? null;
+      }
+    }
+    return { meeting, groups, fresh, already: list.length - fresh.length, total };
+  }
+
+  // «Se agregan 23: 1 coordinador y 22 líderes · 4 ya estaban»
+  async addPreview(ownerUserId: number, id: number, groupsInput: unknown) {
+    const { fresh, already, total } = await this.additions(ownerUserId, id, groupsInput);
+    return { ...listSummary(fresh), already, after: total + fresh.length };
+  }
+
+  // Agrega los grupos sin tocar lo ya marcado; devuelve la reunión y a quiénes agregó
+  async addGroups(ownerUserId: number, id: number, groupsInput: unknown, now = new Date()) {
+    const { meeting, groups, fresh } = await this.additions(ownerUserId, id, groupsInput);
+    await this.meetingsRepository.manager.transaction(async (em) => {
+      for (const part of inParts(fresh, ROWS_PER_INSERT)) {
+        await em
+          .createQueryBuilder()
+          .insert()
+          .into(MeetingAttendee)
+          .values(part.map(({ priority: _priority, ...c }) => ({ ...c, meetingId: id, arrivedAt: null, markedAt: null })))
+          .orIgnore()
+          .execute();
+      }
+      const before = (meeting.groups ?? {}) as Record<string, unknown>;
+      const added = Array.isArray(before.added) ? (before.added as unknown[]) : [];
+      await em.update(Meeting, { id, ownerUserId }, { groups: { ...before, added: [...added, { at: now.toISOString(), groups }] } });
+    });
+    const detail = await this.detail(ownerUserId, id);
+    return { ...detail, added: fresh.map((c) => c.personCedula) };
+  }
+
+  // «Quitar este grupo»: los de ese grupo que no han llegado (los que llegaron se quedan)
+  async removeGroup(ownerUserId: number, id: number, groupCedula: string) {
+    if (!isPersonKey(groupCedula)) throw new BadRequestException('El grupo no es válido');
+    await this.mine(ownerUserId, id);
+    const result = await this.attendeesRepository.delete({ meetingId: id, groupCedula, arrivedAt: IsNull() });
+    return { removed: result.affected ?? 0 };
   }
 
   async update(ownerUserId: number, id: number, body: Record<string, unknown>, now = new Date()) {

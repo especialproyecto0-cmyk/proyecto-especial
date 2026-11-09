@@ -1,6 +1,37 @@
 import { useEffect } from 'react'
 import api from '../api/axios.js'
 import { dropGuest, dropSentMarks, readPending, writePending } from './notebook.js'
+import { forgetMeetingPhoto, keptMeetingPhotos } from './meetingPhotoQueue.js'
+import { uploadPreparedMeetingPhoto } from './photoUpload.js'
+import { isNoSignal } from './personPhotoQueue.js'
+
+let photosRunning = false
+
+// Las fotos de reunión guardadas sin señal (de una reunión, o todas): las sube y
+// las borra del equipo. Si la señal se cae, para y quedan para después; si el
+// servidor dice que no (la reunión ya no está, o ya tiene 30 fotos), se borra y
+// se devuelve el porqué.
+export async function flushMeetingPhotos(owner, meetingId = null) {
+  if (photosRunning || !owner || navigator.onLine === false) return { sent: 0, refused: [] }
+  photosRunning = true
+  const out = { sent: 0, refused: [] }
+  try {
+    const kept = await keptMeetingPhotos(owner, meetingId).catch(() => [])
+    for (const p of kept) {
+      try {
+        await uploadPreparedMeetingPhoto(p.meetingId, p)
+        out.sent++
+      } catch (err) {
+        if (isNoSignal(err)) break
+        out.refused.push(err.serverMessage || err.message)
+      }
+      await forgetMeetingPhoto(p.id).catch(() => {})
+    }
+  } finally {
+    photosRunning = false
+  }
+  return out
+}
 
 // Lo que el Visor marcó sin señal (Pasar lista, en «Mi libreta») se sube
 // apenas abre EVE con señal o vuelve la conexión, esté en la pantalla que
@@ -44,7 +75,7 @@ export async function flushNotebook(owner) {
 export function useNotebookSync(owner, enabled) {
   useEffect(() => {
     if (!enabled || !owner) return
-    const sync = () => flushNotebook(owner)
+    const sync = () => flushNotebook(owner).then(() => flushMeetingPhotos(owner))
     const first = setTimeout(sync, 0)
     window.addEventListener('online', sync)
     return () => {

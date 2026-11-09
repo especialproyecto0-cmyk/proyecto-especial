@@ -123,6 +123,16 @@ export function normalize(text) {
     .trim()
 }
 
+// «Ana María Pérez» → «AM»
+export const initials = (name) =>
+  String(name ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase()
+
 const firstWords = (name, n = 2) =>
   String(name ?? '')
     .split(/\s+/)
@@ -212,6 +222,78 @@ export function summaryLine(summary) {
     .map(([n, one, many]) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`)
   if (parts.length <= 1) return parts[0] ?? ''
   return `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`
+}
+
+// '2026-11-03' → '3 nov'
+export function dayShort(day) {
+  const [, m, d] = String(day ?? '').split('-').map(Number)
+  return m && d ? `${d} ${MONTHS[m - 1]}` : ''
+}
+
+// «Del 3 nov al 9 nov» · «Desde el 3 nov» · «Hasta el 9 nov»
+export function rangeLabel(from, to) {
+  if (from && to) return `Del ${dayShort(from)} al ${dayShort(to)}`
+  if (from) return `Desde el ${dayShort(from)}`
+  if (to) return `Hasta el ${dayShort(to)}`
+  return ''
+}
+
+// La marca de una reunión en la lista: próxima, de hoy o pasada sin «Terminar»
+export function meetingBadge(m, now = new Date()) {
+  const day = colombiaToday(new Date(m.startsAt))
+  const today = colombiaToday(now)
+  if (new Date(m.startsAt).getTime() >= now.getTime()) return { text: 'Próxima', tone: 'accent' }
+  if (day === today) return { text: 'Hoy', tone: 'accent' }
+  if (!m.finishedAt) return { text: 'Sin terminar', tone: 'warn' }
+  return null
+}
+
+// ---- En la ficha ----
+
+// Cómo le fue en una reunión: fue (con la hora), no llegó o próxima
+export function meetingStateText(m) {
+  if (m.state === 'went') return { text: m.arrivedAt ? `✓ Llegó a las ${timeLabel(m.arrivedAt)}` : '✓ Fue', tone: 'ok' }
+  if (m.state === 'missed') return { text: '× No llegó', tone: 'bad' }
+  return { text: `Próxima · ${timeLabel(m.startsAt)}`, tone: 'next' }
+}
+
+// «Fue a 14 de 20 · 70 %» (las próximas no cuentan)
+export function attendedLine(meetings) {
+  const done = meetings.went + meetings.missed
+  if (!done) return null
+  return { went: meetings.went, done, pct: Math.round((meetings.went / done) * 100) }
+}
+
+// «fue a 5 de 7» · «nunca ha estado en tus listas»
+export function leaderAttendanceText(l) {
+  if (!l.invited) return 'No ha estado en tus listas'
+  if (!l.went) return `Nunca ha ido · 0 de ${l.invited}`
+  return `Fue a ${l.went} de ${l.invited}`
+}
+
+// ---- Los grupos con que se arma (o se agranda) la lista de una reunión ----
+
+export const EMPTY_GROUPS = { leadersOf: [], withCoordinator: true, coordinators: [], allCoordinators: false, people: [], copyFrom: null }
+
+// Lo que se manda al servidor: solo las cédulas (y el id de la reunión para copiar)
+export const groupsForServer = (g) => ({
+  leadersOf: g.leadersOf.map((c) => c.cedula),
+  withCoordinator: g.withCoordinator,
+  coordinators: g.coordinators.map((c) => c.cedula),
+  allCoordinators: g.allCoordinators,
+  people: g.people.map((p) => p.cedula),
+  copyFrom: g.copyFrom?.id ?? null,
+})
+
+export const hasGroups = (g) =>
+  g.leadersOf.length > 0 || g.coordinators.length > 0 || g.allCoordinators || g.people.length > 0 || !!g.copyFrom
+
+// «Se agregan 23: 1 coordinador y 22 líderes» · «Todos ya estaban en la lista»
+export function addPreviewText(preview) {
+  if (!preview) return ''
+  if (preview.total === 0) return preview.already > 0 ? 'Todos ya estaban en la lista.' : 'No hay a quién agregar con eso.'
+  const line = summaryLine(preview)
+  return `Se ${preview.total === 1 ? 'agrega' : 'agregan'} ${preview.total.toLocaleString('es-CO')}${line ? `: ${line}` : ''}`
 }
 
 // ---- Sin señal: lo que queda en el celular hasta subirse ----

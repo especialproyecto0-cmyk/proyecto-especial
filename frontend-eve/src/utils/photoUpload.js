@@ -126,12 +126,20 @@ export function uploadAffiliatePedagogyPhoto(cedula, roundId, file) {
   })
 }
 
+const meetingPhotoSteps = (meetingId) => ({
+  ticket: () => api.get(`/notebook/meetings/${meetingId}/photo-ticket`).then((res) => res.data),
+  save: (key) => api.post(`/notebook/meetings/${meetingId}/photos`, { photoPath: key }),
+})
+
 // Una foto de una reunión de «Mi libreta» del Visor
 export function uploadMeetingPhoto(meetingId, file) {
-  return uploadPhoto(`Reunión ${meetingId}`, file, {
-    ticket: () => api.get(`/notebook/meetings/${meetingId}/photo-ticket`).then((res) => res.data),
-    save: (key) => api.post(`/notebook/meetings/${meetingId}/photos`, { photoPath: key }),
-  })
+  return uploadPhoto(`Reunión ${meetingId}`, file, meetingPhotoSteps(meetingId))
+}
+
+// Una foto de reunión ya achicada (la que quedó guardada sin señal): un intento;
+// si falla por la señal, sigue guardada y se reintenta después
+export function uploadPreparedMeetingPhoto(meetingId, { photo, thumb }) {
+  return uploadOnce(meetingPhotoSteps(meetingId), photo, thumb)
 }
 
 // La foto de un registro que digitó un coordinador (opcional, mientras no se haya verificado)

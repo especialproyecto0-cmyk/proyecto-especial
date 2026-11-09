@@ -2,8 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import NotebookPersonSearch from './NotebookPersonSearch.jsx'
+import MeetingAddSheet from './MeetingAddSheet.jsx'
+import NotebookFace from './NotebookFace.jsx'
+import useNotebookFaces from '../hooks/useNotebookFaces.js'
+import useConfirm from '../hooks/useConfirm.jsx'
 import { PhotoSources } from './PersonPhotoPicker.jsx'
-import { uploadMeetingPhoto } from '../utils/photoUpload.js'
+import { preparePhoto, uploadPreparedMeetingPhoto } from '../utils/photoUpload.js'
+import { keepMeetingPhoto, keptMeetingPhotos } from '../utils/meetingPhotoQueue.js'
+import { isNoSignal } from '../utils/personPhotoQueue.js'
+import { flushMeetingPhotos } from '../utils/notebookSync.js'
 import { useWorksOffline } from '../utils/offlineScreen.js'
 import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport.js'
 import {
@@ -27,15 +34,6 @@ import {
 
 const PAGE = 150
 const OFFLINE_TEXT = 'Sin conexión: lo que marques en la lista queda en este equipo y se sube solo cuando vuelva la señal.'
-
-const initials = (name) =>
-  String(name ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
 
 const isNetworkError = (err) => !err.response || err.response.status >= 500
 
@@ -70,9 +68,13 @@ function useOnline() {
 // Pasar lista de una reunión de «Mi libreta». Lo marcado se guarda primero en
 // este equipo (utils/notebook.js) y se sube solo: con señal, al momento; sin
 // señal, cuando vuelva. La lista también queda en el equipo para abrirla sin señal.
-export default function MeetingAttendance({ id, owner, onBack }) {
+// startAdding: abre «+ Agregar» de una (desde el detalle del computador); onAddClosed: al cerrarlo.
+export default function MeetingAttendance({ id, owner, onBack, startAdding = false, onAddClosed }) {
   useWorksOffline(OFFLINE_TEXT)
   const online = useOnline()
+  const [confirm, confirmDialog] = useConfirm()
+  // Los que se acaban de agregar con «+ Agregar» (su grupo sale con «N nuevos» y «Quitar este grupo»)
+  const [fresh, setFresh] = useState(() => new Set())
   const [detail, setDetail] = useState(() => readCachedMeeting(owner, id))
   const [loadError, setLoadError] = useState('')
   const [pending, setPending] = useState(() => readPending(owner))
@@ -82,7 +84,7 @@ export default function MeetingAttendance({ id, owner, onBack }) {
   const [notice, setNotice] = useState('')
   const [filter, setFilter] = useState({ group: 'all', tab: 'all', query: '' })
   const [limit, setLimit] = useState(PAGE)
-  const [sheet, setSheet] = useState(null)
+  const [sheet, setSheet] = useState(startAdding ? 'add' : null)
   const sending = useRef(false)
 
   const saveDetail = useCallback(
@@ -201,6 +203,9 @@ export default function MeetingAttendance({ id, owner, onBack }) {
 
   const seen = useMemo(() => withPending(detail, pending), [detail, pending])
   const view = useMemo(() => (seen ? attendanceView(seen.attendees, filter) : null), [seen, filter])
+  const sections = useMemo(() => (view ? firstRows(view.sections, limit) : []), [view, limit])
+  const shownCedulas = useMemo(() => sections.flatMap((s) => s.rows.map((a) => a.cedula)), [sections])
+  const faces = useNotebookFaces(shownCedulas, online)
 
   function toggle(a) {
     const mark = { meetingId: id, cedula: a.cedula, here: !a.arrivedAt, at: new Date().toISOString() }
@@ -229,6 +234,44 @@ export default function MeetingAttendance({ id, owner, onBack }) {
     setSheet(null)
   }
 
+  function closeAdd() {
+    setSheet(null)
+    onAddClosed?.()
+  }
+
+  // Lo que entró con «+ Agregar»: la reunión con la lista nueva y a quiénes se agregó
+  function added({ added: cedulas = [], ...next }) {
+    saveDetail(next)
+    setFresh(new Set(cedulas))
+    setNotice(
+      cedulas.length === 1 ? 'Se agregó 1 persona a la lista, sin chulito.' : `Se agregaron ${cedulas.length.toLocaleString('es-CO')} personas a la lista, sin chulito.`,
+    )
+    setFilter((f) => ({ ...f, group: 'all', tab: 'all' }))
+    closeAdd()
+  }
+
+  // «Quitar este grupo»: los de ese grupo que no han llegado (los que llegaron se quedan)
+  async function removeGroup(section) {
+    const missing = section.total - section.here
+    const ok = await confirm({
+      title: `¿Quitar «${section.title}»?`,
+      message:
+        missing === 1
+          ? 'Se quita de la lista la persona de este grupo que no ha llegado. Los que llegaron se quedan.'
+          : `Se quitan de la lista los ${missing.toLocaleString('es-CO')} de este grupo que no han llegado. Los que llegaron se quedan.`,
+      confirmLabel: 'Quitar de la lista',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      const res = await api.delete(`/notebook/meetings/${id}/groups/${encodeURIComponent(section.key)}`)
+      setNotice(res.data.removed === 1 ? 'Se quitó 1 persona de la lista.' : `Se quitaron ${res.data.removed} personas de la lista.`)
+      load()
+    } catch {
+      setNotice(navigator.onLine === false ? 'Sin señal: para quitar el grupo hace falta conexión.' : 'No se pudo quitar el grupo. Intenta de nuevo.')
+    }
+  }
+
   async function finish() {
     try {
       const res = await api.patch(`/notebook/meetings/${id}`, { finished: !detail.meeting.finishedAt })
@@ -249,7 +292,6 @@ export default function MeetingAttendance({ id, owner, onBack }) {
   }
 
   const { meeting } = seen
-  const sections = firstRows(view.sections, limit)
   const shownNow = sections.reduce((n, s) => n + s.rows.length, 0)
   const pct = view.total ? Math.round((view.here / view.total) * 100) : 0
   const exclude = new Set(seen.attendees.map((a) => a.cedula))
@@ -339,12 +381,10 @@ export default function MeetingAttendance({ id, owner, onBack }) {
         </label>
         <button
           type="button"
-          onClick={() => setSheet('eve')}
-          disabled={!online}
-          title={online ? undefined : 'Para buscar en EVE hace falta señal'}
-          className="shrink-0 min-h-11 px-3 rounded-card-sm bg-accent/10 text-accent text-[14px] font-semibold disabled:opacity-50"
+          onClick={() => setSheet('add')}
+          className="shrink-0 min-h-11 px-3.5 rounded-card-sm bg-accent/10 text-accent text-[14px] font-bold"
         >
-          + De EVE
+          + Agregar
         </button>
       </div>
 
@@ -369,28 +409,35 @@ export default function MeetingAttendance({ id, owner, onBack }) {
 
       {view.total === 0 && (
         <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
-          La lista está vacía. Agrega a cada persona cuando llegue con «+ De EVE», o a los de fuera abajo.
+          La lista está vacía. Agrega a cada persona cuando llegue, o grupos enteros, con «+ Agregar».
         </p>
       )}
       {view.total > 0 && view.shown === 0 && (
         <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
           {filter.query
-            ? `Nadie con «${filter.query.trim()}» ${filter.group === 'all' ? 'en esta lista' : 'en este grupo'}. Si es de EVE, agrégalo con «+ De EVE».`
+            ? `Nadie con «${filter.query.trim()}» ${filter.group === 'all' ? 'en esta lista' : 'en este grupo'}. Si falta, agrégalo con «+ Agregar».`
             : filter.tab === 'missing'
               ? 'Llegaron todos. 🎉'
               : 'Todavía no has marcado a nadie.'}
         </p>
       )}
 
-      {sections.map((s) => (
+      {sections.map((s) => {
+        const newHere = fresh.size ? (view.sections.find((x) => x.key === s.key)?.rows ?? s.rows).filter((a) => fresh.has(a.cedula)).length : 0
+        return (
         <section key={s.key} aria-label={s.title} className="space-y-1.5">
-          <div className="flex items-baseline gap-2 px-1 pt-1">
-            <h3 className="text-[13px] font-semibold uppercase tracking-wide text-ink-2">{s.title}</h3>
-            <span className="ml-auto text-[13px] text-ink">
+          <div className="flex items-center gap-2 px-1 pt-1">
+            <h3 className="min-w-0 text-[13px] font-semibold uppercase tracking-wide text-ink-2">{s.title}</h3>
+            {newHere > 0 && (
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-bold">
+                {newHere === 1 ? '1 nuevo' : `${newHere} nuevos`}
+              </span>
+            )}
+            <span className="ml-auto shrink-0 whitespace-nowrap text-[13px] text-ink">
               {s.here} de {s.total}
             </span>
           </div>
-          <ul className="bg-surface rounded-card shadow-card-sm overflow-hidden divide-y divide-hairline">
+          <ul className={`bg-surface rounded-card shadow-card-sm overflow-hidden divide-y divide-hairline ${newHere > 0 ? 'ring-2 ring-accent/40' : ''}`}>
             {s.rows.map((a) => {
               const here = !!a.arrivedAt
               const coord = a.role === 'coordinator'
@@ -403,12 +450,7 @@ export default function MeetingAttendance({ id, owner, onBack }) {
                     onClick={() => toggle(a)}
                     className={`w-full min-h-[60px] flex items-center gap-3 pl-3.5 pr-3 py-2 text-left transition-colors ${here ? 'bg-ok/5' : 'bg-surface hover:bg-field'}`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[14px] font-bold ${coord ? 'bg-accent text-white' : 'bg-accent/15 text-accent'}`}
-                    >
-                      {initials(a.name)}
-                    </span>
+                    <NotebookFace name={a.name} thumb={faces.get(a.cedula)} strong={coord} />
                     <span className="flex-1 min-w-0">
                       <span className="block text-[15px] font-semibold text-ink truncate">{a.name}</span>
                       <span className="flex items-center gap-1.5 mt-0.5 text-[12px] min-w-0">
@@ -448,8 +490,21 @@ export default function MeetingAttendance({ id, owner, onBack }) {
               )
             })}
           </ul>
+          {newHere > 0 && s.key && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => removeGroup(s)}
+                disabled={!online}
+                className="min-h-9 px-2 text-[13px] font-semibold text-bad disabled:opacity-50"
+              >
+                Quitar este grupo (los que no han llegado)
+              </button>
+            </div>
+          )}
         </section>
-      ))}
+        )
+      })}
       {view.shown > shownNow && (
         <button
           type="button"
@@ -489,7 +544,7 @@ export default function MeetingAttendance({ id, owner, onBack }) {
         )}
       </section>
 
-      <MeetingPhotos id={id} photos={detail?.photos ?? []} online={online} onChanged={load} />
+      <MeetingPhotos id={id} owner={owner} photos={detail?.photos ?? []} online={online} onChanged={load} />
 
       <div className="grid grid-cols-2 gap-2">
         <button
@@ -523,12 +578,24 @@ export default function MeetingAttendance({ id, owner, onBack }) {
         </p>
       </div>
 
+      {sheet === 'add' && (
+        <MeetingAddSheet
+          meetingId={id}
+          inList={exclude}
+          online={online}
+          onPerson={() => setSheet('eve')}
+          onGuest={() => setSheet('guest')}
+          onAdded={added}
+          onClose={closeAdd}
+        />
+      )}
       {sheet === 'eve' && (
-        <Sheet title="Agregar a alguien de EVE" subtitle="Queda en la lista y marcado como que llegó" onClose={() => setSheet(null)}>
+        <Sheet title="Una persona de EVE" subtitle="Queda en la lista y marcada como que llegó" onClose={() => setSheet(null)}>
           <NotebookPersonSearch label="Buscar" placeholder="Nombre o cédula" exclude={exclude} onPick={addFromEve} autoFocus />
         </Sheet>
       )}
       {sheet === 'guest' && <GuestSheet onClose={() => setSheet(null)} onSave={addGuest} />}
+      {confirmDialog}
     </div>
   )
 }
@@ -621,19 +688,62 @@ function GuestSheet({ onClose, onSave }) {
 }
 
 // Las fotos de la reunión (con señal): Cámara y Galería, y verlas grandes
-function MeetingPhotos({ id, photos, online, onChanged }) {
+// Las fotos de la reunión: Cámara y Galería, y verlas grandes. Sin señal (o si
+// la subida se corta) la foto queda achicada en este equipo con «Por subir» y se
+// sube sola al volver la señal o al abrir EVE (ver meetingPhotoQueue.js).
+function MeetingPhotos({ id, owner, photos, online, onChanged }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
+  const [kept, setKept] = useState([])
+
+  const refreshKept = useCallback(() => {
+    keptMeetingPhotos(owner, id)
+      .then((rows) => setKept(rows.map((p) => ({ id: p.id, src: URL.createObjectURL(p.thumb) }))))
+      .catch(() => setKept([]))
+  }, [owner, id])
+
+  // Las miniaturas de lo guardado se muestran desde el equipo (y se sueltan al cambiar)
+  useEffect(() => () => kept.forEach((p) => URL.revokeObjectURL(p.src)), [kept])
+
+  // Al abrir, al volver la señal y cada 20 s mientras quede algo: subir lo guardado
+  const sendKept = useCallback(async () => {
+    const res = await flushMeetingPhotos(owner, id)
+    if (res.sent || res.refused.length) {
+      if (res.refused.length) setError(`Una foto no se pudo subir: ${res.refused[0]}`)
+      onChanged()
+    }
+    refreshKept()
+  }, [owner, id, onChanged, refreshKept])
+
+  useEffect(() => {
+    const first = setTimeout(online ? sendKept : refreshKept, 0)
+    return () => clearTimeout(first)
+  }, [online, sendKept, refreshKept])
+  useEffect(() => {
+    if (!kept.length || !online) return undefined
+    const retry = setInterval(sendKept, 20000)
+    return () => clearInterval(retry)
+  }, [kept.length, online, sendKept])
 
   async function upload(file) {
     setBusy(true)
     setError('')
     try {
-      await uploadMeetingPhoto(id, file)
-      onChanged()
+      const prepared = await preparePhoto(file)
+      if (navigator.onLine !== false) {
+        try {
+          await uploadPreparedMeetingPhoto(id, prepared)
+          onChanged()
+          return
+        } catch (err) {
+          if (!isNoSignal(err)) throw err
+        }
+      }
+      await keepMeetingPhoto(owner, id, prepared)
+      refreshKept()
     } catch (err) {
-      setError(err.serverMessage || err.message || 'No se pudo subir la foto.')
+      setError(err.serverMessage || err.message || 'No se pudo guardar la foto.')
     } finally {
       setBusy(false)
     }
@@ -649,10 +759,16 @@ function MeetingPhotos({ id, photos, online, onChanged }) {
     }
   }
 
+  const total = photos.length + kept.length
   return (
     <section aria-label="Fotos de la reunión" className="bg-surface rounded-card shadow-card-sm p-4 space-y-3">
-      <h3 className="text-[15px] font-semibold text-ink">Fotos de la reunión · {photos.length}</h3>
-      {photos.length > 0 && (
+      <div className="flex items-center gap-2">
+        <h3 className="flex-1 text-[15px] font-semibold text-ink">Fotos de la reunión · {total}</h3>
+        {kept.length > 0 && (
+          <span className="shrink-0 px-2.5 py-1 rounded-full bg-warn/15 text-warn text-[12px] font-semibold">Por subir · {kept.length}</span>
+        )}
+      </div>
+      {total > 0 && (
         <div className="flex flex-wrap gap-2">
           {photos.map((p, i) => (
             <button
@@ -662,17 +778,28 @@ function MeetingPhotos({ id, photos, online, onChanged }) {
               className="w-20 h-20 rounded-card-sm overflow-hidden bg-field"
               aria-label={`Ver la foto ${i + 1}`}
             >
-              {p.thumbUrl && <img src={p.thumbUrl} alt="" className="w-full h-full object-cover" />}
+              {p.thumbUrl && <img src={p.thumbUrl} alt="" loading="lazy" className="w-full h-full object-cover" />}
             </button>
+          ))}
+          {kept.map((p) => (
+            <span key={p.id} className="relative w-20 h-20 rounded-card-sm overflow-hidden bg-field ring-2 ring-warn" role="img" aria-label="Foto por subir">
+              <img src={p.src} alt="" className="w-full h-full object-cover" />
+              <span className="absolute inset-x-1 bottom-1 rounded bg-surface/90 text-warn text-[10px] font-bold text-center">Por subir</span>
+            </span>
           ))}
         </div>
       )}
-      {online ? (
+      {total < 30 ? (
         <PhotoSources who="la reunión" disabled={busy} onPick={upload} />
       ) : (
-        <p className="text-[13px] text-ink-2">Las fotos se suben con señal.</p>
+        <p className="text-[13px] text-ink-2">Cada reunión guarda hasta 30 fotos.</p>
       )}
-      {busy && <p className="text-[13px] text-ink-2">Subiendo la foto…</p>}
+      {busy && <p className="text-[13px] text-ink-2">Guardando la foto…</p>}
+      {kept.length > 0 && (
+        <p className="text-[12px] text-ink-2">
+          Las de borde naranja ya están achicadas en este equipo y se suben solas con señal, también si cierras EVE y lo abres después.
+        </p>
+      )}
       {error && <p className="text-[13px] text-bad">{error}</p>}
       {open && (
         <Sheet title="Foto de la reunión" onClose={() => setOpen(null)} wide>

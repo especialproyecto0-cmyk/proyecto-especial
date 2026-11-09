@@ -1308,8 +1308,50 @@
    {
     "id": "lib-ficha",
     "what": "Abre la ficha de alguien que estaba en la lista de una reunión.",
-    "expect": "Dice a cuáles reuniones asistió y en cuáles estaba en la lista pero no llegó.",
+    "expect": "Dice a cuántas fue («2 de 4 · 50 %»), muestra la tira de las últimas reuniones (verde fue, rojo no llegó, punteada próxima), la última y la próxima, y «Ver las N reuniones» con Todas · Fue · No llegó · Próximas.",
     "tag": "datos"
+   },
+   {
+    "id": "lib-agregar",
+    "what": "Dentro de una reunión, pasando lista, toca «+ Agregar» y agrega los líderes de otro coordinador (con él).",
+    "expect": "Antes de agregar dice cuántos entran y cuántos ya estaban. Al agregar, los chulitos que ya tenías no cambian; los nuevos salen sin chulito en su grupo con «N nuevos» y «Quitar este grupo» (solo quita a los que no han llegado).",
+    "tag": "cel"
+   },
+   {
+    "id": "lib-todos-coord",
+    "what": "En «+ Agregar», escoge «+ Coordinadores» y «Todos los coordinadores».",
+    "expect": "Entran los coordinadores que faltaban; los que ya estaban en la lista no se repiten (salen «Ya está» al buscarlos).",
+    "tag": "cel"
+   },
+   {
+    "id": "lib-caras",
+    "what": "Pasa lista en el celular con personas que tienen foto.",
+    "expect": "Cada fila muestra la cara pequeña en el círculo (los coordinadores con borde azul); quien no tiene foto, sus iniciales. Tocar la fila sigue marcando el chulito.",
+    "tag": "cel"
+   },
+   {
+    "id": "lib-ficha-fotos",
+    "what": "En la ficha de alguien que fue a una reunión con fotos, abre «📷 Fotos de sus reuniones».",
+    "expect": "Salen las fotos agrupadas por reunión; tocar una la abre en grande y se pasa a la siguiente con las flechas o deslizando.",
+    "tag": "datos"
+   },
+   {
+    "id": "lib-sus-lideres",
+    "what": "Abre la ficha de un coordinador cuyos líderes estuvieron en tus reuniones.",
+    "expect": "Sale «Sus líderes en tus reuniones»: cuántos han ido y cuántos nunca, con Todos · Nunca han ido · Faltan mucho · Más cumplidos; cada líder con su cara y «Fue a X de Y». Tocar un líder abre su ficha.",
+    "tag": "datos"
+   },
+   {
+    "id": "lib-filtros",
+    "what": "En Notas y en Reuniones usa los botones (Por recordar, Próximas…) y «Filtros» (sobre quién, la gente de un coordinador, fechas, asistencia baja, fotos, lugar).",
+    "expect": "Cada botón dice cuántas hay; los filtros puestos salen arriba con ✕ y «Limpiar»; «Atrás» no los pierde. En el computador los filtros se ven en una fila; en el celular, en una ventana.",
+    "tag": null
+   },
+   {
+    "id": "lib-foto-sinsenal",
+    "what": "Sin señal, toma una foto de la reunión.",
+    "expect": "Queda con borde naranja y «Por subir · 1»; al volver la señal (o al abrir EVE después) se sube sola.",
+    "tag": "cel"
    }
   ]
  },

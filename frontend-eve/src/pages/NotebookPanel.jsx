@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/axios.js'
 import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import useUrlTab from '../hooks/useUrlTab.js'
+import useQueryFilters from '../hooks/useQueryFilters.js'
+import { ActiveFilters, Chips, CoordinatorField, Field, FiltersButton, FiltersSheet, RangeFields } from './NotebookFilters.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import { ownerOf } from '../utils/offlineQueue.js'
-import { NOTEBOOK_CHANGED, ROLE_LABEL, attendanceView, meetingWhen, remindStatus, rolesLine, shortDate } from '../utils/notebook.js'
+import {
+  NOTEBOOK_CHANGED,
+  ROLE_LABEL,
+  attendanceView,
+  meetingBadge,
+  meetingWhen,
+  rangeLabel,
+  remindStatus,
+  rolesLine,
+  shortDate,
+} from '../utils/notebook.js'
 import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport.js'
 import NoteSheet from './NoteSheet.jsx'
 import MeetingForm from './MeetingForm.jsx'
@@ -28,17 +40,28 @@ export default function NotebookPanel({ user }) {
   const owner = ownerOf(user)
   const open = route.query.reunion
 
+  // agregar=1: abre la reunión con «+ Agregar» abierto (desde el detalle del computador)
   const go = useCallback(
-    (reunion, replace = false) => {
+    (reunion, replace = false, agregar = null) => {
       const current = route
-      navigate({ path: current.path, query: { ...current.query, reunion } }, { replace })
+      navigate({ path: current.path, query: { ...current.query, reunion, agregar } }, { replace })
     },
     [route],
   )
 
   if (open === 'nueva') return <MeetingForm onCancel={() => go(null)} onCreated={(d) => go(String(d.meeting.id), true)} />
-  if (open && Number(open) > 0) return <MeetingAttendance key={open} id={Number(open)} owner={owner} onBack={() => go(null)} />
-  return <NotebookHome onOpenMeeting={(id) => go(String(id))} onNewMeeting={() => go('nueva')} />
+  if (open && Number(open) > 0)
+    return (
+      <MeetingAttendance
+        key={open}
+        id={Number(open)}
+        owner={owner}
+        onBack={() => go(null)}
+        startAdding={route.query.agregar === '1'}
+        onAddClosed={() => route.query.agregar && go(open, true)}
+      />
+    )
+  return <NotebookHome onOpenMeeting={(id, adding) => go(String(id), false, adding ? '1' : null)} onNewMeeting={() => go('nueva')} />
 }
 
 function NotebookHome({ onOpenMeeting, onNewMeeting }) {
@@ -211,33 +234,41 @@ function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
   )
 }
 
-// Páginas de una lista del servidor (notas o reuniones), con buscador
-function usePaged(path, search, version) {
-  const [state, setState] = useState({ rows: [], total: 0, loading: true, error: '', for: null })
+// Páginas de una lista del servidor (notas o reuniones), con buscador y filtros.
+// data: lo demás que manda el servidor (los números de cada botón, el resumen…).
+function usePaged(path, params, version) {
+  const key = JSON.stringify(params)
+  const [state, setState] = useState({ rows: [], total: 0, loading: true, error: '', data: null })
+  const latest = useRef(0)
   const load = useCallback(
     (offset) => {
+      const ask = ++latest.current
       setState((s) => ({ ...s, loading: true }))
       api
-        .get(path, { params: { search, limit: PAGE, offset } })
-        .then((res) =>
+        .get(path, { params: { ...JSON.parse(key), limit: PAGE, offset } })
+        .then((res) => {
+          if (ask !== latest.current) return
           setState((s) => ({
             rows: offset === 0 ? res.data.rows : [...s.rows, ...res.data.rows],
             total: res.data.total,
             loading: false,
             error: '',
-            for: search,
-          })),
-        )
-        .catch(() => setState((s) => ({ ...s, loading: false, error: 'No se pudo cargar. Intenta de nuevo.' })))
+            data: res.data,
+          }))
+        })
+        .catch(() => ask === latest.current && setState((s) => ({ ...s, loading: false, error: 'No se pudo cargar. Intenta de nuevo.' })))
     },
-    [path, search],
+    [path, key],
   )
   useEffect(() => {
-    const timer = setTimeout(() => load(0), search ? 300 : 0)
+    const timer = setTimeout(() => load(0), JSON.parse(key).search ? 300 : 0)
     return () => clearTimeout(timer)
-  }, [load, search, version])
+  }, [load, key, version])
   return [state, () => load(state.rows.length)]
 }
+
+// Lo que se manda al servidor: sin lo vacío
+const clean = (params) => Object.fromEntries(Object.entries(params).filter(([, v]) => v))
 
 function SearchBox({ value, onChange, placeholder }) {
   return (
@@ -254,21 +285,175 @@ function SearchBox({ value, onChange, placeholder }) {
   )
 }
 
+const NOTE_KEYS = ['estado', 'sobre', 'de', 'dn', 'anotada', 'desde', 'hasta', 'orden', 'vista']
+const ROLE_PLURAL = { coordinator: 'coordinadores', leader: 'líderes', affiliate: 'afiliados', loose: 'notas sueltas' }
+const WHEN_LABEL = { today: 'Anotadas hoy', week: 'Últimos 7 días', month: 'Este mes' }
+
+// Los campos de los filtros de Notas (en la ventana del celular o a la vista en el computador)
+function NoteFilterFields({ f, setF, roles }) {
+  return (
+    <>
+      <Field title="Sobre quién">
+        <Chips
+          label="Sobre quién"
+          value={f.sobre}
+          onChange={(v) => setF({ sobre: v })}
+          options={[
+            ['', 'Todas'],
+            ['coordinator', 'Coordinadores', roles?.coordinator],
+            ['leader', 'Líderes', roles?.leader],
+            ['affiliate', 'Afiliados', roles?.affiliate],
+            ['loose', 'Sueltas', roles?.loose],
+          ]}
+        />
+      </Field>
+      <Field title="La gente de un coordinador" hint="Él, sus líderes y los afiliados de ellos.">
+        <CoordinatorField cedula={f.de} name={f.dn} onChange={(de, dn) => setF({ de, dn })} />
+      </Field>
+      <Field title="Cuándo la anotaste">
+        <Chips
+          label="Cuándo la anotaste"
+          value={f.anotada}
+          onChange={(v) => setF({ anotada: v, ...(v === 'range' ? {} : { desde: '', hasta: '' }) })}
+          options={[
+            ['', 'Cualquier día'],
+            ['today', 'Hoy'],
+            ['week', 'Últimos 7 días'],
+            ['month', 'Este mes'],
+            ['range', 'Desde… hasta…'],
+          ]}
+        />
+        {f.anotada === 'range' && <RangeFields from={f.desde} to={f.hasta} onChange={({ from, to }) => setF({ desde: from, hasta: to })} />}
+      </Field>
+      <Field title="Orden">
+        <Chips
+          label="Orden"
+          value={f.orden}
+          onChange={(v) => setF({ orden: v })}
+          options={[
+            ['', 'Más nuevas'],
+            ['remind', 'Por fecha de recordar'],
+          ]}
+        />
+      </Field>
+    </>
+  )
+}
+
 function NotesList({ version, onOpen }) {
   const [search, setSearch] = useState('')
-  const [state, more] = usePaged('/notebook/notes', search.trim(), version)
+  const [f, setF] = useQueryFilters(NOTE_KEYS)
+  const [filtering, setFiltering] = useState(false)
+  const byPerson = f.vista === 'persona'
+  const params = clean({
+    search: search.trim(),
+    state: f.estado,
+    role: f.sobre,
+    coordinator: f.de,
+    when: f.anotada,
+    from: f.anotada === 'range' ? f.desde : '',
+    to: f.anotada === 'range' ? f.hasta : '',
+    order: f.orden,
+  })
+  const [state, more] = usePaged(byPerson ? '/notebook/notes/by-person' : '/notebook/notes', params, version)
   const ficha = usePersonDetail()
+  const counts = state.data?.counts
+  const active = [
+    f.sobre && { key: 'sobre', label: `Sobre ${ROLE_PLURAL[f.sobre] ?? f.sobre}`, onRemove: () => setF({ sobre: '' }) },
+    f.de && { key: 'de', label: `La gente de ${f.dn || f.de}`, onRemove: () => setF({ de: '', dn: '' }) },
+    f.anotada && {
+      key: 'anotada',
+      label: f.anotada === 'range' ? rangeLabel(f.desde, f.hasta) || 'Desde… hasta…' : WHEN_LABEL[f.anotada],
+      onRemove: () => setF({ anotada: '', desde: '', hasta: '' }),
+    },
+    f.orden === 'remind' && { key: 'orden', label: 'Por fecha de recordar', onRemove: () => setF({ orden: '' }) },
+  ].filter(Boolean)
+  const clearAll = () => setF({ estado: '', sobre: '', de: '', dn: '', anotada: '', desde: '', hasta: '', orden: '' })
+  const filtered = active.length > 0 || !!f.estado || !!search.trim()
+
   return (
     <div className="space-y-3">
-      <SearchBox value={search} onChange={setSearch} placeholder="Buscar por nombre o lo que anotaste" />
+      <SearchBox value={search} onChange={setSearch} placeholder="Buscar por nombre, cédula o lo que anotaste" />
+      <Chips
+        label="Recordatorio"
+        scroll
+        value={f.estado}
+        onChange={(v) => setF({ estado: v })}
+        options={[
+          ['', 'Todas', counts?.all],
+          ['pending', 'Por recordar', counts?.pending],
+          ['overdue', 'Atrasadas', counts?.overdue],
+          ['done', 'Hechas', counts?.done],
+          ['none', 'Sin recordatorio', counts?.none],
+        ]}
+      />
+      <div className="flex items-center gap-2 flex-wrap">
+        <FiltersButton count={active.length} onClick={() => setFiltering(true)} />
+        <div role="group" aria-label="Cómo ver" className="ml-auto inline-flex p-1 bg-field rounded-full">
+          {[
+            ['', 'Lista'],
+            ['persona', 'Por persona'],
+          ].map(([v, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={f.vista === v}
+              onClick={() => setF({ vista: v })}
+              className={`min-h-8 px-3.5 rounded-full text-[13px] ${f.vista === v ? 'bg-surface shadow-card-sm font-semibold text-ink' : 'text-ink-2'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 gap-4 bg-surface rounded-card shadow-card-sm p-4">
+        <NoteFilterFields f={f} setF={setF} roles={state.data?.roles} />
+      </div>
+      <ActiveFilters items={active} onClear={clearAll} />
+      {!state.loading && !state.error && (state.rows.length > 0 || filtered) && (
+        <p className="text-[13px] text-ink-2">
+          {byPerson
+            ? `${state.total.toLocaleString('es-CO')} ${state.total === 1 ? 'persona' : 'personas'} · las más recientes primero`
+            : `${state.total.toLocaleString('es-CO')} ${state.total === 1 ? 'nota' : 'notas'} · ${f.orden === 'remind' ? 'por fecha de recordar' : 'las más nuevas primero'}`}
+        </p>
+      )}
       {state.error && <p className="text-[14px] text-bad">{state.error}</p>}
       {!state.loading && state.rows.length === 0 && !state.error && (
         <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
-          {search.trim()
-            ? `Ninguna nota con «${search.trim()}».`
+          {filtered
+            ? 'Ninguna nota con esos filtros.'
             : 'Todavía no tienes notas. Anota desde la ficha de cualquier persona o con «+ Nota».'}
         </p>
       )}
+      {filtering && (
+        <FiltersSheet title="Filtrar notas" total={state.total} noun={byPerson ? ['persona', 'personas'] : ['nota', 'notas']} onClear={clearAll} onClose={() => setFiltering(false)}>
+          <NoteFilterFields f={f} setF={setF} roles={state.data?.roles} />
+        </FiltersSheet>
+      )}
+      {byPerson ? (
+        <ul className="grid gap-2.5 lg:grid-cols-2">
+          {state.rows.map((p) => (
+            <li key={p.personCedula ?? 'sueltas'}>
+              <button
+                type="button"
+                onClick={() => (p.personCedula ? ficha?.openPerson(p.personCedula) : setF({ vista: '', sobre: 'loose' }))}
+                className="w-full text-left bg-surface rounded-card-sm border border-hairline px-4 py-3 hover:bg-field/60"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="text-[15px] font-semibold text-ink truncate">{p.personCedula ? p.personName : 'Notas sueltas'}</span>
+                  {p.role && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-field text-ink-2">{ROLE_LABEL[p.role]}</span>}
+                  <span className="ml-auto shrink-0 text-[12px] text-ink-2">{shortDate(p.lastAt)}</span>
+                </span>
+                <span className="block text-[13px] text-ink mt-1">
+                  {p.notes === 1 ? '1 nota' : `${p.notes} notas`}
+                  {p.pending > 0 && <span className="ml-2 font-semibold text-warn">{p.pending} por recordar</span>}
+                </span>
+                <span className="block text-[13px] text-ink-2 mt-0.5 line-clamp-2">{p.lastText}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <ul className="grid gap-2.5 lg:grid-cols-2">
         {state.rows.map((n) => {
           const remind = remindStatus(n)
@@ -303,6 +488,7 @@ function NotesList({ version, onOpen }) {
           )
         })}
       </ul>
+      )}
       {state.rows.length < state.total && (
         <button
           type="button"
@@ -317,21 +503,123 @@ function NotesList({ version, onOpen }) {
   )
 }
 
+const MEETING_KEYS = ['cuando', 'con', 'cn', 'asistencia', 'fotos', 'lugar', 'rdesde', 'rhasta']
+
+// Los campos de los filtros de Reuniones
+function MeetingFilterFields({ f, setF, places }) {
+  const placeOptions = [['', 'Todos'], ...(places ?? []).map((p) => [p.place, p.place, p.meetings])]
+  if (f.lugar && !placeOptions.some(([v]) => v === f.lugar)) placeOptions.push([f.lugar, f.lugar])
+  return (
+    <>
+      <Field title="Con un coordinador" hint="Donde estuvo él o sus líderes.">
+        <CoordinatorField cedula={f.con} name={f.cn} onChange={(con, cn) => setF({ con, cn })} />
+      </Field>
+      <Field title="Asistencia">
+        <Chips
+          label="Asistencia"
+          value={f.asistencia}
+          onChange={(v) => setF({ asistencia: v })}
+          options={[
+            ['', 'Cualquiera'],
+            ['low', 'Baja: llegó menos de la mitad'],
+          ]}
+        />
+      </Field>
+      <Field title="Fotos">
+        <Chips
+          label="Fotos"
+          value={f.fotos}
+          onChange={(v) => setF({ fotos: v })}
+          options={[
+            ['', 'Con o sin fotos'],
+            ['with', 'Con fotos'],
+            ['without', 'Sin fotos'],
+          ]}
+        />
+      </Field>
+      {placeOptions.length > 1 && (
+        <Field title="Lugar">
+          <Chips label="Lugar" value={f.lugar} onChange={(v) => setF({ lugar: v })} options={placeOptions} />
+        </Field>
+      )}
+      <Field title="Fechas">
+        <RangeFields from={f.rdesde} to={f.rhasta} onChange={({ from, to }) => setF({ rdesde: from, rhasta: to })} />
+      </Field>
+    </>
+  )
+}
+
 function MeetingsList({ version, onOpenMeeting, onChanged }) {
   const [search, setSearch] = useState('')
-  const [state, more] = usePaged('/notebook/meetings', search.trim(), version)
+  const [f, setF] = useQueryFilters(MEETING_KEYS)
+  const [filtering, setFiltering] = useState(false)
+  const params = clean({
+    search: search.trim(),
+    when: f.cuando,
+    coordinator: f.con,
+    attendance: f.asistencia,
+    photos: f.fotos,
+    place: f.lugar,
+    from: f.rdesde,
+    to: f.rhasta,
+  })
+  const [state, more] = usePaged('/notebook/meetings', params, version)
   const [selected, setSelected] = useState(null)
   const current = selected ?? state.rows[0]?.id ?? null
+  const counts = state.data?.counts
+  const summary = state.data?.summary
+  const active = [
+    f.con && { key: 'con', label: `Con ${f.cn || f.con}`, onRemove: () => setF({ con: '', cn: '' }) },
+    f.asistencia && { key: 'asistencia', label: 'Asistencia baja', onRemove: () => setF({ asistencia: '' }) },
+    f.fotos && { key: 'fotos', label: f.fotos === 'with' ? 'Con fotos' : 'Sin fotos', onRemove: () => setF({ fotos: '' }) },
+    f.lugar && { key: 'lugar', label: `En ${f.lugar}`, onRemove: () => setF({ lugar: '' }) },
+    (f.rdesde || f.rhasta) && { key: 'rango', label: rangeLabel(f.rdesde, f.rhasta), onRemove: () => setF({ rdesde: '', rhasta: '' }) },
+  ].filter(Boolean)
+  const clearAll = () => setF({ cuando: '', con: '', cn: '', asistencia: '', fotos: '', lugar: '', rdesde: '', rhasta: '' })
+  const filtered = active.length > 0 || !!f.cuando || !!search.trim()
 
   return (
     <div className="space-y-3">
       <SearchBox value={search} onChange={setSearch} placeholder="Buscar por reunión, lugar o persona" />
+      <Chips
+        label="Cuándo"
+        scroll
+        value={f.cuando}
+        onChange={(v) => setF({ cuando: v })}
+        options={[
+          ['', 'Todas', counts?.all],
+          ['upcoming', 'Próximas', counts?.upcoming],
+          ['today', 'Hoy', counts?.today],
+          ['past', 'Pasadas', counts?.past],
+          ['unfinished', 'Sin terminar', counts?.unfinished],
+        ]}
+      />
+      <div className="flex items-center gap-2 flex-wrap">
+        <FiltersButton count={active.length} onClick={() => setFiltering(true)} />
+        {summary && summary.meetings > 0 && (
+          <p className="text-[13px] text-ink-2">
+            <strong className="text-ink">
+              {summary.meetings.toLocaleString('es-CO')} {summary.meetings === 1 ? 'reunión' : 'reuniones'}
+            </strong>
+            {f.con ? ` con ${f.cn || f.con} o sus líderes` : ''}
+            {summary.avgPct !== null && summary.avgPct !== undefined ? ` · ${summary.avgPct} % llegó en promedio` : ''}
+            {summary.photos ? ` · ${summary.photos.toLocaleString('es-CO')} ${summary.photos === 1 ? 'foto' : 'fotos'}` : ''}
+          </p>
+        )}
+      </div>
+      <div className="hidden lg:grid lg:grid-cols-2 xl:grid-cols-5 gap-4 bg-surface rounded-card shadow-card-sm p-4">
+        <MeetingFilterFields f={f} setF={setF} places={state.data?.places} />
+      </div>
+      <ActiveFilters items={active} onClear={clearAll} />
+      {filtering && (
+        <FiltersSheet title="Filtrar reuniones" total={state.total} noun={['reunión', 'reuniones']} onClear={clearAll} onClose={() => setFiltering(false)}>
+          <MeetingFilterFields f={f} setF={setF} places={state.data?.places} />
+        </FiltersSheet>
+      )}
       {state.error && <p className="text-[14px] text-bad">{state.error}</p>}
       {!state.loading && state.rows.length === 0 && !state.error && (
         <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
-          {search.trim()
-            ? `Ninguna reunión con «${search.trim()}».`
-            : 'Todavía no tienes reuniones. Crea una con «+ Reunión» y pasa lista desde el celular.'}
+          {filtered ? 'Ninguna reunión con esos filtros.' : 'Todavía no tienes reuniones. Crea una con «+ Reunión» y pasa lista desde el celular.'}
         </p>
       )}
       {state.rows.length > 0 && (
@@ -346,7 +634,9 @@ function MeetingsList({ version, onOpenMeeting, onChanged }) {
                     onClick={() => onOpenMeeting(m.id)}
                     className="w-full text-left bg-surface rounded-card-sm border border-hairline px-4 py-3"
                   >
-                    <span className="block text-[15px] font-semibold text-ink">{m.name}</span>
+                    <span className="block text-[15px] font-semibold text-ink">
+                      {m.name} <Badge meeting={m} />
+                    </span>
                     <span className="block text-[13px] text-ink-2">{[m.place, meetingWhen(m.startsAt)].filter(Boolean).join(' · ')}</span>
                     <span className="block text-[13px] text-ink mt-1">
                       {m.here} de {m.total} llegaron{m.guests ? ` · ${m.guests} de fuera de EVE` : ''}
@@ -382,6 +672,7 @@ function MeetingsList({ version, onOpenMeeting, onChanged }) {
                           <button type="button" onClick={() => setSelected(m.id)} className="text-left" aria-pressed={on}>
                             {m.name}
                           </button>
+                          <Badge meeting={m} />
                         </td>
                         <td className="px-2 py-3 text-ink-2">{m.place}</td>
                         <td className="px-2 py-3 whitespace-nowrap">
@@ -536,7 +827,7 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
                   className="w-[72px] h-14 rounded-card-sm overflow-hidden bg-field"
                   aria-label={`Ver la foto ${i + 1}`}
                 >
-                  {p.thumbUrl && <img src={p.thumbUrl} alt="" className="w-full h-full object-cover" />}
+                  {p.thumbUrl && <img src={p.thumbUrl} alt="" loading="lazy" className="w-full h-full object-cover" />}
                 </a>
               ))}
             </div>
@@ -544,9 +835,16 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
           <button
             type="button"
             onClick={() => onOpenMeeting(id)}
-            className="w-full min-h-11 rounded-full bg-accent/10 text-accent text-[14px] font-semibold"
+            className="w-full min-h-11 rounded-full bg-accent text-white text-[14px] font-semibold hover:bg-accent-hover"
           >
             {detail.meeting.finishedAt ? 'Seguir pasando lista' : 'Pasar lista'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenMeeting(id, true)}
+            className="w-full min-h-11 rounded-full border border-accent text-accent text-[14px] font-semibold"
+          >
+            + Agregar a la lista
           </button>
           <button type="button" onClick={remove} className="w-full min-h-10 text-[13px] font-medium text-bad">
             Borrar reunión
@@ -555,6 +853,19 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
       )}
       {confirmDialog}
     </aside>
+  )
+}
+
+// «Próxima» · «Hoy» · «Sin terminar» junto al nombre de la reunión
+function Badge({ meeting }) {
+  const badge = meetingBadge(meeting)
+  if (!badge) return null
+  return (
+    <span
+      className={`ml-1.5 inline-block align-middle px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.tone === 'warn' ? 'bg-warn/15 text-warn' : 'bg-accent/10 text-accent'}`}
+    >
+      {badge.text}
+    </span>
   )
 }
 

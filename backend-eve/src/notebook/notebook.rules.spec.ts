@@ -9,6 +9,8 @@ import {
   cleanNotePatch,
   colombiaDayRange,
   colombiaToday,
+  daysFilter,
+  hasAnyGroup,
   detailOf,
   listSummary,
   MAX_MARKS,
@@ -188,5 +190,30 @@ describe('Páginas', () => {
   it('30 por defecto, hasta 100', () => {
     expect(pageOf({})).toEqual({ search: '', limit: 30, offset: 0 });
     expect(pageOf({ limit: '500', offset: '-4', search: '  sur ' })).toEqual({ search: 'sur', limit: 100, offset: 0 });
+  });
+});
+
+describe('Filtros por fechas y grupos para agregar', () => {
+  const now = new Date('2026-11-09T15:00:00Z');
+  it('hoy, últimos 7 días y este mes, en días de Colombia', () => {
+    expect(daysFilter({ when: 'today' }, now)).toEqual({ from: new Date('2026-11-09T05:00:00Z'), to: new Date('2026-11-10T05:00:00Z') });
+    expect(daysFilter({ when: 'week' }, now).from).toEqual(new Date('2026-11-03T05:00:00Z'));
+    expect(daysFilter({ when: 'month' }, now).from).toEqual(new Date('2026-11-01T05:00:00Z'));
+  });
+
+  it('desde–hasta: el hasta entra, al revés se voltea, y una fecha mala no cuenta', () => {
+    expect(daysFilter({ from: '2026-11-08', to: '2026-11-03' }, now)).toEqual({
+      from: new Date('2026-11-03T05:00:00Z'),
+      to: new Date('2026-11-09T05:00:00Z'),
+    });
+    expect(daysFilter({ from: '2026-02-30', to: 'ayer' }, now)).toEqual({ from: null, to: null });
+  });
+
+  it('para agregar a una reunión hace falta al menos un grupo', () => {
+    const g = cleanGroups({});
+    if ('error' in g) throw new Error(g.error);
+    expect(hasAnyGroup(g)).toBe(false);
+    expect(hasAnyGroup({ ...g, allCoordinators: true })).toBe(true);
+    expect(hasAnyGroup({ ...g, copyFrom: 3 })).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { NotebookService } from './notebook.service.js';
+import { NotebookService, meetingState } from './notebook.service.js';
 import { MeetingsService } from './meetings.service.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 
@@ -19,12 +19,18 @@ const repo = (overrides: Record<string, unknown> = {}) =>
 
 describe('Notas: cada uno solo lo suyo', () => {
   it('la lista y la búsqueda van siempre con el usuario', async () => {
-    const notes = repo({ query: vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0 }]) });
+    const notes = repo({
+      query: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ all: 0 }])
+        .mockResolvedValueOnce([{}]),
+    });
     const service = new NotebookService(notes, repo());
-    await service.notes(7, { search: '50%' });
+    await service.notes(7, { search: '50%' }, new Date('2026-11-09T15:00:00Z'));
     const [sql, params] = notes.query.mock.calls[0];
     expect(sql).toContain('n."ownerUserId" = $1');
-    expect(params).toEqual([7, '%50\\%%']);
+    expect(params).toEqual([7, '2026-11-09', '%50\\%%']);
   });
 
   it('una nota de otra persona o que no existe: «ya no está»', async () => {
@@ -117,5 +123,91 @@ describe('Reuniones: cada uno solo las suyas', () => {
       await expect(s.savePhoto(7, 5, 'c2/libreta/reunion-5/abc.jpg')).rejects.toThrow('Foto inválida');
       await expect(s.savePhoto(7, 5, '../c1/personas/1/x.jpg')).rejects.toThrow('Foto inválida');
     });
+  });
+});
+
+describe('«+ Agregar» dentro de la reunión', () => {
+  const service = (meetings = repo(), attendees = repo()) => new MeetingsService(meetings, attendees, repo(), repo());
+  const mine = () => repo({ findOne: vi.fn().mockResolvedValue({ id: 5, ownerUserId: 7, groups: {} }) });
+
+  it('sin grupos, o copiando la misma reunión: no', async () => {
+    await expect(service(mine()).addPreview(7, 5, {})).rejects.toThrow('Escoge a quién agregar');
+    await expect(service(mine()).addPreview(7, 5, { copyFrom: 5 })).rejects.toThrow('Esa es esta misma reunión');
+  });
+
+  it('los que ya estaban no cuentan, y el coordinador entra en el grupo de sus líderes', async () => {
+    const meetings = mine();
+    // «Coordinadores»: dos, uno de ellos ya tiene su grupo en la reunión
+    meetings.query = vi.fn().mockResolvedValueOnce([
+      { cedula: 'c1', firstName: 'ANA', lastName: 'PEREZ', isCoordinator: true, leaders: 3 },
+      { cedula: 'c2', firstName: 'LUIS', lastName: 'GOMEZ', isCoordinator: true, leaders: 2 },
+    ]);
+    const attendees = repo({
+      query: vi
+        .fn()
+        .mockResolvedValueOnce([{ cedula: 'c2' }]) // ya estaban
+        .mockResolvedValueOnce([{ total: 10 }]) // cuántos hay
+        .mockResolvedValueOnce([{ groupCedula: 'c1', groupName: 'ANA PEREZ' }]), // grupos de la reunión
+    });
+    const out = await service(meetings, attendees).addPreview(7, 5, { coordinators: ['c1', 'c2'] });
+    expect(out).toMatchObject({ total: 1, coordinators: 1, already: 1, after: 11 });
+  });
+
+  it('no deja pasar de 5.000 en la lista', async () => {
+    const meetings = mine();
+    meetings.query = vi.fn().mockResolvedValueOnce([{ cedula: 'c1', firstName: 'ANA', lastName: 'PEREZ', isCoordinator: true, leaders: 3 }]);
+    const attendees = repo({ query: vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 5000 }]).mockResolvedValueOnce([]) });
+    await expect(service(meetings, attendees).addPreview(7, 5, { coordinators: ['c1'] })).rejects.toThrow('el máximo es 5.000');
+  });
+
+  it('«Quitar este grupo» borra solo a los de ese grupo que no han llegado', async () => {
+    const attendees = repo({ delete: vi.fn().mockResolvedValue({ affected: 3 }) });
+    const out = await service(mine(), attendees).removeGroup(7, 5, 'c1');
+    expect(out).toEqual({ removed: 3 });
+    const [where] = attendees.delete.mock.calls[0];
+    expect(where).toMatchObject({ meetingId: 5, groupCedula: 'c1' });
+    expect(where.arrivedAt).toBeDefined();
+    await expect(service(mine(), attendees).removeGroup(7, 5, 'a b')).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('La ficha y las caras', () => {
+  it('las caras: solo personas válidas y de a 100', async () => {
+    const service = new NotebookService(repo(), repo());
+    await expect(service.faces(['x y'])).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.faces(Array.from({ length: 101 }, (_, i) => String(i)))).rejects.toThrow('Pide hasta 100');
+    expect(await service.faces([])).toEqual({ faces: [] });
+  });
+
+  it('cómo le fue: fue, no llegó (día pasado) o próxima (hoy o después)', () => {
+    const today = new Date('2026-11-09T05:00:00Z');
+    expect(meetingState({ arrivedAt: new Date(), startsAt: new Date('2026-11-01T20:00:00Z') }, today)).toBe('went');
+    expect(meetingState({ arrivedAt: null, startsAt: new Date('2026-11-08T20:00:00Z') }, today)).toBe('missed');
+    expect(meetingState({ arrivedAt: null, startsAt: new Date('2026-11-09T12:00:00Z') }, today)).toBe('next');
+  });
+
+  it('«Ver las reuniones» siempre usa los tres datos de la consulta (filtro «Fue» incluido)', async () => {
+    const meetings = repo({
+      query: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ all: 4, went: 2, missed: 1, next: 1 }]),
+    });
+    const service = new NotebookService(repo(), meetings);
+    const out = await service.personMeetings(7, '123', { filter: 'went' }, new Date('2026-11-09T15:00:00Z'));
+    const [sql, params] = meetings.query.mock.calls[0];
+    expect(sql).toContain('$3::timestamptz IS NOT NULL');
+    expect(sql).toContain('a."arrivedAt" IS NOT NULL');
+    expect(params).toHaveLength(3);
+    expect(out.total).toBe(2);
+  });
+
+  it('sus líderes: «Nunca han ido» y «Faltan mucho» no se cruzan', async () => {
+    const meetings = repo({ query: vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ all: 3, never: 1, low: 1, wentAny: 2, shown: 1 }]) });
+    const service = new NotebookService(repo(), meetings);
+    const out = await service.personLeaders(7, '123', { filter: 'low' });
+    const [sql] = meetings.query.mock.calls[0];
+    expect(sql).toContain('s.went > 0 AND s.went * 2 < s.invited');
+    expect(out).toEqual({ rows: [], counts: { all: 3, never: 1, low: 1, wentAny: 2 }, total: 1 });
   });
 });

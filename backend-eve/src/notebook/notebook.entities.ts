@@ -2,8 +2,10 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateCol
 
 // «Mi libreta» del Visor (ver docs/contexto.md, punto 35): sus notas,
 // reuniones con lista de asistencia, la gente de fuera de EVE que llegó y las
-// fotos. Todo es de UN usuario (ownerUserId = users.id de la campaña): nadie
-// más lo ve, ni el Admin. Sin llaves foráneas a propósito: si se borra una
+// fotos. Todo es de UN usuario (ownerUserId = users.id de la campaña). El
+// Admin ve las reuniones (solo para mirar) y de las notas solo cuántas hay:
+// para leerlas, el código de seguridad (ver notebook-admin.service.ts y
+// notebook_note_access). Sin llaves foráneas a propósito: si se borra una
 // persona (o «Borrar TODO»), la libreta queda como estaba, con el nombre que
 // tenía ese día.
 
@@ -175,4 +177,37 @@ export class MeetingPhoto {
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
+}
+
+// Cada vez que el Admin abre las notas de un Visor con el código de seguridad
+// (ver notebook-admin.service.ts): quién, cuándo y hasta cuándo (15 minutos,
+// solo para leer). El Visor lo ve en su libreta («El Admin abrió tus notas»);
+// seenAt: cuando el Visor tocó «Entendido».
+@Entity('notebook_note_access')
+@Index(['ownerUserId', 'openedAt'])
+@Index(['openedByUserId', 'ownerUserId', 'until'])
+export class NotebookNoteAccess {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  // El Visor dueño de las notas
+  @Column()
+  ownerUserId: number;
+
+  @Column()
+  openedByUserId: number;
+
+  // El usuario del Admin como estaba ese día
+  @Column({ type: 'text' })
+  openedByName: string;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  openedAt: Date;
+
+  // Hasta cuándo quedan abiertas («Cerrar ahora» la pone en este momento)
+  @Column({ type: 'timestamptz' })
+  until: Date;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  seenAt: Date | null;
 }

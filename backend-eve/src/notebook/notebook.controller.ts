@@ -4,6 +4,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { NotebookService } from './notebook.service.js';
 import { MeetingsService } from './meetings.service.js';
+import { NotebookAdminService } from './notebook-admin.service.js';
 import { isPersonKey } from './notebook.rules.js';
 
 // «Mi libreta»: solo el Visor, y cada uno ve solo lo suyo (ownerUserId)
@@ -25,6 +26,7 @@ export class NotebookController {
   constructor(
     private readonly notebook: NotebookService,
     private readonly meetings: MeetingsService,
+    private readonly access: NotebookAdminService,
   ) {}
 
   // «Para hoy»: recordatorios (hoy o atrasados) y reuniones de hoy, con los conteos de las pestañas
@@ -32,6 +34,19 @@ export class NotebookController {
   @Get('today')
   today(@Req() req: any) {
     return this.notebook.today(ownerOf(req));
+  }
+
+  // «El Admin abrió tus notas»: cuántas veces sin ver y las últimas 20; «Entendido»
+  @Roles('viewer')
+  @Get('note-access')
+  noteAccess(@Req() req: any) {
+    return this.access.myAccess(ownerOf(req));
+  }
+
+  @Roles('viewer')
+  @Post('note-access/seen')
+  noteAccessSeen(@Req() req: any) {
+    return this.access.markSeen(ownerOf(req));
   }
 
   // ---- Notas ----

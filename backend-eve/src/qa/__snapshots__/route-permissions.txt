@@ -237,6 +237,17 @@ GET    /map/voting-places                                               admin, s
 GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
 GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator, ayudante
+GET    /notebook-admin/:visor/meetings                                  admin
+GET    /notebook-admin/:visor/meetings/:id                              admin
+GET    /notebook-admin/:visor/notes                                     admin
+GET    /notebook-admin/:visor/notes/by-person                           admin
+POST   /notebook-admin/:visor/notes/close                               admin
+POST   /notebook-admin/:visor/notes/open                                admin
+GET    /notebook-admin/:visor/notes/status                              admin
+GET    /notebook-admin/:visor/person/:cedula/meetings                   admin
+GET    /notebook-admin/:visor/person/:cedula/notes                      admin
+GET    /notebook-admin/person/:cedula/summary                           admin
+GET    /notebook-admin/visors                                           admin
 POST   /notebook/faces                                                  viewer
 GET    /notebook/meetings                                               viewer
 POST   /notebook/meetings                                               viewer
@@ -255,6 +266,8 @@ GET    /notebook/meetings/:id/photo-ticket                              viewer
 POST   /notebook/meetings/:id/photos                                    viewer
 DELETE /notebook/meetings/:id/photos/:photoId                           viewer
 POST   /notebook/meetings/preview                                       viewer
+GET    /notebook/note-access                                            viewer
+POST   /notebook/note-access/seen                                       viewer
 GET    /notebook/notes                                                  viewer
 POST   /notebook/notes                                                  viewer
 DELETE /notebook/notes/:id                                              viewer

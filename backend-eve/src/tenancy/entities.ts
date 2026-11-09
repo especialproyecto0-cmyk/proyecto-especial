@@ -47,7 +47,7 @@ import {
 } from '../campaign-verify/verify-setup.entity.js';
 import { VerifyRecord } from '../campaign-verify/verify-record.entity.js';
 import { CampaignVerifyActivity } from '../campaign-verify/verify-activity.entity.js';
-import { Meeting, MeetingAttendee, MeetingGuest, MeetingPhoto, NotebookNote } from '../notebook/notebook.entities.js';
+import { Meeting, MeetingAttendee, MeetingGuest, MeetingPhoto, NotebookNote, NotebookNoteAccess } from '../notebook/notebook.entities.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, los datos "de país" — censo, puestos de votación, la lista
@@ -114,6 +114,7 @@ export const TENANT_ENTITIES = [
   MeetingAttendee,
   MeetingGuest,
   MeetingPhoto,
+  NotebookNoteAccess,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

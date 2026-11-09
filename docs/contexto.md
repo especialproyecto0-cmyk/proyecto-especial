@@ -809,7 +809,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       quedan en `eve:libreta:porSubir:<campaña>:<usuario>` y se suben solos al volver la señal o al abrir EVE
       (`utils/notebookSync.js`). El aviso de arriba dice que lo marcado queda en el equipo.
     - Falta: Contactos y «Pasar a afiliado» (con «Del Visor» del Admin), cuando el usuario diga.
-    **Mejoras (9 nov 2026): hechas, en la rama** (aprobadas con «dale, hazlo así»; ver «Cómo quedaron las
+    **Mejoras (9 nov 2026): hechas, en main** (aprobadas con «dale, hazlo así»; ver «Cómo quedaron las
     mejoras» más abajo).
     El usuario pidió revisar la libreta a gran escala y como experto en UX/UI. Maqueta (lienzo, 9
     pantallas): https://claude.ai/artifact/4dLVLkRJGgkckUSeF1UuMz (privada).
@@ -856,7 +856,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       señal (~1–2). Contactos sigue pendiente como estaba.
     - Pedido del usuario mientras se hacía (9 nov): **la cara de cada persona al pasar lista**, pequeña,
       para no tener que preguntar el nombre.
-    **Cómo quedaron las mejoras (9 nov 2026, en la rama):**
+    **Cómo quedaron las mejoras (9 nov 2026, en main):**
     - **Pasar lista**: el chulito de siempre; en cada fila, la cara pequeña de la persona (sin foto, sus
       iniciales; los coordinadores con borde azul). El servidor da las caras de las filas que se ven, de
       a 100 (`POST /notebook/faces`); sin señal salen las iniciales (`hooks/useNotebookFaces.js`,
@@ -901,8 +901,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   día). Revisado en el navegador (celular y computador) con datos de prueba: pasar lista con caras,
   «+ Agregar» con líderes de otro coordinador y todos los coordinadores, quitar grupo, foto sin señal
   que sube al volver la señal, ficha del líder y del coordinador, fotos de sus reuniones en grande y los
-  filtros; nada se sale de la pantalla y sin errores. QA que escribe (solo la libreta): 3 pasaron
-  (con `[lib-agregar]`, `[lib-todos-coord]`, `[lib-caras]`, `[lib-sus-lideres]`, `[lib-filtros]` nuevas).
+  filtros; nada se sale de la pantalla y sin errores. QA que mira: 4010 pasaron, 0 fallaron, 17
+  saltadas. QA que escribe: 87 pasaron, 0 fallaron (con `[lib-agregar]`, `[lib-todos-coord]`,
+  `[lib-caras]`, `[lib-sus-lideres]`, `[lib-filtros]` nuevas; checklist de 231 puntos). Subido a main
+  («súbelo a main»; main no había avanzado, da8325f).
 
 - **9 nov 2026** — Se usa también la sesión de la rama `claude/ecstatic-maxwell-ky0tyy`; las dos
   sesiones pueden mover el código (ver §2). Se trajo main (444bb82, con «Mi libreta»); pruebas en esta

@@ -39,9 +39,10 @@ para imprimir.
 - Al terminar algo: decir qué se hizo, qué pasó en la QA y preguntar «¿Lo subo a main?».
 - Decisión grande de arquitectura (dónde viven los datos, cómo se avisa, roles o servicios nuevos):
   además de anotarla aquí, un ADR corto en `docs/adr/` (ver `docs/adr/README.md`). Desde el 8 nov 2026.
-- **Desde el 5 nov 2026 (noche) solo esta sesión y el usuario mueven el código** («desde ahora vamos a
-  controlar tú y yo»): la otra sesión (rama `claude/ecstatic-maxwell-ky0tyy`) ya no sube nada; lo que
-  dejó quedó revisado en main (puntos 26 a 29). Los errores que aparezcan se arreglan aquí.
+- **Desde el 9 nov 2026 se trabaja desde la sesión de la rama `claude/ecstatic-maxwell-ky0tyy`**
+  («vamos a trabajar desde aquí»): la sesión de la rama `claude/dreamy-mendel-nnvhaw` ya no sube nada;
+  lo último suyo («Mi libreta» del Visor, puntos 35 y 36, ADR 0006) quedó en main. Del 5 al 9 nov había
+  sido al revés: esa sesión movía el código y esta no subía nada.
 - **Presentación: sábado 7 nov 2026, 4 p. m.** Hasta entonces, cuidar que Railway quede estable (ver
   el punto 30).
 
@@ -810,6 +811,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Falta: Contactos y «Pasar a afiliado» (con «Del Visor» del Admin), cuando el usuario diga.
 
 ## 10. Historial de entregas
+
+- **9 nov 2026** — Se vuelve a trabajar desde la rama `claude/ecstatic-maxwell-ky0tyy` («vamos a
+  trabajar desde aquí»; ver §2). Se trajo main (444bb82, con «Mi libreta»); pruebas en esta rama:
+  servidor 861 y pantallas 663, todas pasaron. Solo cambia este contexto.
 
 - **9 nov 2026** — «Mi libreta» del Visor: Notas y Reuniones (punto 36). Subido a main («sube eso a main»;
   main había avanzado solo con documentos de Transporte, 775ea26, que se trajeron a la rama: el código es

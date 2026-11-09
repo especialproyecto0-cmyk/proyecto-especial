@@ -258,3 +258,26 @@ test('[lib-borrar] En el celular: el texto largo no se sale de la pantalla y «B
   await expectHealthy(page, w)
   await ok('DELETE', `/notebook/notes/${note.id}`, 'viewer')
 })
+
+// En el celular con la red lenta: pasar de «Lista» a «Por persona» (y al revés) no rompe la pantalla
+test('[lib-vista] Notas: «Lista» y «Por persona» abren aunque la red vaya lenta', async ({ page }) => {
+  const note = await ok('POST', '/notebook/notes', 'viewer', { text: `Nota para cambiar de vista (${RUN})` })
+  const w = await enterAs(page, 'viewer')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route(/\/api\/notebook\/notes/, async (route) => {
+    await new Promise((r) => setTimeout(r, 700))
+    await route.continue().catch(() => {})
+  })
+  await page.goto('/#/libreta')
+  await settle(page, 1500)
+  for (const view of ['Por persona', 'Lista', 'Por persona', 'Lista']) {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    await settle(page, 1200)
+    await expect(page.getByText('No se pudo abrir esta pantalla')).toHaveCount(0)
+    if (view === 'Lista') await expect(page.getByText(`Nota para cambiar de vista (${RUN})`).first()).toBeVisible()
+    else await expect(page.getByRole('button', { name: /^Notas sueltas/ })).toBeVisible()
+  }
+  await page.unroute(/\/api\/notebook\/notes/)
+  await expectHealthy(page, w)
+  await ok('DELETE', `/notebook/notes/${note.id}`, 'viewer')
+})

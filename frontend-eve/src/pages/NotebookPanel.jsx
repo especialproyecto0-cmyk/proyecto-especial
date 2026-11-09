@@ -236,9 +236,12 @@ function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
 
 // Páginas de una lista del servidor (notas o reuniones), con buscador y filtros.
 // data: lo demás que manda el servidor (los números de cada botón, el resumen…).
+// Al cambiar de ruta (Notas «Lista» ↔ «Por persona») las filas son de otra forma:
+// mientras llegan las nuevas no se muestran las viejas (rompían la pantalla).
+const EMPTY_PAGE = { rows: [], total: 0, loading: true, error: '', data: null }
 function usePaged(path, params, version) {
   const key = JSON.stringify(params)
-  const [state, setState] = useState({ rows: [], total: 0, loading: true, error: '', data: null })
+  const [state, setState] = useState({ ...EMPTY_PAGE, path })
   const latest = useRef(0)
   const load = useCallback(
     (offset) => {
@@ -249,14 +252,19 @@ function usePaged(path, params, version) {
         .then((res) => {
           if (ask !== latest.current) return
           setState((s) => ({
-            rows: offset === 0 ? res.data.rows : [...s.rows, ...res.data.rows],
+            rows: offset === 0 || s.path !== path ? res.data.rows : [...s.rows, ...res.data.rows],
             total: res.data.total,
             loading: false,
             error: '',
             data: res.data,
+            path,
           }))
         })
-        .catch(() => ask === latest.current && setState((s) => ({ ...s, loading: false, error: 'No se pudo cargar. Intenta de nuevo.' })))
+        .catch(
+          () =>
+            ask === latest.current &&
+            setState((s) => ({ ...(s.path === path ? s : EMPTY_PAGE), path, loading: false, error: 'No se pudo cargar. Intenta de nuevo.' })),
+        )
     },
     [path, key],
   )
@@ -264,7 +272,8 @@ function usePaged(path, params, version) {
     const timer = setTimeout(() => load(0), JSON.parse(key).search ? 300 : 0)
     return () => clearTimeout(timer)
   }, [load, key, version])
-  return [state, () => load(state.rows.length)]
+  const shown = state.path === path ? state : { ...EMPTY_PAGE, path }
+  return [shown, () => load(shown.rows.length)]
 }
 
 // Lo que se manda al servidor: sin lo vacío

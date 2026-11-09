@@ -58,6 +58,15 @@ describe('Fechas de Colombia', () => {
     expect(shortDate('2026-11-09T02:00:00Z', NOW)).toBe('hoy')
   })
 
+  it('una fecha vacía o mala no rompe la pantalla: sale vacía', () => {
+    for (const bad of [undefined, null, '', 'no es fecha']) {
+      expect(shortDate(bad, NOW)).toBe('')
+      expect(timeLabel(bad)).toBe('')
+      expect(meetingWhen(bad, NOW)).toBe('')
+    }
+    expect(dayLabel('2026-13-40', NOW)).toBe('')
+  })
+
   it('el campo de fecha y hora va en hora de Colombia', () => {
     expect(toLocalInput('2026-11-08T20:00:00Z')).toBe('2026-11-08T15:00')
     expect(fromLocalInput('2026-11-08T15:00')).toBe('2026-11-08T20:00:00.000Z')

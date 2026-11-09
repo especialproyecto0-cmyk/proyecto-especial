@@ -36,6 +36,9 @@ const bogota = (value) => new Date(new Date(value).getTime() - 5 * HOUR)
 
 export const colombiaToday = (now = new Date()) => bogota(now).toISOString().slice(0, 10)
 
+// Una fecha que se puede leer (lo que llega vacío o mal no rompe la pantalla: sale vacío)
+const validDate = (value) => value != null && value !== '' && !Number.isNaN(new Date(value).getTime())
+
 export function addDays(day, n) {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 }
@@ -44,7 +47,7 @@ const dayParts = (day) => new Date(`${day}T00:00:00Z`)
 
 // «hoy» · «mañana» · «ayer» · «sáb 15 nov» (y el año si no es este)
 export function dayLabel(day, now = new Date()) {
-  if (!day) return ''
+  if (!day || !validDate(`${day}T00:00:00Z`)) return ''
   const today = colombiaToday(now)
   if (day === today) return 'hoy'
   if (day === addDays(today, 1)) return 'mañana'
@@ -62,6 +65,7 @@ export function longDay(day) {
 
 // «3:00 p. m.»
 export function timeLabel(value) {
+  if (!validDate(value)) return ''
   const d = bogota(value)
   const h = d.getUTCHours()
   const m = String(d.getUTCMinutes()).padStart(2, '0')
@@ -69,10 +73,12 @@ export function timeLabel(value) {
 }
 
 // «sáb 8 nov · 3:00 p. m.»
-export const meetingWhen = (startsAt, now = new Date()) => `${dayLabel(colombiaToday(new Date(startsAt)), now)} · ${timeLabel(startsAt)}`
+export const meetingWhen = (startsAt, now = new Date()) =>
+  validDate(startsAt) ? `${dayLabel(colombiaToday(new Date(startsAt)), now)} · ${timeLabel(startsAt)}` : ''
 
 // «8 nov» (el día en que se escribió una nota)
 export function shortDate(value, now = new Date()) {
+  if (!validDate(value)) return ''
   const day = colombiaToday(new Date(value))
   const label = dayLabel(day, now)
   return label === 'hoy' || label === 'ayer'
@@ -240,6 +246,7 @@ export function rangeLabel(from, to) {
 
 // La marca de una reunión en la lista: próxima, de hoy o pasada sin «Terminar»
 export function meetingBadge(m, now = new Date()) {
+  if (!validDate(m.startsAt)) return null
   const day = colombiaToday(new Date(m.startsAt))
   const today = colombiaToday(now)
   if (new Date(m.startsAt).getTime() >= now.getTime()) return { text: 'Próxima', tone: 'accent' }

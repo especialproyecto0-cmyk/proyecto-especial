@@ -1358,6 +1358,12 @@
     "what": "En el celular, entra a una reunión y toca «Borrar esta reunión» (abajo, después de Excel y PDF). Anota también una nota con un enlace largo.",
     "expect": "Pregunta antes de borrar; al confirmar vuelve a Mi libreta y la reunión ya no está. La nota con el enlace largo no ensancha la pantalla (no sale una franja gris a la derecha).",
     "tag": "cel"
+   },
+   {
+    "id": "lib-vista",
+    "what": "En el celular, en Notas, pasa varias veces de «Lista» a «Por persona» y de vuelta (mejor con la app instalada y señal lenta).",
+    "expect": "Cada vista abre de una vez; nunca sale «No se pudo abrir esta pantalla».",
+    "tag": "cel"
    }
   ]
  },

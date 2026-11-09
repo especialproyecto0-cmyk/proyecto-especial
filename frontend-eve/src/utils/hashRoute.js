@@ -46,6 +46,7 @@ export function parseFichaStack(value) {
 export const ITEM_SLUGS = {
   home: 'inicio',
   notebook: 'libreta',
+  visorNotebook: 'libreta-visor',
   review: 'fotos',
   organization: 'organizacion',
   search: 'buscar',

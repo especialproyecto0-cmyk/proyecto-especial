@@ -60,7 +60,9 @@ export default function PersonNotebookSection({ cedula, name, role }) {
       <div className="bg-surface rounded-card shadow-card-sm p-4 space-y-3">
         <div className="flex items-center gap-2">
           <h3 className="text-[16px] font-semibold text-ink">Mis notas{notes ? ` · ${notes.total}` : ''}</h3>
-          <span className="text-[12px] text-ink-2">🔒 Solo las ves tú</span>
+          <span className="text-[12px] text-ink-2" title="El Admin solo ve cuántas son; para leerlas necesita el código de seguridad, y tú te enteras">
+            🔒 Privadas
+          </span>
           <button
             type="button"
             onClick={() => setSheet({ kind: 'note', props: { person: { cedula, name, role } } })}

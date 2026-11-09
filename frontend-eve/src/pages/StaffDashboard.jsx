@@ -32,6 +32,7 @@ const VerifyOriginPanel = lazy(() => import('./VerifyOriginPanel.jsx'))
 const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
 const VerifyTeamTab = lazy(() => import('./VerifyTeamTab.jsx'))
 const NotebookPanel = lazy(() => import('./NotebookPanel.jsx'))
+const AdminNotebookPanel = lazy(() => import('./AdminNotebookPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -150,7 +151,7 @@ function StaffDashboard({ user, onLogout }) {
 
   return (
     <CampaignContext.Provider value={campaignType}>
-      <PersonDetailProvider canEdit={!readOnly} notebook={readOnly}>
+      <PersonDetailProvider canEdit={!readOnly} notebook={readOnly} visorNotebook={isAdmin}>
         <AdminLayout
           items={menuItems}
           activeItem={activeItem}
@@ -172,6 +173,8 @@ function StaffDashboard({ user, onLogout }) {
             {activeItem === 'search' && <ViewerSearchPanel />}
 
             {activeItem === 'notebook' && <NotebookPanel user={user} />}
+
+            {activeItem === 'visorNotebook' && <AdminNotebookPanel />}
 
             {activeItem === 'organization' && (
               <OrganizationPanel

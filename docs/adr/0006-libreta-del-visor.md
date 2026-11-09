@@ -1,7 +1,8 @@
 # 0006. «Mi libreta» del Visor: notas privadas y reuniones con lista de asistencia
 
 - Estado: Aceptado (8 nov 2026, Notas y Reuniones; Contactos y «Pasar a afiliado» siguen propuestos).
-  Ver `docs/contexto.md`, punto 36.
+  Ver `docs/contexto.md`, punto 36. Lo que ve el Admin (reuniones para mirar, notas con el código
+  de seguridad) cambió el 9 nov: ver [0007](0007-libreta-del-visor-para-el-admin.md).
 
 ## Contexto
 
@@ -13,7 +14,8 @@ celular, muchas veces sin señal. El Visor no cambia los datos de la campaña.
 
 - Tablas de la campaña (`campaign_N`) nuevas: `notebook_notes`, `meetings`, `meeting_attendees`,
   `meeting_guests` y `meeting_photos` (`backend-eve/src/notebook/`). Todo va con el usuario
-  (`ownerUserId`): cada uno ve solo lo suyo, ni el Admin lo ve. Solo el rol Visor entra (cada ruta
+  (`ownerUserId`): cada uno ve solo lo suyo (el Admin, desde el 9 nov, ve las reuniones y lee las
+  notas solo con el código: ver 0007). Solo el rol Visor entra (cada ruta
   lleva `@Roles('viewer')`, porque el RolesGuard no lee el de la clase).
 - Sin llaves foráneas a personas: la lista de una reunión guarda lo que decía ese día (nombre,
   celular, rol, coordinador). Si se borra una persona, la libreta queda igual.

@@ -39,6 +39,9 @@ const NAV = [
   { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin', 'supervisor'], feature: 'calls' },
   { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], hiddenInClientMode: true, feature: 'transport' },
   { id: 'map', label: 'Mapa de planeación', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
+  // Las reuniones del Visor para mirar y sus notas solo con el código (ver AdminNotebookPanel).
+  // feature credentials: el Visor se crea en Credenciales (una Edil no tiene)
+  { id: 'visorNotebook', label: 'Libreta del Visor', section: 'Campo', roles: ['admin'], feature: 'credentials' },
 
   { id: 'credentials', label: 'Credenciales', section: 'Administración', roles: ['admin'], hiddenInClientMode: true, feature: 'credentials' },
   { id: 'settings', label: 'Configuración', section: 'Administración', roles: ['admin'] },

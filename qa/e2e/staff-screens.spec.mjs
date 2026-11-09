@@ -13,6 +13,7 @@ import { enterAs, settle, expectHealthy, resetWatch } from './lib.mjs'
 const TAGS = {
   home: 'ini-cifras',
   notebook: 'lib-abre',
+  visorNotebook: 'lib-admin-reuniones',
   organization: 'org-coord',
   search: 'bus-buscar',
   uploads: 'car-export',

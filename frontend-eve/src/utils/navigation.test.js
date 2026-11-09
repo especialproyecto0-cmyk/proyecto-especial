@@ -4,11 +4,11 @@ import { menuFor } from './navigation.js'
 const ids = (items) => items.map((i) => i.id)
 
 describe('menuFor', () => {
-  it('Admin ve 16 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una y Digitadores aparte', () => {
+  it('Admin ve 17 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte y la Libreta del Visor', () => {
     expect(ids(menuFor('admin')).sort()).toEqual(
       [
         'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross',
-        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings',
+        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings', 'visorNotebook',
       ].sort(),
     )
   })

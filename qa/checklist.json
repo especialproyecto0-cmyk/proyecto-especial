@@ -1272,7 +1272,7 @@
    {
     "id": "lib-anotar",
     "what": "Abre la ficha de un líder, toca «Anotar», escribe algo y escoge «¿Te lo recuerdo?» → Mañana o una fecha.",
-    "expect": "La nota sale en «Mis notas» de la ficha («Solo las ves tú») y en la pestaña Notas; el día escogido sale en «Para hoy» con «✓ Listo».",
+    "expect": "La nota sale en «Mis notas» de la ficha («🔒 Privadas») y en la pestaña Notas; el día escogido sale en «Para hoy» con «✓ Listo».",
     "tag": "datos"
    },
    {
@@ -1363,6 +1363,30 @@
     "id": "lib-vista",
     "what": "En el celular, en Notas, pasa varias veces de «Lista» a «Por persona» y de vuelta (mejor con la app instalada y señal lenta).",
     "expect": "Cada vista abre de una vez; nunca sale «No se pudo abrir esta pantalla».",
+    "tag": "cel"
+   },
+   {
+    "id": "lib-admin-reuniones",
+    "what": "Entra como Admin a Campo › «Libreta del Visor» (en el computador y en el celular) y toca una reunión del Visor.",
+    "expect": "Sale la tabla de reuniones con cuántos llegaron, el detalle al lado con Excel y PDF y «Ver la lista (solo mirar)». En la lista se ve quién llegó y a qué hora; no hay botones para marcar, agregar ni borrar.",
+    "tag": null
+   },
+   {
+    "id": "lib-admin-notas",
+    "what": "En «Libreta del Visor» › «🔒 Notas», toca «Ver las notas», pon un código malo y después el código de seguridad de la campaña.",
+    "expect": "Antes del código solo sale cuántas notas hay. Con el código malo dice cuántos intentos quedan (a los 5, espera de 15 minutos). Con el bueno se ven las notas, solo para leer, con «Abiertas hasta las …» y «Cerrar ahora»; a los 15 minutos se cierran solas.",
+    "tag": null
+   },
+   {
+    "id": "lib-admin-ficha",
+    "what": "Como Admin, abre la ficha de un líder que estuvo en reuniones del Visor y del que el Visor anotó algo.",
+    "expect": "Salen «Reuniones del Visor» (a cuántas fue, la tira, la última y la próxima) y «El Visor tiene N notas de esta persona» con «Ver con el código»; el texto de las notas no sale hasta poner el código.",
+    "tag": null
+   },
+   {
+    "id": "lib-admin-aviso",
+    "what": "Después de que el Admin abra las notas, entra como Visor a «Mi libreta» (en el celular).",
+    "expect": "Sale «El Admin abrió tus notas» con la hora y «Entendido»; al tocarlo se va. Al final de Notas, «Quién vio mis notas» muestra todas las veces.",
     "tag": "cel"
    }
   ]

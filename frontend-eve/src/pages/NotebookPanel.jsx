@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import useUrlTab from '../hooks/useUrlTab.js'
 import useQueryFilters from '../hooks/useQueryFilters.js'
+import usePagedList from '../hooks/usePagedList.js'
 import { ActiveFilters, Chips, CoordinatorField, Field, FiltersButton, FiltersSheet, RangeFields } from './NotebookFilters.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
@@ -22,6 +23,7 @@ import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport
 import NoteSheet from './NoteSheet.jsx'
 import MeetingForm from './MeetingForm.jsx'
 import MeetingAttendance from './MeetingAttendance.jsx'
+import NoteAccessNotice, { NoteAccessHistory } from './NoteAccessNotice.jsx'
 
 const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones' }
 
@@ -30,7 +32,6 @@ const noteOf = (createdAt) => {
   const day = shortDate(createdAt)
   return day === 'hoy' || day === 'ayer' ? `nota de ${day}` : `nota del ${day}`
 }
-const PAGE = 30
 
 // «Mi libreta» del Visor (lo usa el jefe o su asistente con el mismo usuario):
 // sus notas privadas con «¿Te lo recuerdo?», «Para hoy» y sus reuniones con
@@ -105,7 +106,9 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
       <div className="flex items-end gap-3 flex-wrap">
         <div className="flex-1 min-w-[220px]">
           <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Mi libreta</h2>
-          <p className="text-[15px] text-ink-2 mt-1">Tus notas, reuniones y recordatorios. Solo los ve este usuario.</p>
+          <p className="text-[15px] text-ink-2 mt-1">
+            El Admin ve tus reuniones. De tus notas solo ve cuántas: para leerlas necesita el código de seguridad, y tú te enteras.
+          </p>
         </div>
         <div className="hidden sm:flex gap-2">
           <button
@@ -125,6 +128,7 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
         </div>
       </div>
 
+      <NoteAccessNotice />
       {todayError && <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink">{todayError}</p>}
       {today && <ForToday today={today} onOpenNote={(n) => setSheet({ note: n })} onDone={done} onOpenMeeting={onOpenMeeting} />}
 
@@ -151,7 +155,10 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
       </div>
 
       {tab === 'notes' ? (
-        <NotesList version={version} onOpen={(n) => setSheet({ note: n })} />
+        <>
+          <NotesList version={version} onOpen={(n) => setSheet({ note: n })} />
+          <NoteAccessHistory />
+        </>
       ) : (
         <MeetingsList version={version} onOpenMeeting={onOpenMeeting} onChanged={reload} />
       )}
@@ -232,48 +239,6 @@ function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
       </ul>
     </section>
   )
-}
-
-// Páginas de una lista del servidor (notas o reuniones), con buscador y filtros.
-// data: lo demás que manda el servidor (los números de cada botón, el resumen…).
-// Al cambiar de ruta (Notas «Lista» ↔ «Por persona») las filas son de otra forma:
-// mientras llegan las nuevas no se muestran las viejas (rompían la pantalla).
-const EMPTY_PAGE = { rows: [], total: 0, loading: true, error: '', data: null }
-function usePaged(path, params, version) {
-  const key = JSON.stringify(params)
-  const [state, setState] = useState({ ...EMPTY_PAGE, path })
-  const latest = useRef(0)
-  const load = useCallback(
-    (offset) => {
-      const ask = ++latest.current
-      setState((s) => ({ ...s, loading: true }))
-      api
-        .get(path, { params: { ...JSON.parse(key), limit: PAGE, offset } })
-        .then((res) => {
-          if (ask !== latest.current) return
-          setState((s) => ({
-            rows: offset === 0 || s.path !== path ? res.data.rows : [...s.rows, ...res.data.rows],
-            total: res.data.total,
-            loading: false,
-            error: '',
-            data: res.data,
-            path,
-          }))
-        })
-        .catch(
-          () =>
-            ask === latest.current &&
-            setState((s) => ({ ...(s.path === path ? s : EMPTY_PAGE), path, loading: false, error: 'No se pudo cargar. Intenta de nuevo.' })),
-        )
-    },
-    [path, key],
-  )
-  useEffect(() => {
-    const timer = setTimeout(() => load(0), JSON.parse(key).search ? 300 : 0)
-    return () => clearTimeout(timer)
-  }, [load, key, version])
-  const shown = state.path === path ? state : { ...EMPTY_PAGE, path }
-  return [shown, () => load(shown.rows.length)]
 }
 
 // Lo que se manda al servidor: sin lo vacío
@@ -364,7 +329,7 @@ function NotesList({ version, onOpen }) {
     to: f.anotada === 'range' ? f.hasta : '',
     order: f.orden,
   })
-  const [state, more] = usePaged(byPerson ? '/notebook/notes/by-person' : '/notebook/notes', params, version)
+  const [state, more] = usePagedList(byPerson ? '/notebook/notes/by-person' : '/notebook/notes', params, version)
   const ficha = usePersonDetail()
   const counts = state.data?.counts
   const active = [
@@ -572,7 +537,7 @@ function MeetingsList({ version, onOpenMeeting, onChanged }) {
     from: f.rdesde,
     to: f.rhasta,
   })
-  const [state, more] = usePaged('/notebook/meetings', params, version)
+  const [state, more] = usePagedList('/notebook/meetings', params, version)
   const [selected, setSelected] = useState(null)
   const current = selected ?? state.rows[0]?.id ?? null
   const counts = state.data?.counts

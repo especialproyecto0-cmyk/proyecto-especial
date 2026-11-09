@@ -202,6 +202,8 @@ campo no la tienen. No se guarda la IP.
     plataforma (propuesto).
   - [0006](adr/0006-libreta-del-visor.md) «Mi libreta» del Visor: notas privadas y reuniones con lista
     de asistencia (aceptado, punto 36).
+  - [0007](adr/0007-libreta-del-visor-para-el-admin.md) Lo que el Admin ve de «Mi libreta» del Visor:
+    las reuniones para mirar y las notas solo con el código de seguridad (aceptado, punto 36).
 
 ## 9. Propuestas y pendientes
 
@@ -757,7 +759,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
-36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; Contactos sigue de propuesta; ADR 0006). Feedback del jefe
+36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; Contactos sigue de propuesta; ADR 0006). **Lo que ve el Admin: hecho, en la rama** (9 nov 2026; ADR 0007). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
     **Visor** (lo usa el jefe o su asistente con el mismo usuario); el Visor sigue sin cambiar los datos
     de la campaña. Una sección nueva con tres pestañas:
@@ -891,15 +893,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Fotos de reunión sin señal** (`utils/meetingPhotoQueue.js`, IndexedDB): la foto ya achicada
       queda en el equipo con borde naranja y «Por subir · N», y se sube sola al volver la señal, cada 20
       s o al abrir EVE (`flushMeetingPhotos` en `utils/notebookSync.js`). Las miniaturas cargan al verse.
-    **Arreglo pendiente** (9 nov 2026, esperando «dale»): en la app instalada, en Notas, pasar de «Lista»
+    **Arreglo hecho** (9 nov 2026, «dale, hazlo así»; en la rama): en la app instalada, en Notas, pasar de «Lista»
     a «Por persona» (o al revés) sacaba «No se pudo abrir esta pantalla» aunque hubiera internet; con
     «Volver a intentar» sí abría. Causa: mientras llegan las filas de la vista nueva, la pantalla dibuja las
-    de la vista anterior con el dibujo de la nueva y una fecha vacía rompe `shortDate`. Arreglo propuesto:
-    no dibujar nada hasta que lleguen las filas de la vista escogida, y que una fecha mala nunca rompa la
-    pantalla (sale vacía).
-    **Lo que ve el Admin** (propuesta, 9 nov 2026, esperando el visto bueno; sección 4 del lienzo
-    https://claude.ai/artifact/3TGD93Vp7kieaJsDaro8hV). El usuario pidió que el Admin vea las reuniones y
-    que las notas sean privadas: solo «Notas N» y, para leerlas, el código de seguridad.
+    de la vista anterior con el dibujo de la nueva y una fecha vacía rompe `shortDate`. Arreglo: las filas
+    recuerdan de qué ruta son y no se dibujan hasta que lleguen las de la vista escogida
+    (`hooks/usePagedList.js`, ahora común a la libreta del Visor y a la del Admin), y una fecha mala sale
+    vacía en vez de romper la pantalla (`shortDate`, `dayLabel`, `timeLabel`, `meetingWhen`,
+    `meetingBadge`). Prueba `[lib-vista]` (red lenta, cambiar de vista varias veces).
+    **Lo que ve el Admin: hecho, en la rama** (9 nov 2026, «dale, hazlo así»; ADR 0007; diseño en la
+    sección 4 del lienzo https://claude.ai/artifact/3TGD93Vp7kieaJsDaro8hV). El usuario pidió que el Admin
+    vea las reuniones y que las notas sean privadas: solo «Notas N» y, para leerlas, el código de seguridad.
     - «Libreta del Visor» en Campo del menú del Admin, con «De: <Visor>» si hay varios. Pestañas
       «Reuniones · N» y «🔒 Notas · N».
     - Reuniones: tabla con fecha, reunión, lugar, cuántos llegaron y fotos; al lado el detalle (llegaron, no
@@ -915,10 +919,37 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       «Quién vio mis notas» con todas las veces. El texto de arriba cambia a «El Admin ve tus reuniones. De
       tus notas solo ve cuántas: para leerlas necesita el código de seguridad, y tú te enteras». En la
       ficha, «🔒 Solo las ves tú» pasa a «🔒 Privadas».
-    - Al programar: nuevo ADR (cambia la regla de ADR 0006: «cada usuario ve solo lo suyo»).
+    **Cómo quedó (lo del Admin):**
+    - Servidor: `backend-eve/src/notebook/notebook-admin.{service,controller}.ts`, rutas `/notebook-admin/*`
+      solo Admin (`@Roles('admin')` en cada una) y solo leer: `visors`, `:visor/meetings`,
+      `:visor/meetings/:id`, `:visor/notes/status`, `:visor/notes/open` (con `specialCode`),
+      `:visor/notes/close`, `:visor/notes`, `:visor/notes/by-person`, `person/:cedula/summary`,
+      `:visor/person/:cedula/meetings` y `:visor/person/:cedula/notes`. Las consultas son las de «Mi
+      libreta» con el usuario del Visor. Sin abrirlas, las de notas responden 403 sin texto. Código malo:
+      400 con cuántos intentos quedan; al 5.º, 429 con los segundos de espera (regla de `LoginAttempts`,
+      llave `libreta-notas:<campaña>:<admin>`). Tabla nueva `notebook_note_access` (quién, cuándo, hasta
+      cuándo, si el Visor ya lo vio). El Visor: `GET /notebook/note-access` y `POST /notebook/note-access/seen`.
+    - Pantallas: `pages/AdminNotebookPanel.jsx` (`#/libreta-visor`, en Campo, solo donde hay
+      Credenciales): pestañas «Reuniones · N» y «🔒 Notas · N» (`?ver=`), «De: …» si hay varios Visores
+      (`?de=`), tabla de reuniones con el detalle al lado, Excel y PDF, y «Ver la lista (solo mirar)»
+      (`?reunion=`, también en el celular). Notas: el número, «Quién las ha abierto» y «Ver las notas»
+      (ventana de la app con el código, `utils/visorNotes.js`); abiertas: «Abiertas hasta las …», «Cerrar
+      ahora», buscador, Por recordar/Hechas y Lista/Por persona; a los 15 minutos se cierran solas.
+      Ficha (Admin): `pages/AdminPersonNotebook.jsx`, «Reuniones del Visor» y «El Visor tiene N notas de
+      esta persona · Ver con el código». Visor: `pages/NoteAccessNotice.jsx` («El Admin abrió tus notas»
+      con «Entendido» y «Quién vio mis notas»), el texto de arriba de Mi libreta y «🔒 Privadas» en la ficha.
+    - QA: `[lib-admin-reuniones]`, `[lib-admin-notas]`, `[lib-admin-ficha]`, `[lib-admin-aviso]` en
+      `qa/escribe/e2e/45-libreta-admin.spec.mjs` (campaña nueva, sin capturas ni trazas porque escribe el
+      código).
 
 ## 10. Historial de entregas
 
+- **9 nov 2026** — «Libreta del Visor» para el Admin y arreglo de Notas (punto 36, ADR 0007; en la rama,
+  «dale, hazlo así»). El Admin ve en Campo las reuniones del Visor (solo mirar, con Excel y PDF) y de sus
+  notas solo cuántas; para leerlas pone el código de seguridad: 15 minutos, solo leer, 5 malos y espera
+  de 15 minutos, y el Visor ve «El Admin abrió tus notas». En la ficha del Admin, las reuniones del Visor
+  con esa persona y cuántas notas tiene. Arreglado: en la app instalada, pasar de «Lista» a «Por persona»
+  sacaba «No se pudo abrir esta pantalla».
 - **9 nov 2026** — Digitar: mientras dice «Guardando…» los campos quedan quietos y, al terminar, el
   cursor vuelve a la cédula. Antes, con señal débil (hasta 15 s guardando), lo que se escribía de la
   siguiente persona se borraba al limpiarse el formulario. En Digitar del coordinador (y su ayudante) y

@@ -65,6 +65,14 @@ reales. Se van tachando a medida que se hacen.
       lista desde el celular; con el Admin, la opción no sale y el servidor responde «no permitido».
       Las tablas entran solas en los respaldos (son de la campaña).
 
+- [ ] **«Libreta del Visor» del Admin** (9 nov 2026, ADR 0007): al arrancar, cada campaña crea sola la
+      tabla `notebook_note_access` (vacía). No hay que configurar nada. Revisar en el servidor montado:
+      con el Admin, Campo › «Libreta del Visor»: se ven las reuniones del Visor (solo mirar) y de las
+      notas solo el número; «Ver las notas» pide el código de seguridad de la campaña (el de los
+      borrados) y las abre 15 minutos. Después, con el Visor, en «Mi libreta» sale «El Admin abrió tus
+      notas» con «Entendido». Los 5 códigos malos usan la misma tabla de intentos de entrar
+      (`public.login_attempts`, llave `libreta-notas:…`); en Credenciales no salen como usuario en pausa.
+
 - [ ] **Índice de afiliados por cédula** (noviembre 2026): al arrancar, cada servidor arma en cada
       campaña el índice `affiliates_cedula_order` (para ordenar Organización › Afiliados por cédula
       como número). Se arma sin frenar a nadie (CONCURRENTLY) y una sola vez; en los registros sale

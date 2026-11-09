@@ -26,7 +26,8 @@ function withStack(route, stack) {
 //
 // canEdit: Admin y Supervisor ven "Editar" dentro de la ficha.
 // notebook: el Visor ve en la ficha su libreta (notas y reuniones de esa persona).
-function PersonDetailProvider({ children, canEdit = false, notebook = false }) {
+// visorNotebook: el Admin ve las reuniones del Visor con esa persona y cuántas notas tiene.
+function PersonDetailProvider({ children, canEdit = false, notebook = false, visorNotebook = false }) {
   const route = useHashRoute()
   const stack = useMemo(() => parseFichaStack(route.query.ficha), [route.query.ficha])
 
@@ -58,6 +59,7 @@ function PersonDetailProvider({ children, canEdit = false, notebook = false }) {
             stack={stack}
             canEdit={canEdit}
             notebook={notebook}
+            visorNotebook={visorNotebook}
             onBack={() => popFichas(1)}
             onJump={(index) => popFichas(stack.length - 1 - index)}
             onClose={() => popFichas(stack.length)}

@@ -894,6 +894,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **9 nov 2026** — Mi libreta en el celular (punto 36): una nota con un enlace o una palabra larga
+  ensanchaba la lista y toda la página (franja gris a la derecha; medido: 682 px en una pantalla de 390):
+  las listas van en una columna que se ajusta y el texto se parte. «Borrar esta reunión» también en el
+  celular, dentro de la reunión (antes solo en el computador). Subido a main («súbelo a main cuando
+  pase la QA»; main en 371164a, con las mejoras de la otra sesión). Pruebas: servidor 872, pantallas
+  671; lint sin errores nuevos; compilación bien; medido en el navegador a 375, 390 y 430 px. QA que
+  mira: 3885 pasaron, 0 fallaron. QA que escribe: 88 pasaron, 0 fallaron (con `[lib-borrar]` nueva). En
+  la primera corrida falló una vez `[coo-digitar]`: si el coordinador escribe la siguiente persona
+  mientras dice «Guardando…», al terminar el guardado se borra lo escrito (ya estaba antes; se arregla
+  aparte, el usuario dijo «dale»).
 - **9 nov 2026** — «Mi libreta»: «+ Agregar» dentro de la reunión, las caras al pasar lista, la ficha con
   reuniones, fotos y sus líderes, filtros en Notas y Reuniones, y fotos de reunión sin señal (punto 36,
   «Cómo quedaron las mejoras»). En la rama. Pruebas: servidor 872 (11 nuevas), pantallas 671 (8

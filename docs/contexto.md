@@ -809,6 +809,40 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       quedan en `eve:libreta:porSubir:<campaña>:<usuario>` y se suben solos al volver la señal o al abrir EVE
       (`utils/notebookSync.js`). El aviso de arriba dice que lo marcado queda en el equipo.
     - Falta: Contactos y «Pasar a afiliado» (con «Del Visor» del Admin), cuando el usuario diga.
+    **Mejoras propuestas (9 nov 2026, por definir; esperando el visto bueno de la maqueta y el «dale»).**
+    El usuario pidió revisar la libreta a gran escala y como experto en UX/UI. Maqueta (lienzo, 9
+    pantallas): https://claude.ai/artifact/4dLVLkRJGgkckUSeF1UuMz (privada).
+    - Revisado:
+      - Bien: Notas y Reuniones van de a 30 desde el servidor; una reunión aguanta 5.000 y se pasa
+        lista sin señal.
+      - Fotos: sí se optimizan (en el celular: foto de 1280 px ~400 KB y miniatura de 320 px ~40 KB;
+        listas y ficha usan la miniatura).
+      - Débil: la ficha trae todo de una vez (hasta 200 notas y 100 reuniones); no hay filtros; las
+        fotos de reunión solo se suben con señal.
+    - **Agregar a la lista** de una reunión ya creada: «+ Agregar a la lista», con las mismas opciones
+      de Nueva reunión (líderes de…, coordinadores, una persona, copiar otra reunión, alguien de
+      fuera). Dice antes cuántos entran y cuántos ya estaban, no toca lo marcado y suma los grupos. Más
+      «Quitar este grupo» (solo los que no han llegado). Necesita señal.
+    - **Filtros** con su número en cada botón, en el servidor:
+      - Notas: Por recordar, Atrasadas, Hechas, Sin recordatorio; sobre quién (rol); la gente de un
+        coordinador; cuándo se anotó; orden; «Ver por persona».
+      - Reuniones: Próximas, Hoy, Pasadas, Sin terminar; con un coordinador; asistencia baja; con o
+        sin fotos; lugar; desde–hasta; resumen («12 reuniones · 68 % llegó»).
+    - **La ficha** (solo el Visor dueño):
+      - «Fue a 14 de 20 · 70 %»;
+      - una tira con las últimas 12 reuniones (fue, no llegó, próxima);
+      - última y próxima, y las 3 más recientes;
+      - «Ver las 20 reuniones» con filtros;
+      - «Fotos de sus reuniones», plegado, de a 30 y agrupado por reunión, con el visor de fotos;
+      - en el coordinador, «Sus líderes en tus reuniones»: cuántos nunca han ido, faltan mucho o son
+        los más cumplidos;
+      - Mis notas: primero lo pendiente, las 3 últimas y «Ver las N».
+      - En el servidor, en partes: resumen, reuniones paginadas, fotos firmadas solo de la página que
+        se ve, y asistencia de los líderes en una sola consulta.
+    - **Fotos de reunión sin señal**: quedan comprimidas en el celular y suben solas («Por subir · 3»);
+      las miniaturas cargan al verse.
+    - Orden propuesto: 1) agregar a la lista y la ficha (~3–4 días); 2) filtros (~2–3); 3) fotos sin
+      señal (~1–2). Contactos sigue pendiente como estaba.
 
 ## 10. Historial de entregas
 

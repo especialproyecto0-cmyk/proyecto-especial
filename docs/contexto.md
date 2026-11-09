@@ -891,6 +891,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Fotos de reunión sin señal** (`utils/meetingPhotoQueue.js`, IndexedDB): la foto ya achicada
       queda en el equipo con borde naranja y «Por subir · N», y se sube sola al volver la señal, cada 20
       s o al abrir EVE (`flushMeetingPhotos` en `utils/notebookSync.js`). Las miniaturas cargan al verse.
+    **Arreglo pendiente** (9 nov 2026, esperando «dale»): en la app instalada, en Notas, pasar de «Lista»
+    a «Por persona» (o al revés) sacaba «No se pudo abrir esta pantalla» aunque hubiera internet; con
+    «Volver a intentar» sí abría. Causa: mientras llegan las filas de la vista nueva, la pantalla dibuja las
+    de la vista anterior con el dibujo de la nueva y una fecha vacía rompe `shortDate`. Arreglo propuesto:
+    no dibujar nada hasta que lleguen las filas de la vista escogida, y que una fecha mala nunca rompa la
+    pantalla (sale vacía).
+    **Lo que ve el Admin** (propuesta, 9 nov 2026, esperando el visto bueno; sección 4 del lienzo
+    https://claude.ai/artifact/3TGD93Vp7kieaJsDaro8hV). El usuario pidió que el Admin vea las reuniones y
+    que las notas sean privadas: solo «Notas N» y, para leerlas, el código de seguridad.
+    - «Libreta del Visor» en Campo del menú del Admin, con «De: <Visor>» si hay varios. Pestañas
+      «Reuniones · N» y «🔒 Notas · N».
+    - Reuniones: tabla con fecha, reunión, lugar, cuántos llegaron y fotos; al lado el detalle (llegaron, no
+      llegaron, no están en EVE, por coordinador), Excel, PDF y «Ver la lista». **Solo para mirar**: marcar,
+      agregar y borrar sigue siendo del Visor.
+    - Notas: solo cuántas hay («14 notas · 3 por recordar · la última, hoy») y «Quién las ha abierto». «Ver
+      las notas» pide el **código de seguridad de la campaña** (el mismo de los borrados, lo revisa el
+      servidor). Quedan abiertas **15 minutos**, solo para leer (sin anotar, editar ni borrar), con «Cerrar
+      ahora». 5 códigos malos: espera de 15 minutos, como al entrar.
+    - Ficha de una persona (Admin): «Reuniones del Visor» (a cuántas fue, la tira, la última y la próxima) y
+      «El Visor tiene 2 notas de esta persona · Ver con el código».
+    - El Visor se entera: en Mi libreta, «El Admin abrió tus notas · hoy 3:10 p. m.» con «Entendido», y
+      «Quién vio mis notas» con todas las veces. El texto de arriba cambia a «El Admin ve tus reuniones. De
+      tus notas solo ve cuántas: para leerlas necesita el código de seguridad, y tú te enteras». En la
+      ficha, «🔒 Solo las ves tú» pasa a «🔒 Privadas».
+    - Al programar: nuevo ADR (cambia la regla de ADR 0006: «cada usuario ve solo lo suyo»).
 
 ## 10. Historial de entregas
 

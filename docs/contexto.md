@@ -730,7 +730,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 - **9 nov 2026** — ADR y propuesta de Transporte del día de elecciones (punto 34). Solo documentos:
   `docs/adr/` nuevo (README y ADR 0001 a 0005) y este contexto (§2, §8 y §9). Esta vez lo subió la
   rama `claude/ecstatic-maxwell-ky0tyy`, porque el usuario lo pidió («dale, sube los ADR y el
-  contexto»). Sin código: no aplican pruebas ni QA.
+  contexto»), y después a main («súbelo»; main no había avanzado, 409df53). Sin código: no aplican
+  pruebas ni QA.
 
 - **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33).
   Subido a main («súbelo a main»; main no había avanzado, be07cfc, y las dos QA se corrieron con este

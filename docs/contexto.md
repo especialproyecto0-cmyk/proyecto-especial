@@ -894,6 +894,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **9 nov 2026** — Digitar: mientras dice «Guardando…» los campos quedan quietos y, al terminar, el
+  cursor vuelve a la cédula. Antes, con señal débil (hasta 15 s guardando), lo que se escribía de la
+  siguiente persona se borraba al limpiarse el formulario. En Digitar del coordinador (y su ayudante) y
+  en la planilla del digitador. Lo encontró la QA que escribe (`[coo-digitar]` falló una vez). Subido a
+  main («súbelo a main cuando pase la QA»; main no había avanzado, 6da1ac9). Pruebas: pantallas 671;
+  lint sin errores nuevos; compilación bien. QA que mira: 3885 pasaron, 0 fallaron. QA que escribe: 89
+  pasaron, 0 fallaron (con la prueba nueva del guardado demorado).
 - **9 nov 2026** — Mi libreta en el celular (punto 36): una nota con un enlace o una palabra larga
   ensanchaba la lista y toda la página (franja gris a la derecha; medido: 682 px en una pantalla de 390):
   las listas van en una columna que se ajusta y el texto se parte. «Borrar esta reunión» también en el

@@ -814,7 +814,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 - **9 nov 2026** — Se usa también la sesión de la rama `claude/ecstatic-maxwell-ky0tyy`; las dos
   sesiones pueden mover el código (ver §2). Se trajo main (444bb82, con «Mi libreta»); pruebas en esta
-  rama: servidor 861 y pantallas 663, todas pasaron. Solo cambia este contexto.
+  rama: servidor 861 y pantallas 663, todas pasaron. Solo cambia este contexto. Subido a main
+  («súbelo a main»; main no había avanzado, 444bb82).
 
 - **9 nov 2026** — «Mi libreta» del Visor: Notas y Reuniones (punto 36). Subido a main («sube eso a main»;
   main había avanzado solo con documentos de Transporte, 775ea26, que se trajeron a la rama: el código es

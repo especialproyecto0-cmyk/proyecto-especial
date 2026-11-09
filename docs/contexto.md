@@ -4,9 +4,10 @@ Para cualquier persona, o sesión de Claude con cualquier cuenta, que empiece a 
 proyecto: qué es EVE, cómo trabajamos, qué tiene, qué decidimos y qué está pendiente. **Se lee
 al empezar** y **se actualiza en cada entrega y cada vez que se propone o se decide algo**
 (sección 9). Las reglas de trabajo obligatorias están en `CLAUDE.md`; lo que hay que revisar el día
-del montaje, en `docs/por-checar-al-montar.md`.
+del montaje, en `docs/por-checar-al-montar.md`; las decisiones grandes de arquitectura, con su
+porqué, en `docs/adr/`.
 
-Última actualización: 1 de noviembre de 2026.
+Última actualización: 9 de noviembre de 2026.
 
 ## 1. Qué es EVE
 
@@ -36,6 +37,8 @@ para imprimir.
 - Claves: nunca se piden, aceptan ni muestran en el chat. No se muestra el código de seguridad de
   una campaña (tampoco en capturas). `qa/.env.qa` no se sube.
 - Al terminar algo: decir qué se hizo, qué pasó en la QA y preguntar «¿Lo subo a main?».
+- Decisión grande de arquitectura (dónde viven los datos, cómo se avisa, roles o servicios nuevos):
+  además de anotarla aquí, un ADR corto en `docs/adr/` (ver `docs/adr/README.md`). Desde el 8 nov 2026.
 - **Desde el 5 nov 2026 (noche) solo esta sesión y el usuario mueven el código** («desde ahora vamos a
   controlar tú y yo»): la otra sesión (rama `claude/ecstatic-maxwell-ky0tyy`) ya no sube nada; lo que
   dejó quedó revisado en main (puntos 26 a 29). Los errores que aparezcan se arreglan aquí.
@@ -184,7 +187,18 @@ campo no la tienen. No se guarda la IP.
   como estaba.
 - De las ideas de lo que podría faltar (1 nov 2026) solo queda el **historial de lo delicado**, para
   mirarlo después; las demás (día de elecciones, testigos, dos pasos del admin, datos personales)
-  no van por ahora.
+  no van por ahora. (El día de elecciones se reabrió el 8 nov 2026 como propuesta: punto 34.)
+- **Decisiones grandes de arquitectura en ADR cortos** (`docs/adr/`, desde el 8 nov 2026), con su
+  porqué y las opciones que se dejaron:
+  - [0001](adr/0001-registrar-decisiones-con-adr.md) Registrar las decisiones grandes con ADR
+    (aceptado).
+  - [0002](adr/0002-transporte-dia-de-elecciones.md) Transporte del día de elecciones: puntos, cupos,
+    carros y entregas (propuesto, punto 34).
+  - [0003](adr/0003-rol-encargado-de-punto.md) Rol «Encargado de punto», con ayudantes (propuesto).
+  - [0004](adr/0004-avisos-al-instante-y-notificaciones.md) Avisos al instante y notificaciones al
+    celular (propuesto).
+  - [0005](adr/0005-puntos-de-transporte-de-la-plataforma.md) Puntos de transporte de toda la
+    plataforma (propuesto).
 
 ## 9. Propuestas y pendientes
 
@@ -672,7 +686,51 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     la celda, «Deshacer» y la tecla 1) y `[car-verificar-tabla]` nueva (tarjeta con foto en el celular,
     ✓ de a varios sin los de alerta, «Ver los 4» con ✗ y «Ver los 3» de cédulas seguidas con ↩).
 
+34. **Transporte del día de elecciones: puntos, cupos, carros y entregas** — **Propuesta (por
+    definir)**, 8 nov 2026; falta el «dale» para programarla. Página con el flujo por carriles, la
+    maqueta de la pantalla del encargado, los estados, las alertas, los datos y los casos difíciles:
+    https://claude.ai/artifact/AGQkgDcTvmnJbvyDiMZkyW (privada). Decisiones grandes en los ADR 0002 a
+    0005 (`docs/adr/`). Hoy «Transporte» es solo el piloto que mide la distancia al puesto. El modelo
+    de la empresa no cambia: un volante de papel (líder, placa, conductor), 2 por entrega, uno para el
+    conductor y otro para el líder, que se lo da al conductor al final para que cobre. Decidido con el
+    usuario:
+    - **Puntos de toda la plataforma**: los crea el Super Admin, con tiempo (`public`, como los puestos
+      de votación). El admin de cada campaña escoge los suyos y pone en cada uno los carros
+      proyectados de la empresa, la hora límite y de 1 a 3 encargados. Dos campañas en el mismo punto
+      no ven lo de la otra.
+    - **Encargado de punto, rol nuevo**: solo su punto, desde el celular; crea sus ayudantes como el
+      coordinador; el acceso vence al terminar el día.
+    - **El coordinador solo relaciona**: pone a cada líder suyo en un punto ya creado y dice cuántos
+      carros necesita. Su **cupo cuenta todos los carros** (empresa y confianza).
+    - **Carros de confianza, antes** (aunque sea meses antes): placa, conductor, celular, quién lo
+      recomendó y para qué líder; se editan o se dan de baja («No va» libera el cupo) y se confirman
+      la semana antes. Si su líder sale de la campaña, el carro queda «sin líder».
+    - **Carros de la empresa, el mismo día**: antes solo hay un número proyectado por punto; cada carro
+      se anota al llegar. Se compara «llegaron M de N proyectados».
+    - **En el punto**: el encargado o su ayudante anota los carros apenas llegan (quedan en
+      «Disponibles») y, cuando llega un líder, lo busca por nombre o cédula, escoge el carro y toca
+      «Confirmar entrega». También puede entregarlo de una al anotarlo. Queda guardado qué carro, a
+      qué líder, quién lo entregó, a qué hora y en qué punto; eso es lo que cuadra con los volantes y
+      el cobro. Un líder no planeado en ese punto se atiende con nota y gasta cupo de su coordinador.
+    - **Alertas** calculadas en el servidor («Faltan carros», «Llegaron menos de los proyectados»,
+      «Hacen falta más que los proyectados», «Líder esperando», «Carro fuera del plan», de planeación,
+      «Volante sin devolver»). Llegan **al instante** con la app abierta (eventos del servidor y
+      `LISTEN/NOTIFY` entre servidores) y **como notificación** con el celular bloqueado (Web Push).
+      Se quitan solas al anotar el carro, o con «Descartar con nota».
+    - Sin señal: la pantalla guarda el punto, los líderes planeados y los carros; lo hecho queda en
+      fila y sube después sin repetirse. El papel es el respaldo.
+    - Fases: maqueta (~1 día), planeación (5–7 días), día de elecciones con avisos y simulacro (9–13),
+      cierre y cobro (3–4); opcional después, que el líder registre su carro.
+    - Preguntas abiertas: ¿la empresa cobra por volante o por carro y día? ¿Los volantes vienen
+      numerados? ¿El Supervisor ve Transporte (hoy no)? ¿A qué hora vence el acceso del encargado
+      (propuesta: medianoche del día de elecciones)?
+
 ## 10. Historial de entregas
+
+- **9 nov 2026** — ADR y propuesta de Transporte del día de elecciones (punto 34). Solo documentos:
+  `docs/adr/` nuevo (README y ADR 0001 a 0005) y este contexto (§2, §8 y §9). Esta vez lo subió la
+  rama `claude/ecstatic-maxwell-ky0tyy`, porque el usuario lo pidió («dale, sube los ADR y el
+  contexto»). Sin código: no aplican pruebas ni QA.
 
 - **6 nov 2026** — Verificar lo de los coordinadores igual que verificar otra campaña (punto 33).
   Subido a main («súbelo a main»; main no había avanzado, be07cfc, y las dos QA se corrieron con este

@@ -175,6 +175,36 @@ test.describe('El coordinador y su ayudante', () => {
     await expectHealthy(page, w, { allowApi: OFFLINE })
   })
 
+  // Con señal débil «Guardando…» puede tardar: mientras tanto los campos no se tocan (antes, lo que se
+  // escribía del siguiente se borraba al terminar de guardar) y al final el cursor queda en la cédula
+  test('[coo-digitar] Mientras dice «Guardando…» no se puede escribir el siguiente; al terminar, el cursor vuelve a la cédula', async ({ page }) => {
+    await allowDigit((await session('coordinator')).user.personCedula, false)
+    const p = { cedula: cedulaOf(15, 20), firstName: 'DIGITADO LENTO', lastName: 'POR COORDINADOR' }
+    const w = await enterAs(page, 'coordinator')
+    await page.goto('/')
+    await settle(page, 800)
+    await openLeader(page, leader)
+    let release
+    const held = new Promise((done) => (release = done))
+    await page.route(/\/coordinator-digit\/affiliates$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.getByLabel('Cédula *').fill(p.cedula)
+    await page.getByLabel('Nombres *').fill(p.firstName)
+    await page.getByLabel('Apellidos *').fill(p.lastName)
+    await page.getByRole('button', { name: 'Guardar y seguir' }).click()
+    await expect(page.getByRole('button', { name: 'Guardando…' })).toBeVisible()
+    await expect(page.getByLabel('Cédula *')).toBeDisabled()
+    await expect(page.getByLabel('Nombres *')).toBeDisabled()
+    release()
+    await expect(page.getByLabel('Cédula *')).toBeEnabled()
+    await expect(page.getByLabel('Cédula *')).toHaveValue('')
+    await expect(page.getByLabel('Cédula *')).toBeFocused()
+    await page.unroute(/\/coordinator-digit\/affiliates$/)
+    await expectHealthy(page, w)
+  })
+
   test('[coo-ayudantes] El coordinador ve a su ayudante (plegado) y el ayudante digita para él', async ({ page, context, browser }) => {
     test.skip(!helpers.named, 'necesita el ayudante de [car-ayudantes]')
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])

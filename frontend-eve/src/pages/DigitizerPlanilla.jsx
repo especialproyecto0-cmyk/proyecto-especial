@@ -209,6 +209,13 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
   // Cédulas seguidas que ya había digitado otra persona (¿les tocó la misma planilla?)
   const [streak, setStreak] = useState(null)
   const [saving, setSaving] = useState(false)
+  // Cédula lista para el siguiente cuando termina de guardar (mientras guarda, los campos no se pueden tocar)
+  const focusNext = useRef(false)
+  useEffect(() => {
+    if (saving || !focusNext.current) return
+    focusNext.current = false
+    cedulaRef.current?.focus()
+  }, [saving])
   const [done, setDone] = useState(null)
   const [error, setError] = useState('')
   // La foto (opcional, ver OptionalPhotoField): se sube después de guardar
@@ -258,7 +265,10 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
     setCheck(null)
     setPhoto(null)
     currentCedula.current = ''
+    // Con «Guardando…» los campos siguen quietos: el cursor va a la cédula apenas se sueltan (ver focusNext)
+    focusNext.current = true
     cedulaRef.current?.focus()
+    if (document.activeElement === cedulaRef.current) focusNext.current = false
   }
 
   // «Anotar como cruce»: la persona sigue con su líder y para este queda en
@@ -413,6 +423,8 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
           />
         </div>
       )}
+      {/* Mientras dice «Guardando…» no se escribe: al terminar, el formulario se limpia para el siguiente y borraría lo escrito */}
+      <fieldset disabled={saving} aria-busy={saving} className="min-w-0 m-0 p-0 border-0">
       <PersonFields
         data={data}
         onChange={update}
@@ -421,6 +433,7 @@ function EntryForm({ config, parent, parentName, mode, queue, onSaved, onCorrect
       />
       <PersonProblem data={data} />
       {!crossing && <OptionalPhotoField file={photo} onChange={setPhoto} who={`este ${config.one}`} disabled={saving} />}
+      </fieldset>
       {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
       {crossing ? (
         <button

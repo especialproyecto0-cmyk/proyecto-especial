@@ -757,6 +757,13 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
   const [check, setCheck] = useState(null)
   const [photo, setPhoto] = useState(null) // { file }
   const [saving, setSaving] = useState(false)
+  // Cédula lista para el siguiente cuando termina de guardar (mientras guarda, los campos no se pueden tocar)
+  const focusNext = useRef(false)
+  useEffect(() => {
+    if (saving || !focusNext.current) return
+    focusNext.current = false
+    cedulaRef.current?.focus()
+  }, [saving])
   const [done, setDone] = useState(null)
   const [error, setError] = useState('')
   const cedulaRef = useRef(null)
@@ -797,7 +804,10 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
     setCheck(null)
     setPhoto(null)
     currentCedula.current = ''
+    // Con «Guardando…» los campos siguen quietos: el cursor va a la cédula apenas se sueltan (ver focusNext)
+    focusNext.current = true
     cedulaRef.current?.focus()
+    if (document.activeElement === cedulaRef.current) focusNext.current = false
   }
 
   function keepHere(payload, name) {
@@ -897,12 +907,15 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
           {done.photo === 'failed' && <p className="mt-0.5 font-medium text-bad">La foto no subió: agrégala desde la lista (📷).</p>}
         </div>
       )}
+      {/* Mientras dice «Guardando…» no se escribe: al terminar, el formulario se limpia para el siguiente y borraría lo escrito */}
+      <fieldset disabled={saving} aria-busy={saving} className="min-w-0 m-0 p-0 border-0">
       <PersonFields data={data} onChange={update} omit={OMIT} cedula={{ inputRef: cedulaRef, onBlur: checkCedula, notice: noticeBox }} />
       <PersonProblem data={data} />
       <TypingWarnings warnings={warnings} />
 
       {/* En el celular, «Cámara» y «Galería»: con un solo botón, Android abre solo la galería */}
       <OptionalPhotoField file={photo?.file ?? null} onChange={(file) => setPhoto(file ? { file } : null)} />
+      </fieldset>
 
       {error && <p className="text-[13px] text-bad mb-2">{error}</p>}
       <button

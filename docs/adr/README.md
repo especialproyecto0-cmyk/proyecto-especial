@@ -1,0 +1,30 @@
+# Decisiones de arquitectura (ADR)
+
+Un ADR es una nota corta que guarda **una decisión grande de arquitectura**: qué se decidió, por qué y
+qué otras opciones se dejaron. Se escribe solo para lo grande (dónde viven los datos, cómo se avisa,
+roles nuevos, servicios nuevos); lo demás (pantallas, textos, ajustes) sigue solo en
+[`docs/contexto.md`](../contexto.md). Cada ADR se enlaza en una línea en `contexto.md` §8.
+
+## Cómo se escribe
+
+Archivo `docs/adr/NNNN-titulo-corto.md`, con el número que sigue, y estas partes:
+
+- **Estado**: Propuesto, Aceptado o Reemplazado por NNNN, con la fecha.
+- **Contexto**: qué pasa y por qué hay que decidir.
+- **Decisión**: lo que se decidió.
+- **Alternativas**: lo que se pensó y por qué no.
+- **Consecuencias**: lo que cambia o hay que cuidar.
+
+Un ADR no se borra. Si la decisión cambia, se escribe otro y el viejo queda «Reemplazado por NNNN».
+Se sube junto con el cambio que lo usa.
+
+## Lista
+
+| Número | Decisión | Estado |
+| --- | --- | --- |
+| [0001](0001-registrar-decisiones-con-adr.md) | Registrar las decisiones grandes con ADR | Aceptado (8 nov 2026) |
+| [0002](0002-transporte-dia-de-elecciones.md) | Transporte del día de elecciones: puntos, cupos, carros y entregas | Propuesto (8 nov 2026) |
+| [0003](0003-rol-encargado-de-punto.md) | Rol «Encargado de punto», con ayudantes | Propuesto (8 nov 2026) |
+| [0004](0004-avisos-al-instante-y-notificaciones.md) | Avisos al instante y notificaciones al celular | Propuesto (8 nov 2026) |
+| [0005](0005-puntos-de-transporte-de-la-plataforma.md) | Puntos de transporte de toda la plataforma | Propuesto (8 nov 2026) |
+| [0006](0006-libreta-del-visor.md) | «Mi libreta» del Visor: notas privadas y reuniones con lista de asistencia | Aceptado (8 nov 2026) |

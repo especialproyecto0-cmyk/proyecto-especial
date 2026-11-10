@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   applyPending,
   carsText,
+  dateTimeLabel,
+  minutesLabel,
+  shortDate,
   cedulaTail,
   daysUntil,
   dayLabel,
@@ -65,6 +68,13 @@ describe('fechas de Colombia', () => {
     expect(daysUntil('2027-10-31', new Date('2027-10-25T15:00:00Z'))).toBe(6)
     expect(daysUntil('2027-10-31', new Date('2027-11-01T03:00:00Z'))).toBe(0)
   })
+  it('fecha corta, fecha con hora y minutos', () => {
+    expect(shortDate('2027-10-23T23:00:00Z')).toBe('23 oct')
+    expect(dateTimeLabel('2027-10-23T23:00:00Z')).toMatch(/^sáb 23 oct, 6:00/)
+    expect(minutesLabel(45)).toBe('45 min')
+    expect(minutesLabel(120)).toBe('2 h')
+    expect(minutesLabel(920)).toBe('15 h 20 min')
+  })
   it('ida y vuelta del campo de fecha y hora', () => {
     expect(toLocalInput('2027-10-23T23:00:00Z')).toBe('2027-10-23T18:00')
     expect(fromLocalInput('2027-10-23T18:00')).toBe('2027-10-23T23:00:00.000Z')
@@ -111,6 +121,11 @@ describe('lo que sigue en fila sin señal se ve en el punto', () => {
     const out = applyPending(state, [{ id: 'w2', kind: 'delivery', at: '2027-10-31T14:12:00Z', body: { plate: 'MNB204', by: 'Laura' } }])
     expect(out.counts.waiting).toBe(2)
     expect(out.counts.missing).toBe(6)
+  })
+  it('lo que el servidor ya tiene no se cuenta dos veces', () => {
+    const op = { id: 'w1', kind: 'delivery', at: 'x', body: { plate: 'GZX715', by: 'Laura' } }
+    expect(applyPending(state, [op]).counts.waiting).toBe(1)
+    expect(applyPending(state, [{ ...op, id: 'c9', sent: true, body: { ...op.body, leaderCedula: '1', coordinatorCedula: 'A' } }]).counts.delivered).toBe(22)
   })
   it('pedir carros y «Ya se solucionó»', () => {
     const pedido = applyPending(state, [{ id: 'q1', kind: 'request', at: '2027-10-31T14:12:00Z', body: { howMany: 5, by: 'Daniel' } }])

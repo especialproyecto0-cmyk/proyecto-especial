@@ -4,7 +4,7 @@ import Sheet from './Sheet.jsx'
 import useTransportStream from '../hooks/useTransportStream.js'
 import { showError, showSuccess } from '../utils/notice.js'
 import { PUSH_TEXT, disablePush, enablePush, pushState } from '../utils/webPush.js'
-import { carsText, dayLabel, phoneLabel, timeLabel, titleName } from '../utils/transport.js'
+import { carsText, dayLabel, minutesLabel, phoneLabel, timeLabel, titleName } from '../utils/transport.js'
 import { Card, Kpi, Plate, Progress, StateBadge, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
 
 const QUICK_REPLIES = ['Van en camino', 'Ya se los pedimos a la empresa', 'Ya no hay más carros']
@@ -100,7 +100,7 @@ export default function TransportLiveTab({ readOnly }) {
               <div key={p.pointId} className="flex flex-wrap items-center gap-3 border-t border-hairline px-1 py-2 text-[14px] first:border-t-0">
                 <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full bg-warn" />
                 <span className="flex-1 min-w-[220px]">
-                  <b>{p.name}</b> no entrega un carro hace {p.quietMinutes} min · lleva {p.delivered} de {p.need}
+                  <b>{p.name}</b> no entrega un carro hace {minutesLabel(p.quietMinutes)} · lleva {p.delivered} de {p.need}
                 </span>
                 {p.managerPhone && (
                   <a href={`tel:${p.managerPhone}`} className={secondaryButton}>
@@ -126,7 +126,29 @@ export default function TransportLiveTab({ readOnly }) {
         {data.points.length === 0 ? (
           <p className="text-[14px] text-ink-2">La campaña todavía no tiene puntos.</p>
         ) : (
-          <div className="-mx-4 -mb-4 overflow-x-auto">
+          <>
+          <ul className="-mx-4 -mb-4 divide-y divide-hairline sm:hidden">
+            {data.points.map((p) => (
+              <li key={p.pointId}>
+                <button type="button" onClick={() => setOpen(p.pointId)} className="w-full space-y-1.5 px-4 py-3 text-left">
+                  <span className="flex items-start gap-2">
+                    <b className="flex-1 text-[15px] text-ink">{p.name}</b>
+                    <StateBadge state={p.state}>
+                      {p.state === 'request' ? 'Pidió carros' : p.state === 'quiet' ? `Sin entregas ${minutesLabel(p.quietMinutes)}` : undefined}
+                    </StateBadge>
+                  </span>
+                  <Progress value={p.delivered} total={p.need} thin />
+                  <span className="block text-[13px] text-ink-2">
+                    <b className="text-ink">
+                      {p.delivered} de {p.need}
+                    </b>{' '}
+                    entregados · {p.waiting} esperando · <span className={p.missing >= 5 ? 'font-semibold text-[#8A4B00]' : ''}>{p.missing} sin llegar</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="-mx-4 -mb-4 hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[760px] text-[14px]">
               <thead>
                 <tr className="bg-field text-left text-[12px] font-semibold text-ink-2">
@@ -165,7 +187,7 @@ export default function TransportLiveTab({ readOnly }) {
                     </td>
                     <td className="px-4 py-2.5">
                       <StateBadge state={p.state}>
-                        {p.state === 'request' ? `Pidió carros · ${timeLabel(p.request.createdAt)}` : p.state === 'quiet' ? `Sin entregas hace ${p.quietMinutes} min` : undefined}
+                        {p.state === 'request' ? `Pidió carros · ${timeLabel(p.request.createdAt)}` : p.state === 'quiet' ? `Sin entregas hace ${minutesLabel(p.quietMinutes)}` : undefined}
                       </StateBadge>
                     </td>
                   </tr>
@@ -173,6 +195,7 @@ export default function TransportLiveTab({ readOnly }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
       <p className="text-[13px] text-ink-2">«Sin llegar» = deben salir − entregados − esperando líder. Se actualiza solo, al instante.</p>

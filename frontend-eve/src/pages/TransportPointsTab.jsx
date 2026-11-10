@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
-import { dateTimeLabel, phoneLabel, titleName } from '../utils/transport.js'
+import { dayLabel, phoneLabel, titleName } from '../utils/transport.js'
 import { AlertRow, Badge, Card, Kpi, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
 
 // Transporte › Puntos: los puntos que usa la campaña, cuántos carros deben
@@ -69,7 +69,32 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
             Todavía no hay puntos. {readOnly ? '' : 'Toca «+ Usar otro punto» y escoge los de la ciudad que creó el Super Admin.'}
           </p>
         ) : (
-          <div className="-mx-4 overflow-x-auto">
+          <>
+          <ul className="-mx-4 divide-y divide-hairline border-t border-hairline sm:hidden">
+            {data.points.map((p) => (
+              <li key={p.pointId}>
+                <button type="button" onClick={() => setOpen(p.pointId)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
+                  <span className="flex-1 min-w-0">
+                    <b className="block text-[15px] text-ink">{p.point?.name ?? 'Punto'}</b>
+                    <span className="block text-[12px] text-ink-2">{[p.point?.zone, p.deadline ? `límite ${p.deadline}` : 'sin hora límite'].filter(Boolean).join(' · ')}</span>
+                    <span className={`block text-[13px] ${p.managerName ? 'text-ink' : 'font-semibold text-bad'}`}>{p.managerName ? `Encargado: ${titleName(p.managerName)}` : 'Sin encargado'}</span>
+                    <span className="block text-[12px] text-ink-2">{p.coordinators.length ? p.coordinators.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ') : 'Ningún coordinador todavía'}</span>
+                  </span>
+                  <b className="font-display text-[22px]">{p.cars}</b>
+                </button>
+              </li>
+            ))}
+            {data.noPoint.length > 0 && (
+              <li className="flex items-start gap-3 bg-warn/5 px-4 py-3">
+                <span className="flex-1">
+                  <b className="block text-[15px]">Sin punto</b>
+                  <span className="text-[12px] text-ink-2">{data.noPoint.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ')}</span>
+                </span>
+                <b className="font-display text-[22px]">{data.noPoint.reduce((s, c) => s + c.cars, 0)}</b>
+              </li>
+            )}
+          </ul>
+          <div className="-mx-4 hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[640px] text-[14px]">
               <thead>
                 <tr className="bg-field text-left text-[12px] font-semibold text-ink-2">
@@ -112,6 +137,7 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
         <p className="mt-2 text-[13px] text-ink-2">El total de cada punto sale solo: la suma de los carros de sus coordinadores.</p>
       </Card>
@@ -272,8 +298,8 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
                   <dd className="font-mono font-semibold">{account.username}</dd>
                   <dt className="text-ink-2">Contraseña</dt>
                   <dd className="font-mono font-semibold">{account.password ?? 'No se puede leer: pon una nueva'}</dd>
-                  <dt className="text-ink-2">Vence</dt>
-                  <dd>{dateTimeLabel(account.accessUntil)}</dd>
+                  <dt className="text-ink-2">Sirve hasta</dt>
+                  <dd>{settings?.electionDay ? `la medianoche del ${dayLabel(settings.electionDay, { year: false })}` : '—'}</dd>
                 </dl>
                 <button type="button" onClick={newPassword} className={secondaryButton}>
                   Poner contraseña nueva

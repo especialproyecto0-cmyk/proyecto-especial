@@ -7,7 +7,7 @@ import Sheet from './Sheet.jsx'
 import { LogoutButton } from './AccountControls.jsx'
 import { preparePhoto } from '../utils/photoUpload.js'
 import { isUnreachable } from '../utils/offlineQueue.js'
-import { showError, showSuccess } from '../utils/notice.js'
+import { showError } from '../utils/notice.js'
 import { dropOp, flushOps, keepOp, pendingOps } from '../utils/transportQueue.js'
 import { PUSH_TEXT, enablePush, pushState } from '../utils/webPush.js'
 import {
@@ -62,6 +62,13 @@ export default function TransportPointHome({ user, onLogout }) {
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
+  // «Listo: …» abajo, sin ventana que haya que cerrar (en el punto no hay tiempo para un toque de más)
+  const [toast, setToast] = useState('')
+  useEffect(() => {
+    if (!toast) return undefined
+    const t = setTimeout(() => setToast(''), 3500)
+    return () => clearTimeout(t)
+  }, [toast])
   // La hora, al minuto: «Corregir» solo en los primeros 30 minutos
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -212,7 +219,7 @@ export default function TransportPointHome({ user, onLogout }) {
       return
     }
     await queue({ id: newClientId(), kind: 'resolve', path: `/transport/point/requests/${r.id}/resolve`, body: { by: who } })
-    showSuccess('Listo: el admin ve que ya se solucionó')
+    setToast('Listo: el admin ve que ya se solucionó')
   }
 
   return (
@@ -357,7 +364,7 @@ export default function TransportPointHome({ user, onLogout }) {
           onDeliver={async (op) => {
             await queue({ ...op, body: { ...op.body, by: who } })
             setSheet(null)
-            showSuccess(`Listo: ${plateLabel(op.body.plate)} → ${titleName(op.body.leaderDisplay).split(' ').slice(0, 2).join(' ')}`)
+            setToast(`Listo: ${plateLabel(op.body.plate)} → ${titleName(op.body.leaderDisplay).split(' ').slice(0, 2).join(' ')}`)
           }}
         />
       )}
@@ -369,7 +376,7 @@ export default function TransportPointHome({ user, onLogout }) {
             const id = newClientId()
             await queue({ id, kind: 'delivery', path: '/transport/point/deliveries', body: { ...body, clientId: id, by: who, at: new Date().toISOString() } })
             setSheet(null)
-            showSuccess(`${plateLabel(body.plate)} queda esperando líder`)
+            setToast(`${plateLabel(body.plate)} queda esperando líder`)
           }}
         />
       )}
@@ -384,6 +391,11 @@ export default function TransportPointHome({ user, onLogout }) {
           }}
         />
       )}
+      {toast && (
+        <p role="status" className="fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-md rounded-card bg-[#1D1D1F] px-4 py-3 text-center text-[15px] font-semibold text-white shadow-lg">
+          {toast}
+        </p>
+      )}
       {confirmDialog}
     </Shell>
   )
@@ -394,22 +406,24 @@ function Shell({ title, who, onChangeWho, onLogout, logoutMessage, pill, childre
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-30 border-b border-hairline bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-xl items-center gap-3 px-4">
-          <div className="flex-1 min-w-0">
-            <p className="truncate font-display text-[18px] font-bold leading-tight text-ink">{title}</p>
+          <p className="flex-1 min-w-0 truncate font-display text-[19px] font-bold leading-tight text-ink">{title}</p>
+          <LogoutButton onLogout={onLogout} {...(logoutMessage ? { message: logoutMessage } : {})} />
+        </div>
+        {(who || pill) && (
+          <div className="mx-auto flex max-w-xl items-center gap-2 px-4 pb-2">
             {who && (
-              <p className="truncate text-[12px] text-ink-2">
-                Estás como {titleName(who)} ·{' '}
+              <p className="flex-1 min-w-0 truncate text-[13px] text-ink-2">
+                Estás como <b className="text-ink">{titleName(who)}</b> ·{' '}
                 <button type="button" onClick={onChangeWho} className="font-semibold text-accent">
                   Cambiar
                 </button>
               </p>
             )}
+            {pill}
           </div>
-          {pill}
-          <LogoutButton onLogout={onLogout} {...(logoutMessage ? { message: logoutMessage } : {})} />
-        </div>
+        )}
       </header>
-      <main className="mx-auto max-w-xl space-y-3 px-4 py-4 pb-10">{children}</main>
+      <main className="mx-auto max-w-xl space-y-3 px-4 py-4 pb-24">{children}</main>
     </div>
   )
 }
@@ -488,6 +502,22 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
     [data?.leaders, query, coords],
   )
   const normalized = normalizePlate(plate)
+  const [seen, setSeen] = useState(null)
+  useEffect(() => {
+    if (!normalized || !navigator.onLine) return undefined
+    let alive = true
+    const t = setTimeout(() => {
+      api
+        .get('/transport/point/plate', { params: { plate: normalized } })
+        .then((r) => alive && setSeen(r.data))
+        .catch(() => undefined)
+    }, 400)
+    return () => {
+      alive = false
+      clearTimeout(t)
+    }
+  }, [normalized])
+  const alreadyToday = seen?.plate === normalized ? seen.delivered : []
   const trusted = normalized ? (data?.trusted ?? []).find((t) => t[0] === normalized) : null
   const waitingHere = normalized && !waiting ? view.waiting.find((w) => w.plate === normalized) : null
   const chosen = manual ? (manualName.trim().length >= 3 && manualCoord ? { cedula: null, name: manualName.trim().toUpperCase(), coordinatorCedula: manualCoord, coordinator: coords.get(manualCoord) } : null) : leader
@@ -678,6 +708,13 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
               </span>
             )}
           </div>
+          {alreadyToday.length > 0 && (
+            <p role="status" className="rounded-card-sm bg-warn/10 px-3 py-2 text-[13px] text-[#6B3A00]">
+              Esta placa ya se entregó hoy a {titleName(alreadyToday[0].leaderName ?? 'un líder')} ({timeLabel(alreadyToday[0].deliveredAt)}
+              {alreadyToday[0].here ? '' : ', en otro punto'}){alreadyToday.length > 1 ? ` y ${alreadyToday.length - 1 === 1 ? 'una vez más' : `${alreadyToday.length - 1} veces más`}` : ''}. Revisa
+              que no sea el mismo carro.
+            </p>
+          )}
         </section>
 
         <section aria-label="3. Foto" className="space-y-1.5">

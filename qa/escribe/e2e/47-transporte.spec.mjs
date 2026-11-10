@@ -1,0 +1,225 @@
+import { expect, test } from '@playwright/test'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { QA_DIR } from '../../lib/env.mjs'
+import { request } from '../../lib/api.mjs'
+import { settle } from '../../e2e/lib.mjs'
+import { PRIVATE, RUN, accountFor, closeNotice, downloaded, enterAs, enterWith, expectHealthy, loginAs, ok, saved } from '../lib.mjs'
+import { campaignWithPeople, makePoint, todayCol } from '../transporte.mjs'
+
+// Transporte del día de elecciones (ADR 0002 a 0005), en una campaña nueva solo para esta prueba:
+// - el Super Admin crea, corrige y desactiva un punto de la ciudad;
+// - el admin pone el día de elecciones, escoge sus puntos, el encargado y el usuario del punto;
+// - el número fijo de carros de cada coordinador (en uno o dos puntos) y la pregunta al bajarlo;
+// - el coordinador anota sus carros de confianza (cuentan en su número; con la lista cerrada, no);
+// - el Excel para la empresa y el día en vivo (responder un pedido de carros).
+// Pasa por pantallas del Super Admin: sin capturas, ni videos, ni trazas.
+test.use(PRIVATE)
+test.describe.configure({ mode: 'serial' })
+
+const F = 47
+const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
+const S = {}
+
+test.beforeAll(async () => {
+  Object.assign(S, await campaignWithPeople(F, 'QA TRANSPORTE'))
+  S.A = await makePoint(F, 1)
+  S.B = await makePoint(F, 2)
+})
+
+test('[trp-super] Super Admin: crea un punto de la ciudad, lo corrige y lo desactiva', async ({ page }) => {
+  const w = await enterAs(page, 'superadmin')
+  await page.goto('/')
+  await settle(page, 800)
+  await page.getByRole('tab', { name: 'Puntos de transporte' }).or(page.getByRole('button', { name: 'Puntos de transporte' })).first().click()
+  await expect(page.getByText('A donde llegan los carros el día de elecciones')).toBeVisible()
+  const name = `Punto nuevo QA ${RUN}`
+  await page.getByRole('button', { name: '+ Nuevo punto' }).click()
+  await page.getByLabel('Nombre del punto').fill(name)
+  await page.getByLabel('Dirección').fill('Cra 71D con Cl 6 Sur')
+  await page.getByLabel('Localidad o barrio (opcional)').fill('Kennedy')
+  await Promise.all([saved(page, /\/platform\/transport-points$/), page.getByRole('button', { name: 'Crear punto' }).click()])
+  await closeNotice(page)
+  await page.getByLabel('Buscar punto').fill(name)
+  const row = page.getByRole('row', { name: new RegExp(name) })
+  await expect(row).toBeVisible()
+  await row.getByRole('button', { name: 'Editar' }).click()
+  await page.getByLabel('Dirección').fill('Cra 72 con Cl 6 Sur')
+  await Promise.all([saved(page, /\/platform\/transport-points\/\d+$/, 'PATCH'), page.getByRole('button', { name: 'Guardar' }).click()])
+  await closeNotice(page)
+  await expect(row.getByText('Cra 72 con Cl 6 Sur')).toBeVisible()
+  // Repetido en la misma ciudad: no lo deja
+  const repeated = await request('POST', '/platform/transport-points', { role: 'superadmin', body: { city: 'Bogotá', name, address: 'otra' } })
+  expect(repeated.status, 'un punto con el mismo nombre en la ciudad').toBe(400)
+  await row.getByRole('button', { name: 'Desactivar' }).click()
+  await Promise.all([saved(page, /\/active$/), page.getByRole('dialog').getByRole('button', { name: 'Desactivar' }).click()])
+  await expect(row).toHaveCount(0)
+  await expectHealthy(page, w, { allowRejected: [] })
+})
+
+test('[trp-dia] [trp-puntos] [trp-usuario] Admin: día de elecciones, sus puntos, el encargado y el usuario del punto', async ({ page }) => {
+  const { C } = S
+  const w = await enterWith(page, C.admin.token, C.admin.user)
+  await page.goto('/#/transporte/puntos')
+  await settle(page, 800)
+  await expect(page.getByText('Falta poner el día de elecciones')).toBeVisible()
+  await page.getByRole('button', { name: 'Ponerlo' }).click()
+  await page.locator('#transport-day').fill(todayCol())
+  await Promise.all([saved(page, /\/transport\/plan\/settings$/, 'PATCH'), page.getByRole('button', { name: 'Guardar', exact: true }).click()])
+  await expect(page.getByText('Es hoy')).toBeVisible()
+
+  for (const point of [S.A, S.B]) {
+    await page.getByRole('button', { name: '+ Usar otro punto' }).click()
+    await page.getByPlaceholder('Buscar por nombre, dirección o localidad').fill(point.name)
+    const item = page.getByRole('listitem').filter({ hasText: point.name })
+    await Promise.all([saved(page, new RegExp(`/transport/plan/points/${point.id}$`)), item.getByRole('button', { name: 'Usar' }).click()])
+    await expect(item.getByText('Ya lo usa')).toBeVisible()
+    await page.keyboard.press('Escape')
+  }
+  await expect(page.getByText(`${S.A.name} no tiene encargado.`)).toBeVisible()
+
+  await page.getByRole('button', { name: S.A.name }).first().click()
+  const sheet = page.getByRole('dialog', { name: S.A.name })
+  await sheet.getByLabel('Hora límite de llegada').fill('06:30')
+  await sheet.getByLabel('Encargado del punto').fill('Sofía Cárdenas')
+  await sheet.getByLabel('Su celular').fill('310 555 0198')
+  await Promise.all([saved(page, new RegExp(`/transport/plan/points/${S.A.id}$`), 'PATCH'), sheet.getByRole('button', { name: 'Guardar' }).click()])
+  await closeNotice(page)
+  await Promise.all([saved(page, /\/user$/), sheet.getByRole('button', { name: 'Crear usuario del punto' }).click()])
+  await expect(sheet.getByText('Contraseña', { exact: true })).toBeVisible()
+  await expect(sheet.getByText(/la medianoche del/)).toBeVisible()
+  const account = await ok('GET', `/transport/plan/points/${S.A.id}/user`, C.admin)
+  expect(account.exists && account.username.startsWith('punto.'), 'el usuario del punto existe').toBe(true)
+  const login = await loginAs(account.username, account.password)
+  expect(login.body?.user?.role, 'entra como encargado de punto').toBe('encargado_punto')
+  S.point = { token: login.body.access_token, user: login.body.user }
+  await page.keyboard.press('Escape')
+  await expect(page.getByText(`${S.A.name} no tiene encargado.`)).toHaveCount(0)
+  await expectHealthy(page, w)
+})
+
+test('[trp-coord] [trp-confianza] Carros por coordinador y el inventario de confianza del coordinador', async ({ page, browser }) => {
+  const { C, c1, c2 } = S
+  const w = await enterWith(page, C.admin.token, C.admin.user)
+  await page.goto('/#/transporte/por-coordinador')
+  await settle(page, 800)
+  // Coordinador uno: 2 carros en el punto A
+  await page.getByRole('button', { name: /Cambiar los carros de Coord Uno/ }).click()
+  let sheet = page.getByRole('dialog').last()
+  await sheet.getByRole('combobox').first().selectOption({ label: S.A.name })
+  await sheet.getByLabel('Carros').first().fill('2')
+  await Promise.all([saved(page, new RegExp(`/transport/plan/coordinators/${c1.cedula}$`), 'PUT'), sheet.getByRole('button', { name: 'Guardar' }).click()])
+  await closeNotice(page)
+  // Coordinador dos: 3 en A y 1 en B
+  await page.getByRole('button', { name: /Cambiar los carros de Coord Dos/ }).click()
+  sheet = page.getByRole('dialog').last()
+  await sheet.getByRole('combobox').first().selectOption({ label: S.A.name })
+  await sheet.getByLabel('Carros').first().fill('3')
+  await sheet.getByRole('button', { name: '+ Otro punto' }).click()
+  await sheet.getByRole('combobox').nth(1).selectOption({ label: S.B.name })
+  await sheet.getByLabel('Carros').nth(1).fill('1')
+  await expect(sheet.getByText('En total: 4 carros')).toBeVisible()
+  await Promise.all([saved(page, new RegExp(`/transport/plan/coordinators/${c2.cedula}$`), 'PUT'), sheet.getByRole('button', { name: 'Guardar' }).click()])
+  await closeNotice(page)
+  const list = await ok('GET', '/transport/plan/coordinators', C.admin)
+  const two = list.coordinators.find((c) => c.cedula === c2.cedula)
+  expect(two.cars, 'el coordinador dos quedó con 4').toBe(4)
+  expect(two.splits.map((s) => s.cars).sort(), 'repartidos 3 y 1').toEqual([1, 3])
+
+  // El coordinador uno anota sus 2 carros de confianza en su panel
+  const coordAccount = await accountFor(C.admin, c1.cedula, 'coordinator')
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'es-CO', timezoneId: 'America/Bogota' })
+  const cp = await ctx.newPage()
+  const cw = await enterWith(cp, coordAccount.token, coordAccount.user)
+  await cp.goto('/#/transporte')
+  await settle(cp, 800)
+  await expect(cp.getByText('2 carros')).toBeVisible()
+  for (const [plate, driver, phone] of [
+    ['kfm-482', 'Luz Dary Rojas', '300 555 0142'],
+    ['HTX309', 'Andrés Pérez', '310 555 0181'],
+  ]) {
+    await cp.getByRole('button', { name: '+ Anotar carro de confianza' }).click()
+    await cp.getByPlaceholder('ABC 123').fill(plate)
+    await cp.getByLabel('Conductor', { exact: true }).fill(driver)
+    await cp.getByLabel('Celular del conductor').fill(phone)
+    await Promise.all([saved(cp, /\/transport\/mine\/trusted$/), cp.getByRole('button', { name: 'Guardar carro' }).click()])
+  }
+  await expect(cp.getByText('KFM 482')).toBeVisible()
+  await expect(cp.getByText('Ya anotaste tus 2 carros')).toBeVisible()
+  await expect(cp.getByRole('button', { name: '+ Anotar carro de confianza' })).toHaveCount(0)
+  const third = await request('POST', '/transport/mine/trusted', { token: coordAccount.token, body: { plate: 'ZQR845', driverName: 'Otro', driverPhone: '3125550166' } })
+  expect(third.status, 'no pasa de su número').toBe(400)
+  await expectHealthy(cp, cw)
+
+  // Bajarle a 1 con 2 de confianza: pregunta antes
+  await page.getByRole('button', { name: /Cambiar los carros de Coord Uno/ }).click()
+  sheet = page.getByRole('dialog').last()
+  await sheet.getByLabel('Carros').first().fill('1')
+  await sheet.getByRole('button', { name: 'Guardar' }).click()
+  const ask = page.getByRole('dialog', { name: '¿Bajarle a 1?' })
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Cancelar' }).click()
+  await page.keyboard.press('Escape')
+  expect((await ok('GET', '/transport/plan/coordinators', C.admin)).coordinators.find((c) => c.cedula === c1.cedula).cars, 'sin confirmar no cambia').toBe(2)
+
+  // Con la lista cerrada, el coordinador solo la ve
+  await ok('PATCH', '/transport/plan/settings', C.admin, { trustedClosesAt: new Date(Date.now() - 60_000).toISOString() })
+  await cp.reload()
+  await settle(cp, 800)
+  await expect(cp.getByText('La lista ya se cerró.')).toBeVisible()
+  await expect(cp.getByRole('button', { name: /Editar el carro/ })).toHaveCount(0)
+  const closed = await request('DELETE', `/transport/mine/trusted/1`, { token: coordAccount.token })
+  expect(closed.status, 'con la lista cerrada no se quita nada').toBeGreaterThanOrEqual(400)
+  await ctx.close()
+  await expectHealthy(page, w)
+})
+
+test('[trp-excel] [trp-vivo] Excel para la empresa y el día en vivo: el admin responde un pedido de carros', async ({ page }) => {
+  const { C, leaders1 } = S
+  const w = await enterWith(page, C.admin.token, C.admin.user)
+  await page.goto('/#/transporte/confianza')
+  await settle(page, 800)
+  await expect(page.getByText('La lista se cierra el')).toBeVisible()
+  const file = await downloaded(page, () => page.getByRole('button', { name: 'Descargar para la empresa (Excel)' }).click())
+  expect(file.name).toBe('transporte-para-la-empresa.xlsx')
+  const book = XLSX.read(file.bytes)
+  expect(book.SheetNames, 'las tres hojas').toEqual(['Puntos', 'Por coordinador', 'Carros de confianza'])
+  const trusted = XLSX.utils.sheet_to_json(book.Sheets['Carros de confianza'])
+  expect(trusted.map((r) => r.Placa).sort(), 'los carros de confianza').toEqual(['HTX 309', 'KFM 482'])
+  const points = XLSX.utils.sheet_to_json(book.Sheets.Puntos)
+  expect(points.find((r) => r.Punto === S.A.name)?.Carros, 'el total del punto A es la suma de sus coordinadores').toBe(5)
+  await expect(page.getByText(/Descargada el/)).toBeVisible()
+
+  // El punto entrega un carro de confianza y pide carros (por la API, como su celular)
+  const P = { token: S.point.token }
+  await ok('POST', '/transport/point/deliveries', P, { clientId: `qa47${RUN}a`, plate: 'KFM482', leaderCedula: leaders1[0].cedula, by: 'Sofía Cárdenas' })
+  const req = await ok('POST', '/transport/point/requests', P, { clientId: `qa47${RUN}b`, howMany: 2, note: 'Hay 2 líderes esperando', by: 'Daniel Rincón' })
+  await page.goto('/#/transporte/el-dia')
+  await settle(page, 800)
+  const alert = page.locator('div').filter({ hasText: new RegExp(`${S.A.name} pide 2 carros`) }).last()
+  await expect(alert).toBeVisible()
+  await alert.getByRole('button', { name: 'Responder' }).click()
+  const reply = page.getByRole('dialog', { name: `Responder a ${S.A.name}` })
+  await reply.getByRole('button', { name: 'Van en camino' }).click()
+  await Promise.all([saved(page, /\/reply$/), reply.getByRole('button', { name: 'Enviar al punto' }).click()])
+  await closeNotice(page)
+  const state = await ok('GET', '/transport/point/state', P)
+  expect(state.request?.reply, 'el punto ve la respuesta').toBe('Van 2 en camino')
+  expect(state.request.id).toBe(req.request.id)
+  // El detalle del punto: por coordinador y la entrega
+  await page.getByRole('button', { name: S.A.name }).first().click()
+  const detail = page.getByRole('dialog', { name: S.A.name })
+  await expect(detail.getByText('KFM 482')).toBeVisible()
+  await expect(detail.getByText(/de confianza/)).toBeVisible()
+  await expectHealthy(page, w)
+})
+
+test('[trp-permisos] El usuario del punto solo trabaja su punto; el coordinador no ve la planeación', async () => {
+  const P = { token: S.point.token }
+  for (const path of ['/transport/plan/overview', '/affiliates', '/lookup/search?q=a', '/transport/plan/live'])
+    expect((await request('GET', path, P)).status, `el punto no entra a ${path}`).toBe(403)
+  expect((await request('GET', '/transport/point/state', P)).status).toBe(200)
+  const coord = await accountFor(S.C.admin, S.c2.cedula, 'coordinator')
+  expect((await request('GET', '/transport/plan/overview', { token: coord.token })).status, 'el coordinador no ve la planeación').toBe(403)
+  expect((await request('GET', '/transport/mine', { token: coord.token })).status).toBe(200)
+})

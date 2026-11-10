@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
-import { dateTimeLabel, fromLocalInput, phoneLabel, plateTyping, titleName, toLocalInput } from '../utils/transport.js'
+import { dateTimeLabel, fromLocalInput, phoneLabel, plateTyping, shortDate, titleName, toLocalInput } from '../utils/transport.js'
 import { Card, Plate, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
 
 // Transporte › Carros de confianza: el inventario que anotan los coordinadores.
@@ -177,7 +177,7 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
                     <td className="px-2 py-2">{phoneLabel(c.driverPhone)}</td>
                     <td className="px-2 py-2">{titleName(c.coordinatorName)}</td>
                     <td className="px-2 py-2 text-ink-2">{c.points.join(' y ') || 'Sin punto'}</td>
-                    <td className="px-2 py-2 text-[13px] text-ink-2">{dateTimeLabel(c.createdAt).split(',')[0]}</td>
+                    <td className="px-2 py-2 text-[13px] text-ink-2">{shortDate(c.createdAt)}</td>
                     {!readOnly && (
                       <td className="whitespace-nowrap px-4 py-2 text-right">
                         <button type="button" onClick={() => setEditing(c)} className="px-1.5 text-[13px] font-semibold text-accent" aria-label={`Editar el carro ${c.plateLabel}`}>

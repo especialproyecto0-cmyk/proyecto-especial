@@ -20,6 +20,7 @@ import {
   normalizePlate,
   plateLabel,
   pointUsernameBase,
+  titleCase,
 } from './transport.rules.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -196,7 +197,7 @@ export class TransportPlanService {
       alerts.push({
         kind: 'noPoint',
         level: 'orange',
-        text: noPoint.length === 1 ? `${noPoint[0].name} tiene ${noPoint[0].cars} carros pero no tiene punto.` : `${noPoint.length} coordinadores tienen carros pero no tienen punto.`,
+        text: noPoint.length === 1 ? `${titleCase(noPoint[0].name)} tiene ${noPoint[0].cars} carros pero no tiene punto.` : `${noPoint.length} coordinadores tienen carros pero no tienen punto.`,
       });
     }
     if (dups.size > 0) alerts.push({ kind: 'duplicates', level: 'orange', text: dups.size === 1 ? 'Una placa de confianza la anotaron dos coordinadores.' : `${dups.size} placas de confianza las anotaron dos coordinadores.` });

@@ -79,13 +79,31 @@ export function dayLabel(day, { weekday = true, year = true } = {}) {
   })
 }
 
+// Fecha corta de Colombia: «23 oct»
+export function shortDate(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' }).formatToParts(d)
+  const get = (type) => (parts.find((p) => p.type === type)?.value ?? '').replace('.', '')
+  return `${get('day')} ${get('month')}`
+}
+
 // Fecha y hora: «sáb 23 oct, 6:00 p. m.»
 export function dateTimeLabel(value) {
   if (!value) return ''
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return ''
-  const day = d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Bogota' }).replace(/\./g, '')
-  return `${day}, ${timeLabel(d)}`
+  const weekday = new Intl.DateTimeFormat('es-CO', { weekday: 'short', timeZone: 'America/Bogota' }).format(d).replace('.', '')
+  return `${weekday} ${shortDate(d)}, ${timeLabel(d)}`
+}
+
+// «45 min», «2 h», «15 h 20 min»
+export function minutesLabel(minutes) {
+  const m = Math.max(0, Math.round(minutes ?? 0))
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`
 }
 
 // Cuántos días faltan (de Colombia) para una fecha «AAAA-MM-DD»
@@ -152,7 +170,12 @@ export function applyPending(state, ops) {
     waiting: [...state.waiting],
     recent: [...state.recent],
   }
+  // Lo que el servidor ya tiene (aunque siga en la fila, por ejemplo subiendo la foto) no se cuenta otra vez
+  const known = new Set(
+    [...state.waiting, ...state.recent, state.request].filter(Boolean).flatMap((x) => [x.clientId, x.deliverClientId].filter(Boolean)),
+  )
   for (const op of ops ?? []) {
+    if (op.sent || known.has(op.id)) continue
     const b = op.body ?? {}
     if (op.kind === 'delivery') {
       const hasLeader = !!(b.leaderCedula || b.leaderName)

@@ -52,7 +52,7 @@ export default function TransportCoordinatorsTab({ readOnly }) {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Buscar coordinador por nombre o cédula"
           aria-label="Buscar coordinador"
-          className={`${inputClass} w-full sm:w-80`}
+          className={`${inputClass} w-full sm:w-96`}
         />
         <div role="group" aria-label="Cuáles ver" className="flex gap-1.5 overflow-x-auto">
           {FILTERS.map(([id, label]) => (

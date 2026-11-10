@@ -943,7 +943,7 @@
  },
  {
   "id": "tra",
-  "title": "Transporte",
+  "title": "Transporte › Distancia al puesto",
   "items": [
    {
     "id": "tra-coord",
@@ -961,6 +961,102 @@
     "id": "tra-sin",
     "what": "Revisa “Dirección sin calcular” y “Puesto sin ubicar”.",
     "expect": "Se explican y la pantalla sigue funcionando.",
+    "tag": null
+   }
+  ]
+ },
+ {
+  "id": "trp",
+  "title": "Transporte del día de elecciones",
+  "items": [
+   {
+    "id": "trp-super",
+    "what": "Como Super Admin, en «Puntos de transporte» crea un punto (con mapa), corrígelo y desactívalo.",
+    "expect": "Sale en la lista de su ciudad; no deja repetir el nombre; desactivado ya no sale para escoger.",
+    "tag": null
+   },
+   {
+    "id": "trp-dia",
+    "what": "En Transporte, pon el día de elecciones.",
+    "expect": "Arriba dice el día y cuánto falta (o «Es hoy»).",
+    "tag": null
+   },
+   {
+    "id": "trp-puntos",
+    "what": "En «Puntos», usa dos puntos de la ciudad y abre uno: hora límite y encargado.",
+    "expect": "Cada punto suma los carros de sus coordinadores; «Para revisar» avisa el que no tiene encargado.",
+    "tag": null
+   },
+   {
+    "id": "trp-usuario",
+    "what": "Crea el usuario del punto.",
+    "expect": "Se ve el usuario y la contraseña; entra como Encargado de punto y sirve hasta la medianoche del día de elecciones.",
+    "tag": null
+   },
+   {
+    "id": "trp-coord",
+    "what": "En «Carros por coordinador», ponle a uno su número y su punto, y a otro repártelo en dos puntos.",
+    "expect": "Se guarda; si le bajas a uno que ya anotó más de confianza, pregunta antes.",
+    "tag": null
+   },
+   {
+    "id": "trp-confianza",
+    "what": "Como coordinador, en Transporte anota sus carros de confianza.",
+    "expect": "Cuentan dentro de su número (la empresa pone el resto); no pasa de su número; con la lista cerrada solo los ve.",
+    "tag": null
+   },
+   {
+    "id": "trp-excel",
+    "what": "En «Carros de confianza», descarga la lista para la empresa.",
+    "expect": "Un Excel con 3 hojas: los puntos, por coordinador y los carros de confianza.",
+    "tag": null
+   },
+   {
+    "id": "trp-vivo",
+    "what": "En «El día», mira los puntos en vivo y responde un pedido de carros.",
+    "expect": "Deben, entregados, esperando y sin llegar por punto; el punto ve la respuesta al instante; el detalle muestra las entregas con foto.",
+    "tag": null
+   },
+   {
+    "id": "trp-quien",
+    "what": "Entra con el usuario del punto en el celular.",
+    "expect": "Pregunta quién usa el celular (una vez) y lo dice arriba.",
+    "tag": null
+   },
+   {
+    "id": "trp-entregar",
+    "what": "Entrega un carro: líder, placa y foto.",
+    "expect": "Reconoce la placa de confianza; sin foto no deja; le llega al admin con la foto y quién lo entregó.",
+    "tag": null
+   },
+   {
+    "id": "trp-esperando",
+    "what": "Anota un carro que llega sin líder y entrégalo después.",
+    "expect": "Queda en «Esperando líder» y al entregarlo sale de ahí.",
+    "tag": null
+   },
+   {
+    "id": "trp-demas",
+    "what": "Entrega a un líder cuyo coordinador ya completó sus carros.",
+    "expect": "Pregunta antes y queda marcado «de más».",
+    "tag": null
+   },
+   {
+    "id": "trp-sinsenal",
+    "what": "Sin señal, anota un carro.",
+    "expect": "Dice «Sin señal: N por subir» y sube solo al volver la señal.",
+    "tag": null
+   },
+   {
+    "id": "trp-pedir",
+    "what": "Toca «Necesito más carros» y luego «Ya se solucionó».",
+    "expect": "Al admin le sale al instante; la respuesta del admin le sale al punto; al cerrarlo, el punto vuelve a normal.",
+    "tag": null
+   },
+   {
+    "id": "trp-permisos",
+    "what": "Con el usuario del punto, intenta ver otra cosa de la campaña.",
+    "expect": "Solo trabaja su punto; el coordinador no ve la planeación del admin.",
     "tag": null
    }
   ]

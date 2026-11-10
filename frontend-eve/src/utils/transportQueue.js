@@ -63,8 +63,13 @@ export function flushOps(owner) {
     const ops = await pendingOps(owner).catch(() => [])
     for (const op of ops) {
       try {
-        if (op.kind === 'undo') await api.delete(op.path)
-        else await api.post(op.path, op.body)
+        // Ya llegó al servidor (quedó pendiente la foto): no se manda otra vez
+        if (!op.sent) {
+          if (op.kind === 'undo') await api.delete(op.path)
+          else await api.post(op.path, op.body)
+          // Mientras sube la foto ya está en el servidor: se marca para no contarlo dos veces en pantalla
+          if (op.photo) await keepOp({ ...op, sent: true })
+        }
         if (op.photo) {
           const ticket = (await api.get(`/transport/point/deliveries/${op.id}/photo-ticket`)).data
           await sendPrepared(ticket, op.photo)

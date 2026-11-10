@@ -210,6 +210,11 @@ export function quietFor(lastDeliveryAt: Date | null, dayStartsAt: Date, now = n
   return Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60000));
 }
 
+// «MARTA DIAZ DIAZ» → «Marta Diaz Diaz», para los textos de los avisos
+export function titleCase(text: string): string {
+  return text.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
 // El id que manda el celular para no guardar dos veces lo mismo
 export function cleanClientId(input: unknown): string | Err {
   if (typeof input !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(input)) return { error: 'Falta el id del celular' };

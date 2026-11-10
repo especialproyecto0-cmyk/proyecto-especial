@@ -54,7 +54,7 @@ export async function disablePush() {
 export const PUSH_TEXT = {
   unsupported: 'Este navegador no recibe avisos con EVE cerrada. En iPhone, instala EVE en la pantalla de inicio.',
   'off-server': 'Los avisos con EVE cerrada todavía no están activos.',
-  denied: 'Este celular no le dio permiso a EVE. Actívalo en los ajustes del navegador.',
+  denied: 'Este navegador no le dio permiso a EVE para avisar. Actívalo en sus ajustes.',
   on: 'Te avisamos aunque tengas EVE cerrada.',
-  off: 'Actívalo para enterarte aunque tengas EVE cerrada.',
+  off: 'Actívalo para enterarte aunque tengas EVE cerrada o el celular bloqueado.',
 }

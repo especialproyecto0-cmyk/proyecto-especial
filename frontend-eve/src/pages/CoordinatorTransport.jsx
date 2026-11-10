@@ -75,8 +75,8 @@ export default function CoordinatorTransport({ data, onChanged }) {
       <p role="status" className={`rounded-card-sm px-3 py-2.5 text-[13px] leading-relaxed ${open ? 'bg-accent/10 text-accent' : 'bg-field text-ink'}`}>
         {open ? (
           <>
-            <b>{data.settings.trustedClosesAt ? `Puedes anotar hasta el ${dateTimeLabel(data.settings.trustedClosesAt)}.` : 'Puedes anotar tus carros de confianza.'}</b> La campaña le pasa la lista a la
-            empresa, y la empresa reparte todos los carros.
+            <b className="block">{data.settings.trustedClosesAt ? `Puedes anotar hasta el ${dateTimeLabel(data.settings.trustedClosesAt)}` : 'Puedes anotar tus carros de confianza'}</b>
+            La campaña le pasa la lista a la empresa, y la empresa reparte todos los carros.
           </>
         ) : (
           <>
@@ -122,7 +122,7 @@ export default function CoordinatorTransport({ data, onChanged }) {
           <button type="button" onClick={() => setEditing({})} className={`${primaryButton} w-full`}>
             + Anotar carro de confianza
           </button>
-          <p className="text-center text-[12px] text-ink-2">Te quedan {data.remaining} por anotar, si consigues más.</p>
+          <p className="text-center text-[12px] text-ink-2">{data.remaining === 1 ? 'Te queda 1 por anotar' : `Te quedan ${data.remaining} por anotar`}, si consigues más.</p>
         </>
       )}
       {open && data.remaining === 0 && <p className="text-center text-[13px] text-ink-2">Ya anotaste tus {data.cars} carros. Si consigues otro, habla con el admin.</p>}

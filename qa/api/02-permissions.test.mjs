@@ -24,6 +24,11 @@ const SKIP_GET = new Set([
 // recibe 403 en eso aunque su rol pueda: cuenta como «entra por su rol».
 // Rutas que aceptan a cualquiera con sesión: no hay "rol sin permiso" que probar
 const isOpen = (r) => r.roles === null
+const openStream = async (path, role) => {
+  const { status, res } = await request('GET', path, { role, raw: true })
+  await res.body?.cancel().catch(() => undefined)
+  return { status, data: null }
+}
 
 describe('Permisos por rol (consultas)', () => {
   for (const r of routes.filter((x) => x.method === 'GET' && !SKIP_GET.has(`${x.method} ${x.path}`))) {
@@ -32,7 +37,9 @@ describe('Permisos por rol (consultas)', () => {
         const allowed = isOpen(r) ? role !== 'superadmin' : r.roles.includes(role)
         it(`[permisos] ${role} ${allowed ? 'entra' : 'es rechazado'}`, async () => {
           const path = await fillPath(r.path, allowed ? role : null)
-          const res = await get(path, { role })
+          // Los avisos al instante de Transporte (…/stream) dejan la conexión abierta a propósito: se
+          // mira solo si deja entrar y se cierra, sin esperar a que termine
+          const res = r.path.endsWith('/stream') ? await openStream(path, role) : await get(path, { role })
           const { status } = res
           if (allowed) assert.ok(![401, 403].includes(status) || isFeatureGated(role, res), `${role} debería entrar a ${path} y recibió ${status}`)
           else assert.equal(status, 403, `${role} NO debería entrar a ${path} y recibió ${status}`)

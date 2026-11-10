@@ -1023,6 +1023,33 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       y `[eli-borrar-todo]` en `qa/escribe/e2e/46-eliminados.spec.mjs` (campaña nueva, sin capturas ni trazas
       porque usa el código de seguridad).
 
+38. **Movimientos de cada campaña (historial en calendario)** — **Propuesta** (10 nov 2026; esperando el visto
+    bueno). El usuario: «necesito como un historial de digitación, o más bien de ingreso de información en las
+    campañas, como un calendario: se ha ingresado tanta info, subió el Excel con tantos registros, después borró
+    y subió tal… un historial de cómo movió la información esa campaña».
+    - Hoy hay pedazos:
+      - el calendario de cada digitador o coordinador (Digitadores);
+      - los respaldos «antes de…» de cada borrado;
+      - «Digitado por» y la fecha de registro de cada afiliado.
+
+      Falta una vista de toda la campaña. Las cargas de Excel y los ingresos manuales no quedan registrados;
+      lo borrado ya no se ve.
+    - Propuesta:
+      - un registro de **movimientos** por campaña (en `public`, con `campaignId`, para que sobreviva a
+        «Borrar TODO» y a restaurar un respaldo):
+        - cada carga de Excel (archivo, nuevos, actualizados, cruces, errores, quién);
+        - cada borrado (cuál, cuántos, motivo, quién);
+        - cada integración (planillas, coordinadores, otra campaña) y cada restauración;
+        - los «Del Visor» agregados;
+      - lo uno por uno (manual, digitadores, coordinadores) va **sumado por día y por persona**, no fila por
+        fila.
+      - Pantalla: un **calendario** (cada día con «+1.240 / −30») y, al tocar un día, la lista de lo que pasó;
+        arriba, cómo creció la base (afiliados al cierre de cada día).
+      - Sin cédulas ni direcciones en el registro: solo números, nombres de usuarios y de archivos.
+    - Por decidir:
+      - quién lo ve (el Super Admin por campaña, el Admin de la campaña, o los dos);
+      - si se reconstruye lo de antes con la fecha de registro de cada afiliado (sin los borrados).
+
 ## 10. Historial de entregas
 
 - **10 nov 2026** — Contactos de «Mi libreta» y «Del Visor» del Admin, con envío en bloque (punto 36, ADR

@@ -162,10 +162,16 @@ export default function TransportPointHome({ user, onLogout }) {
   }
 
   if (!who) {
-    return <WhoScreen server={server} onLogout={onLogout} onPick={(name) => {
-      localStorage.setItem(key(owner, 'quien'), name)
-      setWho(name)
-    }} />
+    return (
+      <WhoScreen
+        server={server}
+        onLogout={onLogout}
+        onPick={(name) => {
+          localStorage.setItem(key(owner, 'quien'), name)
+          setWho(name)
+        }}
+      />
+    )
   }
 
   if (!view) {
@@ -182,12 +188,18 @@ export default function TransportPointHome({ user, onLogout }) {
   const pendingCount = ops.length
   const syncPill =
     pendingCount === 0 ? (
-      <span role="status" className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ok/10 px-2.5 py-1 text-[12px] font-semibold text-[#1B6E33]">
+      <span
+        role="status"
+        className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ok/10 px-2.5 py-1 text-[12px] font-semibold text-[#1B6E33]"
+      >
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ok" />
         Todo guardado
       </span>
     ) : (
-      <span role="status" className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warn/15 px-2.5 py-1 text-[12px] font-semibold text-[#8A4B00]">
+      <span
+        role="status"
+        className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warn/15 px-2.5 py-1 text-[12px] font-semibold text-[#8A4B00]"
+      >
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
         {sending && navigator.onLine ? `Subiendo ${pendingCount}…` : `Sin señal: ${pendingCount} por subir`}
       </span>
@@ -226,7 +238,10 @@ export default function TransportPointHome({ user, onLogout }) {
     <Shell title={view.point.name} who={who} onChangeWho={() => setWho('')} onLogout={logout} logoutMessage={logoutMessage} pill={syncPill}>
       {view.settings.practice && (
         <p role="status" className="rounded-card-sm bg-accent/10 px-3 py-2.5 text-[13px] text-ink">
-          <b>Modo práctica.</b> {view.settings.electionDay ? `Lo que anotes antes del ${dayLabel(view.settings.electionDay, { year: false })} no cuenta.` : 'Lo que anotes ahora no cuenta.'}
+          <b>Modo práctica.</b>{' '}
+          {view.settings.electionDay
+            ? `Lo que anotes antes del ${dayLabel(view.settings.electionDay, { year: false })} no cuenta.`
+            : 'Lo que anotes ahora no cuenta.'}
         </p>
       )}
       {error && <p className="rounded-card-sm bg-bad/10 px-3 py-2 text-[13px] text-bad">{error}</p>}
@@ -238,7 +253,8 @@ export default function TransportPointHome({ user, onLogout }) {
               Pediste {view.request.howMany ? carsText(view.request.howMany) : 'carros'} · {timeLabel(view.request.createdAt)}
             </p>
             <p className="text-[13px] text-ink">
-              {view.request.coordinatorName ? `Para líderes de ${titleName(view.request.coordinatorName)} · ` : ''}lo pidió {titleName(view.request.requestedBy)}
+              {view.request.coordinatorName ? `Para líderes de ${titleName(view.request.coordinatorName)} · ` : ''}lo pidió{' '}
+              {titleName(view.request.requestedBy)}
               {view.request.pending && ' · se manda apenas haya señal'}
             </p>
           </div>
@@ -250,13 +266,21 @@ export default function TransportPointHome({ user, onLogout }) {
           ) : (
             <p className="text-[13px] text-ink-2">Esperando que el admin responda…</p>
           )}
-          <button type="button" onClick={resolve} className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-card bg-[#1B6E33] text-[18px] font-bold text-white">
+          <button
+            type="button"
+            onClick={resolve}
+            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-card bg-[#1B6E33] text-[18px] font-bold text-white"
+          >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
               <path d="M5 12.5l4.5 4.5L19 7.5" />
             </svg>
             Ya se solucionó
           </button>
-          <button type="button" onClick={() => setSheet({ kind: 'request' })} className="w-full py-1 text-[14px] font-semibold text-[#8A0014]">
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'request' })}
+            className="w-full py-1 text-[14px] font-semibold text-[#8A0014]"
+          >
             Siguen faltando: avisar otra vez
           </button>
         </section>
@@ -271,7 +295,8 @@ export default function TransportPointHome({ user, onLogout }) {
         </p>
         <Progress value={counts.delivered} total={counts.need} />
         <p className="text-[13px] text-ink-2">
-          Faltan {counts.missing} · <b className="text-ink">{counts.waiting === 1 ? '1 carro esperando líder' : `${counts.waiting} carros esperando líder`}</b>
+          Faltan {counts.missing} ·{' '}
+          <b className="text-ink">{counts.waiting === 1 ? '1 carro esperando líder' : `${counts.waiting} carros esperando líder`}</b>
         </p>
         <ul className="space-y-1.5 pt-1">
           {view.coordinators.map((c) => (
@@ -286,7 +311,11 @@ export default function TransportPointHome({ user, onLogout }) {
         </ul>
       </section>
 
-      <button type="button" onClick={() => setSheet({ kind: 'deliver' })} className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-card bg-accent text-[18px] font-bold text-white">
+      <button
+        type="button"
+        onClick={() => setSheet({ kind: 'deliver' })}
+        className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-card bg-accent text-[18px] font-bold text-white"
+      >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M5 17h14v-5l-2-5H7l-2 5v5Z" />
           <circle cx="8" cy="17" r="2" />
@@ -300,12 +329,18 @@ export default function TransportPointHome({ user, onLogout }) {
 
       {view.waiting.length > 0 && (
         <section aria-label="Esperando líder" className="rounded-card bg-surface px-3 py-1 shadow-card-sm">
-          <h2 className="pb-0.5 pt-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Esperando líder · {view.waiting.length}</h2>
+          <h2 className="pb-0.5 pt-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">
+            Esperando líder · {view.waiting.length}
+          </h2>
           {view.waiting.map((w) => (
             <div key={w.clientId} className="flex items-center gap-2.5 border-t border-hairline py-2 first:border-t-0">
               <Plate plate={w.plate} />
               <span className="flex-1 text-[13px] text-ink-2">Desde las {timeLabel(w.arrivedAt)}</span>
-              <button type="button" onClick={() => setSheet({ kind: 'deliver', waiting: w })} className="min-h-[38px] rounded-full border border-accent px-3 text-[13px] font-semibold text-accent">
+              <button
+                type="button"
+                onClick={() => setSheet({ kind: 'deliver', waiting: w })}
+                className="min-h-[38px] rounded-full border border-accent px-3 text-[13px] font-semibold text-accent"
+              >
                 Entregar
               </button>
             </div>
@@ -319,11 +354,17 @@ export default function TransportPointHome({ user, onLogout }) {
           {view.recent.map((d) => {
             const recentEnough = now - new Date(d.deliveredAt).getTime() < UNDO_MINUTES * 60_000
             return (
-              <div key={d.deliverClientId ?? d.clientId} className="flex items-center gap-2.5 border-t border-hairline py-2 first:border-t-0">
+              <div
+                key={d.deliverClientId ?? d.clientId}
+                className="flex items-center gap-2.5 border-t border-hairline py-2 first:border-t-0"
+              >
                 {d.thumbUrl ? (
                   <img src={d.thumbUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
                 ) : (
-                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-field text-[10px] text-ink-2">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-field text-[10px] text-ink-2"
+                  >
                     {d.hasPhoto ? 'Foto' : 'Sin foto'}
                   </span>
                 )}
@@ -332,7 +373,13 @@ export default function TransportPointHome({ user, onLogout }) {
                     <b>{plateLabel(d.plate)}</b> → {titleName(d.leaderName)}
                   </span>
                   <span className="text-[12px] text-ink-2">
-                    {[d.coordinatorName && `de ${titleName(d.coordinatorName)}`, timeLabel(d.deliveredAt), d.deliveredBy && titleName(d.deliveredBy)].filter(Boolean).join(' · ')}
+                    {[
+                      d.coordinatorName && `de ${titleName(d.coordinatorName)}`,
+                      timeLabel(d.deliveredAt),
+                      d.deliveredBy && titleName(d.deliveredBy),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                     {d.pending && ' · por subir'}
                   </span>
                 </span>
@@ -348,7 +395,11 @@ export default function TransportPointHome({ user, onLogout }) {
       )}
 
       {!view.request && (
-        <button type="button" onClick={() => setSheet({ kind: 'request' })} className="flex min-h-[50px] w-full items-center justify-center rounded-card border-2 border-bad bg-surface text-[16px] font-bold text-bad">
+        <button
+          type="button"
+          onClick={() => setSheet({ kind: 'request' })}
+          className="flex min-h-[50px] w-full items-center justify-center rounded-card border-2 border-bad bg-surface text-[16px] font-bold text-bad"
+        >
           Necesito más carros
         </button>
       )}
@@ -374,7 +425,12 @@ export default function TransportPointHome({ user, onLogout }) {
           onClose={() => setSheet(null)}
           onSave={async (body) => {
             const id = newClientId()
-            await queue({ id, kind: 'delivery', path: '/transport/point/deliveries', body: { ...body, clientId: id, by: who, at: new Date().toISOString() } })
+            await queue({
+              id,
+              kind: 'delivery',
+              path: '/transport/point/deliveries',
+              body: { ...body, clientId: id, by: who, at: new Date().toISOString() },
+            })
             setSheet(null)
             setToast(`${plateLabel(body.plate)} queda esperando líder`)
           }}
@@ -392,7 +448,10 @@ export default function TransportPointHome({ user, onLogout }) {
         />
       )}
       {toast && (
-        <p role="status" className="fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-md rounded-card bg-[#1D1D1F] px-4 py-3 text-center text-[15px] font-semibold text-white shadow-lg">
+        <p
+          role="status"
+          className="fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-md rounded-card bg-[#1D1D1F] px-4 py-3 text-center text-[15px] font-semibold text-white shadow-lg"
+        >
           {toast}
         </p>
       )}
@@ -430,7 +489,9 @@ function Shell({ title, who, onChangeWho, onLogout, logoutMessage, pill, childre
 
 // La primera vez en cada celular: quién lo usa (así se sabe quién entregó cada carro)
 function WhoScreen({ server, onPick, onLogout }) {
-  const names = [...new Set([server?.point?.managerName, ...(server?.people ?? []).map((p) => p.name)].filter(Boolean).map((n) => titleName(n)))]
+  const names = [
+    ...new Set([server?.point?.managerName, ...(server?.people ?? []).map((p) => p.name)].filter(Boolean).map((n) => titleName(n))),
+  ]
   const [choice, setChoice] = useState(names.length ? '' : 'other')
   const [other, setOther] = useState('')
   const name = choice === 'other' ? other.trim() : choice
@@ -438,12 +499,17 @@ function WhoScreen({ server, onPick, onLogout }) {
     <Shell title={server?.point?.name ?? 'Punto de transporte'} onLogout={onLogout}>
       <div className="space-y-1">
         <h1 className="font-display text-[24px] font-bold text-ink">¿Quién usa este celular?</h1>
-        <p className="text-[14px] leading-relaxed text-ink-2">Así sabemos quién entregó cada carro. Te lo preguntamos una sola vez en este celular.</p>
+        <p className="text-[14px] leading-relaxed text-ink-2">
+          Así sabemos quién entregó cada carro. Te lo preguntamos una sola vez en este celular.
+        </p>
       </div>
       <fieldset className="space-y-2">
         <legend className="sr-only">Quién eres</legend>
         {names.map((n) => (
-          <label key={n} className={`flex min-h-[56px] items-center gap-3 rounded-card border px-3.5 ${choice === n ? 'border-2 border-accent bg-accent/5' : 'border-hairline bg-surface'}`}>
+          <label
+            key={n}
+            className={`flex min-h-[56px] items-center gap-3 rounded-card border px-3.5 ${choice === n ? 'border-2 border-accent bg-accent/5' : 'border-hairline bg-surface'}`}
+          >
             <input type="radio" name="who" checked={choice === n} onChange={() => setChoice(n)} className="h-5 w-5 accent-accent" />
             <span className="flex-1">
               <b className="block text-[15px] text-ink">{n}</b>
@@ -451,15 +517,30 @@ function WhoScreen({ server, onPick, onLogout }) {
             </span>
           </label>
         ))}
-        <div className={`space-y-2.5 rounded-card border px-3.5 py-3 ${choice === 'other' ? 'border-2 border-accent bg-accent/5' : 'border-hairline bg-surface'}`}>
+        <div
+          className={`space-y-2.5 rounded-card border px-3.5 py-3 ${choice === 'other' ? 'border-2 border-accent bg-accent/5' : 'border-hairline bg-surface'}`}
+        >
           <label className="flex items-center gap-3">
-            <input type="radio" name="who" checked={choice === 'other'} onChange={() => setChoice('other')} className="h-5 w-5 accent-accent" />
+            <input
+              type="radio"
+              name="who"
+              checked={choice === 'other'}
+              onChange={() => setChoice('other')}
+              className="h-5 w-5 accent-accent"
+            />
             <b className="text-[15px] text-ink">Soy otra persona</b>
           </label>
           {choice === 'other' && (
             <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
               Tu nombre
-              <input type="text" value={other} onChange={(e) => setOther(e.target.value)} autoComplete="name" autoFocus className={inputClass} />
+              <input
+                type="text"
+                value={other}
+                onChange={(e) => setOther(e.target.value)}
+                autoComplete="name"
+                autoFocus
+                className={inputClass}
+              />
             </label>
           )}
         </div>
@@ -467,7 +548,9 @@ function WhoScreen({ server, onPick, onLogout }) {
       <button type="button" disabled={name.length < 3} onClick={() => onPick(name)} className={`${primaryButton} w-full min-h-[52px]`}>
         Empezar
       </button>
-      <p className="text-center text-[12px] leading-relaxed text-ink-2">Varias personas pueden anotar con este usuario, cada una en su celular. Lo que anota cada una lo ven todas al instante.</p>
+      <p className="text-center text-[12px] leading-relaxed text-ink-2">
+        Varias personas pueden anotar con este usuario, cada una en su celular. Lo que anota cada una lo ven todas al instante.
+      </p>
     </Shell>
   )
 }
@@ -520,7 +603,11 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
   const alreadyToday = seen?.plate === normalized ? seen.delivered : []
   const trusted = normalized ? (data?.trusted ?? []).find((t) => t[0] === normalized) : null
   const waitingHere = normalized && !waiting ? view.waiting.find((w) => w.plate === normalized) : null
-  const chosen = manual ? (manualName.trim().length >= 3 && manualCoord ? { cedula: null, name: manualName.trim().toUpperCase(), coordinatorCedula: manualCoord, coordinator: coords.get(manualCoord) } : null) : leader
+  const chosen = manual
+    ? manualName.trim().length >= 3 && manualCoord
+      ? { cedula: null, name: manualName.trim().toUpperCase(), coordinatorCedula: manualCoord, coordinator: coords.get(manualCoord) }
+      : null
+    : leader
   const ready = chosen && normalized && photo && !busy
 
   async function searchOthers() {
@@ -637,8 +724,15 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
                 <ul className="max-h-64 divide-y divide-hairline overflow-y-auto rounded-card-sm border border-hairline">
                   {results.map((r) => (
                     <li key={r.cedula}>
-                      <button type="button" onClick={() => setLeader(r)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-field">
-                        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[12px] font-bold text-accent">
+                      <button
+                        type="button"
+                        onClick={() => setLeader(r)}
+                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-field"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[12px] font-bold text-accent"
+                        >
                           {initials(r.name)}
                         </span>
                         <span className="flex-1 min-w-0">
@@ -666,7 +760,11 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
                     <ul className="divide-y divide-hairline rounded-card-sm border border-hairline bg-surface">
                       {others.map((o) => (
                         <li key={o.cedula}>
-                          <button type="button" onClick={() => setLeader({ ...o, coordinator: coords.get(o.coordinatorCedula) })} className="w-full px-3 py-2 text-left">
+                          <button
+                            type="button"
+                            onClick={() => setLeader({ ...o, coordinator: coords.get(o.coordinatorCedula) })}
+                            className="w-full px-3 py-2 text-left"
+                          >
                             <b className="block text-[14px]">{titleName(o.name)}</b>
                             <span className="text-[12px] text-ink-2">de {titleName(o.coordinatorName ?? '')} · no tiene carros aquí</span>
                           </button>
@@ -679,7 +777,9 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
                   </button>
                 </div>
               )}
-              {!query && <p className="text-[12px] text-ink-2">Salen los líderes de {view.coordinators.map((c) => titleName(c.name)).join(', ')}.</p>}
+              {!query && (
+                <p className="text-[12px] text-ink-2">Salen los líderes de {view.coordinators.map((c) => titleName(c.name)).join(', ')}.</p>
+              )}
             </>
           )}
         </section>
@@ -703,7 +803,11 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
               <span className="flex-1 text-[13px] leading-snug">
                 <b className="block">{trusted ? 'De confianza' : 'Carro de la empresa'}</b>
                 <span className="text-ink-2">
-                  {trusted ? titleName(trusted[1]) : waiting || waitingHere ? `Es el que esperaba desde las ${timeLabel((waiting ?? waitingHere).arrivedAt)}` : 'No está en la lista de confianza'}
+                  {trusted
+                    ? titleName(trusted[1])
+                    : waiting || waitingHere
+                      ? `Es el que esperaba desde las ${timeLabel((waiting ?? waitingHere).arrivedAt)}`
+                      : 'No está en la lista de confianza'}
                 </span>
               </span>
             )}
@@ -711,19 +815,33 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
           {alreadyToday.length > 0 && (
             <p role="status" className="rounded-card-sm bg-warn/10 px-3 py-2 text-[13px] text-[#6B3A00]">
               Esta placa ya se entregó hoy a {titleName(alreadyToday[0].leaderName ?? 'un líder')} ({timeLabel(alreadyToday[0].deliveredAt)}
-              {alreadyToday[0].here ? '' : ', en otro punto'}){alreadyToday.length > 1 ? ` y ${alreadyToday.length - 1 === 1 ? 'una vez más' : `${alreadyToday.length - 1} veces más`}` : ''}. Revisa
-              que no sea el mismo carro.
+              {alreadyToday[0].here ? '' : ', en otro punto'})
+              {alreadyToday.length > 1
+                ? ` y ${alreadyToday.length - 1 === 1 ? 'una vez más' : `${alreadyToday.length - 1} veces más`}`
+                : ''}
+              . Revisa que no sea el mismo carro.
             </p>
           )}
         </section>
 
         <section aria-label="3. Foto" className="space-y-1.5">
           <p className="text-[13px] font-bold text-accent">3 · Foto del carro</p>
-          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => takePhoto(e.target.files?.[0])} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => takePhoto(e.target.files?.[0])}
+          />
           {photo ? (
             <div className="relative overflow-hidden rounded-card-sm">
               <img src={photo.url} alt="Foto del carro" className="h-44 w-full object-cover" />
-              <button type="button" onClick={() => fileRef.current?.click()} className="absolute bottom-2 right-2 min-h-[36px] rounded-full bg-surface px-3 text-[13px] font-semibold text-ink shadow">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="absolute bottom-2 right-2 min-h-[36px] rounded-full bg-surface px-3 text-[13px] font-semibold text-ink shadow"
+              >
                 Repetir
               </button>
             </div>
@@ -749,7 +867,13 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
               </label>
               <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
                 Celular
-                <input type="tel" inputMode="tel" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} className={inputClass} />
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={driverPhone}
+                  onChange={(e) => setDriverPhone(e.target.value)}
+                  className={inputClass}
+                />
               </label>
             </div>
           ) : (
@@ -759,15 +883,28 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
           )
         ) : null}
 
-        <button type="button" disabled={!ready} onClick={submit} className="flex min-h-[56px] w-full items-center justify-center rounded-card bg-[#1B6E33] text-[18px] font-bold text-white disabled:opacity-40">
+        <button
+          type="button"
+          disabled={!ready}
+          onClick={submit}
+          className="flex min-h-[56px] w-full items-center justify-center rounded-card bg-[#1B6E33] text-[18px] font-bold text-white disabled:opacity-40"
+        >
           {busy ? 'Guardando…' : chosen ? `Entregar a ${titleName(chosen.name).split(' ')[0]}` : 'Entregar'}
         </button>
         {!ready && !busy && (
           <p className="text-center text-[12px] text-ink-2">
-            {!chosen ? 'Escoge el líder.' : !normalized ? 'Escribe la placa: 3 letras y 3 números.' : !photo ? 'Toma la foto del carro.' : ''}
+            {!chosen
+              ? 'Escoge el líder.'
+              : !normalized
+                ? 'Escribe la placa: 3 letras y 3 números.'
+                : !photo
+                  ? 'Toma la foto del carro.'
+                  : ''}
           </p>
         )}
-        <p className="text-center text-[12px] text-ink-2">Llena los 2 volantes como siempre. Sin señal, se guarda en el celular y sube después.</p>
+        <p className="text-center text-[12px] text-ink-2">
+          Llena los 2 volantes como siempre. Sin señal, se guarda en el celular y sube después.
+        </p>
       </div>
     </Sheet>
   )
@@ -778,7 +915,10 @@ function LeaderCard({ leader, onChange }) {
   const full = c && c.delivered >= c.cars
   return (
     <div className="flex items-center gap-3 rounded-card-sm border-2 border-accent bg-accent/5 px-3 py-2.5">
-      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[13px] font-bold text-accent">
+      <span
+        aria-hidden="true"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[13px] font-bold text-accent"
+      >
         {initials(leader.name)}
       </span>
       <span className="flex-1 min-w-0">
@@ -788,7 +928,11 @@ function LeaderCard({ leader, onChange }) {
           {leader.cedula ? ` · ${cedulaTail(leader.cedula)}` : ''}
         </span>
         <span className={`block text-[12px] font-semibold ${!c || full ? 'text-[#8A4B00]' : 'text-[#1B6E33]'}`}>
-          {!c ? 'Su coordinador no tiene carros en este punto' : full ? `${titleName(c.name)} ya tiene sus ${c.cars}` : `A ${titleName(c.name).split(' ')[0]} le quedan ${c.remaining} de ${c.cars}`}
+          {!c
+            ? 'Su coordinador no tiene carros en este punto'
+            : full
+              ? `${titleName(c.name)} ya tiene sus ${c.cars}`
+              : `A ${titleName(c.name).split(' ')[0]} le quedan ${c.remaining} de ${c.cars}`}
         </span>
       </span>
       <button type="button" onClick={onChange} className="min-h-[44px] px-2 text-[13px] font-semibold text-accent">
@@ -833,7 +977,13 @@ function ArrivedSheet({ trusted, onClose, onSave }) {
             </label>
             <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
               Celular (opcional)
-              <input type="tel" inputMode="tel" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} className={inputClass} />
+              <input
+                type="tel"
+                inputMode="tel"
+                value={driverPhone}
+                onChange={(e) => setDriverPhone(e.target.value)}
+                className={inputClass}
+              />
             </label>
           </div>
         )}
@@ -857,7 +1007,11 @@ function RequestSheet({ coordinators, onClose, onSend }) {
   const [coordinator, setCoordinator] = useState(null)
   const [note, setNote] = useState('')
   return (
-    <Sheet title="¿Necesitas más carros?" subtitle="Le avisamos al admin al instante, también como notificación en su celular" onClose={onClose}>
+    <Sheet
+      title="¿Necesitas más carros?"
+      subtitle="Le avisamos al admin al instante, también como notificación en su celular"
+      onClose={onClose}
+    >
       <div className="space-y-4">
         <div className="flex items-center gap-3">
           <span className="flex-1 text-[15px] font-semibold text-ink">
@@ -865,11 +1019,21 @@ function RequestSheet({ coordinators, onClose, onSend }) {
             <span className="block text-[12px] font-normal text-ink-2">Si no sabes, déjalo así</span>
           </span>
           <div role="group" aria-label="Cuántos carros" className="flex items-center gap-1">
-            <button type="button" aria-label="Uno menos" onClick={() => setHowMany((n) => (n && n > 1 ? n - 1 : null))} className="h-11 w-11 rounded-xl border border-hairline bg-surface text-[20px]">
+            <button
+              type="button"
+              aria-label="Uno menos"
+              onClick={() => setHowMany((n) => (n && n > 1 ? n - 1 : null))}
+              className="h-11 w-11 rounded-xl border border-hairline bg-surface text-[20px]"
+            >
               −
             </button>
             <b className="w-12 text-center text-[20px]">{howMany ?? 'No sé'}</b>
-            <button type="button" aria-label="Uno más" onClick={() => setHowMany((n) => Math.min(99, (n ?? 0) + 1))} className="h-11 w-11 rounded-xl border border-hairline bg-surface text-[20px]">
+            <button
+              type="button"
+              aria-label="Uno más"
+              onClick={() => setHowMany((n) => Math.min(99, (n ?? 0) + 1))}
+              className="h-11 w-11 rounded-xl border border-hairline bg-surface text-[20px]"
+            >
               +
             </button>
           </div>
@@ -896,11 +1060,19 @@ function RequestSheet({ coordinators, onClose, onSend }) {
           <span>
             Nota <span className="text-[12px] font-normal text-ink-2">(opcional)</span>
           </span>
-          <textarea rows={2} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="w-full resize-none rounded-card-sm border border-hairline px-3 py-2 text-[15px] font-normal" />
+          <textarea
+            rows={2}
+            value={note}
+            maxLength={300}
+            onChange={(e) => setNote(e.target.value)}
+            className="w-full resize-none rounded-card-sm border border-hairline px-3 py-2 text-[15px] font-normal"
+          />
         </label>
         <button
           type="button"
-          onClick={() => onSend({ howMany: howMany ?? undefined, coordinatorCedula: coordinator ?? undefined, note: note.trim() || undefined })}
+          onClick={() =>
+            onSend({ howMany: howMany ?? undefined, coordinatorCedula: coordinator ?? undefined, note: note.trim() || undefined })
+          }
           className="flex min-h-[54px] w-full items-center justify-center rounded-card bg-bad text-[17px] font-bold text-white"
         >
           Avisar: necesito {howMany ? carsText(howMany) : 'carros'}

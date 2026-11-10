@@ -70,80 +70,107 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
           </p>
         ) : (
           <>
-          <ul className="-mx-4 divide-y divide-hairline border-t border-hairline sm:hidden">
-            {data.points.map((p) => (
-              <li key={p.pointId}>
-                <button type="button" onClick={() => setOpen(p.pointId)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
-                  <span className="flex-1 min-w-0">
-                    <b className="block text-[15px] text-ink">{p.point?.name ?? 'Punto'}</b>
-                    <span className="block text-[12px] text-ink-2">{[p.point?.zone, p.deadline ? `límite ${p.deadline}` : 'sin hora límite'].filter(Boolean).join(' · ')}</span>
-                    <span className={`block text-[13px] ${p.managerName ? 'text-ink' : 'font-semibold text-bad'}`}>{p.managerName ? `Encargado: ${titleName(p.managerName)}` : 'Sin encargado'}</span>
-                    <span className="block text-[12px] text-ink-2">{p.coordinators.length ? p.coordinators.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ') : 'Ningún coordinador todavía'}</span>
-                  </span>
-                  <b className="font-display text-[22px]">{p.cars}</b>
-                </button>
-              </li>
-            ))}
-            {data.noPoint.length > 0 && (
-              <li className="flex items-start gap-3 bg-warn/5 px-4 py-3">
-                <span className="flex-1">
-                  <b className="block text-[15px]">Sin punto</b>
-                  <span className="text-[12px] text-ink-2">{data.noPoint.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ')}</span>
-                </span>
-                <b className="font-display text-[22px]">{data.noPoint.reduce((s, c) => s + c.cars, 0)}</b>
-              </li>
-            )}
-          </ul>
-          <div className="-mx-4 hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[640px] text-[14px]">
-              <thead>
-                <tr className="bg-field text-left text-[12px] font-semibold text-ink-2">
-                  <th className="px-4 py-2">Punto</th>
-                  <th className="px-2 py-2">Encargado</th>
-                  <th className="px-2 py-2">Coordinadores y sus carros</th>
-                  <th className="px-4 py-2 text-right">Carros</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.points.map((p) => (
-                  <tr key={p.pointId} onClick={() => setOpen(p.pointId)} className="cursor-pointer border-t border-hairline hover:bg-field/60">
-                    <td className="px-4 py-2.5">
-                      <button type="button" className="text-left font-semibold text-ink hover:underline">
-                        {p.point?.name ?? 'Punto'}
-                      </button>
-                      <p className="text-[12px] text-ink-2">
+            <ul className="-mx-4 divide-y divide-hairline border-t border-hairline sm:hidden">
+              {data.points.map((p) => (
+                <li key={p.pointId}>
+                  <button type="button" onClick={() => setOpen(p.pointId)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
+                    <span className="flex-1 min-w-0">
+                      <b className="block text-[15px] text-ink">{p.point?.name ?? 'Punto'}</b>
+                      <span className="block text-[12px] text-ink-2">
                         {[p.point?.zone, p.deadline ? `límite ${p.deadline}` : 'sin hora límite'].filter(Boolean).join(' · ')}
-                        {p.point && !p.point.active && <span className="ml-1 font-semibold text-[#8A4B00]">· desactivado</span>}
-                      </p>
-                    </td>
-                    <td className="px-2 py-2.5">{p.managerName ? titleName(p.managerName) : <span className="font-semibold text-bad">Sin encargado</span>}</td>
-                    <td className="px-2 py-2.5 text-[13px] text-ink-2">
-                      {p.coordinators.length ? p.coordinators.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ') : 'Ningún coordinador todavía'}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-display text-[18px] font-semibold">{p.cars}</td>
+                      </span>
+                      <span className={`block text-[13px] ${p.managerName ? 'text-ink' : 'font-semibold text-bad'}`}>
+                        {p.managerName ? `Encargado: ${titleName(p.managerName)}` : 'Sin encargado'}
+                      </span>
+                      <span className="block text-[12px] text-ink-2">
+                        {p.coordinators.length
+                          ? p.coordinators.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ')
+                          : 'Ningún coordinador todavía'}
+                      </span>
+                    </span>
+                    <b className="font-display text-[22px]">{p.cars}</b>
+                  </button>
+                </li>
+              ))}
+              {data.noPoint.length > 0 && (
+                <li className="flex items-start gap-3 bg-warn/5 px-4 py-3">
+                  <span className="flex-1">
+                    <b className="block text-[15px]">Sin punto</b>
+                    <span className="text-[12px] text-ink-2">{data.noPoint.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ')}</span>
+                  </span>
+                  <b className="font-display text-[22px]">{data.noPoint.reduce((s, c) => s + c.cars, 0)}</b>
+                </li>
+              )}
+            </ul>
+            <div className="-mx-4 hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[640px] text-[14px]">
+                <thead>
+                  <tr className="bg-field text-left text-[12px] font-semibold text-ink-2">
+                    <th className="px-4 py-2">Punto</th>
+                    <th className="px-2 py-2">Encargado</th>
+                    <th className="px-2 py-2">Coordinadores y sus carros</th>
+                    <th className="px-4 py-2 text-right">Carros</th>
                   </tr>
-                ))}
-                {data.noPoint.length > 0 && (
-                  <tr className="border-t border-hairline bg-warn/5">
-                    <td className="px-4 py-2.5">
-                      <b>Sin punto</b>
-                      <p className="text-[12px] text-ink-2">Escógelo en «Carros por coordinador»</p>
-                    </td>
-                    <td className="px-2 py-2.5 text-ink-2">—</td>
-                    <td className="px-2 py-2.5 text-[13px] text-ink-2">{data.noPoint.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ')}</td>
-                    <td className="px-4 py-2.5 text-right font-display text-[18px] font-semibold">{data.noPoint.reduce((s, c) => s + c.cars, 0)}</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {data.points.map((p) => (
+                    <tr
+                      key={p.pointId}
+                      onClick={() => setOpen(p.pointId)}
+                      className="cursor-pointer border-t border-hairline hover:bg-field/60"
+                    >
+                      <td className="px-4 py-2.5">
+                        <button type="button" className="text-left font-semibold text-ink hover:underline">
+                          {p.point?.name ?? 'Punto'}
+                        </button>
+                        <p className="text-[12px] text-ink-2">
+                          {[p.point?.zone, p.deadline ? `límite ${p.deadline}` : 'sin hora límite'].filter(Boolean).join(' · ')}
+                          {p.point && !p.point.active && <span className="ml-1 font-semibold text-[#8A4B00]">· desactivado</span>}
+                        </p>
+                      </td>
+                      <td className="px-2 py-2.5">
+                        {p.managerName ? titleName(p.managerName) : <span className="font-semibold text-bad">Sin encargado</span>}
+                      </td>
+                      <td className="px-2 py-2.5 text-[13px] text-ink-2">
+                        {p.coordinators.length
+                          ? p.coordinators.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ')
+                          : 'Ningún coordinador todavía'}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-display text-[18px] font-semibold">{p.cars}</td>
+                    </tr>
+                  ))}
+                  {data.noPoint.length > 0 && (
+                    <tr className="border-t border-hairline bg-warn/5">
+                      <td className="px-4 py-2.5">
+                        <b>Sin punto</b>
+                        <p className="text-[12px] text-ink-2">Escógelo en «Carros por coordinador»</p>
+                      </td>
+                      <td className="px-2 py-2.5 text-ink-2">—</td>
+                      <td className="px-2 py-2.5 text-[13px] text-ink-2">
+                        {data.noPoint.map((c) => `${titleName(c.name)} ${c.cars}`).join(' · ')}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-display text-[18px] font-semibold">
+                        {data.noPoint.reduce((s, c) => s + c.cars, 0)}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
         <p className="mt-2 text-[13px] text-ink-2">El total de cada punto sale solo: la suma de los carros de sus coordinadores.</p>
       </Card>
 
       {selected && (
-        <PointSheet point={selected} readOnly={readOnly} settings={settings} onClose={() => setOpen(null)} onChanged={(d) => (d ? setData(d) : load())} onGo={onGo} />
+        <PointSheet
+          point={selected}
+          readOnly={readOnly}
+          settings={settings}
+          onClose={() => setOpen(null)}
+          onChanged={(d) => (d ? setData(d) : load())}
+          onGo={onGo}
+        />
       )}
       {adding && <AvailableSheet onClose={() => setAdding(false)} onUsed={(d) => setData(d)} />}
     </div>
@@ -196,7 +223,8 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
   async function newPassword() {
     const ok = await confirm({
       title: 'Contraseña nueva para el punto',
-      message: 'La de ahora deja de servir y se cierran todos los celulares donde está abierto el punto. Tendrán que entrar otra vez con la nueva.',
+      message:
+        'La de ahora deja de servir y se cierran todos los celulares donde está abierto el punto. Tendrán que entrar otra vez con la nueva.',
       confirmLabel: 'Poner contraseña nueva',
     })
     if (!ok) return
@@ -224,7 +252,12 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
   }
 
   return (
-    <Sheet title={point.point?.name ?? 'Punto'} subtitle={[point.point?.zone, point.point?.address].filter(Boolean).join(' · ')} onClose={onClose} wide>
+    <Sheet
+      title={point.point?.name ?? 'Punto'}
+      subtitle={[point.point?.zone, point.point?.address].filter(Boolean).join(' · ')}
+      onClose={onClose}
+      wide
+    >
       <div className="space-y-4">
         <div className="flex items-baseline gap-2 rounded-card-sm bg-accent/5 px-3 py-2.5">
           <b className="font-display text-[26px]">{point.cars}</b>
@@ -271,11 +304,25 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
           </label>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Encargado del punto
-            <input type="text" value={managerName} disabled={readOnly} onChange={(e) => setManagerName(e.target.value)} placeholder="Nombre" className={inputClass} />
+            <input
+              type="text"
+              value={managerName}
+              disabled={readOnly}
+              onChange={(e) => setManagerName(e.target.value)}
+              placeholder="Nombre"
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Su celular
-            <input type="tel" value={managerPhone} disabled={readOnly} onChange={(e) => setManagerPhone(e.target.value)} placeholder="300 000 0000" className={inputClass} />
+            <input
+              type="tel"
+              value={managerPhone}
+              disabled={readOnly}
+              onChange={(e) => setManagerPhone(e.target.value)}
+              placeholder="300 000 0000"
+              className={inputClass}
+            />
           </label>
         </div>
         {!readOnly && dirty && (
@@ -288,8 +335,8 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
           <div className="rounded-card-sm border border-hairline p-3">
             <p className="text-[14px] font-semibold text-ink">Usuario del punto</p>
             <p className="mt-0.5 text-[13px] text-ink-2">
-              Su equipo entra con el mismo usuario en varios celulares, y cada celular dice quién lo usa. Antes del día de elecciones sirve para practicar (lo que
-              anoten no cuenta) y vence esa noche a las 12.
+              Su equipo entra con el mismo usuario en varios celulares, y cada celular dice quién lo usa. Antes del día de elecciones sirve
+              para practicar (lo que anoten no cuenta) y vence esa noche a las 12.
             </p>
             {account?.exists ? (
               <div className="mt-2 space-y-2">
@@ -365,7 +412,13 @@ function AvailableSheet({ onClose, onUsed }) {
     <Sheet title="Usar otro punto" subtitle="Los crea el Super Admin para todas las campañas de la ciudad" onClose={onClose} wide>
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, dirección o localidad" className={`${inputClass} flex-1 min-w-[200px]`} />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Buscar por nombre, dirección o localidad"
+            className={`${inputClass} flex-1 min-w-[200px]`}
+          />
           {list?.cities?.length > 1 && (
             <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Ciudad" className={`${inputClass} w-auto`}>
               <option value="">Todas las ciudades</option>

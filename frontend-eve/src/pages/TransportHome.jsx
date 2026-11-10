@@ -65,8 +65,19 @@ export default function TransportHome({ readOnly, clientMode, subTab, onSelectSu
                 <label htmlFor="transport-day" className="text-[14px] text-ink-2">
                   Día de elecciones
                 </label>
-                <input id="transport-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} w-auto`} />
-                <button type="button" disabled={saving} onClick={saveDay} className="min-h-[40px] rounded-full bg-accent px-4 text-[14px] font-semibold text-white disabled:opacity-50">
+                <input
+                  id="transport-day"
+                  type="date"
+                  value={day}
+                  onChange={(e) => setDay(e.target.value)}
+                  className={`${inputClass} w-auto`}
+                />
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={saveDay}
+                  className="min-h-[40px] rounded-full bg-accent px-4 text-[14px] font-semibold text-white disabled:opacity-50"
+                >
                   {saving ? 'Guardando…' : 'Guardar'}
                 </button>
                 <button type="button" onClick={() => setEditingDay(false)} className="min-h-[40px] px-2 text-[14px] text-ink-2">
@@ -105,11 +116,11 @@ export default function TransportHome({ readOnly, clientMode, subTab, onSelectSu
       <SubTabs tabs={tabs} active={tab} onSelect={onSelectSubTab} />
 
       <Suspense fallback={<p className="text-[14px] text-ink-2">Cargando…</p>}>
-      {tab === 'points' && <TransportPointsTab readOnly={readOnly} settings={settings} onGo={onSelectSubTab} />}
-      {tab === 'coordinators' && <TransportCoordinatorsTab readOnly={readOnly} />}
-      {tab === 'trusted' && <TransportTrustedTab readOnly={readOnly} settings={settings} onSettings={setSettings} />}
-      {tab === 'day' && <TransportLiveTab readOnly={readOnly} />}
-      {tab === 'distance' && <TransportPanel readOnly={readOnly} />}
+        {tab === 'points' && <TransportPointsTab readOnly={readOnly} settings={settings} onGo={onSelectSubTab} />}
+        {tab === 'coordinators' && <TransportCoordinatorsTab readOnly={readOnly} />}
+        {tab === 'trusted' && <TransportTrustedTab readOnly={readOnly} settings={settings} onSettings={setSettings} />}
+        {tab === 'day' && <TransportLiveTab readOnly={readOnly} />}
+        {tab === 'distance' && <TransportPanel readOnly={readOnly} />}
       </Suspense>
     </div>
   )

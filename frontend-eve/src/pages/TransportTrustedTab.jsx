@@ -87,8 +87,18 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
                 <label htmlFor="trusted-closes" className="text-[14px] font-semibold text-ink">
                   La lista se cierra el
                 </label>
-                <input id="trusted-closes" type="datetime-local" value={closing} onChange={(e) => setClosing(e.target.value)} className={`${inputClass} w-auto`} />
-                <button type="button" onClick={saveClosing} className="min-h-[40px] rounded-full bg-accent px-4 text-[14px] font-semibold text-white">
+                <input
+                  id="trusted-closes"
+                  type="datetime-local"
+                  value={closing}
+                  onChange={(e) => setClosing(e.target.value)}
+                  className={`${inputClass} w-auto`}
+                />
+                <button
+                  type="button"
+                  onClick={saveClosing}
+                  className="min-h-[40px] rounded-full bg-accent px-4 text-[14px] font-semibold text-white"
+                >
                   Guardar
                 </button>
                 <button type="button" onClick={() => setClosing(null)} className="min-h-[40px] px-2 text-[14px] text-ink-2">
@@ -97,9 +107,15 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
               </div>
             ) : (
               <p className="text-[16px] font-semibold text-ink">
-                {settings?.trustedClosesAt ? `La lista se cierra el ${dateTimeLabel(settings.trustedClosesAt)}` : 'La lista no tiene fecha de cierre'}
+                {settings?.trustedClosesAt
+                  ? `La lista se cierra el ${dateTimeLabel(settings.trustedClosesAt)}`
+                  : 'La lista no tiene fecha de cierre'}
                 {!readOnly && (
-                  <button type="button" onClick={() => setClosing(toLocalInput(settings?.trustedClosesAt))} className="ml-2 text-[14px] font-semibold text-accent hover:underline">
+                  <button
+                    type="button"
+                    onClick={() => setClosing(toLocalInput(settings?.trustedClosesAt))}
+                    className="ml-2 text-[14px] font-semibold text-accent hover:underline"
+                  >
                     {settings?.trustedClosesAt ? 'Cambiar' : 'Ponerla'}
                   </button>
                 )}
@@ -117,7 +133,9 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
                 {downloading ? 'Descargando…' : 'Descargar para la empresa (Excel)'}
               </button>
               <span className="text-[12px] text-ink-2">
-                {settings?.exportedAt ? `Descargada el ${dateTimeLabel(settings.exportedAt)}` : 'El total de cada punto y los carros de confianza'}
+                {settings?.exportedAt
+                  ? `Descargada el ${dateTimeLabel(settings.exportedAt)}`
+                  : 'El total de cada punto y los carros de confianza'}
               </span>
             </div>
           )}
@@ -131,7 +149,11 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
 
       {page?.duplicates > 0 && (
         <p role="status" className="flex flex-wrap items-center gap-2 rounded-card-sm bg-warn/10 px-4 py-2.5 text-[14px] text-ink">
-          <b>{page.duplicates === 1 ? 'Una placa la anotaron dos coordinadores.' : `${page.duplicates} placas las anotaron dos coordinadores.`}</b>
+          <b>
+            {page.duplicates === 1
+              ? 'Una placa la anotaron dos coordinadores.'
+              : `${page.duplicates} placas las anotaron dos coordinadores.`}
+          </b>
           <span>Un carro solo puede estar una vez: deja uno.</span>
           <button type="button" onClick={() => setOnlyDup((v) => !v)} className="font-semibold text-accent hover:underline">
             {onlyDup ? 'Ver todos' : 'Ver cuáles'}
@@ -140,19 +162,24 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por placa o conductor" aria-label="Buscar carro" className={`${inputClass} w-full sm:w-72`} />
-        {page && (
-          <span className="ml-auto text-[13px] text-ink-2">
-            {page.all === 1 ? '1 carro' : `${page.all} carros`} de confianza
-          </span>
-        )}
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Buscar por placa o conductor"
+          aria-label="Buscar carro"
+          className={`${inputClass} w-full sm:w-72`}
+        />
+        {page && <span className="ml-auto text-[13px] text-ink-2">{page.all === 1 ? '1 carro' : `${page.all} carros`} de confianza</span>}
       </div>
 
       <Card>
         {!page ? (
           <p className="text-[14px] text-ink-2">Cargando…</p>
         ) : page.cars.length === 0 ? (
-          <p className="text-[14px] text-ink-2">{q || onlyDup ? 'Ninguno con esa búsqueda.' : 'Todavía no hay carros de confianza. Los anotan los coordinadores en su panel.'}</p>
+          <p className="text-[14px] text-ink-2">
+            {q || onlyDup ? 'Ninguno con esa búsqueda.' : 'Todavía no hay carros de confianza. Los anotan los coordinadores en su panel.'}
+          </p>
         ) : (
           <div className="-mx-4 -my-4 overflow-x-auto">
             <table className="w-full min-w-[760px] text-[14px]">
@@ -180,10 +207,20 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
                     <td className="px-2 py-2 text-[13px] text-ink-2">{shortDate(c.createdAt)}</td>
                     {!readOnly && (
                       <td className="whitespace-nowrap px-4 py-2 text-right">
-                        <button type="button" onClick={() => setEditing(c)} className="px-1.5 text-[13px] font-semibold text-accent" aria-label={`Editar el carro ${c.plateLabel}`}>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(c)}
+                          className="px-1.5 text-[13px] font-semibold text-accent"
+                          aria-label={`Editar el carro ${c.plateLabel}`}
+                        >
                           Editar
                         </button>
-                        <button type="button" onClick={() => remove(c)} className="px-1.5 text-[13px] font-semibold text-bad" aria-label={`Quitar el carro ${c.plateLabel}`}>
+                        <button
+                          type="button"
+                          onClick={() => remove(c)}
+                          className="px-1.5 text-[13px] font-semibold text-bad"
+                          aria-label={`Quitar el carro ${c.plateLabel}`}
+                        >
                           Quitar
                         </button>
                       </td>
@@ -200,7 +237,9 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
           Ver más (van {page.cars.length} de {page.total})
         </button>
       )}
-      <p className="text-[13px] text-ink-2">El día de elecciones, cuando el encargado escribe una de estas placas, EVE la reconoce y pone el conductor sola.</p>
+      <p className="text-[13px] text-ink-2">
+        El día de elecciones, cuando el encargado escribe una de estas placas, EVE la reconoce y pone el conductor sola.
+      </p>
 
       {editing && (
         <TrustedCarSheet
@@ -261,7 +300,14 @@ export function TrustedCarSheet({ car, title, note, onClose, onSave }) {
         </label>
         <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
           Celular del conductor
-          <input type="tel" inputMode="tel" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} placeholder="300 000 0000" className={inputClass} />
+          <input
+            type="tel"
+            inputMode="tel"
+            value={driverPhone}
+            onChange={(e) => setDriverPhone(e.target.value)}
+            placeholder="300 000 0000"
+            className={inputClass}
+          />
         </label>
         {note}
         {error && (

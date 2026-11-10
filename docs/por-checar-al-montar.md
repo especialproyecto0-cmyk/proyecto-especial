@@ -57,6 +57,21 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **Transporte: claves para avisar al celular con EVE cerrada** (Web Push, ADR 0004). Generarlas
+      una vez con `npx web-push generate-vapid-keys` y ponerlas en Railway: `VAPID_PUBLIC_KEY`,
+      `VAPID_PRIVATE_KEY` (nunca en el chat) y `VAPID_SUBJECT` (un `mailto:` del proveedor). Sin ellas no
+      salen notificaciones con EVE cerrada; lo demás de Transporte funciona igual (avisos con la app abierta).
+      Si se cambian, cada persona vuelve a tocar «Activar avisos».
+- [ ] **Transporte: conexiones abiertas para los avisos al instante.** Revisar en Railway que no corte
+      las conexiones largas (`/transport/plan/live/stream` y `/transport/point/stream`; el servidor manda
+      una señal de vida cada 25 s). Con dos servidores, cada uno abre una conexión más a Postgres para
+      escuchar (`LISTEN eve_transport`), fuera del grupo de conexiones.
+- [ ] **Transporte en modo cliente** (`CLIENT_MODE`): ahora sale para el cliente; adentro solo se
+      esconde «Distancia al puesto» (calcula con Google).
+- [ ] **Transporte, antes del día de elecciones:** el Super Admin crea los puntos de la ciudad; el admin
+      pone el día de elecciones (con él vencen las cuentas de los puntos a medianoche) y prueba con los
+      encargados el modo práctica (lo que anotan antes del día no cuenta).
+
 - [ ] **«Mi libreta» del Visor** (noviembre 2026): al arrancar, cada campaña crea sola sus tablas
       nuevas (`notebook_notes`, `meetings`, `meeting_attendees`, `meeting_guests`, `meeting_photos`), vacías.
       Las fotos de las reuniones van al mismo bucket en `c<campaña>/libreta/reunion-<id>/` (y su miniatura

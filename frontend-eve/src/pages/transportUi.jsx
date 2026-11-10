@@ -29,7 +29,9 @@ export function Kpi({ value, label, tone }) {
   const ink = { bad: 'text-bad', warn: 'text-[#8A4B00]', ok: 'text-[#1B6E33]' }
   return (
     <div className={`rounded-card shadow-card-sm p-3.5 flex flex-col gap-0.5 ${tones[tone] ?? 'bg-surface'}`}>
-      <span className={`font-display text-[26px] leading-tight font-semibold ${ink[tone] ?? 'text-ink'}`}>{typeof value === 'number' ? value.toLocaleString('es-CO') : value}</span>
+      <span className={`font-display text-[26px] leading-tight font-semibold ${ink[tone] ?? 'text-ink'}`}>
+        {typeof value === 'number' ? value.toLocaleString('es-CO') : value}
+      </span>
       <span className="text-[13px] text-ink-2">{label}</span>
     </div>
   )
@@ -44,7 +46,13 @@ const TONE_BADGE = {
 }
 
 export function Badge({ tone = 'gray', children }) {
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TONE_BADGE[tone] ?? TONE_BADGE.gray}`}>{children}</span>
+  return (
+    <span
+      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TONE_BADGE[tone] ?? TONE_BADGE.gray}`}
+    >
+      {children}
+    </span>
+  )
 }
 
 export function StateBadge({ state, children }) {
@@ -94,7 +102,8 @@ export function Card({ title, aside, children, className = '' }) {
   )
 }
 
-export const inputClass = 'h-11 w-full rounded-card-sm border border-hairline bg-surface px-3 text-[15px] text-ink focus:border-accent focus:outline-none'
+export const inputClass =
+  'h-11 w-full rounded-card-sm border border-hairline bg-surface px-3 text-[15px] text-ink focus:border-accent focus:outline-none'
 export const primaryButton =
   'inline-flex min-h-[44px] items-center justify-center rounded-full bg-accent px-5 text-[15px] font-semibold text-white hover:bg-accent-hover disabled:opacity-50'
 export const secondaryButton =

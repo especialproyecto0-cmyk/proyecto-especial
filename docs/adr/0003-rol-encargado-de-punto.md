@@ -1,7 +1,7 @@
 # 0003. Rol «Encargado de punto»: un usuario por punto, en varios celulares
 
-- Estado: Propuesto (decidido con el usuario el 8 nov 2026 y corregido el 10 nov 2026; falta el
-  «dale» para programarlo)
+- Estado: Aceptado (decidido con el usuario el 8 nov 2026, corregido el 10 nov 2026 y aprobado ese día
+  con «dale, hazlo así»; programado en la rama `claude/ecstatic-maxwell-ky0tyy`)
 
 ## Contexto
 

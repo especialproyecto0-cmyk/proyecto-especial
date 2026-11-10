@@ -58,7 +58,11 @@ export default function TransportLiveTab({ readOnly }) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Kpi value={totals.need} label="deben salir hoy" />
-        <Kpi value={totals.delivered} label="entregados a un líder" tone={totals.need && totals.delivered >= totals.need ? 'ok' : undefined} />
+        <Kpi
+          value={totals.delivered}
+          label="entregados a un líder"
+          tone={totals.need && totals.delivered >= totals.need ? 'ok' : undefined}
+        />
         <Kpi value={totals.waiting} label="en el punto, esperando líder" />
         <Kpi value={totals.missing} label="no han llegado al punto" tone={totals.missing > 0 ? 'warn' : undefined} />
       </div>
@@ -97,7 +101,10 @@ export default function TransportLiveTab({ readOnly }) {
               </div>
             ))}
             {quiet.map((p) => (
-              <div key={p.pointId} className="flex flex-wrap items-center gap-3 border-t border-hairline px-1 py-2 text-[14px] first:border-t-0">
+              <div
+                key={p.pointId}
+                className="flex flex-wrap items-center gap-3 border-t border-hairline px-1 py-2 text-[14px] first:border-t-0"
+              >
                 <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full bg-warn" />
                 <span className="flex-1 min-w-[220px]">
                   <b>{p.name}</b> no entrega un carro hace {minutesLabel(p.quietMinutes)} · lleva {p.delivered} de {p.need}
@@ -110,10 +117,14 @@ export default function TransportLiveTab({ readOnly }) {
               </div>
             ))}
             {data.resolved.map((r) => (
-              <div key={r.id} className="flex items-center gap-3 border-t border-hairline px-1 py-2 text-[14px] text-ink-2 first:border-t-0">
+              <div
+                key={r.id}
+                className="flex items-center gap-3 border-t border-hairline px-1 py-2 text-[14px] text-ink-2 first:border-t-0"
+              >
                 <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full bg-ok" />
                 <span className="flex-1">
-                  <b className="text-[#1B6E33]">{r.pointName} lo solucionó</b> · pidió a las {timeLabel(r.createdAt)} · «Ya se solucionó» a las {timeLabel(r.resolvedAt)}
+                  <b className="text-[#1B6E33]">{r.pointName} lo solucionó</b> · pidió a las {timeLabel(r.createdAt)} · «Ya se solucionó» a
+                  las {timeLabel(r.resolvedAt)}
                   {r.resolvedBy && r.resolvedBy !== 'Avisó otra vez' && `, ${titleName(r.resolvedBy)}`}
                 </span>
               </div>
@@ -127,80 +138,102 @@ export default function TransportLiveTab({ readOnly }) {
           <p className="text-[14px] text-ink-2">La campaña todavía no tiene puntos.</p>
         ) : (
           <>
-          <ul className="-mx-4 -mb-4 divide-y divide-hairline sm:hidden">
-            {data.points.map((p) => (
-              <li key={p.pointId}>
-                <button type="button" onClick={() => setOpen(p.pointId)} className="w-full space-y-1.5 px-4 py-3 text-left">
-                  <span className="flex items-start gap-2">
-                    <b className="flex-1 text-[15px] text-ink">{p.name}</b>
-                    <StateBadge state={p.state}>
-                      {p.state === 'request' ? 'Pidió carros' : p.state === 'quiet' ? `Sin entregas ${minutesLabel(p.quietMinutes)}` : undefined}
-                    </StateBadge>
-                  </span>
-                  <Progress value={p.delivered} total={p.need} thin />
-                  <span className="block text-[13px] text-ink-2">
-                    <b className="text-ink">
-                      {p.delivered} de {p.need}
-                    </b>{' '}
-                    entregados · {p.waiting} esperando · <span className={p.missing >= 5 ? 'font-semibold text-[#8A4B00]' : ''}>{p.missing} sin llegar</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="-mx-4 -mb-4 hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[760px] text-[14px]">
-              <thead>
-                <tr className="bg-field text-left text-[12px] font-semibold text-ink-2">
-                  <th className="px-4 py-2">Punto</th>
-                  <th className="px-2 py-2">Deben</th>
-                  <th className="px-2 py-2">Entregados</th>
-                  <th className="px-2 py-2">Esperando líder</th>
-                  <th className="px-2 py-2">Sin llegar</th>
-                  <th className="px-2 py-2">Avance</th>
-                  <th className="px-4 py-2">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.points.map((p) => (
-                  <tr key={p.pointId} onClick={() => setOpen(p.pointId)} className="cursor-pointer border-t border-hairline hover:bg-field/60">
-                    <td className="px-4 py-2.5">
-                      <button type="button" className="text-left font-semibold hover:underline">
-                        {p.name}
-                      </button>
-                      <p className="text-[12px] text-ink-2">{p.managerName ? titleName(p.managerName) : 'Sin encargado'}</p>
-                    </td>
-                    <td className="px-2 py-2.5">{p.need}</td>
-                    <td className="px-2 py-2.5 font-semibold">
-                      {p.delivered}
-                      {p.extra > 0 && <span className="ml-1 text-[12px] font-normal text-[#8A4B00]">({p.extra} de más)</span>}
-                    </td>
-                    <td className="px-2 py-2.5">{p.waiting}</td>
-                    <td className={`px-2 py-2.5 ${p.missing >= 5 ? 'font-semibold text-[#8A4B00]' : ''}`}>{p.missing}</td>
-                    <td className="px-2 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="w-20">
-                          <Progress value={p.delivered} total={p.need} thin />
-                        </span>
-                        <span className="w-9 text-right text-[12px] text-ink-2">{p.need ? `${Math.round((p.delivered * 100) / p.need)}%` : '—'}</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5">
+            <ul className="-mx-4 -mb-4 divide-y divide-hairline sm:hidden">
+              {data.points.map((p) => (
+                <li key={p.pointId}>
+                  <button type="button" onClick={() => setOpen(p.pointId)} className="w-full space-y-1.5 px-4 py-3 text-left">
+                    <span className="flex items-start gap-2">
+                      <b className="flex-1 text-[15px] text-ink">{p.name}</b>
                       <StateBadge state={p.state}>
-                        {p.state === 'request' ? `Pidió carros · ${timeLabel(p.request.createdAt)}` : p.state === 'quiet' ? `Sin entregas hace ${minutesLabel(p.quietMinutes)}` : undefined}
+                        {p.state === 'request'
+                          ? 'Pidió carros'
+                          : p.state === 'quiet'
+                            ? `Sin entregas ${minutesLabel(p.quietMinutes)}`
+                            : undefined}
                       </StateBadge>
-                    </td>
+                    </span>
+                    <Progress value={p.delivered} total={p.need} thin />
+                    <span className="block text-[13px] text-ink-2">
+                      <b className="text-ink">
+                        {p.delivered} de {p.need}
+                      </b>{' '}
+                      entregados · {p.waiting} esperando ·{' '}
+                      <span className={p.missing >= 5 ? 'font-semibold text-[#8A4B00]' : ''}>{p.missing} sin llegar</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="-mx-4 -mb-4 hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[760px] text-[14px]">
+                <thead>
+                  <tr className="bg-field text-left text-[12px] font-semibold text-ink-2">
+                    <th className="px-4 py-2">Punto</th>
+                    <th className="px-2 py-2">Deben</th>
+                    <th className="px-2 py-2">Entregados</th>
+                    <th className="px-2 py-2">Esperando líder</th>
+                    <th className="px-2 py-2">Sin llegar</th>
+                    <th className="px-2 py-2">Avance</th>
+                    <th className="px-4 py-2">Estado</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {data.points.map((p) => (
+                    <tr
+                      key={p.pointId}
+                      onClick={() => setOpen(p.pointId)}
+                      className="cursor-pointer border-t border-hairline hover:bg-field/60"
+                    >
+                      <td className="px-4 py-2.5">
+                        <button type="button" className="text-left font-semibold hover:underline">
+                          {p.name}
+                        </button>
+                        <p className="text-[12px] text-ink-2">{p.managerName ? titleName(p.managerName) : 'Sin encargado'}</p>
+                      </td>
+                      <td className="px-2 py-2.5">{p.need}</td>
+                      <td className="px-2 py-2.5 font-semibold">
+                        {p.delivered}
+                        {p.extra > 0 && <span className="ml-1 text-[12px] font-normal text-[#8A4B00]">({p.extra} de más)</span>}
+                      </td>
+                      <td className="px-2 py-2.5">{p.waiting}</td>
+                      <td className={`px-2 py-2.5 ${p.missing >= 5 ? 'font-semibold text-[#8A4B00]' : ''}`}>{p.missing}</td>
+                      <td className="px-2 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="w-20">
+                            <Progress value={p.delivered} total={p.need} thin />
+                          </span>
+                          <span className="w-9 text-right text-[12px] text-ink-2">
+                            {p.need ? `${Math.round((p.delivered * 100) / p.need)}%` : '—'}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StateBadge state={p.state}>
+                          {p.state === 'request'
+                            ? `Pidió carros · ${timeLabel(p.request.createdAt)}`
+                            : p.state === 'quiet'
+                              ? `Sin entregas hace ${minutesLabel(p.quietMinutes)}`
+                              : undefined}
+                        </StateBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </Card>
       <p className="text-[13px] text-ink-2">«Sin llegar» = deben salir − entregados − esperando líder. Se actualiza solo, al instante.</p>
 
-      {point && <PointLiveSheet point={point} version={version} onClose={() => setOpen(null)} onReply={readOnly ? null : () => setReplying(point)} />}
+      {point && (
+        <PointLiveSheet
+          point={point}
+          version={version}
+          onClose={() => setOpen(null)}
+          onReply={readOnly ? null : () => setReplying(point)}
+        />
+      )}
       {replying && (
         <ReplySheet
           point={replying}
@@ -263,12 +296,19 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
   }, [load, version, point.delivered, point.waiting])
 
   async function more() {
-    const r = await api.get(`/transport/plan/live/points/${point.pointId}/deliveries`, { params: { offset: detail.deliveries.rows.length } })
+    const r = await api.get(`/transport/plan/live/points/${point.pointId}/deliveries`, {
+      params: { offset: detail.deliveries.rows.length },
+    })
     setDetail((d) => ({ ...d, deliveries: { ...r.data, rows: [...d.deliveries.rows, ...r.data.rows] } }))
   }
 
   return (
-    <Sheet title={point.name} subtitle={`${point.delivered} de ${point.need} entregados · ${point.missing} sin llegar`} onClose={onClose} wide>
+    <Sheet
+      title={point.name}
+      subtitle={`${point.delivered} de ${point.need} entregados · ${point.missing} sin llegar`}
+      onClose={onClose}
+      wide
+    >
       {!detail ? (
         <p className="text-[14px] text-ink-2">Cargando…</p>
       ) : (
@@ -310,11 +350,18 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
                 {detail.deliveries.rows.map((d) => (
                   <li key={d.id} className="flex items-center gap-3 py-2">
                     {d.thumbUrl ? (
-                      <button type="button" onClick={() => setPhoto(d)} className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-field" aria-label={`Ver la foto de ${d.plateLabel}`}>
+                      <button
+                        type="button"
+                        onClick={() => setPhoto(d)}
+                        className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-field"
+                        aria-label={`Ver la foto de ${d.plateLabel}`}
+                      >
                         <img src={d.thumbUrl} alt="" className="h-full w-full object-cover" />
                       </button>
                     ) : (
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-field text-center text-[10px] leading-tight text-ink-2">Sin foto</span>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-field text-center text-[10px] leading-tight text-ink-2">
+                        Sin foto
+                      </span>
                     )}
                     <span className="flex-1 min-w-0 text-[14px]">
                       <span className="flex flex-wrap items-center gap-1.5">
@@ -322,7 +369,12 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
                         {d.extra && <span className="text-[12px] font-semibold text-[#8A4B00]">de más</span>}
                       </span>
                       <span className="block text-[12px] text-ink-2">
-                        {[d.coordinatorName && `de ${titleName(d.coordinatorName)}`, timeLabel(d.deliveredAt), d.deliveredBy && titleName(d.deliveredBy), d.trusted && 'de confianza']
+                        {[
+                          d.coordinatorName && `de ${titleName(d.coordinatorName)}`,
+                          timeLabel(d.deliveredAt),
+                          d.deliveredBy && titleName(d.deliveredBy),
+                          d.trusted && 'de confianza',
+                        ]
                           .filter(Boolean)
                           .join(' · ')}
                         {d.note && ` · «${d.note}»`}
@@ -353,8 +405,18 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
         </div>
       )}
       {photo && (
-        <Sheet title={`${photo.plateLabel} → ${titleName(photo.leaderName)}`} subtitle={timeLabel(photo.deliveredAt)} onClose={() => setPhoto(null)} wide overFicha>
-          {photo.photoUrl ? <img src={photo.photoUrl} alt={`Foto del carro ${photo.plateLabel}`} className="w-full rounded-card-sm" /> : <p className="text-[14px] text-ink-2">La foto no se pudo cargar.</p>}
+        <Sheet
+          title={`${photo.plateLabel} → ${titleName(photo.leaderName)}`}
+          subtitle={timeLabel(photo.deliveredAt)}
+          onClose={() => setPhoto(null)}
+          wide
+          overFicha
+        >
+          {photo.photoUrl ? (
+            <img src={photo.photoUrl} alt={`Foto del carro ${photo.plateLabel}`} className="w-full rounded-card-sm" />
+          ) : (
+            <p className="text-[14px] text-ink-2">La foto no se pudo cargar.</p>
+          )}
         </Sheet>
       )}
     </Sheet>
@@ -377,11 +439,20 @@ function ReplySheet({ point, onClose, onSent }) {
     }
   }
   return (
-    <Sheet title={`Responder a ${point.name}`} subtitle={point.request?.howMany ? `Pidió ${carsText(point.request.howMany)}` : 'Pidió carros'} onClose={onClose}>
+    <Sheet
+      title={`Responder a ${point.name}`}
+      subtitle={point.request?.howMany ? `Pidió ${carsText(point.request.howMany)}` : 'Pidió carros'}
+      onClose={onClose}
+    >
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
           {QUICK_REPLIES.map((q) => (
-            <button key={q} type="button" onClick={() => setText(point.request?.howMany && q === 'Van en camino' ? `Van ${point.request.howMany} en camino` : q)} className="rounded-full border border-hairline bg-surface px-3 py-1.5 text-[13px] text-ink">
+            <button
+              key={q}
+              type="button"
+              onClick={() => setText(point.request?.howMany && q === 'Van en camino' ? `Van ${point.request.howMany} en camino` : q)}
+              className="rounded-full border border-hairline bg-surface px-3 py-1.5 text-[13px] text-ink"
+            >
               {q}
             </button>
           ))}

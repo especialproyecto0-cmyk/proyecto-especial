@@ -1,7 +1,7 @@
 # 0004. Avisos al instante y notificaciones al celular
 
-- Estado: Propuesto (decidido con el usuario el 8 nov 2026 y ajustado el 10 nov 2026; falta el
-  «dale» para programarlo)
+- Estado: Aceptado (decidido con el usuario el 8 nov 2026, ajustado el 10 nov 2026 y aprobado ese día
+  con «dale, hazlo así»; programado en la rama `claude/ecstatic-maxwell-ky0tyy`)
 
 ## Contexto
 

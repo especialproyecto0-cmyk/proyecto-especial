@@ -39,7 +39,11 @@ export default function CoordinatorTransport({ data, onChanged }) {
         </p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <b className="font-display text-[30px] leading-tight text-ink">{carsText(data.cars)}</b>
-          <span className="text-[14px] text-ink-2">{data.points.map((p) => (data.points.length > 1 ? `${p.cars} en ${p.name ?? 'sin punto'}` : `en ${p.name ?? 'un punto por definir'}`)).join(' y ')}</span>
+          <span className="text-[14px] text-ink-2">
+            {data.points
+              .map((p) => (data.points.length > 1 ? `${p.cars} en ${p.name ?? 'sin punto'}` : `en ${p.name ?? 'un punto por definir'}`))
+              .join(' y ')}
+          </span>
         </p>
         <span aria-hidden="true" className="mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
           <span className="bg-accent" style={{ width: `${trustedShare}%` }} />
@@ -72,10 +76,17 @@ export default function CoordinatorTransport({ data, onChanged }) {
         )}
       </section>
 
-      <p role="status" className={`rounded-card-sm px-3 py-2.5 text-[13px] leading-relaxed ${open ? 'bg-accent/10 text-accent' : 'bg-field text-ink'}`}>
+      <p
+        role="status"
+        className={`rounded-card-sm px-3 py-2.5 text-[13px] leading-relaxed ${open ? 'bg-accent/10 text-accent' : 'bg-field text-ink'}`}
+      >
         {open ? (
           <>
-            <b className="block">{data.settings.trustedClosesAt ? `Puedes anotar hasta el ${dateTimeLabel(data.settings.trustedClosesAt)}` : 'Puedes anotar tus carros de confianza'}</b>
+            <b className="block">
+              {data.settings.trustedClosesAt
+                ? `Puedes anotar hasta el ${dateTimeLabel(data.settings.trustedClosesAt)}`
+                : 'Puedes anotar tus carros de confianza'}
+            </b>
             La campaña le pasa la lista a la empresa, y la empresa reparte todos los carros.
           </>
         ) : (
@@ -88,7 +99,8 @@ export default function CoordinatorTransport({ data, onChanged }) {
       <h2 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Tus carros de confianza · {data.trusted}</h2>
       {data.list.length === 0 ? (
         <p className="rounded-card bg-surface p-4 text-[14px] text-ink-2 shadow-card-sm">
-          Todavía no anotas ninguno. Un carro de confianza es de alguien que quiere trabajar con la campaña: anótalo con su placa, el conductor y su celular.
+          Todavía no anotas ninguno. Un carro de confianza es de alguien que quiere trabajar con la campaña: anótalo con su placa, el
+          conductor y su celular.
         </p>
       ) : (
         <ul className="divide-y divide-hairline overflow-hidden rounded-card bg-surface shadow-card-sm">
@@ -102,16 +114,30 @@ export default function CoordinatorTransport({ data, onChanged }) {
                 </span>
                 {open && (
                   <>
-                    <button type="button" onClick={() => setEditing(c)} className="min-h-[40px] px-1.5 text-[13px] font-semibold text-accent" aria-label={`Editar el carro ${c.plateLabel}`}>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(c)}
+                      className="min-h-[40px] px-1.5 text-[13px] font-semibold text-accent"
+                      aria-label={`Editar el carro ${c.plateLabel}`}
+                    >
                       Editar
                     </button>
-                    <button type="button" onClick={() => remove(c)} className="min-h-[40px] px-1.5 text-[13px] font-semibold text-bad" aria-label={`Quitar el carro ${c.plateLabel}`}>
+                    <button
+                      type="button"
+                      onClick={() => remove(c)}
+                      className="min-h-[40px] px-1.5 text-[13px] font-semibold text-bad"
+                      aria-label={`Quitar el carro ${c.plateLabel}`}
+                    >
                       Quitar
                     </button>
                   </>
                 )}
               </div>
-              {c.duplicate && <span className="rounded-lg bg-warn/10 px-2 py-1.5 text-[12px] text-[#6B3A00]">Otro coordinador también anotó esta placa. El admin decide con quién queda.</span>}
+              {c.duplicate && (
+                <span className="rounded-lg bg-warn/10 px-2 py-1.5 text-[12px] text-[#6B3A00]">
+                  Otro coordinador también anotó esta placa. El admin decide con quién queda.
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -122,10 +148,14 @@ export default function CoordinatorTransport({ data, onChanged }) {
           <button type="button" onClick={() => setEditing({})} className={`${primaryButton} w-full`}>
             + Anotar carro de confianza
           </button>
-          <p className="text-center text-[12px] text-ink-2">{data.remaining === 1 ? 'Te queda 1 por anotar' : `Te quedan ${data.remaining} por anotar`}, si consigues más.</p>
+          <p className="text-center text-[12px] text-ink-2">
+            {data.remaining === 1 ? 'Te queda 1 por anotar' : `Te quedan ${data.remaining} por anotar`}, si consigues más.
+          </p>
         </>
       )}
-      {open && data.remaining === 0 && <p className="text-center text-[13px] text-ink-2">Ya anotaste tus {data.cars} carros. Si consigues otro, habla con el admin.</p>}
+      {open && data.remaining === 0 && (
+        <p className="text-center text-[13px] text-ink-2">Ya anotaste tus {data.cars} carros. Si consigues otro, habla con el admin.</p>
+      )}
 
       {editing && (
         <TrustedCarSheet
@@ -141,7 +171,9 @@ export default function CoordinatorTransport({ data, onChanged }) {
           }
           onClose={() => setEditing(null)}
           onSave={async (body) => {
-            const r = editing.id ? await api.patch(`/transport/mine/trusted/${editing.id}`, body) : await api.post('/transport/mine/trusted', body)
+            const r = editing.id
+              ? await api.patch(`/transport/mine/trusted/${editing.id}`, body)
+              : await api.post('/transport/mine/trusted', body)
             onChanged(r.data)
             setEditing(null)
           }}

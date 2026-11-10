@@ -136,7 +136,8 @@ export function searchLeaders(leaders, query, limit = 20) {
   const out = []
   for (const row of leaders ?? []) {
     const [cedula, name] = row
-    const hit = digits.length >= 3 && digits === q.replace(/\s/g, '') ? String(cedula).startsWith(digits) : words.every((w) => fold(name).includes(w))
+    const hit =
+      digits.length >= 3 && digits === q.replace(/\s/g, '') ? String(cedula).startsWith(digits) : words.every((w) => fold(name).includes(w))
     if (hit) out.push(row)
     if (out.length >= limit) break
   }
@@ -206,7 +207,16 @@ export function applyPending(state, ops) {
         pending: true,
       })
     } else if (op.kind === 'request') {
-      out.request = { id: null, clientId: op.id, howMany: b.howMany ?? null, note: b.note ?? null, requestedBy: b.by, createdAt: op.at, reply: null, pending: true }
+      out.request = {
+        id: null,
+        clientId: op.id,
+        howMany: b.howMany ?? null,
+        note: b.note ?? null,
+        requestedBy: b.by,
+        createdAt: op.at,
+        reply: null,
+        pending: true,
+      }
     } else if (op.kind === 'resolve') {
       out.request = null
     }

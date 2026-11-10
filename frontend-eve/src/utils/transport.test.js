@@ -110,7 +110,13 @@ describe('lo que sigue en fila sin señal se ve en el punto', () => {
   }
   it('una entrega del que esperaba: sale de esperando y suma al coordinador', () => {
     const out = applyPending(state, [
-      { id: 'c1', kind: 'delivery', at: '2027-10-31T14:10:00Z', body: { plate: 'GZX715', leaderCedula: '52123418', leaderDisplay: 'ANA MILENA SUÁREZ', coordinatorCedula: 'A', by: 'Daniel' }, photo: {} },
+      {
+        id: 'c1',
+        kind: 'delivery',
+        at: '2027-10-31T14:10:00Z',
+        body: { plate: 'GZX715', leaderCedula: '52123418', leaderDisplay: 'ANA MILENA SUÁREZ', coordinatorCedula: 'A', by: 'Daniel' },
+        photo: {},
+      },
     ])
     expect(out.counts).toEqual({ need: 30, delivered: 23, waiting: 0, missing: 7 })
     expect(out.coordinators[0]).toMatchObject({ delivered: 6, remaining: 4 })
@@ -125,7 +131,10 @@ describe('lo que sigue en fila sin señal se ve en el punto', () => {
   it('lo que el servidor ya tiene no se cuenta dos veces', () => {
     const op = { id: 'w1', kind: 'delivery', at: 'x', body: { plate: 'GZX715', by: 'Laura' } }
     expect(applyPending(state, [op]).counts.waiting).toBe(1)
-    expect(applyPending(state, [{ ...op, id: 'c9', sent: true, body: { ...op.body, leaderCedula: '1', coordinatorCedula: 'A' } }]).counts.delivered).toBe(22)
+    expect(
+      applyPending(state, [{ ...op, id: 'c9', sent: true, body: { ...op.body, leaderCedula: '1', coordinatorCedula: 'A' } }]).counts
+        .delivered,
+    ).toBe(22)
   })
   it('pedir carros y «Ya se solucionó»', () => {
     const pedido = applyPending(state, [{ id: 'q1', kind: 'request', at: '2027-10-31T14:12:00Z', body: { howMany: 5, by: 'Daniel' } }])

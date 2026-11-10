@@ -26,7 +26,9 @@ export default function TransportCoordinatorsTab({ readOnly }) {
     (offset = 0) => {
       api
         .get('/transport/plan/coordinators', { params: { q, filter, offset } })
-        .then((r) => setPage((prev) => (offset > 0 && prev ? { ...r.data, coordinators: [...prev.coordinators, ...r.data.coordinators] } : r.data)))
+        .then((r) =>
+          setPage((prev) => (offset > 0 && prev ? { ...r.data, coordinators: [...prev.coordinators, ...r.data.coordinators] } : r.data)),
+        )
         .catch((err) => showError('No se pudieron cargar los coordinadores', err))
     },
     [q, filter],
@@ -93,7 +95,10 @@ export default function TransportCoordinatorsTab({ readOnly }) {
                 {page.coordinators.map((c) => {
                   const noPoint = c.splits.some((s) => !s.pointId)
                   return (
-                    <tr key={c.cedula} className={`border-t border-hairline ${noPoint ? 'bg-warn/5' : ''} ${c.cars === 0 ? 'text-ink-2' : ''}`}>
+                    <tr
+                      key={c.cedula}
+                      className={`border-t border-hairline ${noPoint ? 'bg-warn/5' : ''} ${c.cars === 0 ? 'text-ink-2' : ''}`}
+                    >
                       <td className="px-4 py-2.5">
                         <b className="block text-ink">{titleName(c.name)}</b>
                         <span className="text-[12px] text-ink-2">{c.leaders === 1 ? '1 líder' : `${c.leaders} líderes`}</span>
@@ -123,7 +128,12 @@ export default function TransportCoordinatorsTab({ readOnly }) {
                       <td className="px-2 py-2.5 font-semibold">{c.cars ? c.company : '—'}</td>
                       {!readOnly && (
                         <td className="px-4 py-2.5 text-right">
-                          <button type="button" onClick={() => setEditing(c)} className="text-[13px] font-semibold text-accent hover:underline" aria-label={`Cambiar los carros de ${titleName(c.name)}`}>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(c)}
+                            className="text-[13px] font-semibold text-accent hover:underline"
+                            aria-label={`Cambiar los carros de ${titleName(c.name)}`}
+                          >
                             Cambiar
                           </button>
                         </td>
@@ -144,13 +154,15 @@ export default function TransportCoordinatorsTab({ readOnly }) {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <p className="rounded-card-sm bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-2 shadow-card-sm">
-          <b className="text-ink">El coordinador lo ve, pero no lo cambia.</b> En su panel le sale su número, su punto y cuántos lleva de confianza.
+          <b className="text-ink">El coordinador lo ve, pero no lo cambia.</b> En su panel le sale su número, su punto y cuántos lleva de
+          confianza.
         </p>
         <p className="rounded-card-sm bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-2 shadow-card-sm">
           <b className="text-ink">Dos puntos:</b> si sus líderes están lejos entre sí, «+ Otro punto» reparte su número.
         </p>
         <p className="rounded-card-sm bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-2 shadow-card-sm">
-          <b className="text-ink">Si le bajas carros</b> a uno que ya anotó más de confianza que el número nuevo, EVE te pregunta antes de guardar.
+          <b className="text-ink">Si le bajas carros</b> a uno que ya anotó más de confianza que el número nuevo, EVE te pregunta antes de
+          guardar.
         </p>
       </div>
 
@@ -171,7 +183,11 @@ export default function TransportCoordinatorsTab({ readOnly }) {
 
 // Los carros de un coordinador: en un punto o repartidos en varios
 function CarsSheet({ coordinator, points, onClose, onSaved }) {
-  const [rows, setRows] = useState(() => (coordinator.splits.length ? coordinator.splits.map((s) => ({ pointId: s.pointId ?? '', cars: String(s.cars) })) : [{ pointId: '', cars: '' }]))
+  const [rows, setRows] = useState(() =>
+    coordinator.splits.length
+      ? coordinator.splits.map((s) => ({ pointId: s.pointId ?? '', cars: String(s.cars) }))
+      : [{ pointId: '', cars: '' }],
+  )
   const [saving, setSaving] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
   const total = rows.reduce((s, r) => s + (Number(r.cars) || 0), 0)
@@ -180,7 +196,9 @@ function CarsSheet({ coordinator, points, onClose, onSaved }) {
   async function save(confirmed = false) {
     setSaving(true)
     try {
-      const splits = rows.filter((r) => Number(r.cars) > 0).map((r) => ({ pointId: r.pointId ? Number(r.pointId) : null, cars: Number(r.cars) }))
+      const splits = rows
+        .filter((r) => Number(r.cars) > 0)
+        .map((r) => ({ pointId: r.pointId ? Number(r.pointId) : null, cars: Number(r.cars) }))
       const r = await api.put(`/transport/plan/coordinators/${coordinator.cedula}`, { splits, confirm: confirmed })
       if (r.data.needsConfirm) {
         setSaving(false)
@@ -204,7 +222,11 @@ function CarsSheet({ coordinator, points, onClose, onSaved }) {
   return (
     <Sheet title={titleName(coordinator.name)} subtitle={`${coordinator.trusted} de confianza anotados`} onClose={onClose}>
       <div className="space-y-3">
-        {points.length === 0 && <p className="rounded-card-sm bg-warn/10 px-3 py-2 text-[13px] text-ink">La campaña todavía no tiene puntos. Escógelos en la pestaña «Puntos».</p>}
+        {points.length === 0 && (
+          <p className="rounded-card-sm bg-warn/10 px-3 py-2 text-[13px] text-ink">
+            La campaña todavía no tiene puntos. Escógelos en la pestaña «Puntos».
+          </p>
+        )}
         {rows.map((r, i) => (
           <div key={i} className="flex items-end gap-2">
             <label className="flex flex-1 flex-col gap-1 text-[13px] font-semibold text-ink">
@@ -220,17 +242,34 @@ function CarsSheet({ coordinator, points, onClose, onSaved }) {
             </label>
             <label className="flex w-24 flex-col gap-1 text-[13px] font-semibold text-ink">
               Carros
-              <input type="number" inputMode="numeric" min="0" max="999" value={r.cars} onChange={(e) => set(i, { cars: e.target.value })} className={inputClass} />
+              <input
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="999"
+                value={r.cars}
+                onChange={(e) => set(i, { cars: e.target.value })}
+                className={inputClass}
+              />
             </label>
             {rows.length > 1 && (
-              <button type="button" aria-label="Quitar este punto" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="h-11 w-11 text-[20px] text-ink-2">
+              <button
+                type="button"
+                aria-label="Quitar este punto"
+                onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+                className="h-11 w-11 text-[20px] text-ink-2"
+              >
                 ×
               </button>
             )}
           </div>
         ))}
         {rows.length < 5 && (
-          <button type="button" onClick={() => setRows((rs) => [...rs, { pointId: '', cars: '' }])} className="text-[14px] font-semibold text-accent hover:underline">
+          <button
+            type="button"
+            onClick={() => setRows((rs) => [...rs, { pointId: '', cars: '' }])}
+            className="text-[14px] font-semibold text-accent hover:underline"
+          >
             + Otro punto
           </button>
         )}

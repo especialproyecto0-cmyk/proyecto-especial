@@ -194,13 +194,13 @@ campo no la tienen. No se guarda la IP.
   - [0001](adr/0001-registrar-decisiones-con-adr.md) Registrar las decisiones grandes con ADR
     (aceptado).
   - [0002](adr/0002-transporte-dia-de-elecciones.md) Transporte del día de elecciones: carros por
-    coordinador, inventario de confianza y entregas (propuesto, punto 34).
+    coordinador, inventario de confianza y entregas (aceptado, punto 34).
   - [0003](adr/0003-rol-encargado-de-punto.md) Rol «Encargado de punto»: un usuario por punto, en
-    varios celulares (propuesto).
+    varios celulares (aceptado).
   - [0004](adr/0004-avisos-al-instante-y-notificaciones.md) Avisos al instante y notificaciones al
-    celular (propuesto).
+    celular (aceptado).
   - [0005](adr/0005-puntos-de-transporte-de-la-plataforma.md) Puntos de transporte de toda la
-    plataforma (propuesto).
+    plataforma (aceptado).
   - [0006](adr/0006-libreta-del-visor.md) «Mi libreta» del Visor: notas privadas y reuniones con lista
     de asistencia (aceptado, punto 36).
   - [0007](adr/0007-libreta-del-visor-para-el-admin.md) Lo que el Admin ve de «Mi libreta» del Visor:
@@ -695,10 +695,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     ✓ de a varios sin los de alerta, «Ver los 4» con ✗ y «Ver los 3» de cédulas seguidas con ↩).
 
 34. **Transporte del día de elecciones: carros por coordinador, inventario de confianza y entregas** —
-    **Propuesta (por definir)**: decidida con el usuario el 8 nov 2026 y corregida el 10 nov 2026 (cambió
-    el modelo: ya no se reparte por líder); falta el «dale» para programarla. Maqueta con 13 pantallas,
-    esperando visto bueno: https://claude.ai/artifact/KGffmXsDSG8mtP8RtNy67C (privada). Decisiones
-    grandes en los ADR 0002 a 0005 (`docs/adr/`). La primera página
+    **Hecho en la rama `claude/ecstatic-maxwell-ky0tyy` (10 nov 2026), falta subir a main**: decidido con
+    el usuario el 8 nov 2026, corregido el 10 nov (cambió el modelo: ya no se reparte por líder) y aprobado
+    ese día («dale, hazlo así»). Maqueta con 13 pantallas: https://claude.ai/artifact/KGffmXsDSG8mtP8RtNy67C
+    (privada). Decisiones grandes en los ADR 0002 a 0005 (`docs/adr/`, aceptados). La primera página
     (https://claude.ai/artifact/AGQkgDcTvmnJbvyDiMZkyW) quedó vieja en el reparto por líder y en los
     ayudantes. Hoy «Transporte» es solo el piloto que mide la distancia al puesto. El modelo de la
     empresa no cambia: un volante de papel (líder, placa, conductor), 2 por entrega, uno para el
@@ -741,8 +741,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       fotos), y lo sube después sin repetirse.
     - Salió con la aclaración del 10 nov: el reparto por líder, confirmar «Va / No va» cada carro de
       confianza, «pedir más cupo», la planilla de papel y la pantalla del líder.
-    - Fases (por volver a calcular): planeación (puntos, carros por coordinador, inventario y Excel) y
-      el día (encargado, avisos, panel en vivo y simulacro); después, el cierre y el cobro.
+    - **Cómo quedó programado (10 nov 2026):**
+      - Super Admin › «Puntos de transporte»: crear (con mapa), corregir, desactivar; no repite nombre en
+        la ciudad. Admin › Transporte con el día de elecciones arriba y 5 pestañas: Puntos (totales, «Para
+        revisar», encargado, hora límite y el usuario del punto con su contraseña), Carros por
+        coordinador (número fijo, uno o varios puntos, pregunta al bajar), Carros de confianza (fecha de
+        cierre, placas repetidas, Excel para la empresa con 3 hojas), El día (en vivo, avisos, responder,
+        detalle con fotos) y Distancia al puesto (la de antes; escondida en modo cliente). El Visor lo
+        mira sin cambiar nada (sin la contraseña del punto). En el celular, Puntos y El día van en tarjetas.
+      - Coordinador › Transporte (sale si tiene carros, aunque tenga «Mis Líderes» apagado): su número,
+        su punto, su hora y sus carros de confianza (anotar, corregir, quitar hasta el cierre).
+      - Encargado de punto (rol `encargado_punto`): solo rutas de su punto; «¿Quién usa este celular?»;
+        entregar (líder de la lista guardada en el celular, placa, foto obligatoria; reconoce la de
+        confianza y avisa si la placa ya se entregó hoy), carro sin líder, «de más» con pregunta,
+        «Corregir» en los primeros 30 min, «Necesito más carros», respuesta del admin y «Ya se
+        solucionó». Todo pasa por una fila en el celular (IndexedDB, con la foto) y sube solo.
+      - Avisos al instante con eventos del servidor + `LISTEN/NOTIFY` (probado entre dos servidores) y Web
+        Push (claves VAPID en Railway: ver `docs/por-checar-al-montar.md`).
+    - Siguen para después: el cierre y el cobro (volantes devueltos, cuadre con la empresa).
     - Preguntas abiertas: ¿la empresa cobra por volante o por carro y día? ¿Los volantes vienen
       numerados? ¿El Supervisor ve Transporte (hoy no)?
 

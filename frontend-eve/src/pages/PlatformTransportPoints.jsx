@@ -40,7 +40,8 @@ export default function PlatformTransportPoints() {
     if (p.active) {
       const ok = await confirm({
         title: `Desactivar ${p.name}`,
-        message: 'Deja de salir para escoger. Las campañas que ya lo usan lo siguen viendo, con un aviso para pasar sus coordinadores a otro punto.',
+        message:
+          'Deja de salir para escoger. Las campañas que ya lo usan lo siguen viendo, con un aviso para pasar sus coordinadores a otro punto.',
         confirmLabel: 'Desactivar',
         danger: true,
       })
@@ -59,14 +60,23 @@ export default function PlatformTransportPoints() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex-1 min-w-[220px]">
           <h2 className="text-[18px] font-semibold text-ink">Puntos de transporte</h2>
-          <p className="text-[13px] text-ink-2">A donde llegan los carros el día de elecciones. Cada campaña de la ciudad escoge los suyos.</p>
+          <p className="text-[13px] text-ink-2">
+            A donde llegan los carros el día de elecciones. Cada campaña de la ciudad escoge los suyos.
+          </p>
         </div>
         <button type="button" onClick={() => setEditing({})} className={primaryButton}>
           + Nuevo punto
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, dirección o localidad" aria-label="Buscar punto" className={`${inputClass} w-full sm:w-80`} />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Buscar por nombre, dirección o localidad"
+          aria-label="Buscar punto"
+          className={`${inputClass} w-full sm:w-80`}
+        />
         {list?.cities?.length > 0 && (
           <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Ciudad" className={`${inputClass} w-auto`}>
             <option value="">Todas las ciudades</option>
@@ -87,7 +97,9 @@ export default function PlatformTransportPoints() {
         {!list ? (
           <p className="text-[14px] text-ink-2">Cargando…</p>
         ) : list.points.length === 0 ? (
-          <p className="text-[14px] text-ink-2">{q || city ? 'Ninguno con esa búsqueda.' : 'Todavía no hay puntos. Crea el primero con «+ Nuevo punto».'}</p>
+          <p className="text-[14px] text-ink-2">
+            {q || city ? 'Ninguno con esa búsqueda.' : 'Todavía no hay puntos. Crea el primero con «+ Nuevo punto».'}
+          </p>
         ) : (
           <div className="-mx-4 -my-4 overflow-x-auto">
             <table className="w-full min-w-[640px] text-[14px]">
@@ -114,7 +126,11 @@ export default function PlatformTransportPoints() {
                       <button type="button" onClick={() => setEditing(p)} className="px-1.5 text-[13px] font-semibold text-accent">
                         Editar
                       </button>
-                      <button type="button" onClick={() => toggle(p)} className={`px-1.5 text-[13px] font-semibold ${p.active ? 'text-bad' : 'text-accent'}`}>
+                      <button
+                        type="button"
+                        onClick={() => toggle(p)}
+                        className={`px-1.5 text-[13px] font-semibold ${p.active ? 'text-bad' : 'text-accent'}`}
+                      >
                         {p.active ? 'Desactivar' : 'Activar'}
                       </button>
                     </td>
@@ -154,7 +170,7 @@ function ClickToPlace({ onPlace }) {
 
 function PointForm({ point, cities, onClose, onSaved }) {
   const [form, setForm] = useState({
-    city: point.city ? titleName(point.city) : (cities[0] ? titleName(cities[0].city) : 'Bogotá'),
+    city: point.city ? titleName(point.city) : cities[0] ? titleName(cities[0].city) : 'Bogotá',
     name: point.name ?? '',
     address: point.address ?? '',
     zone: point.zone ?? '',
@@ -186,7 +202,13 @@ function PointForm({ point, cities, onClose, onSaved }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Nombre del punto
-            <input type="text" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Parque Las Américas" className={inputClass} />
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder="Parque Las Américas"
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Ciudad
@@ -194,11 +216,23 @@ function PointForm({ point, cities, onClose, onSaved }) {
           </label>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Dirección
-            <input type="text" value={form.address} onChange={(e) => set({ address: e.target.value })} placeholder="Cra 71D con Cl 6 Sur" className={inputClass} />
+            <input
+              type="text"
+              value={form.address}
+              onChange={(e) => set({ address: e.target.value })}
+              placeholder="Cra 71D con Cl 6 Sur"
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
             Localidad o barrio (opcional)
-            <input type="text" value={form.zone} onChange={(e) => set({ zone: e.target.value })} placeholder="Kennedy" className={inputClass} />
+            <input
+              type="text"
+              value={form.zone}
+              onChange={(e) => set({ zone: e.target.value })}
+              placeholder="Kennedy"
+              className={inputClass}
+            />
           </label>
         </div>
         <div>
@@ -207,9 +241,14 @@ function PointForm({ point, cities, onClose, onSaved }) {
           </p>
           <div className="h-64 overflow-hidden rounded-card-sm border border-hairline">
             <MapContainer center={where ?? DEFAULT_CENTER} zoom={where ? 16 : 11} className="h-full w-full">
-              <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
               <ClickToPlace onPlace={setWhere} />
-              {where && <CircleMarker center={where} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#0066CC', fillOpacity: 1 }} />}
+              {where && (
+                <CircleMarker center={where} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#0066CC', fillOpacity: 1 }} />
+              )}
             </MapContainer>
           </div>
           {where && (

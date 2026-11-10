@@ -695,7 +695,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     ✓ de a varios sin los de alerta, «Ver los 4» con ✗ y «Ver los 3» de cédulas seguidas con ↩).
 
 34. **Transporte del día de elecciones: carros por coordinador, inventario de confianza y entregas** —
-    **Hecho en la rama `claude/ecstatic-maxwell-ky0tyy` (10 nov 2026), falta subir a main**: decidido con
+    **Hecho, en main (10 nov 2026, «me avisas cuando termines y subes a main»)**: decidido con
     el usuario el 8 nov 2026, corregido el 10 nov (cambió el modelo: ya no se reparte por líder) y aprobado
     ese día («dale, hazlo así»). Maqueta con 13 pantallas: https://claude.ai/artifact/KGffmXsDSG8mtP8RtNy67C
     (privada). Decisiones grandes en los ADR 0002 a 0005 (`docs/adr/`, aceptados). La primera página
@@ -1021,6 +1021,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       porque usa el código de seguridad).
 
 ## 10. Historial de entregas
+
+- **10 nov 2026** — Transporte del día de elecciones (punto 34, ADR 0002 a 0005 aceptados). Subido a main
+  («me avisas cuando termines y subes a main»; main no había avanzado, ff7f812). Super Admin › Puntos de
+  transporte; Admin › Transporte (día de elecciones, Puntos, Carros por coordinador, Carros de confianza con
+  cierre y Excel para la empresa, El día en vivo, Distancia al puesto); Coordinador › Transporte (sus carros y
+  su inventario de confianza); rol Encargado de punto (un usuario en varios celulares, entregar con líder,
+  placa y foto, carro sin líder, «de más», sin señal, «Necesito más carros» y «Ya se solucionó»); avisos al
+  instante (eventos del servidor + LISTEN/NOTIFY, probado entre dos servidores) y Web Push (claves VAPID por
+  poner en Railway). En el navegador salió y se arregló: la ventana de «Listo» después de cada entrega (ahora
+  un aviso que se va solo), un carro que se contaba dos veces mientras subía la foto, el «en línea» del punto
+  rechazado, tablas cortadas en el celular (ahora tarjetas). La QA de permisos se quedaba esperando las
+  rutas de avisos (se abren a propósito): ahora solo mira si deja entrar. Pruebas: servidor 919, pantallas
+  698; lint y compilación sin errores; navegador en computador y celular. QA que mira: 4446 bien, 0 fallas
+  (17 saltadas), 151/260 puntos; QA que escribe: 101 bien, 0 fallas (incluidas las 7 nuevas de
+  `47-transporte` y `48-transporte-punto`), la base quedó como estaba.
 
 - **10 nov 2026** — Maqueta de Transporte rehecha con la aclaración del usuario (punto 34, ADR 0002 a 0005
   al día). Número fijo de carros por coordinador que pone el admin (los de confianza cuentan adentro),

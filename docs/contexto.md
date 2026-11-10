@@ -739,6 +739,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       carros). Idea nueva para aprobar: **el coordinador pide más cupo** desde la app con un motivo y
       el admin le responde «Dar» o «No» en Cupos. Nombres, placas, direcciones y la fecha son de
       ejemplo.
+    - **Aclaración del usuario (10 nov 2026), cambia la maqueta (se rehace):**
+      - Cada coordinador tiene un **número fijo de carros** (si le dan 3, son 3) en un punto. El total
+        del punto es la suma de sus coordinadores (3 de a 10 = 30). **No se reparte por líder**: de 70
+        líderes vienen, por ejemplo, 10 a buscar carro, cualquiera de ellos, porque así se planificó.
+      - **Carros de confianza = inventario**: los anotan los coordinadores en su panel (se les
+        habilita). La semana antes la campaña le pasa la lista a la empresa, y **la empresa reparte
+        todos los carros**, los suyos y los de confianza.
+      - **Carros de la empresa: no se sabe nada antes**; el encargado lo llena todo ese día, y tiene que
+        ser práctico y rápido.
+      - **El día**: el encargado relaciona el líder que llega con un carro, al azar según van llegando,
+        y toma una foto; los volantes de papel no cambian. El panel muestra, por ejemplo, «Punto A: 40
+        de 50 a las 9 a. m.» para llamar al encargado. El encargado tiene **«Necesito más carros»** y
+        uno verde de **«Ya se solucionó»**.
+      - Un punto tiene un encargado, pero **otras personas tienen que poder entrar y anotar** con él.
+      - Lo que sale de la maqueta: repartir por líder, la pantalla del líder y «pedir más cupo».
     - Preguntas abiertas: ¿la empresa cobra por volante o por carro y día? ¿Los volantes vienen
       numerados? ¿El Supervisor ve Transporte (hoy no)? ¿A qué hora vence el acceso del encargado
       (propuesta: medianoche del día de elecciones)?

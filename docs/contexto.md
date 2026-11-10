@@ -1066,9 +1066,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   poner en Railway). En el navegador salió y se arregló: la ventana de «Listo» después de cada entrega (ahora
   un aviso que se va solo), un carro que se contaba dos veces mientras subía la foto, el «en línea» del punto
   rechazado, tablas cortadas en el celular (ahora tarjetas). La QA de permisos se quedaba esperando las
-  rutas de avisos (se abren a propósito): ahora solo mira si deja entrar. Pruebas: servidor 919, pantallas
-  698; lint y compilación sin errores; navegador en computador y celular. QA que mira: 4446 bien, 0 fallas
-  (17 saltadas), 151/260 puntos; QA que escribe: 101 bien, 0 fallas (incluidas las 7 nuevas de
+  rutas de avisos (se abren a propósito): ahora solo mira si deja entrar. Con Contactos ya junto: pruebas del servidor 930,
+  pantallas 704; lint y compilación sin errores; navegador en computador y celular. QA que mira: 4517 bien, 0
+  fallas (17 saltadas), 151/263 puntos; QA que escribe: 104 bien, 0 fallas (incluidas las 7 nuevas de
   `49-transporte` y `50-transporte-punto`), la base quedó como estaba.
 
 - **10 nov 2026** — Contactos de «Mi libreta» y «Del Visor» del Admin, con envío en bloque (punto 36, ADR

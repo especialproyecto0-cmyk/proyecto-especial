@@ -29,6 +29,8 @@ const LlamadorDashboard = lazy(() => import('./pages/LlamadorDashboard.jsx'))
 const DigitizerDashboard = lazy(() => import('./pages/DigitizerDashboard.jsx'))
 // Super Admin: por encima de todas las campañas (ver PlatformDashboard.jsx).
 const PlatformDashboard = lazy(() => import('./pages/PlatformDashboard.jsx'))
+// El Encargado de un punto de transporte el día de elecciones (ver TransportPointHome.jsx)
+const TransportPointHome = lazy(() => import('./pages/TransportPointHome.jsx'))
 
 const KNOWN_ROLES = [
   'superadmin',
@@ -43,6 +45,7 @@ const KNOWN_ROLES = [
   'llamador',
   'digitador',
   'ayudante',
+  'encargado_punto',
 ]
 
 // «Cerrar sesión»: le avisa al servidor para que este equipo salga de la lista
@@ -131,6 +134,7 @@ function App() {
         {user.role === 'pedagogo_afiliados' && <PedagogoAfiliadosDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'digitador' && <DigitizerDashboard user={user} onLogout={handleLogout} />}
+        {user.role === 'encargado_punto' && <TransportPointHome user={user} onLogout={handleLogout} />}
         <BackToTop />
         <ExportPreview />
         <UpdateBanner />

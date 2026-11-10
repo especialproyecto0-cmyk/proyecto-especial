@@ -27,7 +27,7 @@ const CallsAdminPanel = lazy(() => import('./CallsAdminPanel.jsx'))
 const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const UploadsPanel = lazy(() => import('./UploadsPanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
-const TransportPanel = lazy(() => import('./TransportPanel.jsx'))
+const TransportHome = lazy(() => import('./TransportHome.jsx'))
 const VerifyOriginPanel = lazy(() => import('./VerifyOriginPanel.jsx'))
 const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
 const VerifyTeamTab = lazy(() => import('./VerifyTeamTab.jsx'))
@@ -246,7 +246,9 @@ function StaffDashboard({ user, onLogout }) {
 
             {activeItem === 'calls' && <CallsAdminPanel canEdit={isAdmin} />}
 
-            {activeItem === 'transport' && <TransportPanel readOnly={readOnly} />}
+            {activeItem === 'transport' && (
+              <TransportHome readOnly={readOnly} clientMode={clientMode} subTab={nav.transportSubTab} onSelectSubTab={nav.selectTransportSubTab} />
+            )}
 
             {activeItem === 'map' && <MapPlanner user={user} />}
 

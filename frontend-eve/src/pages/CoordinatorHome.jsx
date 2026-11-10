@@ -11,6 +11,7 @@ import { SearchBox, Segmented } from './assignmentsUi.jsx'
 import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx'
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import CoordinatorDashboard from './CoordinatorDashboard.jsx'
+import CoordinatorTransport from './CoordinatorTransport.jsx'
 import { RoleSwitch } from './Header.jsx'
 import { canSwitchRole, canSwitchToLeader } from '../utils/roleSwitch.js'
 import NoSignalBanner from './NoSignalBanner.jsx'
@@ -61,8 +62,8 @@ import {
 // obligatorias. Al coordinador que tiene ayudantes le sale «Tus ayudantes para
 // digitar», con el usuario y la contraseña de cada uno (CoordinatorHelpersCard).
 
-const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres' }
-const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes' }
+const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres', transport: 'transporte' }
+const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes', transport: 'Transporte' }
 const POST = '/coordinator-digit/affiliates'
 const KIND = 'coordinator-affiliate'
 // Los mismos campos que el digitador en la planilla de un líder
@@ -79,6 +80,8 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   const route = useHashRoute()
   const [me, setMe] = useState(null)
   const [error, setError] = useState('')
+  // Transporte: sus carros para el día de elecciones (sale solo si la campaña le dio carros)
+  const [transport, setTransport] = useState(null)
 
   const hasMe = useRef(false)
   const loadMe = useCallback(() => {
@@ -100,6 +103,16 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   useEffect(() => {
     loadMe()
   }, [loadMe])
+  const loadTransport = useCallback(() => {
+    if (user?.role !== 'coordinator') return
+    api
+      .get('/transport/mine')
+      .then((r) => setTransport(r.data))
+      .catch(() => undefined)
+  }, [user?.role])
+  useEffect(() => {
+    loadTransport()
+  }, [loadTransport])
   // Si el Admin le cambia algo (le abre o le cierra el plazo), se entera solo
   useVisibleInterval(loadMe, 60_000)
 
@@ -116,7 +129,12 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     )
   }
 
-  const views = [...(me.digit !== 'off' ? ['digit'] : []), ...(me.showRejected ? ['notIn'] : []), ...(me.showLeaders ? ['leaders'] : [])]
+  const views = [
+    ...(me.digit !== 'off' ? ['digit'] : []),
+    ...(me.showRejected ? ['notIn'] : []),
+    ...(me.showLeaders ? ['leaders'] : []),
+    ...(transport?.cars > 0 ? ['transport'] : []),
+  ]
   // Si también es Líder: «Ver como» solo con «Mis Líderes» (ver canSwitchToLeader)
   const switchRole = canSwitchToLeader(me) ? onSwitchRole : undefined
   const [slug, target] = route.path
@@ -143,6 +161,15 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
             Cuando el admin {me.helperOf ? 'se lo habilite' : 'te habilite algo'}, te aparece aquí. Puedes cerrar y volver a entrar más tarde.
           </p>
         </div>
+      </Page>
+    )
+  }
+  if (view === 'transport') {
+    return (
+      <Page title="Coordinador" name={personLine(me)} onLogout={onLogout}>
+        <NoSignalBanner />
+        {switcher}
+        <CoordinatorTransport data={transport} onChanged={setTransport} />
       </Page>
     )
   }

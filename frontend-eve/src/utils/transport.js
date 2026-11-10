@@ -1,0 +1,194 @@
+// Transporte del día de elecciones (ver docs/adr/0002 a 0005): lo que comparten
+// las pantallas del Super Admin, el admin, el coordinador y el encargado del punto.
+
+// «kfm-482» → «KFM482»; null si no parece placa (las mismas reglas que el servidor)
+export function normalizePlate(text) {
+  const plate = String(text ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+  if (plate.length < 5 || plate.length > 7 || !/[A-Z]/.test(plate) || !/[0-9]/.test(plate)) return null
+  return plate
+}
+
+// «KFM482» → «KFM 482», como se ve en la placa
+export const plateLabel = (plate) => (plate && plate.length > 3 ? `${plate.slice(0, 3)} ${plate.slice(3)}` : (plate ?? ''))
+
+// Mientras escribe: en mayúscula, con el espacio después de las 3 letras
+export function plateTyping(text) {
+  const raw = String(text ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 7)
+  return raw.length > 3 ? `${raw.slice(0, 3)} ${raw.slice(3)}` : raw
+}
+
+// «3005550142» → «300 555 0142»
+export function phoneLabel(phone) {
+  const d = String(phone ?? '').replace(/\D/g, '')
+  if (d.length === 10) return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`
+  return d
+}
+
+// Para buscar sin importar tildes ni mayúsculas
+export const fold = (text) =>
+  String(text ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+
+// «MARÍA FERNANDA GIL» → «María Fernanda Gil»
+export function titleName(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/(^|[\s-])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase())
+}
+
+// Las iniciales para el círculo: «María Fernanda Gil» → «MG»
+export function initials(name) {
+  const parts = String(name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (parts.length === 0) return '?'
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
+}
+
+// Hora corta de Colombia: «9:12 a. m.»
+export function timeLabel(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d
+    .toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' })
+    .replace(/\s/g, ' ')
+    .replace('a.m.', 'a. m.')
+    .replace('p.m.', 'p. m.')
+}
+
+// «domingo 31 de octubre de 2027»
+export function dayLabel(day, { weekday = true, year = true } = {}) {
+  if (!day) return ''
+  const d = new Date(`${day}T12:00:00-05:00`)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('es-CO', {
+    weekday: weekday ? 'long' : undefined,
+    day: 'numeric',
+    month: 'long',
+    year: year ? 'numeric' : undefined,
+    timeZone: 'America/Bogota',
+  })
+}
+
+// Fecha y hora: «sáb 23 oct, 6:00 p. m.»
+export function dateTimeLabel(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  const day = d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Bogota' }).replace(/\./g, '')
+  return `${day}, ${timeLabel(d)}`
+}
+
+// Cuántos días faltan (de Colombia) para una fecha «AAAA-MM-DD»
+export function daysUntil(day, now = new Date()) {
+  if (!day) return null
+  const today = new Date(now.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10)
+  return Math.round((new Date(`${day}T00:00:00Z`) - new Date(`${today}T00:00:00Z`)) / 86_400_000)
+}
+
+// Para un <input type="datetime-local"> en hora de Colombia, y de vuelta
+export function toLocalInput(value) {
+  if (!value) return ''
+  const d = new Date(new Date(value).getTime() - 5 * 3600 * 1000)
+  return d.toISOString().slice(0, 16)
+}
+export const fromLocalInput = (text) => (text ? new Date(`${text}:00-05:00`).toISOString() : null)
+
+// El id de una entrega o un pedido: lo pone el celular, así si sin señal se manda dos veces no se guarda dos veces
+export function newClientId() {
+  const rand = globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 16) ?? Math.random().toString(36).slice(2, 18)
+  return `t${Date.now().toString(36)}${rand}`
+}
+
+// Busca líderes guardados en el celular ([cédula, nombre, coordinador]) por nombre o cédula
+export function searchLeaders(leaders, query, limit = 20) {
+  const q = fold(query).trim()
+  if (!q) return []
+  const digits = q.replace(/\D/g, '')
+  const words = q.split(/\s+/).filter(Boolean)
+  const out = []
+  for (const row of leaders ?? []) {
+    const [cedula, name] = row
+    const hit = digits.length >= 3 && digits === q.replace(/\s/g, '') ? String(cedula).startsWith(digits) : words.every((w) => fold(name).includes(w))
+    if (hit) out.push(row)
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+// La cédula sin mostrarla entera: «termina en 418»
+export const cedulaTail = (cedula) => (cedula ? `termina en ${String(cedula).slice(-3)}` : '')
+
+// Cómo va un punto en el panel del admin
+export const POINT_STATES = {
+  request: { label: 'Pidió carros', tone: 'bad' },
+  quiet: { label: 'Sin entregas hace rato', tone: 'warn' },
+  ok: { label: 'Bien', tone: 'ok' },
+  complete: { label: 'Completo', tone: 'ok' },
+}
+
+export const pct = (part, total) => (total > 0 ? Math.min(100, Math.round((part * 100) / total)) : 0)
+
+// «1 carro» / «3 carros»
+export const carsText = (n) => `${n} ${n === 1 ? 'carro' : 'carros'}`
+
+// Lo que se ve en el punto = lo último del servidor + lo que sigue en fila en el
+// celular (sin señal todavía): entregas, carros que llegaron, pedidos y cierres.
+export function applyPending(state, ops) {
+  if (!state) return state
+  const out = {
+    ...state,
+    counts: { ...state.counts },
+    coordinators: state.coordinators.map((c) => ({ ...c })),
+    waiting: [...state.waiting],
+    recent: [...state.recent],
+  }
+  for (const op of ops ?? []) {
+    const b = op.body ?? {}
+    if (op.kind === 'delivery') {
+      const hasLeader = !!(b.leaderCedula || b.leaderName)
+      if (!hasLeader) {
+        out.waiting.push({ clientId: op.id, plate: b.plate, arrivedAt: op.at, arrivedBy: b.by, pending: true })
+        out.counts.waiting++
+        continue
+      }
+      const waitIdx = out.waiting.findIndex((w) => (b.waitingClientId ? w.clientId === b.waitingClientId : w.plate === b.plate))
+      if (waitIdx >= 0) {
+        out.waiting.splice(waitIdx, 1)
+        out.counts.waiting = Math.max(0, out.counts.waiting - 1)
+      }
+      out.counts.delivered++
+      const c = out.coordinators.find((x) => x.cedula === b.coordinatorCedula)
+      if (c) {
+        c.delivered++
+        c.remaining = Math.max(0, c.cars - c.delivered)
+      }
+      out.recent.unshift({
+        clientId: op.id,
+        plate: b.plate,
+        leaderName: b.leaderDisplay ?? b.leaderName,
+        coordinatorName: c?.name ?? null,
+        deliveredAt: op.at,
+        deliveredBy: b.by,
+        hasPhoto: !!op.photo,
+        pending: true,
+      })
+    } else if (op.kind === 'request') {
+      out.request = { id: null, clientId: op.id, howMany: b.howMany ?? null, note: b.note ?? null, requestedBy: b.by, createdAt: op.at, reply: null, pending: true }
+    } else if (op.kind === 'resolve') {
+      out.request = null
+    }
+  }
+  out.counts.missing = Math.max(0, out.counts.need - out.counts.delivered - out.counts.waiting)
+  out.recent = out.recent.slice(0, 5)
+  return out
+}

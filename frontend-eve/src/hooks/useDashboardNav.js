@@ -41,5 +41,7 @@ export default function useDashboardNav(allowedIds) {
     selectUploadsSubTab: (subTab) => go('uploads', subTab),
     pedagogySubTab: activeItem === 'pedagogy' ? (sub ?? 'leaders') : 'leaders',
     selectPedagogySubTab: (subTab) => go('pedagogy', subTab),
+    transportSubTab: activeItem === 'transport' ? (sub ?? 'points') : 'points',
+    selectTransportSubTab: (subTab) => go('transport', subTab),
   }
 }

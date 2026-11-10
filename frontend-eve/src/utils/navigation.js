@@ -47,7 +47,9 @@ const NAV = [
   { id: 'pedagogy', label: 'Pedagogía', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'], feature: 'pedagogy' },
   // El Supervisor solo consulta el historial (sin subir Excel ni borrar).
   { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin', 'supervisor'], feature: 'calls' },
-  { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], hiddenInClientMode: true, feature: 'transport' },
+  // El día de elecciones: puntos, carros por coordinador, inventario de confianza y en vivo (ver TransportHome).
+  // «Distancia al puesto» (calcula con Google) sigue escondida en modo cliente, adentro.
+  { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], feature: 'transport' },
   { id: 'map', label: 'Mapa de planeación', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },
   // Las reuniones del Visor para mirar y sus notas solo con el código (ver AdminNotebookPanel).
   // feature credentials: el Visor se crea en Credenciales (una Edil no tiene)

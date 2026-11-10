@@ -82,3 +82,37 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.startsWith('/assets/') || FILES.has(url.pathname)) event.respondWith(appFile(request))
 })
+
+// Avisos de Transporte con EVE cerrada o el celular bloqueado (Web Push; ver
+// docs/adr/0004): un punto que pide carros (al admin) o la respuesta del admin
+// (al punto). Tocar el aviso abre EVE (o la trae al frente si ya estaba abierta).
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { title: 'EVE', body: event.data ? event.data.text() : '' }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'EVE', {
+      body: data.body || '',
+      tag: data.tag || 'eve',
+      renotify: true,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { url: data.url || '/' },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = event.notification.data?.url || '/'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin)
+      if (open) return open.focus()
+      return self.clients.openWindow(url)
+    }),
+  )
+})

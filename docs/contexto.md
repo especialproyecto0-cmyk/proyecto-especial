@@ -763,7 +763,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
-36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en la rama** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
+36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
     **Visor** (lo usa el jefe o su asistente con el mismo usuario); el Visor sigue sin cambiar los datos
     de la campaña. Una sección nueva con tres pestañas:
@@ -958,7 +958,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `[lib-fotos-reunion]` en `qa/escribe/e2e/45-libreta-admin.spec.mjs` (campaña nueva, sin capturas ni
       trazas porque escribe el código).
 
-    **Contactos (10 nov 2026): hechos, en la rama** (el usuario: «ok, pero me gustaría que también pueda
+    **Contactos (10 nov 2026): hechos, en main** (el usuario: «ok, pero me gustaría que también pueda
     mandar de forma masiva esos contactos, para no tener que hacer 1 × 1, hazlo»; decidió: un líder para
     todos los marcados, y el Admin también agrega en bloque; ADR 0009):
     - Visor, «Mi libreta» › Contactos (`?ver=contactos`, «+ Contacto»):
@@ -1026,7 +1026,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **10 nov 2026** — Contactos de «Mi libreta» y «Del Visor» del Admin, con envío en bloque (punto 36, ADR
-  0009), en la rama (`claude/dreamy-mendel-nnvhaw`; a main cuando el usuario diga).
+  0009). Subido a main («súbelo a main»; main no había avanzado, ff7f812).
   - El Visor guarda contactos con foto; los de fuera de sus reuniones pasan solos.
   - Marca varios y los manda al Admin con un líder para todos.
   - El Admin los revisa (EVE, censo, eliminados, repetidos) y los agrega o no, en bloque; el Visor ve cómo

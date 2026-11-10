@@ -1373,21 +1373,27 @@
    },
    {
     "id": "lib-admin-notas",
-    "what": "En «Libreta del Visor» › «🔒 Notas», toca «Ver las notas», pon un código malo y después el código de seguridad de la campaña.",
-    "expect": "Antes del código solo sale cuántas notas hay. Con el código malo dice cuántos intentos quedan (a los 5, espera de 15 minutos). Con el bueno se ven las notas, solo para leer, con «Abiertas hasta las …» y «Cerrar ahora»; a los 15 minutos se cierran solas.",
+    "what": "En «Libreta del Visor» › «🔒 Notas», toca «Ver las notas», pon un código malo y después el código de seguridad de la campaña. Recarga la página; después cierra sesión y vuelve a entrar.",
+    "expect": "Antes del código solo sale cuántas notas hay. Con el código malo dice cuántos intentos quedan (a los 5, espera de 15 minutos). Con el bueno se ven las notas, solo para leer, con «Abiertas en este equipo hasta que cierres sesión» y «Cerrar las notas»; al recargar siguen abiertas y al volver a entrar se pide el código otra vez. El Visor no ve nada de esto.",
     "tag": null
    },
    {
     "id": "lib-admin-ficha",
     "what": "Como Admin, abre la ficha de un líder que estuvo en reuniones del Visor y del que el Visor anotó algo.",
-    "expect": "Salen «Reuniones del Visor» (a cuántas fue, la tira, la última y la próxima) y «El Visor tiene N notas de esta persona» con «Ver con el código»; el texto de las notas no sale hasta poner el código.",
+    "expect": "Salen «Reuniones del Visor» (a cuántas fue, la tira, la última y la próxima) y «El Visor tiene N notas de esta persona» con «Ver con el código»; el texto de las notas no sale hasta poner el código (o si ya están abiertas en esta sesión).",
     "tag": null
    },
    {
-    "id": "lib-admin-aviso",
-    "what": "Después de que el Admin abra las notas, entra como Visor a «Mi libreta» (en el celular).",
-    "expect": "Sale «El Admin abrió tus notas» con la hora y «Entendido»; al tocarlo se va. Al final de Notas, «Quién vio mis notas» muestra todas las veces.",
-    "tag": "cel"
+    "id": "lib-admin-filtros",
+    "what": "En «Libreta del Visor», usa los botones (Próximas, Hoy, Pasadas… / Por recordar, Atrasadas…) y «Filtros» (un coordinador, asistencia baja, fotos, lugar, fechas / sobre quién, la gente de un coordinador, cuándo se anotó, orden), en el computador y en el celular.",
+    "expect": "Los mismos filtros de «Mi libreta», con cuántas hay en cada botón y los filtros puestos arriba con ✕ y «Limpiar». Al recargar o con «Atrás» no se pierden. «Escoger coordinador» busca y escoge.",
+    "tag": null
+   },
+   {
+    "id": "lib-fotos-reunion",
+    "what": "Abre la ficha de alguien que llegó a una reunión con fotos (como Admin y como Visor) y toca «📷 Fotos».",
+    "expect": "Sale el grupo «Reuniones a las que fue» con las fotos (debajo, la reunión y la fecha); con muchas, «Ver más». El Visor ya no tiene el bloque aparte «Fotos de sus reuniones».",
+    "tag": null
    }
   ]
  },

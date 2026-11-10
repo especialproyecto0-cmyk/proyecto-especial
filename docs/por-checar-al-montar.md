@@ -65,13 +65,16 @@ reales. Se van tachando a medida que se hacen.
       lista desde el celular; con el Admin, la opción no sale y el servidor responde «no permitido».
       Las tablas entran solas en los respaldos (son de la campaña).
 
-- [ ] **«Libreta del Visor» del Admin** (9 nov 2026, ADR 0007): al arrancar, cada campaña crea sola la
-      tabla `notebook_note_access` (vacía). No hay que configurar nada. Revisar en el servidor montado:
-      con el Admin, Campo › «Libreta del Visor»: se ven las reuniones del Visor (solo mirar) y de las
-      notas solo el número; «Ver las notas» pide el código de seguridad de la campaña (el de los
-      borrados) y las abre 15 minutos. Después, con el Visor, en «Mi libreta» sale «El Admin abrió tus
-      notas» con «Entendido». Los 5 códigos malos usan la misma tabla de intentos de entrar
-      (`public.login_attempts`, llave `libreta-notas:…`); en Credenciales no salen como usuario en pausa.
+- [ ] **«Libreta del Visor» del Admin** (9–10 nov 2026, ADR 0007): al arrancar, cada campaña crea sola
+      la tabla `notebook_note_access`; desde el 10 nov la sincronización le quita la columna `seenAt` (vacía,
+      ya no se usa) y le agrega `sessionId`. No hay que configurar nada. Revisar en el servidor montado:
+      con el Admin, Campo › «Libreta del Visor»: las reuniones del Visor con sus filtros (solo mirar) y de
+      las notas solo el número; «Ver las notas» pide el código de seguridad de la campaña (el de los
+      borrados) y quedan abiertas en ese equipo (al recargar siguen; al cerrar sesión y volver a entrar
+      se pide otra vez). En la ficha de alguien que llegó a una reunión con fotos, «📷 Fotos» trae
+      «Reuniones a las que fue». Con el Visor, nada de esto se ve. Los 5 códigos malos usan la tabla de
+      intentos de entrar (`public.login_attempts`, llave `libreta-notas:…`); en Credenciales no salen
+      como usuario en pausa.
 
 - [ ] **Índice de afiliados por cédula** (noviembre 2026): al arrancar, cada servidor arma en cada
       campaña el índice `affiliates_cedula_order` (para ordenar Organización › Afiliados por cédula

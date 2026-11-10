@@ -1,0 +1,621 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, Repository } from 'typeorm';
+import { TransportCarRequest, TransportCoordinatorCars, TransportDelivery, TransportPointPlan, TransportTrustedCar } from './transport.entities.js';
+import { TransportPlanService } from './transport-plan.service.js';
+import { TransportPointsService } from './transport-points.service.js';
+import { TransportEventsService, TransportEvent } from './transport-events.service.js';
+import { TransportPushService } from './transport-push.service.js';
+import {
+  QUIET_MINUTES,
+  cleanClientId,
+  cleanDateTime,
+  cleanHowMany,
+  cleanName,
+  cleanNote,
+  cleanPhone,
+  dayStart,
+  isErr,
+  isPractice,
+  normalizePlate,
+  plateLabel,
+  pointDayCounts,
+  quietFor,
+} from './transport.rules.js';
+import { Leader } from '../leaders/leader.entity.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { deletePhoto, isTransportPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf, transportPhotoKey } from '../storage/photo-storage.js';
+
+// El día de elecciones (ver docs/adr/0002 a 0004). El encargado del punto (y
+// quien esté con él, con el mismo usuario en otro celular) anota los carros que
+// llegan y se los entrega a los líderes de los coordinadores del punto, con una
+// foto; si le faltan, pide carros. El admin lo ve todo en vivo y responde.
+// Antes del día de elecciones todo esto es de práctica (practice) y no cuenta.
+
+export interface PointUser {
+  userId: number;
+  username: string;
+  transportPointId?: number | null;
+}
+
+// «Corregir» una entrega: hasta 30 minutos después
+const UNDO_MINUTES = 30;
+// Un aviso resuelto se sigue viendo un rato en el panel del admin
+const RESOLVED_SHOWN_HOURS = 3;
+const PAGE = 30;
+
+const bad = (value: unknown) => {
+  if (isErr(value)) throw new BadRequestException(value.error);
+};
+const fullName = (p?: { firstName?: string | null; lastName?: string | null } | null) => (p?.firstName ? `${p.firstName} ${p.lastName ?? ''}`.trim() : '');
+
+@Injectable()
+export class TransportDayService {
+  constructor(
+    @InjectRepository(TransportPointPlan) private readonly plans: Repository<TransportPointPlan>,
+    @InjectRepository(TransportCoordinatorCars) private readonly carsRepo: Repository<TransportCoordinatorCars>,
+    @InjectRepository(TransportTrustedCar) private readonly trustedRepo: Repository<TransportTrustedCar>,
+    @InjectRepository(TransportDelivery) private readonly deliveries: Repository<TransportDelivery>,
+    @InjectRepository(TransportCarRequest) private readonly requests: Repository<TransportCarRequest>,
+    @InjectRepository(Leader) private readonly leaders: Repository<Leader>,
+    private readonly plan: TransportPlanService,
+    private readonly points: TransportPointsService,
+    private readonly events: TransportEventsService,
+    private readonly tenancy: TenancyService,
+    @Optional() private readonly push?: TransportPushService,
+  ) {}
+
+  private emit(pointId: number | null, kind: TransportEvent['kind']) {
+    const campaignId = this.tenancy.currentCampaignId();
+    if (campaignId !== undefined) this.events.emit({ campaignId, pointId, kind });
+  }
+
+  // El punto de esta cuenta, y si hoy es práctica
+  private async ctx(user: PointUser, now: Date) {
+    const pointId = Number(user.transportPointId);
+    const plan = Number.isInteger(pointId) && pointId > 0 ? await this.plans.findOneBy({ pointId }) : null;
+    if (!plan || plan.userId !== user.userId) throw new ForbiddenException('Este usuario ya no tiene punto. Habla con el admin.');
+    const settings = await this.plan.rawSettings();
+    return { pointId, plan, settings, practice: isPractice(settings.electionDay, now) };
+  }
+
+  private async coordinatorsOf(pointId: number) {
+    const rows = await this.carsRepo.find({ where: { pointId }, order: { id: 'ASC' } });
+    const names = await this.namesOf(rows.map((r) => r.coordinatorCedula));
+    return rows.map((r) => ({ cedula: r.coordinatorCedula, name: names.get(r.coordinatorCedula) ?? r.coordinatorCedula, cars: r.cars }));
+  }
+
+  private async namesOf(cedulas: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(cedulas.filter(Boolean))];
+    if (unique.length === 0) return new Map();
+    const rows: Array<{ cedula: string; firstName: string; lastName: string }> = await this.leaders.query(
+      `SELECT cedula, "firstName", "lastName" FROM persons WHERE cedula = ANY($1)`,
+      [unique],
+    );
+    return new Map(rows.map((r) => [r.cedula, fullName(r) || r.cedula]));
+  }
+
+  private async deliveredBy(pointId: number, practice: boolean): Promise<Map<string, number>> {
+    const rows: Array<{ cedula: string; count: number }> = await this.deliveries.query(
+      `SELECT "coordinatorCedula" AS cedula, count(*)::int AS count FROM transport_deliveries
+        WHERE "pointId" = $1 AND practice = $2 AND "deliveredAt" IS NOT NULL AND "coordinatorCedula" IS NOT NULL GROUP BY 1`,
+      [pointId, practice],
+    );
+    return new Map(rows.map((r) => [r.cedula, r.count]));
+  }
+
+  private async deliveryView(d: TransportDelivery, coordinatorNames?: Map<string, string>) {
+    return {
+      id: d.id,
+      clientId: d.clientId,
+      deliverClientId: d.deliverClientId,
+      plate: d.plate,
+      plateLabel: plateLabel(d.plate),
+      trusted: !!d.trustedCarId,
+      driverName: d.driverName,
+      driverPhone: d.driverPhone,
+      leaderCedula: d.leaderCedula,
+      leaderName: d.leaderName,
+      coordinatorCedula: d.coordinatorCedula,
+      coordinatorName: d.coordinatorCedula ? (coordinatorNames?.get(d.coordinatorCedula) ?? null) : null,
+      extra: d.extra,
+      note: d.note,
+      arrivedAt: d.arrivedAt,
+      arrivedBy: d.arrivedBy,
+      deliveredAt: d.deliveredAt,
+      deliveredBy: d.deliveredBy,
+      hasPhoto: !!d.photoPath,
+      thumbUrl: d.photoPath ? await photoThumbUrl(d.photoPath, d.updatedAt).catch(() => null) : null,
+    };
+  }
+
+  private requestView(r: TransportCarRequest | null, names?: Map<string, string>) {
+    if (!r) return null;
+    return {
+      id: r.id,
+      clientId: r.clientId,
+      pointId: r.pointId,
+      howMany: r.howMany,
+      coordinatorCedula: r.coordinatorCedula,
+      coordinatorName: r.coordinatorCedula ? (names?.get(r.coordinatorCedula) ?? null) : null,
+      note: r.note,
+      requestedBy: r.requestedBy,
+      createdAt: r.createdAt,
+      reply: r.reply,
+      repliedAt: r.repliedAt,
+      resolvedAt: r.resolvedAt,
+      resolvedBy: r.resolvedBy,
+    };
+  }
+
+  // ---- El encargado: su punto ----
+
+  async state(user: PointUser, now = new Date()) {
+    const { pointId, plan, settings, practice } = await this.ctx(user, now);
+    const [point, coords, delivered, waiting, recent, request, people] = await Promise.all([
+      this.points.one(pointId),
+      this.coordinatorsOf(pointId),
+      this.deliveredBy(pointId, practice),
+      this.deliveries.find({ where: { pointId, practice, deliveredAt: IsNull() }, order: { arrivedAt: 'ASC' }, take: 100 }),
+      this.deliveries
+        .createQueryBuilder('d')
+        .where('d.pointId = :pointId AND d.practice = :practice AND d.deliveredAt IS NOT NULL', { pointId, practice })
+        .orderBy('d.deliveredAt', 'DESC')
+        .take(5)
+        .getMany(),
+      this.requests.findOne({ where: { pointId, practice, resolvedAt: IsNull() }, order: { createdAt: 'DESC' } }),
+      this.deliveries.query(
+        `SELECT name, max(at) AS at FROM (
+           SELECT "arrivedBy" AS name, "arrivedAt" AS at FROM transport_deliveries WHERE "pointId" = $1 AND practice = $2
+           UNION ALL SELECT "deliveredBy", "deliveredAt" FROM transport_deliveries WHERE "pointId" = $1 AND practice = $2 AND "deliveredBy" IS NOT NULL
+         ) x GROUP BY name ORDER BY max(at) DESC LIMIT 20`,
+        [pointId, practice],
+      ) as Promise<Array<{ name: string; at: Date }>>,
+    ]);
+    const names = new Map(coords.map((c) => [c.cedula, c.name]));
+    const need = coords.reduce((s, c) => s + c.cars, 0);
+    const deliveredTotal = [...delivered.values()].reduce((s, n) => s + n, 0);
+    const otherDelivered: Array<{ count: number }> = await this.deliveries.query(
+      `SELECT count(*)::int AS count FROM transport_deliveries WHERE "pointId" = $1 AND practice = $2 AND "deliveredAt" IS NOT NULL AND ("coordinatorCedula" IS NULL OR NOT ("coordinatorCedula" = ANY($3)))`,
+      [pointId, practice, coords.map((c) => c.cedula)],
+    );
+    return {
+      point: { id: point.id, name: point.name, address: point.address, zone: point.zone, deadline: plan.deadline, managerName: plan.managerName, managerPhone: plan.managerPhone },
+      settings: { electionDay: settings.electionDay, practice, dayStart: settings.electionDay ? dayStart(settings.electionDay) : null },
+      counts: pointDayCounts(need, deliveredTotal + (otherDelivered[0]?.count ?? 0), waiting.length),
+      coordinators: coords.map((c) => ({ ...c, delivered: delivered.get(c.cedula) ?? 0, remaining: Math.max(0, c.cars - (delivered.get(c.cedula) ?? 0)) })),
+      waiting: await Promise.all(waiting.map((d) => this.deliveryView(d, names))),
+      recent: await Promise.all(recent.map((d) => this.deliveryView(d, names))),
+      request: this.requestView(request, names),
+      people: people.map((p) => ({ name: p.name, at: p.at })),
+      now,
+    };
+  }
+
+  // Lo que el celular guarda para buscar sin señal: los líderes de los
+  // coordinadores del punto y las placas de confianza (para reconocerlas)
+  async offlineData(user: PointUser, now = new Date()) {
+    const { pointId } = await this.ctx(user, now);
+    const coords = await this.coordinatorsOf(pointId);
+    const cedulas = coords.map((c) => c.cedula);
+    const [leaders, trusted] = await Promise.all([
+      cedulas.length
+        ? (this.leaders.query(
+            `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", l."coordinatorCedula" AS coordinator
+               FROM leaders l JOIN persons p ON p.cedula = l."personCedula"
+              WHERE l."coordinatorCedula" = ANY($1) ORDER BY p."firstName", p."lastName"`,
+            [cedulas],
+          ) as Promise<Array<{ cedula: string; firstName: string; lastName: string; coordinator: string }>>)
+        : [],
+      this.trustedRepo.query(`SELECT DISTINCT ON (plate) plate, "driverName", "driverPhone" FROM transport_trusted_cars ORDER BY plate, id`) as Promise<
+        Array<{ plate: string; driverName: string; driverPhone: string | null }>
+      >,
+    ]);
+    return {
+      coordinators: coords,
+      leaders: leaders.map((l) => [l.cedula, fullName(l), l.coordinator]),
+      trusted: trusted.map((t) => [t.plate, t.driverName, t.driverPhone ?? '']),
+      at: now,
+    };
+  }
+
+  // Un líder de otro coordinador (que no tiene carros en este punto): solo con señal
+  async searchOtherLeaders(user: PointUser, qInput: unknown, now = new Date()) {
+    await this.ctx(user, now);
+    const q = typeof qInput === 'string' ? qInput.trim() : '';
+    if (q.length < 3) return { leaders: [] };
+    const rows: Array<{ cedula: string; firstName: string; lastName: string; coordinator: string }> = await this.leaders.query(
+      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", l."coordinatorCedula" AS coordinator
+         FROM leaders l JOIN persons p ON p.cedula = l."personCedula"
+        WHERE l."personCedula" LIKE $1 || '%' OR public.eve_norm(p."firstName" || ' ' || p."lastName") LIKE '%' || public.eve_norm($1) || '%'
+        ORDER BY p."firstName", p."lastName" LIMIT 20`,
+      [q],
+    );
+    const names = await this.namesOf(rows.map((r) => r.coordinator));
+    return { leaders: rows.map((r) => ({ cedula: r.cedula, name: fullName(r), coordinatorCedula: r.coordinator, coordinatorName: names.get(r.coordinator) ?? null })) };
+  }
+
+  // ¿Esta placa la conocemos? (de confianza, esperando aquí, o ya entregada hoy)
+  async checkPlate(user: PointUser, plateInput: unknown, now = new Date()) {
+    const { pointId, practice } = await this.ctx(user, now);
+    const plate = normalizePlate(plateInput);
+    bad(plate);
+    const p = plate as string;
+    const [trusted, waiting, delivered] = await Promise.all([
+      this.trustedRepo.findOne({ where: { plate: p }, order: { id: 'ASC' } }),
+      this.deliveries.findOne({ where: { pointId, plate: p, practice, deliveredAt: IsNull() } }),
+      this.deliveries
+        .createQueryBuilder('d')
+        .where('d.plate = :p AND d.practice = :practice AND d.deliveredAt IS NOT NULL', { p, practice })
+        .orderBy('d.deliveredAt', 'DESC')
+        .take(3)
+        .getMany(),
+    ]);
+    return {
+      plate: p,
+      plateLabel: plateLabel(p),
+      trusted: trusted ? { driverName: trusted.driverName, driverPhone: trusted.driverPhone } : null,
+      waiting: waiting ? { clientId: waiting.clientId, arrivedAt: waiting.arrivedAt } : null,
+      delivered: delivered.map((d) => ({ leaderName: d.leaderName, deliveredAt: d.deliveredAt, here: d.pointId === pointId })),
+    };
+  }
+
+  private whenDone(input: unknown, now: Date): Date {
+    const at = cleanDateTime(input);
+    if (isErr(at) || !at) return now;
+    // Lo hecho sin señal trae su hora; nunca del futuro ni de hace más de 2 días
+    if (at.getTime() > now.getTime() + 60_000 || at.getTime() < now.getTime() - 2 * 24 * 3600 * 1000) return now;
+    return at;
+  }
+
+  private async findByClientId(pointId: number, clientId: string) {
+    return this.deliveries
+      .createQueryBuilder('d')
+      .where('d.pointId = :pointId AND (d.clientId = :clientId OR d.deliverClientId = :clientId)', { pointId, clientId })
+      .getOne();
+  }
+
+  // Anotar un carro: con líder (entregado) o sin líder (esperando). Si la placa
+  // ya esperaba en el punto, se entrega ese mismo. Si el coordinador ya completó
+  // sus carros, o el líder es de otro coordinador, primero pregunta (confirm).
+  async record(user: PointUser, input: Record<string, unknown>, now = new Date()) {
+    const { pointId, practice } = await this.ctx(user, now);
+    const clientId = cleanClientId(input.clientId);
+    bad(clientId);
+    const cid = clientId as string;
+    const already = await this.findByClientId(pointId, cid);
+    if (already) return { saved: true, delivery: await this.deliveryView(already) };
+
+    const by = cleanName(input.by, 'quién lo anota', { max: 60 });
+    bad(by);
+    const at = this.whenDone(input.at, now);
+    const plate = normalizePlate(input.plate);
+    bad(plate);
+    const note = cleanNote(input.note);
+    bad(note);
+    const driverName = cleanName(input.driverName, 'el conductor', { required: false, max: 60 });
+    bad(driverName);
+    const driverPhone = cleanPhone(input.driverPhone);
+    bad(driverPhone);
+
+    // El líder: de EVE (cédula) o, si no lo encuentran, su nombre y su coordinador
+    const coords = await this.coordinatorsOf(pointId);
+    let leader: { cedula: string | null; name: string; coordinatorCedula: string } | null = null;
+    const leaderCedula = typeof input.leaderCedula === 'string' ? input.leaderCedula.trim() : '';
+    if (leaderCedula) {
+      const row = await this.leaders.findOne({ where: { personCedula: leaderCedula }, relations: ['person'] });
+      if (!row) throw new BadRequestException('Ese líder no está en la campaña');
+      leader = { cedula: row.personCedula, name: fullName(row.person) || row.personCedula, coordinatorCedula: row.coordinatorCedula };
+    } else if (input.leaderName !== undefined && input.leaderName !== null && input.leaderName !== '') {
+      const name = cleanName(input.leaderName, 'el nombre del líder', { max: 60 });
+      bad(name);
+      const coordinatorCedula = typeof input.coordinatorCedula === 'string' ? input.coordinatorCedula.trim() : '';
+      if (!coords.some((c) => c.cedula === coordinatorCedula)) throw new BadRequestException('Escoge de qué coordinador es el líder');
+      leader = { cedula: null, name: (name as string).toUpperCase(), coordinatorCedula };
+    }
+
+    let extra = false;
+    if (leader) {
+      const mine = coords.find((c) => c.cedula === leader.coordinatorCedula);
+      const confirm = input.confirm === true;
+      if (!mine) {
+        const names = await this.namesOf([leader.coordinatorCedula]);
+        if (!confirm) return { needsConfirm: 'otherPoint', coordinatorName: names.get(leader.coordinatorCedula) ?? null };
+        extra = true;
+      } else {
+        const done = (await this.deliveredBy(pointId, practice)).get(mine.cedula) ?? 0;
+        if (done >= mine.cars) {
+          if (!confirm) return { needsConfirm: 'full', coordinatorName: mine.name, cars: mine.cars };
+          extra = true;
+        }
+      }
+    }
+
+    // Un carro que ya esperaba aquí con esa placa: se le entrega ese
+    const waitingClientId = typeof input.waitingClientId === 'string' ? input.waitingClientId : '';
+    const waiting = leader
+      ? waitingClientId
+        ? await this.deliveries.findOne({ where: { pointId, clientId: waitingClientId } })
+        : await this.deliveries.findOne({ where: { pointId, plate: plate as string, practice, deliveredAt: IsNull() }, order: { arrivedAt: 'ASC' } })
+      : null;
+    if (waiting && leader) {
+      if (waiting.deliveredAt) {
+        if (waiting.leaderCedula === leader.cedula && waiting.leaderName === leader.name) return { saved: true, delivery: await this.deliveryView(waiting) };
+        throw new BadRequestException(`Ese carro ya se entregó a ${waiting.leaderName ?? 'otro líder'}`);
+      }
+      Object.assign(waiting, {
+        deliverClientId: cid,
+        leaderCedula: leader.cedula,
+        leaderName: leader.name,
+        coordinatorCedula: leader.coordinatorCedula,
+        extra,
+        note: (note as string | null) ?? waiting.note,
+        deliveredAt: at,
+        deliveredBy: by as string,
+        driverName: (driverName as string | null) ?? waiting.driverName,
+        driverPhone: (driverPhone as string | null) ?? waiting.driverPhone,
+      });
+      const saved = await this.deliveries.save(waiting);
+      this.emit(pointId, 'delivery');
+      return { saved: true, delivery: await this.deliveryView(saved) };
+    }
+
+    const trusted = await this.trustedRepo.findOne({ where: { plate: plate as string }, order: { id: 'ASC' } });
+    const saved = await this.deliveries.save(
+      this.deliveries.create({
+        clientId: cid,
+        pointId,
+        plate: plate as string,
+        trustedCarId: trusted?.id ?? null,
+        driverName: (driverName as string | null)?.toUpperCase() ?? trusted?.driverName ?? null,
+        driverPhone: (driverPhone as string | null) ?? trusted?.driverPhone ?? null,
+        leaderCedula: leader?.cedula ?? null,
+        leaderName: leader?.name ?? null,
+        coordinatorCedula: leader?.coordinatorCedula ?? null,
+        extra,
+        note: note as string | null,
+        arrivedAt: at,
+        arrivedBy: by as string,
+        deliveredAt: leader ? at : null,
+        deliveredBy: leader ? (by as string) : null,
+        practice,
+      }),
+    );
+    this.emit(pointId, 'delivery');
+    return { saved: true, delivery: await this.deliveryView(saved) };
+  }
+
+  // «Corregir»: hasta 30 minutos después. Un carro que esperaba vuelve a esperar;
+  // uno anotado de una vez se borra (con su foto).
+  async undo(user: PointUser, clientIdInput: string, now = new Date()) {
+    const { pointId } = await this.ctx(user, now);
+    const d = await this.findByClientId(pointId, clientIdInput);
+    if (!d) return { removed: true };
+    const when = d.deliverClientId === clientIdInput ? d.deliveredAt : d.arrivedAt;
+    if (when && now.getTime() - new Date(when).getTime() > UNDO_MINUTES * 60_000) {
+      throw new BadRequestException(`Solo se corrige en los primeros ${UNDO_MINUTES} minutos. Habla con el admin.`);
+    }
+    if (d.deliverClientId === clientIdInput) {
+      Object.assign(d, { deliverClientId: null, leaderCedula: null, leaderName: null, coordinatorCedula: null, extra: false, deliveredAt: null, deliveredBy: null });
+      await this.deliveries.save(d);
+    } else {
+      await this.deliveries.delete({ id: d.id });
+      if (d.photoPath) await Promise.all([deletePhoto(d.photoPath), deletePhoto(thumbKeyOf(d.photoPath))]).catch(() => undefined);
+    }
+    this.emit(pointId, 'delivery');
+    return { removed: true };
+  }
+
+  // ---- La foto (una, normalmente del carro) ----
+
+  async photoTicket(user: PointUser, clientIdInput: string, now = new Date()) {
+    const { pointId } = await this.ctx(user, now);
+    const clientId = cleanClientId(clientIdInput);
+    bad(clientId);
+    const d = await this.findByClientId(pointId, clientId as string);
+    if (!d) throw new NotFoundException('Ese carro no está anotado');
+    return photoUploadTicket(transportPhotoKey(pointId, clientId as string));
+  }
+
+  async savePhoto(user: PointUser, clientIdInput: string, photoPath: unknown, now = new Date()) {
+    const { pointId } = await this.ctx(user, now);
+    const clientId = cleanClientId(clientIdInput);
+    bad(clientId);
+    if (!isTransportPhotoKey(photoPath, pointId, clientId as string)) throw new BadRequestException('Foto inválida');
+    const d = await this.findByClientId(pointId, clientId as string);
+    if (!d) throw new NotFoundException('Ese carro no está anotado');
+    const before = d.photoPath;
+    d.photoPath = photoPath;
+    await this.deliveries.save(d);
+    if (before && before !== photoPath) await Promise.all([deletePhoto(before), deletePhoto(thumbKeyOf(before))]).catch(() => undefined);
+    this.emit(pointId, 'delivery');
+    return { saved: true };
+  }
+
+  // ---- «Necesito más carros» y «Ya se solucionó» ----
+
+  async requestCars(user: PointUser, input: Record<string, unknown>, now = new Date()) {
+    const { pointId, practice } = await this.ctx(user, now);
+    const clientId = cleanClientId(input.clientId);
+    bad(clientId);
+    const same = await this.requests.findOneBy({ clientId: clientId as string });
+    if (same) return { saved: true, request: this.requestView(same) };
+    const by = cleanName(input.by, 'quién lo pide', { max: 60 });
+    bad(by);
+    const howMany = cleanHowMany(input.howMany);
+    bad(howMany);
+    const note = cleanNote(input.note);
+    bad(note);
+    const coordinatorCedula = typeof input.coordinatorCedula === 'string' && input.coordinatorCedula ? input.coordinatorCedula : null;
+    if (coordinatorCedula && !(await this.carsRepo.findOneBy({ pointId, coordinatorCedula }))) throw new BadRequestException('Ese coordinador no tiene carros en este punto');
+    // «Avisar otra vez»: el pedido de antes queda cerrado y sale el nuevo
+    await this.requests
+      .createQueryBuilder()
+      .update()
+      .set({ resolvedAt: now, resolvedBy: 'Avisó otra vez' })
+      .where('"pointId" = :pointId AND practice = :practice AND "resolvedAt" IS NULL', { pointId, practice })
+      .execute();
+    const saved = await this.requests.save(
+      this.requests.create({ clientId: clientId as string, pointId, howMany: howMany as number | null, coordinatorCedula, note: note as string | null, requestedBy: by as string, practice }),
+    );
+    this.emit(pointId, 'request');
+    const point = await this.points.one(pointId);
+    await this.push?.notifyAdmins({
+      title: `${point.name} pide ${typeof howMany === 'number' ? `${howMany} carros` : 'carros'}`,
+      body: (note as string | null) ?? `Lo pidió ${by as string}`,
+      tag: `transporte-punto-${pointId}`,
+    });
+    return { saved: true, request: this.requestView(saved) };
+  }
+
+  async resolve(user: PointUser, requestId: number, byInput: unknown, now = new Date()) {
+    const { pointId } = await this.ctx(user, now);
+    const r = await this.requests.findOneBy({ id: requestId, pointId });
+    if (!r) throw new NotFoundException('Ese aviso ya no está');
+    if (!r.resolvedAt) {
+      const by = cleanName(byInput, 'quién lo cierra', { max: 60 });
+      bad(by);
+      r.resolvedAt = now;
+      r.resolvedBy = by as string;
+      await this.requests.save(r);
+      this.emit(pointId, 'resolved');
+    }
+    return { saved: true, request: this.requestView(r) };
+  }
+
+  // ---- El admin: el día en vivo ----
+
+  async live(now = new Date()) {
+    const settings = await this.plan.rawSettings();
+    const practice = isPractice(settings.electionDay, now);
+    const [plans, carRows, counts, open, resolved] = await Promise.all([
+      this.plans.find(),
+      this.carsRepo.find(),
+      this.deliveries.query(
+        `SELECT "pointId", (count(*) FILTER (WHERE "deliveredAt" IS NOT NULL))::int AS delivered,
+                (count(*) FILTER (WHERE "deliveredAt" IS NULL))::int AS waiting,
+                (count(*) FILTER (WHERE extra))::int AS extra,
+                (count(*) FILTER (WHERE "deliveredAt" IS NOT NULL AND "photoPath" IS NULL))::int AS "noPhoto",
+                max("deliveredAt") AS last
+           FROM transport_deliveries WHERE practice = $1 GROUP BY 1`,
+        [practice],
+      ) as Promise<Array<{ pointId: number; delivered: number; waiting: number; extra: number; noPhoto: number; last: Date | null }>>,
+      this.requests.find({ where: { practice, resolvedAt: IsNull() }, order: { createdAt: 'DESC' } }),
+      this.requests
+        .createQueryBuilder('r')
+        .where('r.practice = :practice AND r.resolvedAt IS NOT NULL AND r.resolvedAt > :since', { practice, since: new Date(now.getTime() - RESOLVED_SHOWN_HOURS * 3600_000) })
+        .orderBy('r.resolvedAt', 'DESC')
+        .take(10)
+        .getMany(),
+    ]);
+    const info = await this.points.byIds(plans.map((p) => p.pointId));
+    const byPoint = new Map(counts.map((c) => [c.pointId, c]));
+    const openBy = new Map<number, TransportCarRequest>();
+    for (const r of open) if (!openBy.has(r.pointId)) openBy.set(r.pointId, r);
+    const names = await this.namesOf([...open, ...resolved].map((r) => r.coordinatorCedula ?? ''));
+    const startsAt = settings.electionDay ? dayStart(settings.electionDay) : now;
+    const watchQuiet = !practice && now.getTime() > startsAt.getTime() + QUIET_MINUTES * 60_000;
+
+    const rows = plans.map((plan) => {
+      const need = carRows.filter((r) => r.pointId === plan.pointId).reduce((s, r) => s + r.cars, 0);
+      const c = byPoint.get(plan.pointId);
+      const day = pointDayCounts(need, c?.delivered ?? 0, c?.waiting ?? 0);
+      const quiet = quietFor(c?.last ? new Date(c.last) : null, startsAt, now);
+      const request = openBy.get(plan.pointId) ?? null;
+      const state: 'request' | 'quiet' | 'ok' | 'complete' = request ? 'request' : need > 0 && day.delivered >= need ? 'complete' : watchQuiet && day.missing > 0 && quiet >= QUIET_MINUTES ? 'quiet' : 'ok';
+      return {
+        pointId: plan.pointId,
+        name: info.get(plan.pointId)?.name ?? 'Punto',
+        zone: info.get(plan.pointId)?.zone ?? null,
+        managerName: plan.managerName,
+        managerPhone: plan.managerPhone,
+        ...day,
+        extra: c?.extra ?? 0,
+        noPhoto: c?.noPhoto ?? 0,
+        lastDeliveryAt: c?.last ?? null,
+        quietMinutes: quiet,
+        state,
+        request: this.requestView(request, names),
+      };
+    });
+    const order = { request: 0, quiet: 1, ok: 2, complete: 3 } as const;
+    rows.sort((a, b) => order[a.state] - order[b.state] || a.delivered / Math.max(1, a.need) - b.delivered / Math.max(1, b.need) || a.name.localeCompare(b.name));
+    const totals = rows.reduce((t, r) => ({ need: t.need + r.need, delivered: t.delivered + r.delivered, waiting: t.waiting + r.waiting, missing: t.missing + r.missing }), {
+      need: 0,
+      delivered: 0,
+      waiting: 0,
+      missing: 0,
+    });
+    return {
+      settings: { electionDay: settings.electionDay, practice },
+      totals,
+      points: rows,
+      resolved: resolved.map((r) => ({ ...this.requestView(r, names)!, pointName: info.get(r.pointId)?.name ?? 'Punto' })),
+      now,
+    };
+  }
+
+  async livePoint(pointId: number, now = new Date()) {
+    const plan = await this.plans.findOneBy({ pointId });
+    if (!plan) throw new NotFoundException('La campaña no usa ese punto');
+    const settings = await this.plan.rawSettings();
+    const practice = isPractice(settings.electionDay, now);
+    const [coords, delivered, waiting, people, request] = await Promise.all([
+      this.coordinatorsOf(pointId),
+      this.deliveredBy(pointId, practice),
+      this.deliveries.find({ where: { pointId, practice, deliveredAt: IsNull() }, order: { arrivedAt: 'ASC' }, take: 50 }),
+      this.deliveries.query(
+        `SELECT name FROM (SELECT "arrivedBy" AS name FROM transport_deliveries WHERE "pointId" = $1 AND practice = $2
+           UNION SELECT "deliveredBy" FROM transport_deliveries WHERE "pointId" = $1 AND practice = $2 AND "deliveredBy" IS NOT NULL) x ORDER BY name LIMIT 20`,
+        [pointId, practice],
+      ) as Promise<Array<{ name: string }>>,
+      this.requests.findOne({ where: { pointId, practice, resolvedAt: IsNull() }, order: { createdAt: 'DESC' } }),
+    ]);
+    const names = new Map(coords.map((c) => [c.cedula, c.name]));
+    return {
+      point: { ...(await this.points.one(pointId).then((p) => ({ id: p.id, name: p.name, address: p.address, zone: p.zone }))), deadline: plan.deadline, managerName: plan.managerName, managerPhone: plan.managerPhone },
+      coordinators: coords.map((c) => ({ ...c, delivered: delivered.get(c.cedula) ?? 0 })),
+      waiting: await Promise.all(waiting.map((d) => this.deliveryView(d, names))),
+      people: people.map((p) => p.name),
+      request: this.requestView(request, names),
+      deliveries: await this.deliveriesPage(pointId, 0, now),
+    };
+  }
+
+  async deliveriesPage(pointId: number, offsetInput: unknown, now = new Date()) {
+    const settings = await this.plan.rawSettings();
+    const practice = isPractice(settings.electionDay, now);
+    const offset = Math.max(0, Number(offsetInput) || 0);
+    const [rows, total] = await this.deliveries
+      .createQueryBuilder('d')
+      .where('d.pointId = :pointId AND d.practice = :practice AND d.deliveredAt IS NOT NULL', { pointId, practice })
+      .orderBy('d.deliveredAt', 'DESC')
+      .skip(offset)
+      .take(PAGE)
+      .getManyAndCount();
+    const names = await this.namesOf(rows.map((r) => r.coordinatorCedula ?? ''));
+    return {
+      total,
+      offset,
+      pageSize: PAGE,
+      rows: await Promise.all(
+        rows.map(async (d) => ({ ...(await this.deliveryView(d, names)), photoUrl: d.photoPath ? await photoViewUrl(d.photoPath, d.updatedAt).catch(() => null) : null })),
+      ),
+    };
+  }
+
+  async reply(requestId: number, textInput: unknown, by: string) {
+    const r = await this.requests.findOneBy({ id: requestId });
+    if (!r) throw new NotFoundException('Ese aviso ya no está');
+    const text = cleanNote(textInput, 200);
+    bad(text);
+    if (!text) throw new BadRequestException('Escribe la respuesta');
+    r.reply = text as string;
+    r.repliedAt = new Date();
+    r.repliedBy = by;
+    await this.requests.save(r);
+    this.emit(r.pointId, 'reply');
+    await this.push?.notifyPoint(r.pointId, { title: 'El admin respondió', body: text as string, tag: `transporte-respuesta-${r.id}` });
+    return { saved: true, request: this.requestView(r) };
+  }
+}

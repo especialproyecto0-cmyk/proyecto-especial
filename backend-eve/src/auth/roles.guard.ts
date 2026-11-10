@@ -2,6 +2,19 @@ import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@
 import { Reflector } from '@nestjs/core';
 import { coordinatorRouteAllowed } from '../digitizers/coordinator-digit.rules.js';
 
+// Lo único que usa el Encargado de punto (ver transport/transport-day.service.ts)
+const POINT_ROUTES: Array<[string, RegExp]> = [
+    ['*', /^\/transport\/point(\/.*)?$/],
+    ['*', /^\/transport\/push(\/.*)?$/],
+    ['PATCH', /^\/users\/heartbeat$/],
+    ['*', /^\/auth(\/.*)?$/],
+];
+export function pointRouteAllowed(method: string, path: string): boolean {
+    const m = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase();
+    const p = path.split('?')[0].replace(/\/+$/, '') || '/';
+    return POINT_ROUTES.some(([allowed, re]) => (allowed === '*' || allowed === m) && re.test(p));
+}
+
 @Injectable()
 export class RolesGuard implements CanActivate {
     constructor(private reflector: Reflector) { }
@@ -28,6 +41,12 @@ export class RolesGuard implements CanActivate {
         // coordinador con «Mis Líderes» apagado (y además, cada ruta lo dice)
         if (user?.role === 'ayudante' && !coordinatorRouteAllowed(request.method ?? '', request.path ?? request.url ?? '', { showLeaders: false })) {
             throw new ForbiddenException('Como ayudante solo puedes digitar.');
+        }
+
+        // El Encargado de un punto de transporte solo usa lo de su punto (y lo
+        // que usa cualquier cuenta): nunca rutas sin @Roles de otras pantallas
+        if (user?.role === 'encargado_punto' && !pointRouteAllowed(request.method ?? '', request.path ?? request.url ?? '')) {
+            throw new ForbiddenException('Desde el usuario del punto solo se trabaja el punto.');
         }
 
         // Si la ruta no tiene @Roles(...), no restringimos por rol (solo exige estar logueado)

@@ -5,10 +5,48 @@ import { TransportService } from './transport.service.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { User } from '../users/user.entity.js';
+import { Coordinator } from '../coordinators/coordinator.entity.js';
+import {
+  TransportCarRequest,
+  TransportCoordinatorCars,
+  TransportDelivery,
+  TransportPoint,
+  TransportPointPlan,
+  TransportSettings,
+  TransportTrustedCar,
+  PushSubscription,
+} from './transport.entities.js';
+import { TransportDayService } from './transport-day.service.js';
+import { TransportDayController } from './transport-day.controller.js';
+import { TransportEventsService } from './transport-events.service.js';
+import { TransportPushService } from './transport-push.service.js';
+import { Leader } from '../leaders/leader.entity.js';
+import { TransportPointsService } from './transport-points.service.js';
+import { TransportPlanService } from './transport-plan.service.js';
+import { PlatformTransportPointsController, TransportPlanController } from './transport-plan.controller.js';
 
 @Module({
-  imports: [TenantDbModule.forFeature([Affiliate, Person]), AuthModule],
-  controllers: [TransportController],
-  providers: [TransportService],
+  imports: [
+    TenantDbModule.forFeature([
+      Affiliate,
+      Person,
+      User,
+      Coordinator,
+      TransportPoint,
+      TransportSettings,
+      TransportPointPlan,
+      TransportCoordinatorCars,
+      TransportTrustedCar,
+      TransportDelivery,
+      TransportCarRequest,
+      PushSubscription,
+      Leader,
+    ]),
+    AuthModule,
+  ],
+  controllers: [TransportController, TransportPlanController, PlatformTransportPointsController, TransportDayController],
+  providers: [TransportService, TransportPointsService, TransportPlanService, TransportDayService, TransportEventsService, TransportPushService],
+  exports: [TransportPlanService],
 })
 export class TransportModule {}

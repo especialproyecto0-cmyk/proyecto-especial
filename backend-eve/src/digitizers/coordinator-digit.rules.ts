@@ -78,6 +78,8 @@ const ALWAYS: Array<[string, RegExp]> = [
   ['GET', /^\/system\/cities$/],
   ['GET', /^\/neighborhoods$/],
   ['*', /^\/auth(\/.*)?$/],
+  // Transporte: sus carros y su inventario de confianza (cada ruta revisa el rol)
+  ['*', /^\/transport\/mine(\/.*)?$/],
 ];
 
 export function coordinatorRouteAllowed(method: string, path: string, access: Pick<CoordinatorAccess, 'showLeaders'> | null | undefined): boolean {

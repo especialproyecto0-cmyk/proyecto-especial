@@ -49,6 +49,16 @@ import { VerifyRecord } from '../campaign-verify/verify-record.entity.js';
 import { CampaignVerifyActivity } from '../campaign-verify/verify-activity.entity.js';
 import { Meeting, MeetingAttendee, MeetingGuest, MeetingPhoto, NotebookNote, NotebookNoteAccess } from '../notebook/notebook.entities.js';
 import { AffiliateRemoval } from '../affiliates/affiliate-removal.entity.js';
+import {
+  TransportCarRequest,
+  TransportCoordinatorCars,
+  TransportDelivery,
+  TransportPoint,
+  TransportPointPlan,
+  TransportSettings,
+  TransportTrustedCar,
+  PushSubscription,
+} from '../transport/transport.entities.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, los datos "de país" — censo, puestos de votación, la lista
@@ -74,6 +84,8 @@ export const GLOBAL_ENTITIES = [
   CampaignVerifyAssignment,
   CampaignVerifyTeamMember,
   CampaignVerifyHold,
+  // Los puntos de transporte de la ciudad: los crea el Super Admin (ver docs/adr/0005)
+  TransportPoint,
 ];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva
@@ -118,6 +130,15 @@ export const TENANT_ENTITIES = [
   NotebookNoteAccess,
   // El rastro de los afiliados eliminados a propósito (ver ADR 0008)
   AffiliateRemoval,
+  // Transporte del día de elecciones (ver docs/adr/0002)
+  TransportSettings,
+  TransportPointPlan,
+  TransportCoordinatorCars,
+  TransportTrustedCar,
+  TransportDelivery,
+  TransportCarRequest,
+  // A quién avisar al celular (Web Push; ver docs/adr/0004)
+  PushSubscription,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

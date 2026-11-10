@@ -193,9 +193,10 @@ campo no la tienen. No se guarda la IP.
   porqué y las opciones que se dejaron:
   - [0001](adr/0001-registrar-decisiones-con-adr.md) Registrar las decisiones grandes con ADR
     (aceptado).
-  - [0002](adr/0002-transporte-dia-de-elecciones.md) Transporte del día de elecciones: puntos, cupos,
-    carros y entregas (propuesto, punto 34).
-  - [0003](adr/0003-rol-encargado-de-punto.md) Rol «Encargado de punto», con ayudantes (propuesto).
+  - [0002](adr/0002-transporte-dia-de-elecciones.md) Transporte del día de elecciones: carros por
+    coordinador, inventario de confianza y entregas (propuesto, punto 34).
+  - [0003](adr/0003-rol-encargado-de-punto.md) Rol «Encargado de punto»: un usuario por punto, en
+    varios celulares (propuesto).
   - [0004](adr/0004-avisos-al-instante-y-notificaciones.md) Avisos al instante y notificaciones al
     celular (propuesto).
   - [0005](adr/0005-puntos-de-transporte-de-la-plataforma.md) Puntos de transporte de toda la
@@ -693,70 +694,57 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     la celda, «Deshacer» y la tecla 1) y `[car-verificar-tabla]` nueva (tarjeta con foto en el celular,
     ✓ de a varios sin los de alerta, «Ver los 4» con ✗ y «Ver los 3» de cédulas seguidas con ↩).
 
-34. **Transporte del día de elecciones: puntos, cupos, carros y entregas** — **Propuesta (por
-    definir)**, 8 nov 2026; falta el «dale» para programarla. Página con el flujo por carriles, la
-    maqueta de la pantalla del encargado, los estados, las alertas, los datos y los casos difíciles:
-    https://claude.ai/artifact/AGQkgDcTvmnJbvyDiMZkyW (privada). Decisiones grandes en los ADR 0002 a
-    0005 (`docs/adr/`). Hoy «Transporte» es solo el piloto que mide la distancia al puesto. El modelo
-    de la empresa no cambia: un volante de papel (líder, placa, conductor), 2 por entrega, uno para el
-    conductor y otro para el líder, que se lo da al conductor al final para que cobre. Decidido con el
-    usuario:
+34. **Transporte del día de elecciones: carros por coordinador, inventario de confianza y entregas** —
+    **Propuesta (por definir)**: decidida con el usuario el 8 nov 2026 y corregida el 10 nov 2026 (cambió
+    el modelo: ya no se reparte por líder); falta el «dale» para programarla. Maqueta con 13 pantallas,
+    esperando visto bueno: https://claude.ai/artifact/KGffmXsDSG8mtP8RtNy67C (privada). Decisiones
+    grandes en los ADR 0002 a 0005 (`docs/adr/`). La primera página
+    (https://claude.ai/artifact/AGQkgDcTvmnJbvyDiMZkyW) quedó vieja en el reparto por líder y en los
+    ayudantes. Hoy «Transporte» es solo el piloto que mide la distancia al puesto. El modelo de la
+    empresa no cambia: un volante de papel (líder, placa, conductor), 2 por entrega, uno para el
+    conductor y otro para el líder, que se lo da al conductor al final para que cobre. **La empresa
+    reparte todos los carros**, los suyos y los de confianza.
     - **Puntos de toda la plataforma**: los crea el Super Admin, con tiempo (`public`, como los puestos
-      de votación). El admin de cada campaña escoge los suyos y pone en cada uno los carros
-      proyectados de la empresa, la hora límite y de 1 a 3 encargados. Dos campañas en el mismo punto
-      no ven lo de la otra.
-    - **Encargado de punto, rol nuevo**: solo su punto, desde el celular; crea sus ayudantes como el
-      coordinador; el acceso vence al terminar el día.
-    - **El coordinador solo relaciona**: pone a cada líder suyo en un punto ya creado y dice cuántos
-      carros necesita. Su **cupo cuenta todos los carros** (empresa y confianza).
-    - **Carros de confianza, antes** (aunque sea meses antes): placa, conductor, celular, quién lo
-      recomendó y para qué líder; se editan o se dan de baja («No va» libera el cupo) y se confirman
-      la semana antes. Si su líder sale de la campaña, el carro queda «sin líder».
-    - **Carros de la empresa, el mismo día**: antes solo hay un número proyectado por punto; cada carro
-      se anota al llegar. Se compara «llegaron M de N proyectados».
-    - **En el punto**: el encargado o su ayudante anota los carros apenas llegan (quedan en
-      «Disponibles») y, cuando llega un líder, lo busca por nombre o cédula, escoge el carro y toca
-      «Confirmar entrega». También puede entregarlo de una al anotarlo. Queda guardado qué carro, a
-      qué líder, quién lo entregó, a qué hora y en qué punto; eso es lo que cuadra con los volantes y
-      el cobro. Un líder no planeado en ese punto se atiende con nota y gasta cupo de su coordinador.
-    - **Alertas** calculadas en el servidor («Faltan carros», «Llegaron menos de los proyectados»,
-      «Hacen falta más que los proyectados», «Líder esperando», «Carro fuera del plan», de planeación,
-      «Volante sin devolver»). Llegan **al instante** con la app abierta (eventos del servidor y
-      `LISTEN/NOTIFY` entre servidores) y **como notificación** con el celular bloqueado (Web Push).
-      Se quitan solas al anotar el carro, o con «Descartar con nota».
-    - Sin señal: la pantalla guarda el punto, los líderes planeados y los carros; lo hecho queda en
-      fila y sube después sin repetirse. El papel es el respaldo.
-    - Fases: maqueta (~1 día), planeación (5–7 días), día de elecciones con avisos y simulacro (9–13),
-      cierre y cobro (3–4); opcional después, que el líder registre su carro.
-    - **Maqueta de la parte 1, planeación (10 nov 2026): esperando visto bueno.** Lienzo con 11
-      pantallas: https://claude.ai/artifact/KGffmXsDSG8mtP8RtNy67C (privado). Super Admin › «Puntos de
-      transporte» (lista y nuevo punto con mapa); Admin › Transporte con Planeación (totales, «Para
-      revisar», tabla por punto y el panel del punto: carros proyectados, hora límite, encargados),
-      Cupos (cupo de cada coordinador, editable, y lo que piden) y Carros de confianza (Confirmado, No
-      va, Dárselo a otro líder); el coordinador en el celular (repartir el cupo por líder y escoger el
-      punto, «No te alcanza el cupo», sus carros de confianza por confirmar, registrar uno); la
-      planilla de papel del punto (respaldo sin señal) y lo que ve el líder (su punto, la hora y sus
-      carros). Idea nueva para aprobar: **el coordinador pide más cupo** desde la app con un motivo y
-      el admin le responde «Dar» o «No» en Cupos. Nombres, placas, direcciones y la fecha son de
-      ejemplo.
-    - **Aclaración del usuario (10 nov 2026), cambia la maqueta (se rehace):**
-      - Cada coordinador tiene un **número fijo de carros** (si le dan 3, son 3) en un punto. El total
-        del punto es la suma de sus coordinadores (3 de a 10 = 30). **No se reparte por líder**: de 70
-        líderes vienen, por ejemplo, 10 a buscar carro, cualquiera de ellos, porque así se planificó.
-      - **Carros de confianza = inventario**: los anotan los coordinadores en su panel (se les
-        habilita). La semana antes la campaña le pasa la lista a la empresa, y **la empresa reparte
-        todos los carros**, los suyos y los de confianza.
-      - **Carros de la empresa: no se sabe nada antes**; el encargado lo llena todo ese día, y tiene que
-        ser práctico y rápido.
-      - **El día**: el encargado relaciona el líder que llega con un carro, al azar según van llegando,
-        y toma una foto; los volantes de papel no cambian. El panel muestra, por ejemplo, «Punto A: 40
-        de 50 a las 9 a. m.» para llamar al encargado. El encargado tiene **«Necesito más carros»** y
-        uno verde de **«Ya se solucionó»**.
-      - Un punto tiene un encargado, pero **otras personas tienen que poder entrar y anotar** con él.
-      - Lo que sale de la maqueta: repartir por líder, la pantalla del líder y «pedir más cupo».
+      de votación). El admin escoge los de su campaña y pone en cada uno la hora límite y el encargado.
+      Dos campañas en el mismo punto no ven lo de la otra.
+    - **Carros por coordinador, los define la campaña**: el admin le da a cada coordinador un **número
+      fijo** (si le dan 3, son 3) y su punto; si hace falta, lo reparte en dos puntos (8 en uno y 4 en
+      otro). El coordinador lo ve y no lo cambia. El total de cada punto es la suma de sus coordinadores
+      (3 de a 10 = 30). **No se reparte por líder**: el día, cualquier líder de ese coordinador puede
+      llevarse uno hasta completar su número (de 70 líderes vienen 10, porque así lo planeó él).
+    - **Carros de confianza = inventario**: los anotan los coordinadores en su panel (placa, conductor,
+      celular) y **cuentan dentro de su número** (Jorge tiene 10 y anotó 3: la empresa pone 7); no
+      pasan de su número. Una placa va una sola vez en la campaña (si dos coordinadores la anotan, el
+      admin decide). El admin pone la **fecha de cierre** de la lista; después la descarga en Excel
+      para la empresa (el total de cada punto y los carros de confianza) y, si cambia algo después,
+      EVE le recuerda mandarla otra vez.
+    - **Carros de la empresa: no se sabe nada antes**; se anotan en el punto ese día.
+    - **Encargado de punto, rol nuevo**: un usuario por punto, abierto en varios celulares a la vez. La
+      primera vez, cada celular pregunta «¿Quién usa este celular?»; así cada entrega queda con quién la
+      hizo, sin crear cuentas ese día. Solo ve su punto. Propuesta: sirve desde 3 días antes para
+      practicar (lo de práctica no cuenta) hasta la medianoche del día de elecciones.
+    - **Entregar un carro, en segundos**: el líder (por nombre o cédula; solo salen los de los
+      coordinadores del punto, con «le quedan N de 10»), la placa (si es de confianza, EVE la reconoce y
+      pone el conductor) y **una sola foto, normalmente del carro**; conductor y celular, opcionales. Si
+      el carro llega antes que el líder: «Llegó un carro, todavía sin líder», y queda esperando. Si el
+      coordinador ya completó su número, EVE avisa; si se entrega igual, queda con nota y marcado «de
+      más». Los volantes se llenan como siempre.
+    - **«Necesito más carros»**: el encargado dice cuántos y de qué coordinador (opcional) y una nota.
+      Al admin le llega al instante y como notificación, y puede responder («Van 5 en camino»). El botón
+      verde **«Ya se solucionó»** cierra el aviso. Llega al instante con la app abierta (eventos del
+      servidor y `LISTEN/NOTIFY` entre servidores) y como notificación con el celular bloqueado (Web
+      Push).
+    - **El día, el admin en vivo**: por punto, cuántos deben salir, entregados, esperando líder, sin
+      llegar y el estado (pidió carros, sin entregas hace un rato, solucionado); el detalle por
+      coordinador, las entregas con su foto y a quién llamar.
+    - Sin señal: el celular guarda el punto, los líderes de sus coordinadores y lo anotado (con las
+      fotos), y lo sube después sin repetirse.
+    - Salió con la aclaración del 10 nov: el reparto por líder, confirmar «Va / No va» cada carro de
+      confianza, «pedir más cupo», la planilla de papel y la pantalla del líder.
+    - Fases (por volver a calcular): planeación (puntos, carros por coordinador, inventario y Excel) y
+      el día (encargado, avisos, panel en vivo y simulacro); después, el cierre y el cobro.
     - Preguntas abiertas: ¿la empresa cobra por volante o por carro y día? ¿Los volantes vienen
-      numerados? ¿El Supervisor ve Transporte (hoy no)? ¿A qué hora vence el acceso del encargado
-      (propuesta: medianoche del día de elecciones)?
+      numerados? ¿El Supervisor ve Transporte (hoy no)?
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil
@@ -1018,9 +1006,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **10 nov 2026** — Maqueta de Transporte rehecha con la aclaración del usuario (punto 34, ADR 0002 a 0005
+  al día). Número fijo de carros por coordinador que pone el admin (los de confianza cuentan adentro),
+  inventario de confianza con fecha de cierre y Excel para la empresa, el encargado con un usuario por
+  punto en varios celulares, entregar con líder, placa y una foto, «Necesito más carros» y «Ya se
+  solucionó», y el panel del admin en vivo. 13 pantallas; no se tocó código. Espera el visto bueno.
+
 - **10 nov 2026** — Maqueta de Transporte, parte 1: la planeación antes del día de elecciones (punto 34).
   Solo el lienzo de diseño, 11 pantallas (Super Admin, Admin, coordinador en el celular, planilla del punto
-  y el líder); no se tocó código. Espera el visto bueno antes de programar.
+  y el líder); no se tocó código. Quedó reemplazada el mismo día por la de arriba.
 
 - **10 nov 2026** — Afiliados eliminados que vuelven a entrar (punto 37, ADR 0008). Subido a main («sube a
   main»; main no había avanzado, 37327f8). EVE guarda quién se eliminó (Pedagogía,

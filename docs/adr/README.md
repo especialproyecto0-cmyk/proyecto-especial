@@ -23,8 +23,8 @@ Se sube junto con el cambio que lo usa.
 | Número | Decisión | Estado |
 | --- | --- | --- |
 | [0001](0001-registrar-decisiones-con-adr.md) | Registrar las decisiones grandes con ADR | Aceptado (8 nov 2026) |
-| [0002](0002-transporte-dia-de-elecciones.md) | Transporte del día de elecciones: puntos, cupos, carros y entregas | Propuesto (8 nov 2026) |
-| [0003](0003-rol-encargado-de-punto.md) | Rol «Encargado de punto», con ayudantes | Propuesto (8 nov 2026) |
+| [0002](0002-transporte-dia-de-elecciones.md) | Transporte del día de elecciones: carros por coordinador, inventario de confianza y entregas | Propuesto (8 nov 2026) |
+| [0003](0003-rol-encargado-de-punto.md) | Rol «Encargado de punto»: un usuario por punto, en varios celulares | Propuesto (8 nov 2026) |
 | [0004](0004-avisos-al-instante-y-notificaciones.md) | Avisos al instante y notificaciones al celular | Propuesto (8 nov 2026) |
 | [0005](0005-puntos-de-transporte-de-la-plataforma.md) | Puntos de transporte de toda la plataforma | Propuesto (8 nov 2026) |
 | [0006](0006-libreta-del-visor.md) | «Mi libreta» del Visor: notas privadas y reuniones con lista de asistencia | Aceptado (8 nov 2026) |

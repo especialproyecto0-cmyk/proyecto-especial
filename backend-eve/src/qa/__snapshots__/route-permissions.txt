@@ -255,6 +255,16 @@ GET    /notebook-admin/person/:cedula/photos                            admin
 GET    /notebook-admin/person/:cedula/summary                           admin
 GET    /notebook-admin/pick                                             admin
 GET    /notebook-admin/visors                                           admin
+GET    /notebook/contacts                                               viewer
+POST   /notebook/contacts                                               viewer
+DELETE /notebook/contacts/:id                                           viewer
+PATCH  /notebook/contacts/:id                                           viewer
+DELETE /notebook/contacts/:id/photo                                     viewer
+POST   /notebook/contacts/:id/photo                                     viewer
+GET    /notebook/contacts/:id/photo-ticket                              viewer
+GET    /notebook/contacts/check                                         viewer
+POST   /notebook/contacts/send                                          viewer
+POST   /notebook/contacts/withdraw                                      viewer
 POST   /notebook/faces                                                  viewer
 GET    /notebook/meetings                                               viewer
 POST   /notebook/meetings                                               viewer
@@ -465,3 +475,7 @@ GET    /verify-returns/integrated                                       admin
 GET    /verify-returns/list                                             admin
 GET    /verify-returns/rejected                                         admin
 GET    /verify-returns/summary                                          admin
+GET    /visor-contacts                                                  admin
+POST   /visor-contacts/add                                              admin
+GET    /visor-contacts/count                                            admin
+POST   /visor-contacts/reject                                           admin

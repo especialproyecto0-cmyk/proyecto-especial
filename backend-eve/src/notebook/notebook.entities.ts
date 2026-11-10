@@ -212,3 +212,88 @@ export class NotebookNoteAccess {
   @Column({ type: 'timestamptz' })
   until: Date;
 }
+
+// Contactos del Visor (ver ADR 0009): gente que conoció y que quizá no está en EVE (también los «de
+// fuera» de sus reuniones, que pasan solos). Es suyo como lo demás; solo lo que él MANDA al Admin
+// («Pasar a afiliado», uno o varios a la vez) le llega al Admin en «Del Visor», con su nota.
+export type ContactStatus = 'pending' | 'added' | 'rejected';
+
+@Entity('notebook_contacts')
+@Index(['ownerUserId', 'clientId'], { unique: true })
+@Index(['ownerUserId', 'createdAt'])
+@Index(['ownerUserId', 'cedula'])
+@Index(['status', 'sentAt'])
+export class NotebookContact {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  ownerUserId: number;
+
+  // Lo pone el celular: si se guardó sin señal y se manda dos veces, entra una
+  @Column({ type: 'text' })
+  clientId: string;
+
+  @Column({ type: 'text' })
+  firstName: string;
+
+  // Para mandarlo al Admin hacen falta (en la libreta se puede dejar vacío)
+  @Column({ type: 'text', default: '' })
+  lastName: string;
+
+  @Column({ type: 'text', nullable: true })
+  phone: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  cedula: string | null;
+
+  // «¿Dónde la conociste?»
+  @Column({ type: 'text', nullable: true })
+  place: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  photoPath: string | null;
+
+  // Si vino de «los de fuera» de una reunión
+  @Column({ type: 'int', nullable: true })
+  meetingId: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  guestId: number | null;
+
+  // ---- «Pasar a afiliado» ----
+  @Column({ type: 'text', nullable: true })
+  status: ContactStatus | null;
+
+  // El líder que escogió el Visor (el Admin lo puede cambiar al agregar)
+  @Column({ type: 'text', nullable: true })
+  leaderCedula: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  sentAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  decidedAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  decidedByName: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  rejectReason: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  rejectNote: string | null;
+
+  // Con qué líder quedó (o por qué no entró, si fue un cruce o un error)
+  @Column({ type: 'text', nullable: true })
+  addedLeaderCedula: string | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+}

@@ -1616,6 +1616,30 @@
     "what": "Elimina la campaña de prueba (suspendida y escribiendo su nombre).",
     "expect": "No deja eliminar una campaña activa.",
     "tag": "datos"
+   },
+   {
+    "id": "sup-mov-registro",
+    "what": "En una campaña: sube un Excel de afiliados, crea uno a mano, que un digitador digite otro, borra afiliados por lista de cédulas con un motivo, «Borrar TODO» y vuelve a subir.",
+    "expect": "Cada carga queda con quién la subió, el archivo y cuántos entraron (nuevos, ya estaban, cruces, con error); cada borrado, con su nombre, el motivo de la lista y cuántos salieron; lo uno por uno se suma por persona. Nada de esto guarda cédulas ni direcciones, y solo lo ve el Super Admin.",
+    "tag": null
+   },
+   {
+    "id": "sup-mov-calendario",
+    "what": "Como Super Admin, abre «Movimientos» (la pestaña, o «Movimientos ›» en la tarjeta de una campaña), escoge la campaña y recorre los meses con ‹ ›. Prueba los botones Todo, Cargas de Excel, Borrados, Uno por uno e Integraciones y restauraciones.",
+    "expect": "Cada día dice «+N» (entraron) y «−N» (salieron), con puntos por las cargas, los borrados, las integraciones y las restauraciones; lo de antes de empezar el registro sale «reconstruido». Arriba, la curva de afiliados día por día y el resumen del mes. En el celular, la lista de días con algo.",
+    "tag": null
+   },
+   {
+    "id": "sup-mov-dia",
+    "what": "Toca un día del calendario (en el celular, uno de la lista).",
+    "expect": "Sale cada movimiento con su hora, quién, el archivo, lo que dio («1.200 afiliados nuevos · 30 ya estaban…») y el motivo; debajo, lo uno por uno por persona («Pedro Pérez digitó 85 afiliados») y cuántos había al cierre. En el computador va al lado; en el celular, en una ventana.",
+    "tag": null
+   },
+   {
+    "id": "sup-mov-excel",
+    "what": "En Movimientos, «⬇ Excel»: el mes, todo, o entre dos fechas.",
+    "expect": "Baja un Excel con tres hojas (Por día, Movimientos y Uno por uno) del rango escogido, sin cédulas.",
+    "tag": null
    }
   ]
  },

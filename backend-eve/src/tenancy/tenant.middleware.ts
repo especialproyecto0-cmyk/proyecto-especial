@@ -19,7 +19,7 @@ export function tenantMiddleware(tenancy: TenancyService) {
     const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
     if (!token) return next();
 
-    let payload: { role?: string; cid?: number; username?: string } | null = null;
+    let payload: { role?: string; cid?: number; username?: string; imp?: string } | null = null;
     try {
       payload = jwt.verify(token);
     } catch {
@@ -28,7 +28,11 @@ export function tenantMiddleware(tenancy: TenancyService) {
     if (!payload || payload.role === 'superadmin') return next();
 
     const campaignId = Number(payload.cid ?? tenancy.defaultCampaignId());
-    const user = payload.username && payload.role ? { username: payload.username, role: payload.role } : undefined;
+    // imp: el Super Admin dando soporte (para anotar quién fue, ver movements.service.ts)
+    const user =
+      payload.username && payload.role
+        ? { username: payload.username, role: payload.role, ...(payload.imp ? { impersonatedBy: payload.imp } : {}) }
+        : undefined;
     const enter = (campaign: Campaign | undefined) => {
       if (!campaign) {
         res.status(401).json({ message: 'Tu campaña ya no existe. Vuelve a iniciar sesión.' });

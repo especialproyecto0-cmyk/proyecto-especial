@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
-import { EntryOptions, enteredByColumns, fillMissingPersonFields } from '../shared/entry-options.js';
+import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } from '../shared/entry-options.js';
+import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { affiliatePhotoKey, deletePhoto, existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
@@ -94,6 +95,8 @@ export class AffiliatesService {
     private readonly pedagogyFlagsRepository: Repository<AffiliatePedagogyFlag>,
     // El rastro de los eliminados (ver affiliate-removals.service.ts)
     @Optional() private readonly removals?: AffiliateRemovalsService,
+    // «Movimientos» de la campaña (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   // Reconecta por cédula: cuando un afiliado se crea (uno por uno o por
@@ -529,6 +532,8 @@ export class AffiliatesService {
         new Date(),
         !opts.enteredBy || !!opts.seenByAdmin,
       );
+      const how = entryHow(opts);
+      if (how) await this.movements?.countEntry('affiliate', how, { added: 1 }, opts.enteredBy?.name ?? opts.adminName ?? null);
       const reconnected = await this.affiliatesRepository.findOneBy({ personCedula: data.cedula });
       return { affiliate: reconnected ?? saved, isNew, personExisted };
     }
@@ -1072,5 +1077,6 @@ export class AffiliatesService {
     });
     await this.claimAttemptsRepository.delete({ personCedula });
     await this.affiliatesRepository.delete({ personCedula });
+    await this.movements?.countEntry('affiliate', 'ficha', { removed: 1 }, removal.byName ?? null);
   }
 }

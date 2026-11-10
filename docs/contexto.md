@@ -208,6 +208,8 @@ campo no la tienen. No se guarda la IP.
     alerta si vuelven a entrar (aceptado, punto 37).
   - [0009](adr/0009-contactos-del-visor.md) Contactos del Visor y «Del Visor» del Admin, con envío en
     bloque (aceptado, punto 36).
+  - [0010](adr/0010-movimientos-de-cada-campana.md) Movimientos de cada campaña: historial en calendario,
+    solo el Super Admin (aceptado, punto 38).
 
 ## 9. Propuestas y pendientes
 
@@ -1023,34 +1025,46 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       y `[eli-borrar-todo]` en `qa/escribe/e2e/46-eliminados.spec.mjs` (campaña nueva, sin capturas ni trazas
       porque usa el código de seguridad).
 
-38. **Movimientos de cada campaña (historial en calendario)** — **Propuesta** (10 nov 2026; esperando el visto
-    bueno). El usuario: «necesito como un historial de digitación, o más bien de ingreso de información en las
+38. **Movimientos de cada campaña (historial en calendario)** — **Hecho, en la rama** (10 nov 2026; ADR
+    0010). El usuario: «necesito como un historial de digitación, o más bien de ingreso de información en las
     campañas, como un calendario: se ha ingresado tanta info, subió el Excel con tantos registros, después borró
-    y subió tal… un historial de cómo movió la información esa campaña».
-    - Hoy hay pedazos:
-      - el calendario de cada digitador o coordinador (Digitadores);
-      - los respaldos «antes de…» de cada borrado;
-      - «Digitado por» y la fecha de registro de cada afiliado.
-
-      Falta una vista de toda la campaña. Las cargas de Excel y los ingresos manuales no quedan registrados;
-      lo borrado ya no se ve.
-    - Propuesta:
-      - un registro de **movimientos** por campaña (en `public`, con `campaignId`, para que sobreviva a
-        «Borrar TODO» y a restaurar un respaldo):
-        - cada carga de Excel (archivo, nuevos, actualizados, cruces, errores, quién);
-        - cada borrado (cuál, cuántos, motivo, quién);
-        - cada integración (planillas, coordinadores, otra campaña) y cada restauración;
-        - los «Del Visor» agregados;
-      - lo uno por uno (manual, digitadores, coordinadores) va **sumado por día y por persona**, no fila por
-        fila.
-      - Pantalla: un **calendario** (cada día con «+1.240 / −30») y, al tocar un día, la lista de lo que pasó;
-        arriba, cómo creció la base (afiliados al cierre de cada día).
-      - Sin cédulas ni direcciones en el registro: solo números, nombres de usuarios y de archivos.
-    - Por decidir:
-      - quién lo ve (el Super Admin por campaña, el Admin de la campaña, o los dos);
-      - si se reconstruye lo de antes con la fecha de registro de cada afiliado (sin los borrados).
+    y subió tal… un historial de cómo movió la información esa campaña». Decisiones del usuario (10 nov): «solo
+    yo como super admin» y reconstruir lo de antes con la fecha de registro, marcado «reconstruido».
+    **Cómo quedó:**
+    - Servidor (`backend-eve/src/movements/`):
+      - cuatro tablas en `public` con `campaignId` (sobreviven a «Borrar TODO» y a restaurar):
+        `campaign_movements` (lo que se hace de una vez), `campaign_day_activity` (lo uno por uno, sumado por
+        día, qué, cómo y quién), `campaign_day_totals` (cuántos había al cierre de cada día) y
+        `campaign_movement_starts` (desde cuándo se registra y si ya se reconstruyó);
+      - borrados: el `BackupBeforeInterceptor` lo anota cuando la ruta termina bien (`DELETION_COUNTS` en
+        `movement-rules.ts`; una prueba revisa que ninguna ruta con `@BackupBefore` se quede sin su línea);
+      - cargas de Excel: `@RecordUpload(...)` en las tres rutas `bulk-upload`; el líder nuevo cuenta también su
+        propio afiliado (`selfAffiliate` en la respuesta);
+      - uno por uno: `create` de afiliados, líderes y coordinadores, y `remove` desde la ficha
+        (`entryHow` en `shared/entry-options.ts`: a mano, digitado o el Excel sin internet del digitador);
+      - integrar una planilla, agregar contactos del Visor, integrar una campaña en otra, restaurar un respaldo
+        (con cuántos había antes y cuántos quedaron) y restaurar personas, cada uno en un movimiento;
+      - quién: el de la petición (también el Super Admin dando soporte, «superadmin (como …)»);
+      - la vuelta de cada hora mide los totales y reconstruye lo de antes; rutas del Super Admin
+        `platform/campaigns/:id/movements/month|day|totals|export.xlsx`.
+    - Pantallas: Super Admin › «Movimientos» y «Movimientos ›» en la tarjeta de cada campaña
+      (`PlatformMovements.jsx`, `utils/movements.js`): la curva de afiliados, el calendario con «+N / −N» y
+      puntos por tipo, los botones Todo · Cargas de Excel · Borrados · Uno por uno · Integraciones y
+      restauraciones, el detalle del día (al lado en el computador; ventana en el celular) y «⬇ Excel» (el mes,
+      todo o entre dos fechas).
+    - Sin cédulas ni direcciones; del motivo de un borrado por lista se guarda solo el de la lista.
+    - QA: `[sup-mov-registro]`, `[sup-mov-calendario]`, `[sup-mov-dia]` y `[sup-mov-excel]` en
+      `qa/escribe/e2e/51-movimientos.spec.mjs` (campaña nueva, sin capturas automáticas ni trazas).
 
 ## 10. Historial de entregas
+
+- **10 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). En la rama, esperando la QA completa.
+  - El Super Admin ve, por campaña, un calendario con lo que entró y salió cada día; al tocar un día, cada carga
+    de Excel (archivo, quién, nuevos, ya estaban, cruces, errores), cada borrado (cuál, cuántos, motivo), las
+    integraciones y restauraciones, y lo uno por uno de cada persona; arriba, la curva de afiliados. Lo de
+    antes se reconstruyó con la fecha de registro y así se dice.
+  - Pruebas: pantallas 695; servidor 928; lint y compilación sin errores; navegador en computador y celular.
+  - QA nueva: `51-movimientos` (2 pruebas) bien.
 
 - **10 nov 2026** — Contactos de «Mi libreta» y «Del Visor» del Admin, con envío en bloque (punto 36, ADR
   0009). Subido a main («súbelo a main»; main no había avanzado, ff7f812).

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { MovementsService } from '../movements/movements.service.js';
 import { AffiliateRemovalsService, removalText, type RemovalInfo } from '../affiliates/affiliate-removals.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThan, Not, Repository } from 'typeorm';
@@ -106,6 +107,8 @@ export class DigitizerSheetsService {
     private readonly tenancy: TenancyService,
     // El rastro de los eliminados: en la revisión del Admin, «Eliminado antes» con el porqué
     @Optional() private readonly removals?: AffiliateRemovalsService,
+    // «Movimientos» de la campaña (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   // ================= Configuración =================
@@ -657,7 +660,7 @@ export class DigitizerSheetsService {
             leaderCedula: d.leaderCedula,
           },
           // El Admin integra: ya vio la marca «ya se había eliminado» en la planilla
-          { keepExistingPerson: !!roles?.length, enteredBy, seenByAdmin: true },
+          { keepExistingPerson: !!roles?.length, enteredBy, seenByAdmin: true, via: 'planilla' },
         );
         result = isNew ? 'new' : 'existing';
       } catch (err) {
@@ -687,6 +690,12 @@ export class DigitizerSheetsService {
         now,
       );
     }
+    if (drafts.length > 0)
+      await this.movements?.record(this.tenancy.currentCampaignId(), {
+        kind: 'integracion',
+        title: `Integró la planilla que digitó ${enteredBy.name}`,
+        counts: { affiliatesIn: counts.new, existing: counts.existing, crosses: counts.cross, errors: counts.error, pending: waiting },
+      });
     return { sheetId, ...counts, waiting };
   }
 

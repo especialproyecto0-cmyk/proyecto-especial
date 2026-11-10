@@ -5,6 +5,7 @@ import { CoordinatorsService } from './coordinators.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { RecordUpload } from '../movements/record-upload.interceptor.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
@@ -28,6 +29,7 @@ export class CoordinatorsController {
 
   @Post('bulk-upload')
   @Roles('admin')
+  @RecordUpload('coordinators')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   async bulkUpload(
     @UploadedFile() file: Express.Multer.File,

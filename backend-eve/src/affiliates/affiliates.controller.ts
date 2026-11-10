@@ -10,6 +10,7 @@ import { parseAffiliatePageQuery } from './affiliate-page.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { RecordUpload } from '../movements/record-upload.interceptor.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
@@ -197,6 +198,7 @@ export class AffiliatesController {
 
   @Post('bulk-upload')
   @Roles('admin')
+  @RecordUpload('affiliates')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   async bulkUpload(
     @UploadedFile() file: Express.Multer.File,

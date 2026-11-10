@@ -370,6 +370,10 @@ POST   /platform/campaigns/:id/digitizers/:cedula/suspend               superadm
 POST   /platform/campaigns/:id/enter                                    superadmin
 GET    /platform/campaigns/:id/leaders/:cedula/affiliates               superadmin
 POST   /platform/campaigns/:id/locate                                   superadmin
+GET    /platform/campaigns/:id/movements/day                            superadmin
+GET    /platform/campaigns/:id/movements/export.xlsx                    superadmin
+GET    /platform/campaigns/:id/movements/month                          superadmin
+GET    /platform/campaigns/:id/movements/totals                         superadmin
 GET    /platform/campaigns/:id/people                                   superadmin
 POST   /platform/campaigns/:id/reset-admin-password                     superadmin
 GET    /platform/campaigns/:id/structure                                superadmin

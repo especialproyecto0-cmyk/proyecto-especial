@@ -759,7 +759,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
-36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; Contactos sigue de propuesta; ADR 0006). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov en la rama). Feedback del jefe
+36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; Contactos sigue de propuesta; ADR 0006). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
     **Visor** (lo usa el jefe o su asistente con el mismo usuario); el Visor sigue sin cambiar los datos
     de la campaña. Una sección nueva con tres pestañas:
@@ -919,7 +919,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       «Quién vio mis notas» con todas las veces. El texto de arriba cambia a «El Admin ve tus reuniones. De
       tus notas solo ve cuántas: para leerlas necesita el código de seguridad, y tú te enteras». En la
       ficha, «🔒 Solo las ves tú» pasa a «🔒 Privadas».
-    **Ajustes del 10 nov (en la rama; el usuario: «eso que le avise al visor no es necesario», «eso de 15
+    **Ajustes del 10 nov (en main; el usuario: «eso que le avise al visor no es necesario», «eso de 15
     minutos creo que es mejor quitarlo», filtros en las dos pestañas y las fotos de reuniones en la ficha):**
     - El Visor **no ve nada** de quién abrió sus notas: sin aviso, sin «Quién vio mis notas» y sin texto
       del Admin (arriba de Mi libreta: «Tus notas, reuniones y recordatorios.»; en la ficha «🔒 Privadas»).
@@ -956,10 +956,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **10 nov 2026** — «Libreta del Visor» del Admin, ajustes (punto 36, ADR 0007; en la rama, plan aprobado):
+- **10 nov 2026** — «Libreta del Visor» del Admin, ajustes (punto 36, ADR 0007). Subido a main («dale,
+  súbelo a main cuando pase la QA»; main no había avanzado, 4a74d13):
   el Visor ya no ve nada de quién abrió sus notas; con el código quedan abiertas en esa sesión (no 15
   minutos) hasta «Cerrar las notas» o cerrar sesión; los filtros de «Mi libreta» también en el Admin
-  (Reuniones y Notas); en la ficha, «📷 Fotos» trae «Reuniones a las que fue» (Admin y Visor).
+  (Reuniones y Notas); en la ficha, «📷 Fotos» trae «Reuniones a las que fue» (Admin y Visor). Pruebas:
+  pantallas 674; servidor 887; lint y compilación sin errores; navegador en computador y celular. QA que
+  mira: 4015 bien, 0 fallas (22 saltadas); QA que escribe: 91 bien, 0 fallas, la base quedó como estaba.
 - **9 nov 2026** — «Libreta del Visor» para el Admin y arreglo de Notas (punto 36, ADR 0007). Subido a
   main («súbelo a main cuando pase la QA»; main no había avanzado, 61487c6). El Admin ve en Campo las reuniones del Visor (solo mirar, con Excel y PDF) y de sus
   notas solo cuántas; para leerlas pone el código de seguridad: 15 minutos, solo leer, 5 malos y espera

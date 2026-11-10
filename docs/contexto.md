@@ -956,8 +956,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `[lib-fotos-reunion]` en `qa/escribe/e2e/45-libreta-admin.spec.mjs` (campaña nueva, sin capturas ni
       trazas porque escribe el código).
 
-37. **Afiliados eliminados que vuelven a entrar** — **Hecho, en la rama** (10 nov 2026; ADR 0008; a main
-    cuando el usuario diga «súbelo a main»).
+37. **Afiliados eliminados que vuelven a entrar** — **Hecho, en main** (10 nov 2026; ADR 0008).
     El usuario (10 nov): «Si un afiliado fue eliminado y intentan ingresar de nuevo, dar una alerta para
     saber que se eliminó y por qué». Caso: en una pedagogía se elimina a alguien y otro coordinador con
     Digitar lo vuelve a digitar «como si no hubiera pasado nada». Decisiones del usuario:
@@ -993,13 +992,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **10 nov 2026** — Afiliados eliminados que vuelven a entrar (punto 37, ADR 0008), en la rama
-  (`claude/dreamy-mendel-nnvhaw`; a main cuando el usuario diga). EVE guarda quién se eliminó (Pedagogía,
+- **10 nov 2026** — Afiliados eliminados que vuelven a entrar (punto 37, ADR 0008). Subido a main («sube a
+  main»; main no había avanzado, 37327f8). EVE guarda quién se eliminó (Pedagogía,
   ficha o lista de cédulas), cuándo y por qué (motivo opcional); quien digita no ve nada; el verificador
   ve «Ya se eliminó como afiliado…» y puede rechazarlo con «Ya se había eliminado»; el Admin lo ve en las
   planillas, en Validación › «Volvieron a entrar» (lo que entró sin verificación) y en la ficha; lo que sube
-  el Admin por Excel sale como «volvieron a entrar», sin alerta; «Borrar TODO» lo vacía. Pruebas y QA:
-  ver abajo, en esta misma línea cuando termine.
+  el Admin por Excel sale como «volvieron a entrar», sin alerta; «Borrar TODO» lo vacía. La QA encontró que
+  en una campaña Edil el servidor cerraba las rutas nuevas (la lista blanca de la Edil): quedaron abiertas,
+  porque una Edil también elimina afiliados y tiene digitadores. Pruebas: pantallas 680; servidor 898; lint y
+  compilación sin errores; navegador en computador y celular. QA que mira: 4062 bien, 0 fallas (22
+  saltadas); QA que escribe: 95 bien, 0 fallas (incluidas las 4 nuevas de `46-eliminados`), la base quedó
+  como estaba. En una vuelta anterior falló una vez activar la verificación en dos pasos del Super Admin (el
+  primer código no entró; no tiene que ver con este cambio): pasó sola y en la vuelta completa siguiente.
 
 - **10 nov 2026** — «Libreta del Visor» del Admin, ajustes (punto 36, ADR 0007). Subido a main («dale,
   súbelo a main cuando pase la QA»; main no había avanzado, 4a74d13):

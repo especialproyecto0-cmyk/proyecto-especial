@@ -1,3 +1,5 @@
+import { AffiliateRemovalsService, cleanReason } from '../affiliates/affiliate-removals.service.js';
+import type { RemovalReason } from '../affiliates/affiliate-removal.entity.js';
 import { Injectable, BadRequestException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -52,7 +54,18 @@ export class SystemService {
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
     @InjectRepository(SystemSetting) private readonly settingsRepository: Repository<SystemSetting>,
     @Optional() private readonly tenancy?: TenancyService,
+    // El rastro de los afiliados eliminados (ver affiliate-removals.service.ts)
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) { }
+
+  // El motivo opcional (de la lista de motivos) y quién borra, para el rastro de eliminados
+  removalReason(reason: unknown, note: unknown) {
+    return cleanReason(reason, note);
+  }
+
+  removalBy(user: { username?: string; personCedula?: string | null; impersonatedBy?: string | null } | undefined): Promise<string> {
+    return this.removals?.whoName(user) ?? Promise.resolve(user?.username ?? 'Admin');
+  }
 
   private securityCode(): string {
     return this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
@@ -96,6 +109,10 @@ export class SystemService {
     // "cruces" acumulados de varias cargas, cuando la carga actual solo tenía
     // unas pocas decenas — hacía la comparación contra Elector inservible).
     await this.claimAttemptsRepository.createQueryBuilder().delete().from(AffiliateClaimAttempt).execute();
+
+    // El rastro de los afiliados eliminados también: si se borra la base y se
+    // sube otra vez, no hay nada que avisar (ver ADR 0008)
+    const removalsCount = (await this.removals?.clearAll()) ?? 0;
 
     // Personas: se borran TODAS menos las que tienen una credencial de acceso
     // (users.personCedula) — un Usuario apunta a su Persona con llave foránea,
@@ -150,6 +167,7 @@ export class SystemService {
         coordinators: coordinatorsCount,
         groups: groupsCount,
         claimAttempts: claimAttemptsCount,
+        removals: removalsCount,
         persons: personsCountBefore - personsCountAfter,
       },
     };
@@ -226,9 +244,16 @@ export class SystemService {
     return { found, notFound: cedulas.length - found };
   }
 
-  async wipeAffiliatesByCedulas(cedulas: string[], specialCode: string): Promise<{ deleted: number }> {
+  // removal: quién y, si lo pusieron, el motivo (uno para toda la lista): queda en el rastro de eliminados
+  async wipeAffiliatesByCedulas(
+    cedulas: string[],
+    specialCode: string,
+    removal: { byName?: string; reason?: RemovalReason | null; reasonNote?: string | null } = {},
+  ): Promise<{ deleted: number }> {
     assertSecurityCode(specialCode, this.securityCode());
     if (cedulas.length === 0) return { deleted: 0 };
+
+    await this.removals?.record(cedulas, 'lista', removal.byName ?? 'Admin', { reason: removal.reason ?? null, reasonNote: removal.reasonNote ?? null });
 
     const deleted = await sumInParts(cedulas, async (part) => (await this.affiliatesRepository.delete({ personCedula: In(part) }))?.affected);
     // Mismo rastro que deja AffiliatesService.remove() para una sola cédula.

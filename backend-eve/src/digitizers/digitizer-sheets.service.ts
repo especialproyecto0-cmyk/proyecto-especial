@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { AffiliateRemovalsService, removalText } from '../affiliates/affiliate-removals.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThan, Not, Repository } from 'typeorm';
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
@@ -103,6 +104,8 @@ export class DigitizerSheetsService {
     @InjectRepository(DigitizerDraft) private readonly draftsRepository: Repository<DigitizerDraft>,
     private readonly affiliatesService: AffiliatesService,
     private readonly tenancy: TenancyService,
+    // El rastro de los eliminados: en la revisión del Admin, «Eliminado antes» con el porqué
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) {}
 
   // ================= Configuración =================
@@ -407,6 +410,9 @@ export class DigitizerSheetsService {
               (count(d.id) FILTER (WHERE d.result = 'existing'))::int AS "integratedExisting",
               (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected')))::int AS "notIntegrated",
               (count(d.id) FILTER (WHERE a."leaderCedula" = d."leaderCedula"))::int AS "inBase",
+              -- Lo que falta integrar y ya se había eliminado como afiliado (ver affiliate_removals)
+              (count(d.id) FILTER (WHERE d.pending AND EXISTS (
+                SELECT 1 FROM affiliate_removals r WHERE r."personCedula" = d."personCedula" AND r."returnedAt" IS NULL)))::int AS "removedBefore",
               min(d."createdAt") AS "firstAt", max(d."createdAt") AS "lastAt"
          ${SHEETS_FROM}
          LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id
@@ -439,6 +445,8 @@ export class DigitizerSheetsService {
         r.status === 'open'
           ? { new: r.new, existing: r.existing, cross: r.cross }
           : { integrated: r.integratedNew, existing: r.integratedExisting, notIntegrated: r.notIntegrated, inBase: r.inBase },
+      // Lo que falta integrar y ya se había eliminado como afiliado («2 ya se habían eliminado»)
+      removedBefore: r.removedBefore ?? 0,
       // De un coordinador: cómo va la verificación (los integrados también, si ya se integró una parte)
       verify: r.fromCoordinator
         ? { toVerify: r.toVerify, ok: r.verifiedOk, unlisted: r.verifiedUnlisted, rejected: r.rejected, integrated: r.integratedNew + r.integratedExisting }
@@ -546,6 +554,8 @@ export class DigitizerSheetsService {
         ORDER BY s.day, s.id, d."createdAt", d.id`,
       [sheetIds],
     );
+    // Lo que falta integrar y ya se había eliminado como afiliado (el digitador no lo ve; el Admin, sí)
+    const removed = (await this.removals?.openFor(rows.filter((r) => r.pending).map((r) => r.personCedula))) ?? new Map();
     return rows.map((r) => ({
       id: r.id,
       sheetId: r.sheetId,
@@ -576,6 +586,7 @@ export class DigitizerSheetsService {
       verifiedByName: r.verifiedByName ?? null,
       verifiedAt: r.verifiedAt ?? null,
       typedName: r.typedFirstName || r.typedLastName ? fullName(r.typedFirstName ?? r.firstName, r.typedLastName ?? r.lastName) : null,
+      removedBefore: r.pending && removed.has(r.personCedula) ? removalText(removed.get(r.personCedula)!) : null,
       ...this.rowState(r),
     }));
   }

@@ -10,6 +10,7 @@ import { Group } from '../groups/group.entity.js';
 import { Person } from '../people/person.entity.js';
 import { SystemSetting } from './system-setting.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { AffiliatesModule } from '../affiliates/affiliates.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,8 @@ import { AuthModule } from '../auth/auth.module.js';
       SystemSetting,
     ]),
     AuthModule,
+    // El rastro de los eliminados (AffiliateRemovalsService)
+    AffiliatesModule,
   ],
   controllers: [SystemController],
   providers: [SystemService],

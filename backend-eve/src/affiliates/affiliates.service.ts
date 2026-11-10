@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
 import { EntryOptions, enteredByColumns, fillMissingPersonFields } from '../shared/entry-options.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -21,6 +21,8 @@ import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
 import { compactReport, REPORT_COLUMNS, REPORT_DATA_SQL, toReportRow, type CompactReport } from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
+import { AffiliateRemovalsService } from './affiliate-removals.service.js';
+import type { RemovalReason, RemovalSource } from './affiliate-removal.entity.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -90,6 +92,8 @@ export class AffiliatesService {
     private readonly photoReviewsRepository: Repository<AffiliatePhotoReview>,
     @InjectRepository(AffiliatePedagogyFlag)
     private readonly pedagogyFlagsRepository: Repository<AffiliatePedagogyFlag>,
+    // El rastro de los eliminados (ver affiliate-removals.service.ts)
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) {}
 
   // Reconecta por cédula: cuando un afiliado se crea (uno por uno o por
@@ -517,6 +521,8 @@ export class AffiliatesService {
     if (isNew) {
       await this.reconnectPhotos([data.cedula]);
       await this.reconnectPedagogyFlags([data.cedula]);
+      // Si se había eliminado, queda que volvió: lo de otro le sale al Admin en «Volvieron a entrar»
+      await this.removals?.markReturned([data.cedula], opts.enteredBy ? 'digitado' : 'admin', opts.enteredBy?.name ?? opts.adminName ?? 'Admin');
       const reconnected = await this.affiliatesRepository.findOneBy({ personCedula: data.cedula });
       return { affiliate: reconnected ?? saved, isNew, personExisted };
     }
@@ -527,7 +533,8 @@ export class AffiliatesService {
   // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en
   // coordinators.service.ts. Este es el más importante de los 3: los Afiliados
   // son la mayoría de las filas en una carga real (40 mil de 40 mil).
-  async bulkCreate(rows: CreateAffiliateInput[]): Promise<any[]> {
+  // adminName: quien sube el Excel (los que se habían eliminado quedan «volvieron a entrar», sin alerta)
+  async bulkCreate(rows: CreateAffiliateInput[], adminName = 'Admin'): Promise<any[]> {
     const results: any[] = [];
 
     const leaderCedulasInRows = [...new Set(rows.map((r) => r.leaderCedula).filter(Boolean))];
@@ -627,6 +634,12 @@ export class AffiliatesService {
     // gusto. Si el afiliado no tenía nada que reconectar, esto simplemente no
     // encuentra nada en Amazon y no cambia nada.
     const newCedulas = results.filter((r) => r.success && r.isNew).map((r) => r.cedula);
+    // Los que se habían eliminado y el Admin vuelve a subir: «volvieron a entrar» en el resultado (sin alerta)
+    if (this.removals && newCedulas.length > 0) {
+      const returned = await this.removals.openFor(newCedulas);
+      for (const r of results) if (r.success && r.isNew && returned.has(r.cedula)) r.returnedAfterRemoval = true;
+      await this.removals.markReturned([...returned.keys()], 'admin', adminName);
+    }
     this.reconnectPhotos(newCedulas).catch((err) => {
       console.warn('Reconectar fotos tras la carga masiva falló:', err);
     });
@@ -1037,11 +1050,20 @@ export class AffiliatesService {
 
   // Un afiliado no tiene nada "debajo" — se puede borrar directo. Limpiamos
   // también su rastro en affiliate_claim_attempts, para no dejar filas huérfanas.
-  async remove(personCedula: string): Promise<void> {
+  // Queda el rastro de que se eliminó (con el motivo, si lo pusieron): si lo
+  // vuelven a digitar, el verificador y el Admin lo ven.
+  async remove(
+    personCedula: string,
+    removal: { byName?: string; reason?: RemovalReason | null; reasonNote?: string | null; source?: RemovalSource } = {},
+  ): Promise<void> {
     const affiliate = await this.affiliatesRepository.findOneBy({ personCedula });
     if (!affiliate) {
       throw new BadRequestException(`No existe un afiliado con cédula "${personCedula}"`);
     }
+    await this.removals?.record([personCedula], removal.source ?? 'ficha', removal.byName ?? 'Admin', {
+      reason: removal.reason ?? null,
+      reasonNote: removal.reasonNote ?? null,
+    });
     await this.claimAttemptsRepository.delete({ personCedula });
     await this.affiliatesRepository.delete({ personCedula });
   }

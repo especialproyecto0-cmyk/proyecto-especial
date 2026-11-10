@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Patch, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Patch, Post, Body, Param, Req, UseGuards } from '@nestjs/common';
 import { SystemService, type SettingsPatch } from './system.service.js';
 import { addedMunicipalities, officialMunicipality } from '../shared/municipalities.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
@@ -61,8 +61,12 @@ export class SystemController {
   @Delete('wipe-affiliates-by-cedulas')
   @Roles('admin')
   @BackupBefore('Borrar afiliados por lista de cédulas')
-  wipeAffiliatesByCedulas(@Body() body: { cedulas: string[]; specialCode: string }) {
-    return this.systemService.wipeAffiliatesByCedulas(body.cedulas ?? [], body.specialCode);
+  // body: { cedulas, specialCode, reason?, note? } — el motivo (opcional) queda en el rastro de eliminados
+  async wipeAffiliatesByCedulas(@Body() body: { cedulas: string[]; specialCode: string; reason?: unknown; note?: unknown }, @Req() req?: any) {
+    return this.systemService.wipeAffiliatesByCedulas(body.cedulas ?? [], body.specialCode, {
+      ...this.systemService.removalReason(body.reason, body.note),
+      byName: await this.systemService.removalBy(req?.user),
+    });
   }
 
   // POST /system/wipe-leaders-by-cedulas/preview   body: { cedulas: [...] }

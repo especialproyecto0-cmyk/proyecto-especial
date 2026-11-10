@@ -13,6 +13,8 @@ import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 export interface EntryOptions {
   enteredBy?: { username: string; name: string };
   keepExistingPerson?: boolean;
+  // El Admin que lo crea (sin enteredBy): queda como quien lo volvió a meter si se había eliminado
+  adminName?: string;
 }
 
 interface PersonFieldsInput {

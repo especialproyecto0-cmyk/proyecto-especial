@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   Req,
+  Optional,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -24,6 +25,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
+import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
 
 function parseRoundId(raw: string | undefined): number {
   const id = Number(raw);
@@ -36,7 +38,11 @@ function parseRoundId(raw: string | undefined): number {
 @Controller('affiliate-pedagogy')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AffiliatePedagogyController {
-  constructor(private readonly service: AffiliatePedagogyService) {}
+  constructor(
+    private readonly service: AffiliatePedagogyService,
+    // Quién confirma las eliminaciones (queda en el rastro de eliminados)
+    @Optional() private readonly removals?: AffiliateRemovalsService,
+  ) {}
 
   // ---- Panel del Pedagogo ----
 
@@ -300,12 +306,14 @@ export class AffiliatePedagogyController {
     @Query('leaderCedula') leaderCedula?: string,
     @Query('coordinatorCedula') coordinatorCedula?: string,
     @Query('pedagogoCedula') pedagogoCedula?: string,
+    @Req() req?: any,
   ) {
     if (!file) {
       throw new BadRequestException('Falta el archivo');
     }
     const rows = await parseExcelSheet(file.buffer);
     const cedulas = rows.map((r) => String(r.CEDULA ?? '').trim()).filter(Boolean);
+    const by = (await this.removals?.whoName(req?.user)) ?? 'Admin';
     return this.service.confirmDeletions(
       {
         roundId: roundId ? Number(roundId) : undefined,
@@ -314,6 +322,7 @@ export class AffiliatePedagogyController {
         pedagogoCedula: pedagogoCedula || undefined,
       },
       cedulas,
+      by,
     );
   }
 

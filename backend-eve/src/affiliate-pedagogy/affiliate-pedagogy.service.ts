@@ -11,6 +11,7 @@ import { Affiliate, PedagogyFlagReason } from '../affiliates/affiliate.entity.js
 import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { User, PublicUser, publicUser } from '../users/user.entity.js';
+import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
 import { cleanIds } from '../shared/id-list.js';
 import { inParts, ROWS_PER_INSERT, sumInParts } from '../shared/in-parts.js';
 
@@ -106,6 +107,8 @@ export class AffiliatePedagogyService implements OnModuleInit {
     @InjectRepository(Leader) private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     @Optional() private readonly tenancy?: TenancyService,
+    // El rastro de eliminados: si lo vuelven a digitar, el verificador y el Admin ven por qué se fue
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) {}
 
   // Rellena affiliate_pedagogy_flags con quien ya estuviera marcado ANTES de
@@ -747,6 +750,7 @@ export class AffiliatePedagogyService implements OnModuleInit {
   async confirmDeletions(
     filters: { roundId?: number; leaderCedula?: string; coordinatorCedula?: string; pedagogoCedula?: string },
     uploadedCedulas: string[],
+    removedByName = 'Admin',
   ): Promise<{
     deleted: Array<{ personCedula: string; name: string }>;
     stillPending: Array<{ personCedula: string; name: string }>;
@@ -757,6 +761,19 @@ export class AffiliatePedagogyService implements OnModuleInit {
     const toDelete = flagged.filter((f) => uploadedSet.has(f.personCedula));
     const stillPending = flagged.filter((f) => !uploadedSet.has(f.personCedula));
 
+    // El rastro, con el motivo y la ronda de la marca y quién la puso
+    await this.removals?.record(
+      toDelete.map((f) => f.personCedula),
+      'pedagogia',
+      removedByName,
+      {},
+      new Map(
+        toDelete.map((f) => [
+          f.personCedula,
+          { reason: f.reason, reasonNote: f.comment, roundName: f.roundName || null, flaggedByName: f.flaggedByName || null },
+        ]),
+      ),
+    );
     for (const f of toDelete) {
       // Mismo rastro que deja AffiliatesService.remove() para una sola cédula.
       await this.claimAttemptsRepository.delete({ personCedula: f.personCedula });

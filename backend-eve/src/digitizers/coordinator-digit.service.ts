@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
   OnApplicationBootstrap,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -60,6 +61,7 @@ import {
   type AlertKind,
 } from './coordinator-alerts.js';
 import { PersonPhotoService } from '../people/person-photo.service.js';
+import { AffiliateRemovalsService, removalText } from '../affiliates/affiliate-removals.service.js';
 import { assembleDays, fillActivityHistory, plazoList, recordActivity, SYNC_PERIODS_SQL, verifierHistory } from './coordinator-activity.js';
 import { syncDigitizerPeriods } from './digitizer-activity.js';
 import {
@@ -225,6 +227,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     private readonly personPhotos: PersonPhotoService,
     private readonly affiliatesService: AffiliatesService,
     private readonly tenancy: TenancyService,
+    // El rastro de los eliminados: la alerta «Ya se eliminó como afiliado…» al verificar
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) {}
 
   // Al arrancar, en cada campaña: la foto de registro de lo que ya entró (una sola vez)
@@ -358,6 +362,15 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       people.address.set(r.coordinator, r.coordAddress);
     }
     const { byRecord } = analyzeCoordinatorRows(rows, people, await this.alertSettings());
+    // Los que ya se habían eliminado (y no han vuelto a entrar): quien digita no lo ve; el verificador y el Admin, sí
+    const removed = (await this.removals?.openFor(rows.map((r) => r.cedula))) ?? new Map();
+    for (const r of rows) {
+      const info = removed.get(r.cedula);
+      if (!info) continue;
+      const list = byRecord.get(r.id) ?? [];
+      list.unshift({ kind: 'removed_before', tone: 'bad', text: removalText(info) });
+      byRecord.set(r.id, list);
+    }
     return { byRecord, summary: alertSummary(rows, byRecord) };
   }
 

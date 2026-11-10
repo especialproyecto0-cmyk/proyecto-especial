@@ -11,6 +11,8 @@ export const REJECT_REASONS = {
   public_force: 'Policía o militar activo: no vota',
   minor: 'Menor de edad',
   fake_data: 'Datos repetidos o inventados',
+  // Ya se había eliminado como afiliado (sale la alerta «Ya se eliminó…» al verificar)
+  removed_before: 'Ya se había eliminado como afiliado',
   // Verificar otra campaña: la foto de registro es de una foto, de internet o la misma en varias personas
   fake_photo: 'La foto es falsa o repetida',
   other: 'Otro',

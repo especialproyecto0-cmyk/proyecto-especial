@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { AffiliatesService } from './affiliates.service.js';
+import { AffiliateRemovalsService, cleanReason } from './affiliate-removals.service.js';
 import { type ReviewDecision } from './affiliates.service.js';
 import { affiliatePhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
 import { parseAffiliatePageQuery } from './affiliate-page.js';
@@ -44,7 +45,12 @@ export class AffiliatesController {
   constructor(
     private readonly affiliatesService: AffiliatesService,
     @Optional() private readonly dataVersions?: DataVersions,
+    @Optional() private readonly removals?: AffiliateRemovalsService,
   ) {}
+
+  private whoName(req: any): Promise<string> {
+    return this.removals?.whoName(req?.user) ?? Promise.resolve(String(req?.user?.username ?? 'Admin'));
+  }
 
   // Toda la campaña: solo el personal. El Coordinador no — ve lo suyo en
   // /leaders/by-coordinator y /affiliates/progress/by-coordinator.
@@ -185,8 +191,8 @@ export class AffiliatesController {
 
   @Post()
   @Roles('admin')
-  create(@Body() data: any) {
-    return this.affiliatesService.create(data);
+  async create(@Body() data: any, @Req() req: any) {
+    return this.affiliatesService.create(data, { adminName: await this.whoName(req) });
   }
 
   @Post('bulk-upload')
@@ -198,6 +204,7 @@ export class AffiliatesController {
     @Body('sheetName') sheetName?: string,
     // Lo que se decidió antes de subir para las ciudades que no son de la lista (ver chosenMunicipality)
     @Body('cityChoices') cityChoices?: string,
+    @Req() req?: any,
   ) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
@@ -227,7 +234,7 @@ export class AffiliatesController {
       leaderCedula: fixedLeaderCedula || String(row['LIDER'] ?? row['CC LIDER'] ?? '').trim(),
     }));
 
-    return this.affiliatesService.bulkCreate(rows);
+    return this.affiliatesService.bulkCreate(rows, await this.whoName(req));
   }
 
   // GET /affiliates/:cedula/upload-signature — permiso temporal y firmado para
@@ -407,9 +414,11 @@ export class AffiliatesController {
     return this.affiliatesService.update(cedula, data);
   }
 
+  // body (opcional): { reason, note } — el porqué queda en el rastro de eliminados
   @Delete(':cedula')
   @Roles('admin', 'supervisor')
-  remove(@Param('cedula') cedula: string) {
-    return this.affiliatesService.remove(cedula);
+  async remove(@Param('cedula') cedula: string, @Body() body: { reason?: unknown; note?: unknown } = {}, @Req() req?: any) {
+    const { reason, reasonNote } = cleanReason(body?.reason, body?.note);
+    return this.affiliatesService.remove(cedula, { byName: await this.whoName(req), reason, reasonNote, source: 'ficha' });
   }
 }

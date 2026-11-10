@@ -11,6 +11,7 @@ import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.ent
 import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { AffiliatesModule } from '../affiliates/affiliates.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,8 @@ import { AuthModule } from '../auth/auth.module.js';
       User,
     ]),
     AuthModule,
+    // El rastro de los eliminados (AffiliateRemovalsService)
+    AffiliatesModule,
   ],
   controllers: [AffiliatePedagogyController],
   providers: [AffiliatePedagogyService],

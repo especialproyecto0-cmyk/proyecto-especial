@@ -44,7 +44,9 @@ export type AlertKind =
   | 'address_majority'
   | 'cedula_sequence'
   | 'missing_phone'
-  | 'missing_address';
+  | 'missing_address'
+  // Ya se había eliminado como afiliado (Pedagogía, su ficha o una lista): ver affiliate-removals.service.ts
+  | 'removed_before';
 // bad: raro · warn: incompleto · info: solo contexto (no cuenta como alerta)
 export type AlertTone = 'bad' | 'warn' | 'info';
 

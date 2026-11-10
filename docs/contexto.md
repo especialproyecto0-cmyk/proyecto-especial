@@ -728,6 +728,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       fila y sube después sin repetirse. El papel es el respaldo.
     - Fases: maqueta (~1 día), planeación (5–7 días), día de elecciones con avisos y simulacro (9–13),
       cierre y cobro (3–4); opcional después, que el líder registre su carro.
+    - **Maqueta de la parte 1, planeación (10 nov 2026): esperando visto bueno.** Lienzo con 11
+      pantallas: https://claude.ai/artifact/KGffmXsDSG8mtP8RtNy67C (privado). Super Admin › «Puntos de
+      transporte» (lista y nuevo punto con mapa); Admin › Transporte con Planeación (totales, «Para
+      revisar», tabla por punto y el panel del punto: carros proyectados, hora límite, encargados),
+      Cupos (cupo de cada coordinador, editable, y lo que piden) y Carros de confianza (Confirmado, No
+      va, Dárselo a otro líder); el coordinador en el celular (repartir el cupo por líder y escoger el
+      punto, «No te alcanza el cupo», sus carros de confianza por confirmar, registrar uno); la
+      planilla de papel del punto (respaldo sin señal) y lo que ve el líder (su punto, la hora y sus
+      carros). Idea nueva para aprobar: **el coordinador pide más cupo** desde la app con un motivo y
+      el admin le responde «Dar» o «No» en Cupos. Nombres, placas, direcciones y la fecha son de
+      ejemplo.
     - Preguntas abiertas: ¿la empresa cobra por volante o por carro y día? ¿Los volantes vienen
       numerados? ¿El Supervisor ve Transporte (hoy no)? ¿A qué hora vence el acceso del encargado
       (propuesta: medianoche del día de elecciones)?
@@ -991,6 +1002,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       porque usa el código de seguridad).
 
 ## 10. Historial de entregas
+
+- **10 nov 2026** — Maqueta de Transporte, parte 1: la planeación antes del día de elecciones (punto 34).
+  Solo el lienzo de diseño, 11 pantallas (Super Admin, Admin, coordinador en el celular, planilla del punto
+  y el líder); no se tocó código. Espera el visto bueno antes de programar.
 
 - **10 nov 2026** — Afiliados eliminados que vuelven a entrar (punto 37, ADR 0008). Subido a main («sube a
   main»; main no había avanzado, 37327f8). EVE guarda quién se eliminó (Pedagogía,

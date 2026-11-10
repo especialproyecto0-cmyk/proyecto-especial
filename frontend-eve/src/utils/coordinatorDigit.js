@@ -276,6 +276,8 @@ export const REJECT_OPTIONS = [
   ['name_mismatch', 'La cédula no coincide con el nombre'],
   ['bad_cedula', 'Cédula no existe o mal escrita'],
   ['duplicate', 'Repetido: ya estaba digitado o en la base'],
+  // Solo al verificar lo de los coordinadores: sale con la alerta «Ya se eliminó como afiliado…»
+  ['removed_before', 'Ya se había eliminado como afiliado'],
   ['deceased', 'Fallecido'],
   ['cancelled', 'Cédula cancelada o suspendida: no puede votar'],
   ['public_force', 'Policía o militar activo: no vota'],

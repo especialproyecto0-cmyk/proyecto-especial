@@ -46,6 +46,8 @@ export const ENTITY_EDIT = {
     title: 'Afiliado',
     endpoint: '/affiliates',
     fields: BASIC_FIELDS,
+    // Al eliminar, el motivo (opcional) queda en el rastro de eliminados
+    askDeleteReason: true,
     parent: {
       label: 'Líder',
       field: 'leaderCedula',

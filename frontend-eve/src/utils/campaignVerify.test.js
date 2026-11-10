@@ -108,5 +108,6 @@ describe('la foto en devolver y en «No entra»', () => {
     expect(ids.at(-2)).toBe('fake_photo')
     expect(ids.at(-1)).toBe('other')
     expect(ids).toContain('deceased')
+    expect(ids).not.toContain('removed_before')
   })
 })

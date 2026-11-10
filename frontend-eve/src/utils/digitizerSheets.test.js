@@ -160,9 +160,9 @@ describe('la revisión del admin', () => {
     expect(
       pendingTotals([
         { total: 23, counts: { new: 21, existing: 1, cross: 1 } },
-        { total: 20, counts: { new: 20, existing: 0, cross: 0 } },
+        { total: 20, counts: { new: 20, existing: 0, cross: 0 }, removedBefore: 2 },
       ]),
-    ).toEqual({ new: 41, existing: 1, cross: 1, total: 43, toVerify: 0, unlisted: 0 })
+    ).toEqual({ new: 41, existing: 1, cross: 1, total: 43, toVerify: 0, unlisted: 0, removedBefore: 2 })
     // De un coordinador: lo verificado y lo que falta
     expect(pendingTotals([{ total: 10, counts: { new: 6, existing: 0, cross: 0 }, verify: { toVerify: 3, ok: 4, unlisted: 2, rejected: 1 } }])).toMatchObject({
       new: 6,

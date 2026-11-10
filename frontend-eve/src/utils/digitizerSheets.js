@@ -291,8 +291,10 @@ export const sheetsText = (n) => plural(n, 'planilla', 'planillas')
 // Cómo entrarían las planillas marcadas, sumadas
 // (de un coordinador: new/existing/cross son solo lo ya verificado; toVerify, lo que falta)
 export function pendingTotals(sheets) {
-  const t = { new: 0, existing: 0, cross: 0, total: 0, toVerify: 0, unlisted: 0 }
+  const t = { new: 0, existing: 0, cross: 0, total: 0, toVerify: 0, unlisted: 0, removedBefore: 0 }
   for (const s of sheets) {
+    // Lo que ya se había eliminado como afiliado (solo le llega al Admin)
+    t.removedBefore += s.removedBefore ?? 0
     t.new += s.counts?.new ?? 0
     t.existing += s.counts?.existing ?? 0
     t.cross += s.counts?.cross ?? 0

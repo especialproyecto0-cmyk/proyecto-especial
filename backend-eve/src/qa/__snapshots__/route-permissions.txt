@@ -30,6 +30,11 @@ DELETE /affiliate-pedagogy/rounds/:id/photos                            admin
 GET    /affiliate-pedagogy/rounds/:id/photos                            admin
 GET    /affiliate-pedagogy/rounds/:id/photos/:leaderCedula              admin
 GET    /affiliate-pedagogy/rounds/:id/preview-delete                    admin
+GET    /affiliate-removals/count                                        admin
+GET    /affiliate-removals/person/:cedula                               admin, supervisor
+GET    /affiliate-removals/returns                                      admin
+POST   /affiliate-removals/returns/:id/keep                             admin
+POST   /affiliate-removals/returns/:id/remove                           admin
 GET    /affiliates                                                      admin, supervisor, viewer
 POST   /affiliates                                                      admin
 DELETE /affiliates/:cedula                                              admin, supervisor

@@ -72,6 +72,13 @@ describe('AffiliateRemovalsService', () => {
     expect(repo.update.mock.calls[1][1]).toMatchObject({ returnedVia: 'digitado', reviewedAt: null, returnedByName: 'PEDRO DIGITADOR' });
   });
 
+  it('lo que el Admin integra desde una planilla (ya vio la marca) no le queda pendiente', async () => {
+    const { repo, service } = removalsService();
+    const now = new Date('2026-11-10T15:00:00Z');
+    await service.markReturned(['3'], 'digitado', 'PEDRO DIGITADOR', now, true);
+    expect(repo.update.mock.calls[0][1]).toMatchObject({ returnedVia: 'digitado', reviewedAt: now });
+  });
+
   it('«Borrar TODO» lo vacía', async () => {
     const { repo, service } = removalsService();
     expect(await service.clearAll()).toBe(3);

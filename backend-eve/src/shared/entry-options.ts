@@ -15,6 +15,9 @@ export interface EntryOptions {
   keepExistingPerson?: boolean;
   // El Admin que lo crea (sin enteredBy): queda como quien lo volvió a meter si se había eliminado
   adminName?: string;
+  // Lo integra el Admin desde una planilla: ya vio «ya se había eliminado» antes de integrar, así que
+  // no le vuelve a salir en «Volvieron a entrar»
+  seenByAdmin?: boolean;
 }
 
 interface PersonFieldsInput {

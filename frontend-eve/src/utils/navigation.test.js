@@ -74,6 +74,13 @@ describe('menuFor', () => {
     expect(menuFor('supervisor', { when: { verifyReturns: true } }).some((i) => i.id === 'verifyReturns')).toBe(false)
   })
 
+  it('«Volvieron a entrar» solo para el Admin y solo mientras haya alguno por revisar, con cuántos', () => {
+    expect(menuFor('admin').some((i) => i.id === 'affiliateReturns')).toBe(false)
+    const menu = menuFor('admin', { when: { affiliateReturns: true }, badges: { affiliateReturns: 3 } })
+    expect(menu.find((i) => i.id === 'affiliateReturns')).toMatchObject({ label: 'Volvieron a entrar', section: 'Validación', badge: 3 })
+    expect(menuFor('supervisor', { when: { affiliateReturns: true } }).some((i) => i.id === 'affiliateReturns')).toBe(false)
+  })
+
   it('campaña Concejal (o sesión sin tipo): el menú de siempre', () => {
     expect(menuFor('admin', { campaignType: 'concejal' })).toEqual(menuFor('admin'))
   })

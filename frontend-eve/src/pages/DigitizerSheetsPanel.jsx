@@ -179,6 +179,11 @@ function SheetRows({ sheetId }) {
           {r.verifyStatus === 'unlisted' && <Chip tone="cross">⚠ No aparece en ningún sistema</Chip>}
           <Chip tone={ROW_TONE[r.state] ?? 'muted'}>{stateText(r)}</Chip>
           {r.typedName && <span className="basis-full text-[12px] text-ink-2">Lo escribió: {r.typedName}</span>}
+          {r.removedBefore && (
+            <span data-testid="removed-before" className="basis-full rounded-card-sm bg-red-50 px-2 py-1 text-[12.5px] font-medium text-red-900">
+              ⚠ {r.removedBefore}
+            </span>
+          )}
         </li>
       ))}
       {rows.length === 0 && <li className="px-3 py-2 text-[13px] text-ink-2">Sin afiliados.</li>}
@@ -384,6 +389,11 @@ function DaySection({
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       <SheetChips sheet={s} />
+                      {s.status === 'open' && s.removedBefore > 0 && (
+                        <Chip tone="bad">
+                          ⚠ {n(s.removedBefore)} ya se {s.removedBefore === 1 ? 'había eliminado' : 'habían eliminado'}
+                        </Chip>
+                      )}
                     </div>
                     {s.status === 'open' && !s.fromCoordinator && s.total > 0 && s.counts.existing === s.total && (
                       <p className="mt-1.5 text-[13px] text-ink">
@@ -944,6 +954,17 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                 </li>
               )}
             </ul>
+          )}
+          {totals.removedBefore > 0 && (
+            <div data-testid="integrate-removed" className="mt-3 rounded-card-sm border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-900">
+              <p>
+                <b>
+                  ⚠ {n(totals.removedBefore)} ya se {totals.removedBefore === 1 ? 'había eliminado' : 'habían eliminado'} como{' '}
+                  {totals.removedBefore === 1 ? 'afiliado' : 'afiliados'}.
+                </b>{' '}
+                Míralos con «Ver» en cada planilla (dice cuándo, dónde y por qué). Si integras, vuelven a entrar.
+              </p>
+            </div>
           )}
           {!fromCoordinators && (totals.existing > 0 || totals.cross > 0) && (
             <div className="mt-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">

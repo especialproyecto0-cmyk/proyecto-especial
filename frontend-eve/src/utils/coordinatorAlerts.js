@@ -122,6 +122,8 @@ export const ALERT_KIND_LABELS = {
   address_own: 'dirección del líder o del coordinador',
   address_majority: 'la mitad en la misma dirección',
   cedula_sequence: 'cédulas seguidas',
+  // Ya se había eliminado (Pedagogía, ficha o lista) y otro lo volvió a digitar: lo ve el verificador, no quien digita
+  removed_before: 'ya se había eliminado como afiliado',
 }
 
 // El recuadro del ⚠ 56 de cada coordinador: «56 registros con alertas» y

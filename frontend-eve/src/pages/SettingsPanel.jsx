@@ -4,6 +4,8 @@ import { useCampaignHas } from '../hooks/campaignContext.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { plural } from '../utils/plural.js'
+import { removalBody } from '../utils/removalReasons.js'
+import RemovalReasonPicker from './RemovalReasonPicker.jsx'
 
 // El <select> nativo con cientos de líderes es difícil de buscar (el
 // "buscador" del navegador solo salta al que empieza igual que lo tecleado,
@@ -189,6 +191,9 @@ function SettingsPanel() {
   const [affiliateCedulasText, setAffiliateCedulasText] = useState('')
   const [affiliateCedulasPreview, setAffiliateCedulasPreview] = useState(null)
   const [loadingAffiliateCedulasPreview, setLoadingAffiliateCedulasPreview] = useState(false)
+  // El motivo (opcional) para toda la lista: queda en el rastro de eliminados
+  const [affiliateCedulasReason, setAffiliateCedulasReason] = useState('')
+  const [affiliateCedulasNote, setAffiliateCedulasNote] = useState('')
 
   const [leaderCedulasText, setLeaderCedulasText] = useState('')
   const [leaderCedulasPreview, setLeaderCedulasPreview] = useState(null)
@@ -394,12 +399,19 @@ function SettingsPanel() {
       danger: true,
       code: true,
       busyLabel: 'Borrando…',
-      action: (specialCode) => api.delete('/system/wipe-affiliates-by-cedulas', { data: { cedulas, specialCode } }).then((r) => r.data),
+      action: (specialCode) =>
+        api
+          .delete('/system/wipe-affiliates-by-cedulas', {
+            data: { cedulas, specialCode, ...removalBody(affiliateCedulasReason, affiliateCedulasNote) },
+          })
+          .then((r) => r.data),
       done: (d) => `Se borraron ${plural(d.deleted, 'afiliado', 'afiliados')}.`,
     })
     if (!data) return
     setAffiliateCedulasText('')
     setAffiliateCedulasPreview(null)
+    setAffiliateCedulasReason('')
+    setAffiliateCedulasNote('')
   }
 
   async function handlePreviewLeadersByCedulas() {
@@ -506,7 +518,7 @@ function SettingsPanel() {
     const data = await confirm({
       title: '¿Borrar TODOS los datos?',
       message:
-        'Se borrarán TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces y las Personas sin credencial. Esto NO se puede deshacer.',
+        'Se borrarán TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces, el registro de afiliados eliminados y las Personas sin credencial. Esto NO se puede deshacer.',
       confirmLabel: 'Borrar todo',
       danger: true,
       code: true,
@@ -764,6 +776,17 @@ function SettingsPanel() {
                     </>
                   )}
                 </p>
+                {affiliateCedulasPreview.found > 0 && (
+                  <div className="mt-3 pt-3 border-t border-orange-200">
+                    <RemovalReasonPicker
+                      many={affiliateCedulasPreview.found > 1}
+                      reason={affiliateCedulasReason}
+                      note={affiliateCedulasNote}
+                      onReason={setAffiliateCedulasReason}
+                      onNote={setAffiliateCedulasNote}
+                    />
+                  </div>
+                )}
               </div>
             )}
 
@@ -920,8 +943,9 @@ function SettingsPanel() {
           <div className="bg-white rounded-lg shadow p-4 border-2 border-red-300">
             <p className="font-medium text-red-700 mb-1">⚠ Borrar TODOS los datos</p>
             <p className="text-xs text-gray-500 mb-3">
-              Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado ingresado/no ingresado), y las
-              Personas que no tengan una credencial de acceso. Las credenciales (usuarios y contraseñas) se conservan intactas. Antes de
+              Elimina TODOS los Grupos, Coordinadores, Líderes, Afiliados, el historial de cruces (Cruzado ingresado/no ingresado), el
+              registro de afiliados eliminados (al subir la base otra vez, nadie sale como «ya se había eliminado») y las Personas que no
+              tengan una credencial de acceso. Las credenciales (usuarios y contraseñas) se conservan intactas. Antes de
               borrar se guarda un respaldo (solo el Super Admin lo puede restaurar).
             </p>
 

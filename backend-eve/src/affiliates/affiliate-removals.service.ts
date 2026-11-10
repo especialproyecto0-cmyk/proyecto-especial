@@ -114,7 +114,7 @@ export class AffiliateRemovalsService {
         ) as Promise<Array<{ cedula: string; name: string; leaderCedula: string | null; leaderName: string | null; coordinatorName: string | null }>>,
     );
     const entities = rows.map((r) => {
-      const extra = { ...common, ...(byCedula.get(r.cedula) ?? {}) };
+      const extra = { ...common, ...byCedula.get(r.cedula) };
       return this.repo.create({
         personCedula: r.cedula,
         name: r.name ?? '',
@@ -152,8 +152,9 @@ export class AffiliateRemovalsService {
     return new Map(rows.map((r) => [r.personCedula, r]));
   }
 
-  // Volvieron a entrar como afiliados: lo del Admin queda revisado; lo de otro, pendiente para él
-  async markReturned(cedulas: string[], via: ReturnVia, byName: string, now = new Date()): Promise<number> {
+  // Volvieron a entrar como afiliados: lo del Admin queda revisado; lo de otro, pendiente para él (salvo que el Admin
+  // ya lo haya visto: al integrar una planilla con la marca «ya se había eliminado»)
+  async markReturned(cedulas: string[], via: ReturnVia, byName: string, now = new Date(), reviewed = via === 'admin'): Promise<number> {
     const unique = [...new Set(cedulas.filter(Boolean))];
     if (unique.length === 0) return 0;
     return sumInParts(
@@ -162,7 +163,7 @@ export class AffiliateRemovalsService {
         (
           await this.repo.update(
             { personCedula: In(part), returnedAt: IsNull() },
-            { returnedAt: now, returnedVia: via, returnedByName: byName.slice(0, 160), reviewedAt: via === 'admin' ? now : null },
+            { returnedAt: now, returnedVia: via, returnedByName: byName.slice(0, 160), reviewedAt: reviewed ? now : null },
           )
         ).affected,
     );
@@ -205,7 +206,7 @@ export class AffiliateRemovalsService {
       ) as Promise<Array<AffiliateRemoval & { nowLeaderCedula: string | null; nowLeaderName: string | null }>>,
       this.repo.query(`SELECT count(*)::int AS total FROM affiliate_removals r WHERE ${where}`, params) as Promise<Array<{ total: number }>>,
     ]);
-    return { rows: rows.map((r) => ({ ...r, text: removalText(r) })), total };
+    return { rows: rows.map((r) => Object.assign({}, r, { text: removalText(r) })), total };
   }
 
   // «Dejarlo»: el Admin ya lo vio y se queda como afiliado

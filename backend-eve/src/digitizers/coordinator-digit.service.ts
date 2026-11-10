@@ -1101,7 +1101,13 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           // El tipo y cuántos comparten el dato («Ver los N»; el texto completo sale al abrir el registro)
           alerts: (alerts.byRecord.get(r.id) ?? [])
             .filter(isAlert)
-            .map((a) => ({ kind: a.kind, tone: a.tone, ...(a.count !== undefined ? { count: a.count } : {}) })),
+            .map((a) => ({
+              kind: a.kind,
+              tone: a.tone,
+              ...(a.count !== undefined ? { count: a.count } : {}),
+              // «Ya se eliminó…»: el detalle al pasar el mouse por la etiqueta
+              ...(a.kind === 'removed_before' ? { text: a.text } : {}),
+            })),
         };
       }),
     };

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { AffiliateRemovalsService, removalText } from '../affiliates/affiliate-removals.service.js';
+import { AffiliateRemovalsService, removalText, type RemovalInfo } from '../affiliates/affiliate-removals.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThan, Not, Repository } from 'typeorm';
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
@@ -341,7 +341,8 @@ export class DigitizerSheetsService {
   // "Mi trabajo": sus planillas desde un día (de la más nueva a la más vieja)
   // y cuántas tiene de antes, para «Ver días anteriores»
   async mySheets(username: string, from?: string) {
-    const sheets = await this.listSheets({ status: 'all', order: 'new', enteredBy: username, from });
+    // Sin «ya se había eliminado»: eso lo ve el Admin al revisar, no quien digita
+    const sheets = await this.listSheets({ status: 'all', order: 'new', enteredBy: username, from }, { removed: false });
     const older = from ? await this.sheetsRepository.count({ where: { enteredBy: username, day: LessThan(from) } }) : 0;
     return { sheets, older };
   }
@@ -349,7 +350,7 @@ export class DigitizerSheetsService {
   async mySheetRows(username: string, sheetId: number) {
     const sheet = await this.sheetsRepository.findOneBy({ id: sheetId });
     if (!sheet || sheet.enteredBy !== username) throw new NotFoundException('No se encontró esa planilla');
-    const rows = await this.rows([sheetId]);
+    const rows = await this.rows([sheetId], { removed: false });
     // El teléfono del líder solo le llega si el Admin lo puso en el Excel
     if (this.settings().columns.includes('Teléfono del líder')) return rows;
     return rows.map((r) => ({ ...r, leaderPhone: null }));
@@ -390,7 +391,8 @@ export class DigitizerSheetsService {
   // Las planillas (con filtros: ver parseSheetFilter), con cuántos trae cada
   // una y, si siguen pendientes, cómo entrarían hoy: nuevos, ya estaban,
   // cruces. La pantalla las pide por día (al abrir cada día).
-  async listSheets(filter: ListFilter) {
+  // removed: contar lo que ya se había eliminado como afiliado (solo para el Admin; quien digita no lo ve)
+  async listSheets(filter: ListFilter, { removed = true }: { removed?: boolean } = {}) {
     const params: unknown[] = [];
     const where = this.sheetConditions(filter, params);
     const dir = filter.order === 'old' ? 'ASC' : 'DESC';
@@ -411,8 +413,12 @@ export class DigitizerSheetsService {
               (count(d.id) FILTER (WHERE d.result IN ('cross', 'error', 'rejected')))::int AS "notIntegrated",
               (count(d.id) FILTER (WHERE a."leaderCedula" = d."leaderCedula"))::int AS "inBase",
               -- Lo que falta integrar y ya se había eliminado como afiliado (ver affiliate_removals)
-              (count(d.id) FILTER (WHERE d.pending AND EXISTS (
-                SELECT 1 FROM affiliate_removals r WHERE r."personCedula" = d."personCedula" AND r."returnedAt" IS NULL)))::int AS "removedBefore",
+              ${
+                removed
+                  ? `(count(d.id) FILTER (WHERE d.pending AND EXISTS (
+                SELECT 1 FROM affiliate_removals r WHERE r."personCedula" = d."personCedula" AND r."returnedAt" IS NULL)))::int`
+                  : '0'
+              } AS "removedBefore",
               min(d."createdAt") AS "firstAt", max(d."createdAt") AS "lastAt"
          ${SHEETS_FROM}
          LEFT JOIN digitizer_drafts d ON d."sheetId" = s.id
@@ -535,7 +541,7 @@ export class DigitizerSheetsService {
   }
 
   // Las filas de unas planillas, con todo lo que puede salir en el Excel
-  private async rows(sheetIds: number[]) {
+  private async rows(sheetIds: number[], { removed: withRemoved = true }: { removed?: boolean } = {}) {
     const rows: Array<Record<string, any>> = await this.draftsRepository.query(
       `SELECT d.*, s."enteredByName", s.day, s.seq, s.status AS "sheetStatus",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast", lp.phone AS "leaderPhone",
@@ -555,7 +561,9 @@ export class DigitizerSheetsService {
       [sheetIds],
     );
     // Lo que falta integrar y ya se había eliminado como afiliado (el digitador no lo ve; el Admin, sí)
-    const removed = (await this.removals?.openFor(rows.filter((r) => r.pending).map((r) => r.personCedula))) ?? new Map();
+    const removed = withRemoved
+      ? ((await this.removals?.openFor(rows.filter((r) => r.pending).map((r) => r.personCedula))) ?? new Map<string, RemovalInfo>())
+      : new Map<string, RemovalInfo>();
     return rows.map((r) => ({
       id: r.id,
       sheetId: r.sheetId,
@@ -648,7 +656,8 @@ export class DigitizerSheetsService {
             sex: d.sex ?? undefined,
             leaderCedula: d.leaderCedula,
           },
-          { keepExistingPerson: !!roles?.length, enteredBy },
+          // El Admin integra: ya vio la marca «ya se había eliminado» en la planilla
+          { keepExistingPerson: !!roles?.length, enteredBy, seenByAdmin: true },
         );
         result = isNew ? 'new' : 'existing';
       } catch (err) {

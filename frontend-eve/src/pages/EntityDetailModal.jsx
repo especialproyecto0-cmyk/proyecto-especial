@@ -4,6 +4,8 @@ import AddressInput from './AddressInput.jsx'
 import CityField from './CityField.jsx'
 import { cellphoneProblem, cleanPhone } from '../utils/addressFormat.js'
 import { municipalityProblem } from '../utils/municipalities.js'
+import { removalBody } from '../utils/removalReasons.js'
+import RemovalReasonPicker from './RemovalReasonPicker.jsx'
 
 // Modal genérico de "ver/editar/transferir/eliminar" para Grupos, Coordinadores,
 // Líderes y Afiliados — los 4 comparten la misma forma (una Persona + a quién
@@ -17,6 +19,8 @@ import { municipalityProblem } from '../utils/municipalities.js'
 //   si viene, se muestra el selector de "transferir a otro X". moveHint explica qué
 //   se mueve junto (ej. "con todos sus líderes y afiliados")
 // extra: nodo React opcional (ej. los reportes de cruce) que se muestra debajo del formulario
+// askDeleteReason: al eliminar, pide el motivo (opcional) — solo afiliados: queda
+//   en el rastro de eliminados (ver RemovalReasonPicker)
 // zIndexClass: por defecto queda debajo de la ficha (así un nombre dentro del
 // modal abre la ficha encima); desde la ficha se abre por encima de ella.
 function EntityDetailModal({
@@ -31,6 +35,7 @@ function EntityDetailModal({
   onSaved,
   onDeleted,
   extra,
+  askDeleteReason = false,
   zIndexClass = 'z-50',
 }) {
   const [data, setData] = useState(initial)
@@ -38,6 +43,8 @@ function EntityDetailModal({
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleteReason, setDeleteReason] = useState('')
+  const [deleteNote, setDeleteNote] = useState('')
   const [addressProblem, setAddressProblem] = useState(null)
 
   // Lo que impide guardar: la dirección a medias, un celular mal escrito o una
@@ -75,7 +82,7 @@ function EntityDetailModal({
     setDeleting(true)
     setError('')
     try {
-      await api.delete(`${endpoint}/${cedula}`)
+      await api.delete(`${endpoint}/${cedula}`, askDeleteReason ? { data: removalBody(deleteReason, deleteNote) } : undefined)
       onDeleted?.()
     } catch (err) {
       setError(err.response?.data?.message || 'Error al eliminar')
@@ -83,6 +90,12 @@ function EntityDetailModal({
     } finally {
       setDeleting(false)
     }
+  }
+
+  function cancelDelete() {
+    setConfirmingDelete(false)
+    setDeleteReason('')
+    setDeleteNote('')
   }
 
   return (
@@ -174,11 +187,38 @@ function EntityDetailModal({
             </label>
           )}
 
+          {confirmingDelete && askDeleteReason && (
+            <div data-testid="delete-confirm" className="rounded-md border border-red-200 bg-red-50/40 p-3 space-y-3">
+              <p className="text-sm font-medium text-gray-800">¿Eliminar a este afiliado?</p>
+              <RemovalReasonPicker
+                reason={deleteReason}
+                note={deleteNote}
+                onReason={setDeleteReason}
+                onNote={setDeleteNote}
+                disabled={deleting}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="text-sm bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 disabled:opacity-50"
+                >
+                  {deleting ? 'Eliminando...' : 'Sí, eliminar'}
+                </button>
+                <button onClick={cancelDelete} disabled={deleting} className="text-sm text-gray-500 px-2 py-1.5">
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center justify-between pt-2 border-t border-gray-100">
             {!confirmingDelete ? (
               <button onClick={() => setConfirmingDelete(true)} className="text-sm text-red-600 hover:text-red-700">
                 Eliminar
               </button>
+            ) : askDeleteReason ? (
+              <span />
             ) : (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-600">¿Seguro?</span>

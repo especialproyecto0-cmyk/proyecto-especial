@@ -33,6 +33,7 @@ const DigitizersPanel = lazy(() => import('./DigitizersPanel.jsx'))
 const VerifyTeamTab = lazy(() => import('./VerifyTeamTab.jsx'))
 const NotebookPanel = lazy(() => import('./NotebookPanel.jsx'))
 const AdminNotebookPanel = lazy(() => import('./AdminNotebookPanel.jsx'))
+const AffiliateReturnsPanel = lazy(() => import('./AffiliateReturnsPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -69,11 +70,15 @@ function StaffDashboard({ user, onLogout }) {
   // utils/campaignFeatures.js). Viene con el login, y el Admin lo confirma con
   // el servidor junto con el modo cliente (por si su sesión es de antes).
   const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
-  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0 })
+  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0, affiliateReturns: 0 })
   // Otra campaña verifica esta antes de integrarla: sale «Verificación» (ver
   // VerifyOriginPanel). undefined: todavía no se sabe (el menú espera, para
   // que un enlace directo a #/por-corregir no se pierda)
   const [verifyReturns, setVerifyReturns] = useState(isAdmin ? undefined : null)
+  // Afiliados eliminados que otro volvió a digitar (ver AffiliateReturnsPanel): la opción sale si hay
+  // alguno y, una vez salió, se queda hasta salir de EVE (para no sacar al Admin de la página al
+  // decidir el último). undefined: todavía no se sabe (el menú espera, por un enlace directo)
+  const [returnsShown, setReturnsShown] = useState(isAdmin ? undefined : false)
 
   const updateBadges = useCallback((summary) => {
     setBadges((b) => ({ ...b, photos: summary.photos.uploaded, census: summary.census.notCrossed }))
@@ -81,6 +86,10 @@ function StaffDashboard({ user, onLogout }) {
   const setPhotoBadge = useCallback((n) => setBadges((b) => ({ ...b, photos: n })), [])
   const setCensusBadge = useCallback((n) => setBadges((b) => ({ ...b, census: n })), [])
   const setVerifyBadge = useCallback((n) => setBadges((b) => ({ ...b, verify: n })), [])
+  const setReturnsBadge = useCallback((n) => {
+    setBadges((b) => ({ ...b, affiliateReturns: n }))
+    if (n > 0) setReturnsShown(true)
+  }, [])
   const loadVerifyReturns = useCallback(() => {
     api
       .get('/verify-returns')
@@ -106,6 +115,14 @@ function StaffDashboard({ user, onLogout }) {
       .then((res) => updateBadges(res.data))
       .catch(() => {})
     loadVerifyReturns()
+    api
+      .get('/affiliate-removals/count')
+      .then((res) => {
+        const pending = res.data.pending ?? 0
+        setBadges((b) => ({ ...b, affiliateReturns: pending }))
+        setReturnsShown(pending > 0)
+      })
+      .catch(() => setReturnsShown(false))
   }, [isAdmin, updateBadges, loadVerifyReturns])
 
   // Lo de los coordinadores sin verificador: solo el admin lo puede verificar (Digitadores ›
@@ -134,14 +151,18 @@ function StaffDashboard({ user, onLogout }) {
   const verifyCampaignLabel =
     verifySources?.length === 1 ? `Verificar «${verifySources[0].name}»` : verifySources?.length > 1 ? 'Verificar otras campañas' : undefined
 
-  const waiting = clientMode === null || verifyReturns === undefined || verifySources === undefined
+  const waiting = clientMode === null || verifyReturns === undefined || verifySources === undefined || returnsShown === undefined
   const menuItems = waiting
     ? []
     : menuFor(role, {
         clientMode,
         badges: isAdmin ? badges : {},
         campaignType,
-        when: { verifyReturns: isAdmin && !!verifyReturns?.active, verifyCampaign: isAdmin && verifySources.length > 0 },
+        when: {
+          verifyReturns: isAdmin && !!verifyReturns?.active,
+          verifyCampaign: isAdmin && verifySources.length > 0,
+          affiliateReturns: isAdmin && returnsShown,
+        },
         labels: verifyCampaignLabel ? { verifyCampaign: verifyCampaignLabel } : {},
       })
   const nav = useDashboardNav(waiting ? null : menuItems.map((i) => i.id))
@@ -210,6 +231,8 @@ function StaffDashboard({ user, onLogout }) {
             {activeItem === 'externalCross' && <ExternalCrossPanel />}
 
             {activeItem === 'verifyReturns' && <VerifyOriginPanel status={verifyReturns} onChange={loadVerifyReturns} />}
+
+            {activeItem === 'affiliateReturns' && <AffiliateReturnsPanel onCountChange={setReturnsBadge} />}
 
             {activeItem === 'reports' && (
               <ReportsPanel hideReportIds={isAdmin && campaignHas(campaignType, 'credentials') ? undefined : ['credentials']} />

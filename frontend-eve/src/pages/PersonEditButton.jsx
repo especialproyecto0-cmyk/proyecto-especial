@@ -57,6 +57,7 @@ function PersonEditButton({ detail, onSaved, onDeleted }) {
           initial={initialValues(editing.kind, detail.person)}
           fields={config.fields}
           parent={parentProps(editing.kind, editing.parentValue, editing.options)}
+          askDeleteReason={config.askDeleteReason}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null)

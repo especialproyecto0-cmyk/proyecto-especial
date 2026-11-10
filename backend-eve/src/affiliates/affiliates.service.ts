@@ -522,7 +522,13 @@ export class AffiliatesService {
       await this.reconnectPhotos([data.cedula]);
       await this.reconnectPedagogyFlags([data.cedula]);
       // Si se había eliminado, queda que volvió: lo de otro le sale al Admin en «Volvieron a entrar»
-      await this.removals?.markReturned([data.cedula], opts.enteredBy ? 'digitado' : 'admin', opts.enteredBy?.name ?? opts.adminName ?? 'Admin');
+      await this.removals?.markReturned(
+        [data.cedula],
+        opts.enteredBy ? 'digitado' : 'admin',
+        opts.enteredBy?.name ?? opts.adminName ?? 'Admin',
+        new Date(),
+        !opts.enteredBy || !!opts.seenByAdmin,
+      );
       const reconnected = await this.affiliatesRepository.findOneBy({ personCedula: data.cedula });
       return { affiliate: reconnected ?? saved, isNew, personExisted };
     }

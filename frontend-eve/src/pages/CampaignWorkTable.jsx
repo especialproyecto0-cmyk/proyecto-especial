@@ -577,7 +577,7 @@ function AlertChips({ row, ad, onGroup, big = false }) {
         </button>
       ))}
       {others.map((a) => (
-        <span key={a.kind} className={`rounded-full border ${size} ${ALERT_TONES[a.tone] ?? ALERT_TONES.info}`}>
+        <span key={a.kind} title={a.text} className={`rounded-full border ${size} ${ALERT_TONES[a.tone] ?? ALERT_TONES.info}`}>
           {ad.alertShort(a)}
         </span>
       ))}

@@ -23,8 +23,9 @@ export const CAMPAIGN_RETURN_LABELS = Object.fromEntries(CAMPAIGN_RETURN_OPTIONS
 
 // «No entra» al verificar otra campaña: los motivos de siempre y, antes de «Otro», el de la foto de
 // registro (de una foto, de internet o la misma en varias personas). Ver backend REJECT_REASONS.
+// («Ya se había eliminado» es de los afiliados de esta campaña: no va aquí)
 export const CAMPAIGN_REJECT_OPTIONS = [
-  ...REJECT_OPTIONS.filter(([id]) => id !== 'other'),
+  ...REJECT_OPTIONS.filter(([id]) => id !== 'other' && id !== 'removed_before'),
   ['fake_photo', 'La foto es falsa o repetida'],
   ...REJECT_OPTIONS.filter(([id]) => id === 'other'),
 ]

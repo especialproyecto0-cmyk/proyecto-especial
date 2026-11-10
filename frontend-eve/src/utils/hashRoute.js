@@ -57,6 +57,7 @@ export const ITEM_SLUGS = {
   externalCross: 'comparar',
   verifyReturns: 'verificacion',
   verifyCampaign: 'verificar-campana',
+  affiliateReturns: 'volvieron-a-entrar',
   pedagogy: 'pedagogia',
   calls: 'llamadas',
   map: 'mapa',

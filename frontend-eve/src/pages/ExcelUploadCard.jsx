@@ -191,6 +191,8 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
   const RESULTS_DISPLAY_CAP = 200
   const failedResults = results?.filter((r) => !r.success) ?? []
   const succeededResults = results?.filter((r) => r.success) ?? []
+  // Se habían eliminado y el Admin los vuelve a subir: «volvieron a entrar», sin alerta
+  const returnedCount = succeededResults.filter((r) => r.returnedAfterRemoval).length
   const shownSucceeded = succeededResults.slice(0, RESULTS_DISPLAY_CAP)
   const hiddenSucceededCount = succeededResults.length - shownSucceeded.length
   const displayResults = [...failedResults, ...shownSucceeded]
@@ -339,7 +341,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
 
       {results && (
         <div className="mt-3">
-          <div className="flex gap-4 text-sm mb-2">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm mb-2">
             <span className="text-gray-600">
               {results.filter((r) => r.success).length} de {results.length} cargados
             </span>
@@ -349,6 +351,12 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
             <span className="text-blue-600">
               {results.filter((r) => r.success && !r.isNew).length} actualizados (ya existían)
             </span>
+            {returnedCount > 0 && (
+              <span data-testid="returned-after-removal" className="text-gray-700">
+                {returnedCount} {returnedCount === 1 ? 'volvió' : 'volvieron'} a entrar (se {returnedCount === 1 ? 'había' : 'habían'} eliminado
+                antes)
+              </span>
+            )}
           </div>
           <div className="max-h-48 overflow-y-auto border border-gray-200 rounded">
             <table className="w-full text-sm">
@@ -367,7 +375,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
                     <td className="px-3 py-2">
                       {r.success ? (
                         r.isNew ? (
-                          <span className="text-green-600">✓ Nuevo</span>
+                          <span className="text-green-600">✓ Nuevo{r.returnedAfterRemoval ? ' · volvió a entrar' : ''}</span>
                         ) : (
                           <span className="text-blue-600">↻ Actualizado</span>
                         )

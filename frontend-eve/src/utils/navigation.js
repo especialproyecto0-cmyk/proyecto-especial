@@ -29,6 +29,16 @@ const NAV = [
   // Solo mientras esta campaña verifica a otra antes de integrarla (lo prende el Super Admin; ver
   // VerifyTeamTab). El nombre lleva el de la otra campaña (labels.verifyCampaign)
   { id: 'verifyCampaign', label: 'Verificar otra campaña', section: 'Validación', roles: ['admin'], when: 'verifyCampaign' },
+  // Afiliados que se habían eliminado y otro volvió a digitar sin verificación: solo mientras haya
+  // alguno por revisar (ver AffiliateReturnsPanel)
+  {
+    id: 'affiliateReturns',
+    label: 'Volvieron a entrar',
+    section: 'Validación',
+    roles: ['admin'],
+    badge: 'affiliateReturns',
+    when: 'affiliateReturns',
+  },
 
   { id: 'reports', label: 'Informes', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },
   { id: 'graphs', label: 'Gráficas', section: 'Análisis', roles: ['admin', 'supervisor', 'viewer'] },

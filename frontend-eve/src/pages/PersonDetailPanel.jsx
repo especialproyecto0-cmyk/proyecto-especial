@@ -15,6 +15,7 @@ import { CALL_RESULT_LABEL, CALL_RESULT_CLASS } from '../utils/callUtils.js'
 import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent, personName, matchesSearch, enteredByText } from '../utils/personDetail.js'
 import PersonNotebookSection from './PersonNotebookSection.jsx'
 import AdminPersonNotebook from './AdminPersonNotebook.jsx'
+import PersonRemovalHistory from './PersonRemovalHistory.jsx'
 
 const LIST_PAGE = 50
 
@@ -569,6 +570,8 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false, no
                   </div>
                 }
               />
+              {/* Si se eliminó antes como afiliado (Admin y Supervisor) */}
+              {canEdit && <PersonRemovalHistory key={`r-${current}`} cedula={current} />}
               {notebook && (
                 <PersonNotebookSection
                   key={`n-${current}`}

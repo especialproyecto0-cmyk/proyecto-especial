@@ -311,6 +311,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
           fields={ENTITY_EDIT.affiliate.fields}
           parent={parentProps('affiliate', selected.leaderCedula, allLeaders)}
           extra={<VotingInfoBlock affiliate={selected} />}
+          askDeleteReason={ENTITY_EDIT.affiliate.askDeleteReason}
           onClose={() => setSelected(null)}
           onSaved={() => {
             setSelected(null)

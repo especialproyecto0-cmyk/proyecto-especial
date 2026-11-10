@@ -4,15 +4,15 @@ import { navigate } from '../hooks/useHashRoute.js'
 import NoteSheet from './NoteSheet.jsx'
 import PersonMeetingsSheet from './PersonMeetingsSheet.jsx'
 import PersonNotesSheet from './PersonNotesSheet.jsx'
-import PersonMeetingPhotos from './PersonMeetingPhotos.jsx'
 import PersonLeadersAttendance from './PersonLeadersAttendance.jsx'
 import { NOTEBOOK_CHANGED, attendedLine, meetingStateText, remindStatus, shortDate } from '../utils/notebook.js'
 
 // En la ficha, solo para el Visor y solo con lo suyo (privado): «Anotar» y sus
 // notas (primero lo pendiente), sus reuniones con esta persona (a cuántas fue,
-// la tira de las últimas 12, la última y la próxima), las fotos de esas
-// reuniones y, si es coordinador, cuáles de sus líderes van. Pensado para
-// muchas: la ficha trae un resumen y lo demás se pide al abrirlo, de a poco.
+// la tira de las últimas 12, la última y la próxima) y, si es coordinador,
+// cuáles de sus líderes van. Las fotos de esas reuniones están en «📷 Fotos».
+// Pensado para muchas: la ficha trae un resumen y lo demás se pide al abrirlo,
+// de a poco.
 
 const TONE = { ok: 'text-ok', bad: 'text-bad', next: 'text-accent' }
 const SQUARE = {
@@ -60,9 +60,7 @@ export default function PersonNotebookSection({ cedula, name, role }) {
       <div className="bg-surface rounded-card shadow-card-sm p-4 space-y-3">
         <div className="flex items-center gap-2">
           <h3 className="text-[16px] font-semibold text-ink">Mis notas{notes ? ` · ${notes.total}` : ''}</h3>
-          <span className="text-[12px] text-ink-2" title="El Admin solo ve cuántas son; para leerlas necesita el código de seguridad, y tú te enteras">
-            🔒 Privadas
-          </span>
+          <span className="text-[12px] text-ink-2">🔒 Privadas</span>
           <button
             type="button"
             onClick={() => setSheet({ kind: 'note', props: { person: { cedula, name, role } } })}
@@ -200,8 +198,6 @@ export default function PersonNotebookSection({ cedula, name, role }) {
           )}
         </div>
       )}
-
-      {data?.photos?.total > 0 && <PersonMeetingPhotos cedula={cedula} total={data.photos.total} />}
 
       {data?.leaders && <PersonLeadersAttendance cedula={cedula} summary={data.leaders} />}
 

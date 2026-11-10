@@ -396,13 +396,14 @@ export class NotebookService {
     return { rows: rows.map((m) => ({ ...m, state: meetingState(m, todayStart) })), counts, total };
   }
 
-  // «Fotos de sus reuniones»: las de las reuniones a las que fue (o las de una), de a 30.
+  // En la ficha, «📷 Fotos»: las de las reuniones a las que fue (o las de una), de a 30.
+  // ownerUserId null (el Admin): las de las reuniones de cualquier Visor.
   // Se firman solo las de esta página.
-  async personPhotos(ownerUserId: number, cedula: string, query: Record<string, unknown>) {
+  async personPhotos(ownerUserId: number | null, cedula: string, query: Record<string, unknown>) {
     const { limit, offset } = pageOf(query);
     const meetingId = Number(query.meeting);
     const params: unknown[] = [ownerUserId, cedula];
-    let where = `m."ownerUserId" = $1`;
+    let where = `($1::int IS NULL OR m."ownerUserId" = $1)`;
     if (Number.isInteger(meetingId) && meetingId > 0) {
       params.push(meetingId);
       where += ` AND m.id = $3`;

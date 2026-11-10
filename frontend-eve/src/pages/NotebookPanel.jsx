@@ -4,7 +4,7 @@ import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import useUrlTab from '../hooks/useUrlTab.js'
 import useQueryFilters from '../hooks/useQueryFilters.js'
 import usePagedList from '../hooks/usePagedList.js'
-import { ActiveFilters, Chips, CoordinatorField, Field, FiltersButton, FiltersSheet, RangeFields } from './NotebookFilters.jsx'
+import { ActiveFilters, FiltersButton, FiltersSheet } from './NotebookFilters.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
 import { ownerOf } from '../utils/offlineQueue.js'
@@ -14,7 +14,6 @@ import {
   attendanceView,
   meetingBadge,
   meetingWhen,
-  rangeLabel,
   remindStatus,
   rolesLine,
   shortDate,
@@ -23,7 +22,8 @@ import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport
 import NoteSheet from './NoteSheet.jsx'
 import MeetingForm from './MeetingForm.jsx'
 import MeetingAttendance from './MeetingAttendance.jsx'
-import NoteAccessNotice, { NoteAccessHistory } from './NoteAccessNotice.jsx'
+import { MeetingFilterFields, MeetingWhenChips, MeetingsSummary, NoteFilterFields, NoteStateChips } from './NotebookListFilters.jsx'
+import { MEETING_KEYS, NOTE_KEYS, clearMeetings, clearNotes, meetingActive, meetingParams, noteActive, noteParams } from '../utils/notebookFilters.js'
 
 const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones' }
 
@@ -106,9 +106,7 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
       <div className="flex items-end gap-3 flex-wrap">
         <div className="flex-1 min-w-[220px]">
           <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Mi libreta</h2>
-          <p className="text-[15px] text-ink-2 mt-1">
-            El Admin ve tus reuniones. De tus notas solo ve cuántas: para leerlas necesita el código de seguridad, y tú te enteras.
-          </p>
+          <p className="text-[15px] text-ink-2 mt-1">Tus notas, reuniones y recordatorios.</p>
         </div>
         <div className="hidden sm:flex gap-2">
           <button
@@ -128,7 +126,6 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
         </div>
       </div>
 
-      <NoteAccessNotice />
       {todayError && <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink">{todayError}</p>}
       {today && <ForToday today={today} onOpenNote={(n) => setSheet({ note: n })} onDone={done} onOpenMeeting={onOpenMeeting} />}
 
@@ -155,10 +152,7 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
       </div>
 
       {tab === 'notes' ? (
-        <>
-          <NotesList version={version} onOpen={(n) => setSheet({ note: n })} />
-          <NoteAccessHistory />
-        </>
+        <NotesList version={version} onOpen={(n) => setSheet({ note: n })} />
       ) : (
         <MeetingsList version={version} onOpenMeeting={onOpenMeeting} onChanged={reload} />
       )}
@@ -241,9 +235,6 @@ function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
   )
 }
 
-// Lo que se manda al servidor: sin lo vacío
-const clean = (params) => Object.fromEntries(Object.entries(params).filter(([, v]) => v))
-
 function SearchBox({ value, onChange, placeholder }) {
   return (
     <label className="block">
@@ -259,108 +250,23 @@ function SearchBox({ value, onChange, placeholder }) {
   )
 }
 
-const NOTE_KEYS = ['estado', 'sobre', 'de', 'dn', 'anotada', 'desde', 'hasta', 'orden', 'vista']
-const ROLE_PLURAL = { coordinator: 'coordinadores', leader: 'líderes', affiliate: 'afiliados', loose: 'notas sueltas' }
-const WHEN_LABEL = { today: 'Anotadas hoy', week: 'Últimos 7 días', month: 'Este mes' }
-
-// Los campos de los filtros de Notas (en la ventana del celular o a la vista en el computador)
-function NoteFilterFields({ f, setF, roles }) {
-  return (
-    <>
-      <Field title="Sobre quién">
-        <Chips
-          label="Sobre quién"
-          value={f.sobre}
-          onChange={(v) => setF({ sobre: v })}
-          options={[
-            ['', 'Todas'],
-            ['coordinator', 'Coordinadores', roles?.coordinator],
-            ['leader', 'Líderes', roles?.leader],
-            ['affiliate', 'Afiliados', roles?.affiliate],
-            ['loose', 'Sueltas', roles?.loose],
-          ]}
-        />
-      </Field>
-      <Field title="La gente de un coordinador" hint="Él, sus líderes y los afiliados de ellos.">
-        <CoordinatorField cedula={f.de} name={f.dn} onChange={(de, dn) => setF({ de, dn })} />
-      </Field>
-      <Field title="Cuándo la anotaste">
-        <Chips
-          label="Cuándo la anotaste"
-          value={f.anotada}
-          onChange={(v) => setF({ anotada: v, ...(v === 'range' ? {} : { desde: '', hasta: '' }) })}
-          options={[
-            ['', 'Cualquier día'],
-            ['today', 'Hoy'],
-            ['week', 'Últimos 7 días'],
-            ['month', 'Este mes'],
-            ['range', 'Desde… hasta…'],
-          ]}
-        />
-        {f.anotada === 'range' && <RangeFields from={f.desde} to={f.hasta} onChange={({ from, to }) => setF({ desde: from, hasta: to })} />}
-      </Field>
-      <Field title="Orden">
-        <Chips
-          label="Orden"
-          value={f.orden}
-          onChange={(v) => setF({ orden: v })}
-          options={[
-            ['', 'Más nuevas'],
-            ['remind', 'Por fecha de recordar'],
-          ]}
-        />
-      </Field>
-    </>
-  )
-}
-
 function NotesList({ version, onOpen }) {
   const [search, setSearch] = useState('')
   const [f, setF] = useQueryFilters(NOTE_KEYS)
   const [filtering, setFiltering] = useState(false)
   const byPerson = f.vista === 'persona'
-  const params = clean({
-    search: search.trim(),
-    state: f.estado,
-    role: f.sobre,
-    coordinator: f.de,
-    when: f.anotada,
-    from: f.anotada === 'range' ? f.desde : '',
-    to: f.anotada === 'range' ? f.hasta : '',
-    order: f.orden,
-  })
+  const params = noteParams(f, search)
   const [state, more] = usePagedList(byPerson ? '/notebook/notes/by-person' : '/notebook/notes', params, version)
   const ficha = usePersonDetail()
   const counts = state.data?.counts
-  const active = [
-    f.sobre && { key: 'sobre', label: `Sobre ${ROLE_PLURAL[f.sobre] ?? f.sobre}`, onRemove: () => setF({ sobre: '' }) },
-    f.de && { key: 'de', label: `La gente de ${f.dn || f.de}`, onRemove: () => setF({ de: '', dn: '' }) },
-    f.anotada && {
-      key: 'anotada',
-      label: f.anotada === 'range' ? rangeLabel(f.desde, f.hasta) || 'Desde… hasta…' : WHEN_LABEL[f.anotada],
-      onRemove: () => setF({ anotada: '', desde: '', hasta: '' }),
-    },
-    f.orden === 'remind' && { key: 'orden', label: 'Por fecha de recordar', onRemove: () => setF({ orden: '' }) },
-  ].filter(Boolean)
-  const clearAll = () => setF({ estado: '', sobre: '', de: '', dn: '', anotada: '', desde: '', hasta: '', orden: '' })
+  const active = noteActive(f, setF)
+  const clearAll = () => clearNotes(setF)
   const filtered = active.length > 0 || !!f.estado || !!search.trim()
 
   return (
     <div className="space-y-3">
       <SearchBox value={search} onChange={setSearch} placeholder="Buscar por nombre, cédula o lo que anotaste" />
-      <Chips
-        label="Recordatorio"
-        scroll
-        value={f.estado}
-        onChange={(v) => setF({ estado: v })}
-        options={[
-          ['', 'Todas', counts?.all],
-          ['pending', 'Por recordar', counts?.pending],
-          ['overdue', 'Atrasadas', counts?.overdue],
-          ['done', 'Hechas', counts?.done],
-          ['none', 'Sin recordatorio', counts?.none],
-        ]}
-      />
+      <NoteStateChips f={f} setF={setF} counts={counts} />
       <div className="flex items-center gap-2 flex-wrap">
         <FiltersButton count={active.length} onClick={() => setFiltering(true)} />
         <div role="group" aria-label="Cómo ver" className="ml-auto inline-flex p-1 bg-field rounded-full">
@@ -477,109 +383,27 @@ function NotesList({ version, onOpen }) {
   )
 }
 
-const MEETING_KEYS = ['cuando', 'con', 'cn', 'asistencia', 'fotos', 'lugar', 'rdesde', 'rhasta']
-
-// Los campos de los filtros de Reuniones
-function MeetingFilterFields({ f, setF, places }) {
-  const placeOptions = [['', 'Todos'], ...(places ?? []).map((p) => [p.place, p.place, p.meetings])]
-  if (f.lugar && !placeOptions.some(([v]) => v === f.lugar)) placeOptions.push([f.lugar, f.lugar])
-  return (
-    <>
-      <Field title="Con un coordinador" hint="Donde estuvo él o sus líderes.">
-        <CoordinatorField cedula={f.con} name={f.cn} onChange={(con, cn) => setF({ con, cn })} />
-      </Field>
-      <Field title="Asistencia">
-        <Chips
-          label="Asistencia"
-          value={f.asistencia}
-          onChange={(v) => setF({ asistencia: v })}
-          options={[
-            ['', 'Cualquiera'],
-            ['low', 'Baja: llegó menos de la mitad'],
-          ]}
-        />
-      </Field>
-      <Field title="Fotos">
-        <Chips
-          label="Fotos"
-          value={f.fotos}
-          onChange={(v) => setF({ fotos: v })}
-          options={[
-            ['', 'Con o sin fotos'],
-            ['with', 'Con fotos'],
-            ['without', 'Sin fotos'],
-          ]}
-        />
-      </Field>
-      {placeOptions.length > 1 && (
-        <Field title="Lugar">
-          <Chips label="Lugar" value={f.lugar} onChange={(v) => setF({ lugar: v })} options={placeOptions} />
-        </Field>
-      )}
-      <Field title="Fechas">
-        <RangeFields from={f.rdesde} to={f.rhasta} onChange={({ from, to }) => setF({ rdesde: from, rhasta: to })} />
-      </Field>
-    </>
-  )
-}
-
 function MeetingsList({ version, onOpenMeeting, onChanged }) {
   const [search, setSearch] = useState('')
   const [f, setF] = useQueryFilters(MEETING_KEYS)
   const [filtering, setFiltering] = useState(false)
-  const params = clean({
-    search: search.trim(),
-    when: f.cuando,
-    coordinator: f.con,
-    attendance: f.asistencia,
-    photos: f.fotos,
-    place: f.lugar,
-    from: f.rdesde,
-    to: f.rhasta,
-  })
+  const params = meetingParams(f, search)
   const [state, more] = usePagedList('/notebook/meetings', params, version)
   const [selected, setSelected] = useState(null)
   const current = selected ?? state.rows[0]?.id ?? null
   const counts = state.data?.counts
   const summary = state.data?.summary
-  const active = [
-    f.con && { key: 'con', label: `Con ${f.cn || f.con}`, onRemove: () => setF({ con: '', cn: '' }) },
-    f.asistencia && { key: 'asistencia', label: 'Asistencia baja', onRemove: () => setF({ asistencia: '' }) },
-    f.fotos && { key: 'fotos', label: f.fotos === 'with' ? 'Con fotos' : 'Sin fotos', onRemove: () => setF({ fotos: '' }) },
-    f.lugar && { key: 'lugar', label: `En ${f.lugar}`, onRemove: () => setF({ lugar: '' }) },
-    (f.rdesde || f.rhasta) && { key: 'rango', label: rangeLabel(f.rdesde, f.rhasta), onRemove: () => setF({ rdesde: '', rhasta: '' }) },
-  ].filter(Boolean)
-  const clearAll = () => setF({ cuando: '', con: '', cn: '', asistencia: '', fotos: '', lugar: '', rdesde: '', rhasta: '' })
+  const active = meetingActive(f, setF)
+  const clearAll = () => clearMeetings(setF)
   const filtered = active.length > 0 || !!f.cuando || !!search.trim()
 
   return (
     <div className="space-y-3">
       <SearchBox value={search} onChange={setSearch} placeholder="Buscar por reunión, lugar o persona" />
-      <Chips
-        label="Cuándo"
-        scroll
-        value={f.cuando}
-        onChange={(v) => setF({ cuando: v })}
-        options={[
-          ['', 'Todas', counts?.all],
-          ['upcoming', 'Próximas', counts?.upcoming],
-          ['today', 'Hoy', counts?.today],
-          ['past', 'Pasadas', counts?.past],
-          ['unfinished', 'Sin terminar', counts?.unfinished],
-        ]}
-      />
+      <MeetingWhenChips f={f} setF={setF} counts={counts} />
       <div className="flex items-center gap-2 flex-wrap">
         <FiltersButton count={active.length} onClick={() => setFiltering(true)} />
-        {summary && summary.meetings > 0 && (
-          <p className="text-[13px] text-ink-2">
-            <strong className="text-ink">
-              {summary.meetings.toLocaleString('es-CO')} {summary.meetings === 1 ? 'reunión' : 'reuniones'}
-            </strong>
-            {f.con ? ` con ${f.cn || f.con} o sus líderes` : ''}
-            {summary.avgPct !== null && summary.avgPct !== undefined ? ` · ${summary.avgPct} % llegó en promedio` : ''}
-            {summary.photos ? ` · ${summary.photos.toLocaleString('es-CO')} ${summary.photos === 1 ? 'foto' : 'fotos'}` : ''}
-          </p>
-        )}
+        <MeetingsSummary f={f} summary={summary} />
       </div>
       <div className="hidden lg:grid lg:grid-cols-2 xl:grid-cols-5 gap-4 bg-surface rounded-card shadow-card-sm p-4">
         <MeetingFilterFields f={f} setF={setF} places={state.data?.places} />

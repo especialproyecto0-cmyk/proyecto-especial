@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThan, Repository } from 'typeorm';
+import { SESSION_HOURS } from '../auth/login-sessions.service.js';
 import { User } from '../users/user.entity.js';
 import { NotebookNoteAccess } from './notebook.entities.js';
 import { NotebookService } from './notebook.service.js';
@@ -12,11 +13,12 @@ import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
 // Lo que el Admin ve de «Mi libreta» del Visor (ver ADR 0007):
 // - Las reuniones, solo para mirar (marcar, agregar y borrar sigue siendo del Visor).
 // - De las notas, solo cuántas hay. Para leerlas pone el código de seguridad de
-//   la campaña (el mismo de los borrados): quedan abiertas 15 minutos, solo para
-//   leer y solo para ese Admin. Cada vez queda anotada (notebook_note_access) y
-//   el Visor lo ve en su libreta. 5 códigos malos seguidos: 15 minutos de espera,
-//   como al entrar (misma regla de LoginAttempts, con su propia cuenta).
-export const NOTES_OPEN_MINUTES = 15;
+//   la campaña (el mismo de los borrados): quedan abiertas, solo para leer, para
+//   ese Admin y en esa sesión (ese equipo), hasta que toque «Cerrar las notas» o
+//   cierre sesión; al entrar de nuevo se pide el código otra vez. Cada vez queda
+//   anotada (notebook_note_access, la ve solo el Admin). 5 códigos malos
+//   seguidos: 15 minutos de espera, como al entrar (misma regla de LoginAttempts,
+//   con su propia cuenta).
 export const WRONG_CODE = 'Código de seguridad incorrecto';
 export const NOTES_CLOSED = 'Las notas del Visor se cerraron. Para leerlas otra vez pon el código de seguridad.';
 const LOG_ROWS = 20;
@@ -24,6 +26,8 @@ const LOG_ROWS = 20;
 export interface AdminActor {
   userId: number;
   username: string;
+  // La sesión (el pase) desde donde abrió las notas; el soporte del Super Admin no tiene
+  sessionId?: string | null;
 }
 
 interface VisorRow {
@@ -73,19 +77,31 @@ export class NotebookAdminService {
     return row;
   }
 
-  // «De: <Visor>»: cada uno con cuántas reuniones y notas tiene, y si sus notas
-  // están abiertas ahora para este Admin
-  async visors(admin: AdminActor, now = new Date()) {
-    const [rows, open] = await Promise.all([
-      this.viewerRows(),
-      this.accessRepository.find({ where: { openedByUserId: admin.userId, until: MoreThan(now) } }),
-    ]);
+  // Lo abierto por este Admin en esta sesión (sin sesión: el soporte)
+  private openWhere(admin: AdminActor, now: Date, ownerUserId?: number) {
     return {
-      visors: rows.map((v) => ({
-        ...v,
-        openUntil: open.filter((a) => a.ownerUserId === v.id).reduce<Date | null>((last, a) => (!last || a.until > last ? a.until : last), null),
-      })),
+      openedByUserId: admin.userId,
+      sessionId: admin.sessionId ? admin.sessionId : IsNull(),
+      until: MoreThan(now),
+      ...(ownerUserId === undefined ? {} : { ownerUserId }),
     };
+  }
+
+  // «De: <Visor>»: cada uno con cuántas reuniones y notas tiene, y si sus notas
+  // están abiertas ahora para este Admin en esta sesión
+  async visors(admin: AdminActor, now = new Date()) {
+    const [rows, open] = await Promise.all([this.viewerRows(), this.accessRepository.find({ where: this.openWhere(admin, now) })]);
+    return { visors: rows.map((v) => ({ ...v, open: open.some((a) => a.ownerUserId === v.id) })) };
+  }
+
+  // «Escoger coordinador» en los filtros (la misma búsqueda de la libreta del Visor)
+  pick(query: Record<string, unknown>) {
+    return this.meetings.pick(query);
+  }
+
+  // En la ficha, «📷 Fotos»: las de las reuniones (de cualquier Visor) a las que llegó, de a 24
+  personPhotos(cedula: string, query: Record<string, unknown>) {
+    return this.notebook.personPhotos(null, cedula, { limit: 24, ...query });
   }
 
   // ---- Reuniones (solo para mirar) ----
@@ -110,7 +126,7 @@ export class NotebookAdminService {
         if (s.meetings.total === 0 && s.notes.total === 0) return null;
         return {
           visor: { id: v.id, name: v.name ?? v.username },
-          openUntil: v.openUntil,
+          open: v.open,
           notes: { total: s.notes.total },
           meetings: s.meetings,
           photos: s.photos,
@@ -127,18 +143,14 @@ export class NotebookAdminService {
 
   // ---- Notas: cuántas, y leerlas con el código ----
 
-  private async openUntil(adminId: number, visorId: number, now: Date): Promise<Date | null> {
-    const open = await this.accessRepository.findOne({
-      where: { openedByUserId: adminId, ownerUserId: visorId, until: MoreThan(now) },
-      order: { until: 'DESC' },
-    });
-    return open?.until ?? null;
+  private async isOpen(admin: AdminActor, visorId: number, now: Date): Promise<boolean> {
+    return (await this.accessRepository.count({ where: this.openWhere(admin, now, visorId) })) > 0;
   }
 
   // Cuántas hay (sin el texto) y quién las ha abierto
   async notesStatus(admin: AdminActor, visorId: number, now = new Date()) {
     await this.visor(visorId);
-    const [[counts], log, openUntil] = await Promise.all([
+    const [[counts], log, open] = await Promise.all([
       this.accessRepository.query(
         `SELECT count(*)::int AS total,
                 count(*) FILTER (WHERE "remindOn" IS NOT NULL AND NOT "remindDone")::int AS pending,
@@ -147,12 +159,12 @@ export class NotebookAdminService {
         [visorId],
       ) as Promise<Array<{ total: number; pending: number; lastAt: Date | null }>>,
       this.accessLog(visorId),
-      this.openUntil(admin.userId, visorId, now),
+      this.isOpen(admin, visorId, now),
     ]);
-    return { ...counts, openUntil, log };
+    return { ...counts, open, log };
   }
 
-  // «Abrir las notas»: con el código bueno quedan abiertas 15 minutos para este Admin
+  // «Abrir las notas»: con el código bueno quedan abiertas para este Admin en esta sesión
   async openNotes(admin: AdminActor, visorId: number, code: unknown, now = new Date()) {
     await this.visor(visorId);
     const expected = this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
@@ -175,16 +187,23 @@ export class NotebookAdminService {
       }
       throw err; // 429: en pausa, con los segundos que faltan
     }
-    const until = new Date(now.getTime() + NOTES_OPEN_MINUTES * 60_000);
-    // Solo una abierta a la vez (la de antes se cierra aquí)
+    // Hasta que se vence el pase (8 horas) a más tardar; antes, si cierra sesión, el pase nuevo trae otra sesión
+    const until = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
+    // Solo una abierta a la vez (la de antes, en cualquier sesión, se cierra aquí)
     await this.accessRepository.update({ openedByUserId: admin.userId, ownerUserId: visorId, until: MoreThan(now) }, { until: now });
     await this.accessRepository.save(
-      this.accessRepository.create({ ownerUserId: visorId, openedByUserId: admin.userId, openedByName: admin.username.slice(0, 120), until }),
+      this.accessRepository.create({
+        ownerUserId: visorId,
+        openedByUserId: admin.userId,
+        openedByName: admin.username.slice(0, 120),
+        sessionId: admin.sessionId ? admin.sessionId : null,
+        until,
+      }),
     );
-    return { until, minutes: NOTES_OPEN_MINUTES };
+    return { open: true };
   }
 
-  // «Cerrar ahora»
+  // «Cerrar las notas» (en todas sus sesiones)
   async closeNotes(admin: AdminActor, visorId: number, now = new Date()) {
     await this.visor(visorId);
     await this.accessRepository.update({ openedByUserId: admin.userId, ownerUserId: visorId, until: MoreThan(now) }, { until: now });
@@ -193,7 +212,7 @@ export class NotebookAdminService {
 
   private async requireOpen(admin: AdminActor, visorId: number, now: Date) {
     await this.visor(visorId);
-    if (!(await this.openUntil(admin.userId, visorId, now))) throw new ForbiddenException({ message: NOTES_CLOSED, closed: true });
+    if (!(await this.isOpen(admin, visorId, now))) throw new ForbiddenException({ message: NOTES_CLOSED, closed: true });
   }
 
   async notes(admin: AdminActor, visorId: number, query: Record<string, unknown>, now = new Date()) {
@@ -211,22 +230,9 @@ export class NotebookAdminService {
     return this.notebook.personNotesPage(visorId, cedula, query);
   }
 
-  // ---- Lo que ve el Visor: quién abrió sus notas ----
-
+  // «Quién las ha abierto» (solo lo ve el Admin): las últimas 20 veces
   private async accessLog(ownerUserId: number) {
     const rows = await this.accessRepository.find({ where: { ownerUserId }, order: { openedAt: 'DESC', id: 'DESC' }, take: LOG_ROWS });
-    return rows.map((a) => ({ id: a.id, by: a.openedByName, openedAt: a.openedAt, until: a.until, seen: a.seenAt !== null }));
-  }
-
-  // «El Admin abrió tus notas» (lo que no ha visto) y «Quién vio mis notas» (las últimas 20)
-  async myAccess(ownerUserId: number) {
-    const [unseen, log] = await Promise.all([this.accessRepository.count({ where: { ownerUserId, seenAt: IsNull() } }), this.accessLog(ownerUserId)]);
-    return { unseen, log };
-  }
-
-  // «Entendido»
-  async markSeen(ownerUserId: number, now = new Date()) {
-    await this.accessRepository.update({ ownerUserId, seenAt: IsNull() }, { seenAt: now });
-    return { ok: true };
+    return rows.map((a) => ({ id: a.id, by: a.openedByName, openedAt: a.openedAt }));
   }
 }

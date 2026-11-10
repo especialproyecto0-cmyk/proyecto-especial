@@ -5,8 +5,17 @@ import { ROLE_LABEL } from '../utils/notebook.js'
 // Buscar a alguien de la campaña para «Mi libreta»: para una nota, para la
 // lista de una reunión o al pasar lista («De EVE»). kind: 'person' (cualquiera
 // con rol) o 'coordinator' (con cuántos líderes tiene; sin escribir, los primeros).
-// exclude: cédulas que ya están (salen con «Ya está»).
-export default function NotebookPersonSearch({ kind = 'person', label, placeholder, exclude, onPick, autoFocus = false }) {
+// exclude: cédulas que ya están (salen con «Ya está»). pickPath: la ruta de
+// la búsqueda (el Admin, en los filtros de la Libreta del Visor, usa la suya).
+export default function NotebookPersonSearch({
+  kind = 'person',
+  label,
+  placeholder,
+  exclude,
+  onPick,
+  autoFocus = false,
+  pickPath = '/notebook/pick',
+}) {
   const [query, setQuery] = useState('')
   const [state, setState] = useState({ loading: false, rows: [], error: '', for: null })
 
@@ -17,7 +26,7 @@ export default function NotebookPersonSearch({ kind = 'person', label, placehold
     const timer = setTimeout(() => {
       setState((s) => ({ ...s, loading: true, error: '' }))
       api
-        .get('/notebook/pick', { params: { kind, q } })
+        .get(pickPath, { params: { kind, q } })
         .then((res) => !cancelled && setState({ loading: false, rows: res.data.rows, error: '', for: q }))
         .catch(
           () =>
@@ -34,7 +43,7 @@ export default function NotebookPersonSearch({ kind = 'person', label, placehold
       cancelled = true
       clearTimeout(timer)
     }
-  }, [query, kind])
+  }, [query, kind, pickPath])
 
   const q = query.trim()
   const waiting = kind === 'person' && q.length < 2

@@ -13,7 +13,11 @@ const adminOf = (req: any): AdminActor => {
   const userId = Number(req.user?.userId);
   if (!Number.isInteger(userId) || userId <= 0) throw new BadRequestException('Usuario inválido');
   const username = String(req.user?.username || 'Admin');
-  return { userId, username: req.user?.impersonatedBy ? `${req.user.impersonatedBy} (como ${username})` : username };
+  return {
+    userId,
+    username: req.user?.impersonatedBy ? `${req.user.impersonatedBy} (como ${username})` : username,
+    sessionId: req.user?.sessionId ? String(req.user.sessionId) : null,
+  };
 };
 
 const cedulaParam = (cedula: string) => {
@@ -31,6 +35,20 @@ export class NotebookAdminController {
   @Get('visors')
   visors(@Req() req: any) {
     return this.admin.visors(adminOf(req));
+  }
+
+  // «Escoger coordinador» en los filtros: ?kind=coordinator&q=
+  @Roles('admin')
+  @Get('pick')
+  pick(@Query() query: Record<string, unknown>) {
+    return this.admin.pick(query);
+  }
+
+  // En la ficha, «📷 Fotos»: las de las reuniones a las que llegó (de cualquier Visor), de a 24
+  @Roles('admin')
+  @Get('person/:cedula/photos')
+  personPhotos(@Param('cedula') cedula: string, @Query() query: Record<string, unknown>) {
+    return this.admin.personPhotos(cedulaParam(cedula), query);
   }
 
   // En la ficha de una persona: las reuniones de cada Visor con ella y cuántas notas tiene

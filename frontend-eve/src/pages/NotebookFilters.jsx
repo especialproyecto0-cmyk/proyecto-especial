@@ -43,8 +43,9 @@ export function Field({ title, hint, children }) {
   )
 }
 
-// El coordinador del filtro: escogido (con ✕) o «Escoger coordinador»
-export function CoordinatorField({ cedula, name, onChange }) {
+// El coordinador del filtro: escogido (con ✕) o «Escoger coordinador».
+// pickPath: dónde se busca (el Admin usa /notebook-admin/pick).
+export function CoordinatorField({ cedula, name, onChange, pickPath }) {
   const [picking, setPicking] = useState(false)
   return (
     <>
@@ -72,6 +73,7 @@ export function CoordinatorField({ cedula, name, onChange }) {
       {picking && (
         <Sheet title="Escoger coordinador" onClose={() => setPicking(false)}>
           <NotebookPersonSearch
+            pickPath={pickPath}
             kind="coordinator"
             label="Buscar coordinador"
             placeholder="Nombre o cédula"

@@ -4,21 +4,36 @@ import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import useUrlTab from '../hooks/useUrlTab.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import usePagedList from '../hooks/usePagedList.js'
+import useQueryFilters from '../hooks/useQueryFilters.js'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
-import { Chips } from './NotebookFilters.jsx'
+import { ActiveFilters, Chips, FiltersButton, FiltersSheet } from './NotebookFilters.jsx'
+import { MeetingFilterFields, MeetingWhenChips, MeetingsSummary, NoteFilterFields, NoteStateChips } from './NotebookListFilters.jsx'
+import {
+  MEETING_KEYS,
+  NOTE_KEYS,
+  clearMeetings,
+  clearNotes,
+  meetingActive,
+  meetingParams,
+  noteActive,
+  noteParams,
+} from '../utils/notebookFilters.js'
 import { ROLE_LABEL, attendanceView, meetingBadge, meetingWhen, remindStatus, rolesLine, shortDate, timeLabel } from '../utils/notebook.js'
 import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport.js'
-import { askToOpenNotes, closeNotes, openUntilText, useOpenUntil } from '../utils/visorNotes.js'
+import { OPEN_TEXT, askToOpenNotes, closeNotes } from '../utils/visorNotes.js'
 
 // «Libreta del Visor» para el Admin (ver ADR 0007): las reuniones del Visor
 // solo para mirar (marcar, agregar y borrar lo hace el Visor en su libreta) y
 // de sus notas solo cuántas hay. Para leerlas, el código de seguridad de la
-// campaña: quedan abiertas 15 minutos, solo para leer, y el Visor se entera.
+// campaña: quedan abiertas en esta sesión, solo para leer, hasta «Cerrar las
+// notas» o cerrar sesión. Las dos listas con los filtros de «Mi libreta».
+// ?visor= escoge el Visor (si hay varios); ?ver= la pestaña; ?reunion= la lista.
+
+const PICK = '/notebook-admin/pick'
 
 const TAB_SLUGS = { meetings: 'reuniones', notes: 'notas' }
 const n = (value) => Number(value ?? 0).toLocaleString('es-CO')
 const plural = (count, one, many) => `${n(count)} ${count === 1 ? one : many}`
-const clean = (params) => Object.fromEntries(Object.entries(params).filter(([, v]) => v))
 
 export default function AdminNotebookPanel() {
   const route = useHashRoute()
@@ -42,7 +57,7 @@ export default function AdminNotebookPanel() {
   }, [version])
 
   const visors = data?.visors ?? []
-  const visor = visors.find((v) => String(v.id) === route.query.de) ?? visors[0] ?? null
+  const visor = visors.find((v) => String(v.id) === route.query.visor) ?? visors[0] ?? null
   const reunion = Number(route.query.reunion)
   const setQuery = (query) => navigate({ path: route.path, query: { ...route.query, ...query } })
 
@@ -76,7 +91,7 @@ export default function AdminNotebookPanel() {
             De:
             <select
               value={visor?.id ?? ''}
-              onChange={(e) => setQuery({ de: e.target.value, reunion: null })}
+              onChange={(e) => setQuery({ visor: e.target.value, reunion: null })}
               className="h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[15px] font-semibold text-ink"
             >
               {visors.map((v) => (
@@ -133,28 +148,38 @@ export default function AdminNotebookPanel() {
 
 function AdminMeetings({ visorId, onOpen }) {
   const [search, setSearch] = useState('')
-  const [when, setWhen] = useState('')
-  const [state, more] = usePagedList(`/notebook-admin/${visorId}/meetings`, clean({ search: search.trim(), when }), 0)
+  const [f, setF] = useQueryFilters(MEETING_KEYS)
+  const [filtering, setFiltering] = useState(false)
+  const [state, more] = usePagedList(`/notebook-admin/${visorId}/meetings`, meetingParams(f, search), 0)
   const [selected, setSelected] = useState(null)
   const current = selected ?? state.rows[0]?.id ?? null
-  const counts = state.data?.counts
-  const filtered = !!when || !!search.trim()
+  const active = meetingActive(f, setF)
+  const clearAll = () => clearMeetings(setF)
+  const filtered = active.length > 0 || !!f.cuando || !!search.trim()
 
   return (
     <div className="space-y-3">
       <SearchBox value={search} onChange={setSearch} placeholder="Buscar por reunión, lugar o persona" />
-      <Chips
-        label="Cuándo"
-        scroll
-        value={when}
-        onChange={setWhen}
-        options={[
-          ['', 'Todas', counts?.all],
-          ['upcoming', 'Próximas', counts?.upcoming],
-          ['today', 'Hoy', counts?.today],
-          ['past', 'Pasadas', counts?.past],
-        ]}
-      />
+      <MeetingWhenChips f={f} setF={setF} counts={state.data?.counts} />
+      <div className="flex items-center gap-2 flex-wrap">
+        <FiltersButton count={active.length} onClick={() => setFiltering(true)} />
+        <MeetingsSummary f={f} summary={state.data?.summary} />
+      </div>
+      <div className="hidden lg:grid lg:grid-cols-2 xl:grid-cols-5 gap-4 bg-surface rounded-card shadow-card-sm p-4">
+        <MeetingFilterFields f={f} setF={setF} places={state.data?.places} pickPath={PICK} />
+      </div>
+      <ActiveFilters items={active} onClear={clearAll} />
+      {filtering && (
+        <FiltersSheet
+          title="Filtrar reuniones"
+          total={state.total}
+          noun={['reunión', 'reuniones']}
+          onClear={clearAll}
+          onClose={() => setFiltering(false)}
+        >
+          <MeetingFilterFields f={f} setF={setF} places={state.data?.places} pickPath={PICK} />
+        </FiltersSheet>
+      )}
       {state.error && <p className="text-[14px] text-bad">{state.error}</p>}
       {!state.loading && state.rows.length === 0 && !state.error && (
         <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
@@ -489,39 +514,33 @@ function AdminNotes({ visor }) {
   const [status, setStatus] = useState(null)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
-  const [until, setUntil] = useOpenUntil()
   const [confirm, confirmDialog] = useConfirm()
   const reload = useCallback(() => setVersion((v) => v + 1), [])
 
+  // Si están abiertas en esta sesión lo dice el servidor (status.open)
   useEffect(() => {
     api
       .get(`/notebook-admin/${visor.id}/notes/status`)
       .then((res) => {
         setStatus(res.data)
         setError('')
-        setUntil(res.data.openUntil)
       })
       .catch(() => setError('No se pudo cargar. Intenta de nuevo.'))
-  }, [visor.id, version, setUntil])
+  }, [visor.id, version])
 
   async function open() {
-    const result = await askToOpenNotes(confirm, { visorId: visor.id, visorName: visor.name || visor.username, total: status.total })
-    if (result) {
-      setUntil(result.until)
-      reload()
-    }
+    if (await askToOpenNotes(confirm, { visorId: visor.id, visorName: visor.name || visor.username, total: status.total })) reload()
   }
 
   async function close() {
     await closeNotes(visor.id)
-    setUntil(null)
     reload()
   }
 
   if (error) return <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink">{error}</p>
   if (!status) return <p className="text-[15px] text-ink-2">Cargando…</p>
 
-  if (until) return <OpenNotes visorId={visor.id} until={until} onClose={close} onExpired={() => setUntil(null)} />
+  if (status.open) return <OpenNotes visorId={visor.id} onClose={close} onClosed={reload} />
 
   return (
     <div className="space-y-4">
@@ -553,7 +572,7 @@ function AdminNotes({ visor }) {
         </div>
         <p className="text-[14px] text-ink-2 leading-relaxed">
           Las notas son del Visor. Aquí solo sale cuántas hay. Para leerlas hace falta el código de seguridad de la campaña; quedan abiertas
-          15 minutos, solo para leer, y el Visor ve que las abriste.
+          en este equipo, solo para leer, hasta que toques «Cerrar las notas» o cierres sesión.
         </p>
         <AccessLog log={status.log} title="Quién las ha abierto" empty="Nadie las ha abierto." />
       </section>
@@ -584,29 +603,28 @@ export function AccessLog({ log, title, empty }) {
   )
 }
 
-// Las notas abiertas: solo para leer, con buscador, recordatorio y «Por persona»
-function OpenNotes({ visorId, until, onClose, onExpired }) {
+// Las notas abiertas: solo para leer, con los filtros de «Mi libreta» (en la dirección)
+function OpenNotes({ visorId, onClose, onClosed }) {
   const [search, setSearch] = useState('')
-  const [stateFilter, setStateFilter] = useState('')
-  const [byPerson, setByPerson] = useState(false)
+  const [f, setF] = useQueryFilters(NOTE_KEYS)
+  const [filtering, setFiltering] = useState(false)
+  const byPerson = f.vista === 'persona'
   const ficha = usePersonDetail()
-  const params = clean({ search: search.trim(), state: stateFilter })
-  const [state, more] = usePagedList(`/notebook-admin/${visorId}/notes${byPerson ? '/by-person' : ''}`, params, 0)
-  const counts = state.data?.counts
+  const [state, more] = usePagedList(`/notebook-admin/${visorId}/notes${byPerson ? '/by-person' : ''}`, noteParams(f, search), 0)
+  const active = noteActive(f, setF)
+  const clearAll = () => clearNotes(setF)
+  const filtered = active.length > 0 || !!f.estado || !!search.trim()
 
   return (
     <div className="space-y-3">
       <div role="status" className="flex items-center gap-3 flex-wrap rounded-card-sm border border-warn/30 bg-warn/10 px-4 py-3">
-        <p className="flex-1 min-w-[200px] text-[14px] text-ink">
-          <strong>{openUntilText(until)}</strong> · Solo para leer. Después se cierran solas y para volver a verlas se pide el código otra
-          vez.
-        </p>
+        <p className="flex-1 min-w-[200px] text-[14px] text-ink">{OPEN_TEXT}</p>
         <button
           type="button"
           onClick={onClose}
           className="min-h-10 px-4 rounded-full bg-surface border border-hairline text-[14px] font-semibold text-ink"
         >
-          Cerrar ahora
+          Cerrar las notas
         </button>
       </div>
       {state.errorStatus === 403 ? (
@@ -614,7 +632,7 @@ function OpenNotes({ visorId, until, onClose, onExpired }) {
           <p className="text-[15px] text-ink">Las notas se cerraron. Para leerlas otra vez pon el código de seguridad.</p>
           <button
             type="button"
-            onClick={onExpired}
+            onClick={onClosed}
             className="min-h-10 px-4 rounded-full border border-accent text-accent text-[14px] font-semibold"
           >
             Entendido
@@ -623,38 +641,52 @@ function OpenNotes({ visorId, until, onClose, onExpired }) {
       ) : (
         <>
           <SearchBox value={search} onChange={setSearch} placeholder="Buscar por nombre, cédula o lo que anotó" />
+          <NoteStateChips f={f} setF={setF} counts={state.data?.counts} />
           <div className="flex items-center gap-2 flex-wrap">
-            <Chips
-              label="Recordatorio"
-              scroll
-              value={stateFilter}
-              onChange={setStateFilter}
-              options={[
-                ['', 'Todas', counts?.all],
-                ['pending', 'Por recordar', counts?.pending],
-                ['done', 'Hechas', counts?.done],
-              ]}
-            />
+            <FiltersButton count={active.length} onClick={() => setFiltering(true)} />
             <div role="group" aria-label="Cómo ver" className="ml-auto inline-flex p-1 bg-field rounded-full">
               {[
-                [false, 'Lista'],
-                [true, 'Por persona'],
+                ['', 'Lista'],
+                ['persona', 'Por persona'],
               ].map(([v, label]) => (
                 <button
                   key={label}
                   type="button"
-                  aria-pressed={byPerson === v}
-                  onClick={() => setByPerson(v)}
-                  className={`min-h-8 px-3.5 rounded-full text-[13px] ${byPerson === v ? 'bg-surface shadow-card-sm font-semibold text-ink' : 'text-ink-2'}`}
+                  aria-pressed={f.vista === v}
+                  onClick={() => setF({ vista: v })}
+                  className={`min-h-8 px-3.5 rounded-full text-[13px] ${f.vista === v ? 'bg-surface shadow-card-sm font-semibold text-ink' : 'text-ink-2'}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
           </div>
+          <div className="hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 gap-4 bg-surface rounded-card shadow-card-sm p-4">
+            <NoteFilterFields f={f} setF={setF} roles={state.data?.roles} pickPath={PICK} mine={false} />
+          </div>
+          <ActiveFilters items={active} onClear={clearAll} />
+          {filtering && (
+            <FiltersSheet
+              title="Filtrar notas"
+              total={state.total}
+              noun={byPerson ? ['persona', 'personas'] : ['nota', 'notas']}
+              onClear={clearAll}
+              onClose={() => setFiltering(false)}
+            >
+              <NoteFilterFields f={f} setF={setF} roles={state.data?.roles} pickPath={PICK} mine={false} />
+            </FiltersSheet>
+          )}
+          {!state.loading && !state.error && (state.rows.length > 0 || filtered) && (
+            <p className="text-[13px] text-ink-2">
+              {byPerson ? plural(state.total, 'persona', 'personas') : plural(state.total, 'nota', 'notas')}
+              {byPerson ? ' · las más recientes primero' : f.orden === 'remind' ? ' · por fecha de recordar' : ' · las más nuevas primero'}
+            </p>
+          )}
           {state.error && <p className="text-[14px] text-bad">{state.error}</p>}
           {!state.loading && !state.error && state.rows.length === 0 && (
-            <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">Ninguna nota con eso.</p>
+            <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink-2">
+              {filtered ? 'Ninguna nota con esos filtros.' : 'Todavía no ha anotado nada.'}
+            </p>
           )}
           {byPerson ? (
             <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">

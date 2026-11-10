@@ -3,7 +3,7 @@ import api from '../api/axios.js'
 import { navigate } from '../hooks/useHashRoute.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { attendedLine, shortDate } from '../utils/notebook.js'
-import { askToOpenNotes, closeNotes, openUntilText, useOpenUntil } from '../utils/visorNotes.js'
+import { askToOpenNotes, closeNotes } from '../utils/visorNotes.js'
 import { NoteCard } from './AdminNotebookPanel.jsx'
 
 // En la ficha, para el Admin: las reuniones del Visor con esta persona (solo
@@ -18,7 +18,7 @@ const SQUARE = {
 const SQUARE_MARK = { went: '✓', missed: '×', next: '' }
 const SQUARE_WORD = { went: 'fue', missed: 'no llegó', next: 'próxima' }
 
-const openMeeting = (visorId, id) => navigate({ path: ['libreta-visor'], query: { de: String(visorId), reunion: String(id) } })
+const openMeeting = (visorId, id) => navigate({ path: ['libreta-visor'], query: { visor: String(visorId), reunion: String(id) } })
 
 export default function AdminPersonNotebook({ cedula, name }) {
   const [data, setData] = useState(null)
@@ -103,14 +103,14 @@ function VisorBlock({ block, cedula, name, several }) {
         </div>
       )}
       {notes.total > 0 && (
-        <PersonNotes visor={visor} cedula={cedula} name={name} total={notes.total} initialUntil={block.openUntil} several={several} />
+        <PersonNotes visor={visor} cedula={cedula} name={name} total={notes.total} initialOpen={block.open} several={several} />
       )}
     </>
   )
 }
 
-function PersonNotes({ visor, cedula, name, total, initialUntil, several }) {
-  const [until, setUntil] = useOpenUntil(initialUntil)
+function PersonNotes({ visor, cedula, name, total, initialOpen, several }) {
+  const [isOpen, setOpen] = useState(Boolean(initialOpen))
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [confirm, confirmDialog] = useConfirm()
@@ -123,23 +123,23 @@ function PersonNotes({ visor, cedula, name, total, initialUntil, several }) {
         setError('')
       })
       .catch((err) => {
-        if (err?.response?.status === 403) setUntil(null)
+        if (err?.response?.status === 403) setOpen(false)
         else setError('No se pudieron cargar las notas.')
       })
-  }, [visor.id, cedula, setUntil])
+  }, [visor.id, cedula])
 
   useEffect(() => {
-    if (until) load()
-  }, [until, load])
+    if (isOpen) load()
+  }, [isOpen, load])
 
-  async function open() {
+  async function openNotes() {
     const result = await askToOpenNotes(confirm, { visorId: visor.id, visorName: visor.name, total, person: name, overFicha: true })
-    if (result) setUntil(result.until)
+    if (result) setOpen(true)
   }
 
   async function close() {
     await closeNotes(visor.id)
-    setUntil(null)
+    setOpen(false)
   }
 
   const who = several ? visor.name : 'El Visor'
@@ -158,29 +158,31 @@ function PersonNotes({ visor, cedula, name, total, initialUntil, several }) {
             {who} tiene {total === 1 ? '1 nota' : `${total.toLocaleString('es-CO')} notas`} de esta persona
           </p>
           <p className="text-[13px] text-ink-2">
-            {until ? `${openUntilText(until)} · solo para leer` : 'Son privadas. Se leen con el código de seguridad.'}
+            {isOpen
+              ? 'Abiertas en este equipo hasta que cierres sesión · solo para leer'
+              : 'Son privadas. Se leen con el código de seguridad.'}
           </p>
         </div>
-        {until ? (
+        {isOpen ? (
           <button
             type="button"
             onClick={close}
             className="shrink-0 min-h-10 px-4 rounded-full border border-hairline text-[14px] font-semibold text-ink"
           >
-            Cerrar ahora
+            Cerrar las notas
           </button>
         ) : (
           <button
             type="button"
-            onClick={open}
+            onClick={openNotes}
             className="shrink-0 min-h-10 px-4 rounded-full border border-accent text-accent text-[14px] font-semibold"
           >
             Ver con el código
           </button>
         )}
       </div>
-      {until && error && <p className="text-[14px] text-bad">{error}</p>}
-      {until && rows && (
+      {isOpen && error && <p className="text-[14px] text-bad">{error}</p>}
+      {isOpen && rows && (
         <ul className="space-y-2">
           {rows.rows.map((note) => (
             <NoteCard key={note.id} note={note} />

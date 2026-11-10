@@ -16,8 +16,21 @@ export function shortDate(value) {
 
 const join = (parts) => parts.filter(Boolean).join(' · ')
 
+// Una foto de una reunión de la libreta del Visor (GET …/person/:cedula/photos),
+// con la forma de las demás fotos de la ficha
+export const meetingPhoto = (m) => ({
+  key: `meeting-${m.id}`,
+  kind: 'meeting',
+  url: m.url,
+  thumbUrl: m.thumbUrl,
+  date: m.startsAt,
+  meetingName: m.name,
+  place: m.place,
+})
+
 // Lo que va debajo de la foto en el visor.
 export function photoCaption(p) {
+  if (p.kind === 'meeting') return join([p.meetingName ? `Reunión «${p.meetingName}»` : 'Reunión', p.place, shortDate(p.date)])
   if (p.kind === 'registry') return join(['Foto de registro', p.pedagogoName && `la tomó ${titleCaseName(p.pedagogoName)} al digitar`, shortDate(p.date)])
   if (p.kind === 'affiliate') return join(['Foto del volante (día importante)', PHOTO_STATUS[p.status]?.label, shortDate(p.date)])
   if (p.kind === 'leaderVisit' || p.kind === 'house') {
@@ -28,6 +41,7 @@ export function photoCaption(p) {
 
 // Lo corto que va debajo de cada miniatura (el grupo ya dice de dónde es).
 export function photoShortLabel(p) {
+  if (p.kind === 'meeting') return join([p.meetingName, shortDate(p.date)])
   if (p.kind === 'registry') return shortDate(p.date) || 'Al digitar'
   if (p.kind === 'affiliate') return PHOTO_STATUS[p.status]?.label ?? 'Foto'
   if (p.kind === 'leaderVisit' || p.kind === 'house') return join([p.kind === 'house' ? 'Casa' : 'Líder', shortDate(p.date)])
@@ -53,6 +67,8 @@ const GROUPS = [
   { id: 'affiliate', title: 'Foto del volante (día importante)', kinds: ['affiliate'] },
   { id: 'visits', title: 'Visitas de Pedagogía de Líderes', kinds: ['leaderVisit', 'house'] },
   { id: 'rounds', title: 'Rondas de Pedagogía de Afiliados', kinds: ['affiliateRound'] },
+  // Las de las reuniones de la libreta del Visor a las que llegó (Admin y Visor)
+  { id: 'meetings', title: 'Reuniones a las que fue', kinds: ['meeting'] },
 ]
 
 // Los grupos que tienen fotos, cada foto con su posición en la lista completa

@@ -578,7 +578,16 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false, no
                 />
               )}
               {visorNotebook && <AdminPersonNotebook key={`v-${current}`} cedula={current} name={personName(detail.person)} />}
-              <PersonPhotos cedula={current} />
+              <PersonPhotos
+                cedula={current}
+                meetingPhotosPath={
+                  notebook
+                    ? `/notebook/person/${encodeURIComponent(current)}/photos`
+                    : visorNotebook
+                      ? `/notebook-admin/person/${encodeURIComponent(current)}/photos`
+                      : null
+                }
+              />
               {detail.coordinator && (
                 <CoordinatorSection key={`c-${current}`} data={detail.coordinator} cedula={current} name={personName(detail.person)} />
               )}

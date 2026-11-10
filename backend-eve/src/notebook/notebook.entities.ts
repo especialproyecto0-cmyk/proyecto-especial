@@ -180,9 +180,9 @@ export class MeetingPhoto {
 }
 
 // Cada vez que el Admin abre las notas de un Visor con el código de seguridad
-// (ver notebook-admin.service.ts): quién, cuándo y hasta cuándo (15 minutos,
-// solo para leer). El Visor lo ve en su libreta («El Admin abrió tus notas»);
-// seenAt: cuando el Visor tocó «Entendido».
+// (ver notebook-admin.service.ts): quién, cuándo y desde qué sesión. Quedan
+// abiertas para esa sesión hasta «Cerrar las notas», cerrar sesión o que se
+// venza el pase (until). Solo lo ve el Admin («Quién las ha abierto»).
 @Entity('notebook_note_access')
 @Index(['ownerUserId', 'openedAt'])
 @Index(['openedByUserId', 'ownerUserId', 'until'])
@@ -197,17 +197,18 @@ export class NotebookNoteAccess {
   @Column()
   openedByUserId: number;
 
-  // El usuario del Admin como estaba ese día
+  // El usuario del Admin como estaba ese día (o «soporte (como admin)»)
   @Column({ type: 'text' })
   openedByName: string;
+
+  // El pase desde donde las abrió (LoginSession); vacío en el soporte del Super Admin
+  @Column({ type: 'text', nullable: true })
+  sessionId: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   openedAt: Date;
 
-  // Hasta cuándo quedan abiertas («Cerrar ahora» la pone en este momento)
+  // Hasta cuándo quedan abiertas a más tardar (el pase dura 8 horas); «Cerrar las notas» la pone en este momento
   @Column({ type: 'timestamptz' })
   until: Date;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  seenAt: Date | null;
 }

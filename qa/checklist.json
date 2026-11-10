@@ -150,6 +150,54 @@
   ]
  },
  {
+  "id": "eli",
+  "title": "Afiliados eliminados que vuelven a entrar",
+  "items": [
+   {
+    "id": "eli-motivo",
+    "what": "Como Admin, elimina un afiliado desde su ficha (Editar › Eliminar) escogiendo un motivo y una nota; elimina otros con «Borrar Afiliados por lista de cédulas» (Configuración), con y sin motivo.",
+    "expect": "La ventana pregunta «¿Por qué se elimina? (opcional)» con los motivos en botones y una nota corta; se puede eliminar sin escoger nada. Lo mismo en la lista de cédulas, para todas. Borrar un líder o un coordinador con su gente no pregunta motivo.",
+    "tag": null
+   },
+   {
+    "id": "eli-verificar",
+    "what": "Un coordinador con Digitar vuelve a digitar a alguien que se eliminó (en Pedagogía, desde la ficha o por lista). Después, entra como su verificador.",
+    "expect": "El coordinador no ve ningún aviso. El verificador, en «Uno por uno», ve «Ya se eliminó como afiliado el … · dónde: motivo · quién»; en «✗ No entra» está el motivo «Ya se había eliminado como afiliado»; en «Tabla», la etiqueta con el detalle al pasar el mouse.",
+    "tag": null
+   },
+   {
+    "id": "eli-planillas",
+    "what": "En modo planilla, un digitador digita a alguien que se había eliminado. Como Admin, abre Digitadores › Planillas.",
+    "expect": "El digitador no ve nada. El Admin ve en la planilla «⚠ 1 ya se había eliminado», con «Ver» el detalle en la persona, y al integrar el aviso antes del botón. Lo que integra el Admin no le vuelve a salir en «Volvieron a entrar».",
+    "tag": null
+   },
+   {
+    "id": "eli-volvieron",
+    "what": "En modo directo, un digitador vuelve a meter a alguien que se había eliminado. Entra como Admin y abre Validación › «Volvieron a entrar», en el computador y en el celular.",
+    "expect": "La opción sale solo mientras haya alguno, con cuántos. Cada uno dice por qué se eliminó, cuándo volvió, quién lo digitó y con qué líder está; «Dejarlo» o «Eliminar otra vez» (con el mismo motivo, en la ventana de la app). Con el buscador se encuentra por cédula, nombre, líder o quién lo digitó.",
+    "tag": null
+   },
+   {
+    "id": "eli-ficha",
+    "what": "Como Admin o Supervisor, abre la ficha de alguien que se eliminó como afiliado (y quizá volvió).",
+    "expect": "Sale «⚠ Se eliminó antes como afiliado» con cuándo, dónde y por qué, y si volvió a entrar, cuándo y quién. El Visor no lo ve.",
+    "tag": null
+   },
+   {
+    "id": "eli-excel",
+    "what": "Como Admin, sube por Excel (Cargas) a alguien que se había eliminado.",
+    "expect": "Entra sin alerta; el resultado dice «1 volvió a entrar (se había eliminado antes)» y en la fila «✓ Nuevo · volvió a entrar». No sale en «Volvieron a entrar».",
+    "tag": null
+   },
+   {
+    "id": "eli-borrar-todo",
+    "what": "En una campaña de prueba, «Borrar TODOS los datos» y vuelve a subir la base.",
+    "expect": "El aviso dice que también se borra el registro de afiliados eliminados; al subir la base otra vez nadie sale como «ya se había eliminado».",
+    "tag": null
+   }
+  ]
+ },
+ {
   "id": "fic",
   "title": "Ficha de una persona",
   "items": [

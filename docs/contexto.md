@@ -204,6 +204,8 @@ campo no la tienen. No se guarda la IP.
     de asistencia (aceptado, punto 36).
   - [0007](adr/0007-libreta-del-visor-para-el-admin.md) Lo que el Admin ve de «Mi libreta» del Visor:
     las reuniones para mirar y las notas solo con el código de seguridad (aceptado, punto 36).
+  - [0008](adr/0008-rastro-de-afiliados-eliminados.md) El rastro de los afiliados eliminados y la
+    alerta si vuelven a entrar (aceptado, punto 37).
 
 ## 9. Propuestas y pendientes
 
@@ -954,7 +956,50 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `[lib-fotos-reunion]` en `qa/escribe/e2e/45-libreta-admin.spec.mjs` (campaña nueva, sin capturas ni
       trazas porque escribe el código).
 
+37. **Afiliados eliminados que vuelven a entrar** — **Hecho, en la rama** (10 nov 2026; ADR 0008; a main
+    cuando el usuario diga «súbelo a main»).
+    El usuario (10 nov): «Si un afiliado fue eliminado y intentan ingresar de nuevo, dar una alerta para
+    saber que se eliminó y por qué». Caso: en una pedagogía se elimina a alguien y otro coordinador con
+    Digitar lo vuelve a digitar «como si no hubiera pasado nada». Decisiones del usuario:
+    - Quien digita (coordinador o digitador) no ve nada; sale en la verificación de los digitadores y del
+      Admin («este registro ya se eliminó en la pedagogía X», con la información necesaria).
+    - Si el Admin borra y vuelve a subir por Excel, es «volvieron a entrar», no una alerta.
+    - Cuentan las eliminaciones de un afiliado puntual (Pedagogía, ficha, lista); no las de borrar un líder
+      o coordinador. «Borrar TODO» borra el rastro.
+    - Motivo al eliminar: que se pueda poner, pero no obligatorio.
+    **Cómo quedó:**
+    - Servidor: tabla de la campaña `affiliate_removals` y `AffiliateRemovalsService`
+      (`backend-eve/src/affiliates/affiliate-removals.service.ts`): `record` antes de borrar (en
+      `AffiliatesService.remove`, `AffiliatePedagogyService.confirmDeletions` y
+      `SystemService.wipeAffiliatesByCedulas`), `openFor` (la última sin volver, por partes),
+      `markReturned` (en `create` y `bulkCreate`: lo del Admin y lo que el Admin integra de una planilla
+      queda revisado; lo de otro, pendiente) y `clearAll` (en `wipeAll`). `DELETE /affiliates/:cedula`
+      acepta `{ reason, note }`; la lista de cédulas también. Alerta `removed_before` en
+      `coordinator-digit.service.ts` (`alertsOf`, solo para el verificador y el Admin) y motivo de rechazo
+      `removed_before`. Planillas: `removedBefore` en `listSheets` y `rows()` solo para el Admin (las del
+      digitador, `mySheets` y `mySheetRows`, van sin eso). Rutas `/affiliate-removals/*` (count, returns,
+      keep, remove, person/:cedula).
+    - Pantallas: motivo opcional en la ventana de eliminar un afiliado (`EntityDetailModal`, con
+      `RemovalReasonPicker.jsx`) y en «Borrar Afiliados por lista de cédulas» (Configuración); la alerta y el
+      motivo «Ya se había eliminado como afiliado» al verificar (en «Tabla», la etiqueta con el detalle al
+      pasar el mouse); en las planillas del Admin, «⚠ N ya se habían eliminado», el detalle en «Ver» y el
+      aviso antes de integrar; Validación › «Volvieron a entrar» (`AffiliateReturnsPanel.jsx`,
+      `#/volvieron-a-entrar`, solo mientras haya alguno; una vez sale, se queda hasta salir de EVE); el
+      resultado del Excel («N volvieron a entrar») y la línea de la ficha (`PersonRemovalHistory.jsx`, Admin y
+      Supervisor). «Borrar TODO» dice que también borra este registro.
+    - QA: `[eli-motivo]`, `[eli-verificar]`, `[eli-volvieron]`, `[eli-planillas]`, `[eli-ficha]`, `[eli-excel]`
+      y `[eli-borrar-todo]` en `qa/escribe/e2e/46-eliminados.spec.mjs` (campaña nueva, sin capturas ni trazas
+      porque usa el código de seguridad).
+
 ## 10. Historial de entregas
+
+- **10 nov 2026** — Afiliados eliminados que vuelven a entrar (punto 37, ADR 0008), en la rama
+  (`claude/dreamy-mendel-nnvhaw`; a main cuando el usuario diga). EVE guarda quién se eliminó (Pedagogía,
+  ficha o lista de cédulas), cuándo y por qué (motivo opcional); quien digita no ve nada; el verificador
+  ve «Ya se eliminó como afiliado…» y puede rechazarlo con «Ya se había eliminado»; el Admin lo ve en las
+  planillas, en Validación › «Volvieron a entrar» (lo que entró sin verificación) y en la ficha; lo que sube
+  el Admin por Excel sale como «volvieron a entrar», sin alerta; «Borrar TODO» lo vacía. Pruebas y QA:
+  ver abajo, en esta misma línea cuando termine.
 
 - **10 nov 2026** — «Libreta del Visor» del Admin, ajustes (punto 36, ADR 0007). Subido a main («dale,
   súbelo a main cuando pase la QA»; main no había avanzado, 4a74d13):

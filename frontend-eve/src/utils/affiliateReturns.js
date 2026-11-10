@@ -24,10 +24,12 @@ export function nowText(r) {
 // «12 por revisar» / «1 por revisar»
 export const pendingText = (total) => `${(total ?? 0).toLocaleString('es-CO')} por revisar`
 
-// La ficha: lo que pasó con esa cédula (lo más nuevo primero)
+// La ficha: lo que pasó con esa cédula (lo más nuevo primero). Debajo de «Se eliminó antes como
+// afiliado», sin repetirlo: «El 3 nov 2026 · Pedagogía de Afiliados (Ronda 1): …»
 export function historyLine(h) {
-  if (!h.returnedAt) return h.text
+  const text = String(h.text ?? '').replace(/^Ya se eliminó como afiliado el /, 'El ')
+  if (!h.returnedAt) return text
   const how = h.returnedVia === 'admin' ? 'la volvió a subir' : 'la volvió a digitar'
   const who = h.returnedByName ? ` (${how} ${titleCaseName(h.returnedByName)})` : ''
-  return `${h.text} · volvió a entrar el ${shortDate(h.returnedAt)}${who}`
+  return `${text} · volvió a entrar el ${shortDate(h.returnedAt)}${who}`
 }

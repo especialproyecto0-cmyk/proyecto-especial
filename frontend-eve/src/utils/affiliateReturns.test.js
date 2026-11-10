@@ -48,9 +48,9 @@ describe('«Volvieron a entrar»', () => {
   })
   it('la línea de la ficha', () => {
     const text = 'Ya se eliminó como afiliado el 3 nov 2026 · Pedagogía de Afiliados (Ronda 1)'
-    expect(historyLine({ text })).toBe(text)
+    expect(historyLine({ text })).toBe('El 3 nov 2026 · Pedagogía de Afiliados (Ronda 1)')
     expect(historyLine({ text, returnedAt: '2026-11-10T15:00:00Z', returnedVia: 'admin', returnedByName: 'ADMIN PRUEBA' })).toBe(
-      `${text} · volvió a entrar el 10 nov 2026 (la volvió a subir Admin Prueba)`,
+      'El 3 nov 2026 · Pedagogía de Afiliados (Ronda 1) · volvió a entrar el 10 nov 2026 (la volvió a subir Admin Prueba)',
     )
   })
 })

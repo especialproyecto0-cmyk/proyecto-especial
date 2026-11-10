@@ -962,7 +962,9 @@ function DigitizerSheetsPanel({ settings, onChanged }) {
                   ⚠ {n(totals.removedBefore)} ya se {totals.removedBefore === 1 ? 'había eliminado' : 'habían eliminado'} como{' '}
                   {totals.removedBefore === 1 ? 'afiliado' : 'afiliados'}.
                 </b>{' '}
-                Míralos con «Ver» en cada planilla (dice cuándo, dónde y por qué). Si integras, vuelven a entrar.
+                {totals.removedBefore === 1
+                  ? 'Míralo con «Ver» en su planilla (dice cuándo, dónde y por qué). Si integras, vuelve a entrar.'
+                  : 'Míralos con «Ver» en cada planilla (dice cuándo, dónde y por qué). Si integras, vuelven a entrar.'}
               </p>
             </div>
           )}

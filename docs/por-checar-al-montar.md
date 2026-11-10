@@ -76,6 +76,13 @@ reales. Se van tachando a medida que se hacen.
       intentos de entrar (`public.login_attempts`, llave `libreta-notas:…`); en Credenciales no salen
       como usuario en pausa.
 
+- [ ] **Rastro de afiliados eliminados** (10 nov 2026, ADR 0008): al arrancar, cada campaña crea sola
+      la tabla `affiliate_removals` (vacía; se llena desde ese día con lo que se elimine). No hay que
+      configurar nada. Revisar en el servidor montado: eliminar un afiliado de prueba desde su ficha con un
+      motivo; que un coordinador con Digitar lo vuelva a digitar (él no ve ningún aviso) y que su verificador
+      vea «Ya se eliminó como afiliado…»; con un digitador en modo directo, que le salga al Admin
+      Validación › «Volvieron a entrar». La tabla entra sola en los respaldos y «Borrar TODO» la vacía.
+
 - [ ] **Índice de afiliados por cédula** (noviembre 2026): al arrancar, cada servidor arma en cada
       campaña el índice `affiliates_cedula_order` (para ordenar Organización › Afiliados por cédula
       como número). Se arma sin frenar a nadie (CONCURRENTLY) y una sola vez; en los registros sale

@@ -31,6 +31,17 @@ const NAV = [
   { id: 'verifyCampaign', label: 'Verificar otra campaña', section: 'Validación', roles: ['admin'], when: 'verifyCampaign' },
   // Afiliados que se habían eliminado y otro volvió a digitar sin verificación: solo mientras haya
   // alguno por revisar (ver AffiliateReturnsPanel)
+  // Lo que el Visor mandó desde sus Contactos para que entre como afiliado (ver VisorContactsPanel):
+  // solo mientras haya algo por revisar. feature credentials: una Edil no tiene Visor
+  {
+    id: 'visorContacts',
+    label: 'Del Visor',
+    section: 'Validación',
+    roles: ['admin'],
+    badge: 'visorContacts',
+    when: 'visorContacts',
+    feature: 'credentials',
+  },
   {
     id: 'affiliateReturns',
     label: 'Volvieron a entrar',

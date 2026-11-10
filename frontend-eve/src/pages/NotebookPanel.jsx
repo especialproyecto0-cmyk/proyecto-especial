@@ -24,8 +24,11 @@ import MeetingForm from './MeetingForm.jsx'
 import MeetingAttendance from './MeetingAttendance.jsx'
 import { MeetingFilterFields, MeetingWhenChips, MeetingsSummary, NoteFilterFields, NoteStateChips } from './NotebookListFilters.jsx'
 import { MEETING_KEYS, NOTE_KEYS, clearMeetings, clearNotes, meetingActive, meetingParams, noteActive, noteParams } from '../utils/notebookFilters.js'
+import ContactsTab from './ContactsTab.jsx'
+import ContactSheet from './ContactSheet.jsx'
+import ContactSendSheet from './ContactSendSheet.jsx'
 
-const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones' }
+const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones', contacts: 'contactos' }
 
 // «nota de hoy» · «nota de ayer» · «nota del 3 nov»
 const noteOf = (createdAt) => {
@@ -62,14 +65,20 @@ export default function NotebookPanel({ user }) {
         onAddClosed={() => route.query.agregar && go(open, true)}
       />
     )
-  return <NotebookHome onOpenMeeting={(id, adding) => go(String(id), false, adding ? '1' : null)} onNewMeeting={() => go('nueva')} />
+  return (
+    <NotebookHome owner={owner} onOpenMeeting={(id, adding) => go(String(id), false, adding ? '1' : null)} onNewMeeting={() => go('nueva')} />
+  )
 }
 
-function NotebookHome({ onOpenMeeting, onNewMeeting }) {
+function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
   const [tab, selectTab] = useUrlTab('ver', TAB_SLUGS, 'notes')
   const [today, setToday] = useState(null)
   const [todayError, setTodayError] = useState('')
   const [sheet, setSheet] = useState(null)
+  // Contactos: la ventana de uno (nuevo o el que se tocó) y «Pasar a afiliado» de uno
+  const [contactSheet, setContactSheet] = useState(null)
+  const [sendOne, setSendOne] = useState(null)
+  const [contactNotice, setContactNotice] = useState('')
   const [version, setVersion] = useState(0)
 
   const reload = useCallback(() => setVersion((v) => v + 1), [])
@@ -123,6 +132,13 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
           >
             + Reunión
           </button>
+          <button
+            type="button"
+            onClick={() => setContactSheet({})}
+            className="h-11 px-4 rounded-full bg-accent/10 text-accent text-[15px] font-semibold"
+          >
+            + Contacto
+          </button>
         </div>
       </div>
 
@@ -132,11 +148,12 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
       <div
         role="tablist"
         aria-label="Mi libreta"
-        className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-1 p-1 bg-field rounded-card-sm sm:min-w-[340px]"
+        className="grid grid-cols-3 sm:inline-grid sm:grid-cols-3 gap-1 p-1 bg-field rounded-card-sm sm:min-w-[480px]"
       >
         {[
           ['notes', `Notas${today ? ` · ${today.counts.notes}` : ''}`],
           ['meetings', `Reuniones${today ? ` · ${today.counts.meetings}` : ''}`],
+          ['contacts', `Contactos${today ? ` · ${today.counts.contacts ?? 0}` : ''}`],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -144,22 +161,30 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
             role="tab"
             aria-selected={tab === key}
             onClick={() => selectTab(key)}
-            className={`min-h-9 px-4 rounded-[9px] text-[14px] ${tab === key ? 'bg-surface shadow-card-sm font-semibold text-ink' : 'text-ink-2'}`}
+            className={`min-h-9 px-2 sm:px-4 rounded-[9px] text-[14px] ${tab === key ? 'bg-surface shadow-card-sm font-semibold text-ink' : 'text-ink-2'}`}
           >
             {label}
           </button>
         ))}
       </div>
 
+      {contactNotice && tab === 'contacts' && (
+        <p role="status" className="rounded-card-sm bg-ok/10 px-4 py-2.5 text-[14px] text-ink">
+          {contactNotice}
+        </p>
+      )}
+
       {tab === 'notes' ? (
         <NotesList version={version} onOpen={(n) => setSheet({ note: n })} />
-      ) : (
+      ) : tab === 'meetings' ? (
         <MeetingsList version={version} onOpenMeeting={onOpenMeeting} onChanged={reload} />
+      ) : (
+        <ContactsTab owner={owner} version={version} onOpen={(c) => setContactSheet({ contact: c })} onChanged={reload} />
       )}
 
       <nav
         aria-label="Agregar"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-hairline grid grid-cols-2 gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-hairline grid grid-cols-3 gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <button type="button" onClick={() => setSheet({})} className="h-12 rounded-card-sm bg-accent text-white text-[15px] font-semibold">
           + Nota
@@ -167,9 +192,39 @@ function NotebookHome({ onOpenMeeting, onNewMeeting }) {
         <button type="button" onClick={onNewMeeting} className="h-12 rounded-card-sm bg-accent/10 text-accent text-[15px] font-semibold">
           + Reunión
         </button>
+        <button type="button" onClick={() => setContactSheet({})} className="h-12 rounded-card-sm bg-accent/10 text-accent text-[15px] font-semibold">
+          + Contacto
+        </button>
       </nav>
 
       {sheet && <NoteSheet {...sheet} onClose={() => setSheet(null)} onSaved={reload} onDeleted={reload} />}
+      {contactSheet && (
+        <ContactSheet
+          key={contactSheet.contact?.id ?? 'nuevo'}
+          contact={contactSheet.contact ?? null}
+          owner={owner}
+          onClose={() => setContactSheet(null)}
+          onSaved={() => {
+            reload()
+            if (tab !== 'contacts') selectTab('contacts')
+          }}
+          onSend={(list) => {
+            setContactSheet(null)
+            setSendOne(list)
+          }}
+        />
+      )}
+      {sendOne && (
+        <ContactSendSheet
+          contacts={sendOne}
+          onClose={() => setSendOne(null)}
+          onSent={(text) => {
+            setSendOne(null)
+            setContactNotice(text)
+            reload()
+          }}
+        />
+      )}
     </div>
   )
 }

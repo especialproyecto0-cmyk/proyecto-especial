@@ -1031,7 +1031,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   - Marca varios y los manda al Admin con un líder para todos.
   - El Admin los revisa (EVE, censo, eliminados, repetidos) y los agrega o no, en bloque; el Visor ve cómo
     quedó cada uno.
-  - Pruebas y QA: en esta misma línea cuando termine.
+  - Pruebas: pantallas 686; servidor 909; lint y compilación sin errores; navegador en computador y celular.
+  - QA que mira: 4129 bien, 0 fallas (22 saltadas). QA que escribe: 98 bien, 0 fallas (incluidas las 4 de
+    `47-contactos`); la base quedó como estaba.
 
 - **10 nov 2026** — Afiliados eliminados que vuelven a entrar (punto 37, ADR 0008). Subido a main («sube a
   main»; main no había avanzado, 37327f8). EVE guarda quién se eliminó (Pedagogía,

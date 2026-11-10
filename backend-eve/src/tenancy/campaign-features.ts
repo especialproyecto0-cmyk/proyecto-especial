@@ -86,6 +86,11 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // Para escoger la ciudad: el municipio de la campaña y las que agregó el Super Admin
   ['GET', /^\/system\/cities$/],
+
+  // El rastro de los afiliados eliminados (ADR 0008): una Edil también elimina afiliados (ficha, lista)
+  // y tiene digitadores; «Volvieron a entrar» y la línea de la ficha
+  ['GET', new RegExp(`^/affiliate-removals/(count|returns|person/${SEG})$`)],
+  ['POST', new RegExp(`^/affiliate-removals/returns/${SEG}/(keep|remove)$`)],
 ];
 
 export function isRouteAllowedForCampaign(type: CampaignType, method: string, path: string): boolean {

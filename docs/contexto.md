@@ -760,9 +760,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         solucionó». Todo pasa por una fila en el celular (IndexedDB, con la foto) y sube solo.
       - Avisos al instante con eventos del servidor + `LISTEN/NOTIFY` (probado entre dos servidores) y Web
         Push (claves VAPID en Railway: ver `docs/por-checar-al-montar.md`).
-    - Siguen para después: el cierre y el cobro (volantes devueltos, cuadre con la empresa).
-    - Preguntas abiertas: ¿la empresa cobra por volante o por carro y día? ¿Los volantes vienen
-      numerados? ¿El Supervisor ve Transporte (hoy no)?
+    - **No va (decidido con el usuario el 10 nov 2026):** el cierre y el cobro (volantes devueltos, cuadre
+      con la cuenta de la empresa). Eso lo maneja la empresa externa; EVE se queda en la planeación y el día.
+    - Pregunta abierta: ¿el Supervisor ve Transporte (hoy no)?
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil
@@ -1054,6 +1054,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       porque usa el código de seguridad).
 
 ## 10. Historial de entregas
+
+- **10 nov 2026** — Transporte: el cierre y el cobro con la empresa no van, por decisión del usuario («ese
+  tema ya es de la empresa externa»). Solo se anotó en el punto 34; no cambia código.
 
 - **10 nov 2026** — Transporte del día de elecciones (punto 34, ADR 0002 a 0005 aceptados). Subido a main
   («me avisas cuando termines y subes a main»; main había avanzado con Contactos del Visor, 5af72c0, que se trajo

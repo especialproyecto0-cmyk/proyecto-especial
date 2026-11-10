@@ -280,7 +280,8 @@ export class NotebookService {
       ),
       this.notesRepository.query(
         `SELECT (SELECT count(*)::int FROM notebook_notes WHERE "ownerUserId" = $1) AS notes,
-                (SELECT count(*)::int FROM meetings WHERE "ownerUserId" = $1) AS meetings`,
+                (SELECT count(*)::int FROM meetings WHERE "ownerUserId" = $1) AS meetings,
+                (SELECT count(*)::int FROM notebook_contacts WHERE "ownerUserId" = $1) AS contacts`,
         [ownerUserId],
       ) as Promise<Array<{ notes: number; meetings: number }>>,
     ]);

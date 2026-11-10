@@ -4,6 +4,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { NotebookService } from './notebook.service.js';
 import { MeetingsService } from './meetings.service.js';
+import { ContactsService } from './contacts.service.js';
 import { isPersonKey } from './notebook.rules.js';
 
 // «Mi libreta»: solo el Visor, y cada uno ve solo lo suyo (ownerUserId)
@@ -25,6 +26,7 @@ export class NotebookController {
   constructor(
     private readonly notebook: NotebookService,
     private readonly meetings: MeetingsService,
+    private readonly contacts: ContactsService,
   ) {}
 
   // «Para hoy»: recordatorios (hoy o atrasados) y reuniones de hoy, con los conteos de las pestañas
@@ -199,14 +201,19 @@ export class NotebookController {
 
   @Roles('viewer')
   @Post('meetings/:id/guests')
-  addGuest(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
-    return this.meetings.addGuest(ownerOf(req), id, body);
+  async addGuest(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
+    const guest = await this.meetings.addGuest(ownerOf(req), id, body);
+    // Pasa solo a Contactos (ver contacts.service.ts)
+    await this.contacts.syncGuests(ownerOf(req));
+    return guest;
   }
 
   @Roles('viewer')
   @Delete('meetings/:id/guests/:guestId')
-  removeGuest(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Param('guestId', ParseIntPipe) guestId: number) {
-    return this.meetings.removeGuest(ownerOf(req), id, guestId);
+  async removeGuest(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Param('guestId', ParseIntPipe) guestId: number) {
+    const done = await this.meetings.removeGuest(ownerOf(req), id, guestId);
+    await this.contacts.guestRemoved(ownerOf(req), guestId);
+    return done;
   }
 
   @Roles('viewer')
@@ -225,5 +232,69 @@ export class NotebookController {
   @Delete('meetings/:id/photos/:photoId')
   removePhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Param('photoId', ParseIntPipe) photoId: number) {
     return this.meetings.removePhoto(ownerOf(req), id, photoId);
+  }
+
+  // ---- Contactos (ver contacts.service.ts y ADR 0009) ----
+
+  @Roles('viewer')
+  @Get('contacts')
+  contactsList(@Req() req: any, @Query() query: Record<string, unknown>) {
+    return this.contacts.list(ownerOf(req), query);
+  }
+
+  // Si la cédula ya está en EVE (al escribirla)
+  @Roles('viewer')
+  @Get('contacts/check')
+  contactCheck(@Query('cedula') cedula: string) {
+    return this.contacts.check(cedula);
+  }
+
+  @Roles('viewer')
+  @Post('contacts')
+  createContact(@Req() req: any, @Body() body: Record<string, unknown>) {
+    return this.contacts.create(ownerOf(req), body);
+  }
+
+  // «Pasar a afiliado»: uno o varios a la vez, con un líder para todos
+  @Roles('viewer')
+  @Post('contacts/send')
+  sendContacts(@Req() req: any, @Body() body: Record<string, unknown>) {
+    return this.contacts.send(ownerOf(req), body);
+  }
+
+  @Roles('viewer')
+  @Post('contacts/withdraw')
+  withdrawContacts(@Req() req: any, @Body() body: Record<string, unknown>) {
+    return this.contacts.withdraw(ownerOf(req), body);
+  }
+
+  @Roles('viewer')
+  @Patch('contacts/:id')
+  updateContact(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>) {
+    return this.contacts.update(ownerOf(req), id, body);
+  }
+
+  @Roles('viewer')
+  @Delete('contacts/:id')
+  removeContact(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.contacts.remove(ownerOf(req), id);
+  }
+
+  @Roles('viewer')
+  @Get('contacts/:id/photo-ticket')
+  contactPhotoTicket(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.contacts.photoTicket(ownerOf(req), id);
+  }
+
+  @Roles('viewer')
+  @Post('contacts/:id/photo')
+  saveContactPhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number, @Body('photoPath') photoPath: unknown) {
+    return this.contacts.savePhoto(ownerOf(req), id, photoPath);
+  }
+
+  @Roles('viewer')
+  @Delete('contacts/:id/photo')
+  removeContactPhoto(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+    return this.contacts.removePhoto(ownerOf(req), id);
   }
 }

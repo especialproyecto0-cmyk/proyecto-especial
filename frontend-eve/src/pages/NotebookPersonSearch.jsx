@@ -4,7 +4,9 @@ import { ROLE_LABEL } from '../utils/notebook.js'
 
 // Buscar a alguien de la campaña para «Mi libreta»: para una nota, para la
 // lista de una reunión o al pasar lista («De EVE»). kind: 'person' (cualquiera
-// con rol) o 'coordinator' (con cuántos líderes tiene; sin escribir, los primeros).
+// con rol), 'coordinator' (con cuántos líderes tiene; sin escribir, los primeros) o
+// 'leader' (con cuántos afiliados y su coordinador: «¿Con qué líder quedan?» de Contactos).
+// actionLabel: lo que dice el botón de cada uno («Agregar», «Escoger»).
 // exclude: cédulas que ya están (salen con «Ya está»). pickPath: la ruta de
 // la búsqueda (el Admin, en los filtros de la Libreta del Visor, usa la suya).
 export default function NotebookPersonSearch({
@@ -15,6 +17,7 @@ export default function NotebookPersonSearch({
   onPick,
   autoFocus = false,
   pickPath = '/notebook/pick',
+  actionLabel = 'Agregar',
 }) {
   const [query, setQuery] = useState('')
   const [state, setState] = useState({ loading: false, rows: [], error: '', for: null })
@@ -77,7 +80,11 @@ export default function NotebookPersonSearch({
             const detail =
               kind === 'coordinator'
                 ? `${p.leaders} ${p.leaders === 1 ? 'líder' : 'líderes'}`
-                : [ROLE_LABEL[p.role], p.detail].filter(Boolean).join(' · ')
+                : kind === 'leader'
+                  ? [`${p.affiliates} ${p.affiliates === 1 ? 'afiliado' : 'afiliados'}`, p.coordinatorName ? `Coord. ${p.coordinatorName}` : null]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : [ROLE_LABEL[p.role], p.detail].filter(Boolean).join(' · ')
             return (
               <li key={p.cedula}>
                 <button
@@ -91,7 +98,7 @@ export default function NotebookPersonSearch({
                     <span className="block text-[13px] text-ink-2 truncate">{detail}</span>
                   </span>
                   <span className={`shrink-0 text-[13px] font-semibold ${already ? 'text-ink-2' : 'text-accent'}`}>
-                    {already ? 'Ya está' : 'Agregar'}
+                    {already ? 'Ya está' : actionLabel}
                   </span>
                 </button>
               </li>

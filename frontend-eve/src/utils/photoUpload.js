@@ -142,6 +142,14 @@ export function uploadPreparedMeetingPhoto(meetingId, { photo, thumb }) {
   return uploadOnce(meetingPhotoSteps(meetingId), photo, thumb)
 }
 
+// La foto de un contacto de «Mi libreta» del Visor (una por contacto: la nueva reemplaza la anterior)
+export function uploadContactPhoto(contactId, file) {
+  return uploadPhoto(`Contacto ${contactId}`, file, {
+    ticket: () => api.get(`/notebook/contacts/${contactId}/photo-ticket`).then((res) => res.data),
+    save: (key) => api.post(`/notebook/contacts/${contactId}/photo`, { photoPath: key }).then((res) => res.data),
+  })
+}
+
 // La foto de un registro que digitó un coordinador (opcional, mientras no se haya verificado)
 export function uploadCoordinatorDraftPhoto(draftId, file) {
   return uploadPhoto(`Registro ${draftId}`, file, {

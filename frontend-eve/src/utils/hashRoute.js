@@ -58,6 +58,7 @@ export const ITEM_SLUGS = {
   verifyReturns: 'verificacion',
   verifyCampaign: 'verificar-campana',
   affiliateReturns: 'volvieron-a-entrar',
+  visorContacts: 'del-visor',
   pedagogy: 'pedagogia',
   calls: 'llamadas',
   map: 'mapa',

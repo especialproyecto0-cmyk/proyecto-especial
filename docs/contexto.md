@@ -207,6 +207,8 @@ campo no la tienen. No se guarda la IP.
     las reuniones para mirar y las notas solo con el código de seguridad (aceptado, punto 36).
   - [0008](adr/0008-rastro-de-afiliados-eliminados.md) El rastro de los afiliados eliminados y la
     alerta si vuelven a entrar (aceptado, punto 37).
+  - [0009](adr/0009-contactos-del-visor.md) Contactos del Visor y «Del Visor» del Admin, con envío en
+    bloque (aceptado, punto 36).
 
 ## 9. Propuestas y pendientes
 
@@ -791,7 +793,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
-36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; Contactos sigue de propuesta; ADR 0006). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
+36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
     después de la presentación; primero los diseños, después el código con «dale»). Solo para el
     **Visor** (lo usa el jefe o su asistente con el mismo usuario); el Visor sigue sin cambiar los datos
     de la campaña. Una sección nueva con tres pestañas:
@@ -842,7 +844,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Sin señal: la lista de las 3 últimas reuniones abiertas queda en el equipo; lo marcado y los de fuera
       quedan en `eve:libreta:porSubir:<campaña>:<usuario>` y se suben solos al volver la señal o al abrir EVE
       (`utils/notebookSync.js`). El aviso de arriba dice que lo marcado queda en el equipo.
-    - Falta: Contactos y «Pasar a afiliado» (con «Del Visor» del Admin), cuando el usuario diga.
+    - Contactos y «Pasar a afiliado» (con «Del Visor» del Admin): hechos el 10 nov (ver «Contactos» abajo).
     **Mejoras (9 nov 2026): hechas, en main** (aprobadas con «dale, hazlo así»; ver «Cómo quedaron las
     mejoras» más abajo).
     El usuario pidió revisar la libreta a gran escala y como experto en UX/UI. Maqueta (lienzo, 9
@@ -986,6 +988,37 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `[lib-fotos-reunion]` en `qa/escribe/e2e/45-libreta-admin.spec.mjs` (campaña nueva, sin capturas ni
       trazas porque escribe el código).
 
+    **Contactos (10 nov 2026): hechos, en main** (el usuario: «ok, pero me gustaría que también pueda
+    mandar de forma masiva esos contactos, para no tener que hacer 1 × 1, hazlo»; decidió: un líder para
+    todos los marcados, y el Admin también agrega en bloque; ADR 0009):
+    - Visor, «Mi libreta» › Contactos (`?ver=contactos`, «+ Contacto»):
+      - nombres, apellidos, celular, cédula (si ya está en EVE lo dice), dónde lo conoció, nota y foto;
+      - sin señal queda en el equipo y se sube solo;
+      - los de fuera de sus reuniones pasan solos;
+      - botones por estado (Sin mandar, Esperando, Ya son afiliados, No se agregaron, Ya están en EVE) y
+        «De la reunión…».
+    - **Envío en bloque:** «Marcar varios» › «Marcar los que se pueden mandar» › «Mandar al admin» con un
+      líder para todos. El resultado dice cuáles no y por qué (sin cédula, sin apellidos, ya está en EVE,
+      cédula repetida). Mientras espera se puede «Retirar».
+    - Admin, Validación › «Del Visor» (`#/del-visor`), solo mientras haya algo y no en una Edil:
+      - cada persona con foto, nota del Visor, el líder (se puede cambiar) y la revisión (ya está en EVE,
+        censo con la mesa, eliminado antes, cédula repetida);
+      - **«Agregar (N)» y «No agregar…» en bloque**, con motivo;
+      - entra con `AffiliatesService.create` («Digitado por <Visor> (Visor)»); un cruce queda como «No se
+        agregó».
+    - El Visor ve «Esperando al admin», «Ya es afiliado de X» o «No se agregó: motivo».
+    - Servidor:
+      - tabla `notebook_contacts`;
+      - `notebook/contacts.service.ts` y `contacts.rules.ts`;
+      - rutas `/notebook/contacts…` (`@Roles('viewer')`) y `/visor-contacts…` (`@Roles('admin')`);
+      - `pick?kind=leader` para buscar líderes.
+    - Pantallas:
+      - `ContactsTab.jsx`, `ContactSheet.jsx`, `ContactSendSheet.jsx` y `ContactBits.jsx`;
+      - `VisorContactsPanel.jsx`;
+      - `utils/contacts.js`.
+    - QA: `[lib-contactos]`, `[lib-contactos-bloque]` y `[lib-del-visor]` en
+      `qa/escribe/e2e/47-contactos.spec.mjs` (campaña nueva).
+
 37. **Afiliados eliminados que vuelven a entrar** — **Hecho, en main** (10 nov 2026; ADR 0008).
     El usuario (10 nov): «Si un afiliado fue eliminado y intentan ingresar de nuevo, dar una alerta para
     saber que se eliminó y por qué». Caso: en una pedagogía se elimina a alguien y otro coordinador con
@@ -1023,7 +1056,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **10 nov 2026** — Transporte del día de elecciones (punto 34, ADR 0002 a 0005 aceptados). Subido a main
-  («me avisas cuando termines y subes a main»; main no había avanzado, ff7f812). Super Admin › Puntos de
+  («me avisas cuando termines y subes a main»; main había avanzado con Contactos del Visor, 5af72c0, que se trajo
+  a la rama). Super Admin › Puntos de
   transporte; Admin › Transporte (día de elecciones, Puntos, Carros por coordinador, Carros de confianza con
   cierre y Excel para la empresa, El día en vivo, Distancia al puesto); Coordinador › Transporte (sus carros y
   su inventario de confianza); rol Encargado de punto (un usuario en varios celulares, entregar con líder,
@@ -1035,7 +1069,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   rutas de avisos (se abren a propósito): ahora solo mira si deja entrar. Pruebas: servidor 919, pantallas
   698; lint y compilación sin errores; navegador en computador y celular. QA que mira: 4446 bien, 0 fallas
   (17 saltadas), 151/260 puntos; QA que escribe: 101 bien, 0 fallas (incluidas las 7 nuevas de
-  `47-transporte` y `48-transporte-punto`), la base quedó como estaba.
+  `49-transporte` y `50-transporte-punto`), la base quedó como estaba.
+
+- **10 nov 2026** — Contactos de «Mi libreta» y «Del Visor» del Admin, con envío en bloque (punto 36, ADR
+  0009). Subido a main («súbelo a main»; main no había avanzado, ff7f812).
+  - El Visor guarda contactos con foto; los de fuera de sus reuniones pasan solos.
+  - Marca varios y los manda al Admin con un líder para todos.
+  - El Admin los revisa (EVE, censo, eliminados, repetidos) y los agrega o no, en bloque; el Visor ve cómo
+    quedó cada uno.
+  - Pruebas: pantallas 686; servidor 909; lint y compilación sin errores; navegador en computador y celular.
+  - QA que mira: 4129 bien, 0 fallas (22 saltadas). QA que escribe: 98 bien, 0 fallas (incluidas las 4 de
+    `47-contactos`); la base quedó como estaba.
 
 - **10 nov 2026** — Maqueta de Transporte rehecha con la aclaración del usuario (punto 34, ADR 0002 a 0005
   al día). Número fijo de carros por coordinador que pone el admin (los de confianza cuentan adentro),

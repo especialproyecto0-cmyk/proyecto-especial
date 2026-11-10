@@ -13,7 +13,7 @@ import { carPhoto, plannedPoint } from '../transporte.mjs'
 // - «Necesito más carros», la respuesta del admin y «Ya se solucionó».
 test.describe.configure({ mode: 'serial' })
 
-const F = 48
+const F = 50
 const S = {}
 const live = (pointId) => ok('GET', `/transport/plan/live/points/${pointId}`, S.C.admin)
 const until = async (check, what) => {

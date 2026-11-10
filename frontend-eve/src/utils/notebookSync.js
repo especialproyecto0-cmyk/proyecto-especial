@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import api from '../api/axios.js'
-import { dropGuest, dropSentMarks, readPending, writePending } from './notebook.js'
+import { dropGuest, dropSentMarks, notifyNotebookChanged, readPending, writePending } from './notebook.js'
 import { forgetMeetingPhoto, keptMeetingPhotos } from './meetingPhotoQueue.js'
 import { uploadPreparedMeetingPhoto } from './photoUpload.js'
 import { isNoSignal } from './personPhotoQueue.js'
+import { dropContact, readPendingContacts, writePendingContacts } from './contacts.js'
 
 let photosRunning = false
 
@@ -67,6 +68,19 @@ export async function flushNotebook(owner) {
         writePending(owner, dropGuest(readPending(owner), guest.clientId))
       }
     }
+    // Los contactos nuevos guardados sin señal (si el servidor dice que no, se quitan: no tiene arreglo)
+    const contacts = readPendingContacts(owner)
+    for (const contact of contacts) {
+      try {
+        const body = { ...contact }
+        delete body.at
+        await api.post('/notebook/contacts', body)
+      } catch (err) {
+        if (isNetworkError(err)) return
+      }
+      writePendingContacts(owner, dropContact(readPendingContacts(owner), contact.clientId))
+    }
+    if (contacts.length) notifyNotebookChanged()
   } finally {
     running = false
   }

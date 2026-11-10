@@ -559,10 +559,12 @@ export class MeetingsService {
   // ---- Buscar a quién traer ----
 
   // kind=coordinator: coordinadores con cuántos líderes tienen (sin buscar: los
-  // primeros por nombre). kind=person: cualquiera con rol en la campaña.
+  // primeros por nombre). kind=leader: líderes con cuántos afiliados tienen y su
+  // coordinador (para «¿Con qué líder quedan?» de Contactos). kind=person:
+  // cualquiera con rol en la campaña.
   async pick(query: Record<string, unknown>) {
     const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
-    const kind = query.kind === 'coordinator' ? 'coordinator' : 'person';
+    const kind = query.kind === 'coordinator' || query.kind === 'leader' ? query.kind : 'person';
     const params: unknown[] = [];
     let match = '';
     if (q) {
@@ -580,6 +582,29 @@ export class MeetingsService {
         this.meetingsRepository.query(`SELECT count(*)::int AS total FROM coordinators`) as Promise<Array<{ total: number }>>,
       ]);
       return { total, rows: rows.map((r) => ({ cedula: r.cedula, name: nameOf(r.firstName, r.lastName) || r.cedula, leaders: r.leaders })) };
+    }
+    if (kind === 'leader') {
+      const [rows, [{ total }]] = await Promise.all([
+        this.meetingsRepository.query(
+          `SELECT p.cedula, p."firstName", p."lastName", cp."firstName" AS "cFirst", cp."lastName" AS "cLast",
+                  (SELECT count(*)::int FROM affiliates y WHERE y."leaderCedula" = p.cedula) AS affiliates
+             FROM leaders l
+             JOIN persons p ON p.cedula = l."personCedula"
+             LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
+            ${match ? `WHERE ${match}` : ''} ORDER BY ${personNameOrder('p')} LIMIT 50`,
+          params,
+        ) as Promise<Described[]>,
+        this.meetingsRepository.query(`SELECT count(*)::int AS total FROM leaders`) as Promise<Array<{ total: number }>>,
+      ]);
+      return {
+        total,
+        rows: rows.map((r) => ({
+          cedula: r.cedula,
+          name: nameOf(r.firstName, r.lastName) || r.cedula,
+          affiliates: r.affiliates,
+          coordinatorName: nameOf(r.cFirst, r.cLast) || null,
+        })),
+      };
     }
     if (!q) return { total: 0, rows: [] };
     const rows: Described[] = await this.meetingsRepository.query(

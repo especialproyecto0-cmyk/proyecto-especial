@@ -34,6 +34,7 @@ const VerifyTeamTab = lazy(() => import('./VerifyTeamTab.jsx'))
 const NotebookPanel = lazy(() => import('./NotebookPanel.jsx'))
 const AdminNotebookPanel = lazy(() => import('./AdminNotebookPanel.jsx'))
 const AffiliateReturnsPanel = lazy(() => import('./AffiliateReturnsPanel.jsx'))
+const VisorContactsPanel = lazy(() => import('./VisorContactsPanel.jsx'))
 
 function PanelFallback() {
   return (
@@ -70,7 +71,7 @@ function StaffDashboard({ user, onLogout }) {
   // utils/campaignFeatures.js). Viene con el login, y el Admin lo confirma con
   // el servidor junto con el modo cliente (por si su sesión es de antes).
   const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
-  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0, affiliateReturns: 0 })
+  const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0, affiliateReturns: 0, visorContacts: 0 })
   // Otra campaña verifica esta antes de integrarla: sale «Verificación» (ver
   // VerifyOriginPanel). undefined: todavía no se sabe (el menú espera, para
   // que un enlace directo a #/por-corregir no se pierda)
@@ -79,6 +80,8 @@ function StaffDashboard({ user, onLogout }) {
   // alguno y, una vez salió, se queda hasta salir de EVE (para no sacar al Admin de la página al
   // decidir el último). undefined: todavía no se sabe (el menú espera, por un enlace directo)
   const [returnsShown, setReturnsShown] = useState(isAdmin ? undefined : false)
+  // Lo que el Visor mandó desde sus Contactos («Del Visor»): igual que «Volvieron a entrar»
+  const [visorShown, setVisorShown] = useState(isAdmin ? undefined : false)
 
   const updateBadges = useCallback((summary) => {
     setBadges((b) => ({ ...b, photos: summary.photos.uploaded, census: summary.census.notCrossed }))
@@ -89,6 +92,10 @@ function StaffDashboard({ user, onLogout }) {
   const setReturnsBadge = useCallback((n) => {
     setBadges((b) => ({ ...b, affiliateReturns: n }))
     if (n > 0) setReturnsShown(true)
+  }, [])
+  const setVisorBadge = useCallback((n) => {
+    setBadges((b) => ({ ...b, visorContacts: n }))
+    if (n > 0) setVisorShown(true)
   }, [])
   const loadVerifyReturns = useCallback(() => {
     api
@@ -136,6 +143,21 @@ function StaffDashboard({ user, onLogout }) {
       .catch(() => {})
   }, [coordinatorsDigit, setVerifyBadge])
 
+  // «Del Visor»: solo donde hay Visor (Credenciales; una Edil no tiene)
+  useEffect(() => {
+    if (!coordinatorsDigit) return
+    api
+      .get('/visor-contacts/count')
+      .then((res) => {
+        const pending = res.data.pending ?? 0
+        setBadges((b) => ({ ...b, visorContacts: pending }))
+        setVisorShown(pending > 0)
+      })
+      .catch(() => setVisorShown(false))
+  }, [coordinatorsDigit])
+  // Donde no hay Visor (una Edil) no se pregunta: no sale
+  const visorItem = coordinatorsDigit ? visorShown : false
+
   // Otras campañas que esta verifica antes de integrarlas (lo prende el Super Admin): sale
   // «Verificar «X»» en Validación. undefined: todavía no se sabe (el menú espera, para que un
   // enlace directo a #/verificar-campana no se pierda). No en una Edil (no verifica a otras).
@@ -151,7 +173,7 @@ function StaffDashboard({ user, onLogout }) {
   const verifyCampaignLabel =
     verifySources?.length === 1 ? `Verificar «${verifySources[0].name}»` : verifySources?.length > 1 ? 'Verificar otras campañas' : undefined
 
-  const waiting = clientMode === null || verifyReturns === undefined || verifySources === undefined || returnsShown === undefined
+  const waiting = clientMode === null || verifyReturns === undefined || verifySources === undefined || returnsShown === undefined || visorItem === undefined
   const menuItems = waiting
     ? []
     : menuFor(role, {
@@ -162,6 +184,7 @@ function StaffDashboard({ user, onLogout }) {
           verifyReturns: isAdmin && !!verifyReturns?.active,
           verifyCampaign: isAdmin && verifySources.length > 0,
           affiliateReturns: isAdmin && returnsShown,
+          visorContacts: isAdmin && visorItem,
         },
         labels: verifyCampaignLabel ? { verifyCampaign: verifyCampaignLabel } : {},
       })
@@ -233,6 +256,8 @@ function StaffDashboard({ user, onLogout }) {
             {activeItem === 'verifyReturns' && <VerifyOriginPanel status={verifyReturns} onChange={loadVerifyReturns} />}
 
             {activeItem === 'affiliateReturns' && <AffiliateReturnsPanel onCountChange={setReturnsBadge} />}
+
+            {activeItem === 'visorContacts' && <VisorContactsPanel onCountChange={setVisorBadge} />}
 
             {activeItem === 'reports' && (
               <ReportsPanel hideReportIds={isAdmin && campaignHas(campaignType, 'credentials') ? undefined : ['credentials']} />

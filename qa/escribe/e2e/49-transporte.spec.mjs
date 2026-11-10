@@ -17,7 +17,7 @@ import { campaignWithPeople, makePoint, todayCol } from '../transporte.mjs'
 test.use(PRIVATE)
 test.describe.configure({ mode: 'serial' })
 
-const F = 47
+const F = 49
 const XLSX = createRequire(join(QA_DIR, '..', 'frontend-eve', 'package.json'))('xlsx')
 const S = {}
 
@@ -192,8 +192,8 @@ test('[trp-excel] [trp-vivo] Excel para la empresa y el día en vivo: el admin r
 
   // El punto entrega un carro de confianza y pide carros (por la API, como su celular)
   const P = { token: S.point.token }
-  await ok('POST', '/transport/point/deliveries', P, { clientId: `qa47${RUN}a`, plate: 'KFM482', leaderCedula: leaders1[0].cedula, by: 'Sofía Cárdenas' })
-  const req = await ok('POST', '/transport/point/requests', P, { clientId: `qa47${RUN}b`, howMany: 2, note: 'Hay 2 líderes esperando', by: 'Daniel Rincón' })
+  await ok('POST', '/transport/point/deliveries', P, { clientId: `qa49${RUN}a`, plate: 'KFM482', leaderCedula: leaders1[0].cedula, by: 'Sofía Cárdenas' })
+  const req = await ok('POST', '/transport/point/requests', P, { clientId: `qa49${RUN}b`, howMany: 2, note: 'Hay 2 líderes esperando', by: 'Daniel Rincón' })
   await page.goto('/#/transporte/el-dia')
   await settle(page, 800)
   const alert = page.locator('div').filter({ hasText: new RegExp(`${S.A.name} pide 2 carros`) }).last()

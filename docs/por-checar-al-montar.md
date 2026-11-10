@@ -91,6 +91,16 @@ reales. Se van tachando a medida que se hacen.
       intentos de entrar (`public.login_attempts`, llave `libreta-notas:…`); en Credenciales no salen
       como usuario en pausa.
 
+- [ ] **Contactos del Visor y «Del Visor»** (10 nov 2026, ADR 0009): al arrancar, cada campaña crea sola
+      la tabla `notebook_contacts` (vacía). Las fotos van al mismo bucket, en
+      `c<campaña>/libreta/contacto-<id>/` (y su miniatura en `c<campaña>/miniaturas/libreta/…`); no hay que
+      configurar nada. Revisar en el servidor montado:
+      - con el Visor, «Mi libreta» › Contactos: guardar uno con foto, marcar varios y «Mandar al admin» con
+        un líder;
+      - con el Admin, Validación › «Del Visor»: agregar uno y no agregar otro;
+      - el Visor ve cómo quedó cada uno.
+      Los de fuera que ya había en reuniones pasan a Contactos la primera vez que el Visor abre la pestaña.
+
 - [ ] **Rastro de afiliados eliminados** (10 nov 2026, ADR 0008): al arrancar, cada campaña crea sola
       la tabla `affiliate_removals` (vacía; se llena desde ese día con lo que se elimine). No hay que
       configurar nada. Revisar en el servidor montado: eliminar un afiliado de prueba desde su ficha con un

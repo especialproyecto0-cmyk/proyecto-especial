@@ -110,6 +110,21 @@ export const isMeetingPhotoKey = (
   typeof key === 'string' &&
   new RegExp(`^c${campaignId}/libreta/reunion-${segment(meetingId)}/[A-Za-z0-9_-]+\\.jpg$`).test(key);
 
+// La foto de un contacto de «Mi libreta» del Visor (ver notebook/contacts.service.ts)
+export const contactPhotoKey = (
+  contactId: number,
+  mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/libreta/contacto-${segment(contactId)}/${segment(mark)}.jpg`;
+
+export const isContactPhotoKey = (
+  key: unknown,
+  contactId: number,
+  campaignId = currentCampaignId(),
+): key is string =>
+  typeof key === 'string' &&
+  new RegExp(`^c${campaignId}/libreta/contacto-${segment(contactId)}/[A-Za-z0-9_-]+\\.jpg$`).test(key);
+
 // La foto de un carro entregado el día de elecciones (ver transport/transport-day.service.ts)
 export const transportPhotoKey = (
   pointId: number,

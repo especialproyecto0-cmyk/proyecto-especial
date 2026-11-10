@@ -33,6 +33,7 @@ const ROLES = [
   'llamador',
   'digitador',
   'ayudante',
+  'encargado_punto',
   'superadmin',
 ];
 

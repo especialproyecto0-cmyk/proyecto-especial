@@ -13,9 +13,11 @@ describe('menuFor', () => {
     )
   })
 
-  it('en modo cliente se esconden las mismas 4 herramientas de antes', () => {
+  // Transporte ya no se esconde: el día de elecciones es del cliente. Adentro se
+  // esconde solo «Distancia al puesto», que calcula con Google (ver TransportHome).
+  it('en modo cliente se esconden las 3 herramientas de antes', () => {
     const hidden = ids(menuFor('admin')).filter((id) => !ids(menuFor('admin', { clientMode: true })).includes(id))
-    expect(hidden.sort()).toEqual(['census', 'credentials', 'review', 'transport'])
+    expect(hidden.sort()).toEqual(['census', 'credentials', 'review'])
   })
 
   it('Supervisor: lo mismo que tenía antes, más Inicio y Llamadas — nunca Fotos, Credenciales, Censo, Cargas ni Configuración', () => {

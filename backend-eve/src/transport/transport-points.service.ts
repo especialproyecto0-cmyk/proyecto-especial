@@ -1,0 +1,103 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { TransportPoint } from './transport.entities.js';
+import { cleanPointInput, isErr } from './transport.rules.js';
+
+// Los puntos de transporte de toda la plataforma (ver docs/adr/0005): los
+// crea y edita el Super Admin. Las campañas solo los escogen.
+
+const PAGE = 100;
+
+export interface PointView {
+  id: number;
+  city: string;
+  name: string;
+  address: string;
+  zone: string | null;
+  lat: number | null;
+  lng: number | null;
+  active: boolean;
+}
+
+export const pointView = (p: TransportPoint): PointView => ({
+  id: p.id,
+  city: p.city,
+  name: p.name,
+  address: p.address,
+  zone: p.zone,
+  lat: p.lat,
+  lng: p.lng,
+  active: p.active,
+});
+
+@Injectable()
+export class TransportPointsService {
+  constructor(@InjectRepository(TransportPoint) private readonly points: Repository<TransportPoint>) {}
+
+  // La lista, con buscar por nombre, dirección o localidad y por ciudad
+  async list(query: { q?: unknown; city?: unknown; active?: unknown; offset?: unknown } = {}) {
+    const q = typeof query.q === 'string' ? query.q.trim() : '';
+    const city = typeof query.city === 'string' ? query.city.trim().toUpperCase() : '';
+    const offset = Math.max(0, Number(query.offset) || 0);
+    const qb = this.points.createQueryBuilder('p');
+    if (city) qb.andWhere('p.city = :city', { city });
+    if (query.active === 'true') qb.andWhere('p.active = true');
+    if (query.active === 'false') qb.andWhere('p.active = false');
+    if (q) {
+      qb.andWhere(`(public.eve_norm(p.name) LIKE public.eve_norm(:q) OR public.eve_norm(p.address) LIKE public.eve_norm(:q) OR public.eve_norm(coalesce(p.zone, '')) LIKE public.eve_norm(:q))`, {
+        q: `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`,
+      });
+    }
+    const [rows, total] = await qb.orderBy('p.city').addOrderBy('p.name').skip(offset).take(PAGE).getManyAndCount();
+    const cities: Array<{ city: string; count: number }> = await this.points.query(
+      `SELECT city, count(*)::int AS count FROM transport_points GROUP BY city ORDER BY city`,
+    );
+    return { points: rows.map(pointView), total, offset, pageSize: PAGE, cities };
+  }
+
+  async create(input: unknown) {
+    const clean = cleanPointInput(input);
+    if (isErr(clean)) throw new BadRequestException(clean.error);
+    await this.assertNotRepeated(clean.city, clean.name);
+    const saved = await this.points.save(this.points.create({ ...clean, active: true }));
+    return pointView(saved);
+  }
+
+  async update(id: number, input: unknown) {
+    const point = await this.one(id);
+    const clean = cleanPointInput(input);
+    if (isErr(clean)) throw new BadRequestException(clean.error);
+    await this.assertNotRepeated(clean.city, clean.name, id);
+    Object.assign(point, clean);
+    return pointView(await this.points.save(point));
+  }
+
+  // Desactivar: deja de salir para escoger; las campañas que ya lo usan lo siguen viendo
+  async setActive(id: number, active: boolean) {
+    const point = await this.one(id);
+    point.active = active;
+    return pointView(await this.points.save(point));
+  }
+
+  // Los de una lista de ids (los que usa una campaña), activos o no
+  async byIds(ids: number[]): Promise<Map<number, PointView>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.points.createQueryBuilder('p').where('p.id IN (:...ids)', { ids }).getMany();
+    return new Map(rows.map((p) => [p.id, pointView(p)]));
+  }
+
+  async one(id: number) {
+    const point = Number.isInteger(id) && id > 0 ? await this.points.findOneBy({ id }) : null;
+    if (!point) throw new NotFoundException('Ese punto ya no está');
+    return point;
+  }
+
+  private async assertNotRepeated(city: string, name: string, exceptId?: number) {
+    const same: Array<{ id: number }> = await this.points.query(
+      `SELECT id FROM transport_points WHERE city = $1 AND public.eve_norm(name) = public.eve_norm($2) LIMIT 2`,
+      [city, name],
+    );
+    if (same.some((p) => p.id !== exceptId)) throw new BadRequestException(`Ya hay un punto «${name}» en ${city}`);
+  }
+}

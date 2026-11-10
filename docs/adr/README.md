@@ -23,10 +23,10 @@ Se sube junto con el cambio que lo usa.
 | Número | Decisión | Estado |
 | --- | --- | --- |
 | [0001](0001-registrar-decisiones-con-adr.md) | Registrar las decisiones grandes con ADR | Aceptado (8 nov 2026) |
-| [0002](0002-transporte-dia-de-elecciones.md) | Transporte del día de elecciones: puntos, cupos, carros y entregas | Propuesto (8 nov 2026) |
-| [0003](0003-rol-encargado-de-punto.md) | Rol «Encargado de punto», con ayudantes | Propuesto (8 nov 2026) |
-| [0004](0004-avisos-al-instante-y-notificaciones.md) | Avisos al instante y notificaciones al celular | Propuesto (8 nov 2026) |
-| [0005](0005-puntos-de-transporte-de-la-plataforma.md) | Puntos de transporte de toda la plataforma | Propuesto (8 nov 2026) |
+| [0002](0002-transporte-dia-de-elecciones.md) | Transporte del día de elecciones: carros por coordinador, inventario de confianza y entregas | Aceptado (10 nov 2026) |
+| [0003](0003-rol-encargado-de-punto.md) | Rol «Encargado de punto»: un usuario por punto, en varios celulares | Aceptado (10 nov 2026) |
+| [0004](0004-avisos-al-instante-y-notificaciones.md) | Avisos al instante y notificaciones al celular | Aceptado (10 nov 2026) |
+| [0005](0005-puntos-de-transporte-de-la-plataforma.md) | Puntos de transporte de toda la plataforma | Aceptado (10 nov 2026) |
 | [0006](0006-libreta-del-visor.md) | «Mi libreta» del Visor: notas privadas y reuniones con lista de asistencia | Aceptado (8 nov 2026) |
 | [0007](0007-libreta-del-visor-para-el-admin.md) | Lo que el Admin ve de «Mi libreta» del Visor: reuniones para mirar, notas con el código | Aceptado (9 nov 2026, ajustado el 10 nov) |
 | [0008](0008-rastro-de-afiliados-eliminados.md) | El rastro de los afiliados eliminados y la alerta si vuelven a entrar | Aceptado (10 nov 2026) |

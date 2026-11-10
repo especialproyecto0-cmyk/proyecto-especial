@@ -14,7 +14,7 @@ const DRAFT_PREFIX = 'eve:borrador:'
 export const NO_SIGNAL_EVENT = 'eve:sin-senal'
 
 // Quiénes digitan (y guardan en el equipo): el digitador y el coordinador que digita
-export const DIGITS_OFFLINE = ['digitador', 'coordinator', 'ayudante']
+export const DIGITS_OFFLINE = ['digitador', 'coordinator', 'ayudante', 'encargado_punto']
 
 // De quién guardar: quien digita y está adentro ('' = nadie, no se guarda)
 export function keptOwner(storage = globalThis.localStorage) {

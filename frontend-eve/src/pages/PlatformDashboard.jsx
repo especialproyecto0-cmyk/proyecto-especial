@@ -10,6 +10,7 @@ import PlatformVerifications from './PlatformVerifications.jsx'
 import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
 import PlatformPlaces from './PlatformPlaces.jsx'
+import PlatformTransportPoints from './PlatformTransportPoints.jsx'
 import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
@@ -29,6 +30,7 @@ const TABS = [
   { id: 'movements', label: 'Movimientos' },
   { id: 'requests', label: 'Digitación' },
   { id: 'neighborhoods', label: 'Barrios y ciudades' },
+  { id: 'transportPoints', label: 'Puntos de transporte' },
   { id: 'compare', label: 'Cruzar' },
   { id: 'verify', label: 'Verificación' },
   { id: 'integrate', label: 'Integrar' },
@@ -227,6 +229,7 @@ function PlatformDashboard({ user, onLogout }) {
         )}
 
         {tab === 'census' && <CensusPanel platform />}
+        {tab === 'transportPoints' && <PlatformTransportPoints />}
         {tab === 'compare' && <PlatformCompare />}
         {tab === 'verify' && (
           <PlatformVerifications

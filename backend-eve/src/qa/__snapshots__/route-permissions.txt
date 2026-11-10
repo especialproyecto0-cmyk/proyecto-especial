@@ -422,6 +422,10 @@ POST   /platform/security/sessions/:id/close                            superadm
 POST   /platform/storage/s3-check                                       superadmin
 POST   /platform/storage/s3-check/browser-ticket                        superadmin
 POST   /platform/storage/s3-check/browser-verify                        superadmin
+GET    /platform/transport-points                                       superadmin
+POST   /platform/transport-points                                       superadmin
+PATCH  /platform/transport-points/:id                                   superadmin
+POST   /platform/transport-points/:id/active                            superadmin
 GET    /platform/verify                                                 superadmin
 PATCH  /platform/verify                                                 superadmin
 PATCH  /platform/verify/assignments                                     superadmin
@@ -450,6 +454,45 @@ POST   /system/wipe-leaders-by-cedulas/preview                          admin
 POST   /transport/geocode                                               admin
 POST   /transport/geocode-retry-failed                                  admin
 GET    /transport/geocode-status                                        admin, viewer
+GET    /transport/mine                                                  coordinator
+POST   /transport/mine/trusted                                          coordinator
+DELETE /transport/mine/trusted/:id                                      coordinator
+PATCH  /transport/mine/trusted/:id                                      coordinator
+GET    /transport/plan/available-points                                 admin
+GET    /transport/plan/coordinators                                     admin, viewer
+PUT    /transport/plan/coordinators/:cedula                             admin
+GET    /transport/plan/export.xlsx                                      admin
+GET    /transport/plan/live                                             admin, viewer
+GET    /transport/plan/live/points/:pointId                             admin, viewer
+GET    /transport/plan/live/points/:pointId/deliveries                  admin, viewer
+POST   /transport/plan/live/requests/:id/reply                          admin
+GET    /transport/plan/live/stream                                      admin, viewer
+GET    /transport/plan/overview                                         admin, viewer
+DELETE /transport/plan/points/:pointId                                  admin
+PATCH  /transport/plan/points/:pointId                                  admin
+POST   /transport/plan/points/:pointId                                  admin
+GET    /transport/plan/points/:pointId/user                             admin
+POST   /transport/plan/points/:pointId/user                             admin
+POST   /transport/plan/points/:pointId/user/new-password                admin
+GET    /transport/plan/settings                                         admin, viewer
+PATCH  /transport/plan/settings                                         admin
+GET    /transport/plan/trusted                                          admin, viewer
+DELETE /transport/plan/trusted/:id                                      admin
+PATCH  /transport/plan/trusted/:id                                      admin
+POST   /transport/point/deliveries                                      encargado_punto
+DELETE /transport/point/deliveries/:clientId                            encargado_punto
+POST   /transport/point/deliveries/:clientId/photo                      encargado_punto
+GET    /transport/point/deliveries/:clientId/photo-ticket               encargado_punto
+GET    /transport/point/offline-data                                    encargado_punto
+GET    /transport/point/other-leaders                                   encargado_punto
+GET    /transport/point/plate                                           encargado_punto
+POST   /transport/point/requests                                        encargado_punto
+POST   /transport/point/requests/:id/resolve                            encargado_punto
+GET    /transport/point/state                                           encargado_punto
+GET    /transport/point/stream                                          encargado_punto
+GET    /transport/push/key                                              admin, encargado_punto
+POST   /transport/push/subscribe                                        admin, encargado_punto
+POST   /transport/push/unsubscribe                                      admin, encargado_punto
 GET    /transport/report                                                admin, viewer
 GET    /users                                                           admin
 POST   /users                                                           admin
@@ -459,7 +502,7 @@ POST   /users/bulk-reset-password                                       admin
 DELETE /users/by-cedula/:personCedula                                   admin
 PATCH  /users/by-cedula/:personCedula/reset-password                    admin
 POST   /users/delete-all-access                                         admin
-PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante
+PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante, encargado_punto
 POST   /users/llamadores                                                admin
 POST   /users/pedagogos                                                 admin
 POST   /users/pedagogos-afiliados                                       admin

@@ -194,7 +194,7 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     const leaders = await getOk('/leaders', 'admin')
     const leader = leaders.find((l) => l.person?.firstName) ?? leaders[0]
     const name = `${leader.person.firstName} ${leader.person.lastName}`
-    await page.goto('/#/transporte')
+    await page.goto('/#/transporte/distancia')
     await settle(page)
     await page.getByRole('button', { name: 'Por Líder', exact: true }).click()
     await page.getByPlaceholder('Buscar líder por nombre...').fill(leader.person.firstName)

@@ -12,6 +12,7 @@ export const ROLE_LABELS = {
   llamador: 'Llamador',
   digitador: 'Digitador',
   ayudante: 'Ayudante de coordinador',
+  encargado_punto: 'Encargado de punto',
 }
 
 export function roleLabel(role) {

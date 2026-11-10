@@ -116,8 +116,8 @@ export class UsersService {
   // quitaron el acceso, lo suspendieron o le cambiaron la contraseña, así que
   // debe ser lo más rápida posible. null = ya no tiene cuenta.
   // helperOf: el coordinador de un Ayudante (ver CoordinatorHelpersService)
-  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf'> | null> {
-    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil', 'helperOf'] });
+  sessionState(username: string): Promise<Pick<User, 'suspendedAt' | 'sessionVersion' | 'accessUntil' | 'helperOf' | 'transportPointId'> | null> {
+    return this.usersRepository.findOne({ where: { username }, select: ['id', 'suspendedAt', 'sessionVersion', 'accessUntil', 'helperOf', 'transportPointId'] });
   }
 
   async create(data: CreateUserInput): Promise<PublicUser> {

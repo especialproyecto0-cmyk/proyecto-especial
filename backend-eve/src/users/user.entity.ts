@@ -19,6 +19,11 @@ import { Person } from '../people/person.entity.js'
 // plazo, y lo revisa el mismo verificador). Lo crea el Admin en Cargas ›
 // Digitadores › Coordinadores; el coordinador no los pide ni los crea. Ver
 // coordinator-helpers.service.ts.
+//
+// encargado_punto: la cuenta de UN punto de transporte el día de elecciones
+// (ver docs/adr/0003). La crea el admin en Transporte › Puntos; se abre en
+// varios celulares a la vez y cada celular dice quién lo usa. Solo ve su
+// punto y vence a la medianoche del día de elecciones (accessUntil).
 export type UserRole =
   | 'admin'
   | 'coordinator'
@@ -31,6 +36,7 @@ export type UserRole =
   | 'llamador'
   | 'digitador'
   | 'ayudante'
+  | 'encargado_punto'
 
 @Entity('users')
 export class User {
@@ -110,6 +116,11 @@ export class User {
     // en las listas de usuarios (ver publicUser).
     @Column({ type: 'text', nullable: true })
     helperSecret: string | null
+
+    // Solo para el Encargado de punto: de qué punto de transporte es (ver
+    // transport/transport-plan.service.ts). Su contraseña va en helperSecret.
+    @Column({ type: 'int', nullable: true })
+    transportPointId: number | null
 }
 
 // Una cuenta tal como sale hacia la pantalla: nunca con la contraseña cifrada

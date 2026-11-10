@@ -1,6 +1,7 @@
 # 0004. Avisos al instante y notificaciones al celular
 
-- Estado: Propuesto (decidido con el usuario el 8 nov 2026; falta el «dale» para programarlo)
+- Estado: Aceptado (decidido con el usuario el 8 nov 2026, ajustado el 10 nov 2026 y aprobado ese día
+  con «dale, hazlo así»; programado en la rama `claude/ecstatic-maxwell-ky0tyy`)
 
 ## Contexto
 
@@ -16,8 +17,8 @@ la temporada se planean dos servidores en Railway.
 - Entre servidores: el que guarda el cambio lo anuncia con `NOTIFY` de Postgres y los demás lo
   escuchan con `LISTEN` (una conexión por servidor, fuera del pool).
 - Celular bloqueado o app cerrada: notificación (Web Push con claves VAPID, desde el service worker
-  que ya existe), solo para las alertas importantes: faltan carros, llegaron menos de los proyectados
-  y líder esperando.
+  que ya existe), solo para lo importante: un punto pide carros («Necesito más carros», al admin), el
+  admin le responde (al punto) y un punto que lleva mucho rato sin entregar.
 - Al volver la señal, la pantalla se pone al día sola. Si la conexión no se puede abrir, pregunta cada
   60 segundos.
 - Las alertas se siguen calculando en el servidor, como las del coordinador

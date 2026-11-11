@@ -1086,8 +1086,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[sup-mov-registro]`, `[sup-mov-calendario]`, `[sup-mov-dia]` y `[sup-mov-excel]` en
       `qa/escribe/e2e/51-movimientos.spec.mjs` (campaña nueva, sin capturas automáticas ni trazas).
 
-39. **El coordinador ve y maneja lo de sus ayudantes** — **Programado en la rama (11 nov 2026)**, aprobado con
-    «Dale hazlo» (con las dos propuestas de «Para decidir»); falta «súbelo a main». Pedido
+39. **El coordinador ve y maneja lo de sus ayudantes** — **Hecho y en main (11 nov 2026)**, aprobado con
+    «Dale hazlo» (con las dos propuestas de «Para decidir»). Pedido
     del usuario: «el coordinador es el que maneja todo y tiene que tener claridad de toda su lista».
     - Maqueta: https://claude.ai/artifact/X2PwtFajcJvxhujA4sCZAA (privada, resumen y 9 pantallas del celular).
     - Hoy: todo el panel del coordinador es «lo que digitó él» (`enteredBy`): la lista de líderes (enviados,
@@ -1135,8 +1135,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». En la rama
-  `claude/ecstatic-maxwell-ky0tyy`; falta «súbelo a main». Ve toda su lista (también lo de los ayudantes que ya
+- **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». Subido a main
+  («súbelo a main»; main no había avanzado desde Movimientos, bde600b). Ve toda su lista (también lo de los ayudantes que ya
   no están), quién digitó cada cosa, corrige y borra lo de ellos; el verificador ve quién corrigió y el
   ayudante sigue viendo solo lo suyo. En el navegador salió y se arregló: la pantalla de un líder quedaba más
   ancha que el celular (la fila de «Quién» la estiraba) y el buscador cortaba su texto. De paso: el lint del

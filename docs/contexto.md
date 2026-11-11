@@ -1088,14 +1088,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **10 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). En la rama, esperando la QA completa.
+- **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). En la rama, con las dos QA completas; a main
+  cuando el usuario diga «súbelo a main».
   - El Super Admin ve, por campaña, un calendario con lo que entró y salió cada día; al tocar un día, cada carga
     de Excel (archivo, quién, nuevos, ya estaban, cruces, errores), cada borrado (cuál, cuántos, motivo), las
     integraciones y restauraciones, y lo uno por uno de cada persona; arriba, la curva de afiliados. Lo de
     antes se reconstruyó con la fecha de registro y así se dice.
-  - Con Transporte ya junto (main traído a la rama): pruebas de pantallas 713 y del servidor 949; lint y
+  - Una campaña nueva empieza sin historia, aunque su número se haya usado antes (una eliminada y la secuencia
+    que volvió atrás al restaurar).
+  - Con Transporte ya junto (main traído a la rama): pruebas de pantallas 713 y del servidor 950; lint y
     compilación sin errores; navegador en computador y celular.
-  - QA nueva: `51-movimientos` (2 pruebas) bien.
+  - QA que mira: 4436 bien, 0 fallas (22 saltadas). QA que escribe: 106 bien, 0 fallas (incluidas las 2 nuevas
+    de `51-movimientos`); la base quedó como estaba.
 
 - **10 nov 2026** — Transporte del día de elecciones (punto 34, ADR 0002 a 0005 aceptados). Subido a main
   («me avisas cuando termines y subes a main»; main había avanzado con Contactos del Visor, 5af72c0, que se trajo

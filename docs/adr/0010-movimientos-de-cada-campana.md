@@ -37,6 +37,9 @@ registro, marcado como «reconstruido».
   - **Integraciones y restauraciones**: integrar una planilla, agregar contactos del Visor, integrar una
     campaña en otra (en la de destino), restaurar un respaldo (con cuántos había antes y cuántos quedaron) y
     restaurar personas. Las planillas y el Visor van en un solo movimiento (no se suman también uno por uno).
+- **Una campaña nueva empieza sin historia** (`startFresh` al crearla): si su número ya se usó (una eliminada
+  y, al restaurar un respaldo, la secuencia volvió atrás), lo de aquella no se le pega. Una campaña eliminada
+  que se restaura con su mismo número recupera su historia.
 - **Lo de antes**: la primera vez (en la vuelta de cada hora o al abrirlo), lo que había antes del día de
   arranque sale de `registeredAt` agrupado por día de Colombia y por «Digitado por»; los totales de cada día,
   sumando. Queda marcado «reconstruido» y no incluye lo que se borró antes.

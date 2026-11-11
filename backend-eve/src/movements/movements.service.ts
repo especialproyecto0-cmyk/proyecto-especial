@@ -132,6 +132,19 @@ export class MovementsService implements OnApplicationBootstrap, OnApplicationSh
     this.started.add(campaignId);
   }
 
+  // Una campaña recién creada empieza sin historia: si su número ya se usó antes (una que se eliminó y
+  // después la secuencia volvió atrás al restaurar un respaldo), lo de aquella no se le pega
+  async startFresh(campaignId: number): Promise<void> {
+    await this.main.transaction(async (m) => {
+      for (const table of ['campaign_movements', 'campaign_day_activity', 'campaign_day_totals', 'campaign_movement_starts'])
+        await m.query(`DELETE FROM public.${table} WHERE "campaignId" = $1`, [campaignId]);
+      await m.query(`INSERT INTO public.campaign_movement_starts ("campaignId", since) VALUES ($1, now())`, [campaignId]);
+    });
+    this.started.add(campaignId);
+    this.rebuilt.delete(campaignId);
+    this.lastTotals.delete(campaignId);
+  }
+
   // ---- Quién ----
 
   // El de la petición en curso: «Ana Gómez» (Admin). El Super Admin dando soporte: «superadmin (como admin1)».

@@ -92,7 +92,7 @@ export class PlatformService {
     if (!firstName || !lastName) throw new BadRequestException('Faltan los nombres y apellidos del responsable');
 
     const campaign = await this.tenancy.createCampaign(name, type);
-    await this.movements?.ensureStart(campaign.id).catch(() => undefined);
+    await this.movements?.startFresh(campaign.id).catch(() => undefined);
     const credentials = await this.tenancy.run(campaign.id, () => this.usersService.createCampaignAdmin(firstName.toUpperCase(), lastName.toUpperCase()));
     return { campaign: campaignInfo(campaign), credentials, securityCode: campaign.securityCode };
   }

@@ -199,6 +199,22 @@ describe('Movimientos: lo que se guarda', () => {
   });
 });
 
+describe('Movimientos: una campaña nueva', () => {
+  it('empieza sin historia aunque su número se haya usado antes', async () => {
+    const { service, calls } = fakeService();
+    await service.startFresh(7);
+    const deletes = calls.filter((c) => c.sql.startsWith('DELETE FROM public.'));
+    expect(deletes.map((c) => c.sql.split(' ')[2])).toEqual([
+      'public.campaign_movements',
+      'public.campaign_day_activity',
+      'public.campaign_day_totals',
+      'public.campaign_movement_starts',
+    ]);
+    expect(deletes.every((c) => c.params[0] === 7)).toBe(true);
+    expect(calls.at(-1)!.sql).toContain('INSERT INTO public.campaign_movement_starts');
+  });
+});
+
 describe('Movimientos: lo de antes, reconstruido', () => {
   it('agrupa por día de Colombia y por quién lo digitó, y suma el total de cada día', async () => {
     const since = new Date('2026-11-10T15:00:00Z');

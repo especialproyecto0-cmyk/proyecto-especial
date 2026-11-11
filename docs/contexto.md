@@ -1133,6 +1133,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - De paso: el total de cada líder no decía nunca «6 María Pérez» (la consulta buscaba mal la palabra
         AYUDANTE) y lo de los ayudantes salía como «lo agregó el admin». Ya sale bien.
 
+40. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Propuesta (11 nov 2026)**; falta el
+    «dale». Pregunta del usuario: «¿cómo está la precisión de lo que calcula la distancia?».
+    - Hoy: la casa del afiliado la ubica Google Maps (dirección, barrio, ciudad). Si no la encuentra
+      exacta, Google devuelve el centro de la calle, del barrio o de la ciudad, y EVE lo toma igual (no
+      guarda qué tan exacto quedó). El puesto lo ubicó una vez OpenStreetMap con un script a mano, un
+      municipio a la vez (hoy, Barranquilla): «exacto» (el colegio), «calle» (la mitad de la calle) o «no
+      encontrado»; los de otros municipios quedan «Puesto sin ubicar». La pantalla no muestra la
+      precisión de ninguno de los dos. La distancia es en línea recta (el camino real suele ser 20–50 %
+      más largo) y la pantalla no lo dice.
+    - Propuesta:
+      1. Guardar qué tan exacta quedó cada casa (Google lo dice en cada respuesta). Las aproximadas salen
+         aparte («Ubicación aproximada: revisa la dirección») y no deciden «necesita / no necesita».
+      2. Mostrar la precisión de cada puesto y dejar que el admin lo corrija moviendo el punto en el mapa.
+      3. Ubicar los puestos de todos los municipios de la campaña, no solo Barranquilla.
+      4. Decir «en línea recta» y, al lado, «≈ X km caminando».
+
 ## 10. Historial de entregas
 
 - **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». Subido a main

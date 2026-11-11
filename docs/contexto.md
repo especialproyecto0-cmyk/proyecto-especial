@@ -1133,7 +1133,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - De paso: el total de cada líder no decía nunca «6 María Pérez» (la consulta buscaba mal la palabra
         AYUDANTE) y lo de los ayudantes salía como «lo agregó el admin». Ya sale bien.
 
-40. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Hecho, en la rama** (11 nov 2026). El
+40. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Hecho, en main** (11 nov 2026). El
     usuario: «no me interesa que los pedagogos vean el historial de visitas, mejor quítaselo, o hazme un botón para
     que yo se los pueda quitar o habilitar cuando quiera, pero en general; puede estar en Configuración». Maqueta:
     https://claude.ai/artifact/P7ZpGPb3dnp1Xy1RNvnbv1 (privada); aprobada con «dale, hazlo así como recomiendas»
@@ -1153,8 +1153,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **11 nov 2026** — Historial de visitas de los Pedagogos, con interruptor en Configuración (punto 40). En la rama,
-  con las dos QA completas; a main cuando el usuario diga «súbelo a main».
+- **11 nov 2026** — Historial de visitas de los Pedagogos, con interruptor en Configuración (punto 40). Subido a
+  main («súbelo a main»; main no había avanzado desde los ayudantes del coordinador, 43cb569, que ya estaba en la
+  rama).
   - Apagado de entrada: el Pedagogo de Líderes no ve las visitas anteriores (tampoco por el servidor); ve el estado
     de cada líder y cuántas veces lo visitó él. El Admin lo prende o apaga cuando quiera.
   - Pruebas: servidor 960, pantallas 729; lint y compilación sin errores; navegador en celular (pedagogo) y

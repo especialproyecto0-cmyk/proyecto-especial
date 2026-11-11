@@ -1225,8 +1225,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Al montar: comprar y conectar el dominio, y probar la app instalada en Android con un nombre propio (ver
       `docs/por-checar-al-montar.md`).
 
-42. **Ocultar el puesto y la mesa (el día de elecciones)** — **Propuesta (11 nov 2026)**, esperando las
-    decisiones del usuario. El usuario: «necesito un botón en admin que me oculte en el día de las elecciones
+42. **Ocultar el puesto y la mesa (el día de elecciones)** — **Propuesta con maqueta (11 nov 2026)**,
+    esperando que el usuario la apruebe. El usuario: «necesito un botón en admin que me oculte en el día de las elecciones
     el puesto y mesa, que solo me salga el nombre y la cc».
     **Dónde salen hoy:**
     - el líder, en cada afiliado;
@@ -1234,18 +1234,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - los informes (Planilla Día D, Distribución por puesto, Puestos por coordinador, Consolidado, General de
       afiliados, Detallado de planillas) con su PDF y Excel, el Mapa de planeación y las Gráficas.
     **Propuesta:**
-    - interruptor en Configuración del Admin: «Ocultar el puesto y la mesa», prendido a mano o solo el día de
-      elecciones (con la fecha que ya se pone en Transporte);
+    - interruptor en Configuración del Admin: «Ocultar el puesto y la mesa», que se prende y se apaga a mano;
     - lo deja de ver todo el que no sea el Admin. Queda el nombre, la cédula y si está en el censo;
     - lo quita el servidor, no solo la pantalla: no se puede sacar por un Excel ni de otra forma;
     - se oculta todo lo que dice dónde vota (puesto, mesa, dirección y zona del puesto); los informes y el mapa
       por puesto no salen para ellos;
     - el Admin ve todo, con un aviso de que está oculto para su equipo.
-    **Por decidir:**
-    - si el Admin también deja de verlo;
-    - si es a mano, solo el día de elecciones, o las dos;
-    - si es solo puesto y mesa, o todo lo que dice dónde vota.
-    Después, la maqueta.
+    **Decidido** (11 nov): «un botón que yo quite o habilite cuando yo quiera, no necesariamente ese día»;
+    se oculta **todo** lo que dice dónde vota. No es automático por fecha. El Admin sigue viendo todo, como se
+    recomendó (no lo contradijo).
+    Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62. Tiene:
+    - el botón en Configuración;
+    - lo que sigue viendo el Admin, con un aviso arriba mientras está prendido;
+    - el líder en el celular;
+    - los informes y la ficha del Supervisor y el Visor.
 
 ## 10. Historial de entregas
 

@@ -26,7 +26,22 @@ function versionFile() {
 // en ese equipo nunca se hayan abierto con esta versión. Lo demás (informes,
 // PDF, mapas…) se guarda al usarlo. Nada del servidor de datos.
 const COPY_SCREENS = /(DigitizerDashboard|CoordinatorHome)\.jsx$/
-const COPY_PUBLIC = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
+const COPY_PUBLIC = [
+  '/index.html',
+  '/manifest.webmanifest',
+  '/favicon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable-512.png',
+  '/apple-touch-icon.png',
+  // Los del modo discreto (ver docs/adr/0011): también abren sin internet
+  '/neutral.webmanifest',
+  '/neutral/favicon.svg',
+  '/neutral/icon-192.png',
+  '/neutral/icon-512.png',
+  '/neutral/icon-maskable-512.png',
+  '/neutral/apple-touch-icon.png',
+]
 const COPY_MAX_ASSET = 200_000
 
 function appCopy() {

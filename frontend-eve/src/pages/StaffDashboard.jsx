@@ -279,7 +279,7 @@ function StaffDashboard({ user, onLogout }) {
 
             {activeItem === 'credentials' && <CredentialsPanel />}
 
-            {activeItem === 'settings' && <SettingsPanel />}
+            {activeItem === 'settings' && <SettingsPanel user={user} />}
           </Suspense>
         </AdminLayout>
       </PersonDetailProvider>

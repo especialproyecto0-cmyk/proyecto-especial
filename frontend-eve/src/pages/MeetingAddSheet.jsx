@@ -57,16 +57,16 @@ export default function MeetingAddSheet({ meetingId, inList, online, onPerson, o
       <div className="space-y-4">
         {!online && (
           <p className="rounded-card-sm bg-warn/15 text-ink px-3 py-2 text-[13px]">
-            Sin señal: solo puedes anotar a alguien que no está en EVE. Para buscar en EVE y agregar grupos hace falta conexión.
+            Sin señal: solo puedes anotar a alguien que no está en la campaña. Para buscar en la campaña y agregar grupos hace falta conexión.
           </p>
         )}
         <div className="grid sm:grid-cols-2 gap-2">
           <button type="button" onClick={onPerson} disabled={!online} className={option}>
-            <span className="block text-[15px] font-semibold text-ink">Una persona de EVE</span>
+            <span className="block text-[15px] font-semibold text-ink">Una persona de la campaña</span>
             <span className="block text-[12px] text-ink-2">Un líder, coordinador o afiliado que llegó: entra con chulito.</span>
           </button>
           <button type="button" onClick={onGuest} className={option}>
-            <span className="block text-[15px] font-semibold text-ink">Alguien que no está en EVE</span>
+            <span className="block text-[15px] font-semibold text-ink">Alguien que no está en la campaña</span>
             <span className="block text-[12px] text-ink-2">Con su nombre y celular. Sirve sin señal.</span>
           </button>
         </div>

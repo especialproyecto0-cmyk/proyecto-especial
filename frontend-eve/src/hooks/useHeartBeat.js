@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import api from '../api/axios.js'
 import { freshCoords } from '../utils/geolocation.js'
 import { ACCESS_UNTIL_EVENT } from '../utils/accessDeadline.js'
+import { CAMPAIGN_EVENT } from '../utils/look.js'
 
 const HEARTBEAT_INTERVAL_MS = 30_000 // cada 30 segundos
 
@@ -48,7 +49,11 @@ function useHeartbeat({ withLocation = false } = {}) {
         .patch('/users/heartbeat', coords ?? undefined)
         // El servidor responde el plazo de acceso de quien está adentro: el
         // aviso "Tu acceso vence…" (AccessDeadlineBanner) lo escucha.
-        .then((res) => window.dispatchEvent(new CustomEvent(ACCESS_UNTIL_EVENT, { detail: res.data?.accessUntil ?? null })))
+        .then((res) => {
+          window.dispatchEvent(new CustomEvent(ACCESS_UNTIL_EVENT, { detail: res.data?.accessUntil ?? null }))
+          // Y cómo debe verse la app (modo discreto, ver utils/look.js)
+          if (res.data?.campaign) window.dispatchEvent(new CustomEvent(CAMPAIGN_EVENT, { detail: res.data.campaign }))
+        })
         .catch(() => {})
     }
 

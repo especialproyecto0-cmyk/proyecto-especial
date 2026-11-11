@@ -109,7 +109,7 @@ test('[lib-contactos-bloque] El Visor marca varios y los manda al Admin con un l
   // Lo que no se puede mandar dice por qué (por la API)
   const no = await ok('POST', '/notebook/contacts/send', V, { ids: [p.noCedula.id, p.inEve.id, p.guest.id], leaderCedula: p.leader.cedula })
   expect(no.sent).toBe(0)
-  expect(no.skipped.map((s) => s.reason).sort()).toEqual(['falta la cédula', 'falta la cédula', `ya está en EVE (${p.inEve.inEve})`].sort())
+  expect(no.skipped.map((s) => s.reason).sort()).toEqual(['falta la cédula', 'falta la cédula', `ya está en la campaña (${p.inEve.inEve})`].sort())
 
   // En la pantalla (computador): «Marcar varios» › «Marcar los que se pueden mandar» › «Mandar al admin»
   const w = await enterWith(page, V.token, V.user)

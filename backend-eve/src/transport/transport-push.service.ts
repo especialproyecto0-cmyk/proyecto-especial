@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import webpush from 'web-push';
 import { PushSubscription } from './transport.entities.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
 
 // Notificaciones al celular aunque EVE esté cerrada o el celular bloqueado
 // (Web Push con claves VAPID; ver docs/adr/0004). Solo para lo importante: un
@@ -14,7 +15,12 @@ export interface PushMessage {
   title: string;
   body: string;
   tag: string;
+  // El ícono del aviso (sw.js usa el de siempre si no viene)
+  icon?: string;
 }
+
+// El ícono sin letras de las campañas discretas (ver docs/adr/0011)
+export const NEUTRAL_PUSH_ICON = '/neutral/icon-192.png';
 
 const MAX_PER_USER = 10;
 
@@ -29,7 +35,10 @@ export function pushKeys() {
 export class TransportPushService {
   private readonly logger = new Logger('TransportPush');
 
-  constructor(@InjectRepository(PushSubscription) private readonly subs: Repository<PushSubscription>) {}
+  constructor(
+    @InjectRepository(PushSubscription) private readonly subs: Repository<PushSubscription>,
+    @Optional() private readonly tenancy?: TenancyService,
+  ) {}
 
   publicKey() {
     const keys = pushKeys();
@@ -59,8 +68,12 @@ export class TransportPushService {
     return this.send(`SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s."userId" WHERE u.role = 'admin' AND u."suspendedAt" IS NULL`, [], message);
   }
 
+  // Al punto (gente de fuera): en una campaña discreta, con el ícono sin letras
   notifyPoint(pointId: number, message: PushMessage) {
-    return this.send(`SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s."userId" WHERE u."transportPointId" = $1`, [pointId], message);
+    const id = this.tenancy?.currentCampaignId();
+    const discreet = id !== undefined && this.tenancy?.findCampaign(id)?.discreet === true;
+    const withIcon = discreet ? { ...message, icon: NEUTRAL_PUSH_ICON } : message;
+    return this.send(`SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s."userId" WHERE u."transportPointId" = $1`, [pointId], withIcon);
   }
 
   private async send(sql: string, params: unknown[], message: PushMessage) {

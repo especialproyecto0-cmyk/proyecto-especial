@@ -214,7 +214,7 @@ describe('Sin señal', () => {
 })
 
 describe('Excel de la reunión', () => {
-  it('una fila por persona, con rol, coordinador, si llegó y a qué hora; y los de fuera de EVE', () => {
+  it('una fila por persona, con rol, coordinador, si llegó y a qué hora; y los de fuera de la campaña', () => {
     const rows = exportRows({
       attendees: LIST,
       guests: [{ name: 'María Ríos', phone: '301', note: 'Junta comunal', createdAt: '2026-11-08T20:30:00Z' }],
@@ -232,7 +232,7 @@ describe('Excel de la reunión', () => {
       Hora: '3:10 p. m.',
     })
     expect(rows[2]).toMatchObject({ Nombre: 'Carlos Ruiz', Coordinador: 'Ana Pérez' })
-    expect(rows[7]).toMatchObject({ Nombre: 'María Ríos', Rol: 'No está en EVE', Detalle: 'Junta comunal', Hora: '3:30 p. m.' })
+    expect(rows[7]).toMatchObject({ Nombre: 'María Ríos', Rol: 'No está en la campaña', Detalle: 'Junta comunal', Hora: '3:30 p. m.' })
     expect(exportName({ name: 'Reunión con líderes del sur', startsAt: '2026-11-08T20:00:00Z' })).toBe(
       'Reunion con lideres del sur - 2026-11-08',
     )

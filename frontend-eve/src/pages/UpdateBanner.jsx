@@ -16,7 +16,7 @@ function UpdateBanner() {
       className="fixed left-1/2 -translate-x-1/2 bottom-4 z-[2900] w-[calc(100%-2rem)] max-w-md bg-purple-700 text-white rounded-xl shadow-lg pl-4 pr-2 py-3 flex items-center gap-2"
     >
       <p className="text-sm flex-1 leading-snug">
-        Hay una versión nueva de EVE.
+        Hay una versión nueva.
         <span className="block text-[13px] text-purple-100 mt-0.5">Se actualiza sola cuando no tengas nada a medias.</span>
       </p>
       <button onClick={updateNow} className="bg-white text-purple-700 text-sm font-semibold px-3 py-2 rounded-lg shrink-0">

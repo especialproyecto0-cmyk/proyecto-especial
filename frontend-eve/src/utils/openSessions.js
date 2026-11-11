@@ -32,7 +32,7 @@ export function deviceTitle(s) {
           ? 'iPad'
           : `Tableta${os ? ` ${os}` : ''}`
         : `Computador${os ? ` con ${os}` : ''}`
-  return s?.app ? `${base} · app de EVE` : base
+  return s?.app ? `${base} · la app instalada` : base
 }
 
 // Para las frases: "el celular Android", "el computador con Edge", "el iPhone"
@@ -85,7 +85,7 @@ export function closeOthersQuestion(others, total = others.length) {
         : 'En esos equipos'
   return {
     title: n === 1 ? '¿Cerrar tu sesión en el otro equipo?' : `¿Cerrar tu sesión en los otros ${n} equipos?`,
-    message: `${where}, EVE te va a pedir tu usuario y contraseña otra vez. Este equipo sigue abierto.`,
+    message: `${where}, la app te va a pedir tu usuario y contraseña otra vez. Este equipo sigue abierto.`,
     confirmLabel: n === 1 ? 'Cerrarla' : `Cerrar las ${n}`,
   }
 }
@@ -97,7 +97,7 @@ export function unknownDeviceTip(role) {
   return 'Ciérralo y pídele al admin una contraseña nueva: puede que alguien más tenga la tuya.'
 }
 
-// here: este equipo está en la lista (no lo está si entró antes de que EVE anotara los equipos)
+// here: este equipo está en la lista (no lo está si entró antes de que la app anotara los equipos)
 export function subtitleText(total, here = true) {
   const where = here
     ? total === 1
@@ -111,4 +111,4 @@ export function subtitleText(total, here = true) {
 
 // Los primeros días: entró antes de esta función y su pase no dice cuál es su sesión
 export const NOT_LISTED_HERE =
-  'Este equipo no sale en la lista porque entraste antes de que EVE anotara los equipos. Si sales y vuelves a entrar, aparece.'
+  'Este equipo no sale en la lista porque entraste antes de que la app anotara los equipos. Si sales y vuelves a entrar, aparece.'

@@ -91,15 +91,18 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    data = { title: 'EVE', body: event.data ? event.data.text() : '' }
+    data = { title: 'Aviso', body: event.data ? event.data.text() : '' }
   }
+  // El ícono lo manda el servidor: en una campaña discreta, el que no tiene
+  // letras (ver docs/adr/0011); si no, el de siempre
+  const icon = typeof data.icon === 'string' && data.icon.startsWith('/') ? data.icon : '/icon-192.png'
   event.waitUntil(
-    self.registration.showNotification(data.title || 'EVE', {
+    self.registration.showNotification(data.title || 'Aviso', {
       body: data.body || '',
       tag: data.tag || 'eve',
       renotify: true,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon,
+      badge: icon,
       data: { url: data.url || '/' },
     }),
   )

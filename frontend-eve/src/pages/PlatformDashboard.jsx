@@ -13,6 +13,7 @@ import PlatformPlaces from './PlatformPlaces.jsx'
 import PlatformTransportPoints from './PlatformTransportPoints.jsx'
 import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
+import { CampaignDiscreet, DiscreetBadge, DiscreetCreateFields, NeutralAddressCard } from './PlatformDiscreet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { recoveryLeftText, recoveryLow } from '../utils/twoFactor.js'
@@ -23,7 +24,7 @@ const TYPE_HELP = {
   edil: 'Solo cargar su información y ver lo relacionado con el censo.',
 }
 const count = (n, one, many) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`
-const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: '' }
+const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: '', discreet: false, discreetName: '' }
 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
@@ -285,6 +286,8 @@ function PlatformDashboard({ user, onLogout }) {
               ))}
             </div>
 
+            <NeutralAddressCard />
+
             <div className="bg-white rounded-lg shadow p-4">
               <h2 className="font-medium text-gray-800 mb-1">Nueva campaña</h2>
               <p className="text-xs text-gray-500 mb-4">
@@ -314,6 +317,8 @@ function PlatformDashboard({ user, onLogout }) {
                     <input type="text" className={inputClass} {...field('adminLastName')} />
                   </div>
                 </div>
+                {/* Modo discreto (ver PlatformDiscreet.jsx): mejor desde que se crea */}
+                <DiscreetCreateFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
                 <button
                   type="submit"
                   disabled={creating || !form.name.trim() || !form.adminFirstName.trim() || !form.adminLastName.trim()}
@@ -468,7 +473,9 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
               {TYPE_LABEL[c.type] ?? c.type}
             </span>
             {!c.active && <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">Suspendida</span>}
+            <DiscreetBadge campaign={c} />
           </div>
+          {c.discreet && <p className="text-xs text-gray-500 mt-0.5">La gente de fuera ve «{c.discreetName}». El Admin sí ve EVE.</p>}
           {c.responsible && (
             <p className="text-xs text-gray-400 mt-0.5">
               Responsable: {c.responsible.name ?? '—'} · usuario <span className="font-mono text-gray-600">{c.responsible.username}</span>
@@ -596,6 +603,8 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
           </>
         )}
       </div>
+
+      {!editing && <CampaignDiscreet campaign={c} onChanged={onChanged} />}
 
       {deleting && (
         <div className="mt-3 bg-red-50 border border-red-200 rounded p-3 text-sm">

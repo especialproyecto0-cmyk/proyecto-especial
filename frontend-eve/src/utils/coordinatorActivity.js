@@ -182,7 +182,7 @@ export function statTiles(t) {
 
 // "Entró a EVE 21 días" (lo de antes del calendario no sabe qué días entró)
 export function loginText(t) {
-  return `Entró a EVE ${t.daysLogin === 1 ? '1 día' : `${n(t.daysLogin)} días`}`
+  return `Entró a la app ${t.daysLogin === 1 ? '1 día' : `${n(t.daysLogin)} días`}`
 }
 
 // "Lo verifica: Pedro Mora (antes Ana Gómez)"
@@ -337,9 +337,9 @@ export function dayDetail(day, data) {
   if (!d?.typed && !d?.corrected) {
     let text
     if (future) text = 'Todavía no llega este día'
-    else if (!inPlazo) text = d?.login ? 'No tenía plazo para digitar, pero entró a EVE' : 'No tenía plazo para digitar'
-    else if (d?.login) text = 'Entró a EVE, pero no digitó'
-    else text = before ? 'No digitó' : 'No entró a EVE'
+    else if (!inPlazo) text = d?.login ? 'No tenía plazo para digitar, pero entró a la app' : 'No tenía plazo para digitar'
+    else if (d?.login) text = 'Entró a la app, pero no digitó'
+    else text = before ? 'No digitó' : 'No entró a la app'
     coordinator.push({ key: 'none', text, sub: '' })
   }
 

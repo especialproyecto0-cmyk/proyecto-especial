@@ -204,7 +204,7 @@ function AdminMeetings({ visorId, onOpen }) {
                     </span>
                     <span className="block text-[13px] text-ink-2">{[m.place, meetingWhen(m.startsAt)].filter(Boolean).join(' · ')}</span>
                     <span className="block text-[13px] text-ink mt-1">
-                      {m.here} de {m.total} llegaron{m.guests ? ` · ${m.guests} de fuera de EVE` : ''}
+                      {m.here} de {m.total} llegaron{m.guests ? ` · ${m.guests} de fuera de la campaña` : ''}
                       {m.photos ? ` · ${plural(m.photos, 'foto', 'fotos')}` : ''}
                     </span>
                   </button>
@@ -313,7 +313,7 @@ function MeetingNumbers({ detail, view }) {
       <div className="grid grid-cols-3 gap-2">
         <Stat value={view.here} label="llegaron" tone="ok" />
         <Stat value={view.missing} label="no llegaron" />
-        <Stat value={detail.guests.length} label="no están en EVE" tone="accent" />
+        <Stat value={detail.guests.length} label="no están en la campaña" tone="accent" />
       </div>
       {view.total > 0 && (
         <div className="border border-hairline rounded-card-sm overflow-hidden text-[13px]">
@@ -474,7 +474,7 @@ function AdminMeetingView({ visorId, id, onBack }) {
 
           {detail.guests.length > 0 && (
             <section className="bg-surface rounded-card shadow-card-sm p-4">
-              <h3 className="text-[15px] font-semibold text-ink">No están en EVE · {detail.guests.length}</h3>
+              <h3 className="text-[15px] font-semibold text-ink">No están en la campaña · {detail.guests.length}</h3>
               <ul className="mt-2 space-y-1 text-[14px] text-ink">
                 {detail.guests.map((g) => (
                   <li key={g.id}>{[g.name, g.phone, g.note].filter(Boolean).join(' · ')}</li>

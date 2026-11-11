@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from 'react'
+import { useEffect, useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
 import api from './api/axios.js'
 import BackToTop from './pages/BackToTop.jsx'
@@ -13,6 +13,7 @@ import NoticeHost from './pages/NoticeHost.jsx'
 import { clearPlatformSession, platformSession } from './utils/platformSession.js'
 import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js'
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
+import { CAMPAIGN_EVENT, applyLook, checkHost, lookBeforeLogin, lookForUser, rememberDevice, sameCampaignLook } from './utils/look.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -80,8 +81,44 @@ function App() {
   function handleLoginSuccess(loggedInUser) {
     clearPlatformSession()
     forgetKept(localStorage, DIGITS_OFFLINE.includes(loggedInUser?.role) ? ownerOf(loggedInUser) : '')
+    rememberDevice(loggedInUser)
     setUser(loggedInUser)
   }
+
+  // Cómo se ve la app: EVE o, en una campaña discreta, el nombre neutro (ver
+  // utils/look.js). Sin nadie adentro, la entrada pregunta si se abrió desde
+  // la dirección neutra.
+  useEffect(() => {
+    if (user) {
+      // También si ya estaba adentro (de antes de esta versión): el equipo recuerda
+      rememberDevice(user)
+      applyLook(lookForUser(user))
+      return undefined
+    }
+    applyLook(lookBeforeLogin())
+    let alive = true
+    checkHost()
+      .then(() => alive && applyLook(lookBeforeLogin()))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [user])
+
+  // El «sigo aquí» trae si el Super Admin prendió o apagó el modo discreto:
+  // quien está adentro lo ve sin volver a entrar
+  useEffect(() => {
+    if (!user) return undefined
+    function onCampaign(event) {
+      if (!event.detail || sameCampaignLook(user.campaign, event.detail)) return
+      const next = { ...user, campaign: { ...user.campaign, ...event.detail } }
+      localStorage.setItem('user', JSON.stringify(next))
+      rememberDevice(next)
+      setUser(next)
+    }
+    window.addEventListener(CAMPAIGN_EVENT, onCampaign)
+    return () => window.removeEventListener(CAMPAIGN_EVENT, onCampaign)
+  }, [user])
 
   function handleLogout() {
     closeOnServer()

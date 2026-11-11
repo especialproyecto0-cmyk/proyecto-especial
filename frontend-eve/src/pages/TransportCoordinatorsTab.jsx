@@ -161,7 +161,7 @@ export default function TransportCoordinatorsTab({ readOnly }) {
           <b className="text-ink">Dos puntos:</b> si sus líderes están lejos entre sí, «+ Otro punto» reparte su número.
         </p>
         <p className="rounded-card-sm bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-2 shadow-card-sm">
-          <b className="text-ink">Si le bajas carros</b> a uno que ya anotó más de confianza que el número nuevo, EVE te pregunta antes de
+          <b className="text-ink">Si le bajas carros</b> a uno que ya anotó más de confianza que el número nuevo, la app te pregunta antes de
           guardar.
         </p>
       </div>

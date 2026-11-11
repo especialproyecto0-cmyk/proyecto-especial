@@ -25,7 +25,7 @@ const base = {
 
 describe('Contactos: cómo va cada uno', () => {
   it('la etiqueta y la línea de abajo', () => {
-    expect(contactBadge(base)).toEqual({ text: 'No está en EVE', tone: 'accent' })
+    expect(contactBadge(base)).toEqual({ text: 'No está en la campaña', tone: 'accent' })
     expect(contactLine(base)).toBe('300 987 6543 · Mercado')
     expect(contactBadge({ ...base, cedula: null, sendProblem: 'falta la cédula' }).text).toBe('Sin cédula')
     expect(contactLine({ ...base, cedula: null, sendProblem: 'falta la cédula' })).toBe('Para pasarlo a afiliado falta su cédula')
@@ -34,7 +34,7 @@ describe('Contactos: cómo va cada uno', () => {
       'No se agregó: No vota aquí (vota en Soledad)',
     )
     expect(contactLine({ ...base, inEve: 'afiliado de MARTA DÍAZ', sendProblem: 'ya está en EVE' })).toBe(
-      'Ya está en EVE: afiliado de Marta Díaz',
+      'Ya está en la campaña: afiliado de Marta Díaz',
     )
     expect(contactBadge({ ...base, pending: true }).text).toBe('Guardado en este equipo')
     expect(initials(base)).toBe('RM')
@@ -58,10 +58,10 @@ describe('Contactos: cómo va cada uno', () => {
 
 describe('«Del Visor»: la revisión y el resultado', () => {
   it('lo que mira el Admin antes de agregar', () => {
-    expect(reviewChips({ census: null })).toEqual([{ text: 'Nuevo: no está en EVE', tone: 'ok' }])
+    expect(reviewChips({ census: null })).toEqual([{ text: 'Nuevo: no está en la campaña', tone: 'ok' }])
     expect(reviewChips({ census: { found: true, mesa: '8' } })).toEqual([{ text: 'Sale en el censo · mesa 8', tone: 'ok' }])
     expect(reviewChips({ inEve: 'afiliado de PEDRO', census: { found: false } }).map((c) => c.text)).toEqual([
-      'Ya está en EVE: afiliado de Pedro',
+      'Ya está en la campaña: afiliado de Pedro',
       'No sale en el censo',
     ])
   })

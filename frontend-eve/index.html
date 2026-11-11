@@ -2,15 +2,29 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Nombre e ícono: de entrada los neutros (modo discreto, ver docs/adr/0011);
+         el script de abajo pone los que dejó la app la última vez (src/utils/look.js) -->
+    <link id="look-icon" rel="icon" type="image/svg+xml" href="/neutral/favicon.svg" />
+    <link id="look-touch" rel="apple-touch-icon" href="/neutral/apple-touch-icon.png" />
+    <link id="look-manifest" rel="manifest" href="/neutral.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0066cc" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="EVE" />
-    <title>EVE</title>
+    <meta id="look-app-title" name="apple-mobile-web-app-title" content="Registro" />
+    <title>Ingresar</title>
+    <script>
+      try {
+        var painted = JSON.parse(localStorage.getItem('look.painted') || 'null')
+        if (painted && typeof painted.title === 'string') {
+          document.title = painted.title
+          document.getElementById('look-icon').href = painted.icon
+          document.getElementById('look-touch').href = painted.touch
+          document.getElementById('look-manifest').href = painted.manifest
+          document.getElementById('look-app-title').content = painted.appTitle
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

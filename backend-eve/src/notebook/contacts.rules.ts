@@ -95,14 +95,14 @@ export function sendProblem(c: SendCheck): string | null {
   if (c.status === 'added') return 'ya es afiliado';
   if (!c.cedula) return 'falta la cédula';
   if (!c.firstName.trim() || !c.lastName.trim()) return 'faltan los apellidos';
-  if (c.inEve) return `ya está en EVE (${c.inEve})`;
+  if (c.inEve) return `ya está en la campaña (${c.inEve})`;
   return null;
 }
 
 // «No agregar»: por qué (lo ve el Visor en su contacto)
 export const REJECT_REASONS: Record<string, string> = {
   no_vota: 'No vota aquí',
-  ya_esta: 'Ya está en EVE',
+  ya_esta: 'Ya está en la campaña',
   datos: 'Datos incompletos o mal escritos',
   otro: 'Otro',
 };

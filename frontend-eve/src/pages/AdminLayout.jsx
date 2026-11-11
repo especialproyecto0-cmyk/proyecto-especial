@@ -3,6 +3,7 @@ import { Avatar, LogoutButton } from './AccountControls.jsx'
 import { SessionsButton } from './OpenSessions.jsx'
 import { personName } from '../utils/accountName.js'
 import { roleLabel } from '../utils/roles.js'
+import useLook from '../hooks/useLook.js'
 
 const SIDEBAR_COLLAPSED_KEY = 'eve_sidebar_collapsed'
 
@@ -18,6 +19,8 @@ const SIDEBAR_COLLAPSED_KEY = 'eve_sidebar_collapsed'
 // título de cada sección se pinta una vez, arriba de su primera opción.
 // topBar: opcional, va fijo arriba del contenido (hoy, el buscador de personas).
 function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children, topBar = null, subtitle = 'Panel de Admin' }) {
+  // EVE, o el nombre neutro del modo discreto para el Supervisor y el Visor (ver utils/look.js)
+  const look = useLook()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
     try {
@@ -73,7 +76,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
       >
         <div className="p-4 border-b border-hairline flex items-start justify-between gap-2">
           <div>
-            <h1 className="font-display text-xl font-bold tracking-title text-ink">EVE</h1>
+            <h1 className="font-display text-xl font-bold tracking-title text-ink">{look.name ?? 'EVE'}</h1>
             <p className="text-xs text-ink-2">{subtitle}</p>
           </div>
           <button
@@ -131,7 +134,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <h1 className="font-display text-lg font-bold tracking-title text-ink">EVE</h1>
+          <h1 className="font-display text-lg font-bold tracking-title text-ink">{look.name ?? 'EVE'}</h1>
           {/* Salir también aquí: en celular el menú está escondido y así queda en el
               mismo lugar que para el Líder y el Coordinador (arriba a la derecha) */}
           <LogoutButton onLogout={onLogout} className="ml-auto" />

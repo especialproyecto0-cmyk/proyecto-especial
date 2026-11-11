@@ -28,7 +28,7 @@ export default function MeetingGroupsPicker({
   const labels = {
     leadersOf: '+ Líderes de…',
     coordinators: '+ Coordinadores',
-    people: '+ Una persona de EVE',
+    people: '+ Una persona de la campaña',
     copy: 'Copiar otra reunión',
   }
 
@@ -104,7 +104,7 @@ export default function MeetingGroupsPicker({
               disabled={disabled}
               className="min-h-8 px-2.5 rounded-full border border-dashed border-accent text-accent text-[13px] font-semibold disabled:opacity-50"
             >
-              + Buscar en EVE
+              + Buscar en la campaña
             </button>
           </div>
         </GroupCard>
@@ -152,7 +152,7 @@ export default function MeetingGroupsPicker({
         />
       )}
       {sheet === 'people' && (
-        <Sheet title="Una persona de EVE" subtitle="Coordinador, líder o afiliado" onClose={() => setSheet(null)}>
+        <Sheet title="Una persona de la campaña" subtitle="Coordinador, líder o afiliado" onClose={() => setSheet(null)}>
           <NotebookPersonSearch
             label="Buscar"
             placeholder="Nombre o cédula"

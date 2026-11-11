@@ -63,6 +63,15 @@ export class Campaign {
   @Column({ type: 'jsonb', nullable: true })
   digitizerExcelColumns: string[] | null;
 
+  // Modo discreto (ver docs/adr/0011 y look.ts): lo prende el Super Admin. Con
+  // él, la gente de fuera (todos menos el Admin) no ve el nombre EVE.
+  @Column({ default: false })
+  discreet: boolean;
+
+  // El nombre que ve esa gente en vez de EVE. null = «Registro».
+  @Column({ type: 'varchar', nullable: true })
+  discreetName: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

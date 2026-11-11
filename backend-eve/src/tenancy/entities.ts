@@ -1,5 +1,6 @@
 import { getMetadataArgsStorage } from 'typeorm';
 import { Campaign } from './campaign.entity.js';
+import { PlatformSetting } from './platform-setting.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { CensusRecord } from '../census/census-record.entity.js';
 import { CensusExtraRecord } from '../census/census-extra-record.entity.js';
@@ -92,6 +93,8 @@ export const GLOBAL_ENTITIES = [
   CampaignDayActivity,
   CampaignDayTotal,
   CampaignMovementStart,
+  // Lo de toda la plataforma (hoy, la dirección neutra del modo discreto, ver ADR 0011)
+  PlatformSetting,
 ];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva

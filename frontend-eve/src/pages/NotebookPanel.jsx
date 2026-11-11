@@ -492,7 +492,7 @@ function MeetingsList({ version, onOpenMeeting, onChanged }) {
                     </span>
                     <span className="block text-[13px] text-ink-2">{[m.place, meetingWhen(m.startsAt)].filter(Boolean).join(' · ')}</span>
                     <span className="block text-[13px] text-ink mt-1">
-                      {m.here} de {m.total} llegaron{m.guests ? ` · ${m.guests} de fuera de EVE` : ''}
+                      {m.here} de {m.total} llegaron{m.guests ? ` · ${m.guests} de fuera de la campaña` : ''}
                       {m.photos ? ` · ${m.photos} ${m.photos === 1 ? 'foto' : 'fotos'}` : ''}
                     </span>
                   </button>
@@ -585,7 +585,7 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
   async function remove() {
     const ok = await confirm({
       title: '¿Borrar esta reunión?',
-      message: 'Se borran su lista, quién llegó, los de fuera de EVE y las fotos. No se puede deshacer.',
+      message: 'Se borran su lista, quién llegó, los de fuera de la campaña y las fotos. No se puede deshacer.',
       confirmLabel: 'Borrar reunión',
       danger: true,
     })
@@ -619,7 +619,7 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
           <div className="grid grid-cols-3 gap-2">
             <Stat value={view.here} label="llegaron" tone="ok" />
             <Stat value={view.missing} label="no llegaron" />
-            <Stat value={detail.guests.length} label="no están en EVE" tone="accent" />
+            <Stat value={detail.guests.length} label="no están en la campaña" tone="accent" />
           </div>
           {view.total > 0 && (
             <div className="border border-hairline rounded-card-sm overflow-hidden text-[13px]">
@@ -663,7 +663,7 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
           )}
           {detail.guests.length > 0 && (
             <div>
-              <h4 className="text-[14px] font-semibold text-ink">No están en EVE · {detail.guests.length}</h4>
+              <h4 className="text-[14px] font-semibold text-ink">No están en la campaña · {detail.guests.length}</h4>
               <p className="text-[13px] text-ink-2 leading-relaxed">
                 {detail.guests.map((g) => [g.name, g.phone].filter(Boolean).join(' · ')).join(' — ')}
               </p>

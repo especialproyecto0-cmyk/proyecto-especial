@@ -230,7 +230,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
 
   function addGuest(guest) {
     changePending((s) => queueGuest(s, { meetingId: id, clientId: newClientId(), ...guest, at: new Date().toISOString() }))
-    setNotice(`${guest.name} quedó en esta reunión como alguien que no está en EVE.`)
+    setNotice(`${guest.name} quedó en esta reunión como alguien que no está en la campaña.`)
     setSheet(null)
   }
 
@@ -276,7 +276,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
   async function removeMeeting() {
     const ok = await confirm({
       title: '¿Borrar esta reunión?',
-      message: 'Se borran su lista, quién llegó, los de fuera de EVE y las fotos. No se puede deshacer.',
+      message: 'Se borran su lista, quién llegó, los de fuera de la campaña y las fotos. No se puede deshacer.',
       confirmLabel: 'Borrar reunión',
       danger: true,
     })
@@ -538,9 +538,9 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
         </button>
       )}
 
-      <section aria-label="No están en EVE" className="bg-surface rounded-card shadow-card-sm p-4 space-y-2">
+      <section aria-label="No están en la campaña" className="bg-surface rounded-card shadow-card-sm p-4 space-y-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-[15px] font-semibold text-ink">No están en EVE · {seen.guests.length}</h3>
+          <h3 className="text-[15px] font-semibold text-ink">No están en la campaña · {seen.guests.length}</h3>
           <button
             type="button"
             onClick={() => setSheet('guest')}
@@ -551,7 +551,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
         </div>
         {seen.guests.length === 0 ? (
           <p className="text-[13px] text-ink-2">
-            Si llega alguien que no está en EVE, anótalo aquí con su nombre y celular. Funciona también sin señal.
+            Si llega alguien que no está en la campaña, anótalo aquí con su nombre y celular. Funciona también sin señal.
           </p>
         ) : (
           <ul className="divide-y divide-hairline">
@@ -617,7 +617,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
         />
       )}
       {sheet === 'eve' && (
-        <Sheet title="Una persona de EVE" subtitle="Queda en la lista y marcada como que llegó" onClose={() => setSheet(null)}>
+        <Sheet title="Una persona de la campaña" subtitle="Queda en la lista y marcada como que llegó" onClose={() => setSheet(null)}>
           <NotebookPersonSearch label="Buscar" placeholder="Nombre o cédula" exclude={exclude} onPick={addFromEve} autoFocus />
         </Sheet>
       )}
@@ -659,7 +659,7 @@ function GuestSheet({ onClose, onSave }) {
   }
   const field = 'w-full h-11 rounded-card-sm border border-hairline bg-surface px-3 text-[16px] text-ink'
   return (
-    <Sheet title="Llegó alguien que no está en EVE" subtitle="Queda en esta reunión. Funciona sin señal." onClose={onClose}>
+    <Sheet title="Llegó alguien que no está en la campaña" subtitle="Queda en esta reunión. Funciona sin señal." onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
         <label className="block">
           <span className="block text-[14px] font-medium text-ink mb-1.5">Nombre</span>
@@ -824,7 +824,7 @@ function MeetingPhotos({ id, owner, photos, online, onChanged }) {
       {busy && <p className="text-[13px] text-ink-2">Guardando la foto…</p>}
       {kept.length > 0 && (
         <p className="text-[12px] text-ink-2">
-          Las de borde naranja ya están achicadas en este equipo y se suben solas con señal, también si cierras EVE y lo abres después.
+          Las de borde naranja ya están achicadas en este equipo y se suben solas con señal, también si cierras la app y la abres después.
         </p>
       )}
       {error && <p className="text-[13px] text-bad">{error}</p>}

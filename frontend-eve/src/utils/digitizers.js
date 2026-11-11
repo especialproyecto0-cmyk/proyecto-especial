@@ -56,9 +56,11 @@ export function cardKey(overview) {
   return `${status.kind}:${request?.id ?? 0}`
 }
 
-// Para copiar y mandarle a cada digitador
-export function credentialsText({ name, username, password }) {
-  return [`EVE · ${name}`, `Usuario: ${username}`, `Contraseña: ${password}`].join('\n')
+// Para copiar y mandarle a cada digitador. En una campaña discreta (ver
+// utils/look.js), sin EVE y con la dirección para entrar.
+export function credentialsText({ name, username, password }, { discreet = false, address = '' } = {}) {
+  const first = discreet ? [name, ...(address ? [`Entra a ${address}`] : [])] : [`EVE · ${name}`]
+  return [...first, `Usuario: ${username}`, `Contraseña: ${password}`].join('\n')
 }
 
 export function initials(name) {

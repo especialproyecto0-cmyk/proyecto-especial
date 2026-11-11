@@ -9,6 +9,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
+import { campaignLook } from '../tenancy/look.js';
 import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 import type { Connection } from './client-connection.js';
@@ -113,7 +114,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
-        campaign: campaignInfo(campaign),
+        campaign: campaignForUser(campaign, this.tenancy.neutralHost?.() ?? null),
       },
     };
   }
@@ -154,7 +155,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
-        campaign: campaignInfo(this.tenancy.findCampaign(currentUser.campaignId)),
+        campaign: campaignForUser(this.tenancy.findCampaign(currentUser.campaignId), this.tenancy.neutralHost?.() ?? null),
       },
     };
   }
@@ -179,7 +180,17 @@ export class AuthService {
     return null;
   }
 }
-// Lo que el frontend necesita saber de la campaña de quien inició sesión.
+// Lo que el frontend necesita saber de la campaña de quien inició sesión,
+// también si está en modo discreto (ver docs/adr/0011 y tenancy/look.ts).
 export function campaignInfo(campaign: Campaign | undefined) {
-  return campaign ? { id: campaign.id, name: campaign.name, type: campaign.type } : null;
+  if (!campaign) return null;
+  const { discreet, discreetName } = campaignLook(campaign, null);
+  return { id: campaign.id, name: campaign.name, type: campaign.type, discreet, discreetName };
+}
+
+// Lo mismo, más la dirección neutra si la campaña es discreta: para la entrada
+// y el «sigo aquí» (los mensajes que se reparten la llevan).
+export function campaignForUser(campaign: Campaign | undefined, neutralHost: string | null) {
+  const info = campaignInfo(campaign);
+  return info ? { ...info, neutralHost: campaignLook(campaign, neutralHost).neutralHost } : null;
 }

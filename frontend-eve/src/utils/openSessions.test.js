@@ -36,7 +36,7 @@ describe('Dónde tienes tu sesión abierta: quién la ve', () => {
 describe('Dónde tienes tu sesión abierta: cada equipo', () => {
   it('el nombre del equipo', () => {
     expect(deviceTitle(pc)).toBe('Computador con Windows')
-    expect(deviceTitle(android)).toBe('Celular Android · app de EVE')
+    expect(deviceTitle(android)).toBe('Celular Android · la app instalada')
     expect(deviceTitle(iphone)).toBe('iPhone')
     expect(deviceTitle({ device: 'tablet', os: 'iPad' })).toBe('iPad')
     expect(deviceTitle({ device: 'computer', os: null })).toBe('Computador')
@@ -79,7 +79,7 @@ describe('Dónde tienes tu sesión abierta: textos', () => {
     expect(countLabel(null)).toBe('Dónde está abierta tu sesión')
     expect(subtitleText(3)).toBe('En 3 equipos. Cada uno se cierra solo 8 horas después de entrar.')
     expect(subtitleText(1)).toBe('Solo en este equipo. Cada uno se cierra solo 8 horas después de entrar.')
-    // Entró antes de que EVE anotara los equipos: este no está en la lista
+    // Entró antes de que la app anotara los equipos: este no está en la lista
     expect(subtitleText(0, false)).toBe('Ninguno en la lista. Cada uno se cierra solo 8 horas después de entrar.')
     expect(subtitleText(1, false)).toBe('1 equipo en la lista. Cada uno se cierra solo 8 horas después de entrar.')
   })
@@ -90,11 +90,11 @@ describe('Dónde tienes tu sesión abierta: textos', () => {
     expect(closeOthersQuestion([android, edge])).toEqual({
       title: '¿Cerrar tu sesión en los otros 2 equipos?',
       message:
-        'En el celular Android y en el computador con Edge, EVE te va a pedir tu usuario y contraseña otra vez. Este equipo sigue abierto.',
+        'En el celular Android y en el computador con Edge, la app te va a pedir tu usuario y contraseña otra vez. Este equipo sigue abierto.',
       confirmLabel: 'Cerrar las 2',
     })
     expect(closeOthersQuestion([iphone]).title).toBe('¿Cerrar tu sesión en el otro equipo?')
-    expect(closeOthersQuestion([pc, edge, android, iphone]).message).toMatch(/^En esos equipos, EVE/)
+    expect(closeOthersQuestion([pc, edge, android, iphone]).message).toMatch(/^En esos equipos, la app/)
     // Más de las que se ven en la lista
     expect(closeOthersQuestion([pc, edge], 7).title).toBe('¿Cerrar tu sesión en los otros 7 equipos?')
   })

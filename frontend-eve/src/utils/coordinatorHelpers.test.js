@@ -33,6 +33,10 @@ describe('los ayudantes de un coordinador', () => {
     expect(helperShareText({ name: 'AYUDANTE 2 DE CARLOS RUIZ', username: 'u', password: 'p' }, 'x').split('\n')[0]).toBe(
       'Hola, para digitar en EVE como mi ayudante:',
     )
+    // Campaña discreta (ver utils/look.js): sin «en EVE»
+    expect(helperShareText({ name: 'MARÍA PÉREZ', username: 'u', password: 'p' }, 'https://registro.com', true)).toBe(
+      'Hola María, para digitar como mi ayudante:\nEntra a https://registro.com\nUsuario: u\nContraseña: p',
+    )
     expect(whatsappLink('a b\nc')).toBe('https://wa.me/?text=a%20b%0Ac')
   })
 })

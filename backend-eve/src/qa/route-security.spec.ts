@@ -46,6 +46,11 @@ const PUBLIC = [
   'POST /auth/login/setup',
   'POST /auth/login/setup/confirm',
   'GET /',
+  // Modo discreto (ver docs/adr/0011): la entrada pregunta si se abrió desde la
+  // dirección neutra (solo sí o no) y el navegador pide el manifiesto de la app
+  // instalada con el nombre propio. Nada de una campaña ni de una persona.
+  'GET /look',
+  'GET /look/manifest.webmanifest',
 ];
 // Con sesión pero para cualquier rol, a propósito. Salir: cierra la sesión de
 // este equipo en la lista de sesiones abiertas (ver LoginSessions); también la

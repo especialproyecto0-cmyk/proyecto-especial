@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import DiscreetNotice from './DiscreetNotice.jsx'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import useConfirm from '../hooks/useConfirm.jsx'
@@ -167,7 +168,7 @@ function parseCedulaList(text) {
   ]
 }
 
-function SettingsPanel() {
+function SettingsPanel({ user } = {}) {
   // Preguntas y código de seguridad en una ventana de la app (no la del navegador)
   const [confirm, confirmDialog] = useConfirm()
   // Una campaña Edil solo tiene los borrados de su información: sin los
@@ -553,6 +554,7 @@ function SettingsPanel() {
       <p className="text-sm text-gray-600 mb-4">
         Zona de administración de datos. Las credenciales (usuarios y contraseñas) nunca se tocan aquí.
       </p>
+      <DiscreetNotice campaign={user?.campaign} />
       <p className="text-xs text-green-800 bg-green-50 border border-green-200 rounded px-3 py-2 mb-4">
         🛟 Antes de cada borrado de esta página se guarda solo un respaldo de la campaña. Si algo se borra por error, el Super Admin lo
         puede restaurar.

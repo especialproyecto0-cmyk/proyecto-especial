@@ -1754,6 +1754,30 @@
     "what": "En Movimientos, «⬇ Excel»: el mes, todo, o entre dos fechas.",
     "expect": "Baja un Excel con tres hojas (Por día, Movimientos y Uno por uno) del rango escogido, sin cédulas.",
     "tag": null
+   },
+   {
+    "id": "sup-discreto",
+    "what": "Como Super Admin, en Campañas: pon la «Dirección neutra» y en una campaña abre «Modo discreto ▾», préndelo y escribe el nombre que ve la gente. Prueba también un nombre que diga EVE.",
+    "expect": "La dirección queda solo como dominio (sin https ni barra). La campaña queda con la etiqueta «Discreta» y «La gente de fuera ve «…»». Un nombre con EVE no lo deja guardar. Al crear una campaña nueva también se puede prender, con la vista de cómo se ve.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-discreto-gente",
+    "what": "Con la campaña discreta, entra con un coordinador, un líder, un revisor, los pedagogos, un llamador, el Supervisor y el Visor (en el celular y en el computador). Después sal.",
+    "expect": "En ninguna parte dice EVE: la pestaña y la app instalada dicen el nombre neutro, con el ícono sin letras. Si ya estaban adentro cuando lo prendiste, cambia en menos de un minuto. Al salir, la entrada dice el nombre neutro, no EVE.",
+    "tag": null
+   },
+   {
+    "id": "sup-discreto-admin",
+    "what": "Con la campaña discreta, entra como Admin y abre Configuración.",
+    "expect": "El Admin sigue viendo EVE. Arriba de Configuración sale «Esta campaña está en modo discreto», quiénes no ven el nombre, la dirección para repartir y que lo maneja el Super Admin (sin interruptor).",
+    "tag": null
+   },
+   {
+    "id": "sup-discreto-entrada",
+    "what": "Abre la app desde la dirección neutra en un equipo donde nunca has entrado (o en una ventana privada).",
+    "expect": "La entrada sale con el ícono sin letras y «Ingresa»; la pestaña dice «Ingresar». En ningún lado dice EVE. Instalada desde ahí, la app queda con el nombre neutro.",
+    "tag": null
    }
   ]
  },

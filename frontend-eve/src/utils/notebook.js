@@ -436,10 +436,10 @@ export function exportRows(detail) {
     Nombre: g.name,
     Cédula: '',
     Celular: g.phone ?? '',
-    Rol: 'No está en EVE',
+    Rol: 'No está en la campaña',
     Detalle: g.note ?? '',
     Coordinador: '',
-    Grupo: 'No están en EVE',
+    Grupo: 'No están en la campaña',
     '¿Llegó?': 'Sí',
     Hora: g.createdAt ? timeLabel(g.createdAt) : '',
   }))

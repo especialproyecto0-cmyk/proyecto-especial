@@ -15,7 +15,6 @@ export async function downloadTemplate({ name, campaign = '', leaders, barrios =
   const mod = await import('exceljs')
   const ExcelJS = mod.default ?? mod
   const wb = new ExcelJS.Workbook()
-  wb.creator = 'EVE'
   const fixing = rows.length > 0
 
   const sheet = wb.addWorksheet(SHEET, { views: [{ state: 'frozen', ySplit: 1 }] })
@@ -107,7 +106,7 @@ export async function downloadTemplate({ name, campaign = '', leaders, barrios =
     ...(fixing
       ? [
           ['1. En la hoja «Digitar» están solo las filas que tenían error. La columna «QUÉ CORREGIR» dice qué pasó con cada una.'],
-          ['2. Corrígelas (o borra las que no van) y vuelve a subir este archivo en EVE › Sin internet.'],
+          ['2. Corrígelas (o borra las que no van) y vuelve a subir este archivo en la app › Sin internet.'],
         ]
       : [
           ['1. Digita en la hoja «Digitar»: una persona por fila. No cambies los títulos de las columnas.'],
@@ -115,7 +114,7 @@ export async function downloadTemplate({ name, campaign = '', leaders, barrios =
           ['3. CEDULA: solo números, sin puntos. NOMBRES y APELLIDOS son obligatorios.'],
           ['4. TELCELU: 10 números, empezando por 3. DIRECCION, BARRIO y CIUDAD: si no los sabes, déjalos vacíos.'],
           ['5. BARRIO y CIUDAD: escoge de la lista; si el barrio no está, escríbelo igual.'],
-          ['6. Cuando vuelva el internet: entra a EVE › Sin internet › «Escoger el Excel». Antes de guardar nada te muestra qué'],
+          ['6. Cuando vuelva el internet: entra a la app › Sin internet › «Escoger el Excel». Antes de guardar nada te muestra qué'],
           ['    entra, qué ya estaba, los cruces y los errores.'],
         ]),
     [''],

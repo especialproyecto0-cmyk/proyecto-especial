@@ -37,6 +37,11 @@ describe('digitadores — textos', () => {
     expect(credentialsText({ name: 'Ana Rojas', username: 'ana.digitador', password: 'Kx7mpa42' })).toBe(
       'EVE · Ana Rojas\nUsuario: ana.digitador\nContraseña: Kx7mpa42',
     )
+    // Campaña discreta: sin EVE, con la dirección neutra si ya hay una
+    expect(credentialsText({ name: 'Ana Rojas', username: 'u', password: 'p' }, { discreet: true, address: 'https://registro.com' })).toBe(
+      'Ana Rojas\nEntra a https://registro.com\nUsuario: u\nContraseña: p',
+    )
+    expect(credentialsText({ name: 'Ana Rojas', username: 'u', password: 'p' }, { discreet: true })).toBe('Ana Rojas\nUsuario: u\nContraseña: p')
     expect(initials('ANA MARÍA ROJAS')).toBe('AM')
   })
 })

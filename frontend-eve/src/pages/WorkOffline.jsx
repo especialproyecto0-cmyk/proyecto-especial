@@ -37,7 +37,7 @@ function IosSteps() {
       <li>
         Escoge <b>«Agregar a inicio»</b>.
       </li>
-      <li>Ábrelo desde el ícono de EVE y entra con tu usuario (con internet esa primera vez).</li>
+      <li>Ábrelo desde el ícono de la app y entra con tu usuario (con internet esa primera vez).</li>
     </ol>
   )
 }
@@ -58,10 +58,10 @@ export function InstallCard() {
   }
 
   return (
-    <section aria-label="Instalar EVE" className="rounded-card bg-surface shadow-card-sm p-4 flex flex-wrap items-center gap-3">
+    <section aria-label="Instalar la app" className="rounded-card bg-surface shadow-card-sm p-4 flex flex-wrap items-center gap-3">
       <img src="/icon-192.png" alt="" className="w-11 h-11 rounded-[10px] shrink-0" />
       <div className="flex-1 min-w-[12rem]">
-        <p className="text-[15px] font-semibold text-ink">Instala EVE en este equipo</p>
+        <p className="text-[15px] font-semibold text-ink">Instala la app en este equipo</p>
         <p className="text-[13px] text-ink-2">Queda con su ícono y abre aunque se vaya el internet.</p>
         {steps && <IosSteps />}
       </div>
@@ -108,21 +108,21 @@ export function DeviceReady({ owner, needs }) {
       <div className={`rounded-card-sm border px-3 py-2.5 ${allSet ? 'border-ok/40 bg-ok/10' : 'border-amber-300 bg-amber-50'}`}>
         <p className="text-[15px] font-semibold text-ink">
           {allSet
-            ? '✓ Este equipo ya abre EVE sin internet'
+            ? '✓ Este equipo ya abre la app sin internet'
             : supported
-              ? 'Preparando este equipo para abrir EVE sin internet…'
-              : 'Este navegador no puede guardar EVE para abrir sin internet'}
+              ? 'Preparando este equipo para abrir la app sin internet…'
+              : 'Este navegador no puede guardar la app para abrirla sin internet'}
         </p>
         <p className="text-[13px] text-ink-2 mt-0.5">
           {allSet
-            ? `Si se va el internet, abre EVE aquí mismo (en este navegador o desde el ícono) y sigue digitando: se sube solo cuando vuelva. Tus planillas guardadas: ${whenText(since)}`
+            ? `Si se va el internet, abre la app aquí mismo (en este navegador o desde el ícono) y sigue digitando: se sube solo cuando vuelva. Tus planillas guardadas: ${whenText(since)}`
             : supported
-              ? 'Deja EVE abierto un momento con internet.'
+              ? 'Deja la app abierta un momento con internet.'
               : 'Si se va el internet en este equipo, usa el Excel de abajo.'}
         </p>
       </div>
       {installed ? (
-        <p className="text-[13px] text-ink-2">✓ EVE está instalado en este equipo.</p>
+        <p className="text-[13px] text-ink-2">✓ La app está instalada en este equipo.</p>
       ) : canPrompt ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="flex-1 min-w-[12rem] text-[13px] text-ink-2">Instálalo: queda con su ícono, como una app.</p>
@@ -131,19 +131,19 @@ export function DeviceReady({ owner, needs }) {
             onClick={promptInstall}
             className="h-10 px-4 rounded-full bg-accent text-white text-[14px] font-medium hover:bg-accent-hover"
           >
-            Instalar EVE
+            Instalar la app
           </button>
         </div>
       ) : (
         ios && (
           <div className="text-[13px] text-ink-2">
-            <p>En iPhone, instálalo para que no se borre lo guardado si pasas días sin abrir EVE:</p>
+            <p>En iPhone, instálalo para que no se borre lo guardado si pasas días sin abrir la app:</p>
             <IosSteps />
           </div>
         )
       )}
       <p className="text-[12px] text-ink-2">
-        En un equipo donde nunca has abierto EVE no funciona sin internet: ahí usa el Excel de abajo.
+        En un equipo donde nunca has abierto la app no funciona sin internet: ahí usa el Excel de abajo.
       </p>
     </section>
   )

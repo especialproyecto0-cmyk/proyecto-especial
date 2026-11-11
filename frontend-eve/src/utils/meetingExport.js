@@ -31,7 +31,7 @@ export async function downloadMeetingPdf(detail) {
   doc.text(where, 40, 64)
   const guests = detail.guests.length
   doc.text(
-    `Llegaron ${view.here} de ${view.total}${guests ? ` · ${guests} ${guests === 1 ? 'no está' : 'no están'} en EVE` : ''} · ${rolesLine(view.roles)}`,
+    `Llegaron ${view.here} de ${view.total}${guests ? ` · ${guests} ${guests === 1 ? 'no está' : 'no están'} en la campaña` : ''} · ${rolesLine(view.roles)}`,
     40,
     78,
   )

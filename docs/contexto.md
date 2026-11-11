@@ -1151,8 +1151,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[con-ped-historial]` y `[pdg-sin-historial]` en `qa/escribe/e2e/52-historial-pedagogos.spec.mjs`;
       `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
 
-41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Propuesta con maqueta (11 nov 2026)**, esperando
-    que el usuario la apruebe. El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
+41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Hecho, en la rama (11 nov 2026; ADR 0011)**,
+    aprobado con «dale, hazlo así como recomiendas». El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
     EVE, ni en mensajes, ni en nada de eso, a los roles que usa la gente externa, ni siquiera el título de la
     página; que uno lo active para toda la campaña […] la idea es que la gente no sepa qué página es».
     **Dónde sale hoy «EVE»** (revisado en el código):
@@ -1170,8 +1170,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - se deja puesto al crear la campaña, antes de repartir usuarios e instalar la app;
       - un Admin no puede apagarlo por error y mostrarle el nombre a miles de personas.
       Se guarda en la campaña (`public`), no en `system_settings`.
-    - Con el interruptor prendido, en vez de «EVE» sale un nombre neutro que escribe el Admin («Registro» si no
-      escribe nada) y un ícono sin letras, también en la app instalada.
+    - Con el interruptor prendido, en vez de «EVE» sale un nombre neutro que escribe el Super Admin («Registro» si
+      no escribe nada) y un ícono sin letras, también en la app instalada.
     - Quitar «EVE» de los mensajes para todos («Instala la app», «No está en la campaña»). Así el interruptor
       solo cambia el nombre y el ícono, y lo nuevo no se escapa.
     - Una QA que recorra las pantallas de cada rol de fuera y falle si aparece «EVE».
@@ -1196,7 +1196,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - el digitador «Sin internet» sin EVE;
     - el cuadro de lo que ve la gente hoy y con el modo discreto.
 
-    Falta que el usuario la apruebe para empezar.
+    **Cómo quedó:**
+    - Datos: `discreet` y `discreetName` en `public.campaigns`; la dirección neutra en `public.platform_settings`
+      (una fila). Las reglas, en `backend-eve/src/tenancy/look.ts`: el nombre no puede decir EVE.
+    - Super Admin › Campañas:
+      - «Modo discreto» al crear la campaña, con la vista de cómo se ve;
+      - «Modo discreto ▾» en cada tarjeta (prender, apagar, nombre) y la etiqueta «Discreta»;
+      - el cuadro «Dirección neutra». Con ella, el servidor deja llamar a esa dirección sin tocar `CORS_ORIGIN`.
+    - La app (`frontend-eve/src/utils/look.js`):
+      - nombre, ícono sin letras (`public/neutral/`) y manifiesto neutros para todos menos el Admin y el Super
+        Admin;
+      - `index.html` arranca neutro y pone lo de la última vez antes de cargar;
+      - la entrada sale neutra si se abre desde la dirección neutra o si en el equipo ya entró alguien de una
+        campaña discreta;
+      - el «sigo aquí» trae los cambios: en menos de un minuto, sin volver a entrar.
+    - Para todas las campañas, los mensajes dicen «la app» o «la campaña» en vez de «EVE».
+    - En una campaña discreta, el mensaje del ayudante y las credenciales del digitador van sin EVE y con la
+      dirección neutra; el aviso al celular del encargado de transporte, con el ícono sin letras.
+    - El Admin: aviso arriba de Configuración (`DiscreetNotice.jsx`).
+    - QA: `qa/escribe/e2e/53-modo-discreto.spec.mjs`, checklist `sup-discreto*`.
+    - Al montar: comprar y conectar el dominio, y probar la app instalada en Android con un nombre propio (ver
+      `docs/por-checar-al-montar.md`).
 
 ## 10. Historial de entregas
 

@@ -1103,7 +1103,7 @@ function PushRow() {
           }
           className="font-semibold text-accent"
         >
-          Avisarme cuando el admin responda, aunque tenga EVE cerrada
+          Avisarme cuando el admin responda, aunque tenga la app cerrada
         </button>
       )}
     </p>

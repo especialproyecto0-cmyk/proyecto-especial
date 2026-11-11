@@ -209,7 +209,7 @@ function sinceNote(data) {
   const since = new Date(new Date(data.since).getTime() - 5 * 3600000).toISOString().slice(0, 10)
   if (!data.days.some((d) => d.day < since)) return ''
   const [y, m, d] = since.split('-').map(Number)
-  return `Los días que entró a EVE se anotan desde el ${d} de ${MONTH_NAMES[m - 1]} de ${y}; antes, solo se sabe por lo que hizo. Lo que digitó y verificó sí está completo.`
+  return `Los días que entró a la app se anotan desde el ${d} de ${MONTH_NAMES[m - 1]} de ${y}; antes, solo se sabe por lo que hizo. Lo que digitó y verificó sí está completo.`
 }
 
 function DayDetail({ data, day, cedula, kind }) {

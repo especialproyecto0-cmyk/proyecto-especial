@@ -10,7 +10,7 @@ export const CONTACT_STATES = [
   ['pending', 'Esperando'],
   ['added', 'Ya son afiliados'],
   ['rejected', 'No se agregaron'],
-  ['inEve', 'Ya están en EVE'],
+  ['inEve', 'Ya están en la campaña'],
 ]
 
 export const contactName = (c) => titleCaseName(c.name || `${c.firstName ?? ''} ${c.lastName ?? ''}`) || 'Sin nombre'
@@ -30,9 +30,9 @@ export function contactBadge(c) {
   if (c.status === 'pending') return { text: 'Esperando al admin', tone: 'warn' }
   if (c.status === 'added') return { text: 'Ya es afiliado', tone: 'ok' }
   if (c.status === 'rejected') return { text: 'No se agregó', tone: 'bad' }
-  if (c.inEve) return { text: 'Ya está en EVE', tone: 'ok' }
+  if (c.inEve) return { text: 'Ya está en la campaña', tone: 'ok' }
   if (!c.cedula) return { text: 'Sin cédula', tone: 'muted' }
-  return { text: 'No está en EVE', tone: 'accent' }
+  return { text: 'No está en la campaña', tone: 'accent' }
 }
 
 // La línea de abajo: lo que más le sirve al Visor de ese contacto
@@ -45,7 +45,7 @@ export function contactLine(c) {
   if (c.status === 'added') return c.addedLeaderName ? `Afiliado de ${titleCaseName(c.addedLeaderName)}` : 'Ya entró como afiliado'
   if (c.status === 'rejected')
     return `No se agregó: ${c.rejectText ?? 'sin motivo'}${c.rejectNote && c.rejectReason !== 'cruce' ? ` (${c.rejectNote})` : ''}`
-  if (c.inEve) return `Ya está en EVE: ${inEveLabel(c.inEve)}`
+  if (c.inEve) return `Ya está en la campaña: ${inEveLabel(c.inEve)}`
   if (c.sendProblem === 'falta la cédula') return 'Para pasarlo a afiliado falta su cédula'
   if (c.sendProblem === 'faltan los apellidos') return 'Para pasarlo a afiliado faltan sus apellidos'
   return [c.phone, c.place].filter(Boolean).join(' · ') || 'Listo para pasar a afiliado'
@@ -80,7 +80,7 @@ export function sendResultText(res) {
 
 export const REJECT_OPTIONS = [
   ['no_vota', 'No vota aquí'],
-  ['ya_esta', 'Ya está en EVE'],
+  ['ya_esta', 'Ya está en la campaña'],
   ['datos', 'Datos incompletos o mal escritos'],
   ['otro', 'Otro (escribe el motivo)'],
 ]
@@ -88,12 +88,12 @@ export const REJECT_OPTIONS = [
 // Lo que el Admin mira antes de agregar
 export function reviewChips(r) {
   const chips = []
-  if (r.inEve) chips.push({ text: `Ya está en EVE: ${inEveLabel(r.inEve)}`, tone: 'bad' })
+  if (r.inEve) chips.push({ text: `Ya está en la campaña: ${inEveLabel(r.inEve)}`, tone: 'bad' })
   if (r.removedBefore) chips.push({ text: r.removedBefore, tone: 'bad' })
   if (r.repeated) chips.push({ text: 'La cédula se repite en lo que mandó el Visor', tone: 'warn' })
   if (r.census?.found) chips.push({ text: `Sale en el censo${r.census.mesa ? ` · mesa ${r.census.mesa}` : ''}`, tone: 'ok' })
   else if (r.census && !r.census.found) chips.push({ text: 'No sale en el censo', tone: 'warn' })
-  if (chips.length === 0) chips.push({ text: 'Nuevo: no está en EVE', tone: 'ok' })
+  if (chips.length === 0) chips.push({ text: 'Nuevo: no está en la campaña', tone: 'ok' })
   return chips
 }
 

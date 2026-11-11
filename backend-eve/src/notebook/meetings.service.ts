@@ -504,7 +504,7 @@ export class MeetingsService {
     const [{ total }] = (await this.guestsRepository.query(`SELECT count(*)::int AS total FROM meeting_guests WHERE "meetingId" = $1`, [
       id,
     ])) as Array<{ total: number }>;
-    if (total >= MAX_ATTENDEES) throw new BadRequestException('Esta reunión ya tiene el máximo de personas de fuera de EVE');
+    if (total >= MAX_ATTENDEES) throw new BadRequestException('Esta reunión ya tiene el máximo de personas de fuera de la campaña');
     await this.guestsRepository.createQueryBuilder().insert().into(MeetingGuest).values({ ...input, meetingId: id }).orIgnore().execute();
     const guest = await this.guestsRepository.findOneOrFail({ where: { meetingId: id, clientId: input.clientId } });
     return { id: guest.id, clientId: guest.clientId, name: guest.name, phone: guest.phone, note: guest.note, createdAt: guest.createdAt };

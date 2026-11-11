@@ -238,7 +238,7 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
         </button>
       )}
       <p className="text-[13px] text-ink-2">
-        El día de elecciones, cuando el encargado escribe una de estas placas, EVE la reconoce y pone el conductor sola.
+        El día de elecciones, cuando el encargado escribe una de estas placas, la app la reconoce y pone el conductor sola.
       </p>
 
       {editing && (
@@ -292,7 +292,7 @@ export function TrustedCarSheet({ car, title, note, onClose, onSave }) {
             placeholder="ABC 123"
             className="h-12 w-40 rounded-lg border-2 border-[#121212] bg-[#F5C518] px-3 text-[19px] font-bold tracking-wider text-[#121212] placeholder:text-[#121212]/40"
           />
-          <span className="text-[12px] font-normal text-ink-2">Da igual con espacio o con guion. EVE avisa si ya está anotada.</span>
+          <span className="text-[12px] font-normal text-ink-2">Da igual con espacio o con guion. La app avisa si ya está anotada.</span>
         </label>
         <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink">
           Conductor

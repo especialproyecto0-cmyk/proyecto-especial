@@ -1248,6 +1248,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       la foto y su lista de cruces no traen teléfono, dirección, puesto ni mesa.
     Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).
 
+43. **Comparar base externa: buscar a la gente y abrir su ficha** — **Propuesta con maqueta (11 nov 2026)**,
+    esperando el «dale». El usuario: «esos datos que me salen como vista previa, que también me deje buscarlos,
+    la ficha, que me salga ahí todo». Hoy la pantalla muestra solo los tres números y la tabla por líder; la
+    lista de personas solo sale en la vista previa del Excel o el PDF, donde no se busca ni se abre la ficha.
+    - Debajo de los números, tres pestañas: «Coinciden», «Por líder» y «No coinciden».
+    - «Coinciden»: buscador por nombre o cédula, filtros por coordinador y líder; cada fila con nombre,
+      cédula, líder y coordinador. Tocar un nombre (o el líder, o el coordinador) abre la ficha de siempre,
+      encima, y al cerrarla se sigue en la comparación con la búsqueda y los filtros.
+    - «Por líder»: la tabla de hoy, con «Ver su gente ›», que lleva a «Coinciden» filtrada por ese líder.
+    - «No coinciden»: buscador; si la cédula está en la campaña con otro rol (coordinador, persona sin rol),
+      se marca y abre su ficha; las demás dicen «No está en tu campaña». Es lo único que pide cambio en el
+      servidor.
+    - «Ver Excel» y «Ver PDF» siguen igual. A gran escala: la lista va por páginas de 50 y el buscador busca
+      en todo el resultado.
+    - Se eligió lo recomendado: en la fila solo nombre, cédula, líder y coordinador (lo demás en la ficha), y
+      marcar en «No coinciden» a los que están en la campaña con otro rol.
+    Maqueta (privada): https://claude.ai/artifact/1H6RcVts1tErpfgL4HyC55 (el resultado, la ficha encima y el
+    celular).
+
 ## 10. Historial de entregas
 
 - **11 nov 2026** — Los líderes solo ven nombre y cédula, también por el servidor (punto 42), con «sí hazlo».

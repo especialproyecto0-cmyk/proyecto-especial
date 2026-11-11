@@ -24,12 +24,21 @@ export interface ExternalCrossLeaderRanking {
   porcentaje: number;
 }
 
+// Una cédula de la lista que no es afiliado pero sí está en la campaña con otro
+// rol (o como persona, sin rol): la pantalla la marca y abre su ficha.
+export interface ExternalCrossInCampaign {
+  cedula: string;
+  nombre: string;
+  rol: 'coordinator' | 'leader' | 'person';
+}
+
 export interface ExternalCrossResult {
   totalExterno: number;
   totalCoincidencias: number;
   totalNoCoincidencias: number;
   coincidencias: ExternalCrossMatch[];
   noCoincidencias: string[];
+  enCampana: ExternalCrossInCampaign[];
   ranking: ExternalCrossLeaderRanking[];
 }
 
@@ -65,6 +74,7 @@ export class ExternalCrossService {
 
     const matchedCedulas = new Set(matches.map((a) => a.personCedula));
     const noCoincidencias = externalCedulas.filter((c) => !matchedCedulas.has(c));
+    const enCampana = await this.inCampaign(noCoincidencias);
 
     // Cuántos afiliados tiene cada líder en total, para sacar el % de
     // coincidencia (un líder con 3 de 5 coincide mucho más que uno con 3 de 300).
@@ -114,7 +124,35 @@ export class ExternalCrossService {
       totalNoCoincidencias: noCoincidencias.length,
       coincidencias,
       noCoincidencias,
+      enCampana,
       ranking,
     };
+  }
+
+  // De las que no son afiliados, las que sí están en la campaña: como coordinador,
+  // como líder, o como persona sin rol. Por partes (la lista puede ser de cientos
+  // de miles). Si tiene dos roles, cuenta el de más arriba.
+  private async inCampaign(cedulas: string[]): Promise<ExternalCrossInCampaign[]> {
+    if (cedulas.length === 0) return [];
+    const rows = await findInParts(cedulas, (part) =>
+      this.affiliatesRepository.manager.query(
+        `SELECT p.cedula, p."firstName", p."lastName",
+                (c."personCedula" IS NOT NULL) AS "isCoordinator",
+                (l."personCedula" IS NOT NULL) AS "isLeader"
+           FROM persons p
+           LEFT JOIN coordinators c ON c."personCedula" = p.cedula
+           LEFT JOIN leaders l ON l."personCedula" = p.cedula
+          WHERE p.cedula = ANY($1::text[])`,
+        [part],
+      ) as Promise<Array<{ cedula: string; firstName: string; lastName: string; isCoordinator: boolean; isLeader: boolean }>>,
+    );
+    const byCedula = new Map(rows.map((r) => [r.cedula, r]));
+    // En el orden de la lista, como el resto del resultado
+    return cedulas.flatMap((cedula) => {
+      const r = byCedula.get(cedula);
+      if (!r) return [];
+      const rol: ExternalCrossInCampaign['rol'] = r.isCoordinator ? 'coordinator' : r.isLeader ? 'leader' : 'person';
+      return [{ cedula, nombre: `${r.firstName ?? ''} ${r.lastName ?? ''}`.trim(), rol }];
+    });
   }
 }

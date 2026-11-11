@@ -569,8 +569,26 @@
    },
    {
     "id": "ext-detalle",
-    "what": "Mira las coincidencias por coordinador y por líder.",
+    "what": "Mira las coincidencias en «Por líder».",
     "expect": "Las cifras suman lo mismo que el total.",
+    "tag": null
+   },
+   {
+    "id": "ext-buscar",
+    "what": "En «Coinciden», busca por nombre o cédula y filtra por coordinador o líder; en «Por líder», toca «Ver su gente».",
+    "expect": "La lista va de a 50 y el buscador encuentra en todo el resultado, sin importar tildes ni mayúsculas. «Ver su gente» deja solo la gente de ese líder.",
+    "tag": null
+   },
+   {
+    "id": "ext-ficha",
+    "what": "Toca un nombre (o su líder o coordinador).",
+    "expect": "Se abre su ficha encima. Al cerrarla sigues en la comparación, con tu búsqueda y tus filtros.",
+    "tag": null
+   },
+   {
+    "id": "ext-otro-rol",
+    "what": "Mira «No coinciden» con una lista que traiga a un coordinador que no es afiliado.",
+    "expect": "Lo marca «Está en tu campaña como Coordinador» con «Ver ficha»; los de fuera dicen «No está en tu campaña».",
     "tag": null
    },
    {

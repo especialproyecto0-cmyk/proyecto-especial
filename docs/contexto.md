@@ -282,6 +282,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    también sea líder y registros que «no entraron» (hoy sin datos para probarlos).
 5. **Prueba de carga en Railway, en un ambiente aparte** — Pendiente, para hacerla con el compañero
    (detalle en `docs/por-checar-al-montar.md`).
+   - El usuario preguntó por k6 (11 nov). Propuesta: seguir con la jornada simulada (`qa/escala/jornada.mjs`)
+     para el día normal, y usar k6 para lo que ella no cubre:
+     - el pico: miles entrando a la vez, como la mañana del día de elecciones;
+     - el aguante: 8 horas seguidas;
+     - el punto de quiebre: subir hasta que falle.
+   - Siempre en el ambiente aparte, con datos inventados. Los frenos por conexión ven a k6 como una sola
+     conexión: se suben solo en ese ambiente.
 6. **Para decidir con los jefes** — ¿Celular y dirección obligatorios cuando digita el coordinador?
    ¿Las alertas de datos raros solo avisan o también frenan?
 7. **A futuro (solo si la base crece mucho)** — Respaldos por partes en vez de completos en memoria.

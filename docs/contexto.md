@@ -1154,11 +1154,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **11 nov 2026** — Historial de visitas de los Pedagogos, con interruptor en Configuración (punto 40). En la rama,
-  esperando la QA completa.
+  con las dos QA completas; a main cuando el usuario diga «súbelo a main».
   - Apagado de entrada: el Pedagogo de Líderes no ve las visitas anteriores (tampoco por el servidor); ve el estado
     de cada líder y cuántas veces lo visitó él. El Admin lo prende o apaga cuando quiera.
   - Pruebas: servidor 960, pantallas 729; lint y compilación sin errores; navegador en celular (pedagogo) y
     computador (Configuración).
+  - QA que mira: 4473 bien, 0 fallas (22 saltadas). La primera vuelta falló la matriz de permisos: esperaba que el
+    pedagogo entrara a las notas y ahora recibe 403 a propósito; la QA ya lo cuenta como «lo apagó el admin». QA que
+    escribe: 108 bien, 0 fallas (incluida `52-historial-pedagogos`); la base quedó como estaba.
 
 - **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». Subido a main
   («súbelo a main»; main no había avanzado desde Movimientos, bde600b). Ve toda su lista (también lo de los ayudantes que ya

@@ -1158,7 +1158,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[con-ped-historial]` y `[pdg-sin-historial]` en `qa/escribe/e2e/52-historial-pedagogos.spec.mjs`;
       `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
 
-41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Hecho, en la rama (11 nov 2026; ADR 0011)**,
+41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Hecho, en main (11 nov 2026; ADR 0011)**,
     aprobado con «dale, hazlo así como recomiendas». El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
     EVE, ni en mensajes, ni en nada de eso, a los roles que usa la gente externa, ni siquiera el título de la
     página; que uno lo active para toda la campaña […] la idea es que la gente no sepa qué página es».
@@ -1251,8 +1251,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **11 nov 2026** — Modo discreto (punto 41, ADR 0011), con «dale, hazlo así como recomiendas». En la rama;
-  falta «súbelo a main».
+- **11 nov 2026** — Modo discreto (punto 41, ADR 0011), con «dale, hazlo así como recomiendas». Subido a main
+  («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo). Antes de subir se corrieron
+  otra vez las dos QA completas: la que mira, 4527 bien, 0 fallas (22 saltadas); la que escribe, 112 bien,
+  0 fallas, y la base quedó como estaba.
   - El Super Admin lo prende al crear la campaña o en cada una, con el nombre neutro, y pone la dirección
     neutra de toda la plataforma.
   - Todos menos el Admin ven el nombre neutro con un ícono sin letras. El Admin ve el aviso en Configuración.

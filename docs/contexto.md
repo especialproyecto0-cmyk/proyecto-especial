@@ -1151,7 +1151,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[con-ped-historial]` y `[pdg-sin-historial]` en `qa/escribe/e2e/52-historial-pedagogos.spec.mjs`;
       `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
 
-41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Propuesta (11 nov 2026)**, esperando
+41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Propuesta con maqueta (11 nov 2026)**, esperando
     las decisiones del usuario. El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
     EVE, ni en mensajes, ni en nada de eso, a los roles que usa la gente externa, ni siquiera el título de la
     página; que uno lo active para toda la campaña […] la idea es que la gente no sepa qué página es».
@@ -1182,11 +1182,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       equipo recuerda quedarse neutro;
     - la app ya instalada con el nombre EVE: hay que instalarla de nuevo;
     - los rastros en el código, que solo ve quien sabe de programación.
-    **Por decidir:**
-    - a quién aplica (recomendado: a todos menos el Admin);
-    - qué nombre se ve;
-    - si se compra el dominio neutro o, en vez de eso, la entrada queda neutra para todos.
-    Después, la maqueta.
+    **Decidido** («dale, hazme la maqueta así como recomiendas», 11 nov):
+    - lo maneja el Super Admin;
+    - aplica a todos menos el Admin (también al Supervisor y al Visor);
+    - el nombre neutro lo escribe el Super Admin («Registro» si va vacío);
+    - va un dominio neutro, uno para toda la plataforma, que se guarda en Campañas.
+
+    Maqueta (privada): https://claude.ai/artifact/2PecMDmPJ3BAG1enkQQ9it. Tiene:
+    - Super Admin › Campañas: la casilla al crear, «Modo discreto» en cada campaña, la etiqueta «Discreta» y la
+      dirección neutra;
+    - el aviso en Configuración del Admin;
+    - la entrada desde la dirección neutra;
+    - el digitador «Sin internet» sin EVE;
+    - el cuadro de lo que ve la gente hoy y con el modo discreto.
+
+    Falta que el usuario la apruebe para empezar.
 
 ## 10. Historial de entregas
 

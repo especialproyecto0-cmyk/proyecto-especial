@@ -1139,6 +1139,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       y 7 pantallas: Distancia a pie de toda la campaña, antes de calcular con el costo, calculando, Super Admin ›
       gasto y tope, Revisa la dirección, poner la casa en el mapa y Puestos de votación). Para decidir: el tope
       del mes, si lo nuevo se mide solo cada noche y a pie o en carro.
+    - El usuario (11 nov): primero quiere probarlo sin pagar, con algunos coordinadores, dentro de lo gratis de
+      Google (10.000 al mes de cada servicio: ubicar casas y medir caminos). Para eso: escoger coordinadores (no
+      solo toda la campaña), un modo «solo lo gratis» (tope US$0: EVE cuenta y se detiene en 10.000 de cada uno
+      al mes) y, en Google Cloud, un límite de uso diario para que Google no pueda cobrar aunque algo falle.
     - Hoy: la casa del afiliado la ubica Google Maps (dirección, barrio, ciudad). Si no la encuentra
       exacta, Google devuelve el centro de la calle, del barrio o de la ciudad, y EVE lo toma igual (no
       guarda qué tan exacto quedó). El puesto lo ubicó una vez OpenStreetMap con un script a mano, un

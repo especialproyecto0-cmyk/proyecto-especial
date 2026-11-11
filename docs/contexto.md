@@ -1225,29 +1225,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Al montar: comprar y conectar el dominio, y probar la app instalada en Android con un nombre propio (ver
       `docs/por-checar-al-montar.md`).
 
-42. **Ocultar el puesto y la mesa (el día de elecciones)** — **Propuesta con maqueta (11 nov 2026)**,
-    esperando que el usuario la apruebe. El usuario: «necesito un botón en admin que me oculte en el día de las elecciones
-    el puesto y mesa, que solo me salga el nombre y la cc».
-    **Dónde salen hoy:**
-    - el líder, en cada afiliado;
-    - las fichas, Organización › Afiliados, Revisión de fotos y Verificación;
-    - los informes (Planilla Día D, Distribución por puesto, Puestos por coordinador, Consolidado, General de
-      afiliados, Detallado de planillas) con su PDF y Excel, el Mapa de planeación y las Gráficas.
-    **Propuesta:**
-    - interruptor en Configuración del Admin: «Ocultar el puesto y la mesa», que se prende y se apaga a mano;
-    - lo deja de ver todo el que no sea el Admin. Queda el nombre, la cédula y si está en el censo;
-    - lo quita el servidor, no solo la pantalla: no se puede sacar por un Excel ni de otra forma;
-    - se oculta todo lo que dice dónde vota (puesto, mesa, dirección y zona del puesto); los informes y el mapa
-      por puesto no salen para ellos;
-    - el Admin ve todo, con un aviso de que está oculto para su equipo.
-    **Decidido** (11 nov): «un botón que yo quite o habilite cuando yo quiera, no necesariamente ese día»;
-    se oculta **todo** lo que dice dónde vota. No es automático por fecha. El Admin sigue viendo todo, como se
-    recomendó (no lo contradijo).
-    Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62. Tiene:
-    - el botón en Configuración;
-    - lo que sigue viendo el Admin, con un aviso arriba mientras está prendido;
-    - el líder en el celular;
-    - los informes y la ficha del Supervisor y el Visor.
+42. **Los líderes solo ven nombre y cédula (botón del Admin)** — **Propuesta con maqueta (11 nov 2026)**,
+    esperando el «dale». El usuario pidió primero ocultar el puesto y la mesa. Después precisó: «es solo para
+    líderes cuando suben los volantes y ya, no te metas con lo otro, solo me interesa un botón para que solo
+    salga nombre y cédula».
+    - Interruptor en Configuración del Admin, junto a «Ocultar a los Líderes los afiliados sin censo»: «Los
+      líderes solo ven nombre y cédula». Se prende y se apaga a mano.
+    - Prendido, en la lista donde el líder sube los volantes, cada afiliado sale solo con nombre y cédula: sin
+      teléfono, dirección, barrio, ciudad, puesto ni mesa. Subir el volante sigue igual.
+    - Lo demás no cambia: el Admin, el Supervisor, el Visor, los coordinadores y los informes, como siempre.
+    - Lo quita también el servidor en lo que se le manda al líder, no solo la pantalla.
+    Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).
 
 ## 10. Historial de entregas
 

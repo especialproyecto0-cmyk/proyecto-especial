@@ -1088,6 +1088,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 39. **El coordinador ve y maneja lo de sus ayudantes** — **Propuesta (11 nov 2026)**; falta el «dale». Pedido
     del usuario: «el coordinador es el que maneja todo y tiene que tener claridad de toda su lista».
+    - Maqueta: https://claude.ai/artifact/X2PwtFajcJvxhujA4sCZAA (privada, resumen y 9 pantallas del celular).
     - Hoy: todo el panel del coordinador es «lo que digitó él» (`enteredBy`): la lista de líderes (enviados,
       por verificar, devueltos, no entraron), lo enviado de cada líder, «Corregir ahora», «Lo que no entró»
       y «Buscar en todo lo que enviaste». De sus ayudantes solo ve el usuario y la contraseña, si están en
@@ -1099,11 +1100,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Dentro de un líder: cada registro dice quién lo digitó; las mismas acciones de hoy sobre todos
         (corregir lo devuelto, quitar lo que aún no se verifica, la foto).
       - «Corregir ahora»: «↩ 5 para corregir: 2 tuyos, 3 de María». Corrige cualquiera; lo que corrige uno ya
-        no le sale al otro; al verificador le sale «Lo corrigió Carlos (coordinador)».
+        no le sale al otro. Al verificador le sale quién lo corrigió: «Lo corrigió Carlos Ruiz (coordinador)» o
+        «Lo corrigió María Pérez (ayudante)» (hoy dice siempre «Corregido por el coordinador»). Al ayudante, en lo
+        que envió: «Lo corrigió Carlos Ruiz, tu coordinador».
       - «Lo que no entró» y el buscador: con lo de todos y quién lo digitó (lo que no entró, solo si el admin
         se lo deja ver, como hoy).
       - «Tus ayudantes»: por cada uno, hoy, total, por verificar, devueltos sin corregir y no entraron;
-        tocarlo filtra la lista por ese ayudante. Aviso si uno tiene devueltos hace más de un día.
+        tocarlo filtra la lista por ese ayudante. Aviso si uno tiene devueltos hace más de un día. Cada uno
+        con dos botones: «Ver lo de María» y «Usuario y contraseña» (lo de hoy). Los que el admin quitó salen
+        aparte, en «Ya no están»: lo que dejaron sigue a su nombre y lo maneja el coordinador.
       - Igual que hoy: solo con su plazo abierto; sin señal queda en fila; lo que digitó cada uno sigue a su
         nombre (planillas, verificador, calendario del admin). Listas por partes, para coordinadores con
         miles de registros.

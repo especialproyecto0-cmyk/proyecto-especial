@@ -1141,6 +1141,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   ayudante sigue viendo solo lo suyo. En el navegador salió y se arregló: la pantalla de un líder quedaba más
   ancha que el celular (la fila de «Quién» la estiraba) y el buscador cortaba su texto. De paso: el lint del
   aviso de Transporte en `sw/sw.js` (un valor que no se usaba).
+  - Pruebas del servidor 958 y de pantallas 727; lint y compilación sin errores; navegador en computador y
+    celular (coordinador, ayudante y verificador).
+  - QA que mira: 4608 bien, 0 fallas (17 saltadas). QA que escribe: 107 bien, 0 fallas, incluida la nueva
+    `[coo-equipo]`; la base local quedó como estaba.
 
 - **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). Subido a main («súbelo a main»; main no
   había avanzado desde Transporte, b4d99ee, que ya estaba en la rama).

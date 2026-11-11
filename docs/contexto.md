@@ -1153,6 +1153,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **11 nov 2026** — Guía de pruebas: corregidos los pasos 4.21 y 4.22. El 4.21 mezclaba dos pantallas.
+  - 4.21 (portátil 3, Digitador 2): ahora pide «⬇ Descargar Excel de esta planilla» en el líder donde
+    digitó. «Excel de todo lo pendiente» solo sale con más de 3 días sin revisar.
+  - 4.22 (portátil 1, Admin): después de integrar, abrir la pestaña «Revisadas». Ahí queda la planilla, con
+    lo de los últimos 30 días.
+  - Los dos estaban marcados «Bien»; quedan como «Volver a probar» con la nota del cambio. Solo cambió la
+    guía, no el código.
+
 - **11 nov 2026** — Historial de visitas de los Pedagogos, con interruptor en Configuración (punto 40). Subido a
   main («súbelo a main»; main no había avanzado desde los ayudantes del coordinador, 43cb569, que ya estaba en la
   rama).

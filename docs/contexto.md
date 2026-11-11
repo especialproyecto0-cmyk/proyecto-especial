@@ -1225,7 +1225,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Al montar: comprar y conectar el dominio, y probar la app instalada en Android con un nombre propio (ver
       `docs/por-checar-al-montar.md`).
 
-42. **Los líderes solo ven nombre y cédula (botón del Admin)** — **Hecho, en la rama (11 nov 2026)**, con
+42. **Los líderes solo ven nombre y cédula (botón del Admin)** — **Hecho, en main (11 nov 2026)**, con
     «dale, hazlo así». El usuario pidió primero ocultar el puesto y la mesa. Después precisó: «es solo para
     líderes cuando suben los volantes y ya, no te metas con lo otro, solo me interesa un botón para que solo
     salga nombre y cédula».
@@ -1248,6 +1248,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **11 nov 2026** — Los líderes solo ven nombre y cédula (punto 42), con «dale, hazlo así». Subido a main
+  («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo).
+  - En Configuración, el Admin prende o apaga «Los líderes solo ven nombre y cédula». Sale apagado.
+  - Prendido, al líder le llega cada afiliado solo con nombre, cédula y el estado de la foto. Lo quita el
+    servidor. También al coordinador que es líder, cuando entra como líder. El Coordinador en su panel, el
+    Admin, el Supervisor, el Visor y los informes siguen viendo todo.
+  - Pruebas: servidor 980, pantallas 739; lint y compilación sin errores.
+  - Navegador: el líder en el celular (sin teléfono, dirección ni puesto, con Cámara y Galería) y la tarjeta
+    de Configuración en el computador.
+  - QA nueva, `54-solo-nombre-cedula`, en una campaña nueva de la copia: 3 bien. La primera vuelta falló un
+    paso de la prueba misma: el coordinador necesita «Mis Líderes» prendido para ver a sus líderes.
+  - QA completa que mira: 4533 bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y
+    la base quedó como estaba.
+  - Queda para preguntar: el servidor deja al líder pedir el mapa (`/map/…`), que trae el puesto, aunque
+    no tenga pantalla para verlo.
 - **11 nov 2026** — Modo discreto (punto 41, ADR 0011), con «dale, hazlo así como recomiendas». Subido a main
   («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo). Antes de subir se corrieron
   otra vez las dos QA completas: la que mira, 4527 bien, 0 fallas (22 saltadas); la que escribe, 112 bien,

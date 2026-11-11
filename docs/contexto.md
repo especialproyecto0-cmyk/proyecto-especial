@@ -1233,6 +1233,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       líderes solo ven nombre y cédula». Se prende y se apaga a mano.
     - Prendido, en la lista donde el líder sube los volantes, cada afiliado sale solo con nombre y cédula: sin
       teléfono, dirección, barrio, ciudad, puesto ni mesa. Subir el volante sigue igual.
+    - El coordinador que también es líder: cuando entra como líder («Ver como: Líder») ve solo nombre y
+      cédula, como cualquier líder. Lo pidió el usuario: «ten en cuenta si hay un coordinador que también es
+      líder». Su panel de coordinador («Mis Líderes») no cambia; ahí no sale ni el puesto ni la mesa.
     - Lo demás no cambia: el Admin, el Supervisor, el Visor, los coordinadores y los informes, como siempre.
     - Lo quita también el servidor en lo que se le manda al líder, no solo la pantalla.
     Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).

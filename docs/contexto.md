@@ -1135,6 +1135,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 40. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Propuesta (11 nov 2026)**; falta el
     «dale». Pregunta del usuario: «¿cómo está la precisión de lo que calcula la distancia?».
+    - Maqueta (para todos los afiliados): https://claude.ai/artifact/RE86DCb4fnuY6GnL6si3Hy (privada, resumen
+      y 7 pantallas: Distancia a pie de toda la campaña, antes de calcular con el costo, calculando, Super Admin ›
+      gasto y tope, Revisa la dirección, poner la casa en el mapa y Puestos de votación). Para decidir: el tope
+      del mes, si lo nuevo se mide solo cada noche y a pie o en carro.
     - Hoy: la casa del afiliado la ubica Google Maps (dirección, barrio, ciudad). Si no la encuentra
       exacta, Google devuelve el centro de la calle, del barrio o de la ciudad, y EVE lo toma igual (no
       guarda qué tan exacto quedó). El puesto lo ubicó una vez OpenStreetMap con un script a mano, un

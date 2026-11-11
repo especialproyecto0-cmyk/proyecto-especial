@@ -45,7 +45,7 @@ test('[sup-discreto] El Super Admin pone la dirección neutra y prende el modo d
   await expect(page.locator('#direccion-neutra')).toBeEnabled()
   await page.locator('#direccion-neutra').fill(`https://${HOST}/`)
   const putHost = saved(page, /\/platform\/neutral-address$/, 'PATCH')
-  await address.getByRole('button', { name: 'Guardar' }).click()
+  await address.getByRole('button', { name: 'Guardar la dirección' }).click()
   expect((await putHost).status()).toBe(200)
   await expect(page.locator('#direccion-neutra')).toHaveValue(HOST)
 

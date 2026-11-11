@@ -1220,6 +1220,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **11 nov 2026** — Modo discreto (punto 41, ADR 0011), con «dale, hazlo así como recomiendas». En la rama;
+  falta «súbelo a main».
+  - El Super Admin lo prende al crear la campaña o en cada una, con el nombre neutro, y pone la dirección
+    neutra de toda la plataforma.
+  - Todos menos el Admin ven el nombre neutro con un ícono sin letras. El Admin ve el aviso en Configuración.
+  - Para todas las campañas, los mensajes dicen «la app» o «la campaña» en vez de «EVE».
+  - En el navegador salió y se arregló: al salir, la entrada decía EVE si la sesión venía de antes. Ahora el
+    equipo recuerda la campaña discreta también al abrir la app con alguien adentro.
+  - Pruebas: servidor 974, pantallas 739; lint y compilación sin errores. Navegador en computador y celular:
+    coordinador, líder, revisor, pedagogos, llamador, Supervisor y Visor sin «EVE»; el Admin con el aviso; la
+    entrada desde una dirección neutra de prueba.
+  - QA que mira: 4527 bien, 0 fallas (22 saltadas). La primera vuelta falló la matriz de permisos: las dos
+    rutas nuevas sin sesión son públicas a propósito y la QA ya las cuenta así.
+  - QA que escribe: 109 bien y 1 falla (`[sup-editar]`), porque el botón «Guardar» de la dirección neutra
+    chocaba con el de editar la campaña. Ahora dice «Guardar la dirección». Vuelta de `31-superadmin` y
+    `53-modo-discreto`: 9 bien, 0 fallas. La base quedó como estaba.
+
 - **11 nov 2026** — Guía de pruebas: corregidos los pasos 4.21 y 4.22. El 4.21 mezclaba dos pantallas.
   - 4.21 (portátil 3, Digitador 2): ahora pide «⬇ Descargar Excel de esta planilla» en el líder donde
     digitó. «Excel de todo lo pendiente» solo sale con más de 3 días sin revisar.

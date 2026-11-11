@@ -291,6 +291,20 @@ function SettingsPanel() {
     }
   }
 
+  // «Los Pedagogos ven el historial de visitas» (apagado si nunca se tocó)
+  async function handleTogglePedagogosHistory() {
+    const next = !settings.pedagogosSeeHistory
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { pedagogosSeeHistory: next })
+      setSettings(response.data)
+    } catch (err) {
+      showError('No se pudo guardar la configuración', err)
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
   async function handleCoordinatorSelect(cedula) {
     setSelectedCoordinator(cedula)
     setPreview(null)
@@ -655,6 +669,45 @@ function SettingsPanel() {
                   <span
                     className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
                       settings.requireLocation ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Si el Pedagogo de Líderes ve las visitas anteriores de cada líder (lo que se anotó, las fotos y
+              quién fue). Apagado: solo el estado del líder y cuántas veces lo visitó él; el servidor no le da
+              las notas. El Admin, el Supervisor y el Visor siguen viendo todo en Pedagogía. */}
+          {hasToggles && hasPedagogy && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-medium text-gray-800 mb-1">Los Pedagogos ven el historial de visitas</p>
+                  <p className="text-xs text-gray-500">
+                    Con esto apagado, el Pedagogo de Líderes no ve las visitas anteriores de cada líder: ni lo que se anotó, ni las fotos,
+                    ni quién fue. Solo anota la suya y ve cuántas veces lo visitó él. Tú las sigues viendo todas en Pedagogía. Vale para
+                    todos los pedagogos y lo puedes cambiar cuando quieras.
+                  </p>
+                  <p className="text-xs text-purple-700 mt-2">
+                    {settings.pedagogosSeeHistory
+                      ? 'Prendido: cada pedagogo ve, en la ficha del líder, las visitas anteriores.'
+                      : 'Apagado: los pedagogos solo ven el estado de cada líder y cuántas veces lo visitaron ellos.'}
+                  </p>
+                </div>
+                <button
+                  role="switch"
+                  aria-checked={settings.pedagogosSeeHistory ?? false}
+                  aria-label="Los Pedagogos ven el historial de visitas"
+                  onClick={handleTogglePedagogosHistory}
+                  disabled={savingSettings}
+                  className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+                    settings.pedagogosSeeHistory ? 'bg-purple-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                      settings.pedagogosSeeHistory ? 'translate-x-5' : ''
                     }`}
                   />
                 </button>

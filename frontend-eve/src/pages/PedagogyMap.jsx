@@ -66,7 +66,8 @@ function googleMapsUrl(start, stops) {
 // Mapa del Pedagogo: dónde están sus líderes (color según el último estado
 // de pedagogía) y dónde está él — con un orden sugerido de visita para
 // gastar menos gasolina, y un botón que abre esa ruta directo en Google Maps.
-function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, showSuggestedOrder = true }) {
+// openLabel: el botón de cada punto (el Pedagogo con el historial apagado solo agrega su nota)
+function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, showSuggestedOrder = true, openLabel = 'Ver historial / agregar nota' }) {
   const [myLocation, setMyLocation] = useState(null)
   const [locationError, setLocationError] = useState(false)
   const [selectedCoordinators, setSelectedCoordinators] = useState([]) // [] = todos
@@ -239,7 +240,7 @@ function PedagogyMap({ leaders, onOpenLeader, onBack, useMyLocation = true, show
                       onClick={() => onOpenLeader(leader)}
                       className="block mt-2 text-xs text-purple-600 hover:underline"
                     >
-                      Ver historial / agregar nota
+                      {openLabel}
                     </button>
                   </Popup>
                 </CircleMarker>

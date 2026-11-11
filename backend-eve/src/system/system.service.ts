@@ -19,6 +19,7 @@ export interface SettingsPatch {
   hideNotFoundFromLeaders?: unknown;
   requireLocation?: unknown;
   leadersMunicipality?: unknown;
+  pedagogosSeeHistory?: unknown;
 }
 
 export interface SystemSettingsResponse {
@@ -26,6 +27,8 @@ export interface SystemSettingsResponse {
   // Municipio (según el censo) al que se limita lo que ven los Líderes; null = todos
   leadersMunicipality: string | null;
   requireLocation: boolean;
+  // El Pedagogo de Líderes ve el historial de visitas de cada líder (ver SystemSetting)
+  pedagogosSeeHistory: boolean;
   clientMode: boolean;
   // Tipo de la campaña de quien pregunta (decide su menú, ver campaign-features.ts).
   campaignType: CampaignType;
@@ -296,7 +299,7 @@ export class SystemService {
     return this.toResponse(setting);
   }
 
-  // Solo cambia lo que viene (y nada más que estos tres interruptores)
+  // Solo cambia lo que viene (y nada más que estos interruptores)
   async updateSettings(patch: SettingsPatch): Promise<SystemSettingsResponse> {
     let setting = await this.settingsRepository.findOneBy({ id: 1 });
     if (!setting) {
@@ -304,6 +307,7 @@ export class SystemService {
     }
     if (typeof patch.hideNotFoundFromLeaders === 'boolean') setting.hideNotFoundFromLeaders = patch.hideNotFoundFromLeaders;
     if (typeof patch.requireLocation === 'boolean') setting.requireLocation = patch.requireLocation;
+    if (typeof patch.pedagogosSeeHistory === 'boolean') setting.pedagogosSeeHistory = patch.pedagogosSeeHistory;
     if (patch.leadersMunicipality !== undefined) {
       const municipality = typeof patch.leadersMunicipality === 'string' ? patch.leadersMunicipality.trim() : '';
       if (municipality.length > 120) throw new BadRequestException('Ese municipio no es válido');
@@ -330,6 +334,7 @@ export class SystemService {
       hideNotFoundFromLeaders: setting.hideNotFoundFromLeaders,
       leadersMunicipality: setting.leadersMunicipality ?? null,
       requireLocation: setting.requireLocation,
+      pedagogosSeeHistory: setting.pedagogosSeeHistory ?? false,
       clientMode: process.env.CLIENT_MODE === 'true',
       campaignType: this.tenancy?.findCampaign(this.tenancy.currentCampaignId() ?? -1)?.type ?? 'concejal',
     };

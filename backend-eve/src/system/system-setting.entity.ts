@@ -33,6 +33,13 @@ export class SystemSetting {
   @Column({ default: true })
   requireLocation: boolean;
 
+  // Si el Pedagogo de Líderes ve, en cada líder, las visitas anteriores (lo que
+  // se anotó, las fotos y quién fue). Apagado (lo de siempre desde nov 2026, lo
+  // pidió el usuario): solo ve el estado del líder y cuántas veces lo visitó él
+  // mismo; el servidor no le da las notas. El Admin lo prende en Configuración.
+  @Column({ default: false })
+  pedagogosSeeHistory: boolean;
+
   // «Foto obligatoria para digitar» (Cargas › Digitadores › Coordinadores):
   // el coordinador que digita pone primero su foto y la de cada líder antes de
   // digitarle. Lo pide la pantalla; el servidor no rechaza afiliados por eso,

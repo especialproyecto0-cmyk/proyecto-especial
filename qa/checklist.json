@@ -1174,6 +1174,12 @@
     "tag": "datos"
    },
    {
+    "id": "con-ped-historial",
+    "what": "Prende y apaga «Los Pedagogos ven el historial de visitas».",
+    "expect": "Sale apagado si nunca se tocó. Prendido, el Pedagogo de Líderes ve en cada líder las visitas anteriores (lo anotado, las fotos y quién fue); apagado, no. Tú, el Supervisor y el Visor siguen viendo todo en Pedagogía.",
+    "tag": "datos"
+   },
+   {
     "id": "con-ocultar",
     "what": "Activa “Ocultar a los Líderes los afiliados sin censo”.",
     "expect": "El líder deja de ver a los no encontrados.",
@@ -1363,6 +1369,12 @@
     "id": "pdg-mapa",
     "what": "Abre el mapa.",
     "expect": "Sus líderes con un orden sugerido de visita.",
+    "tag": null
+   },
+   {
+    "id": "pdg-sin-historial",
+    "what": "Con el historial apagado, abre un líder y guarda una nota.",
+    "expect": "No sale «Historial de visitas»: sale «Tú lo visitaste N veces» con la última fecha y «Lo que se anotó en las visitas anteriores lo ve el admin»; al guardar, «✓ Listo: la nota quedó guardada.» y el número sube. La lista sigue con el estado de cada líder; en el mapa el botón dice «Agregar nota».",
     "tag": null
    }
   ]

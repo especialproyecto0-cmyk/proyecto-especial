@@ -130,7 +130,7 @@ export class SystemController {
     return this.systemService.affiliateMunicipalities();
   }
 
-  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean, requireLocation?: boolean, leadersMunicipality?: string | null }
+  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean, requireLocation?: boolean, leadersMunicipality?: string | null, pedagogosSeeHistory?: boolean }
   @Patch('settings')
   @Roles('admin')
   updateSettings(@Body() body: SettingsPatch) {

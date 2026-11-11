@@ -1133,26 +1133,32 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - De paso: el total de cada líder no decía nunca «6 María Pérez» (la consulta buscaba mal la palabra
         AYUDANTE) y lo de los ayudantes salía como «lo agregó el admin». Ya sale bien.
 
-40. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Propuesta** (11 nov 2026; esperando el
-    visto bueno). El usuario: «no me interesa que los pedagogos vean el historial de visitas, mejor quítaselo, o
-    hazme un botón para que yo se los pueda quitar o habilitar cuando quiera, pero en general; puede estar en
-    Configuración». Maqueta: https://claude.ai/artifact/P7ZpGPb3dnp1Xy1RNvnbv1 (privada).
-    - Hoy el Pedagogo de Líderes ve, en cada líder, todas las visitas anteriores (de cualquier pedagogo): fecha,
-      quién fue, lo que se anotó y las fotos. El de Afiliados no tiene historial.
-    - Propuesta:
-      - Configuración: «Los Pedagogos ven el historial de visitas», un interruptor para toda la campaña, debajo
-        de «Exigir ubicación a los Pedagogos»; arranca **apagado**.
-      - Apagado: en la ficha del líder no sale «Historial de visitas»; sale «Tú lo visitaste N veces · la última,
-        el …» (solo las suyas, sin lo anotado) y «Lo que se anotó en las visitas anteriores lo ve el admin». En el
-        mapa, «Ver historial / agregar nota» pasa a «Agregar nota». La lista sigue con el estado de cada líder
-        (Sin visitar, Volver a verlo…) para saber a quién ir.
-      - El servidor también lo cierra: con el interruptor apagado, el pedagogo no puede pedir las notas ni las
-        fotos de otras visitas.
-      - El Admin, el Supervisor y el Visor siguen viendo todo en Pedagogía.
-    - Por decidir: si con el interruptor apagado el pedagogo sigue viendo el estado de cada líder (recomendado) y
-      el «Tú lo visitaste N veces».
+40. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Hecho, en la rama** (11 nov 2026). El
+    usuario: «no me interesa que los pedagogos vean el historial de visitas, mejor quítaselo, o hazme un botón para
+    que yo se los pueda quitar o habilitar cuando quiera, pero en general; puede estar en Configuración». Maqueta:
+    https://claude.ai/artifact/P7ZpGPb3dnp1Xy1RNvnbv1 (privada); aprobada con «dale, hazlo así como recomiendas»
+    (el pedagogo sigue viendo el estado de cada líder y cuántas veces lo visitó él).
+    **Cómo quedó:**
+    - Configuración: «Los Pedagogos ven el historial de visitas» (`pedagogosSeeHistory` en `system_settings`, una
+      por campaña), debajo de «Exigir ubicación a los Pedagogos». Arranca **apagado**.
+    - Servidor: con el interruptor apagado, `GET /pedagogy/leaders/:cedula/notes` le responde 403 al pedagogo; la
+      ruta nueva `GET /pedagogy/leaders/:cedula/my-visits` le da solo cuántas veces lo visitó él y la última fecha
+      (sin lo anotado). Las fotos de visitas ajenas ya estaban cerradas para el pedagogo. El Admin, el Supervisor y
+      el Visor siguen viendo todo.
+    - Pantallas (`PedagogyFieldPanel.jsx`): con el interruptor apagado, en vez de «Historial de visitas» sale «Tú lo
+      visitaste N veces» con la última fecha y «Lo que se anotó en las visitas anteriores lo ve el admin»; al
+      guardar, «✓ Listo: la nota quedó guardada.». En el mapa, «Agregar nota». La lista sigue con el estado.
+    - QA: `[con-ped-historial]` y `[pdg-sin-historial]` en `qa/escribe/e2e/52-historial-pedagogos.spec.mjs`;
+      `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
 
 ## 10. Historial de entregas
+
+- **11 nov 2026** — Historial de visitas de los Pedagogos, con interruptor en Configuración (punto 40). En la rama,
+  esperando la QA completa.
+  - Apagado de entrada: el Pedagogo de Líderes no ve las visitas anteriores (tampoco por el servidor); ve el estado
+    de cada líder y cuántas veces lo visitó él. El Admin lo prende o apaga cuando quiera.
+  - Pruebas: servidor 960, pantallas 729; lint y compilación sin errores; navegador en celular (pedagogo) y
+    computador (Configuración).
 
 - **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». Subido a main
   («súbelo a main»; main no había avanzado desde Movimientos, bde600b). Ve toda su lista (también lo de los ayudantes que ya

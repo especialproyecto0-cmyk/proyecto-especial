@@ -38,3 +38,17 @@ export function fullName(person) {
 export function formatDate(dateString) {
   return new Date(dateString).toLocaleString('es-CO')
 }
+
+// Con el historial de visitas apagado (Configuración), el pedagogo solo ve sus propias visitas a un líder:
+// { title: 'Tú lo visitaste 2 veces', last: 'La última, el 3 de noviembre.' }. now: para saber si va el año.
+export function myVisitsText(visits, now = new Date()) {
+  const count = visits?.count ?? 0
+  if (count === 0) return { title: 'Todavía no lo has visitado', last: null }
+  const title = count === 1 ? 'Tú lo visitaste 1 vez' : `Tú lo visitaste ${count.toLocaleString('es-CO')} veces`
+  if (!visits.lastAt) return { title, last: null }
+  const at = new Date(visits.lastAt)
+  const sameYear = at.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', year: 'numeric' }) ===
+    now.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', year: 'numeric' })
+  const day = at.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })
+  return { title, last: count === 1 ? `Fue el ${day}.` : `La última, el ${day}.` }
+}

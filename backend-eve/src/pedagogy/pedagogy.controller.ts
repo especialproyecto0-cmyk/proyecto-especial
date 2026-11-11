@@ -26,13 +26,23 @@ export class PedagogyController {
     return this.pedagogyService.getMyLeaders(req.user.personCedula);
   }
 
+  // El pedagogo solo con el historial abierto en Configuración («Los Pedagogos ven el historial de visitas»)
   @Get('leaders/:cedula/notes')
   @Roles('pedagogo', 'admin', 'supervisor', 'viewer')
   async getNotes(@Param('cedula') cedula: string, @Req() req: any) {
     if (req.user.role === 'pedagogo') {
       await this.pedagogyService.assertPedagogoCanAccessLeader(req.user.personCedula, cedula);
+      await this.pedagogyService.assertHistoryOpen();
     }
     return this.pedagogyService.getNotesForLeader(cedula);
+  }
+
+  // GET /pedagogy/leaders/:cedula/my-visits — cuántas veces lo visitó este pedagogo y la última (sin lo anotado)
+  @Get('leaders/:cedula/my-visits')
+  @Roles('pedagogo')
+  async myVisits(@Param('cedula') cedula: string, @Req() req: any) {
+    await this.pedagogyService.assertPedagogoCanAccessLeader(req.user.personCedula, cedula);
+    return this.pedagogyService.myVisits(req.user.personCedula, cedula);
   }
 
   // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, suggestedAddress?, suggestedNeighborhood?, addressUnknown?, phoneCorrect?, suggestedPhone?, phoneUnknown?, notes? }

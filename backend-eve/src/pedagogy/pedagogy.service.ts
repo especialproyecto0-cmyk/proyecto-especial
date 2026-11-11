@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { leaderVisitPhotoKey, photoUploadTicket, photoViewUrl } from '../storage/photo-storage.js';
 import { Leader, PedagogyStatus } from '../leaders/leader.entity.js';
+import { SystemSetting } from '../system/system-setting.entity.js';
 import { PedagogyNote } from './pedagogy-note.entity.js';
 import { PedagogyAssignment } from './pedagogy-assignment.entity.js';
 import { PedagogyLeaderAssignment } from './pedagogy-leader-assignment.entity.js';
@@ -146,6 +147,8 @@ export class PedagogyService {
     @InjectRepository(Person) private readonly peopleRepository: Repository<Person>,
     @InjectRepository(PedagogyLeaderAssignment) private readonly leaderAssignmentsRepository: Repository<PedagogyLeaderAssignment>,
     @Optional() platformJobs?: PlatformJobs,
+    // El interruptor «Los Pedagogos ven el historial de visitas» (Configuración)
+    @Optional() @InjectRepository(SystemSetting) private readonly settingsRepository?: Repository<SystemSetting>,
   ) {
     this.jobs = platformJobs ?? new InMemoryJobs();
   }
@@ -215,6 +218,29 @@ export class PedagogyService {
       relations: ['person', 'coordinator', 'coordinator.person'],
       order: { person: { firstName: 'ASC', lastName: 'ASC' } },
     });
+  }
+
+  // ¿El Pedagogo de Líderes puede ver las visitas anteriores? Apagado si no se ha tocado (ver SystemSetting)
+  async historyOpenForPedagogos(): Promise<boolean> {
+    const setting = await this.settingsRepository?.findOneBy({ id: 1 });
+    return setting?.pedagogosSeeHistory ?? false;
+  }
+
+  // Con el historial apagado, las notas de un líder no se le dan al pedagogo
+  async assertHistoryOpen(): Promise<void> {
+    if (!(await this.historyOpenForPedagogos())) {
+      throw new ForbiddenException('El admin no tiene abierto el historial de visitas para los pedagogos');
+    }
+  }
+
+  // Lo que el pedagogo ve de sus propias visitas a un líder cuando el historial está apagado: cuántas y la última
+  // (sin lo anotado). historyOpen: cómo está el interruptor ahora (si lo prendieron, la pantalla pide el historial).
+  async myVisits(pedagogoCedula: string, leaderCedula: string): Promise<{ count: number; lastAt: Date | null; historyOpen: boolean }> {
+    const [row] = (await this.notesRepository.manager.query(
+      `SELECT count(*)::int AS count, max("createdAt") AS "lastAt" FROM pedagogy_notes WHERE "leaderCedula" = $1 AND "reviewedByCedula" = $2`,
+      [leaderCedula, pedagogoCedula],
+    )) as Array<{ count: number; lastAt: Date | null }>;
+    return { count: row?.count ?? 0, lastAt: row?.lastAt ?? null, historyOpen: await this.historyOpenForPedagogos() };
   }
 
   async getNotesForLeader(leaderCedula: string): Promise<PedagogyNote[]> {

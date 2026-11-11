@@ -321,6 +321,12 @@ reales. Se van tachando a medida que se hacen.
       Medido con 270 mil personas en la campaña de origen: la lista del
       verificador ~0,01 s; el avance del Super Admin ~1,3 s; integrar suma
       ~0,8 s para saber qué está aprobado.
+- [ ] **Historial de visitas de los Pedagogos** (11 nov 2026; punto 40 del
+      contexto). Al montar, se crea sola la columna `pedagogosSeeHistory` en
+      `system_settings` de cada campaña, **apagada**: desde ese momento los
+      Pedagogos de Líderes dejan de ver las visitas anteriores (lo pidió el
+      usuario). Si en alguna campaña sí las necesitan, el Admin lo prende en
+      Configuración › «Los Pedagogos ven el historial de visitas».
 - [ ] **Movimientos de cada campaña** (10 nov 2026; ver ADR 0010 y
       `backend-eve/src/movements/`). Al arrancar se crean solas cuatro tablas
       en `public`: `campaign_movements`, `campaign_day_activity`,

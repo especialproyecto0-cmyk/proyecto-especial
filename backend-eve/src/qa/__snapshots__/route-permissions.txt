@@ -318,6 +318,7 @@ POST   /pedagogy/leader-assignments                                     admin, s
 DELETE /pedagogy/leader-assignments/:id                                 admin, supervisor
 GET    /pedagogy/leaders-by-neighborhood                                admin, supervisor, viewer
 GET    /pedagogy/leaders-locations                                      admin, supervisor, viewer
+GET    /pedagogy/leaders/:cedula/my-visits                              pedagogo
 DELETE /pedagogy/leaders/:cedula/notes                                  admin
 GET    /pedagogy/leaders/:cedula/notes                                  pedagogo, admin, supervisor, viewer
 GET    /pedagogy/leaders/:cedula/notes/preview-delete                   admin

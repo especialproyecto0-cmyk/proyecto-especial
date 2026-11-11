@@ -1241,7 +1241,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Lo quita el servidor en lo que le manda al líder (`GET /affiliates/by-leader` con rol líder; ver
       `nameAndCedulaOnly` en `affiliates.service.ts`), no solo la pantalla. Con «Ocultar a los Líderes…»
       prendido, primero se ocultan los sin censo y después se recortan los datos.
-    - **Tampoco por otro lado (11 nov, «sí hazlo», como tema de seguridad; en la rama):** con el botón prendido, el
+    - **Tampoco por otro lado (11 nov, «sí hazlo», como tema de seguridad; en main):** con el botón prendido, el
       servidor no le responde al líder las rutas del mapa (`/map/…`, también el Excel), que traen el puesto
       y la mesa. Ninguna pantalla del líder las usa. Y al subir el volante, la respuesta le llega recortada
       igual que su lista. Se revisaron todas las rutas que el servidor le deja pedir al líder: ver o quitar
@@ -1270,7 +1270,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **11 nov 2026** — Los líderes solo ven nombre y cédula, también por el servidor (punto 42), con «sí hazlo».
-  En la rama.
+  Subido a main («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo). QA completa
+  que mira: 4538 bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y la base quedó
+  como estaba.
   - Con el botón prendido, el servidor no le responde al líder ninguna ruta del mapa (traen el puesto y la
     mesa), ni al coordinador que entra como líder.
   - La respuesta de subir el volante también le llega recortada.

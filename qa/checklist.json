@@ -432,13 +432,19 @@
    {
     "id": "coo-ayudantes",
     "what": "Entra como el coordinador que tiene ayudantes y abre «Tus ayudantes para digitar» (sale cerrado, en una línea); toca uno y prueba «Copiar» y «Mandar por WhatsApp». Entra como uno de sus ayudantes y digita un afiliado.",
-    "expect": "Cerrado dice cuántos son, cuántos están en línea y cuánto digitaron hoy; abierto, una fila por ayudante y, al tocarla, su usuario y su contraseña (uno a la vez; con más de 6, «Ver los otros N»). El ayudante ve «Digitas para …», solo los líderes de ese coordinador y su plazo; el verificador ve «Digitó: …, ayudante de …» y el calendario del coordinador separa lo de cada ayudante.",
+    "expect": "Cerrado dice cuántos son, cuántos están en línea y cuánto digitaron hoy; abierto, cada ayudante con cómo va (hoy, en total, por verificar, por corregir y lo que no entró) y, con «Usuario y contraseña», su usuario y su contraseña (uno a la vez; con más de 6, «Ver los otros N»). El ayudante ve «Digitas para …», solo los líderes de ese coordinador y su plazo; el verificador ve «Digitó: …, ayudante de …» y el calendario del coordinador separa lo de cada ayudante.",
     "tag": "datos"
    },
    {
     "id": "coo-ayudante-foto",
     "what": "Con «Foto obligatoria para digitar» prendida, entra como ayudante de un coordinador que tiene líderes sin foto (y prueba también con un coordinador que todavía no ha puesto la suya).",
     "expect": "Los líderes sin foto salen con «Le falta la foto · se la toma …» y no se les puede digitar («Escoger otro líder»); el ayudante no tiene botón para poner fotos. Si al coordinador le falta su foto, el ayudante ve «… todavía no ha puesto su foto» y no digita. Cuando el coordinador las pone, el ayudante digita.",
+    "tag": "datos"
+   },
+   {
+    "id": "coo-equipo",
+    "what": "Entra como el coordinador cuyo ayudante ya digitó y al que le devolvieron algo de ese ayudante: mira «Tus líderes», abre el líder, toca «Corregir ahora» y corrige lo del ayudante. Después mira como verificador y como el ayudante.",
+    "expect": "Los números de sus líderes suman lo suyo y lo de sus ayudantes, y «Quién digitó» deja ver lo de uno solo; arriba, «↩ N para corregir: … de Mariana». Dentro del líder, cada registro dice quién lo digitó y lo puede corregir, borrar (si no se ha verificado) o ponerle foto. Al verificador le sale «↩ Lo corrigió … (coordinador)»; el ayudante sigue viendo solo lo suyo, con «Lo corrigió …, tu coordinador».",
     "tag": "datos"
    },
    {

@@ -9,7 +9,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
 import { seal, unseal } from '../auth/secret-box.js';
 import { colombiaDayStart } from './digitizer-rules.js';
-import { cleanHelperName, helperPassword, helperPersonName, helperUsernameBase } from './coordinator-helpers.rules.js';
+import { cleanHelperName, helperPassword, helperPersonName, helperShortName, helperUsernameBase } from './coordinator-helpers.rules.js';
 
 // Los Ayudantes de un coordinador: cuentas que digitan para él, como él (solo
 // sus líderes, con su plazo para digitar, y lo revisa su verificador). Lo que
@@ -171,9 +171,68 @@ export class CoordinatorHelpersService {
 
   // ---- El coordinador: «Tus ayudantes para digitar» ----
 
+  // Los que tiene, con su usuario y su contraseña, y cómo va cada uno: por verificar, por
+  // corregir (y desde cuándo), lo que no entró (si el admin se lo deja ver) y lo que entró.
+  // Después, los que el admin ya quitó y dejaron algo en su lista (gone), sin usuario.
   async mine(me: { personCedula: string }) {
-    return this.helpersOf(me.personCedula);
+    const [helpers, coordinator, rows] = await Promise.all([
+      this.helpersOf(me.personCedula),
+      this.coordinatorsRepository.findOne({ where: { personCedula: me.personCedula } }),
+      this.usersRepository.query(
+        `SELECT d."enteredBy" AS username, (array_agg(s."enteredByName" ORDER BY s.id DESC))[1] AS "sheetName",
+                count(*)::int AS total,
+                (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+                (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'returned'))::int AS returned,
+                min(d."returnedAt") FILTER (WHERE d.pending AND d."verifyStatus" = 'returned') AS "oldestReturnedAt",
+                (count(*) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn",
+                (count(*) FILTER (WHERE d.result IN ('new', 'existing')))::int AS "inBase",
+                max(d."createdAt") AS "lastAt"
+           FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+          WHERE s."fromCoordinator" = $1 AND s."enteredByName" ~* '\\mAYUDANTE\\M'
+          GROUP BY 1`,
+        [me.personCedula],
+      ) as Promise<Array<TeamRow>>,
+    ]);
+    const showNotIn = !!coordinator?.showRejected;
+    const stats = (r: TeamRow | undefined) => ({
+      toVerify: r?.toVerify ?? 0,
+      returned: r?.returned ?? 0,
+      oldestReturnedAt: r?.oldestReturnedAt ?? null,
+      notIn: showNotIn ? (r?.notIn ?? 0) : null,
+      inBase: r?.inBase ?? 0,
+    });
+    const byUser = new Map(rows.map((r) => [r.username, r]));
+    const current = new Set(helpers.map((h) => h.username));
+    const gone = rows
+      .filter((r) => !current.has(r.username))
+      .map((r) => ({
+        id: null,
+        name: helperShortName(r.sheetName ?? r.username),
+        username: r.username,
+        password: null,
+        suspended: false,
+        lastSeenAt: null,
+        today: 0,
+        total: r.total,
+        lastAt: r.lastAt,
+        gone: true,
+        ...stats(r),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    return [...helpers.map((h) => ({ ...h, gone: false, lastAt: byUser.get(h.username)?.lastAt ?? null, ...stats(byUser.get(h.username)) })), ...gone];
   }
+}
+
+interface TeamRow {
+  username: string;
+  sheetName: string | null;
+  total: number;
+  toVerify: number;
+  returned: number;
+  oldestReturnedAt: Date | null;
+  notIn: number;
+  inBase: number;
+  lastAt: Date | null;
 }
 
 // Un id que nunca choca con una cédula real (que es solo dígitos), como el del staff

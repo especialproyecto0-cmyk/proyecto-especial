@@ -82,6 +82,7 @@ import {
   type HistoryFilters,
 } from './activity-history.js';
 import { helperLabel, helperShortName } from './coordinator-helpers.rules.js';
+import { correctedByOf, teamScope, typedByOf, typistRows } from './coordinator-team.rules.js';
 
 // Coordinadores que digitan los afiliados de sus propios líderes, con su
 // cuenta de coordinador. El Admin decide, coordinador por coordinador (o a
@@ -433,11 +434,23 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     };
   }
 
-  // Sus líderes, con lo suyo de cada uno: enviados, por verificar y (si lo ve) lo que no entró;
-  // y el total del líder en la base («30 en la base · 20 los digitaste tú · 10 los agregó el admin»)
+  // Los ayudantes que tiene hoy el coordinador (los demás que salen en su lista ya no están)
+  private async currentHelpers(me: CurrentUser, c: Coordinator): Promise<Set<string>> {
+    if (me.role === 'ayudante') return new Set();
+    const rows: Array<{ username: string }> = await this.usersRepository.query(
+      `SELECT username FROM users WHERE role = 'ayudante' AND "helperOf" = $1`,
+      [c.personCedula],
+    );
+    return new Set(rows.map((r) => r.username));
+  }
+
+  // Sus líderes, con lo de cada uno: enviados, por verificar, por corregir y (si lo ve) lo que no
+  // entró; y el total del líder en la base («30 en la base · 20 los digitaste tú · 10 los agregó el
+  // admin»). Al coordinador, lo suyo y lo de sus ayudantes, y aparte lo de cada uno (typists).
   async myLeaders(me: CurrentUser) {
     const c = await this.meCoordinator(me);
-    const [base, mine, byHelpers] = await Promise.all([
+    const scope = teamScope(me, c.personCedula, 1);
+    const [base, counts, inBaseRows, current] = await Promise.all([
       this.coordinatorsRepository.query(
         `SELECT a."leaderCedula" AS leader, count(*)::int AS total
            FROM affiliates a JOIN leaders l ON l."personCedula" = a."leaderCedula"
@@ -445,71 +458,74 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           GROUP BY 1`,
         [c.personCedula],
       ) as Promise<Array<{ leader: string; total: number }>>,
-      // Los suyos que entraron y siguen con ese líder
+      // Lo de cada uno con cada líder
       this.coordinatorsRepository.query(
-        `SELECT d."leaderCedula" AS leader, count(DISTINCT d."personCedula")::int AS total
+        `SELECT d."leaderCedula" AS leader, d."enteredBy" AS username, (array_agg(s."enteredByName" ORDER BY s.id DESC))[1] AS "sheetName",
+                count(*)::int AS sent,
+                (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
+                (count(*) FILTER (WHERE d.pending AND d."verifyStatus" = 'returned'))::int AS returned,
+                (count(*) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn"
+           FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+          WHERE ${scope.sql}
+          GROUP BY 1, 2`,
+        [scope.value],
+      ) as Promise<Array<{ leader: string; username: string; sheetName: string | null; sent: number; toVerify: number; returned: number; notIn: number }>>,
+      // Los de cada uno que entraron y siguen con ese líder
+      this.coordinatorsRepository.query(
+        `SELECT d."leaderCedula" AS leader, d."enteredBy" AS username, (array_agg(s."enteredByName" ORDER BY s.id DESC))[1] AS "sheetName",
+                count(DISTINCT d."personCedula")::int AS "inBase"
            FROM digitizer_drafts d
+           JOIN digitizer_sheets s ON s.id = d."sheetId"
            JOIN affiliates a ON a."personCedula" = d."personCedula" AND a."leaderCedula" = d."leaderCedula"
-          WHERE d."enteredBy" = $1 AND d.result = 'new'
-          GROUP BY 1`,
-        [me.username],
-      ) as Promise<Array<{ leader: string; total: number }>>,
-      // Al coordinador: los de sus ayudantes que entraron (también los de un ayudante que ya se quitó)
-      me.role === 'coordinator'
-        ? (this.coordinatorsRepository.query(
-            `SELECT d."leaderCedula" AS leader, s."enteredByName" AS name, count(DISTINCT d."personCedula")::int AS total
-               FROM digitizer_sheets s
-               JOIN digitizer_drafts d ON d."sheetId" = s.id
-               JOIN affiliates a ON a."personCedula" = d."personCedula" AND a."leaderCedula" = d."leaderCedula"
-              WHERE s."fromCoordinator" = $1 AND d."enteredBy" <> $2 AND d.result = 'new' AND s."enteredByName" ~* '\mAYUDANTE\M'
-              GROUP BY 1, 2
-              ORDER BY 2`,
-            [c.personCedula, me.username],
-          ) as Promise<Array<{ leader: string; name: string; total: number }>>)
-        : Promise.resolve([] as Array<{ leader: string; name: string; total: number }>),
+          WHERE ${scope.sql} AND d.result = 'new'
+          GROUP BY 1, 2`,
+        [scope.value],
+      ) as Promise<Array<{ leader: string; username: string; sheetName: string | null; inBase: number }>>,
+      this.currentHelpers(me, c),
     ]);
     const inBase = new Map(base.map((r) => [r.leader, r.total]));
-    const byMe = new Map(mine.map((r) => [r.leader, r.total]));
-    const helpersOf = new Map<string, Array<{ name: string; inBase: number }>>();
-    for (const h of byHelpers) {
-      const list = helpersOf.get(h.leader) ?? [];
-      list.push({ name: helperShortName(h.name), inBase: h.total });
-      helpersOf.set(h.leader, list);
+    const byLeader = new Map<string, Array<{ username: string; sheetName: string | null; sent?: number; toVerify?: number; returned?: number; notIn?: number; inBase?: number }>>();
+    for (const r of [...counts, ...inBaseRows]) {
+      const list = byLeader.get(r.leader) ?? [];
+      list.push(r);
+      byLeader.set(r.leader, list);
     }
-    const rows: Array<Record<string, any>> = await this.coordinatorsRepository.query(
-      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address,
-              count(d.id)::int AS sent,
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'pending'))::int AS "toVerify",
-              (count(d.id) FILTER (WHERE d.pending AND d."verifyStatus" = 'returned'))::int AS returned,
-              (count(d.id) FILTER (WHERE d.result = 'rejected' OR (NOT d.pending AND d.result IS NULL) OR d.result IN ('cross', 'error')))::int AS "notIn"
-         FROM leaders l
-         LEFT JOIN persons p ON p.cedula = l."personCedula"
-         LEFT JOIN digitizer_drafts d ON d."leaderCedula" = l."personCedula" AND d."enteredBy" = $2
+    const leaders: Array<Record<string, any>> = await this.coordinatorsRepository.query(
+      `SELECT l."personCedula" AS cedula, p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address
+         FROM leaders l LEFT JOIN persons p ON p.cedula = l."personCedula"
         WHERE l."coordinatorCedula" = $1
-        GROUP BY l."personCedula", p."firstName", p."lastName", p."photoPath", p."photoAt", p.phone, p.address
         ORDER BY p."firstName", p."lastName"`,
-      [c.personCedula, me.username],
+      [c.personCedula],
     );
+    const helper = me.role === 'ayudante';
     return Promise.all(
-      rows.map(async (r) => ({
-        cedula: r.cedula,
-        name: fullName(r.firstName, r.lastName) || r.cedula,
-        sent: r.sent,
-        toVerify: r.toVerify,
-        // Devueltos para corregir (ver returnDrafts)
-        returned: r.returned,
-        // En la base (por cualquier camino) y cuántos de esos digitó él; el resto lo agregó el admin
-        inBase: inBase.get(r.cedula) ?? 0,
-        inBaseByMe: Math.min(byMe.get(r.cedula) ?? 0, inBase.get(r.cedula) ?? 0),
-        // Los de cada ayudante que están en la base (solo se le muestran al coordinador)
-        helpers: helpersOf.get(r.cedula) ?? [],
-        notIn: c.showRejected ? r.notIn : null,
-        hasPhoto: !!r.photoPath,
-        photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
-        // Para avisarle si pone el celular o la dirección del líder como del afiliado
-        phone: r.phone ?? null,
-        address: r.address ?? null,
-      })),
+      leaders.map(async (r) => {
+        const typists = typistRows(byLeader.get(r.cedula) ?? [], me.username, current);
+        const sum = (k: 'sent' | 'toVerify' | 'returned' | 'notIn') => typists.reduce((total, t) => total + t[k], 0);
+        const total = inBase.get(r.cedula) ?? 0;
+        const mine = typists.find((t) => !t.username);
+        return {
+          cedula: r.cedula,
+          name: fullName(r.firstName, r.lastName) || r.cedula,
+          sent: sum('sent'),
+          toVerify: sum('toVerify'),
+          // Devueltos para corregir (ver returnDrafts)
+          returned: sum('returned'),
+          // En la base (por cualquier camino) y cuántos de esos digitó él; el resto lo agregó el admin
+          inBase: total,
+          inBaseByMe: Math.min(mine?.inBase ?? 0, total),
+          // Los de cada ayudante que están en la base (solo se le muestran al coordinador)
+          helpers: helper ? [] : typists.filter((t) => t.username && t.inBase > 0).map((t) => ({ name: t.name, inBase: t.inBase })),
+          // Lo de cada uno con este líder, para «Quién digitó» (solo al coordinador)
+          typists: helper ? [] : typists.map((t) => ({ ...t, notIn: c.showRejected ? t.notIn : null })),
+          notIn: c.showRejected ? sum('notIn') : null,
+          hasPhoto: !!r.photoPath,
+          photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
+          // Para avisarle si pone el celular o la dirección del líder como del afiliado
+          phone: r.phone ?? null,
+          address: r.address ?? null,
+        };
+      }),
     );
   }
 
@@ -643,20 +659,25 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     await this.claimAttemptsRepository.save(this.claimAttemptsRepository.create({ personCedula, attemptedLeaderCedula }));
   }
 
-  // Lo suyo con un líder (lo más nuevo primero). Sin «ve lo que no entró»,
-  // lo ya decidido sale solo como «Revisado» (no se adivina qué no entró).
+  // Lo de un líder (lo más nuevo primero): al coordinador, lo suyo y lo de sus
+  // ayudantes, cada uno con quién lo digitó; al ayudante, lo suyo. Sin «ve lo que
+  // no entró», lo ya decidido sale solo como «Revisado» (no se adivina qué no entró).
   async myDrafts(me: CurrentUser, leaderInput: unknown) {
     const c = await this.meCoordinator(me);
     const leaderCedula = text(leaderInput);
     await this.assertMyLeader(c, leaderCedula);
-    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
-      `SELECT d.*, s.status AS "sheetStatus"
-         FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
-        WHERE d."leaderCedula" = $1 AND d."enteredBy" = $2
-        ORDER BY d."createdAt" DESC, d.id DESC
-        LIMIT 3000`,
-      [leaderCedula, me.username],
-    );
+    const scope = teamScope(me, c.personCedula, 2);
+    const [rows, current] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT d.*, s.status AS "sheetStatus", s."enteredByName" AS "sheetBy"
+           FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId"
+          WHERE d."leaderCedula" = $1 AND ${scope.sql}
+          ORDER BY d."createdAt" DESC, d.id DESC
+          LIMIT 3000`,
+        [leaderCedula, scope.value],
+      ) as Promise<Array<Record<string, any>>>,
+      this.currentHelpers(me, c),
+    ]);
     return Promise.all(
       rows.map(async (r) => {
         const editable = r.pending && (r.verifyStatus === 'pending' || r.verifyStatus === 'returned');
@@ -676,6 +697,9 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
           registeredAt: r.createdAt,
           editable,
           photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
+          // Quién lo digitó (null: él) y, si se lo devolvieron, quién lo corrigió
+          typedBy: typedByOf(r.enteredBy, r.sheetBy, me.username, current),
+          correctedBy: correctedByOf(r),
           ...this.stateFor(r, c.showRejected),
         };
       }),
@@ -698,24 +722,34 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
     return { state: 'not-in', reason: 'El admin descartó la planilla', decidedAt };
   }
 
-  // «Lo que no entró»: todo, con su motivo y su fecha (solo si el Admin se lo deja ver)
+  // «Lo que no entró»: todo, con su motivo y su fecha (solo si el Admin se lo deja ver). Al
+  // coordinador, también lo de sus ayudantes; «ya la volvieron a digitar» cuenta a todo el equipo.
   async myNotIn(me: CurrentUser) {
     const c = await this.meCoordinator(me);
     if (!c.showRejected) throw new ForbiddenException('Todavía no tienes habilitado ver lo que no entró');
-    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
-      `SELECT d.id, d."personCedula", d."firstName", d."lastName", d."typedFirstName", d."typedLastName", d."leaderCedula",
-              d.result, d."verifyReason", d."verifyNote", d."verifiedAt", d."createdAt", s."closedAt",
-              lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
-              EXISTS (SELECT 1 FROM digitizer_drafts n WHERE n."personCedula" = d."personCedula" AND n."enteredBy" = d."enteredBy"
-                       AND n.id > d.id AND n."verifyStatus" IS DISTINCT FROM 'rejected') AS "reentered"
-         FROM digitizer_drafts d
-         JOIN digitizer_sheets s ON s.id = d."sheetId"
-         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
-        WHERE d."enteredBy" = $1 AND NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error'))
-        ORDER BY coalesce(d."verifiedAt", s."closedAt", d."createdAt") DESC, d.id DESC
-        LIMIT 5000`,
-      [me.username],
-    );
+    const helper = me.role === 'ayudante';
+    const scope = teamScope(me, c.personCedula, 1);
+    const again = helper
+      ? `n."enteredBy" = d."enteredBy"`
+      : `n."sheetId" IN (SELECT ns.id FROM digitizer_sheets ns WHERE ns."fromCoordinator" = s."fromCoordinator")`;
+    const [rows, current] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT d.id, d."personCedula", d."firstName", d."lastName", d."typedFirstName", d."typedLastName", d."leaderCedula",
+                d.result, d."verifyReason", d."verifyNote", d."verifiedAt", d."createdAt", s."closedAt",
+                d."enteredBy", s."enteredByName" AS "sheetBy",
+                lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
+                EXISTS (SELECT 1 FROM digitizer_drafts n WHERE n."personCedula" = d."personCedula" AND ${again}
+                         AND n.id > d.id AND n."verifyStatus" IS DISTINCT FROM 'rejected') AS "reentered"
+           FROM digitizer_drafts d
+           JOIN digitizer_sheets s ON s.id = d."sheetId"
+           LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+          WHERE ${scope.sql} AND NOT d.pending AND (d.result IS NULL OR d.result IN ('rejected', 'cross', 'error'))
+          ORDER BY coalesce(d."verifiedAt", s."closedAt", d."createdAt") DESC, d.id DESC
+          LIMIT 5000`,
+        [scope.value],
+      ) as Promise<Array<Record<string, any>>>,
+      this.currentHelpers(me, c),
+    ]);
     return rows.map((r) => ({
       id: r.id,
       cedula: r.personCedula,
@@ -724,28 +758,41 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       leaderName: fullName(r.leaderFirst, r.leaderLast),
       registeredAt: r.createdAt,
       reentered: r.reentered,
+      typedBy: typedByOf(r.enteredBy, r.sheetBy, me.username, current),
       ...this.stateFor({ ...r, pending: false }, true),
       decidedAt: r.verifiedAt ?? r.closedAt ?? null,
     }));
   }
 
-  // Uno suyo que todavía no se ha verificado (se puede corregir, borrar o ponerle foto)
+  // Uno de su lista que todavía no se ha verificado (se puede corregir, borrar o ponerle foto):
+  // el ayudante, lo suyo; el coordinador, lo suyo y lo de sus ayudantes (también de los que ya no están)
   private async myEditableDraft(me: CurrentUser, idInput: number) {
     const c = await this.meCoordinator(me);
     this.assertOpen(c);
     const draft = await this.draftsRepository.findOneBy({ id: idInput });
-    if (!draft || draft.enteredBy !== me.username || draft.verifyStatus === null) throw new NotFoundException('No se encontró ese registro');
+    if (!draft || draft.verifyStatus === null || !(await this.inMyList(me, c, draft))) throw new NotFoundException('No se encontró ese registro');
     if (!draft.pending || (draft.verifyStatus !== 'pending' && draft.verifyStatus !== 'returned'))
       throw new ForbiddenException('Ese registro ya se revisó: no se puede cambiar');
-    return draft;
+    return Object.assign(draft, { coordinator: c });
   }
 
-  // Corregir lo suyo. Si se lo habían devuelto, vuelve a quedar por verificar,
-  // con lo que había antes en lo que cambió (el verificador ve «antes → ahora»).
+  private async inMyList(me: CurrentUser, c: Coordinator, draft: { enteredBy: string; sheetId: number }): Promise<boolean> {
+    if (me.role === 'ayudante') return draft.enteredBy === me.username;
+    const rows: unknown[] = await this.draftsRepository.query(`SELECT 1 FROM digitizer_sheets WHERE id = $1 AND "fromCoordinator" = $2`, [
+      draft.sheetId,
+      c.personCedula,
+    ]);
+    return rows.length > 0;
+  }
+
+  // Corregir uno de su lista (el coordinador, también lo de sus ayudantes). Si se lo habían
+  // devuelto, vuelve a quedar por verificar, con lo que había antes en lo que cambió (el
+  // verificador ve «antes → ahora») y quién lo corrigió.
   async correct(me: CurrentUser, id: number, input: Partial<DraftData>, now = new Date()) {
     const draft = await this.myEditableDraft(me, id);
-    const c = await this.meCoordinator(me);
-    const out = await this.sheets.correctDraft(me.username, id, input);
+    const c = draft.coordinator;
+    // Sigue a nombre de quien lo digitó
+    const out = await this.sheets.correctDraft(draft.enteredBy, id, input);
     const after = await this.draftsRepository.findOneBy({ id });
     // Lo que el coordinador volvió a escribir ya no se «deshace» a como estaba antes del verificador
     if (draft.verifierFixes && after) {
@@ -764,24 +811,36 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       const is = (after as unknown as Record<string, string | null> | null)?.[key] ?? null;
       if ((was ?? '') !== (is ?? '')) before[key] = was;
     }
+    const who = await this.typist(me, c);
     await this.draftsRepository.update(
       { id, pending: true, verifyStatus: 'returned' },
-      { verifyStatus: 'pending', correctedAt: now, correctionBefore: before, verifiedBy: null, verifiedByName: null, verifiedAt: null },
+      {
+        verifyStatus: 'pending',
+        correctedAt: now,
+        correctionBefore: before,
+        correctedBy: who.username,
+        correctedByName: who.name,
+        correctedByRole: who.role,
+        verifiedBy: null,
+        verifiedByName: null,
+        verifiedAt: null,
+      },
     );
-    const who = await this.typist(me, c);
     await recordActivity(this.draftsRepository, [{ coordinator: c.personCedula, username: who.username, name: who.name, role: who.role, at: now, counts: { corrected: 1 } }], now);
     return { ...out, corrected: true };
   }
 
-  // «Buscar en todo lo que enviaste»: por cédula o por nombre, en todos sus
-  // líderes; dice a qué líder lo puso y en qué va. Hasta 30.
+  // «Buscar en todo lo que enviaste» (el coordinador: en toda su lista, también
+  // lo de sus ayudantes): por cédula o por nombre, en todos sus líderes; dice a
+  // qué líder lo puso, en qué va y quién lo digitó. Hasta 30.
   async searchMine(me: CurrentUser, queryInput: unknown) {
     const c = await this.meCoordinator(me);
     const q = text(queryInput).toUpperCase().replace(/\s+/g, ' ').slice(0, 60);
     if (q.replace(/[^0-9A-ZÁÉÍÓÚÑ]/g, '').length < 3) return [];
     const digits = q.replace(/[.\s-]/g, '');
     const words = q.split(' ').filter(Boolean).slice(0, 4);
-    const params: unknown[] = [me.username];
+    const scope = teamScope(me, c.personCedula, 1);
+    const params: unknown[] = [scope.value];
     const byName = words.map((w) => {
       params.push(`%${w}%`);
       return `(coalesce(d."typedFirstName", d."firstName") || ' ' || coalesce(d."typedLastName", d."lastName")) ILIKE $${params.length}`;
@@ -791,16 +850,19 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       params.push(`${digits}%`);
       conditions.push(`d."personCedula" LIKE $${params.length}`);
     }
-    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
-      `SELECT d.*, s.status AS "sheetStatus", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
-         FROM digitizer_drafts d
-         JOIN digitizer_sheets s ON s.id = d."sheetId"
-         LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
-        WHERE d."enteredBy" = $1 AND (${conditions.join(' OR ')})
-        ORDER BY d."createdAt" DESC, d.id DESC
-        LIMIT 30`,
-      params,
-    );
+    const [rows, current] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT d.*, s.status AS "sheetStatus", s."enteredByName" AS "sheetBy", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+           FROM digitizer_drafts d
+           JOIN digitizer_sheets s ON s.id = d."sheetId"
+           LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+          WHERE ${scope.sql} AND (${conditions.join(' OR ')})
+          ORDER BY d."createdAt" DESC, d.id DESC
+          LIMIT 30`,
+        params,
+      ) as Promise<Array<Record<string, any>>>,
+      this.currentHelpers(me, c),
+    ]);
     return rows.map((r) => ({
       id: r.id,
       cedula: r.personCedula,
@@ -808,21 +870,29 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       leaderCedula: r.leaderCedula,
       leaderName: fullName(r.leaderFirst, r.leaderLast) || r.leaderCedula,
       registeredAt: r.createdAt,
+      typedBy: typedByOf(r.enteredBy, r.sheetBy, me.username, current),
       ...this.stateFor(r, c.showRejected),
     }));
   }
 
-  // Lo que le devolvieron para corregir, de todos sus líderes (para «Corregir ahora»)
+  // Lo que le devolvieron para corregir, de todos sus líderes (para «Corregir ahora»):
+  // al coordinador, también lo de sus ayudantes, con quién lo digitó
   async myReturned(me: CurrentUser) {
-    await this.meCoordinator(me);
-    const rows: Array<Record<string, any>> = await this.draftsRepository.query(
-      `SELECT d.*, lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
-         FROM digitizer_drafts d LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
-        WHERE d."enteredBy" = $1 AND d.pending AND d."verifyStatus" = 'returned'
-        ORDER BY lp."firstName", lp."lastName", d."returnedAt", d.id
-        LIMIT ${RETURN_MAX}`,
-      [me.username],
-    );
+    const c = await this.meCoordinator(me);
+    const scope = teamScope(me, c.personCedula, 1);
+    const [rows, current] = await Promise.all([
+      this.draftsRepository.query(
+        `SELECT d.*, s."enteredByName" AS "sheetBy", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
+           FROM digitizer_drafts d
+           JOIN digitizer_sheets s ON s.id = d."sheetId"
+           LEFT JOIN persons lp ON lp.cedula = d."leaderCedula"
+          WHERE ${scope.sql} AND d.pending AND d."verifyStatus" = 'returned'
+          ORDER BY lp."firstName", lp."lastName", d."returnedAt", d.id
+          LIMIT ${RETURN_MAX}`,
+        [scope.value],
+      ) as Promise<Array<Record<string, any>>>,
+      this.currentHelpers(me, c),
+    ]);
     return Promise.all(
       rows.map(async (r) => ({
         id: r.id,
@@ -838,14 +908,17 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
         returnFields: String(r.returnFields ?? '').split(',').filter(Boolean),
         reason: returnText(r.returnFields, r.returnNote),
         returnedAt: r.returnedAt,
+        registeredAt: r.createdAt,
+        typedBy: typedByOf(r.enteredBy, r.sheetBy, me.username, current),
         photo: r.photoPath ? await photoThumbUrl(r.photoPath, r.photoAt) : null,
       })),
     );
   }
 
+  // Borrar uno de su lista que todavía no se verificó (el coordinador, también lo de sus ayudantes)
   async remove(me: CurrentUser, id: number) {
     const draft = await this.myEditableDraft(me, id);
-    const out = await this.sheets.removeDraft(me.username, id);
+    const out = await this.sheets.removeDraft(draft.enteredBy, id);
     await this.sheets.closeIfDone(draft.sheetId, me.username);
     if (draft.photoPath) await this.removePhotoFiles(draft.photoPath);
     return out;
@@ -1172,6 +1245,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
             at: r.correctedAt,
             reason: returnText(r.returnFields, r.returnNote),
             by: r.returnedByName ?? null,
+            // Quién lo corrigió: el coordinador o su ayudante (null en lo de antes)
+            correctedBy: correctedByOf(r),
             changes: Object.entries((r.correctionBefore ?? {}) as Record<string, string | null>).map(([key, was]) => ({
               key,
               before: was,
@@ -1272,7 +1347,8 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       const out = await this.draftsRepository.query(
         `UPDATE digitizer_drafts d
             SET "verifyStatus" = 'returned', "returnFields" = $2, "returnNote" = $3, "returnedAt" = $4, "returnedByName" = $5,
-                "verifiedBy" = $6, "verifiedByName" = $5, "verifiedAt" = $4, "correctedAt" = NULL, "correctionBefore" = NULL
+                "verifiedBy" = $6, "verifiedByName" = $5, "verifiedAt" = $4, "correctedAt" = NULL, "correctionBefore" = NULL,
+                "correctedBy" = NULL, "correctedByName" = NULL, "correctedByRole" = NULL
            FROM digitizer_sheets s, coordinators c
           WHERE s.id = d."sheetId" AND c."personCedula" = s."fromCoordinator" AND ${verifierScope(user, '$6')}
             AND d.pending AND d."verifyStatus" = 'pending' AND d.id = ANY($1)

@@ -139,6 +139,17 @@ export class DigitizerDraft {
   @Column({ type: 'jsonb', nullable: true })
   correctionBefore: Record<string, string | null> | null;
 
+  // Quién lo corrigió: el que lo digitó o, si era de un ayudante, también su
+  // coordinador (ver coordinator-team.rules.ts). Role: 'coordinator' | 'helper'.
+  @Column({ type: 'text', nullable: true })
+  correctedBy: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  correctedByName: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  correctedByRole: string | null;
+
   // Un 'unlisted' ya integrado que alguien confirmó (o quitó) después
   @Column({ type: 'timestamptz', nullable: true })
   followUpAt: Date | null;

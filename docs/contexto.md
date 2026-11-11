@@ -1086,7 +1086,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[sup-mov-registro]`, `[sup-mov-calendario]`, `[sup-mov-dia]` y `[sup-mov-excel]` en
       `qa/escribe/e2e/51-movimientos.spec.mjs` (campaña nueva, sin capturas automáticas ni trazas).
 
-39. **El coordinador ve y maneja lo de sus ayudantes** — **Propuesta (11 nov 2026)**; falta el «dale». Pedido
+39. **El coordinador ve y maneja lo de sus ayudantes** — **Programado en la rama (11 nov 2026)**, aprobado con
+    «Dale hazlo» (con las dos propuestas de «Para decidir»); falta «súbelo a main». Pedido
     del usuario: «el coordinador es el que maneja todo y tiene que tener claridad de toda su lista».
     - Maqueta: https://claude.ai/artifact/X2PwtFajcJvxhujA4sCZAA (privada, resumen y 9 pantallas del celular).
     - Hoy: todo el panel del coordinador es «lo que digitó él» (`enteredBy`): la lista de líderes (enviados,
@@ -1112,10 +1113,34 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Igual que hoy: solo con su plazo abierto; sin señal queda en fila; lo que digitó cada uno sigue a su
         nombre (planillas, verificador, calendario del admin). Listas por partes, para coordinadores con
         miles de registros.
-    - Para decidir: ¿el coordinador también puede **quitar** lo de un ayudante que todavía no se verificó?
-      (propuesta: sí). ¿El ayudante ve lo de los demás ayudantes? (propuesta: no, solo lo suyo).
+    - Decidido con el «dale»: el coordinador **sí puede borrar** lo de un ayudante que todavía no se verificó
+      (con una ventana que dice quién lo digitó). El ayudante **ve solo lo suyo**, no lo de los otros ayudantes.
+    - Cómo quedó programado:
+      - Servidor (`coordinator-team.rules.ts`): lo que ve el coordinador son las planillas con su cédula
+        (`fromCoordinator`), así entra lo de sus ayudantes, también de los que ya se quitaron; el ayudante,
+        lo suyo (`enteredBy`). Cada registro trae quién lo digitó (`typedBy`) y cada líder lo de cada uno
+        (`typists`). «Tus ayudantes» (`/coordinator-digit/helpers`) trae por verificar, por corregir y desde
+        cuándo, lo que no entró (si el admin se lo deja ver), lo que entró y, aparte, los que ya no están.
+      - Corregir, borrar y la foto: el coordinador también sobre lo de sus ayudantes; sigue a nombre de quien
+        lo digitó. Quién corrigió queda en tres columnas nuevas de `digitizer_drafts` (`correctedBy`,
+        `correctedByName`, `correctedByRole`); si se devuelve otra vez, se borran. Lo corregido antes de esto
+        dice solo «Corregido».
+      - Pantallas (`utils/coordinatorTeam.js`): «Quién digitó» en Tus líderes, el aviso «↩ N para corregir: 2
+        tuyos, 3 de María», «Quién» dentro del líder, en «Corregir ahora» («Tuyos · De María») y en «Lo que no
+        entró», el buscador de toda la lista, «Tus ayudantes» con sus cifras, «Ver lo de María», «Usuario y
+        contraseña» y «Ya no están», y quién corrigió en el verificador y en el ayudante.
+      - Distinto de la maqueta: el botón sigue diciendo «Borrar» (la palabra de hoy), no «Quitar».
+      - De paso: el total de cada líder no decía nunca «6 María Pérez» (la consulta buscaba mal la palabra
+        AYUDANTE) y lo de los ayudantes salía como «lo agregó el admin». Ya sale bien.
 
 ## 10. Historial de entregas
+
+- **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». En la rama
+  `claude/ecstatic-maxwell-ky0tyy`; falta «súbelo a main». Ve toda su lista (también lo de los ayudantes que ya
+  no están), quién digitó cada cosa, corrige y borra lo de ellos; el verificador ve quién corrigió y el
+  ayudante sigue viendo solo lo suyo. En el navegador salió y se arregló: la pantalla de un líder quedaba más
+  ancha que el celular (la fila de «Quién» la estiraba) y el buscador cortaba su texto. De paso: el lint del
+  aviso de Transporte en `sw/sw.js` (un valor que no se usaba).
 
 - **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). Subido a main («súbelo a main»; main no
   había avanzado desde Transporte, b4d99ee, que ya estaba en la rama).

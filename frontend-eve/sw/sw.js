@@ -87,7 +87,7 @@ self.addEventListener('fetch', (event) => {
 // docs/adr/0004): un punto que pide carros (al admin) o la respuesta del admin
 // (al punto). Tocar el aviso abre EVE (o la trae al frente si ya estaba abierta).
 self.addEventListener('push', (event) => {
-  let data = {}
+  let data
   try {
     data = event.data ? event.data.json() : {}
   } catch {

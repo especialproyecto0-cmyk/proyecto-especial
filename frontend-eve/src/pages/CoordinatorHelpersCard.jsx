@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import { titleCaseName } from '../utils/homeSummary.js'
-import { helperCountsText, helperShareText, helperStatus, helpersSummaryText, whatsappLink } from '../utils/coordinatorHelpers.js'
+import { helperShareText, helperStatus, helpersSummaryText, whatsappLink } from '../utils/coordinatorHelpers.js'
+import { helperTiles, staleReturnedText } from '../utils/coordinatorTeam.js'
+import { longDay } from '../utils/coordinatorDigit.js'
 
 // «Tus ayudantes para digitar» (solo al coordinador que tiene): los que le dio el admin, con su
 // usuario y su contraseña para pasárselos. No hay nada para pedirlos ni crearlos: si no tiene
 // ayudantes, esto no sale. Ver backend coordinator-helpers.service.ts.
-// Cerrado ocupa una línea («· 12 · ● 3 en línea · hoy digitaron 64»): con muchos ayudantes ya no
-// llena la pantalla. Abierto, una fila por ayudante; al tocar uno, su usuario y su contraseña (uno a
-// la vez). Con más de SHOWN, «Ver los otros N».
+// Cerrado ocupa una línea («· 12 · ● 3 en línea · hoy digitaron 64») y, si alguno tiene devueltos
+// sin corregir hace más de un día, quién. Abierto, cada ayudante con cómo va (hoy, en total, por
+// verificar, por corregir y lo que no entró), «Ver lo de María» (filtra su lista: onSee) y «Usuario
+// y contraseña» (uno a la vez). Con más de SHOWN, «Ver los otros N». Al final, «Ya no están»: los
+// que el admin quitó y dejaron algo en su lista (lo maneja el coordinador). Ver punto 39 de
+// docs/contexto.md y backend coordinator-helpers.service.ts › mine.
 
 const SHOWN = 6
 const appUrl = () => window.location.origin
@@ -81,42 +86,120 @@ function HelperDetail({ helper }) {
   )
 }
 
-function HelperRow({ helper, open, onToggle }) {
-  const status = helperStatus(helper)
+// «María» · «Ayudante 3»: para los botones
+const firstOf = (name) => (/^Ayudante \d+$/i.test(name) ? name : name.split(' ')[0])
+
+function Tiles({ helper }) {
+  const tiles = helperTiles(helper)
   return (
-    <li className="border-t border-hairline">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="w-full min-h-[52px] px-2 py-2.5 flex items-center gap-2.5 text-left rounded-card-sm hover:bg-field"
-      >
-        <span className="flex-1 min-w-0">
-          <span className="block text-[15px] font-semibold text-ink break-words">{titleCaseName(helper.name)}</span>
-          <span className="block text-[12px] text-ink-2">{helperCountsText(helper)}</span>
-        </span>
+    <dl className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+      {tiles.map((t) => (
+        <div
+          key={t.key}
+          className={`rounded-card-sm px-1 py-1.5 text-center ${t.key === 'returned' && helper.returned > 0 ? 'bg-amber-50 text-amber-900' : 'bg-field'}`}
+        >
+          <dd className="text-[16px] font-semibold text-ink">{t.value}</dd>
+          <dt className="text-[11px] leading-tight text-ink-2">{t.label}</dt>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function HelperRow({ helper, open, onToggle, onSee, onFix }) {
+  const status = helperStatus(helper)
+  const name = titleCaseName(helper.name)
+  const stale = staleReturnedText(helper)
+  return (
+    <li className="border-t border-hairline px-2 py-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <p className="flex-1 min-w-0 text-[15px] font-semibold text-ink break-words">{name}</p>
         <span className={`text-[12px] shrink-0 ${status.tone === 'online' ? 'text-green-700 font-medium' : 'text-ink-2'}`}>{status.text}</span>
-        <Chevron up={open} />
-      </button>
+      </div>
+      {helper.total > 0 ? <Tiles helper={helper} /> : <p className="text-[13px] text-ink-2">Todavía no ha digitado</p>}
+      {stale && (
+        <div role="note" className="rounded-card-sm bg-amber-50 border border-amber-300 px-3 py-2 flex items-center gap-2 text-amber-900">
+          <span className="flex-1 min-w-0 text-[13px]">
+            <b>⚠ {stale}.</b> Corrígelos tú o recuérdaselos.
+          </span>
+          {onFix && (
+            <button
+              type="button"
+              onClick={() => onFix(helper.username)}
+              className="shrink-0 h-9 px-3 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[13px] font-semibold"
+            >
+              Corregir
+            </button>
+          )}
+        </div>
+      )}
+      <div className="flex gap-2">
+        {helper.total > 0 && (
+          <button
+            type="button"
+            onClick={() => onSee(helper.username)}
+            className="flex-1 min-h-11 px-2 rounded-full border border-accent/40 text-accent text-[13px] font-semibold hover:bg-field"
+          >
+            Ver lo de {firstOf(name)}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex-1 min-h-11 px-2 rounded-full border border-hairline text-ink text-[13px] font-medium hover:bg-field inline-flex items-center justify-center gap-1"
+        >
+          Usuario y contraseña <Chevron up={open} />
+        </button>
+      </div>
       {open && <HelperDetail helper={helper} />}
     </li>
   )
 }
 
-export default function CoordinatorHelpersCard() {
-  const [helpers, setHelpers] = useState([])
+// Uno que el admin ya quitó: lo que dejó sigue en su lista, a su nombre
+function GoneRow({ helper, onSee }) {
+  const name = titleCaseName(helper.name)
+  return (
+    <li className="border-t border-hairline px-2 py-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <p className="flex-1 min-w-0 text-[15px] font-semibold text-ink-2 break-words">{name}</p>
+        {helper.lastAt && <span className="text-[12px] shrink-0 text-ink-2">Digitó hasta el {longDay(helper.lastAt)}</span>}
+      </div>
+      <Tiles helper={helper} />
+      <p className="text-[13px] text-ink-2">Lo que dejó sigue en tu lista a su nombre. Si se lo devuelven, lo corriges tú.</p>
+      <button
+        type="button"
+        onClick={() => onSee(helper.username)}
+        className="w-full min-h-11 rounded-full border border-accent/40 text-accent text-[13px] font-semibold hover:bg-field"
+      >
+        Ver lo de {firstOf(name)}
+      </button>
+    </li>
+  )
+}
+
+export default function CoordinatorHelpersCard({ onSee = () => {}, onFix = null }) {
+  const [list, setList] = useState([])
   const [open, setOpen] = useState(false)
   const [openId, setOpenId] = useState(null)
   const [showAll, setShowAll] = useState(false)
   useEffect(() => {
     api
       .get('/coordinator-digit/helpers')
-      .then((res) => setHelpers(res.data ?? []))
-      .catch(() => setHelpers([]))
+      .then((res) => setList(res.data ?? []))
+      .catch(() => setList([]))
   }, [])
-  if (helpers.length === 0) return null
+  const helpers = list.filter((h) => !h.gone)
+  const gone = list.filter((h) => h.gone)
+  if (list.length === 0) return null
   const shown = showAll ? helpers : helpers.slice(0, SHOWN)
-  const summary = helpersSummaryText(helpers)
+  const summary = helpers.length ? helpersSummaryText(helpers) : 'El admin quitó a tus ayudantes'
+  // El que lleva más tiempo con devueltos sin corregir, en la línea de cerrado
+  const late = helpers
+    .map((h) => ({ h, text: staleReturnedText(h) }))
+    .filter((x) => x.text)
+    .sort((a, b) => new Date(a.h.oldestReturnedAt) - new Date(b.h.oldestReturnedAt))
   return (
     <section aria-label="Tus ayudantes para digitar" className="rounded-card bg-surface shadow-card-sm">
       <button
@@ -145,15 +228,31 @@ export default function CoordinatorHelpersCard() {
               summary
             )}
           </span>
+          {late.length > 0 && (
+            <span className="block text-[13px] font-semibold text-amber-800">
+              {titleCaseName(late[0].h.name)} tiene {late[0].text}
+              {late.length > 1 ? ` (y ${late.length - 1} más)` : ''}
+            </span>
+          )}
         </span>
         <Chevron up={open} />
       </button>
       {open && (
         <div className="px-2 pb-2">
-          <p className="px-2 pb-2 text-[13px] text-ink-2">Te los dio el admin. Toca uno para ver su usuario y su contraseña y pasárselos.</p>
+          <p className="px-2 pb-2 text-[13px] text-ink-2">
+            Te los dio el admin. Lo que digitan queda en tu lista y lo puedes manejar tú: corregirlo, borrarlo si no se ha verificado o
+            ponerle foto.
+          </p>
           <ul>
             {shown.map((h) => (
-              <HelperRow key={h.id} helper={h} open={openId === h.id} onToggle={() => setOpenId((id) => (id === h.id ? null : h.id))} />
+              <HelperRow
+                key={h.id}
+                helper={h}
+                open={openId === h.id}
+                onToggle={() => setOpenId((id) => (id === h.id ? null : h.id))}
+                onSee={onSee}
+                onFix={onFix}
+              />
             ))}
           </ul>
           {helpers.length > SHOWN && !showAll && (
@@ -161,6 +260,16 @@ export default function CoordinatorHelpersCard() {
               <button type="button" onClick={() => setShowAll(true)} className="min-h-11 text-[14px] font-semibold text-accent">
                 Ver los otros {helpers.length - SHOWN} ›
               </button>
+            </div>
+          )}
+          {gone.length > 0 && (
+            <div className="mt-2 rounded-card-sm bg-field/60">
+              <p className="px-2 pt-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Ya no están · {gone.length}</p>
+              <ul>
+                {gone.map((h) => (
+                  <GoneRow key={h.username} helper={h} onSee={onSee} />
+                ))}
+              </ul>
             </div>
           )}
         </div>

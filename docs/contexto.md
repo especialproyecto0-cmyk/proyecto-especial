@@ -1086,6 +1086,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[sup-mov-registro]`, `[sup-mov-calendario]`, `[sup-mov-dia]` y `[sup-mov-excel]` en
       `qa/escribe/e2e/51-movimientos.spec.mjs` (campaña nueva, sin capturas automáticas ni trazas).
 
+39. **El coordinador ve y maneja lo de sus ayudantes** — **Propuesta (11 nov 2026)**; falta el «dale». Pedido
+    del usuario: «el coordinador es el que maneja todo y tiene que tener claridad de toda su lista».
+    - Hoy: todo el panel del coordinador es «lo que digitó él» (`enteredBy`): la lista de líderes (enviados,
+      por verificar, devueltos, no entraron), lo enviado de cada líder, «Corregir ahora», «Lo que no entró»
+      y «Buscar en todo lo que enviaste». De sus ayudantes solo ve el usuario y la contraseña, si están en
+      línea, cuánto digitaron hoy y en total, y cuántos afiliados de cada uno entraron a la base. Lo
+      devuelto de un ayudante solo lo corrige ese ayudante; si lo quitan, queda sin quien lo corrija.
+    - Propuesta: el coordinador ve **toda su lista**: lo suyo y lo de sus ayudantes (también de los que ya
+      no están). El ayudante sigue viendo solo lo suyo.
+      - Tus líderes: los números suman a todos; arriba, «Quién digitó: Todos · Tú · María · Pedro».
+      - Dentro de un líder: cada registro dice quién lo digitó; las mismas acciones de hoy sobre todos
+        (corregir lo devuelto, quitar lo que aún no se verifica, la foto).
+      - «Corregir ahora»: «↩ 5 para corregir: 2 tuyos, 3 de María». Corrige cualquiera; lo que corrige uno ya
+        no le sale al otro; al verificador le sale «Lo corrigió Carlos (coordinador)».
+      - «Lo que no entró» y el buscador: con lo de todos y quién lo digitó (lo que no entró, solo si el admin
+        se lo deja ver, como hoy).
+      - «Tus ayudantes»: por cada uno, hoy, total, por verificar, devueltos sin corregir y no entraron;
+        tocarlo filtra la lista por ese ayudante. Aviso si uno tiene devueltos hace más de un día.
+      - Igual que hoy: solo con su plazo abierto; sin señal queda en fila; lo que digitó cada uno sigue a su
+        nombre (planillas, verificador, calendario del admin). Listas por partes, para coordinadores con
+        miles de registros.
+    - Para decidir: ¿el coordinador también puede **quitar** lo de un ayudante que todavía no se verificó?
+      (propuesta: sí). ¿El ayudante ve lo de los demás ayudantes? (propuesta: no, solo lo suyo).
+
 ## 10. Historial de entregas
 
 - **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). Subido a main («súbelo a main»; main no

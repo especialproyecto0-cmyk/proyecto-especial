@@ -1152,7 +1152,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
 
 41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Propuesta con maqueta (11 nov 2026)**, esperando
-    las decisiones del usuario. El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
+    que el usuario la apruebe. El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
     EVE, ni en mensajes, ni en nada de eso, a los roles que usa la gente externa, ni siquiera el título de la
     página; que uno lo active para toda la campaña […] la idea es que la gente no sepa qué página es».
     **Dónde sale hoy «EVE»** (revisado en el código):

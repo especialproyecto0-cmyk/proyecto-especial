@@ -1151,6 +1151,38 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[con-ped-historial]` y `[pdg-sin-historial]` en `qa/escribe/e2e/52-historial-pedagogos.spec.mjs`;
       `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
 
+41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Propuesta (11 nov 2026)**, esperando
+    las decisiones del usuario. El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
+    EVE, ni en mensajes, ni en nada de eso, a los roles que usa la gente externa, ni siquiera el título de la
+    página; que uno lo active para toda la campaña […] la idea es que la gente no sepa qué página es».
+    **Dónde sale hoy «EVE»** (revisado en el código):
+    - el título de la pestaña, el nombre y el ícono de la app instalada (`index.html`,
+      `manifest.webmanifest`, `favicon.svg` con las letras), el encabezado de la entrada y del panel;
+    - mensajes: «Instala EVE», «EVE se actualizó», «Hay una versión nueva de EVE», los avisos al celular, «Entró a
+      EVE», «No está en EVE» (reuniones y contactos), las sesiones abiertas («app de EVE»);
+    - archivos: la plantilla de Excel del digitador (autor «EVE» y «entra a EVE › Sin internet»);
+    - unos pocos mensajes del servidor (reuniones, contactos, planillas de coordinadores).
+    **Propuesta:**
+    - Interruptor por campaña en Configuración del Admin, «Modo discreto». En `system_settings`, como el de los
+      pedagogos.
+    - Con el interruptor prendido, en vez de «EVE» sale un nombre neutro que escribe el Admin («Registro» si no
+      escribe nada) y un ícono sin letras, también en la app instalada.
+    - Quitar «EVE» de los mensajes para todos («Instala la app», «No está en la campaña»). Así el interruptor
+      solo cambia el nombre y el ícono, y lo nuevo no se escapa.
+    - Una QA que recorra las pantallas de cada rol de fuera y falle si aparece «EVE».
+    **Lo que el interruptor solo no tapa:**
+    - la dirección de la página: hace falta un dominio propio neutro (lo compra el usuario). Abierta desde ese
+      dominio, la app es neutra desde la entrada;
+    - la pantalla de entrada: sale antes de saber de qué campaña es quien entra. Por eso va el dominio, y el
+      equipo recuerda quedarse neutro;
+    - la app ya instalada con el nombre EVE: hay que instalarla de nuevo;
+    - los rastros en el código, que solo ve quien sabe de programación.
+    **Por decidir:**
+    - a quién aplica (recomendado: a todos menos el Admin);
+    - qué nombre se ve;
+    - si se compra el dominio neutro o, en vez de eso, la entrada queda neutra para todos.
+    Después, la maqueta.
+
 ## 10. Historial de entregas
 
 - **11 nov 2026** — Guía de pruebas: corregidos los pasos 4.21 y 4.22. El 4.21 mezclaba dos pantallas.

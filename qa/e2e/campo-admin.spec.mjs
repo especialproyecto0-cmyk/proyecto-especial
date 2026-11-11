@@ -69,7 +69,7 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     expect(none, 'no coinciden las inventadas').toBe(strangers.length)
     // La tabla por líder está en su pestaña
     await page.getByRole('tab', { name: /^Por líder · / }).click()
-    const ranking = page.locator('table').filter({ has: page.getByRole('columnheader', { name: 'Coincidencias' }) })
+    const ranking = page.locator('table').filter({ has: page.locator('th', { hasText: /^Coincidencias$/ }) })
     const byLeader = await ranking.evaluate((table) => {
       const col = [...table.tHead.rows[0].cells].findIndex((c) => c.textContent.trim() === 'Coincidencias')
       return [...table.tBodies[0].rows].map((r) => Number(r.cells[col]?.textContent ?? 0))

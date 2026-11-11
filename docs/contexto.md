@@ -1248,8 +1248,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       la foto y su lista de cruces no traen teléfono, dirección, puesto ni mesa.
     Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).
 
-43. **Comparar base externa: buscar a la gente y abrir su ficha** — **Propuesta con maqueta (11 nov 2026)**,
-    esperando el «dale». El usuario: «esos datos que me salen como vista previa, que también me deje buscarlos,
+43. **Comparar base externa: buscar a la gente y abrir su ficha** — **Hecho, en la rama (11 nov 2026)**, con
+    «dale, hazlo así como recomiendas». El usuario: «esos datos que me salen como vista previa, que también me deje buscarlos,
     la ficha, que me salga ahí todo». Hoy la pantalla muestra solo los tres números y la tabla por líder; la
     lista de personas solo sale en la vista previa del Excel o el PDF, donde no se busca ni se abre la ficha.
     - Debajo de los números, tres pestañas: «Coinciden», «Por líder» y «No coinciden».
@@ -1264,11 +1264,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       en todo el resultado.
     - Se eligió lo recomendado: en la fila solo nombre, cédula, líder y coordinador (lo demás en la ficha), y
       marcar en «No coinciden» a los que están en la campaña con otro rol.
+    - Cómo quedó: `ExternalCrossPanel.jsx` con las pestañas de siempre (`SubTabs`); la búsqueda, los filtros y
+      las páginas en `utils/externalCross.js` (sin tildes ni mayúsculas; buscar en 300 mil tarda milésimas).
+      El servidor (`ExternalCrossService.inCampaign`) devuelve `enCampana`: de las que no coinciden, las que
+      están como coordinador, líder o persona que no es afiliado (alguien del equipo, por ejemplo), por partes.
+      Eso último dice «Está en tu campaña, pero no es afiliado». El Excel de «No encontrados» trae esa columna.
     Maqueta (privada): https://claude.ai/artifact/1H6RcVts1tErpfgL4HyC55 (el resultado, la ficha encima y el
     celular).
 
 ## 10. Historial de entregas
 
+- **11 nov 2026** — Comparar base externa: buscar a la gente y abrir su ficha (punto 43), con «dale, hazlo así
+  como recomiendas». En la rama.
+  - El resultado sale en tres pestañas: «Coinciden» (buscador, filtros, de a 50, cada nombre abre la ficha),
+    «Por líder» (con «Ver su gente ›») y «No coinciden» (marca a los que están en la campaña con otro rol).
+  - Pruebas: servidor 988, pantallas 747; lint y compilación sin errores.
+  - Navegador en computador y celular: buscar por cédula y por apellido sin tildes, abrir la ficha y volver
+    con la búsqueda, «Ver su gente», el coordinador marcado en «No coinciden» con su ficha; sin errores.
+  - QA que mira: la prueba que ya había (`[ext-detalle]`) buscaba la tabla por líder con un título que ya no
+    está; se ajustó. Nueva `[ext-buscar] [ext-ficha] [ext-otro-rol]`. Las 4 bien, en computador y celular.
 - **11 nov 2026** — Los líderes solo ven nombre y cédula, también por el servidor (punto 42), con «sí hazlo».
   Subido a main («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo). QA completa
   que mira: 4538 bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y la base quedó

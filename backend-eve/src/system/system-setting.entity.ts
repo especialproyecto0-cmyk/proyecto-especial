@@ -17,6 +17,15 @@ export class SystemSetting {
   @Column({ default: false })
   hideNotFoundFromLeaders: boolean;
 
+  // «Los líderes solo ven nombre y cédula» (punto 42 del contexto): en
+  // GET /affiliates/by-leader/:cedula pedido por un Líder (también el
+  // coordinador que entra como líder), cada afiliado va solo con su nombre, su
+  // cédula y lo de la foto del volante: sin teléfono, dirección, barrio,
+  // ciudad, puesto ni mesa. Lo prende y lo apaga el Admin en Configuración. El
+  // Coordinador, el Admin, el Supervisor y el Visor siguen viendo todo.
+  @Column({ default: false })
+  leadersOnlyNameAndCedula: boolean;
+
   // Con un municipio (ej. "BARRANQUILLA"), los Líderes solo ven a los
   // afiliados que según el censo votan ahí — mismo alcance que
   // hideNotFoundFromLeaders (sus listas y el panel del Coordinador). Vacío: se

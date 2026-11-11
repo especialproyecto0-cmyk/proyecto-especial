@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { AffiliatesService, visibleToLeaders } from './affiliates.service.js';
+import { AffiliatesService, nameAndCedulaOnly, visibleToLeaders } from './affiliates.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -126,6 +126,73 @@ describe('AffiliatesService', () => {
       expect(sql).toContain(`a."crossStatus" <> 'not_found'`);
       expect(sql).toContain('a."votingMunicipality" = $2');
       expect(params).toEqual(['99', 'BARRANQUILLA']);
+    });
+  });
+
+  describe('«Los líderes solo ven nombre y cédula» (Configuración)', () => {
+    const full = {
+      personCedula: '123',
+      leaderCedula: '2001',
+      crossStatus: 'found',
+      photoPath: 'affiliates/123.jpg',
+      photoStatus: 'uploaded',
+      uploadedAt: new Date('2026-11-01T10:00:00Z'),
+      reviewedAt: null,
+      votingPlace: 'COL. SAN JOSÉ',
+      votingTable: '12',
+      votingAddress: 'CALLE 45',
+      votingZone: '02',
+      votingMunicipality: 'BARRANQUILLA',
+      enteredByName: 'Pedro',
+      person: { cedula: '123', firstName: 'MARÍA', lastName: 'ROJAS', phone: '3105550182', address: 'CRA 1', neighborhood: 'CENTRO', municipality: 'BARRANQUILLA' },
+    } as unknown as Affiliate;
+    const setting = (s: Partial<SystemSetting>) =>
+      ({ hideNotFoundFromLeaders: false, leadersMunicipality: null, leadersOnlyNameAndCedula: false, ...s }) as SystemSetting;
+
+    it('deja solo nombre, cédula y lo de la foto: sin teléfono, dirección, barrio, ciudad, puesto ni mesa', () => {
+      const out = nameAndCedulaOnly(full);
+      expect(out).toEqual({
+        personCedula: '123',
+        leaderCedula: '2001',
+        crossStatus: 'found',
+        photoPath: 'affiliates/123.jpg',
+        photoStatus: 'uploaded',
+        uploadedAt: full.uploadedAt,
+        reviewedAt: null,
+        person: { cedula: '123', firstName: 'MARÍA', lastName: 'ROJAS' },
+        nameOnly: true,
+      });
+      const text = JSON.stringify(out);
+      for (const hidden of ['3105550182', 'CRA 1', 'CENTRO', 'BARRANQUILLA', 'SAN JOSÉ', 'CALLE 45', 'Pedro']) expect(text).not.toContain(hidden);
+    });
+
+    it('prendido: al Líder le llega solo nombre y cédula; apagado, todo como siempre', async () => {
+      const { service, affiliatesRepository, settingsRepository } = buildService();
+      vi.mocked(affiliatesRepository.find).mockResolvedValue([full]);
+
+      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ leadersOnlyNameAndCedula: true }));
+      expect(await service.findByLeader('2001', true, true)).toEqual([nameAndCedulaOnly(full)]);
+
+      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({}));
+      expect(await service.findByLeader('2001', true, true)).toEqual([full]);
+    });
+
+    it('prendido, el Coordinador en su panel y los informes siguen viendo todo', async () => {
+      const { service, affiliatesRepository, settingsRepository } = buildService();
+      vi.mocked(affiliatesRepository.find).mockResolvedValue([full]);
+      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ leadersOnlyNameAndCedula: true }));
+
+      expect(await service.findByLeader('2001', true, false)).toEqual([full]);
+      expect(await service.findByLeader('2001', false)).toEqual([full]);
+    });
+
+    it('junto con «Ocultar a los Líderes los afiliados sin censo»: primero se ocultan, después se recortan', async () => {
+      const { service, affiliatesRepository, settingsRepository } = buildService();
+      const notFound = { personCedula: '456', crossStatus: 'not_found', person: { cedula: '456', firstName: 'JUAN', lastName: 'DÍAZ' } } as Affiliate;
+      vi.mocked(affiliatesRepository.find).mockResolvedValue([full, notFound]);
+      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ leadersOnlyNameAndCedula: true, hideNotFoundFromLeaders: true }));
+
+      expect(await service.findByLeader('2001', true, true)).toEqual([nameAndCedulaOnly(full)]);
     });
   });
 

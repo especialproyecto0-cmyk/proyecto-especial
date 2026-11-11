@@ -164,6 +164,14 @@ describe('SystemService', () => {
       expect(row.id).toBe(1);
     });
 
+    it('«Los líderes solo ven nombre y cédula» se prende y se apaga, y empieza apagado', async () => {
+      const { service } = withSetting();
+      expect((await service.getSettings()).leadersOnlyNameAndCedula).toBe(false);
+      expect((await service.updateSettings({ leadersOnlyNameAndCedula: true })).leadersOnlyNameAndCedula).toBe(true);
+      expect((await service.updateSettings({ leadersOnlyNameAndCedula: 'sí' })).leadersOnlyNameAndCedula).toBe(true);
+      expect((await service.updateSettings({ leadersOnlyNameAndCedula: false })).leadersOnlyNameAndCedula).toBe(false);
+    });
+
     it('rechaza un municipio absurdo', async () => {
       const { service } = withSetting();
       await expect(service.updateSettings({ leadersMunicipality: 'X'.repeat(121) })).rejects.toThrow('Ese municipio no es válido');

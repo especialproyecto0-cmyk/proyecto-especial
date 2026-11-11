@@ -256,22 +256,26 @@ function AffiliateCard({ affiliate, onPhotoUpload, onConfirmRemove, onRemovePhot
         <PhotoStatusBadge status={affiliate.photoStatus} />
       </div>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 mt-3">
-        {affiliate.person.phone && <Detail label="Tel">{affiliate.person.phone}</Detail>}
-        {affiliate.person.address && <Detail label="Dirección">{affiliate.person.address}</Detail>}
-        {affiliate.person.neighborhood && <Detail label="Barrio">{affiliate.person.neighborhood}</Detail>}
-        {affiliate.person.municipality && <Detail label="Ciudad">{affiliate.person.municipality}</Detail>}
-        {affiliate.votingPlace ? (
-          <Detail label="Puesto">
-            {affiliate.votingPlace}
-            {affiliate.votingTable && ` · Mesa ${affiliate.votingTable}`}
-          </Detail>
-        ) : (
-          <Detail label="Puesto" muted>
-            Pendiente de cruce
-          </Detail>
-        )}
-      </dl>
+      {/* Con «Los líderes solo ven nombre y cédula» (Configuración del Admin) el
+          servidor manda solo eso y lo marca con nameOnly: sin estos datos */}
+      {!affiliate.nameOnly && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 mt-3">
+          {affiliate.person.phone && <Detail label="Tel">{affiliate.person.phone}</Detail>}
+          {affiliate.person.address && <Detail label="Dirección">{affiliate.person.address}</Detail>}
+          {affiliate.person.neighborhood && <Detail label="Barrio">{affiliate.person.neighborhood}</Detail>}
+          {affiliate.person.municipality && <Detail label="Ciudad">{affiliate.person.municipality}</Detail>}
+          {affiliate.votingPlace ? (
+            <Detail label="Puesto">
+              {affiliate.votingPlace}
+              {affiliate.votingTable && ` · Mesa ${affiliate.votingTable}`}
+            </Detail>
+          ) : (
+            <Detail label="Puesto" muted>
+              Pendiente de cruce
+            </Detail>
+          )}
+        </dl>
+      )}
 
       <div className="mt-4 pt-4 border-t border-hairline">
         <div className="flex items-center gap-3">

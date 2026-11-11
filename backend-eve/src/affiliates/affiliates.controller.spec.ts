@@ -92,6 +92,14 @@ describe('AffiliatesController', () => {
       for (const role of ['admin', 'supervisor', 'viewer']) await controller.findByLeader('2001', as(role, 'x'));
       expect(service.findByLeader.mock.calls.map((c: unknown[]) => c[1])).toEqual([true, true, false, false, false]);
     });
+
+    it('«Los líderes solo ven nombre y cédula» solo cuenta en el panel del Líder (también el coordinador que entra como líder)', async () => {
+      service.findByLeader.mockClear();
+      await controller.findByLeader('2001', as('leader', '2001'));
+      await controller.findByLeader('2001', as('coordinator', '1001'));
+      for (const role of ['admin', 'supervisor', 'viewer']) await controller.findByLeader('2001', as(role, 'x'));
+      expect(service.findByLeader.mock.calls.map((c: unknown[]) => c[2])).toEqual([true, false, false, false, false]);
+    });
   });
 
   describe('foto del afiliado (sube el Líder directo a Amazon)', () => {

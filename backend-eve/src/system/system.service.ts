@@ -17,6 +17,7 @@ import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.ent
 
 export interface SettingsPatch {
   hideNotFoundFromLeaders?: unknown;
+  leadersOnlyNameAndCedula?: unknown;
   requireLocation?: unknown;
   leadersMunicipality?: unknown;
   pedagogosSeeHistory?: unknown;
@@ -24,6 +25,8 @@ export interface SettingsPatch {
 
 export interface SystemSettingsResponse {
   hideNotFoundFromLeaders: boolean;
+  // Los Líderes solo ven nombre y cédula de sus afiliados (ver SystemSetting)
+  leadersOnlyNameAndCedula: boolean;
   // Municipio (según el censo) al que se limita lo que ven los Líderes; null = todos
   leadersMunicipality: string | null;
   requireLocation: boolean;
@@ -306,6 +309,7 @@ export class SystemService {
       setting = this.settingsRepository.create({ id: 1 });
     }
     if (typeof patch.hideNotFoundFromLeaders === 'boolean') setting.hideNotFoundFromLeaders = patch.hideNotFoundFromLeaders;
+    if (typeof patch.leadersOnlyNameAndCedula === 'boolean') setting.leadersOnlyNameAndCedula = patch.leadersOnlyNameAndCedula;
     if (typeof patch.requireLocation === 'boolean') setting.requireLocation = patch.requireLocation;
     if (typeof patch.pedagogosSeeHistory === 'boolean') setting.pedagogosSeeHistory = patch.pedagogosSeeHistory;
     if (patch.leadersMunicipality !== undefined) {
@@ -332,6 +336,7 @@ export class SystemService {
   private toResponse(setting: SystemSetting): SystemSettingsResponse {
     return {
       hideNotFoundFromLeaders: setting.hideNotFoundFromLeaders,
+      leadersOnlyNameAndCedula: setting.leadersOnlyNameAndCedula ?? false,
       leadersMunicipality: setting.leadersMunicipality ?? null,
       requireLocation: setting.requireLocation,
       pedagogosSeeHistory: setting.pedagogosSeeHistory ?? false,

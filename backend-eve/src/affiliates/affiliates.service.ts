@@ -76,6 +76,25 @@ export function visibleToLeaders(
   return true;
 }
 
+// «Los líderes solo ven nombre y cédula» (Configuración, ver SystemSetting):
+// lo que le llega al Líder de cada afiliado. Lo justo para subir el volante:
+// nombre, cédula y el estado de la foto. Nada de teléfono, dirección, barrio,
+// ciudad, puesto, mesa, zona ni quién lo digitó.
+export function nameAndCedulaOnly(a: Affiliate) {
+  return {
+    personCedula: a.personCedula,
+    leaderCedula: a.leaderCedula,
+    crossStatus: a.crossStatus,
+    photoPath: a.photoPath,
+    photoStatus: a.photoStatus,
+    uploadedAt: a.uploadedAt,
+    reviewedAt: a.reviewedAt,
+    person: { cedula: a.person?.cedula ?? a.personCedula, firstName: a.person?.firstName, lastName: a.person?.lastName },
+    // Para que la pantalla del Líder no muestre «Pendiente de cruce» donde iba el puesto
+    nameOnly: true as const,
+  };
+}
+
 @Injectable()
 export class AffiliatesService {
   constructor(
@@ -384,7 +403,14 @@ export class AffiliatesService {
   // forLeaders: lo pide el Líder o el Coordinador (sus paneles), y entonces se
   // aplican los interruptores. El Admin, el Supervisor y el Visor (Informes ›
   // «Fichas para imprimir») ven a todos, como en Organización y en Exportar.
-  async findByLeader(leaderCedula: string, forLeaders = true): Promise<Affiliate[]> {
+  // byLeader: lo pide el Líder mismo (también el coordinador que entra como
+  // líder): con «Los líderes solo ven nombre y cédula» prendido, cada afiliado
+  // va solo con eso (ver nameAndCedulaOnly). El Coordinador en su panel lo ve todo.
+  async findByLeader(
+    leaderCedula: string,
+    forLeaders = true,
+    byLeader = false,
+  ): Promise<Array<Affiliate | ReturnType<typeof nameAndCedulaOnly>>> {
     const affiliates = await this.affiliatesRepository.find({
       where: { leaderCedula },
       relations: ['person'],
@@ -393,7 +419,8 @@ export class AffiliatesService {
     if (!forLeaders) return affiliates;
 
     const setting = await this.settingsRepository.findOneBy({ id: 1 });
-    return affiliates.filter((a) => visibleToLeaders(a, setting));
+    const visible = affiliates.filter((a) => visibleToLeaders(a, setting));
+    return byLeader && setting?.leadersOnlyNameAndCedula ? visible.map(nameAndCedulaOnly) : visible;
   }
 
   // Panel del Coordinador: cuántos afiliados tiene cada uno de sus líderes y

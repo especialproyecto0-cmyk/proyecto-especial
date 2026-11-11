@@ -279,6 +279,20 @@ function SettingsPanel({ user } = {}) {
     }
   }
 
+  // «Los líderes solo ven nombre y cédula» (apagado si nunca se tocó)
+  async function handleToggleLeadersOnlyName() {
+    const next = !settings.leadersOnlyNameAndCedula
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { leadersOnlyNameAndCedula: next })
+      setSettings(response.data)
+    } catch (err) {
+      showError('No se pudo guardar la configuración', err)
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
   async function handleToggleRequireLocation() {
     const next = !settings.requireLocation
     setSavingSettings(true)
@@ -605,6 +619,45 @@ function SettingsPanel({ user } = {}) {
                   />
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* «Los líderes solo ven nombre y cédula»: en la lista donde el Líder
+              sube los volantes, cada afiliado le llega solo con nombre y cédula
+              (lo recorta el servidor). Solo cuenta para quien entra como Líder,
+              también el coordinador que es líder con «Ver como: Líder». */}
+          {!settings.clientMode && hasToggles && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-medium text-gray-800 mb-1">Los líderes solo ven nombre y cédula</p>
+                  <p className="text-xs text-gray-500">
+                    En la lista donde el líder sube los volantes, cada afiliado sale solo con su nombre y su cédula: sin teléfono, dirección,
+                    barrio, ciudad, puesto ni mesa. Lo demás no cambia. Lo prendes y lo apagas cuando quieras.
+                  </p>
+                </div>
+                <button
+                  role="switch"
+                  aria-label="Los líderes solo ven nombre y cédula"
+                  aria-checked={settings.leadersOnlyNameAndCedula ?? false}
+                  onClick={handleToggleLeadersOnlyName}
+                  disabled={savingSettings}
+                  className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+                    settings.leadersOnlyNameAndCedula ? 'bg-purple-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                      settings.leadersOnlyNameAndCedula ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+              <p className={`text-xs mt-2 ${settings.leadersOnlyNameAndCedula ? 'text-purple-700' : 'text-gray-500'}`}>
+                {settings.leadersOnlyNameAndCedula
+                  ? 'Prendido: los líderes solo ven el nombre y la cédula de sus afiliados. También el coordinador que es líder, cuando entra como líder («Ver como: Líder»). Les cambia en menos de un minuto.'
+                  : 'Apagado: los líderes ven a sus afiliados como siempre.'}
+              </p>
             </div>
           )}
 

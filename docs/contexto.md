@@ -1086,6 +1086,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[sup-mov-registro]`, `[sup-mov-calendario]`, `[sup-mov-dia]` y `[sup-mov-excel]` en
       `qa/escribe/e2e/51-movimientos.spec.mjs` (campaña nueva, sin capturas automáticas ni trazas).
 
+39. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Propuesta** (11 nov 2026; esperando el
+    visto bueno). El usuario: «no me interesa que los pedagogos vean el historial de visitas, mejor quítaselo, o
+    hazme un botón para que yo se los pueda quitar o habilitar cuando quiera, pero en general; puede estar en
+    Configuración». Maqueta: https://claude.ai/artifact/P7ZpGPb3dnp1Xy1RNvnbv1 (privada).
+    - Hoy el Pedagogo de Líderes ve, en cada líder, todas las visitas anteriores (de cualquier pedagogo): fecha,
+      quién fue, lo que se anotó y las fotos. El de Afiliados no tiene historial.
+    - Propuesta:
+      - Configuración: «Los Pedagogos ven el historial de visitas», un interruptor para toda la campaña, debajo
+        de «Exigir ubicación a los Pedagogos»; arranca **apagado**.
+      - Apagado: en la ficha del líder no sale «Historial de visitas»; sale «Tú lo visitaste N veces · la última,
+        el …» (solo las suyas, sin lo anotado) y «Lo que se anotó en las visitas anteriores lo ve el admin». En el
+        mapa, «Ver historial / agregar nota» pasa a «Agregar nota». La lista sigue con el estado de cada líder
+        (Sin visitar, Volver a verlo…) para saber a quién ir.
+      - El servidor también lo cierra: con el interruptor apagado, el pedagogo no puede pedir las notas ni las
+        fotos de otras visitas.
+      - El Admin, el Supervisor y el Visor siguen viendo todo en Pedagogía.
+    - Por decidir: si con el interruptor apagado el pedagogo sigue viendo el estado de cada líder (recomendado) y
+      el «Tú lo visitaste N veces».
+
 ## 10. Historial de entregas
 
 - **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). Subido a main («súbelo a main»; main no

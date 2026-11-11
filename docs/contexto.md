@@ -1148,6 +1148,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       2. Mostrar la precisión de cada puesto y dejar que el admin lo corrija moviendo el punto en el mapa.
       3. Ubicar los puestos de todos los municipios de la campaña, no solo Barranquilla.
       4. Decir «en línea recta» y, al lado, «≈ X km caminando».
+    - Ejemplo del usuario (11 nov): «Calle 68 #62‑26 · Santa Ana» al «Colegio del Sagrado Corazón»: EVE dice
+      646 m; Google Maps, 800 m caminando (12 min). Medido sobre el mapa, la línea recta entre los dos puntos
+      es de unos 600 m: los dos puntos están bien ubicados (unos 50 m de diferencia) y lo que falta es la
+      vuelta por las calles (800 / 646 = 1,24).
+    - Para que sea como Google Maps hace falta la distancia por las calles, a pie:
+      - Google (Routes API, «Compute Route Matrix», nivel Essentials): 10.000 gratis al mes y después unos
+        US$5 por cada 1.000 (precio de lista; revisar la página de Google antes). Propuesta: pedirla solo para
+        los que quedan cerca del límite (los muy cerca y los muy lejos no cambian) y guardarla.
+      - O con OpenStreetMap en un servidor propio (OSRM): sin costo por consulta, pero hay que montar y
+        mantener ese servicio.
 
 ## 10. Historial de entregas
 

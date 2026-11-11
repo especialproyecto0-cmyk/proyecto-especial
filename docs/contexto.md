@@ -1163,8 +1163,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - archivos: la plantilla de Excel del digitador (autor «EVE» y «entra a EVE › Sin internet»);
     - unos pocos mensajes del servidor (reuniones, contactos, planillas de coordinadores).
     **Propuesta:**
-    - Interruptor por campaña en Configuración del Admin, «Modo discreto». En `system_settings`, como el de los
-      pedagogos.
+    - Interruptor por campaña, «Modo discreto». El usuario preguntó «¿pero admin o mejor super admin?».
+      Recomendado: **el Super Admin**, en Campañas (al crearla y en cada campaña), con el nombre neutro. El Admin
+      solo ve en Configuración que la campaña está en modo discreto. Razones:
+      - es la marca de la plataforma y va con el dominio neutro, que maneja el Super Admin;
+      - se deja puesto al crear la campaña, antes de repartir usuarios e instalar la app;
+      - un Admin no puede apagarlo por error y mostrarle el nombre a miles de personas.
+      Se guarda en la campaña (`public`), no en `system_settings`.
     - Con el interruptor prendido, en vez de «EVE» sale un nombre neutro que escribe el Admin («Registro» si no
       escribe nada) y un ícono sin letras, también en la app instalada.
     - Quitar «EVE» de los mensajes para todos («Instala la app», «No está en la campaña»). Así el interruptor

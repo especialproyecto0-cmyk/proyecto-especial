@@ -1225,19 +1225,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Al montar: comprar y conectar el dominio, y probar la app instalada en Android con un nombre propio (ver
       `docs/por-checar-al-montar.md`).
 
-42. **Los líderes solo ven nombre y cédula (botón del Admin)** — **Propuesta con maqueta (11 nov 2026)**,
-    esperando el «dale». El usuario pidió primero ocultar el puesto y la mesa. Después precisó: «es solo para
+42. **Los líderes solo ven nombre y cédula (botón del Admin)** — **Hecho, en la rama (11 nov 2026)**, con
+    «dale, hazlo así». El usuario pidió primero ocultar el puesto y la mesa. Después precisó: «es solo para
     líderes cuando suben los volantes y ya, no te metas con lo otro, solo me interesa un botón para que solo
     salga nombre y cédula».
     - Interruptor en Configuración del Admin, junto a «Ocultar a los Líderes los afiliados sin censo»: «Los
-      líderes solo ven nombre y cédula». Se prende y se apaga a mano.
+      líderes solo ven nombre y cédula». Se prende y se apaga a mano. Sale apagado si nunca se tocó.
     - Prendido, en la lista donde el líder sube los volantes, cada afiliado sale solo con nombre y cédula: sin
-      teléfono, dirección, barrio, ciudad, puesto ni mesa. Subir el volante sigue igual.
+      teléfono, dirección, barrio, ciudad, puesto ni mesa. Subir el volante sigue igual. La pantalla del líder
+      se pone al día sola cada 15 s.
     - El coordinador que también es líder: cuando entra como líder («Ver como: Líder») ve solo nombre y
       cédula, como cualquier líder. Lo pidió el usuario: «ten en cuenta si hay un coordinador que también es
-      líder». Su panel de coordinador («Mis Líderes») no cambia; ahí no sale ni el puesto ni la mesa.
+      líder». Su panel de coordinador («Mis Líderes») no cambia.
     - Lo demás no cambia: el Admin, el Supervisor, el Visor, los coordinadores y los informes, como siempre.
-    - Lo quita también el servidor en lo que se le manda al líder, no solo la pantalla.
+    - Lo quita el servidor en lo que le manda al líder (`GET /affiliates/by-leader` con rol líder; ver
+      `nameAndCedulaOnly` en `affiliates.service.ts`), no solo la pantalla. Con «Ocultar a los Líderes…»
+      prendido, primero se ocultan los sin censo y después se recortan los datos.
+    - **Pendiente, para preguntar al usuario:** el líder no tiene ninguna pantalla con el mapa, pero el
+      servidor le deja pedir las rutas del mapa (`/map/…`), que traen el puesto de sus afiliados. Solo se ve
+      llamando al servidor a mano. Se dejó así porque el usuario pidió no tocar lo demás.
     Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).
 
 ## 10. Historial de entregas

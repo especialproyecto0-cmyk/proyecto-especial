@@ -345,6 +345,14 @@ reales. Se van tachando a medida que se hacen.
       - Si se quiere tapar también la dirección del servidor de datos (solo se
         ve con las herramientas del navegador), darle un dominio propio y
         cambiar `VITE_API_URL`.
+- [ ] **Los líderes solo ven nombre y cédula** (11 nov 2026; punto 42 del
+      contexto). Al montar, se crea sola la columna `leadersOnlyNameAndCedula`
+      en `system_settings` de cada campaña, **apagada**: los líderes siguen
+      viendo a sus afiliados como siempre hasta que el Admin la prenda en
+      Configuración › «Los líderes solo ven nombre y cédula». Para probarlo en
+      una campaña de prueba: prenderlo y entrar como líder desde un celular (y
+      como un coordinador que también es líder, con «Ver como: Líder»): cada
+      afiliado sale solo con nombre y cédula, y el volante se sube igual.
 - [ ] **Historial de visitas de los Pedagogos** (11 nov 2026; punto 40 del
       contexto). Al montar, se crea sola la columna `pedagogosSeeHistory` en
       `system_settings` de cada campaña, **apagada**: desde ese momento los

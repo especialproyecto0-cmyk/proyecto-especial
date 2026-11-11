@@ -1186,6 +1186,12 @@
     "tag": "datos"
    },
    {
+    "id": "con-lid-solo-nombre",
+    "what": "Prende y apaga «Los líderes solo ven nombre y cédula».",
+    "expect": "Sale apagado si nunca se tocó. Prendido, en la lista donde el líder sube los volantes cada afiliado sale solo con su nombre y su cédula: sin teléfono, dirección, barrio, ciudad, puesto ni mesa. También el coordinador que es líder, cuando entra como líder («Ver como: Líder»). El Coordinador en su panel, tú, el Supervisor, el Visor y los informes siguen viendo todo. Apagado, como siempre.",
+    "tag": "datos"
+   },
+   {
     "id": "con-coord",
     "what": "Borra los datos de un coordinador y de un líder específicos.",
     "expect": "Muestra qué se va a borrar y pide confirmación.",
@@ -1316,6 +1322,12 @@
     "what": "Mira un afiliado que todavía no se ha cruzado.",
     "expect": "Dice “Puesto de votación: pendiente de cruce”.",
     "tag": null
+   },
+   {
+    "id": "lid-solo-nombre",
+    "what": "Con «Los líderes solo ven nombre y cédula» prendido, entra como líder.",
+    "expect": "Cada afiliado sale solo con su nombre, su cédula y el estado de la foto, y sigue subiendo el volante igual.",
+    "tag": "datos"
    }
   ]
  },

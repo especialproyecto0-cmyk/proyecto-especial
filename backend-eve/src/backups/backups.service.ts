@@ -6,6 +6,7 @@ import {
   OnApplicationBootstrap,
   OnApplicationShutdown,
   ServiceUnavailableException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
 import { createGzip } from 'node:zlib';
@@ -13,6 +14,7 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { Campaign } from '../tenancy/campaign.entity.js';
 import { deleteCampaignPhotos } from '../shared/campaign-photos.js';
@@ -118,6 +120,8 @@ export class BackupsService
   constructor(
     private readonly tenancy: TenancyService,
     private readonly main: DataSource,
+    // «Movimientos»: cada campaña restaurada lo anota, con cuántos quedaron (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   // Amazon S3 en Railway (bucket de respaldos); una carpeta si
@@ -663,6 +667,10 @@ export class BackupsService
       }
     }
 
+    // Cuántos había antes en cada una (para «Movimientos»)
+    const before = new Map<number, { affiliates: number; leaders: number; coordinators: number } | null>();
+    for (const t of existing) before.set(t, (await this.movements?.liveCounts(t)) ?? null);
+
     // Las campañas que ya no existen (ej. una eliminada) se vuelven a crear
     // con su mismo número, vacías, y luego se llenan.
     const created: number[] = [];
@@ -709,6 +717,24 @@ export class BackupsService
       this.logger.log(
         `Restaurado ${meta.id}: campañas ${targets.join(', ') || '—'}${opts.includeShared ? ' + compartido' : ''} (por ${opts.by ?? '?'})`,
       );
+      for (const t of targets) {
+        const after = await this.movements?.liveCounts(t);
+        const b = before.get(t);
+        await this.movements?.record(t, {
+          kind: 'restauracion',
+          title: `Se restauró el respaldo del ${bogotaLabel(summary.header.createdAt)}`,
+          actor: { name: opts.by ?? 'Super Admin', role: 'superadmin' },
+          counts: {
+            affiliates: after?.affiliates ?? 0,
+            leaders: after?.leaders ?? 0,
+            coordinators: after?.coordinators ?? 0,
+            affiliatesBefore: b?.affiliates ?? 0,
+            leadersBefore: b?.leaders ?? 0,
+            coordinatorsBefore: b?.coordinators ?? 0,
+          },
+          detail: created.includes(t) ? 'La campaña se volvió a crear' : null,
+        });
+      }
       return { ...result, created, safetyBackupId: safety?.id ?? null };
     } catch (err) {
       for (const t of created)

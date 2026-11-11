@@ -1365,6 +1365,8 @@ export class DigitizersService {
   private async addAffiliate(
     user: User,
     input: PersonInput & { leaderCedula?: string },
+    // 'excel': viene de su Excel sin internet (así sale en «Movimientos»)
+    via?: 'excel',
   ): Promise<
     { kind: 'created' | 'pending'; message: string | null; kept: boolean; draftId?: number } | { kind: 'same' | 'cross'; message: string; kept?: undefined }
   > {
@@ -1398,7 +1400,7 @@ export class DigitizersService {
       const draft = await this.sheets.saveDraft(this.entryOptions(user).enteredBy!, leaderCedula, data);
       return { kind: 'pending', message: existingPersonMessage(roles, 'afiliado', true), kept: !!roles?.length, draftId: draft.id };
     }
-    await this.affiliatesService.create({ ...data, leaderCedula }, this.entryOptions(user, roles));
+    await this.affiliatesService.create({ ...data, leaderCedula }, { ...this.entryOptions(user, roles), ...(via ? { via } : {}) });
     return { kind: 'created', message: existingPersonMessage(roles, 'afiliado'), kept: !!roles?.length };
   }
 
@@ -1576,7 +1578,7 @@ export class DigitizersService {
         continue;
       }
       try {
-        const out = await this.addAffiliate(user, row);
+        const out = await this.addAffiliate(user, row, 'excel');
         results.push({ ...base, kind: out.kind, message: out.message ?? '' });
       } catch (err) {
         if (!(err instanceof HttpException)) throw err;

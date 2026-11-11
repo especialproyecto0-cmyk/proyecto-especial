@@ -321,6 +321,22 @@ reales. Se van tachando a medida que se hacen.
       Medido con 270 mil personas en la campaña de origen: la lista del
       verificador ~0,01 s; el avance del Super Admin ~1,3 s; integrar suma
       ~0,8 s para saber qué está aprobado.
+- [ ] **Movimientos de cada campaña** (10 nov 2026; ver ADR 0010 y
+      `backend-eve/src/movements/`). Al arrancar se crean solas cuatro tablas
+      en `public`: `campaign_movements`, `campaign_day_activity`,
+      `campaign_day_totals` y `campaign_movement_starts`. Después de montar:
+      - El primer arranque anota en cada campaña desde cuándo se registra (la
+        hora de ese arranque). Todo servidor que corra tiene que llevar este
+        código: lo que entre por uno viejo después de esa hora no queda ni
+        anotado ni reconstruido.
+      - A los 3 minutos (y después cada hora; con dos servidores lo hace uno
+        solo) se reconstruye lo de antes con la fecha de registro y se mide el
+        total del día. Revisar en Super Admin › Movimientos que una campaña con
+        datos muestre su historia marcada «reconstruido» y la curva.
+      - Subir un Excel y borrar algo en una campaña de prueba: deben salir en
+        el día de hoy con el archivo, quién y el motivo.
+      - `MOVEMENTS_AUTO=false` apaga la vuelta de cada hora (solo para
+        pruebas).
 
 ## Del análisis a gran escala (octubre 2026)
 

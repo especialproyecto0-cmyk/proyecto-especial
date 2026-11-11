@@ -18,6 +18,16 @@ export interface EntryOptions {
   // Lo integra el Admin desde una planilla: ya vio «ya se había eliminado» antes de integrar, así que
   // no le vuelve a salir en «Volvieron a entrar»
   seenByAdmin?: boolean;
+  // Para «Movimientos» (ADR 0010): 'excel' = el Excel sin internet del digitador (se suma por persona);
+  // 'planilla' y 'visor' = lo integra el Admin y queda en un solo movimiento (no se suma uno por uno)
+  via?: 'excel' | 'planilla' | 'visor';
+}
+
+// Cómo se cuenta lo uno por uno en «Movimientos» (null = lo anota quien llamó, en un movimiento)
+export function entryHow(opts: EntryOptions): 'manual' | 'digitado' | 'excel' | null {
+  if (opts.via === 'planilla' || opts.via === 'visor') return null;
+  if (opts.via === 'excel') return 'excel';
+  return opts.enteredBy ? 'digitado' : 'manual';
 }
 
 interface PersonFieldsInput {

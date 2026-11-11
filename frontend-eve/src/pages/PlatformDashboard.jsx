@@ -12,6 +12,7 @@ import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
 import PlatformPlaces from './PlatformPlaces.jsx'
 import PlatformTransportPoints from './PlatformTransportPoints.jsx'
 import PlatformSecurity from './PlatformSecurity.jsx'
+import PlatformMovements from './PlatformMovements.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { recoveryLeftText, recoveryLow } from '../utils/twoFactor.js'
@@ -26,6 +27,7 @@ const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: 
 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
+  { id: 'movements', label: 'Movimientos' },
   { id: 'requests', label: 'Digitación' },
   { id: 'neighborhoods', label: 'Barrios y ciudades' },
   { id: 'transportPoints', label: 'Puntos de transporte' },
@@ -55,6 +57,8 @@ function PlatformDashboard({ user, onLogout }) {
   const [places, setPlaces] = useState({ neighborhoods: 0, cities: 0 })
   // «Gestionar ›» en una campaña: abre Digitación con esa campaña a la vista
   const [focusCampaign, setFocusCampaign] = useState(null)
+  // «Movimientos ›» en una campaña: abre Movimientos con esa campaña
+  const [movementsCampaign, setMovementsCampaign] = useState(null)
   // «Integrar lo verificado» desde Verificación: abre Integrar con las dos campañas ya escogidas
   const [integratePreset, setIntegratePreset] = useState(null)
   // Su verificación en dos pasos: con pocos códigos de respaldo, se avisa arriba
@@ -193,6 +197,7 @@ function PlatformDashboard({ user, onLogout }) {
             setTab(id)
             setFocusCampaign(null)
             setIntegratePreset(null)
+            setMovementsCampaign(null)
             if (id === 'requests') loadRequests()
             if (id === 'neighborhoods') loadNeighborhoods()
             if (id === 'security') loadSecurity()
@@ -243,6 +248,14 @@ function PlatformDashboard({ user, onLogout }) {
           />
         )}
         {tab === 'backups' && <PlatformBackups />}
+        {tab === 'movements' && (
+          <PlatformMovements
+            key={`${movementsCampaign ?? 'primera'}-${campaigns.length > 0}`}
+            campaigns={campaigns}
+            focusCampaignId={movementsCampaign}
+            loading={loading}
+          />
+        )}
 
         {tab === 'campaigns' && (
           <>
@@ -261,6 +274,11 @@ function PlatformDashboard({ user, onLogout }) {
                     setFocusCampaign(c.id)
                     setTab('requests')
                     loadRequests()
+                    window.scrollTo({ top: 0 })
+                  }}
+                  onMovements={() => {
+                    setMovementsCampaign(c.id)
+                    setTab('movements')
                     window.scrollTo({ top: 0 })
                   }}
                 />
@@ -332,7 +350,7 @@ function PlatformDashboard({ user, onLogout }) {
   )
 }
 
-function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigitization }) {
+function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigitization, onMovements }) {
   // Preguntas en una ventana de la app, no la del navegador
   const [confirm, confirmDialog] = useConfirm()
   const [editing, setEditing] = useState(false)
@@ -544,6 +562,9 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
               className="text-sm bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
             >
               {entering === c.id ? 'Entrando...' : 'Entrar como soporte'}
+            </button>
+            <button onClick={onMovements} className={secondary}>
+              Movimientos ›
             </button>
             <button onClick={() => setEditing(true)} className={secondary}>
               Editar

@@ -123,7 +123,8 @@ describe('«Del Visor»: agregar y no agregar, en bloque', () => {
     expect(res.added).toBe(1);
     expect(affiliates.create).toHaveBeenCalledWith(
       expect.objectContaining({ cedula: '111', leaderCedula: 'L2', firstName: 'ANA', lastName: 'RÍOS' }),
-      { enteredBy: { username: 'visor', name: 'VICTOR VISOR (Visor)' }, seenByAdmin: true },
+      // via 'visor': en «Movimientos» queda en un solo movimiento (no se suma uno por uno)
+      { enteredBy: { username: 'visor', name: 'VICTOR VISOR (Visor)' }, seenByAdmin: true, via: 'visor' },
     );
     expect(repo.update.mock.calls[0][1]).toMatchObject({ status: 'added', addedLeaderCedula: 'L2', decidedByName: 'ADMIN' });
     expect(repo.update.mock.calls[1][1]).toMatchObject({ status: 'rejected', rejectReason: 'cruce' });

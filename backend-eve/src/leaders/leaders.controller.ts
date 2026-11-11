@@ -6,6 +6,7 @@ import { LeadersService } from './leaders.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { RecordUpload } from '../movements/record-upload.interceptor.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
@@ -51,6 +52,7 @@ export class LeadersController {
   // POST /leaders/bulk-upload   (form-data, campo "file", opcionales "sheetName" y "coordinatorCedula")
   @Post('bulk-upload')
   @Roles('admin')
+  @RecordUpload('leaders')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   async bulkUpload(
     @UploadedFile() file: Express.Multer.File,

@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
-import { EntryOptions, enteredByColumns, fillMissingPersonFields } from '../shared/entry-options.js';
+import { Injectable, BadRequestException, Optional } from '@nestjs/common';
+import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } from '../shared/entry-options.js';
+import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Coordinator } from './coordinator.entity.js';
@@ -52,6 +53,8 @@ export class CoordinatorsService {
     private readonly peopleRepository: Repository<Person>,
     @InjectRepository(Group)
     private readonly groupsRepository: Repository<Group>,
+    // «Movimientos» de la campaña (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   findAll(): Promise<Coordinator[]> {
@@ -124,6 +127,8 @@ export class CoordinatorsService {
     }
 
     const saved = await this.coordinatorsRepository.save(coordinator);
+    const how = entryHow(opts);
+    if (how && isNew) await this.movements?.countEntry('coordinator', how, { added: 1 }, opts.enteredBy?.name ?? opts.adminName ?? null);
     return { coordinator: saved, isNew, personExisted };
   }
 
@@ -344,5 +349,6 @@ export class CoordinatorsService {
     }
 
     await this.coordinatorsRepository.delete({ personCedula });
+    await this.movements?.countEntry('coordinator', 'ficha', { removed: 1 });
   }
 }

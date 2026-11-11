@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
-import { EntryOptions, enteredByColumns, fillMissingPersonFields } from '../shared/entry-options.js';
+import { Injectable, BadRequestException, Optional } from '@nestjs/common';
+import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } from '../shared/entry-options.js';
+import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Leader } from './leader.entity.js';
@@ -58,6 +59,8 @@ export class LeadersService {
     private readonly pedagogyNotesRepository: Repository<PedagogyNote>,
     @InjectRepository(Affiliate)
     private readonly affiliatesRepository: Repository<Affiliate>,
+    // «Movimientos» de la campaña (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   findAll(): Promise<Leader[]> {
@@ -151,18 +154,26 @@ export class LeadersService {
     // nada si la cédula ya es afiliado de otro líder (gana quien la tenía
     // primero, igual que en cualquier otro alta de afiliado) ni si ya tenía
     // su propio registro.
-    await this.ensureSelfAffiliate(person.cedula);
+    const selfAdded = await this.ensureSelfAffiliate(person.cedula);
+
+    const how = entryHow(opts);
+    const who = opts.enteredBy?.name ?? opts.adminName ?? null;
+    if (how && isNew) await this.movements?.countEntry('leader', how, { added: 1 }, who);
+    if (how && selfAdded) await this.movements?.countEntry('affiliate', how, { added: 1 }, who);
 
     return { leader: saved, isNew, personExisted };
   }
 
-  private async ensureSelfAffiliate(personCedula: string): Promise<void> {
-    await this.affiliatesRepository.manager.query(
+  // true: se creó su propio afiliado (no lo tenía)
+  private async ensureSelfAffiliate(personCedula: string): Promise<boolean> {
+    const rows: unknown[] = await this.affiliatesRepository.manager.query(
       `INSERT INTO affiliates ("personCedula", "leaderCedula")
        VALUES ($1, $1)
-       ON CONFLICT ("personCedula") DO NOTHING`,
+       ON CONFLICT ("personCedula") DO NOTHING
+       RETURNING 1`,
       [personCedula],
     );
+    return Array.isArray(rows) && rows.length > 0;
   }
 
   // ---- CARGA MASIVA: por LOTES, con SQL directo — ver explicación completa en
@@ -325,12 +336,15 @@ export class LeadersService {
     // por lote, para TODOS los líderes del batch (nuevos y ya existentes: es
     // ON CONFLICT DO NOTHING, así que a los que ya tenían su propio afiliado
     // no les pasa nada).
-    await this.leadersRepository.manager.query(
+    // RETURNING: los que de verdad se crearon (para «Movimientos»: el líder nuevo también es afiliado)
+    const selfRows: Array<{ personCedula: string }> = await this.leadersRepository.manager.query(
       `INSERT INTO affiliates ("personCedula", "leaderCedula")
        SELECT unnest($1::text[]), unnest($1::text[])
-       ON CONFLICT ("personCedula") DO NOTHING`,
+       ON CONFLICT ("personCedula") DO NOTHING
+       RETURNING "personCedula"`,
       [cedulas],
     );
+    const selfAdded = new Set((Array.isArray(selfRows) ? selfRows : []).map((r) => r.personCedula));
 
     batch.forEach((row) => {
       results.push({
@@ -339,6 +353,7 @@ export class LeadersService {
         lastName: row.lastName,
         success: true,
         isNew: !existingSet.has(row.cedula),
+        ...(selfAdded.has(row.cedula) ? { selfAffiliate: true } : {}),
       });
     });
   }
@@ -414,7 +429,9 @@ export class LeadersService {
     // propio (leaderCedula = su cédula): si su cédula era afiliado de OTRO
     // líder (ensureSelfAffiliate no pisa a quien la tenía primero), ese
     // afiliado es del otro líder y no se toca.
-    await this.affiliatesRepository.delete({ personCedula, leaderCedula: personCedula });
+    const self = await this.affiliatesRepository.delete({ personCedula, leaderCedula: personCedula });
     await this.leadersRepository.delete({ personCedula });
+    await this.movements?.countEntry('leader', 'ficha', { removed: 1 });
+    if (self?.affected) await this.movements?.countEntry('affiliate', 'ficha', { removed: self.affected });
   }
 }

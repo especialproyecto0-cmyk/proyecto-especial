@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { MovementsService } from '../movements/movements.service.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { NotebookContact } from './notebook.entities.js';
@@ -73,6 +75,8 @@ export class ContactsService {
     private readonly repo: Repository<NotebookContact>,
     @Optional() private readonly affiliates?: AffiliatesService,
     @Optional() private readonly removals?: AffiliateRemovalsService,
+    // «Movimientos» de la campaña (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   // ---- Lo del Visor ----
@@ -399,15 +403,21 @@ export class ContactsService {
       [list.ids],
     )) as Row[];
     const results: Array<{ id: number; name: string; ok: boolean; message: string | null }> = [];
+    // Para «Movimientos»: cuántos entraron y de qué Visor (solo números y su nombre)
+    const tally = { affiliatesIn: 0, existing: 0, crosses: 0, errors: 0 };
+    const visors = new Set<string>();
     for (const r of rows) {
       const leaderCedula = leaderOf.get(r.id) || r.leaderCedula || '';
       const who = name(r.firstName, r.lastName);
+      const visorName = r.visorName ?? r.visorUsername ?? 'Visor';
       try {
         await this.assertLeader(leaderCedula);
-        await this.affiliates.create(
+        const { isNew } = await this.affiliates.create(
           { cedula: r.cedula as string, firstName: r.firstName, lastName: r.lastName, phone: r.phone ?? undefined, leaderCedula },
-          { enteredBy: { username: r.visorUsername ?? 'visor', name: `${r.visorName ?? r.visorUsername ?? 'Visor'} (Visor)` }, seenByAdmin: true },
+          { enteredBy: { username: r.visorUsername ?? 'visor', name: `${visorName} (Visor)` }, seenByAdmin: true, via: 'visor' },
         );
+        tally[isNew ? 'affiliatesIn' : 'existing']++;
+        visors.add(visorName);
         await this.repo.update(
           { id: r.id },
           { status: 'added', addedLeaderCedula: leaderCedula, decidedAt: now, decidedByName: adminName.slice(0, 160), rejectReason: null, rejectNote: null },
@@ -419,9 +429,17 @@ export class ContactsService {
         if (message.startsWith('Cruzado')) {
           await this.repo.update({ id: r.id }, { status: 'rejected', rejectReason: 'cruce', rejectNote: message.slice(0, 300), decidedAt: now, decidedByName: adminName.slice(0, 160) });
         }
+        tally[message.startsWith('Cruzado') ? 'crosses' : 'errors']++;
+        visors.add(visorName);
         results.push({ id: r.id, name: who, ok: false, message });
       }
     }
+    if (rows.length > 0)
+      await this.movements?.record(tenantStorage.getStore()?.campaignId, {
+        kind: 'integracion',
+        title: `Agregó contactos del Visor (${[...visors].slice(0, 3).join(', ')}${visors.size > 3 ? ` y ${visors.size - 3} más` : ''})`,
+        counts: tally,
+      });
     return { added: results.filter((r) => r.ok).length, results, missing: list.ids.length - rows.length };
   }
 

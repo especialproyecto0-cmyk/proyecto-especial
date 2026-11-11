@@ -20,6 +20,7 @@ import {
 import { campaignResponsibles } from './campaign-responsibles.js';
 import { CampaignHits, LeaderInfo, ListCrossHit, listCedulas, summarizeListCross } from './list-cross.js';
 import { BackupsService } from '../backups/backups.service.js';
+import { MovementsService } from '../movements/movements.service.js';
 import { copyIntegrationPhotosLater, photosToCopy } from './integration-photos.js';
 import { CampaignVerifyService } from '../campaign-verify/campaign-verify.service.js';
 import { onlyVerified } from '../campaign-verify/verify-rules.js';
@@ -52,6 +53,8 @@ export class CampaignOpsService {
     private readonly backups: BackupsService,
     @Optional() private readonly verify?: CampaignVerifyService,
     @Optional() private readonly jobs?: PlatformJobs,
+    // «Movimientos»: lo que entró queda en la campaña de destino (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   // «Verificar antes de integrar» (ver campaign-verify/verify-rules.ts): si
@@ -723,6 +726,19 @@ export class CampaignOpsService {
     const { people, ...counts } = summary;
     const photos = await photosToCopy(this.main, source.id, destination.id, people);
     copyIntegrationPhotosLater(this.main, source.id, destination.id, photos);
+    await this.movements?.record(destination.id, {
+      kind: 'integracion',
+      title: `Se integró «${source.name}» en esta campaña`,
+      actor: { name: by ?? 'Super Admin', role: 'superadmin' },
+      counts: {
+        affiliatesIn: counts.newAffiliates,
+        leadersIn: counts.newLeaders,
+        coordinatorsIn: counts.newCoordinators,
+        existing: counts.sameLeaderAffiliates + counts.keptLeaders + counts.keptCoordinators,
+        crosses: counts.conflicts,
+        errors: counts.skipped,
+      },
+    });
 
     return {
       source: { id: source.id, name: source.name },
@@ -1075,6 +1091,22 @@ export class CampaignOpsService {
     const { people, ...rest } = result;
     const photos = await photosToCopy(this.main, source.id, destination.id, people);
     copyIntegrationPhotosLater(this.main, source.id, destination.id, photos);
+    const placed = (rest as { detail?: Array<{ role: string; outcome: string }> }).detail ?? [];
+    const fresh = (role: string) => placed.filter((p) => p.role === role && p.outcome === 'new').length;
+    await this.movements?.record(destination.id, {
+      kind: 'integracion',
+      title: `Se integraron personas de «${source.name}» en esta campaña`,
+      actor: { name: by ?? 'Super Admin', role: 'superadmin' },
+      counts: {
+        affiliatesIn: fresh('affiliate'),
+        leadersIn: fresh('leader'),
+        coordinatorsIn: fresh('coordinator'),
+        existing: rest.counts.already,
+        moved: rest.counts.moved,
+        kept: rest.counts.kept,
+        invalid: rest.counts.invalid,
+      },
+    });
     return { ...rest, photos: photos.length, autoCross: result.notCrossed > 0 && destination.type === 'edil' };
   }
 }

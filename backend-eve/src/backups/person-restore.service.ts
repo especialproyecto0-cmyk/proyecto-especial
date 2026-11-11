@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
 import { BackupsService, bogotaLabel } from './backups.service.js';
 import { readBackup } from './backup-format.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
@@ -65,6 +66,8 @@ export class PersonRestoreService {
     private readonly backups: BackupsService,
     private readonly tenancy: TenancyService,
     private readonly main: DataSource,
+    // «Movimientos» de la campaña (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   // ¿Está esa cédula en ese respaldo? (para buscar en cuál, del más nuevo al
@@ -161,7 +164,20 @@ export class PersonRestoreService {
     } finally {
       await qr.release();
     }
-    return { backup: l.label, totals: opsTotals(ops), skipped: ops.skipped, kept: ops.kept, photosMissing };
+    const totals = opsTotals(ops);
+    await this.movements?.record(campaignId, {
+      kind: 'restauracion',
+      title: `Restauró personas del respaldo del ${l.label}`,
+      actor: { name: by || 'Super Admin', role: 'superadmin' },
+      counts: {
+        affiliatesIn: totals.affiliatesAdded,
+        leadersIn: totals.leadersAdded,
+        coordinatorsIn: totals.coordinatorsAdded,
+        moved: totals.affiliatesMoved + totals.leadersMoved + totals.coordinatorsMoved,
+        credentials: totals.accountsAdded,
+      },
+    });
+    return { backup: l.label, totals, skipped: ops.skipped, kept: ops.kept, photosMissing };
   }
 
   // ---------------- Leer el respaldo y la base ----------------

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource, Repository } from 'typeorm';
@@ -12,6 +12,7 @@ import { campaignInfo } from '../auth/auth.service.js';
 import { CensusService } from '../census/census.service.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
 import { BackupsService } from '../backups/backups.service.js';
+import { MovementsService } from '../movements/movements.service.js';
 import { errorText } from '../backups/backup-format.js';
 
 export interface CreateCampaignInput {
@@ -33,6 +34,8 @@ export class PlatformService {
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     private readonly censusService: CensusService,
     private readonly backups: BackupsService,
+    // «Movimientos»: una campaña nueva se registra desde que se crea (ver ADR 0010)
+    @Optional() private readonly movements?: MovementsService,
   ) {}
 
   // Cada campaña con sus totales — contados directo en su espacio.
@@ -89,6 +92,7 @@ export class PlatformService {
     if (!firstName || !lastName) throw new BadRequestException('Faltan los nombres y apellidos del responsable');
 
     const campaign = await this.tenancy.createCampaign(name, type);
+    await this.movements?.startFresh(campaign.id).catch(() => undefined);
     const credentials = await this.tenancy.run(campaign.id, () => this.usersService.createCampaignAdmin(firstName.toUpperCase(), lastName.toUpperCase()));
     return { campaign: campaignInfo(campaign), credentials, securityCode: campaign.securityCode };
   }

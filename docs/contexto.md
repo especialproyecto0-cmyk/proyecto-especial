@@ -1241,13 +1241,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Lo quita el servidor en lo que le manda al líder (`GET /affiliates/by-leader` con rol líder; ver
       `nameAndCedulaOnly` en `affiliates.service.ts`), no solo la pantalla. Con «Ocultar a los Líderes…»
       prendido, primero se ocultan los sin censo y después se recortan los datos.
-    - **Pendiente, para preguntar al usuario:** el líder no tiene ninguna pantalla con el mapa, pero el
-      servidor le deja pedir las rutas del mapa (`/map/…`), que traen el puesto de sus afiliados. Solo se ve
-      llamando al servidor a mano. Se dejó así porque el usuario pidió no tocar lo demás.
+    - **Tampoco por otro lado (11 nov, «sí hazlo», como tema de seguridad; en la rama):** con el botón prendido, el
+      servidor no le responde al líder las rutas del mapa (`/map/…`, también el Excel), que traen el puesto
+      y la mesa. Ninguna pantalla del líder las usa. Y al subir el volante, la respuesta le llega recortada
+      igual que su lista. Se revisaron todas las rutas que el servidor le deja pedir al líder: ver o quitar
+      la foto y su lista de cruces no traen teléfono, dirección, puesto ni mesa.
     Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).
 
 ## 10. Historial de entregas
 
+- **11 nov 2026** — Los líderes solo ven nombre y cédula, también por el servidor (punto 42), con «sí hazlo».
+  En la rama.
+  - Con el botón prendido, el servidor no le responde al líder ninguna ruta del mapa (traen el puesto y la
+    mesa), ni al coordinador que entra como líder.
+  - La respuesta de subir el volante también le llega recortada.
+  - Se revisaron todas las rutas que el líder puede pedir: las demás no traen esos datos.
+  - Pruebas del servidor: 985; lint y compilación sin errores. QA `54-solo-nombre-cedula` con los casos
+    nuevos: 3 bien.
 - **11 nov 2026** — Los líderes solo ven nombre y cédula (punto 42), con «dale, hazlo así». Subido a main
   («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo).
   - En Configuración, el Admin prende o apaga «Los líderes solo ven nombre y cédula». Sale apagado.
@@ -1261,8 +1271,6 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     paso de la prueba misma: el coordinador necesita «Mis Líderes» prendido para ver a sus líderes.
   - QA completa que mira: 4533 bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y
     la base quedó como estaba.
-  - Queda para preguntar: el servidor deja al líder pedir el mapa (`/map/…`), que trae el puesto, aunque
-    no tenga pantalla para verlo.
 - **11 nov 2026** — Modo discreto (punto 41, ADR 0011), con «dale, hazlo así como recomiendas». Subido a main
   («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo). Antes de subir se corrieron
   otra vez las dos QA completas: la que mira, 4527 bien, 0 fallas (22 saltadas); la que escribe, 112 bien,

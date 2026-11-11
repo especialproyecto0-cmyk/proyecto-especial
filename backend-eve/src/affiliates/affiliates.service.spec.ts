@@ -186,6 +186,18 @@ describe('AffiliatesService', () => {
       expect(await service.findByLeader('2001', false)).toEqual([full]);
     });
 
+    it('al subir la foto, la respuesta al Líder también va recortada (al Admin, completa)', async () => {
+      const { service, affiliatesRepository, settingsRepository } = buildService();
+      vi.mocked(affiliatesRepository.findOne).mockResolvedValue(full);
+
+      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({ leadersOnlyNameAndCedula: true }));
+      expect(await service.uploadPhoto('123', 'c1/afiliados/123.jpg', true)).toEqual(nameAndCedulaOnly(full));
+      expect(await service.uploadPhoto('123', 'c1/afiliados/123.jpg', false)).toEqual(full);
+
+      vi.mocked(settingsRepository.findOneBy).mockResolvedValue(setting({}));
+      expect(await service.uploadPhoto('123', 'c1/afiliados/123.jpg', true)).toEqual(full);
+    });
+
     it('junto con «Ocultar a los Líderes los afiliados sin censo»: primero se ocultan, después se recortan', async () => {
       const { service, affiliatesRepository, settingsRepository } = buildService();
       const notFound = { personCedula: '456', crossStatus: 'not_found', person: { cedula: '456', firstName: 'JUAN', lastName: 'DÍAZ' } } as Affiliate;

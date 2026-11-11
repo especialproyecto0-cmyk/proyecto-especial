@@ -283,7 +283,7 @@ export class AffiliatesController {
       throw new BadRequestException('Foto inválida');
     }
 
-    return this.affiliatesService.uploadPhoto(cedula, photoUrl);
+    return this.affiliatesService.uploadPhoto(cedula, photoUrl, role === 'leader');
   }
 
   // El Líder quita la foto de un afiliado suyo, si todavía no está validada:

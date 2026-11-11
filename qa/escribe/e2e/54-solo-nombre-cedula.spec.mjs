@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { settle } from '../../e2e/lib.mjs'
+import { request } from '../../lib/api.mjs'
+import { FOTOS } from '../../datos/fotos-prueba.mjs'
 import { APP_URL } from '../../lib/env.mjs'
 import {
   RUN,
@@ -8,6 +10,7 @@ import {
   expectHealthy,
   fullName,
   getOk,
+  leaderUploadsPhoto,
   makeAffiliate,
   makeCampaign,
   makeCoordinator,
@@ -18,8 +21,9 @@ import {
 
 // «Los líderes solo ven nombre y cédula» (Configuración, punto 42 del contexto), en una campaña nueva de la copia:
 // sale apagado si nunca se tocó; el Admin lo prende y, en la lista donde el líder sube los volantes, cada afiliado le
-// llega solo con nombre, cédula y lo de la foto (también al coordinador que es líder cuando entra como líder). El
-// Coordinador en su panel y el Admin siguen viendo todo. Se apaga y vuelve como siempre.
+// llega solo con nombre, cédula y lo de la foto (también al coordinador que es líder cuando entra como líder). Tampoco
+// lo saca por otro lado: el mapa le dice que no y al subir el volante la respuesta va recortada. El Coordinador en su
+// panel y el Admin siguen viendo todo. Se apaga y vuelve como siempre.
 test.describe.configure({ mode: 'serial' })
 
 const F = 54 // código de este archivo para las cédulas (ver cedulaOf)
@@ -27,6 +31,9 @@ const camp = {}
 let A // la sesión del Admin de la campaña de la prueba
 let c, l, aff, leader // un coordinador, su líder (con cuenta) y un afiliado del líder con teléfono y dirección
 const PHONE = '3105550154'
+// Las rutas del mapa: traen el puesto y la mesa (el Excel, todo). Ninguna pantalla del líder las usa
+const MAP = ['/map/voting-places', '/map/voting-places/X/affiliates', '/map/recent-uploads', '/map/unlocated/noCensus', '/map/export.xlsx']
+const mapStatus = async (who) => Promise.all(MAP.map(async (path) => [path, (await request('GET', path, { token: who.token })).status]))
 // Lo que le llega al líder con el botón prendido (ver nameAndCedulaOnly en el servidor)
 const NAME_ONLY = [
   'crossStatus',
@@ -143,6 +150,13 @@ test('[con-lid-solo-nombre] [lid-solo-nombre] Prendido, el líder ve a sus afili
   await expectHealthy(pp, pw)
   await phone.close()
 
+  // Tampoco por otro lado: el mapa le dice que no, y al subir el volante la respuesta le llega recortada
+  expect(await mapStatus(leader)).toEqual(MAP.map((path) => [path, 403]))
+  const reply = await leaderUploadsPhoto(aff.cedula, Buffer.from(FOTOS[0], 'base64'), leader)
+  expect(Object.keys(reply).sort()).toEqual(NAME_ONLY)
+  expect(reply.photoStatus).toBe('uploaded')
+  expect(JSON.stringify(reply)).not.toContain(PHONE)
+
   // El Coordinador en su panel y el Admin siguen viendo todo
   await ok('PATCH', '/coordinator-access', A, { cedulas: [c.cedula], set: { showLeaders: true } }) // su panel con «Mis Líderes»
   const coordinator = await accountFor(A, c.cedula, 'coordinator')
@@ -173,6 +187,7 @@ test('[con-lid-solo-nombre] El coordinador que también es líder: en su panel v
   expect(asLeader.user.role).toBe('leader')
   const trimmed = await affiliateOf(both.cedula, mine.cedula, { token: asLeader.access_token })
   expect(Object.keys(trimmed).sort()).toEqual(NAME_ONLY)
+  expect(await mapStatus({ token: asLeader.access_token }), 'como líder, tampoco el mapa').toEqual(MAP.map((path) => [path, 403]))
 
   // En la pantalla: pasa a su panel de líder y no ve el teléfono
   const w = await enterWith(page, coordinator.token, coordinator.user)
@@ -196,6 +211,7 @@ test('[con-lid-solo-nombre] Apagado, el líder vuelve a ver a sus afiliados como
   await admin.context.close()
 
   expect((await affiliateOf(l.cedula, aff.cedula, leader)).person.phone).toBe(PHONE)
+  expect(await mapStatus(leader), 'y el mapa vuelve a responderle').toEqual(MAP.map((path) => [path, 200]))
   const w = await enterWith(page, leader.token, leader.user)
   await page.goto('/')
   await settle(page, 800)

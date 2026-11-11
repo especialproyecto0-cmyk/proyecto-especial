@@ -1188,7 +1188,7 @@
    {
     "id": "con-lid-solo-nombre",
     "what": "Prende y apaga «Los líderes solo ven nombre y cédula».",
-    "expect": "Sale apagado si nunca se tocó. Prendido, en la lista donde el líder sube los volantes cada afiliado sale solo con su nombre y su cédula: sin teléfono, dirección, barrio, ciudad, puesto ni mesa. También el coordinador que es líder, cuando entra como líder («Ver como: Líder»). El Coordinador en su panel, tú, el Supervisor, el Visor y los informes siguen viendo todo. Apagado, como siempre.",
+    "expect": "Sale apagado si nunca se tocó. Prendido, en la lista donde el líder sube los volantes cada afiliado sale solo con su nombre y su cédula: sin teléfono, dirección, barrio, ciudad, puesto ni mesa. También el coordinador que es líder, cuando entra como líder («Ver como: Líder»). Tampoco le sale por otro lado: el servidor no le da el mapa (trae el puesto) y al subir el volante la respuesta va recortada. El Coordinador en su panel, tú, el Supervisor, el Visor y los informes siguen viendo todo. Apagado, como siempre.",
     "tag": "datos"
    },
    {

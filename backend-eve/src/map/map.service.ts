@@ -4,6 +4,8 @@ import { Repository } from 'typeorm';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Leader } from '../leaders/leader.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
+import { SystemSetting } from '../system/system-setting.entity.js';
+import { LEADERS_ONLY_NAME_MESSAGE } from '../affiliates/affiliates.service.js';
 import { toMapAffiliate, AffiliateSqlRow, MapAffiliate, MapPlaceSummary, MapResponse, UnlocatedPlace } from './map-rows.js';
 import { resolveMapScope, scopeFilter, MapUser, MapQuery } from './map-scope.js';
 
@@ -53,6 +55,8 @@ export class MapService {
     private readonly leadersRepository: Repository<Leader>,
     @InjectRepository(VotingPlace)
     private readonly placesRepository: Repository<VotingPlace>,
+    @InjectRepository(SystemSetting)
+    private readonly settingsRepository: Repository<SystemSetting>,
   ) {}
 
   private query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
@@ -60,7 +64,14 @@ export class MapService {
   }
 
   // Resuelve el alcance por rol y comprueba que un coordinador no pida un líder ajeno.
+  // Con «Los líderes solo ven nombre y cédula» prendido, el líder no pide el mapa: trae el puesto y
+  // la mesa de sus afiliados (y el Excel, todo). Ninguna pantalla del líder lo usa; esto cierra que
+  // lo pida a mano. Vale para todas las rutas del mapa porque todas pasan por aquí.
   private async scopeFor(user: MapUser, query: MapQuery): Promise<MapQuery> {
+    if (user.role === 'leader') {
+      const setting = await this.settingsRepository.findOneBy({ id: 1 });
+      if (setting?.leadersOnlyNameAndCedula) throw new ForbiddenException(LEADERS_ONLY_NAME_MESSAGE);
+    }
     const scope = resolveMapScope(user, query);
     if (user.role === 'coordinator' && scope.leaderCedula) {
       const own = await this.leadersRepository.findOneBy({

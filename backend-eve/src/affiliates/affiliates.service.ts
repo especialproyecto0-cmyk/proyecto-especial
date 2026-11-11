@@ -80,6 +80,9 @@ export function visibleToLeaders(
 // lo que le llega al Líder de cada afiliado. Lo justo para subir el volante:
 // nombre, cédula y el estado de la foto. Nada de teléfono, dirección, barrio,
 // ciudad, puesto, mesa, zona ni quién lo digitó.
+// Lo que le dice el servidor al líder que pide algo que el botón le cierra (el mapa)
+export const LEADERS_ONLY_NAME_MESSAGE = 'Por ahora el admin dejó que los líderes vean solo el nombre y la cédula de sus afiliados.';
+
 export function nameAndCedulaOnly(a: Affiliate) {
   return {
     personCedula: a.personCedula,
@@ -865,16 +868,25 @@ export class AffiliatesService {
     });
   }
 
-  async uploadPhoto(personCedula: string, photoPath: string): Promise<Affiliate | null> {
+  // byLeader: la subió el Líder; con «Los líderes solo ven nombre y cédula» prendido, la
+  // respuesta le llega recortada igual que su lista (ver nameAndCedulaOnly).
+  async uploadPhoto(
+    personCedula: string,
+    photoPath: string,
+    byLeader = false,
+  ): Promise<Affiliate | ReturnType<typeof nameAndCedulaOnly> | null> {
     await this.affiliatesRepository.update(
       { personCedula },
       { photoPath, photoStatus: 'uploaded', uploadedAt: new Date() },
     );
 
-    return this.affiliatesRepository.findOne({
+    const affiliate = await this.affiliatesRepository.findOne({
       where: { personCedula },
       relations: ['person'],
     });
+    if (!affiliate || !byLeader) return affiliate;
+    const setting = await this.settingsRepository.findOneBy({ id: 1 });
+    return setting?.leadersOnlyNameAndCedula ? nameAndCedulaOnly(affiliate) : affiliate;
   }
 
   // El Líder quita la foto de un afiliado suyo (no validada — eso lo revisa el

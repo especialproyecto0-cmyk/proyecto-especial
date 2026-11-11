@@ -117,6 +117,14 @@ describe('AffiliatesController', () => {
     };
     const controller = new AffiliatesController(service as unknown as AffiliatesService);
 
+    it('le avisa al servicio que la subió el Líder (para recortar la respuesta con el botón prendido)', async () => {
+      service.uploadPhoto.mockClear();
+      await inCampaign1(() => controller.uploadPhoto('3001', 'c1/afiliados/3001.jpg', leader));
+      expect(service.uploadPhoto).toHaveBeenCalledWith('3001', 'c1/afiliados/3001.jpg', true);
+      await inCampaign1(() => controller.uploadPhoto('3003', 'c1/afiliados/3003.jpg', { user: { role: 'admin', personCedula: '1' } }));
+      expect(service.uploadPhoto).toHaveBeenLastCalledWith('3003', 'c1/afiliados/3003.jpg', false);
+    });
+
     it('guarda solo la llave de esa cédula en esa campaña', async () => {
       await expect(inCampaign1(() => controller.uploadPhoto('3001', 'c1/afiliados/3001.jpg', leader))).resolves.toEqual({
         cedula: '3001',

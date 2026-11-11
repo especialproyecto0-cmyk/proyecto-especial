@@ -1055,7 +1055,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       y `[eli-borrar-todo]` en `qa/escribe/e2e/46-eliminados.spec.mjs` (campaña nueva, sin capturas ni trazas
       porque usa el código de seguridad).
 
-38. **Movimientos de cada campaña (historial en calendario)** — **Hecho, en la rama** (10 nov 2026; ADR
+38. **Movimientos de cada campaña (historial en calendario)** — **Hecho, en main** (10 nov 2026; en main el 11 nov; ADR
     0010). El usuario: «necesito como un historial de digitación, o más bien de ingreso de información en las
     campañas, como un calendario: se ha ingresado tanta info, subió el Excel con tantos registros, después borró
     y subió tal… un historial de cómo movió la información esa campaña». Decisiones del usuario (10 nov): «solo
@@ -1088,8 +1088,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). En la rama, con las dos QA completas; a main
-  cuando el usuario diga «súbelo a main».
+- **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). Subido a main («súbelo a main»; main no
+  había avanzado desde Transporte, b4d99ee, que ya estaba en la rama).
   - El Super Admin ve, por campaña, un calendario con lo que entró y salió cada día; al tocar un día, cada carga
     de Excel (archivo, quién, nuevos, ya estaban, cruces, errores), cada borrado (cuál, cuántos, motivo), las
     integraciones y restauraciones, y lo uno por uno de cada persona; arriba, la curva de afiliados. Lo de

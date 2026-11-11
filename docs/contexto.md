@@ -1158,6 +1158,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         los que quedan cerca del límite (los muy cerca y los muy lejos no cambian) y guardarla.
       - O con OpenStreetMap en un servidor propio (OSRM): sin costo por consulta, pero hay que montar y
         mantener ese servicio.
+    - El usuario (11 nov): «el jefe está dispuesto a pagar, pero necesita precisión caminando, como en la vida
+      real». Propuesta ajustada (falta el «dale»):
+      1. Distancia y tiempo a pie por las calles con Google (Routes API, a pie) para cada afiliado con casa y
+         puesto ubicados; la que decide «necesita / no necesita». Se guarda y solo se repite si cambia la
+         dirección o el puesto.
+      2. Casas: guardar qué tan exacta quedó cada una; las aproximadas salen «Revisa la dirección» y no se
+         miden hasta que se corrijan (o el admin pone el punto en el mapa).
+      3. Puestos: ubicarlos todos con Google (no solo Barranquilla), mostrar su precisión y dejar moverlos en
+         el mapa.
+      4. Antes de calcular, la pantalla dice cuántos y cuánto cuesta más o menos; tope de gasto al mes.
+      - Costo aproximado de lista: unos US$1.000 por cada 250 mil afiliados para la distancia a pie, una sola
+        vez (más la ubicación de las casas que falten, que ya se paga hoy). Confirmar en la página de Google.
 
 ## 10. Historial de entregas
 

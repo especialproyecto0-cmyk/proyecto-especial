@@ -14,6 +14,7 @@ import CampaignWorkTable from './CampaignWorkTable.jsx'
 import VerifyGroupSheet from './VerifyGroupSheet.jsx'
 import ReturnForm from './ReturnForm.jsx'
 import { helperShortName } from '../utils/coordinatorHelpers.js'
+import { correctedByVerifierText } from '../utils/coordinatorTeam.js'
 
 // «Verificar» (el digitador con ese permiso): lo que digitan los
 // coordinadores que le asignó el Admin, en dos vistas: «Uno por uno», de
@@ -797,13 +798,14 @@ function RecordAlerts({ alerts = [], onGroup }) {
   )
 }
 
-// Se lo devolvieron al coordinador y lo corrigió: qué se pidió y qué cambió
+// Se lo devolvieron al coordinador y lo corrigió: quién (el coordinador o su ayudante),
+// qué se pidió y qué cambió
 function CorrectedBox({ corrected }) {
   if (!corrected) return null
   return (
     <div role="status" className="mt-2 rounded-card-sm border border-blue-200 bg-blue-50 px-3 py-2.5 text-[13.5px] text-blue-900">
       <p className="font-semibold">
-        ↩ Corregido por el coordinador · {whenText(corrected.at)}
+        ↩ {correctedByVerifierText(corrected.correctedBy)} · {whenText(corrected.at)}
       </p>
       <p className="mt-0.5">
         Se le pidió: {corrected.reason}

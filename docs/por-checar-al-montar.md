@@ -337,6 +337,15 @@ reales. Se van tachando a medida que se hacen.
         el día de hoy con el archivo, quién y el motivo.
       - `MOVEMENTS_AUTO=false` apaga la vuelta de cada hora (solo para
         pruebas).
+- [ ] **El coordinador ve y maneja lo de sus ayudantes** (punto 39 de
+      `docs/contexto.md`). Al arrancar, cada campaña gana tres columnas en
+      `digitizer_drafts` (`correctedBy`, `correctedByName`,
+      `correctedByRole`: quién corrigió lo devuelto). Después de montar:
+      - Con un coordinador real que tenga ayudantes, abrir Digitar: «Tus
+        líderes» y «Tus ayudantes» deben cargar rápido aunque tenga miles de
+        registros (se busca por `fromCoordinator`, que tiene índice).
+      - Lo corregido antes de montar dice solo «Corregido» en el verificador:
+        no se sabe quién lo corrigió.
 
 ## Del análisis a gran escala (octubre 2026)
 

@@ -42,6 +42,19 @@ import {
   leaderTotalsText,
   pendingText as leaderPendingText,
 } from '../utils/coordinatorLists.js'
+import {
+  allTypists,
+  correctedText,
+  hasTeam,
+  leaderFor,
+  matchesWho,
+  returnedSplitText,
+  teamChips,
+  typedByText,
+  typistFirst,
+  typistsLine,
+  whoChips,
+} from '../utils/coordinatorTeam.js'
 
 // El coordinador con su cuenta. Lo que ve lo decide el Admin, coordinador por
 // coordinador (Cargas › Digitadores › Coordinadores): «Digitar» los afiliados
@@ -60,7 +73,10 @@ import {
 // El Ayudante de un coordinador (me.helperOf) usa esta misma pantalla: digita
 // para los líderes de su coordinador, con su plazo; sin «Mis Líderes» ni fotos
 // obligatorias. Al coordinador que tiene ayudantes le sale «Tus ayudantes para
-// digitar», con el usuario y la contraseña de cada uno (CoordinatorHelpersCard).
+// digitar», con el usuario y la contraseña de cada uno y cómo va cada uno
+// (CoordinatorHelpersCard). El coordinador ve y maneja toda su lista: lo suyo y lo
+// de sus ayudantes, cada registro con quién lo digitó, y puede ver lo de uno solo
+// («Quién digitó»). El ayudante sigue viendo solo lo suyo (ver utils/coordinatorTeam.js).
 
 const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres', transport: 'transporte' }
 const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes', transport: 'Transporte' }
@@ -226,6 +242,8 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
   const [version, setVersion] = useState(0)
   // La cédula que buscó en «Buscar en todo lo que enviaste»: al abrir su líder, queda a la vista
   const [focus, setFocus] = useState('')
+  // «Quién digitó» en sus líderes: 'all', 'me' o el usuario de un ayudante
+  const [who, setWho] = useState('all')
   const loadLeaders = useCallback(() => {
     getKept(() => api.get('/coordinator-digit/leaders'), 'lideres-coordinador')
       .then(setLeaders)
@@ -267,6 +285,12 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
   const blocked = needsOwnPhoto || waitsForCoordinator
   const ownPhoto = ownPending ?? me.photo?.thumbUrl
   const totalReturned = (leaders ?? []).reduce((sum, l) => sum + (l.returned ?? 0), 0)
+  // Con ayudantes que ya digitaron, su lista es de todos: cada cosa dice quién la digitó
+  const team = !me.helperOf && hasTeam(leaders)
+  function seeHelper(username) {
+    setWho(username)
+    document.getElementById('tus-lideres')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
     <Page
@@ -331,11 +355,17 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
       {waitsForCoordinator && <WaitingCoordinatorPhoto first={coordinatorFirstName(me.helperOf.name)} onRecheck={reloadPhotos} />}
 
       {view === 'digit' && !blocked && !inPlanilla && totalReturned > 0 && (
-        <ReturnedBanner count={totalReturned} closed={closed} onFix={() => setFixing({ leader: null })} />
+        <ReturnedBanner
+          count={totalReturned}
+          split={team ? returnedSplitText(allTypists(leaders)) : ''}
+          closed={closed}
+          onFix={() => setFixing({ leader: null })}
+        />
       )}
       {fixing && (
         <ReturnedFlow
           leaderCedula={fixing.leader}
+          initialWho={fixing.who ?? 'all'}
           leaders={leaders ?? []}
           me={me}
           onClose={() => setFixing(null)}
@@ -359,6 +389,7 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
             photos={photos}
             version={version}
             focusCedula={focus}
+            team={team}
             onFix={() => setFixing({ leader: target })}
             onBack={back}
             onSaved={loadLeaders}
@@ -366,7 +397,9 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
           />
         ) : (
           <>
-            {!me.helperOf && <CoordinatorHelpersCard />}
+            {!me.helperOf && (
+              <CoordinatorHelpersCard onSee={seeHelper} onFix={closed ? null : (username) => setFixing({ leader: null, who: username })} />
+            )}
             {!closed &&
               (me.helperOf ? (
                 <p className="rounded-card-sm bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-[14px] text-blue-900">
@@ -376,9 +409,11 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
               ) : (
                 <p className="rounded-card-sm bg-field px-3.5 py-2.5 text-[13px] text-ink-2">
                   📋 Escoge un líder y digita sus afiliados. Lo que guardas lo revisa un verificador antes de entrar a la base.
+                  {team && ' Aquí ves lo tuyo y lo de tus ayudantes.'}
                 </p>
               ))}
             <CoordinatorSearch
+              team={team}
               onOpen={(leaderCedula, cedula) => {
                 setFocus(cedula)
                 open(leaderCedula)
@@ -392,6 +427,9 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
               pending={photos.pending}
               onOpen={open}
               takenBy={me.helperOf ? coordinatorFirstName(me.helperOf.name) : null}
+              team={team}
+              who={who}
+              onWho={setWho}
             />
           </>
         ))}
@@ -401,8 +439,9 @@ function DigitPage({ user, me, view, target, switcher, onLogout, onReloadMe, onS
   )
 }
 
-// takenBy: el Ayudante (las fotos las toma el coordinador: «Carlos»)
-function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title = 'Tus líderes', takenBy = null }) {
+// takenBy: el Ayudante (las fotos las toma el coordinador: «Carlos»). team: el coordinador
+// con ayudantes: las cifras son de todos y «Quién digitó» (who) deja ver las de uno solo.
+function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title = 'Tus líderes', takenBy = null, team = false, who = 'all', onWho }) {
   const [query, setQuery] = useState('')
   const [onlyNoPhoto, setOnlyNoPhoto] = useState(false)
   const [chip, setChip] = useState('all')
@@ -412,13 +451,18 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
     return <p className="rounded-card bg-surface shadow-card-sm p-4 text-[14px] text-ink-2">Todavía no tienes líderes a tu cargo.</p>
   const lacking = new Set(leaders.filter((l) => !l.hasPhoto && !pending[l.cedula]).map((l) => l.cedula))
   const filterNoPhoto = photoRequired && onlyNoPhoto && lacking.size > 0
-  const chips = leaderChipOptions(leaders, { showNotIn })
+  const whoOptions = team ? teamChips(leaders) : []
+  const activeWho = whoOptions.some((c) => c.id === who) ? who : 'all'
+  const whoLabel = whoOptions.find((c) => c.id === activeWho)?.label ?? ''
+  // Con uno escogido, cada líder con lo de ese y solo los que tienen algo suyo
+  const view = activeWho === 'all' ? leaders : leaders.map((l) => leaderFor(l, activeWho)).filter((l) => l.sent > 0)
+  const chips = leaderChipOptions(view, { showNotIn })
   const activeChip = chips.some((c) => c.id === chip) ? chip : 'all'
-  const shown = leaders.filter(
+  const shown = view.filter(
     (l) => matchesPerson(l, query) && (!filterNoPhoto || lacking.has(l.cedula)) && leaderMatchesChip(l, activeChip),
   )
   return (
-    <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label={title}>
+    <section id="tus-lideres" className="rounded-card bg-surface shadow-card-sm p-4 scroll-mt-4" aria-label={title}>
       <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">
         {title} · {n(leaders.length)}
       </p>
@@ -456,6 +500,29 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
         }}
         className="mt-2"
       />
+      {whoOptions.length > 0 && (
+        <div className="mt-2 pt-2 border-t border-hairline">
+          <p className="text-[13px] font-semibold text-ink-2">Quién digitó</p>
+          <FilterChips
+            options={whoOptions.map((c) => ({ id: c.id, label: c.label, count: c.count === null ? undefined : n(c.count) }))}
+            active={activeWho}
+            onSelect={(id) => {
+              onWho?.(id)
+              setShownCount(STEP)
+            }}
+            className="mt-1"
+          />
+          {activeWho !== 'all' && (
+            <p className="mt-1 text-[12px] text-ink-2">
+              {activeWho === 'me' ? 'Lo que digitaste tú' : `Lo que digitó ${whoLabel}`}: {n(view.length)}{' '}
+              {view.length === 1 ? 'líder' : 'líderes'}.{' '}
+              <button type="button" onClick={() => onWho?.('all')} className="min-h-9 font-medium text-accent">
+                Ver lo de todos
+              </button>
+            </p>
+          )}
+        </div>
+      )}
       <ul className="mt-1 divide-y divide-hairline">
         {shown.slice(0, shownCount).map((l) => (
           <li key={l.cedula}>
@@ -481,7 +548,11 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
                 )}
                 <p className="text-[12px] text-ink-2">
                   {n(l.inBase ?? 0)} en la base ·{' '}
-                  {l.sent === 0 ? 'todavía no le has digitado' : `${n(l.sent)} ${l.sent === 1 ? 'enviado' : 'enviados'}`}
+                  {l.sent === 0
+                    ? team
+                      ? 'todavía nadie le ha digitado'
+                      : 'todavía no le has digitado'
+                    : `${n(l.sent)} ${l.sent === 1 ? 'enviado' : 'enviados'}`}
                   {l.toVerify > 0 && ` · ${n(l.toVerify)} por verificar`}
                   {l.returned > 0 && <span className="text-amber-800 font-medium"> · ↩ {returnedText(l.returned)}</span>}
                   {showNotIn && l.notIn > 0 && (
@@ -491,6 +562,7 @@ function LeaderList({ leaders, showNotIn, photoRequired, pending, onOpen, title 
                     </span>
                   )}
                 </p>
+                {team && activeWho === 'all' && typistsLine(l) && <p className="text-[12px] text-accent">{typistsLine(l)}</p>}
               </div>
               <span className="text-ink-2 text-xl" aria-hidden="true">
                 ›
@@ -618,7 +690,7 @@ function PersonPhotoStep({ cedula, name, own = false, optional = false, photos, 
 }
 
 // La planilla de un líder: el formulario (con la foto) y lo suyo con ese líder
-function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focusCedula, onFix, onBack, onSaved, onPhotoSaved }) {
+function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focusCedula, team = false, onFix, onBack, onSaved, onPhotoSaved }) {
   const leader = leaders?.find((l) => l.cedula === cedula)
   const [addingPhoto, setAddingPhoto] = useState(false)
   const pendingPhoto = photos.pending[cedula]
@@ -657,9 +729,15 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
   }
 
   async function remove(d) {
+    // Lo de un ayudante: quién lo digitó y que sale de su lista también
+    const message = d.typedBy
+      ? `${typedByText(d.typedBy)}${d.typedBy.gone ? '' : ', tu ayudante'} (${whenText(d.registeredAt)}). Todavía no lo han verificado: sale de la lista de ${leaderName}${
+          d.typedBy.gone ? '' : ` y de lo que envió ${typistFirst(d.typedBy)}`
+        }. Si fue un error, se puede digitar otra vez.`
+      : 'Todavía no se había verificado: se borra de tu planilla y ya.'
     const ok = await confirm({
       title: `¿Borrar a ${titleCaseName(`${d.firstName} ${d.lastName}`)}?`,
-      message: 'Todavía no se había verificado: se borra de tu planilla y ya.',
+      message,
       confirmLabel: 'Borrar',
       danger: true,
     })
@@ -709,7 +787,7 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
           )}
         </div>
       </div>
-      {leader && <LeaderTotals leader={leader} me={me} />}
+      {leader && <LeaderTotals leader={leader} me={me} team={team} />}
       {pendingPhoto && (
         <p role="status" className="rounded-card-sm bg-amber-50 border border-amber-300 text-amber-900 px-3.5 py-2.5 text-[13px]">
           📶 Sin señal: la foto quedó guardada en este celular y se sube sola cuando vuelva la señal.
@@ -731,7 +809,15 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
           }}
         />
       )}
-      {leader?.returned > 0 && <ReturnedBanner count={leader.returned} closed={closed} onFix={onFix} />}
+      {leader?.returned > 0 && (
+        <ReturnedBanner
+          count={leader.returned}
+          split={team ? returnedSplitText(leader.typists) : ''}
+          inLeader
+          closed={closed}
+          onFix={onFix}
+        />
+      )}
       <div className={`grid gap-3 ${closed || needsPhoto ? '' : 'lg:grid-cols-[minmax(0,1fr)_380px]'} lg:items-start`}>
         {!closed && !needsPhoto && (
           <EntryForm leaderCedula={cedula} leaderName={leader?.name ?? ''} queue={queue} onSaved={saved} others={others} leader={leader} me={me} />
@@ -742,6 +828,8 @@ function LeaderDigit({ cedula, leaders, me, closed, queue, photos, version, focu
           kept={kept}
           focusCedula={focusCedula}
           showRejected={me.showRejected}
+          team={team}
+          helper={Boolean(me.helperOf)}
           onCorrect={setCorrecting}
           onRemove={remove}
           onPhoto={setPhotoFor}
@@ -959,12 +1047,16 @@ function EntryForm({ leaderCedula, leaderName, queue, onSaved, others, leader, m
 // El total del líder en la base, sin importar quién lo metió («30 en la base
 // · 20 los digitaste tú · 10 los agregó el admin»), y aparte lo suyo que
 // falta. Los nombres de los que agregó el admin, en «Mis Líderes» (si se la prendieron).
-function LeaderTotals({ leader, me }) {
+function LeaderTotals({ leader, me, team = false }) {
   const pending = leaderPendingText(leader, { showNotIn: me.showRejected })
   return (
     <div className="rounded-card-sm bg-surface shadow-card-sm px-3.5 py-3 text-[14px] text-ink">
       <p className="font-semibold">{leaderTotalsText(leader)}</p>
-      {pending && <p className="text-[13px] text-ink-2 mt-0.5">Lo tuyo que falta: {pending}</p>}
+      {pending && (
+        <p className="text-[13px] text-ink-2 mt-0.5">
+          {team ? 'Todavía no están en la base' : 'Lo tuyo que falta'}: {pending}
+        </p>
+      )}
       {me.showLeaders && leaderTotals(leader).byAdmin > 0 && (
         <button
           type="button"
@@ -980,15 +1072,22 @@ function LeaderTotals({ leader, me }) {
 
 // «Te devolvieron 20 para corregir» (ver ReturnedFlow): con el plazo cerrado
 // no puede corregir; si se lo amplían, el admin le avisa.
-function ReturnedBanner({ count, closed, onFix }) {
+// split: con ayudantes, de quién es cada uno («2 tuyos, 3 de María»): los corrige cualquiera
+function ReturnedBanner({ count, split = '', inLeader = false, closed, onFix }) {
   return (
     <div role="note" className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-3 text-amber-900 flex flex-wrap items-center gap-3">
       <span className="flex-1 min-w-0 text-[14px]">
-        <b>↩ Te devolvieron {count.toLocaleString('es-CO')} para corregir</b>
+        <b>
+          {split
+            ? `↩ ${count.toLocaleString('es-CO')} para corregir${inLeader ? ' en este líder' : ''}: ${split}`
+            : `↩ Te devolvieron ${count.toLocaleString('es-CO')} para corregir`}
+        </b>
         <span className="block text-[13px] mt-0.5">
           {closed
             ? 'Tu plazo para digitar terminó. Si te lo amplían, el admin te avisará.'
-            : 'El verificador te dice qué revisar en cada uno. No tienes que digitarlos otra vez.'}
+            : split
+              ? 'Puedes corregirlos todos, también los de tus ayudantes. El verificador dice qué revisar en cada uno.'
+              : 'El verificador te dice qué revisar en cada uno. No tienes que digitarlos otra vez.'}
         </span>
       </span>
       {!closed && (
@@ -1017,20 +1116,27 @@ function StateChip({ state }) {
   return <span className={`shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 ${s.className}`}>{s.label}</span>
 }
 
-// Lo suyo con este líder: lo por verificar se puede corregir, borrar o ponerle foto
-function Drafts({ drafts, error, kept, focusCedula = '', showRejected, onCorrect, onRemove, onPhoto }) {
+// Lo de este líder: lo por verificar se puede corregir, borrar o ponerle foto. team: el
+// coordinador con ayudantes: también lo de ellos, cada uno con quién lo digitó y «Quién».
+// helper: el que mira es el ayudante (ve si su coordinador le corrigió algo).
+function Drafts({ drafts, error, kept, focusCedula = '', showRejected, team = false, helper = false, onCorrect, onRemove, onPhoto }) {
   const [query, setQuery] = useState(focusCedula)
   const [chip, setChip] = useState('all')
+  const [who, setWho] = useState('all')
   const [shown, setShown] = useState(STEP)
   const list = useMemo(() => (drafts ?? []).map((d) => ({ ...d, name: `${d.firstName} ${d.lastName}` })), [drafts])
-  const chips = draftChipOptions(list)
+  const whoOptions = team ? whoChips(list) : []
+  const activeWho = whoOptions.some((c) => c.id === who) ? who : 'all'
+  const ofWho = list.filter((d) => matchesWho(d, activeWho))
+  const chips = draftChipOptions(ofWho)
   const activeChip = chips.some((c) => c.id === chip) ? chip : 'all'
-  const filtered = list.filter((d) => matchesPerson(d, query) && draftMatchesChip(d, activeChip))
+  const filtered = ofWho.filter((d) => matchesPerson(d, query) && draftMatchesChip(d, activeChip))
   const toVerify = list.filter((d) => d.state === 'to-verify').length
+  const title = whoOptions.length > 0 ? 'Lo que enviaron tú y tus ayudantes' : 'Lo que enviaste'
   return (
-    <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Lo que enviaste">
+    <section className="rounded-card bg-surface shadow-card-sm p-4 min-w-0" aria-label={title}>
       <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">
-        Lo que enviaste · {n(list.length)}
+        {title} · {n(list.length)}
         {toVerify > 0 && <span className="normal-case font-normal"> ({n(toVerify)} por verificar)</span>}
         {kept.length > 0 && <span className="normal-case font-normal text-amber-800"> · {n(kept.length)} por subir</span>}
       </p>
@@ -1053,10 +1159,21 @@ function Drafts({ drafts, error, kept, focusCedula = '', showRejected, onCorrect
       )}
       {(list.length > 8 || focusCedula) && (
         <div className="mt-2">
-          <SearchBox value={query} onChange={setQuery} placeholder="Buscar en lo que enviaste…" />
+          <SearchBox value={query} onChange={setQuery} placeholder={whoOptions.length > 0 ? 'Buscar en esta lista…' : 'Buscar en lo que enviaste…'} />
         </div>
       )}
       {list.length > 8 && <FilterChips options={chips.map((c) => ({ ...c, count: n(c.count) }))} active={activeChip} onSelect={setChip} className="mt-2" />}
+      {whoOptions.length > 0 && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="shrink-0 text-[13px] font-semibold text-ink-2">Quién:</span>
+          <FilterChips
+            options={whoOptions.map((c) => ({ id: c.id, label: c.label, count: n(c.count) }))}
+            active={activeWho}
+            onSelect={setWho}
+            className="min-w-0"
+          />
+        </div>
+      )}
       {drafts && list.length === 0 && kept.length === 0 && (
         <p className="text-[13px] text-ink-2 mt-2">Todavía nada. El primero que guardes aparece aquí.</p>
       )}
@@ -1072,10 +1189,16 @@ function Drafts({ drafts, error, kept, focusCedula = '', showRejected, onCorrect
                 <p className="text-[12px] text-ink-2 truncate">
                   CC {d.cedula} · {whenText(d.registeredAt)}
                 </p>
+                {whoOptions.length > 0 && (
+                  <p className={`text-[12px] truncate ${d.typedBy ? 'text-accent font-medium' : 'text-ink-2'}`}>{typedByText(d.typedBy)}</p>
+                )}
               </div>
               <StateChip state={d.state} />
             </div>
             {d.state === 'returned' && d.reason && <p className="text-[12px] font-medium text-amber-800 mt-1">↩ {d.reason}</p>}
+            {d.state === 'to-verify' && d.correctedBy && (helper || whoOptions.length > 0) && (
+              <p className="text-[12px] font-medium text-blue-800 mt-1">↩ {correctedText(d.correctedBy, { helper })}</p>
+            )}
             {showRejected && d.state === 'not-in' && d.reason && (
               <p className="text-[12px] text-bad mt-1">Motivo: {d.reason}. Para corregirlo, vuelve a digitarla completa.</p>
             )}
@@ -1266,11 +1389,13 @@ function PhotoSheet({ draft, onClose, onDone }) {
   )
 }
 
-// «Lo que no entró»: cada registro con su motivo y su fecha
+// «Lo que no entró»: cada registro con su motivo y su fecha. El coordinador con ayudantes:
+// también lo de ellos, con quién lo digitó y «Quién».
 function NotInList({ canDigit, onOpenLeader }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [onlyMissing, setOnlyMissing] = useState(true)
+  const [who, setWho] = useState('all')
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(STEP)
   useEffect(() => {
@@ -1289,13 +1414,17 @@ function NotInList({ canDigit, onOpenLeader }) {
         ✓ Todo lo que has enviado ha entrado o está por verificar.
       </p>
     )
+  const whoOptions = whoChips(rows)
+  const team = whoOptions.length > 0
+  const activeWho = whoOptions.some((c) => c.id === who) ? who : 'all'
   const missing = rows.filter((r) => !r.reentered).length
-  const list = rows.filter((r) => (!onlyMissing || !r.reentered) && matchesPerson(r, query))
+  const list = rows.filter((r) => (!onlyMissing || !r.reentered) && matchesWho(r, activeWho) && matchesPerson(r, query))
   return (
     <section className="rounded-card bg-surface shadow-card-sm p-4" aria-label="Lo que no entró">
       <p className="text-[14px] text-ink">
         <b>{n(rows.length)}</b> {rows.length === 1 ? 'registro no entró' : 'registros no entraron'}
-        {missing < rows.length && ` · ${n(rows.length - missing)} ya los volviste a digitar`}.
+        {team && ' (lo tuyo y lo de tus ayudantes)'}
+        {missing < rows.length && ` · ${n(rows.length - missing)} ya ${team ? 'se volvieron' : 'los volviste'} a digitar`}.
       </p>
       <p className="text-[13px] text-ink-2 mt-0.5">
         Para corregir uno, vuelve a digitarlo completo con su líder: pasa otra vez por el verificador.
@@ -1316,6 +1445,17 @@ function NotInList({ canDigit, onOpenLeader }) {
           </button>
         ))}
       </div>
+      {team && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="shrink-0 text-[13px] font-semibold text-ink-2">Quién:</span>
+          <FilterChips
+            options={whoOptions.map((c) => ({ id: c.id, label: c.label, count: n(c.count) }))}
+            active={activeWho}
+            onSelect={setWho}
+            className="min-w-0"
+          />
+        </div>
+      )}
       {rows.length > 8 && (
         <div className="mt-2">
           <SearchBox value={query} onChange={setQuery} placeholder="Buscar por nombre o cédula…" />
@@ -1331,10 +1471,11 @@ function NotInList({ canDigit, onOpenLeader }) {
                   CC {r.cedula} · líder {titleCaseName(r.leaderName)} · {longDay(r.decidedAt ?? r.registeredAt)}
                 </p>
                 <p className="text-[13px] text-bad mt-0.5">✗ {r.reason}</p>
+                {team && <p className={`text-[12px] mt-0.5 ${r.typedBy ? 'text-accent font-medium' : 'text-ink-2'}`}>{typedByText(r.typedBy)}</p>}
               </div>
               {r.reentered ? (
                 <span className="shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 bg-green-50 text-green-800">
-                  ✓ Ya la volviste a digitar
+                  ✓ Ya la {team ? 'volvieron' : 'volviste'} a digitar
                 </span>
               ) : (
                 canDigit && (

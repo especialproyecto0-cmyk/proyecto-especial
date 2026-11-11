@@ -1086,7 +1086,54 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[sup-mov-registro]`, `[sup-mov-calendario]`, `[sup-mov-dia]` y `[sup-mov-excel]` en
       `qa/escribe/e2e/51-movimientos.spec.mjs` (campaña nueva, sin capturas automáticas ni trazas).
 
-39. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Propuesta** (11 nov 2026; esperando el
+39. **El coordinador ve y maneja lo de sus ayudantes** — **Hecho y en main (11 nov 2026)**, aprobado con
+    «Dale hazlo» (con las dos propuestas de «Para decidir»). Pedido
+    del usuario: «el coordinador es el que maneja todo y tiene que tener claridad de toda su lista».
+    - Maqueta: https://claude.ai/artifact/X2PwtFajcJvxhujA4sCZAA (privada, resumen y 9 pantallas del celular).
+    - Hoy: todo el panel del coordinador es «lo que digitó él» (`enteredBy`): la lista de líderes (enviados,
+      por verificar, devueltos, no entraron), lo enviado de cada líder, «Corregir ahora», «Lo que no entró»
+      y «Buscar en todo lo que enviaste». De sus ayudantes solo ve el usuario y la contraseña, si están en
+      línea, cuánto digitaron hoy y en total, y cuántos afiliados de cada uno entraron a la base. Lo
+      devuelto de un ayudante solo lo corrige ese ayudante; si lo quitan, queda sin quien lo corrija.
+    - Propuesta: el coordinador ve **toda su lista**: lo suyo y lo de sus ayudantes (también de los que ya
+      no están). El ayudante sigue viendo solo lo suyo.
+      - Tus líderes: los números suman a todos; arriba, «Quién digitó: Todos · Tú · María · Pedro».
+      - Dentro de un líder: cada registro dice quién lo digitó; las mismas acciones de hoy sobre todos
+        (corregir lo devuelto, quitar lo que aún no se verifica, la foto).
+      - «Corregir ahora»: «↩ 5 para corregir: 2 tuyos, 3 de María». Corrige cualquiera; lo que corrige uno ya
+        no le sale al otro. Al verificador le sale quién lo corrigió: «Lo corrigió Carlos Ruiz (coordinador)» o
+        «Lo corrigió María Pérez (ayudante)» (hoy dice siempre «Corregido por el coordinador»). Al ayudante, en lo
+        que envió: «Lo corrigió Carlos Ruiz, tu coordinador».
+      - «Lo que no entró» y el buscador: con lo de todos y quién lo digitó (lo que no entró, solo si el admin
+        se lo deja ver, como hoy).
+      - «Tus ayudantes»: por cada uno, hoy, total, por verificar, devueltos sin corregir y no entraron;
+        tocarlo filtra la lista por ese ayudante. Aviso si uno tiene devueltos hace más de un día. Cada uno
+        con dos botones: «Ver lo de María» y «Usuario y contraseña» (lo de hoy). Los que el admin quitó salen
+        aparte, en «Ya no están»: lo que dejaron sigue a su nombre y lo maneja el coordinador.
+      - Igual que hoy: solo con su plazo abierto; sin señal queda en fila; lo que digitó cada uno sigue a su
+        nombre (planillas, verificador, calendario del admin). Listas por partes, para coordinadores con
+        miles de registros.
+    - Decidido con el «dale»: el coordinador **sí puede borrar** lo de un ayudante que todavía no se verificó
+      (con una ventana que dice quién lo digitó). El ayudante **ve solo lo suyo**, no lo de los otros ayudantes.
+    - Cómo quedó programado:
+      - Servidor (`coordinator-team.rules.ts`): lo que ve el coordinador son las planillas con su cédula
+        (`fromCoordinator`), así entra lo de sus ayudantes, también de los que ya se quitaron; el ayudante,
+        lo suyo (`enteredBy`). Cada registro trae quién lo digitó (`typedBy`) y cada líder lo de cada uno
+        (`typists`). «Tus ayudantes» (`/coordinator-digit/helpers`) trae por verificar, por corregir y desde
+        cuándo, lo que no entró (si el admin se lo deja ver), lo que entró y, aparte, los que ya no están.
+      - Corregir, borrar y la foto: el coordinador también sobre lo de sus ayudantes; sigue a nombre de quien
+        lo digitó. Quién corrigió queda en tres columnas nuevas de `digitizer_drafts` (`correctedBy`,
+        `correctedByName`, `correctedByRole`); si se devuelve otra vez, se borran. Lo corregido antes de esto
+        dice solo «Corregido».
+      - Pantallas (`utils/coordinatorTeam.js`): «Quién digitó» en Tus líderes, el aviso «↩ N para corregir: 2
+        tuyos, 3 de María», «Quién» dentro del líder, en «Corregir ahora» («Tuyos · De María») y en «Lo que no
+        entró», el buscador de toda la lista, «Tus ayudantes» con sus cifras, «Ver lo de María», «Usuario y
+        contraseña» y «Ya no están», y quién corrigió en el verificador y en el ayudante.
+      - Distinto de la maqueta: el botón sigue diciendo «Borrar» (la palabra de hoy), no «Quitar».
+      - De paso: el total de cada líder no decía nunca «6 María Pérez» (la consulta buscaba mal la palabra
+        AYUDANTE) y lo de los ayudantes salía como «lo agregó el admin». Ya sale bien.
+
+40. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Propuesta** (11 nov 2026; esperando el
     visto bueno). El usuario: «no me interesa que los pedagogos vean el historial de visitas, mejor quítaselo, o
     hazme un botón para que yo se los pueda quitar o habilitar cuando quiera, pero en general; puede estar en
     Configuración». Maqueta: https://claude.ai/artifact/P7ZpGPb3dnp1Xy1RNvnbv1 (privada).
@@ -1106,6 +1153,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       el «Tú lo visitaste N veces».
 
 ## 10. Historial de entregas
+
+- **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». Subido a main
+  («súbelo a main»; main no había avanzado desde Movimientos, bde600b). Ve toda su lista (también lo de los ayudantes que ya
+  no están), quién digitó cada cosa, corrige y borra lo de ellos; el verificador ve quién corrigió y el
+  ayudante sigue viendo solo lo suyo. En el navegador salió y se arregló: la pantalla de un líder quedaba más
+  ancha que el celular (la fila de «Quién» la estiraba) y el buscador cortaba su texto. De paso: el lint del
+  aviso de Transporte en `sw/sw.js` (un valor que no se usaba).
+  - Pruebas del servidor 958 y de pantallas 727; lint y compilación sin errores; navegador en computador y
+    celular (coordinador, ayudante y verificador).
+  - QA que mira: 4608 bien, 0 fallas (17 saltadas). QA que escribe: 107 bien, 0 fallas, incluida la nueva
+    `[coo-equipo]`; la base local quedó como estaba.
 
 - **11 nov 2026** — Movimientos de cada campaña (punto 38, ADR 0010). Subido a main («súbelo a main»; main no
   había avanzado desde Transporte, b4d99ee, que ya estaba en la rama).

@@ -106,6 +106,7 @@ const jpeg = (i = 0) => Buffer.from(FOTOS[i % FOTOS.length], 'base64')
 const photoFile = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpeg(1) }
 const titleCase = (t) => t.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())
 let leader // un líder nuevo del coordinador de prueba, con foto
+let helperTyped // el afiliado que digitó el ayudante en [coo-ayudantes]
 const OFFLINE = [/sin respuesta \(net::ERR_INTERNET_DISCONNECTED\)/]
 
 async function allowDigit(cedula, photoRequired) {
@@ -128,7 +129,8 @@ async function digit(page, p, { photo = false } = {}) {
   }
   await page.getByRole('button', { name: 'Guardar y seguir' }).click()
 }
-const sent = (page) => page.getByRole('region', { name: 'Lo que enviaste' })
+// «Lo que enviaste» o, al coordinador con lo de sus ayudantes, «Lo que enviaron tú y tus ayudantes»
+const sent = (page) => page.getByRole('region', { name: /^Lo que envi/ })
 
 test.describe('El coordinador y su ayudante', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -215,7 +217,7 @@ test.describe('El coordinador y su ayudante', () => {
     const head = card.getByRole('button', { name: /Tus ayudantes para digitar · \d+/ })
     await expect(head).toHaveAttribute('aria-expanded', 'false')
     await head.click()
-    await card.getByRole('button', { name: /Mariana Prueba/ }).click()
+    await card.getByRole('listitem').filter({ hasText: 'Mariana Prueba' }).getByRole('button', { name: /Usuario y contraseña/ }).click()
     await expect(card.getByText(helpers.named.username)).toBeVisible()
     await card.getByRole('button', { name: 'Copiar' }).click()
     await expect(card.getByRole('button', { name: '✓ Copiado' })).toBeVisible()
@@ -241,6 +243,7 @@ test.describe('El coordinador y su ayudante', () => {
     const done = saved(hp, /\/coordinator-digit\/affiliates$/)
     await digit(hp, p)
     expect((await done).status()).toBeLessThan(300)
+    helperTyped = p
     await expect(sent(hp).getByText(new RegExp(titleCase(fullName(p)), 'i'))).toBeVisible()
     await expectHealthy(hp, hw)
     await helperContext.close()
@@ -305,5 +308,40 @@ test.describe('El coordinador y su ayudante', () => {
     await expectHealthy(p2, w2)
     await other.close()
     await ok('PATCH', '/coordinator-access/settings', 'admin', { photoRequired: false })
+  })
+
+  // Punto 39: el coordinador ve y maneja lo de su ayudante (quién lo digitó, «Corregir ahora»); el
+  // verificador ve quién lo corrigió; el ayudante sigue viendo solo lo suyo y que su coordinador se lo corrigió
+  test('[coo-equipo] El coordinador ve lo que digitó su ayudante, se lo corrige y el verificador ve quién lo corrigió', async ({ page }) => {
+    test.skip(!helpers.named || !helperTyped, 'necesita lo que digitó el ayudante en [coo-ayudantes]')
+    const s = await session('coordinator')
+    await allowDigit(s.user.personCedula, false)
+    const drafts = await getOk(`/coordinator-digit/leaders/${leader.cedula}/drafts`, 'coordinator')
+    const typed = drafts.find((d) => d.cedula === helperTyped.cedula)
+    expect(typed?.typedBy, 'el coordinador ve lo del ayudante, con su nombre').toMatchObject({ username: helpers.named.username, gone: false })
+    await ok('POST', '/coordinator-verify/return', 'admin', { ids: [typed.id], fields: ['phone'] })
+
+    const w = await enterAs(page, 'coordinator')
+    await page.goto('/')
+    await settle(page, 800)
+    await expect(page.getByText(/para corregir: .*de Mariana/)).toBeVisible()
+    await openLeader(page, leader)
+    const row = sent(page).locator('li').filter({ hasText: new RegExp(titleCase(fullName(helperTyped)), 'i') })
+    await expect(row.getByText('Lo digitó Mariana Prueba')).toBeVisible()
+    await page.getByRole('button', { name: 'Corregir ahora' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Corregir lo devuelto' })
+    await expect(sheet.getByText(/Lo digitó Mariana Prueba/)).toBeVisible()
+    await sheet.getByLabel(/celular/i).first().fill('3005550144')
+    const done = saved(page, /\/coordinator-digit\/drafts\/\d+$/, 'PATCH')
+    await sheet.getByRole('button', { name: /^Guardar/ }).click()
+    expect((await done).status()).toBeLessThan(300)
+    await expectHealthy(page, w)
+
+    const view = await getOk(`/coordinator-verify/drafts/${typed.id}`, 'admin')
+    expect(view.record.corrected.correctedBy, 'al verificador le sale quién lo corrigió').toMatchObject({ role: 'coordinator' })
+    const h = await loginAs(helpers.named.username, helpers.named.password)
+    const own = await ok('GET', `/coordinator-digit/leaders/${leader.cedula}/drafts`, { token: h.body.access_token })
+    expect(own.every((d) => d.typedBy === null), 'el ayudante ve solo lo suyo').toBe(true)
+    expect(own.find((d) => d.id === typed.id)?.correctedBy, 'y que se lo corrigió su coordinador').toMatchObject({ role: 'coordinator' })
   })
 })

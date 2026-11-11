@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import { personProblem } from '../utils/personForm.js'
-import { correctionPayload } from '../utils/digitizers.js'
+import { correctionPayload, whenText } from '../utils/digitizers.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { isUnreachable } from '../utils/offlineQueue.js'
 import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
+import { matchesWho, typedByText, whoChips } from '../utils/coordinatorTeam.js'
+import { FilterChips } from './ListControls.jsx'
 
 // «Corregir ahora» (el coordinador): lo que le devolvió el verificador, uno
 // por uno y con todo ya lleno. Arriba, qué hay que revisar; cambia solo eso y
@@ -15,14 +17,21 @@ import { DEFAULT_ALERTS, typingWarnings } from '../utils/coordinatorAlerts.js'
 // coordinator-digit.service.ts › correct y myReturned.
 // leaderCedula: solo los de ese líder. renderPhoto(draft, onDone): la ventana
 // de la foto (la de CoordinatorHome), para cuando lo que falta es la foto.
+// El coordinador con ayudantes corrige también lo de ellos: cada uno dice quién lo
+// digitó, y «Tuyos · De María» deja corregir lo de uno solo (initialWho: desde
+// «Tus ayudantes», el usuario de ese ayudante).
 
 const OMIT = ['phone2', 'email', 'sex', 'birthDate']
 const FIELDS = ['firstName', 'lastName', 'phone', 'address', 'neighborhood', 'municipality']
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const dataOf = (d) => Object.fromEntries(FIELDS.map((k) => [k, d[k] ?? '']))
 
-function ReturnedFlow({ leaderCedula = null, leaders = [], me, onClose, onDone, renderPhoto }) {
+function ReturnedFlow({ leaderCedula = null, initialWho = 'all', leaders = [], me, onClose, onDone, renderPhoto }) {
   const [items, setItems] = useState(null)
+  const [who, setWho] = useState(initialWho)
+  // Los ya corregidos (no vuelven a salir al cambiar de «Quién»)
+  const [fixedIds, setFixedIds] = useState(() => new Set())
+  const [hidden, setHidden] = useState(() => new Set())
   const [index, setIndex] = useState(0)
   const [data, setData] = useState(null)
   const [fixed, setFixed] = useState(0)
@@ -37,12 +46,26 @@ function ReturnedFlow({ leaderCedula = null, leaders = [], me, onClose, onDone, 
       .then((res) => {
         const list = leaderCedula ? res.data.filter((d) => d.leaderCedula === leaderCedula) : res.data
         setItems(list)
-        if (list[0]) setData(dataOf(list[0]))
+        const first = list.find((d) => matchesWho(d, initialWho)) ?? list[0]
+        if (!list.some((d) => matchesWho(d, initialWho))) setWho('all')
+        if (first) setData(dataOf(first))
       })
       .catch((err) => setError(isUnreachable(err) ? 'Sin señal: para corregir necesitas internet.' : err.response?.data?.message || 'No se pudo cargar'))
-  }, [leaderCedula])
+  }, [leaderCedula, initialWho])
 
-  const item = items?.[index] ?? null
+  const queue = useMemo(() => (items ?? []).filter((d) => matchesWho(d, who) && !hidden.has(d.id)), [items, who, hidden])
+  const left = (items ?? []).filter((d) => !fixedIds.has(d.id))
+  const whoOptions = whoChips(left, { mine: 'Tuyos' }).map((c) => (c.id === 'me' || c.id === 'all' ? c : { ...c, label: `De ${c.label}` }))
+  function pickWho(id) {
+    const first = (items ?? []).find((d) => matchesWho(d, id) && !fixedIds.has(d.id))
+    setWho(id)
+    setHidden(new Set(fixedIds))
+    setIndex(0)
+    setError('')
+    setData(first ? dataOf(first) : null)
+  }
+
+  const item = queue[index] ?? null
   const leaderOfItem = item?.leaderCedula
   useEffect(() => {
     if (!leaderOfItem || others[leaderOfItem]) return
@@ -55,7 +78,7 @@ function ReturnedFlow({ leaderCedula = null, leaders = [], me, onClose, onDone, 
   function go(next) {
     setIndex(next)
     setError('')
-    if (items?.[next]) setData(dataOf(items[next]))
+    if (queue[next]) setData(dataOf(queue[next]))
   }
 
   async function save() {
@@ -65,6 +88,7 @@ function ReturnedFlow({ leaderCedula = null, leaders = [], me, onClose, onDone, 
     try {
       await api.patch(`/coordinator-digit/drafts/${item.id}`, correctionPayload({ ...data, cedula: item.cedula }, OMIT))
       setFixed((k) => k + 1)
+      setFixedIds((ids) => new Set(ids).add(item.id))
       go(index + 1)
     } catch (err) {
       setError(isUnreachable(err) ? 'Sin señal: para corregir necesitas internet. Inténtalo cuando vuelva.' : err.response?.data?.message || 'No se pudo guardar')
@@ -76,17 +100,28 @@ function ReturnedFlow({ leaderCedula = null, leaders = [], me, onClose, onDone, 
   const leader = leaders.find((l) => l.cedula === item?.leaderCedula)
   const warnings = item && data ? typingWarnings(data, { others: others[item.leaderCedula] ?? [], leader, me, settings: me?.alerts ?? DEFAULT_ALERTS, skipId: item.id }) : []
   const canSave = data && data.firstName.trim() && data.lastName.trim() && !personProblem(data) && !saving
-  const done = items !== null && index >= items.length
+  const done = items !== null && index >= queue.length
 
   return (
     <Sheet
       title="Corregir lo devuelto"
-      subtitle={items && !done && item ? `Vas en ${n(index + 1)} de ${n(items.length)} · líder ${titleCaseName(item.leaderName)}` : undefined}
+      subtitle={items && !done && item ? `Vas en ${n(index + 1)} de ${n(queue.length)} · líder ${titleCaseName(item.leaderName)}` : undefined}
       onClose={() => (fixed > 0 ? onDone(fixed) : onClose())}
       wide
     >
       {items === null && !error && <p className="text-[14px] text-ink-2">Cargando…</p>}
       {items !== null && items.length === 0 && <p className="text-[14px] text-ink-2">No tienes nada por corregir.</p>}
+      {whoOptions.length > 0 && !done && (
+        <div className="mb-3 flex items-center gap-2">
+          <span className="shrink-0 text-[13px] font-semibold text-ink-2">Quién:</span>
+          <FilterChips
+            options={whoOptions.map((c) => ({ id: c.id, label: c.label, count: n(c.count) }))}
+            active={who}
+            onSelect={pickWho}
+            className="min-w-0"
+          />
+        </div>
+      )}
       {done && items.length > 0 && (
         <div className="text-center py-2">
           <p className="text-[17px] font-semibold text-ink">
@@ -112,6 +147,12 @@ function ReturnedFlow({ leaderCedula = null, leaders = [], me, onClose, onDone, 
           }}
           noValidate
         >
+          {item.typedBy && (
+            <p className="mb-2 rounded-card-sm bg-blue-50 border border-blue-200 px-3 py-2.5 text-[14px] text-blue-900">
+              <b>{typedByText(item.typedBy)}</b>
+              {item.typedBy.gone ? '' : ', tu ayudante'} ({whenText(item.registeredAt)}). Lo puedes corregir tú.
+            </p>
+          )}
           <div role="note" className="mb-3 rounded-card-sm border border-amber-300 bg-amber-50 px-3 py-2.5 text-[14px] text-amber-900">
             <p className="font-semibold">↩ {item.reason}</p>
             <p className="text-[12.5px] mt-0.5">Cambia solo eso. Lo demás ya quedó guardado.</p>

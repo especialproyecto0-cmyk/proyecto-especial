@@ -20,8 +20,8 @@ const SKIP_GET = new Set([
   'GET /', // saludo del servidor
   'GET /platform/backups/:id/download', // descarga pesada (la prueba del Super Admin la revisa aparte)
 ])
-// Un coordinador al que el Admin no le ha habilitado algo (ver isFeatureGated)
-// recibe 403 en eso aunque su rol pueda: cuenta como «entra por su rol».
+// Un coordinador al que el Admin no le ha habilitado algo (o el pedagogo con el historial de visitas apagado, ver
+// isFeatureGated) recibe 403 en eso aunque su rol pueda: cuenta como «entra por su rol».
 // Rutas que aceptan a cualquiera con sesión: no hay "rol sin permiso" que probar
 const isOpen = (r) => r.roles === null
 const openStream = async (path, role) => {

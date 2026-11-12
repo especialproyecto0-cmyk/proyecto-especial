@@ -1350,6 +1350,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Se quitó la «Distancia al puesto» de antes (línea recta) y sus rutas.
       - Probado en local con un Google de mentira (no gasta): ubicó, midió, dejó aparte las aproximadas,
         recalcular no gastó nada, y poner la casa o el puesto en el mapa los pasó a «Falta medir».
+    - **Primera prueba real (12 nov):** Google ubicó 95 casas y no dejó medir los caminos: salió «Google
+      rechazó la consulta: revisa la clave…». La clave estaba restringida solo a «Geocoding API».
+      **Pendiente del usuario (en la casa):** en Google Cloud, habilitar «Routes API» (Biblioteca) y marcarla
+      en «Restricciones de API» de la clave junto a Geocoding API (deben quedar «2 APIs»), guardar, esperar
+      5–10 min y volver a «Calcular». No hay que tocar Railway: la clave es la misma. Si sigue igual, mandar
+      capturas de la clave («API seleccionadas») y de Super Admin › Google Maps.
+    - **Propuesta (12 nov, falta el «dale»):** el aviso de hoy es el mismo para los dos pasos y dice
+      «direcciones» aunque falle medir el camino. Proponer:
+      1. Un aviso que diga qué paso falló y qué hacer (p. ej. «Google no dejó medir el camino a pie: prende
+         "Routes API" en Google Cloud o permítela en la clave. Las casas ya ubicadas quedaron guardadas»).
+      2. El motivo que da Google en el registro de Railway también al medir caminos (al ubicar ya se anota),
+         sin la clave.
+      3. Un botón «Probar Google» en Super Admin › Google Maps: una consulta de cada servicio (2 de las
+         gratis) y dice cuál funciona y cuál no.
 
 
 ## 10. Historial de entregas

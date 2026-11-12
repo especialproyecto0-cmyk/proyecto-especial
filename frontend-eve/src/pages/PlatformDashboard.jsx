@@ -11,6 +11,7 @@ import PlatformBackups from './PlatformBackups.jsx'
 import PlatformDigitizerRequests from './PlatformDigitizerRequests.jsx'
 import PlatformPlaces from './PlatformPlaces.jsx'
 import PlatformTransportPoints from './PlatformTransportPoints.jsx'
+import PlatformGoogleMaps from './PlatformGoogleMaps.jsx'
 import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
 import { CampaignDiscreet, DiscreetBadge, DiscreetCreateFields, NeutralAddressCard } from './PlatformDiscreet.jsx'
@@ -32,6 +33,7 @@ const TABS = [
   { id: 'requests', label: 'Digitación' },
   { id: 'neighborhoods', label: 'Barrios y ciudades' },
   { id: 'transportPoints', label: 'Puntos de transporte' },
+  { id: 'google', label: 'Google Maps' },
   { id: 'compare', label: 'Cruzar' },
   { id: 'verify', label: 'Verificación' },
   { id: 'integrate', label: 'Integrar' },
@@ -231,6 +233,7 @@ function PlatformDashboard({ user, onLogout }) {
 
         {tab === 'census' && <CensusPanel platform />}
         {tab === 'transportPoints' && <PlatformTransportPoints />}
+        {tab === 'google' && <PlatformGoogleMaps />}
         {tab === 'compare' && <PlatformCompare />}
         {tab === 'verify' && (
           <PlatformVerifications

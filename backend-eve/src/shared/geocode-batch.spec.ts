@@ -155,6 +155,34 @@ describe('Ubicar un lote de direcciones', () => {
     expect(tally.pending).toBe(2);
   });
 
+  it('al llegar a lo que se puede usar este mes, se detiene: lo que falta queda pendiente y dice por qué', async () => {
+    const { save } = saver();
+    let left = 2;
+    const take = vi.fn((n: number) => {
+      const got = Math.min(n, left);
+      left -= got;
+      return Promise.resolve(got);
+    });
+    const geocode = vi.fn(() => Promise.resolve<GeocodeResult>({ kind: 'found', lat: 1, lng: 2, precision: 'exact' }));
+    const tally = await geocodeBatch(
+      [target('1', 'a'), target('2', 'b'), target('3', 'c'), target('4', 'd')],
+      save,
+      { geocode, pause: noPause, concurrency: 1, take },
+    );
+    expect(geocode).toHaveBeenCalledTimes(2);
+    expect(tally).toMatchObject({ located: 2, pending: 2, stoppedBy: 'limit' });
+    expect(stopFromProgress({ stoppedBy: stopCode('limit') })).toBe(GEOCODE_STOP.limit);
+    expect(save.coords).toHaveBeenCalledWith(expect.anything(), { lat: 1, lng: 2 }, 'exact');
+  });
+
+  it('si Google no responde, lo apartado vuelve a quedar libre', async () => {
+    const { save } = saver();
+    const giveBack = vi.fn();
+    const geocode = vi.fn(() => Promise.resolve<GeocodeResult>({ kind: 'error', reason: 'other' }));
+    await geocodeBatch([target('1', 'a')], save, { geocode, pause: noPause, take: () => Promise.resolve(1), giveBack });
+    expect(giveBack).toHaveBeenCalledWith(1);
+  });
+
   it('si solo cambió la forma de escribirla, no se le pregunta a Google', async () => {
     const geocode = vi.fn();
     const s = saver();
@@ -220,13 +248,20 @@ describe('Lo que responde Google', () => {
     const warn = quiet();
     google({
       status: 'OK',
-      results: [{ geometry: { location: { lat: 10.9, lng: -74.8 } } }],
+      results: [{ types: ['street_address'], geometry: { location: { lat: 10.9, lng: -74.8 }, location_type: 'RANGE_INTERPOLATED' } }],
     });
     expect(await geocodeAddress('x')).toEqual({
       kind: 'found',
       lat: 10.9,
       lng: -74.8,
+      precision: 'exact',
     });
+    // Solo encontró la calle: también dice qué tan exacta quedó
+    google({
+      status: 'OK',
+      results: [{ types: ['route'], geometry: { location: { lat: 10.9, lng: -74.8 }, location_type: 'GEOMETRIC_CENTER' } }],
+    });
+    expect(await geocodeAddress('x')).toMatchObject({ kind: 'found', precision: 'street' });
     google({ status: 'ZERO_RESULTS', results: [] });
     expect(await geocodeAddress('x')).toEqual({ kind: 'not_found' });
     google({

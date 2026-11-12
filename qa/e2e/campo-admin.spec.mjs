@@ -253,33 +253,64 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     await expectHealthy(page, w)
   })
 
-  test('[tra-lider] [tra-sin] Transporte: por líder, el resumen cuadra con la lista y explica lo que falta', async ({ page }) => {
+  test('[tra-coord] [tra-lider] [tra-sin] Distancia a pie: por coordinador, las cifras cuadran con la lista y los puestos', async ({ page }) => {
+    // Solo mira: nunca toca «Calcular» (eso gasta Google)
     const w = await enterAs(page, 'admin')
-    const leaders = await getOk('/leaders', 'admin')
-    const leader = leaders.find((l) => l.person?.firstName) ?? leaders[0]
-    const name = `${leader.person.firstName} ${leader.person.lastName}`
+    const coordinators = await getOk('/transport/walk/coordinators', 'admin')
+    const coordinator = coordinators.find((c) => c.affiliates > 0 && c.name.trim().length >= 3)
+    test.skip(!coordinator, 'no hay coordinadores con afiliados')
+    const summaryOf = (threshold) => getOk(`/transport/walk/summary?coordinators=${coordinator.cedula}&threshold=${threshold}`, 'admin')
+    const summary = await summaryOf(1000)
+    const counted = Object.values(summary.counts).reduce((s, n) => s + n, 0)
+    expect(counted, 'los estados suman el total de afiliados').toBe(summary.total)
+
     await page.goto('/#/transporte/distancia')
     await settle(page)
-    await page.getByRole('button', { name: 'Por Líder', exact: true }).click()
-    await page.getByPlaceholder('Buscar líder por nombre...').fill(leader.person.firstName)
-    await page.getByRole('button', { name: new RegExp(`^${name}`) }).first().click()
+    await page.getByRole('group', { name: 'De quién' }).getByRole('button', { name: 'Unos coordinadores' }).click()
+    for (const chip of await page.getByRole('button', { name: /^Quitar a / }).all()) await chip.click()
+    await page.getByLabel('Agregar coordinador').fill(coordinator.name)
+    await page.locator('main ul li button').filter({ hasText: `${coordinator.affiliates.toLocaleString('es-CO')} afiliados` }).first().click()
     await settle(page, 1500)
-    const summary = await page.locator('main').innerText()
-    const affiliates = Number(summary.match(/afiliados\s*(\d+)/)[1])
-    const parts = ['necesitan transporte', 'no necesitan', 'sin datos suficientes'].map((k) => Number(summary.match(new RegExp(`${k}\\s*(\\d+)`))?.[1] ?? 0))
-    expect(parts.reduce((s, n) => s + n, 0), 'necesitan + no necesitan + sin datos = afiliados').toBe(affiliates)
-    if (desktop(test.info())) {
-      await expect(page.locator('main tbody tr').filter({ has: page.getByRole('button') })).toHaveCount(affiliates)
-      // El filtro de estado: «Dirección sin calcular» y «Puesto sin ubicar»
-      const state = page.locator('main thead select, main tr select').first()
-      for (const option of ['Dirección sin calcular', 'Puesto sin ubicar']) {
-        await state.selectOption({ label: option })
-        await settle(page, 300)
-        const rows = page.locator('main tbody tr').filter({ has: page.getByRole('button') })
-        for (const text of await rows.allInnerTexts()) expect(text, `cada fila dice «${option}»`).toContain(option)
-      }
+    const top = await page.locator('main').innerText()
+    expect(num(top.match(/([\d.]+)\s*afiliados\s*\n?\s*[\d.]+\s*medidos/)?.[1] ?? NaN), 'el resumen dice los afiliados del coordinador').toBe(summary.total)
+    expect(top, 'dice lo que queda gratis o que está apagado').toMatch(/Solo lo gratis|Con tope de|apagado Google Maps/)
+
+    // Cada estado: la lista dice lo mismo que el conteo
+    const chips = page.getByRole('group', { name: 'Cuáles ver' })
+    const labels = { needs: 'Necesita', ok: 'No necesita', check: 'Revisa la dirección', no_place: 'Puesto sin ubicar', pending: 'Falta medir', no_address: 'Sin dirección', no_census: 'Sin puesto', no_route: 'Sin camino' }
+    for (const [state, label] of Object.entries(labels).filter(([s]) => summary.counts[s] > 0).slice(0, 4)) {
+      await chips.getByRole('button', { name: new RegExp(`^${label} [\\d.]+$`) }).click()
+      await settle(page, 600)
+      const shown = Math.min(100, summary.counts[state])
+      await expect(page.getByText(new RegExp(`Mostrando 1–${shown.toLocaleString('es-CO')} de ${summary.counts[state].toLocaleString('es-CO')}(?![\\d.])`))).toBeVisible()
+      if (state === 'check') await expect(page.getByText('Google no encontró la casa exacta: la puso')).toBeVisible()
     }
-    await page.getByRole('button', { name: '1 km', exact: true }).click()
+    await chips.getByRole('button', { name: /^Todos/ }).click()
+
+    // Un líder: el total de la lista es el del servidor
+    const leaders = await getOk(`/transport/walk/leaders?coordinators=${coordinator.cedula}`, 'admin')
+    if (leaders.length) {
+      const report = await getOk(`/transport/walk/report?coordinators=${coordinator.cedula}&threshold=1000&leader=${leaders[0].cedula}`, 'admin')
+      await page.getByLabel('Líder').selectOption(leaders[0].cedula)
+      await settle(page, 800)
+      if (report.total) await expect(page.getByText(new RegExp(`Mostrando 1–[\\d.]+ de ${report.total.toLocaleString('es-CO')}(?![\\d.])`))).toBeVisible()
+      else await expect(page.getByText('Nadie con ese filtro.')).toBeVisible()
+      await page.getByLabel('Líder').selectOption('')
+    }
+
+    // Cambiar el límite no cuesta: «necesitan» es el del servidor con 2 km
+    const at2 = await summaryOf(2000)
+    await page.getByRole('group', { name: 'Límite' }).getByRole('button', { name: '2 km', exact: true }).click()
+    await settle(page, 1000)
+    await expect(page.getByText(/necesitan transporte/).locator('xpath=preceding-sibling::span[1]')).toHaveText(at2.counts.needs.toLocaleString('es-CO'))
+    await page.getByRole('group', { name: 'Límite' }).getByRole('button', { name: '1 km', exact: true }).click()
+
+    // Puestos de votación: los conteos son los del servidor
+    const places = await getOk('/transport/walk/places', 'admin')
+    await page.goto('/#/transporte/puestos')
+    await settle(page)
+    await expect(page.getByRole('heading', { name: 'Puestos de votación' })).toBeVisible()
+    await expect(page.getByText('exactos', { exact: true }).locator('xpath=preceding-sibling::span[1]')).toHaveText(places.counts.exact.toLocaleString('es-CO'))
     await expectHealthy(page, w)
   })
 

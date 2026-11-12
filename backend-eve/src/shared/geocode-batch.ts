@@ -3,6 +3,7 @@ import {
   type GeocodeResult,
   type GeocodeStop,
 } from './google-geocoding.util.js';
+import type { HousePrecision } from '../google-maps/google-maps.rules.js';
 
 // Ubicar un lote de direcciones (Transporte: afiliados; Pedagogía: líderes).
 //
@@ -28,10 +29,11 @@ export interface GeocodeTarget {
 }
 
 export interface GeocodeSave {
-  // coords null: Google no la encontró
+  // coords null: Google no la encontró. precision: qué tan exacta quedó
   coords(
     target: GeocodeTarget,
     coords: { lat: number; lng: number } | null,
+    precision?: Exclude<HousePrecision, 'manual'> | null,
   ): Promise<void>;
   formatOnly(target: GeocodeTarget): Promise<void>;
 }
@@ -52,8 +54,10 @@ export const GEOCODE_STOP: Record<GeocodeStop, string> = {
   key: 'Google rechazó la consulta: revisa la clave de Google Maps (GOOGLE_MAPS_API_KEY) en Railway. Las direcciones que faltaban quedaron pendientes.',
   quota:
     'Google no dejó seguir: se acabó el cupo o falta activar la facturación de Google Maps. Las direcciones que faltaban quedaron pendientes.',
+  limit:
+    'Se llegó a lo que se puede usar de Google Maps este mes (lo gratis o el tope del Super Admin). Lo que faltaba quedó pendiente: sigue el 1.º del mes siguiente, o cuando el Super Admin suba el tope.',
 };
-const STOP_CODES: GeocodeStop[] = ['key', 'quota'];
+const STOP_CODES: GeocodeStop[] = ['key', 'quota', 'limit'];
 export const stopCode = (stop: GeocodeStop) => STOP_CODES.indexOf(stop) + 1;
 export function stopFromProgress(
   progress: Record<string, number> | null | undefined,
@@ -73,6 +77,10 @@ export async function geocodeBatch(
     concurrency?: number;
     geocode?: (query: string) => Promise<GeocodeResult>;
     pause?: (ms: number) => Promise<void>;
+    // Antes de cada consulta a Google: cuántas se pueden hacer todavía este mes (ver GoogleUsageService.pool)
+    take?: (n: number) => Promise<number>;
+    // Las que se apartaron y Google no alcanzó a contestar (falló): vuelven a quedar libres
+    giveBack?: (n: number) => void;
   } = {},
 ): Promise<GeocodeTally> {
   const geocode = options.geocode ?? geocodeAddress;
@@ -120,8 +128,15 @@ export async function geocodeBatch(
   const worker = async () => {
     while (next < queue.length && !tally.stoppedBy) {
       const group = queue[next++];
+      if (options.take && (await options.take(1)) < 1) {
+        tally.pending += group.length;
+        tally.stoppedBy ??= 'limit';
+        break;
+      }
       const result = await ask(group[0].query);
       if (result.kind === 'error') {
+        // Google no contestó: esa no se cobra
+        if (result.reason === 'other' || result.reason === 'key') options.giveBack?.(1);
         tally.pending += group.length;
         if (result.reason === 'key' || result.reason === 'quota')
           tally.stoppedBy ??= result.reason;
@@ -129,9 +144,10 @@ export async function geocodeBatch(
       }
       const coords =
         result.kind === 'found' ? { lat: result.lat, lng: result.lng } : null;
+      const precision = result.kind === 'found' ? result.precision : null;
       for (const target of group) {
         try {
-          await save.coords(target, coords);
+          await save.coords(target, coords, precision);
           if (coords) tally.located++;
           else tally.notFound++;
         } catch {
@@ -161,5 +177,6 @@ export function tallyText(tally: GeocodeTally): string {
   ];
   if (tally.saved)
     parts.push(`${tally.saved} consulta(s) ahorrada(s) por dirección repetida`);
-  return `${parts.join(', ')}${tally.stoppedBy ? ` — se detuvo: ${tally.stoppedBy === 'key' ? 'la clave' : 'el cupo'} de Google` : ''}.`;
+  const stop = { key: 'la clave de Google', quota: 'el cupo de Google', limit: 'lo que se puede usar este mes' };
+  return `${parts.join(', ')}${tally.stoppedBy ? ` — se detuvo: ${stop[tally.stoppedBy]}` : ''}.`;
 }

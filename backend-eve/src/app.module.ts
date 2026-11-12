@@ -18,6 +18,7 @@ import { ExternalCrossModule } from './external-cross/external-cross.module.js';
 import { PedagogyModule } from './pedagogy/pedagogy.module.js';
 import { AffiliatePedagogyModule } from './affiliate-pedagogy/affiliate-pedagogy.module.js';
 import { TransportModule } from './transport/transport.module.js';
+import { GoogleMapsModule } from './google-maps/google-maps.module.js';
 import { LookupModule } from './lookup/lookup.module.js';
 import { CallsModule } from './calls/calls.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
@@ -81,6 +82,7 @@ import { MovementsModule } from './movements/movements.module.js';
     NotebookModule,
     AffiliatePedagogyModule,
     TransportModule,
+    GoogleMapsModule,
     LookupModule,
     CallsModule,
   ],

@@ -1272,8 +1272,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     Maqueta (privada): https://claude.ai/artifact/1H6RcVts1tErpfgL4HyC55 (el resultado, la ficha encima y el
     celular).
 
-44. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Propuesta (11 nov 2026)**; falta el
-    «dale». Pregunta del usuario: «¿cómo está la precisión de lo que calcula la distancia?».
+44. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Hecho en la rama (12 nov 2026)**, con
+    «dale hazlo»; falta subirlo a main. Pregunta del usuario: «¿cómo está la precisión de lo que calcula la
+    distancia?».
     - Maqueta (para todos los afiliados): https://claude.ai/artifact/RE86DCb4fnuY6GnL6si3Hy (privada, resumen
       y 7 pantallas: Distancia a pie de toda la campaña, antes de calcular con el costo, calculando, Super Admin ›
       gasto y tope, Revisa la dirección, poner la casa en el mapa y Puestos de votación). Para decidir: el tope
@@ -1320,10 +1321,51 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       4. Antes de calcular, la pantalla dice cuántos y cuánto cuesta más o menos; tope de gasto al mes.
       - Costo aproximado de lista: unos US$1.000 por cada 250 mil afiliados para la distancia a pie, una sola
         vez (más la ubicación de las casas que falten, que ya se paga hoy). Confirmar en la página de Google.
+    - **Cómo quedó programado (12 nov):**
+      - Transporte › «Distancia al puesto» (nueva): «¿De quién?» toda la campaña o unos coordinadores (se
+        recuerda en ese equipo). Arriba, lo gratis que queda del mes o el tope. «Calcular» abre «Antes de
+        calcular»: cuántas casas faltan por ubicar, cuántos caminos por medir, lo gratis que queda y lo que
+        cuesta (US$0 si entra en lo gratis); si no alcanza, mide hasta donde alcance y se detiene sola.
+        Mientras calcula: «Ubicando las casas» y «Midiendo el camino a pie», con «Pausar»; sigue solo aunque
+        se salga de la pantalla.
+      - Estados: Necesita, No necesita, Revisa la dirección, Puesto sin ubicar, Falta medir, Sin dirección,
+        Sin puesto (no se ha cruzado con el censo) y Sin camino. El límite (500 m a 2 km) cambia sin gastar.
+        La lista va de a 100 (en el celular, tarjetas), con «A pie» (metros y minutos), «En línea recta» (no
+        se muestra si la casa o el puesto son aproximados) y «Ver la ruta», que abre Google Maps a pie (gratis).
+      - «Revisa la dirección»: las casas que Google dejó en la calle, el barrio o la ciudad, o que no
+        encontró; dice cuál. «Corregir la dirección» abre la ficha; «Poner en el mapa» deja el punto a mano
+        (queda «manual»; si cambian la dirección, vuelve a salir para revisar).
+      - Transporte › «Puestos de votación» (nueva): exactos, solo la calle, sin ubicar; «Buscar con Google…»
+        (de a 500; uno que no salió no se vuelve a buscar en 30 días) y «Mover / Poner en el mapa» (queda
+        «a mano» con quién lo puso, y sus afiliados se vuelven a medir).
+      - Super Admin › «Google Maps» (nueva): «Solo lo gratis» o «Con un tope en dólares» (pregunta antes);
+        lo usado del mes (casas y caminos, con barras); cada campaña con «Google Maps» (apagada no deja
+        calcular) y «Cada noche» (a las 2 a. m. mide solo lo nuevo y lo que cambió); y lo que se calculó.
+      - Servidor: la cuenta del mes es una sola para toda la plataforma y se aparta antes de cada consulta
+        (con candado en la base, sirve con dos servidores); se agrupan los afiliados por puesto y las casas
+        repetidas se miden una vez. Lo medido se guarda con una llave (casa + puesto): solo se mide otra vez
+        si cambia alguno. Pedagogía también cuenta en lo gratis y guarda la precisión.
+      - Ojo: las casas que ya estaban ubicadas no tienen guardada su precisión, así que el primer «Calcular»
+        las vuelve a ubicar (cuenta en lo gratis o en el tope).
+      - Se quitó la «Distancia al puesto» de antes (línea recta) y sus rutas.
+      - Probado en local con un Google de mentira (no gasta): ubicó, midió, dejó aparte las aproximadas,
+        recalcular no gastó nada, y poner la casa o el puesto en el mapa los pasó a «Falta medir».
 
 
 ## 10. Historial de entregas
 
+- **12 nov 2026** — Distancia a pie al puesto, como en Google Maps (punto 44), con «dale hazlo». En la rama;
+  falta «súbelo a main».
+  - Transporte › Distancia al puesto: toda la campaña o unos coordinadores, antes de calcular con lo gratis
+    y el costo, calculando con «Pausar», «Revisa la dirección» con «Poner en el mapa», y la pestaña nueva
+    «Puestos de votación». Super Admin › Google Maps: solo lo gratis o con tope, lo usado del mes, cada
+    campaña (prendida y cada noche) y lo que se calculó.
+  - Pruebas, lint y compilación de servidor y pantallas sin errores.
+  - Navegador en computador y celular (con un Google de mentira): todo el recorrido sin errores y sin que
+    nada se salga de lo ancho; la base local quedó como estaba.
+  - QA: la prueba de la distancia de antes se cambió por `[tra-coord] [tra-lider] [tra-sin]` (solo mira,
+    nunca calcula); nuevas que escriben `[tra-casa] [tra-puesto] [tra-google]`; la de escala ahora pide el
+    resumen y la última página de 70.000.
 - **12 nov 2026** — Comparar base externa: buscar a la gente y abrir su ficha (punto 43), con «dale, hazlo así
   como recomiendas». Subido a main («súbelo a main»; main no había avanzado). QA completa que mira: 4551
   bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y la base quedó como estaba.

@@ -9,12 +9,14 @@ const TransportPointsTab = lazy(() => import('./TransportPointsTab.jsx'))
 const TransportCoordinatorsTab = lazy(() => import('./TransportCoordinatorsTab.jsx'))
 const TransportTrustedTab = lazy(() => import('./TransportTrustedTab.jsx'))
 const TransportLiveTab = lazy(() => import('./TransportLiveTab.jsx'))
-const TransportPanel = lazy(() => import('./TransportPanel.jsx'))
+const TransportWalkPanel = lazy(() => import('./TransportWalkPanel.jsx'))
+const TransportPlacesPanel = lazy(() => import('./TransportPlacesPanel.jsx'))
 
 // Admin › Transporte (ver docs/adr/0002): el día de elecciones arriba y las
 // pestañas de la planeación (Puntos, Carros por coordinador, Carros de
-// confianza), «El día» en vivo y la «Distancia al puesto» de antes (esa solo
-// sin modo cliente: calcula con Google). El Visor lo mira todo sin cambiar nada.
+// confianza), «El día» en vivo, la «Distancia al puesto» a pie y los «Puestos de
+// votación» (punto 44; esas dos solo sin modo cliente: usan Google). El Visor lo
+// mira todo sin cambiar nada.
 export default function TransportHome({ readOnly, clientMode, subTab, onSelectSubTab }) {
   const [settings, setSettings] = useState(null)
   const [editingDay, setEditingDay] = useState(false)
@@ -36,7 +38,12 @@ export default function TransportHome({ readOnly, clientMode, subTab, onSelectSu
     { id: 'coordinators', label: 'Carros por coordinador' },
     { id: 'trusted', label: 'Carros de confianza' },
     { id: 'day', label: 'El día' },
-    ...(clientMode ? [] : [{ id: 'distance', label: 'Distancia al puesto' }]),
+    ...(clientMode
+      ? []
+      : [
+          { id: 'distance', label: 'Distancia al puesto' },
+          { id: 'places', label: 'Puestos de votación' },
+        ]),
   ]
   const tab = tabs.some((t) => t.id === subTab) ? subTab : 'points'
 
@@ -120,7 +127,8 @@ export default function TransportHome({ readOnly, clientMode, subTab, onSelectSu
         {tab === 'coordinators' && <TransportCoordinatorsTab readOnly={readOnly} />}
         {tab === 'trusted' && <TransportTrustedTab readOnly={readOnly} settings={settings} onSettings={setSettings} />}
         {tab === 'day' && <TransportLiveTab readOnly={readOnly} />}
-        {tab === 'distance' && <TransportPanel readOnly={readOnly} />}
+        {tab === 'distance' && <TransportWalkPanel readOnly={readOnly} onOpenPlaces={() => onSelectSubTab('places')} />}
+        {tab === 'places' && <TransportPlacesPanel readOnly={readOnly} />}
       </Suspense>
     </div>
   )

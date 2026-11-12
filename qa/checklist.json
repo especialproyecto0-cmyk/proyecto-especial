@@ -967,24 +967,42 @@
  },
  {
   "id": "tra",
-  "title": "Transporte › Distancia al puesto",
+  "title": "Transporte › Distancia a pie al puesto",
   "items": [
    {
     "id": "tra-coord",
-    "what": "Elige un coordinador y un radio (500 m a 2 km).",
-    "expect": "Clasifica quién necesita transporte por la distancia a su puesto.",
+    "what": "Escoge «Unos coordinadores» y agrega uno; mira lo que queda gratis de Google este mes.",
+    "expect": "Dice cuántos afiliados tiene, cuántos están medidos a pie y lo que queda gratis, sin calcular nada.",
     "tag": null
    },
    {
     "id": "tra-lider",
-    "what": "Filtra por un líder y mira el resumen gráfico.",
-    "expect": "Las cifras coinciden con la lista.",
+    "what": "Toca cada estado (Necesita, Revisa la dirección, Puesto sin ubicar…), filtra por un líder y cambia el límite a 2 km.",
+    "expect": "La lista dice los mismos números que los conteos, y cambiar el límite no gasta nada.",
     "tag": null
    },
    {
     "id": "tra-sin",
-    "what": "Revisa “Dirección sin calcular” y “Puesto sin ubicar”.",
-    "expect": "Se explican y la pantalla sigue funcionando.",
+    "what": "Abre «Revisa la dirección» y la pestaña «Puestos de votación».",
+    "expect": "Explica por qué Google no encontró la casa y cuántos puestos faltan por ubicar.",
+    "tag": null
+   },
+   {
+    "id": "tra-casa",
+    "what": "En «Revisa la dirección», toca «Poner en el mapa» en una casa que Google dejó en el barrio, toca el mapa y guarda.",
+    "expect": "La casa queda puesta a mano y pasa a «Falta medir»; no se gasta nada.",
+    "tag": null
+   },
+   {
+    "id": "tra-puesto",
+    "what": "En «Puestos de votación», pon en el mapa un puesto sin ubicar.",
+    "expect": "Queda «a mano» con quién lo puso, y sus afiliados pasan a «Falta medir».",
+    "tag": null
+   },
+   {
+    "id": "tra-google",
+    "what": "Como Super Admin, en «Google Maps» apaga una campaña y cambia entre «Solo lo gratis» y «Con un tope».",
+    "expect": "Apagada no deja calcular; el tope pregunta antes de guardar y se puede volver a solo lo gratis.",
     "tag": null
    }
   ]

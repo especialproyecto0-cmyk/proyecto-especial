@@ -182,14 +182,17 @@ try {
   r = await call('POST', '/affiliates/photo-urls', admin, { cedulas })
   ok('fotos', r.status === 201, `URLs de fotos de ${n(N)}: ${r.status} en ${s(r.ms)}${msg(r)}`)
 
-  // 7. Transporte: reintentar las direcciones que fallaron, por coordinador
-  await q(`UPDATE ${S}.persons SET "geocodedAt" = now(), "geocodedAddress" = address, lat = NULL WHERE cedula = ANY($1)`, [cedulas])
-  r = await call('POST', '/transport/geocode-retry-failed', admin, { scope: 'coordinator', cedula: top })
+  // 7. Transporte: la distancia a pie de un coordinador con 70.000 (solo mira:
+  // nunca «Calcular», que gasta Google). El resumen cuadra y la última página carga.
+  r = await call('GET', `/transport/walk/summary?coordinators=${top}&threshold=1000`, admin)
+  const counted = Object.values(r.data?.counts ?? {}).reduce((sum, v) => sum + v, 0)
   ok(
     'transporte',
-    r.status === 201 && r.data?.reset >= N,
-    `reintentar direcciones: ${r.status}, ${n(r.data?.reset)} en ${s(r.ms)}${msg(r)}`,
+    r.status === 200 && r.data?.total >= N && counted === r.data.total,
+    `distancia a pie, resumen de ${n(r.data?.total)}: ${r.status} en ${s(r.ms)}${msg(r)}`,
   )
+  r = await call('GET', `/transport/walk/report?coordinators=${top}&threshold=1000&page=${Math.ceil(N / 100)}`, admin)
+  ok('transporte', r.status === 200 && r.data?.rows?.length > 0, `distancia a pie, la página ${n(Math.ceil(N / 100))} de la lista: ${r.status} en ${s(r.ms)}${msg(r)}`)
 
   // 8. Quitar fotos de una ronda a 70.000 afiliados
   const round = await call('POST', '/affiliate-pedagogy/rounds', admin, { name: ROUND })

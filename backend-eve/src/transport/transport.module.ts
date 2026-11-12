@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TenantDbModule } from '../tenancy/tenant-db.module.js';
-import { TransportController } from './transport.controller.js';
-import { TransportService } from './transport.service.js';
+import { TransportWalkService } from './transport-walk.service.js';
+import { TransportWalkController } from './transport-walk.controller.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
@@ -45,8 +45,8 @@ import { PlatformTransportPointsController, TransportPlanController } from './tr
     ]),
     AuthModule,
   ],
-  controllers: [TransportController, TransportPlanController, PlatformTransportPointsController, TransportDayController],
-  providers: [TransportService, TransportPointsService, TransportPlanService, TransportDayService, TransportEventsService, TransportPushService],
+  controllers: [TransportWalkController, TransportPlanController, PlatformTransportPointsController, TransportDayController],
+  providers: [TransportWalkService, TransportPointsService, TransportPlanService, TransportDayService, TransportEventsService, TransportPushService],
   exports: [TransportPlanService],
 })
 export class TransportModule {}

@@ -397,6 +397,9 @@ GET    /platform/compare/matrix                                         superadm
 GET    /platform/digitizer-requests                                     superadmin
 POST   /platform/digitizer-requests/:id/approve                         superadmin
 POST   /platform/digitizer-requests/:id/reject                          superadmin
+GET    /platform/google                                                 superadmin
+PATCH  /platform/google                                                 superadmin
+PATCH  /platform/google/campaigns/:id                                   superadmin
 POST   /platform/integrate                                              superadmin
 GET    /platform/integrate/jobs                                         superadmin
 POST   /platform/integrate/preview                                      superadmin
@@ -456,9 +459,6 @@ DELETE /system/wipe-leader/:cedula                                      admin
 GET    /system/wipe-leader/:cedula/preview                              admin
 DELETE /system/wipe-leaders-by-cedulas                                  admin
 POST   /system/wipe-leaders-by-cedulas/preview                          admin
-POST   /transport/geocode                                               admin
-POST   /transport/geocode-retry-failed                                  admin
-GET    /transport/geocode-status                                        admin, viewer
 GET    /transport/mine                                                  coordinator
 POST   /transport/mine/trusted                                          coordinator
 DELETE /transport/mine/trusted/:id                                      coordinator
@@ -498,7 +498,17 @@ GET    /transport/point/stream                                          encargad
 GET    /transport/push/key                                              admin, encargado_punto
 POST   /transport/push/subscribe                                        admin, encargado_punto
 POST   /transport/push/unsubscribe                                      admin, encargado_punto
-GET    /transport/report                                                admin, viewer
+POST   /transport/walk/calculate                                        admin
+GET    /transport/walk/coordinators                                     admin, viewer
+PATCH  /transport/walk/home/:cedula                                     admin
+GET    /transport/walk/leaders                                          admin, viewer
+POST   /transport/walk/pause                                            admin
+GET    /transport/walk/places                                           admin, viewer
+PATCH  /transport/walk/places/:key                                      admin
+POST   /transport/walk/places/locate                                    admin
+GET    /transport/walk/report                                           admin, viewer
+GET    /transport/walk/status                                           admin, viewer
+GET    /transport/walk/summary                                          admin, viewer
 GET    /users                                                           admin
 POST   /users                                                           admin
 POST   /users/access-until                                              admin

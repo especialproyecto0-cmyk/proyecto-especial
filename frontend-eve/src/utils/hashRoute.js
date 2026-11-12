@@ -72,7 +72,7 @@ export const SUB_SLUGS = {
   organization: { groups: 'grupos', coordinators: 'coordinadores', leaders: 'lideres', affiliates: 'afiliados' },
   uploads: { excel: 'excel', manual: 'manual', photos: 'fotos', export: 'exportar' },
   pedagogy: { leaders: 'lideres', affiliates: 'afiliados' },
-  transport: { points: 'puntos', coordinators: 'por-coordinador', trusted: 'confianza', day: 'el-dia', distance: 'distancia' },
+  transport: { points: 'puntos', coordinators: 'por-coordinador', trusted: 'confianza', day: 'el-dia', distance: 'distancia', places: 'puestos' },
 }
 
 // URLs de antes de juntar las dos Pedagogías en una sola opción del menú —

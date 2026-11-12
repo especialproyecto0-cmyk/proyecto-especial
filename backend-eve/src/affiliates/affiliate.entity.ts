@@ -72,6 +72,22 @@ export class Affiliate {
   @Column({ type: 'text', nullable: true })
   votingAddress: string | null
 
+  // El camino a pie de la casa al puesto, como en Google Maps (Transporte ›
+  // Distancia al puesto, ver transport-walk.service.ts). walkKey: la casa y el
+  // puesto con que se midió (si cambia uno, se vuelve a medir). walkAt con
+  // walkMeters null: Google no encontró camino.
+  @Column({ type: 'int', nullable: true })
+  walkMeters: number | null
+
+  @Column({ type: 'int', nullable: true })
+  walkSeconds: number | null
+
+  @Column({ type: 'text', nullable: true })
+  walkKey: string | null
+
+  @Column({ type: 'timestamptz', nullable: true })
+  walkAt: Date | null
+
   // Número de mesa
   @Column({ type: 'text', nullable: true })
   votingTable: string | null

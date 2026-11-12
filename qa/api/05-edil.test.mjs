@@ -44,7 +44,7 @@ describe('Campaña Edil', { skip }, () => {
     '/pedagogy/visits',
     '/affiliate-pedagogy/rounds',
     '/calls',
-    '/transport/report?scope=coordinator&cedula=1',
+    '/transport/walk/report?coordinators=1',
     '/census/status',
     // Sin credenciales, sus coordinadores no entran: no hay coordinadores que digiten
     '/coordinator-access',

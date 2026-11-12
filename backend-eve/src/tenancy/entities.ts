@@ -1,6 +1,7 @@
 import { getMetadataArgsStorage } from 'typeorm';
 import { Campaign } from './campaign.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
+import { GoogleCampaignSetting, GoogleRun, GoogleSettings, GoogleUsage } from '../google-maps/google-maps.entities.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { CensusRecord } from '../census/census-record.entity.js';
 import { CensusExtraRecord } from '../census/census-extra-record.entity.js';
@@ -95,6 +96,11 @@ export const GLOBAL_ENTITIES = [
   CampaignMovementStart,
   // Lo de toda la plataforma (hoy, la dirección neutra del modo discreto, ver ADR 0011)
   PlatformSetting,
+  // Google Maps con tope: lo usado del mes, cómo se gasta, por campaña y lo que se calculó (punto 44)
+  GoogleUsage,
+  GoogleSettings,
+  GoogleCampaignSetting,
+  GoogleRun,
 ];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva

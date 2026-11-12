@@ -55,6 +55,39 @@ reales. Se van tachando a medida que se hacen.
       fotos) sigue cerrada para ellas. Revisar en una Edil que la pestaña
       «Fotos de personas» salga y que una foto subida se vea en la ficha.
 
+## Google Maps (distancia a pie, punto 44, noviembre 2026)
+
+- [ ] **Prender «Routes API»** en el proyecto de Google Cloud de la clave
+      (`GOOGLE_MAPS_API_KEY`), y que la clave tenga permitidas Geocoding API y
+      Routes API. Sin eso, «Calcular» se detiene con «Google rechazó la
+      consulta: revisa la clave de Google Maps».
+- [ ] **Un límite diario en Google Cloud** (Cuotas) para Geocoding y para
+      «Compute Route Matrix», y una alerta de presupuesto de US$1: es la red
+      de seguridad por si algo en EVE falla (EVE ya cuenta y se detiene en
+      10.000 de cada uno al mes). Con unos 320 al día nunca se pasa de lo
+      gratis, pero un coordinador grande tarda días; con más al día es más
+      rápido y depende de la cuenta de EVE. Decidirlo con el jefe; subirlo
+      cuando el Super Admin ponga un tope.
+- [ ] **Variables** (opcionales, ya tienen valor): `GOOGLE_FREE_GEOCODE` y
+      `GOOGLE_FREE_ROUTES` (10.000 al mes), `GOOGLE_PRICE_PER_1000` (5),
+      `GOOGLE_ROUTES_PER_MINUTE` (2.400) y `WALK_NIGHTLY=false` para que ese
+      servidor no corra el «cada noche» (con dos servidores no hace falta:
+      solo uno lo corre, con candado en la base).
+- [ ] **La primera factura**: confirmar que el camino a pie se cobra como
+      «Essentials» y que el precio por 1.000 es el de `GOOGLE_PRICE_PER_1000`;
+      si no, cambiar la variable (la pantalla calcula el costo con ella).
+- [ ] **Las casas que ya estaban ubicadas** no tienen guardada qué tan exacta
+      quedó (`persons.geoPrecision`): el primer «Calcular» las vuelve a ubicar
+      y eso cuenta en lo gratis o en el tope (100 mil casas ≈ US$450 de lista).
+      Empezar con unos coordinadores, como dijo el usuario.
+- [ ] **Tablas y columnas nuevas** (las crea el servidor solo):
+      `public.google_usage`, `google_settings`, `google_campaign_settings`,
+      `google_runs`; `persons.geoPrecision`; `affiliates.walkMeters`,
+      `walkSeconds`, `walkKey`, `walkAt`; `voting_places.placedBy`,
+      `placedAt`, `googleTriedAt`.
+- [ ] **Las condiciones de Google** también tocan las distancias guardadas
+      (igual que las coordenadas, ver abajo): decidir junto con eso.
+
 ## Servidores y base de datos (Railway)
 
 - [ ] **Transporte: claves para avisar al celular con EVE cerrada** (Web Push, ADR 0004). Generarlas

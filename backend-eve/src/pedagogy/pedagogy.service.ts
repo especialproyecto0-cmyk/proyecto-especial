@@ -11,6 +11,7 @@ import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
 import { geocodeBatch, stopCode, stopFromProgress, tallyText } from '../shared/geocode-batch.js';
+import { GoogleUsageService } from '../google-maps/google-usage.service.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cleanCedulas, cleanIds } from '../shared/id-list.js';
@@ -149,6 +150,8 @@ export class PedagogyService {
     @Optional() platformJobs?: PlatformJobs,
     // El interruptor «Los Pedagogos ven el historial de visitas» (Configuración)
     @Optional() @InjectRepository(SystemSetting) private readonly settingsRepository?: Repository<SystemSetting>,
+    // Lo gratis de Google Maps del mes y el tope del Super Admin (lo comparte con Transporte)
+    @Optional() private readonly google?: GoogleUsageService,
   ) {
     this.jobs = platformJobs ?? new InMemoryJobs();
   }
@@ -856,6 +859,8 @@ export class PedagogyService {
     const leaders = await query.getMany();
     console.warn(`Geocodificación: encontró ${leaders.length} líder(es) por intentar.`);
 
+    const pool = this.google?.pool('geocode');
+    const before = (await this.google?.spentUsd().catch(() => 0)) ?? 0;
     const tally = await geocodeBatch(
       leaders.map((l) => ({
         cedula: l.personCedula,
@@ -866,13 +871,32 @@ export class PedagogyService {
         formatOnly: onlyFormatChanged(l.person),
       })),
       {
-        coords: (t, coords) =>
+        coords: (t, coords, precision) =>
           this.peopleRepository
-            .update({ cedula: t.cedula }, { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geocodedAt: new Date(), geocodedAddress: t.address })
+            .update(
+              { cedula: t.cedula },
+              { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geoPrecision: coords ? (precision ?? null) : null, geocodedAt: new Date(), geocodedAddress: t.address },
+            )
             .then(() => undefined),
         formatOnly: (t) => this.peopleRepository.update({ cedula: t.cedula }, { geocodedAddress: t.address }).then(() => undefined),
       },
+      pool ? { take: (n) => pool.take(n), giveBack: (n) => pool.giveBack(n) } : {},
     );
+    if (pool && this.google) {
+      await pool.finish().catch(() => undefined);
+      const after = await this.google.spentUsd().catch(() => before);
+      await this.google
+        .record({
+          campaignId: tenantStorage.getStore()?.campaignId ?? null,
+          who: 'Pedagogía',
+          kind: 'pedagogy',
+          what: `Ubicar líderes: ${tally.located} ubicados`,
+          geocodes: pool.used,
+          routes: 0,
+          costUsd: Math.max(0, after - before),
+        })
+        .catch(() => undefined);
+    }
     // La pantalla muestra por qué se detuvo (ver getGeocodeStatus)
     if (tally.stoppedBy) await this.jobs.progress(key, { stoppedBy: stopCode(tally.stoppedBy) });
     // Solo cuántos, nunca a quién ni dónde (ver google-geocoding.util.ts)

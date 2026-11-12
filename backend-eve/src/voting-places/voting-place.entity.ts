@@ -59,9 +59,21 @@ export class VotingPlace {
   @Column({ type: 'real', nullable: true })
   lng: number | null
 
-  // 'exacto' | 'calle' | 'no encontrado'
+  // 'exacto' | 'calle' | 'no encontrado' (OpenStreetMap o Google) | 'manual' (lo
+  // movió un admin en el mapa). Para medir el camino a pie, solo 'exacto' y 'manual'.
   @Column({ nullable: true })
   precision: string
+
+  // Quién lo ubicó la última vez («Google», «Ana Gómez (Admin)») y cuándo
+  @Column({ type: 'text', nullable: true })
+  placedBy: string | null
+
+  @Column({ type: 'timestamptz', nullable: true })
+  placedAt: Date | null
+
+  // La última vez que se le preguntó a Google (para no volver a preguntar lo mismo cada vez)
+  @Column({ type: 'timestamptz', nullable: true })
+  googleTriedAt: Date | null
 
   @Column({ nullable: true })
   matchedBy: string

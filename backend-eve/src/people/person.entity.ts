@@ -61,6 +61,13 @@ export class Person {
   @Column({ type: 'text', nullable: true })
   geocodedAddress: string | null
 
+  // Qué tan exacta quedó la ubicación (ver google-maps.rules.ts › precisionOf):
+  // 'exact' (la casa o la esquina), 'street', 'barrio', 'city' (Google no encontró
+  // la casa) o 'manual' (el admin puso el punto en el mapa). null: se ubicó antes
+  // de guardar esto (Transporte la vuelve a ubicar para saberlo).
+  @Column({ type: 'text', nullable: true })
+  geoPrecision: string | null
+
   // La foto de la persona: una por cédula, la misma si es coordinador, líder y
   // afiliado a la vez (no es la foto del volante que valida el Revisor). La
   // ponen el Admin o el Supervisor desde la ficha (el Admin también en bloque,

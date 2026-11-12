@@ -8,6 +8,7 @@
 // solo el estado que respondió Google o el tipo de error.
 
 import { cleanAddress } from './address-format.js';
+import { precisionOf, type HousePrecision } from '../google-maps/google-maps.rules.js';
 
 const GOOGLE_GEOCODING_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
 const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
@@ -20,9 +21,11 @@ const GOOGLE_GEOCODING_TIMEOUT_MS = 8000;
 //   reason: 'key' (clave o permiso) y 'quota' (cupo o facturación) son de
 //   todas, no de esta dirección: no tiene sentido seguir. 'rate' (muchas por
 //   segundo) se reintenta tras una pausa. 'other' (red, Google caído…).
-export type GeocodeStop = 'key' | 'quota';
+// 'limit': se llegó a lo que deja usar el Super Admin este mes (lo gratis o el tope; ver google-maps.rules.ts)
+export type GeocodeStop = 'key' | 'quota' | 'limit';
 export type GeocodeResult =
-  | { kind: 'found'; lat: number; lng: number }
+  // precision: qué tan exacta quedó (la casa, solo la calle, el barrio o la ciudad)
+  | { kind: 'found'; lat: number; lng: number; precision: Exclude<HousePrecision, 'manual'> }
   | { kind: 'not_found' }
   | { kind: 'error'; reason: GeocodeStop | 'rate' | 'other' };
 
@@ -52,11 +55,14 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult> {
       console.warn(`Geocoding: Google respondió HTTP ${res.status}`);
       return { kind: 'error', reason: res.status === 403 ? 'key' : res.status === 429 ? 'rate' : 'other' };
     }
-    const data: { status: string; error_message?: string; results?: Array<{ geometry: { location: { lat: number; lng: number } } }> } =
-      await res.json();
+    const data: {
+      status: string;
+      error_message?: string;
+      results?: Array<{ types?: string[]; geometry: { location: { lat: number; lng: number }; location_type?: string } }>;
+    } = await res.json();
     if (data.status === 'OK' && data.results?.length) {
       const { lat, lng } = data.results[0].geometry.location;
-      return { kind: 'found', lat, lng };
+      return { kind: 'found', lat, lng, precision: precisionOf(data.results[0]) };
     }
     // ZERO_RESULTS es lo normal cuando no existe; INVALID_REQUEST, una
     // dirección que no sirve para buscar

@@ -1248,7 +1248,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       la foto y su lista de cruces no traen teléfono, dirección, puesto ni mesa.
     Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).
 
-43. **Comparar base externa: buscar a la gente y abrir su ficha** — **Hecho, en la rama (11 nov 2026)**, con
+43. **Comparar base externa: buscar a la gente y abrir su ficha** — **Hecho, en main (12 nov 2026)**, con
     «dale, hazlo así como recomiendas». El usuario: «esos datos que me salen como vista previa, que también me deje buscarlos,
     la ficha, que me salga ahí todo». Hoy la pantalla muestra solo los tres números y la tabla por líder; la
     lista de personas solo sale en la vista previa del Excel o el PDF, donde no se busca ni se abre la ficha.
@@ -1274,8 +1274,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **11 nov 2026** — Comparar base externa: buscar a la gente y abrir su ficha (punto 43), con «dale, hazlo así
-  como recomiendas». En la rama.
+- **12 nov 2026** — Comparar base externa: buscar a la gente y abrir su ficha (punto 43), con «dale, hazlo así
+  como recomiendas». Subido a main («súbelo a main»; main no había avanzado). QA completa que mira: 4551
+  bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y la base quedó como estaba.
+  La otra sesión tenía 5 notas sin subir en este archivo, solo de propuesta: su «punto 40» (distancia a pie)
+  choca con el 40 de aquí; al subirlo hay que darle el número que siga libre.
   - El resultado sale en tres pestañas: «Coinciden» (buscador, filtros, de a 50, cada nombre abre la ficha),
     «Por líder» (con «Ver su gente ›») y «No coinciden» (marca a los que están en la campaña con otro rol).
   - Pruebas: servidor 988, pantallas 747; lint y compilación sin errores.

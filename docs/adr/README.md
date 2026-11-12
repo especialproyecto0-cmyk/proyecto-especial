@@ -32,3 +32,4 @@ Se sube junto con el cambio que lo usa.
 | [0008](0008-rastro-de-afiliados-eliminados.md) | El rastro de los afiliados eliminados y la alerta si vuelven a entrar | Aceptado (10 nov 2026) |
 | [0009](0009-contactos-del-visor.md) | Contactos del Visor y «Del Visor» del Admin, con envío en bloque | Aceptado (10 nov 2026) |
 | [0010](0010-movimientos-de-cada-campana.md) | Movimientos de cada campaña: historial en calendario (solo el Super Admin) | Aceptado (10 nov 2026) |
+| [0011](0011-modo-discreto.md) | Modo discreto: que la gente de fuera no vea el nombre EVE | Aceptado (11 nov 2026) |

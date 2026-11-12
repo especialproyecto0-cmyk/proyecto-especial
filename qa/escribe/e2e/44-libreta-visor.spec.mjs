@@ -83,7 +83,7 @@ test('[lib-anotar] [lib-privada] [lib-reunion] [lib-lista] [lib-sinsenal] [lib-p
   await expect(page.getByText('📴 Sin señal')).toBeVisible()
   await page.getByRole('button', { name: /^LIDER LIBRETA CARO .*toca para marcar que llegó/ }).click()
   await page.getByRole('button', { name: '+ Llegó alguien' }).click()
-  const guest = page.getByRole('dialog', { name: 'Llegó alguien que no está en EVE' })
+  const guest = page.getByRole('dialog', { name: 'Llegó alguien que no está en la campaña' })
   await guest.getByLabel('Nombre').fill(`María Fernanda QA ${RUN}`)
   await guest.getByLabel('Celular (opcional)').fill('301 444 7788')
   await guest.getByRole('button', { name: 'Guardar' }).click()

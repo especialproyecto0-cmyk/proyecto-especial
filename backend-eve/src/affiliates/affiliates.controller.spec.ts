@@ -92,6 +92,14 @@ describe('AffiliatesController', () => {
       for (const role of ['admin', 'supervisor', 'viewer']) await controller.findByLeader('2001', as(role, 'x'));
       expect(service.findByLeader.mock.calls.map((c: unknown[]) => c[1])).toEqual([true, true, false, false, false]);
     });
+
+    it('«Los líderes solo ven nombre y cédula» solo cuenta en el panel del Líder (también el coordinador que entra como líder)', async () => {
+      service.findByLeader.mockClear();
+      await controller.findByLeader('2001', as('leader', '2001'));
+      await controller.findByLeader('2001', as('coordinator', '1001'));
+      for (const role of ['admin', 'supervisor', 'viewer']) await controller.findByLeader('2001', as(role, 'x'));
+      expect(service.findByLeader.mock.calls.map((c: unknown[]) => c[2])).toEqual([true, false, false, false, false]);
+    });
   });
 
   describe('foto del afiliado (sube el Líder directo a Amazon)', () => {
@@ -108,6 +116,14 @@ describe('AffiliatesController', () => {
       removePhoto: vi.fn(async () => ({ removed: true })),
     };
     const controller = new AffiliatesController(service as unknown as AffiliatesService);
+
+    it('le avisa al servicio que la subió el Líder (para recortar la respuesta con el botón prendido)', async () => {
+      service.uploadPhoto.mockClear();
+      await inCampaign1(() => controller.uploadPhoto('3001', 'c1/afiliados/3001.jpg', leader));
+      expect(service.uploadPhoto).toHaveBeenCalledWith('3001', 'c1/afiliados/3001.jpg', true);
+      await inCampaign1(() => controller.uploadPhoto('3003', 'c1/afiliados/3003.jpg', { user: { role: 'admin', personCedula: '1' } }));
+      expect(service.uploadPhoto).toHaveBeenLastCalledWith('3003', 'c1/afiliados/3003.jpg', false);
+    });
 
     it('guarda solo la llave de esa cédula en esa campaña', async () => {
       await expect(inCampaign1(() => controller.uploadPhoto('3001', 'c1/afiliados/3001.jpg', leader))).resolves.toEqual({

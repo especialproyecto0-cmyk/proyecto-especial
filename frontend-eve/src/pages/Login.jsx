@@ -6,6 +6,21 @@ import { showInfo } from '../utils/notice.js'
 import { recoveryLeftText } from '../utils/twoFactor.js'
 import { installedApp } from '../utils/openSessions.js'
 import { LoginCode, LoginSetup } from './TwoFactorScreens.jsx'
+import useLook from '../hooks/useLook.js'
+
+// Arriba de la entrada: EVE, o en modo discreto el ícono sin letras con el
+// nombre de la campaña discreta que entró en este equipo (o «Ingresa» si
+// todavía no se sabe). Ver utils/look.js.
+function LoginTitle() {
+  const look = useLook()
+  if (look.eve) return <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <img src="/neutral/favicon.svg" alt="" className="w-16 h-16" />
+      <h1 className="font-display text-4xl font-bold tracking-title-tight text-ink">{look.name || 'Ingresa'}</h1>
+    </div>
+  )
+}
 
 // Si la app acaba de sacar a esta persona (suspendida, contraseña cambiada,
 // sesión vencida, cerrada desde otro equipo — ver api/axios.js), se le dice por
@@ -123,7 +138,7 @@ function Login({ onLoginSuccess }) {
       <div className="min-h-screen flex flex-col items-center justify-center bg-canvas px-5 py-10">
         <div className="w-full max-w-sm">
           <div className="text-center mb-8">
-            <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
+            <LoginTitle />
           </div>
           <div className="bg-surface rounded-card shadow-card p-6 sm:p-8">
             {second.step === 'code' ? (
@@ -145,7 +160,7 @@ function Login({ onLoginSuccess }) {
     <div className="min-h-screen flex flex-col items-center justify-center bg-canvas px-5 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
+          <LoginTitle />
         </div>
 
         {pendingHere > 0 && (

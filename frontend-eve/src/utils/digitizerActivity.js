@@ -80,7 +80,7 @@ export function digitizerLine(t, kind, waiting = 0) {
     ].filter(Boolean)
     if (kinds.length) parts.push(join(kinds))
   }
-  parts.push(`Entró a EVE ${t.daysLogin === 1 ? '1 día' : `${n(t.daysLogin)} días`}`)
+  parts.push(`Entró a la app ${t.daysLogin === 1 ? '1 día' : `${n(t.daysLogin)} días`}`)
   if (waiting > 0) parts.push(`${n(waiting)} ${waiting === 1 ? 'espera' : 'esperan'} que el admin integre`)
   if (t.otherCampaign > 0) parts.push(`${n(t.otherCampaign)} ${t.otherCampaign === 1 ? 'verificado' : 'verificados'} de otra campaña`)
   if (t.alerts > 0) parts.push(`${t.alerts === 1 ? '1 vez' : `${n(t.alerts)} veces`} consultó cédulas más rápido de lo normal`)
@@ -125,7 +125,7 @@ export function digitizerDayDetail(day, data, kind, showAdmin) {
     if (future) return 'Todavía no llega este día'
     if (!inPlazo) return 'No tenía plazo para entrar'
     if (d?.login) return null
-    return before ? null : 'No entró a EVE'
+    return before ? null : 'No entró a la app'
   }
 
   const blocks = []
@@ -146,7 +146,7 @@ export function digitizerDayDetail(day, data, kind, showAdmin) {
         d.coordinators && `${n(d.coordinators)} ${d.coordinators === 1 ? 'coordinador' : 'coordinadores'}`,
       ].filter(Boolean)
       lines.push({ key: 'kinds', text: kinds.join(' · '), sub: '', small: true })
-    } else lines.push({ key: 'none', text: absent() ?? (d?.login ? 'Entró a EVE, pero no digitó' : 'No digitó'), sub: '' })
+    } else lines.push({ key: 'none', text: absent() ?? (d?.login ? 'Entró a la app, pero no digitó' : 'No digitó'), sub: '' })
     if (d?.alerts)
       lines.push({
         key: 'alert',
@@ -175,7 +175,7 @@ export function digitizerDayDetail(day, data, kind, showAdmin) {
     if (lines.length === 0) {
       const text = kind.types
         ? 'No verificó nada este día'
-        : (absent() ?? (d?.login ? 'Entró a EVE, pero no verificó nada' : 'No verificó nada este día'))
+        : (absent() ?? (d?.login ? 'Entró a la app, pero no verificó nada' : 'No verificó nada este día'))
       lines.push({ key: 'none', text, sub: '' })
     }
     blocks.push({ key: 'v', role: 'verifier', who: `${first} · lo que verificó`, initials, lines })

@@ -100,7 +100,12 @@ test('[pdg-nota] [pdg-correccion] El pedagogo deja una nota con fotos y corrige 
   const done = saved(page, /\/pedagogy\/notes$/)
   await page.getByRole('button', { name: 'Enviar', exact: true }).click()
   expect((await done).status()).toBeLessThan(300)
-  await expect(page.getByText(text).first()).toBeVisible({ timeout: 60_000 })
+  // Con el historial de visitas apagado (lo de siempre, ver Configuración): no ve lo anotado, solo que quedó y
+  // cuántas veces lo visitó él
+  const visitsBox = page.getByTestId('mis-visitas')
+  await expect(visitsBox.getByText('✓ Listo: la nota quedó guardada.')).toBeVisible({ timeout: 60_000 })
+  await expect(visitsBox.getByText(/^Tú lo visitaste \d+ (vez|veces)$/)).toBeVisible()
+  await expect(page.getByText(text)).toHaveCount(0)
   await expectHealthy(page, w)
 
   // En el servidor: la nota, sus dos fotos y el celular en el formato estándar

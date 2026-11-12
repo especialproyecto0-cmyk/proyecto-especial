@@ -282,6 +282,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
    también sea líder y registros que «no entraron» (hoy sin datos para probarlos).
 5. **Prueba de carga en Railway, en un ambiente aparte** — Pendiente, para hacerla con el compañero
    (detalle en `docs/por-checar-al-montar.md`).
+   - El usuario preguntó por k6 (11 nov). Propuesta: seguir con la jornada simulada (`qa/escala/jornada.mjs`)
+     para el día normal, y usar k6 para lo que ella no cubre:
+     - el pico: miles entrando a la vez, como la mañana del día de elecciones;
+     - el aguante: 8 horas seguidas;
+     - el punto de quiebre: subir hasta que falle.
+   - Siempre en el ambiente aparte, con datos inventados. Los frenos por conexión ven a k6 como una sola
+     conexión: se suben solo en ese ambiente.
 6. **Para decidir con los jefes** — ¿Celular y dirección obligatorios cuando digita el coordinador?
    ¿Las alertas de datos raros solo avisan o también frenan?
 7. **A futuro (solo si la base crece mucho)** — Respaldos por partes en vez de completos en memoria.
@@ -1133,7 +1140,139 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - De paso: el total de cada líder no decía nunca «6 María Pérez» (la consulta buscaba mal la palabra
         AYUDANTE) y lo de los ayudantes salía como «lo agregó el admin». Ya sale bien.
 
-40. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Propuesta (11 nov 2026)**; falta el
+40. **Historial de visitas de los Pedagogos: prenderlo o apagarlo** — **Hecho, en main** (11 nov 2026). El
+    usuario: «no me interesa que los pedagogos vean el historial de visitas, mejor quítaselo, o hazme un botón para
+    que yo se los pueda quitar o habilitar cuando quiera, pero en general; puede estar en Configuración». Maqueta:
+    https://claude.ai/artifact/P7ZpGPb3dnp1Xy1RNvnbv1 (privada); aprobada con «dale, hazlo así como recomiendas»
+    (el pedagogo sigue viendo el estado de cada líder y cuántas veces lo visitó él).
+    **Cómo quedó:**
+    - Configuración: «Los Pedagogos ven el historial de visitas» (`pedagogosSeeHistory` en `system_settings`, una
+      por campaña), debajo de «Exigir ubicación a los Pedagogos». Arranca **apagado**.
+    - Servidor: con el interruptor apagado, `GET /pedagogy/leaders/:cedula/notes` le responde 403 al pedagogo; la
+      ruta nueva `GET /pedagogy/leaders/:cedula/my-visits` le da solo cuántas veces lo visitó él y la última fecha
+      (sin lo anotado). Las fotos de visitas ajenas ya estaban cerradas para el pedagogo. El Admin, el Supervisor y
+      el Visor siguen viendo todo.
+    - Pantallas (`PedagogyFieldPanel.jsx`): con el interruptor apagado, en vez de «Historial de visitas» sale «Tú lo
+      visitaste N veces» con la última fecha y «Lo que se anotó en las visitas anteriores lo ve el admin»; al
+      guardar, «✓ Listo: la nota quedó guardada.». En el mapa, «Agregar nota». La lista sigue con el estado.
+    - QA: `[con-ped-historial]` y `[pdg-sin-historial]` en `qa/escribe/e2e/52-historial-pedagogos.spec.mjs`;
+      `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
+
+41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Hecho, en main (11 nov 2026; ADR 0011)**,
+    aprobado con «dale, hazlo así como recomiendas». El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
+    EVE, ni en mensajes, ni en nada de eso, a los roles que usa la gente externa, ni siquiera el título de la
+    página; que uno lo active para toda la campaña […] la idea es que la gente no sepa qué página es».
+    **Dónde sale hoy «EVE»** (revisado en el código):
+    - el título de la pestaña, el nombre y el ícono de la app instalada (`index.html`,
+      `manifest.webmanifest`, `favicon.svg` con las letras), el encabezado de la entrada y del panel;
+    - mensajes: «Instala EVE», «EVE se actualizó», «Hay una versión nueva de EVE», los avisos al celular, «Entró a
+      EVE», «No está en EVE» (reuniones y contactos), las sesiones abiertas («app de EVE»);
+    - archivos: la plantilla de Excel del digitador (autor «EVE» y «entra a EVE › Sin internet»);
+    - unos pocos mensajes del servidor (reuniones, contactos, planillas de coordinadores).
+    **Propuesta:**
+    - Interruptor por campaña, «Modo discreto». El usuario preguntó «¿pero admin o mejor super admin?».
+      Recomendado: **el Super Admin**, en Campañas (al crearla y en cada campaña), con el nombre neutro. El Admin
+      solo ve en Configuración que la campaña está en modo discreto. Razones:
+      - es la marca de la plataforma y va con el dominio neutro, que maneja el Super Admin;
+      - se deja puesto al crear la campaña, antes de repartir usuarios e instalar la app;
+      - un Admin no puede apagarlo por error y mostrarle el nombre a miles de personas.
+      Se guarda en la campaña (`public`), no en `system_settings`.
+    - Con el interruptor prendido, en vez de «EVE» sale un nombre neutro que escribe el Super Admin («Registro» si
+      no escribe nada) y un ícono sin letras, también en la app instalada.
+    - Quitar «EVE» de los mensajes para todos («Instala la app», «No está en la campaña»). Así el interruptor
+      solo cambia el nombre y el ícono, y lo nuevo no se escapa.
+    - Una QA que recorra las pantallas de cada rol de fuera y falle si aparece «EVE».
+    **Lo que el interruptor solo no tapa:**
+    - la dirección de la página: hace falta un dominio propio neutro (lo compra el usuario). Abierta desde ese
+      dominio, la app es neutra desde la entrada;
+    - la pantalla de entrada: sale antes de saber de qué campaña es quien entra. Por eso va el dominio, y el
+      equipo recuerda quedarse neutro;
+    - la app ya instalada con el nombre EVE: hay que instalarla de nuevo;
+    - los rastros en el código, que solo ve quien sabe de programación.
+    **Decidido** («dale, hazme la maqueta así como recomiendas», 11 nov):
+    - lo maneja el Super Admin;
+    - aplica a todos menos el Admin (también al Supervisor y al Visor);
+    - el nombre neutro lo escribe el Super Admin («Registro» si va vacío);
+    - va un dominio neutro, uno para toda la plataforma, que se guarda en Campañas.
+
+    Maqueta (privada): https://claude.ai/artifact/2PecMDmPJ3BAG1enkQQ9it. Tiene:
+    - Super Admin › Campañas: la casilla al crear, «Modo discreto» en cada campaña, la etiqueta «Discreta» y la
+      dirección neutra;
+    - el aviso en Configuración del Admin;
+    - la entrada desde la dirección neutra;
+    - el digitador «Sin internet» sin EVE;
+    - el cuadro de lo que ve la gente hoy y con el modo discreto.
+
+    **Cómo quedó:**
+    - Datos: `discreet` y `discreetName` en `public.campaigns`; la dirección neutra en `public.platform_settings`
+      (una fila). Las reglas, en `backend-eve/src/tenancy/look.ts`: el nombre no puede decir EVE.
+    - Super Admin › Campañas:
+      - «Modo discreto» al crear la campaña, con la vista de cómo se ve;
+      - «Modo discreto ▾» en cada tarjeta (prender, apagar, nombre) y la etiqueta «Discreta»;
+      - el cuadro «Dirección neutra». Con ella, el servidor deja llamar a esa dirección sin tocar `CORS_ORIGIN`.
+    - La app (`frontend-eve/src/utils/look.js`):
+      - nombre, ícono sin letras (`public/neutral/`) y manifiesto neutros para todos menos el Admin y el Super
+        Admin;
+      - `index.html` arranca neutro y pone lo de la última vez antes de cargar;
+      - la entrada sale neutra si se abre desde la dirección neutra o si en el equipo ya entró alguien de una
+        campaña discreta;
+      - el «sigo aquí» trae los cambios: en menos de un minuto, sin volver a entrar.
+    - Para todas las campañas, los mensajes dicen «la app» o «la campaña» en vez de «EVE».
+    - En una campaña discreta, el mensaje del ayudante y las credenciales del digitador van sin EVE y con la
+      dirección neutra; el aviso al celular del encargado de transporte, con el ícono sin letras.
+    - El Admin: aviso arriba de Configuración (`DiscreetNotice.jsx`).
+    - QA: `qa/escribe/e2e/53-modo-discreto.spec.mjs`, checklist `sup-discreto*`.
+    - Al montar: comprar y conectar el dominio, y probar la app instalada en Android con un nombre propio (ver
+      `docs/por-checar-al-montar.md`).
+
+42. **Los líderes solo ven nombre y cédula (botón del Admin)** — **Hecho, en main (11 nov 2026)**, con
+    «dale, hazlo así». El usuario pidió primero ocultar el puesto y la mesa. Después precisó: «es solo para
+    líderes cuando suben los volantes y ya, no te metas con lo otro, solo me interesa un botón para que solo
+    salga nombre y cédula».
+    - Interruptor en Configuración del Admin, junto a «Ocultar a los Líderes los afiliados sin censo»: «Los
+      líderes solo ven nombre y cédula». Se prende y se apaga a mano. Sale apagado si nunca se tocó.
+    - Prendido, en la lista donde el líder sube los volantes, cada afiliado sale solo con nombre y cédula: sin
+      teléfono, dirección, barrio, ciudad, puesto ni mesa. Subir el volante sigue igual. La pantalla del líder
+      se pone al día sola cada 15 s.
+    - El coordinador que también es líder: cuando entra como líder («Ver como: Líder») ve solo nombre y
+      cédula, como cualquier líder. Lo pidió el usuario: «ten en cuenta si hay un coordinador que también es
+      líder». Su panel de coordinador («Mis Líderes») no cambia.
+    - Lo demás no cambia: el Admin, el Supervisor, el Visor, los coordinadores y los informes, como siempre.
+    - Lo quita el servidor en lo que le manda al líder (`GET /affiliates/by-leader` con rol líder; ver
+      `nameAndCedulaOnly` en `affiliates.service.ts`), no solo la pantalla. Con «Ocultar a los Líderes…»
+      prendido, primero se ocultan los sin censo y después se recortan los datos.
+    - **Tampoco por otro lado (11 nov, «sí hazlo», como tema de seguridad; en main):** con el botón prendido, el
+      servidor no le responde al líder las rutas del mapa (`/map/…`, también el Excel), que traen el puesto
+      y la mesa. Ninguna pantalla del líder las usa. Y al subir el volante, la respuesta le llega recortada
+      igual que su lista. Se revisaron todas las rutas que el servidor le deja pedir al líder: ver o quitar
+      la foto y su lista de cruces no traen teléfono, dirección, puesto ni mesa.
+    Maqueta (privada): https://claude.ai/artifact/UiLuyuyCgkoATwnU5vsh62 (el botón y el líder en el celular).
+
+43. **Comparar base externa: buscar a la gente y abrir su ficha** — **Hecho, en main (12 nov 2026)**, con
+    «dale, hazlo así como recomiendas». El usuario: «esos datos que me salen como vista previa, que también me deje buscarlos,
+    la ficha, que me salga ahí todo». Hoy la pantalla muestra solo los tres números y la tabla por líder; la
+    lista de personas solo sale en la vista previa del Excel o el PDF, donde no se busca ni se abre la ficha.
+    - Debajo de los números, tres pestañas: «Coinciden», «Por líder» y «No coinciden».
+    - «Coinciden»: buscador por nombre o cédula, filtros por coordinador y líder; cada fila con nombre,
+      cédula, líder y coordinador. Tocar un nombre (o el líder, o el coordinador) abre la ficha de siempre,
+      encima, y al cerrarla se sigue en la comparación con la búsqueda y los filtros.
+    - «Por líder»: la tabla de hoy, con «Ver su gente ›», que lleva a «Coinciden» filtrada por ese líder.
+    - «No coinciden»: buscador; si la cédula está en la campaña con otro rol (coordinador, persona sin rol),
+      se marca y abre su ficha; las demás dicen «No está en tu campaña». Es lo único que pide cambio en el
+      servidor.
+    - «Ver Excel» y «Ver PDF» siguen igual. A gran escala: la lista va por páginas de 50 y el buscador busca
+      en todo el resultado.
+    - Se eligió lo recomendado: en la fila solo nombre, cédula, líder y coordinador (lo demás en la ficha), y
+      marcar en «No coinciden» a los que están en la campaña con otro rol.
+    - Cómo quedó: `ExternalCrossPanel.jsx` con las pestañas de siempre (`SubTabs`); la búsqueda, los filtros y
+      las páginas en `utils/externalCross.js` (sin tildes ni mayúsculas; buscar en 300 mil tarda milésimas).
+      El servidor (`ExternalCrossService.inCampaign`) devuelve `enCampana`: de las que no coinciden, las que
+      están como coordinador, líder o persona que no es afiliado (alguien del equipo, por ejemplo), por partes.
+      Eso último dice «Está en tu campaña, pero no es afiliado». El Excel de «No encontrados» trae esa columna.
+    Maqueta (privada): https://claude.ai/artifact/1H6RcVts1tErpfgL4HyC55 (el resultado, la ficha encima y el
+    celular).
+
+44. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Propuesta (11 nov 2026)**; falta el
     «dale». Pregunta del usuario: «¿cómo está la precisión de lo que calcula la distancia?».
     - Maqueta (para todos los afiliados): https://claude.ai/artifact/RE86DCb4fnuY6GnL6si3Hy (privada, resumen
       y 7 pantallas: Distancia a pie de toda la campaña, antes de calcular con el costo, calculando, Super Admin ›
@@ -1182,7 +1321,81 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Costo aproximado de lista: unos US$1.000 por cada 250 mil afiliados para la distancia a pie, una sola
         vez (más la ubicación de las casas que falten, que ya se paga hoy). Confirmar en la página de Google.
 
+
 ## 10. Historial de entregas
+
+- **12 nov 2026** — Comparar base externa: buscar a la gente y abrir su ficha (punto 43), con «dale, hazlo así
+  como recomiendas». Subido a main («súbelo a main»; main no había avanzado). QA completa que mira: 4551
+  bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y la base quedó como estaba.
+  La otra sesión tenía 5 notas sin subir en este archivo, solo de propuesta: su «punto 40» (distancia a pie)
+  choca con el 40 de aquí; al subirlo hay que darle el número que siga libre.
+  - El resultado sale en tres pestañas: «Coinciden» (buscador, filtros, de a 50, cada nombre abre la ficha),
+    «Por líder» (con «Ver su gente ›») y «No coinciden» (marca a los que están en la campaña con otro rol).
+  - Pruebas: servidor 988, pantallas 747; lint y compilación sin errores.
+  - Navegador en computador y celular: buscar por cédula y por apellido sin tildes, abrir la ficha y volver
+    con la búsqueda, «Ver su gente», el coordinador marcado en «No coinciden» con su ficha; sin errores.
+  - QA que mira: la prueba que ya había (`[ext-detalle]`) buscaba la tabla por líder con un título que ya no
+    está; se ajustó. Nueva `[ext-buscar] [ext-ficha] [ext-otro-rol]`. Las 4 bien, en computador y celular.
+- **11 nov 2026** — Los líderes solo ven nombre y cédula, también por el servidor (punto 42), con «sí hazlo».
+  Subido a main («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo). QA completa
+  que mira: 4538 bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y la base quedó
+  como estaba.
+  - Con el botón prendido, el servidor no le responde al líder ninguna ruta del mapa (traen el puesto y la
+    mesa), ni al coordinador que entra como líder.
+  - La respuesta de subir el volante también le llega recortada.
+  - Se revisaron todas las rutas que el líder puede pedir: las demás no traen esos datos.
+  - Pruebas del servidor: 985; lint y compilación sin errores. QA `54-solo-nombre-cedula` con los casos
+    nuevos: 3 bien.
+- **11 nov 2026** — Los líderes solo ven nombre y cédula (punto 42), con «dale, hazlo así». Subido a main
+  («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo).
+  - En Configuración, el Admin prende o apaga «Los líderes solo ven nombre y cédula». Sale apagado.
+  - Prendido, al líder le llega cada afiliado solo con nombre, cédula y el estado de la foto. Lo quita el
+    servidor. También al coordinador que es líder, cuando entra como líder. El Coordinador en su panel, el
+    Admin, el Supervisor, el Visor y los informes siguen viendo todo.
+  - Pruebas: servidor 980, pantallas 739; lint y compilación sin errores.
+  - Navegador: el líder en el celular (sin teléfono, dirección ni puesto, con Cámara y Galería) y la tarjeta
+    de Configuración en el computador.
+  - QA nueva, `54-solo-nombre-cedula`, en una campaña nueva de la copia: 3 bien. La primera vuelta falló un
+    paso de la prueba misma: el coordinador necesita «Mis Líderes» prendido para ver a sus líderes.
+  - QA completa que mira: 4533 bien, 0 fallas (22 saltadas). QA completa que escribe: 115 bien, 0 fallas, y
+    la base quedó como estaba.
+- **11 nov 2026** — Modo discreto (punto 41, ADR 0011), con «dale, hazlo así como recomiendas». Subido a main
+  («súbelo a main»; main no había avanzado y la otra sesión no tenía nada nuevo). Antes de subir se corrieron
+  otra vez las dos QA completas: la que mira, 4527 bien, 0 fallas (22 saltadas); la que escribe, 112 bien,
+  0 fallas, y la base quedó como estaba.
+  - El Super Admin lo prende al crear la campaña o en cada una, con el nombre neutro, y pone la dirección
+    neutra de toda la plataforma.
+  - Todos menos el Admin ven el nombre neutro con un ícono sin letras. El Admin ve el aviso en Configuración.
+  - Para todas las campañas, los mensajes dicen «la app» o «la campaña» en vez de «EVE».
+  - En el navegador salió y se arregló: al salir, la entrada decía EVE si la sesión venía de antes. Ahora el
+    equipo recuerda la campaña discreta también al abrir la app con alguien adentro.
+  - Pruebas: servidor 974, pantallas 739; lint y compilación sin errores. Navegador en computador y celular:
+    coordinador, líder, revisor, pedagogos, llamador, Supervisor y Visor sin «EVE»; el Admin con el aviso; la
+    entrada desde una dirección neutra de prueba.
+  - QA que mira: 4527 bien, 0 fallas (22 saltadas). La primera vuelta falló la matriz de permisos: las dos
+    rutas nuevas sin sesión son públicas a propósito y la QA ya las cuenta así.
+  - QA que escribe: 109 bien y 1 falla (`[sup-editar]`), porque el botón «Guardar» de la dirección neutra
+    chocaba con el de editar la campaña. Ahora dice «Guardar la dirección». Vuelta de `31-superadmin` y
+    `53-modo-discreto`: 9 bien, 0 fallas. La base quedó como estaba.
+
+- **11 nov 2026** — Guía de pruebas: corregidos los pasos 4.21 y 4.22. El 4.21 mezclaba dos pantallas.
+  - 4.21 (portátil 3, Digitador 2): ahora pide «⬇ Descargar Excel de esta planilla» en el líder donde
+    digitó. «Excel de todo lo pendiente» solo sale con más de 3 días sin revisar.
+  - 4.22 (portátil 1, Admin): después de integrar, abrir la pestaña «Revisadas». Ahí queda la planilla, con
+    lo de los últimos 30 días.
+  - Los dos estaban marcados «Bien»; quedan como «Volver a probar» con la nota del cambio. Solo cambió la
+    guía, no el código.
+
+- **11 nov 2026** — Historial de visitas de los Pedagogos, con interruptor en Configuración (punto 40). Subido a
+  main («súbelo a main»; main no había avanzado desde los ayudantes del coordinador, 43cb569, que ya estaba en la
+  rama).
+  - Apagado de entrada: el Pedagogo de Líderes no ve las visitas anteriores (tampoco por el servidor); ve el estado
+    de cada líder y cuántas veces lo visitó él. El Admin lo prende o apaga cuando quiera.
+  - Pruebas: servidor 960, pantallas 729; lint y compilación sin errores; navegador en celular (pedagogo) y
+    computador (Configuración).
+  - QA que mira: 4473 bien, 0 fallas (22 saltadas). La primera vuelta falló la matriz de permisos: esperaba que el
+    pedagogo entrara a las notas y ahora recibe 403 a propósito; la QA ya lo cuenta como «lo apagó el admin». QA que
+    escribe: 108 bien, 0 fallas (incluida `52-historial-pedagogos`); la base quedó como estaba.
 
 - **11 nov 2026** — El coordinador ve y maneja lo de sus ayudantes (punto 39), con «Dale hazlo». Subido a main
   («súbelo a main»; main no había avanzado desde Movimientos, bde600b). Ve toda su lista (también lo de los ayudantes que ya

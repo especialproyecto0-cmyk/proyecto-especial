@@ -9,9 +9,10 @@ import { Leader } from '../leaders/leader.entity.js';
 import { User } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { SystemSetting } from '../system/system-setting.entity.js';
 
 @Module({
-  imports: [TenantDbModule.forFeature([PedagogyNote, PedagogyAssignment, PedagogyLeaderAssignment, Leader, User, Person]), AuthModule],
+  imports: [TenantDbModule.forFeature([PedagogyNote, PedagogyAssignment, PedagogyLeaderAssignment, Leader, User, Person, SystemSetting]), AuthModule],
   controllers: [PedagogyController],
   providers: [PedagogyService],
 })

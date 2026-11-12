@@ -385,7 +385,7 @@ test('[ent-sesiones-cerrar] Cierra la sesión abierta en otro equipo: ese equipo
   // «Cerrar la otra» pregunta antes y dice cuál
   await sheet.getByRole('button', { name: 'Cerrar la otra' }).click()
   const ask = page.getByRole('dialog', { name: '¿Cerrar tu sesión en el otro equipo?' })
-  await expect(ask.getByText(/EVE te va a pedir tu usuario y contraseña otra vez. Este equipo sigue abierto./)).toBeVisible()
+  await expect(ask.getByText(/la app te va a pedir tu usuario y contraseña otra vez. Este equipo sigue abierto./)).toBeVisible()
   await ask.getByRole('button', { name: 'Cerrarla' }).click()
   expect(await closeNotice(page, /^Entendido$/)).toMatch(/Tu sesión quedó abierta solo en /)
   await expect(closeButtons).toHaveCount(0)

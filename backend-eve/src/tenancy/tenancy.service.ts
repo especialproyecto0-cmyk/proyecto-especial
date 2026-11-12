@@ -4,6 +4,7 @@ import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/Postgres
 import { randomInt } from 'node:crypto';
 import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
+import { PlatformSetting } from './platform-setting.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage, type TenantStore } from './tenant-context.js';
 import { ensureSearchIndex } from '../people/person-search.js';
@@ -51,6 +52,8 @@ type CampaignPatch = Partial<
     | 'digitizerSheetsEnabled'
     | 'digitizerMode'
     | 'digitizerExcelColumns'
+    | 'discreet'
+    | 'discreetName'
   >
 >;
 
@@ -63,6 +66,8 @@ export class TenancyService implements OnApplicationShutdown {
   private refreshedAt = 0;
   private missRefresh: Promise<boolean> | null = null;
   private refreshTimer: NodeJS.Timeout | null = null;
+  // La dirección neutra del modo discreto (ver look.ts): se repasa con las campañas
+  private neutral: string | null = null;
 
   constructor(private readonly main: DataSource) {}
 
@@ -76,7 +81,30 @@ export class TenancyService implements OnApplicationShutdown {
   async refreshCampaigns(): Promise<Campaign[]> {
     this.campaigns = await this.main.getRepository(Campaign).find({ order: { id: 'ASC' } });
     this.refreshedAt = Date.now();
+    await this.refreshNeutralHost();
     return this.campaigns;
+  }
+
+  // ---- Dirección neutra (modo discreto, ver look.ts) ----
+
+  // Si no se puede leer, se queda con la que tenía: nunca frena la lista de campañas
+  private async refreshNeutralHost(): Promise<void> {
+    try {
+      const row = await this.main.getRepository(PlatformSetting).findOneBy({ id: 1 });
+      this.neutral = row?.neutralHost ?? null;
+    } catch (err) {
+      this.logger.warn(`No se pudo leer la dirección neutra: ${String(err)}`);
+    }
+  }
+
+  neutralHost(): string | null {
+    return this.neutral;
+  }
+
+  async setNeutralHost(host: string | null): Promise<string | null> {
+    await this.main.getRepository(PlatformSetting).save({ id: 1, neutralHost: host });
+    this.neutral = host;
+    return host;
   }
 
   // Repasa la lista porque se buscó una campaña que no está: varios pedidos a

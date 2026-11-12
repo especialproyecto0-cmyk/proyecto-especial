@@ -321,6 +321,44 @@ reales. Se van tachando a medida que se hacen.
       Medido con 270 mil personas en la campaña de origen: la lista del
       verificador ~0,01 s; el avance del Super Admin ~1,3 s; integrar suma
       ~0,8 s para saber qué está aprobado.
+- [ ] **Modo discreto** (11 nov 2026; punto 41 del contexto y ADR 0011). Al
+      arrancar se crean solas las columnas `discreet` y `discreetName` en
+      `public.campaigns` (apagado en todas) y la tabla `public.platform_settings`.
+      Al montar:
+      - **Ya cambia para todas las campañas**: la entrada y el título salen
+        neutros un momento la primera vez y luego dicen EVE; los mensajes dicen
+        «la app» o «la campaña» en vez de «EVE».
+      - **El dominio neutro** (cuando el usuario lo compre):
+        1. Conectarlo donde están publicadas las pantallas, como dominio propio,
+           con sus registros DNS y el certificado https.
+        2. Ponerlo en Super Admin › Campañas › «Dirección neutra». No hay que
+           tocar `CORS_ORIGIN`: el servidor lo deja llamar solo (https, con o
+           sin www.).
+        3. Abrir la app desde ahí en una ventana privada: la entrada dice
+           «Ingresa» con el ícono sin letras, y la pestaña, «Ingresar».
+      - **Probar con una campaña de prueba discreta**:
+        - instalar la app en un Android y en un iPhone desde la dirección
+          neutra, con «Registro» y con un nombre propio. El nombre propio en
+          Android lo arma el servidor (`/look/manifest.webmanifest`): revisar
+          que el ícono quede con ese nombre;
+        - que el aviso de transporte al celular salga con el ícono sin letras.
+      - Si se quiere tapar también la dirección del servidor de datos (solo se
+        ve con las herramientas del navegador), darle un dominio propio y
+        cambiar `VITE_API_URL`.
+- [ ] **Los líderes solo ven nombre y cédula** (11 nov 2026; punto 42 del
+      contexto). Al montar, se crea sola la columna `leadersOnlyNameAndCedula`
+      en `system_settings` de cada campaña, **apagada**: los líderes siguen
+      viendo a sus afiliados como siempre hasta que el Admin la prenda en
+      Configuración › «Los líderes solo ven nombre y cédula». Para probarlo en
+      una campaña de prueba: prenderlo y entrar como líder desde un celular (y
+      como un coordinador que también es líder, con «Ver como: Líder»): cada
+      afiliado sale solo con nombre y cédula, y el volante se sube igual.
+- [ ] **Historial de visitas de los Pedagogos** (11 nov 2026; punto 40 del
+      contexto). Al montar, se crea sola la columna `pedagogosSeeHistory` en
+      `system_settings` de cada campaña, **apagada**: desde ese momento los
+      Pedagogos de Líderes dejan de ver las visitas anteriores (lo pidió el
+      usuario). Si en alguna campaña sí las necesitan, el Admin lo prende en
+      Configuración › «Los Pedagogos ven el historial de visitas».
 - [ ] **Movimientos de cada campaña** (10 nov 2026; ver ADR 0010 y
       `backend-eve/src/movements/`). Al arrancar se crean solas cuatro tablas
       en `public`: `campaign_movements`, `campaign_day_activity`,

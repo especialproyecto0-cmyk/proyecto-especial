@@ -142,8 +142,9 @@ export class AffiliatesController {
       throw new ForbiddenException('No puedes ver los afiliados de un líder que no es tuyo');
     }
 
-    // «Ocultar a los Líderes…» solo cuenta en los paneles del Líder y del Coordinador
-    return this.affiliatesService.findByLeader(leaderCedula, role === 'leader' || role === 'coordinator');
+    // «Ocultar a los Líderes…» solo cuenta en los paneles del Líder y del Coordinador;
+    // «Los líderes solo ven nombre y cédula», solo en el del Líder
+    return this.affiliatesService.findByLeader(leaderCedula, role === 'leader' || role === 'coordinator', role === 'leader');
   }
 
   // GET /affiliates/progress/by-coordinator/:coordinatorCedula — avance de fotos
@@ -282,7 +283,7 @@ export class AffiliatesController {
       throw new BadRequestException('Foto inválida');
     }
 
-    return this.affiliatesService.uploadPhoto(cedula, photoUrl);
+    return this.affiliatesService.uploadPhoto(cedula, photoUrl, role === 'leader');
   }
 
   // El Líder quita la foto de un afiliado suyo, si todavía no está validada:

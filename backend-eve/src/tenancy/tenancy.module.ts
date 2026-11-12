@@ -5,12 +5,15 @@ import { TenancyService } from './tenancy.service.js';
 import { migrateLegacyIntoFirstCampaign, ensurePlatformAdmin } from './tenancy.bootstrap.js';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DataVersions, DataVersionInterceptor } from './data-versions.js';
+import { LookController } from './look.controller.js';
 
 // Se arma ANTES que cualquier otro servicio que use la base: primero mueve los
 // datos de siempre a la Campaña 1 (solo la primera vez), luego abre las
 // conexiones de todas las campañas y asegura el Super Admin.
 @Global()
 @Module({
+  // Lo que la entrada pregunta antes de saber quién entra (modo discreto, ver docs/adr/0011)
+  controllers: [LookController],
   providers: [
     {
       provide: TenancyService,

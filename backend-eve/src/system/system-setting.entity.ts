@@ -17,6 +17,15 @@ export class SystemSetting {
   @Column({ default: false })
   hideNotFoundFromLeaders: boolean;
 
+  // «Los líderes solo ven nombre y cédula» (punto 42 del contexto): en
+  // GET /affiliates/by-leader/:cedula pedido por un Líder (también el
+  // coordinador que entra como líder), cada afiliado va solo con su nombre, su
+  // cédula y lo de la foto del volante: sin teléfono, dirección, barrio,
+  // ciudad, puesto ni mesa. Lo prende y lo apaga el Admin en Configuración. El
+  // Coordinador, el Admin, el Supervisor y el Visor siguen viendo todo.
+  @Column({ default: false })
+  leadersOnlyNameAndCedula: boolean;
+
   // Con un municipio (ej. "BARRANQUILLA"), los Líderes solo ven a los
   // afiliados que según el censo votan ahí — mismo alcance que
   // hideNotFoundFromLeaders (sus listas y el panel del Coordinador). Vacío: se
@@ -32,6 +41,13 @@ export class SystemSetting {
   // Líderes antes de que existiera este interruptor.
   @Column({ default: true })
   requireLocation: boolean;
+
+  // Si el Pedagogo de Líderes ve, en cada líder, las visitas anteriores (lo que
+  // se anotó, las fotos y quién fue). Apagado (lo de siempre desde nov 2026, lo
+  // pidió el usuario): solo ve el estado del líder y cuántas veces lo visitó él
+  // mismo; el servidor no le da las notas. El Admin lo prende en Configuración.
+  @Column({ default: false })
+  pedagogosSeeHistory: boolean;
 
   // «Foto obligatoria para digitar» (Cargas › Digitadores › Coordinadores):
   // el coordinador que digita pone primero su foto y la de cada líder antes de

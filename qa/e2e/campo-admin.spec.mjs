@@ -67,7 +67,9 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     const none = num(await page.getByText('No coinciden', { exact: true }).locator('xpath=preceding-sibling::p[1]').innerText())
     expect(match, 'coinciden las cédulas de nuestros afiliados').toBe(ours.length)
     expect(none, 'no coinciden las inventadas').toBe(strangers.length)
-    const ranking = page.getByText('Líderes con más coincidencias').locator('xpath=following::table[1]')
+    // La tabla por líder está en su pestaña
+    await page.getByRole('tab', { name: /^Por líder · / }).click()
+    const ranking = page.locator('table').filter({ has: page.locator('th', { hasText: /^Coincidencias$/ }) })
     const byLeader = await ranking.evaluate((table) => {
       const col = [...table.tHead.rows[0].cells].findIndex((c) => c.textContent.trim() === 'Coincidencias')
       return [...table.tBodies[0].rows].map((r) => Number(r.cells[col]?.textContent ?? 0))
@@ -76,6 +78,68 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     // Comparar no crea ni cambia afiliados
     const after = (await getOk('/affiliates/report-data?v=2&fresh=1', 'admin')).rows.length
     expect(after, 'los afiliados siguen siendo los mismos').toBe(before)
+    await expectHealthy(page, w)
+  })
+
+  // Punto 43 del contexto: el resultado en tres pestañas, con buscador, la ficha de cada nombre y, en «No
+  // coinciden», los que están en la campaña con otro rol. Solo mira: comparar no guarda nada.
+  test('[ext-buscar] [ext-ficha] [ext-otro-rol] el resultado se busca, cada nombre abre su ficha y marca a los que están con otro rol', async ({
+    page,
+  }) => {
+    const w = await enterAs(page, 'admin')
+    const affiliates = await getOk('/affiliates/report-data?v=2&fresh=1', 'admin')
+    const col = affiliates.columns.indexOf('cedula')
+    const mine = new Set(affiliates.rows.map((r) => String(r[col] ?? r[0])))
+    const ours = [...mine].slice(0, 60)
+    test.skip(ours.length < 51, 'la campaña de prueba tiene menos de 51 afiliados')
+    const coordinator = (await getOk('/coordinators', 'admin')).map((c) => c.personCedula).find((c) => c && !mine.has(c))
+    const strangers = ['9990000011', '9990000012']
+    const list = [...ours, ...(coordinator ? [coordinator] : []), ...strangers]
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['CEDULA'], ...list.map((c) => [c])]), 'Lista')
+    const file = XLSX.write(book, { type: 'buffer', bookType: 'xlsx' })
+    await page.goto('/#/comparar')
+    await settle(page)
+    await page.locator('input[type=file]').setInputFiles({ name: 'lista-externa.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: file })
+    await page.getByRole('button', { name: 'Comparar', exact: true }).click()
+    await expect(page.getByRole('tab', { name: `Coinciden · ${ours.length}` })).toHaveAttribute('aria-selected', 'true')
+
+    // De a 50, y el buscador busca en todo el resultado
+    await expect(page.getByText(`1–50 de ${ours.length}`)).toBeVisible()
+    const search = page.getByLabel('Buscar por nombre o cédula')
+    const target = ours[ours.length - 1] // está en la segunda página
+    await search.fill(target)
+    await expect(page.getByText('1–1 de 1')).toBeVisible()
+    const row = desktop(test.info()) ? page.locator('table tbody tr').first() : page.locator('ul li').filter({ hasText: `CC ${target}` })
+    const name = (await row.getByRole('button').first().innerText()).trim()
+
+    // El nombre abre la ficha encima; al cerrarla sigue la búsqueda
+    await row.getByRole('button', { name, exact: true }).click()
+    await expect(ficha(page).getByRole('heading', { name, level: 3 })).toBeVisible()
+    await ficha(page).getByRole('button', { name: 'Cerrar' }).first().click()
+    await expect(search).toHaveValue(target)
+    await expect(page.getByText('1–1 de 1')).toBeVisible()
+
+    // «Ver su gente» de un líder deja la lista solo con los suyos
+    await search.fill('')
+    await page.getByRole('tab', { name: /^Por líder · / }).click()
+    const first = page.locator('table tbody tr').first()
+    const count = num(await first.locator('td').nth(2).innerText())
+    await first.getByRole('button', { name: /^Ver la gente de / }).click()
+    await expect(page.getByText(/^Solo la gente de/)).toBeVisible()
+    await expect(page.getByText(new RegExp(`de ${count.toLocaleString('es-CO')}$`))).toBeVisible()
+
+    // «No coinciden»: los de fuera, y el coordinador marcado con su ficha
+    await page.getByRole('tab', { name: /^No coinciden · / }).click()
+    await expect(page.getByText('No está en tu campaña')).toHaveCount(strangers.length)
+    if (coordinator) {
+      const line = page.locator('li').filter({ hasText: coordinator })
+      await expect(line.getByText(/^Está en tu campaña como Coordinador/)).toBeVisible()
+      await line.getByTitle('Ver ficha').click()
+      await expect(ficha(page)).toBeVisible()
+      await ficha(page).getByRole('button', { name: 'Cerrar' }).first().click()
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'sin correrse a los lados').toBe(true)
     await expectHealthy(page, w)
   })
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import { titleCaseName } from '../utils/homeSummary.js'
 import { helperShareText, helperStatus, helpersSummaryText, whatsappLink } from '../utils/coordinatorHelpers.js'
+import { campaignIsDiscreet, shareAddress } from '../utils/look.js'
 import { helperTiles, staleReturnedText } from '../utils/coordinatorTeam.js'
 import { longDay } from '../utils/coordinatorDigit.js'
 
@@ -16,7 +17,8 @@ import { longDay } from '../utils/coordinatorDigit.js'
 // docs/contexto.md y backend coordinator-helpers.service.ts › mine.
 
 const SHOWN = 6
-const appUrl = () => window.location.origin
+// La dirección para entrar: en una campaña discreta, la neutra (ver utils/look.js)
+const appUrl = () => shareAddress()
 
 function Chevron({ up }) {
   return (
@@ -37,7 +39,7 @@ function Chevron({ up }) {
 
 function HelperDetail({ helper }) {
   const [copied, setCopied] = useState(false)
-  const text = helperShareText(helper, appUrl())
+  const text = helperShareText(helper, appUrl(), campaignIsDiscreet())
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)

@@ -4,7 +4,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { PlatformService } from './platform.service.js';
 import { CampaignOpsService } from './campaign-ops.service.js';
-import type { CreateCampaignInput } from './platform.service.js';
+import type { CampaignUpdate, CreateCampaignInput } from './platform.service.js';
 
 // Rutas solo del Super Admin.
 @Controller('platform')
@@ -29,8 +29,22 @@ export class PlatformController {
 
   @Patch('campaigns/:id')
   @Roles('superadmin')
-  updateCampaign(@Param('id', ParseIntPipe) id: number, @Body() body: { name?: string; type?: string; active?: boolean; securityCode?: string }) {
+  updateCampaign(@Param('id', ParseIntPipe) id: number, @Body() body: CampaignUpdate) {
     return this.platformService.updateCampaign(id, body);
+  }
+
+  // La dirección neutra del modo discreto (ver docs/adr/0011), una para toda la plataforma
+  @Get('neutral-address')
+  @Roles('superadmin')
+  neutralAddress() {
+    return this.platformService.neutralAddress();
+  }
+
+  // PATCH /platform/neutral-address   body: { neutralHost } — vacío = ninguna
+  @Patch('neutral-address')
+  @Roles('superadmin')
+  setNeutralAddress(@Body('neutralHost') neutralHost: unknown) {
+    return this.platformService.setNeutralAddress(neutralHost);
   }
 
   // DELETE /platform/campaigns/:id   body: { confirmName } — para siempre

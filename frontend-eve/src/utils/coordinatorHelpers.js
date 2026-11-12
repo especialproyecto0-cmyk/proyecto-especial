@@ -21,10 +21,11 @@ export function helperCountsText(helper) {
 }
 
 // Lo que se copia o se manda por WhatsApp para que el ayudante entre
-export function helperShareText(helper, appUrl) {
+// discreet: la campaña está en modo discreto (ver utils/look.js): sin «en EVE»
+export function helperShareText(helper, appUrl, discreet = false) {
   const name = titleCaseName(String(helper?.name ?? '').split(',')[0])
   return [
-    `Hola${name && !/^Ayudante/.test(name) ? ` ${name.split(' ')[0]}` : ''}, para digitar en EVE como mi ayudante:`,
+    `Hola${name && !/^Ayudante/.test(name) ? ` ${name.split(' ')[0]}` : ''}, para digitar${discreet ? '' : ' en EVE'} como mi ayudante:`,
     `Entra a ${appUrl}`,
     `Usuario: ${helper?.username ?? ''}`,
     `Contraseña: ${helper?.password ?? ''}`,

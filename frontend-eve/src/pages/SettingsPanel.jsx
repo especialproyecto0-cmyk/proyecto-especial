@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import DiscreetNotice from './DiscreetNotice.jsx'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import useConfirm from '../hooks/useConfirm.jsx'
@@ -167,7 +168,7 @@ function parseCedulaList(text) {
   ]
 }
 
-function SettingsPanel() {
+function SettingsPanel({ user } = {}) {
   // Preguntas y código de seguridad en una ventana de la app (no la del navegador)
   const [confirm, confirmDialog] = useConfirm()
   // Una campaña Edil solo tiene los borrados de su información: sin los
@@ -278,11 +279,39 @@ function SettingsPanel() {
     }
   }
 
+  // «Los líderes solo ven nombre y cédula» (apagado si nunca se tocó)
+  async function handleToggleLeadersOnlyName() {
+    const next = !settings.leadersOnlyNameAndCedula
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { leadersOnlyNameAndCedula: next })
+      setSettings(response.data)
+    } catch (err) {
+      showError('No se pudo guardar la configuración', err)
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
   async function handleToggleRequireLocation() {
     const next = !settings.requireLocation
     setSavingSettings(true)
     try {
       const response = await api.patch('/system/settings', { requireLocation: next })
+      setSettings(response.data)
+    } catch (err) {
+      showError('No se pudo guardar la configuración', err)
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  // «Los Pedagogos ven el historial de visitas» (apagado si nunca se tocó)
+  async function handleTogglePedagogosHistory() {
+    const next = !settings.pedagogosSeeHistory
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { pedagogosSeeHistory: next })
       setSettings(response.data)
     } catch (err) {
       showError('No se pudo guardar la configuración', err)
@@ -539,6 +568,7 @@ function SettingsPanel() {
       <p className="text-sm text-gray-600 mb-4">
         Zona de administración de datos. Las credenciales (usuarios y contraseñas) nunca se tocan aquí.
       </p>
+      <DiscreetNotice campaign={user?.campaign} />
       <p className="text-xs text-green-800 bg-green-50 border border-green-200 rounded px-3 py-2 mb-4">
         🛟 Antes de cada borrado de esta página se guarda solo un respaldo de la campaña. Si algo se borra por error, el Super Admin lo
         puede restaurar.
@@ -589,6 +619,45 @@ function SettingsPanel() {
                   />
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* «Los líderes solo ven nombre y cédula»: en la lista donde el Líder
+              sube los volantes, cada afiliado le llega solo con nombre y cédula
+              (lo recorta el servidor). Solo cuenta para quien entra como Líder,
+              también el coordinador que es líder con «Ver como: Líder». */}
+          {!settings.clientMode && hasToggles && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-medium text-gray-800 mb-1">Los líderes solo ven nombre y cédula</p>
+                  <p className="text-xs text-gray-500">
+                    En la lista donde el líder sube los volantes, cada afiliado sale solo con su nombre y su cédula: sin teléfono, dirección,
+                    barrio, ciudad, puesto ni mesa. Lo demás no cambia. Lo prendes y lo apagas cuando quieras.
+                  </p>
+                </div>
+                <button
+                  role="switch"
+                  aria-label="Los líderes solo ven nombre y cédula"
+                  aria-checked={settings.leadersOnlyNameAndCedula ?? false}
+                  onClick={handleToggleLeadersOnlyName}
+                  disabled={savingSettings}
+                  className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+                    settings.leadersOnlyNameAndCedula ? 'bg-purple-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                      settings.leadersOnlyNameAndCedula ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+              <p className={`text-xs mt-2 ${settings.leadersOnlyNameAndCedula ? 'text-purple-700' : 'text-gray-500'}`}>
+                {settings.leadersOnlyNameAndCedula
+                  ? 'Prendido: los líderes solo ven el nombre y la cédula de sus afiliados. También el coordinador que es líder, cuando entra como líder («Ver como: Líder»). Les cambia en menos de un minuto.'
+                  : 'Apagado: los líderes ven a sus afiliados como siempre.'}
+              </p>
             </div>
           )}
 
@@ -655,6 +724,45 @@ function SettingsPanel() {
                   <span
                     className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
                       settings.requireLocation ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Si el Pedagogo de Líderes ve las visitas anteriores de cada líder (lo que se anotó, las fotos y
+              quién fue). Apagado: solo el estado del líder y cuántas veces lo visitó él; el servidor no le da
+              las notas. El Admin, el Supervisor y el Visor siguen viendo todo en Pedagogía. */}
+          {hasToggles && hasPedagogy && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-medium text-gray-800 mb-1">Los Pedagogos ven el historial de visitas</p>
+                  <p className="text-xs text-gray-500">
+                    Con esto apagado, el Pedagogo de Líderes no ve las visitas anteriores de cada líder: ni lo que se anotó, ni las fotos,
+                    ni quién fue. Solo anota la suya y ve cuántas veces lo visitó él. Tú las sigues viendo todas en Pedagogía. Vale para
+                    todos los pedagogos y lo puedes cambiar cuando quieras.
+                  </p>
+                  <p className="text-xs text-purple-700 mt-2">
+                    {settings.pedagogosSeeHistory
+                      ? 'Prendido: cada pedagogo ve, en la ficha del líder, las visitas anteriores.'
+                      : 'Apagado: los pedagogos solo ven el estado de cada líder y cuántas veces lo visitaron ellos.'}
+                  </p>
+                </div>
+                <button
+                  role="switch"
+                  aria-checked={settings.pedagogosSeeHistory ?? false}
+                  aria-label="Los Pedagogos ven el historial de visitas"
+                  onClick={handleTogglePedagogosHistory}
+                  disabled={savingSettings}
+                  className={`shrink-0 w-11 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+                    settings.pedagogosSeeHistory ? 'bg-purple-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                      settings.pedagogosSeeHistory ? 'translate-x-5' : ''
                     }`}
                   />
                 </button>

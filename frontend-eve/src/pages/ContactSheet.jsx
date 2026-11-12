@@ -124,7 +124,7 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
   async function remove() {
     const ok = await confirm({
       title: `¿Borrar a ${contactName(current)} de tus contactos?`,
-      message: waiting ? 'Está esperando al admin: también se retira.' : 'Se borra de tu libreta. No toca a nadie en EVE.',
+      message: waiting ? 'Está esperando al admin: también se retira.' : 'Se borra de tu libreta. No toca a nadie de la campaña.',
       confirmLabel: 'Borrar',
       danger: true,
     })
@@ -185,7 +185,7 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
           </div>
           {inEve && (
             <p role="status" className="rounded-card-sm bg-accent/10 px-3 py-2 text-[13px] text-ink">
-              Ya está en EVE: {inEveLabel(inEve)}.{' '}
+              Ya está en la campaña: {inEveLabel(inEve)}.{' '}
               <button type="button" onClick={() => openPerson(cedulaNow)} className="font-semibold text-accent hover:underline">
                 Ver su ficha
               </button>

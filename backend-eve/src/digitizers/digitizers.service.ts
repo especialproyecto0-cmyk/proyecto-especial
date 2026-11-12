@@ -571,7 +571,7 @@ export class DigitizersService {
       'Verificó: no entra': d.notIn,
       'Verificó: devolvió': d.returned,
       'De otra campaña': d.otherCampaign,
-      'Entró a EVE': d.login ? 'Sí' : 'No',
+      'Entró a la app': d.login ? 'Sí' : 'No',
       'Primera hora': hourText(d.firstAt),
       'Última hora': hourText(d.lastAt),
     }));

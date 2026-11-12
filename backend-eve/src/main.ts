@@ -9,7 +9,7 @@ import { fileURLToPath } from 'url';
 import { AppModule } from './app.module.js';
 import { TenancyService } from './tenancy/tenancy.service.js';
 import { tenantMiddleware } from './tenancy/tenant.middleware.js';
-import { corsOrigins } from './shared/cors-origins.js';
+import { corsOrigins, originAllowed } from './shared/cors-origins.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -40,11 +40,15 @@ async function bootstrap() {
   // CORS_ORIGIN (opcional, lista separada por comas) permite agregar otros
   // orígenes sin tocar código, por ejemplo para probar desde el celular por
   // wifi: CORS_ORIGIN=http://localhost:5173,http://192.168.1.5:5173
+  // Además, la dirección neutra del modo discreto, si el Super Admin puso una
+  // (ver docs/adr/0011): se lee de la memoria, que se repasa cada 10 s.
   const origins = corsOrigins(process.env.CORS_ORIGIN);
   // Queda en los logs (Railway → Deploy Logs) a quién se le da permiso
-  new Logger('CORS').log(`Permitido para: ${origins.join(', ')}`);
+  new Logger('CORS').log(`Permitido para: ${origins.join(', ')} (y la dirección neutra, si hay)`);
+  const tenancy = app.get(TenancyService);
   app.enableCors({
-    origin: origins,
+    origin: (origin: string | undefined, done: (err: Error | null, allow?: boolean) => void) =>
+      done(null, originAllowed(origin, origins, tenancy.neutralHost())),
     credentials: true,
   });
 

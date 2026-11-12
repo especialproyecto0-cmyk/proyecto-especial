@@ -193,7 +193,8 @@ export async function putPersonPhoto(cedula, jpegBytes, as = 'admin') {
   await ok('POST', '/person-photos/bulk/save', as, { items: [{ cedula, photoPath: ticket.key }], replace: true })
 }
 
-// El líder sube la foto (volante) de uno de sus afiliados, como lo hace su pantalla
+// El líder sube la foto (volante) de uno de sus afiliados, como lo hace su pantalla. Devuelve lo que
+// le contesta el servidor al final.
 export async function leaderUploadsPhoto(affiliateCedula, jpegBytes, as = 'leader') {
   const ticket = await ok('GET', `/affiliates/${affiliateCedula}/upload-signature`, as)
   for (const part of [ticket.photo, ticket.thumb].filter(Boolean)) {
@@ -203,7 +204,7 @@ export async function leaderUploadsPhoto(affiliateCedula, jpegBytes, as = 'leade
     const res = await fetch(part.url, { method: 'POST', body: form })
     if (!res.ok) throw new Error(`El simulador de fotos respondió ${res.status}`)
   }
-  await ok('PATCH', `/affiliates/${affiliateCedula}/upload-photo`, as, { photoUrl: ticket.key })
+  return ok('PATCH', `/affiliates/${affiliateCedula}/upload-photo`, as, { photoUrl: ticket.key })
 }
 
 // ---- Fase 3: lo delicado ----

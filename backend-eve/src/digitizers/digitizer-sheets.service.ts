@@ -717,7 +717,7 @@ export class DigitizerSheetsService {
   // daría "ya estaba" (sin «Digitado por») o cruces de más si corrigió el líder.
   async markUploaded(sheetId: number, adminUsername: string, now = new Date()) {
     const sheet = await this.openSheetById(sheetId);
-    if (sheet.fromCoordinator) throw new ConflictException('La planilla de un coordinador se integra desde EVE, después de verificarla');
+    if (sheet.fromCoordinator) throw new ConflictException('La planilla de un coordinador se integra después de verificarla, no se sube por Excel');
     return this.closeWithoutBase(sheetId, 'uploaded', adminUsername, now);
   }
 

@@ -8,7 +8,8 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { CAMPAIGN_TYPES, CampaignType, SECURITY_CODE_PATTERN } from '../tenancy/campaign.entity.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
-import { campaignInfo } from '../auth/auth.service.js';
+import { campaignForUser, campaignInfo } from '../auth/auth.service.js';
+import { cleanDiscreetName, cleanNeutralHost } from '../tenancy/look.js';
 import { CensusService } from '../census/census.service.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
 import { BackupsService } from '../backups/backups.service.js';
@@ -20,6 +21,18 @@ export interface CreateCampaignInput {
   type?: string;
   adminFirstName?: string;
   adminLastName?: string;
+  // Modo discreto (ver docs/adr/0011): mejor desde que se crea, antes de repartir usuarios
+  discreet?: boolean;
+  discreetName?: string | null;
+}
+
+export interface CampaignUpdate {
+  name?: string;
+  type?: string;
+  active?: boolean;
+  securityCode?: string;
+  discreet?: boolean;
+  discreetName?: string | null;
 }
 
 // Lo que hace el Super Admin sobre las campañas: verlas, crearlas (con su
@@ -90,8 +103,11 @@ export class PlatformService {
     if (!name) throw new BadRequestException('Falta el nombre de la campaña');
     if (!CAMPAIGN_TYPES.includes(type)) throw new BadRequestException('Tipo de campaña inválido');
     if (!firstName || !lastName) throw new BadRequestException('Faltan los nombres y apellidos del responsable');
+    const discreet = input.discreet === true;
+    const discreetName = discreet ? cleanDiscreetName(input.discreetName) : null;
 
-    const campaign = await this.tenancy.createCampaign(name, type);
+    let campaign = await this.tenancy.createCampaign(name, type);
+    if (discreet) campaign = await this.tenancy.updateCampaign(campaign.id, { discreet, discreetName });
     await this.movements?.startFresh(campaign.id).catch(() => undefined);
     const credentials = await this.tenancy.run(campaign.id, () => this.usersService.createCampaignAdmin(firstName.toUpperCase(), lastName.toUpperCase()));
     return { campaign: campaignInfo(campaign), credentials, securityCode: campaign.securityCode };
@@ -100,9 +116,9 @@ export class PlatformService {
   // Cambiar nombre, tipo, o suspender/reactivar. Suspendida = nadie de esa
   // campaña puede entrar (ni los que ya estaban adentro, desde su próxima
   // acción); sus datos no se tocan.
-  async updateCampaign(id: number, body: { name?: string; type?: string; active?: boolean; securityCode?: string }) {
+  async updateCampaign(id: number, body: CampaignUpdate) {
     if (!this.tenancy.findCampaign(id)) throw new NotFoundException('Esa campaña no existe');
-    const patch: { name?: string; type?: CampaignType; active?: boolean; securityCode?: string } = {};
+    const patch: { name?: string; type?: CampaignType; active?: boolean; securityCode?: string; discreet?: boolean; discreetName?: string | null } = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
       if (!name) throw new BadRequestException('El nombre no puede quedar vacío');
@@ -118,8 +134,22 @@ export class PlatformService {
       if (!SECURITY_CODE_PATTERN.test(code)) throw new BadRequestException('El código debe tener de 4 a 12 letras o números, sin espacios');
       patch.securityCode = code;
     }
+    // Modo discreto: el nombre se puede cambiar con el modo prendido o apagado
+    if (body.discreet !== undefined) patch.discreet = body.discreet === true;
+    if (body.discreetName !== undefined) patch.discreetName = cleanDiscreetName(body.discreetName);
     const campaign = await this.tenancy.updateCampaign(id, patch);
     return { ...campaignInfo(campaign), active: campaign.active, securityCode: this.tenancy.securityCodeOf(campaign.id) };
+  }
+
+  // La dirección neutra del modo discreto (ver docs/adr/0011): una para toda la
+  // plataforma. Las campañas discretas entran por ahí y los mensajes que se
+  // reparten la llevan. La pantalla avisa si dice «eve».
+  neutralAddress() {
+    return { neutralHost: this.tenancy.neutralHost() };
+  }
+
+  async setNeutralAddress(value: unknown) {
+    return { neutralHost: await this.tenancy.setNeutralHost(cleanNeutralHost(value)) };
   }
 
   // Eliminar una campaña. Dos trabas: tiene que estar suspendida (nadie la
@@ -246,7 +276,8 @@ export class PlatformService {
           firstName: admin.person?.firstName,
           lastName: admin.person?.lastName,
           otherRole: null,
-          campaign: campaignInfo(campaign),
+          // Con la dirección neutra si es discreta (lo que se reparte la lleva, ver tenancy/look.ts)
+          campaign: campaignForUser(campaign, this.tenancy.neutralHost?.() ?? null),
           impersonatedBy: superadminUsername,
         },
       };

@@ -5,8 +5,25 @@ import { SecurityCodeGuard } from '../tenancy/security-code.guard.js';
 
 describe('UsersController', () => {
   it('should be defined', () => {
-    const controller = new UsersController({} as unknown as UsersService, {} as never, {} as never);
+    const controller = new UsersController({} as unknown as UsersService, {} as never, {} as never, {} as never);
     expect(controller).toBeDefined();
+  });
+
+  // Modo discreto (docs/adr/0011): el «sigo aquí» trae cómo debe verse la app,
+  // así quien está adentro ve el cambio del Super Admin sin volver a entrar
+  it('el «sigo aquí» responde el plazo y el modo discreto de su campaña', async () => {
+    const users = { touchLastSeen: vi.fn().mockResolvedValue(undefined) };
+    const tenancy = {
+      findCampaign: () => ({ id: 3, name: 'Edil', type: 'edil', discreet: true, discreetName: null }),
+      neutralHost: () => 'registro.com',
+    };
+    const controller = new UsersController(users as never, {} as never, {} as never, tenancy as never);
+    const res = await controller.heartbeat({ user: { personCedula: '1', campaignId: 3, accessUntil: null } }, {});
+    expect(res).toEqual({
+      ok: true,
+      accessUntil: null,
+      campaign: { id: 3, name: 'Edil', type: 'edil', discreet: true, discreetName: 'Registro', neutralHost: 'registro.com' },
+    });
   });
 
   // «BORRAR CREDENCIALES»: como los demás borrados grandes

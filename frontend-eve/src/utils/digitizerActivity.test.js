@@ -105,7 +105,7 @@ describe('los números de un plazo', () => {
     ])
     expect(digitizerTiles(oct, kind).map((t) => t.value)).toEqual(['1 de 31', '84', '3', '0', '38', '8'])
     expect(digitizerLine(oct, kind, 18)).toBe(
-      '81 afiliados y 3 líderes · Entró a EVE 3 días · 18 esperan que el admin integre · 2 veces consultó cédulas más rápido de lo normal',
+      '81 afiliados y 3 líderes · Entró a la app 3 días · 18 esperan que el admin integre · 2 veces consultó cédulas más rápido de lo normal',
     )
   })
 
@@ -181,13 +181,13 @@ describe('el calendario y el día', () => {
     ])
     expect(lines[0].list).toBeUndefined()
     expect(lines[1]).toMatchObject({ list: 'campaign:3', count: 330 })
-    expect(digitizerLine({ daysLogin: 1, otherCampaign: 330 }, { types: false })).toBe('Entró a EVE 1 día · 330 verificados de otra campaña')
+    expect(digitizerLine({ daysLogin: 1, otherCampaign: 330 }, { types: false })).toBe('Entró a la app 1 día · 330 verificados de otra campaña')
   })
 
   it('entró sin digitar, no entró, y antes de anotarse no se sabe si entró', () => {
     const kind = digitizerKind(data)
-    expect(digitizerDayDetail('2026-10-22', data, kind, false).blocks[0].lines[0].text).toBe('Entró a EVE, pero no digitó')
-    expect(digitizerDayDetail('2026-10-23', data, kind, false).blocks[0].lines[0].text).toBe('No entró a EVE')
+    expect(digitizerDayDetail('2026-10-22', data, kind, false).blocks[0].lines[0].text).toBe('Entró a la app, pero no digitó')
+    expect(digitizerDayDetail('2026-10-23', data, kind, false).blocks[0].lines[0].text).toBe('No entró a la app')
     expect(digitizerDayDetail('2026-10-02', data, kind, false).blocks[0].lines[0].text).toBe('No digitó')
     // Sin planillas: dos bloques
     expect(digitizerDayDetail('2026-10-14', data, kind, false).blocks).toHaveLength(2)

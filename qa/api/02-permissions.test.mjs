@@ -20,8 +20,10 @@ const SKIP_GET = new Set([
   'GET /', // saludo del servidor
   'GET /platform/backups/:id/download', // descarga pesada (la prueba del Super Admin la revisa aparte)
 ])
-// Un coordinador al que el Admin no le ha habilitado algo (ver isFeatureGated)
-// recibe 403 en eso aunque su rol pueda: cuenta como «entra por su rol».
+// Un coordinador al que el Admin no le ha habilitado algo (o el pedagogo con el historial de visitas apagado, ver
+// isFeatureGated) recibe 403 en eso aunque su rol pueda: cuenta como «entra por su rol».
+// Rutas sin sesión a propósito (modo discreto, ADR 0011): las puede llamar cualquiera, también el Super Admin
+const PUBLIC_GET = new Set(['GET /look', 'GET /look/manifest.webmanifest'])
 // Rutas que aceptan a cualquiera con sesión: no hay "rol sin permiso" que probar
 const isOpen = (r) => r.roles === null
 const openStream = async (path, role) => {
@@ -34,7 +36,7 @@ describe('Permisos por rol (consultas)', () => {
   for (const r of routes.filter((x) => x.method === 'GET' && !SKIP_GET.has(`${x.method} ${x.path}`))) {
     describe(`${r.method} ${r.path}`, () => {
       for (const role of CONFIGURED_ROLES) {
-        const allowed = isOpen(r) ? role !== 'superadmin' : r.roles.includes(role)
+        const allowed = PUBLIC_GET.has(`${r.method} ${r.path}`) || (isOpen(r) ? role !== 'superadmin' : r.roles.includes(role))
         it(`[permisos] ${role} ${allowed ? 'entra' : 'es rechazado'}`, async () => {
           const path = await fillPath(r.path, allowed ? role : null)
           // Los avisos al instante de Transporte (…/stream) dejan la conexión abierta a propósito: se

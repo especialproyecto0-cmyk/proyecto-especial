@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { campaignIsDiscreet, neutralAddress } from '../utils/look.js'
 import api from '../api/axios.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { isOnline } from '../utils/accountStatus.js'
@@ -606,7 +607,7 @@ function CredentialsSheet({ title, credentials, onClose }) {
         <button
           type="button"
           className={`${primary} flex-1 h-11`}
-          onClick={async () => setCopied(await copyText(credentialsText(credentials)))}
+          onClick={async () => setCopied(await copyText(credentialsText(credentials, { discreet: campaignIsDiscreet(), address: neutralAddress() })))}
         >
           {copied ? '✓ Copiado' : 'Copiar usuario y contraseña'}
         </button>

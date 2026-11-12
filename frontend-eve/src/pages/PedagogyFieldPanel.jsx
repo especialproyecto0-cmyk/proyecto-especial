@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { uploadPedagogyPhoto } from '../utils/photoUpload.js'
-import { STATUS_OPTIONS, PEDAGOGY_STATUS_CHIPS, fullName } from '../utils/pedagogyUtils.js'
+import { STATUS_OPTIONS, PEDAGOGY_STATUS_CHIPS, fullName, myVisitsText } from '../utils/pedagogyUtils.js'
 import { StatusBadge, NoteHistoryList } from './pedagogyShared.jsx'
 import useShowMore from '../hooks/useShowMore.js'
 import { chipOptions, applyChip } from '../utils/showMore.js'
@@ -94,6 +94,11 @@ function PedagogyFieldPanel() {
 
   const [notes, setNotes] = useState([])
   const [loadingNotes, setLoadingNotes] = useState(false)
+  // «Los Pedagogos ven el historial de visitas» (Configuración del Admin). Apagado: en vez del historial,
+  // solo cuántas veces lo visitó él mismo (myVisits). null = todavía no se sabe (se toma como apagado).
+  const [historyOpen, setHistoryOpen] = useState(null)
+  const [myVisits, setMyVisits] = useState(null)
+  const [justSaved, setJustSaved] = useState(false)
 
   const [status, setStatus] = useState('ok')
   const [hasPublicity, setHasPublicity] = useState(null)
@@ -168,16 +173,45 @@ function PedagogyFieldPanel() {
 
   useEffect(() => {
     fetchLeaders()
+    // Cómo está el interruptor del historial (para el mapa y el texto de arriba); al abrir un líder se vuelve a mirar
+    api
+      .get('/system/settings')
+      .then((res) => setHistoryOpen(!!res.data?.pedagogosSeeHistory))
+      .catch(() => setHistoryOpen(false))
   }, [])
+
+  // Lo de un líder: primero sus propias visitas y cómo está el interruptor; con el historial abierto, las notas.
+  // Si el Admin lo apagó mientras tanto, el servidor no da las notas y queda como apagado.
+  async function loadVisits(cedula) {
+    const mine = await api.get(`/pedagogy/leaders/${cedula}/my-visits`)
+    setMyVisits(mine.data)
+    setHistoryOpen(!!mine.data.historyOpen)
+    if (!mine.data.historyOpen) {
+      setNotes([])
+      return
+    }
+    try {
+      const res = await api.get(`/pedagogy/leaders/${cedula}/notes`)
+      setNotes(res.data)
+    } catch (err) {
+      if (err?.response?.status !== 403) throw err
+      setNotes([])
+      setHistoryOpen(false)
+    }
+  }
 
   async function openLeader(leader) {
     setSelectedLeader(leader)
     setShowMap(false)
     resetForm()
     setLoadingNotes(true)
+    setMyVisits(null)
+    setJustSaved(false)
     try {
-      const res = await api.get(`/pedagogy/leaders/${leader.personCedula}/notes`)
-      setNotes(res.data)
+      await loadVisits(leader.personCedula)
+    } catch {
+      // Sin señal: se avisa en vez de decir «Todavía no lo has visitado»
+      setMyVisits({ error: true })
     } finally {
       setLoadingNotes(false)
     }
@@ -267,13 +301,13 @@ function PedagogyFieldPanel() {
       }
     }
 
-    // Refresca el historial de este líder, y su badge tanto en el detalle como en la lista
+    // Refresca el historial (o sus visitas) de este líder, y su badge tanto en el detalle como en la lista
     try {
-      const notesRes = await api.get(`/pedagogy/leaders/${selectedLeader.personCedula}/notes`)
-      setNotes(notesRes.data)
+      await loadVisits(selectedLeader.personCedula)
     } catch {
       // no es grave — se vuelve a cargar solo al reabrir este líder
     }
+    setJustSaved(true)
     setSelectedLeader((prev) => ({ ...prev, pedagogyStatus: status }))
     setLeaders((prev) => prev.map((l) => (l.personCedula === selectedLeader.personCedula ? { ...l, pedagogyStatus: status } : l)))
     resetForm()
@@ -327,7 +361,14 @@ function PedagogyFieldPanel() {
   }
 
   if (showMap) {
-    return <PedagogyMap leaders={leaders} onOpenLeader={openLeader} onBack={() => setShowMap(false)} />
+    return (
+      <PedagogyMap
+        leaders={leaders}
+        onOpenLeader={openLeader}
+        onBack={() => setShowMap(false)}
+        openLabel={historyOpen ? 'Ver historial / agregar nota' : 'Agregar nota'}
+      />
+    )
   }
 
   if (selectedLeader) {
@@ -531,8 +572,27 @@ function PedagogyFieldPanel() {
           </button>
         </div>
 
-        <p className="font-medium text-gray-800 mb-2">Historial de visitas</p>
-        <NoteHistoryList notes={notes} loading={loadingNotes} />
+        {historyOpen ? (
+          <>
+            <p className="font-medium text-gray-800 mb-2">Historial de visitas</p>
+            <NoteHistoryList notes={notes} loading={loadingNotes} />
+          </>
+        ) : (
+          <div className="border border-purple-200 bg-purple-50 rounded-lg p-3" data-testid="mis-visitas">
+            {justSaved && <p className="text-sm font-medium text-green-700 mb-1">✓ Listo: la nota quedó guardada.</p>}
+            {loadingNotes && !myVisits ? (
+              <p className="text-sm text-gray-500">Cargando...</p>
+            ) : myVisits?.error ? (
+              <p className="text-sm text-gray-600">No se pudo cargar cuántas veces lo has visitado. Revisa la conexión y vuelve a abrir el líder.</p>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-gray-800">{myVisitsText(myVisits).title}</p>
+                {myVisitsText(myVisits).last && <p className="text-sm text-gray-700">{myVisitsText(myVisits).last}</p>}
+                <p className="text-xs text-gray-500 mt-1">Lo que se anotó en las visitas anteriores lo ve el admin.</p>
+              </>
+            )}
+          </div>
+        )}
 
         {showConfirm && (
           <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setShowConfirm(false)}>
@@ -580,7 +640,8 @@ function PedagogyFieldPanel() {
         )}
       </div>
       <p className="text-xs text-gray-500 mb-3">
-        Elige un líder para ver su historial de visitas o agregar una nota nueva. {leaders.length} líderes bajo tus coordinadores asignados.
+        {historyOpen ? 'Elige un líder para ver su historial de visitas o agregar una nota nueva.' : 'Elige un líder para agregar la nota de tu visita.'}{' '}
+        {leaders.length} líderes bajo tus coordinadores asignados.
       </p>
 
       <input

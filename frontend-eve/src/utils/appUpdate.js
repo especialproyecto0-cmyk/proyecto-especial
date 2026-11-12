@@ -108,7 +108,7 @@ async function checkForNewVersion() {
 async function reloadIfOutdated() {
   const latest = await fetchPublishedVersion()
   if (!shouldReload({ published: latest, current: APP_VERSION, lastReloadAt: lastReload(), now: Date.now() })) return
-  reload('Hay una versión nueva de EVE · actualizando…', 900)
+  reload('Hay una versión nueva · actualizando…', 900)
 }
 
 // ¿Hay una ventana abierta? (ficha, confirmación, detalle, el menú del celular)
@@ -127,7 +127,7 @@ const work = createWorkTracker({ hasOpenWindow })
 function updateIfQuiet() {
   if (!shouldReload({ published, current: APP_VERSION, lastReloadAt: lastReload(), now: Date.now() })) return
   if (work.isBusy()) return
-  reload('Actualizando EVE…', 600)
+  reload('Actualizando la app…', 600)
 }
 
 function showUpdatedNotice() {
@@ -140,7 +140,7 @@ function showUpdatedNotice() {
   }
   // Si el servidor todavía entregó la misma versión, no se dice que se actualizó
   if (from === null || from === APP_VERSION) return
-  showNotice('✓ EVE se actualizó', { dark: true, removeAfterMs: 3000 })
+  showNotice('✓ La app se actualizó', { dark: true, removeAfterMs: 3000 })
 }
 
 // Lo que la persona hace, para saber si hay algo a medias (ver workInProgress.js)

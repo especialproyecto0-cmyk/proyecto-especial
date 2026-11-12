@@ -1938,7 +1938,7 @@ export class CoordinatorDigitService implements OnApplicationBootstrap {
       'No entraron': d.notIn,
       Devueltos: d.returned,
       'A la base': d.integrated,
-      'Entró a EVE': d.login ? 'Sí' : 'No',
+      'Entró a la app': d.login ? 'Sí' : 'No',
       'Primera hora': hourText(d.firstAt),
       'Última hora': hourText(d.lastAt),
     }));

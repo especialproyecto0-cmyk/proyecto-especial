@@ -231,6 +231,8 @@ PATCH  /leaders/:cedula                                                 admin, s
 PATCH  /leaders/:cedula/review-status                                   admin, supervisor
 POST   /leaders/bulk-upload                                             admin
 GET    /leaders/by-coordinator/:coordinatorCedula                       admin, coordinator, supervisor, viewer
+GET    /look                                                            (cualquiera con sesión)
+GET    /look/manifest.webmanifest                                       (cualquiera con sesión)
 GET    /lookup/person/:cedula                                           admin, supervisor, viewer
 GET    /lookup/person/:cedula/photos                                    admin, supervisor, viewer
 GET    /lookup/search                                                   admin, supervisor, viewer
@@ -318,6 +320,7 @@ POST   /pedagogy/leader-assignments                                     admin, s
 DELETE /pedagogy/leader-assignments/:id                                 admin, supervisor
 GET    /pedagogy/leaders-by-neighborhood                                admin, supervisor, viewer
 GET    /pedagogy/leaders-locations                                      admin, supervisor, viewer
+GET    /pedagogy/leaders/:cedula/my-visits                              pedagogo
 DELETE /pedagogy/leaders/:cedula/notes                                  admin
 GET    /pedagogy/leaders/:cedula/notes                                  pedagogo, admin, supervisor, viewer
 GET    /pedagogy/leaders/:cedula/notes/preview-delete                   admin
@@ -412,6 +415,8 @@ POST   /platform/neighborhoods/bulk-remove                              superadm
 POST   /platform/neighborhoods/replace                                  superadmin
 POST   /platform/neighborhoods/replace/preview                          superadmin
 GET    /platform/neighborhoods/summary                                  superadmin
+GET    /platform/neutral-address                                        superadmin
+PATCH  /platform/neutral-address                                        superadmin
 GET    /platform/security                                               superadmin
 POST   /platform/security/close-other-sessions                          superadmin
 POST   /platform/security/phone                                         superadmin

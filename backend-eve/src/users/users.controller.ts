@@ -6,6 +6,8 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { JwtService } from '@nestjs/jwt';
 import { LoginSessions } from '../auth/login-sessions.service.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { campaignForUser } from '../auth/auth.service.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
 
@@ -16,6 +18,7 @@ export class UsersController {
     private readonly usersService: UsersService,
     private readonly jwt: JwtService,
     private readonly sessions: LoginSessions,
+    private readonly tenancy: TenancyService,
   ) {}
 
   @Get()
@@ -105,7 +108,10 @@ export class UsersController {
   // petición): la app avisa "Tu acceso vence hoy a las…" cuando falta poco.
   async heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
     await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng, req.user);
-    return { ok: true, accessUntil: req.user.accessUntil ?? null };
+    // Y cómo debe verse la app (modo discreto, ver docs/adr/0011): si el Super
+    // Admin lo prende o lo apaga, quien está adentro lo ve sin volver a entrar.
+    const campaign = campaignForUser(this.tenancy.findCampaign(req.user.campaignId), this.tenancy.neutralHost());
+    return { ok: true, accessUntil: req.user.accessUntil ?? null, campaign };
   }
 
   // DELETE /users/by-cedula/:personCedula

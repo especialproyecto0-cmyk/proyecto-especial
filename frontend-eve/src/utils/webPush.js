@@ -33,7 +33,7 @@ export async function enablePush() {
   const key = (await api.get('/transport/push/key')).data
   if (!key?.enabled) throw new Error('Los avisos al celular todavía no están activos en el servidor')
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Para recibir avisos, dale permiso a EVE en este celular')
+  if (permission !== 'granted') throw new Error('Para recibir avisos, dale permiso a la app en este celular')
   const reg = await navigator.serviceWorker.ready
   const sub =
     (await reg.pushManager.getSubscription()) ??
@@ -54,9 +54,9 @@ export async function disablePush() {
 
 // Lo que se le dice a la persona en cada caso
 export const PUSH_TEXT = {
-  unsupported: 'Este navegador no recibe avisos con EVE cerrada. En iPhone, instala EVE en la pantalla de inicio.',
-  'off-server': 'Los avisos con EVE cerrada todavía no están activos.',
-  denied: 'Este navegador no le dio permiso a EVE para avisar. Actívalo en sus ajustes.',
-  on: 'Te avisamos aunque tengas EVE cerrada.',
-  off: 'Actívalo para enterarte aunque tengas EVE cerrada o el celular bloqueado.',
+  unsupported: 'Este navegador no recibe avisos con la app cerrada. En iPhone, instala la app en la pantalla de inicio.',
+  'off-server': 'Los avisos con la app cerrada todavía no están activos.',
+  denied: 'Este navegador no le dio permiso a la app para avisar. Actívalo en sus ajustes.',
+  on: 'Te avisamos aunque tengas la app cerrada.',
+  off: 'Actívalo para enterarte aunque tengas la app cerrada o el celular bloqueado.',
 }

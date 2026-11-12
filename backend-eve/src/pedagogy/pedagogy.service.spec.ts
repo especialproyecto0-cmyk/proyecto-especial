@@ -488,3 +488,39 @@ describe('PedagogyService', () => {
     expect(p).not.toHaveProperty('sessionVersion');
   });
 });
+
+// «Los Pedagogos ven el historial de visitas» (Configuración): apagado si nadie lo ha tocado
+describe('PedagogyService — el historial de visitas para el pedagogo', () => {
+  function withSetting(value: boolean | null) {
+    const settings = mockRepository<any>();
+    vi.mocked(settings.findOneBy).mockResolvedValue(value === null ? null : ({ id: 1, pedagogosSeeHistory: value } as any));
+    const notes = mockRepository<PedagogyNote>();
+    const service = new PedagogyService(
+      mockRepository<Leader>(),
+      notes,
+      mockRepository<PedagogyAssignment>(),
+      mockRepository<User>(),
+      mockRepository<Person>(),
+      mockRepository<PedagogyLeaderAssignment>(),
+      undefined,
+      settings,
+    );
+    return { service, notes };
+  }
+
+  it('sin tocar o apagado: no le da las notas; prendido, sí', async () => {
+    await expect(withSetting(null).service.assertHistoryOpen()).rejects.toThrow('El admin no tiene abierto el historial de visitas');
+    await expect(withSetting(false).service.assertHistoryOpen()).rejects.toThrow();
+    await expect(withSetting(true).service.assertHistoryOpen()).resolves.toBeUndefined();
+  });
+
+  it('sus visitas: solo las suyas, cuántas y la última, sin lo anotado', async () => {
+    const { service, notes } = withSetting(false);
+    const lastAt = new Date('2026-11-03T15:00:00Z');
+    vi.mocked(notes.manager.query).mockResolvedValue([{ count: 2, lastAt }]);
+    expect(await service.myVisits('PED1', 'L1')).toEqual({ count: 2, lastAt, historyOpen: false });
+    const [sql, params] = vi.mocked(notes.manager.query).mock.calls[0];
+    expect(sql).toContain('"reviewedByCedula" = $2');
+    expect(params).toEqual(['L1', 'PED1']);
+  });
+});

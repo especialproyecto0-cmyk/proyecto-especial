@@ -33,7 +33,7 @@ describe('Contactos: lo que se limpia', () => {
     expect(sendProblem({ ...ok, cedula: null })).toBe('falta la cédula');
     expect(sendProblem({ ...ok, lastName: '' })).toBe('faltan los apellidos');
     expect(sendProblem({ ...ok, status: 'pending' })).toBe('ya lo mandaste: está esperando al admin');
-    expect(sendProblem({ ...ok, inEve: 'afiliado de MARTA DÍAZ' })).toBe('ya está en EVE (afiliado de MARTA DÍAZ)');
+    expect(sendProblem({ ...ok, inEve: 'afiliado de MARTA DÍAZ' })).toBe('ya está en la campaña (afiliado de MARTA DÍAZ)');
     // Si el Admin no lo agregó, se puede volver a mandar
     expect(sendProblem({ ...ok, status: 'rejected' })).toBeNull();
   });
@@ -91,7 +91,7 @@ describe('Mandar al admin, en bloque', () => {
     expect(res.sent).toBe(1);
     expect(res.skipped.map((x) => x.reason)).toEqual([
       'falta la cédula',
-      'ya está en EVE (afiliado de MARTA DÍAZ)',
+      'ya está en la campaña (afiliado de MARTA DÍAZ)',
       'la cédula está repetida en lo que marcaste',
       'faltan los apellidos',
     ]);

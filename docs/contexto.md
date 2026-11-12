@@ -1143,6 +1143,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Google (10.000 al mes de cada servicio: ubicar casas y medir caminos). Para eso: escoger coordinadores (no
       solo toda la campaña), un modo «solo lo gratis» (tope US$0: EVE cuenta y se detiene en 10.000 de cada uno
       al mes) y, en Google Cloud, un límite de uso diario para que Google no pueda cobrar aunque algo falle.
+      Maqueta ajustada (12 nov): «¿De quién?» (toda la campaña o unos coordinadores) en la pantalla principal,
+      «Antes de calcular» con lo gratis que queda (US$0), «Calculando» con lo gratis y el Super Admin con «Solo lo
+      gratis» o «Con un tope en dólares» y lo usado del mes (ubicar casas y puestos cuentan juntos).
     - Hoy: la casa del afiliado la ubica Google Maps (dirección, barrio, ciudad). Si no la encuentra
       exacta, Google devuelve el centro de la calle, del barrio o de la ciudad, y EVE lo toma igual (no
       guarda qué tan exacto quedó). El puesto lo ubicó una vez OpenStreetMap con un script a mano, un

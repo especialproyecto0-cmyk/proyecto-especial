@@ -1272,8 +1272,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     Maqueta (privada): https://claude.ai/artifact/1H6RcVts1tErpfgL4HyC55 (el resultado, la ficha encima y el
     celular).
 
-44. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Hecho en la rama (12 nov 2026)**, con
-    «dale hazlo»; falta subirlo a main. Pregunta del usuario: «¿cómo está la precisión de lo que calcula la
+44. **Qué tan precisa es «Transporte › Distancia al puesto»** — **Hecho y en main (12 nov 2026)**, con
+    «dale hazlo» y «súbelo a main». Pregunta del usuario: «¿cómo está la precisión de lo que calcula la
     distancia?».
     - Maqueta (para todos los afiliados): https://claude.ai/artifact/RE86DCb4fnuY6GnL6si3Hy (privada, resumen
       y 7 pantallas: Distancia a pie de toda la campaña, antes de calcular con el costo, calculando, Super Admin ›
@@ -1354,8 +1354,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **12 nov 2026** — Distancia a pie al puesto, como en Google Maps (punto 44), con «dale hazlo». En la rama;
-  falta «súbelo a main».
+- **12 nov 2026** — Distancia a pie al puesto, como en Google Maps (punto 44), con «dale hazlo». Subido a
+  main («súbelo a main»; main no había avanzado). QA completa que mira: 4767 bien, 0 fallas (17 saltadas).
+  QA completa que escribe: 118 bien, 0 fallas, y la base quedó como estaba.
   - Transporte › Distancia al puesto: toda la campaña o unos coordinadores, antes de calcular con lo gratis
     y el costo, calculando con «Pausar», «Revisa la dirección» con «Poner en el mapa», y la pestaña nueva
     «Puestos de votación». Super Admin › Google Maps: solo lo gratis o con tope, lo usado del mes, cada

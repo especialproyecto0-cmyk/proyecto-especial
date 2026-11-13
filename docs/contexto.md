@@ -1356,6 +1356,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       en «Restricciones de API» de la clave junto a Geocoding API (deben quedar «2 APIs»), guardar, esperar
       5–10 min y volver a «Calcular». No hay que tocar Railway: la clave es la misma. Si sigue igual, mandar
       capturas de la clave («API seleccionadas») y de Super Admin › Google Maps.
+    - **Resuelto (13 nov):** el usuario habilitó «Routes API» y la agregó a la clave (quedó «Geocoding API,
+      Routes API»). Con un coordinador de 176 afiliados: 61 medidos a pie (75 caminos de lo gratis), 7 «Revisa
+      la dirección», 13 sin puesto (sin cruzar con el censo) y 95 con el puesto sin ubicar (puestos que el
+      script de OpenStreetMap no ubicó o dejó «a media calle»; se arreglan con Puestos de votación › «Buscar
+      con Google…» y, los que no salgan, «Poner en el mapa»).
     - **Propuesta (12 nov, falta el «dale»):** el aviso de hoy es el mismo para los dos pasos y dice
       «direcciones» aunque falle medir el camino. Proponer:
       1. Un aviso que diga qué paso falló y qué hacer (p. ej. «Google no dejó medir el camino a pie: prende

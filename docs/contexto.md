@@ -1398,6 +1398,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Excel». El límite escogido es el que decide «cambia de decisión».
       - Probado en local con OpenStreetMap simulado (desde aquí no se llega a OpenStreetMap): computador y
         celular sin errores, Excel descargado. La QA que mira abre la ventana sin empezar.
+    - **Resultado real (13 nov), 61 afiliados de un coordinador, límite 1 km:**
+      - El camino con los mismos puntos: 41 difieren menos de 5 % y 49 menos de 20 %; la mitad, OpenStreetMap
+        da unos 100 m menos (−3 %). Pero 12 difieren más de 20 % y 2 más de 50 % (OpenStreetMap da vueltas de
+        hasta 7 km de más). Con 1 km cambian de decisión 2 de 61 (los dos cerca del límite: 797 → 1.006 m y
+        992 → 1.203 m); con 500 m, 1,5 km y 2 km, ninguno.
+      - La casa: OpenStreetMap no encontró ninguna exacta (51 solo la calle, 10 nada) y la dejó en promedio a
+        2,6 km de donde la puso Google (34 de 51 a más de 1 km).
+      - Todo con OpenStreetMap: en promedio 2,1 km de diferencia y cambian de decisión 18 de 51 (35 %).
+      - Conclusión: lo débil de OpenStreetMap es ubicar las casas colombianas, no tanto el camino. Recomendación:
+        seguir con Google para todo; mezclar (Google la casa, OpenStreetMap el camino) ahorraría el costo de los
+        caminos pero exige un servidor propio de rutas, tiene diferencias grandes en algunos casos y choca con las
+        condiciones de Google. Falta que el usuario decida si el borrador se queda o se quita.
+      - De paso: la mediana de la distancia a pie de esos 61 es 3,8 km (58 necesitan transporte con 500 m).
+        Conviene revisar dos o tres con «Ver la ruta» para confirmar que las casas quedaron bien ubicadas.
 
 46. **Transporte: la dirección del punto y todos los puntos en el mapa** — **Hecho y en main (13 nov 2026)**,
     con «listo hazlo y lo subes para probar». Pedido del usuario: un botón para ver todos los puntos en el mapa,

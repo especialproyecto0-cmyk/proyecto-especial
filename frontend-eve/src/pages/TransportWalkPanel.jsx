@@ -29,7 +29,6 @@ import {
 // calcular dice cuánto queda gratis este mes o cuánto cuesta (lo decide el Super Admin).
 
 const MapPointSheet = lazy(() => import('./MapPointSheet.jsx'))
-const OsmCompareSheet = lazy(() => import('./OsmCompareSheet.jsx'))
 const n = (value) => (value ?? 0).toLocaleString('es-CO')
 const STORE = 'eve.walk'
 const readStore = () => {
@@ -493,7 +492,6 @@ export default function TransportWalkPanel({ readOnly = false, onOpenPlaces }) {
   const [summary, setSummary] = useState(null)
   const [calcOpen, setCalcOpen] = useState(false)
   const [placing, setPlacing] = useState(null)
-  const [comparing, setComparing] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => writeStore({ mode, chosen, threshold }), [mode, chosen, threshold])
@@ -640,15 +638,6 @@ export default function TransportWalkPanel({ readOnly = false, onOpenPlaces }) {
               options={THRESHOLDS.map((t) => ({ id: t, label: metersText(t) }))}
             />
             <span className="text-[13px] text-ink-2">Cambiarlo no cuesta: la distancia ya está guardada.</span>
-            {!readOnly && current.measured > 0 && (
-              <button
-                type="button"
-                onClick={() => setComparing(true)}
-                className="ml-auto min-h-9 text-[13px] font-semibold text-accent hover:underline"
-              >
-                Comparar con OpenStreetMap (borrador) ›
-              </button>
-            )}
           </section>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi
@@ -677,11 +666,6 @@ export default function TransportWalkPanel({ readOnly = false, onOpenPlaces }) {
         </>
       )}
 
-      {comparing && current && (
-        <Suspense fallback={null}>
-          <OsmCompareSheet scope={scope} scopeText={scopeText} threshold={threshold} onClose={() => setComparing(false)} />
-        </Suspense>
-      )}
       {calcOpen && current && <CalcSheet summary={current} scopeText={scopeText} onClose={() => setCalcOpen(false)} onStart={startCalc} />}
       {placing && (
         <Suspense fallback={null}>

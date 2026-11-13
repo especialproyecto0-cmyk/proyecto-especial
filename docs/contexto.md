@@ -1369,8 +1369,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       unos US$7 por cada 1.000 (precio de lista). Las condiciones de Google piden mostrar lo que ubica y mide
       Google sobre un mapa de Google (hoy EVE usa el de OpenStreetMap). Si el usuario quiere, se propone.
 
-45. **Comparar Google con OpenStreetMap en la distancia a pie** — **Borrador en main (13 nov 2026)**, con
-    «hazlo pero como borrador para probar» y «lo subes para probar». Pregunta del usuario: «¿podemos hacer una comparativa entre Google Maps y OpenStreetMap con los que
+45. **Comparar Google con OpenStreetMap en la distancia a pie** — **Quitado (13 nov 2026)**: el borrador estuvo
+    en main, se probó con 61 afiliados y el usuario decidió «quitemos ya el borrador, quedémonos con Google». Pregunta del usuario: «¿podemos hacer una comparativa entre Google Maps y OpenStreetMap con los que
     ya tenemos, para ver qué tan diferente es?».
     - Hoy OpenStreetMap solo dibuja los mapas de EVE y ubicó una vez los puestos de Barranquilla; la casa y el
       camino a pie los hace Google (punto 44).
@@ -1409,7 +1409,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Conclusión: lo débil de OpenStreetMap es ubicar las casas colombianas, no tanto el camino. Recomendación:
         seguir con Google para todo; mezclar (Google la casa, OpenStreetMap el camino) ahorraría el costo de los
         caminos pero exige un servidor propio de rutas, tiene diferencias grandes en algunos casos y choca con las
-        condiciones de Google. Falta que el usuario decida si el borrador se queda o se quita.
+        condiciones de Google. **Decisión (13 nov): se queda Google y se quitó el borrador** (la pantalla, sus
+        archivos y su revisión en la QA).
       - De paso: la mediana de la distancia a pie de esos 61 es 3,8 km (58 necesitan transporte con 500 m).
         Conviene revisar dos o tres con «Ver la ruta» para confirmar que las casas quedaron bien ubicadas.
 
@@ -1439,6 +1440,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **13 nov 2026** — Se quitó el borrador «Comparar con OpenStreetMap» (punto 45): se queda Google. En la rama.
 - **13 nov 2026** — Transporte: la dirección del punto con «Cómo llegar» y «Ver en el mapa» con todos los puntos
   (punto 46), y el borrador «Comparar con OpenStreetMap» (punto 45). Subidos a main («lo subes para probar»;
   main no había avanzado). QA completa que mira: 4778 bien, 0 fallas (17 saltadas). QA completa que escribe:

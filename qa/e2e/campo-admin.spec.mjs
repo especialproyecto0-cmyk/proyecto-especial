@@ -258,7 +258,7 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     const w = await enterAs(page, 'admin')
     const coordinators = (await getOk('/transport/walk/coordinators', 'admin')).filter((c) => c.affiliates > 0 && c.name.trim().length >= 3)
     test.skip(!coordinators.length, 'no hay coordinadores con afiliados')
-    // Mejor uno que ya tenga afiliados medidos a pie (así se ve también la comparativa con OpenStreetMap)
+    // Mejor uno que ya tenga afiliados medidos a pie (así se ven también los estados Necesita y No necesita)
     let coordinator = coordinators[0]
     for (const c of coordinators.slice(0, 10)) {
       const s = await getOk(`/transport/walk/summary?coordinators=${c.cedula}&threshold=1000`, 'admin')
@@ -312,15 +312,6 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     await settle(page, 1000)
     await expect(page.getByText(/necesitan transporte/).locator('xpath=preceding-sibling::span[1]')).toHaveText(at2.counts.needs.toLocaleString('es-CO'))
     await page.getByRole('group', { name: 'Límite' }).getByRole('button', { name: '1 km', exact: true }).click()
-
-    // El borrador de comparar con OpenStreetMap: abre y dice cuántos compararía (no empieza: saldría a OpenStreetMap)
-    const measured = Math.min(200, summary.counts.needs + summary.counts.ok)
-    if (measured > 0) {
-      await page.getByRole('button', { name: /Comparar con OpenStreetMap/ }).click()
-      const sheet = page.getByRole('dialog').filter({ hasText: 'Comparar con OpenStreetMap' })
-      await expect(sheet.getByRole('button', { name: `Empezar · ${measured.toLocaleString('es-CO')} afiliados` })).toBeVisible()
-      await sheet.getByRole('button', { name: 'Cancelar' }).click()
-    }
 
     // Puestos de votación: los conteos son los del servidor
     const places = await getOk('/transport/walk/places', 'admin')

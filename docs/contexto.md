@@ -1428,6 +1428,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El encabezado de las tarjetas de Transporte pasa los botones a otra línea cuando no caben (el celular).
     - Mapa de OpenStreetMap, como los demás; estos puntos los ubica el Super Admin a mano (sin Google).
     - QA nueva que escribe `[trp-mapa]` (56-transporte-mapa).
+    - **Ofrecido (13 nov, falta respuesta):** «Ver en el mapa» también en Super Admin › Puntos de transporte (todos
+      los puntos de la ciudad). El Super Admin no tiene el módulo Transporte de una campaña: entra con «Entrar como
+      soporte» (las Edil no tienen Transporte).
+    - **Pendientes al cerrar el 13 nov (esperan el «dale»):** (1) dirección del puesto y «Buscarlo en Google Maps» al
+      ponerlo en el mapa (punto 44); (2) aviso que diga qué paso de Google falló, el motivo en el registro de Railway y
+      «Probar Google» en el Super Admin (punto 44); (3) el mapa de puntos en el Super Admin (arriba).
     - **Propuesta (12 nov, falta el «dale»):** el aviso de hoy es el mismo para los dos pasos y dice
       «direcciones» aunque falle medir el camino. Proponer:
       1. Un aviso que diga qué paso falló y qué hacer (p. ej. «Google no dejó medir el camino a pie: prende

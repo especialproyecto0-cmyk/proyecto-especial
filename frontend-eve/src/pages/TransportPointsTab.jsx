@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
-import { dayLabel, phoneLabel, titleName } from '../utils/transport.js'
+import { dayLabel, directionsUrl, phoneLabel, pointAddress, titleName } from '../utils/transport.js'
 import { AlertRow, Badge, Card, Kpi, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
+
+const TransportPointsMap = lazy(() => import('./TransportPointsMap.jsx'))
 
 // Transporte › Puntos: los puntos que usa la campaña, cuántos carros deben
 // llegar a cada uno (la suma de sus coordinadores), su hora límite, su
@@ -13,6 +15,7 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
   const [data, setData] = useState(null)
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
 
   const load = useCallback(() => {
     api
@@ -57,11 +60,18 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
       <Card
         title="Puntos de la campaña"
         aside={
-          !readOnly && (
-            <button type="button" onClick={() => setAdding(true)} className="text-[14px] font-semibold text-accent hover:underline">
-              + Usar otro punto
-            </button>
-          )
+          <span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+            {data.points.length > 0 && (
+              <button type="button" onClick={() => setMapOpen(true)} className="text-[14px] font-semibold text-accent hover:underline">
+                Ver en el mapa
+              </button>
+            )}
+            {!readOnly && (
+              <button type="button" onClick={() => setAdding(true)} className="text-[14px] font-semibold text-accent hover:underline">
+                + Usar otro punto
+              </button>
+            )}
+          </span>
         }
       >
         {data.points.length === 0 && data.noPoint.length === 0 ? (
@@ -76,8 +86,10 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
                   <button type="button" onClick={() => setOpen(p.pointId)} className="flex w-full items-start gap-3 px-4 py-3 text-left">
                     <span className="flex-1 min-w-0">
                       <b className="block text-[15px] text-ink">{p.point?.name ?? 'Punto'}</b>
+                      <span className="block text-[13px] text-ink-2">{pointAddress(p.point) || 'Sin dirección'}</span>
                       <span className="block text-[12px] text-ink-2">
-                        {[p.point?.zone, p.deadline ? `límite ${p.deadline}` : 'sin hora límite'].filter(Boolean).join(' · ')}
+                        {p.deadline ? `Hora límite ${p.deadline}` : 'Sin hora límite'}
+                        {p.point && !p.point.active && <span className="font-semibold text-[#8A4B00]"> · desactivado</span>}
                       </span>
                       <span className={`block text-[13px] ${p.managerName ? 'text-ink' : 'font-semibold text-bad'}`}>
                         {p.managerName ? `Encargado: ${titleName(p.managerName)}` : 'Sin encargado'}
@@ -123,8 +135,22 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
                         <button type="button" className="text-left font-semibold text-ink hover:underline">
                           {p.point?.name ?? 'Punto'}
                         </button>
+                        <p className="text-[13px] text-ink-2">
+                          {pointAddress(p.point) || 'Sin dirección'}
+                          {directionsUrl(p.point) && (
+                            <a
+                              href={directionsUrl(p.point)}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="ml-2 font-semibold text-accent hover:underline"
+                            >
+                              Cómo llegar ↗
+                            </a>
+                          )}
+                        </p>
                         <p className="text-[12px] text-ink-2">
-                          {[p.point?.zone, p.deadline ? `límite ${p.deadline}` : 'sin hora límite'].filter(Boolean).join(' · ')}
+                          {p.deadline ? `Hora límite ${p.deadline}` : 'Sin hora límite'}
                           {p.point && !p.point.active && <span className="ml-1 font-semibold text-[#8A4B00]">· desactivado</span>}
                         </p>
                       </td>
@@ -173,6 +199,20 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
         />
       )}
       {adding && <AvailableSheet onClose={() => setAdding(false)} onUsed={(d) => setData(d)} />}
+      {mapOpen && (
+        <Suspense fallback={null}>
+          <TransportPointsMap
+            plans={data.points}
+            readOnly={readOnly}
+            onClose={() => setMapOpen(false)}
+            onChanged={load}
+            onOpenPoint={(id) => {
+              setMapOpen(false)
+              setOpen(id)
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }
@@ -259,6 +299,17 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
       wide
     >
       <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] text-ink-2">Dirección</span>
+            {pointAddress(point.point) || 'Sin dirección'}
+          </span>
+          {directionsUrl(point.point) && (
+            <a href={directionsUrl(point.point)} target="_blank" rel="noreferrer" className="font-semibold text-accent hover:underline">
+              Cómo llegar ↗
+            </a>
+          )}
+        </div>
         <div className="flex items-baseline gap-2 rounded-card-sm bg-accent/5 px-3 py-2.5">
           <b className="font-display text-[26px]">{point.cars}</b>
           <span className="text-[14px] text-ink-2">carros deben llegar a este punto</span>

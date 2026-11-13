@@ -527,6 +527,7 @@ export class TransportDayService {
         pointId: plan.pointId,
         name: info.get(plan.pointId)?.name ?? 'Punto',
         zone: info.get(plan.pointId)?.zone ?? null,
+        address: info.get(plan.pointId)?.address ?? null,
         managerName: plan.managerName,
         managerPhone: plan.managerPhone,
         ...day,

@@ -1398,6 +1398,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Excel». El límite escogido es el que decide «cambia de decisión».
       - Probado en local con OpenStreetMap simulado (desde aquí no se llega a OpenStreetMap): computador y
         celular sin errores, Excel descargado. La QA que mira abre la ventana sin empezar.
+
+46. **Transporte: la dirección del punto y todos los puntos en el mapa** — **Hecho en la rama (13 nov 2026)**,
+    con «listo hazlo y lo subes para probar». Pedido del usuario: un botón para ver todos los puntos en el mapa,
+    y que se vea la dirección del punto (no se veía).
+    - Transporte › Puntos: debajo del nombre, la dirección y la localidad, con «Cómo llegar ↗» (abre Google Maps
+      con el punto; gratis) y la hora límite aparte. En la ficha del punto, la dirección arriba con «Cómo llegar».
+    - «Ver en el mapa» (también el Visor): todos los puntos de la campaña; azul con encargado, rojo sin
+      encargado, gris desactivado. Tocar uno muestra su tarjeta (dirección, hora límite, encargado, carros,
+      coordinadores, «Abrir el punto», «Cómo llegar»). Los que no tienen ubicación salen aparte para que el
+      Super Admin los ubique. Casilla «Ver también los puntos de la ciudad que no uso» (solo el Admin): salen en
+      blanco y se puede «Usar este punto» desde el mapa.
+    - El día: la dirección debajo del nombre de cada punto (el servidor ya la manda).
+    - El encabezado de las tarjetas de Transporte pasa los botones a otra línea cuando no caben (el celular).
+    - Mapa de OpenStreetMap, como los demás; estos puntos los ubica el Super Admin a mano (sin Google).
+    - QA nueva que escribe `[trp-mapa]` (56-transporte-mapa).
     - **Propuesta (12 nov, falta el «dale»):** el aviso de hoy es el mismo para los dos pasos y dice
       «direcciones» aunque falle medir el camino. Proponer:
       1. Un aviso que diga qué paso falló y qué hacer (p. ej. «Google no dejó medir el camino a pie: prende
@@ -1410,6 +1425,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **13 nov 2026** — Transporte: la dirección del punto con «Cómo llegar» y «Ver en el mapa» con todos los puntos
+  (punto 46). En la rama; se sube a main con el borrador del punto 45 cuando pase la QA completa.
 - **13 nov 2026** — Borrador «Comparar con OpenStreetMap» en Distancia al puesto (punto 45). En la rama;
   falta «súbelo a main» para probarlo con los datos reales.
 - **12 nov 2026** — Distancia a pie al puesto, como en Google Maps (punto 44), con «dale hazlo». Subido a

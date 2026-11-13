@@ -1030,6 +1030,12 @@
     "tag": null
    },
    {
+    "id": "trp-mapa",
+    "what": "En Transporte › Puntos mira la dirección de cada punto y «Cómo llegar»; toca «Ver en el mapa», prende «Ver también los puntos de la ciudad que no uso» y usa uno desde el mapa.",
+    "expect": "Cada punto sale en el mapa con su color y su tarjeta; los que no tienen ubicación salen aparte; el que se usa queda en la campaña. En «El día» sale la dirección debajo del nombre.",
+    "tag": null
+   },
+   {
     "id": "trp-usuario",
     "what": "Crea el usuario del punto.",
     "expect": "Se ve el usuario y la contraseña; entra como Encargado de punto y sirve hasta la medianoche del día de elecciones.",

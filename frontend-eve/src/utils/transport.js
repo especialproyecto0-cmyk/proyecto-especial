@@ -225,3 +225,24 @@ export function applyPending(state, ops) {
   out.recent = out.recent.slice(0, 5)
   return out
 }
+
+// La dirección del punto en una línea: «Cra 71D con Cl 6 Sur · Kennedy»
+export function pointAddress(point) {
+  if (!point) return ''
+  return [point.address, point.zone].filter(Boolean).join(' · ')
+}
+
+// «Cómo llegar»: abre Google Maps con el punto (gratis: no usa la cuenta de Google de EVE)
+export function directionsUrl(point) {
+  if (!point) return null
+  if (point.lat !== null && point.lat !== undefined && point.lng !== null && point.lng !== undefined)
+    return `https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`
+  const text = [point.address, point.zone, point.city].filter(Boolean).join(', ')
+  return text ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(text)}` : null
+}
+
+// En el mapa de puntos: con encargado, sin encargado o desactivado
+export function pointMapState(plan) {
+  if (plan.point && !plan.point.active) return 'off'
+  return plan.managerName ? 'ok' : 'noManager'
+}

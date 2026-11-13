@@ -8,6 +8,7 @@ import {
   cedulaTail,
   daysUntil,
   dayLabel,
+  directionsUrl,
   fold,
   fromLocalInput,
   initials,
@@ -16,6 +17,8 @@ import {
   phoneLabel,
   plateLabel,
   plateTyping,
+  pointAddress,
+  pointMapState,
   searchLeaders,
   timeLabel,
   titleName,
@@ -140,5 +143,26 @@ describe('lo que sigue en fila sin señal se ve en el punto', () => {
     const pedido = applyPending(state, [{ id: 'q1', kind: 'request', at: '2027-10-31T14:12:00Z', body: { howMany: 5, by: 'Daniel' } }])
     expect(pedido.request).toMatchObject({ howMany: 5, pending: true })
     expect(applyPending({ ...state, request: { id: 3 } }, [{ id: 'r1', kind: 'resolve', at: 'x', body: {} }]).request).toBeNull()
+  })
+})
+
+describe('la dirección del punto', () => {
+  const point = { address: 'Cra 71D con Cl 6 Sur', zone: 'Kennedy', city: 'BOGOTÁ', lat: 4.62, lng: -74.15, active: true }
+  it('en una línea', () => {
+    expect(pointAddress(point)).toBe('Cra 71D con Cl 6 Sur · Kennedy')
+    expect(pointAddress({ address: 'Calle 1', zone: null })).toBe('Calle 1')
+    expect(pointAddress(null)).toBe('')
+  })
+  it('cómo llegar: por la ubicación o, si no tiene, por la dirección', () => {
+    expect(directionsUrl(point)).toBe('https://www.google.com/maps/dir/?api=1&destination=4.62,-74.15')
+    expect(directionsUrl({ ...point, lat: null, lng: null })).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=Cra%2071D%20con%20Cl%206%20Sur%2C%20Kennedy%2C%20BOGOT%C3%81',
+    )
+    expect(directionsUrl(null)).toBeNull()
+  })
+  it('el color en el mapa', () => {
+    expect(pointMapState({ point, managerName: 'Sofía' })).toBe('ok')
+    expect(pointMapState({ point, managerName: null })).toBe('noManager')
+    expect(pointMapState({ point: { ...point, active: false }, managerName: 'Sofía' })).toBe('off')
   })
 })

@@ -92,8 +92,8 @@ export function Card({ title, aside, children, className = '' }) {
   return (
     <section className={`rounded-card bg-surface shadow-card-sm p-4 ${className}`}>
       {(title || aside) && (
-        <div className="mb-2 flex items-center gap-3">
-          {title && <h2 className="flex-1 text-[15px] font-semibold text-ink">{title}</h2>}
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {title && <h2 className="min-w-[11rem] flex-1 text-[15px] font-semibold text-ink">{title}</h2>}
           {aside}
         </div>
       )}

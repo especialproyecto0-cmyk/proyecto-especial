@@ -143,7 +143,12 @@ export default function TransportLiveTab({ readOnly }) {
                 <li key={p.pointId}>
                   <button type="button" onClick={() => setOpen(p.pointId)} className="w-full space-y-1.5 px-4 py-3 text-left">
                     <span className="flex items-start gap-2">
-                      <b className="flex-1 text-[15px] text-ink">{p.name}</b>
+                      <span className="min-w-0 flex-1">
+                        <b className="block text-[15px] text-ink">{p.name}</b>
+                        {(p.address || p.zone) && (
+                          <span className="block text-[12px] text-ink-2">{[p.address, p.zone].filter(Boolean).join(' · ')}</span>
+                        )}
+                      </span>
                       <StateBadge state={p.state}>
                         {p.state === 'request'
                           ? 'Pidió carros'
@@ -188,6 +193,9 @@ export default function TransportLiveTab({ readOnly }) {
                         <button type="button" className="text-left font-semibold hover:underline">
                           {p.name}
                         </button>
+                        {(p.address || p.zone) && (
+                          <p className="text-[12px] text-ink-2">{[p.address, p.zone].filter(Boolean).join(' · ')}</p>
+                        )}
                         <p className="text-[12px] text-ink-2">{p.managerName ? titleName(p.managerName) : 'Sin encargado'}</p>
                       </td>
                       <td className="px-2 py-2.5">{p.need}</td>

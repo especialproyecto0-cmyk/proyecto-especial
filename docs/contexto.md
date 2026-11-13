@@ -1361,6 +1361,34 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       la dirección», 13 sin puesto (sin cruzar con el censo) y 95 con el puesto sin ubicar (puestos que el
       script de OpenStreetMap no ubicó o dejó «a media calle»; se arreglan con Puestos de votación › «Buscar
       con Google…» y, los que no salgan, «Poner en el mapa»).
+    - **Propuesta (13 nov, falta el «dale»):** al poner un puesto en el mapa, mostrar su dirección (los del
+      Excel de la Registraduría la tienen; los creados al cruzar con el censo solo tienen nombre y municipio) y
+      un enlace «Buscarlo en Google Maps ↗» (gratis); lo mismo para la casa, y la dirección del puesto debajo
+      del nombre en la lista.
+    - **Pregunta (13 nov): ¿cuánto vale el mapa de Google?** Respuesta: 10.000 aperturas gratis al mes y después
+      unos US$7 por cada 1.000 (precio de lista). Las condiciones de Google piden mostrar lo que ubica y mide
+      Google sobre un mapa de Google (hoy EVE usa el de OpenStreetMap). Si el usuario quiere, se propone.
+
+45. **Comparar Google con OpenStreetMap en la distancia a pie** — **Propuesta (13 nov 2026)**; falta el
+    «dale». Pregunta del usuario: «¿podemos hacer una comparativa entre Google Maps y OpenStreetMap con los que
+    ya tenemos, para ver qué tan diferente es?».
+    - Hoy OpenStreetMap solo dibuja los mapas de EVE y ubicó una vez los puestos de Barranquilla; la casa y el
+      camino a pie los hace Google (punto 44).
+    - Propuesta: en Transporte › Distancia al puesto, «Comparar con OpenStreetMap…», solo para los afiliados
+      ya medidos de los coordinadores escogidos (hasta 300). Para cada uno:
+      1. El camino a pie con los mismos dos puntos (la casa y el puesto que ya tiene EVE): Google vs
+         OpenStreetMap. Muestra solo la diferencia en cómo calculan el camino.
+      2. La casa: la misma dirección buscada en OpenStreetMap, a cuántos metros queda de donde la puso Google
+         (o si no la encuentra).
+      3. Todo con OpenStreetMap (su casa y su camino): lo que daría EVE sin Google.
+      - Resultado: un resumen (diferencia promedio y la mayor, en metros y %; cuántas casas no encontró
+        OpenStreetMap; cuántos cambian de «necesita / no necesita» con el límite escogido), la tabla por
+        afiliado y el Excel. No cambia la distancia guardada ni gasta Google (US$0).
+      - OpenStreetMap gratis pide máximo una consulta por segundo y no usarlo en masa: 61 afiliados ≈ 2–3 min,
+        176 ≈ 6 min. Es para una muestra, no para toda la campaña. Las direcciones salen a OpenStreetMap
+        (como hoy salen a Google).
+      - Sin programar: comparar a mano 5–10 casos con «Ver la ruta» (Google) y openstreetmap.org ›
+        Indicaciones › A pie.
     - **Propuesta (12 nov, falta el «dale»):** el aviso de hoy es el mismo para los dos pasos y dice
       «direcciones» aunque falle medir el camino. Proponer:
       1. Un aviso que diga qué paso falló y qué hacer (p. ej. «Google no dejó medir el camino a pie: prende

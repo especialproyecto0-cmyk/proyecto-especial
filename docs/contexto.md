@@ -1369,8 +1369,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       unos US$7 por cada 1.000 (precio de lista). Las condiciones de Google piden mostrar lo que ubica y mide
       Google sobre un mapa de Google (hoy EVE usa el de OpenStreetMap). Si el usuario quiere, se propone.
 
-45. **Comparar Google con OpenStreetMap en la distancia a pie** — **Borrador hecho en la rama (13 nov 2026)**,
-    con «hazlo pero como borrador para probar»; falta «súbelo a main» para probarlo en la campaña. Pregunta del usuario: «¿podemos hacer una comparativa entre Google Maps y OpenStreetMap con los que
+45. **Comparar Google con OpenStreetMap en la distancia a pie** — **Borrador en main (13 nov 2026)**, con
+    «hazlo pero como borrador para probar» y «lo subes para probar». Pregunta del usuario: «¿podemos hacer una comparativa entre Google Maps y OpenStreetMap con los que
     ya tenemos, para ver qué tan diferente es?».
     - Hoy OpenStreetMap solo dibuja los mapas de EVE y ubicó una vez los puestos de Barranquilla; la casa y el
       camino a pie los hace Google (punto 44).
@@ -1399,7 +1399,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Probado en local con OpenStreetMap simulado (desde aquí no se llega a OpenStreetMap): computador y
         celular sin errores, Excel descargado. La QA que mira abre la ventana sin empezar.
 
-46. **Transporte: la dirección del punto y todos los puntos en el mapa** — **Hecho en la rama (13 nov 2026)**,
+46. **Transporte: la dirección del punto y todos los puntos en el mapa** — **Hecho y en main (13 nov 2026)**,
     con «listo hazlo y lo subes para probar». Pedido del usuario: un botón para ver todos los puntos en el mapa,
     y que se vea la dirección del punto (no se veía).
     - Transporte › Puntos: debajo del nombre, la dirección y la localidad, con «Cómo llegar ↗» (abre Google Maps
@@ -1426,9 +1426,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **13 nov 2026** — Transporte: la dirección del punto con «Cómo llegar» y «Ver en el mapa» con todos los puntos
-  (punto 46). En la rama; se sube a main con el borrador del punto 45 cuando pase la QA completa.
-- **13 nov 2026** — Borrador «Comparar con OpenStreetMap» en Distancia al puesto (punto 45). En la rama;
-  falta «súbelo a main» para probarlo con los datos reales.
+  (punto 46), y el borrador «Comparar con OpenStreetMap» (punto 45). Subidos a main («lo subes para probar»;
+  main no había avanzado). QA completa que mira: 4778 bien, 0 fallas (17 saltadas). QA completa que escribe:
+  120 bien, 0 fallas, y la base quedó como estaba.
 - **12 nov 2026** — Distancia a pie al puesto, como en Google Maps (punto 44), con «dale hazlo». Subido a
   main («súbelo a main»; main no había avanzado). QA completa que mira: 4767 bien, 0 fallas (17 saltadas).
   QA completa que escribe: 118 bien, 0 fallas, y la base quedó como estaba.

@@ -1369,8 +1369,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       unos US$7 por cada 1.000 (precio de lista). Las condiciones de Google piden mostrar lo que ubica y mide
       Google sobre un mapa de Google (hoy EVE usa el de OpenStreetMap). Si el usuario quiere, se propone.
 
-45. **Comparar Google con OpenStreetMap en la distancia a pie** — **Propuesta (13 nov 2026)**; falta el
-    «dale». Pregunta del usuario: «¿podemos hacer una comparativa entre Google Maps y OpenStreetMap con los que
+45. **Comparar Google con OpenStreetMap en la distancia a pie** — **Borrador hecho en la rama (13 nov 2026)**,
+    con «hazlo pero como borrador para probar»; falta «súbelo a main» para probarlo en la campaña. Pregunta del usuario: «¿podemos hacer una comparativa entre Google Maps y OpenStreetMap con los que
     ya tenemos, para ver qué tan diferente es?».
     - Hoy OpenStreetMap solo dibuja los mapas de EVE y ubicó una vez los puestos de Barranquilla; la casa y el
       camino a pie los hace Google (punto 44).
@@ -1389,6 +1389,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         (como hoy salen a Google).
       - Sin programar: comparar a mano 5–10 casos con «Ver la ruta» (Google) y openstreetmap.org ›
         Indicaciones › A pie.
+    - **Cómo quedó el borrador (13 nov):** corre en el navegador de quien lo usa (no toca la base ni el
+      servidor): `OsmCompareSheet.jsx` y `utils/osmCompare.js`. Usa Nominatim (la casa) y OSRM a pie de
+      routing.openstreetmap.de (el camino), con una consulta cada 1,1 s; hasta 200 afiliados ya medidos
+      (Necesita y No necesita). Si OpenStreetMap falla 3 veces seguidas, se detiene y deja lo comparado.
+      - Cómo se usa: Transporte › Distancia al puesto, escoger los coordinadores, en la tarjeta del límite tocar
+        «Comparar con OpenStreetMap (borrador) ›», «Empezar», esperar sin cerrar, leer el resumen y «Descargar
+        Excel». El límite escogido es el que decide «cambia de decisión».
+      - Probado en local con OpenStreetMap simulado (desde aquí no se llega a OpenStreetMap): computador y
+        celular sin errores, Excel descargado. La QA que mira abre la ventana sin empezar.
     - **Propuesta (12 nov, falta el «dale»):** el aviso de hoy es el mismo para los dos pasos y dice
       «direcciones» aunque falle medir el camino. Proponer:
       1. Un aviso que diga qué paso falló y qué hacer (p. ej. «Google no dejó medir el camino a pie: prende
@@ -1401,6 +1410,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **13 nov 2026** — Borrador «Comparar con OpenStreetMap» en Distancia al puesto (punto 45). En la rama;
+  falta «súbelo a main» para probarlo con los datos reales.
 - **12 nov 2026** — Distancia a pie al puesto, como en Google Maps (punto 44), con «dale hazlo». Subido a
   main («súbelo a main»; main no había avanzado). QA completa que mira: 4767 bien, 0 fallas (17 saltadas).
   QA completa que escribe: 118 bien, 0 fallas, y la base quedó como estaba.

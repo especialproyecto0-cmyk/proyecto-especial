@@ -977,8 +977,8 @@
    },
    {
     "id": "tra-lider",
-    "what": "Toca cada estado (Necesita, Revisa la dirección, Puesto sin ubicar…), filtra por un líder y cambia el límite a 2 km.",
-    "expect": "La lista dice los mismos números que los conteos, y cambiar el límite no gasta nada.",
+    "what": "Toca cada estado (Necesita, Revisa la dirección, Puesto sin ubicar…), filtra por un líder, cambia el límite a 2 km y abre «Comparar con OpenStreetMap (borrador)» sin empezar.",
+    "expect": "La lista dice los mismos números que los conteos, cambiar el límite no gasta nada y la comparativa dice cuántos afiliados medidos compararía.",
     "tag": null
    },
    {

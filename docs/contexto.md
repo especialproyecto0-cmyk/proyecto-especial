@@ -1446,7 +1446,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **13 nov 2026** — Se quitó el borrador «Comparar con OpenStreetMap» (punto 45): se queda Google. En la rama.
+- **13 nov 2026** — Se quitó el borrador «Comparar con OpenStreetMap» (punto 45): se queda Google. Subido a main
+  («dale», con el contexto). QA completa que mira: 4770 bien, 0 fallas (17 saltadas). QA completa que escribe: 120
+  bien, 0 fallas, y la base quedó como estaba.
 - **13 nov 2026** — Transporte: la dirección del punto con «Cómo llegar» y «Ver en el mapa» con todos los puntos
   (punto 46), y el borrador «Comparar con OpenStreetMap» (punto 45). Subidos a main («lo subes para probar»;
   main no había avanzado). QA completa que mira: 4778 bien, 0 fallas (17 saltadas). QA completa que escribe:

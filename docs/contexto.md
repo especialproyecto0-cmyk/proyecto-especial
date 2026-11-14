@@ -1428,10 +1428,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El encabezado de las tarjetas de Transporte pasa los botones a otra línea cuando no caben (el celular).
     - Mapa de OpenStreetMap, como los demás; estos puntos los ubica el Super Admin a mano (sin Google).
     - QA nueva que escribe `[trp-mapa]` (56-transporte-mapa).
-    - **Ofrecido (13 nov):** «Ver en el mapa» también en Super Admin › Puntos de transporte. **Hecho, en la rama
+    - **Ofrecido (13 nov):** «Ver en el mapa» también en Super Admin › Puntos de transporte. **Hecho y en main
       (14 nov)**: ver abajo, punto 3.
-    - **Pendientes al cerrar el 13 nov: hechos, en la rama (14 nov 2026)**, con «dale, haz las tres propuestas de
-      transporte»:
+    - **Pendientes al cerrar el 13 nov: hechos y en main (14 nov 2026)**, con «dale, haz las tres propuestas de
+      transporte» y «cuando termine lo subes a main»:
       1. Al poner un puesto o una casa en el mapa: su dirección y «Buscarlo en Google Maps ↗» (abre la búsqueda de
          Google Maps, gratis). El puesto sin dirección (los creados al cruzar con el censo) lo dice y se busca por el
          nombre. En la lista de distancia a pie, la dirección del puesto sale debajo de su nombre.
@@ -1456,7 +1456,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **14 nov 2026** — Transporte y Google: las tres propuestas que dejó la otra sesión el 13 nov (puntos 44 y 46),
-  con «dale, haz las tres propuestas de transporte». En la rama.
+  con «dale, haz las tres propuestas de transporte». Subido a main («cuando termine lo subes a main»; main no había
+  avanzado y la otra sesión no tenía nada nuevo). QA completa que mira: 4637 bien, 0 fallas (22 saltadas). QA
+  completa que escribe: 122 bien, 0 fallas, y la base quedó como estaba.
   - Dirección y «Buscarlo en Google Maps ↗» al poner un puesto o una casa en el mapa, y la dirección del puesto en la
     lista de distancia a pie.
   - El aviso dice qué paso de Google falló (ubicar, medir el camino o buscar los puestos) y qué hacer; el motivo de

@@ -81,6 +81,7 @@ describe('Historial: las descargas desde la vista previa', () => {
     expect(reportName('Afiliados_por_puesto_2026-11-14.pdf')).toBe('Afiliados por puesto');
     expect(reportName('historial-2026-11-01-a-2026-11-14.xlsx')).toBe('Historial');
     expect(reportName('.xlsx')).toBe('un archivo');
+    expect(reportName('afiliados-por-puesto.xlsx')).toBe('Afiliados por puesto');
   });
 
   it('una cédula o un celular que se cuele queda tapado', () => {

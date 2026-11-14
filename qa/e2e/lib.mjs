@@ -9,7 +9,9 @@ import { session } from '../lib/api.mjs'
 // hora de última conexión, y QA no cambia nada. Salir también: cerraría la
 // sesión que comparten las pruebas de ese rol (ver lib/api.mjs).
 const ALLOWED_WRITES = [/\/auth\/login$/, /\/auth\/switch-role$/]
-const SILENT_BLOCK = [/\/users\/heartbeat$/, /\/auth\/logout$/]
+// El aviso de cada descarga al historial de lo delicado (ver frontend utils/sensitiveLog.js) también: la QA
+// que mira no deja nada anotado; lo revisa la QA que escribe (escribe/e2e/58-historial.spec.mjs).
+const SILENT_BLOCK = [/\/users\/heartbeat$/, /\/auth\/logout$/, /\/history\/exports$/]
 // Consultas que van por POST porque llevan una lista (no guardan nada): las fotos de varias personas
 // a la vez y comparar una base externa
 const READ_POSTS = [/\/affiliates\/photo-urls$/, /\/person-photos\/batch\/images$/, /\/external-cross$/]

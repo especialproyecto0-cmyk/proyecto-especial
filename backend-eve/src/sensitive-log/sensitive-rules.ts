@@ -135,12 +135,14 @@ const ADDRESS = /direcci[oó]n(?!.*puesto)/i;
 const PASSWORD = /clave|contrase[nñ]a/i;
 const PEOPLE = /c[eé]dula|nombre/i;
 
-// "General_de_Afiliados_2026-11-14.xlsx" → "General de Afiliados"
+// "General_de_Afiliados_2026-11-14.xlsx" → "General de Afiliados"; "afiliados-por-puesto.xlsx" → "Afiliados por puesto"
 export function reportName(fileName: string): string {
   const name = oneLine(fileName)
     .replace(/\.(xlsx|xls|csv|pdf)$/i, '')
     .replace(/_+/g, ' ')
     .replace(/[\s-]*\d{4}-\d{2}-\d{2}([\s-]*a[\s-]*\d{4}-\d{2}-\d{2})?[\s-]*$/i, '')
+    // "afiliados-por-puesto" → "afiliados por puesto"
+    .replace(/(?<=\p{L})-(?=\p{L})/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const clean = cut(name, 120);

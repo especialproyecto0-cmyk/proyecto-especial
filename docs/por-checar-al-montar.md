@@ -411,6 +411,26 @@ reales. Se van tachando a medida que se hacen.
         el día de hoy con el archivo, quién y el motivo.
       - `MOVEMENTS_AUTO=false` apaga la vuelta de cada hora (solo para
         pruebas).
+- [ ] **Historial de lo delicado** (14 nov 2026; ver ADR 0012 y
+      `backend-eve/src/sensitive-log/`). Al arrancar se crean solas dos
+      tablas en `public` (`sensitive_log` y `sensitive_alert_seen`), y cada
+      campaña gana la columna `bigDownloadAlert` en `system_settings` (1.000
+      por defecto). No hay nada de antes: empieza vacío el día que se monta.
+      Después de montar:
+      - Con una cuenta de Supervisor o Visor, descargar un informe en Excel y
+        en PDF: el Admin lo debe ver en Administración › Historial con
+        cuántas filas, las columnas y el equipo.
+      - Una descarga de más de 1.000 personas con celular: el aviso en el
+        Inicio del Admin; «Entendido» lo quita.
+      - Entrar como soporte desde el Super Admin y cambiar algo: el Admin no
+        lo ve; el Super Admin sí, en Seguridad › Historial de las campañas.
+      - Todos los servidores tienen que llevar este código: lo que se haga por
+        uno viejo no queda anotado.
+      - Cada hora se borra lo de campañas eliminadas hace más de un año (con
+        dos servidores lo hace uno solo). Nada que configurar.
+      - Si alguna vez la QA de solo mirar se corre contra el servidor real,
+        sus descargas quedan anotadas en el historial de la campaña de prueba
+        (y pueden sacar el aviso de descargas grandes): es lo esperado.
 - [ ] **El coordinador ve y maneja lo de sus ayudantes** (punto 39 de
       `docs/contexto.md`). Al arrancar, cada campaña gana tres columnas en
       `digitizer_drafts` (`correctedBy`, `correctedByName`,

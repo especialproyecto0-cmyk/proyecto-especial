@@ -33,3 +33,4 @@ Se sube junto con el cambio que lo usa.
 | [0009](0009-contactos-del-visor.md) | Contactos del Visor y «Del Visor» del Admin, con envío en bloque | Aceptado (10 nov 2026) |
 | [0010](0010-movimientos-de-cada-campana.md) | Movimientos de cada campaña: historial en calendario (solo el Super Admin) | Aceptado (10 nov 2026) |
 | [0011](0011-modo-discreto.md) | Modo discreto: que la gente de fuera no vea el nombre EVE | Aceptado (11 nov 2026) |
+| [0012](0012-historial-de-lo-delicado.md) | Historial de lo delicado: quién descargó, borró, pasó o cambió permisos | Aceptado (14 nov 2026) |

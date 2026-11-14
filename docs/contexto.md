@@ -186,8 +186,8 @@ campo no la tienen. No se guarda la IP.
 - Alertas de datos raros: por ahora solo avisan (ver pendientes con los jefes).
 - La QA nunca escribe contra la base real; las pruebas que escriben son solo locales y dejan la base
   como estaba.
-- De las ideas de lo que podría faltar (1 nov 2026) solo queda el **historial de lo delicado**, para
-  mirarlo después; las demás (día de elecciones, testigos, dos pasos del admin, datos personales)
+- De las ideas de lo que podría faltar (1 nov 2026) quedaba el **historial de lo delicado** (hecho el 14
+  nov 2026, punto 11); las demás (día de elecciones, testigos, dos pasos del admin, datos personales)
   no van por ahora. (El día de elecciones se reabrió el 8 nov 2026 como propuesta: punto 34.)
 - **Decisiones grandes de arquitectura en ADR cortos** (`docs/adr/`, desde el 8 nov 2026), con su
   porqué y las opciones que se dejaron:
@@ -211,6 +211,10 @@ campo no la tienen. No se guarda la IP.
     bloque (aceptado, punto 36).
   - [0010](adr/0010-movimientos-de-cada-campana.md) Movimientos de cada campaña: historial en calendario,
     solo el Super Admin (aceptado, punto 38).
+  - [0011](adr/0011-modo-discreto.md) Modo discreto: que la gente de fuera no vea el nombre EVE (aceptado,
+    punto 41).
+  - [0012](adr/0012-historial-de-lo-delicado.md) Historial de lo delicado: quién descargó, borró, pasó o
+    cambió permisos; nada del Super Admin para el Admin (aceptado, punto 11).
 
 ## 9. Propuestas y pendientes
 
@@ -320,46 +324,57 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       20 MB en 10 s). Propuesta: mirar su tamaño cada mes en Respaldos y, si crece mucho, hacer el
       punto 7 (respaldos por partes).
 
-11. **Historial de lo delicado** — **Propuesta con maqueta, falta el «dale»** (idea del 1 nov 2026;
-    maqueta del 14 nov 2026: https://claude.ai/artifact/Q5KV9SX1e7dH6Cizvq7wBk, privada).
-    Quién borró, movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para
-    saber quién fue si algo se pierde o se filtra. Hoy la app guarda solo los borrados, en Movimientos
-    (punto 38), sin el detalle de quién y para el Super Admin; lo demás no se guarda.
-    - **Admin › Administración › «Historial»**: arriba, lo de los últimos 7 días (descargas e
-      impresiones, borrados, cuentas y permisos, traspasos). Botones por tipo (Todo · Descargas ·
-      Borrados · Traspasos · Cuentas y permisos · Configuración), «Quién»,
-      fechas y buscador. La lista va por día: hora, quién y su rol, qué hizo en palabras («Descargó
-      «General de afiliados» en Excel»), cuántas personas, si llevaba celular o dirección, y desde qué
-      equipo («Chrome en Windows», lo mismo de «Dónde tienes tu sesión abierta», punto 12).
-    - Al tocar una acción, el detalle: el informe, las columnas, los filtros, cuántas personas, cuándo y
-      desde dónde. En los borrados, el motivo y el respaldo. «Ver todo lo de <persona>». En el celular
-      es una ventana desde abajo.
-    - **Super Admin › Seguridad**, con dos pestañas: «Tu cuenta» (lo de hoy: dos pasos y sesiones) y
-      «Historial de las campañas». Es lo mismo de todas las campañas juntas, con la columna Campaña y
-      «Solo descargas de más de 1.000 personas».
-    - Qué se anota:
-      - descargas, impresiones y «Compartir» de Excel y PDF, desde la vista previa de siempre (sirve
-        para los 34 informes y los que vengan);
-      - borrados (con su respaldo y motivo);
-      - pasar planillas a otro digitador;
-      - cuentas: crear, cambiar clave, bloquear y credenciales;
-      - permisos y Configuración;
-      - entradas de soporte del Super Admin y lo que haga adentro (solo en su historial).
-    - **Decidido (14 nov 2026): al Admin no le sale nada de lo que hace el Super Admin** («Solo que no
-      avise si el súper admin se metió en la campaña o algo así, no me gustaría»). Ni que entró como
-      soporte ni lo que haya hecho adentro: eso solo lo ve el Super Admin, en su historial. Hoy tampoco
-      le sale: el aviso «Soporte en…» solo lo ve el Super Admin en su propio equipo.
-    - Qué no se anota: cédulas ni direcciones de los afiliados (solo cuántos, qué columnas, quién,
-      cuándo y desde qué equipo). Tampoco lo de todos los días, como digitar o mirar una ficha.
-    - Decisiones que faltan, con lo que recomiendo:
-      - quién lo ve: el Admin, el de su campaña (también lo suyo, pero nada del Super Admin); el Super
-        Admin, el de todas. El Supervisor y el Visor no lo ven. Nadie lo puede borrar ni cambiar.
-      - cuánto se guarda: mientras exista la campaña y un año más. Va en `public`, como Movimientos:
-        sobrevive a «Borrar TODO» y a restaurar un respaldo.
-      - aviso opcional en el Inicio del Admin cuando otra persona descarga más de 1.000 personas con
-        celular o dirección. El número lo pone el Admin en Configuración; con 0 no avisa.
-    - Escala: una fila por acción, no por persona (unas pocas miles en 8 meses). Índice por campaña y
-      fecha, la lista de a 50 y el Excel del historial por partes.
+11. **Historial de lo delicado** — **Hecho, en la rama (14 nov 2026; ADR 0012)**, con «Dale hazlo» sobre la
+    maqueta https://claude.ai/artifact/Q5KV9SX1e7dH6Cizvq7wBk (privada). Idea del 1 nov 2026: quién borró,
+    movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para saber quién fue si algo
+    se pierde o se filtra. Antes solo quedaban los borrados, en Movimientos (punto 38), para el Super Admin.
+    - **Decidido (14 nov 2026)**:
+      - Lo ve el Admin, el de su campaña (también lo suyo); el Super Admin, el de todas. El Supervisor, el
+        Visor y los de campo no lo ven. Nadie lo puede borrar ni cambiar.
+      - **Al Admin no le sale nada de lo que hace el Super Admin** («Solo que no avise si el súper admin se
+        metió en la campaña o algo así, no me gustaría»): ni que entró como soporte ni lo que hizo adentro.
+        Eso solo lo ve el Super Admin. Tampoco antes le salía: el aviso «Soporte en…» solo lo ve el Super
+        Admin en su propio equipo.
+      - Se guarda mientras exista la campaña y un año más.
+      - Aviso de descargas grandes en el Inicio del Admin, desde 1.000 personas con celular o dirección; el
+        número se cambia en Configuración (0 = no avisar).
+    - **Admin › Administración › «Historial»**: arriba, lo de los últimos 7 días (descargas e impresiones,
+      borrados, cuentas y permisos, traspasos; cada cuadro filtra). Botones por tipo, «Quién», fechas (7 o 30
+      días, este mes, desde el principio o escogidas) y buscador. La lista va por día, de a 50: hora, quién y
+      su rol, qué hizo en palabras, cuántas personas, si llevaba celular o dirección y desde qué equipo. Al
+      tocar una acción, el detalle (al lado en el computador; en una ventana en el celular): el informe, el
+      archivo, las columnas, la pantalla, cuándo y desde dónde; en los borrados, el motivo y el respaldo.
+      «Ver todo lo de <persona>» y «Descargar el historial (Excel)».
+    - **El aviso del Inicio**: «Laura Gómez descargó 12.430 personas con celular y dirección», cuándo, qué y
+      desde qué equipo, con «Ver en el historial» (abre esa acción) y «Entendido» (lo quita para quien lo
+      tocó). Nunca por lo del mismo Admin ni por algo del Super Admin.
+    - **Configuración › «Avisarme de descargas grandes»**: el número (1.000 por defecto). Una Edil no cambia
+      la Configuración: queda en 1.000.
+    - **Super Admin › Seguridad**, con dos pestañas: «Tu cuenta» (lo de antes: dos pasos y sesiones) e
+      «Historial de las campañas», con la campaña (también las borradas) y «Solo descargas de más de 1.000
+      personas con celular o dirección». Lo suyo dice «Tú» y «Solo lo ves tú».
+    - **Qué se anota**:
+      - descargas, impresiones y «Compartir» de Excel y PDF desde la vista previa (los 34 informes y los
+        que vengan): la vista previa le dice al servidor el archivo, cuántas filas y qué columnas;
+      - los Excel que arma el servidor: afiliados por puesto del mapa (lo pueden bajar varios roles, con
+        celulares), plan de transporte, Verificación y lo que digitó un digitador o un coordinador;
+      - los borrados grandes (desde el respaldo de antes, con cuántos, el motivo y «Quedó un respaldo») y los
+        de uno en uno (un afiliado, un líder, un coordinador);
+      - traspasos: pasar asignaciones a otro digitador, pasar un líder a otro coordinador o un afiliado a
+        otro líder;
+      - cuentas: crear (una o en bloque), cambiar la clave, suspender, reactivar, plazo de acceso,
+        desbloquear, quitar la cuenta; lo mismo de los digitadores;
+      - permisos de los coordinadores («Digitar» con su plazo, «Ver lo que no entró», «Mis Líderes», quién
+        lo verifica);
+      - Configuración (cada interruptor, con antes y ahora);
+      - las entradas de soporte del Super Admin y lo que haga adentro (solo en su historial); eliminar una
+        campaña.
+    - **Qué no se anota**: cédulas, celulares ni direcciones (cualquier número de 6 cifras o más queda
+      tapado antes de guardar); tampoco lo de todos los días, como digitar o mirar una ficha.
+    - **Ojo**: la vista previa avisa desde la app. Alguien que llame la API directo con herramientas propias
+      no queda anotado como descarga (sí queda lo que haga por las rutas marcadas).
+    - Escala: una fila por acción, no por persona. Índice por campaña y fecha, la lista de a 50 y el Excel
+      por partes de 5.000 (hasta 100.000). Lo de campañas eliminadas se borra al año, cada hora y por partes.
 
 12. **Dónde tienes tu sesión abierta** — **Hecho** (2 nov 2026, en main).
     Antes cualquiera podía tener la sesión abierta en varios equipos a la vez; cada entrada dura 8

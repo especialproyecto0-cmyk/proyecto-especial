@@ -1278,6 +1278,66 @@
   ]
  },
  {
+  "id": "his",
+  "title": "Historial de lo delicado",
+  "items": [
+   {
+    "id": "his-ver",
+    "what": "Como Admin, abre Administración › Historial (en el computador y en el celular).",
+    "expect": "Arriba, lo de los últimos 7 días (descargas, borrados, cuentas y permisos, traspasos). Abajo, la lista por día: hora, quién y su rol, qué hizo, cuántas personas, si llevaba celular o dirección y desde qué equipo. Al tocar una, el detalle (al lado en el computador, en una ventana en el celular), con «Esta anotación no se puede borrar ni cambiar».",
+    "tag": null
+   },
+   {
+    "id": "his-descarga",
+    "what": "Con otra cuenta (Supervisor o Visor), descarga, imprime o comparte un informe desde la vista previa. Después mira el Historial como Admin.",
+    "expect": "Sale «Descargó «…» en Excel» (o Imprimió, Compartió) con cuántas personas o filas, las columnas, la pantalla y el equipo. Nunca cédulas ni celulares.",
+    "tag": null
+   },
+   {
+    "id": "his-aviso",
+    "what": "Con otra cuenta, descarga más de 1.000 personas con celular o dirección. Entra como Admin al Inicio.",
+    "expect": "Arriba sale el aviso «… descargó N personas con celular…», con «Ver en el historial» (abre esa descarga) y «Entendido» (lo quita, también al volver). Lo que descarga el mismo Admin no le avisa.",
+    "tag": null
+   },
+   {
+    "id": "his-config",
+    "what": "En Configuración, cambia «Avisarme de descargas grandes» (por ejemplo a 5.000) y guarda; prende o apaga otro interruptor.",
+    "expect": "Dice «Ahora: avisa cuando son más de 5.000 personas.» (0 = no avisa). En el Historial queda cada cambio con antes y ahora.",
+    "tag": "datos"
+   },
+   {
+    "id": "his-cuentas",
+    "what": "Cámbiale la clave a alguien, suspende y reactiva una cuenta, y prende «Mis Líderes» a un coordinador.",
+    "expect": "Cada cosa queda en el Historial con el nombre de la persona (nunca la cédula): «Le cambió la clave a …», «Suspendió la cuenta de …», «Le prendió «Mis Líderes» a …».",
+    "tag": "datos"
+   },
+   {
+    "id": "his-borrar",
+    "what": "Borra afiliados por lista de cédulas (con motivo), solo en una campaña de prueba.",
+    "expect": "Queda en el Historial con cuántos se borraron, el motivo y «Quedó un respaldo».",
+    "tag": "datos"
+   },
+   {
+    "id": "his-excel",
+    "what": "En el Historial toca «Descargar el historial (Excel)».",
+    "expect": "Baja un Excel con fecha, hora, quién, qué, cuántos y el equipo de lo que está filtrado.",
+    "tag": null
+   },
+   {
+    "id": "his-sin-super",
+    "what": "Como Super Admin, entra a la campaña como soporte y cambia algo. Después mira el Historial como Admin.",
+    "expect": "El Admin no ve nada del Super Admin: ni que entró ni lo que hizo.",
+    "tag": null
+   },
+   {
+    "id": "his-super",
+    "what": "Como Super Admin, abre Seguridad › «Historial de las campañas» y escoge una campaña.",
+    "expect": "Ve lo mismo que el Admin de cada campaña y además lo suyo («Entró a la campaña como soporte», marcado «Solo lo ves tú»). Puede ver solo las descargas de más de 1.000 personas con celular o dirección.",
+    "tag": null
+   }
+  ]
+ },
+ {
   "id": "coo",
   "title": "Panel del Coordinador",
   "items": [

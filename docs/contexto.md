@@ -326,8 +326,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     saber quién fue si algo se pierde o se filtra. Hoy la app guarda solo los borrados, en Movimientos
     (punto 38), sin el detalle de quién y para el Super Admin; lo demás no se guarda.
     - **Admin › Administración › «Historial»**: arriba, lo de los últimos 7 días (descargas e
-      impresiones, borrados, cuentas y permisos, entradas de soporte). Botones por tipo (Todo ·
-      Descargas · Borrados · Traspasos · Cuentas y permisos · Configuración · Soporte), «Quién»,
+      impresiones, borrados, cuentas y permisos, traspasos). Botones por tipo (Todo · Descargas ·
+      Borrados · Traspasos · Cuentas y permisos · Configuración), «Quién»,
       fechas y buscador. La lista va por día: hora, quién y su rol, qué hizo en palabras («Descargó
       «General de afiliados» en Excel»), cuántas personas, si llevaba celular o dirección, y desde qué
       equipo («Chrome en Windows», lo mismo de «Dónde tienes tu sesión abierta», punto 12).
@@ -344,12 +344,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - pasar planillas a otro digitador;
       - cuentas: crear, cambiar clave, bloquear y credenciales;
       - permisos y Configuración;
-      - entradas de soporte del Super Admin.
+      - entradas de soporte del Super Admin y lo que haga adentro (solo en su historial).
+    - **Decidido (14 nov 2026): al Admin no le sale nada de lo que hace el Super Admin** («Solo que no
+      avise si el súper admin se metió en la campaña o algo así, no me gustaría»). Ni que entró como
+      soporte ni lo que haya hecho adentro: eso solo lo ve el Super Admin, en su historial. Hoy tampoco
+      le sale: el aviso «Soporte en…» solo lo ve el Super Admin en su propio equipo.
     - Qué no se anota: cédulas ni direcciones de los afiliados (solo cuántos, qué columnas, quién,
       cuándo y desde qué equipo). Tampoco lo de todos los días, como digitar o mirar una ficha.
     - Decisiones que faltan, con lo que recomiendo:
-      - quién lo ve: el Admin, el de su campaña (también lo suyo y el soporte); el Super Admin, el de
-        todas. El Supervisor y el Visor no lo ven. Nadie lo puede borrar ni cambiar.
+      - quién lo ve: el Admin, el de su campaña (también lo suyo, pero nada del Super Admin); el Super
+        Admin, el de todas. El Supervisor y el Visor no lo ven. Nadie lo puede borrar ni cambiar.
       - cuánto se guarda: mientras exista la campaña y un año más. Va en `public`, como Movimientos:
         sobrevive a «Borrar TODO» y a restaurar un respaldo.
       - aviso opcional en el Inicio del Admin cuando otra persona descarga más de 1.000 personas con

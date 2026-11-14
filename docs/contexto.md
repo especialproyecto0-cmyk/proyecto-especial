@@ -1453,6 +1453,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
          gratis) y dice cuál funciona y cuál no.
 
 
+47. **Pendientes del 14 nov 2026** — **Pendiente, sin empezar.** El usuario: «no hagamos eso por ahora, déjalo en
+    pendiente». Se retoma cuando lo pida:
+    - Transporte › «Distancia a pie al puesto»: mostrar por qué se detuvo el cálculo (p. ej. «Google no dejó medir el
+      camino a pie…») apenas se abre la pantalla. Hoy solo sale después de escoger «¿De quién?».
+    - Limpiar dos notas: cerrar el punto 30 (la presentación del 7 nov ya pasó) y marcar como hecho «Prender Routes
+      API» en `docs/por-checar-al-montar.md` (lo hizo el usuario el 13 nov).
+    - Ofrecida: una guía paso a paso para cambiar las claves de Railway y prender la verificación en dos pasos del
+      Super Admin (ver `docs/por-checar-al-montar.md`).
+
 ## 10. Historial de entregas
 
 - **14 nov 2026** — Transporte y Google: las tres propuestas que dejó la otra sesión el 13 nov (puntos 44 y 46),

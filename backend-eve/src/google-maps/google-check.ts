@@ -43,8 +43,8 @@ export function checkText(service: GoogleKind, outcome: CheckOutcome): string {
   switch (outcome) {
     case 'ok':
       return service === 'geocode'
-        ? 'Funciona: Google ubicó una dirección de prueba.'
-        : 'Funciona: Google midió un camino a pie de prueba.';
+        ? 'Google ubicó una dirección de prueba.'
+        : 'Google midió un camino a pie de prueba.';
     case 'nokey':
       return 'No hay clave de Google Maps en Railway (la variable GOOGLE_MAPS_API_KEY).';
     case 'key':

@@ -990,19 +990,25 @@
    {
     "id": "tra-casa",
     "what": "En «Revisa la dirección», toca «Poner en el mapa» en una casa que Google dejó en el barrio, toca el mapa y guarda.",
-    "expect": "La casa queda puesta a mano y pasa a «Falta medir»; no se gasta nada.",
+    "expect": "Muestra la dirección de la casa y «Buscarlo en Google Maps ↗» para mirar dónde queda. La casa queda puesta a mano y pasa a «Falta medir»; no se gasta nada. En la lista, debajo del puesto sale su dirección.",
     "tag": null
    },
    {
     "id": "tra-puesto",
     "what": "En «Puestos de votación», pon en el mapa un puesto sin ubicar.",
-    "expect": "Queda «a mano» con quién lo puso, y sus afiliados pasan a «Falta medir».",
+    "expect": "Muestra la dirección del puesto (o dice que solo se sabe el nombre y el municipio) y «Buscarlo en Google Maps ↗». Queda «a mano» con quién lo puso, y sus afiliados pasan a «Falta medir».",
     "tag": null
    },
    {
     "id": "tra-google",
     "what": "Como Super Admin, en «Google Maps» apaga una campaña y cambia entre «Solo lo gratis» y «Con un tope».",
     "expect": "Apagada no deja calcular; el tope pregunta antes de guardar y se puede volver a solo lo gratis.",
+    "tag": null
+   },
+   {
+    "id": "tra-probar",
+    "what": "Como Super Admin, en «Google Maps» toca «Probar Google».",
+    "expect": "Dice, para ubicar y para medir el camino a pie, si funciona y qué hacer si no (por ejemplo, qué servicio prender en Google Cloud). Usa solo 2 de lo gratis; sin clave en Railway no gasta nada.",
     "tag": null
    }
   ]
@@ -1015,6 +1021,12 @@
     "id": "trp-super",
     "what": "Como Super Admin, en «Puntos de transporte» crea un punto (con mapa), corrígelo y desactívalo.",
     "expect": "Sale en la lista de su ciudad; no deja repetir el nombre; desactivado ya no sale para escoger.",
+    "tag": null
+   },
+   {
+    "id": "trp-super-mapa",
+    "what": "Como Super Admin, en «Puntos de transporte» busca y toca «Ver en el mapa».",
+    "expect": "Salen en el mapa los puntos de la búsqueda (azul activos, gris desactivados); tocar uno muestra su dirección con «Editar» y «Cómo llegar»; los que no tienen ubicación salen aparte con «Ubicar».",
     "tag": null
    },
    {

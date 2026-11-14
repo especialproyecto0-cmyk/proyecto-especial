@@ -1361,7 +1361,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       la dirección», 13 sin puesto (sin cruzar con el censo) y 95 con el puesto sin ubicar (puestos que el
       script de OpenStreetMap no ubicó o dejó «a media calle»; se arreglan con Puestos de votación › «Buscar
       con Google…» y, los que no salgan, «Poner en el mapa»).
-    - **Propuesta (13 nov, falta el «dale»):** al poner un puesto en el mapa, mostrar su dirección (los del
+    - **Propuesta (13 nov; hecha el 14 nov, ver punto 46):** al poner un puesto en el mapa, mostrar su dirección (los del
       Excel de la Registraduría la tienen; los creados al cruzar con el censo solo tienen nombre y municipio) y
       un enlace «Buscarlo en Google Maps ↗» (gratis); lo mismo para la casa, y la dirección del puesto debajo
       del nombre en la lista.
@@ -1428,13 +1428,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El encabezado de las tarjetas de Transporte pasa los botones a otra línea cuando no caben (el celular).
     - Mapa de OpenStreetMap, como los demás; estos puntos los ubica el Super Admin a mano (sin Google).
     - QA nueva que escribe `[trp-mapa]` (56-transporte-mapa).
-    - **Ofrecido (13 nov, falta respuesta):** «Ver en el mapa» también en Super Admin › Puntos de transporte (todos
-      los puntos de la ciudad). El Super Admin no tiene el módulo Transporte de una campaña: entra con «Entrar como
-      soporte» (las Edil no tienen Transporte).
-    - **Pendientes al cerrar el 13 nov (esperan el «dale»):** (1) dirección del puesto y «Buscarlo en Google Maps» al
-      ponerlo en el mapa (punto 44); (2) aviso que diga qué paso de Google falló, el motivo en el registro de Railway y
-      «Probar Google» en el Super Admin (punto 44); (3) el mapa de puntos en el Super Admin (arriba).
-    - **Propuesta (12 nov, falta el «dale»):** el aviso de hoy es el mismo para los dos pasos y dice
+    - **Ofrecido (13 nov):** «Ver en el mapa» también en Super Admin › Puntos de transporte. **Hecho, en la rama
+      (14 nov)**: ver abajo, punto 3.
+    - **Pendientes al cerrar el 13 nov: hechos, en la rama (14 nov 2026)**, con «dale, haz las tres propuestas de
+      transporte»:
+      1. Al poner un puesto o una casa en el mapa: su dirección y «Buscarlo en Google Maps ↗» (abre la búsqueda de
+         Google Maps, gratis). El puesto sin dirección (los creados al cruzar con el censo) lo dice y se busca por el
+         nombre. En la lista de distancia a pie, la dirección del puesto sale debajo de su nombre.
+      2. El aviso dice qué paso de Google falló y qué hacer: ubicar las casas («Geocoding API»), medir el camino
+         («Routes API») o buscar los puestos. «Las casas ya ubicadas quedaron guardadas» cuando falla el camino. El motivo
+         que da Google (p. ej. «PERMISSION_DENIED (API_KEY_SERVICE_BLOCKED)») queda en el registro de Railway también
+         al medir caminos, sin la clave. Super Admin › Google Maps › «Probar Google»: una consulta de cada servicio, dice
+         cuál funciona y qué hacer; cuenta en lo usado del mes (2 de lo gratis) y queda en «Lo que se calculó».
+      3. Super Admin › Puntos de transporte › «Ver en el mapa»: los de la búsqueda de la lista, de una vez (azul activos,
+         gris desactivados); tocar uno muestra su dirección con «Editar» y «Cómo llegar»; los sin ubicación salen aparte
+         con «Ubicar».
+    - **Propuesta (12 nov; hecha el 14 nov, ver punto 46):** el aviso de hoy es el mismo para los dos pasos y dice
       «direcciones» aunque falle medir el camino. Proponer:
       1. Un aviso que diga qué paso falló y qué hacer (p. ej. «Google no dejó medir el camino a pie: prende
          "Routes API" en Google Cloud o permítela en la clave. Las casas ya ubicadas quedaron guardadas»).
@@ -1446,6 +1455,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **14 nov 2026** — Transporte y Google: las tres propuestas que dejó la otra sesión el 13 nov (puntos 44 y 46),
+  con «dale, haz las tres propuestas de transporte». En la rama.
+  - Dirección y «Buscarlo en Google Maps ↗» al poner un puesto o una casa en el mapa, y la dirección del puesto en la
+    lista de distancia a pie.
+  - El aviso dice qué paso de Google falló (ubicar, medir el camino o buscar los puestos) y qué hacer; el motivo de
+    Google en el registro de Railway, sin la clave; «Probar Google» en Super Admin › Google Maps.
+  - «Ver en el mapa» en Super Admin › Puntos de transporte.
+  - Pruebas: servidor 1004, pantallas 757; lint y compilación sin errores.
+  - Navegador, con un Google de mentira y sobre una copia de la base (borrada al final): «Probar Google» con ubicar
+    funcionando y el camino no; el aviso del Admin al detenerse por «Routes API»; el registro con el motivo y sin la
+    clave; la ventana del puesto y el mapa de puntos en computador y celular.
+  - QA que escribe: `[tra-casa]` y `[tra-puesto]` revisan la dirección y el enlace; nueva `57-google-y-puntos` con
+    `[tra-probar]` y `[trp-super-mapa]`. Las 4 bien.
+  - Ojo: «Distancia a pie al puesto» no muestra por qué se detuvo hasta que se escoge «¿De quién?» (así quedó el 12
+    nov); no se cambió.
 - **13 nov 2026** — Se quitó el borrador «Comparar con OpenStreetMap» (punto 45): se queda Google. Subido a main
   («dale», con el contexto). QA completa que mira: 4770 bien, 0 fallas (17 saltadas). QA completa que escribe: 120
   bien, 0 fallas, y la base quedó como estaba.

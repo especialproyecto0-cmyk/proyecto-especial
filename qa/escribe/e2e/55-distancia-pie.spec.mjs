@@ -15,6 +15,9 @@ const F = 55
 const S = {}
 const GOOD = `X|QA${RUN}|PUESTO BIEN`
 const MISSING = `X|QA${RUN}|PUESTO SIN`
+const GOOD_ADDRESS = `CALLE 45 # 12-30 QA ${RUN}`
+// «Buscarlo en Google Maps ↗» (no gasta: abre la búsqueda de Google Maps)
+const SEARCH = /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/
 const summary = () => ok('GET', `/transport/walk/summary?coordinators=${S.c1.cedula}&threshold=1000`, S.C.admin)
 
 test.beforeAll(async () => {
@@ -23,9 +26,9 @@ test.beforeAll(async () => {
   S.exact = await makeAffiliate(F, 32, S.leaders1[1].cedula, { as: S.C.admin })
   const schema = `campaign_${S.C.id}`
   // Dos puestos: uno ubicado exacto y otro sin ubicar
-  sqlCopy(`INSERT INTO public.voting_places (key, name, municipality, lat, lng, precision) VALUES
-    ('${GOOD}', 'PUESTO BIEN QA ${RUN}', 'BARRANQUILLA', 10.963, -74.796, 'exacto'),
-    ('${MISSING}', 'PUESTO SIN UBICAR QA ${RUN}', 'BARRANQUILLA', NULL, NULL, NULL)`)
+  sqlCopy(`INSERT INTO public.voting_places (key, name, municipality, address, lat, lng, precision) VALUES
+    ('${GOOD}', 'PUESTO BIEN QA ${RUN}', 'BARRANQUILLA', '${GOOD_ADDRESS}', 10.963, -74.796, 'exacto'),
+    ('${MISSING}', 'PUESTO SIN UBICAR QA ${RUN}', 'BARRANQUILLA', NULL, NULL, NULL, NULL)`)
   sqlCopy(`UPDATE ${schema}.affiliates SET "votingPlaceKey" = '${GOOD}' WHERE "personCedula" = '${S.barrio.cedula}'`)
   sqlCopy(`UPDATE ${schema}.affiliates SET "votingPlaceKey" = '${MISSING}' WHERE "personCedula" = '${S.exact.cedula}'`)
   // Como lo deja Google: una casa solo en el barrio y otra exacta
@@ -51,9 +54,16 @@ test('[tra-casa] Revisa la dirección: la casa que Google dejó en el barrio se 
     .click()
   await settle(page, 600)
   await expect(page.getByText('Solo el barrio').first()).toBeVisible()
+  // La dirección del puesto, debajo de su nombre
+  await expect(page.getByText(GOOD_ADDRESS).filter({ visible: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Poner en el mapa' }).first().click()
   const sheet = page.getByRole('dialog').filter({ hasText: 'Poner la casa en el mapa' })
   await expect(sheet.locator('.leaflet-container')).toBeVisible()
+  // Su dirección y «Buscarlo en Google Maps ↗», para mirar dónde queda
+  await expect(sheet.getByText('Dirección', { exact: true })).toBeVisible()
+  const search = sheet.getByRole('link', { name: 'Buscarlo en Google Maps ↗' })
+  await expect(search).toHaveAttribute('href', SEARCH)
+  expect(decodeURIComponent((await search.getAttribute('href')) ?? ''), 'busca la dirección de la casa').toContain('MZ 4 LT 7 BARRIO QA')
   await sheet.locator('.leaflet-container').click({ position: { x: 320, y: 90 } })
   await Promise.all([saved(page, /\/transport\/walk\/home\//, 'PATCH'), sheet.getByRole('button', { name: 'Guardar el punto' }).click()])
   expect(await closeNotice(page)).toContain('Queda puesta en el mapa')
@@ -75,6 +85,11 @@ test('[tra-puesto] Puestos de votación: el puesto sin ubicar se pone en el mapa
   await row.getByRole('button', { name: 'Poner en el mapa' }).click()
   const sheet = page.getByRole('dialog').filter({ hasText: 'Poner el puesto en el mapa' })
   await expect(sheet.getByText('Al guardarlo se vuelve a medir el camino de su afiliado')).toBeVisible()
+  // Sin dirección (los creados al cruzar con el censo): lo dice y se busca por el nombre
+  await expect(sheet.getByText('Sin dirección: solo se sabe el nombre y el municipio (Barranquilla). Búscalo por el nombre.')).toBeVisible()
+  const search = sheet.getByRole('link', { name: 'Buscarlo en Google Maps ↗' })
+  await expect(search).toHaveAttribute('href', SEARCH)
+  expect(decodeURIComponent((await search.getAttribute('href')) ?? ''), 'busca el puesto por su nombre').toContain(`PUESTO SIN UBICAR QA ${RUN}`)
   await sheet.locator('.leaflet-container').click({ position: { x: 300, y: 120 } })
   await Promise.all([saved(page, /\/transport\/walk\/places\//, 'PATCH'), sheet.getByRole('button', { name: 'Guardar el puesto' }).click()])
   expect(await closeNotice(page)).toContain('El puesto quedó en ese punto')

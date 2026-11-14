@@ -320,9 +320,42 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       20 MB en 10 s). Propuesta: mirar su tamaño cada mes en Respaldos y, si crece mucho, hacer el
       punto 7 (respaldos por partes).
 
-11. **Historial de lo delicado** — **Por definir**, para mirarlo después (idea del 1 nov 2026):
-    quién borró, movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para
-    saber quién fue si algo se pierde o se filtra. Hoy la app no lo guarda.
+11. **Historial de lo delicado** — **Propuesta con maqueta, falta el «dale»** (idea del 1 nov 2026;
+    maqueta del 14 nov 2026: https://claude.ai/artifact/Q5KV9SX1e7dH6Cizvq7wBk, privada).
+    Quién borró, movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para
+    saber quién fue si algo se pierde o se filtra. Hoy la app guarda solo los borrados, en Movimientos
+    (punto 38), sin el detalle de quién y para el Super Admin; lo demás no se guarda.
+    - **Admin › Administración › «Historial»**: arriba, lo de los últimos 7 días (descargas e
+      impresiones, borrados, cuentas y permisos, entradas de soporte). Botones por tipo (Todo ·
+      Descargas · Borrados · Traspasos · Cuentas y permisos · Configuración · Soporte), «Quién»,
+      fechas y buscador. La lista va por día: hora, quién y su rol, qué hizo en palabras («Descargó
+      «General de afiliados» en Excel»), cuántas personas, si llevaba celular o dirección, y desde qué
+      equipo («Chrome en Windows», lo mismo de «Dónde tienes tu sesión abierta», punto 12).
+    - Al tocar una acción, el detalle: el informe, las columnas, los filtros, cuántas personas, cuándo y
+      desde dónde. En los borrados, el motivo y el respaldo. «Ver todo lo de <persona>». En el celular
+      es una ventana desde abajo.
+    - **Super Admin › Seguridad**, con dos pestañas: «Tu cuenta» (lo de hoy: dos pasos y sesiones) y
+      «Historial de las campañas». Es lo mismo de todas las campañas juntas, con la columna Campaña y
+      «Solo descargas de más de 1.000 personas».
+    - Qué se anota:
+      - descargas, impresiones y «Compartir» de Excel y PDF, desde la vista previa de siempre (sirve
+        para los 34 informes y los que vengan);
+      - borrados (con su respaldo y motivo);
+      - pasar planillas a otro digitador;
+      - cuentas: crear, cambiar clave, bloquear y credenciales;
+      - permisos y Configuración;
+      - entradas de soporte del Super Admin.
+    - Qué no se anota: cédulas ni direcciones de los afiliados (solo cuántos, qué columnas, quién,
+      cuándo y desde qué equipo). Tampoco lo de todos los días, como digitar o mirar una ficha.
+    - Decisiones que faltan, con lo que recomiendo:
+      - quién lo ve: el Admin, el de su campaña (también lo suyo y el soporte); el Super Admin, el de
+        todas. El Supervisor y el Visor no lo ven. Nadie lo puede borrar ni cambiar.
+      - cuánto se guarda: mientras exista la campaña y un año más. Va en `public`, como Movimientos:
+        sobrevive a «Borrar TODO» y a restaurar un respaldo.
+      - aviso opcional en el Inicio del Admin cuando otra persona descarga más de 1.000 personas con
+        celular o dirección. El número lo pone el Admin en Configuración; con 0 no avisa.
+    - Escala: una fila por acción, no por persona (unas pocas miles en 8 meses). Índice por campaña y
+      fecha, la lista de a 50 y el Excel del historial por partes.
 
 12. **Dónde tienes tu sesión abierta** — **Hecho** (2 nov 2026, en main).
     Antes cualquiera podía tener la sesión abierta en varios equipos a la vez; cada entrada dura 8
@@ -1465,6 +1498,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **14 nov 2026** — Maqueta del historial de lo delicado (punto 11), con «Dale con el historial delicado una
+  maqueta»: https://claude.ai/artifact/Q5KV9SX1e7dH6Cizvq7wBk (privada). Tiene la pantalla del Admin (se puede
+  tocar), la del Super Admin, el celular (lista y detalle) y el aviso opcional, más las decisiones que faltan. No
+  se ha programado nada: falta el «dale».
 - **14 nov 2026** — Transporte y Google: las tres propuestas que dejó la otra sesión el 13 nov (puntos 44 y 46),
   con «dale, haz las tres propuestas de transporte». Subido a main («cuando termine lo subes a main»; main no había
   avanzado y la otra sesión no tenía nada nuevo). QA completa que mira: 4637 bien, 0 fallas (22 saltadas). QA

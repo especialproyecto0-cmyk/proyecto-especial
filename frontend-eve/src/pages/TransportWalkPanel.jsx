@@ -15,6 +15,7 @@ import {
   REASONS,
   reasonOf,
   routeUrl,
+  searchUrl,
   STATE_ORDER,
   THRESHOLDS,
   usdText,
@@ -392,7 +393,10 @@ function WalkList({ scope, threshold, counts, reloadKey, onPlaceHome, readOnly }
                         <span className="block text-[12px] font-semibold text-[#8A4B00]">{REASONS[reasonOf(r)]}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-ink-2">{r.place ? titleCaseName(r.place) : '—'}</td>
+                    <td className="px-3 py-2.5 text-ink-2">
+                      {r.place ? titleCaseName(r.place) : '—'}
+                      {r.placeAddress && <span className="block text-[12px] text-ink-2/80">{r.placeAddress}</span>}
+                    </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">{walkText(r.walkMeters, r.walkSeconds)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right text-ink-2">
                       {r.state === 'check' || r.state === 'no_place' ? '—' : metersText(r.straightMeters)}
@@ -419,6 +423,7 @@ function WalkList({ scope, threshold, counts, reloadKey, onPlaceHome, readOnly }
                     <span className="block text-[12px] text-ink-2">
                       {r.address || 'Sin dirección'} · {r.place ? titleCaseName(r.place) : 'sin puesto'}
                     </span>
+                    {r.placeAddress && <span className="block text-[12px] text-ink-2/80">Puesto: {r.placeAddress}</span>}
                   </div>
                   <Badge tone={WALK_STATES[r.state]?.tone}>{WALK_STATES[r.state]?.label ?? r.state}</Badge>
                 </div>
@@ -677,6 +682,12 @@ export default function TransportWalkPanel({ readOnly = false, onOpenPlaces }) {
             help="Busca la casa en el mapa (acerca con + y arrastra) y toca justo donde queda."
             note="El punto queda fijo para esta persona. Si después le cambian la dirección, vuelve a salir en «Revisa la dirección»."
             saveLabel="Guardar el punto"
+            address={
+              [placing.address, placing.neighborhood && titleCaseName(placing.neighborhood), placing.municipality && titleCaseName(placing.municipality)]
+                .filter(Boolean)
+                .join(' · ') || null
+            }
+            search={placing.address ? searchUrl([placing.address, placing.neighborhood, placing.municipality, 'Colombia']) : null}
             onClose={() => setPlacing(null)}
             onSave={async (point) => {
               await api.patch(`/transport/walk/home/${encodeURIComponent(placing.cedula)}`, point)

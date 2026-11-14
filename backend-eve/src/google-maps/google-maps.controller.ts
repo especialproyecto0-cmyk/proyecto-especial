@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -7,6 +7,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { GoogleUsageService } from './google-usage.service.js';
 import { costUsd, monthOf } from './google-maps.rules.js';
+import { runGoogleCheck } from './google-check.js';
 
 // Super Admin › Google Maps: cómo se gasta (solo lo gratis o con tope), lo
 // usado del mes, cada campaña (prendida, cada noche) y lo que se calculó.
@@ -58,6 +59,34 @@ export class GoogleMapsController {
   async save(@Body() body: { mode?: unknown; budgetUsd?: unknown }) {
     await this.google.saveSettings(body ?? {});
     return this.view();
+  }
+
+  // POST /platform/google/test — «Probar Google» (punto 44): una consulta de cada
+  // servicio (ubicar y medir el camino) y dice cuál funciona. Cuenta en lo usado
+  // del mes como cualquier otra y queda en «Lo que se calculó».
+  @Post('test')
+  @HttpCode(200)
+  @Roles('superadmin')
+  async test(@Req() req: { user?: { username?: string } }) {
+    const before = await this.google.spentUsd();
+    const result = await runGoogleCheck({
+      hasKey: Boolean(process.env.GOOGLE_MAPS_API_KEY),
+      take: (kind, n) => this.google.take(kind, n),
+      giveBack: (kind, n) => this.google.giveBack(kind, n),
+    });
+    const after = await this.google.spentUsd().catch(() => before);
+    await this.google
+      .record({
+        campaignId: null,
+        who: req.user?.username ?? 'Super Admin',
+        kind: 'test',
+        what: `Probar Google: ${result.lines.map((l) => `${l.service === 'geocode' ? 'ubicar' : 'camino'} ${l.ok ? 'funciona' : 'no funciona'}`).join(', ')}`,
+        geocodes: result.geocodes,
+        routes: result.routes,
+        costUsd: Math.max(0, after - before),
+      })
+      .catch(() => undefined);
+    return { lines: result.lines, testedAt: new Date().toISOString() };
   }
 
   // PATCH /platform/google/campaigns/:id   body: { enabled?, nightly? }

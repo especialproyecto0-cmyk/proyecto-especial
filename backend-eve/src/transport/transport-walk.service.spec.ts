@@ -7,7 +7,7 @@ const walkMatrix = vi.fn();
 vi.mock('../shared/google-geocoding.util.js', async (orig) => ({ ...(await orig<object>()), geocodeAddress: (q: string) => geocodeAddress(q) }));
 vi.mock('../shared/google-routes.util.js', () => ({ walkMatrix: (o: unknown, d: unknown) => walkMatrix(o, d) }));
 
-const { TransportWalkService, cleanScope } = await import('./transport-walk.service.js');
+const { TransportWalkService, cleanScope, STOP_TEXT, PLACES_STOP_TEXT } = await import('./transport-walk.service.js');
 
 // Lo apartado de Google: n disponibles en total
 function fakeGoogle({ enabled = true, geocodes = 100, routes = 100 } = {}) {
@@ -125,7 +125,7 @@ describe('calcular la distancia a pie', () => {
     expect(await service.status()).toMatchObject({ walkTotal: 3, walkDone: 3, stoppedBy: null });
   });
 
-  it('si Google no deja (la clave), se detiene y lo apartado no se cuenta', async () => {
+  it('si Google no deja medir el camino (la clave), se detiene, dice que es «Routes API» y lo apartado no se cuenta', async () => {
     vi.spyOn((await import('@nestjs/common')).Logger.prototype, 'log').mockImplementation(() => undefined);
     const g = fakeGoogle();
     const db = fakeDb({ walk: [{ cedula: '111', lat: 10.9, lng: -74.8, placeKey: 'P1', placeLat: 10.95, placeLng: -74.79, walkKey: 'k' }] });
@@ -133,8 +133,29 @@ describe('calcular la distancia a pie', () => {
     const service = new TransportWalkService(db.repo as never, g.service as never, { query: vi.fn() } as never);
     await service.start(undefined, 'Ana (Admin)');
     await settled(service);
-    expect(await service.status()).toMatchObject({ stoppedBy: 'key', problem: GEOCODE_STOP.key });
+    const status = await service.status();
+    expect(status).toMatchObject({ stoppedBy: 'route_key', problem: STOP_TEXT.route_key });
+    expect(status.problem).toContain('«Routes API»');
+    expect(status.problem).toContain('Las casas ya ubicadas quedaron guardadas');
     expect(g.used.route).toBe(0);
+  });
+
+  it('cada paso de Google dice cuál falló: ubicar las casas, medir el camino, buscar los puestos', async () => {
+    vi.spyOn((await import('@nestjs/common')).Logger.prototype, 'log').mockImplementation(() => undefined);
+    expect(STOP_TEXT.key).toContain('ubicar las casas');
+    expect(STOP_TEXT.key).toContain('«Geocoding API»');
+    expect(STOP_TEXT.route_quota).toContain('midiendo caminos');
+    expect(PLACES_STOP_TEXT.key).toContain('buscar los puestos');
+    for (const text of [...Object.values(STOP_TEXT), ...Object.values(PLACES_STOP_TEXT)]) expect(text).not.toMatch(/AIza|GOOGLE_MAPS_API_KEY/);
+
+    // Sin cupo al medir: route_quota
+    const g = fakeGoogle();
+    const db = fakeDb({ walk: [{ cedula: '111', lat: 10.9, lng: -74.8, placeKey: 'P1', placeLat: 10.95, placeLng: -74.79, walkKey: 'k' }] });
+    walkMatrix.mockResolvedValue({ kind: 'error', reason: 'quota' });
+    const service = new TransportWalkService(db.repo as never, g.service as never, { query: vi.fn() } as never);
+    await service.start(undefined, 'Ana (Admin)');
+    await settled(service);
+    expect(await service.status()).toMatchObject({ stoppedBy: 'route_quota', problem: STOP_TEXT.route_quota });
   });
 
   it('no deja arrancar otra mientras una sigue', async () => {

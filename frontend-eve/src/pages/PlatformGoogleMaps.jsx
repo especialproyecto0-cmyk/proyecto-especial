@@ -17,7 +17,7 @@ const monthText = (month) => {
   const [y, m] = String(month ?? '').split('-')
   return MONTHS[Number(m) - 1] ? `${MONTHS[Number(m) - 1]} de ${y}` : ''
 }
-const KIND_TEXT = { manual: 'Distancia a pie', nightly: 'Cada noche', places: 'Puestos', pedagogy: 'Pedagogía' }
+const KIND_TEXT = { manual: 'Distancia a pie', nightly: 'Cada noche', places: 'Puestos', pedagogy: 'Pedagogía', test: 'Probar Google' }
 
 function Switch({ checked, onChange, label, disabled = false }) {
   return (
@@ -77,6 +77,8 @@ export default function PlatformGoogleMaps() {
   const [budget, setBudget] = useState('')
   const [saving, setSaving] = useState(false)
   const [busyCampaign, setBusyCampaign] = useState(null)
+  const [testing, setTesting] = useState(false)
+  const [check, setCheck] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
 
   const show = useCallback((d) => {
@@ -95,6 +97,20 @@ export default function PlatformGoogleMaps() {
   useEffect(() => {
     load()
   }, [load])
+
+  // «Probar Google»: una consulta de cada servicio; dice cuál funciona y qué hacer si no
+  async function test() {
+    setTesting(true)
+    try {
+      const r = await api.post('/platform/google/test')
+      setCheck(r.data)
+      await load()
+    } catch (err) {
+      showError('No se pudo probar Google', err)
+    } finally {
+      setTesting(false)
+    }
+  }
 
   const budgetNumber = Number(budget)
   const budgetOk = mode === 'free' || (budget.trim() !== '' && Number.isFinite(budgetNumber) && budgetNumber >= 0 && budgetNumber <= 100000)
@@ -144,6 +160,36 @@ export default function PlatformGoogleMaps() {
           Lo usan las campañas para ubicar las casas y medir el camino a pie hasta el puesto. Es una sola cuenta para toda la plataforma.
         </p>
       </div>
+
+      <section aria-label="Probar Google" className="space-y-3 rounded-card bg-surface p-4 shadow-card-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-[1_1_320px]">
+            <h3 className="text-[15px] font-semibold">Probar Google</h3>
+            <p className="text-[13px] text-ink-2">
+              Hace una consulta de cada servicio (ubicar y medir el camino a pie) y dice cuál funciona y qué hacer si no. Usa 2 de las
+              gratis del mes y no lleva datos de nadie.
+            </p>
+          </div>
+          <button type="button" onClick={test} disabled={testing} className={secondaryButton}>
+            {testing ? 'Probando…' : 'Probar Google'}
+          </button>
+        </div>
+        {check && (
+          <ul aria-label="Resultado de la prueba" className="space-y-2">
+            {check.lines.map((l) => (
+              <li
+                key={l.service}
+                className={`rounded-card-sm px-3.5 py-2.5 text-[14px] ${l.ok ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-900'}`}
+              >
+                <b className="block">
+                  {l.name}: {l.ok ? 'funciona' : 'no funciona'}
+                </b>
+                {l.text}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section aria-label="Cómo se gasta" className="space-y-3 rounded-card bg-surface p-4 shadow-card-sm">
         <h3 className="text-[15px] font-semibold">Cómo se gasta</h3>

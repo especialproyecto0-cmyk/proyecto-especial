@@ -4,6 +4,7 @@ import Sheet from './Sheet.jsx'
 import { Badge, Kpi, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
 import { titleCaseName } from '../utils/homeSummary.js'
+import { searchUrl } from '../utils/walkDistance.js'
 
 // Transporte › Puestos de votación (docs/contexto.md, punto 44): dónde quedó cada puesto de
 // la campaña. Sin el puesto bien ubicado no se puede medir el camino a pie de sus afiliados.
@@ -227,6 +228,9 @@ export default function TransportPlacesPanel({ readOnly = false }) {
             help="Busca el puesto en el mapa (acerca con + y arrastra) y toca justo la entrada."
             note={`Al guardarlo se vuelve a medir el camino de ${moving.affiliates === 1 ? 'su afiliado' : `sus ${n(moving.affiliates)} afiliados`} con el próximo «Calcular». El puesto cambia también para las otras campañas que votan ahí.`}
             saveLabel="Guardar el puesto"
+            address={moving.address ? [moving.address, moving.municipality && titleCaseName(moving.municipality)].filter(Boolean).join(' · ') : null}
+            noAddress={`Sin dirección: solo se sabe el nombre${moving.municipality ? ` y el municipio (${titleCaseName(moving.municipality)})` : ''}. Búscalo por el nombre.`}
+            search={searchUrl([moving.name, moving.address, moving.municipality, 'Colombia'])}
             onClose={() => setMoving(null)}
             onSave={async (point) => {
               await api.patch(`/transport/walk/places/${encodeURIComponent(moving.key)}`, point)

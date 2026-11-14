@@ -1,5 +1,6 @@
 import { seconds } from '../google-maps/google-maps.rules.js';
 import type { GeocodeStop } from './google-geocoding.util.js';
+import { googleReason } from './google-reason.js';
 
 // El camino a pie, como en Google Maps (Routes API, «Compute Route Matrix»):
 // de varias casas a un mismo puesto en una sola consulta. Google cobra por cada
@@ -40,7 +41,8 @@ export async function walkMatrix(origins: LatLng[], destination: LatLng): Promis
       body: JSON.stringify({ origins: origins.map(point), destinations: [point(destination)], travelMode: 'WALK' }),
     });
     if (!res.ok) {
-      console.warn(`Caminos a pie: Google respondió HTTP ${res.status}`);
+      // El motivo que da Google (p. ej. «Routes API» sin prender o no permitida en la clave): sin la clave
+      console.warn(`Caminos a pie: Google respondió HTTP ${res.status}${await googleReason(res, apiKey)}`);
       return { kind: 'error', reason: res.status === 403 || res.status === 401 ? 'key' : res.status === 429 ? 'rate' : 'other' };
     }
     const data: unknown = await res.json();

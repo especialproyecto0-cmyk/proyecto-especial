@@ -7,6 +7,8 @@ import { primaryButton, secondaryButton } from './transportUi.jsx'
 // exacta, o un puesto de votación mal ubicado (Transporte › Distancia al puesto,
 // punto 44). Se toca el mapa donde queda; tocar otra parte lo mueve. approximate:
 // donde lo había puesto Google (el barrio o la calle), en naranja, para orientarse.
+// address y search: la dirección que se conoce y «Buscarlo en Google Maps ↗» (no
+// cuesta), para mirar dónde queda antes de tocar el mapa.
 
 const BARRANQUILLA = { lat: 10.9685, lng: -74.7813 }
 
@@ -23,6 +25,9 @@ export default function MapPointSheet({
   help,
   note = '',
   saveLabel = 'Guardar el punto',
+  address,
+  noAddress = 'Sin dirección',
+  search = null,
   onSave,
   onClose,
 }) {
@@ -47,6 +52,19 @@ export default function MapPointSheet({
     <Sheet title={title} subtitle={subtitle} onClose={onClose} wide>
       <div className="space-y-3">
         {help && <p className="text-[14px] text-ink-2">{help}</p>}
+        {(address !== undefined || search) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-card-sm bg-field px-3.5 py-2.5">
+            <span className="min-w-0 flex-[1_1_220px] text-[14px] text-ink">
+              <span className="block text-[12px] text-ink-2">Dirección</span>
+              {address || <span className="text-ink-2">{noAddress}</span>}
+            </span>
+            {search && (
+              <a href={search} target="_blank" rel="noreferrer" className={`${secondaryButton} min-h-10 px-3.5 text-[14px]`}>
+                Buscarlo en Google Maps ↗
+              </a>
+            )}
+          </div>
+        )}
         <div className="h-[360px] overflow-hidden rounded-card-sm border border-hairline" aria-label="Mapa: toca donde queda">
           <MapContainer center={[center.lat, center.lng]} zoom={start ? 16 : 13} className="h-full w-full">
             <TileLayer

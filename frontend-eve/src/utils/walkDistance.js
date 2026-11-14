@@ -69,6 +69,16 @@ export function routeUrl(home, place) {
   return `https://www.google.com/maps/dir/?api=1&origin=${home.lat},${home.lng}&destination=${place.lat},${place.lng}&travelmode=walking`
 }
 
+// «Buscarlo en Google Maps ↗» (punto 44): la búsqueda de Google Maps con el nombre y la
+// dirección que haya, para mirar dónde queda y ponerlo a mano en el mapa. No cuesta.
+export function searchUrl(parts) {
+  const text = (parts ?? [])
+    .map((p) => String(p ?? '').trim())
+    .filter(Boolean)
+    .join(', ')
+  return text ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text)}` : null
+}
+
 // La línea de lo gratis o del tope: «Solo lo gratis: te quedan 7.850 caminos y 9.344 casas este mes»
 export function googleLine(google) {
   if (!google) return ''

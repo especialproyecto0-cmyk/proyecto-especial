@@ -400,6 +400,7 @@ POST   /platform/digitizer-requests/:id/reject                          superadm
 GET    /platform/google                                                 superadmin
 PATCH  /platform/google                                                 superadmin
 PATCH  /platform/google/campaigns/:id                                   superadmin
+POST   /platform/google/test                                            superadmin
 POST   /platform/integrate                                              superadmin
 GET    /platform/integrate/jobs                                         superadmin
 POST   /platform/integrate/preview                                      superadmin
@@ -434,6 +435,7 @@ GET    /platform/transport-points                                       superadm
 POST   /platform/transport-points                                       superadmin
 PATCH  /platform/transport-points/:id                                   superadmin
 POST   /platform/transport-points/:id/active                            superadmin
+GET    /platform/transport-points/map                                   superadmin
 GET    /platform/verify                                                 superadmin
 PATCH  /platform/verify                                                 superadmin
 PATCH  /platform/verify/assignments                                     superadmin

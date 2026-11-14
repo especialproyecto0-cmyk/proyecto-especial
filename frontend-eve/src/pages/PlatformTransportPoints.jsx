@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
@@ -9,6 +9,7 @@ import { Badge, Card, inputClass, primaryButton, secondaryButton } from './trans
 
 // Bogotá, para cuando el punto todavía no tiene ubicación
 const DEFAULT_CENTER = [4.65, -74.1]
+const PlatformPointsMap = lazy(() => import('./PlatformPointsMap.jsx'))
 
 // Super Admin › Puntos de transporte (ver docs/adr/0005): los lugares de la
 // ciudad a donde llegan los carros el día de elecciones. Sirven a todas las
@@ -20,6 +21,7 @@ export default function PlatformTransportPoints() {
   const [active, setActive] = useState('true')
   const [list, setList] = useState(null)
   const [editing, setEditing] = useState(null)
+  const [mapOpen, setMapOpen] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
 
   const load = useCallback(
@@ -64,6 +66,9 @@ export default function PlatformTransportPoints() {
             A donde llegan los carros el día de elecciones. Cada campaña de la ciudad escoge los suyos.
           </p>
         </div>
+        <button type="button" onClick={() => setMapOpen(true)} className={secondaryButton}>
+          Ver en el mapa
+        </button>
         <button type="button" onClick={() => setEditing({})} className={primaryButton}>
           + Nuevo punto
         </button>
@@ -147,6 +152,18 @@ export default function PlatformTransportPoints() {
         </button>
       )}
       <p className="text-[13px] text-ink-2">Aquí no se ve nada de las campañas: ni sus carros, ni sus líderes, ni sus encargados.</p>
+      {mapOpen && (
+        <Suspense fallback={null}>
+          <PlatformPointsMap
+            filters={{ q, city, active }}
+            onClose={() => setMapOpen(false)}
+            onEdit={(p) => {
+              setMapOpen(false)
+              setEditing(p)
+            }}
+          />
+        </Suspense>
+      )}
       {editing && (
         <PointForm
           point={editing}

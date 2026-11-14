@@ -7,6 +7,7 @@
 // Los registros del servidor nunca llevan la dirección (es un dato personal):
 // solo el estado que respondió Google o el tipo de error.
 
+import { googleReason } from './google-reason.js';
 import { cleanAddress } from './address-format.js';
 import { precisionOf, type HousePrecision } from '../google-maps/google-maps.rules.js';
 
@@ -52,7 +53,7 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult> {
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) {
-      console.warn(`Geocoding: Google respondió HTTP ${res.status}`);
+      console.warn(`Geocoding: Google respondió HTTP ${res.status}${await googleReason(res, apiKey)}`);
       return { kind: 'error', reason: res.status === 403 ? 'key' : res.status === 429 ? 'rate' : 'other' };
     }
     const data: {
@@ -68,7 +69,7 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult> {
     // dirección que no sirve para buscar
     if (data.status === 'OK' || data.status === 'ZERO_RESULTS' || data.status === 'INVALID_REQUEST') return { kind: 'not_found' };
     // Lo demás sí es un problema (configuración, cupo…): queda en los registros
-    console.warn(`Geocoding: Google respondió "${data.status}"${data.error_message ? `: ${data.error_message}` : ''}`);
+    console.warn(`Geocoding: Google respondió "${data.status}"${data.error_message ? `: ${data.error_message.split(apiKey).join('***').slice(0, 300)}` : ''}`);
     return { kind: 'error', reason: STATUS_REASON[data.status] ?? 'other' };
   } catch (err) {
     console.warn(`Geocoding: no se pudo consultar a Google (${err instanceof Error ? err.name : 'error'})`);

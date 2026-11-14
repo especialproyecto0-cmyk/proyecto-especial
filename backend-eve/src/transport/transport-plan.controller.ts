@@ -154,6 +154,13 @@ export class PlatformTransportPointsController {
     return this.points.list(query ?? {});
   }
 
+  // GET /platform/transport-points/map?q=&city=&active= — «Ver en el mapa»: todos los de la búsqueda
+  @Get('map')
+  @Roles('superadmin')
+  map(@Query() query: Record<string, unknown>) {
+    return this.points.forMap(query ?? {});
+  }
+
   @Post()
   @Roles('superadmin')
   create(@Body() body: unknown) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcOutlook, googleLine, metersText, minutesText, reasonOf, routeUrl, usdText, walkText } from './walkDistance.js'
+import { calcOutlook, googleLine, metersText, minutesText, reasonOf, routeUrl, searchUrl, usdText, walkText } from './walkDistance.js'
 
 describe('la distancia a pie', () => {
   it('metros, minutos y los dos juntos', () => {
@@ -25,6 +25,13 @@ describe('la distancia a pie', () => {
       'https://www.google.com/maps/dir/?api=1&origin=10.9,-74.8&destination=10.95,-74.79&travelmode=walking',
     )
     expect(routeUrl(null, { lat: 1, lng: 2 })).toBeNull()
+  })
+  it('buscar un puesto o una casa en Google Maps, con lo que se sepa', () => {
+    expect(searchUrl(['IE San José', 'Calle 45 # 12-30', 'BARRANQUILLA', 'Colombia'])).toBe(
+      'https://www.google.com/maps/search/?api=1&query=IE%20San%20Jos%C3%A9%2C%20Calle%2045%20%23%2012-30%2C%20BARRANQUILLA%2C%20Colombia',
+    )
+    expect(searchUrl(['Colegio', null, ' ', 'SOLEDAD'])).toBe('https://www.google.com/maps/search/?api=1&query=Colegio%2C%20SOLEDAD')
+    expect(searchUrl([null, ''])).toBeNull()
   })
   it('por qué hay que revisar la dirección', () => {
     expect(reasonOf({ home: { lat: 1, lng: 2 }, precision: 'street' })).toBe('street')

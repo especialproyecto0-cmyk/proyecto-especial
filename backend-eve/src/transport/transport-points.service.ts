@@ -8,6 +8,9 @@ import { cleanPointInput, isErr } from './transport.rules.js';
 // crea y edita el Super Admin. Las campañas solo los escogen.
 
 const PAGE = 100;
+// «Ver en el mapa» del Super Admin: todos los de la búsqueda de una vez. Son cientos por
+// ciudad; con tope por si acaso (la pantalla avisa si quedaron por fuera).
+export const MAP_MAX = 5000;
 
 export interface PointView {
   id: number;
@@ -35,11 +38,10 @@ export const pointView = (p: TransportPoint): PointView => ({
 export class TransportPointsService {
   constructor(@InjectRepository(TransportPoint) private readonly points: Repository<TransportPoint>) {}
 
-  // La lista, con buscar por nombre, dirección o localidad y por ciudad
-  async list(query: { q?: unknown; city?: unknown; active?: unknown; offset?: unknown } = {}) {
+  // Buscar por nombre, dirección o localidad, por ciudad y activos o no (la lista y el mapa)
+  private filtered(query: { q?: unknown; city?: unknown; active?: unknown }) {
     const q = typeof query.q === 'string' ? query.q.trim() : '';
     const city = typeof query.city === 'string' ? query.city.trim().toUpperCase() : '';
-    const offset = Math.max(0, Number(query.offset) || 0);
     const qb = this.points.createQueryBuilder('p');
     if (city) qb.andWhere('p.city = :city', { city });
     if (query.active === 'true') qb.andWhere('p.active = true');
@@ -49,11 +51,23 @@ export class TransportPointsService {
         q: `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`,
       });
     }
-    const [rows, total] = await qb.orderBy('p.city').addOrderBy('p.name').skip(offset).take(PAGE).getManyAndCount();
+    return qb.orderBy('p.city').addOrderBy('p.name');
+  }
+
+  // La lista, de a PAGE
+  async list(query: { q?: unknown; city?: unknown; active?: unknown; offset?: unknown } = {}) {
+    const offset = Math.max(0, Number(query.offset) || 0);
+    const [rows, total] = await this.filtered(query).skip(offset).take(PAGE).getManyAndCount();
     const cities: Array<{ city: string; count: number }> = await this.points.query(
       `SELECT city, count(*)::int AS count FROM transport_points GROUP BY city ORDER BY city`,
     );
     return { points: rows.map(pointView), total, offset, pageSize: PAGE, cities };
+  }
+
+  // «Ver en el mapa» (punto 46): los de la misma búsqueda de la lista, todos de una vez
+  async forMap(query: { q?: unknown; city?: unknown; active?: unknown } = {}) {
+    const [rows, total] = await this.filtered(query).take(MAP_MAX).getManyAndCount();
+    return { points: rows.map(pointView), total, max: MAP_MAX };
   }
 
   async create(input: unknown) {

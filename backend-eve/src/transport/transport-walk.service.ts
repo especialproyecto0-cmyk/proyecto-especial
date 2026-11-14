@@ -29,12 +29,22 @@ import { titleCase } from './transport.rules.js';
 export type WalkState = 'needs' | 'ok' | 'check' | 'no_address' | 'no_census' | 'no_place' | 'no_route' | 'pending';
 export const WALK_STATES: WalkState[] = ['needs', 'ok', 'check', 'no_address', 'no_census', 'no_place', 'no_route', 'pending'];
 
-// Por qué se detuvo (en el progreso va el número)
-const STOPS = ['key', 'quota', 'limit', 'other', 'paused', 'off'] as const;
+// Por qué se detuvo (en el progreso va el número: los nuevos van siempre al final).
+// Cada paso de Google dice cuál falló y qué hacer (punto 44): «key» y «quota» son al
+// ubicar las casas («Geocoding API»); «route_key» y «route_quota», al medir el camino
+// («Routes API»). El motivo exacto que da Google queda en el registro de Railway.
+const STOPS = ['key', 'quota', 'limit', 'other', 'paused', 'off', 'route_key', 'route_quota'] as const;
 type Stop = (typeof STOPS)[number];
-const STOP_TEXT: Record<Stop, string> = {
-  key: GEOCODE_STOP.key,
-  quota: GEOCODE_STOP.quota,
+const CHECK_HINT = 'El Super Admin lo revisa con «Probar Google» (Super Admin › Google Maps).';
+export const PLACES_STOP_TEXT = {
+  key: `Google no dejó buscar los puestos: en Google Cloud, prende «Geocoding API» y permítela en la clave de Google Maps (o falta la clave en Railway). Los puestos que faltaban siguen igual. ${CHECK_HINT}`,
+  quota: `Google no dejó seguir buscando los puestos: se acabó el cupo o falta activar la facturación de Google Maps. Los puestos que faltaban siguen igual. ${CHECK_HINT}`,
+};
+export const STOP_TEXT: Record<Stop, string> = {
+  key: `Google no dejó ubicar las casas: en Google Cloud, prende «Geocoding API» y permítela en la clave de Google Maps (o falta la clave en Railway). Lo que faltaba quedó pendiente. ${CHECK_HINT}`,
+  quota: `Google no dejó seguir ubicando las casas: se acabó el cupo o falta activar la facturación de Google Maps. Lo que faltaba quedó pendiente. ${CHECK_HINT}`,
+  route_key: `Google no dejó medir el camino a pie: en Google Cloud, prende «Routes API» y permítela en la clave de Google Maps. Las casas ya ubicadas quedaron guardadas; lo que faltaba quedó pendiente. ${CHECK_HINT}`,
+  route_quota: `Google no dejó seguir midiendo caminos: se acabó el cupo o falta activar la facturación de «Routes API». Las casas ya ubicadas quedaron guardadas; lo que faltaba quedó pendiente. ${CHECK_HINT}`,
   limit: GEOCODE_STOP.limit,
   other: 'Google no respondió varias veces seguidas. Lo que faltaba quedó pendiente: vuelve a intentarlo en un rato.',
   paused: 'Lo pausaste. Lo que faltaba quedó pendiente: sigue cuando vuelvas a calcular.',
@@ -182,6 +192,7 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
       `SELECT a."personCedula" AS cedula, p."firstName", p."lastName", p.address, p.neighborhood, p.municipality, p.lat, p.lng, p."geoPrecision",
               a."leaderCedula", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast",
               a."votingPlace", a."votingPlaceKey", vp.name AS "placeName", vp.lat AS "placeLat", vp.lng AS "placeLng",
+              coalesce(nullif(btrim(vp.address), ''), a."votingAddress") AS "placeAddress",
               a."walkMeters", a."walkSeconds", ${STATE_SQL} AS state
          ${FROM_SQL}
         WHERE ${where.join(' AND ')}
@@ -219,6 +230,8 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
           leaderCedula: r.leaderCedula,
           leaderName: fullName(r.leaderFirst, r.leaderLast),
           place: r.placeName ?? r.votingPlace ?? null,
+          // La dirección del puesto (la de la Registraduría o la del censo), debajo del nombre
+          placeAddress: r.placeAddress ?? null,
           placeKey: r.votingPlaceKey ?? null,
           state: r.state as WalkState,
           precision: (r.geoPrecision as HousePrecision | null) ?? null,
@@ -435,7 +448,7 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
               // Google no contestó con caminos: esos no se cobran
               routePool.giveBack(part.length);
               if (result.reason === 'key' || result.reason === 'quota' || result.reason === 'rate') {
-                stop = result.reason === 'key' ? 'key' : 'quota';
+                stop = result.reason === 'key' ? 'route_key' : 'route_quota';
                 break outer;
               }
               if (++failures >= 5) {
@@ -569,7 +582,7 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
         if (res.kind === 'error') {
           pool.giveBack(1);
           if (res.reason === 'key' || res.reason === 'quota') {
-            stopped = GEOCODE_STOP[res.reason];
+            stopped = PLACES_STOP_TEXT[res.reason];
             break;
           }
           continue;

@@ -14,6 +14,7 @@ import PlatformTransportPoints from './PlatformTransportPoints.jsx'
 import PlatformGoogleMaps from './PlatformGoogleMaps.jsx'
 import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
+import HistoryView from './HistoryView.jsx'
 import { CampaignDiscreet, DiscreetBadge, DiscreetCreateFields, NeutralAddressCard } from './PlatformDiscreet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
@@ -47,6 +48,8 @@ const TABS = [
 // cualquiera como soporte; y el censo, que es uno solo para todas.
 function PlatformDashboard({ user, onLogout }) {
   const [tab, setTab] = useState('campaigns')
+  // Seguridad: «Tu cuenta» (dos pasos y sesiones) o «Historial de las campañas» (punto 11)
+  const [securityTab, setSecurityTab] = useState('account')
   const [campaigns, setCampaigns] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -216,7 +219,19 @@ function PlatformDashboard({ user, onLogout }) {
           </div>
         )}
 
-        {tab === 'security' && <PlatformSecurity user={user} status={security} onChanged={loadSecurity} />}
+        {tab === 'security' && (
+          <>
+            <SubTabs
+              tabs={[
+                { id: 'account', label: 'Tu cuenta' },
+                { id: 'history', label: 'Historial de las campañas' },
+              ]}
+              active={securityTab}
+              onSelect={setSecurityTab}
+            />
+            {securityTab === 'account' ? <PlatformSecurity user={user} status={security} onChanged={loadSecurity} /> : <HistoryView scope="platform" />}
+          </>
+        )}
 
         {tab === 'neighborhoods' && <PlatformPlaces pending={places} onChanged={loadNeighborhoods} />}
 

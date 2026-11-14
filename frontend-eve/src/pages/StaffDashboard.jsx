@@ -35,6 +35,7 @@ const NotebookPanel = lazy(() => import('./NotebookPanel.jsx'))
 const AdminNotebookPanel = lazy(() => import('./AdminNotebookPanel.jsx'))
 const AffiliateReturnsPanel = lazy(() => import('./AffiliateReturnsPanel.jsx'))
 const VisorContactsPanel = lazy(() => import('./VisorContactsPanel.jsx'))
+const HistoryView = lazy(() => import('./HistoryView.jsx'))
 
 function PanelFallback() {
   return (
@@ -280,6 +281,8 @@ function StaffDashboard({ user, onLogout }) {
             {activeItem === 'credentials' && <CredentialsPanel />}
 
             {activeItem === 'settings' && <SettingsPanel user={user} />}
+
+            {activeItem === 'history' && <HistoryView scope="admin" />}
           </Suspense>
         </AdminLayout>
       </PersonDetailProvider>

@@ -5,6 +5,8 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { TransportPlanService } from './transport-plan.service.js';
 import { TransportPointsService } from './transport-points.service.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { serverExcel } from '../sensitive-log/sensitive-specs.js';
 
 // La planeación de Transporte (ver docs/adr/0002). El admin la arma; el Visor
 // la mira (sin usuarios ni contraseñas de los puntos); el coordinador ve sus
@@ -108,6 +110,7 @@ export class TransportPlanController {
   // La lista para la empresa: el total de cada punto, por coordinador y los carros de confianza
   @Get('plan/export.xlsx')
   @Roles('admin')
+  @Sensitive(serverExcel('Plan de transporte', ['Punto', 'Dirección', 'Celular del encargado', 'Celular del conductor'], 'Transporte'))
   async export(@Res() res: Response) {
     const { buffer, fileName } = await this.plan.exportExcel();
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

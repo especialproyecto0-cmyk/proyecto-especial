@@ -7,7 +7,7 @@ import { CoordinatorDigitService } from './coordinator-digit.service.js';
 import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
 import type { DraftData } from './digitizer-sheets.service.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
-import { COORDINATOR_ACCESS } from '../sensitive-log/sensitive-specs.js';
+import { COORDINATOR_ACCESS, serverExcel } from '../sensitive-log/sensitive-specs.js';
 
 // El coordinador que digita los afiliados de sus líderes (ver CoordinatorDigitService).
 // Sus ayudantes usan lo mismo (menos las fotos de personas): digitan para él.
@@ -278,6 +278,7 @@ export class CoordinatorAccessController {
   // GET /coordinator-access/:cedula/activity/export.xlsx?from=&to= — «Descargar» › Excel
   @Get(':cedula/activity/export.xlsx')
   @Roles('admin')
+  @Sensitive(serverExcel('Lo que digitó un coordinador', ['Nombre', 'Cédula'], 'Digitadores'))
   async activityExcel(@Param('cedula') cedula: string, @Query() query: Record<string, unknown>, @Res() res: Response) {
     const { buffer, fileName } = await this.service.historyExcel(cedula, query ?? {});
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

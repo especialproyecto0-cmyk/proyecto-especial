@@ -7,6 +7,8 @@ import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { CampaignVerifyService } from './campaign-verify.service.js';
 import { VerifyTeamService } from './verify-team.service.js';
 import { VerifyOriginService } from './verify-origin.service.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { serverExcel } from '../sensitive-log/sensitive-specs.js';
 
 // Verificar una campaña antes de integrarla (ver verify-rules.ts)
 
@@ -122,6 +124,7 @@ export class VerifyReturnsController {
   // GET /verify-returns/export.xlsx?what=coordinators|rejected|integrated|waiting&…
   @Get('export.xlsx')
   @Roles('admin')
+  @Sensitive(serverExcel('Verificación', ['Nombre', 'Cédula'], 'Verificación'))
   async export(@Query() query: Record<string, unknown>, @Res() res: Response) {
     const { buffer, fileName } = await this.origin.exportExcel(query ?? {});
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

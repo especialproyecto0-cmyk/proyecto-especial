@@ -10,7 +10,7 @@ import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { parseSheetFilter } from './digitizer-sheets.rules.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
-import { DIGITIZER_CREATED, DIGITIZER_REACTIVATE, DIGITIZER_REMOVE, DIGITIZER_RESET, DIGITIZER_SUSPEND, MOVE_ASSIGNMENTS } from '../sensitive-log/sensitive-specs.js';
+import { DIGITIZER_CREATED, DIGITIZER_REACTIVATE, DIGITIZER_REMOVE, DIGITIZER_RESET, DIGITIZER_SUSPEND, MOVE_ASSIGNMENTS, serverExcel } from '../sensitive-log/sensitive-specs.js';
 
 // El Excel lleno de «Digitar sin internet» (en memoria; hasta 10 MB)
 const EXCEL_FILE = FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -182,6 +182,7 @@ export class DigitizersController {
   // GET /digitizers/:cedula/activity/export.xlsx?from=&to= — «Descargar» › Excel
   @Get(':cedula/activity/export.xlsx')
   @Roles('admin')
+  @Sensitive(serverExcel('Lo que digitó un digitador', ['Nombre', 'Cédula'], 'Digitadores'))
   async activityExcel(@Param('cedula') cedula: string, @Query() query: Record<string, unknown>, @Res() res: Response) {
     const { buffer, fileName } = await this.digitizers.historyExcel(cedula, query ?? {});
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

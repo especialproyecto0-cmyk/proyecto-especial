@@ -130,7 +130,8 @@ export function namesText(names: string[], total = names.length): string {
 export type ExportAction = 'descargar' | 'imprimir' | 'compartir';
 const VERB: Record<ExportAction, string> = { descargar: 'Descargó', imprimir: 'Imprimió', compartir: 'Compartió' };
 const PHONE = /celular|tel[eé]fono|whats ?app|m[oó]vil/i;
-const ADDRESS = /direcci[oó]n/i;
+// La dirección de la persona (la del puesto de votación no cuenta)
+const ADDRESS = /direcci[oó]n(?!.*puesto)/i;
 const PASSWORD = /clave|contrase[nñ]a/i;
 const PEOPLE = /c[eé]dula|nombre/i;
 

@@ -213,6 +213,8 @@ function SettingsPanel({ user } = {}) {
   const [municipalities, setMunicipalities] = useState([])
   const [settingsError, setSettingsError] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
+  // «Avisarme de descargas grandes»: lo que se está escribiendo (null: lo guardado)
+  const [alertDraft, setAlertDraft] = useState(null)
 
   function fetchSettings() {
     api
@@ -315,6 +317,20 @@ function SettingsPanel({ user } = {}) {
       setSettings(response.data)
     } catch (err) {
       showError('No se pudo guardar la configuración', err)
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  // «Avisarme de descargas grandes» (el aviso del Inicio; 0 = no avisar, ver docs/contexto.md, punto 11)
+  async function handleSaveAlertFrom() {
+    setSavingSettings(true)
+    try {
+      const response = await api.patch('/system/settings', { bigDownloadAlert: Number(alertDraft) })
+      setSettings(response.data)
+      setAlertDraft(null)
+    } catch (err) {
+      showError('No se pudo guardar el aviso', err)
     } finally {
       setSavingSettings(false)
     }
@@ -767,6 +783,44 @@ function SettingsPanel({ user } = {}) {
                   />
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* El aviso de descargas grandes en el Inicio (ver Historial, docs/contexto.md punto 11) */}
+          {hasToggles && (
+            <div className="bg-white rounded-lg shadow p-4 mb-4 border border-gray-200">
+              <p className="font-medium text-gray-800 mb-1">Avisarme de descargas grandes</p>
+              <p className="text-xs text-gray-500 mb-3">
+                Te sale un aviso en el Inicio cuando otra persona descarga, imprime o comparte más de este número de personas con celular o
+                dirección. Lo que descargas tú no te avisa, y todo queda en Administración › Historial. Con 0 no avisa.
+              </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="flex flex-col gap-1 text-xs text-gray-600">
+                  Avisar desde (personas)
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    inputMode="numeric"
+                    value={alertDraft ?? settings.bigDownloadAlert ?? 1000}
+                    onChange={(e) => setAlertDraft(e.target.value)}
+                    className="w-40 min-h-11 border border-gray-300 rounded px-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleSaveAlertFrom}
+                  disabled={savingSettings || alertDraft === null || alertDraft === '' || Number(alertDraft) === settings.bigDownloadAlert}
+                  className="min-h-11 px-4 rounded bg-purple-600 text-white text-sm font-medium disabled:opacity-50"
+                >
+                  Guardar
+                </button>
+              </div>
+              <p className="text-xs text-purple-700 mt-2">
+                {(settings.bigDownloadAlert ?? 1000) > 0
+                  ? `Ahora: avisa cuando son más de ${(settings.bigDownloadAlert ?? 1000).toLocaleString('es-CO')} personas.`
+                  : 'Ahora: no avisa.'}
+              </p>
             </div>
           )}
 

@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, Body, Query, Req, Res, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Body, Query, Req, Res, UseGuards, BadRequestException, Optional } from '@nestjs/common';
 import type { Response } from 'express';
 import * as XLSX from 'xlsx';
 import { MapService } from './map.service.js';
@@ -6,6 +6,8 @@ import type { UnlocatedKind } from './map.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
+import { SensitiveLogService, userOf } from '../sensitive-log/sensitive-log.service.js';
+import { exportEntry } from '../sensitive-log/sensitive-rules.js';
 
 const DEFAULT_PAGE = 100;
 
@@ -15,7 +17,11 @@ const DEFAULT_PAGE = 100;
 @Controller('map')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class MapController {
-  constructor(private readonly mapService: MapService) {}
+  constructor(
+    private readonly mapService: MapService,
+    // El historial de lo delicado (ADR 0012): esta descarga la pueden hacer varios roles, con celulares
+    @Optional() private readonly sensitive?: SensitiveLogService,
+  ) {}
 
   // GET /map/voting-places?coordinatorCedula=&leaderCedula=
   // Devuelve los puestos con un CONTEO de afiliados, no la lista. El alcance real lo
@@ -90,6 +96,15 @@ export class MapController {
     @Query('leaderCedula') leaderCedula?: string,
   ) {
     const rows = await this.mapService.buildExportRows(req.user, { coordinatorCedula, leaderCedula });
+    const entry = exportEntry({
+      fileName: 'afiliados-por-puesto.xlsx',
+      format: 'excel',
+      action: 'descargar',
+      rows: rows.length,
+      columns: Object.keys(rows[0] ?? {}).map((c) => (c === 'Direccion' ? 'Dirección del puesto' : c)),
+      screen: 'Mapa de planeación',
+    });
+    if (!('error' in entry)) await this.sensitive?.recordExport(entry, { user: userOf(req.user) });
 
     const sheet = XLSX.utils.json_to_sheet(rows);
     sheet['!cols'] = [40, 28, 16, 6, 14, 18, 18, 14, 24, 24, 12, 10].map((wch) => ({ wch }));

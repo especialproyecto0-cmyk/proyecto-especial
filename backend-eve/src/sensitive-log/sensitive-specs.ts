@@ -1,7 +1,7 @@
 import { cleanAccessChange } from '../digitizers/coordinator-digit.rules.js';
 import { deletionDetail } from '../movements/movement-rules.js';
 import type { SensitiveContext, SensitiveSpec } from './sensitive.decorator.js';
-import { accessEntry, accountsEntry, createdEntry, dayText, es, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
+import { accessEntry, accountsEntry, createdEntry, dayText, es, exportEntry, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
 
 // Qué deja cada ruta delicada en el «Historial» (ver sensitive.decorator.ts y ADR 0012). Solo nombres
 // y números: las cédulas que llegan en la petición se usan para buscar el nombre y nada más.
@@ -293,3 +293,12 @@ export const DIGITIZER_SUSPEND = oneDigitizer((w) => `Suspendió la cuenta de ${
 export const DIGITIZER_REACTIVATE = oneDigitizer((w) => `Reactivó la cuenta de ${w}`);
 export const DIGITIZER_RESET = oneDigitizer((w) => `Le cambió la clave a ${w}`, { tags: ['Se cerraron sus sesiones'] });
 export const DIGITIZER_REMOVE = oneDigitizer((w) => `Quitó a ${w} de los digitadores`, { tags: ['Lo que digitó se queda'] });
+
+// ---- Excel que arma el servidor (no pasan por la vista previa): solo el Admin los baja ----
+
+export const serverExcel = (name: string, columns: string[], screen: string): SensitiveSpec => ({
+  after: () => {
+    const entry = exportEntry({ fileName: `${name}.xlsx`, format: 'excel', action: 'descargar', rows: null, columns, screen });
+    return 'error' in entry ? null : entry;
+  },
+});

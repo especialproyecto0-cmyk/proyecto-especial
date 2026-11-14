@@ -68,6 +68,8 @@ const NAV = [
 
   { id: 'credentials', label: 'Credenciales', section: 'Administración', roles: ['admin'], hiddenInClientMode: true, feature: 'credentials' },
   { id: 'settings', label: 'Configuración', section: 'Administración', roles: ['admin'] },
+  // Quién descargó, borró, pasó o cambió permisos (docs/contexto.md, punto 11): nada del Super Admin
+  { id: 'history', label: 'Historial', section: 'Administración', roles: ['admin'] },
 ]
 
 // badges: { photos: n, census: n } — números para mostrar junto a la opción.
@@ -83,3 +85,6 @@ export function menuFor(role, { clientMode = false, badges = {}, campaignType = 
 }
 
 export const DEFAULT_ITEM = 'home'
+
+// El nombre de una opción del menú (ej. para decir desde qué pantalla se descargó algo)
+export const navLabel = (id) => NAV.find((item) => item.id === id)?.label ?? null

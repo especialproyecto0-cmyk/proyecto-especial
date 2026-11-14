@@ -66,6 +66,7 @@ export const ITEM_SLUGS = {
   uploads: 'cargas',
   digitizers: 'digitadores',
   settings: 'configuracion',
+  history: 'historial',
 }
 
 export const SUB_SLUGS = {

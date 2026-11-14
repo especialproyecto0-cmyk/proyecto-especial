@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { setPreviewListener, sheetColumns, startingOptions } from '../utils/exportPreview.js'
 import { rememberLastOutput } from '../utils/reportFormats.js'
 import { parseHash } from '../utils/hashRoute.js'
+import { currentScreen, exportPayload, reportExport } from '../utils/sensitiveLog.js'
 import {
   DEFAULT_OPTIONS,
   ORIENTATIONS,
@@ -392,9 +393,13 @@ function ExportPreview() {
   const choosable = (preview.columns ?? []).filter((c) => !isFixed(c))
   const shownColumns = choosable.filter((c) => !options.columns.hidden.includes(canonical(c))).length
 
+  // Al historial de lo delicado: qué archivo, cuántas filas y qué columnas (nunca los datos)
+  const report = (action) => reportExport(exportPayload({ preview, built, options, action, screen: currentScreen() }))
+
   async function handleShare() {
     try {
       await navigator.share({ files: [pdfFile(fileBlob, preview.filename)], title: preview.filename })
+      report('compartir')
     } catch {
       // se canceló el compartir
     }
@@ -404,7 +409,14 @@ function ExportPreview() {
   const actions = isEmpty ? null : (
     <>
       {isPdf && !phone && (
-        <button onClick={() => printPdf(fileBlob)} disabled={!fileBlob} className={`${btn} bg-gray-800 text-white hover:bg-gray-900`}>
+        <button
+          onClick={() => {
+            report('imprimir')
+            printPdf(fileBlob)
+          }}
+          disabled={!fileBlob}
+          className={`${btn} bg-gray-800 text-white hover:bg-gray-900`}
+        >
           🖨 Imprimir
         </button>
       )}
@@ -414,7 +426,11 @@ function ExportPreview() {
         </button>
       )}
       <button
-        onClick={() => (built.full ? downloadBlob(fileBlob, preview.filename) : built.save())}
+        onClick={() => {
+          report('descargar')
+          if (built.full) downloadBlob(fileBlob, preview.filename)
+          else built.save()
+        }}
         disabled={!built || (isPdf && !fileBlob)}
         className={`${btn} bg-purple-600 text-white hover:bg-purple-700 flex-1 sm:flex-none`}
       >

@@ -6,6 +6,7 @@ import { STATUS, formatInt } from './charts/theme.js'
 import { pendingActions, percentOf, birthdayHeadline } from '../utils/homeSummary.js'
 import { STATUS_LABELS } from '../utils/pedagogyUtils.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
+import BigDownloadAlert from './BigDownloadAlert.jsx'
 
 function ModuleLink({ target, sub = null, allowedIds, onNavigate, children }) {
   if (!allowedIds.includes(target)) return null
@@ -73,6 +74,9 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
         <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Inicio</h2>
         <p className="text-[15px] sm:text-[17px] text-ink-2 mt-1">Cómo va la campaña y qué queda por hacer.</p>
       </div>
+
+      {/* Solo el Admin (tiene el Historial): alguien descargó muchas personas con celular o dirección */}
+      {allowedIds.includes('history') && <BigDownloadAlert onNavigate={onNavigate} />}
 
       {birthdays && (
         <button

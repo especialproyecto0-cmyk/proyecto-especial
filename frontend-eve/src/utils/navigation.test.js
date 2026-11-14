@@ -4,11 +4,11 @@ import { menuFor } from './navigation.js'
 const ids = (items) => items.map((i) => i.id)
 
 describe('menuFor', () => {
-  it('Admin ve 17 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte y la Libreta del Visor', () => {
+  it('Admin ve 18 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte, la Libreta del Visor y el Historial', () => {
     expect(ids(menuFor('admin')).sort()).toEqual(
       [
         'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross',
-        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings', 'visorNotebook',
+        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings', 'visorNotebook', 'history',
       ].sort(),
     )
   })
@@ -33,6 +33,9 @@ describe('menuFor', () => {
     expect(ids(menuFor('viewer')).slice(0, 2)).toEqual(['home', 'notebook'])
     expect(ids(menuFor('admin'))).not.toContain('notebook')
     expect(ids(menuFor('supervisor'))).not.toContain('notebook')
+    // El Historial (punto 11) solo lo ve el Admin
+    expect(ids(menuFor('supervisor'))).not.toContain('history')
+    expect(ids(menuFor('viewer'))).not.toContain('history')
   })
 
   it('las opciones de una misma sección quedan juntas (los títulos de sección se pintan una sola vez)', () => {
@@ -66,7 +69,7 @@ describe('menuFor', () => {
 
   it('campaña Edil: solo cargar su información y ver lo relacionado con el censo', () => {
     const ids = menuFor('admin', { campaignType: 'edil' }).map((i) => i.id)
-    expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'digitizers', 'reports', 'graphs', 'map', 'settings'])
+    expect(ids).toEqual(['home', 'organization', 'search', 'uploads', 'digitizers', 'reports', 'graphs', 'map', 'settings', 'history'])
   })
 
   it('«Verificación» (con Por corregir) solo mientras otra campaña la verifica antes de integrarla (también una Edil), con cuántos hay', () => {

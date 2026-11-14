@@ -71,11 +71,13 @@ export function exportRosterPdf(params) {
 
 function previewTables(filename, columns, kind, job, extra = {}) {
     const total = countPdfRows(kind, job)
-    if (total <= PREVIEW_ROWS) return previewPdf(filename, columns, (choice) => renderPdf(kind, job, choice), extra)
+    // rowCount: cuántas filas lleva (para el historial de lo delicado, ver utils/sensitiveLog.js)
+    if (total <= PREVIEW_ROWS) return previewPdf(filename, columns, (choice) => renderPdf(kind, job, choice), { ...extra, rowCount: total })
     previewOrSave({
         kind: 'pdf',
         filename,
         columns,
+        rowCount: total,
         ...extra,
         build: (choice) => ({
             blob: renderPdf(kind, firstPdfRows(kind, job, PREVIEW_ROWS), choice).output('blob'),

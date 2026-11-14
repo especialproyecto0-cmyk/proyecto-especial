@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { jwtSecret } from '../auth/jwt-secret.js';
+import { describeDevice } from '../auth/session-device.js';
 import { TenancyService } from './tenancy.service.js';
 import { isRouteAllowedForCampaign } from './campaign-features.js';
 import type { Campaign } from './campaign.entity.js';
@@ -31,7 +32,13 @@ export function tenantMiddleware(tenancy: TenancyService) {
     // imp: el Super Admin dando soporte (para anotar quién fue, ver movements.service.ts)
     const user =
       payload.username && payload.role
-        ? { username: payload.username, role: payload.role, ...(payload.imp ? { impersonatedBy: payload.imp } : {}) }
+        ? {
+            username: payload.username,
+            role: payload.role,
+            ...(payload.imp ? { impersonatedBy: payload.imp } : {}),
+            // Desde qué equipo (para el historial de lo delicado, ver sensitive-log): sin la IP
+            device: describeDevice(req.headers['user-agent']),
+          }
         : undefined;
     const enter = (campaign: Campaign | undefined) => {
       if (!campaign) {

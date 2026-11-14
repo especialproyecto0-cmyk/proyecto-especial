@@ -15,6 +15,8 @@ import { campaignResponsibles } from './campaign-responsibles.js';
 import { BackupsService } from '../backups/backups.service.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { errorText } from '../backups/backup-format.js';
+import { SensitiveLogService } from '../sensitive-log/sensitive-log.service.js';
+import type { DeviceDescription } from '../auth/session-device.js';
 
 export interface CreateCampaignInput {
   name?: string;
@@ -49,6 +51,8 @@ export class PlatformService {
     private readonly backups: BackupsService,
     // «Movimientos»: una campaña nueva se registra desde que se crea (ver ADR 0010)
     @Optional() private readonly movements?: MovementsService,
+    // El historial de lo delicado (ADR 0012): las entradas de soporte y el año que se guarda al borrar la campaña
+    @Optional() private readonly sensitive?: SensitiveLogService,
   ) {}
 
   // Cada campaña con sus totales — contados directo en su espacio.
@@ -180,6 +184,9 @@ export class PlatformService {
         `No se pudo guardar el respaldo de la campaña antes de eliminarla, así que no se eliminó (${errorText(err)})`,
       );
     }
+    // Lo que se anotó de la campaña: un año más y después se borra solo (decidido el 14 nov 2026)
+    if (by) await this.sensitive?.record({ kind: 'borrado', title: `Eliminó la campaña «${campaign.name}»`, tags: ['Quedó un respaldo'] }, { campaignId: id, superadmin: { username: by } });
+    await this.sensitive?.campaignDeleted(id);
     await this.tenancy.deleteCampaign(id);
     return { id, name: campaign.name, deleted: true, backupId };
   }
@@ -248,9 +255,14 @@ export class PlatformService {
 
   // "Entrar" a una campaña: un token como su Admin (el primero), marcado con
   // quién entró (imp) — para dar soporte viendo exactamente lo que ve él.
-  async enterCampaign(campaignId: number, superadminUsername: string) {
+  async enterCampaign(campaignId: number, superadminUsername: string, device?: DeviceDescription) {
     const campaign = this.tenancy.findCampaign(campaignId);
     if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    // En su historial (el Admin no lo ve, decidido el 14 nov 2026)
+    await this.sensitive?.record(
+      { kind: 'soporte', title: 'Entró a la campaña como soporte', tags: ['Solo lo ves tú'] },
+      { campaignId, superadmin: { username: superadminUsername, device } },
+    );
 
     // Su sesión de Super Admin (isv): si la cierra desde Seguridad, el soporte también se cierra
     const platformAdmin = await this.main.getRepository(PlatformAdmin).findOne({ where: { username: superadminUsername }, select: { id: true, sessionVersion: true } });

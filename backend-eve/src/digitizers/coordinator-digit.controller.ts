@@ -6,6 +6,8 @@ import { Roles } from '../auth/roles.decorator.js';
 import { CoordinatorDigitService } from './coordinator-digit.service.js';
 import { CoordinatorHelpersService } from './coordinator-helpers.service.js';
 import type { DraftData } from './digitizer-sheets.service.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { COORDINATOR_ACCESS } from '../sensitive-log/sensitive-specs.js';
 
 // El coordinador que digita los afiliados de sus líderes (ver CoordinatorDigitService).
 // Sus ayudantes usan lo mismo (menos las fotos de personas): digitan para él.
@@ -240,6 +242,7 @@ export class CoordinatorAccessController {
   // PATCH /coordinator-access   body: { cedulas, set: { digitEnabled?, digitUntil?, showRejected?, showLeaders?, verifier? }, extendAccount? }
   @Patch()
   @Roles('admin')
+  @Sensitive(COORDINATOR_ACCESS)
   update(@Body() body: unknown) {
     return this.service.updateAccess(body);
   }

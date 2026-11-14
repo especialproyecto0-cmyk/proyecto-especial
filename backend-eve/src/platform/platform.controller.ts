@@ -5,6 +5,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { PlatformService } from './platform.service.js';
 import { CampaignOpsService } from './campaign-ops.service.js';
 import type { CampaignUpdate, CreateCampaignInput } from './platform.service.js';
+import { describeDevice } from '../auth/session-device.js';
 
 // Rutas solo del Super Admin.
 @Controller('platform')
@@ -196,6 +197,6 @@ export class PlatformController {
   @Post('campaigns/:id/enter')
   @Roles('superadmin')
   enterCampaign(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
-    return this.platformService.enterCampaign(id, req.user.username);
+    return this.platformService.enterCampaign(id, req.user.username, describeDevice(req.headers?.['user-agent']));
   }
 }

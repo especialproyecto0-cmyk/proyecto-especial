@@ -32,6 +32,7 @@ import { GLOBAL_ENTITIES } from './tenancy/entities.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { NotebookModule } from './notebook/notebook.module.js';
 import { MovementsModule } from './movements/movements.module.js';
+import { SensitiveLogModule } from './sensitive-log/sensitive-log.module.js';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { MovementsModule } from './movements/movements.module.js';
     JobsModule,
     BackupsModule,
     MovementsModule,
+    SensitiveLogModule,
     StorageModule,
     PlatformModule,
     PeopleModule,

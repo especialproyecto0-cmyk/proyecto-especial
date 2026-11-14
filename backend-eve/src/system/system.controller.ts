@@ -6,6 +6,8 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { SETTINGS } from '../sensitive-log/sensitive-specs.js';
 
 @Controller('system')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -130,9 +132,10 @@ export class SystemController {
     return this.systemService.affiliateMunicipalities();
   }
 
-  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean, leadersOnlyNameAndCedula?: boolean, requireLocation?: boolean, leadersMunicipality?: string | null, pedagogosSeeHistory?: boolean }
+  // PATCH /system/settings   body: { hideNotFoundFromLeaders?: boolean, leadersOnlyNameAndCedula?: boolean, requireLocation?: boolean, leadersMunicipality?: string | null, pedagogosSeeHistory?: boolean, bigDownloadAlert?: number }
   @Patch('settings')
   @Roles('admin')
+  @Sensitive(SETTINGS)
   updateSettings(@Body() body: SettingsPatch) {
     return this.systemService.updateSettings(body ?? {});
   }

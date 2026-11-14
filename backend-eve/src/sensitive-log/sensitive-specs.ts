@@ -1,0 +1,295 @@
+import { cleanAccessChange } from '../digitizers/coordinator-digit.rules.js';
+import { deletionDetail } from '../movements/movement-rules.js';
+import type { SensitiveContext, SensitiveSpec } from './sensitive.decorator.js';
+import { accessEntry, accountsEntry, createdEntry, dayText, es, settingsEntries, type SensitiveInput } from './sensitive-rules.js';
+
+// Qué deja cada ruta delicada en el «Historial» (ver sensitive.decorator.ts y ADR 0012). Solo nombres
+// y números: las cédulas que llegan en la petición se usan para buscar el nombre y nada más.
+
+type Res = any;
+const okRows = (res: Res): Array<Record<string, unknown>> => (Array.isArray(res) ? res.filter((r) => r && r.success !== false) : []);
+const fullName = (first: unknown, last: unknown) => [first, last].map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean).join(' ');
+const accounts = (ctx: SensitiveContext, cedulas: unknown) => ctx.log.accountsOf(ctx.campaignId, cedulas);
+type Accounts = Awaited<ReturnType<typeof accounts>>;
+const nameOne = async (ctx: SensitiveContext, cedula: unknown) => (await ctx.log.peopleNames(ctx.campaignId, [cedula], 1)).names[0] ?? null;
+const countOf = async (ctx: SensitiveContext, sql: (s: string) => string, params: unknown[]) =>
+  Number((await ctx.log.tenantQuery<{ n: number }>(ctx.campaignId, sql, params))[0]?.n ?? 0);
+
+// ---- Cuentas (Credenciales) ----
+
+export const CREATE_ACCOUNT: SensitiveSpec = {
+  after: async (ctx) => {
+    const role = ctx.res?.role ?? ctx.req.body?.role;
+    const name = await nameOne(ctx, ctx.res?.personCedula ?? ctx.req.body?.personCedula);
+    return typeof role === 'string' ? createdEntry({ [role]: 1 }, name ? [name] : []) : null;
+  },
+};
+
+// «Generar credenciales» de líderes y coordinadores
+export const BULK_GENERATE: SensitiveSpec = {
+  after: async (ctx) => {
+    const roleOf = new Map<string, string>();
+    for (const c of Array.isArray(ctx.req.body?.candidates) ? ctx.req.body.candidates : [])
+      if (c && typeof c.personCedula === 'string' && typeof c.role === 'string') roleOf.set(c.personCedula, c.role);
+    const ok = okRows(ctx.res)
+      .map((r) => (typeof r.personCedula === 'string' ? r.personCedula : ''))
+      .filter(Boolean);
+    const byRole: Record<string, number> = {};
+    for (const cedula of ok) {
+      const role = roleOf.get(cedula) ?? 'leader';
+      byRole[role] = (byRole[role] ?? 0) + 1;
+    }
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, ok, 3);
+    return createdEntry(byRole, names);
+  },
+};
+
+// Revisor, pedagogos, supervisor, visor, llamador: uno, con nombre y apellido
+export const staffCreated = (role: string): SensitiveSpec => ({
+  after: (ctx) => {
+    const name = fullName(ctx.req.body?.firstName, ctx.req.body?.lastName);
+    return createdEntry({ [role]: 1 }, name ? [name] : []);
+  },
+});
+
+export const BULK_STAFF: SensitiveSpec = {
+  after: (ctx) => {
+    const role = ctx.req.body?.role;
+    const n = okRows(ctx.res).length;
+    const names = (Array.isArray(ctx.req.body?.people) ? ctx.req.body.people : []).slice(0, 3).map((p: any) => fullName(p?.firstName, p?.lastName));
+    return typeof role === 'string' ? createdEntry({ [role]: n }, names) : null;
+  },
+};
+
+export const REMOVE_ACCOUNT: SensitiveSpec<Accounts> = {
+  before: (ctx) => accounts(ctx, [ctx.req.params?.personCedula]),
+  after: ({ prior, res }) =>
+    res?.deleted ? accountsEntry((w) => `Le quitó la cuenta a ${w}`, (n) => `Les quitó la cuenta a ${n} personas`, prior?.people ?? [], 1) : null,
+};
+
+const bulkAccounts = (one: (w: string) => string, many: (n: string) => string, total: (res: Res, prior: Accounts) => number, extra?: (res: Res) => Partial<SensitiveInput>): SensitiveSpec<Accounts> => ({
+  before: (ctx) => accounts(ctx, ctx.req.body?.cedulas),
+  after: ({ prior, res }) => accountsEntry(one, many, prior?.people ?? [], total(res, prior), extra?.(res)),
+});
+
+export const SUSPEND = bulkAccounts(
+  (w) => `Suspendió la cuenta de ${w}`,
+  (n) => `Suspendió ${n} cuentas`,
+  (res) => Number(res?.changed ?? 0),
+  () => ({ tags: ['No puede entrar hasta que la reactives'] }),
+);
+
+export const REACTIVATE = bulkAccounts(
+  (w) => `Reactivó la cuenta de ${w}`,
+  (n) => `Reactivó ${n} cuentas`,
+  (res) => Number(res?.changed ?? 0),
+);
+
+export const ACCESS_UNTIL = bulkAccounts(
+  (w) => `Cambió el plazo de acceso de ${w}`,
+  (n) => `Cambió el plazo de acceso de ${n} cuentas`,
+  (res) => Number(res?.changed ?? 0),
+  (res) => {
+    const until = res?.accessUntil ? new Date(res.accessUntil) : null;
+    const text = until && !Number.isNaN(until.getTime()) ? `Hasta el ${dayText(until)}` : 'Sin plazo';
+    return { tags: [text], facts: [['Plazo', text]] };
+  },
+);
+
+export const UNLOCK = bulkAccounts(
+  (w) => `Desbloqueó la cuenta de ${w}`,
+  (n) => `Desbloqueó ${n} cuentas`,
+  (res, prior) => (Number(res?.unlocked ?? 0) > 0 ? (prior?.total ?? 0) : 0),
+  () => ({ tags: ['Estaba en pausa por intentos fallidos'] }),
+);
+
+export const BULK_RESET = bulkAccounts(
+  (w) => `Le cambió la clave a ${w}`,
+  (n) => `Les cambió la clave a ${n} cuentas`,
+  (res) => okRows(res).length,
+  () => ({ tags: ['Se cerraron sus sesiones'] }),
+);
+
+export const RESET_ONE: SensitiveSpec<Accounts> = {
+  before: (ctx) => accounts(ctx, [ctx.req.params?.personCedula]),
+  after: ({ prior, res }) =>
+    res
+      ? accountsEntry((w) => `Le cambió la clave a ${w}`, (n) => `Les cambió la clave a ${n} cuentas`, prior?.people ?? [], 1, {
+          tags: ['Se cerraron sus sesiones'],
+        })
+      : null,
+};
+
+// ---- Permisos de los coordinadores (Digitadores › Coordinadores) ----
+
+export const COORDINATOR_ACCESS: SensitiveSpec = {
+  after: async (ctx) => {
+    const clean = cleanAccessChange(ctx.req.body);
+    if ('error' in clean) return null;
+    const { names } = await ctx.log.peopleNames(ctx.campaignId, clean.cedulas, 3);
+    let verifierName: string | null = null;
+    if (typeof clean.set.verifier === 'string') {
+      const [v] = await ctx.log.tenantQuery<{ name: string }>(
+        ctx.campaignId,
+        (s) => `SELECT trim(concat_ws(' ', p."firstName", p."lastName")) AS name FROM ${s}.users u JOIN ${s}.persons p ON p.cedula = u."personCedula" WHERE u.username = $1`,
+        [clean.set.verifier],
+      );
+      verifierName = v?.name ?? null;
+    }
+    const entry = accessEntry(clean.set, Number(ctx.res?.updated ?? clean.cedulas.length), names, verifierName);
+    if (entry && Number(ctx.res?.accounts ?? 0) > 0) entry.tags = [...(entry.tags ?? []), `Se alargó la cuenta de ${es(Number(ctx.res.accounts))}`];
+    return entry;
+  },
+};
+
+// ---- Configuración ----
+
+export const SETTINGS: SensitiveSpec<Record<string, unknown> | null> = {
+  before: async (ctx) => (await ctx.log.tenantQuery(ctx.campaignId, (s) => `SELECT * FROM ${s}.system_settings WHERE id = 1`))[0] ?? null,
+  after: ({ req, prior, res }) => settingsEntries(req.body, prior, res),
+};
+
+// ---- Traspasos ----
+
+// «Pasar a otro digitador» (Digitadores › Asignaciones)
+export const MOVE_ASSIGNMENTS: SensitiveSpec<{ from: string[]; to: string | null }> = {
+  before: async (ctx) => {
+    const ids = (Array.isArray(ctx.req.body?.ids) ? ctx.req.body.ids : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0).slice(0, 5000);
+    const from = await ctx.log.tenantQuery<{ name: string }>(
+      ctx.campaignId,
+      (s) =>
+        `SELECT DISTINCT trim(concat_ws(' ', p."firstName", p."lastName")) AS name
+           FROM ${s}.digitizer_assignments a JOIN ${s}.persons p ON p.cedula = a."digitizerCedula" WHERE a.id = ANY($1::int[]) LIMIT 4`,
+      [ids],
+    );
+    return { from: from.map((r) => r.name).filter(Boolean), to: await nameOne(ctx, ctx.req.body?.to) };
+  },
+  after: ({ prior, res }) => {
+    const moved = Number(res?.moved ?? 0);
+    if (moved <= 0) return null;
+    const what = `${es(moved)} ${moved === 1 ? 'asignación' : 'asignaciones'}`;
+    const to = prior?.to ?? 'otro digitador';
+    return {
+      kind: 'traspaso',
+      title: `Pasó ${what} a ${to}`,
+      tags: [what, prior?.from.length ? `De ${prior.from.slice(0, 3).join(', ')}` : null],
+      facts: [
+        ['Qué', `${what} de digitación (Digitadores › Asignaciones)`],
+        ['De', prior?.from.join(', ') || null],
+        ['A', `${to} (digitador)`],
+      ],
+    };
+  },
+};
+
+// Editar un líder pasándolo a otro coordinador (Organización)
+export const MOVE_LEADER: SensitiveSpec<{ name: string | null; from: string | null; affiliates: number } | null> = {
+  before: async (ctx) => {
+    if (!ctx.req.body?.coordinatorCedula) return null;
+    const cedula = ctx.req.params?.cedula;
+    const [row] = await ctx.log.tenantQuery<{ coordinator: string | null }>(ctx.campaignId, (s) => `SELECT "coordinatorCedula" AS coordinator FROM ${s}.leaders WHERE "personCedula" = $1`, [cedula]);
+    if (!row || row.coordinator === ctx.req.body.coordinatorCedula) return null;
+    return {
+      name: await nameOne(ctx, cedula),
+      from: await nameOne(ctx, row.coordinator),
+      affiliates: await countOf(ctx, (s) => `SELECT count(*)::int AS n FROM ${s}.affiliates WHERE "leaderCedula" = $1`, [cedula]),
+    };
+  },
+  after: async (ctx) => {
+    if (!ctx.prior) return null;
+    const to = await nameOne(ctx, ctx.req.body?.coordinatorCedula);
+    const n = ctx.prior.affiliates;
+    return {
+      kind: 'traspaso',
+      title: ctx.prior.name ? `Pasó al líder ${ctx.prior.name} a otro coordinador` : 'Pasó un líder a otro coordinador',
+      people: n || null,
+      tags: [n ? `Con ${es(n)} ${n === 1 ? 'afiliado' : 'afiliados'}` : null],
+      facts: [
+        ['De', ctx.prior.from ? `${ctx.prior.from} (coordinador)` : null],
+        ['A', to ? `${to} (coordinador)` : null],
+      ],
+    };
+  },
+};
+
+// Editar un afiliado pasándolo a otro líder (Organización o la ficha)
+export const MOVE_AFFILIATE: SensitiveSpec<{ name: string | null; from: string | null } | null> = {
+  before: async (ctx) => {
+    if (!ctx.req.body?.leaderCedula) return null;
+    const cedula = ctx.req.params?.cedula;
+    const [row] = await ctx.log.tenantQuery<{ leader: string | null }>(ctx.campaignId, (s) => `SELECT "leaderCedula" AS leader FROM ${s}.affiliates WHERE "personCedula" = $1`, [cedula]);
+    if (!row || row.leader === ctx.req.body.leaderCedula) return null;
+    return { name: await nameOne(ctx, cedula), from: await nameOne(ctx, row.leader) };
+  },
+  after: async (ctx) => {
+    if (!ctx.prior) return null;
+    const to = await nameOne(ctx, ctx.req.body?.leaderCedula);
+    return {
+      kind: 'traspaso',
+      title: ctx.prior.name ? `Pasó al afiliado ${ctx.prior.name} a otro líder` : 'Pasó un afiliado a otro líder',
+      people: 1,
+      facts: [
+        ['De', ctx.prior.from ? `${ctx.prior.from} (líder)` : null],
+        ['A', to ? `${to} (líder)` : null],
+      ],
+    };
+  },
+};
+
+// ---- Borrados de uno en uno (los grandes ya quedan por el respaldo de antes, ver BackupBefore) ----
+
+export const DELETE_AFFILIATE: SensitiveSpec<string | null> = {
+  before: (ctx) => nameOne(ctx, ctx.req.params?.cedula),
+  after: ({ prior, req }) => {
+    const motive = deletionDetail(req.body);
+    return {
+      kind: 'borrado',
+      title: prior ? `Borró al afiliado ${prior}` : 'Borró un afiliado',
+      people: 1,
+      tags: [motive],
+      facts: [
+        ['Motivo', motive?.replace(/^Motivo: /, '') ?? null],
+        ['Desde', 'La ficha o Organización'],
+      ],
+    };
+  },
+};
+
+export const DELETE_LEADER: SensitiveSpec<{ name: string | null; affiliates: number }> = {
+  before: async (ctx) => ({
+    name: await nameOne(ctx, ctx.req.params?.cedula),
+    affiliates: await countOf(ctx, (s) => `SELECT count(*)::int AS n FROM ${s}.affiliates WHERE "leaderCedula" = $1`, [ctx.req.params?.cedula]),
+  }),
+  after: ({ prior }) => ({
+    kind: 'borrado',
+    title: prior?.name ? `Borró al líder ${prior.name}` : 'Borró un líder',
+    people: 1,
+    tags: [prior?.affiliates ? `Tenía ${es(prior.affiliates)} ${prior.affiliates === 1 ? 'afiliado' : 'afiliados'}` : null],
+  }),
+};
+
+export const DELETE_COORDINATOR: SensitiveSpec<{ name: string | null; leaders: number }> = {
+  before: async (ctx) => ({
+    name: await nameOne(ctx, ctx.req.params?.cedula),
+    leaders: await countOf(ctx, (s) => `SELECT count(*)::int AS n FROM ${s}.leaders WHERE "coordinatorCedula" = $1`, [ctx.req.params?.cedula]),
+  }),
+  after: ({ prior }) => ({
+    kind: 'borrado',
+    title: prior?.name ? `Borró al coordinador ${prior.name}` : 'Borró un coordinador',
+    people: 1,
+    tags: [prior?.leaders ? `Tenía ${es(prior.leaders)} ${prior.leaders === 1 ? 'líder' : 'líderes'}` : null],
+  }),
+};
+
+// ---- Digitadores (Digitadores › Equipo): una cuenta por ruta, por su cédula en la dirección ----
+
+const oneDigitizer = (one: (w: string) => string, extra: Partial<SensitiveInput> = {}): SensitiveSpec<Accounts> => ({
+  before: (ctx) => accounts(ctx, [ctx.req.params?.cedula]),
+  after: ({ prior }) => accountsEntry(one, (n) => one(`${n} digitadores`), prior?.people ?? [], 1, extra),
+});
+
+export const DIGITIZER_CREATED: SensitiveSpec = staffCreated('digitador');
+export const DIGITIZER_SUSPEND = oneDigitizer((w) => `Suspendió la cuenta de ${w}`, { tags: ['No puede entrar hasta que la reactives'] });
+export const DIGITIZER_REACTIVATE = oneDigitizer((w) => `Reactivó la cuenta de ${w}`);
+export const DIGITIZER_RESET = oneDigitizer((w) => `Le cambió la clave a ${w}`, { tags: ['Se cerraron sus sesiones'] });
+export const DIGITIZER_REMOVE = oneDigitizer((w) => `Quitó a ${w} de los digitadores`, { tags: ['Lo que digitó se queda'] });

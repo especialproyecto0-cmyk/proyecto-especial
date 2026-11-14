@@ -9,6 +9,8 @@ import { DigitizersService, type PersonInput } from './digitizers.service.js';
 import { DigitizerSheetsService } from './digitizer-sheets.service.js';
 import { parseSheetFilter } from './digitizer-sheets.rules.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { DIGITIZER_CREATED, DIGITIZER_REACTIVATE, DIGITIZER_REMOVE, DIGITIZER_RESET, DIGITIZER_SUSPEND, MOVE_ASSIGNMENTS } from '../sensitive-log/sensitive-specs.js';
 
 // El Excel lleno de «Digitar sin internet» (en memoria; hasta 10 MB)
 const EXCEL_FILE = FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -55,6 +57,7 @@ export class DigitizersController {
   // POST /digitizers/assignments/move   body: { ids, to } — «Pasar a otro digitador» (to = su cédula)
   @Post('assignments/move')
   @Roles('admin')
+  @Sensitive(MOVE_ASSIGNMENTS)
   moveAssignments(@Body() body: { ids?: unknown; to?: unknown }) {
     return this.digitizers.moveAssignments(body?.ids, body?.to);
   }
@@ -143,6 +146,7 @@ export class DigitizersController {
   // La contraseña solo se ve esta vez, como en Credenciales.
   @Post()
   @Roles('admin')
+  @Sensitive(DIGITIZER_CREATED)
   create(@Body() body: { firstName?: string; lastName?: string; scope?: unknown; accessUntil?: unknown }) {
     return this.digitizers.createDigitizer(body ?? {});
   }
@@ -193,18 +197,21 @@ export class DigitizersController {
 
   @Post(':cedula/suspend')
   @Roles('admin')
+  @Sensitive(DIGITIZER_SUSPEND)
   suspend(@Param('cedula') cedula: string) {
     return this.digitizers.setSuspended(cedula, true);
   }
 
   @Post(':cedula/reactivate')
   @Roles('admin')
+  @Sensitive(DIGITIZER_REACTIVATE)
   reactivate(@Param('cedula') cedula: string) {
     return this.digitizers.setSuspended(cedula, false);
   }
 
   @Post(':cedula/reset-password')
   @Roles('admin')
+  @Sensitive(DIGITIZER_RESET)
   resetPassword(@Param('cedula') cedula: string) {
     return this.digitizers.resetPassword(cedula);
   }
@@ -214,6 +221,7 @@ export class DigitizersController {
   @Delete(':cedula')
   @Roles('admin')
   @RequireSecurityCode()
+  @Sensitive(DIGITIZER_REMOVE)
   remove(@Param('cedula') cedula: string) {
     return this.digitizers.removeDigitizer(cedula);
   }

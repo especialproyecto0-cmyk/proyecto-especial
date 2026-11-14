@@ -62,6 +62,7 @@ import {
   TransportTrustedCar,
   PushSubscription,
 } from '../transport/transport.entities.js';
+import { SensitiveAlertSeen, SensitiveEntry } from '../sensitive-log/sensitive-log.entity.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, los datos "de país" — censo, puestos de votación, la lista
@@ -101,6 +102,9 @@ export const GLOBAL_ENTITIES = [
   GoogleSettings,
   GoogleCampaignSetting,
   GoogleRun,
+  // El historial de lo delicado de cada campaña (punto 11, ADR 0012): en public, como Movimientos
+  SensitiveEntry,
+  SensitiveAlertSeen,
 ];
 
 // De cada campaña (schema campaign_<id>): todo lo demás. Una entidad nueva

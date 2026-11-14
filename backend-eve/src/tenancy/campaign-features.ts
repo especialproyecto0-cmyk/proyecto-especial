@@ -91,6 +91,11 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   // y tiene digitadores; «Volvieron a entrar» y la línea de la ficha
   ['GET', new RegExp(`^/affiliate-removals/(count|returns|person/${SEG})$`)],
   ['POST', new RegExp(`^/affiliate-removals/returns/${SEG}/(keep|remove)$`)],
+
+  // El historial de lo delicado (ADR 0012): una Edil también descarga y borra. La vista previa
+  // avisa de cada descarga, y el Admin ve el historial y el aviso de descargas grandes.
+  ['GET', /^\/history(\/(alerts|export\.xlsx))?$/],
+  ['POST', /^\/history\/(exports|alerts\/seen)$/],
 ];
 
 export function isRouteAllowedForCampaign(type: CampaignType, method: string, path: string): boolean {

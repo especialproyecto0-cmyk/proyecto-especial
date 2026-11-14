@@ -9,6 +9,8 @@ import { RecordUpload } from '../movements/record-upload.interceptor.js';
 import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { DELETE_COORDINATOR } from '../sensitive-log/sensitive-specs.js';
 
 @Controller('coordinators')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -79,6 +81,7 @@ export class CoordinatorsController {
 
   @Delete(':cedula')
   @Roles('admin', 'supervisor')
+  @Sensitive(DELETE_COORDINATOR)
   remove(@Param('cedula') cedula: string) {
     return this.coordinatorsService.remove(cedula);
   }

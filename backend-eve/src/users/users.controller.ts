@@ -10,6 +10,8 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { campaignForUser } from '../auth/auth.service.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { ACCESS_UNTIL, BULK_GENERATE, BULK_RESET, BULK_STAFF, CREATE_ACCOUNT, REACTIVATE, REMOVE_ACCOUNT, RESET_ONE, staffCreated, SUSPEND, UNLOCK } from '../sensitive-log/sensitive-specs.js';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -29,6 +31,7 @@ export class UsersController {
 
   @Post()
   @Roles('admin')
+  @Sensitive(CREATE_ACCOUNT)
   create(@Body() data: any) {
     return this.usersService.create(data);
   }
@@ -36,6 +39,7 @@ export class UsersController {
   // POST /users/bulk-generate   body: { candidates: [{ personCedula, role }, ...] }
   @Post('bulk-generate')
   @Roles('admin')
+  @Sensitive(BULK_GENERATE)
   bulkGenerate(@Body('candidates') candidates: any[]) {
     return this.usersService.bulkGenerateCredentials(candidates);
   }
@@ -45,6 +49,7 @@ export class UsersController {
   // (Revisor, Pedagogo de Líderes, Pedagogo de Afiliados, Supervisor).
   @Post('staff/bulk-generate')
   @Roles('admin')
+  @Sensitive(BULK_STAFF)
   bulkCreateStaff(@Body() body: { role: UserRole; people: Array<{ firstName: string; lastName: string }> }) {
     return this.usersService.bulkCreateStaffAccounts(body.role, body.people ?? []);
   }
@@ -54,6 +59,7 @@ export class UsersController {
   // cédula, se genera un id sintético (ver createReviewer en el service).
   @Post('reviewers')
   @Roles('admin')
+  @Sensitive(staffCreated('reviewer'))
   createReviewer(@Body() body: { firstName: string; lastName: string }) {
     return this.usersService.createReviewer(body.firstName, body.lastName);
   }
@@ -62,6 +68,7 @@ export class UsersController {
   // Crea un Pedagogo nuevo (persona + credenciales) — mismo patrón que un Revisor.
   @Post('pedagogos')
   @Roles('admin')
+  @Sensitive(staffCreated('pedagogo'))
   createPedagogo(@Body() body: { firstName: string; lastName: string }) {
     return this.usersService.createPedagogo(body.firstName, body.lastName);
   }
@@ -70,6 +77,7 @@ export class UsersController {
   // Crea un Pedagogo de Afiliados nuevo — rol aparte del Pedagogo de Líderes.
   @Post('pedagogos-afiliados')
   @Roles('admin')
+  @Sensitive(staffCreated('pedagogo_afiliados'))
   createPedagogoAfiliados(@Body() body: { firstName: string; lastName: string }) {
     return this.usersService.createPedagogoAfiliados(body.firstName, body.lastName);
   }
@@ -78,6 +86,7 @@ export class UsersController {
   // Crea un Supervisor nuevo — un "admin" recortado (ver UserRole).
   @Post('supervisores')
   @Roles('admin')
+  @Sensitive(staffCreated('supervisor'))
   createSupervisor(@Body() body: { firstName: string; lastName: string }) {
     return this.usersService.createSupervisor(body.firstName, body.lastName);
   }
@@ -86,6 +95,7 @@ export class UsersController {
   // Crea un Visor nuevo — solo consulta, no puede actuar en nada (ver UserRole).
   @Post('visores')
   @Roles('admin')
+  @Sensitive(staffCreated('viewer'))
   createViewer(@Body() body: { firstName: string; lastName: string }) {
     return this.usersService.createViewer(body.firstName, body.lastName);
   }
@@ -94,6 +104,7 @@ export class UsersController {
   // Crea un Llamador nuevo — solo registra llamadas a Afiliados (ver UserRole).
   @Post('llamadores')
   @Roles('admin')
+  @Sensitive(staffCreated('llamador'))
   createLlamador(@Body() body: { firstName: string; lastName: string }) {
     return this.usersService.createLlamador(body.firstName, body.lastName);
   }
@@ -117,6 +128,7 @@ export class UsersController {
   // DELETE /users/by-cedula/:personCedula
   @Delete('by-cedula/:personCedula')
   @Roles('admin')
+  @Sensitive(REMOVE_ACCOUNT)
   deleteByCedula(@Param('personCedula') personCedula: string) {
     return this.usersService.deleteByPersonCedula(personCedula);
   }
@@ -138,12 +150,14 @@ export class UsersController {
   // Suspender / reactivar (uno o varios): body { cedulas }
   @Post('suspend')
   @Roles('admin')
+  @Sensitive(SUSPEND)
   suspend(@Body('cedulas') cedulas?: string[]) {
     return this.usersService.setSuspended(cedulas, true);
   }
 
   @Post('reactivate')
   @Roles('admin')
+  @Sensitive(REACTIVATE)
   reactivate(@Body('cedulas') cedulas?: string[]) {
     return this.usersService.setSuspended(cedulas, false);
   }
@@ -151,6 +165,7 @@ export class UsersController {
   // Plazo de acceso (uno o varios): body { cedulas, until } — until en ISO, o null para quitarlo
   @Post('access-until')
   @Roles('admin')
+  @Sensitive(ACCESS_UNTIL)
   setAccessUntil(@Body() body: { cedulas?: string[]; until?: string | null }) {
     return this.usersService.setAccessUntil(body?.cedulas, body?.until ?? null);
   }
@@ -159,12 +174,14 @@ export class UsersController {
   // body { cedulas }
   @Post('unlock-login')
   @Roles('admin')
+  @Sensitive(UNLOCK)
   unlockLogin(@Body('cedulas') cedulas?: string[]) {
     return this.usersService.unlockLogin(cedulas);
   }
 
   @Post('bulk-reset-password')
   @Roles('admin')
+  @Sensitive(BULK_RESET)
   bulkResetPasswords(@Body('cedulas') cedulas?: string[]) {
     return this.usersService.bulkResetPasswords(cedulas);
   }
@@ -172,6 +189,7 @@ export class UsersController {
   // PATCH /users/by-cedula/:personCedula/reset-password   body opcional: { specialCode }
   @Patch('by-cedula/:personCedula/reset-password')
   @Roles('admin')
+  @Sensitive(RESET_ONE)
   async resetPassword(@Param('personCedula') personCedula: string, @Body('specialCode') specialCode: string | undefined, @Req() req: any) {
     const result = await this.usersService.resetPassword(personCedula, specialCode);
     // El admin que se da una contraseña nueva a sí mismo (por ejemplo, porque en

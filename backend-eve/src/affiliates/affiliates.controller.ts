@@ -19,6 +19,8 @@ import { DataVersions } from '../tenancy/data-versions.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
 
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { DELETE_AFFILIATE, MOVE_AFFILIATE } from '../sensitive-log/sensitive-specs.js';
 
 // Informes y Gráficas aceptan lo armado hasta hace 2 minutos; hasta 15 minutos
 // se sirve enseguida y se arma lo nuevo por detrás (ver SharedJsonCache).
@@ -413,6 +415,7 @@ export class AffiliatesController {
   // Editar datos y/o transferir a otro líder (mismo endpoint: leaderCedula es opcional)
   @Patch(':cedula')
   @Roles('admin', 'supervisor')
+  @Sensitive(MOVE_AFFILIATE)
   update(@Param('cedula') cedula: string, @Body() data: any) {
     return this.affiliatesService.update(cedula, data);
   }
@@ -420,6 +423,7 @@ export class AffiliatesController {
   // body (opcional): { reason, note } — el porqué queda en el rastro de eliminados
   @Delete(':cedula')
   @Roles('admin', 'supervisor')
+  @Sensitive(DELETE_AFFILIATE)
   async remove(@Param('cedula') cedula: string, @Body() body: { reason?: unknown; note?: unknown } = {}, @Req() req?: any) {
     const { reason, reasonNote } = cleanReason(body?.reason, body?.note);
     return this.affiliatesService.remove(cedula, { byName: await this.whoName(req), reason, reasonNote, source: 'ficha' });

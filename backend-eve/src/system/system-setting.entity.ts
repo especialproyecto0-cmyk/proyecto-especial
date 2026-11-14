@@ -26,6 +26,11 @@ export class SystemSetting {
   @Column({ default: false })
   leadersOnlyNameAndCedula: boolean;
 
+  // El aviso de descargas grandes en el Inicio del Admin (punto 11 del contexto, ADR 0012): sale cuando
+  // otra persona descarga, imprime o comparte más de estas personas con celular o dirección. 0 = no avisar.
+  @Column({ type: 'int', default: 1000 })
+  bigDownloadAlert: number;
+
   // Con un municipio (ej. "BARRANQUILLA"), los Líderes solo ven a los
   // afiliados que según el censo votan ahí — mismo alcance que
   // hideNotFoundFromLeaders (sus listas y el panel del Coordinador). Vacío: se

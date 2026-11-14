@@ -12,6 +12,8 @@ import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
 import { DataVersions } from '../tenancy/data-versions.js';
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { DELETE_LEADER, MOVE_LEADER } from '../sensitive-log/sensitive-specs.js';
 
 @Controller('leaders')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -100,12 +102,14 @@ export class LeadersController {
   // Editar datos y/o transferir a otro coordinador (mismo endpoint: coordinatorCedula es opcional)
   @Patch(':cedula')
   @Roles('admin', 'supervisor')
+  @Sensitive(MOVE_LEADER)
   update(@Param('cedula') cedula: string, @Body() data: any) {
     return this.leadersService.update(cedula, data);
   }
 
   @Delete(':cedula')
   @Roles('admin', 'supervisor')
+  @Sensitive(DELETE_LEADER)
   remove(@Param('cedula') cedula: string) {
     return this.leadersService.remove(cedula);
   }

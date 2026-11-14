@@ -224,6 +224,11 @@ POST   /groups                                                          admin
 DELETE /groups/:code                                                    admin, supervisor
 GET    /groups/:code                                                    admin, coordinator, supervisor, viewer
 PATCH  /groups/:code                                                    admin, supervisor
+GET    /history                                                         admin
+GET    /history/alerts                                                  admin
+POST   /history/alerts/seen                                             admin
+GET    /history/export.xlsx                                             admin
+POST   /history/exports                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante, encargado_punto
 GET    /leaders                                                         admin, supervisor, viewer
 POST   /leaders                                                         admin
 DELETE /leaders/:cedula                                                 admin, supervisor
@@ -401,6 +406,8 @@ GET    /platform/google                                                 superadm
 PATCH  /platform/google                                                 superadmin
 PATCH  /platform/google/campaigns/:id                                   superadmin
 POST   /platform/google/test                                            superadmin
+GET    /platform/history                                                superadmin
+GET    /platform/history/export.xlsx                                    superadmin
 POST   /platform/integrate                                              superadmin
 GET    /platform/integrate/jobs                                         superadmin
 POST   /platform/integrate/preview                                      superadmin

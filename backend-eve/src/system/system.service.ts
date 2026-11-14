@@ -14,6 +14,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { sumInParts } from '../shared/in-parts.js';
 import { deletePhoto, isRegistryPhotoKey } from '../storage/photo-storage.js';
 import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.entity.js';
+import { cleanAlertFrom, DEFAULT_ALERT_FROM } from '../sensitive-log/sensitive-rules.js';
 
 export interface SettingsPatch {
   hideNotFoundFromLeaders?: unknown;
@@ -21,6 +22,7 @@ export interface SettingsPatch {
   requireLocation?: unknown;
   leadersMunicipality?: unknown;
   pedagogosSeeHistory?: unknown;
+  bigDownloadAlert?: unknown;
 }
 
 export interface SystemSettingsResponse {
@@ -32,6 +34,8 @@ export interface SystemSettingsResponse {
   requireLocation: boolean;
   // El Pedagogo de Líderes ve el historial de visitas de cada líder (ver SystemSetting)
   pedagogosSeeHistory: boolean;
+  // El aviso de descargas grandes: de más de cuántas personas (0 = no avisar, ver SystemSetting)
+  bigDownloadAlert: number;
   clientMode: boolean;
   // Tipo de la campaña de quien pregunta (decide su menú, ver campaign-features.ts).
   campaignType: CampaignType;
@@ -312,6 +316,11 @@ export class SystemService {
     if (typeof patch.leadersOnlyNameAndCedula === 'boolean') setting.leadersOnlyNameAndCedula = patch.leadersOnlyNameAndCedula;
     if (typeof patch.requireLocation === 'boolean') setting.requireLocation = patch.requireLocation;
     if (typeof patch.pedagogosSeeHistory === 'boolean') setting.pedagogosSeeHistory = patch.pedagogosSeeHistory;
+    if (patch.bigDownloadAlert !== undefined) {
+      const from = cleanAlertFrom(patch.bigDownloadAlert);
+      if (typeof from !== 'number') throw new BadRequestException(from.error);
+      setting.bigDownloadAlert = from;
+    }
     if (patch.leadersMunicipality !== undefined) {
       const municipality = typeof patch.leadersMunicipality === 'string' ? patch.leadersMunicipality.trim() : '';
       if (municipality.length > 120) throw new BadRequestException('Ese municipio no es válido');
@@ -340,6 +349,7 @@ export class SystemService {
       leadersMunicipality: setting.leadersMunicipality ?? null,
       requireLocation: setting.requireLocation,
       pedagogosSeeHistory: setting.pedagogosSeeHistory ?? false,
+      bigDownloadAlert: setting.bigDownloadAlert ?? DEFAULT_ALERT_FROM,
       clientMode: process.env.CLIENT_MODE === 'true',
       campaignType: this.tenancy?.findCampaign(this.tenancy.currentCampaignId() ?? -1)?.type ?? 'concejal',
     };

@@ -63,6 +63,18 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       expect(edil(m, p), `${m} ${p}`).toBe(true);
   });
 
+  it('Edil: el historial de lo delicado (lo ve el Admin; la vista previa avisa de cada descarga)', () => {
+    for (const [m, p] of [
+      ['GET', '/history'],
+      ['GET', '/history/alerts'],
+      ['GET', '/history/export.xlsx'],
+      ['POST', '/history/exports'],
+      ['POST', '/history/alerts/seen'],
+    ])
+      expect(edil(m, p), `${m} ${p}`).toBe(true);
+    expect(edil('DELETE', '/history')).toBe(false);
+  });
+
   it('Edil: la foto de la persona (ficha, Manual y Fotos de personas en bloque)', () => {
     for (const [m, p] of [
       ['GET', '/person-photos/123'],

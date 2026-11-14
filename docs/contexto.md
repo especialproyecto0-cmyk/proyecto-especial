@@ -1459,8 +1459,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       camino a pie…») apenas se abre la pantalla. Hoy solo sale después de escoger «¿De quién?».
     - Limpiar dos notas: cerrar el punto 30 (la presentación del 7 nov ya pasó) y marcar como hecho «Prender Routes
       API» en `docs/por-checar-al-montar.md` (lo hizo el usuario el 13 nov).
-    - Ofrecida: una guía paso a paso para cambiar las claves de Railway y prender la verificación en dos pasos del
-      Super Admin (ver `docs/por-checar-al-montar.md`).
+    - Ofrecida: una guía paso a paso para cambiar las claves de Railway (por el incidente de Railway del 21 oct) y,
+      opcional, el límite diario de Google Cloud (ver `docs/por-checar-al-montar.md`). La verificación en dos pasos
+      del Super Admin ya está activa (lo confirmó el usuario el 14 nov).
 
 ## 10. Historial de entregas
 

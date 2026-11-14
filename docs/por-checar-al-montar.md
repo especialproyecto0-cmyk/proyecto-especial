@@ -153,8 +153,11 @@ reales. Se van tachando a medida que se hacen.
       (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`: crear una nueva en IAM,
       ponerla en Railway, y después desactivar la vieja),
       `SUPERADMIN_PASSWORD` y `GOOGLE_MAPS_API_KEY`.
-- [ ] **Verificación en dos pasos del Super Admin** (obligatoria desde
-      octubre 2026; ver `backend-eve/src/auth/two-factor.service.ts`):
+- [x] **Verificación en dos pasos del Super Admin** (obligatoria desde
+      octubre 2026; ver `backend-eve/src/auth/two-factor.service.ts`).
+      **Activa** (lo confirmó el usuario el 14 nov 2026). Lo de abajo queda
+      como referencia (no cambiar `SUPERADMIN_2FA_KEY`; los 10 códigos de
+      respaldo, guardados fuera del celular):
       - **Antes de subir:** crear en Railway la variable `SUPERADMIN_2FA_KEY`,
         un texto largo al azar (como `JWT_SECRET`). Es la llave con la que se
         guarda cifrada la clave de la app de autenticación. Si no está, el

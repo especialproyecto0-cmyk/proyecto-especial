@@ -324,7 +324,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       20 MB en 10 s). Propuesta: mirar su tamaño cada mes en Respaldos y, si crece mucho, hacer el
       punto 7 (respaldos por partes).
 
-11. **Historial de lo delicado** — **Hecho, en la rama (15 nov 2026; ADR 0012), falta «súbelo a main»**,
+11. **Historial de lo delicado** — **Hecho, en main (15 nov 2026; ADR 0012)**,
     con «Dale hazlo» sobre la maqueta https://claude.ai/artifact/Q5KV9SX1e7dH6Cizvq7wBk (privada). Idea del 1 nov 2026: quién borró,
     movió, cambió permisos o exportó datos (Excel con celulares y direcciones), para saber quién fue si algo
     se pierde o se filtra. Antes solo quedaban los borrados, en Movimientos (punto 38), para el Super Admin.
@@ -1519,7 +1519,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 - **15 nov 2026** — Historial de lo delicado (punto 11, ADR 0012), con «Dale hazlo» sobre la maqueta y lo decidido
   el 14 nov (nada del Super Admin para el Admin; un año más después de borrada la campaña; aviso desde 1.000
-  personas). En la rama `claude/dreamy-mendel-nnvhaw`; falta «súbelo a main».
+  personas). Subido a main con «subelo» (main no había avanzado y la otra sesión no tenía nada nuevo).
   - Admin › Administración › «Historial», el aviso de descargas grandes en el Inicio, «Avisarme de descargas
     grandes» en Configuración y Super Admin › Seguridad › «Historial de las campañas».
   - Pruebas: servidor 1034, pantallas 769; lint y compilación sin errores nuevos.

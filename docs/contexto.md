@@ -1575,6 +1575,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         `AuthService.setupConfirm`. `[adm2-flujo]` ahora también saca códigos nuevos, cambia de celular y revisa
         el Historial del Admin.
 
+49. **Recuperar una cuenta quitada (mismo usuario, mismo historial)** — **Propuesto (17 nov 2026)**, sin
+    programar. Pedido del usuario: si quita a 3 pedagogos y vuelven, que tengan el mismo usuario y no uno nuevo,
+    sin tener que asignarles todo otra vez ni quedar con otro historial.
+    - Hoy: «Quitar la cuenta» borra solo la cuenta. Lo que hizo (visitas, fotos, llamadas, lo digitado) se queda,
+      pero amarrado a su identificación interna (PED-…, LLA-…). Si se crea otra vez, nace otra persona con otro
+      usuario (ej. «maria.pedagogo2»): el historial queda partido y hay que asignarle todo de nuevo. Al digitador,
+      además, se le borran sus asignaciones. «Suspender» y «Reactivar» ya conservan todo, pero hay que elegirlo
+      antes.
+    - Propuesta:
+      1. «Quitar la cuenta» la guarda en **«Cuentas quitadas»** (en Credenciales, con buscador y por partes), sin
+         poder entrar. **«Recuperar»** le devuelve el mismo usuario, su historial, lo que tenía asignado (si alguien
+         más ya lo tiene, se lo dice) y una contraseña nueva, que se muestra una vez, como «Nueva contraseña».
+      2. Al crear una cuenta con el mismo nombre y rol de una quitada, EVE pregunta: «Ya existió MARÍA GÓMEZ como
+         Pedagoga (quitada el 3 de octubre). ¿La recuperas con su mismo usuario e historial, o creas una nueva?».
+      3. En la ventana de quitar: «¿Puede volver? Mejor suspéndela: no entra, pero conserva todo».
+      4. Para todas las cuentas menos el Admin. El digitador vuelve a ocupar cupo; si no hay, lo dice. Queda en el
+         Historial de lo delicado («Recuperó la cuenta de…»).
+      5. El usuario de una cuenta quitada queda reservado: nadie más lo recibe.
+    - Por dentro: las quitadas van a una tabla aparte (con lo que tenían asignado), así las listas y conteos de
+      hoy no cambian.
+    - Por decidir: (a) contraseña nueva al recuperar (recomendado) o la de antes; (b) si «BORRAR CREDENCIALES»
+      también las deja en «Cuentas quitadas» (recomendado: sí, se pueden recuperar de una en una); (c) si
+      «Cuentas quitadas» tiene «Borrar para siempre» (recomendado: no; aunque sean miles, son filas livianas).
+    - Antes de programar: maqueta de «Cuentas quitadas», de la pregunta al crear y de la ventana de quitar.
+
 ## 10. Historial de entregas
 
 - **17 nov 2026** — Historial: lo que hace el Admin con su verificación en dos pasos (puntos 11 y 48), con «dale,

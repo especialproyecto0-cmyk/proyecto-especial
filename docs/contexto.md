@@ -1516,7 +1516,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       del Super Admin ya está activa (lo confirmó el usuario el 14 nov).
 
 48. **Verificación en dos pasos para el Admin de campaña** — **Programado (17 nov 2026)**, con «dale hazlo así como
-    recomiendas» (las tres propuestas de abajo, tal cual); en la rama, falta subirlo a main. Pedido
+    recomiendas» (las tres propuestas de abajo, tal cual); subido a main con «cuando pase la QA lo subes a main». Pedido
     del usuario: «hagamos la doble verificación de los admin de campaña, pero que el Super Admin pueda quitarla cuando
     quiera». (El 1 nov se había dejado para después: ver §8.)
     - Maqueta (8 pantallas): https://claude.ai/artifact/QHRpKxr4fga2W7ppn8rBuh (privada).
@@ -1555,6 +1555,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         (`makeCampaign`), y `[sup-crear]` revisa que el interruptor salga prendido y lo apaga.
 
 ## 10. Historial de entregas
+
+- **17 nov 2026** — Verificación en dos pasos del Admin de campaña (punto 48), con «dale hazlo así como
+  recomiendas» sobre la maqueta. Subido a main con «cuando pase la QA lo subes a main» (main no había avanzado).
+  - Super Admin › Campañas: interruptor por campaña (prendido en las nuevas, apagado en las de hoy), cómo va cada
+    Admin, «Apagar» y «Quitársela (perdió el celular)» con su código; queda en el Historial de lo delicado.
+  - El Admin: la activa al entrar, entra con el código, «No pedirlo en este equipo por 30 días», «Seguridad de tu
+    cuenta» en el menú (cambiar de celular, códigos nuevos, olvidar equipos) y cerrar sesiones pide el código.
+    También en las campañas de Edil.
+  - Pruebas: servidor 1040, pantallas 772; lint y compilación sin errores nuevos.
+  - Navegador, en la base local (restaurada al final), en computador y celular: el recorrido completo, sin errores.
+  - QA completa que mira: 4907 bien, 0 fallas (17 saltadas). Encontró dos cosas, ya arregladas: el estado se
+    pedía con POST al mirar el menú (ahora GET) y la Edil no dejaba pasar las rutas nuevas.
+  - QA completa que escribe: 128 bien, 0 fallas; nueva `59-dos-pasos-admin` con `[adm2-flujo]` y
+    `[adm2-pantallas]`, y la base quedó como estaba.
 
 - **15 nov 2026** — Historial de lo delicado (punto 11, ADR 0012), con «Dale hazlo» sobre la maqueta y lo decidido
   el 14 nov (nada del Super Admin para el Admin; un año más después de borrada la campaña; aviso desde 1.000

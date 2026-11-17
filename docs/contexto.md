@@ -1515,6 +1515,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       opcional, el límite diario de Google Cloud (ver `docs/por-checar-al-montar.md`). La verificación en dos pasos
       del Super Admin ya está activa (lo confirmó el usuario el 14 nov).
 
+48. **Verificación en dos pasos para el Admin de campaña** — **Propuesta (17 nov 2026)**; falta el «dale». Pedido
+    del usuario: «hagamos la doble verificación de los admin de campaña, pero que el Super Admin pueda quitarla cuando
+    quiera». (El 1 nov se había dejado para después: ver §8.)
+    - Maqueta (8 pantallas): https://claude.ai/artifact/QHRpKxr4fga2W7ppn8rBuh (privada).
+    - La misma que ya usa el Super Admin: app de autenticación (Google o Microsoft Authenticator), 6 números que
+      cambian cada 30 s, 10 códigos de respaldo, 5 códigos malos seguidos pausan 15 minutos. Se reusan sus pantallas.
+    - El Super Admin, en Campañas, en cada campaña: interruptor «Verificación en dos pasos del Admin» y el estado de
+      cada Admin («Activa desde…» o «Pendiente: la activa al entrar»). Apagarla y «Quitársela (perdió el celular)» le
+      piden su propio código y quedan en Movimientos. Apagarla guarda lo que el Admin activó (al prenderla otra vez no
+      tiene que activarla de nuevo). Quitársela: su celular de antes deja de servir, se le cierran las sesiones y la
+      activa otra vez al entrar; opcional, darle también una contraseña nueva. «Entrar como soporte» no cambia.
+    - El Admin: la activa una sola vez al entrar (sin activarla no entra), guarda sus códigos de respaldo y después
+      escribe el código cada vez que entra. En «Seguridad de tu cuenta»: cambiar de celular, generar códigos nuevos y
+      ver y olvidar los equipos donde no le pide el código. No la puede apagar.
+    - Para decidir: (1) arranque: propuesta, prendida en las campañas nuevas y apagada en las de hoy hasta que el Super
+      Admin la prenda; (2) «No pedirlo en este equipo por 30 días»: propuesta, sí; (3) solo el Admin por ahora
+      (Supervisor y Visor después).
+
 ## 10. Historial de entregas
 
 - **15 nov 2026** — Historial de lo delicado (punto 11, ADR 0012), con «Dale hazlo» sobre la maqueta y lo decidido

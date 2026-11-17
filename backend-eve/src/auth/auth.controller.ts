@@ -7,9 +7,13 @@ import type { UserRole } from '../users/user.entity.js';
 import { clientConnection } from './client-connection.js';
 import { TwoFactorService } from './two-factor.service.js';
 import { LoginSessions, NOT_IN_SUPPORT, deviceFrom } from './login-sessions.service.js';
+import { AdminTwoFactorService } from './admin-two-factor.service.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
 
 // Quien pide su lista de sesiones (ver jwt.strategy.ts)
 interface SessionUser {
+    userId?: number;
+    role?: string;
     username: string;
     campaignId: number | null;
     sessionId: string | null;
@@ -29,33 +33,96 @@ export class AuthController {
         private readonly authService: AuthService,
         private readonly twoFactor: TwoFactorService,
         private readonly sessions: LoginSessions,
+        private readonly adminTwoFactor: AdminTwoFactorService,
+        private readonly tenancy: TenancyService,
     ) { }
+
+    // El Admin, con la verificación en dos pasos activa: lo delicado le pide el código (punto 48)
+    private adminOf(user: SessionUser) {
+        const { username, campaignId } = ownerOf(user);
+        if (!campaignId || !user.userId) throw new ForbiddenException(NOT_IN_SUPPORT);
+        return { cid: campaignId, userId: user.userId, username };
+    }
+
+    private async codeIfActive(user: SessionUser, code: unknown, req: any) {
+        if (user.role !== 'admin' || !user.campaignId || !user.userId) return;
+        const campaign = this.tenancy.findCampaign(user.campaignId);
+        if (campaign && (await this.adminTwoFactor.isActive(campaign, user.userId, 'admin')))
+            await this.adminTwoFactor.verifyInPanel(this.adminOf(user), code, clientConnection(req));
+    }
 
     // La conexión, para el límite de intentos por conexión (ver LoginAttempts).
     // app: entra desde la app instalada (para la lista de sesiones abiertas).
     @Post('login')
-    login(@Body() body: { username: string; password: string; app?: boolean }, @Req() req: any) {
-        return this.authService.login(body.username, body.password, clientConnection(req), deviceFrom(req, body));
+    // trusted: la ficha de «No pedirlo en este equipo por 30 días» (el Admin de campaña, punto 48)
+    login(@Body() body: { username: string; password: string; app?: boolean; trusted?: string }, @Req() req: any) {
+        return this.authService.login(body.username, body.password, clientConnection(req), deviceFrom(req, body), body?.trusted);
     }
 
-    // Verificación en dos pasos del Super Admin (ver two-factor.service.ts).
+    // Verificación en dos pasos del Super Admin (ver two-factor.service.ts) y del Admin de campaña
+    // (admin-two-factor.service.ts): el pase corto dice cuál. remember: «No pedirlo en este equipo
+    // por 30 días» (solo el Admin de campaña).
     // ticket: el pase corto que respondió /auth/login con la contraseña buena.
     // POST /auth/login/code   body: { ticket, code } — el código de la app o uno de respaldo
     @Post('login/code')
-    loginCode(@Body() body: { ticket: string; code: string; app?: boolean }, @Req() req: any) {
-        return this.twoFactor.loginWithCode(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body));
+    loginCode(@Body() body: { ticket: string; code: string; app?: boolean; remember?: boolean }, @Req() req: any) {
+        return this.authService.loginCode(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body), body?.remember);
     }
 
     // POST /auth/login/setup   body: { ticket } — activarla: la clave para el QR
     @Post('login/setup')
     setupStart(@Body('ticket') ticket: string) {
-        return this.twoFactor.setupStart(ticket);
+        return this.authService.setupStart(ticket);
     }
 
     // POST /auth/login/setup/confirm   body: { ticket, code } — el primer código de la app
     @Post('login/setup/confirm')
-    setupConfirm(@Body() body: { ticket: string; code: string; app?: boolean }, @Req() req: any) {
-        return this.twoFactor.setupConfirm(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body));
+    setupConfirm(@Body() body: { ticket: string; code: string; app?: boolean; remember?: boolean }, @Req() req: any) {
+        return this.authService.setupConfirm(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body), body?.remember);
+    }
+
+    // ---- «Seguridad de tu cuenta»: el Admin de campaña y su verificación en dos pasos ----
+
+    // POST /auth/two-factor   body: { trusted? } — cómo está (trusted: para marcar «Este equipo»)
+    @Post('two-factor')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    twoFactorStatus(@Req() req: { user: SessionUser }, @Body() body: { trusted?: string }) {
+        const t = this.adminOf(req.user);
+        const campaign = this.tenancy.findCampaign(t.cid);
+        return this.adminTwoFactor.status(t.cid, t.userId, campaign?.adminTwoFactor === true, body?.trusted);
+    }
+
+    // Cambiar de celular: el código del de ahora, después el QR nuevo y su primer código
+    @Post('two-factor/phone')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    twoFactorPhone(@Req() req: any, @Body() body: { code?: string }) {
+        return this.adminTwoFactor.changePhoneStart(this.adminOf(req.user), body?.code, clientConnection(req));
+    }
+
+    @Post('two-factor/phone/confirm')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    twoFactorPhoneConfirm(@Req() req: any, @Body() body: { code?: string }) {
+        return this.adminTwoFactor.changePhoneConfirm(this.adminOf(req.user), body?.code, clientConnection(req));
+    }
+
+    // Códigos de respaldo nuevos (los de antes dejan de servir)
+    @Post('two-factor/recovery-codes')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    twoFactorCodes(@Req() req: any, @Body() body: { code?: string }) {
+        return this.adminTwoFactor.newCodes(this.adminOf(req.user), body?.code, clientConnection(req));
+    }
+
+    // «Olvidar» un equipo: vuelve a pedir el código la próxima vez
+    @Post('two-factor/devices/:id/forget')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    twoFactorForget(@Req() req: { user: SessionUser }, @Param('id') id: string) {
+        const t = this.adminOf(req.user);
+        return this.adminTwoFactor.forgetDevice(t.cid, t.userId, id);
     }
 
     // POST /auth/switch-role   body: { role: 'coordinator' | 'leader' }
@@ -88,15 +155,20 @@ export class AuthController {
     @Post('sessions/:id/close')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('admin', 'supervisor', 'viewer')
-    closeSession(@Req() req: { user: SessionUser }, @Param('id') id: string) {
-        return this.sessions.close(ownerOf(req.user), id, req.user.sessionId);
+    // body.code: el Admin con la verificación en dos pasos activa escribe su código
+    async closeSession(@Req() req: any, @Param('id') id: string, @Body() body: { code?: string }) {
+        const owner = ownerOf(req.user);
+        await this.codeIfActive(req.user, body?.code, req);
+        return this.sessions.close(owner, id, req.user.sessionId);
     }
 
     // «Cerrar las otras»: todas menos la de este equipo
     @Post('sessions/close-others')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('admin', 'supervisor', 'viewer')
-    closeOtherSessions(@Req() req: { user: SessionUser }) {
-        return this.sessions.closeOthers(ownerOf(req.user), req.user.sessionId);
+    async closeOtherSessions(@Req() req: any, @Body() body: { code?: string }) {
+        const owner = ownerOf(req.user);
+        await this.codeIfActive(req.user, body?.code, req);
+        return this.sessions.closeOthers(owner, req.user.sessionId);
     }
 }

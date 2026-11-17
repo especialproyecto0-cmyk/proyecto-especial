@@ -72,6 +72,12 @@ export class Campaign {
   @Column({ type: 'varchar', nullable: true })
   discreetName: string | null;
 
+  // Verificación en dos pasos del Admin (docs/contexto.md, punto 48): la prende o la apaga el
+  // Super Admin. Las campañas nuevas la traen prendida (PlatformService.createCampaign); las de
+  // antes quedaron apagadas.
+  @Column({ default: false })
+  adminTwoFactor: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 }

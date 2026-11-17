@@ -137,7 +137,15 @@ describe('PlatformService: el modo discreto lo maneja el Super Admin', () => {
   it('crear la campaña ya discreta', async () => {
     const { service, tenancy } = build();
     await service.createCampaign({ name: 'Edil', type: 'edil', adminFirstName: 'Ana', adminLastName: 'Ruiz', discreet: true, discreetName: '' });
-    expect(tenancy.updateCampaign).toHaveBeenCalledWith(3, { discreet: true, discreetName: null });
+    // La verificación en dos pasos del Admin sale prendida en las campañas nuevas (punto 48)
+    expect(tenancy.updateCampaign).toHaveBeenCalledWith(3, { discreet: true, discreetName: null, adminTwoFactor: true });
+  });
+
+  it('crear la campaña sin la verificación en dos pasos del Admin', async () => {
+    const { service, tenancy } = build();
+    await service.createCampaign({ name: 'Edil', type: 'edil', adminFirstName: 'Ana', adminLastName: 'Ruiz', adminTwoFactor: false });
+    // Apagada es como nace la columna: no hay nada que guardar
+    expect(tenancy.updateCampaign).not.toHaveBeenCalled();
   });
 
   it('la dirección neutra, limpia; vacía la quita', async () => {

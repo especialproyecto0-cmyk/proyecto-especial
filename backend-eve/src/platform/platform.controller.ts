@@ -6,6 +6,7 @@ import { PlatformService } from './platform.service.js';
 import { CampaignOpsService } from './campaign-ops.service.js';
 import type { CampaignUpdate, CreateCampaignInput } from './platform.service.js';
 import { describeDevice } from '../auth/session-device.js';
+import { clientConnection } from '../auth/client-connection.js';
 
 // Rutas solo del Super Admin.
 @Controller('platform')
@@ -192,6 +193,21 @@ export class PlatformController {
   @Roles('superadmin')
   integrateSelected(@Body() body: Record<string, unknown>, @Req() req: { user: { username: string } }) {
     return this.campaignOps.integrateSelected(body, req.user.username);
+  }
+
+  // Verificación en dos pasos del Admin (punto 48)
+  // PATCH /platform/campaigns/:id/admin-two-factor   body: { on, code } — apagarla pide el código
+  @Patch('campaigns/:id/admin-two-factor')
+  @Roles('superadmin')
+  setAdminTwoFactor(@Param('id', ParseIntPipe) id: number, @Body() body: { on?: unknown; code?: unknown }, @Req() req: any) {
+    return this.platformService.setAdminTwoFactor(id, body?.on, body?.code, { username: req.user.username, device: describeDevice(req.headers?.['user-agent']) }, clientConnection(req));
+  }
+
+  // POST /platform/campaigns/:id/admins/:userId/two-factor/reset   body: { code } — quitársela (perdió el celular)
+  @Post('campaigns/:id/admins/:userId/two-factor/reset')
+  @Roles('superadmin')
+  resetAdminTwoFactor(@Param('id', ParseIntPipe) id: number, @Param('userId', ParseIntPipe) userId: number, @Body() body: { code?: unknown }, @Req() req: any) {
+    return this.platformService.resetAdminTwoFactor(id, userId, body?.code, { username: req.user.username, device: describeDevice(req.headers?.['user-agent']) }, clientConnection(req));
   }
 
   @Post('campaigns/:id/enter')

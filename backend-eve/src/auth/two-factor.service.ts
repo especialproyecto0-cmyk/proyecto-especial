@@ -42,7 +42,7 @@ import { DeviceInfo, LoginSessions } from './login-sessions.service.js';
 // Railway con SUPERADMIN_2FA_RESET (ver tenancy.bootstrap.ts).
 
 export const WRONG_CODE = 'Ese código no es correcto';
-const WRONG_NEW_CODE =
+export const WRONG_NEW_CODE =
   'Ese código no es correcto. Revisa que sea el de EVE y que el celular tenga la hora automática.';
 export const TICKET_MINUTES = 10;
 const TICKET_EXPIRED = `Pasaron más de ${TICKET_MINUTES} minutos. Vuelve a escribir tu usuario y contraseña.`;
@@ -124,6 +124,12 @@ export class TwoFactorService {
   }
 
   // ---- Super Admin › Seguridad (ya adentro) ----
+
+  // Su código para algo delicado desde el panel (apagar o quitar la verificación de un Admin)
+  async verifyCode(username: string, code: unknown, from?: Connection) {
+    const admin = await this.byUsername(username);
+    await inPanel(() => this.check(admin, code, from));
+  }
 
   async status(username: string) {
     const admin = await this.byUsername(username);
@@ -364,12 +370,12 @@ export class TwoFactorService {
   }
 }
 
-const hashCodes = (codes: string[]) =>
+export const hashCodes = (codes: string[]) =>
   Promise.all(codes.map((c) => bcrypt.hash(cleanCode(c), 10)));
 
 // Ya adentro, un código malo no es «tu sesión terminó» (un 401 saca de la
 // app, ver api/axios.js): es un 400 con el mismo texto y los intentos que quedan
-async function inPanel<T>(run: () => Promise<T>): Promise<T> {
+export async function inPanel<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (err) {

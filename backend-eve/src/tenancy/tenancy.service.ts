@@ -47,6 +47,7 @@ type CampaignPatch = Partial<
     | 'type'
     | 'active'
     | 'securityCode'
+    | 'adminTwoFactor'
     | 'digitizerQuota'
     | 'digitizerRequestsEnabled'
     | 'digitizerSheetsEnabled'

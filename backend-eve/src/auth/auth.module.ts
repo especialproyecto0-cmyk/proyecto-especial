@@ -1,3 +1,4 @@
+import { AdminTwoFactorService } from './admin-two-factor.service.js';
 import { Module, forwardRef } from '@nestjs/common';
 import { TenantDbModule } from '../tenancy/tenant-db.module.js';
 import { jwtSecret } from './jwt-secret.js';
@@ -29,9 +30,10 @@ import { Coordinator } from '../coordinators/coordinator.entity.js';
     }),
   ],
   controllers: [AuthController, PlatformSecurityController],
-  providers: [AuthService, JwtStrategy, LoginAttempts, LoginSessions, TwoFactorService],
+  providers: [AuthService, JwtStrategy, LoginAttempts, LoginSessions, TwoFactorService, AdminTwoFactorService],
   // LoginAttempts: Credenciales muestra quién está en pausa y lo desbloquea.
   // LoginSessions: el admin que se da contraseña nueva sigue adentro en este equipo.
-  exports: [PassportModule, JwtModule, LoginAttempts, LoginSessions],
+  // AdminTwoFactorService y TwoFactorService: el Super Admin apaga o quita la del Admin (punto 48).
+  exports: [PassportModule, JwtModule, LoginAttempts, LoginSessions, TwoFactorService, AdminTwoFactorService],
 })
 export class AuthModule {}

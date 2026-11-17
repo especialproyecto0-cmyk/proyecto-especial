@@ -73,6 +73,11 @@ GET    /auth/sessions                                                   admin, s
 POST   /auth/sessions/:id/close                                         admin, supervisor, viewer
 POST   /auth/sessions/close-others                                      admin, supervisor, viewer
 POST   /auth/switch-role                                                (cualquiera con sesión)
+POST   /auth/two-factor                                                 admin
+POST   /auth/two-factor/devices/:id/forget                              admin
+POST   /auth/two-factor/phone                                           admin
+POST   /auth/two-factor/phone/confirm                                   admin
+POST   /auth/two-factor/recovery-codes                                  admin
 GET    /calls                                                           admin, supervisor
 POST   /calls                                                           admin, llamador
 DELETE /calls/:id                                                       admin
@@ -368,6 +373,8 @@ GET    /platform/campaigns                                              superadm
 POST   /platform/campaigns                                              superadmin
 DELETE /platform/campaigns/:id                                          superadmin
 PATCH  /platform/campaigns/:id                                          superadmin
+PATCH  /platform/campaigns/:id/admin-two-factor                         superadmin
+POST   /platform/campaigns/:id/admins/:userId/two-factor/reset          superadmin
 PATCH  /platform/campaigns/:id/digitizer-quota                          superadmin
 PATCH  /platform/campaigns/:id/digitizer-requests                       superadmin
 PATCH  /platform/campaigns/:id/digitizer-sheets                         superadmin

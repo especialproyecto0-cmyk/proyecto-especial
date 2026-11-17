@@ -1,3 +1,6 @@
+import { AdminTwoFactorService, campaignAdmins } from '../auth/admin-two-factor.service.js';
+import { TwoFactorService } from '../auth/two-factor.service.js';
+import type { Connection } from '../auth/client-connection.js';
 import { BadRequestException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
@@ -26,6 +29,8 @@ export interface CreateCampaignInput {
   // Modo discreto (ver docs/adr/0011): mejor desde que se crea, antes de repartir usuarios
   discreet?: boolean;
   discreetName?: string | null;
+  // Verificación en dos pasos del Admin (punto 48): prendida salvo que el Super Admin la desmarque
+  adminTwoFactor?: boolean;
 }
 
 export interface CampaignUpdate {
@@ -53,6 +58,9 @@ export class PlatformService {
     @Optional() private readonly movements?: MovementsService,
     // El historial de lo delicado (ADR 0012): las entradas de soporte y el año que se guarda al borrar la campaña
     @Optional() private readonly sensitive?: SensitiveLogService,
+    // La verificación en dos pasos del Admin de campaña (punto 48)
+    @Optional() private readonly adminTwoFactor?: AdminTwoFactorService,
+    @Optional() private readonly twoFactor?: TwoFactorService,
   ) {}
 
   // Cada campaña con sus totales — contados directo en su espacio.
@@ -70,11 +78,12 @@ export class PlatformService {
                   (SELECT count(*)::int FROM ${s}.users WHERE role = 'digitador') AS digitizers`;
       })
       .join(' UNION ALL ');
-    const [rows, responsibles]: [
+    const [rows, responsibles, admins]: [
       Array<{ id: number; coordinators: number; leaders: number; affiliates: number; users: number; digitizers: number }>,
       Awaited<ReturnType<typeof campaignResponsibles>>,
+      Awaited<ReturnType<typeof campaignAdmins>>,
     ] =
-      await Promise.all([this.main.query(counts), campaignResponsibles(this.main, campaigns)]);
+      await Promise.all([this.main.query(counts), campaignResponsibles(this.main, campaigns), campaignAdmins(this.main, campaigns)]);
     const byId = new Map(rows.map((r) => [Number(r.id), r]));
     return campaigns.map((c) => {
       const r = byId.get(c.id);
@@ -93,6 +102,9 @@ export class PlatformService {
         digitizerQuota: c.digitizerQuota ?? 0,
         digitizers: r?.digitizers ?? 0,
         digitizerRequestsEnabled: c.digitizerRequestsEnabled !== false,
+        // Verificación en dos pasos del Admin: prendida o no, y cada Admin con cuándo la activó
+        adminTwoFactor: c.adminTwoFactor === true,
+        admins: admins.get(c.id) ?? [],
       };
     });
   }
@@ -111,7 +123,9 @@ export class PlatformService {
     const discreetName = discreet ? cleanDiscreetName(input.discreetName) : null;
 
     let campaign = await this.tenancy.createCampaign(name, type);
-    if (discreet) campaign = await this.tenancy.updateCampaign(campaign.id, { discreet, discreetName });
+    // Las campañas nuevas piden la verificación en dos pasos al Admin, salvo que se desmarque
+    const adminTwoFactor = input.adminTwoFactor !== false;
+    if (discreet || adminTwoFactor) campaign = await this.tenancy.updateCampaign(campaign.id, { adminTwoFactor, ...(discreet ? { discreet, discreetName } : {}) });
     await this.movements?.startFresh(campaign.id).catch(() => undefined);
     const credentials = await this.tenancy.run(campaign.id, () => this.usersService.createCampaignAdmin(firstName.toUpperCase(), lastName.toUpperCase()));
     return { campaign: campaignInfo(campaign), credentials, securityCode: campaign.securityCode };
@@ -200,6 +214,47 @@ export class PlatformService {
       if (!admin) throw new BadRequestException('Esa campaña no tiene ningún Admin');
       return this.usersService.resetPassword(admin.personCedula, undefined, { trusted: true });
     });
+  }
+
+  // ---- Verificación en dos pasos del Admin (punto 48) ----
+
+  // Prenderla o apagarla en una campaña. Apagarla pide el código del Super Admin. Lo que cada Admin
+  // activó se guarda: si se vuelve a prender, no tiene que activarla otra vez.
+  async setAdminTwoFactor(id: number, on: unknown, code: unknown, superadmin: { username: string; device?: DeviceDescription }, from?: Connection) {
+    const campaign = this.tenancy.findCampaign(id);
+    if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    if (typeof on !== 'boolean') throw new BadRequestException('Falta si la prendes o la apagas');
+    if (!on) await this.requireCode(superadmin.username, code, from);
+    if (campaign.adminTwoFactor !== on) {
+      await this.tenancy.updateCampaign(id, { adminTwoFactor: on });
+      await this.sensitive?.record(
+        {
+          kind: 'cuenta',
+          title: on ? 'Prendió la verificación en dos pasos del Admin' : 'Apagó la verificación en dos pasos del Admin',
+          tags: ['Solo lo ves tú'],
+        },
+        { campaignId: id, superadmin },
+      );
+    }
+    return { adminTwoFactor: on };
+  }
+
+  // Quitársela a un Admin que perdió el celular: la activa otra vez al entrar; se le cierran las sesiones
+  async resetAdminTwoFactor(id: number, userId: number, code: unknown, superadmin: { username: string; device?: DeviceDescription }, from?: Connection) {
+    if (!this.tenancy.findCampaign(id)) throw new NotFoundException('Esa campaña no existe');
+    if (!this.adminTwoFactor) throw new BadRequestException('No disponible');
+    await this.requireCode(superadmin.username, code, from);
+    const who = await this.adminTwoFactor.reset(id, userId);
+    await this.sensitive?.record(
+      { kind: 'cuenta', title: `Le quitó la verificación en dos pasos a ${who.name ?? who.username}`, tags: ['Solo lo ves tú'] },
+      { campaignId: id, superadmin },
+    );
+    return { ok: true, username: who.username };
+  }
+
+  private async requireCode(username: string, code: unknown, from?: Connection) {
+    if (!this.twoFactor) throw new BadRequestException('No disponible');
+    await this.twoFactor.verifyCode(username, code, from);
   }
 
   // ---- Censo nacional (uno para todas las campañas) ----

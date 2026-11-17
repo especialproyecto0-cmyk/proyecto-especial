@@ -423,6 +423,9 @@ test('[cre-borrar] BORRAR CREDENCIALES: pide escribirlo, confirmar y el código;
   }
   const others = (await usersNow()).filter((u) => u.role !== 'admin').length
   expect(others, 'hay cuentas para borrar').toBeGreaterThanOrEqual(3)
+  // Las de staff (sin cédula real) quedan en «Eliminados» para recuperarlas (punto 49)
+  const STAFF = ['reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador', 'digitador', 'ayudante']
+  const staffCount = (await usersNow()).filter((u) => STAFF.includes(u.role)).length
 
   const w = await openPage(page, 'credenciales')
   const box = page.locator('div.bg-white.rounded-lg.shadow').filter({ has: page.getByText('⚠ Borrar TODAS las credenciales') })
@@ -438,7 +441,7 @@ test('[cre-borrar] BORRAR CREDENCIALES: pide escribirlo, confirmar y el código;
   const ask = page.getByRole('dialog', { name: title })
   await expect(
     ask.getByText(
-      'Todas las que no son de Admin. Las personas y sus datos se quedan; solo se van las cuentas. Antes se guarda un respaldo.',
+      'Todas las que no son de Admin. Las personas y sus datos se quedan; solo se van las cuentas. Las de staff quedan en «Eliminados», para recuperarlas de una en una. Antes se guarda un respaldo.',
     ),
   ).toBeVisible()
   await ask.getByRole('button', { name: 'Cancelar' }).click()
@@ -453,7 +456,12 @@ test('[cre-borrar] BORRAR CREDENCIALES: pide escribirlo, confirmar y el código;
   expect((await request('POST', '/users/delete-all-access', { token: A.token, body: {} })).status, 'sin código').toBe(400)
   await button.click()
   await confirmWithCode(page, title, camp.code, 'Quitar el acceso')
-  await expectDone(page, `Se quitó el acceso a ${others} credenciales.`)
+  await expectDone(
+    page,
+    `Se quitó el acceso a ${others} credenciales. ${staffCount === 1 ? 'La de staff quedó' : `Las ${staffCount} de staff quedaron`} en «Eliminados».`,
+  )
+  const removed = await getOk('/users/removed?limit=100', A)
+  expect(removed.rows.map((r) => r.username), 'el llamador quedó en Eliminados').toContain(staff.username)
 
   // Solo queda el Admin; las cuentas borradas ya no entran y el Admin sí
   await expect.poll(async () => (await usersNow()).filter((u) => u.role !== 'admin').length).toBe(0)

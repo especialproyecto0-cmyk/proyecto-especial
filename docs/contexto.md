@@ -1578,6 +1578,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 49. **Recuperar una cuenta quitada (mismo usuario, mismo historial)** — **Propuesto (17 nov 2026)**, sin
     programar. Pedido del usuario: si quita a 3 pedagogos y vuelven, que tengan el mismo usuario y no uno nuevo,
     sin tener que asignarles todo otra vez ni quedar con otro historial.
+    - Maqueta (6 pantallas, con «dale, haz la maqueta»): https://claude.ai/artifact/AuX58XrAM8ReAioxAFvUA1
+      (privada). Usa las palabras de la app: «Eliminar acceso» y un botón **«Eliminados»** junto a «Suspendidos»
+      en «Usuarios con acceso» (en vez de «Cuentas quitadas»). La ventana de eliminar ya ofrecía «Mejor
+      suspender»: solo cambia su texto («Queda en Eliminados: si vuelve, la recuperas…»), y a un líder o
+      coordinador le dice que vuelve con «Generar credenciales». Digitadores y ayudantes: lo mismo en Cargas ›
+      Digitadores. En la carga masiva por Excel no pregunta fila por fila: avisa al final qué nombres ya
+      existieron.
     - Hoy: «Quitar la cuenta» borra solo la cuenta. Lo que hizo (visitas, fotos, llamadas, lo digitado) se queda,
       pero amarrado a su identificación interna (PED-…, LLA-…). Si se crea otra vez, nace otra persona con otro
       usuario (ej. «maria.pedagogo2»): el historial queda partido y hay que asignarle todo de nuevo. Al digitador,

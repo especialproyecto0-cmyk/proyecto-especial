@@ -368,7 +368,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         lo verifica);
       - Configuración (cada interruptor, con antes y ahora);
       - las entradas de soporte del Super Admin y lo que haga adentro (solo en su historial); eliminar una
-        campaña.
+        campaña;
+      - la verificación en dos pasos del Admin (punto 48): lo que hace el Super Admin (prenderla, apagarla,
+        quitársela) solo en su historial; lo que hace el propio Admin (activarla, cambiar de celular, sacar códigos
+        de respaldo nuevos) lo ven él y el Super Admin, nunca los códigos (desde el 17 nov 2026).
     - **Qué no se anota**: cédulas, celulares ni direcciones (cualquier número de 6 cifras o más queda
       tapado antes de guardar); tampoco lo de todos los días, como digitar o mirar una ficha.
     - **Ojo**: la vista previa avisa desde la app. Alguien que llame la API directo con herramientas propias
@@ -1562,6 +1565,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - QA: `qa/escribe/e2e/59-dos-pasos-admin.spec.mjs` (`[adm2-flujo]` por la API con un Super Admin que existe
         solo en la copia, `[adm2-pantallas]` en pantalla). Las campañas que crea la QA nacen apagadas
         (`makeCampaign`), y `[sup-crear]` revisa que el interruptor salga prendido y lo apaga.
+      - **Agregado (17 nov 2026), con «dale, hazlo así»:** al revisar los cambios de la otra sesión se vio que lo
+        que hace el propio Admin con su verificación no quedaba en el Historial de lo delicado. Ahora quedan
+        «Activó la verificación en dos pasos» (al entrar), «Cambió el celular de su verificación en dos pasos» y
+        «Sacó códigos de respaldo nuevos», con su equipo. Los ven él y el Super Admin; nunca se guardan los
+        códigos. Lo del Super Admin sigue sin verse para el Admin. Servidor: `ADMIN_PHONE_CHANGED` y
+        `ADMIN_NEW_CODES` en `sensitive-specs.ts` (rutas de `auth.controller.ts`) y la activación en
+        `AuthService.setupConfirm`. `[adm2-flujo]` ahora también saca códigos nuevos, cambia de celular y revisa
+        el Historial del Admin.
 
 ## 10. Historial de entregas
 

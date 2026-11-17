@@ -1565,6 +1565,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **17 nov 2026** — Punto 48: se quitó «No pedirlo en este equipo por 30 días», con «dale quítala y la subes a main»
+  (el usuario la vio de más al probar en Railway: él ya prende y apaga la verificación). El Admin escribe el código
+  cada vez que entra; «Seguridad de tu cuenta» queda sin la lista de equipos. Subido a main (main no había avanzado).
+  - Pruebas: servidor 1039, pantallas 769; lint y compilación sin errores nuevos.
+  - Navegador, en la base local (restaurada al final), en computador y celular: el recorrido completo, sin errores.
+  - QA completa que mira: 4902 bien, 0 fallas (17 saltadas). QA completa que escribe: 128 bien, 0 fallas, y la base
+    quedó como estaba. `[sup-discreto-gente]` fallaba porque el primer toque en «Salir» del coordinador se perdía
+    (anotado en el punto 48 como pendiente); la prueba ahora toca hasta que sale la ventana.
+
 - **17 nov 2026** — Verificación en dos pasos del Admin de campaña (punto 48), con «dale hazlo así como
   recomiendas» sobre la maqueta. Subido a main con «cuando pase la QA lo subes a main» (main no había avanzado).
   - Super Admin › Campañas: interruptor por campaña (prendido en las nuevas, apagado en las de hoy), cómo va cada

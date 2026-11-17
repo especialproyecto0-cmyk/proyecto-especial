@@ -64,9 +64,9 @@ export async function session(role) {
   return s
 }
 
-export async function request(method, path, { role, token, body, raw = false } = {}) {
+export async function request(method, path, { role, token, body, raw = false, headers: extra = {} } = {}) {
   const auth = token ?? (role ? (await session(role))?.token : null)
-  const headers = {}
+  const headers = { ...extra }
   if (auth) headers.authorization = `Bearer ${auth}`
   if (body !== undefined) headers['content-type'] = 'application/json'
   const started = Date.now()

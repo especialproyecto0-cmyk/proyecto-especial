@@ -73,7 +73,7 @@ GET    /auth/sessions                                                   admin, s
 POST   /auth/sessions/:id/close                                         admin, supervisor, viewer
 POST   /auth/sessions/close-others                                      admin, supervisor, viewer
 POST   /auth/switch-role                                                (cualquiera con sesión)
-POST   /auth/two-factor                                                 admin
+GET    /auth/two-factor                                                 admin
 POST   /auth/two-factor/devices/:id/forget                              admin
 POST   /auth/two-factor/phone                                           admin
 POST   /auth/two-factor/phone/confirm                                   admin

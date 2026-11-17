@@ -13,7 +13,8 @@ export default function useAdminTwoFactor(user) {
     if (!isAdmin) return
     try {
       const trusted = trustedFor(username)
-      setStatus((await api.post('/auth/two-factor', trusted ? { trusted } : {})).data)
+      // Solo lee (GET); la ficha de este equipo va en un encabezado, no en la dirección
+      setStatus((await api.get('/auth/two-factor', trusted ? { headers: { 'X-Eve-Trusted': trusted } } : undefined)).data)
     } catch {
       setStatus(null)
     }

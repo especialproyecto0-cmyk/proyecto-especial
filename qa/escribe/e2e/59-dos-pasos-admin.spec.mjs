@@ -87,7 +87,7 @@ test('[adm2-flujo] El Super Admin la prende; el Admin la activa, entra con el cÃ
   const token = direct.data.access_token
 
   // Seguridad de tu cuenta: activa, 10 cÃ³digos y este equipo en la lista
-  const status = (await post('/auth/two-factor', { trusted }, token)).data
+  const status = (await request('GET', '/auth/two-factor', { token, headers: { 'x-eve-trusted': trusted } })).data
   expect(status).toMatchObject({ campaignOn: true, recoveryLeft: 10, recoveryTotal: 10, trustDays: 30 })
   expect(status.devices.filter((d) => d.current), 'este equipo').toHaveLength(1)
 

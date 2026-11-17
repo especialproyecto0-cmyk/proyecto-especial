@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Req, UseGuards, Get, Param, ForbiddenException } from '@nestjs/common';
+import { Controller, Post, Body, Req, UseGuards, Get, Param, ForbiddenException, Headers } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt auth.guard.js';
 import { RolesGuard } from './roles.guard.js';
@@ -83,14 +83,15 @@ export class AuthController {
 
     // ---- «Seguridad de tu cuenta»: el Admin de campaña y su verificación en dos pasos ----
 
-    // POST /auth/two-factor   body: { trusted? } — cómo está (trusted: para marcar «Este equipo»)
-    @Post('two-factor')
+    // GET /auth/two-factor — cómo está. Solo lee: la ficha de «No pedirlo en este equipo» (para marcar
+    // «Este equipo») va en el encabezado X-Eve-Trusted, no en la dirección (no queda en los registros).
+    @Get('two-factor')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('admin')
-    twoFactorStatus(@Req() req: { user: SessionUser }, @Body() body: { trusted?: string }) {
+    twoFactorStatus(@Req() req: { user: SessionUser }, @Headers('x-eve-trusted') trusted?: string) {
         const t = this.adminOf(req.user);
         const campaign = this.tenancy.findCampaign(t.cid);
-        return this.adminTwoFactor.status(t.cid, t.userId, campaign?.adminTwoFactor === true, body?.trusted);
+        return this.adminTwoFactor.status(t.cid, t.userId, campaign?.adminTwoFactor === true, trusted);
     }
 
     // Cambiar de celular: el código del de ahora, después el QR nuevo y su primer código

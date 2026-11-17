@@ -1590,8 +1590,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       2. Al crear una cuenta con el mismo nombre y rol de una quitada, EVE pregunta: «Ya existió MARÍA GÓMEZ como
          Pedagoga (quitada el 3 de octubre). ¿La recuperas con su mismo usuario e historial, o creas una nueva?».
       3. En la ventana de quitar: «¿Puede volver? Mejor suspéndela: no entra, pero conserva todo».
-      4. Para todas las cuentas menos el Admin. El digitador vuelve a ocupar cupo; si no hay, lo dice. Queda en el
-         Historial de lo delicado («Recuperó la cuenta de…»).
+      4. Solo para los roles que no tienen cédula real (EVE les pone una identificación interna): Pedagogo,
+         Pedagogo de afiliados, Llamador, Supervisor, Visor, Revisor, Digitador y Ayudante de coordinador. Líderes
+         y coordinadores no (el usuario lo hizo ver el 17 nov): su cuenta va con su cédula y, al darle
+         credenciales otra vez, sigue siendo la misma persona, con su historial y su gente. Tampoco el Admin ni el
+         encargado de punto (esa cuenta es del punto de transporte, no de una persona). El digitador vuelve a
+         ocupar cupo; si no hay, lo dice. Queda en el Historial de lo delicado («Recuperó la cuenta de…»).
       5. El usuario de una cuenta quitada queda reservado: nadie más lo recibe.
     - Por dentro: las quitadas van a una tabla aparte (con lo que tenían asignado), así las listas y conteos de
       hoy no cambian.

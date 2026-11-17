@@ -75,9 +75,7 @@ function useCodeCheck(onRestart) {
 // Escribir el código: 6 números (teclado de números; el celular lo puede
 // sugerir) y, si allowBackup, uno de respaldo. Con los 6 números, se envía solo.
 // onSubmit(code) devuelve una promesa; si falla, aquí se dice por qué.
-// extra: lo que va entre el campo y el botón (la casilla de «No pedirlo en este equipo»); con
-// eso no se envía solo, para que alcance a verla antes de tocar el botón.
-export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, onRestart, extra = null }) {
+export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, onRestart }) {
   const id = useId()
   const [backup, setBackup] = useState(false)
   const [code, setCode] = useState('')
@@ -95,7 +93,7 @@ export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, on
   function change(text) {
     const next = backup ? cleanBackupCode(text) : cleanAppCode(text)
     setCode(next)
-    if (!extra && !backup && isAppCode(next) && next !== sent.current) submit(next)
+    if (!backup && isAppCode(next) && next !== sent.current) submit(next)
   }
 
   return (
@@ -139,8 +137,6 @@ export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, on
         )
       )}
 
-      {extra}
-
       <button type="submit" disabled={!ready || busy || Boolean(pause)} className={mainButton}>
         {pause ? countdownText(pause.until, now) : busy ? 'Revisando…' : submitLabel}
       </button>
@@ -161,30 +157,9 @@ export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, on
   )
 }
 
-// «No pedirlo en este equipo por 30 días»: solo el Admin de campaña (punto 48)
-function RememberDevice({ checked, onChange, days = 30 }) {
-  const id = useId()
-  return (
-    <label htmlFor={id} className="flex items-start gap-3 mb-4 min-h-11 cursor-pointer text-[15px] text-ink leading-snug">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="w-5 h-5 mt-0.5 shrink-0 accent-accent"
-      />
-      <span>
-        No pedirlo en este equipo por {days} días
-        <span className="block text-[13px] text-ink-2 mt-0.5">Solo en tu equipo de trabajo, nunca en uno prestado.</span>
-      </span>
-    </label>
-  )
-}
-
 // Entrar: el código después de la contraseña. who: 'admin' para el Admin de campaña
 export function LoginCode({ ticket, who, onDone, onRestart }) {
   const admin = who === 'admin'
-  const [remember, setRemember] = useState(true)
   return (
     <>
       <Heading
@@ -196,10 +171,7 @@ export function LoginCode({ ticket, who, onDone, onRestart }) {
         submitLabel="Entrar"
         allowBackup
         onRestart={onRestart}
-        extra={admin ? <RememberDevice checked={remember} onChange={setRemember} /> : null}
-        onSubmit={async (code) =>
-          onDone((await api.post('/auth/login/code', { ticket, code, app: installedApp(), ...(admin ? { remember } : {}) })).data)
-        }
+        onSubmit={async (code) => onDone((await api.post('/auth/login/code', { ticket, code, app: installedApp() })).data)}
       />
       {admin && (
         <p className="text-[13px] text-ink-2 leading-snug text-center mt-2">

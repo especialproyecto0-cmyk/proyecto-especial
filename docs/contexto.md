@@ -1528,31 +1528,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       tiene que activarla de nuevo). Quitársela: su celular de antes deja de servir, se le cierran las sesiones y la
       activa otra vez al entrar; opcional, darle también una contraseña nueva. «Entrar como soporte» no cambia.
     - El Admin: la activa una sola vez al entrar (sin activarla no entra), guarda sus códigos de respaldo y después
-      escribe el código cada vez que entra. En «Seguridad de tu cuenta»: cambiar de celular, generar códigos nuevos y
-      ver y olvidar los equipos donde no le pide el código. No la puede apagar.
+      escribe el código cada vez que entra. En «Seguridad de tu cuenta»: cambiar de celular y generar códigos nuevos.
+      No la puede apagar.
     - Decidido: (1) prendida en las campañas nuevas y apagada en las de hoy hasta que el Super Admin la prenda;
-      (2) «No pedirlo en este equipo por 30 días»: sí; (3) solo el Admin por ahora (Supervisor y Visor después).
+      (2) «No pedirlo en este equipo por 30 días»: sí, pero se quitó el mismo 17 nov (ver abajo); (3) solo el Admin
+      por ahora (Supervisor y Visor después).
     - **Cómo quedó programado:**
-      - Servidor: `backend-eve/src/auth/admin-two-factor.service.ts` (tablas `admin_two_factor` y `trusted_devices`
-        en cada campaña, columna `adminTwoFactor` en `campaigns`). La clave de la app va cifrada con
-        `SUPERADMIN_2FA_KEY`, como la del Super Admin. El equipo recordado guarda una ficha al azar en el navegador;
-        el servidor solo guarda su huella, vence a los 30 días y el Admin la puede «Olvidar».
+      - Servidor: `backend-eve/src/auth/admin-two-factor.service.ts` (tabla `admin_two_factor` en cada campaña,
+        columna `adminTwoFactor` en `campaigns`). La clave de la app va cifrada con `SUPERADMIN_2FA_KEY`, como la del
+        Super Admin. El Admin escribe el código cada vez que entra.
       - Pantallas: la entrada (`TwoFactorScreens.jsx`, con `who: 'admin'`), «Seguridad de tu cuenta» en el menú del
         Admin (`AdminSecurity.jsx`), cerrar sesiones con el código (`OpenSessions.jsx`) y Super Admin › Campañas
         (`PlatformAdminTwoFactor.jsx`): interruptor, cómo va cada Admin, «Apagar», «Quitársela» y prendida al crear.
       - Distinto de la maqueta: (a) apagarla, prenderla y quitársela quedan en el **Historial de lo delicado** (punto
-        11), no en Movimientos, que es de cargas, borrados, integraciones y restauraciones; (b) con la casilla «No
-        pedirlo en este equipo», el código no se envía solo al escribir los 6 números: hay que tocar «Entrar», para
-        que alcance a ver la casilla (viene marcada); (c) «Darle también una contraseña nueva» sale solo para el
-        responsable de la campaña (el primer Admin), que es a quien le sirve «Nueva contraseña»; (d) «Quitársela»
-        sale solo en los Admins que ya la activaron.
-      - **Propuesta (17 nov 2026, falta el «dale»): quitar «No pedirlo en este equipo por 30 días».** Al probarlo, el
-        usuario dijo que puede estar de más, porque él controla la verificación (la prende y la apaga cuando quiere).
-        Propuesta: que el Admin escriba el código cada vez que entra, como el Super Admin. Se quitan la casilla, la
-        lista «Equipos donde no te pide el código» con «Olvidar», y la tabla `trusted_devices` deja de usarse. Si un
-        Admin no puede con el código, el Super Admin le apaga la verificación a esa campaña.
-      - Lo que encontró la QA y se arregló: el estado se lee con GET (la ficha del equipo va en el encabezado
-        `X-Eve-Trusted`), porque la QA que solo mira no deja que una pantalla haga POST al mirarla; y las rutas de
+        11), no en Movimientos, que es de cargas, borrados, integraciones y restauraciones; (b) «Darle también una
+        contraseña nueva» sale solo para el responsable de la campaña (el primer Admin), que es a quien le sirve
+        «Nueva contraseña»; (c) «Quitársela» sale solo en los Admins que ya la activaron; (d) sin «No pedirlo en este
+        equipo por 30 días» (abajo).
+      - **Quitado (17 nov 2026), con «dale quítala y la subes a main»: «No pedirlo en este equipo por 30 días».** Al
+        probarlo en Railway, el usuario dijo que estaba de más, porque él controla la verificación (la prende y la
+        apaga cuando quiere). Ahora el Admin escribe el código cada vez que entra, como el Super Admin. Se quitaron la
+        casilla, la lista «Equipos donde no te pide el código» con «Olvidar» y la tabla `trusted_devices` (la que ya
+        creó Railway queda vacía, ver `docs/por-checar-al-montar.md`). Si a un Admin se le complica el código, el
+        Super Admin le apaga la verificación a esa campaña.
+      - Lo que encontró la QA y se arregló: el estado se lee con GET, porque la QA que solo mira no deja que una
+        pantalla haga POST al mirarla; y las rutas de
         «Seguridad de tu cuenta» se agregaron a las permitidas de una campaña Edil (`campaign-features.ts`), que
         también tiene Admin.
       - QA: `qa/escribe/e2e/59-dos-pasos-admin.spec.mjs` (`[adm2-flujo]` por la API con un Super Admin que existe
@@ -1565,8 +1565,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   recomiendas» sobre la maqueta. Subido a main con «cuando pase la QA lo subes a main» (main no había avanzado).
   - Super Admin › Campañas: interruptor por campaña (prendido en las nuevas, apagado en las de hoy), cómo va cada
     Admin, «Apagar» y «Quitársela (perdió el celular)» con su código; queda en el Historial de lo delicado.
-  - El Admin: la activa al entrar, entra con el código, «No pedirlo en este equipo por 30 días», «Seguridad de tu
-    cuenta» en el menú (cambiar de celular, códigos nuevos, olvidar equipos) y cerrar sesiones pide el código.
+  - El Admin: la activa al entrar, entra con el código, «No pedirlo en este equipo por 30 días» (quitado el mismo día,
+    ver la entrada de arriba), «Seguridad de tu cuenta» en el menú (cambiar de celular, códigos nuevos, olvidar
+    equipos) y cerrar sesiones pide el código.
     También en las campañas de Edil.
   - Pruebas: servidor 1040, pantallas 772; lint y compilación sin errores nuevos.
   - Navegador, en la base local (restaurada al final), en computador y celular: el recorrido completo, sin errores.

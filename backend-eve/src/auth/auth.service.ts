@@ -47,8 +47,7 @@ export class AuthService {
   // usuario son únicos entre todas). El Super Admin no es de ninguna.
   // from: desde qué conexión de internet llega (ver clientConnection).
   // device: el equipo, para «Dónde tienes tu sesión abierta» (ver LoginSessions).
-  // trusted: la ficha de «No pedirlo en este equipo por 30 días» (ver admin-two-factor.service.ts).
-  async login(username: string, password: string, from?: Connection, device?: DeviceInfo, trusted?: unknown) {
+  async login(username: string, password: string, from?: Connection, device?: DeviceInfo) {
     const location = await this.tenancy.locateUsername(username ?? '');
     // Esto no revisa la contraseña: no cuenta como intento
     if (location?.kind === 'campaign' && !location.campaign.active) {
@@ -70,11 +69,11 @@ export class AuthService {
       }
 
       const { campaign } = location;
-      return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign, device, trusted));
+      return this.tenancy.run(campaign.id, () => this.loginInCampaign(username, password, campaign, device));
     }, from);
   }
 
-  private async loginInCampaign(username: string, password: string, campaign: Campaign, device?: DeviceInfo, trusted?: unknown) {
+  private async loginInCampaign(username: string, password: string, campaign: Campaign, device?: DeviceInfo) {
     const user = await this.usersService.findByUsername(username);
 
     if (!user) {
@@ -93,7 +92,7 @@ export class AuthService {
 
     // El Admin, con la verificación en dos pasos prendida en su campaña: todavía no entra; sigue
     // el código (o activarla). Un equipo de confianza entra ya. Ver admin-two-factor.service.ts.
-    const second = await this.adminTwoFactor?.afterPassword(campaign, user, trusted);
+    const second = await this.adminTwoFactor?.afterPassword(campaign, user);
     if (second) return second;
     return this.openCampaignSession(user, campaign, device);
   }
@@ -136,11 +135,11 @@ export class AuthService {
 
   // ---- Verificación en dos pasos: el pase corto dice si es la del Super Admin o la de un Admin ----
 
-  // El código de la app (o uno de respaldo). remember: «No pedirlo en este equipo por 30 días».
-  async loginCode(ticket: unknown, code: unknown, from?: Connection, device?: DeviceInfo, remember?: unknown) {
+  // El código de la app (o uno de respaldo)
+  async loginCode(ticket: unknown, code: unknown, from?: Connection, device?: DeviceInfo) {
     if (!this.adminTwoFactor?.isAdminTicket(ticket)) return this.twoFactor.loginWithCode(ticket, code, from, device);
     const r = await this.adminTwoFactor.loginWithCode(ticket, code, from);
-    const session = await this.adminSession(r, device, remember);
+    const session = await this.adminSession(r, device);
     return { ...session, ...(r.usedRecovery ? { recoveryLeft: r.recoveryLeft } : {}) };
   }
 
@@ -148,14 +147,14 @@ export class AuthService {
     return this.adminTwoFactor?.isAdminTicket(ticket) ? this.adminTwoFactor.setupStart(ticket) : this.twoFactor.setupStart(ticket);
   }
 
-  async setupConfirm(ticket: unknown, code: unknown, from?: Connection, device?: DeviceInfo, remember?: unknown) {
+  async setupConfirm(ticket: unknown, code: unknown, from?: Connection, device?: DeviceInfo) {
     if (!this.adminTwoFactor?.isAdminTicket(ticket)) return this.twoFactor.setupConfirm(ticket, code, from, device);
     const r = await this.adminTwoFactor.setupConfirm(ticket, code, from);
-    return { ...(await this.adminSession(r, device, remember)), recoveryCodes: r.recoveryCodes };
+    return { ...(await this.adminSession(r, device)), recoveryCodes: r.recoveryCodes };
   }
 
-  // Ya escribió el código: su sesión, y la ficha del equipo si pidió no volver a pedirlo
-  private async adminSession(t: AdminTicket, device?: DeviceInfo, remember?: unknown) {
+  // Ya escribió el código: su sesión
+  private async adminSession(t: AdminTicket, device?: DeviceInfo) {
     const campaign = this.tenancy.findCampaign(t.cid);
     if (!campaign || !campaign.active) throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
     return this.tenancy.run(campaign.id, async () => {
@@ -163,9 +162,7 @@ export class AuthService {
       if (!user || user.id !== t.userId) throw new UnauthorizedException('Tu acceso fue revocado');
       if (user.suspendedAt) throw new ForbiddenException(SUSPENDED_MESSAGE);
       if (accessExpired(user)) throw new ForbiddenException(EXPIRED_MESSAGE);
-      const session = await this.openCampaignSession(user, campaign, device);
-      const trustedDevice = remember === true ? await this.adminTwoFactor!.trust(campaign.id, user.id, device) : undefined;
-      return { ...session, ...(trustedDevice ? { trustedDevice } : {}) };
+      return this.openCampaignSession(user, campaign, device);
     });
   }
 

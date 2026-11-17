@@ -74,7 +74,6 @@ POST   /auth/sessions/:id/close                                         admin, s
 POST   /auth/sessions/close-others                                      admin, supervisor, viewer
 POST   /auth/switch-role                                                (cualquiera con sesión)
 GET    /auth/two-factor                                                 admin
-POST   /auth/two-factor/devices/:id/forget                              admin
 POST   /auth/two-factor/phone                                           admin
 POST   /auth/two-factor/phone/confirm                                   admin
 POST   /auth/two-factor/recovery-codes                                  admin

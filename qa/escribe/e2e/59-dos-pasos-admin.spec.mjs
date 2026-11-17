@@ -9,8 +9,8 @@ import { settle } from '../../e2e/lib.mjs'
 import { PRIVATE, closeNotice, enterAs, expectHealthy, makeCampaign, ok, RUN, sqlCopy, watch } from '../lib.mjs'
 
 // Verificación en dos pasos del Admin de campaña (docs/contexto.md, punto 48), en campañas que crea la
-// prueba en la copia: el Super Admin la prende, el Admin la activa al entrar, entra con el código,
-// «No pedirlo en este equipo por 30 días», cerrar sesiones pide el código, y el Super Admin se la quita
+// prueba en la copia: el Super Admin la prende, el Admin la activa al entrar, entra con el código
+// (cada vez: no hay «recordar este equipo»), cerrar sesiones pide el código, y el Super Admin se la quita
 // o la apaga con su propio código (un Super Admin que existe solo en la copia: el de qa/.env.qa no
 // gasta sus códigos). Sin capturas ni trazas (PRIVATE): la pantalla del Super Admin muestra los
 // códigos de seguridad de las campañas.
@@ -47,7 +47,7 @@ const adminOf = (c) => ({ username: c.credentials.username, password: c.credenti
 const login = (a, extra = {}) => post('/auth/login', { username: a.username, password: a.password, ...extra })
 const campaignRow = async (sa, id) => (await ok('GET', '/platform/campaigns', { token: sa.token })).find((c) => c.id === id)
 
-test('[adm2-flujo] El Super Admin la prende; el Admin la activa, entra con el código y recuerda el equipo; quitarla y apagarla piden el código', async () => {
+test('[adm2-flujo] El Super Admin la prende; el Admin la activa y entra con el código cada vez; quitarla y apagarla piden el código', async () => {
   test.setTimeout(360_000)
   const sa = await makeSuperadmin()
   const c = await makeCampaign('2P ADMIN')
@@ -72,24 +72,19 @@ test('[adm2-flujo] El Super Admin la prende; el Admin la activa, entra con el c�
   row = await campaignRow(sa, c.id)
   expect(row.admins.find((a) => a.username === admin.username).twoFactorAt, 'el Super Admin la ve activa').toBeTruthy()
 
-  // Entrar con el código y «No pedirlo en este equipo»
+  // Entrar con el código (cada vez: aunque mande lo de antes para «recordar el equipo», no lo recuerda)
   const second = await login(admin)
   expect(second.data.twoFactor).toBe('code')
-  const remembered = await post('/auth/login/code', { ticket: second.data.ticket, code: await freshCode(admin), remember: true })
-  expect(remembered.status).toBeLessThan(300)
-  const trusted = remembered.data.trustedDevice
-  expect(typeof trusted, 'la ficha de este equipo').toBe('string')
+  const entered = await post('/auth/login/code', { ticket: second.data.ticket, code: await freshCode(admin), remember: true })
+  expect(entered.status).toBeLessThan(300)
+  expect(entered.data.trustedDevice, 'no hay ficha de equipo').toBeUndefined()
+  expect((await login(admin, { trusted: 'una-ficha-de-antes-que-ya-no-sirve-000' })).data.twoFactor, 'la próxima vez, otra vez el código').toBe('code')
+  const token = entered.data.access_token
 
-  // Con la ficha entra directo; sin ella o con una inventada, pide el código
-  const direct = await login(admin, { trusted })
-  expect(direct.data.access_token, 'este equipo entra sin el código').toBeTruthy()
-  expect((await login(admin, { trusted: 'una-ficha-inventada-que-no-sirve-0000' })).data.twoFactor).toBe('code')
-  const token = direct.data.access_token
-
-  // Seguridad de tu cuenta: activa, 10 códigos y este equipo en la lista
-  const status = (await request('GET', '/auth/two-factor', { token, headers: { 'x-eve-trusted': trusted } })).data
-  expect(status).toMatchObject({ campaignOn: true, recoveryLeft: 10, recoveryTotal: 10, trustDays: 30 })
-  expect(status.devices.filter((d) => d.current), 'este equipo').toHaveLength(1)
+  // Seguridad de tu cuenta: activa y 10 códigos
+  const status = (await request('GET', '/auth/two-factor', { token })).data
+  expect(status).toMatchObject({ campaignOn: true, recoveryLeft: 10, recoveryTotal: 10 })
+  expect(status.devices, 'sin lista de equipos').toBeUndefined()
 
   // Entrar con un código de respaldo: le quedan 9
   const third = await login(admin)
@@ -101,13 +96,13 @@ test('[adm2-flujo] El Super Admin la prende; el Admin la activa, entra con el c�
   expect((await post('/auth/sessions/close-others', { code: await freshCode(admin) }, token)).status, 'con el código').toBeLessThan(300)
   expect((await request('GET', '/auth/sessions', { token: backup.data.access_token })).status, 'la otra sesión se cerró').toBe(401)
 
-  // Quitársela: pide el código del Super Admin; se le cierran las sesiones y el equipo se olvida
+  // Quitársela: pide el código del Super Admin; se le cierran las sesiones
   const adminId = row.admins.find((a) => a.username === admin.username).id
   const reset = `/platform/campaigns/${c.id}/admins/${adminId}/two-factor/reset`
   expect((await post(reset, {}, sa.token)).status, 'quitársela sin código').toBe(400)
   expect((await post(reset, { code: await freshCode(sa) }, sa.token)).status, 'quitársela con el código').toBeLessThan(300)
   expect((await request('GET', '/auth/sessions', { token })).status, 'su sesión se cerró').toBe(401)
-  expect((await login(admin, { trusted })).data.twoFactor, 'al entrar la activa otra vez').toBe('setup')
+  expect((await login(admin)).data.twoFactor, 'al entrar la activa otra vez').toBe('setup')
   row = await campaignRow(sa, c.id)
   expect(row.admins.find((a) => a.username === admin.username).twoFactorAt, 'pendiente otra vez').toBeNull()
 
@@ -137,7 +132,7 @@ test('[adm2-flujo] El Super Admin la prende; el Admin la activa, entra con el c�
   expect(edilStatus.data.recoveryLeft).toBe(10)
 })
 
-test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa, entra con el código y este equipo deja de pedirlo', async ({
+test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa y entra con el código cada vez', async ({
   page,
   browser,
 }) => {
@@ -190,32 +185,22 @@ test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa
   await p.getByRole('button', { name: 'Entrar a EVE' }).click()
   await inside()
 
-  // Entrar con el código y «No pedirlo en este equipo» (marcado de entrada; con él no se envía solo)
-  await logout()
-  await typeLogin()
-  await expect(p.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible()
-  const remember = p.getByLabel(/No pedirlo en este equipo por 30 días/)
-  await expect(remember).toBeChecked()
-  await p.getByLabel('Código', { exact: true }).fill(await freshCode(admin))
-  await p.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await inside()
+  // Entrar con el código (con los 6 números se envía solo); no hay «No pedirlo en este equipo»
+  for (let i = 0; i < 2; i++) {
+    await logout()
+    await typeLogin()
+    await expect(p.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible()
+    await expect(p.getByText(/No pedirlo en este equipo/)).toHaveCount(0)
+    await p.getByLabel('Código', { exact: true }).fill(await freshCode(admin))
+    await inside()
+  }
 
-  // En este equipo ya no lo pide
-  await logout()
-  await typeLogin()
-  await inside()
-
-  // Seguridad de tu cuenta: este equipo en la lista; «Olvidar» vuelve a pedirlo
+  // Seguridad de tu cuenta: activa, los códigos que quedan y sin lista de equipos
   await p.getByRole('button', { name: 'Seguridad de tu cuenta' }).click()
-  await expect(p.getByText(/Este equipo · hasta el/)).toBeVisible()
+  await expect(p.getByText('te pide el código cada vez que entras', { exact: false })).toBeVisible()
   await expect(p.getByText('Te quedan 10 de 10.', { exact: false })).toBeVisible()
-  await p.getByRole('button', { name: 'Olvidar este equipo' }).click()
-  expect(await closeNotice(p)).toContain('te pedirá el código la próxima vez')
-  await expect(p.getByText(/^Ninguno\./)).toBeVisible()
+  await expect(p.getByText('Equipos donde no te pide el código')).toHaveCount(0)
   await p.getByRole('button', { name: 'Listo', exact: true }).click()
-  await logout()
-  await typeLogin()
-  await expect(p.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible()
   await expectHealthy(p, wa)
   await context.close()
 })

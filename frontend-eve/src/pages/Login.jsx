@@ -6,7 +6,6 @@ import { showInfo } from '../utils/notice.js'
 import { recoveryLeftText } from '../utils/twoFactor.js'
 import { installedApp } from '../utils/openSessions.js'
 import { LoginCode, LoginSetup } from './TwoFactorScreens.jsx'
-import { forgetTrusted, saveTrusted, trustedFor } from '../utils/trustedDevice.js'
 import useLook from '../hooks/useLook.js'
 
 // Arriba de la entrada: EVE, o en modo discreto el ícono sin letras con el
@@ -83,12 +82,8 @@ function Login({ onLoginSuccess }) {
 
     try {
       // app: entra desde la app instalada (para «Dónde tienes tu sesión abierta»)
-      // trusted: «No pedirlo en este equipo por 30 días» (el Admin de campaña)
-      const trusted = trustedFor(username)
-      const response = await api.post('/auth/login', { username, password, app: installedApp(), ...(trusted ? { trusted } : {}) })
+      const response = await api.post('/auth/login', { username, password, app: installedApp() })
       if (response.data.twoFactor) {
-        // La ficha de este equipo ya no sirve (venció o la olvidó): se borra
-        if (trusted) forgetTrusted(username)
         setPassword('')
         setSecond({ step: response.data.twoFactor, ticket: response.data.ticket, who: response.data.who })
         return
@@ -120,11 +115,9 @@ function Login({ onLoginSuccess }) {
 
   // Guardamos el token y los datos del usuario para usarlos en el resto de la app
   // y avisamos al componente padre (App) que el login fue exitoso
-  function enter({ access_token, user, recoveryLeft, trustedDevice }) {
+  function enter({ access_token, user, recoveryLeft }) {
     localStorage.setItem('token', access_token)
     localStorage.setItem('user', JSON.stringify(user))
-    // Pidió no volver a pedir el código en este equipo
-    if (trustedDevice) saveTrusted(username, trustedDevice)
     if (recoveryLeft !== undefined)
       showInfo(
         'Entraste con un código de respaldo',

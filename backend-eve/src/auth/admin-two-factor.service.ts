@@ -2,15 +2,12 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException,
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 import type { Connection } from './client-connection.js';
 import { cleanCode, groupedSecret, isRecoveryShape, matchStep, newRecoveryCodes, newSecret, otpauthUrl, RECOVERY_CODES } from './totp.js';
 import { seal, unseal } from './secret-box.js';
-import { describeDevice } from './session-device.js';
-import type { DeviceInfo } from './login-sessions.service.js';
 import { hashCodes, inPanel, TICKET_MINUTES, WRONG_CODE, WRONG_NEW_CODE } from './two-factor.service.js';
 
 // Verificación en dos pasos del Admin de campaña (docs/contexto.md, punto 48). El Super Admin la
@@ -18,14 +15,11 @@ import { hashCodes, inPanel, TICKET_MINUTES, WRONG_CODE, WRONG_NEW_CODE } from '
 // autenticación y códigos de respaldo, ver two-factor.service.ts), guardada en el espacio de la
 // campaña (admin-two-factor.entities.ts). Con la contraseña buena, el Admin recibe un pase corto
 // (ticket, purpose 2fa-admin, con la campaña) para escribir el código o, si aún no la activó,
-// activarla; AuthService le da después su sesión de siempre. «No pedirlo en este equipo por 30
-// días»: el equipo guarda una ficha al azar y aquí solo su huella. El Super Admin se la quita a un
+// activarla; AuthService le da después su sesión de siempre. Pide el código cada vez que entra (como
+// al Super Admin): el control lo tiene el Super Admin, que la apaga cuando quiera. Se la quita a un
 // Admin que perdió el celular (reset): la activa otra vez al entrar.
 
 export const ADMIN_TICKET = '2fa-admin';
-export const TRUST_DAYS = 30;
-const MAX_TRUSTED = 20;
-const DAY = 86_400_000;
 const TICKET_EXPIRED = `Pasaron más de ${TICKET_MINUTES} minutos. Vuelve a escribir tu usuario y contraseña.`;
 const ALREADY_ON = 'La verificación en dos pasos ya está activa. Vuelve a entrar con tu código.';
 const NO_PENDING = 'Vuelve a escanear el código QR: el de antes ya no sirve.';
@@ -48,8 +42,6 @@ export interface AdminTicket {
   username: string;
 }
 
-const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
-
 @Injectable()
 export class AdminTwoFactorService {
   private readonly attempts: LoginAttemptsBase;
@@ -69,11 +61,10 @@ export class AdminTwoFactorService {
     return campaign.adminTwoFactor === true && role === 'admin';
   }
 
-  // Después de la contraseña buena: null = entra ya (no la pide, o el equipo es de confianza)
-  async afterPassword(campaign: Campaign, user: { id: number; username: string; role: string }, trusted?: unknown, now = new Date()) {
+  // Después de la contraseña buena: null = entra ya (la campaña no la pide)
+  async afterPassword(campaign: Campaign, user: { id: number; username: string; role: string }) {
     if (!this.required(campaign, user.role)) return null;
     const row = await this.row(campaign.id, user.id);
-    if (row?.enabledAt && (await this.trustedOk(campaign.id, user.id, trusted, now))) return null;
     const step: Step = row?.enabledAt ? 'code' : 'setup';
     const ticket = this.jwt.sign(
       { sub: user.id, username: user.username, purpose: ADMIN_TICKET, step, cid: campaign.id },
@@ -114,47 +105,15 @@ export class AdminTwoFactorService {
     return { ...t, recoveryCodes };
   }
 
-  // «No pedirlo en este equipo por 30 días»: la ficha que guarda el equipo
-  async trust(cid: number, userId: number, device?: DeviceInfo, now = new Date()): Promise<string> {
-    const token = randomBytes(32).toString('base64url');
-    const d = describeDevice(device?.userAgent, device?.app);
-    const s = schemaFor(cid);
-    await this.main.query(`DELETE FROM "${s}".trusted_devices WHERE "userId" = $1 AND "expiresAt" <= $2`, [userId, now]);
-    await this.main.query(
-      `INSERT INTO "${s}".trusted_devices (id, "userId", "tokenHash", device, os, browser, "createdAt", "expiresAt")
-       VALUES ($8, $1, $2, $3, $4, $5, $6, $7)`,
-      [userId, tokenHash(token), d.device, d.os, d.browser, now, new Date(now.getTime() + TRUST_DAYS * DAY), randomUUID()],
-    );
-    // Los más viejos salen si hay demasiados
-    await this.main.query(
-      `DELETE FROM "${s}".trusted_devices WHERE "userId" = $1 AND id NOT IN (
-         SELECT id FROM "${s}".trusted_devices WHERE "userId" = $1 ORDER BY "createdAt" DESC LIMIT ${MAX_TRUSTED})`,
-      [userId],
-    );
-    return token;
-  }
-
   // ---- Seguridad de tu cuenta (el Admin, ya adentro) ----
 
-  async status(cid: number, userId: number, campaignOn: boolean, trusted?: unknown, now = new Date()) {
+  async status(cid: number, userId: number, campaignOn: boolean) {
     const row = await this.row(cid, userId);
-    const current = typeof trusted === 'string' && trusted ? tokenHash(trusted) : '';
-    const devices: Array<{ id: string; device: string; os: string | null; browser: string | null; createdAt: Date; expiresAt: Date; current: boolean }> =
-      row?.enabledAt
-        ? await this.main.query(
-            `SELECT id, device, os, browser, "createdAt", "expiresAt", "tokenHash" = $3 AS current
-               FROM "${schemaFor(cid)}".trusted_devices WHERE "userId" = $1 AND "expiresAt" > $2
-              ORDER BY ("tokenHash" = $3) DESC, "createdAt" DESC`,
-            [userId, now, current],
-          )
-        : [];
     return {
       campaignOn,
       enabledAt: row?.enabledAt ?? null,
       recoveryLeft: row?.recoveryCodes?.length ?? 0,
       recoveryTotal: RECOVERY_CODES,
-      trustDays: TRUST_DAYS,
-      devices,
     };
   }
 
@@ -193,17 +152,10 @@ export class AdminTwoFactorService {
     return { recoveryCodes };
   }
 
-  async forgetDevice(cid: number, userId: number, id: unknown) {
-    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException('Ese equipo no está en la lista');
-    const out: unknown[] = await this.main.query(`DELETE FROM "${schemaFor(cid)}".trusted_devices WHERE id = $1 AND "userId" = $2 RETURNING id`, [id, userId]);
-    const rows = Array.isArray(out[0]) ? (out[0] as unknown[]) : out;
-    return { forgotten: rows.length };
-  }
-
   // ---- Super Admin ----
 
   // Se la quita a un Admin que perdió el celular: la activa otra vez al entrar. Sus sesiones se
-  // cierran (sube sessionVersion) y los equipos de confianza dejan de servir.
+  // cierran (sube sessionVersion).
   async reset(cid: number, userId: number): Promise<{ username: string; name: string | null }> {
     const s = schemaFor(cid);
     const out: unknown[] = await this.main.query(
@@ -213,7 +165,6 @@ export class AdminTwoFactorService {
     const rows = (Array.isArray(out[0]) ? out[0] : out) as Array<{ username: string; personCedula: string }>;
     if (!rows[0]) throw new NotFoundException('Ese Admin no está en la campaña');
     await this.main.query(`DELETE FROM "${s}".admin_two_factor WHERE "userId" = $1`, [userId]);
-    await this.main.query(`DELETE FROM "${s}".trusted_devices WHERE "userId" = $1`, [userId]);
     const [p]: Array<{ name: string | null }> = await this.main.query(
       `SELECT NULLIF(TRIM(COALESCE("firstName", '') || ' ' || COALESCE("lastName", '')), '') AS name FROM "${s}".persons WHERE cedula = $1`,
       [rows[0].personCedula],
@@ -248,16 +199,6 @@ export class AdminTwoFactorService {
     const row = await this.row(t.cid, t.userId);
     if (!row?.enabledAt) throw new BadRequestException(NOT_ON);
     return row;
-  }
-
-  private async trustedOk(cid: number, userId: number, trusted: unknown, now: Date): Promise<boolean> {
-    if (typeof trusted !== 'string' || trusted.length < 20 || trusted.length > 100) return false;
-    const out: unknown[] = await this.main.query(
-      `UPDATE "${schemaFor(cid)}".trusted_devices SET "lastUsedAt" = $3 WHERE "userId" = $1 AND "tokenHash" = $2 AND "expiresAt" > $3 RETURNING id`,
-      [userId, tokenHash(trusted), now],
-    );
-    const rows = Array.isArray(out[0]) ? (out[0] as unknown[]) : out;
-    return rows.length > 0;
   }
 
   // El código de la app o uno de respaldo. Cuenta como intento, aparte de la contraseña.

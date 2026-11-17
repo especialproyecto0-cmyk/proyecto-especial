@@ -76,7 +76,7 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // «Seguridad de tu cuenta»: la verificación en dos pasos del Admin (punto 48), que también sirve en una Edil
   ['GET', /^\/auth\/two-factor$/],
-  ['POST', new RegExp(`^/auth/two-factor/(phone|phone/confirm|recovery-codes|devices/${SEG}/forget)$`)],
+  ['POST', /^\/auth\/two-factor\/(phone|phone\/confirm|recovery-codes)$/],
 
   // Digitadores: el Admin maneja su equipo (menú Digitadores) y el
   // Digitador digita lo suyo — cada ruta revisa el rol (DigitizersModule)

@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Req, UseGuards, Get, Param, ForbiddenException, Headers } from '@nestjs/common';
+import { Controller, Post, Body, Req, UseGuards, Get, Param, ForbiddenException } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt auth.guard.js';
 import { RolesGuard } from './roles.guard.js';
@@ -54,19 +54,17 @@ export class AuthController {
     // La conexión, para el límite de intentos por conexión (ver LoginAttempts).
     // app: entra desde la app instalada (para la lista de sesiones abiertas).
     @Post('login')
-    // trusted: la ficha de «No pedirlo en este equipo por 30 días» (el Admin de campaña, punto 48)
-    login(@Body() body: { username: string; password: string; app?: boolean; trusted?: string }, @Req() req: any) {
-        return this.authService.login(body.username, body.password, clientConnection(req), deviceFrom(req, body), body?.trusted);
+    login(@Body() body: { username: string; password: string; app?: boolean }, @Req() req: any) {
+        return this.authService.login(body.username, body.password, clientConnection(req), deviceFrom(req, body));
     }
 
     // Verificación en dos pasos del Super Admin (ver two-factor.service.ts) y del Admin de campaña
-    // (admin-two-factor.service.ts): el pase corto dice cuál. remember: «No pedirlo en este equipo
-    // por 30 días» (solo el Admin de campaña).
+    // (admin-two-factor.service.ts): el pase corto dice cuál.
     // ticket: el pase corto que respondió /auth/login con la contraseña buena.
     // POST /auth/login/code   body: { ticket, code } — el código de la app o uno de respaldo
     @Post('login/code')
-    loginCode(@Body() body: { ticket: string; code: string; app?: boolean; remember?: boolean }, @Req() req: any) {
-        return this.authService.loginCode(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body), body?.remember);
+    loginCode(@Body() body: { ticket: string; code: string; app?: boolean }, @Req() req: any) {
+        return this.authService.loginCode(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body));
     }
 
     // POST /auth/login/setup   body: { ticket } — activarla: la clave para el QR
@@ -77,21 +75,20 @@ export class AuthController {
 
     // POST /auth/login/setup/confirm   body: { ticket, code } — el primer código de la app
     @Post('login/setup/confirm')
-    setupConfirm(@Body() body: { ticket: string; code: string; app?: boolean; remember?: boolean }, @Req() req: any) {
-        return this.authService.setupConfirm(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body), body?.remember);
+    setupConfirm(@Body() body: { ticket: string; code: string; app?: boolean }, @Req() req: any) {
+        return this.authService.setupConfirm(body?.ticket, body?.code, clientConnection(req), deviceFrom(req, body));
     }
 
     // ---- «Seguridad de tu cuenta»: el Admin de campaña y su verificación en dos pasos ----
 
-    // GET /auth/two-factor — cómo está. Solo lee: la ficha de «No pedirlo en este equipo» (para marcar
-    // «Este equipo») va en el encabezado X-Eve-Trusted, no en la dirección (no queda en los registros).
+    // GET /auth/two-factor — cómo está (solo lee)
     @Get('two-factor')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('admin')
-    twoFactorStatus(@Req() req: { user: SessionUser }, @Headers('x-eve-trusted') trusted?: string) {
+    twoFactorStatus(@Req() req: { user: SessionUser }) {
         const t = this.adminOf(req.user);
         const campaign = this.tenancy.findCampaign(t.cid);
-        return this.adminTwoFactor.status(t.cid, t.userId, campaign?.adminTwoFactor === true, trusted);
+        return this.adminTwoFactor.status(t.cid, t.userId, campaign?.adminTwoFactor === true);
     }
 
     // Cambiar de celular: el código del de ahora, después el QR nuevo y su primer código
@@ -115,15 +112,6 @@ export class AuthController {
     @Roles('admin')
     twoFactorCodes(@Req() req: any, @Body() body: { code?: string }) {
         return this.adminTwoFactor.newCodes(this.adminOf(req.user), body?.code, clientConnection(req));
-    }
-
-    // «Olvidar» un equipo: vuelve a pedir el código la próxima vez
-    @Post('two-factor/devices/:id/forget')
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
-    twoFactorForget(@Req() req: { user: SessionUser }, @Param('id') id: string) {
-        const t = this.adminOf(req.user);
-        return this.adminTwoFactor.forgetDevice(t.cid, t.userId, id);
     }
 
     // POST /auth/switch-role   body: { role: 'coordinator' | 'leader' }

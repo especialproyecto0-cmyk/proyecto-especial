@@ -2,19 +2,16 @@ import { useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import { CodeForm, QrSetup, RecoveryCodes } from './TwoFactorScreens.jsx'
-import { showError, showSuccess } from '../utils/notice.js'
+import { showSuccess } from '../utils/notice.js'
 import { recoveryLeftText, recoveryLow } from '../utils/twoFactor.js'
-import { deviceTitle } from '../utils/openSessions.js'
 import { shortDate } from '../utils/transport.js'
 import { personName } from '../utils/accountName.js'
-import { forgetTrusted } from '../utils/trustedDevice.js'
 import useAdminTwoFactor from '../hooks/useAdminTwoFactor.js'
 
 // «Seguridad de tu cuenta» del Admin de campaña (docs/contexto.md, punto 48; backend
 // auth/admin-two-factor.service.ts): cómo está su verificación en dos pasos, cambiar de
-// celular, códigos de respaldo nuevos y los equipos donde no le pide el código. Solo sale
-// si el Super Admin la prendió en la campaña y el Admin ya la activó. Apagarla no: eso lo
-// hace el Super Admin.
+// celular y códigos de respaldo nuevos. Solo sale si el Super Admin la prendió en la campaña
+// y el Admin ya la activó. Apagarla no: eso lo hace el Super Admin.
 
 const ACTIONS = {
   phone: {
@@ -83,27 +80,11 @@ export function AdminSecurityButton({ user }) {
 // «Te quedan 8 de 10.»; sin ninguno, el texto de siempre
 const leftOfTotal = (left, total) => (left === 0 ? `${recoveryLeftText(0)}.` : `Te ${left === 1 ? 'queda' : 'quedan'} ${left} de ${total}.`)
 
-const trustedTitle = (d) => `${deviceTitle(d)}${d.browser ? ` · ${d.browser}` : ''}`
-
 function AdminSecuritySheet({ user, status, onChanged, onClose }) {
   // null: la lista; { id: 'phone' | 'codes', step: 'code' | 'qr' | 'codes', data? }
   const [action, setAction] = useState(null)
-  const [forgetting, setForgetting] = useState(null)
   const low = recoveryLow(status?.recoveryLeft)
   const campaignName = user?.campaign?.name
-
-  async function forget(d) {
-    setForgetting(d.id)
-    try {
-      await api.post(`/auth/two-factor/devices/${d.id}/forget`)
-      if (d.current) forgetTrusted(user.username)
-      showSuccess(`${d.current ? 'Este equipo' : trustedTitle(d)} te pedirá el código la próxima vez.`)
-      await onChanged()
-    } catch (err) {
-      showError('No se pudo olvidar ese equipo', err)
-    }
-    setForgetting(null)
-  }
 
   async function withCode(code) {
     if (action.id === 'phone') {
@@ -163,7 +144,6 @@ function AdminSecuritySheet({ user, status, onChanged, onClose }) {
     )
   }
 
-  const devices = status?.devices ?? []
   const row = 'flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-hairline'
   const rowButton = 'h-11 px-4 rounded-full border border-hairline text-[14px] font-medium text-ink hover:bg-field'
   return (
@@ -179,7 +159,7 @@ function AdminSecuritySheet({ user, status, onChanged, onClose }) {
             Verificación en dos pasos: activa{status?.enabledAt ? ` desde el ${shortDate(status.enabledAt)}` : ''}
           </p>
           <p className="text-[13px] text-ink-2 mt-0.5 leading-snug">
-            La pidió el Super Admin para esta campaña. Solo el Super Admin la puede apagar.
+            La pidió el Super Admin para esta campaña: te pide el código cada vez que entras. Solo el Super Admin la puede apagar.
           </p>
         </div>
 
@@ -204,40 +184,6 @@ function AdminSecuritySheet({ user, status, onChanged, onClose }) {
           <button type="button" onClick={() => setAction({ id: 'codes', step: 'code' })} className={rowButton}>
             {ACTIONS.codes.button}
           </button>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-[15px] font-medium text-ink">Equipos donde no te pide el código</p>
-          {devices.length === 0 ? (
-            <p className="text-[13px] text-ink-2">
-              Ninguno. Al entrar, marca «No pedirlo en este equipo por {status?.trustDays ?? 30} días» en tu equipo de trabajo.
-            </p>
-          ) : (
-            <>
-              <ul className="space-y-1.5">
-                {devices.map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card-sm bg-field px-3 py-2.5">
-                    <span className="min-w-0">
-                      <span className="block text-[14px] text-ink">{trustedTitle(d)}</span>
-                      <span className="block text-[13px] text-ink-2">
-                        {d.current ? 'Este equipo · ' : ''}hasta el {shortDate(d.expiresAt)}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => forget(d)}
-                      disabled={forgetting !== null}
-                      aria-label={`Olvidar ${d.current ? 'este equipo' : trustedTitle(d)}`}
-                      className="h-10 px-3.5 rounded-full border border-hairline bg-surface text-[13px] font-medium text-ink hover:bg-field disabled:opacity-50"
-                    >
-                      {forgetting === d.id ? 'Olvidando…' : 'Olvidar'}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-[13px] text-ink-2">«Olvidar» hace que ese equipo vuelva a pedir el código la próxima vez.</p>
-            </>
-          )}
         </div>
 
         <p className="rounded-card-sm bg-field px-3.5 py-3 text-[13px] text-ink-2 leading-snug">

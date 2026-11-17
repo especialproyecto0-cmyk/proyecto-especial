@@ -1,4 +1,4 @@
-import { AdminTwoFactor, TrustedDevice } from '../auth/admin-two-factor.entities.js';
+import { AdminTwoFactor } from '../auth/admin-two-factor.entities.js';
 import { getMetadataArgsStorage } from 'typeorm';
 import { Campaign } from './campaign.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
@@ -113,7 +113,6 @@ export const GLOBAL_ENTITIES = [
 // y la verían todas).
 export const TENANT_ENTITIES = [
   AdminTwoFactor,
-  TrustedDevice,
   Person,
   Group,
   Coordinator,

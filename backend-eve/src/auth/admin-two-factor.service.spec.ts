@@ -6,17 +6,9 @@ import { seal } from './secret-box.js';
 
 // Una base de mentira: guarda la fila de dos pasos y los equipos de confianza en memoria
 function fakeDb() {
-  const state: { row: Record<string, unknown> | null; trusted: Array<{ hash: string; expiresAt: Date }> } = { row: null, trusted: [] };
+  const state: { row: Record<string, unknown> | null } = { row: null };
   const query = async (sql: string, params: unknown[] = []) => {
     if (sql.startsWith('SELECT "userId", "totpSecret"')) return state.row ? [state.row] : [];
-    if (sql.includes('UPDATE') && sql.includes('trusted_devices') && sql.includes('"tokenHash" = $2')) {
-      const ok = state.trusted.some((t) => t.hash === params[1] && t.expiresAt > (params[2] as Date));
-      return ok ? [[{ id: 'x' }], 1] : [[], 0];
-    }
-    if (sql.includes('INSERT INTO') && sql.includes('trusted_devices')) {
-      state.trusted.push({ hash: params[1] as string, expiresAt: params[6] as Date });
-      return [];
-    }
     if (sql.includes('INSERT INTO') && sql.includes('admin_two_factor')) {
       state.row = { ...(state.row ?? { userId: params[0], totpSecret: null, enabledAt: null, totpLastStep: null, recoveryCodes: [] }), totpPendingSecret: params[1] };
       return [];
@@ -78,17 +70,6 @@ describe('Verificación en dos pasos del Admin de campaña', () => {
     const next = codeAt(secret, stepAt() + 1);
     const r = await s.loginWithCode(login!.ticket, next);
     expect(r).toMatchObject({ cid: 7, userId: 3, usedRecovery: false });
-  });
-
-  it('un equipo de confianza entra sin el código por 30 días', async () => {
-    const { main, state } = fakeDb();
-    const s = new AdminTwoFactorService(main, jwt);
-    state.row = { userId: 3, totpSecret: seal(newSecret()), totpPendingSecret: null, enabledAt: new Date(), totpLastStep: null, recoveryCodes: [] };
-    const token = await s.trust(7, 3, { userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120' });
-    expect(await s.afterPassword(campaign, admin, token)).toBeNull();
-    expect(await s.afterPassword(campaign, admin, 'otra-ficha-que-no-existe-xxxxxxxx')).toMatchObject({ twoFactor: 'code' });
-    // Vencida: vuelve a pedirlo
-    expect(await s.afterPassword(campaign, admin, token, new Date(Date.now() + 31 * 86_400_000))).toMatchObject({ twoFactor: 'code' });
   });
 
   it('el pase corto del Super Admin no es el del Admin', () => {

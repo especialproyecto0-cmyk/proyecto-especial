@@ -927,6 +927,11 @@ export class BackupsService
         (c) =>
           `SELECT username, ${c.id} AS cid FROM ${ident(schemaFor(c.id))}.users WHERE username = ANY($1)`,
       ),
+      // El usuario de una cuenta eliminada de otra campaña también está reservado (punto 49)
+      ...others.map(
+        (c) =>
+          `SELECT username, ${c.id} AS cid FROM ${ident(schemaFor(c.id))}.removed_users WHERE username = ANY($1)`,
+      ),
     ];
     const clashes: Array<{ username: string; cid: number | null }> =
       await this.main.query(parts.join(' UNION ALL '), [[...incoming.keys()]]);

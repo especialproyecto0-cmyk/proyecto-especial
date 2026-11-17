@@ -12,6 +12,8 @@ import { recordActivity } from '../digitizers/coordinator-activity.js';
 import { recordLoginDay, syncDigitizerPeriods } from '../digitizers/digitizer-activity.js';
 import { ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { seal } from '../auth/secret-box.js';
+import { RemovedAccountsService } from './removed-accounts.service.js';
+import { isRecoverable, nameKey } from './removed-accounts.rules.js';
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
 // diferencia de reloj entre el celular del Admin y el servidor.
@@ -77,6 +79,8 @@ export class UsersService {
     @Optional() private readonly tenancy?: TenancyService,
     // Quién está en pausa por intentos fallidos al entrar (ver LoginAttempts)
     @Optional() private readonly loginAttempts?: LoginAttempts,
+    // Las cuentas de staff eliminadas, para recuperarlas (punto 49, ver docs/adr/0013)
+    @Optional() private readonly removed?: RemovedAccountsService,
   ) {}
 
   // loginPausedUntil: en pausa por intentos fallidos al entrar, hasta esa hora
@@ -350,12 +354,26 @@ export class UsersService {
       }
     }
 
+    // Los que ya existieron con ese rol y se eliminaron: se crean igual, y la pantalla
+    // avisa al final que se podían recuperar (punto 49)
+    const existed = (await this.removed?.existedBefore(role, valid)) ?? new Set<string>();
+
     // Aquí es la ÚNICA vez que las contraseñas en texto plano existen
     const created = new Map(valid.map((row, i) => [row, prepared[i]]));
     return rows.map((row) => {
       const p = created.get(row);
       if (!p) return { ...row, role, success: false, message: 'Falta el nombre o el apellido' };
-      return { personCedula: p.personCedula, firstName: p.firstName, lastName: p.lastName, role, username: p.username, password: p.password, success: true };
+      const existedBefore = existed.has(nameKey(p.firstName, p.lastName));
+      return {
+        personCedula: p.personCedula,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        role,
+        username: p.username,
+        password: p.password,
+        success: true,
+        ...(existedBefore ? { existedBefore: true } : {}),
+      };
     });
   }
 
@@ -479,22 +497,31 @@ export class UsersService {
     return [...new Set(cedulas)].map((cedula) => outcomes.get(cedula));
   }
 
-  // Elimina el acceso de una persona: ya no podrá iniciar sesión
+  // Elimina el acceso de una persona: ya no podrá iniciar sesión. Las cuentas de
+  // staff (sin cédula real) quedan en «Eliminados», para recuperarlas con su mismo
+  // usuario e historial; las de líderes y coordinadores se borran (van con su
+  // cédula y vuelven con «Generar credenciales»).
   async deleteByPersonCedula(personCedula: string) {
     const user = await this.usersRepository.findOneBy({ personCedula });
     if (!user) {
       throw new Error('Esta persona no tiene credenciales');
     }
+    if (this.removed && isRecoverable(user.role)) {
+      await this.removed.archive(user);
+      return { deleted: true, personCedula, recoverable: true };
+    }
     await this.usersRepository.remove(user);
-    return { deleted: true, personCedula };
+    return { deleted: true, personCedula, recoverable: false };
   }
 
   // «BORRAR CREDENCIALES»: todas las cuentas menos las de Admin, en una sola
   // orden a la base (sin mandarle la lista de cuentas). Sus sesiones abiertas
-  // dejan de servir en la siguiente petición: la cuenta ya no existe.
-  async deleteAllAccess(): Promise<{ deleted: number }> {
+  // dejan de servir en la siguiente petición: la cuenta ya no existe. Las de
+  // staff quedan en «Eliminados» (recoverable), para recuperarlas de una en una.
+  async deleteAllAccess(): Promise<{ deleted: number; recoverable: number }> {
+    if (this.removed) return this.removed.archiveAllButAdmins();
     const result = await this.usersRepository.createQueryBuilder().delete().from(User).where('role <> :admin', { admin: 'admin' }).execute();
-    return { deleted: result.affected ?? 0 };
+    return { deleted: result.affected ?? 0, recoverable: 0 };
   }
 
   // Genera una contraseña NUEVA para alguien que ya tenía usuario.

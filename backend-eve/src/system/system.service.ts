@@ -153,6 +153,8 @@ export class SystemService {
       .delete()
       .from(Person)
       .where(`cedula NOT IN (SELECT "personCedula" FROM users)`)
+      // Las cuentas de staff eliminadas (punto 49): su persona sigue para poder recuperarlas
+      .andWhere(`cedula NOT IN (SELECT "personCedula" FROM removed_users)`)
       .andWhere(`cedula NOT IN (SELECT "reviewedByCedula" FROM pedagogy_notes)`)
       .andWhere(`cedula NOT IN (SELECT "pedagogoCedula" FROM pedagogy_assignments)`)
       .andWhere(`cedula NOT IN (SELECT "reviewedByCedula" FROM affiliate_photo_reviews)`)

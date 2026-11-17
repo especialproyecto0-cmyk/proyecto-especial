@@ -10,6 +10,7 @@ import { LoginAttempts, loginKey } from '../auth/login-attempts.service.js';
 import { seal, unseal } from '../auth/secret-box.js';
 import { colombiaDayStart } from './digitizer-rules.js';
 import { cleanHelperName, helperPassword, helperPersonName, helperShortName, helperUsernameBase } from './coordinator-helpers.rules.js';
+import { RemovedAccountsService } from '../users/removed-accounts.service.js';
 
 // Los Ayudantes de un coordinador: cuentas que digitan para él, como él (solo
 // sus líderes, con su plazo para digitar, y lo revisa su verificador). Lo que
@@ -51,6 +52,8 @@ export class CoordinatorHelpersService {
     @InjectRepository(Coordinator) private readonly coordinatorsRepository: Repository<Coordinator>,
     private readonly tenancy: TenancyService,
     @Optional() private readonly loginAttempts?: LoginAttempts,
+    // Quitar un ayudante lo deja en «Eliminados», para recuperarlo (punto 49, ver docs/adr/0013)
+    @Optional() private readonly removed?: RemovedAccountsService,
   ) {}
 
   private async coordinatorOf(cedulaInput: unknown) {
@@ -160,12 +163,18 @@ export class CoordinatorHelpersService {
     return this.listFor(user.helperOf);
   }
 
-  // Quitarlo: se le cierra la sesión (su cuenta ya no existe) y lo que digitó se queda
+  // Quitarlo: se le cierra la sesión (su cuenta ya no existe) y lo que digitó se
+  // queda. La cuenta queda en «Eliminados» (Cargas › Digitadores) con su persona,
+  // para recuperarla con su mismo usuario.
   async remove(idInput: unknown) {
     const user = await this.helperOrFail(idInput);
     const coordinator = user.helperOf;
-    await this.usersRepository.remove(user);
-    if (user.personCedula.startsWith(`${ID_PREFIX}-`)) await this.peopleRepository.delete({ cedula: user.personCedula });
+    if (this.removed) {
+      await this.removed.archive(user);
+    } else {
+      await this.usersRepository.remove(user);
+      if (user.personCedula.startsWith(`${ID_PREFIX}-`)) await this.peopleRepository.delete({ cedula: user.personCedula });
+    }
     return this.listFor(coordinator);
   }
 

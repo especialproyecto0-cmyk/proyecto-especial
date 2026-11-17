@@ -39,7 +39,7 @@ describe('UsersController', () => {
     const where = vi.fn().mockReturnValue({ execute });
     const qb = { delete: () => ({ from: () => ({ where }) }) };
     const service = new UsersService({ createQueryBuilder: () => qb } as never, {} as never);
-    await expect(service.deleteAllAccess()).resolves.toEqual({ deleted: 916 });
+    await expect(service.deleteAllAccess()).resolves.toEqual({ deleted: 916, recoverable: 0 });
     expect(where).toHaveBeenCalledWith('role <> :admin', { admin: 'admin' });
   });
 });

@@ -298,22 +298,35 @@ export class TenancyService implements OnApplicationShutdown {
     return campaign ? { kind: 'campaign', campaign } : null;
   }
 
-  // Usuarios ya tomados FUERA de la campaña activa (otras campañas y el Super
-  // Admin) — para que al generar "juan.perez" no choque con uno de otra campaña.
-  async usernamesTakenElsewhere(): Promise<Set<string>> {
+  // Usuarios ya tomados FUERA de la tabla de usuarios de la campaña activa: el
+  // Super Admin, los de las otras campañas y los de las cuentas eliminadas de
+  // TODAS (punto 49: ese usuario no se le da a nadie más, por si la cuenta
+  // vuelve) — para que al generar "juan.perez" no choque con ninguno.
+  private takenElsewhereSql(where: string): string {
     const current = this.currentCampaignId();
-    const others = this.campaigns.filter((c) => c.id !== current);
-    const parts = [`SELECT username FROM public.platform_admins`, ...others.map((c) => `SELECT username FROM "${schemaFor(c.id)}".users`)];
-    const rows: Array<{ username: string }> = await this.main.query(parts.join(' UNION ALL '));
+    return [
+      `SELECT username FROM public.platform_admins${where}`,
+      ...this.campaigns.filter((c) => c.id !== current).map((c) => `SELECT username FROM "${schemaFor(c.id)}".users${where}`),
+      ...this.campaigns.map((c) => `SELECT username FROM "${schemaFor(c.id)}".removed_users${where}`),
+    ].join(' UNION ALL ');
+  }
+
+  async usernamesTakenElsewhere(): Promise<Set<string>> {
+    const rows: Array<{ username: string }> = await this.main.query(this.takenElsewhereSql(''));
     return new Set(rows.map((r) => r.username));
   }
 
   async isUsernameTakenElsewhere(username: string): Promise<boolean> {
-    const current = this.currentCampaignId();
-    const others = this.campaigns.filter((c) => c.id !== current);
+    const rows: unknown[] = await this.main.query(`${this.takenElsewhereSql(' WHERE username = $1')} LIMIT 1`, [username]);
+    return rows.length > 0;
+  }
+
+  // ¿Ese usuario lo tiene hoy una cuenta que puede entrar (en cualquier campaña o el Super Admin)?
+  // Para recuperar una cuenta eliminada con su mismo usuario.
+  async isUsernameActive(username: string): Promise<boolean> {
     const parts = [
       `SELECT 1 FROM public.platform_admins WHERE username = $1`,
-      ...others.map((c) => `SELECT 1 FROM "${schemaFor(c.id)}".users WHERE username = $1`),
+      ...this.campaigns.map((c) => `SELECT 1 FROM "${schemaFor(c.id)}".users WHERE username = $1`),
     ];
     const rows: unknown[] = await this.main.query(`${parts.join(' UNION ALL ')} LIMIT 1`, [username]);
     return rows.length > 0;

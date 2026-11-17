@@ -15,6 +15,7 @@ import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { AffiliateClaimAttempt } from '../affiliates/affiliate-claim-attempt.entity.js';
 import { AffiliatePhotoReview } from '../affiliates/affiliate-photo-review.entity.js';
 import { User } from '../users/user.entity.js';
+import { RemovedAccount } from '../users/removed-account.entity.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { CallLog } from '../calls/call-log.entity.js';
 import { CallAssignment } from '../calls/call-assignment.entity.js';
@@ -121,6 +122,8 @@ export const TENANT_ENTITIES = [
   AffiliateClaimAttempt,
   AffiliatePhotoReview,
   User,
+  // Las cuentas de staff eliminadas, para recuperarlas (punto 49, ADR 0013)
+  RemovedAccount,
   SystemSetting,
   CallLog,
   CallAssignment,

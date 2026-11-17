@@ -690,10 +690,13 @@ export class DigitizersService {
   }
 
   // Quitar a un digitador libera su cupo. Lo que digitó se queda (con su nombre).
+  // Queda en «Eliminados» con sus asignaciones guardadas, que se le quitan (ver
+  // RemovedAccountsService.archive) y vuelven si se recupera (punto 49).
   async removeDigitizer(cedula: string) {
     await this.digitizerByCedula(cedula);
-    await this.assignmentsRepository.delete({ digitizerCedula: cedula });
-    return this.usersService.deleteByPersonCedula(cedula);
+    const result = await this.usersService.deleteByPersonCedula(cedula);
+    if (!result.recoverable) await this.assignmentsRepository.delete({ digitizerCedula: cedula });
+    return result;
   }
 
   // Le asigna coordinadores completos y/o líderes sueltos. Dos digitadores

@@ -215,6 +215,10 @@ POST   /digitizers/assignments/undo                                     admin
 POST   /digitizers/card-dismissal                                       admin
 PATCH  /digitizers/excel-columns                                        admin
 PATCH  /digitizers/mode                                                 admin
+GET    /digitizers/removed                                              admin
+GET    /digitizers/removed/:id                                          admin
+POST   /digitizers/removed/:id/recover                                  admin
+GET    /digitizers/removed/similar                                      admin
 POST   /digitizers/requests                                             admin
 GET    /digitizers/sheets                                               admin
 POST   /digitizers/sheets/:id/discard                                   admin
@@ -537,6 +541,10 @@ POST   /users/llamadores                                                admin
 POST   /users/pedagogos                                                 admin
 POST   /users/pedagogos-afiliados                                       admin
 POST   /users/reactivate                                                admin
+GET    /users/removed                                                   admin
+GET    /users/removed/:id                                               admin
+POST   /users/removed/:id/recover                                       admin
+GET    /users/removed/similar                                           admin
 POST   /users/reviewers                                                 admin
 POST   /users/staff/bulk-generate                                       admin
 POST   /users/supervisores                                              admin

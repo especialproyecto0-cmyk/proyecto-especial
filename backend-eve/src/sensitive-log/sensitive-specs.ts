@@ -64,7 +64,23 @@ export const BULK_STAFF: SensitiveSpec = {
 export const REMOVE_ACCOUNT: SensitiveSpec<Accounts> = {
   before: (ctx) => accounts(ctx, [ctx.req.params?.personCedula]),
   after: ({ prior, res }) =>
-    res?.deleted ? accountsEntry((w) => `Le quitó la cuenta a ${w}`, (n) => `Les quitó la cuenta a ${n} personas`, prior?.people ?? [], 1) : null,
+    res?.deleted
+      ? accountsEntry((w) => `Le quitó la cuenta a ${w}`, (n) => `Les quitó la cuenta a ${n} personas`, prior?.people ?? [], 1, {
+          tags: res?.recoverable ? ['Queda en Eliminados'] : [],
+        })
+      : null,
+};
+
+// «Recuperar» una cuenta eliminada (punto 49): vuelve con su mismo usuario y una contraseña nueva
+export const RECOVER_ACCOUNT: SensitiveSpec = {
+  after: async (ctx) => {
+    const cedula = ctx.res?.personCedula;
+    if (typeof cedula !== 'string') return null;
+    const { people } = await accounts(ctx, [cedula]);
+    return accountsEntry((w) => `Recuperó la cuenta de ${w}`, (n) => `Recuperó ${n} cuentas`, people, 1, {
+      tags: ['Con su mismo usuario', 'Contraseña nueva'],
+    });
+  },
 };
 
 const bulkAccounts = (one: (w: string) => string, many: (n: string) => string, total: (res: Res, prior: Accounts) => number, extra?: (res: Res) => Partial<SensitiveInput>): SensitiveSpec<Accounts> => ({
@@ -292,7 +308,7 @@ export const DIGITIZER_CREATED: SensitiveSpec = staffCreated('digitador');
 export const DIGITIZER_SUSPEND = oneDigitizer((w) => `Suspendió la cuenta de ${w}`, { tags: ['No puede entrar hasta que la reactives'] });
 export const DIGITIZER_REACTIVATE = oneDigitizer((w) => `Reactivó la cuenta de ${w}`);
 export const DIGITIZER_RESET = oneDigitizer((w) => `Le cambió la clave a ${w}`, { tags: ['Se cerraron sus sesiones'] });
-export const DIGITIZER_REMOVE = oneDigitizer((w) => `Quitó a ${w} de los digitadores`, { tags: ['Lo que digitó se queda'] });
+export const DIGITIZER_REMOVE = oneDigitizer((w) => `Quitó a ${w} de los digitadores`, { tags: ['Lo que digitó se queda', 'Queda en Eliminados'] });
 
 // ---- Excel que arma el servidor (no pasan por la vista previa): solo el Admin los baja ----
 

@@ -42,6 +42,12 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       ['POST', '/auth/sessions/6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b/close'],
       ['POST', '/auth/sessions/close-others'],
       ['POST', '/auth/logout'],
+      // Seguridad de tu cuenta: la verificación en dos pasos del Admin (punto 48)
+      ['GET', '/auth/two-factor'],
+      ['POST', '/auth/two-factor/phone'],
+      ['POST', '/auth/two-factor/phone/confirm'],
+      ['POST', '/auth/two-factor/recovery-codes'],
+      ['POST', '/auth/two-factor/devices/6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b/forget'],
     ];
     for (const [m, p] of allowed) expect(edil(m, p), `${m} ${p}`).toBe(true);
   });

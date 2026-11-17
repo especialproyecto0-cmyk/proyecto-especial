@@ -48,7 +48,7 @@ const login = (a, extra = {}) => post('/auth/login', { username: a.username, pas
 const campaignRow = async (sa, id) => (await ok('GET', '/platform/campaigns', { token: sa.token })).find((c) => c.id === id)
 
 test('[adm2-flujo] El Super Admin la prende; el Admin la activa, entra con el código y recuerda el equipo; quitarla y apagarla piden el código', async () => {
-  test.setTimeout(300_000)
+  test.setTimeout(360_000)
   const sa = await makeSuperadmin()
   const c = await makeCampaign('2P ADMIN')
   const admin = adminOf(c)
@@ -123,6 +123,18 @@ test('[adm2-flujo] El Super Admin la prende; el Admin la activa, entra con el c�
   expect(titles).toContain('Prendió la verificación en dos pasos del Admin')
   expect(titles).toContain('Le quitó la verificación en dos pasos a')
   expect(titles).toContain('Apagó la verificación en dos pasos del Admin')
+
+  // En una Edil también: su Seguridad de tu cuenta pasa el filtro de rutas de la Edil
+  const e = await makeCampaign('2P EDIL', { type: 'edil' })
+  const edilAdmin = adminOf(e)
+  expect((await patch(`/platform/campaigns/${e.id}/admin-two-factor`, { on: true }, sa.token)).status).toBeLessThan(300)
+  const edilFirst = await login(edilAdmin)
+  edilAdmin.secret = (await post('/auth/login/setup', { ticket: edilFirst.data.ticket })).data.secret
+  const edilIn = await post('/auth/login/setup/confirm', { ticket: edilFirst.data.ticket, code: await freshCode(edilAdmin) })
+  expect(edilIn.status, 'el Admin de la Edil la activó').toBeLessThan(300)
+  const edilStatus = await request('GET', '/auth/two-factor', { token: edilIn.data.access_token })
+  expect(edilStatus.status, 'Seguridad de tu cuenta en una Edil').toBe(200)
+  expect(edilStatus.data.recoveryLeft).toBe(10)
 })
 
 test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa, entra con el código y este equipo deja de pedirlo', async ({

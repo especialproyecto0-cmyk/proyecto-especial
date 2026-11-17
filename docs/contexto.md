@@ -1546,6 +1546,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         que alcance a ver la casilla (viene marcada); (c) «Darle también una contraseña nueva» sale solo para el
         responsable de la campaña (el primer Admin), que es a quien le sirve «Nueva contraseña»; (d) «Quitársela»
         sale solo en los Admins que ya la activaron.
+      - Lo que encontró la QA y se arregló: el estado se lee con GET (la ficha del equipo va en el encabezado
+        `X-Eve-Trusted`), porque la QA que solo mira no deja que una pantalla haga POST al mirarla; y las rutas de
+        «Seguridad de tu cuenta» se agregaron a las permitidas de una campaña Edil (`campaign-features.ts`), que
+        también tiene Admin.
       - QA: `qa/escribe/e2e/59-dos-pasos-admin.spec.mjs` (`[adm2-flujo]` por la API con un Super Admin que existe
         solo en la copia, `[adm2-pantallas]` en pantalla). Las campañas que crea la QA nacen apagadas
         (`makeCampaign`), y `[sup-crear]` revisa que el interruptor salga prendido y lo apaga.

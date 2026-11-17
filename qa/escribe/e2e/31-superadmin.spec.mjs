@@ -39,6 +39,12 @@ test('[sup-crear] Crea una campaña Concejal y otra Edil: la contraseña del res
     await form.locator('select').selectOption(type)
     await form.locator('input[type=text]').nth(1).fill('RESPONSABLE')
     await form.locator('input[type=text]').nth(2).fill(`${label.toUpperCase()} ${RUN}`)
+    // La verificación en dos pasos del Admin sale prendida (punto 48); aquí se apaga para que el
+    // responsable entre solo con la contraseña (la prueba de esa verificación es 59-dos-pasos-admin)
+    const twoStep = form.getByRole('switch', { name: 'Verificación en dos pasos del Admin', exact: true })
+    await expect(twoStep, 'prendida al crear').toHaveAttribute('aria-checked', 'true')
+    await twoStep.click()
+    await expect(twoStep).toHaveAttribute('aria-checked', 'false')
     const done = saved(page, /\/platform\/campaigns$/)
     await form.getByRole('button', { name: 'Crear campaña' }).click()
     expect((await done).status()).toBeLessThan(300)

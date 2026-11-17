@@ -182,6 +182,22 @@ reales. Se van tachando a medida que se hacen.
       - **QA contra el servidor real:** poner en `qa/.env.qa` la clave de la
         app (`QA_SUPERADMIN_2FA`, la de «Escribe la clave a mano»). Solo en ese
         archivo, nunca en el chat.
+- [ ] **Verificación en dos pasos del Admin de campaña** (punto 48,
+      noviembre 2026; ver `backend-eve/src/auth/admin-two-factor.service.ts`).
+      - Las tablas nuevas (`admin_two_factor` y `trusted_devices` en cada
+        `campaign_N`) y la columna `adminTwoFactor` de `public.campaigns` las
+        crea el servidor solo al arrancar. Revisar en los registros que
+        arranque sin errores.
+      - Las campañas que ya existen quedan **apagadas**; las nuevas nacen
+        **prendidas**. El Super Admin la prende en cada una desde Campañas.
+        Antes de prenderla, avisarle al Admin que tenga el celular a mano: la
+        próxima vez que entre, sin activarla no entra.
+      - La clave de la app de cada Admin también se guarda cifrada con
+        `SUPERADMIN_2FA_KEY`. **No cambiarla:** si cambia, los Admins entran con
+        un código de respaldo y cambian de celular, o el Super Admin se la
+        quita («Quitársela») y la activan otra vez.
+      - «No pedirlo en este equipo por 30 días» guarda una ficha en el
+        navegador; borrar los datos del navegador hace que lo vuelva a pedir.
 - [ ] **Dónde tienes tu sesión abierta** (noviembre 2026; ver
       `backend-eve/src/auth/login-sessions.service.ts`). La tabla
       `public.login_sessions` la crea el servidor solo al arrancar. Al subir:

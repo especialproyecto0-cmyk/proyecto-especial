@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 // Verificación en dos pasos del Admin de campaña (docs/contexto.md, punto 48), en el espacio
 // de cada campaña. Una fila por Admin que la activó: la clave de su app (cifrada con
@@ -34,7 +34,8 @@ export class AdminTwoFactor {
 // huella (sha256), con el equipo para la lista «Equipos donde no te pide el código».
 @Entity('trusted_devices')
 export class TrustedDevice {
-  @PrimaryGeneratedColumn('uuid')
+  // El id lo pone el servidor (randomUUID): las bases de campaña no tienen uuid-ossp
+  @PrimaryColumn({ type: 'uuid' })
   id: string;
 
   @Index()

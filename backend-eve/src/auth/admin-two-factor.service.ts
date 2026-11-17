@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException,
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Campaign } from '../tenancy/campaign.entity.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
@@ -122,8 +122,8 @@ export class AdminTwoFactorService {
     await this.main.query(`DELETE FROM "${s}".trusted_devices WHERE "userId" = $1 AND "expiresAt" <= $2`, [userId, now]);
     await this.main.query(
       `INSERT INTO "${s}".trusted_devices (id, "userId", "tokenHash", device, os, browser, "createdAt", "expiresAt")
-       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7)`,
-      [userId, tokenHash(token), d.device, d.os, d.browser, now, new Date(now.getTime() + TRUST_DAYS * DAY)],
+       VALUES ($8, $1, $2, $3, $4, $5, $6, $7)`,
+      [userId, tokenHash(token), d.device, d.os, d.browser, now, new Date(now.getTime() + TRUST_DAYS * DAY), randomUUID()],
     );
     // Los más viejos salen si hay demasiados
     await this.main.query(

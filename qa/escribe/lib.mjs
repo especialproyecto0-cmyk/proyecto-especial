@@ -215,10 +215,17 @@ export const PRIVATE = { screenshot: 'off', video: 'off', trace: 'off' }
 
 // Una campaña nueva en la copia, solo para la prueba (lo destructivo se hace aquí, nunca en las
 // campañas que ya existen): { id, name, code, admin: { token, user } }. El código nunca se escribe en
-// el reporte ni en la consola.
+// el reporte ni en la consola. Nace sin la verificación en dos pasos del Admin (punto 48), para que
+// su Admin entre con la contraseña; la prueba de esa verificación la prende ella misma.
 export async function makeCampaign(label, { type = 'concejal' } = {}) {
   const name = `${label} ${RUN}`
-  const r = await ok('POST', '/platform/campaigns', 'superadmin', { name, type, adminFirstName: 'ADMIN', adminLastName: `${label} ${RUN}` })
+  const r = await ok('POST', '/platform/campaigns', 'superadmin', {
+    name,
+    type,
+    adminFirstName: 'ADMIN',
+    adminLastName: `${label} ${RUN}`,
+    adminTwoFactor: false,
+  })
   const login = await loginAs(r.credentials.username, r.credentials.password)
   if (login.status >= 300) throw new Error(`El Admin de la campaña nueva no pudo entrar: HTTP ${login.status}`)
   return {

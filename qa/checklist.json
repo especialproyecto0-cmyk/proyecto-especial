@@ -1904,6 +1904,18 @@
     "what": "Abre la app desde la dirección neutra en un equipo donde nunca has entrado (o en una ventana privada).",
     "expect": "La entrada sale con el ícono sin letras y «Ingresa»; la pestaña dice «Ingresar». En ningún lado dice EVE. Instalada desde ahí, la app queda con el nombre neutro.",
     "tag": null
+   },
+   {
+    "id": "adm2-flujo",
+    "what": "Super Admin › Campañas: prende la «Verificación en dos pasos del Admin» de una campaña. El Admin entra, la activa y entra con el código (marcando «No pedirlo en este equipo por 30 días»). Después: «Quitársela (perdió el celular)» y apagarla.",
+    "expect": "Prenderla no pide código. El Admin la activa con el QR y guarda 10 códigos de respaldo; en su equipo recordado entra sin el código. Cerrar sus otras sesiones le pide el código. Quitársela y apagarla le piden al Super Admin su propio código; quitársela le cierra las sesiones y al entrar la activa otra vez. Todo queda en el Historial de lo delicado.",
+    "tag": "datos"
+   },
+   {
+    "id": "adm2-pantallas",
+    "what": "El Admin de una campaña con la verificación prendida: entra en el celular y en el computador, y abre «Seguridad de tu cuenta» en el menú.",
+    "expect": "Al entrar por primera vez dice que el Super Admin la pidió y la activa. Con el código sale «No pedirlo en este equipo por 30 días» marcado. «Seguridad de tu cuenta» muestra desde cuándo está activa, los códigos que quedan, cambiar de celular y los equipos recordados con «Olvidar».",
+    "tag": null
    }
   ]
  },

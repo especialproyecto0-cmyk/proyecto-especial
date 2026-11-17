@@ -80,6 +80,9 @@ export function AdminSecurityButton({ user }) {
   )
 }
 
+// «Te quedan 8 de 10.»; sin ninguno, el texto de siempre
+const leftOfTotal = (left, total) => (left === 0 ? `${recoveryLeftText(0)}.` : `Te ${left === 1 ? 'queda' : 'quedan'} ${left} de ${total}.`)
+
 const trustedTitle = (d) => `${deviceTitle(d)}${d.browser ? ` · ${d.browser}` : ''}`
 
 function AdminSecuritySheet({ user, status, onChanged, onClose }) {
@@ -194,7 +197,7 @@ function AdminSecuritySheet({ user, status, onChanged, onClose }) {
           <div className="flex-1 min-w-[220px]">
             <p className="text-[15px] font-medium text-ink">Códigos de respaldo</p>
             <p className={`text-[13px] ${low ? 'text-amber-900' : 'text-ink-2'}`}>
-              {recoveryLeftText(status?.recoveryLeft ?? 0)} de {status?.recoveryTotal ?? 10}.{' '}
+              {leftOfTotal(status?.recoveryLeft ?? 0, status?.recoveryTotal ?? 10)}{' '}
               {low ? 'Genera nuevos y guárdalos.' : 'Generar nuevos borra los de antes.'}
             </p>
           </div>

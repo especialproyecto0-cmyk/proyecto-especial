@@ -1515,7 +1515,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       opcional, el límite diario de Google Cloud (ver `docs/por-checar-al-montar.md`). La verificación en dos pasos
       del Super Admin ya está activa (lo confirmó el usuario el 14 nov).
 
-48. **Verificación en dos pasos para el Admin de campaña** — **Propuesta (17 nov 2026)**; falta el «dale». Pedido
+48. **Verificación en dos pasos para el Admin de campaña** — **Programado (17 nov 2026)**, con «dale hazlo así como
+    recomiendas» (las tres propuestas de abajo, tal cual); en la rama, falta subirlo a main. Pedido
     del usuario: «hagamos la doble verificación de los admin de campaña, pero que el Super Admin pueda quitarla cuando
     quiera». (El 1 nov se había dejado para después: ver §8.)
     - Maqueta (8 pantallas): https://claude.ai/artifact/QHRpKxr4fga2W7ppn8rBuh (privada).
@@ -1529,9 +1530,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El Admin: la activa una sola vez al entrar (sin activarla no entra), guarda sus códigos de respaldo y después
       escribe el código cada vez que entra. En «Seguridad de tu cuenta»: cambiar de celular, generar códigos nuevos y
       ver y olvidar los equipos donde no le pide el código. No la puede apagar.
-    - Para decidir: (1) arranque: propuesta, prendida en las campañas nuevas y apagada en las de hoy hasta que el Super
-      Admin la prenda; (2) «No pedirlo en este equipo por 30 días»: propuesta, sí; (3) solo el Admin por ahora
-      (Supervisor y Visor después).
+    - Decidido: (1) prendida en las campañas nuevas y apagada en las de hoy hasta que el Super Admin la prenda;
+      (2) «No pedirlo en este equipo por 30 días»: sí; (3) solo el Admin por ahora (Supervisor y Visor después).
+    - **Cómo quedó programado:**
+      - Servidor: `backend-eve/src/auth/admin-two-factor.service.ts` (tablas `admin_two_factor` y `trusted_devices`
+        en cada campaña, columna `adminTwoFactor` en `campaigns`). La clave de la app va cifrada con
+        `SUPERADMIN_2FA_KEY`, como la del Super Admin. El equipo recordado guarda una ficha al azar en el navegador;
+        el servidor solo guarda su huella, vence a los 30 días y el Admin la puede «Olvidar».
+      - Pantallas: la entrada (`TwoFactorScreens.jsx`, con `who: 'admin'`), «Seguridad de tu cuenta» en el menú del
+        Admin (`AdminSecurity.jsx`), cerrar sesiones con el código (`OpenSessions.jsx`) y Super Admin › Campañas
+        (`PlatformAdminTwoFactor.jsx`): interruptor, cómo va cada Admin, «Apagar», «Quitársela» y prendida al crear.
+      - Distinto de la maqueta: (a) apagarla, prenderla y quitársela quedan en el **Historial de lo delicado** (punto
+        11), no en Movimientos, que es de cargas, borrados, integraciones y restauraciones; (b) con la casilla «No
+        pedirlo en este equipo», el código no se envía solo al escribir los 6 números: hay que tocar «Entrar», para
+        que alcance a ver la casilla (viene marcada); (c) «Darle también una contraseña nueva» sale solo para el
+        responsable de la campaña (el primer Admin), que es a quien le sirve «Nueva contraseña»; (d) «Quitársela»
+        sale solo en los Admins que ya la activaron.
+      - QA: `qa/escribe/e2e/59-dos-pasos-admin.spec.mjs` (`[adm2-flujo]` por la API con un Super Admin que existe
+        solo en la copia, `[adm2-pantallas]` en pantalla). Las campañas que crea la QA nacen apagadas
+        (`makeCampaign`), y `[sup-crear]` revisa que el interruptor salga prendido y lo apaga.
 
 ## 10. Historial de entregas
 

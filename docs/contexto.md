@@ -1631,6 +1631,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **17 nov 2026** — Recuperar una cuenta eliminada (punto 49, ADR 0013), con «dale» sobre la maqueta y lo
+  recomendado (contraseña nueva, «Borrar TODAS» también las guarda, sin «Borrar para siempre»). En la rama; no en
+  main todavía.
+  - Credenciales › Usuarios con acceso › «Eliminados» y Cargas › Digitadores › «Eliminados»: «Recuperar» devuelve
+    su mismo usuario, su historial y lo que tenía asignado, con una contraseña nueva; «Ya existió» al crear una
+    cuenta con el mismo nombre y rol; el usuario queda reservado.
+  - Pruebas: servidor 1053, pantallas 773; lint y compilación sin errores nuevos.
+  - Navegador, sobre una copia de la base (borrada al final), en computador y celular: la lista, «Recuperar» y su
+    resultado, «Ya existió», la ventana de eliminar y Digitadores, sin errores. Se arregló en el celular el botón
+    largo de la ventana (ahora a todo el ancho).
+  - QA completa que mira: 4980 bien, 0 fallas (19 saltadas). QA completa que escribe: 134 bien, 0 fallas, con la
+    nueva `60-eliminados` (7 pruebas); `[cre-borrar]` se puso al día con el texto nuevo de «Borrar TODAS». La base
+    quedó como estaba.
+  - Ambiente local: la máquina se reinició dos veces; se agregó al arranque prender la base y volver a poner las
+    fotos de prueba en el simulador de Amazon (guarda en memoria).
+
 - **17 nov 2026** — Historial: lo que hace el Admin con su verificación en dos pasos (puntos 11 y 48), con «dale,
   hazlo así» al revisar los cambios de la otra sesión. Subido a main con «cuando pase súbelo a main» (main no había
   avanzado y la otra sesión no tenía nada nuevo).

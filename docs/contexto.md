@@ -1546,6 +1546,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         que alcance a ver la casilla (viene marcada); (c) «Darle también una contraseña nueva» sale solo para el
         responsable de la campaña (el primer Admin), que es a quien le sirve «Nueva contraseña»; (d) «Quitársela»
         sale solo en los Admins que ya la activaron.
+      - **Propuesta (17 nov 2026, falta el «dale»): quitar «No pedirlo en este equipo por 30 días».** Al probarlo, el
+        usuario dijo que puede estar de más, porque él controla la verificación (la prende y la apaga cuando quiere).
+        Propuesta: que el Admin escriba el código cada vez que entra, como el Super Admin. Se quitan la casilla, la
+        lista «Equipos donde no te pide el código» con «Olvidar», y la tabla `trusted_devices` deja de usarse. Si un
+        Admin no puede con el código, el Super Admin le apaga la verificación a esa campaña.
       - Lo que encontró la QA y se arregló: el estado se lee con GET (la ficha del equipo va en el encabezado
         `X-Eve-Trusted`), porque la QA que solo mira no deja que una pantalla haga POST al mirarla; y las rutas de
         «Seguridad de tu cuenta» se agregaron a las permitidas de una campaña Edil (`campaign-features.ts`), que

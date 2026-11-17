@@ -182,6 +182,17 @@ reales. Se van tachando a medida que se hacen.
       - **QA contra el servidor real:** poner en `qa/.env.qa` la clave de la
         app (`QA_SUPERADMIN_2FA`, la de «Escribe la clave a mano»). Solo en ese
         archivo, nunca en el chat.
+- [ ] **Recuperar cuentas eliminadas** (punto 49, 17 nov 2026; ver ADR 0013).
+      - La tabla nueva `removed_users` en cada `campaign_N` la crea el servidor
+        solo al arrancar (vacía). Revisar en los registros que arranque sin
+        errores: desde ahora, al crear un usuario se revisa también esa tabla en
+        todas las campañas.
+      - Las cuentas que se eliminaron **antes** de montar esto no se pueden
+        recuperar (ya no existen): solo las que se eliminen desde ahora.
+      - Probar en el servidor real: crear un pedagogo de prueba, asignarle un
+        coordinador, eliminarlo, verlo en Credenciales › «Eliminados»,
+        recuperarlo y entrar con la contraseña nueva; después eliminarlo otra vez.
+      - Entra solo en los respaldos (es de la campaña); no hay que configurar nada.
 - [ ] **Verificación en dos pasos del Admin de campaña** (punto 48,
       noviembre 2026; ver `backend-eve/src/auth/admin-two-factor.service.ts`).
       - La tabla nueva `admin_two_factor` en cada `campaign_N` y la columna

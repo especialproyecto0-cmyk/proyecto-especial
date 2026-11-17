@@ -24,8 +24,11 @@ import {
 import { accessExpired, accessLabel } from '../utils/accessDeadline.js'
 import AccessDeadlineDialog from './AccessDeadlineDialog.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
-import { showError } from '../utils/notice.js'
+import { showError, showInfo } from '../utils/notice.js'
 import { sinceSentence } from '../utils/sinceText.js'
+import { RemovedAccountsList } from './RemovedAccounts.jsx'
+import useRemovedTotal from '../hooks/useRemovedTotal.js'
+import { deleteNote } from '../utils/removedAccounts.js'
 
 // "Hace 12 minutos", "Ayer a las 6:15 p. m.", "El 12 de octubre" (ver utils/sinceText.js;
 // antes, a los 8 meses, decía «Hace 240 d»)
@@ -58,8 +61,12 @@ function CredentialsPanel() {
 
   // Selección para acciones en lote en "Usuarios con acceso"
   const [selectedUserCedulas, setSelectedUserCedulas] = useState(new Set())
-  // Todos / Activos / Vence pronto / Suspendidos (ver utils/accountStatus.js)
+  // Todos / Activos / Vence pronto / Suspendidos (ver utils/accountStatus.js), o «Eliminados»
+  // (las cuentas de staff eliminadas, para recuperarlas: punto 49)
   const [statusFilter, setStatusFilter] = useState('todos')
+  const [removedKey, setRemovedKey] = useState(0)
+  const removedTotal = useRemovedTotal('users', removedKey)
+  const removedChanged = () => setRemovedKey((n) => n + 1)
   // Confirmación de Suspender o Eliminar: { kind: 'suspend' | 'delete', cedulas, name }
   const [accountDialog, setAccountDialog] = useState(null)
   const [accountBusy, setAccountBusy] = useState(false)
@@ -279,6 +286,13 @@ function CredentialsPanel() {
       setStaffBulkRows([])
       setStaffBulkFileName('')
       loadData()
+      // Los que ya existieron con ese rol: se crearon igual; si son los mismos, se recuperan (punto 49)
+      const existed = response.data.filter((r) => r.existedBefore).map((r) => `${r.firstName} ${r.lastName}`)
+      if (existed.length)
+        showInfo(
+          existed.length === 1 ? 'Esta persona ya había tenido cuenta' : `${existed.length} personas ya habían tenido cuenta`,
+          `${existed.slice(0, 5).join(', ')}${existed.length > 5 ? '…' : ''}: se les creó una cuenta nueva. Si son las mismas personas, recupera sus cuentas de antes en «Eliminados» (con su usuario y su historial) y elimina las nuevas.`,
+        )
     } catch (err) {
       setStaffBulkError(err.response?.data?.message || 'Error al generar las credenciales')
     } finally {
@@ -295,6 +309,7 @@ function CredentialsPanel() {
       setAccountDialog(null)
       setSelectedUserCedulas(new Set())
       loadData()
+      removedChanged()
     } catch (err) {
       showError(cedulas.length > 1 ? 'No se pudieron eliminar algunas credenciales' : 'No se pudo eliminar el acceso', err)
     } finally {
@@ -395,19 +410,24 @@ function CredentialsPanel() {
     // y todo de una vez en el servidor (antes iba una petición por cuenta)
     const done = await confirm({
       title: `¿Quitar el acceso a ${targets.length.toLocaleString('es-CO')} ${targets.length === 1 ? 'credencial' : 'credenciales'}?`,
-      message: 'Todas las que no son de Admin. Las personas y sus datos se quedan; solo se van las cuentas. Antes se guarda un respaldo.',
+      message:
+        'Todas las que no son de Admin. Las personas y sus datos se quedan; solo se van las cuentas. Las de staff quedan en «Eliminados», para recuperarlas de una en una. Antes se guarda un respaldo.',
       confirmLabel: 'Quitar el acceso',
       danger: true,
       code: true,
       busyLabel: 'Borrando…',
       action: (specialCode) => api.post('/users/delete-all-access', { specialCode }).then((r) => r.data),
-      done: (d) => (d.deleted === 1 ? 'Se quitó el acceso a 1 credencial.' : `Se quitó el acceso a ${d.deleted.toLocaleString('es-CO')} credenciales.`),
+      done: (d) =>
+        `${d.deleted === 1 ? 'Se quitó el acceso a 1 credencial.' : `Se quitó el acceso a ${d.deleted.toLocaleString('es-CO')} credenciales.`}${
+          d.recoverable ? ` ${d.recoverable === 1 ? 'La de staff quedó' : `Las ${d.recoverable.toLocaleString('es-CO')} de staff quedaron`} en «Eliminados».` : ''
+        }`,
     })
     if (done) {
       setDeleteAllConfirmText('')
       setSelectedUserCedulas(new Set())
     }
     loadData()
+    removedChanged()
   }
 
   async function handleResetPassword(personCedula, role) {
@@ -641,6 +661,10 @@ function CredentialsPanel() {
           setGenerated([{ ...account, success: true }])
           loadData()
         }}
+        onRecovered={() => {
+          refreshUsersOnly()
+          removedChanged()
+        }}
       />
 
       <div className="bg-white rounded-lg shadow p-4 mb-4">
@@ -797,8 +821,31 @@ function CredentialsPanel() {
             {label} <span className="font-semibold">{statusCounts[id].toLocaleString('es-CO')}</span>
           </button>
         ))}
+        <span aria-hidden="true" className="hidden sm:inline-block w-px h-6 bg-gray-300 mx-1" />
+        <button
+          type="button"
+          onClick={() => setStatusFilter('eliminados')}
+          aria-pressed={statusFilter === 'eliminados'}
+          className={`h-8 px-3 rounded-full border text-sm ${
+            statusFilter === 'eliminados' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+          }`}
+        >
+          Eliminados <span className="font-semibold">{removedTotal.toLocaleString('es-CO')}</span>
+        </button>
       </div>
 
+      {statusFilter === 'eliminados' ? (
+        <RemovedAccountsList
+          base="users"
+          search={coordinatorSearch}
+          role={roleFilter === 'todos' ? '' : roleFilter}
+          onRecovered={() => {
+            refreshUsersOnly()
+            removedChanged()
+          }}
+        />
+      ) : (
+        <>
       {selectedUserCedulas.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-3 bg-white rounded-lg shadow px-3 py-2">
           <span className="text-sm font-medium text-gray-800 mr-1">
@@ -1141,6 +1188,8 @@ function CredentialsPanel() {
       )}
 
       {filteredUsers.length === 0 && <p className="text-center text-gray-400 py-8">No se encontraron usuarios con ese filtro</p>}
+        </>
+      )}
 
       {plazoDialog && (
         <AccessDeadlineDialog
@@ -1158,6 +1207,7 @@ function CredentialsPanel() {
       {accountDialog && (
         <AccountDialog
           dialog={accountDialog}
+          roles={accountDialog.cedulas.map((c) => users.find((u) => u.personCedula === c)?.role).filter(Boolean)}
           activeCedulas={accountDialog.cedulas.filter((c) => !isBlocked(users.find((u) => u.personCedula === c)))}
           busy={accountBusy}
           onCancel={() => setAccountDialog(null)}
@@ -1171,8 +1221,8 @@ function CredentialsPanel() {
         <p className="text-xs text-gray-500 mb-3">
           Quita el acceso de TODOS los Coordinadores, Líderes, Revisores, Pedagogos (de Líderes y de Afiliados), Supervisores, Visores,
           Llamadores, Digitadores y Ayudantes ({users.filter((u) => u.role !== 'admin').length.toLocaleString('es-CO')} en total) — la cuenta
-          de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales nuevas. Antes de borrar te pide el código
-          de seguridad y guarda un respaldo.
+          de Admin nunca se toca. Nadie más va a poder iniciar sesión hasta que generes credenciales nuevas. Las cuentas de staff quedan en
+          «Eliminados»: las puedes recuperar de una en una. Antes de borrar te pide el código de seguridad y guarda un respaldo.
         </p>
 
         <label className="text-xs text-gray-600 block mb-1">
@@ -1289,7 +1339,7 @@ function PlazoPill({ user }) {
 // Confirmación de Suspender, y de Eliminar ofreciendo suspender en su lugar
 // (eliminar no se puede deshacer: si vuelve, es una cuenta nueva sin historial).
 // activeCedulas: de las elegidas, las que todavía no están suspendidas.
-function AccountDialog({ dialog, activeCedulas, busy, onCancel, onSuspend, onDelete }) {
+function AccountDialog({ dialog, roles = [], activeCedulas, busy, onCancel, onSuspend, onDelete }) {
   const isDelete = dialog.kind === 'delete'
   const button = 'h-11 px-4 rounded text-sm font-medium disabled:opacity-50'
   return (
@@ -1306,12 +1356,17 @@ function AccountDialog({ dialog, activeCedulas, busy, onCancel, onSuspend, onDel
         </p>
         {isDelete ? (
           <>
-            <p className="text-sm text-gray-600 mb-2">
-              Eliminar <b>no se puede deshacer</b>: si después lo quieres de vuelta, sería una cuenta nueva, sin su historial.
-            </p>
+            <ul className="text-sm text-gray-600 list-disc pl-5 space-y-1 mb-2">
+              <li>
+                Sale de la app <b>al instante</b> y no puede volver a entrar.
+              </li>
+              {deleteNote(roles).map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
             {activeCedulas.length > 0 && (
               <p className="text-sm text-gray-600 mb-4">
-                Si solo quieres sacarlo por un tiempo, <b>suspéndelo</b>.
+                Si solo es por un tiempo, <b>suspéndelo</b>: sigue en la lista de siempre.
               </p>
             )}
           </>

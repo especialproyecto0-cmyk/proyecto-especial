@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { PRIVATE, RUN, loginAs, makeAffiliate, makeCampaign, makeCoordinator, makeLeader, ok, sqlCopy } from '../lib.mjs'
+import { PRIVATE, RUN, enterWith, expectHealthy, loginAs, makeAffiliate, makeCampaign, makeCoordinator, makeLeader, ok, sqlCopy } from '../lib.mjs'
 import { request } from '../../lib/api.mjs'
 
 // «Eliminados» (docs/contexto.md, punto 49; ADR 0013), en una campaña nueva de la copia: eliminar una cuenta de staff
@@ -146,6 +146,43 @@ test('[rec-ayudante] un ayudante vuelve con su coordinador y su usuario', async 
   const after = await ok('GET', `/coordinator-helpers/of/${c.cedula}`, A)
   const again = after.helpers.find((h) => h.username === helper.username)
   expect(again?.password, 'su coordinador ve la contraseña nueva').toBe(back.password)
+})
+
+test('[rec-pantalla] [rec-ya-existio-pantalla] en Credenciales › Eliminados: recuperar con su contraseña nueva, y «Ya existió» al crear', async ({
+  page,
+}) => {
+  const Sup = await ok('POST', '/users/supervisores', A, { firstName: 'SOFIA', lastName: `PANTALLA ${RUN}` })
+  await ok('DELETE', `/users/by-cedula/${Sup.personCedula}`, A)
+  const Tom = await ok('POST', '/users/supervisores', A, { firstName: 'TOMAS', lastName: `PANTALLA ${RUN}` })
+  await ok('DELETE', `/users/by-cedula/${Tom.personCedula}`, A)
+
+  const w = await enterWith(page, A.token, A.user)
+  await page.goto('/#/credenciales')
+  await page.getByRole('button', { name: /^Eliminados/ }).click()
+  const row = page.getByRole('row', { name: new RegExp(`SOFIA PANTALLA`) })
+  await expect(row).toContainText(Sup.username)
+  await row.getByRole('button', { name: 'Recuperar' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Su mismo usuario:')).toBeVisible()
+  await expect(dialog).toContainText(Sup.username)
+  await dialog.getByRole('button', { name: 'Recuperar y darle contraseña' }).click()
+  await expect(dialog.getByText(/ya puede entrar/)).toBeVisible()
+  const password = (await dialog.locator('dd').nth(1).innerText()).trim()
+  await dialog.getByRole('button', { name: 'Listo', exact: true }).click()
+  await expect(page.getByRole('row', { name: new RegExp(`SOFIA PANTALLA`) }), 'sale de Eliminados').toHaveCount(0)
+  expect((await loginAs(Sup.username, password)).status, 'entra con la contraseña nueva').toBeLessThan(300)
+
+  // «Ya existió»: al crear otro supervisor con el mismo nombre, pregunta; «Es otra persona» crea una cuenta nueva
+  await page.locator('#staff-role').selectOption('supervisor')
+  await page.locator('#staff-first').fill('Tomás')
+  await page.locator('#staff-last').fill(`Pantalla ${RUN}`)
+  await page.getByRole('button', { name: /^Crear Supervisor/ }).click()
+  await expect(page.getByRole('dialog').getByText(`Ya existió TOMAS PANTALLA ${RUN} como Supervisor`)).toBeVisible()
+  await page.getByRole('button', { name: 'Es otra persona: crear una cuenta nueva' }).click()
+  await expect(page.getByText(`TOMAS PANTALLA ${RUN}`).first()).toBeVisible()
+  const list = await removedList(A)
+  expect(byUsername(list, Tom.username), 'la de antes sigue en Eliminados').toBeTruthy()
+  await expectHealthy(page, w)
 })
 
 test('[rec-borrar-todas] «Borrar TODAS las credenciales» deja las de staff en Eliminados; las de líderes, no', async () => {

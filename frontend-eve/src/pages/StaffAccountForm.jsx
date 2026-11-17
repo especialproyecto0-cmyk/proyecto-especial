@@ -3,6 +3,8 @@ import api from '../api/axios.js'
 import { STAFF_ROLES, staffRole } from '../utils/staffRoles.js'
 import { PLAZO_OPTIONS, bogotaDateInput, deadlineFor, deadlineProblem, untilPhrase } from '../utils/accessDeadline.js'
 import { showError } from '../utils/notice.js'
+import { ExistedBeforeSheet } from './RemovedAccounts.jsx'
+import { findExisted } from '../api/removedAccounts.js'
 
 // Crear una cuenta de staff (Revisor, Pedagogo, Supervisor, Visor, Llamador)
 // — un solo formulario con selector de rol. Sin cédula a propósito (son
@@ -11,9 +13,14 @@ import { showError } from '../utils/notice.js'
 // onCreated(cuenta): la cuenta recién creada, con usuario y contraseña.
 // role / onRoleChange: el rol elegido vive en Credenciales, que recarga su
 // contenido después de crear — así no vuelve a "Revisor" entre una cuenta y otra.
-function StaffAccountForm({ role, onRoleChange, onCreated }) {
+// Si ya existió alguien con ese nombre y rol (y se eliminó), pregunta antes si es
+// la misma persona: recuperarla le devuelve su usuario y su historial (punto 49);
+// onRecovered avisa que se recuperó una.
+function StaffAccountForm({ role, onRoleChange, onCreated, onRecovered }) {
   const [form, setForm] = useState({ firstName: '', lastName: '' })
   const [creating, setCreating] = useState(false)
+  // «Ya existió MARÍA GÓMEZ como Pedagogo de Líderes» (la cuenta eliminada que coincide)
+  const [existed, setExisted] = useState(null)
   // "Acceso hasta" (opcional): '' = sin plazo; si no, un atajo de PLAZO_OPTIONS
   const [plazo, setPlazo] = useState('')
   const [customDate, setCustomDate] = useState(() => bogotaDateInput())
@@ -27,7 +34,17 @@ function StaffAccountForm({ role, onRoleChange, onCreated }) {
     const firstName = form.firstName.trim()
     const lastName = form.lastName.trim()
     if (!firstName || !lastName || plazoProblem) return
+    setCreating(true)
+    const [match] = await findExisted('users', { role, firstName, lastName })
+    if (match) {
+      setCreating(false)
+      setExisted(match)
+      return
+    }
+    await create(firstName, lastName)
+  }
 
+  async function create(firstName, lastName) {
     setCreating(true)
     try {
       const response = await api.post(selected.endpoint, { firstName, lastName })
@@ -138,6 +155,22 @@ function StaffAccountForm({ role, onRoleChange, onCreated }) {
         <p className={`text-xs mt-2 ${plazoProblem ? 'text-red-600' : 'text-gray-500'}`}>
           {plazoProblem || `Podrá entrar ${untilPhrase(until)}`}
         </p>
+      )}
+      {existed && (
+        <ExistedBeforeSheet
+          base="users"
+          match={existed}
+          onClose={() => setExisted(null)}
+          onCreateNew={() => {
+            setExisted(null)
+            create(form.firstName.trim(), form.lastName.trim())
+          }}
+          onRecovered={() => {
+            setForm({ firstName: '', lastName: '' })
+            setPlazo('')
+            onRecovered?.()
+          }}
+        />
       )}
     </div>
   )

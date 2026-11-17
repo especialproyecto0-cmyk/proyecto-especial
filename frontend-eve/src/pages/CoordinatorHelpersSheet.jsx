@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
+import { ExistedBeforeSheet } from './RemovedAccounts.jsx'
+import { findExisted } from '../api/removedAccounts.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { titleCaseName } from '../utils/homeSummary.js'
@@ -48,6 +50,8 @@ export default function CoordinatorHelpersSheet({ cedula, name, onClose, onChang
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [newName, setNewName] = useState('')
+  // «Ya existió»: un ayudante eliminado de este coordinador con el mismo nombre (punto 49)
+  const [existed, setExisted] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
   const who = titleCaseName(name)
   const first = who.split(' ')[0]
@@ -80,8 +84,28 @@ export default function CoordinatorHelpersSheet({ cedula, name, onClose, onChang
   async function add(e) {
     e.preventDefault()
     const typed = newName.trim()
+    if (typed) {
+      const [match] = await findExisted('digitizers', { role: 'ayudante', firstName: typed, helperOf: cedula })
+      if (match) return setExisted(match)
+    }
+    await create(typed)
+  }
+
+  async function create(typed) {
     const ok = await run(() => api.post('/coordinator-helpers', { coordinator: cedula, name: typed }), 'No se pudo agregar el ayudante')
     if (ok) setNewName('')
+  }
+
+  // Recuperado: vuelve a su lista con su mismo usuario (y la contraseña nueva, que su coordinador ve)
+  async function reloadAfterRecover() {
+    setNewName('')
+    try {
+      const res = await api.get(`/coordinator-helpers/of/${encodeURIComponent(cedula)}`)
+      setData(res.data)
+      onChanged?.()
+    } catch {
+      // la lista se ve al volver a abrir
+    }
   }
 
   async function newPassword(h) {
@@ -110,7 +134,7 @@ export default function CoordinatorHelpersSheet({ cedula, name, onClose, onChang
     const typed = h.total === 1 ? '1 registro' : `${h.total.toLocaleString('es-CO')} registros`
     const yes = await confirm({
       title: `¿Quitar a ${titleCaseName(h.name)}?`,
-      message: `Es ayudante de ${who}. Se le cierra la sesión ahora mismo y ya no puede entrar. Lo que digitó se queda (${typed}), a nombre de ${first}, y a ${first} le desaparece de «Tus ayudantes». Si es solo por un tiempo, mejor «Suspender».`,
+      message: `Es ayudante de ${who}. Se le cierra la sesión ahora mismo y ya no puede entrar. Lo que digitó se queda (${typed}), a nombre de ${first}, y a ${first} le desaparece de «Tus ayudantes». Su cuenta queda en Digitadores › «Eliminados»: si vuelve, la recuperas con su mismo usuario. Si es solo por un tiempo, mejor «Suspender».`,
       confirmLabel: 'Quitar',
       danger: true,
     })
@@ -124,6 +148,18 @@ export default function CoordinatorHelpersSheet({ cedula, name, onClose, onChang
       onClose={onClose}
     >
       {confirmDialog}
+      {existed && (
+        <ExistedBeforeSheet
+          base="digitizers"
+          match={existed}
+          onClose={() => setExisted(null)}
+          onCreateNew={() => {
+            setExisted(null)
+            create(newName.trim())
+          }}
+          onRecovered={reloadAfterRecover}
+        />
+      )}
       {!data && !error && <p className="text-[14px] text-ink-2">Cargando…</p>}
       {error && <p className="text-[14px] text-bad">{error}</p>}
       {data && (

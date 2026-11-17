@@ -26,6 +26,9 @@ import OfflineExcelPanel from './OfflineExcelPanel.jsx'
 import DigitizerActivity from './DigitizerActivity.jsx'
 import { holdingSummary } from '../utils/digitizerAssignments.js'
 import { control, Segmented } from './assignmentsUi.jsx'
+import { ExistedBeforeSheet, RemovedAccountsList } from './RemovedAccounts.jsx'
+import { findExisted } from '../api/removedAccounts.js'
+import useRemovedTotal from '../hooks/useRemovedTotal.js'
 
 // Cargas › Digitadores (Admin de la campaña, Edil o Concejal): su equipo de
 // digitación. Pide cupo al Super Admin, crea a cada digitador (qué puede
@@ -71,6 +74,11 @@ function DigitizersPanel({ onVerifyCount }) {
   const [confirm, confirmDialog] = useConfirm()
   // Los coordinadores entran con su cuenta: solo donde hay Credenciales (no en Edil)
   const withCoordinators = useCampaignHas('credentials')
+  // «Eliminados»: digitadores y ayudantes que se quitaron, para recuperarlos (punto 49).
+  // Los ayudantes se quitan en la pestaña Coordinadores: al volver, se cuenta otra vez.
+  const [removedKey, setRemovedKey] = useState(0)
+  const [showRemoved, setShowRemoved] = useState(false)
+  const removedTotal = useRemovedTotal('digitizers', `${removedKey}|${tab}`)
 
   const load = useCallback(async () => {
     try {
@@ -105,6 +113,7 @@ function DigitizersPanel({ onVerifyCount }) {
     setSheet(null)
     setNotice(text)
     load()
+    setRemovedKey((n) => n + 1)
   }
 
   async function act(fn, okText) {
@@ -269,6 +278,33 @@ function DigitizersPanel({ onVerifyCount }) {
               ))}
             </div>
           )}
+
+          {(removedTotal > 0 || showRemoved) && (
+            <section className={card} aria-labelledby="eliminados-titulo">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 id="eliminados-titulo" className="text-[17px] font-semibold text-ink">
+                    Eliminados ({removedTotal.toLocaleString('es-CO')})
+                  </h3>
+                  <p className="text-[13px] text-ink-2 mt-0.5">Digitadores y ayudantes que quitaste.</p>
+                </div>
+                <button type="button" className={small} aria-expanded={showRemoved} onClick={() => setShowRemoved((v) => !v)}>
+                  {showRemoved ? 'Ocultar' : 'Ver'}
+                </button>
+              </div>
+              {showRemoved && (
+                <div className="mt-3">
+                  <RemovedAccountsList
+                    base="digitizers"
+                    onRecovered={() => {
+                      load()
+                      setRemovedKey((n) => n + 1)
+                    }}
+                  />
+                </div>
+              )}
+            </section>
+          )}
         </>
       )}
 
@@ -282,6 +318,10 @@ function DigitizersPanel({ onVerifyCount }) {
           onCreated={(credentials) => {
             load()
             setSheet({ kind: 'credentials', credentials, title: 'Digitador creado' })
+          }}
+          onRecovered={() => {
+            load()
+            setRemovedKey((n) => n + 1)
           }}
         />
       )}
@@ -479,7 +519,7 @@ function DigitizerCard({ digitizer: d, onAssign, onEdit, onResetPassword, onTogg
 }
 
 // Crear (sin digitizer) o editar a un digitador
-function DigitizerFormSheet({ digitizer, canVerify, onClose, onCreated, onSaved }) {
+function DigitizerFormSheet({ digitizer, canVerify, onClose, onCreated, onSaved, onRecovered }) {
   const editing = Boolean(digitizer)
   const [firstName, setFirstName] = useState(digitizer?.firstName ?? '')
   const [lastName, setLastName] = useState(digitizer?.lastName ?? '')
@@ -487,13 +527,25 @@ function DigitizerFormSheet({ digitizer, canVerify, onClose, onCreated, onSaved 
   const [until, setUntil] = useState(dayOf(digitizer?.accessUntil))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // «Ya existió»: un digitador eliminado con el mismo nombre (punto 49). Si se recupera, esta
+  // ventana se cierra cuando se cierra la de su usuario y contraseña (no antes: se perderían)
+  const [existed, setExisted] = useState(null)
+  const [recovered, setRecovered] = useState(false)
   const today = new Date().toLocaleDateString('en-CA')
 
-  async function submit(e) {
-    e.preventDefault()
+  async function submit(e, { checked = false } = {}) {
+    e?.preventDefault()
     setSaving(true)
     setError('')
     const body = { firstName: firstName.trim(), lastName: lastName.trim(), scope, accessUntil: endOfDay(until) }
+    if (!editing && !checked) {
+      const [match] = await findExisted('digitizers', { role: 'digitador', firstName: body.firstName, lastName: body.lastName })
+      if (match) {
+        setSaving(false)
+        setExisted(match)
+        return
+      }
+    }
     try {
       if (editing) {
         await api.patch(`/digitizers/${digitizer.personCedula}`, body)
@@ -511,6 +563,24 @@ function DigitizerFormSheet({ digitizer, canVerify, onClose, onCreated, onSaved 
   const anyScope = SCOPE_KEYS.some((k) => scope[k]) || (canVerify && scope.verify)
   return (
     <Sheet title={editing ? `Editar a ${digitizer.name}` : 'Crear digitador'} onClose={onClose}>
+      {existed && (
+        <ExistedBeforeSheet
+          base="digitizers"
+          match={existed}
+          onClose={() => {
+            setExisted(null)
+            if (recovered) onClose()
+          }}
+          onCreateNew={() => {
+            setExisted(null)
+            submit(null, { checked: true })
+          }}
+          onRecovered={() => {
+            setRecovered(true)
+            onRecovered?.()
+          }}
+        />
+      )}
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="block text-[13px] text-ink-2">
@@ -644,7 +714,7 @@ function RemoveSheet({ digitizer: d, onClose, onRemoved }) {
   return (
     <Sheet
       title={`¿Quitar a ${d.name}?`}
-      subtitle="Ya no podrá entrar y se libera su cupo. Lo que digitó se queda, con su nombre."
+      subtitle="Ya no podrá entrar y se libera su cupo. Lo que digitó se queda, con su nombre. Queda en «Eliminados»: si vuelve, lo recuperas con su mismo usuario y sus asignaciones."
       onClose={onClose}
     >
       <form onSubmit={submit} className="mt-2">

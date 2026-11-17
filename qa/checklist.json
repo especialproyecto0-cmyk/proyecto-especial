@@ -1218,6 +1218,78 @@
   ]
  },
  {
+  "id": "rec",
+  "title": "Cuentas eliminadas (recuperar)",
+  "items": [
+   {
+    "id": "rec-pantalla",
+    "what": "Como Admin, en Credenciales › Usuarios con acceso toca «Eliminados» (en el computador y en el celular).",
+    "expect": "Salen las cuentas de staff eliminadas (revisor, pedagogos, supervisor, visor, llamador): nombre, usuario, rol, cuándo y quién la eliminó, y lo que hizo y tenía asignado. El buscador y el filtro de rol también sirven aquí. Líderes y coordinadores no salen.",
+    "tag": null
+   },
+   {
+    "id": "rec-recuperar",
+    "what": "Toca «Recuperar» en una y después «Recuperar y darle contraseña».",
+    "expect": "Antes dice qué vuelve: su mismo usuario, su historial y lo que tenía asignado (y lo que ya no está). Después muestra su usuario y una contraseña nueva, una sola vez, con «Copiar». Entra con la nueva; la de antes ya no sirve. Queda en el Historial «Recuperó la cuenta de…».",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-pedagogo",
+    "what": "Elimina un pedagogo con coordinadores asignados y recupéralo.",
+    "expect": "Vuelve con sus mismos coordinadores y sus visitas, sin asignarle nada de nuevo.",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-llamador",
+    "what": "Elimina un llamador que ya registró llamadas y recupéralo.",
+    "expect": "Sus llamadas siguen a su nombre y vuelve con sus coordinadores.",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-reservado",
+    "what": "Con una cuenta en Eliminados, crea otra con el mismo nombre y rol eligiendo «Es otra persona».",
+    "expect": "La nueva recibe otro usuario: el de la eliminada queda reservado por si vuelve.",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-ya-existio",
+    "what": "Crea una cuenta de staff con el nombre y rol de una eliminada (aunque lo escribas sin tilde).",
+    "expect": "Antes de crearla pregunta «Ya existió … como …» con «Recuperarla», «Es otra persona: crear una cuenta nueva» y «Cancelar». En la carga masiva por Excel avisa al final qué nombres ya habían tenido cuenta.",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-ya-existio-pantalla",
+    "what": "En la pregunta «Ya existió», toca «Es otra persona: crear una cuenta nueva».",
+    "expect": "Crea la cuenta nueva como siempre y la eliminada sigue en Eliminados.",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-digitador",
+    "what": "En Cargas › Digitadores quita a un digitador con líderes asignados; en «Eliminados» de esa pantalla, recupéralo.",
+    "expect": "Vuelve con su usuario y sus líderes (los que todavía existen; dice cuáles ya no).",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-cupo",
+    "what": "Con el cupo de digitadores lleno, intenta recuperar a uno.",
+    "expect": "Dice que el cupo está lleno y no lo recupera; al liberar un cupo, sí.",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-ayudante",
+    "what": "Quita a un ayudante de un coordinador y recupéralo desde Digitadores › Eliminados.",
+    "expect": "Vuelve con el mismo coordinador y su mismo usuario; el coordinador ve la contraseña nueva en «Tus ayudantes».",
+    "tag": "datos"
+   },
+   {
+    "id": "rec-borrar-todas",
+    "what": "Usa «Borrar TODAS las credenciales».",
+    "expect": "Las cuentas de staff quedan en Eliminados (se pueden recuperar de una en una); las de líderes y coordinadores no, porque vuelven con «Generar credenciales».",
+    "tag": "datos"
+   }
+  ]
+ },
+ {
   "id": "con",
   "title": "Configuración",
   "items": [

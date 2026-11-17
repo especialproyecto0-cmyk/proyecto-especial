@@ -150,7 +150,9 @@ export class RemovedAccountsService {
     const offset = Math.max(Math.trunc(Number(query.offset ?? 0)) || 0, 0);
     const raw = typeof query.search === 'string' ? query.search.trim().slice(0, 80) : '';
     const search = nameKey(raw, '');
-    const params: unknown[] = [[...rolesOf(group)]];
+    // Un solo rol (el filtro de la pantalla), o todos los del grupo
+    const role = typeof query.role === 'string' && rolesOf(group).includes(query.role as User['role']) ? query.role : null;
+    const params: unknown[] = [role ? [role] : [...rolesOf(group)]];
     let where = `role = ANY($1)`;
     if (search) {
       // Por nombre (sin tildes) o por usuario («maria.pedagogo»)

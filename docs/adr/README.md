@@ -34,3 +34,4 @@ Se sube junto con el cambio que lo usa.
 | [0010](0010-movimientos-de-cada-campana.md) | Movimientos de cada campaña: historial en calendario (solo el Super Admin) | Aceptado (10 nov 2026) |
 | [0011](0011-modo-discreto.md) | Modo discreto: que la gente de fuera no vea el nombre EVE | Aceptado (11 nov 2026) |
 | [0012](0012-historial-de-lo-delicado.md) | Historial de lo delicado: quién descargó, borró, pasó o cambió permisos | Aceptado (14 nov 2026) |
+| [0013](0013-recuperar-cuentas-eliminadas.md) | Recuperar una cuenta eliminada con su mismo usuario e historial | Aceptado (17 nov 2026) |

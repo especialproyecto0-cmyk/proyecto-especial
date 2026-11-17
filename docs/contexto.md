@@ -1575,9 +1575,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         `AuthService.setupConfirm`. `[adm2-flujo]` ahora también saca códigos nuevos, cambia de celular y revisa
         el Historial del Admin.
 
-49. **Recuperar una cuenta quitada (mismo usuario, mismo historial)** — **Propuesto (17 nov 2026)**, sin
-    programar. Pedido del usuario: si quita a 3 pedagogos y vuelven, que tengan el mismo usuario y no uno nuevo,
-    sin tener que asignarles todo otra vez ni quedar con otro historial.
+49. **Recuperar una cuenta eliminada (mismo usuario, mismo historial)** — **Programado (17 nov 2026; ADR 0013)**,
+    con «dale» sobre la maqueta y lo recomendado; en la rama, todavía no en main. Pedido del usuario: si quita a 3
+    pedagogos y vuelven, que tengan el mismo usuario y no uno nuevo, sin tener que asignarles todo otra vez ni
+    quedar con otro historial.
     - Maqueta (6 pantallas, con «dale, haz la maqueta»): https://claude.ai/artifact/AuX58XrAM8ReAioxAFvUA1
       (privada). Usa las palabras de la app: «Eliminar acceso» y un botón **«Eliminados»** junto a «Suspendidos»
       en «Usuarios con acceso» (en vez de «Cuentas quitadas»). La ventana de eliminar ya ofrecía «Mejor
@@ -1606,10 +1607,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       5. El usuario de una cuenta quitada queda reservado: nadie más lo recibe.
     - Por dentro: las quitadas van a una tabla aparte (con lo que tenían asignado), así las listas y conteos de
       hoy no cambian.
-    - Por decidir: (a) contraseña nueva al recuperar (recomendado) o la de antes; (b) si «BORRAR CREDENCIALES»
-      también las deja en «Cuentas quitadas» (recomendado: sí, se pueden recuperar de una en una); (c) si
-      «Cuentas quitadas» tiene «Borrar para siempre» (recomendado: no; aunque sean miles, son filas livianas).
-    - Antes de programar: maqueta de «Cuentas quitadas», de la pregunta al crear y de la ventana de quitar.
+    - Decidido con «dale» (lo recomendado): (a) contraseña nueva al recuperar; (b) «Borrar TODAS las
+      credenciales» también deja las de staff en «Eliminados»; (c) sin «Borrar para siempre».
+    - **Cómo quedó programado:**
+      - Servidor: tabla `removed_users` en cada campaña (`backend-eve/src/users/removed-account.entity.ts`) y
+        `RemovedAccountsService`. Eliminar una cuenta de staff la pasa ahí en una transacción (no puede entrar);
+        «Recuperar» la vuelve a crear con su mismo id, usuario e identificación y una contraseña nueva. Rutas solo
+        del Admin: `/users/removed…` (Credenciales) y `/digitizers/removed…` (Digitadores, también en una Edil).
+      - Distinto de la propuesta, al revisar el código: las asignaciones de pedagogos y llamadores **no se tocan**
+        al eliminar (ya se quedaban donde estaban), así que vuelven solas y no hay «ya lo tiene otro». Al
+        digitador sí se le quitan (como siempre), pero se guardan y vuelven, menos las de coordinadores o
+        líderes que ya no existen (lo dice).
+      - No se recupera si su usuario lo tiene otra cuenta, si es un digitador y el cupo está lleno, o si es un
+        ayudante y su coordinador ya no está.
+      - El usuario queda reservado en todas las campañas (`TenancyService.isUsernameTakenElsewhere`); también al
+        restaurar un respaldo. «Borrar TODO» ya no borra la persona de una cuenta eliminada.
+      - Pantallas: botón «Eliminados N» en Credenciales › Usuarios con acceso (con el mismo buscador y filtro de
+        rol), sección «Eliminados» en Cargas › Digitadores › Equipo, `RemovedAccounts.jsx` (lista, «Recuperar»,
+        resultado con «Copiar») y la pregunta «Ya existió» al crear un staff, un digitador o un ayudante con
+        nombre. En la carga masiva por Excel avisa al final.
+      - QA: `qa/escribe/e2e/60-eliminados.spec.mjs` (`[rec-…]`: pedagogo, usuario reservado, «Ya existió»,
+        llamador, digitador y cupo, ayudante, pantalla y «Borrar TODAS») y la sección `rec` del checklist.
 
 ## 10. Historial de entregas
 

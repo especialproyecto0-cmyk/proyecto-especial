@@ -16,6 +16,8 @@ import type { Connection } from './client-connection.js';
 import { TwoFactorService } from './two-factor.service.js';
 import { DeviceInfo, LoginSessions, tracksSessions } from './login-sessions.service.js';
 import { AdminTwoFactorService, type AdminTicket } from './admin-two-factor.service.js';
+import { SensitiveLogService } from '../sensitive-log/sensitive-log.service.js';
+import { describeDevice } from './session-device.js';
 
 type CampaignUser = NonNullable<Awaited<ReturnType<UsersService['findByUsername']>>>;
 
@@ -35,6 +37,8 @@ export class AuthService {
     @Optional() private readonly sessions?: LoginSessions,
     // La verificación en dos pasos del Admin de campaña (punto 48)
     @Optional() private readonly adminTwoFactor?: AdminTwoFactorService,
+    // El historial de lo delicado (punto 11): el Admin activó su verificación en dos pasos
+    @Optional() private readonly sensitive?: SensitiveLogService,
   ) {
     this.attempts = loginAttempts ?? new InMemoryLoginAttempts();
   }
@@ -150,7 +154,13 @@ export class AuthService {
   async setupConfirm(ticket: unknown, code: unknown, from?: Connection, device?: DeviceInfo) {
     if (!this.adminTwoFactor?.isAdminTicket(ticket)) return this.twoFactor.setupConfirm(ticket, code, from, device);
     const r = await this.adminTwoFactor.setupConfirm(ticket, code, from);
-    return { ...(await this.adminSession(r, device)), recoveryCodes: r.recoveryCodes };
+    const session = await this.adminSession(r, device);
+    // Lo ven él y el Super Admin en el Historial (nunca los códigos)
+    await this.sensitive?.record(
+      { kind: 'cuenta', title: 'Activó la verificación en dos pasos', tags: ['Al entrar'] },
+      { campaignId: r.cid, user: { username: r.username, role: 'admin', device: describeDevice(device?.userAgent, device?.app) } },
+    );
+    return { ...session, recoveryCodes: r.recoveryCodes };
   }
 
   // Ya escribió el código: su sesión

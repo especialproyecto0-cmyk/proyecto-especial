@@ -9,6 +9,8 @@ import { TwoFactorService } from './two-factor.service.js';
 import { LoginSessions, NOT_IN_SUPPORT, deviceFrom } from './login-sessions.service.js';
 import { AdminTwoFactorService } from './admin-two-factor.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
+import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
+import { ADMIN_NEW_CODES, ADMIN_PHONE_CHANGED } from '../sensitive-log/sensitive-specs.js';
 
 // Quien pide su lista de sesiones (ver jwt.strategy.ts)
 interface SessionUser {
@@ -102,6 +104,7 @@ export class AuthController {
     @Post('two-factor/phone/confirm')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('admin')
+    @Sensitive(ADMIN_PHONE_CHANGED)
     twoFactorPhoneConfirm(@Req() req: any, @Body() body: { code?: string }) {
         return this.adminTwoFactor.changePhoneConfirm(this.adminOf(req.user), body?.code, clientConnection(req));
     }
@@ -110,6 +113,7 @@ export class AuthController {
     @Post('two-factor/recovery-codes')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('admin')
+    @Sensitive(ADMIN_NEW_CODES)
     twoFactorCodes(@Req() req: any, @Body() body: { code?: string }) {
         return this.adminTwoFactor.newCodes(this.adminOf(req.user), body?.code, clientConnection(req));
     }

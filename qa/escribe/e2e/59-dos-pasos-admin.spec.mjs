@@ -96,6 +96,24 @@ test('[adm2-flujo] El Super Admin la prende; el Admin la activa y entra con el c
   expect((await post('/auth/sessions/close-others', { code: await freshCode(admin) }, token)).status, 'con el código').toBeLessThan(300)
   expect((await request('GET', '/auth/sessions', { token: backup.data.access_token })).status, 'la otra sesión se cerró').toBe(401)
 
+  // Seguridad de tu cuenta: códigos de respaldo nuevos y cambiar de celular (piden el código de ahora)
+  const codes = await post('/auth/two-factor/recovery-codes', { code: await freshCode(admin) }, token)
+  expect(codes.status, 'códigos nuevos').toBeLessThan(300)
+  expect(codes.data.recoveryCodes).toHaveLength(10)
+  const phone = await post('/auth/two-factor/phone', { code: await freshCode(admin) }, token)
+  expect(phone.status, 'empieza el cambio de celular').toBeLessThan(300)
+  const next = { ...admin, secret: phone.data.secret, lastStep: -1 }
+  expect((await post('/auth/two-factor/phone/confirm', { code: await freshCode(next) }, token)).status, 'el celular nuevo').toBeLessThan(300)
+  Object.assign(admin, { secret: next.secret, lastStep: next.lastStep })
+
+  // Lo suyo queda en su Historial (Administración › Historial); lo del Super Admin no le sale (punto 11)
+  const mine = (await request('GET', '/history?from=2000-01-01&kind=cuenta', { token })).data.entries.map((e) => e.title)
+  expect(mine).toEqual(
+    expect.arrayContaining(['Activó la verificación en dos pasos', 'Sacó códigos de respaldo nuevos', 'Cambió el celular de su verificación en dos pasos']),
+  )
+  expect(mine.join(' | '), 'nada del Super Admin').not.toContain('Prendió la verificación en dos pasos del Admin')
+  expect(JSON.stringify(mine), 'nunca los códigos').not.toContain(codes.data.recoveryCodes[0])
+
   // Quitársela: pide el código del Super Admin; se le cierran las sesiones
   const adminId = row.admins.find((a) => a.username === admin.username).id
   const reset = `/platform/campaigns/${c.id}/admins/${adminId}/two-factor/reset`

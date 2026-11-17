@@ -321,7 +321,19 @@ describe('Historial: la marca en las rutas', () => {
     const marked = (readdirSync(src, { recursive: true }) as string[])
       .filter((f) => f.endsWith('.controller.ts'))
       .flatMap((f) => [...read(f).matchAll(/@Sensitive\(([^)]+\)?)\)/g)].map((m) => m[1]));
-    for (const spec of ['SUSPEND', 'RESET_ONE', 'BULK_RESET', 'COORDINATOR_ACCESS', 'SETTINGS', 'MOVE_ASSIGNMENTS', 'DELETE_AFFILIATE', 'DELETE_LEADER', 'DELETE_COORDINATOR'])
+    for (const spec of [
+      'SUSPEND',
+      'RESET_ONE',
+      'BULK_RESET',
+      'COORDINATOR_ACCESS',
+      'SETTINGS',
+      'MOVE_ASSIGNMENTS',
+      'DELETE_AFFILIATE',
+      'DELETE_LEADER',
+      'DELETE_COORDINATOR',
+      'ADMIN_PHONE_CHANGED',
+      'ADMIN_NEW_CODES',
+    ])
       expect(marked, spec).toContain(spec);
     expect(marked.length).toBeGreaterThanOrEqual(29);
   });

@@ -97,6 +97,36 @@ describe('AuthService', () => {
     });
   });
 
+  describe('verificación en dos pasos del Admin (punto 48)', () => {
+    it('activarla al entrar queda en el Historial de lo delicado, sin los códigos', async () => {
+      const record = vi.fn().mockResolvedValue(1);
+      const adminTwoFactor = {
+        isAdminTicket: () => true,
+        setupConfirm: vi.fn().mockResolvedValue({ cid: 7, userId: 3, username: 'admin1', recoveryCodes: ['ABCD-1234', 'EFGH-5678'] }),
+      };
+      const svc = new AuthService(
+        {} as unknown as UsersService,
+        { sign: vi.fn() } as unknown as JwtService,
+        mockRepository<Leader>(),
+        mockRepository<Coordinator>(),
+        {} as unknown as TenancyService,
+        {} as unknown as TwoFactorService,
+        undefined,
+        undefined,
+        adminTwoFactor as never,
+        { record } as never,
+      );
+      vi.spyOn(svc as never, 'adminSession').mockResolvedValue({ access_token: 'pase' } as never);
+      const done = await svc.setupConfirm('ticket', '123456', undefined, { userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0' });
+      expect(done).toEqual({ access_token: 'pase', recoveryCodes: ['ABCD-1234', 'EFGH-5678'] });
+      expect(record).toHaveBeenCalledWith(
+        { kind: 'cuenta', title: 'Activó la verificación en dos pasos', tags: ['Al entrar'] },
+        { campaignId: 7, user: { username: 'admin1', role: 'admin', device: { device: 'computer', os: 'Windows', browser: 'Chrome', app: false } } },
+      );
+      expect(JSON.stringify(record.mock.calls)).not.toContain('ABCD-1234');
+    });
+  });
+
   describe('límite de intentos', () => {
     function service(location: unknown) {
       const attempts = new InMemoryLoginAttempts();

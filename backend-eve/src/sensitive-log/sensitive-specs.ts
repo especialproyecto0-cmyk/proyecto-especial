@@ -302,3 +302,14 @@ export const serverExcel = (name: string, columns: string[], screen: string): Se
     return 'error' in entry ? null : entry;
   },
 });
+
+// ---- La verificación en dos pasos del propio Admin (punto 48, «Seguridad de tu cuenta») ----
+// Activarla queda al entrar (ver AuthService.setupConfirm). Nunca se guardan los códigos.
+
+export const ADMIN_PHONE_CHANGED: SensitiveSpec = {
+  after: () => ({ kind: 'cuenta', title: 'Cambió el celular de su verificación en dos pasos', tags: ['El celular de antes deja de servir'] }),
+};
+
+export const ADMIN_NEW_CODES: SensitiveSpec = {
+  after: () => ({ kind: 'cuenta', title: 'Sacó códigos de respaldo nuevos', tags: ['Los de antes dejan de servir'] }),
+};

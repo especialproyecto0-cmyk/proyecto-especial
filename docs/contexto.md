@@ -1565,8 +1565,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - QA: `qa/escribe/e2e/59-dos-pasos-admin.spec.mjs` (`[adm2-flujo]` por la API con un Super Admin que existe
         solo en la copia, `[adm2-pantallas]` en pantalla). Las campañas que crea la QA nacen apagadas
         (`makeCampaign`), y `[sup-crear]` revisa que el interruptor salga prendido y lo apaga.
-      - **Agregado (17 nov 2026), con «dale, hazlo así»:** al revisar los cambios de la otra sesión se vio que lo
-        que hace el propio Admin con su verificación no quedaba en el Historial de lo delicado. Ahora quedan
+      - **Agregado (17 nov 2026), con «dale, hazlo así»; en main con «cuando pase súbelo a main»:** al revisar
+        los cambios de la otra sesión se vio que lo que hace el propio Admin con su verificación no quedaba en el
+        Historial de lo delicado. Ahora quedan
         «Activó la verificación en dos pasos» (al entrar), «Cambió el celular de su verificación en dos pasos» y
         «Sacó códigos de respaldo nuevos», con su equipo. Los ven él y el Super Admin; nunca se guardan los
         códigos. Lo del Super Admin sigue sin verse para el Admin. Servidor: `ADMIN_PHONE_CHANGED` y
@@ -1575,6 +1576,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         el Historial del Admin.
 
 ## 10. Historial de entregas
+
+- **17 nov 2026** — Historial: lo que hace el Admin con su verificación en dos pasos (puntos 11 y 48), con «dale,
+  hazlo así» al revisar los cambios de la otra sesión. Subido a main con «cuando pase súbelo a main» (main no había
+  avanzado y la otra sesión no tenía nada nuevo).
+  - Quedan «Activó la verificación en dos pasos», «Cambió el celular de su verificación en dos pasos» y «Sacó
+    códigos de respaldo nuevos», con su equipo; los ven él y el Super Admin, nunca los códigos.
+  - Pruebas: servidor 1040; lint y compilación sin errores nuevos (las pantallas no cambiaron).
+  - Navegador, sobre una copia de la base (borrada al final), en computador y celular: el Admin activa, saca
+    códigos nuevos y cambia de celular; las tres salen en su Historial como «Cuenta o permiso», sin errores.
+  - Máquina nueva: se volvió a armar el ambiente local (Postgres en el 5433, simulador de Amazon, la base
+    `evesim` con 6 coordinadores, 24 líderes y 600 afiliados, una cuenta por rol y la Edil de prueba con la
+    verificación apagada, como las de antes del punto 48). Por eso los números cambian un poco.
+  - QA completa que mira: 4901 bien, 0 fallas (19 saltadas). La primera vuelta falló en lo del ambiente (la Edil
+    nueva nació con la verificación prendida; el líder de prueba con más de 20 afiliados), no en el cambio.
+  - QA completa que escribe: 128 bien, 0 fallas; `[adm2-flujo]` revisa las tres en el Historial del Admin, y la
+    base quedó como estaba.
 
 - **17 nov 2026** — Punto 48: se quitó «No pedirlo en este equipo por 30 días», con «dale quítala y la subes a main»
   (el usuario la vio de más al probar en Railway: él ya prende y apaga la verificación). El Admin escribe el código

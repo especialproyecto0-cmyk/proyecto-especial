@@ -6,6 +6,7 @@ import { showInfo } from '../utils/notice.js'
 import { recoveryLeftText } from '../utils/twoFactor.js'
 import { installedApp } from '../utils/openSessions.js'
 import { LoginCode, LoginSetup } from './TwoFactorScreens.jsx'
+import { forgetTrusted, saveTrusted, trustedFor } from '../utils/trustedDevice.js'
 import useLook from '../hooks/useLook.js'
 
 // Arriba de la entrada: EVE, o en modo discreto el ícono sin letras con el
@@ -51,8 +52,8 @@ function Login({ onLoginSuccess }) {
   const [loading, setLoading] = useState(false)
   // Lo digitado sin señal que quedó en este equipo (ver utils/offlineQueue.js)
   const [pendingHere] = useState(pendingOnDevice)
-  // Super Admin con la contraseña buena: falta la verificación en dos pasos
-  // ({ step: 'code' | 'setup', ticket }, ver TwoFactorScreens.jsx)
+  // Super Admin (o Admin de campaña que la tiene prendida, punto 48) con la contraseña buena:
+  // falta la verificación en dos pasos ({ step: 'code' | 'setup', ticket, who }, ver TwoFactorScreens.jsx)
   const [second, setSecond] = useState(null)
 
   // Mientras está en pausa, el botón cuenta hacia atrás; al terminar, se puede
@@ -82,10 +83,14 @@ function Login({ onLoginSuccess }) {
 
     try {
       // app: entra desde la app instalada (para «Dónde tienes tu sesión abierta»)
-      const response = await api.post('/auth/login', { username, password, app: installedApp() })
+      // trusted: «No pedirlo en este equipo por 30 días» (el Admin de campaña)
+      const trusted = trustedFor(username)
+      const response = await api.post('/auth/login', { username, password, app: installedApp(), ...(trusted ? { trusted } : {}) })
       if (response.data.twoFactor) {
+        // La ficha de este equipo ya no sirve (venció o la olvidó): se borra
+        if (trusted) forgetTrusted(username)
         setPassword('')
-        setSecond({ step: response.data.twoFactor, ticket: response.data.ticket })
+        setSecond({ step: response.data.twoFactor, ticket: response.data.ticket, who: response.data.who })
         return
       }
       enter(response.data)
@@ -115,13 +120,17 @@ function Login({ onLoginSuccess }) {
 
   // Guardamos el token y los datos del usuario para usarlos en el resto de la app
   // y avisamos al componente padre (App) que el login fue exitoso
-  function enter({ access_token, user, recoveryLeft }) {
+  function enter({ access_token, user, recoveryLeft, trustedDevice }) {
     localStorage.setItem('token', access_token)
     localStorage.setItem('user', JSON.stringify(user))
+    // Pidió no volver a pedir el código en este equipo
+    if (trustedDevice) saveTrusted(username, trustedDevice)
     if (recoveryLeft !== undefined)
       showInfo(
         'Entraste con un código de respaldo',
-        `${recoveryLeftText(recoveryLeft)}. Si perdiste el celular, cámbialo en Seguridad.`,
+        `${recoveryLeftText(recoveryLeft)}. Si perdiste el celular, cámbialo en ${
+          user?.role === 'admin' ? '«Seguridad de tu cuenta», en el menú' : 'Seguridad'
+        }.`,
       )
     onLoginSuccess(user)
   }
@@ -142,9 +151,9 @@ function Login({ onLoginSuccess }) {
           </div>
           <div className="bg-surface rounded-card shadow-card p-6 sm:p-8">
             {second.step === 'code' ? (
-              <LoginCode ticket={second.ticket} onDone={enter} onRestart={restart} />
+              <LoginCode ticket={second.ticket} who={second.who} onDone={enter} onRestart={restart} />
             ) : (
-              <LoginSetup ticket={second.ticket} username={username.trim()} onDone={enter} onRestart={restart} />
+              <LoginSetup ticket={second.ticket} who={second.who} username={username.trim()} onDone={enter} onRestart={restart} />
             )}
           </div>
         </div>

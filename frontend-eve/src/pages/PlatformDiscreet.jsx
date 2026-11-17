@@ -9,7 +9,7 @@ import { DEFAULT_NEUTRAL_NAME } from '../utils/look.js'
 const NAME_MAX = 30
 const inputClass = 'w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400'
 
-function Switch({ checked, onChange, label, disabled = false }) {
+export function Switch({ checked, onChange, label, disabled = false }) {
   return (
     <button
       type="button"

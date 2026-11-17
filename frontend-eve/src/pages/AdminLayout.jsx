@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Avatar, LogoutButton } from './AccountControls.jsx'
 import { SessionsButton } from './OpenSessions.jsx'
+import { AdminSecurityButton } from './AdminSecurity.jsx'
 import { personName } from '../utils/accountName.js'
 import { roleLabel } from '../utils/roles.js'
 import useLook from '../hooks/useLook.js'
@@ -122,6 +123,8 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
           </div>
           {/* Admin, supervisor y visor: dónde tienen abierta la sesión (ver OpenSessions.jsx) */}
           <SessionsButton user={user} />
+          {/* El Admin con la verificación en dos pasos activa (punto 48, ver AdminSecurity.jsx) */}
+          <AdminSecurityButton user={user} />
           <LogoutButton onLogout={onLogout} label="Cerrar sesión" className="w-full" />
         </div>
       </aside>

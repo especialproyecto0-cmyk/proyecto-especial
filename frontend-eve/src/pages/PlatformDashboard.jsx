@@ -16,6 +16,7 @@ import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
 import HistoryView from './HistoryView.jsx'
 import { CampaignDiscreet, DiscreetBadge, DiscreetCreateFields, NeutralAddressCard } from './PlatformDiscreet.jsx'
+import { AdminTwoFactorCreateField, AdminTwoFactorHint, CampaignAdminTwoFactor } from './PlatformAdminTwoFactor.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { recoveryLeftText, recoveryLow } from '../utils/twoFactor.js'
@@ -26,7 +27,8 @@ const TYPE_HELP = {
   edil: 'Solo cargar su información y ver lo relacionado con el censo.',
 }
 const count = (n, one, many) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`
-const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: '', discreet: false, discreetName: '' }
+// adminTwoFactor: la verificación en dos pasos del Admin sale prendida en las campañas nuevas (punto 48)
+const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: '', discreet: false, discreetName: '', adminTwoFactor: true }
 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
@@ -280,6 +282,7 @@ function PlatformDashboard({ user, onLogout }) {
           <>
             {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-4">{error}</p>}
 
+            <AdminTwoFactorHint campaigns={campaigns} />
             <div className="space-y-3 mb-8">
               {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}
               {campaigns.map((c) => (
@@ -337,6 +340,8 @@ function PlatformDashboard({ user, onLogout }) {
                 </div>
                 {/* Modo discreto (ver PlatformDiscreet.jsx): mejor desde que se crea */}
                 <DiscreetCreateFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
+                {/* Verificación en dos pasos del Admin (ver PlatformAdminTwoFactor.jsx) */}
+                <AdminTwoFactorCreateField value={form.adminTwoFactor} onChange={(adminTwoFactor) => setForm((f) => ({ ...f, adminTwoFactor }))} />
                 <button
                   type="submit"
                   disabled={creating || !form.name.trim() || !form.adminFirstName.trim() || !form.adminLastName.trim()}
@@ -622,6 +627,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
         )}
       </div>
 
+      {!editing && <CampaignAdminTwoFactor campaign={c} onChanged={onChanged} onNewPassword={setCredentials} />}
       {!editing && <CampaignDiscreet campaign={c} onChanged={onChanged} />}
 
       {deleting && (

@@ -3,6 +3,8 @@ import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
+import { CodeForm } from './TwoFactorScreens.jsx'
+import useAdminTwoFactor from '../hooks/useAdminTwoFactor.js'
 import {
   NOT_LISTED_HERE,
   closeOthersQuestion,
@@ -141,11 +143,16 @@ export function MoreSessions({ shown, total }) {
   )
 }
 
-function SessionsSheet({ role, onClose }) {
+function SessionsSheet({ user, onClose }) {
+  const role = user.role
   const [data, setData] = useState(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(null)
   const [confirm, confirmDialog] = useConfirm()
+  // El Admin con la verificación en dos pasos activa (punto 48): cerrar pide su código.
+  // ask: { session } para una, { others: true } para las otras, mientras lo escribe
+  const { active: needsCode } = useAdminTwoFactor(user)
+  const [ask, setAsk] = useState(null)
 
   const load = useCallback(async () => {
     try {
@@ -166,6 +173,10 @@ function SessionsSheet({ role, onClose }) {
   const othersTotal = data ? data.total - (current ? 1 : 0) : 0
 
   async function closeOne(s) {
+    if (needsCode) {
+      setAsk({ session: s })
+      return
+    }
     setBusy(s.id)
     try {
       await api.post(`/auth/sessions/${s.id}/close`)
@@ -178,6 +189,10 @@ function SessionsSheet({ role, onClose }) {
   }
 
   async function closeOthers() {
+    if (needsCode) {
+      setAsk({ others: true })
+      return
+    }
     if (!(await confirm({ ...closeOthersQuestion(others, othersTotal), danger: true }))) return
     setBusy('others')
     try {
@@ -188,6 +203,38 @@ function SessionsSheet({ role, onClose }) {
     }
     setBusy(null)
     load()
+  }
+
+  // Cerrar con el código: la pregunta de siempre y, en vez de «Sí», el código de su app
+  async function closeWithCode(code) {
+    if (ask.session) {
+      await api.post(`/auth/sessions/${ask.session.id}/close`, { code })
+      showSuccess(`Se cerró tu sesión en ${deviceShort(ask.session)}.`)
+    } else {
+      await api.post('/auth/sessions/close-others', { code })
+      showSuccess(`Tu sesión quedó abierta solo en ${thisDevice(current)}.`)
+    }
+    setAsk(null)
+    load()
+  }
+
+  if (ask) {
+    const question = ask.session
+      ? { title: `¿Cerrar tu sesión en ${deviceShort(ask.session)}?`, message: 'En ese equipo, la app te va a pedir tu usuario y contraseña otra vez.' }
+      : closeOthersQuestion(others, othersTotal)
+    return (
+      <Sheet title={question.title} subtitle={question.message} onClose={() => setAsk(null)}>
+        <CodeForm
+          label="Escribe el código de 6 números de tu app"
+          submitLabel={ask.session ? 'Cerrar sesión' : 'Cerrar sesiones'}
+          allowBackup
+          onSubmit={closeWithCode}
+        />
+        <button type="button" onClick={() => setAsk(null)} className="min-h-11 w-full text-[15px] text-ink-2 hover:underline">
+          Volver
+        </button>
+      </Sheet>
+    )
   }
 
   return (
@@ -269,7 +316,7 @@ export function SessionsButton({ user }) {
       </button>
       {open && (
         <SessionsSheet
-          role={user.role}
+          user={user}
           onClose={() => {
             setOpen(false)
             load()

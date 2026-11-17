@@ -75,7 +75,9 @@ function useCodeCheck(onRestart) {
 // Escribir el código: 6 números (teclado de números; el celular lo puede
 // sugerir) y, si allowBackup, uno de respaldo. Con los 6 números, se envía solo.
 // onSubmit(code) devuelve una promesa; si falla, aquí se dice por qué.
-export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, onRestart }) {
+// extra: lo que va entre el campo y el botón (la casilla de «No pedirlo en este equipo»); con
+// eso no se envía solo, para que alcance a verla antes de tocar el botón.
+export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, onRestart, extra = null }) {
   const id = useId()
   const [backup, setBackup] = useState(false)
   const [code, setCode] = useState('')
@@ -93,7 +95,7 @@ export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, on
   function change(text) {
     const next = backup ? cleanBackupCode(text) : cleanAppCode(text)
     setCode(next)
-    if (!backup && isAppCode(next) && next !== sent.current) submit(next)
+    if (!extra && !backup && isAppCode(next) && next !== sent.current) submit(next)
   }
 
   return (
@@ -137,6 +139,8 @@ export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, on
         )
       )}
 
+      {extra}
+
       <button type="submit" disabled={!ready || busy || Boolean(pause)} className={mainButton}>
         {pause ? countdownText(pause.until, now) : busy ? 'Revisando…' : submitLabel}
       </button>
@@ -157,8 +161,30 @@ export function CodeForm({ label, submitLabel, allowBackup = false, onSubmit, on
   )
 }
 
-// Entrar: el código después de la contraseña
-export function LoginCode({ ticket, onDone, onRestart }) {
+// «No pedirlo en este equipo por 30 días»: solo el Admin de campaña (punto 48)
+function RememberDevice({ checked, onChange, days = 30 }) {
+  const id = useId()
+  return (
+    <label htmlFor={id} className="flex items-start gap-3 mb-4 min-h-11 cursor-pointer text-[15px] text-ink leading-snug">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="w-5 h-5 mt-0.5 shrink-0 accent-accent"
+      />
+      <span>
+        No pedirlo en este equipo por {days} días
+        <span className="block text-[13px] text-ink-2 mt-0.5">Solo en tu equipo de trabajo, nunca en uno prestado.</span>
+      </span>
+    </label>
+  )
+}
+
+// Entrar: el código después de la contraseña. who: 'admin' para el Admin de campaña
+export function LoginCode({ ticket, who, onDone, onRestart }) {
+  const admin = who === 'admin'
+  const [remember, setRemember] = useState(true)
   return (
     <>
       <Heading
@@ -170,8 +196,16 @@ export function LoginCode({ ticket, onDone, onRestart }) {
         submitLabel="Entrar"
         allowBackup
         onRestart={onRestart}
-        onSubmit={async (code) => onDone((await api.post('/auth/login/code', { ticket, code, app: installedApp() })).data)}
+        extra={admin ? <RememberDevice checked={remember} onChange={setRemember} /> : null}
+        onSubmit={async (code) =>
+          onDone((await api.post('/auth/login/code', { ticket, code, app: installedApp(), ...(admin ? { remember } : {}) })).data)
+        }
       />
+      {admin && (
+        <p className="text-[13px] text-ink-2 leading-snug text-center mt-2">
+          ¿Perdiste el celular y los códigos? Pídele al Super Admin que te quite la verificación; después la activas con tu celular nuevo.
+        </p>
+      )}
       <button type="button" onClick={() => onRestart('')} className={`${linkButton} w-full`}>
         Entrar con otro usuario
       </button>
@@ -295,7 +329,7 @@ export function QrSetup({ load, confirm, confirmLabel, onRestart }) {
 
 // Los códigos de respaldo, esta única vez: descargarlos o copiarlos, y
 // confirmar que se guardaron para seguir
-export function RecoveryCodes({ codes, username, continueLabel, onContinue }) {
+export function RecoveryCodes({ codes, username, continueLabel, onContinue, note = null }) {
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
   const checkId = useId()
@@ -344,6 +378,7 @@ export function RecoveryCodes({ codes, username, continueLabel, onContinue }) {
           {copied ? 'Copiados ✓' : 'Copiar'}
         </button>
       </div>
+      {note && <p className="text-[13px] text-ink-2 leading-snug mt-3">{note}</p>}
       <label htmlFor={checkId} className="flex items-start gap-3 mt-4 min-h-11 cursor-pointer text-[15px] text-ink leading-snug">
         <input
           id={checkId}
@@ -361,16 +396,38 @@ export function RecoveryCodes({ codes, username, continueLabel, onContinue }) {
   )
 }
 
-// Entrar por primera vez: activarla (QR y primer código) y guardar los códigos
-export function LoginSetup({ ticket, username, onDone, onRestart }) {
+// Entrar por primera vez: activarla (QR y primer código) y guardar los códigos.
+// who: 'admin' para el Admin de campaña, cuando el Super Admin la prendió en su campaña
+export function LoginSetup({ ticket, who, username, onDone, onRestart }) {
+  const admin = who === 'admin'
   const [done, setDone] = useState(null)
   if (done)
-    return <RecoveryCodes codes={done.recoveryCodes} username={username} continueLabel="Entrar a EVE" onContinue={() => onDone(done)} />
+    return (
+      <>
+        {admin && (
+          <p role="status" className="mb-4 rounded-card-sm bg-ok/10 px-3.5 py-2.5 text-[14px] font-medium text-ink">
+            Listo: la verificación en dos pasos quedó activa.
+          </p>
+        )}
+        <RecoveryCodes
+          codes={done.recoveryCodes}
+          username={username}
+          continueLabel="Entrar a EVE"
+          onContinue={() => onDone(done)}
+          note={
+            admin
+              ? 'Guárdalos fuera del celular: impresos o en otro lugar seguro. Si los pierdes junto con el celular, el Super Admin te la quita y la activas otra vez.'
+              : null
+          }
+        />
+      </>
+    )
+  const why = 'Desde ahora, para entrar te pediremos también un código de tu celular. Así, aunque alguien sepa tu contraseña, sin tu celular no entra.'
   return (
     <>
       <Heading
-        title="Protege tu cuenta de Super Admin"
-        text="Desde ahora, para entrar te pediremos también un código de tu celular. Así, aunque alguien sepa tu contraseña, sin tu celular no entra."
+        title={admin ? 'Protege tu cuenta de Admin' : 'Protege tu cuenta de Super Admin'}
+        text={admin ? `El Super Admin pidió que esta campaña use la verificación en dos pasos. ${why}` : why}
       />
       <QrSetup
         load={async () => (await api.post('/auth/login/setup', { ticket })).data}
@@ -378,6 +435,12 @@ export function LoginSetup({ ticket, username, onDone, onRestart }) {
         confirmLabel="Activar"
         onRestart={onRestart}
       />
+      {admin && (
+        <p className="text-[13px] text-ink-2 leading-snug mt-4">
+          Si no puedes hacerlo ahora, sal y vuelve cuando tengas el celular: sin activarla no puedes entrar. Si tienes un problema, escríbele
+          al Super Admin.
+        </p>
+      )}
       <button type="button" onClick={() => onRestart('')} className={`${linkButton} w-full mt-3`}>
         Entrar con otro usuario
       </button>

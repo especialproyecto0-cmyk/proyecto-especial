@@ -1555,6 +1555,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         pantalla haga POST al mirarla; y las rutas de
         «Seguridad de tu cuenta» se agregaron a las permitidas de una campaña Edil (`campaign-features.ts`), que
         también tiene Admin.
+      - Visto en la QA, aparte de este punto (pendiente, sin programar): recién abierta la pantalla del
+        coordinador, se vuelve a armar y un toque en «Salir» en el primer par de segundos se pierde (no sale «¿Cerrar
+        sesión?»). La prueba `[sup-discreto-gente]` ahora toca hasta que sale la ventana; falta ver por qué se
+        vuelve a armar la pantalla.
       - QA: `qa/escribe/e2e/59-dos-pasos-admin.spec.mjs` (`[adm2-flujo]` por la API con un Super Admin que existe
         solo en la copia, `[adm2-pantallas]` en pantalla). Las campañas que crea la QA nacen apagadas
         (`makeCampaign`), y `[sup-crear]` revisa que el interruptor salga prendido y lo apaga.

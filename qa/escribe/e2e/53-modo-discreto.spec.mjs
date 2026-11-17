@@ -101,9 +101,14 @@ test('[sup-discreto-gente] Los de fuera no ven «EVE»: pestaña, ícono y panta
   await enterAs(page, 'coordinator')
   await page.goto('/')
   await expect(page).toHaveTitle(NAME, { timeout: 20_000 })
-  await page.getByRole('button', { name: /^Salir$/ }).first().click()
-  const confirmOut = page.getByRole('dialog').getByRole('button', { name: /Salir|Cerrar sesión/ })
-  if (await confirmOut.count()) await confirmOut.first().click()
+  // Recién abierta, la pantalla se vuelve a armar y un toque en «Salir» se puede perder: se toca hasta
+  // que salga la ventana «¿Cerrar sesión?», y ahí se confirma
+  const confirmOut = page.getByRole('dialog').getByRole('button', { name: /Salir|Cerrar sesión/ }).first()
+  await expect(async () => {
+    await page.getByRole('button', { name: /^Salir$/ }).first().click()
+    await expect(confirmOut).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
+  await confirmOut.click()
   await expect(page.getByRole('heading', { name: NAME })).toBeVisible()
   await expect(page).toHaveTitle(NAME)
   expect(await screenText(page)).not.toMatch(/\bEVE\b/)

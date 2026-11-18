@@ -1575,8 +1575,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         `AuthService.setupConfirm`. `[adm2-flujo]` ahora también saca códigos nuevos, cambia de celular y revisa
         el Historial del Admin.
 
-49. **Recuperar una cuenta eliminada (mismo usuario, mismo historial)** — **Programado (17 nov 2026; ADR 0013)**,
-    con «dale» sobre la maqueta y lo recomendado; en la rama, todavía no en main. Pedido del usuario: si quita a 3
+49. **Recuperar una cuenta eliminada (mismo usuario, mismo historial)** — **Hecho, en main (18 nov 2026; ADR 0013)**,
+    con «dale» sobre la maqueta y lo recomendado; subido con «súbelo a main». Pedido del usuario: si quita a 3
     pedagogos y vuelven, que tengan el mismo usuario y no uno nuevo, sin tener que asignarles todo otra vez ni
     quedar con otro historial.
     - Maqueta (6 pantallas, con «dale, haz la maqueta»): https://claude.ai/artifact/AuX58XrAM8ReAioxAFvUA1
@@ -1632,8 +1632,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **17 nov 2026** — Recuperar una cuenta eliminada (punto 49, ADR 0013), con «dale» sobre la maqueta y lo
-  recomendado (contraseña nueva, «Borrar TODAS» también las guarda, sin «Borrar para siempre»). En la rama; no en
-  main todavía.
+  recomendado (contraseña nueva, «Borrar TODAS» también las guarda, sin «Borrar para siempre»). Subido a main el
+  18 nov con «súbelo a main» (main no había avanzado y la otra sesión no tenía nada nuevo).
   - Credenciales › Usuarios con acceso › «Eliminados» y Cargas › Digitadores › «Eliminados»: «Recuperar» devuelve
     su mismo usuario, su historial y lo que tenía asignado, con una contraseña nueva; «Ya existió» al crear una
     cuenta con el mismo nombre y rol; el usuario queda reservado.

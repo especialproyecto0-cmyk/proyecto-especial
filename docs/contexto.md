@@ -1689,6 +1689,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       verificación a un Admin, apagarla, eliminar una campaña, el modo discreto y los textos acortados).
     - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
 
+53. **Skill de seguridad** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario preguntó si hacerlo ya o al
+    terminar la app. Recomendación: hacerlo ya, pequeño, y que crezca con la app; la revisión a fondo, al final,
+    antes de montar con los datos reales.
+    - Un skill (`.claude/skills/seguridad/`) que se corre en cada entrega: revisa lo que cambió contra una lista
+      fija de EVE (quién puede usar cada ruta, que una campaña no vea otra, que no se filtren cédulas, claves ni
+      códigos, límites de intentos, archivos que se suben, lo que se guarda en el navegador) y prueba en local los
+      ataques de siempre (como la revisión de octubre, 38 ataques). Dice lo que encontró en palabras simples.
+    - Ya existen piezas que reusa: el retrato de permisos por ruta (`route-security.spec.ts`) y la QA.
+
 ## 10. Historial de entregas
 
 - **18 nov 2026** — Tres arreglos juntos, subidos a main (main no había avanzado):

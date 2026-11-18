@@ -1670,6 +1670,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       un coordinador o un líder, 20 a 40 ms.
     - Pruebas: `mapRefresh.test.js` y en la QA que mira `[map-actualizar]` (`qa/e2e/mapa-actualizar.spec.mjs`).
 
+52. **Quitar los textos que explican la app de más** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario,
+    con una captura del aviso azul de Super Admin › Campañas: «dime los mensajes innecesarios, como si me estuvieras
+    explicando la app, ejemplo «(perdió el celular)»… siento que es innecesario de más».
+    - Hay unos 670 textos largos en las pantallas. Criterio propuesto: se quita lo que explica cómo funciona algo
+      que la pantalla ya muestra, lo que repite el botón o el título, las aclaraciones entre paréntesis en botones
+      y los detalles técnicos; se deja (corto) lo que avisa antes de borrar o de algo que no se deshace, lo que se
+      muestra una sola vez (contraseñas), los errores y lo que dice qué hacer cuando algo falla.
+    - Primera ronda propuesta: Super Admin (todas sus pestañas) y la verificación en dos pasos del Admin (lista
+      en el chat del 18 nov). Después, las pantallas del Admin y luego las de campo, pantalla por pantalla.
+
 ## 10. Historial de entregas
 
 - **17 nov 2026** — Recuperar una cuenta eliminada (punto 49, ADR 0013), con «dale» sobre la maqueta y lo

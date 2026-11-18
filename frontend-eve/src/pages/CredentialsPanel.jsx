@@ -15,6 +15,7 @@ import {
   accountStatusCounts,
   isBlocked,
   isLoginPaused,
+  isMe,
   isOnline,
   isSuspended,
   loginPausedText,
@@ -29,6 +30,12 @@ import { sinceSentence } from '../utils/sinceText.js'
 import { RemovedAccountsList } from './RemovedAccounts.jsx'
 import useRemovedTotal from '../hooks/useRemovedTotal.js'
 import { deleteNote } from '../utils/removedAccounts.js'
+import { currentUser } from '../utils/reportFormats.js'
+
+// «Tú» junto al nombre de quien está mirando la lista (punto 50)
+function MeBadge() {
+  return <span className="ml-1.5 inline-block rounded-full bg-purple-100 px-1.5 py-0.5 text-[11px] font-semibold text-purple-700 align-middle">Tú</span>
+}
 
 // "Hace 12 minutos", "Ayer a las 6:15 p. m.", "El 12 de octubre" (ver utils/sinceText.js;
 // antes, a los 8 meses, decía «Hace 240 d»)
@@ -170,7 +177,9 @@ function CredentialsPanel() {
   const statusCounts = accountStatusCounts(usersBeforeStatus)
   const filteredUsers = usersBeforeStatus.filter((u) => matchesAccountStatus(u, statusFilter))
 
-  const onlineCount = filteredUsers.filter(isOnline).length
+  // Lo mismo que el botón «En línea» (antes contaba a todos los que alguna vez entraron, punto 50)
+  const onlineCount = statusCounts.online
+  const me = currentUser()
 
   function toggleSelection(cedula) {
     setSelectedCedulas((prev) => {
@@ -938,9 +947,12 @@ function CredentialsPanel() {
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <PersonLink cedula={u.personCedula} className="font-medium">
-                        {u.person?.firstName} {u.person?.lastName}
-                      </PersonLink>
+                      <span className="min-w-0">
+                        <PersonLink cedula={u.personCedula} className="font-medium">
+                          {u.person?.firstName} {u.person?.lastName}
+                        </PersonLink>
+                        {isMe(u, me) && <MeBadge />}
+                      </span>
                       {isSuspended(u) ? (
                         <SuspendedBadge />
                       ) : accessExpired(u) ? (
@@ -1083,6 +1095,7 @@ function CredentialsPanel() {
                     <PersonLink cedula={u.personCedula}>
                       {u.person?.firstName} {u.person?.lastName}
                     </PersonLink>
+                    {isMe(u, me) && <MeBadge />}
                     {/* La cédula va debajo del nombre: así cabe Acciones sin correr la tabla de lado */}
                     <span className="block text-xs text-gray-400 whitespace-nowrap">CC {u.personCedula}</span>
                   </td>

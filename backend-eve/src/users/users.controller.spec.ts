@@ -26,6 +26,18 @@ describe('UsersController', () => {
     });
   });
 
+  // Dando soporte, el Super Admin entra como el Admin: el Admin no queda «en línea» (punto 50)
+  it('el «sigo aquí» de una sesión de soporte no marca al Admin en línea', async () => {
+    const users = { touchLastSeen: vi.fn().mockResolvedValue(undefined) };
+    const tenancy = { findCampaign: () => ({ id: 3, name: 'Concejo', type: 'concejal' }), neutralHost: () => null };
+    const controller = new UsersController(users as never, {} as never, {} as never, tenancy as never);
+    const res = await controller.heartbeat({ user: { personCedula: '1', campaignId: 3, accessUntil: null, impersonatedBy: 'super' } }, {});
+    expect(res.ok).toBe(true);
+    expect(users.touchLastSeen).not.toHaveBeenCalled();
+    await controller.heartbeat({ user: { personCedula: '1', campaignId: 3, accessUntil: null, impersonatedBy: null } }, {});
+    expect(users.touchLastSeen).toHaveBeenCalledTimes(1);
+  });
+
   // «BORRAR CREDENCIALES»: como los demás borrados grandes
   it('borrar todas las credenciales pide el código de seguridad y deja un respaldo antes', () => {
     const handler = UsersController.prototype.deleteAllAccess;

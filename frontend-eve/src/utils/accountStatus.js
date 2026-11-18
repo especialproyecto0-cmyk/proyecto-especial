@@ -12,6 +12,8 @@ export const isSuspended = (user) => Boolean(user?.suspendedAt)
 // alguien como desconectado solo porque justo no le tocaba mandar el siguiente.
 export const ONLINE_THRESHOLD_MS = 90_000
 
+// Cuidado: no pasarla directo a filter (users.filter(isOnline)): el segundo dato sería la posición
+// de la fila y contaría a todos los que alguna vez entraron (punto 50). Mejor accountStatusCounts.
 export function isOnline(user, now = Date.now()) {
   if (!user?.lastSeenAt) return false
   return new Date(now).getTime() - new Date(user.lastSeenAt).getTime() < ONLINE_THRESHOLD_MS
@@ -44,6 +46,9 @@ export function accountStatusCounts(users, now = Date.now()) {
   const online = users.filter((u) => isOnline(u, now)).length
   return { todos: users.length, online, activos: users.length - blocked, vence, suspendidos: blocked }
 }
+
+// La fila de quien está mirando la lista («Tú»). Dando soporte, el Super Admin no es el Admin.
+export const isMe = (user, me) => Boolean(me?.username) && !me.impersonatedBy && user?.username === me.username
 
 // "desde el 13/10/2026"
 export function suspendedSince(user) {

@@ -1629,7 +1629,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - QA: `qa/escribe/e2e/60-eliminados.spec.mjs` (`[rec-…]`: pedagogo, usuario reservado, «Ya existió»,
         llamador, digitador y cupo, ayudante, pantalla y «Borrar TODAS») y la sección `rec` del checklist.
 
-50. **«En línea» en Credenciales no cuadra** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario: «me salen 8
+50. **«En línea» en Credenciales no cuadra** — **Programado (18 nov 2026)**, con «dale hazlo y lo subes a main». El usuario: «me salen 8
     [en línea] si no tengo a nadie» (Credenciales › Usuarios con acceso: el botón dice «En línea 1» y debajo «8 en
     línea ahora»).
     - Causa del 8: un error de programación en `CredentialsPanel.jsx` (`filteredUsers.filter(isOnline)`): la regla
@@ -1640,6 +1640,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Super Admin.
     - Propuesta: (1) «N en línea ahora» cuenta igual que el botón; (2) la sesión de soporte no marca al Admin en
       línea (ni le suma actividad); (3) en la lista, la fila de quien está mirando dice «Tú».
+    - **Cómo quedó programado:** `CredentialsPanel.jsx` toma el número del mismo conteo del botón
+      (`accountStatusCounts`) y pone «Tú» junto al nombre propio (`isMe` en `utils/accountStatus.js`, nunca dando
+      soporte); `users.controller.ts` no llama `touchLastSeen` si la sesión es de soporte (`impersonatedBy`).
+      Pruebas: `accountStatus.test.js`, `users.controller.spec.ts` y en la QA que mira `[cre-enlinea]`
+      (`qa/e2e/credenciales-enlinea.spec.mjs`).
 
 ## 10. Historial de entregas
 

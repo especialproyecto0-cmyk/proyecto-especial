@@ -8,6 +8,7 @@ import {
   suspendedSince,
   isLoginPaused,
   loginPausedText,
+  isMe,
 } from './accountStatus.js'
 
 const users = [
@@ -72,5 +73,27 @@ describe('en pausa por intentos fallidos al entrar', () => {
     expect(isLoginPaused(ana, Date.parse('2026-10-22T20:45:00Z'))).toBe(false)
     expect(isLoginPaused({ loginPausedUntil: null }, now)).toBe(false)
     expect(loginPausedText({}, now)).toBe('')
+  })
+})
+
+// Punto 50: «8 en línea ahora» contaba a todos los que alguna vez entraron
+describe('en línea', () => {
+  const now = new Date(2026, 10, 18, 10, 0).getTime()
+  const people = [
+    { username: 'ahora', lastSeenAt: new Date(now - 20_000).toISOString() },
+    { username: 'ayer', lastSeenAt: new Date(now - 86_400_000).toISOString() },
+    { username: 'nunca', lastSeenAt: null },
+  ]
+
+  it('solo cuenta a quien mandó señal hace menos de 90 segundos', () => {
+    expect(accountStatusCounts(people, now).online).toBe(1)
+    expect(people.filter((u) => isOnline(u, now)).map((u) => u.username)).toEqual(['ahora'])
+  })
+
+  it('«Tú» es quien mira la lista, nunca el Super Admin dando soporte', () => {
+    expect(isMe({ username: 'admin1' }, { username: 'admin1' })).toBe(true)
+    expect(isMe({ username: 'otro' }, { username: 'admin1' })).toBe(false)
+    expect(isMe({ username: 'admin1' }, { username: 'admin1', impersonatedBy: 'super' })).toBe(false)
+    expect(isMe({ username: 'admin1' }, null)).toBe(false)
   })
 })

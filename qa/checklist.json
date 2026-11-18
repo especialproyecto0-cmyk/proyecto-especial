@@ -1198,6 +1198,12 @@
     "tag": null
    },
    {
+    "id": "cre-enlinea",
+    "what": "Abre Credenciales › Usuarios con acceso y mira el botón «● En línea» y el «N en línea ahora» de abajo.",
+    "expect": "Los dos dicen el mismo número: solo quienes están conectados ahora (no todos los que alguna vez entraron). Tu propia fila dice «Tú». Dando soporte desde el Super Admin, el Admin no sale en línea.",
+    "tag": null
+   },
+   {
     "id": "cre-pdf",
     "what": "Exporta “Por coordinador (para repartir)” y “Todo junto”.",
     "expect": "PDF listo para entregar.",

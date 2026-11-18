@@ -118,7 +118,9 @@ export class UsersController {
   // Responde también su plazo de acceso (lo trae jwt.strategy.ts en cada
   // petición): la app avisa "Tu acceso vence hoy a las…" cuando falta poco.
   async heartbeat(@Req() req: any, @Body() body: { lat?: number; lng?: number }) {
-    await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng, req.user);
+    // Dando soporte, quien está adentro es el Super Admin: no marca al Admin «en línea» ni le
+    // suma actividad (docs/contexto.md, punto 50)
+    if (!req.user.impersonatedBy) await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng, req.user);
     // Y cómo debe verse la app (modo discreto, ver docs/adr/0011): si el Super
     // Admin lo prende o lo apaga, quien está adentro lo ve sin volver a entrar.
     const campaign = campaignForUser(this.tenancy.findCampaign(req.user.campaignId), this.tenancy.neutralHost());

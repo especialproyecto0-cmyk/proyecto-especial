@@ -1766,6 +1766,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **18 nov 2026** — Punto 56, en la rama (con «bueno dale»): «Actividad en vivo» y el mapa, livianos a gran escala.
+  Índice de la hora de subida (se arma solo al arrancar); «Actividad en vivo» sin filtro va por el índice y, con
+  filtro, toma primero las fotos del equipo; el mapa cuenta por puesto en una sola pasada. Medido con el código
+  nuevo en la base grande (287 mil afiliados, 100 mil fotos): Admin, actividad 2 ms y mapa 47 ms (antes ~0,45 s);
+  coordinador y líder, 1–3 ms, también con un equipo sin fotos. Las respuestas de los cinco roles, con y sin
+  filtros, iguales que antes.
+  - Pruebas: servidor 1061 (7 nuevas), pantallas 777; lint y compilación sin errores nuevos. Se arregló una prueba
+    de la verificación del Admin (punto 48) que fallaba de vez en cuando según la ventana de 30 s del código.
+    Navegador: el mapa como Admin, supervisor y visor, en computador y celular, sin errores.
+  - QA completa que mira: 4998 bien, 0 fallas (17 saltadas). QA completa que escribe: 133 bien y 1 falla en
+    `[adm2-pantallas]` (dos pasos del Admin, punto 48; no toca el mapa); sola, otra vez, pasó. La base local quedó
+    como estaba.
+
 - **18 nov 2026** — Punto 54: «Salir» ya no se pierde si se toca mientras la pantalla carga (la ventana «¿Cerrar
   sesión?» es una sola para toda la app). Con «haz la 2» y «súbelo a main cuando pase» (se trajo main antes: la otra sesión había subido la fase 0 de seguridad, sin código de la app). Se
   revisó que lo de la dirección del puesto y el aviso de Google (las propuestas viejas) ya estaba en main desde el 14

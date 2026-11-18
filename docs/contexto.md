@@ -1721,7 +1721,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `AccountControls.jsx`, puesta en `App.jsx`); el botón solo la abre. Probado en el navegador como coordinador,
     líder y Admin tocando «Salir» apenas aparece. `[sup-discreto-gente]` vuelve a un solo toque.
 
-55. **Mapa de planeación más completo** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario: «en el mapa no
+55. **Mapa de planeación más completo** — **Maqueta (18 nov 2026)**, con «dale, hazme la maqueta»:
+    https://claude.ai/artifact/DBeWP2JRSfaGjvJhAkhA7U (privada; 10 pantallas: el mapa con el resumen que filtra,
+    buscar un colegio, la ficha del puesto, «Cubierto» de a varios con confirmación, el Excel de puestos y, en el
+    celular, «Mapa / Lista», la lista, de a varios y la ficha). Falta el «dale» para programar y decidir: (a) lo que
+    ya está marcado como cubierto, ¿se copia a cada campaña con afiliados en ese puesto (recomendado) o empiezan en
+    blanco?; (b) quién marca «Cubierto»: igual que hoy (Admin, supervisor, coordinador); (c) la nota del puesto la
+    escriben los mismos y la ven todos los que ven el mapa. El usuario: «en el mapa no
     puedo consultar un colegio, ni quitar un cubierto de manera masiva… podríamos mejorarlo, hazme una propuesta».
     - Hoy: el buscador filtra la lista por nombre, dirección o municipio, pero distingue tildes («jose» no encuentra
       «JOSÉ») y no lleva al puesto; solo salen los puestos donde la campaña ya tiene afiliados. «Cubierto» es una

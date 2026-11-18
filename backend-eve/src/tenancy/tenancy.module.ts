@@ -2,7 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { TenancyService } from './tenancy.service.js';
-import { migrateLegacyIntoFirstCampaign, ensurePlatformAdmin } from './tenancy.bootstrap.js';
+import { migrateLegacyIntoFirstCampaign, ensurePlatformAdmin, moveCoveredToCampaigns } from './tenancy.bootstrap.js';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DataVersions, DataVersionInterceptor } from './data-versions.js';
 import { LookController } from './look.controller.js';
@@ -21,6 +21,8 @@ import { LookController } from './look.controller.js';
         await migrateLegacyIntoFirstCampaign(main);
         const tenancy = new TenancyService(main);
         await tenancy.warmUp();
+        // Ya con las tablas de cada campaña: «Cubierto» pasa a cada una (punto 55, una sola vez)
+        await moveCoveredToCampaigns(main);
         await ensurePlatformAdmin(main);
         return tenancy;
       },

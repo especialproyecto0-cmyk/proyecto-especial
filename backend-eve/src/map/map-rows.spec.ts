@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toMapAffiliate, toMapResponse, AffiliateSqlRow, PlaceCountRow } from './map-rows.js';
+import { toMapAffiliate, toMapResponse, toPlaceSummary, AffiliateSqlRow, PlaceCountRow } from './map-rows.js';
 
 const row = (over: Partial<AffiliateSqlRow> = {}): AffiliateSqlRow => ({
   cedula: '1',
@@ -68,6 +68,11 @@ const place = (over: Partial<PlaceCountRow> = {}): PlaceCountRow => ({
   lng: -74.8,
   precision: 'rooftop',
   covered: false,
+  coveredBy: null,
+  coveredAt: null,
+  note: null,
+  noteBy: null,
+  noteAt: null,
   registeredVoters: 400,
   count: 40,
   approved: 10,
@@ -90,6 +95,11 @@ describe('toMapResponse', () => {
         lng: -74.8,
         precision: 'rooftop',
         covered: false,
+        coveredBy: null,
+        coveredAt: null,
+        note: null,
+        noteBy: null,
+        noteAt: null,
         count: 40,
         approved: 10,
         uploaded: 25,
@@ -125,6 +135,29 @@ describe('toMapResponse', () => {
       places: [],
       unlocated: { noCensus: 0, noCoordinates: 0 },
       summary: { total: 0, located: 0, noCensus: 0, noCoordinates: 0, places: 0, covered: 0 },
+    });
+  });
+});
+
+describe('toPlaceSummary', () => {
+  it('lleva quién lo marcó, cuándo y la nota del puesto, con las fechas en texto ISO', () => {
+    const p = toPlaceSummary(
+      place({
+        covered: true,
+        coveredBy: 'ANA PÉREZ',
+        coveredAt: new Date('2026-11-12T21:10:00Z'),
+        note: 'Entrar por la 54',
+        noteBy: 'CARLOS RUIZ',
+        noteAt: '2026-11-10T15:00:00Z',
+      }),
+    );
+    expect(p).toMatchObject({
+      covered: true,
+      coveredBy: 'ANA PÉREZ',
+      coveredAt: '2026-11-12T21:10:00.000Z',
+      note: 'Entrar por la 54',
+      noteBy: 'CARLOS RUIZ',
+      noteAt: '2026-11-10T15:00:00.000Z',
     });
   });
 });

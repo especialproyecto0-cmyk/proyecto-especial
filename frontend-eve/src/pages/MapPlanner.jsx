@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/axios.js'
 import PersonLink from './PersonLink.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
@@ -18,7 +18,11 @@ import {
   groupByLocality,
   cleanLocality,
 } from '../utils/mapEncoding.js'
-import { showError } from '../utils/notice.js'
+import { showError, showSuccess } from '../utils/notice.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import MapPlaceSearch from './MapPlaceSearch.jsx'
+import MapPlaceSheet from './MapPlaceSheet.jsx'
+import { ORDERS, directionsUrl, downloadPlacesExcel, filterPlaces, localitiesOf, placeWhere, sortPlaces } from '../utils/mapPlaces.js'
 import { sinceText } from '../utils/sinceText.js'
 import { refreshEvery, updatedText } from '../utils/mapRefresh.js'
 
@@ -29,6 +33,10 @@ const BARRANQUILLA = [10.98, -74.8]
 // Borde de "cubierto": casi negro. Era verde, pero ahora el verde también es
 // relleno (avance de fotos) y un aro verde sobre un círculo verde no se ve.
 const COLOR_COVERED = '#1d1d1f'
+// El puesto abierto (su ficha o, en el celular, su tarjeta): borde azul
+const COLOR_OPEN = '#0066cc'
+// Los colegios sin afiliados (punto 55): grises
+const COLOR_EMPTY = '#e5e5ea'
 
 // Debajo de este zoom se muestran burbujas por localidad en vez de los 159 puestos:
 // a nivel ciudad los círculos individuales se encinan y no se puede leer nada.
@@ -44,11 +52,26 @@ function MapPlanner({ user }) {
   const [leaderFilter, setLeaderFilter] = useState('')
   const [search, setSearch] = useState('')
   const [showUnlocated, setShowUnlocated] = useState(false)
-  // Celular: los filtros (salvo el buscador) se esconden tras un botón, para
-  // que la lista de puestos quede cerca del mapa. En computador siempre se ven.
+  // Celular: los filtros se esconden tras un botón, para que la lista de puestos
+  // quede cerca. En computador siempre se ven.
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [flyTarget, setFlyTarget] = useState(null)
   const [colorBy, setColorBy] = useState('priority') // 'priority' | 'photos' | 'uploaded' | 'activity'
+  // Punto 55: la lista se filtra (cubierto, localidad) y se ordena; los colegios de la
+  // ciudad sin afiliados (en gris); la ficha del puesto; «Cubierto» de a varios; y en
+  // el celular, «Mapa / Lista».
+  const [cover, setCover] = useState('all') // 'all' | 'covered' | 'uncovered'
+  const [locality, setLocality] = useState('')
+  const [order, setOrder] = useState('count')
+  const [showEmpty, setShowEmpty] = useState(false)
+  const [empty, setEmpty] = useState({ key: null, places: [] })
+  const [openKey, setOpenKey] = useState(null)
+  const [peekKey, setPeekKey] = useState(null)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState(() => new Set())
+  const [phoneView, setPhoneView] = useState('map') // 'map' | 'list'
+  const [exportOpen, setExportOpen] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
   // Una campaña Edil solo ve el mapa por Prioridad (concentración): sin fotos
   // (ni sus colores, ni las últimas subidas). Ver utils/campaignFeatures.js.
   const hasPhotos = useCampaignHas('photos')
@@ -59,10 +82,11 @@ function MapPlanner({ user }) {
   // en el backend: cualquier rol que no sea 'leader'/'coordinator' cae en el
   // alcance sin restricciones) — acá solo hace falta que la UI también los
   // trate igual para los filtros. El Visor SÍ ve y filtra todo, pero no puede
-  // tocar el checkbox "Cubierto" (ver canCover más abajo) — eso es acción, no consulta.
+  // marcar «Cubierto» ni escribir la nota del puesto — eso es acción, no consulta.
   const isAdmin = user.role === 'admin' || user.role === 'supervisor' || user.role === 'viewer'
   const isLeader = user.role === 'leader'
   const isViewer = user.role === 'viewer'
+  const canCover = !isLeader && !isViewer
 
   // Coordinadores solo los ve el admin; líderes los ve el admin (según coordinador) y el coordinador
   useEffect(() => {
@@ -129,26 +153,35 @@ function MapPlanner({ user }) {
   // Se pone al día solo mientras se ve (ver utils/mapRefresh.js, punto 51)
   useVisibleInterval(() => loadMap(true), refreshEvery(colorBy, isLeader))
 
+  // Los colegios de la ciudad sin afiliados: al abrir y al cambiar de filtro, no cada
+  // vez que el mapa se pone al día (cambian poco)
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get('/map/voting-places/empty', { params })
+      .then((res) => !cancelled && setEmpty({ key: paramsKey, places: res.data.map((p) => ({ ...p, empty: true })) }))
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [params, paramsKey])
+
   const loading = !result || result.key !== paramsKey
   const error = !loading ? (result.error ?? null) : null
   // Mientras llegan los nuevos filtros seguimos mostrando el mapa anterior, para no parpadear
   const data = result?.data ?? null
+  const emptyPlaces = useMemo(() => (empty.key === paramsKey ? empty.places : []), [empty, paramsKey])
 
-  async function toggleCovered(place) {
-    try {
-      const res = await api.patch(`/map/voting-places/${place.key}/covered`, { covered: !place.covered })
-      setResult((prev) => {
-        if (!prev?.data) return prev
-        const places = prev.data.places.map((p) => (p.key === place.key ? { ...p, covered: res.data.covered } : p))
-        const summary = { ...prev.data.summary, covered: places.filter((p) => p.covered).length }
-        return { ...prev, data: { ...prev.data, places, summary } }
-      })
-    } catch (err) {
-      showError('No se pudo actualizar el puesto', err)
-    }
-  }
+  // Lo que cambió en unos puestos (cubierto, nota), sin esperar a que el mapa se ponga al día
+  const patchPlaces = useCallback((keys, patch) => {
+    const set = new Set(keys)
+    const apply = (list) => list.map((p) => (set.has(p.key) ? { ...p, ...patch } : p))
+    setResult((prev) => (prev?.data ? { ...prev, data: { ...prev.data, places: apply(prev.data.places) } } : prev))
+    setEmpty((prev) => ({ ...prev, places: apply(prev.places) }))
+  }, [])
 
   async function exportExcel() {
+    setExportOpen(false)
     try {
       const res = await api.get('/map/export.xlsx', { params, responseType: 'blob' })
       const url = URL.createObjectURL(res.data)
@@ -162,17 +195,24 @@ function MapPlanner({ user }) {
     }
   }
 
-  const visiblePlaces = useMemo(() => {
-    if (!data) return []
-    const term = search.trim().toLowerCase()
-    if (!term) return data.places
-    return data.places.filter(
-      (p) =>
-        p.name.toLowerCase().includes(term) ||
-        (p.address || '').toLowerCase().includes(term) ||
-        (p.municipality || '').toLowerCase().includes(term),
-    )
-  }, [data, search])
+  const allPlaces = useMemo(() => [...(data?.places ?? []), ...emptyPlaces], [data, emptyPlaces])
+  const byKey = useMemo(() => new Map(allPlaces.map((p) => [p.key, p])), [allPlaces])
+  const localityOptions = useMemo(() => localitiesOf(data?.places ?? []), [data])
+  // La lista y el mapa, con los filtros y el orden escogidos
+  const listPlaces = useMemo(
+    () => sortPlaces(filterPlaces(showEmpty ? allPlaces : (data?.places ?? []), { cover, locality, search }), order),
+    [allPlaces, data, showEmpty, cover, locality, search, order],
+  )
+  const visiblePlaces = useMemo(() => listPlaces.filter((p) => !p.empty), [listPlaces])
+  const openPlace = openKey ? (byKey.get(openKey) ?? null) : null
+  const peekPlace = peekKey ? (byKey.get(peekKey) ?? null) : null
+  // Los grises en el mapa: los de la lista y, si se abrió uno desde el buscador, ese
+  const visibleEmpty = useMemo(() => {
+    const list = listPlaces.filter((p) => p.empty)
+    for (const p of [openPlace, peekPlace]) if (p?.empty && !list.includes(p)) list.push(p)
+    return list
+  }, [listPlaces, openPlace, peekPlace])
+  const coveredCount = data ? data.places.filter((p) => p.covered).length : 0
 
   // Los niveles de prioridad se calculan sobre TODOS los puestos del alcance, no
   // sobre los que sobreviven a la búsqueda: que un puesto sea prioritario no
@@ -183,6 +223,7 @@ function MapPlanner({ user }) {
 
   const colorOf = useCallback(
     (place) => {
+      if (place.empty) return COLOR_EMPTY
       if (colorBy === 'activity') return ACTIVITY_TIER[activityTier(place)].color
       if (colorBy === 'uploaded') return PROGRESS_COLOR[uploadedTier(place)]
       if (colorBy === 'photos') return PROGRESS_COLOR[photoTier(place)]
@@ -191,211 +232,444 @@ function MapPlanner({ user }) {
     [colorBy, tiers],
   )
 
-  // Al buscar mostramos siempre los puestos, aunque el mapa esté alejado: si
-  // alguien busca un puesto por nombre, quiere ver ese puesto, no su localidad.
-  const showLocalities = zoom < LOCALITY_ZOOM && !search.trim() && localities.length > 1
+  // Al buscar o con un puesto abierto mostramos siempre los puestos, aunque el mapa esté
+  // alejado: quien busca o abre un puesto quiere ver ese puesto, no su localidad.
+  const showLocalities = zoom < LOCALITY_ZOOM && !search.trim() && !openPlace && localities.length > 1
+
+  // Abrir la ficha: el mapa va al puesto (en el celular, la ficha ocupa la pantalla)
+  function openSheet(place) {
+    setOpenKey(place.key)
+    setPeekKey(null)
+    // Un objeto nuevo cada vez: FlyTo vuela aunque sea el mismo puesto
+    setFlyTarget({ lat: place.lat, lng: place.lng, zoom: 15 })
+  }
+  // Escogido en el buscador: la lista vuelve a mostrar todo y se abre su ficha
+  function pickPlace(place) {
+    setSearch('')
+    openSheet(place)
+  }
+  // Tocar un círculo: en el computador abre la ficha; en el celular, una tarjeta abajo
+  function onMarker(place) {
+    if (window.matchMedia('(min-width: 768px)').matches) openSheet(place)
+    else setPeekKey(place.key)
+  }
+
+  function toggleSelected(key) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+  function stopSelecting() {
+    setSelecting(false)
+    setSelected(new Set())
+  }
+
+  // «Marcar cubiertos» / «Quitar cubierto» con los escogidos, con confirmación
+  async function coverMany(covered) {
+    const keys = [...selected]
+    const names = keys.map((k) => byKey.get(k)?.name).filter(Boolean)
+    const n = keys.length
+    const list = names.slice(0, 5).map((name) => `• ${name}`)
+    if (names.length > 5) list.push(`y ${names.length - 5} más`)
+    const ok = await confirm({
+      title: covered
+        ? `¿Marcar ${n === 1 ? 'este puesto como cubierto' : `${n} puestos como cubiertos`}?`
+        : `¿Quitar «Cubierto» a ${n === 1 ? 'este puesto' : `${n} puestos`}?`,
+      message: `${list.join('\n')}\n\nQuedan con tu nombre y la hora.`,
+      confirmLabel: covered ? 'Marcar cubiertos' : 'Quitar cubierto',
+      danger: !covered,
+    })
+    if (!ok) return
+    try {
+      const res = await api.post('/map/voting-places/covered', { keys, covered })
+      patchPlaces(
+        keys.filter((k) => byKey.get(k)?.covered !== covered),
+        { covered, coveredBy: res.data.coveredBy, coveredAt: res.data.coveredAt },
+      )
+      stopSelecting()
+      const done = res.data.changed
+      showSuccess(
+        done === 0
+          ? `${n === 1 ? 'Ya estaba' : 'Ya estaban'} así.`
+          : covered
+            ? `${done === 1 ? 'Quedó 1 puesto cubierto' : `Quedaron ${done} puestos cubiertos`}.`
+            : `${done === 1 ? 'Se le quitó «Cubierto» a 1 puesto' : `Se les quitó «Cubierto» a ${done} puestos`}.`,
+      )
+    } catch (err) {
+      showError('No se pudo cambiar «Cubierto»', err)
+    }
+  }
+
+  // El resumen de arriba filtra al tocarlo; tocarlo otra vez quita el filtro
+  function onSummary(kind) {
+    if (kind === 'unlocated') {
+      setShowUnlocated(true)
+      setTimeout(() => document.getElementById('map-unlocated')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+      return
+    }
+    setCover((prev) => (kind === 'all' || prev === kind ? 'all' : kind))
+    setPhoneView('list')
+  }
+
+  const filtersActive = [coordinatorFilter, leaderFilter, locality, cover !== 'all', order !== 'count', showEmpty].filter(Boolean).length
+  const listLabel = `${listPlaces.length} ${listPlaces.length === 1 ? 'puesto' : 'puestos'}${
+    cover === 'covered' ? ' cubiertos' : cover === 'uncovered' ? ' sin cubrir' : ''
+  }`
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-gray-800 mb-2 md:mb-4">Mapa de planeación</h2>
+      {/* «Actualizado hace… · Actualizar» junto al título: se ve también con la ficha abierta */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 mb-2 md:mb-4">
+        <h2 className="text-lg font-bold text-gray-800">Mapa de planeación</h2>
+        {data && !loading && <RefreshLine at={refreshedAt} refreshing={refreshing} onRefresh={() => loadMap(true)} />}
+      </div>
 
-      {/* En computador: panel a la izquierda y mapa a la derecha. En celular,
-          como una app: la pantalla se reparte entre el mapa ARRIBA (siempre a
-          la vista) y la lista de puestos debajo, que se desplaza por dentro.
-          Antes el mapa quedaba al final de todo (después del resumen, la
-          actividad, los filtros y la lista entera), y al tocar un puesto el
-          mapa se movía fuera de la pantalla. 10.5rem = las dos barras de arriba
-          + el título; dvh = el alto real visible en Safari (sin la barra de
-          direcciones). El orden en celular lo dan las clases order-*. */}
-      <div className="flex flex-col md:flex-row gap-3 md:gap-4 h-[calc(100dvh-10.5rem)] min-h-[480px] md:min-h-0 md:h-[calc(100vh-9rem)]">
+      {/* Celular: «Mapa / Lista» y el buscador arriba, siempre a la mano */}
+      <div className="md:hidden space-y-2 mb-2">
+        <div role="group" aria-label="Ver" className="flex rounded-lg bg-gray-200 p-0.5">
+          {[
+            ['map', 'Mapa'],
+            ['list', `Lista · ${listPlaces.length}`],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={phoneView === value}
+              onClick={() => setPhoneView(value)}
+              className={`flex-1 min-h-10 rounded-md text-sm ${phoneView === value ? 'bg-white shadow font-semibold text-gray-900' : 'text-gray-700'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <MapPlaceSearch places={allPlaces} value={search} onChange={setSearch} onPick={pickPlace} />
+      </div>
+
+      {/* En computador: panel a la izquierda y mapa a la derecha. En celular, como una
+          app: «Mapa» o «Lista», cada uno con toda la pantalla (punto 55; antes el mapa
+          iba arriba y la lista debajo, las dos a medias). La ficha de un puesto, en el
+          celular, ocupa la pantalla. dvh = el alto real visible en Safari. */}
+      <div className="flex flex-col md:flex-row gap-3 md:gap-4 h-[calc(100dvh-16.5rem)] min-h-[360px] md:min-h-0 md:h-[calc(100vh-9rem)]">
         {/* Panel izquierdo */}
-        <aside className="flex-1 min-h-0 md:flex-none md:w-80 shrink-0 flex flex-col gap-3 overflow-y-auto">
-          {data && (
-            <div className="order-5 md:order-none">
-              <Summary summary={data.summary} />
-            </div>
-          )}
+        <aside
+          className={`${phoneView === 'list' || openPlace ? 'flex' : 'hidden'} md:flex flex-1 min-h-0 md:flex-none md:w-96 shrink-0 flex-col gap-3 overflow-y-auto`}
+        >
+          {openPlace ? (
+            <MapPlaceSheet
+              place={openPlace}
+              params={params}
+              color={colorOf(openPlace)}
+              canCover={canCover}
+              hasPhotos={hasPhotos}
+              onClose={() => setOpenKey(null)}
+              onCovered={(key, mark) => patchPlaces([key], mark)}
+              onNote={(key, note) => patchPlaces([key], note)}
+            />
+          ) : (
+            <>
+              {data && <Summary summary={data.summary} covered={coveredCount} cover={cover} onPick={onSummary} />}
 
-          {hasPhotos && (
-            <div className="order-6 md:order-none">
-              <RecentUploadsFeed params={params} />
-            </div>
-          )}
-
-          <div className="order-1 md:order-none bg-white rounded-lg shadow p-3 space-y-2">
-            <div className="flex gap-2 md:block">
-              <input
-                id="map-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar puesto o dirección"
-                className="flex-1 min-w-0 w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
-              />
-              <button
-                type="button"
-                onClick={() => setFiltersOpen((v) => !v)}
-                aria-expanded={filtersOpen}
-                className="md:hidden shrink-0 text-sm border border-gray-300 rounded-md px-3 py-1.5 text-gray-700"
-              >
-                Filtros {filtersOpen ? '▲' : '▼'}
-              </button>
-            </div>
-
-            <div className={`${filtersOpen ? 'block' : 'hidden'} md:block space-y-2`}>
-              {isAdmin && (
-                <select
-                  id="map-coordinator-filter"
-                  value={coordinatorFilter}
-                  onChange={(e) => {
-                    setCoordinatorFilter(e.target.value)
-                    setLeaderFilter('')
-                  }}
-                  className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+              <div className="bg-white rounded-lg shadow p-3 space-y-2">
+                <div className="hidden md:block">
+                  <MapPlaceSearch id="map-search" places={allPlaces} value={search} onChange={setSearch} onPick={pickPlace} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  aria-expanded={filtersOpen}
+                  className="md:hidden w-full flex justify-between items-center min-h-10 text-sm border border-gray-300 rounded-md px-3 text-gray-700"
                 >
-                  <option value="">Todos los coordinadores</option>
-                  {coordinators.map((c) => (
-                    <option key={c.personCedula} value={c.personCedula}>
-                      {c.person?.firstName} {c.person?.lastName}
-                    </option>
-                  ))}
-                </select>
+                  <span>Filtros{filtersActive ? ` · ${filtersActive}` : ''}</span>
+                  <span aria-hidden="true">{filtersOpen ? '▲' : '▼'}</span>
+                </button>
+
+                <div className={`${filtersOpen ? 'block' : 'hidden'} md:block space-y-2`}>
+                  {isAdmin && (
+                    <select
+                      id="map-coordinator-filter"
+                      aria-label="Coordinador"
+                      value={coordinatorFilter}
+                      onChange={(e) => {
+                        setCoordinatorFilter(e.target.value)
+                        setLeaderFilter('')
+                      }}
+                      className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+                    >
+                      <option value="">Todos los coordinadores</option>
+                      {coordinators.map((c) => (
+                        <option key={c.personCedula} value={c.personCedula}>
+                          {c.person?.firstName} {c.person?.lastName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {!isLeader && (
+                    <select
+                      id="map-leader-filter"
+                      aria-label="Líder"
+                      value={leaderFilter}
+                      onChange={(e) => setLeaderFilter(e.target.value)}
+                      disabled={isAdmin && !coordinatorFilter}
+                      className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5 disabled:bg-gray-50 disabled:text-gray-400"
+                    >
+                      <option value="">
+                        {isAdmin && !coordinatorFilter ? 'Elige un coordinador para filtrar por líder' : 'Todos los líderes'}
+                      </option>
+                      {leaders.map((l) => (
+                        <option key={l.personCedula} value={l.personCedula}>
+                          {l.person?.firstName} {l.person?.lastName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {localityOptions.length > 1 && (
+                      <label className="block text-[11px] font-medium text-gray-600">
+                        Localidad
+                        <select
+                          value={locality}
+                          onChange={(e) => setLocality(e.target.value)}
+                          className="mt-1 w-full text-sm font-normal text-gray-900 border border-gray-300 rounded-md px-2 py-1.5"
+                        >
+                          <option value="">Todas</option>
+                          {localityOptions.map((l) => (
+                            <option key={l} value={l}>
+                              {l}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <label className="block text-[11px] font-medium text-gray-600">
+                      Ordenar
+                      <select
+                        value={order}
+                        onChange={(e) => setOrder(e.target.value)}
+                        className="mt-1 w-full text-sm font-normal text-gray-900 border border-gray-300 rounded-md px-2 py-1.5"
+                      >
+                        {ORDERS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  {hasColorModes && (
+                    <div>
+                      <label htmlFor="map-color-by" className="block text-[11px] font-medium text-gray-600 mb-1">
+                        Colorear por
+                      </label>
+                      <select
+                        id="map-color-by"
+                        value={colorBy}
+                        onChange={(e) => setColorBy(e.target.value)}
+                        className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+                      >
+                        <option value="priority">Prioridad (concentración)</option>
+                        <option value="photos">Avance de fotos aprobadas</option>
+                        <option value="uploaded">Avance de fotos subidas</option>
+                        <option value="activity">Actividad reciente</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div role="group" aria-label="Cubierto" className="flex rounded-md bg-gray-100 p-0.5">
+                    {[
+                      ['all', 'Todos'],
+                      ['covered', 'Cubiertos'],
+                      ['uncovered', 'Sin cubrir'],
+                    ].map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={cover === value}
+                        onClick={() => setCover(value)}
+                        className={`flex-1 min-h-9 rounded text-sm ${cover === value ? 'bg-white shadow font-semibold text-gray-900' : 'text-gray-700'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {emptyPlaces.length > 0 && (
+                    <label className="flex items-center gap-2 min-h-9 text-sm text-gray-800 cursor-pointer">
+                      <input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} className="w-4 h-4" />
+                      Ver los colegios sin afiliados ({emptyPlaces.length})
+                    </label>
+                  )}
+
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setExportOpen((v) => !v)}
+                      aria-expanded={exportOpen}
+                      disabled={!data}
+                      className="w-full text-sm bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5"
+                    >
+                      Exportar {exportOpen ? '▲' : '▼'}
+                    </button>
+                    {exportOpen && (
+                      <div className="mt-1 rounded-md border border-gray-200 bg-white shadow-lg overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExportOpen(false)
+                            downloadPlacesExcel(listPlaces, { photos: hasPhotos }).catch((err) => showError('No se pudo exportar', err))
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-gray-50"
+                        >
+                          <span className="block text-sm font-medium text-gray-900">Excel de puestos</span>
+                          <span className="block text-xs text-gray-600">Un puesto por fila · {listPlaces.length} con los filtros de ahora</span>
+                        </button>
+                        <button type="button" onClick={exportExcel} className="w-full text-left px-3 py-2 border-t border-gray-100 hover:bg-gray-50">
+                          <span className="block text-sm font-medium text-gray-900">Excel de afiliados</span>
+                          <span className="block text-xs text-gray-600">Un afiliado por fila, con su puesto y mesa</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* En el celular, después de la lista: primero lo que se busca */}
+              {hasPhotos && (
+                <div className="order-last md:order-none">
+                  <RecentUploadsFeed params={params} />
+                </div>
               )}
 
-              {!isLeader && (
-                <select
-                  id="map-leader-filter"
-                  value={leaderFilter}
-                  onChange={(e) => setLeaderFilter(e.target.value)}
-                  disabled={isAdmin && !coordinatorFilter}
-                  className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5 disabled:bg-gray-50 disabled:text-gray-400"
-                >
-                  <option value="">
-                    {isAdmin && !coordinatorFilter ? 'Elige un coordinador para filtrar por líder' : 'Todos los líderes'}
-                  </option>
-                  {leaders.map((l) => (
-                    <option key={l.personCedula} value={l.personCedula}>
-                      {l.person?.firstName} {l.person?.lastName}
-                    </option>
+              {loading && <p className="text-sm text-gray-500 text-center">Cargando...</p>}
+              {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+
+              {data && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <p className="text-sm font-semibold text-gray-800">{selecting ? `${selected.size} escogidos` : listLabel}</p>
+                    {canCover && listPlaces.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                        className="min-h-9 px-3 rounded-md border border-gray-300 bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50"
+                      >
+                        {selecting ? 'Cancelar' : 'Seleccionar'}
+                      </button>
+                    )}
+                  </div>
+                  {selecting && selected.size < listPlaces.length && (
+                    <button
+                      type="button"
+                      onClick={() => setSelected(new Set(listPlaces.map((p) => p.key)))}
+                      className="min-h-9 px-0.5 text-sm font-semibold text-blue-700 hover:underline"
+                    >
+                      Seleccionar los {listPlaces.length} que se ven
+                    </button>
+                  )}
+                  {listPlaces.map((place) => (
+                    <PlaceRow
+                      key={place.key}
+                      place={place}
+                      color={colorOf(place)}
+                      selecting={selecting}
+                      selected={selected.has(place.key)}
+                      onToggle={() => toggleSelected(place.key)}
+                      onOpen={() => openSheet(place)}
+                    />
                   ))}
-                </select>
+                  {listPlaces.length === 0 && !loading && (
+                    <p className="text-sm text-gray-500 text-center py-4">
+                      {data.places.length === 0 ? 'Ningún afiliado ubicado en el mapa todavía' : 'Ningún puesto coincide con los filtros'}
+                    </p>
+                  )}
+                  {selecting && selected.size > 0 && (
+                    <div className="sticky bottom-0 z-10 flex items-center gap-2 rounded-xl bg-gray-900 p-2 pl-4 text-white shadow-lg">
+                      <span className="flex-1 text-sm font-semibold">
+                        {selected.size} {selected.size === 1 ? 'puesto' : 'puestos'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => coverMany(false)}
+                        className="min-h-11 px-3 rounded-lg border border-gray-500 text-sm font-semibold hover:bg-gray-800"
+                      >
+                        Quitar cubierto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => coverMany(true)}
+                        className="min-h-11 px-3 rounded-lg bg-white text-gray-900 text-sm font-bold hover:bg-gray-100"
+                      >
+                        Marcar cubiertos
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
-              {hasColorModes && (
-                <div>
-                  <label htmlFor="map-color-by" className="block text-[11px] font-medium text-gray-500 mb-1">
-                    Colorear por
-                  </label>
-                  <select
-                    id="map-color-by"
-                    value={colorBy}
-                    onChange={(e) => setColorBy(e.target.value)}
-                    className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5"
+              {data && <Legend colorBy={colorBy} showLocalities={showLocalities} places={data.places} showEmpty={showEmpty} />}
+
+              {data && data.unlocated.noCensus + data.unlocated.noCoordinates > 0 && (
+                <div id="map-unlocated" className="bg-white rounded-lg shadow">
+                  <button
+                    onClick={() => setShowUnlocated((v) => !v)}
+                    className="w-full flex justify-between items-center px-3 py-2 text-sm font-medium text-gray-700"
                   >
-                    <option value="priority">Prioridad (concentración)</option>
-                    <option value="photos">Avance de fotos aprobadas</option>
-                    <option value="uploaded">Avance de fotos subidas</option>
-                    <option value="activity">Actividad reciente</option>
-                  </select>
+                    <span>Sin ubicar ({data.unlocated.noCensus + data.unlocated.noCoordinates})</span>
+                    <span className="text-gray-400">{showUnlocated ? '▲' : '▼'}</span>
+                  </button>
+                  {showUnlocated && (
+                    <div className="px-3 pb-3 space-y-3 text-sm">
+                      <UnlocatedList
+                        key={`noCoordinates-${paramsKey}`}
+                        kind="noCoordinates"
+                        total={data.unlocated.noCoordinates}
+                        params={params}
+                        title="Puesto sin coordenadas"
+                        titleClass="text-amber-700"
+                        render={(a) => (
+                          <>
+                            <PersonLink cedula={a.cedula}>
+                              {a.firstName} {a.lastName}
+                            </PersonLink>{' '}
+                            <span className="text-gray-400">
+                              · {a.place?.name}, {a.place?.municipality} · mesa {a.mesa ?? '—'}
+                            </span>
+                          </>
+                        )}
+                      />
+                      <UnlocatedList
+                        key={`noCensus-${paramsKey}`}
+                        kind="noCensus"
+                        total={data.unlocated.noCensus}
+                        params={params}
+                        title="Cédula no encontrada en el censo"
+                        titleClass="text-red-700"
+                        render={(a) => (
+                          <>
+                            <PersonLink cedula={a.cedula}>
+                              {a.firstName} {a.lastName}
+                            </PersonLink>{' '}
+                            <span className="text-gray-400">· {a.cedula}</span>
+                          </>
+                        )}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
-
-              <button
-                onClick={exportExcel}
-                disabled={!data}
-                className="w-full text-sm bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5"
-              >
-                Exportar Excel
-              </button>
-            </div>
-          </div>
-
-          {data && (
-            <div className="order-4 md:order-none">
-              <Legend colorBy={colorBy} showLocalities={showLocalities} places={data.places} />
-            </div>
-          )}
-
-          {data && !loading && (
-            <RefreshLine at={refreshedAt} refreshing={refreshing} onRefresh={() => loadMap(true)} />
-          )}
-
-          {loading && <p className="order-2 md:order-none text-sm text-gray-500 text-center">Cargando...</p>}
-          {error && <p className="order-2 md:order-none text-sm text-red-600 text-center">{error}</p>}
-
-          {data && (
-            <div className="order-2 md:order-none space-y-2">
-              {visiblePlaces.map((place) => (
-                <PlaceRow
-                  key={place.key}
-                  place={place}
-                  color={colorOf(place)}
-                  canCover={!isLeader && !isViewer}
-                  onSelect={() => setFlyTarget({ lat: place.lat, lng: place.lng, at: Date.now() })}
-                  onToggleCovered={() => toggleCovered(place)}
-                />
-              ))}
-              {visiblePlaces.length === 0 && !loading && (
-                <p className="text-sm text-gray-500 text-center py-4">
-                  {data.places.length === 0 ? 'Ningún afiliado ubicado en el mapa todavía' : 'Ningún puesto coincide con la búsqueda'}
-                </p>
-              )}
-            </div>
-          )}
-
-          {data && data.unlocated.noCensus + data.unlocated.noCoordinates > 0 && (
-            <div className="order-3 md:order-none bg-white rounded-lg shadow">
-              <button
-                onClick={() => setShowUnlocated((v) => !v)}
-                className="w-full flex justify-between items-center px-3 py-2 text-sm font-medium text-gray-700"
-              >
-                <span>Sin ubicar ({data.unlocated.noCensus + data.unlocated.noCoordinates})</span>
-                <span className="text-gray-400">{showUnlocated ? '▲' : '▼'}</span>
-              </button>
-              {showUnlocated && (
-                <div className="px-3 pb-3 space-y-3 text-sm">
-                  <UnlocatedList
-                    key={`noCoordinates-${paramsKey}`}
-                    kind="noCoordinates"
-                    total={data.unlocated.noCoordinates}
-                    params={params}
-                    title="Puesto sin coordenadas"
-                    titleClass="text-amber-700"
-                    render={(a) => (
-                      <>
-                        <PersonLink cedula={a.cedula}>
-                          {a.firstName} {a.lastName}
-                        </PersonLink>{' '}
-                        <span className="text-gray-400">
-                          · {a.place?.name}, {a.place?.municipality} · mesa {a.mesa ?? '—'}
-                        </span>
-                      </>
-                    )}
-                  />
-                  <UnlocatedList
-                    key={`noCensus-${paramsKey}`}
-                    kind="noCensus"
-                    total={data.unlocated.noCensus}
-                    params={params}
-                    title="Cédula no encontrada en el censo"
-                    titleClass="text-red-700"
-                    render={(a) => (
-                      <>
-                        <PersonLink cedula={a.cedula}>
-                          {a.firstName} {a.lastName}
-                        </PersonLink>{' '}
-                        <span className="text-gray-400">· {a.cedula}</span>
-                      </>
-                    )}
-                  />
-                </div>
-              )}
-            </div>
+            </>
           )}
         </aside>
 
-        {/* Mapa — en celular primero, con la mitad de la pantalla; la lista va en la otra mitad. */}
-        <div className="order-first md:order-none shrink-0 h-1/2 min-h-[240px] md:h-auto md:flex-1 md:min-h-[420px] rounded-lg overflow-hidden shadow bg-white">
+        {/* Mapa — en celular, con toda la pantalla cuando se escoge «Mapa» */}
+        <div
+          className={`${phoneView === 'map' ? 'block' : 'hidden'} md:block relative flex-1 min-h-0 md:min-h-[420px] rounded-lg overflow-hidden shadow bg-white`}
+        >
           <MapContainer center={BARRANQUILLA} zoom={12} className="h-full w-full">
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -404,6 +678,7 @@ function MapPlanner({ user }) {
             {data && <FitAll places={data.places} fitKey={result.key} />}
             <FlyTo target={flyTarget} />
             <ZoomWatch onZoom={setZoom} />
+            <ResizeOnShow show={phoneView === 'map'} />
 
             {showLocalities &&
               localities.map((loc) => (
@@ -421,29 +696,108 @@ function MapPlanner({ user }) {
               ))}
 
             {!showLocalities &&
-              visiblePlaces.map((place) => (
-                <CircleMarker
-                  key={place.key}
-                  center={[place.lat, place.lng]}
-                  radius={radiusFor(place.count, maxCount)}
-                  pathOptions={{
-                    // El relleno lleva el dato; el borde lleva el estado. Oscuro grueso
-                    // = ya cubierto; punteado = ubicación solo aproximada (por calle).
-                    color: place.covered ? COLOR_COVERED : '#ffffff',
-                    weight: place.covered ? 3 : 1.5,
-                    dashArray: place.precision === 'calle' ? '3 3' : undefined,
-                    fillColor: colorOf(place),
-                    fillOpacity: 0.78,
-                  }}
-                >
-                  <Popup maxWidth={360}>
-                    <PlacePopup place={place} params={params} />
-                  </Popup>
-                </CircleMarker>
-              ))}
+              visiblePlaces.map((place) => {
+                const lit = place.key === openKey || place.key === peekKey
+                return (
+                  <CircleMarker
+                    key={place.key}
+                    center={[place.lat, place.lng]}
+                    radius={radiusFor(place.count, maxCount)}
+                    pathOptions={{
+                      // El relleno lleva el dato; el borde lleva el estado. Oscuro grueso
+                      // = ya cubierto; punteado = ubicación solo aproximada (por calle);
+                      // azul = el puesto abierto.
+                      color: lit ? COLOR_OPEN : place.covered ? COLOR_COVERED : '#ffffff',
+                      weight: lit ? 4 : place.covered ? 3 : 1.5,
+                      dashArray: place.precision === 'calle' ? '3 3' : undefined,
+                      fillColor: colorOf(place),
+                      fillOpacity: 0.78,
+                    }}
+                    eventHandlers={{ click: () => onMarker(place) }}
+                  >
+                    <Tooltip direction="top" offset={[0, -6]}>
+                      {place.name}
+                    </Tooltip>
+                  </CircleMarker>
+                )
+              })}
+
+            {/* Los colegios sin afiliados: chicos, grises y punteados */}
+            {!showLocalities &&
+              visibleEmpty.map((place) => {
+                const lit = place.key === openKey || place.key === peekKey
+                return (
+                  <CircleMarker
+                    key={place.key}
+                    center={[place.lat, place.lng]}
+                    radius={6}
+                    pathOptions={{
+                      color: lit ? COLOR_OPEN : place.covered ? COLOR_COVERED : '#8e8e93',
+                      weight: lit ? 4 : 2,
+                      dashArray: '3 3',
+                      fillColor: COLOR_EMPTY,
+                      fillOpacity: 0.95,
+                    }}
+                    eventHandlers={{ click: () => onMarker(place) }}
+                  >
+                    <Tooltip direction="top" offset={[0, -6]}>
+                      {place.name} · sin afiliados
+                    </Tooltip>
+                  </CircleMarker>
+                )
+              })}
           </MapContainer>
+
+          {/* Celular: el puesto que se tocó, abajo, sin tapar todo el mapa */}
+          {peekPlace && !openPlace && (
+            <div className="md:hidden absolute left-2 right-2 bottom-2 z-[800] rounded-2xl bg-white p-4 shadow-xl">
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-bold text-gray-900 leading-tight">{peekPlace.name}</p>
+                  <p className="text-sm text-gray-600 truncate">{placeWhere(peekPlace)}</p>
+                  <p className="text-sm text-gray-700 mt-0.5">
+                    {peekPlace.empty ? (
+                      'Sin afiliados'
+                    ) : (
+                      <span className="font-semibold text-purple-700">
+                        {peekPlace.count} afiliado{peekPlace.count === 1 ? '' : 's'}
+                      </span>
+                    )}
+                    {peekPlace.registeredVoters ? ` · ${peekPlace.coveragePercent} %` : ''}
+                    {peekPlace.covered && <span className="font-semibold text-green-700"> · Cubierto</span>}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPeekKey(null)}
+                  aria-label="Cerrar"
+                  className="shrink-0 w-10 h-10 -mr-2 -mt-2 rounded-full text-gray-500 hover:bg-gray-100"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => openSheet(peekPlace)}
+                  className="flex-1 min-h-11 rounded-lg bg-blue-700 text-white text-sm font-semibold"
+                >
+                  Ver ficha
+                </button>
+                <a
+                  href={directionsUrl(peekPlace)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 min-h-11 rounded-lg border border-gray-300 text-sm font-semibold text-gray-800 flex items-center justify-center"
+                >
+                  Cómo llegar
+                </a>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+      {confirmDialog}
     </div>
   )
 }
@@ -528,24 +882,35 @@ function RecentUploadsFeed({ params }) {
   )
 }
 
-function Summary({ summary }) {
+// El resumen de arriba: los números filtran la lista y el mapa al tocarlos (punto 55);
+// tocarlo otra vez quita el filtro. «Sin censo» y «Sin coords» abren la lista de los
+// que no se pueden pintar.
+function Summary({ summary, covered, cover, onPick }) {
+  const n = (value) => value.toLocaleString('es-CO')
   const cells = [
-    { label: 'Ubicados', value: summary.located, color: 'text-purple-700' },
-    { label: 'Puestos', value: `${summary.covered}/${summary.places}`, color: 'text-green-700', hint: 'cubiertos' },
-    { label: 'Sin censo', value: summary.noCensus, color: 'text-red-600' },
-    { label: 'Sin coords', value: summary.noCoordinates, color: 'text-amber-600' },
+    { kind: 'all', label: 'Ubicados', value: n(summary.located), color: 'text-purple-700' },
+    { kind: 'covered', label: 'Cubiertos', value: `${covered}/${summary.places}`, color: 'text-green-700' },
+    { kind: 'uncovered', label: 'Sin cubrir', value: n(summary.places - covered), color: 'text-gray-900' },
+    { kind: 'unlocated', label: 'Sin censo', value: n(summary.noCensus), color: 'text-red-600' },
+    { kind: 'unlocated', label: 'Sin coords', value: n(summary.noCoordinates), color: 'text-amber-700' },
   ]
   return (
-    <div className="grid grid-cols-4 gap-2">
-      {cells.map((c) => (
-        <div key={c.label} className="bg-white rounded-lg shadow p-2 text-center">
-          <p className={`text-lg font-bold ${c.color}`}>{c.value}</p>
-          <p className="text-[11px] text-gray-500 leading-tight">
-            {c.label}
-            {c.hint && <span className="block">{c.hint}</span>}
-          </p>
-        </div>
-      ))}
+    <div className="grid grid-cols-5 gap-1.5">
+      {cells.map((c) => {
+        const active = (c.kind === 'covered' || c.kind === 'uncovered') && cover === c.kind
+        return (
+          <button
+            key={c.label}
+            type="button"
+            aria-pressed={c.kind === 'covered' || c.kind === 'uncovered' ? active : undefined}
+            onClick={() => onPick(c.kind)}
+            className={`rounded-lg shadow px-1 py-1.5 text-center ${active ? 'bg-blue-50 ring-2 ring-blue-600' : 'bg-white hover:bg-gray-50'}`}
+          >
+            <p className={`text-base font-bold leading-tight ${c.color}`}>{c.value}</p>
+            <p className="text-[11px] text-gray-600 leading-tight">{c.label}</p>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -614,7 +979,7 @@ function UnlocatedList({ kind, total, params, title, titleClass, render }) {
 // La leyenda no es decorativa: sin ella el color sería un código privado. Cuando
 // el canal elegido no tiene variación todavía (fotos: hoy 19 aprobadas de 33.271)
 // se dice, en vez de mostrar 159 círculos del mismo tono sin explicación.
-function Legend({ colorBy, showLocalities, places }) {
+function Legend({ colorBy, showLocalities, places, showEmpty }) {
   const rows =
     colorBy === 'activity'
       ? ['caliente', 'tibia', 'fria'].map((k) => ({ key: k, ...ACTIVITY_TIER[k] }))
@@ -657,6 +1022,7 @@ function Legend({ colorBy, showLocalities, places }) {
           <div className="pt-1 border-t border-gray-100 space-y-1 text-gray-500">
             <p>El tamaño del círculo es la cantidad de afiliados.</p>
             <p>Borde negro grueso: puesto cubierto. Borde punteado: ubicación aproximada.</p>
+            {showEmpty && <p>Gris punteado: colegio sin afiliados.</p>}
           </div>
         </>
       )}
@@ -664,52 +1030,53 @@ function Legend({ colorBy, showLocalities, places }) {
   )
 }
 
-function PlaceRow({ place, canCover, onSelect, onToggleCovered, color }) {
-  return (
-    // La franja izquierda repite el color del círculo, para que lista y mapa se
-    // lean como una sola cosa; "cubierto" se marca con el check, no con el color.
-    <div className="bg-white rounded-lg shadow p-3 border-l-4" style={{ borderLeftColor: color }}>
-      <button onClick={onSelect} className="text-left w-full">
-        <p className="text-sm font-medium text-gray-800 leading-snug">{place.name}</p>
-        <p className="text-xs text-gray-500">
-          {place.address} · {place.municipality}
-        </p>
-      </button>
-      <div className="flex items-center justify-between mt-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-purple-700">
+// Un puesto en la lista. La franja izquierda repite el color del círculo, para que lista
+// y mapa se lean como una sola cosa. Tocarlo abre su ficha (punto 55); escogiendo varios
+// para «Cubierto», una casilla.
+function PlaceRow({ place, color, selecting, selected, onToggle, onOpen }) {
+  const where = placeWhere(place)
+  const body = (
+    <span className="min-w-0 flex-1">
+      <span className={`block text-sm font-medium leading-snug ${place.empty ? 'text-gray-700' : 'text-gray-800'}`}>{place.name}</span>
+      {where && <span className="block text-xs text-gray-500">{where}</span>}
+      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+        {place.empty ? (
+          <span className="text-gray-600">
+            Sin afiliados{place.registeredVoters ? ` · ${place.registeredVoters.toLocaleString('es-CO')} votantes` : ''}
+          </span>
+        ) : (
+          <span className="font-semibold text-purple-700">
             {place.count} afiliado{place.count === 1 ? '' : 's'}
           </span>
-          {place.precision === 'calle' && (
-            <span
-              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700"
-              title="Ubicación aproximada: solo se encontró la calle"
-            >
-              aprox.
-            </span>
-          )}
-        </div>
-        <label className={`flex items-center gap-1 text-xs ${place.covered ? 'text-green-700 font-medium' : 'text-gray-600'}`}>
-          <input id={`covered-${place.key}`} type="checkbox" checked={place.covered} onChange={onToggleCovered} disabled={!canCover} />
-          Cubierto
-        </label>
-      </div>
-      <CoverageLine place={place} />
-      <PhotoProgressLine place={place} />
-    </div>
+        )}
+        {!place.empty && place.registeredVoters > 0 && (
+          <span className="text-gray-600">
+            {place.coveragePercent} % de {place.registeredVoters.toLocaleString('es-CO')} votantes
+          </span>
+        )}
+        {place.precision === 'calle' && (
+          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Ubicación aproximada: solo se encontró la calle">
+            aprox.
+          </span>
+        )}
+        {place.covered && <span className="font-semibold text-green-700">Cubierto</span>}
+        {place.note && <span className="text-gray-600">Con nota</span>}
+      </span>
+      {!place.empty && <PhotoProgressLine place={place} />}
+    </span>
   )
-}
-
-// De cuántos votantes registrados en el censo para este puesto, cuántos son
-// nuestros afiliados — el % de cobertura real, no solo cuántos afiliados hay.
-// Sin dato de censo total para este puesto (nunca se resolvió contra
-// divipol.dbf), no se muestra nada — mejor callado que un % inventado.
-function CoverageLine({ place }) {
-  if (!place.registeredVoters) return null
+  const frame = `rounded-lg shadow p-3 border-l-4 ${place.empty ? 'bg-gray-50' : 'bg-white'} ${selected ? 'ring-2 ring-blue-600 bg-blue-50' : ''}`
+  if (selecting)
+    return (
+      <label className={`${frame} flex items-start gap-3 cursor-pointer`} style={{ borderLeftColor: color }}>
+        <input type="checkbox" checked={selected} onChange={onToggle} className="mt-0.5 w-5 h-5 shrink-0" aria-label={`Escoger ${place.name}`} />
+        {body}
+      </label>
+    )
   return (
-    <p className="text-[11px] text-gray-400 mt-1">
-      {place.coveragePercent}% de cobertura ({place.count} de {place.registeredVoters} votantes registrados aquí)
-    </p>
+    <button type="button" onClick={onOpen} className={`${frame} w-full text-left flex hover:bg-gray-50`} style={{ borderLeftColor: color }}>
+      {body}
+    </button>
   )
 }
 
@@ -719,73 +1086,10 @@ function PhotoProgressLine({ place }) {
   const hasPhotos = useCampaignHas('photos')
   if (!place.count || !hasPhotos) return null
   return (
-    <p className="text-[11px] text-gray-400 mt-0.5">
-      {place.uploaded} de {place.count} foto{place.count === 1 ? '' : 's'} subida{place.uploaded === 1 ? '' : 's'}
+    <span className="block text-[11px] text-gray-500 mt-0.5">
+      {place.uploaded} de {place.count} foto{place.count === 1 ? '' : 's'} subida{place.count === 1 ? '' : 's'}
       {place.approved > 0 && ` (${place.approved} aprobada${place.approved === 1 ? '' : 's'})`}
-    </p>
-  )
-}
-
-// La lista de afiliados NO viene con el mapa: se pide al abrir el marcador. Mandar
-// los 33 mil de una costaba 9,6 MB y 16 s; así el mapa carga en ~1 s y cada puesto
-// trae los suyos cuando de verdad se miran.
-function PlacePopup({ place, params }) {
-  const [affiliates, setAffiliates] = useState(null)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    api
-      .get(`/map/voting-places/${encodeURIComponent(place.key)}/affiliates`, { params })
-      .then((res) => !cancelled && setAffiliates(res.data))
-      .catch(() => !cancelled && setError(true))
-    return () => {
-      cancelled = true
-    }
-  }, [place.key, params])
-
-  return (
-    <div className="text-sm">
-      <p className="font-semibold text-gray-800">{place.name}</p>
-      <p className="text-xs text-gray-500">
-        {place.address} · {place.municipality}
-        {place.precision === 'calle' && ' · ubicación aproximada'}
-      </p>
-      <div className="mb-2">
-        <CoverageLine place={place} />
-        <PhotoProgressLine place={place} />
-      </div>
-      {error && <p className="text-xs text-red-600">No se pudo cargar la lista de afiliados</p>}
-      {!error && affiliates === null && <p className="text-xs text-gray-500">Cargando {place.count} afiliados…</p>}
-      {affiliates !== null && (
-        <div className="max-h-64 overflow-y-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-gray-500">
-                <th className="pr-2 font-medium">Afiliado</th>
-                <th className="pr-2 font-medium">Mesa</th>
-                <th className="font-medium">Líder</th>
-              </tr>
-            </thead>
-            <tbody>
-              {affiliates.map((a) => (
-                <tr key={a.cedula} className="border-t border-gray-100">
-                  <td className="pr-2 py-0.5 text-gray-800">
-                    <PersonLink cedula={a.cedula}>
-                      {a.firstName} {a.lastName}
-                    </PersonLink>
-                  </td>
-                  <td className="pr-2 py-0.5 text-gray-700">{a.mesa ?? '—'}</td>
-                  <td className="py-0.5 text-gray-500">
-                    {a.leader ? <PersonLink cedula={a.leader.cedula}>{a.leader.name}</PersonLink> : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+    </span>
   )
 }
 
@@ -812,7 +1116,7 @@ function RefreshLine({ at, refreshing, onRefresh }) {
   const [now, setNow] = useState(() => Date.now())
   useVisibleInterval(() => setNow(Date.now()), 10_000)
   return (
-    <p className="order-2 md:order-none flex items-center justify-center gap-1.5 text-xs text-gray-500" aria-live="polite">
+    <p className="flex items-center justify-center gap-1.5 text-xs text-gray-500" aria-live="polite">
       <span>{refreshing ? 'Actualizando…' : at ? updatedText(at, Math.max(now, at)) : ''}</span>
       <span aria-hidden="true">·</span>
       <button
@@ -832,6 +1136,17 @@ function FlyTo({ target }) {
   useEffect(() => {
     if (target) map.flyTo([target.lat, target.lng], target.zoom ?? 16, { duration: 0.8 })
   }, [target, map])
+  return null
+}
+
+// En el celular el mapa se esconde con «Lista»: al volver, que se acomode a su tamaño
+function ResizeOnShow({ show }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!show) return
+    const id = setTimeout(() => map.invalidateSize(), 0)
+    return () => clearTimeout(id)
+  }, [show, map])
   return null
 }
 

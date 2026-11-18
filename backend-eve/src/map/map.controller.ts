@@ -1,7 +1,7 @@
-import { Controller, Get, Patch, Param, Body, Query, Req, Res, UseGuards, BadRequestException, Optional } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Put, Param, Body, Query, Req, Res, UseGuards, BadRequestException, Optional } from '@nestjs/common';
 import type { Response } from 'express';
 import * as XLSX from 'xlsx';
-import { MapService } from './map.service.js';
+import { MapService, COVER_MANY_MAX } from './map.service.js';
 import type { UnlocatedKind } from './map.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -30,6 +30,13 @@ export class MapController {
   @Roles('admin', 'supervisor', 'viewer', 'coordinator', 'leader')
   getMap(@Req() req: any, @Query('coordinatorCedula') coordinatorCedula?: string, @Query('leaderCedula') leaderCedula?: string) {
     return this.mapService.getMap(req.user, { coordinatorCedula, leaderCedula });
+  }
+
+  // GET /map/voting-places/empty — los colegios de la ciudad sin afiliados (en gris, para planear)
+  @Get('voting-places/empty')
+  @Roles('admin', 'supervisor', 'viewer', 'coordinator', 'leader')
+  emptyPlaces(@Req() req: any, @Query('coordinatorCedula') coordinatorCedula?: string, @Query('leaderCedula') leaderCedula?: string) {
+    return this.mapService.emptyPlaces(req.user, { coordinatorCedula, leaderCedula });
   }
 
   // GET /map/voting-places/:key/affiliates — la lista de un puesto, al abrir su marcador
@@ -78,11 +85,31 @@ export class MapController {
   }
 
   // PATCH /map/voting-places/:key/covered   body: { "covered": true }
+  // «Cubierto» es de cada campaña y queda quién lo cambió y cuándo (punto 55)
   @Patch('voting-places/:key/covered')
   @Roles('admin', 'coordinator', 'supervisor')
-  setCovered(@Param('key') key: string, @Body('covered') covered: unknown) {
+  setCovered(@Req() req: any, @Param('key') key: string, @Body('covered') covered: unknown) {
     if (typeof covered !== 'boolean') throw new BadRequestException('covered debe ser true o false');
-    return this.mapService.setCovered(key, covered);
+    return this.mapService.setCovered(req.user, key, covered);
+  }
+
+  // POST /map/voting-places/covered   body: { "keys": ["…"], "covered": true } — varios a la vez
+  @Post('voting-places/covered')
+  @Roles('admin', 'coordinator', 'supervisor')
+  setCoveredMany(@Req() req: any, @Body('keys') keys: unknown, @Body('covered') covered: unknown) {
+    if (typeof covered !== 'boolean') throw new BadRequestException('covered debe ser true o false');
+    if (!Array.isArray(keys) || keys.length === 0 || !keys.every((k) => typeof k === 'string' && k.length > 0 && k.length <= 200))
+      throw new BadRequestException('Escoge al menos un puesto');
+    if (keys.length > COVER_MANY_MAX) throw new BadRequestException(`Se pueden marcar hasta ${COVER_MANY_MAX.toLocaleString('es-CO')} puestos a la vez`);
+    return this.mapService.setCoveredMany(req.user, keys as string[], covered);
+  }
+
+  // PUT /map/voting-places/:key/note   body: { "note": "…" } — vacía, la borra
+  @Put('voting-places/:key/note')
+  @Roles('admin', 'coordinator', 'supervisor')
+  setNote(@Req() req: any, @Param('key') key: string, @Body('note') note: unknown) {
+    if (typeof note !== 'string') throw new BadRequestException('Escribe la nota del puesto');
+    return this.mapService.setNote(req.user, key, note);
   }
 
   // GET /map/export.xlsx — una fila por afiliado con su puesto y mesa.
@@ -94,10 +121,13 @@ export class MapController {
     @Res() res: Response,
     @Query('coordinatorCedula') coordinatorCedula?: string,
     @Query('leaderCedula') leaderCedula?: string,
+    // Solo los de un puesto: «Excel del puesto» en su ficha (punto 55)
+    @Query('placeKey') placeKey?: string,
   ) {
-    const rows = await this.mapService.buildExportRows(req.user, { coordinatorCedula, leaderCedula });
+    const rows = await this.mapService.buildExportRows(req.user, { coordinatorCedula, leaderCedula }, placeKey || undefined);
+    const fileName = placeKey ? 'afiliados-del-puesto.xlsx' : 'afiliados-por-puesto.xlsx';
     const entry = exportEntry({
-      fileName: 'afiliados-por-puesto.xlsx',
+      fileName,
       format: 'excel',
       action: 'descargar',
       rows: rows.length,
@@ -113,7 +143,7 @@ export class MapController {
     const buffer: Buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="afiliados-por-puesto.xlsx"');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     res.send(buffer);
   }
 }

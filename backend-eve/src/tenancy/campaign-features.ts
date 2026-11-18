@@ -52,8 +52,11 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // Mapa de planeación (solo la vista de prioridad — los colores por fotos
   // salen de los mismos datos, pero el Edil no tiene fotos que mostrar)
-  ['GET', new RegExp(`^/map/(voting-places(/${SEG}/affiliates)?|unlocated/${SEG}|export\\.xlsx)$`)],
+  ['GET', new RegExp(`^/map/(voting-places(/empty|/${SEG}/affiliates)?|unlocated/${SEG}|export\\.xlsx)$`)],
   ['PATCH', new RegExp(`^/map/voting-places/${SEG}/covered$`)],
+  // «Cubierto» de a varios y la nota del puesto (punto 55)
+  ['POST', /^\/map\/voting-places\/covered$/],
+  ['PUT', new RegExp(`^/map/voting-places/${SEG}/note$`)],
 
   // Configuración: solo leer los interruptores (los usa el panel) y borrar
   ['GET', /^\/system\/settings$/],

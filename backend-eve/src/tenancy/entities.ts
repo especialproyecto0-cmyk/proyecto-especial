@@ -53,6 +53,7 @@ import { VerifyRecord } from '../campaign-verify/verify-record.entity.js';
 import { CampaignVerifyActivity } from '../campaign-verify/verify-activity.entity.js';
 import { Meeting, MeetingAttendee, MeetingGuest, MeetingPhoto, NotebookContact, NotebookNote, NotebookNoteAccess } from '../notebook/notebook.entities.js';
 import { AffiliateRemoval } from '../affiliates/affiliate-removal.entity.js';
+import { VotingPlaceMark } from '../map/voting-place-mark.entity.js';
 import { CampaignDayActivity, CampaignDayTotal, CampaignMovement, CampaignMovementStart } from '../movements/movement.entities.js';
 import {
   TransportCarRequest,
@@ -155,6 +156,8 @@ export const TENANT_ENTITIES = [
   NotebookContact,
   // El rastro de los afiliados eliminados a propósito (ver ADR 0008)
   AffiliateRemoval,
+  // «Cubierto» y la nota de cada puesto en el Mapa de planeación (punto 55)
+  VotingPlaceMark,
   // Transporte del día de elecciones (ver docs/adr/0002)
   TransportSettings,
   TransportPointPlan,

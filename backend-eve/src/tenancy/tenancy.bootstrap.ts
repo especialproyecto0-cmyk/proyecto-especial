@@ -43,6 +43,55 @@ export async function migrateLegacyIntoFirstCampaign(main: DataSource, tables = 
   });
 }
 
+// «Cubierto» de cada puesto pasa a ser de cada campaña (punto 55; hallazgo n.º 1 de
+// docs/seguridad/hallazgos.md). Lo que estaba marcado en la tabla de puestos (una sola
+// para toda la plataforma) se copia a cada campaña que tiene afiliados en ese puesto
+// (voting_place_marks), y en la tabla de puestos se apaga. Corre en cada arranque,
+// después de abrir las campañas (sus tablas ya existen); una vez hecho, ya no queda
+// nada marcado ahí y no hace nada. Si a una campaña le falta la tabla, no copia nada
+// y lo intenta en el próximo arranque. Nunca frena el arranque.
+const COVERED_LOCK = 724_364;
+
+export async function moveCoveredToCampaigns(main: DataSource): Promise<void> {
+  try {
+    await main.transaction(async (m) => {
+      await m.query('SELECT pg_advisory_xact_lock($1)', [COVERED_LOCK]);
+      const [{ marked }] = await m.query('SELECT count(*)::int AS marked FROM public.voting_places WHERE covered');
+      if (marked === 0) return;
+      const campaigns: Array<{ id: number; schema: string; ready: boolean }> = (
+        await m.query('SELECT id FROM public.campaigns ORDER BY id')
+      ).map((c: { id: number }) => ({ id: c.id, schema: schemaFor(c.id), ready: false }));
+      for (const c of campaigns) {
+        const [{ ready, exists }] = await m.query(
+          `SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL AS ready, to_regnamespace($3) IS NOT NULL AS exists`,
+          [`"${c.schema}".voting_place_marks`, `"${c.schema}".affiliates`, `"${c.schema}"`],
+        );
+        // Una campaña sin schema no tiene afiliados: no hay nada que pasarle
+        if (exists && !ready) {
+          logger.warn(`«Cubierto» sigue en la tabla de puestos: a la campaña ${c.id} le falta su tabla. Se intenta en el próximo arranque.`);
+          return;
+        }
+        c.ready = ready;
+      }
+      let copied = 0;
+      for (const c of campaigns.filter((x) => x.ready)) {
+        const rows: unknown[] = await m.query(
+          `INSERT INTO "${c.schema}".voting_place_marks ("placeKey", covered)
+           SELECT vp.key, true FROM public.voting_places vp
+            WHERE vp.covered AND EXISTS (SELECT 1 FROM "${c.schema}".affiliates a WHERE a."votingPlaceKey" = vp.key)
+           ON CONFLICT ("placeKey") DO NOTHING
+           RETURNING 1`,
+        );
+        copied += rows.length;
+      }
+      await m.query('UPDATE public.voting_places SET covered = false WHERE covered');
+      logger.log(`«Cubierto» pasó a cada campaña: ${marked} puestos marcados en la tabla de puestos, ${copied} marcas copiadas a las campañas`);
+    });
+  } catch (err) {
+    logger.warn(`No se pudo pasar «Cubierto» a cada campaña; se intenta en el próximo arranque: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 // El Super Admin sale de las variables de entorno (en Railway): si existen y
 // no hay uno con ese usuario, se crea; si la contraseña de la variable cambió,
 // se actualiza. Sin las variables no se crea nada (y nadie es Super Admin).

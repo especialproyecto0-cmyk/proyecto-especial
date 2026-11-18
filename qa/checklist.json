@@ -1133,8 +1133,8 @@
    },
    {
     "id": "map-actualizar",
-    "what": "Deja abierto el Mapa de planeación con «Actividad reciente» mientras alguien sube fotos; abre un puesto y toca «Actualizar».",
-    "expect": "El mapa se pone al día solo (cada 30 s con «Actividad reciente», cada minuto con lo demás) y dice «Actualizado hace…». Ni se mueve ni se cierra el puesto abierto. Con la pestaña oculta no pide nada y al volver se pone al día.",
+    "what": "Deja abierto el Mapa de planeación con «Actividad reciente» mientras alguien sube fotos; abre la ficha de un puesto y toca «Actualizar».",
+    "expect": "El mapa se pone al día solo (cada 30 s con «Actividad reciente», cada minuto con lo demás) y dice «Actualizado hace…». Ni se mueve ni se cierra la ficha abierta. Con la pestaña oculta no pide nada y al volver se pone al día.",
     "tag": null
    },
    {
@@ -1145,15 +1145,51 @@
    },
    {
     "id": "map-puesto",
-    "what": "Toca un puesto.",
-    "expect": "Muestra la lista de sus afiliados.",
+    "what": "Toca un puesto en la lista o en el mapa.",
+    "expect": "Abre su ficha: cómo llegar, votantes y cobertura, fotos, la nota y sus afiliados por coordinador y líder, con buscador.",
     "tag": null
    },
    {
     "id": "map-cubierto",
-    "what": "Marca un puesto como cubierto.",
-    "expect": "Queda marcado y cambia el % de cobertura.",
+    "what": "En la ficha de un puesto, prende «Cubierto».",
+    "expect": "Queda marcado con tu nombre y la hora («Lo marcó…») y cambia «Cubiertos» en el resumen.",
     "tag": "datos"
+   },
+   {
+    "id": "map-buscar",
+    "what": "Escribe el nombre de un colegio sin tildes («jose»).",
+    "expect": "Lo encuentra mientras escribes (también los colegios sin afiliados, en gris); al escogerlo, el mapa va al puesto y abre su ficha.",
+    "tag": null
+   },
+   {
+    "id": "map-filtros",
+    "what": "Toca «Sin cubrir» en el resumen; filtra por localidad y ordena por cobertura más baja.",
+    "expect": "La lista y el mapa quedan solo con esos, en ese orden.",
+    "tag": null
+   },
+   {
+    "id": "map-varios",
+    "what": "«Seleccionar», escoge varios puestos y «Marcar cubiertos» (también «Quitar cubierto»).",
+    "expect": "Pide confirmar con los nombres; quedan todos marcados con tu nombre y la hora.",
+    "tag": "datos"
+   },
+   {
+    "id": "map-nota",
+    "what": "Escribe la nota de un puesto y guárdala.",
+    "expect": "La ven todos los que ven el mapa, con quién la escribió; el visor y el líder no la cambian.",
+    "tag": "datos"
+   },
+   {
+    "id": "map-aislado",
+    "what": "Marca un puesto como cubierto en una campaña y mira el mismo puesto en otra.",
+    "expect": "En la otra campaña sigue como estaba: «Cubierto» y la nota son de cada campaña.",
+    "tag": "datos"
+   },
+   {
+    "id": "map-cel-lista",
+    "what": "En el celular, cambia entre «Mapa» y «Lista» y toca un puesto en el mapa.",
+    "expect": "Cada uno con toda la pantalla; al tocar un puesto sale una tarjeta con «Ver ficha» y «Cómo llegar».",
+    "tag": "cel"
    },
    {
     "id": "map-sin",
@@ -1163,8 +1199,8 @@
    },
    {
     "id": "map-excel",
-    "what": "Descarga el Excel del mapa.",
-    "expect": "Abre con los puestos y sus cifras.",
+    "what": "Exportar › Excel de afiliados y Excel de puestos.",
+    "expect": "El de afiliados, uno por fila con su puesto; el de puestos, uno por fila con los filtros de ahora (sin cédulas).",
     "tag": null
    },
    {

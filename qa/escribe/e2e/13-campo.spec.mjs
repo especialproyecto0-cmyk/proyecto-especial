@@ -6,30 +6,34 @@ import { RUN, enterAs, expectHealthy, fullName, getOk, loginAs, makeCoordinator,
 
 // Lo de campo que cambia datos: el mapa (puesto cubierto), el llamador, los pedagogos.
 
-test('[map-cubierto] Marca un puesto como cubierto y cambia la cobertura', async ({ page }) => {
+test('[map-cubierto] En la ficha de un puesto, «Cubierto» queda con quién y cuándo, y cambia el resumen', async ({ page }) => {
   const data = await getOk('/map/voting-places', 'admin')
   const places = data.places ?? data
   const before = places.filter((p) => p.covered).length
   const w = await enterAs(page, 'admin')
   await page.goto('/#/mapa')
   await settle(page, 2000)
-  const side = page.locator('main aside, main [role=complementary]').first()
-  const placeButtons = side.getByRole('button', { name: /· / })
+  // En el celular, la lista es la «Lista» (punto 55)
+  const listTab = page.getByRole('button', { name: /^Lista · / })
+  if (await listTab.isVisible()) await listTab.click()
+  const side = page.locator('main aside').first()
+  const placeButtons = side.getByRole('button', { name: /\d+ afiliados?/ })
   test.skip(!(await placeButtons.count()), 'no hay puestos ubicados en el mapa')
   const name = (await placeButtons.first().innerText()).split('\n')[0].trim()
-  const place = places.find((p) => p.name === name)
   await placeButtons.first().click()
-  await settle(page, 800)
-  const box = page.locator(`[id="covered-${place.key}"]`)
+  const sheet = page.getByRole('region', { name: `Puesto ${name}` })
+  const box = sheet.getByRole('switch', { name: `Cubierto: ${name}` })
+  const was = (await box.getAttribute('aria-checked')) === 'true'
   const done = saved(page, new RegExp(`/map/voting-places/.+/covered$`), 'PATCH')
-  // La casilla cambia cuando responde el servidor
-  const was = await box.isChecked()
   await box.click()
   expect((await done).status()).toBeLessThan(300)
-  await expect(box).toBeChecked({ checked: !was })
+  // El interruptor cambia cuando responde el servidor, y dice quién y cuándo
+  await expect(box).toHaveAttribute('aria-checked', String(!was))
+  await expect(sheet.getByText(new RegExp(`^Lo ${was ? 'quitó' : 'marcó'} .+ · hace un momento$`))).toBeVisible()
   const after = await getOk('/map/voting-places', 'admin')
   const now = (after.places ?? after).filter((p) => p.covered).length
   expect(Math.abs(now - before), 'la cobertura cambia en uno').toBe(1)
+  await sheet.getByRole('button', { name: /^Volver/ }).click()
   await expect(page.getByText(`${now}/${(after.places ?? after).length}`).first()).toBeVisible()
   await expectHealthy(page, w)
 })

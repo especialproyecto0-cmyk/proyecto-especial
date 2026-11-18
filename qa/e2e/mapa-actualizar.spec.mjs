@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test'
 import { CONFIGURED_ROLES } from '../lib/env.mjs'
 import { enterAs, settle, expectHealthy } from './lib.mjs'
 
-// Mapa de planeación (docs/contexto.md, punto 51): se pone al día solo y con «Actualizar», sin
-// mover el mapa ni cerrar el puesto abierto. Solo se mira: nada se guarda.
+// Mapa de planeación (docs/contexto.md, puntos 51 y 55): se pone al día solo y con «Actualizar»,
+// sin mover el mapa ni cerrar el puesto abierto. Solo se mira: nada se guarda.
 
 test('[map-actualizar] Mapa: «Actualizado hace… · Actualizar» se pone al día sin mover el mapa ni cerrar el puesto', async ({ page }) => {
   test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
@@ -26,13 +26,14 @@ test('[map-actualizar] Mapa: «Actualizado hace… · Actualizar» se pone al d�
   await refresh()
   expect(await pane(), 'el mapa no se movió').toBe(before)
 
-  // Y el puesto abierto sigue abierto
+  // Y el puesto abierto sigue abierto: en el computador, su ficha; en el celular, su
+  // tarjeta abajo (punto 55: ya no hay globo)
   const markers = page.locator('path.leaflet-interactive')
   test.skip((await markers.count()) === 0, 'sin puestos con ubicación en la campaña')
   await markers.first().click({ force: true })
-  const popup = page.locator('.leaflet-popup')
-  await expect(popup).toBeVisible()
+  const open = page.getByRole('region', { name: /^Puesto / }).or(page.getByRole('button', { name: 'Ver ficha' }))
+  await expect(open.first()).toBeVisible()
   await refresh()
-  await expect(popup, 'el puesto sigue abierto').toBeVisible()
+  await expect(open.first(), 'el puesto sigue abierto').toBeVisible()
   await expectHealthy(page, w)
 })

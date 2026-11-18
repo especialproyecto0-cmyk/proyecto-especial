@@ -256,6 +256,9 @@ GET    /map/unlocated/:kind                                             admin, s
 GET    /map/voting-places                                               admin, supervisor, viewer, coordinator, leader
 GET    /map/voting-places/:key/affiliates                               admin, supervisor, viewer, coordinator, leader
 PATCH  /map/voting-places/:key/covered                                  admin, coordinator, supervisor
+PUT    /map/voting-places/:key/note                                     admin, coordinator, supervisor
+POST   /map/voting-places/covered                                       admin, coordinator, supervisor
+GET    /map/voting-places/empty                                         admin, supervisor, viewer, coordinator, leader
 GET    /neighborhoods                                                   admin, digitador, pedagogo, coordinator, ayudante
 GET    /notebook-admin/:visor/meetings                                  admin
 GET    /notebook-admin/:visor/meetings/:id                              admin

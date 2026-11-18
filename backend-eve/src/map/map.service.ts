@@ -9,12 +9,15 @@ import { LEADERS_ONLY_NAME_MESSAGE } from '../affiliates/affiliates.service.js';
 import {
   toMapAffiliate,
   toMapResponse,
+  toPlaceSummary,
   AffiliateSqlRow,
   MapAffiliate,
+  MapPlaceSummary,
   MapResponse,
   PlaceCountRow,
   UnlocatedPlace,
 } from './map-rows.js';
+import { sumInParts } from '../shared/in-parts.js';
 import { resolveMapScope, scopeFilter, MapUser, MapQuery } from './map-scope.js';
 
 export interface ExportRow {
@@ -53,6 +56,33 @@ const AFFILIATE_COLUMNS = `
   ${MESA_SQL} AS mesa, a."photoStatus", a."uploadedAt",
   a."leaderCedula", lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName",
   l."coordinatorCedula", cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName"`;
+
+// Lo que la campaña anotó de cada puesto (punto 55): de su propia tabla, no de la de
+// puestos (que es de toda la plataforma). Se usa con LEFT JOIN voting_place_marks m.
+const MARK_COLUMNS = `COALESCE(m.covered, false) AS covered, m."coveredBy", m."coveredAt", m.note, m."noteBy", m."noteAt"`;
+
+// La nota de un puesto: corta, para leerla de un vistazo en la ficha
+export const NOTE_MAX = 500;
+// Cuántos puestos se marcan de una vez (una ciudad grande tiene unos 1.000)
+export const COVER_MANY_MAX = 5_000;
+
+export interface PlaceMark {
+  covered: boolean;
+  coveredBy: string | null;
+  coveredAt: string | null;
+}
+
+export interface PlaceNote {
+  note: string | null;
+  noteBy: string | null;
+  noteAt: string | null;
+}
+
+// Quién hizo el cambio, como se ve en la ficha del puesto: «Lo marcó Ana Pérez»
+export interface MarkUser extends MapUser {
+  username?: string;
+  impersonatedBy?: string | null;
+}
 
 @Injectable()
 export class MapService {
@@ -104,8 +134,8 @@ export class MapService {
     const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
 
     const rows = await this.query<PlaceCountRow>(
-      `SELECT vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision, vp.covered,
-              vp."registeredVoters", s.count, s.approved, s.uploaded, s."recentUploads"
+      `SELECT vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision,
+              ${MARK_COLUMNS}, vp."registeredVoters", s.count, s.approved, s.uploaded, s."recentUploads"
          FROM (SELECT a."votingPlaceKey",
                       count(*)::int AS count,
                       count(*) FILTER (WHERE a."photoStatus" = 'approved')::int AS approved,
@@ -120,6 +150,7 @@ export class MapService {
                 WHERE true${filter.sql}
                 GROUP BY a."votingPlaceKey") s
          LEFT JOIN voting_places vp ON vp.key = s."votingPlaceKey"
+         LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
         ORDER BY s.count DESC, vp.key`,
       filter.params,
     );
@@ -247,9 +278,10 @@ export class MapService {
 
   // El Excel sí lleva TODAS las filas — es una descarga, no una pantalla. Va por su
   // propia consulta plana para no atar el peso del mapa al del export.
-  async buildExportRows(user: MapUser, query: MapQuery): Promise<ExportRow[]> {
+  // placeKey: solo los de un puesto («Excel del puesto» en su ficha, punto 55)
+  async buildExportRows(user: MapUser, query: MapQuery, placeKey?: string): Promise<ExportRow[]> {
     const scope = await this.scopeFor(user, query);
-    const filter = scopeFilter(scope);
+    const filter = scopeFilter(scope, placeKey ? 1 : 0);
 
     const rows = await this.query<AffiliateSqlRow & {
       placeName: string | null;
@@ -260,13 +292,14 @@ export class MapService {
     }>(
       `SELECT ${AFFILIATE_COLUMNS},
               vp.name AS "placeName", vp.address AS "placeAddress", vp.municipality AS "placeMunicipality",
-              vp.covered, vp.lat
+              COALESCE(m.covered, false) AS covered, vp.lat
          FROM affiliates a
          ${AFFILIATE_JOINS}
          LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
-        WHERE true${filter.sql}
+         LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
+        WHERE ${placeKey ? 'a."votingPlaceKey" = $1' : 'true'}${filter.sql}
         ORDER BY vp.lat IS NULL, vp.name NULLS LAST, ${MESA_SQL} NULLS LAST, p."lastName"`,
-      filter.params,
+      placeKey ? [placeKey, ...filter.params] : filter.params,
     );
 
     return rows.map((r) => {
@@ -288,10 +321,103 @@ export class MapService {
     });
   }
 
-  async setCovered(key: string, covered: boolean): Promise<VotingPlace> {
-    const place = await this.placesRepository.findOneBy({ key });
-    if (!place) throw new BadRequestException(`No existe el puesto ${key}`);
-    place.covered = covered;
-    return this.placesRepository.save(place);
+  // Los colegios de la ciudad donde todavía no hay afiliados (en el alcance de quien mira),
+  // para planear (punto 55): los del catálogo de puestos, con coordenadas, en los mismos
+  // municipios de los puestos que sí tienen. Se piden al abrir el mapa y al cambiar de
+  // filtro, no cada vez que el mapa se pone al día.
+  async emptyPlaces(user: MapUser, query: MapQuery): Promise<MapPlaceSummary[]> {
+    const scope = await this.scopeFor(user, query);
+    const filter = scopeFilter(scope);
+    const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
+    const rows = await this.query<PlaceCountRow>(
+      `WITH mine AS (
+         SELECT DISTINCT a."votingPlaceKey" AS key
+           FROM affiliates a
+           ${leaderJoin}
+          WHERE a."votingPlaceKey" IS NOT NULL${filter.sql}
+       ),
+       towns AS (
+         SELECT DISTINCT vp.municipality FROM voting_places vp JOIN mine ON mine.key = vp.key WHERE vp.municipality IS NOT NULL
+       )
+       SELECT vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision,
+              ${MARK_COLUMNS}, vp."registeredVoters", 0 AS count, 0 AS approved, 0 AS uploaded, 0 AS "recentUploads"
+         FROM voting_places vp
+         LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
+        WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL
+          AND vp.municipality IN (SELECT municipality FROM towns)
+          AND NOT EXISTS (SELECT 1 FROM mine WHERE mine.key = vp.key)
+        ORDER BY vp.name, vp.key`,
+      filter.params,
+    );
+    return rows.map((r) => toPlaceSummary(r));
+  }
+
+  // «Cubierto» de un puesto, en la campaña de quien lo marca (punto 55). Queda quién lo
+  // cambió por última vez y cuándo: «Lo marcó Ana Pérez · 12 nov».
+  async setCovered(user: MarkUser, key: string, covered: boolean): Promise<PlaceMark> {
+    await this.assertPlace(key);
+    const by = await this.whoName(user);
+    const [row] = await this.query<{ covered: boolean; coveredBy: string | null; coveredAt: Date | null }>(
+      `INSERT INTO voting_place_marks ("placeKey", covered, "coveredBy", "coveredAt")
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT ("placeKey") DO UPDATE SET covered = EXCLUDED.covered, "coveredBy" = EXCLUDED."coveredBy", "coveredAt" = EXCLUDED."coveredAt"
+       RETURNING covered, "coveredBy", "coveredAt"`,
+      [key, covered, by],
+    );
+    return { covered: row.covered, coveredBy: row.coveredBy, coveredAt: row.coveredAt ? new Date(row.coveredAt).toISOString() : null };
+  }
+
+  // Varios a la vez («Marcar cubiertos» / «Quitar cubierto» con la lista escogida). Los que
+  // ya estaban así no cambian (ni quién ni cuándo); las llaves que no son puestos se ignoran.
+  async setCoveredMany(user: MarkUser, keys: string[], covered: boolean): Promise<PlaceMark & { changed: number }> {
+    const unique = [...new Set(keys)];
+    const by = await this.whoName(user);
+    const at = new Date();
+    const changed = await sumInParts(unique, async (part) => {
+      const rows = await this.query<{ placeKey: string }>(
+        `INSERT INTO voting_place_marks ("placeKey", covered, "coveredBy", "coveredAt")
+         SELECT vp.key, $2, $3, $4 FROM voting_places vp WHERE vp.key = ANY($1::text[])
+         ON CONFLICT ("placeKey") DO UPDATE SET covered = EXCLUDED.covered, "coveredBy" = EXCLUDED."coveredBy", "coveredAt" = EXCLUDED."coveredAt"
+          WHERE voting_place_marks.covered IS DISTINCT FROM EXCLUDED.covered
+         RETURNING "placeKey"`,
+        [part, covered, by, at],
+      );
+      return rows.length;
+    });
+    return { changed, covered, coveredBy: by, coveredAt: at.toISOString() };
+  }
+
+  // La nota del puesto: vacía la borra
+  async setNote(user: MarkUser, key: string, note: string): Promise<PlaceNote> {
+    await this.assertPlace(key);
+    const text = note.trim();
+    if (text.length > NOTE_MAX) throw new BadRequestException(`La nota del puesto puede tener hasta ${NOTE_MAX} letras`);
+    const by = text ? await this.whoName(user) : null;
+    const [row] = await this.query<{ note: string | null; noteBy: string | null; noteAt: Date | null }>(
+      `INSERT INTO voting_place_marks ("placeKey", note, "noteBy", "noteAt")
+       VALUES ($1, $2, $3, CASE WHEN $2::text IS NULL THEN NULL ELSE now() END)
+       ON CONFLICT ("placeKey") DO UPDATE SET note = EXCLUDED.note, "noteBy" = EXCLUDED."noteBy", "noteAt" = EXCLUDED."noteAt"
+       RETURNING note, "noteBy", "noteAt"`,
+      [key, text || null, by],
+    );
+    return { note: row.note, noteBy: row.noteBy, noteAt: row.noteAt ? new Date(row.noteAt).toISOString() : null };
+  }
+
+  private async assertPlace(key: string): Promise<void> {
+    if (!(await this.placesRepository.existsBy({ key }))) throw new BadRequestException('Ese puesto no existe');
+  }
+
+  // El nombre de quien hace el cambio, como queda anotado: el de su ficha, o su usuario.
+  // El Super Admin dando soporte queda como soporte, no como el Admin.
+  private async whoName(user: MarkUser): Promise<string> {
+    if (user.impersonatedBy) return `Soporte de EVE (${user.impersonatedBy})`;
+    if (user.personCedula) {
+      const [p] = await this.query<{ name: string }>(
+        `SELECT trim(concat_ws(' ', "firstName", "lastName")) AS name FROM persons WHERE cedula = $1`,
+        [user.personCedula],
+      );
+      if (p?.name) return p.name;
+    }
+    return user.username ?? 'Alguien';
   }
 }

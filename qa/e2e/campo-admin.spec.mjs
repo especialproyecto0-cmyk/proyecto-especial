@@ -322,18 +322,21 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     await expectHealthy(page, w)
   })
 
-  test('[map-prioridad] [map-puesto] [map-sin] [map-excel] el Mapa: colores, filtro, un puesto, los sin ubicar y su Excel', async ({ page }) => {
+  test('[map-prioridad] [map-puesto] [map-sin] [map-excel] el Mapa: colores, filtro, la ficha de un puesto, los sin ubicar y sus Excel', async ({ page }) => {
     const w = await enterAs(page, 'admin')
     const places = await getOk('/map/voting-places', 'admin')
     const list = Array.isArray(places) ? places : (places.places ?? [])
     await page.goto('/#/mapa')
     await settle(page, 2000)
+    // En el celular el panel es la «Lista» (punto 55)
+    const listTab = page.getByRole('button', { name: /^Lista · / })
+    if (await listTab.isVisible()) await listTab.click()
     const side = page.locator('main aside, main [role=complementary]').first()
     const located = async () => num(await side.getByText('Ubicados', { exact: true }).locator('xpath=preceding-sibling::p[1]').innerText())
     // Colorear por: la leyenda cambia
     const legend = async () => (await side.innerText()).match(/(Alta ·[^\n]*|Sin fotos[^\n]*|0 %[^\n]*|Hoy[^\n]*|Esta semana[^\n]*)/)?.[0] ?? ''
     // En el celular los filtros van plegados
-    const filters = side.getByRole('button', { name: /^Filtros / })
+    const filters = side.getByRole('button', { name: /^Filtros/ })
     if (await filters.isVisible()) await filters.click()
     const before = await side.innerText()
     await page.getByRole('combobox', { name: 'Colorear por' }).selectOption({ label: 'Avance de fotos aprobadas' })
@@ -350,15 +353,18 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
     expect(await located(), `con «${option}» se ubican menos`).toBeLessThanOrEqual(all)
     await coord.selectOption({ index: 0 })
     await settle(page, 800)
-    // Un puesto: su lista de afiliados
-    const placeButtons = side.getByRole('button', { name: /· / })
+    // Un puesto: su ficha, con sus afiliados por coordinador y líder (punto 55)
+    const placeButtons = side.getByRole('button', { name: /\d+ afiliados?/ })
     if (await placeButtons.count()) {
       const place = (await placeButtons.first().innerText()).split('\n')[0].trim()
       const info = list.find((p) => p.name === place)
       await placeButtons.first().click()
-      await settle(page, 1000)
-      await expect(page.getByText(new RegExp(`Cargando \\d+ afiliados`))).toHaveCount(0)
-      if (info?.count) await expect(page.locator('main').getByText(place).first()).toBeVisible()
+      const sheet = page.getByRole('region', { name: `Puesto ${place}` })
+      await expect(sheet.getByRole('heading', { name: place })).toBeVisible()
+      await expect(sheet.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute('href', /google\.com\/maps\/dir/)
+      await expect(page.getByText(new RegExp(`Cargando \\d+ afiliados`))).toHaveCount(0, { timeout: 15_000 })
+      if (info?.count) await expect(sheet.getByPlaceholder('Buscar afiliado, líder o mesa')).toBeVisible()
+      await sheet.getByRole('button', { name: /^Volver/ }).click()
     }
     // Sin ubicar: los que no están en el censo o su puesto no tiene coordenadas
     const unlocated = side.getByRole('button', { name: /^Sin ubicar \(\d+\)/ })
@@ -368,14 +374,19 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
       await expect(side.getByText(/Cédula no encontrada en el censo|Puesto sin coordenadas/).first()).toBeVisible()
       expect(n).toBeGreaterThan(0)
     }
-    // El Excel del mapa se descarga con los puestos
+    // Los dos Excel del mapa: el de afiliados (uno por fila) y el de puestos (uno por fila, punto 55)
     if (desktop(test.info())) {
-      const [download] = await Promise.all([page.waitForEvent('download'), side.getByRole('button', { name: 'Exportar Excel' }).click()])
-      expect(download.suggestedFilename(), 'el Excel del mapa').toMatch(/\.xlsx$/)
-      const path = await download.path()
-      const book = XLSX.readFile(path)
-      const rows = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]])
-      expect(rows.length, 'una fila por puesto').toBeGreaterThan(0)
+      const excel = async (option) => {
+        await side.getByRole('button', { name: /^Exportar/ }).click()
+        const [download] = await Promise.all([page.waitForEvent('download'), side.getByRole('button', { name: option }).click()])
+        expect(download.suggestedFilename(), `el ${option}`).toMatch(/\.xlsx$/)
+        const book = XLSX.readFile(await download.path())
+        return XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]])
+      }
+      expect((await excel(/Excel de afiliados/)).length, 'una fila por afiliado').toBeGreaterThan(0)
+      const places = await excel(/Excel de puestos/)
+      expect(places.length, 'una fila por puesto').toBe(list.length)
+      expect(Object.keys(places[0] ?? {}), 'sin cédulas').not.toContain('Cédula')
     }
     await expectHealthy(page, w)
   })

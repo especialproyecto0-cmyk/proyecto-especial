@@ -102,6 +102,12 @@ body {
   isolation: isolate;
 }
 
+/* Al tocar un puesto en el mapa, el círculo no queda enmarcado en un cuadro negro: ese
+   borde se deja solo para quien se mueve con el teclado (punto 55). */
+.leaflet-interactive:focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* iPhone (Safari) hace zoom solo al tocar un campo con letra de menos de 16px
    y no vuelve a alejarse: la pantalla queda corrida y hay que pellizcar para
    volver. En el celular los campos van a 16px; en computador quedan igual.

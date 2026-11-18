@@ -32,6 +32,12 @@ export interface MapPlaceSummary extends MapPlaceInfo {
   lng: number;
   precision: string | null;
   covered: boolean;
+  // Quién lo marcó o lo quitó por última vez y cuándo; la nota del puesto (punto 55)
+  coveredBy: string | null;
+  coveredAt: string | null;
+  note: string | null;
+  noteBy: string | null;
+  noteAt: string | null;
   count: number;
   // Afiliados de ese puesto con la foto ya aprobada, para pintar el avance.
   approved: number;
@@ -106,6 +112,11 @@ export interface PlaceCountRow {
   lng: number | null;
   precision: string | null;
   covered: boolean | null;
+  coveredBy: string | null;
+  coveredAt: Date | string | null;
+  note: string | null;
+  noteBy: string | null;
+  noteAt: Date | string | null;
   registeredVoters: string | number | null;
   count: string | number;
   approved: string | number;
@@ -130,30 +141,43 @@ export function toMapResponse(rows: PlaceCountRow[]): MapResponse {
       noCoordinates += count;
       continue;
     }
-    const registeredVoters = row.registeredVoters == null ? null : Number(row.registeredVoters);
-    places.push({
-      key: row.key,
-      // Tal como vienen de la tabla de puestos (pueden ser null), igual que antes
-      name: row.name as string,
-      address: row.address as string,
-      municipality: row.municipality as string,
-      locality: row.locality,
-      lat: row.lat,
-      lng: row.lng,
-      precision: row.precision,
-      covered: !!row.covered,
-      count,
-      approved: Number(row.approved),
-      uploaded: Number(row.uploaded),
-      recentUploads: Number(row.recentUploads),
-      registeredVoters,
-      coveragePercent: registeredVoters ? Math.round((count / registeredVoters) * 1000) / 10 : null,
-    });
+    places.push(toPlaceSummary(row, count));
   }
   const located = total - noCensus - noCoordinates;
   return {
     places,
     unlocated: { noCensus, noCoordinates },
     summary: { total, located, noCensus, noCoordinates, places: places.length, covered: places.filter((p) => p.covered).length },
+  };
+}
+
+const isoOrNull = (value: Date | string | null) => (value ? new Date(value).toISOString() : null);
+
+// Un puesto con sus conteos y lo que la campaña anotó de él (cubierto, nota)
+export function toPlaceSummary(row: PlaceCountRow, count = Number(row.count)): MapPlaceSummary {
+  const registeredVoters = row.registeredVoters == null ? null : Number(row.registeredVoters);
+  return {
+    // Solo se llama con puestos que existen y tienen coordenadas
+    key: row.key as string,
+    // Tal como vienen de la tabla de puestos (pueden ser null), igual que antes
+    name: row.name as string,
+    address: row.address as string,
+    municipality: row.municipality as string,
+    locality: row.locality,
+    lat: row.lat as number,
+    lng: row.lng as number,
+    precision: row.precision,
+    covered: !!row.covered,
+    coveredBy: row.coveredBy ?? null,
+    coveredAt: isoOrNull(row.coveredAt),
+    note: row.note ?? null,
+    noteBy: row.noteBy ?? null,
+    noteAt: isoOrNull(row.noteAt),
+    count,
+    approved: Number(row.approved),
+    uploaded: Number(row.uploaded),
+    recentUploads: Number(row.recentUploads),
+    registeredVoters,
+    coveragePercent: registeredVoters ? Math.round((count / registeredVoters) * 1000) / 10 : null,
   };
 }

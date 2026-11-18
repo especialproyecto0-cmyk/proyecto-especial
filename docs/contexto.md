@@ -1736,6 +1736,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       una nota del puesto); (4) filtros y orden de la lista (localidad, prioridad, cubierto; por afiliados, por
       cobertura más baja o por nombre); (5) resumen arriba que filtra al tocarlo; (6) Excel de puestos, una fila por
       puesto; (7) en el celular, «Mapa / Lista». Primero la maqueta.
+56. **«Actividad en vivo» y el mapa, livianos a gran escala** — **Propuesta (18 nov 2026)**; falta el «dale». El
+    usuario: «ese tema de actividad en vivo, ¿está pesando para gran escala?». Medido en la base grande (287 mil
+    afiliados), con todo deshecho al final:
+    - **Actividad en vivo** (cada 8 s, por cada persona con el mapa abierto): para Admin, supervisor y visor recorre
+      a todos los afiliados para sacar las 8 últimas fotos, porque la hora de subida no tiene índice: 34 ms con la
+      base en memoria, 0,4–1,1 s sin ella. Coordinador y líder, ~1 ms. Con un índice de la hora de subida (solo de
+      los que tienen foto) y buscando primero las 8 últimas y después los nombres: **0,1 ms**. Se queda en 8 s.
+    - **El mapa** (desde el punto 51 se pone al día cada 30–60 s por persona): para todo el mapa, ~0,3 s cada vez.
+      Los ~85 ms del punto 51 se midieron con puestos sin coordenadas en la base de prueba; con coordenadas sale
+      ~0,3 s. Contando primero por puesto y en una sola pasada (hoy son dos): **~40 ms**, lo mismo en pantalla.
+    - Se pausan como hoy cuando la pestaña no está a la vista. Pruebas del servidor para que lo de cada rol siga
+      igual, y la QA. El índice se arma solo al arrancar (unos segundos con 300 mil afiliados): anotarlo en
+      `docs/por-checar-al-montar.md`.
 
 ## 10. Historial de entregas
 

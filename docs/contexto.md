@@ -1721,15 +1721,26 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `AccountControls.jsx`, puesta en `App.jsx`); el botón solo la abre. Probado en el navegador como coordinador,
     líder y Admin tocando «Salir» apenas aparece. `[sup-discreto-gente]` vuelve a un solo toque.
 
-55. **Mapa de planeación más completo** — **Maqueta (18 nov 2026)**, con «dale, hazme la maqueta»:
-    https://claude.ai/artifact/DBeWP2JRSfaGjvJhAkhA7U (privada; 10 pantallas: el mapa con el resumen que filtra,
-    buscar un colegio, la ficha del puesto, «Cubierto» de a varios con confirmación, el Excel de puestos y, en el
-    celular, «Mapa / Lista», la lista, de a varios y la ficha). Falta el «dale» para programar y decidir: (a) lo que
-    ya está marcado como cubierto, ¿se copia a cada campaña con afiliados en ese puesto (recomendado) o empiezan en
-    blanco?; (b) quién marca «Cubierto»: igual que hoy (Admin, supervisor, coordinador); (c) la nota del puesto la
-    escriben los mismos y la ven todos los que ven el mapa. El usuario: «en el mapa no
-    puedo consultar un colegio, ni quitar un cubierto de manera masiva… podríamos mejorarlo, hazme una propuesta».
-    - Hoy: el buscador filtra la lista por nombre, dirección o municipio, pero distingue tildes («jose» no encuentra
+55. **Mapa de planeación más completo** — **Hecho, en la rama (18 nov 2026)**, con «DALE HAZLO» sobre la maqueta.
+    Lo por decidir quedó como se recomendó: lo ya marcado se copia a cada campaña con afiliados en ese puesto;
+    «Cubierto» lo marcan Admin, supervisor y coordinador; la nota la escriben ellos y la ven todos los que ven el
+    mapa. **Cómo quedó:**
+    - Servidor: `voting_place_marks` (de cada campaña: cubierto, quién y cuándo, nota); la copia de una sola vez
+      al arrancar (`moveCoveredToCampaigns` en `tenancy.bootstrap.ts`), que apaga lo de la tabla de puestos;
+      `POST /map/voting-places/covered` (varios, por partes), `PUT …/:key/note` (hasta 500 letras),
+      `GET /map/voting-places/empty` (los colegios del catálogo, con coordenadas, en los mismos municipios y sin
+      afiliados en el alcance de quien mira; 14–26 ms con 287 mil afiliados) y el Excel del puesto
+      (`export.xlsx?placeKey=`). Las rutas nuevas también en una Edil. Hallazgo n.º 1 arreglado (en la rama).
+    - Pantallas: buscador sin tildes con la lista mientras se escribe (`MapPlaceSearch.jsx`), la ficha del puesto
+      (`MapPlaceSheet.jsx`; en el celular, a pantalla completa), el resumen que filtra, filtros de localidad y
+      cubierto, orden, «Ver los colegios sin afiliados», «Seleccionar» con confirmación, «Exportar» con el Excel
+      de puestos (se arma en el equipo, `utils/mapPlaces.js`) y el de afiliados, y en el celular «Mapa / Lista»
+      con la tarjeta del puesto tocado. «Actualizado hace… · Actualizar» pasó junto al título.
+    - Maqueta (con «dale, hazme la maqueta»): https://claude.ai/artifact/DBeWP2JRSfaGjvJhAkhA7U (privada, 10
+      pantallas).
+    - El pedido: «en el mapa no puedo consultar un colegio, ni quitar un cubierto de manera masiva… podríamos
+      mejorarlo, hazme una propuesta».
+    - Antes: el buscador filtra la lista por nombre, dirección o municipio, pero distingue tildes («jose» no encuentra
       «JOSÉ») y no lleva al puesto; solo salen los puestos donde la campaña ya tiene afiliados. «Cubierto» es una
       casilla por puesto, sin poder marcar o quitar varios, sin filtro y sin decir quién lo marcó.
     - **Hallazgo:** «Cubierto» está en la tabla de puestos, que es de toda la plataforma: lo que marca una campaña lo

@@ -147,6 +147,13 @@ reales. Se van tachando a medida que se hacen.
       «Índice de afiliados por cédula listo en la campaña N». Con campañas de cientos de miles puede
       tardar unos segundos la primera vez. Si no sale, ordenar por cédula funciona igual, solo más lento.
 
+- [ ] **«Cubierto» de cada campaña** (18 nov 2026, punto 55): al arrancar, el servidor pasa una sola vez lo
+      que estaba marcado como cubierto en la tabla de puestos (que es de toda la plataforma) a cada campaña que
+      tiene afiliados en ese puesto, y lo apaga en la tabla de puestos. En los registros sale la línea «Cubierto» pasó
+      a cada campaña: N puestos marcados…; después ya no hace nada. Revisar en el servidor montado: el Mapa de
+      planeación de cada campaña muestra sus cubiertos de antes; marcar uno en una campaña no lo cambia en otra.
+      La columna `covered` de la tabla de puestos queda sin usar (se puede quitar más adelante).
+
 - [ ] **Índice de las últimas fotos** (18 nov 2026, punto 56): igual que el de arriba, al arrancar cada
       servidor arma en cada campaña `affiliates_uploaded_at` (la hora de subida de la foto, solo de los
       que ya tienen foto), para «Actividad en vivo» del Mapa de planeación. Sin frenar a nadie y una sola

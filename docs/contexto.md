@@ -1777,6 +1777,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **18 nov 2026** — Punto 55, en la rama (con «DALE HAZLO» sobre la maqueta): Mapa de planeación más completo.
+  Buscar un colegio sin tildes (también los de la ciudad sin afiliados, en gris), la ficha del puesto en vez del
+  globo (cómo llegar, Excel del puesto, «Cubierto» con quién y cuándo, cobertura, fotos, nota y afiliados por
+  coordinador y líder), el resumen que filtra, filtros y orden, «Cubierto» de a varios con confirmación, Excel de
+  puestos y, en el celular, «Mapa / Lista». «Cubierto» y la nota quedan de cada campaña (hallazgo n.º 1): lo
+  marcado antes se copió una vez a las campañas con afiliados en ese puesto (probado en la base local: 2 de 2, y
+  la tabla de puestos quedó sin marcas).
+  - Pruebas: servidor 1069 (8 nuevas, y la matriz de permisos con las 3 rutas nuevas), pantallas 792 (15 nuevas);
+    lint y compilación sin errores nuevos. Navegador: Admin en computador y celular (buscar «jose», ficha de un
+    colegio sin afiliados y de uno con afiliados, cubierto, nota, «Sin cubrir», de a varios con confirmación,
+    Excel de puestos, «Mapa / Lista» y la tarjeta del puesto), sin errores. Por API: permisos por rol y que lo que
+    hace la Edil no toca a la Concejal.
+  - QA completa que mira: 5037 bien, 0 fallas (18 saltadas), con las nuevas `[map-buscar]`, `[map-filtros]` y
+    `[map-cel-lista]`. QA completa que escribe: 137 bien, 0 fallas, con `[map-cubierto]` (ahora en la ficha),
+    `[map-varios]`, `[map-nota]` y `[map-aislado]` (la primera vuelta las saltó: corrían después de que otras
+    pruebas borraran los datos; ahora van junto a la otra del mapa). La base local quedó como estaba.
+
 - **18 nov 2026** — Punto 56, en la rama (con «bueno dale»): «Actividad en vivo» y el mapa, livianos a gran escala.
   Índice de la hora de subida (se arma solo al arrancar); «Actividad en vivo» sin filtro va por el índice y, con
   filtro, toma primero las fotos del equipo; el mapa cuenta por puesto en una sola pasada. Medido con el código

@@ -1629,7 +1629,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - QA: `qa/escribe/e2e/60-eliminados.spec.mjs` (`[rec-…]`: pedagogo, usuario reservado, «Ya existió»,
         llamador, digitador y cupo, ayudante, pantalla y «Borrar TODAS») y la sección `rec` del checklist.
 
-50. **«En línea» en Credenciales no cuadra** — **Programado (18 nov 2026)**, con «dale hazlo y lo subes a main». El usuario: «me salen 8
+50. **«En línea» en Credenciales no cuadra** — **Hecho, en main (18 nov 2026)**, con «dale hazlo y lo subes a main». El usuario: «me salen 8
     [en línea] si no tengo a nadie» (Credenciales › Usuarios con acceso: el botón dice «En línea 1» y debajo «8 en
     línea ahora»).
     - Causa del 8: un error de programación en `CredentialsPanel.jsx` (`filteredUsers.filter(isOnline)`): la regla
@@ -1646,7 +1646,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Pruebas: `accountStatus.test.js`, `users.controller.spec.ts` y en la QA que mira `[cre-enlinea]`
       (`qa/e2e/credenciales-enlinea.spec.mjs`).
 
-51. **Mapa de planeación: que se ponga al día solo** — **Programado (18 nov 2026)**, con «dale hazlo y lo subes a main». El usuario: «la
+51. **Mapa de planeación: que se ponga al día solo** — **Hecho, en main (18 nov 2026)**, con «dale hazlo y lo subes a main». El usuario: «la
     actividad reciente siento que no se actualiza, toca darle refresh» y «revisa todas esas opciones del mapa al
     momento de actualizar».
     - Hoy: solo el panel «Actividad en vivo» (las últimas fotos) se pone al día solo, cada 8 s. Todo lo demás se
@@ -1670,7 +1670,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       un coordinador o un líder, 20 a 40 ms.
     - Pruebas: `mapRefresh.test.js` y en la QA que mira `[map-actualizar]` (`qa/e2e/mapa-actualizar.spec.mjs`).
 
-52. **Quitar los textos que explican la app de más** — **Primera ronda programada (18 nov 2026)**, con «dale hazlo así y lo subes a main». El usuario,
+52. **Quitar los textos que explican la app de más** — **Primera ronda en main (18 nov 2026)**, con «dale hazlo así y lo subes a main» y «solo los muy obvios». El usuario,
     con una captura del aviso azul de Super Admin › Campañas: «dime los mensajes innecesarios, como si me estuvieras
     explicando la app, ejemplo «(perdió el celular)»… siento que es innecesario de más».
     - Hay unos 670 textos largos en las pantallas. Criterio propuesto: se quita lo que explica cómo funciona algo
@@ -1690,6 +1690,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
 
 ## 10. Historial de entregas
+
+- **18 nov 2026** — Tres arreglos juntos, subidos a main (main no había avanzado):
+  - Punto 50: «N en línea ahora» de Credenciales cuenta lo mismo que el botón «En línea» (contaba a todos los que
+    alguna vez entraron), la fila propia dice «Tú» y dar soporte ya no marca al Admin en línea.
+  - Punto 51: el Mapa de planeación se pone al día solo (30 s con «Actividad reciente», 60 s lo demás y los
+    líderes), sin moverse ni cerrar el puesto abierto, con «Actualizado hace… · Actualizar». Medido con 287 mil
+    afiliados: ~85 ms el mapa completo.
+  - Punto 52, primera ronda: fuera los textos muy obvios del Super Admin y de la verificación del Admin.
+  - Pruebas: servidor 1054, pantallas 777; lint y compilación sin errores nuevos. Navegador en computador y
+    celular, sin errores; la base local quedó como estaba.
+  - QA completa que mira: 4991 bien, 0 fallas (17 saltadas), con las nuevas `[cre-enlinea]` y `[map-actualizar]`.
+    QA completa que escribe: 134 bien, 0 fallas, y la base quedó como estaba.
 
 - **17 nov 2026** — Recuperar una cuenta eliminada (punto 49, ADR 0013), con «dale» sobre la maqueta y lo
   recomendado (contraseña nueva, «Borrar TODAS» también las guarda, sin «Borrar para siempre»). Subido a main el

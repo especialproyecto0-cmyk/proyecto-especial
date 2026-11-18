@@ -161,8 +161,11 @@ describe('Informes: lo de hace unos minutos ya, lo nuevo por detrás', () => {
     // Mientras se arma, otro tampoco espera ni lo arma otra vez
     expect(unzip(await cache.get(1, '9', build, true))).toEqual({ n: 'viejo' });
     expect(build).toHaveBeenCalledTimes(1);
+    // Se espera a que termine de armarlo y guardarlo (con la máquina cargada, comprimir tarda más
+    // de unos milisegundos: antes se esperaban 10 ms fijos y en la QA a veces no alcanzaba)
+    const pending = (cache as unknown as { building: Map<string, Promise<unknown>> }).building.get('1:9');
     release();
-    await new Promise((r) => setTimeout(r, 10));
+    await pending;
     expect(unzip(await cache.get(1, '9', () => Promise.reject(new Error('no debería armar')), true))).toEqual({ n: 'nuevo' });
   });
 

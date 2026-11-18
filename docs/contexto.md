@@ -1646,6 +1646,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Pruebas: `accountStatus.test.js`, `users.controller.spec.ts` y en la QA que mira `[cre-enlinea]`
       (`qa/e2e/credenciales-enlinea.spec.mjs`).
 
+51. **Mapa de planeación: que se ponga al día solo** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario: «la
+    actividad reciente siento que no se actualiza, toca darle refresh» y «revisa todas esas opciones del mapa al
+    momento de actualizar».
+    - Hoy: solo el panel «Actividad en vivo» (las últimas fotos) se pone al día solo, cada 8 s. Todo lo demás se
+      carga una vez, al abrir el mapa o al cambiar el filtro de coordinador o líder: los puestos, sus colores en los
+      4 modos («Prioridad», «Fotos aprobadas», «Subidas» y «Actividad reciente», que mira los últimos 30 minutos),
+      los números del resumen, la lista de puestos y los «Cubierto» que marcan otros. La lista de un puesto y los
+      «sin ubicar» se cargan al abrirlos.
+    - Ojo al arreglarlo: el mapa se vuelve a encuadrar cuando cambia la lista de puestos (`FitAll`); al ponerse al
+      día solo no debe mover el mapa ni cerrar lo abierto.
+    - Propuesta: los puestos se ponen al día solos mientras la pantalla está a la vista (cada 30 s con «Actividad
+      reciente», cada 60 s con los otros modos), sin parpadear, sin mover el mapa ni cerrar el puesto abierto; se
+      pausa con la pestaña oculta o el celular bloqueado y se pone al día al volver. Arriba: «Actualizado hace 20 s
+      · Actualizar». Antes de entregar, medir cuánto le cuesta al servidor con una base grande.
+
 ## 10. Historial de entregas
 
 - **17 nov 2026** — Recuperar una cuenta eliminada (punto 49, ADR 0013), con «dale» sobre la maqueta y lo

@@ -1,0 +1,81 @@
+# Plan de trabajo: auditoría de seguridad de EVE
+
+Propuesto el 18 nov 2026 (punto 53 de `docs/contexto.md`). Para las dos sesiones de Claude que trabajan en EVE: qué se
+hace, en qué orden, quién lo hace y cómo no chocar. Nada se programa sin el «dale» del usuario.
+
+## 1. Qué usamos
+
+**El skill de Cloudflare** — https://github.com/cloudflare/security-audit-skill (licencia MIT). Convierte a Claude en
+un auditor de seguridad. Tiene dos modos:
+
+- **Guía** (el de siempre): preguntas de seguridad y revisiones puntuales. No escribe archivos.
+- **Auditoría completa**: solo cuando se pide explícitamente. Seis fases:
+  1. reconocimiento (arquitectura, fronteras de confianza);
+  2. búsqueda por oleadas, con revisores que buscan lo que falta cubrir;
+  3. cada posible hueco lo intenta desmentir otro revisor;
+  4. salida ordenada (`findings.json`);
+  5. verificación independiente de cada registro;
+  6. informe (`REPORT.md`, `FINDINGS-DETAIL.md`, `NEEDS-VALIDATION.md`).
+- Perfiles `quick`, `standard` y `deep`. Se puede acotar a carpetas, a un área o a la diferencia entre dos versiones
+  (por ejemplo, la rama contra `main`). Las corridas se suman: la segunda aprovecha la primera. Según sus autores, una
+  sola corrida encuentra más o menos la mitad de lo que encuentran varias.
+- Veredictos: **confirmado** (con gravedad: crítica, alta, media, baja, informativa), **por validar** y **descartado**.
+- Necesita Node.js, sub-agentes en paralelo y, para ejecutar código, un ambiente aislado sin internet. Sin eso, lo
+  que no pueda probar queda «por validar».
+
+**Nuestro skill de EVE** (`.claude/skills/eve-seguridad/`), encima del de Cloudflare. Le dice qué es EVE y qué es lo
+más delicado aquí, para que no busque a ciegas:
+
+| Área | Qué se revisa en EVE |
+|---|---|
+| Aislamiento entre campañas | Que una campaña nunca vea ni toque datos de otra (`campaign_N`, `tenancy.run`, rutas de Super Admin, respaldos, integrar, verificar otra campaña). |
+| Permisos por rol | Cada ruta con su rol (retrato `route-permissions.txt`), lo que ve cada coordinador y líder, ayudantes, digitadores, encargado de punto, rutas permitidas en una Edil. |
+| Entrada y sesiones | Contraseñas, límites de intentos, verificación en dos pasos (Super Admin y Admin), pase corto, soporte del Super Admin, cerrar sesiones. |
+| Datos sensibles | Cédulas, celulares, direcciones, fotos: que no salgan en registros, mensajes de error, nombres de archivo, el Historial ni las capturas; códigos de seguridad y claves nunca a la vista. |
+| Archivos | Excel que se suben (tamaño, memoria, fórmulas), fotos (Amazon, enlaces firmados), respaldos que se suben y restauran. |
+| Descargas e informes | Exportes y PDF: solo lo que el rol puede ver. |
+| Pantallas | Lo que se guarda en el navegador y sin señal, modo discreto, inyección de texto en la página. |
+| Costos y abuso | Google Maps (tope), cargas grandes, consultas que se repiten solas, intentos de entrada. |
+| Servidor y montaje | Variables de Railway, llaves (`JWT_SECRET`, `SUPERADMIN_2FA_KEY`), dependencias, encabezados, CORS. |
+
+## 2. Reglas
+
+- **Solo en local**, con la base de prueba o una copia, Google de mentira y el simulador de fotos. Nunca contra Railway
+  ni con datos reales.
+- **Nunca** claves, cédulas reales ni el código de seguridad de una campaña en el chat, en los informes ni en las
+  capturas.
+- Los informes completos del skill van **fuera del repositorio**, en la carpeta temporal de la sesión. Al repositorio
+  solo sube un resumen sin datos: `docs/seguridad/hallazgos.md` (qué es, qué tan grave, estado).
+- Cada hueco confirmado se le explica al usuario en palabras simples y se arregla con su «dale», con la QA completa,
+  como cualquier otro cambio.
+
+## 3. Por partes
+
+| Fase | Qué | Resultado |
+|---|---|---|
+| 0. Preparar | Traer el skill de Cloudflare a `.claude/skills/security-audit/` (versión fija) y escribir el de EVE (`.claude/skills/eve-seguridad/`) con la tabla de arriba y `docs/seguridad/modelo-de-amenazas.md` (quién usa EVE, qué datos tiene, por dónde podrían atacar). | El skill listo, sin tocar la app. |
+| 1. Primera auditoría | Perfil `standard`, por áreas y en este orden: aislamiento entre campañas, permisos por rol, entrada y sesiones, datos sensibles, archivos, descargas, pantallas, costos y abuso, servidor y montaje. | `docs/seguridad/hallazgos.md` con lo encontrado. |
+| 2. Arreglar | Lo crítico y lo alto primero. Cada arreglo, con propuesta, «dale» y QA. | Arreglos en `main`. |
+| 3. En cada entrega | Antes de subir a `main`, la sesión que entrega corre el skill rápido (`quick`) sobre lo que cambió (su rama contra `main`). | Un hueco nuevo se ve el día en que entra. |
+| 4. Antes de montar con datos reales | Auditoría a fondo (`deep`), dos veces. | El visto bueno de seguridad. |
+
+## 4. Las dos sesiones, sin chocar
+
+- **Esta sesión** (rama `claude/ecstatic-maxwell-ky0tyy`) hace las fases 0, 1, 2 y 4. Es la dueña de
+  `.claude/skills/`, `docs/seguridad/` y `docs/plan-seguridad.md`.
+- **La otra sesión** sigue con su trabajo de siempre y no toca esas carpetas. Cuando el skill exista, corre la fase 3
+  sobre lo suyo antes de subir a `main`.
+- **Si un arreglo de seguridad toca algo que la otra sesión está cambiando**, se anota antes en `docs/contexto.md`
+  (§9, punto 53) y se espera a que lo suba. Las dos traen `main` antes de empezar y antes de subir.
+- **Los números de punto en el contexto**: cada sesión usa el siguiente libre después de traer `main`. Si dos usan el
+  mismo, la que sube de segunda se cambia al siguiente.
+- **Un hueco que encuentra la otra sesión**: lo anota en `docs/seguridad/hallazgos.md` y en el contexto. No lo
+  arregla por su cuenta si está en las áreas de la tabla, salvo que el usuario lo pida.
+
+## 5. Estado
+
+- [ ] Fase 0: preparar el skill (falta el «dale»).
+- [ ] Fase 1: primera auditoría.
+- [ ] Fase 2: arreglos.
+- [ ] Fase 3: en cada entrega (cuando exista el skill).
+- [ ] Fase 4: a fondo, antes de montar.

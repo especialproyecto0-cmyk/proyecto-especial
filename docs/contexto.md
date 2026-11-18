@@ -1697,6 +1697,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       códigos, límites de intentos, archivos que se suben, lo que se guarda en el navegador) y prueba en local los
       ataques de siempre (como la revisión de octubre, 38 ataques). Dice lo que encontró en palabras simples.
     - Ya existen piezas que reusa: el retrato de permisos por ruta (`route-security.spec.ts`) y la QA.
+    - **Plan de trabajo: `docs/plan-seguridad.md`** (18 nov). Con el skill de Cloudflare
+      (https://github.com/cloudflare/security-audit-skill, MIT) más uno de EVE encima; en fases (preparar, primera
+      auditoría por áreas, arreglos, revisión rápida en cada entrega, a fondo antes de montar). Esta sesión hace la
+      auditoría y es dueña de `.claude/skills/`, `docs/seguridad/` y el plan; la otra sigue con lo suyo y, cuando el
+      skill exista, corre la revisión rápida sobre lo suyo antes de subir a main. Falta el «dale» para la fase 0.
 
 ## 10. Historial de entregas
 

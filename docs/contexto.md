@@ -1736,9 +1736,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       una nota del puesto); (4) filtros y orden de la lista (localidad, prioridad, cubierto; por afiliados, por
       cobertura más baja o por nombre); (5) resumen arriba que filtra al tocarlo; (6) Excel de puestos, una fila por
       puesto; (7) en el celular, «Mapa / Lista». Primero la maqueta.
-56. **«Actividad en vivo» y el mapa, livianos a gran escala** — **Propuesta (18 nov 2026)**; falta el «dale». El
-    usuario: «ese tema de actividad en vivo, ¿está pesando para gran escala?». Medido en la base grande (287 mil
-    afiliados), con todo deshecho al final:
+56. **«Actividad en vivo» y el mapa, livianos a gran escala** — **Hecho, en la rama (18 nov 2026)**, con «bueno
+    dale». El usuario: «ese tema de actividad en vivo, ¿está pesando para gran escala?». Medido en la base grande
+    (287 mil afiliados), con todo deshecho al final:
     - **Actividad en vivo** (cada 8 s, por cada persona con el mapa abierto): para Admin, supervisor y visor recorre
       a todos los afiliados para sacar las 8 últimas fotos, porque la hora de subida no tiene índice: 34 ms con la
       base en memoria, 0,4–1,1 s sin ella. Coordinador y líder, ~1 ms. Con un índice de la hora de subida (solo de
@@ -1749,6 +1749,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Se pausan como hoy cuando la pestaña no está a la vista. Pruebas del servidor para que lo de cada rol siga
       igual, y la QA. El índice se arma solo al arrancar (unos segundos con 300 mil afiliados): anotarlo en
       `docs/por-checar-al-montar.md`.
+    - **Cómo quedó:** el índice `affiliates_uploaded_at` se arma al arrancar con los demás (`person-search.ts`,
+      sin frenar a nadie). «Actividad en vivo» sin filtro va por el índice; con filtro (un coordinador o un
+      líder) toma primero las fotos de ese equipo: por el índice, un coordinador cuyo equipo todavía no tiene
+      fotos hacía recorrer las 100 mil de la campaña (0,09 s; hoy ~1 ms). El mapa cuenta por puesto en una
+      sola pasada y de ahí salen los totales (`toMapResponse` en `map-rows.ts`). Con el código nuevo, 100 mil
+      fotos y coordenadas en los puestos: Admin, actividad 2 ms y mapa 47 ms (antes ~0,45 s); coordinador y
+      líder, 1–3 ms. Las respuestas de Admin, supervisor, visor, coordinador y líder, con y sin filtros,
+      salen iguales que antes (comparadas en la base local y, en la grande, consulta vieja contra nueva).
 
 ## 10. Historial de entregas
 

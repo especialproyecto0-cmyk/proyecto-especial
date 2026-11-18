@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toMapAffiliate, AffiliateSqlRow } from './map-rows.js';
+import { toMapAffiliate, toMapResponse, AffiliateSqlRow, PlaceCountRow } from './map-rows.js';
 
 const row = (over: Partial<AffiliateSqlRow> = {}): AffiliateSqlRow => ({
   cedula: '1',
@@ -54,5 +54,77 @@ describe('toMapAffiliate', () => {
 
   it('no deja espacios sueltos si falta el apellido', () => {
     expect(toMapAffiliate(row({ leaderLastName: null })).leader).toEqual({ cedula: 'L1', name: 'LIDER' });
+  });
+});
+
+// Una fila por puesto, como sale de la consulta de una sola pasada (punto 56)
+const place = (over: Partial<PlaceCountRow> = {}): PlaceCountRow => ({
+  key: 'BARRANQUILLA|01|COL. SAN JOSÉ',
+  name: 'COL. SAN JOSÉ',
+  address: 'CRA 1 # 2-3',
+  municipality: 'BARRANQUILLA',
+  locality: null,
+  lat: 10.98,
+  lng: -74.8,
+  precision: 'rooftop',
+  covered: false,
+  registeredVoters: 400,
+  count: 40,
+  approved: 10,
+  uploaded: 25,
+  recentUploads: 3,
+  ...over,
+});
+
+describe('toMapResponse', () => {
+  it('pinta los puestos con coordenadas, con sus conteos y la cobertura', () => {
+    const map = toMapResponse([place()]);
+    expect(map.places).toEqual([
+      {
+        key: 'BARRANQUILLA|01|COL. SAN JOSÉ',
+        name: 'COL. SAN JOSÉ',
+        address: 'CRA 1 # 2-3',
+        municipality: 'BARRANQUILLA',
+        locality: null,
+        lat: 10.98,
+        lng: -74.8,
+        precision: 'rooftop',
+        covered: false,
+        count: 40,
+        approved: 10,
+        uploaded: 25,
+        recentUploads: 3,
+        registeredVoters: 400,
+        coveragePercent: 10,
+      },
+    ]);
+  });
+
+  it('saca los totales de las mismas filas: sin censo, sin coordenadas y ubicados', () => {
+    const map = toMapResponse([
+      place({ key: 'A', count: 40, covered: true }),
+      place({ key: 'B', count: '7' }),
+      place({ key: 'C', lat: null, lng: null, count: 5 }),
+      place({ key: null, name: null, address: null, municipality: null, lat: null, lng: null, count: 12 }),
+    ]);
+    expect(map.places.map((p) => [p.key, p.count])).toEqual([
+      ['A', 40],
+      ['B', 7],
+    ]);
+    expect(map.unlocated).toEqual({ noCensus: 12, noCoordinates: 5 });
+    expect(map.summary).toEqual({ total: 64, located: 47, noCensus: 12, noCoordinates: 5, places: 2, covered: 1 });
+  });
+
+  it('sin votantes del censo, la cobertura queda en null; los números que llegan como texto se vuelven números', () => {
+    const [p] = toMapResponse([place({ registeredVoters: null, count: '3', approved: '1', uploaded: '2', recentUploads: '0' })]).places;
+    expect(p).toMatchObject({ count: 3, approved: 1, uploaded: 2, recentUploads: 0, registeredVoters: null, coveragePercent: null });
+  });
+
+  it('sin afiliados, todo en cero', () => {
+    expect(toMapResponse([])).toEqual({
+      places: [],
+      unlocated: { noCensus: 0, noCoordinates: 0 },
+      summary: { total: 0, located: 0, noCensus: 0, noCoordinates: 0, places: 0, covered: 0 },
+    });
   });
 });

@@ -147,6 +147,14 @@ reales. Se van tachando a medida que se hacen.
       «Índice de afiliados por cédula listo en la campaña N». Con campañas de cientos de miles puede
       tardar unos segundos la primera vez. Si no sale, ordenar por cédula funciona igual, solo más lento.
 
+- [ ] **Índice de las últimas fotos** (18 nov 2026, punto 56): igual que el de arriba, al arrancar cada
+      servidor arma en cada campaña `affiliates_uploaded_at` (la hora de subida de la foto, solo de los
+      que ya tienen foto), para «Actividad en vivo» del Mapa de planeación. Sin frenar a nadie y una sola
+      vez; en los registros sale «Índice de las últimas fotos listo en la campaña N». Si no sale, el
+      panel funciona igual, solo más lento para el Admin, el supervisor y el visor. Revisar en el
+      servidor montado: el Mapa de planeación abre, «Actividad en vivo» muestra las últimas fotos y los
+      números de arriba (Ubicados, Sin censo, Sin coords) son los mismos que antes de subirlo.
+
 - [ ] **Cambiar todas las claves de Railway** por el incidente de seguridad de
       Railway (21 de octubre de 2026): `JWT_SECRET` (todos vuelven a entrar),
       la contraseña de la base (`DATABASE_URL`), las claves de Amazon

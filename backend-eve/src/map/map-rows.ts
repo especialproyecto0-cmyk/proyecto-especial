@@ -92,3 +92,68 @@ export function toMapAffiliate(row: AffiliateSqlRow): MapAffiliate {
       : null,
   };
 }
+
+// Una fila por puesto con sus conteos, como la arma MapService.getMap en una sola pasada.
+// key es null cuando el afiliado no tiene puesto o su puesto no está en la tabla de puestos
+// (sin cruce en el censo); lat/lng null, cuando el puesto existe pero no tiene coordenadas.
+export interface PlaceCountRow {
+  key: string | null;
+  name: string | null;
+  address: string | null;
+  municipality: string | null;
+  locality: string | null;
+  lat: number | null;
+  lng: number | null;
+  precision: string | null;
+  covered: boolean | null;
+  registeredVoters: string | number | null;
+  count: string | number;
+  approved: string | number;
+  uploaded: string | number;
+  recentUploads: string | number;
+}
+
+// Los puestos que se pintan (los que tienen coordenadas) y los totales, de las mismas filas
+export function toMapResponse(rows: PlaceCountRow[]): MapResponse {
+  const places: MapPlaceSummary[] = [];
+  let total = 0;
+  let noCensus = 0;
+  let noCoordinates = 0;
+  for (const row of rows) {
+    const count = Number(row.count);
+    total += count;
+    if (row.key == null) {
+      noCensus += count;
+      continue;
+    }
+    if (row.lat == null || row.lng == null) {
+      noCoordinates += count;
+      continue;
+    }
+    const registeredVoters = row.registeredVoters == null ? null : Number(row.registeredVoters);
+    places.push({
+      key: row.key,
+      // Tal como vienen de la tabla de puestos (pueden ser null), igual que antes
+      name: row.name as string,
+      address: row.address as string,
+      municipality: row.municipality as string,
+      locality: row.locality,
+      lat: row.lat,
+      lng: row.lng,
+      precision: row.precision,
+      covered: !!row.covered,
+      count,
+      approved: Number(row.approved),
+      uploaded: Number(row.uploaded),
+      recentUploads: Number(row.recentUploads),
+      registeredVoters,
+      coveragePercent: registeredVoters ? Math.round((count / registeredVoters) * 1000) / 10 : null,
+    });
+  }
+  const located = total - noCensus - noCoordinates;
+  return {
+    places,
+    unlocated: { noCensus, noCoordinates },
+    summary: { total, located, noCensus, noCoordinates, places: places.length, covered: places.filter((p) => p.covered).length },
+  };
+}

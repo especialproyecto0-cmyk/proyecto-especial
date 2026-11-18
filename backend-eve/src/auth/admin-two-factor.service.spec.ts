@@ -59,15 +59,18 @@ describe('Verificación en dos pasos del Admin de campaña', () => {
     // El QR guarda la clave cifrada: la usamos para calcular el código como la app
     const secret = newSecret();
     state.row = { ...state.row!, totpPendingSecret: seal(secret) };
-    const done = await s.setupConfirm(setup!.ticket, codeAt(secret, stepAt()));
+    // La ventana de 30 s se toma una sola vez: si se volviera a calcular y justo cambiara,
+    // «el mismo código» sería otro, todavía sin usar, y la prueba fallaría de vez en cuando
+    const step = stepAt();
+    const done = await s.setupConfirm(setup!.ticket, codeAt(secret, step));
     expect(done.recoveryCodes).toHaveLength(10);
     expect(state.row!.enabledAt).toBeTruthy();
 
     const login = await s.afterPassword(campaign, admin);
     expect(login).toMatchObject({ twoFactor: 'code' });
     // El mismo código de la activación ya no sirve
-    await expect(s.loginWithCode(login!.ticket, codeAt(secret, stepAt()))).rejects.toThrow();
-    const next = codeAt(secret, stepAt() + 1);
+    await expect(s.loginWithCode(login!.ticket, codeAt(secret, step))).rejects.toThrow();
+    const next = codeAt(secret, step + 1);
     const r = await s.loginWithCode(login!.ticket, next);
     expect(r).toMatchObject({ cid: 7, userId: 3, usedRecovery: false });
   });

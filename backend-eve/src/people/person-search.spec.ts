@@ -91,6 +91,10 @@ describe('Armar el índice de búsqueda', () => {
     expect(queries).toContain(
       'CREATE INDEX CONCURRENTLY IF NOT EXISTS "persons_search_trgm" ON "campaign_91".persons USING gin (public.eve_search_text(persons."cedula", persons."firstName", persons."lastName", persons."phone", persons."phone2", persons."email", persons."address", persons."neighborhood") public.gin_trgm_ops)',
     );
+    // El de «Actividad en vivo» del mapa: solo los que ya tienen foto (punto 56)
+    expect(queries).toContain(
+      'CREATE INDEX CONCURRENTLY IF NOT EXISTS "affiliates_uploaded_at" ON "campaign_91".affiliates ("uploadedAt") WHERE "uploadedAt" IS NOT NULL',
+    );
     expect(queries.at(-1)).toContain('pg_advisory_unlock');
     expect(runner.release).toHaveBeenCalled();
     expect(inCampaign(91, () => canUseSearchIndex('martinez'))).toBe(true);

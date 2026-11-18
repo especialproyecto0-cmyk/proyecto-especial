@@ -60,3 +60,40 @@ describe('MapService con «Los líderes solo ven nombre y cédula»', () => {
     expect(query).toHaveBeenCalled();
   });
 });
+
+describe('MapService: el mapa y «Actividad en vivo», livianos (punto 56)', () => {
+  it('«Actividad en vivo» de un coordinador: primero las fotos de su equipo y después las últimas', async () => {
+    const { service, query } = buildService(false);
+    await service.getRecentPhotoUploads(coordinator, {}, 8);
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(params).toEqual(['1001']);
+    // El filtro va en el equipo, antes del LIMIT: si fuera después, saldrían menos de 8
+    const team = sql.slice(sql.indexOf('WITH team AS MATERIALIZED'), sql.indexOf('latest AS'));
+    expect(team).toContain('JOIN leaders l ON l."personCedula" = a."leaderCedula"');
+    expect(team).toContain('AND l."coordinatorCedula" = $1');
+    expect(sql).toContain('FROM team ORDER BY "uploadedAt" DESC LIMIT 8');
+  });
+
+  it('«Actividad en vivo» sin filtro (Admin): las últimas directo, sin equipo aparte', async () => {
+    const { service, query } = buildService(false);
+    await service.getRecentPhotoUploads({ role: 'admin', personCedula: '9' }, {}, 8);
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(params).toEqual([]);
+    expect(sql).not.toContain('team');
+    expect(sql.replace(/\s+/g, ' ')).toContain('WHERE a."uploadedAt" IS NOT NULL ORDER BY a."uploadedAt" DESC LIMIT 8');
+  });
+
+  it('el mapa sale de una sola consulta, con el filtro del líder dentro del conteo', async () => {
+    const { service, query } = buildService(false);
+    query.mockResolvedValueOnce([
+      { key: 'P1', name: 'COL. UNO', address: null, municipality: 'BARRANQUILLA', locality: null, lat: 10.9, lng: -74.8, precision: null, covered: true, registeredVoters: null, count: 4, approved: 1, uploaded: 2, recentUploads: 1 },
+      { key: null, name: null, address: null, municipality: null, locality: null, lat: null, lng: null, precision: null, covered: null, registeredVoters: null, count: 2, approved: 0, uploaded: 0, recentUploads: 0 },
+    ]);
+    const map = await service.getMap(leader, {});
+    expect(query).toHaveBeenCalledTimes(1);
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(params).toEqual(['2001']);
+    expect(sql.slice(0, sql.indexOf('GROUP BY'))).toContain('AND a."leaderCedula" = $1');
+    expect(map.summary).toEqual({ total: 6, located: 4, noCensus: 2, noCoordinates: 0, places: 1, covered: 1 });
+  });
+});

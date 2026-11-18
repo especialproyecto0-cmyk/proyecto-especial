@@ -6,7 +6,15 @@ import { Leader } from '../leaders/leader.entity.js';
 import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { LEADERS_ONLY_NAME_MESSAGE } from '../affiliates/affiliates.service.js';
-import { toMapAffiliate, AffiliateSqlRow, MapAffiliate, MapPlaceSummary, MapResponse, UnlocatedPlace } from './map-rows.js';
+import {
+  toMapAffiliate,
+  toMapResponse,
+  AffiliateSqlRow,
+  MapAffiliate,
+  MapResponse,
+  PlaceCountRow,
+  UnlocatedPlace,
+} from './map-rows.js';
 import { resolveMapScope, scopeFilter, MapUser, MapQuery } from './map-scope.js';
 
 export interface ExportRow {
@@ -85,76 +93,37 @@ export class MapService {
 
   // Solo conteos por puesto: es lo único que el mapa necesita para pintar marcadores.
   // La lista de afiliados de cada puesto se pide aparte, al abrir el marcador.
+  // Una sola pasada por los afiliados: primero se cuenta por puesto (una sola clave) y
+  // después se pegan los datos del puesto; de ahí salen también los totales (toMapResponse).
+  // Con 287 mil afiliados: 0,3 s (agrupando por todas las columnas del puesto, más otra
+  // pasada para los totales) → 0,04 s. El mapa se pone al día solo cada 30–60 s por cada
+  // persona que lo tiene abierto (docs/contexto.md, puntos 51 y 56).
   async getMap(user: MapUser, query: MapQuery): Promise<MapResponse> {
     const scope = await this.scopeFor(user, query);
     const filter = scopeFilter(scope);
     const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
 
-    const places = await this.query<
-      MapPlaceSummary & {
-        count: string | number;
-        approved: string | number;
-        uploaded: string | number;
-        recentUploads: string | number;
-        registeredVoters: string | number | null;
-      }
-    >(
+    const rows = await this.query<PlaceCountRow>(
       `SELECT vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision, vp.covered,
-              vp."registeredVoters",
-              count(*)::int AS count,
-              count(*) FILTER (WHERE a."photoStatus" = 'approved')::int AS approved,
-              -- Ya tiene foto, esté aprobada, por revisar o rechazada — a diferencia
-              -- de "approved", esto mide avance de SUBIDA, no de revisión.
-              count(*) FILTER (WHERE a."photoStatus" != 'pending')::int AS uploaded,
-              -- Para "Actividad reciente": cuántas se subieron en los últimos 30 min,
-              -- así se ve en el mapa dónde está pasando algo AHORA MISMO.
-              count(*) FILTER (WHERE a."uploadedAt" > NOW() - INTERVAL '30 minutes')::int AS "recentUploads"
-         FROM affiliates a
-         ${leaderJoin}
-         JOIN voting_places vp ON vp.key = a."votingPlaceKey"
-        WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL${filter.sql}
-        GROUP BY vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision, vp.covered, vp."registeredVoters"
-        ORDER BY count(*) DESC`,
+              vp."registeredVoters", s.count, s.approved, s.uploaded, s."recentUploads"
+         FROM (SELECT a."votingPlaceKey",
+                      count(*)::int AS count,
+                      count(*) FILTER (WHERE a."photoStatus" = 'approved')::int AS approved,
+                      -- Ya tiene foto, esté aprobada, por revisar o rechazada — a diferencia
+                      -- de "approved", esto mide avance de SUBIDA, no de revisión.
+                      count(*) FILTER (WHERE a."photoStatus" != 'pending')::int AS uploaded,
+                      -- Para "Actividad reciente": cuántas se subieron en los últimos 30 min,
+                      -- así se ve en el mapa dónde está pasando algo AHORA MISMO.
+                      count(*) FILTER (WHERE a."uploadedAt" > NOW() - INTERVAL '30 minutes')::int AS "recentUploads"
+                 FROM affiliates a
+                 ${leaderJoin}
+                WHERE true${filter.sql}
+                GROUP BY a."votingPlaceKey") s
+         LEFT JOIN voting_places vp ON vp.key = s."votingPlaceKey"
+        ORDER BY s.count DESC, vp.key`,
       filter.params,
     );
-
-    const [counts] = await this.query<{ total: number; located: number; noCensus: number; noCoordinates: number }>(
-      `SELECT count(*)::int AS total,
-              count(*) FILTER (WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL)::int AS located,
-              count(*) FILTER (WHERE vp.key IS NULL)::int AS "noCensus",
-              count(*) FILTER (WHERE vp.key IS NOT NULL AND (vp.lat IS NULL OR vp.lng IS NULL))::int AS "noCoordinates"
-         FROM affiliates a
-         ${leaderJoin}
-         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
-        WHERE true${filter.sql}`,
-      filter.params,
-    );
-
-    return {
-      places: places.map((p) => {
-        const count = Number(p.count);
-        const registeredVoters = p.registeredVoters == null ? null : Number(p.registeredVoters);
-        return {
-          ...p,
-          count,
-          approved: Number(p.approved),
-          uploaded: Number(p.uploaded),
-          recentUploads: Number(p.recentUploads),
-          covered: !!p.covered,
-          registeredVoters,
-          coveragePercent: registeredVoters ? Math.round((count / registeredVoters) * 1000) / 10 : null,
-        };
-      }),
-      unlocated: { noCensus: counts.noCensus, noCoordinates: counts.noCoordinates },
-      summary: {
-        total: counts.total,
-        located: counts.located,
-        noCensus: counts.noCensus,
-        noCoordinates: counts.noCoordinates,
-        places: places.length,
-        covered: places.filter((p) => p.covered).length,
-      },
-    };
+    return toMapResponse(rows);
   }
 
   // Los afiliados de UN puesto — lo que se carga al abrir un marcador.
@@ -174,20 +143,43 @@ export class MapService {
   }
 
   // Las últimas fotos subidas — para el panel de "Actividad en vivo" del mapa
-  // (el panel lo consulta cada pocos segundos). Mismo alcance por rol que el
-  // resto del mapa: un líder solo ve las suyas, un coordinador las de su equipo.
+  // (el panel lo consulta cada 8 s, por cada persona con el mapa abierto). Mismo
+  // alcance por rol que el resto del mapa: un líder solo ve las suyas, un
+  // coordinador las de su equipo. Primero las N últimas y después sus nombres:
+  // juntando antes, la base recorría a todos los afiliados (docs/contexto.md, punto 56).
+  // - Sin filtro (Admin, supervisor, visor): por el índice de la hora de subida
+  //   (AFFILIATE_UPLOADED_INDEX). Con 287 mil afiliados: de 0,03–1,1 s a 0,0003 s.
+  // - Con filtro (un coordinador o un líder): primero las fotos de ese equipo y después
+  //   las últimas. Por el índice, la base recorrería las fotos de toda la campaña buscando
+  //   las de un equipo que todavía no tiene (con 100 mil fotos: 0,09 s; así, 0,001 s).
   async getRecentPhotoUploads(user: MapUser, query: MapQuery, limit: number): Promise<MapAffiliate[]> {
     const scope = await this.scopeFor(user, query);
     const filter = scopeFilter(scope);
+    const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
     const page = Math.min(Math.max(limit, 1), 50);
+    const columns = 'a."personCedula", a."votingTable", a."photoStatus", a."uploadedAt", a."leaderCedula"';
 
+    const latest = filter.sql
+      ? `WITH team AS MATERIALIZED (
+           SELECT ${columns}
+             FROM affiliates a
+             ${leaderJoin}
+            WHERE a."uploadedAt" IS NOT NULL${filter.sql}
+         ),
+         latest AS (SELECT * FROM team ORDER BY "uploadedAt" DESC LIMIT ${page})`
+      : `WITH latest AS (
+           SELECT ${columns}
+             FROM affiliates a
+            WHERE a."uploadedAt" IS NOT NULL
+            ORDER BY a."uploadedAt" DESC
+            LIMIT ${page}
+         )`;
     const rows = await this.query<AffiliateSqlRow>(
-      `SELECT ${AFFILIATE_COLUMNS}
-         FROM affiliates a
+      `${latest}
+       SELECT ${AFFILIATE_COLUMNS}
+         FROM latest a
          ${AFFILIATE_JOINS}
-        WHERE a."uploadedAt" IS NOT NULL${filter.sql}
-        ORDER BY a."uploadedAt" DESC
-        LIMIT ${page}`,
+        ORDER BY a."uploadedAt" DESC`,
       filter.params,
     );
     return rows.map(toMapAffiliate);

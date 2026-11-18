@@ -1629,6 +1629,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - QA: `qa/escribe/e2e/60-eliminados.spec.mjs` (`[rec-…]`: pedagogo, usuario reservado, «Ya existió»,
         llamador, digitador y cupo, ayudante, pantalla y «Borrar TODAS») y la sección `rec` del checklist.
 
+50. **«En línea» en Credenciales no cuadra** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario: «me salen 8
+    [en línea] si no tengo a nadie» (Credenciales › Usuarios con acceso: el botón dice «En línea 1» y debajo «8 en
+    línea ahora»).
+    - Causa del 8: un error de programación en `CredentialsPanel.jsx` (`filteredUsers.filter(isOnline)`): la regla
+      recibe la posición de la fila en vez de la hora, y cuenta a todos los que alguna vez entraron. El botón «En
+      línea» sí está bien. Solo pasa ahí (revisadas las demás pantallas).
+    - El 1 del botón: la cuenta del Admin. Si es él, está bien. Pero «Entrar como soporte» también lo marca en
+      línea (el «sigo aquí» de la sesión de soporte pone la hora en la cuenta del Admin), aunque quien está es el
+      Super Admin.
+    - Propuesta: (1) «N en línea ahora» cuenta igual que el botón; (2) la sesión de soporte no marca al Admin en
+      línea (ni le suma actividad); (3) en la lista, la fila de quien está mirando dice «Tú».
+
 ## 10. Historial de entregas
 
 - **17 nov 2026** — Recuperar una cuenta eliminada (punto 49, ADR 0013), con «dale» sobre la maqueta y lo

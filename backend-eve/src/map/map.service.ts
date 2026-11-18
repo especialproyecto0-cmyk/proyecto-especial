@@ -408,9 +408,10 @@ export class MapService {
   }
 
   // El nombre de quien hace el cambio, como queda anotado: el de su ficha, o su usuario.
-  // El Super Admin dando soporte queda como soporte, no como el Admin.
+  // El Super Admin dando soporte queda como «Soporte de EVE», sin su usuario: lo que hace
+  // adentro no se le muestra a la campaña (como en el Historial; revisión de seguridad del punto 55).
   private async whoName(user: MarkUser): Promise<string> {
-    if (user.impersonatedBy) return `Soporte de EVE (${user.impersonatedBy})`;
+    if (user.impersonatedBy) return 'Soporte de EVE';
     if (user.personCedula) {
       const [p] = await this.query<{ name: string }>(
         `SELECT trim(concat_ws(' ', "firstName", "lastName")) AS name FROM persons WHERE cedula = $1`,

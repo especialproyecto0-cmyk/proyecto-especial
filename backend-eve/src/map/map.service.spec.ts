@@ -123,11 +123,11 @@ describe('MapService: «Cubierto» y la nota, de cada campaña (punto 55)', () =
     expect(query).not.toHaveBeenCalled();
   });
 
-  it('el Super Admin dando soporte queda como soporte, no como el Admin', async () => {
+  it('el Super Admin dando soporte queda como «Soporte de EVE», sin su usuario ni el del Admin', async () => {
     const { service, query } = buildService(false);
     query.mockResolvedValueOnce([{ covered: true, coveredBy: 'x', coveredAt: null }]);
     await service.setCovered({ ...admin, impersonatedBy: 'jorge.super' }, 'P1', true);
-    expect(query.mock.calls[0][1]).toEqual(['P1', true, 'Soporte de EVE (jorge.super)']);
+    expect(query.mock.calls[0][1]).toEqual(['P1', true, 'Soporte de EVE']);
   });
 
   it('varios a la vez: sin repetidos, solo los que cambian, y cuenta los cambiados', async () => {

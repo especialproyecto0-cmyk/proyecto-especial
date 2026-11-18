@@ -1721,7 +1721,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `AccountControls.jsx`, puesta en `App.jsx`); el botón solo la abre. Probado en el navegador como coordinador,
     líder y Admin tocando «Salir» apenas aparece. `[sup-discreto-gente]` vuelve a un solo toque.
 
-55. **Mapa de planeación más completo** — **Hecho, en la rama (18 nov 2026)**, con «DALE HAZLO» sobre la maqueta.
+55. **Mapa de planeación más completo** — **Hecho, en main (18 nov 2026)**, con «DALE HAZLO» sobre la maqueta.
     Lo por decidir quedó como se recomendó: lo ya marcado se copia a cada campaña con afiliados en ese puesto;
     «Cubierto» lo marcan Admin, supervisor y coordinador; la nota la escriben ellos y la ven todos los que ven el
     mapa. **Cómo quedó:**
@@ -1753,7 +1753,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       una nota del puesto); (4) filtros y orden de la lista (localidad, prioridad, cubierto; por afiliados, por
       cobertura más baja o por nombre); (5) resumen arriba que filtra al tocarlo; (6) Excel de puestos, una fila por
       puesto; (7) en el celular, «Mapa / Lista». Primero la maqueta.
-56. **«Actividad en vivo» y el mapa, livianos a gran escala** — **Hecho, en la rama (18 nov 2026)**, con «bueno
+56. **«Actividad en vivo» y el mapa, livianos a gran escala** — **Hecho, en main (18 nov 2026)**, con «bueno
     dale». El usuario: «ese tema de actividad en vivo, ¿está pesando para gran escala?». Medido en la base grande
     (287 mil afiliados), con todo deshecho al final:
     - **Actividad en vivo** (cada 8 s, por cada persona con el mapa abierto): para Admin, supervisor y visor recorre
@@ -1776,6 +1776,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       salen iguales que antes (comparadas en la base local y, en la grande, consulta vieja contra nueva).
 
 ## 10. Historial de entregas
+
+- **18 nov 2026** — Puntos 55 y 56 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
+  rápida de seguridad (fase 3 del plan, `docs/plan-seguridad.md`) sobre la rama contra main: rutas, tabla nueva,
+  SQL, descargas, navegador y la Edil, bien; un hallazgo bajo (n.º 2 en `docs/seguridad/hallazgos.md`): con el
+  Super Admin dando soporte, la ficha del puesto mostraba su usuario («Soporte de EVE (usuario)») a todos los que
+  ven el mapa; arreglado antes de subir (queda «Soporte de EVE»). Después del arreglo: servidor 1069 bien, lint
+  sin errores nuevos, y las pruebas del mapa de la QA, las que miran (10) y las que escriben (4), bien. El hallazgo
+  n.º 1 quedó arreglado en main.
 
 - **18 nov 2026** — Punto 55, en la rama (con «DALE HAZLO» sobre la maqueta): Mapa de planeación más completo.
   Buscar un colegio sin tildes (también los de la ciudad sin afiliados, en gris), la ficha del puesto en vez del

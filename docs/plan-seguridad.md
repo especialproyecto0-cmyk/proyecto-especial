@@ -61,10 +61,10 @@ más delicado aquí, para que no busque a ciegas:
 
 ## 4. Las dos sesiones, sin chocar
 
-- **Esta sesión** (rama `claude/ecstatic-maxwell-ky0tyy`) hace las fases 0, 1, 2 y 4. Es la dueña de
-  `.claude/skills/`, `docs/seguridad/` y `docs/plan-seguridad.md`.
-- **La otra sesión** sigue con su trabajo de siempre y no toca esas carpetas. Cuando el skill exista, corre la fase 3
-  sobre lo suyo antes de subir a `main`.
+- **La sesión de seguridad** (la otra, la que venía con transporte; el usuario le pidió empezar el 18 nov) hace las
+  fases 0, 1, 2 y 4. Es la dueña de `.claude/skills/`, `docs/seguridad/` y `docs/plan-seguridad.md`.
+- **La sesión de la rama `claude/ecstatic-maxwell-ky0tyy`** (la que escribió este plan) sigue con lo demás de la app
+  y no toca esas carpetas. Cuando el skill exista, corre la fase 3 sobre lo suyo antes de subir a `main`.
 - **Si un arreglo de seguridad toca algo que la otra sesión está cambiando**, se anota antes en `docs/contexto.md`
   (§9, punto 53) y se espera a que lo suba. Las dos traen `main` antes de empezar y antes de subir.
 - **Los números de punto en el contexto**: cada sesión usa el siguiente libre después de traer `main`. Si dos usan el
@@ -74,7 +74,7 @@ más delicado aquí, para que no busque a ciegas:
 
 ## 5. Estado
 
-- [ ] Fase 0: preparar el skill (falta el «dale»).
+- [ ] Fase 0: preparar el skill (el usuario se la pidió a la sesión de seguridad el 18 nov).
 - [ ] Fase 1: primera auditoría.
 - [ ] Fase 2: arreglos.
 - [ ] Fase 3: en cada entrega (cuando exista el skill).

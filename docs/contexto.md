@@ -1704,6 +1704,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `.claude/skills/`, `docs/seguridad/` y el plan); la de la rama `claude/ecstatic-maxwell-ky0tyy` sigue con lo
       demás y, cuando el skill exista, corre la revisión rápida sobre lo suyo antes de subir a main.
 
+54. **«Salir» se perdía recién abierta la pantalla** — **Programado (18 nov 2026)**, con «haz la 2» (lo que se vio en
+    la QA del 17 nov, punto 48). Causa: mientras carga, la pantalla del coordinador muestra un encabezado provisional
+    con su propio «Salir»; al llegar sus datos cambia al encabezado de verdad y el botón se vuelve a crear, y la
+    ventana «¿Cerrar sesión?» que estaba abierta se cerraba sola (lo mismo podía pasar en otras pantallas que
+    cambian de encabezado al cargar). Arreglo: la ventana es una sola para toda la app (`LogoutConfirmHost` en
+    `AccountControls.jsx`, puesta en `App.jsx`); el botón solo la abre. Probado en el navegador como coordinador,
+    líder y Admin tocando «Salir» apenas aparece. `[sup-discreto-gente]` vuelve a un solo toque.
+
 ## 10. Historial de entregas
 
 - **18 nov 2026** — Tres arreglos juntos, subidos a main (main no había avanzado):

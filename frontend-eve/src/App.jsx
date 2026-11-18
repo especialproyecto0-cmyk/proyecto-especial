@@ -10,6 +10,7 @@ import NoSignalBanner from './pages/NoSignalBanner.jsx'
 import ScreenBoundary from './pages/ScreenBoundary.jsx'
 import UpdateBanner from './pages/UpdateBanner.jsx'
 import NoticeHost from './pages/NoticeHost.jsx'
+import { LogoutConfirmHost } from './pages/AccountControls.jsx'
 import { clearPlatformSession, platformSession } from './utils/platformSession.js'
 import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js'
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
@@ -177,6 +178,8 @@ function App() {
         <UpdateBanner />
         {/* Los avisos de la app (ver utils/notice.js) */}
         <NoticeHost />
+        {/* «¿Cerrar sesión?», una sola para toda la app (ver AccountControls.jsx) */}
+        <LogoutConfirmHost />
         {!KNOWN_ROLES.includes(user.role) && (
           <div className="min-h-screen flex items-center justify-center bg-gray-50">
             <div className="text-center">

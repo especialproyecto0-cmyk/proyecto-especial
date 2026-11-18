@@ -18,4 +18,4 @@ informes completos de cada corrida quedan fuera del repositorio, en la carpeta t
 
 | # | Área | Qué pasa | Gravedad | Estado | Fecha |
 |---|---|---|---|---|---|
-| — | — | Todavía ninguno. | — | — | — |
+| 1 | Aislamiento entre campañas | «Cubierto» del Mapa de planeación se guarda en la tabla de puestos, que es una sola para todas las campañas: si una campaña marca un puesto como cubierto, las demás lo ven cubierto y lo pueden desmarcar. Lo encontró la otra sesión al revisar el mapa (punto 55 del contexto), sin auditoría; se propone arreglarlo dentro del punto 55. | media | confirmado | 18 nov 2026 |

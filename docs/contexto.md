@@ -1721,6 +1721,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     `AccountControls.jsx`, puesta en `App.jsx`); el botón solo la abre. Probado en el navegador como coordinador,
     líder y Admin tocando «Salir» apenas aparece. `[sup-discreto-gente]` vuelve a un solo toque.
 
+55. **Mapa de planeación más completo** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario: «en el mapa no
+    puedo consultar un colegio, ni quitar un cubierto de manera masiva… podríamos mejorarlo, hazme una propuesta».
+    - Hoy: el buscador filtra la lista por nombre, dirección o municipio, pero distingue tildes («jose» no encuentra
+      «JOSÉ») y no lleva al puesto; solo salen los puestos donde la campaña ya tiene afiliados. «Cubierto» es una
+      casilla por puesto, sin poder marcar o quitar varios, sin filtro y sin decir quién lo marcó.
+    - **Hallazgo:** «Cubierto» está en la tabla de puestos, que es de toda la plataforma: lo que marca una campaña lo
+      ven y lo pueden quitar las demás. Anotado en `docs/seguridad/hallazgos.md` (n.º 1); se propone arreglarlo aquí.
+    - Propuesta: (1) buscar un colegio sin importar tildes, con lista mientras se escribe, que lleve al puesto y abra
+      su ficha, incluidos los colegios de la ciudad donde todavía no hay afiliados (en gris, para planear); (2)
+      «Cubierto» en masa (casillas, «Seleccionar los N que se ven», marcar o quitar con confirmación), filtro
+      Cubiertos / Sin cubrir, quién y cuándo, y propio de cada campaña; (3) ficha del puesto en vez del globo
+      (cómo llegar, votantes y cobertura, fotos, afiliados por coordinador y líder con buscador, Excel del puesto y
+      una nota del puesto); (4) filtros y orden de la lista (localidad, prioridad, cubierto; por afiliados, por
+      cobertura más baja o por nombre); (5) resumen arriba que filtra al tocarlo; (6) Excel de puestos, una fila por
+      puesto; (7) en el celular, «Mapa / Lista». Primero la maqueta.
+
 ## 10. Historial de entregas
 
 - **18 nov 2026** — Punto 54: «Salir» ya no se pierde si se toca mientras la pantalla carga (la ventana «¿Cerrar

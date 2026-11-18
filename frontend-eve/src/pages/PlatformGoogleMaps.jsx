@@ -163,7 +163,8 @@ export default function PlatformGoogleMaps() {
           <div className="min-w-0 flex-[1_1_320px]">
             <h3 className="text-[15px] font-semibold">Probar Google</h3>
             <p className="text-[13px] text-ink-2">
-              Gasta 2 consultas gratis.
+              Hace una consulta de cada servicio (ubicar y medir el camino a pie) y dice cuál funciona y qué hacer si no. Usa 2 de las
+              gratis del mes y no lleva datos de nadie.
             </p>
           </div>
           <button type="button" onClick={test} disabled={testing} className={secondaryButton}>

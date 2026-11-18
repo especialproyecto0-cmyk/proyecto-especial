@@ -147,8 +147,8 @@ export default function PlatformCities({ onChanged }) {
             <h2 className="text-lg font-semibold text-gray-800">Ciudades</h2>
             <p className="text-sm text-gray-500">
               {view === 'pending'
-                ? 'Lo escrito que no es una ciudad de la lista.'
-                : 'Las que agregaste a la lista oficial de municipios.'}
+                ? 'Lo escrito que no es una ciudad de la lista, en todas las campañas. Se corrige en todas a la vez.'
+                : 'La lista de municipios de Colombia es fija; solo tú le agregas ciudades.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start">

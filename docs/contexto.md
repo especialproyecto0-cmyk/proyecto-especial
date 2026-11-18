@@ -1679,12 +1679,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       muestra una sola vez (contraseñas), los errores y lo que dice qué hacer cuando algo falla.
     - Primera ronda propuesta: Super Admin (todas sus pestañas) y la verificación en dos pasos del Admin (lista
       en el chat del 18 nov). Después, las pantallas del Admin y luego las de campo, pantalla por pantalla.
-    - **Primera ronda, hecha:** Campañas (sin el subtítulo ni el aviso azul; la tarjeta dice solo «Prendida»,
-      «Apagada» o «Pendiente»; «Quitar» en vez de «Quitársela (perdió el celular)»; «Apagar» y «Quitar» con una
-      línea y el código; «Nueva campaña» sin explicación; código de seguridad y eliminar más cortos), Modo discreto,
-      Respaldos (el Excel), Puntos de transporte, Google Maps, Verificación, Integrar, Movimientos, Barrios,
-      Ciudades y Seguridad; y lo del Admin (activarla, al entrar y «Seguridad de tu cuenta»). «¿Cómo funcionan?» de
-      Respaldos ya estaba plegado y se dejó. QA ajustada (`[trp-super]`, `[tra-probar]`, `[adm2-pantallas]`).
+    - **Primera ronda, hecha (solo los muy obvios):** al ver la lista, el usuario pidió quitar «solo los muy obvios».
+      Se quitaron: el subtítulo «cada campaña es un universo aparte», el aviso azul de la verificación, «(perdió el
+      celular)» del botón, «Se crea vacía…» y el texto bajo el interruptor al crear, los dos textos de Puntos de
+      transporte, «Lo usan las campañas…» de Google Maps, «Una campaña revisa a otra…» y «Con «+ Nueva
+      verificación»…» de Verificación, «Para entrar, EVE te pide…» de Seguridad, «Se arma en este computador…» de
+      Respaldos, y en «Seguridad de tu cuenta» «La pidió el Super Admin…», «Dónde tienes tu sesión abierta…» y
+      «Generar nuevos borra los de antes». Lo demás se dejó como estaba (las reglas de Integrar, lo de quitarle la
+      verificación a un Admin, apagarla, eliminar una campaña, el modo discreto y los textos acortados).
     - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
 
 ## 10. Historial de entregas

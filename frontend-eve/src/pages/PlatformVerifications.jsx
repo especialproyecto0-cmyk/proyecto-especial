@@ -155,7 +155,8 @@ function PlatformVerifications({ onIntegrate }) {
       )}
       {items.length > 0 && (
         <p className="text-[13px] text-ink-2">
-          Una campaña la verifica una sola a la vez.
+          Una campaña la verifica una sola a la vez. El reparto (quiénes verifican y cómo) lo hace el Admin de la campaña que verifica; aquí
+          también lo puedes ver y cambiar en «Ver cómo va».
         </p>
       )}
       {creating && (

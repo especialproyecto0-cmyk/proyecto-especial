@@ -161,6 +161,11 @@ export function CampaignDiscreet({ campaign: c, onChanged }) {
           </div>
           {c.discreet && <Preview name={name} />}
           {error && <p className="text-sm text-red-600">{error}</p>}
+          <p className="text-xs text-gray-500">
+            {c.discreet
+              ? 'Si lo apagas, la gente vuelve a ver EVE en todas partes (la app instalada se queda con el nombre neutro hasta que la instalen de nuevo).'
+              : 'Apagado: la campaña se ve como siempre, con el nombre EVE. A quienes estén adentro les cambia en menos de un minuto.'}
+          </p>
         </div>
       )}
     </div>
@@ -210,7 +215,8 @@ export function NeutralAddressCard() {
     <div className="bg-white rounded-lg shadow p-4 mb-8">
       <h2 className="font-medium text-gray-800 mb-1">Dirección neutra</h2>
       <p className="text-xs text-gray-500 mb-3">
-        Una para todas las campañas discretas: abierta desde ahí, la app no dice EVE.
+        Una para todas las campañas discretas. Abierta desde ahí, la app no dice EVE desde la entrada. Los mensajes que se reparten (el
+        usuario del ayudante, las credenciales del digitador) llevan esta dirección.
       </p>
       <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">

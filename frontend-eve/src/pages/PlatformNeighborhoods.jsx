@@ -107,8 +107,8 @@ function PlatformNeighborhoods({ onChanged }) {
             <h2 className="text-lg font-semibold text-gray-800">Barrios</h2>
             <p className="text-sm text-gray-500">
               {view === 'pending'
-                ? 'Lo que escribieron y no estaba en la lista.'
-                : 'La lista de barrios de todas las campañas.'}
+                ? 'Lo que escribieron y no estaba en la lista. Ya se puede escoger; tú decides si se queda.'
+                : 'La lista con la que se escoge el barrio en todas las campañas. Solo tú la cambias.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start">

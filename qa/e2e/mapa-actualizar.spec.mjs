@@ -13,24 +13,26 @@ test('[map-actualizar] Mapa: «Actualizado hace… · Actualizar» se pone al d�
   await page.goto('/#/mapa')
   await expect(page.getByText(/^Actualizado (ahora|hace)/)).toBeVisible({ timeout: 20_000 })
   await settle(page, 1200)
+  const refresh = async () => {
+    const n = asked
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
+    await expect.poll(() => asked, { message: '«Actualizar» pide el mapa otra vez' }).toBeGreaterThan(n)
+    await settle(page, 800)
+  }
+
+  // Ponerse al día no vuelve a encuadrar el mapa
+  const pane = () => page.locator('.leaflet-map-pane').evaluate((el) => el.style.transform)
+  const before = await pane()
+  await refresh()
+  expect(await pane(), 'el mapa no se movió').toBe(before)
+
+  // Y el puesto abierto sigue abierto
   const markers = page.locator('path.leaflet-interactive')
   test.skip((await markers.count()) === 0, 'sin puestos con ubicación en la campaña')
   await markers.first().click({ force: true })
   const popup = page.locator('.leaflet-popup')
   await expect(popup).toBeVisible()
-  const pane = () => page.locator('.leaflet-map-pane').evaluate((el) => el.style.transform)
-  // Al abrir el puesto, el mapa se corre un poco para que el globo quepa: se espera a que termine
-  await expect.poll(async () => {
-    const a = await pane()
-    await page.waitForTimeout(400)
-    return a === (await pane())
-  }).toBe(true)
-  const before = await pane()
-  const n = asked
-  await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
-  await expect.poll(() => asked, { message: '«Actualizar» pide el mapa otra vez' }).toBeGreaterThan(n)
-  await settle(page, 800)
-  expect(await pane(), 'el mapa no se movió').toBe(before)
+  await refresh()
   await expect(popup, 'el puesto sigue abierto').toBeVisible()
   await expectHealthy(page, w)
 })

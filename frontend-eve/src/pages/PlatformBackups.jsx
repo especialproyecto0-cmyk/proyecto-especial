@@ -314,8 +314,7 @@ function PlatformBackups() {
           subtitle={`Del respaldo ${ofText(dialog.backup.createdAt, data.now)}`}
           onClose={() => setDialog(null)}
         >
-          <p className="text-sm text-gray-600">Se arma en este computador; con muchos afiliados puede tardar un minuto.</p>
-          <div className="mt-3 space-y-2">
+          <div className="space-y-2">
             {dialog.backup.campaigns.map((c) => (
               <button
                 key={c.id}

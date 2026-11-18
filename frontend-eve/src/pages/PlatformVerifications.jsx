@@ -94,9 +94,6 @@ function PlatformVerifications({ onIntegrate }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <h2 className="text-[22px] font-semibold text-ink">Verificación</h2>
-          <p className="text-[15px] text-ink-2 max-w-3xl">
-            Una campaña revisa a otra, persona por persona, antes de integrarla. Al integrar solo pasa lo aprobado.
-          </p>
         </div>
         <button type="button" onClick={() => setCreating(true)} className={primary}>
           + Nueva verificación
@@ -122,7 +119,6 @@ function PlatformVerifications({ onIntegrate }) {
       {data && items.length === 0 && (
         <div className={`${card} text-center`}>
           <p className="text-[17px] font-semibold text-ink">Todavía no hay ninguna verificación</p>
-          <p className="text-[14px] text-ink-2 mt-1">Con «+ Nueva verificación» escoges qué campaña se revisa y cuál la revisa.</p>
         </div>
       )}
       {items.map((item) =>
@@ -159,8 +155,7 @@ function PlatformVerifications({ onIntegrate }) {
       )}
       {items.length > 0 && (
         <p className="text-[13px] text-ink-2">
-          Una campaña la verifica una sola a la vez. El reparto (quiénes verifican y cómo) lo hace el Admin de la campaña que verifica; aquí
-          también lo puedes ver y cambiar en «Ver cómo va».
+          Una campaña la verifica una sola a la vez.
         </p>
       )}
       {creating && (

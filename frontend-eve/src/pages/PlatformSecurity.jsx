@@ -66,7 +66,6 @@ function PlatformSecurity({ user, status, onChanged }) {
               <b className="font-medium">Activa</b>
               {status.enabledAt && <span className="text-ink-2"> · celular registrado el {dateText(status.enabledAt)}</span>}
             </p>
-            <p className="text-[14px] text-ink-2 mt-1">Para entrar, EVE te pide tu contraseña y el código de 6 números de tu celular.</p>
             <p
               className={`mt-3 rounded-card-sm px-3.5 py-2.5 text-[14px] ${low ? 'bg-amber-50 text-amber-900 border border-amber-300' : 'bg-field text-ink'}`}
             >

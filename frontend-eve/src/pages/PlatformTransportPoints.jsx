@@ -62,9 +62,6 @@ export default function PlatformTransportPoints() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex-1 min-w-[220px]">
           <h2 className="text-[18px] font-semibold text-ink">Puntos de transporte</h2>
-          <p className="text-[13px] text-ink-2">
-            A donde llegan los carros el día de elecciones. Cada campaña de la ciudad escoge los suyos.
-          </p>
         </div>
         <button type="button" onClick={() => setMapOpen(true)} className={secondaryButton}>
           Ver en el mapa
@@ -151,7 +148,6 @@ export default function PlatformTransportPoints() {
           Ver más (van {list.points.length} de {list.total})
         </button>
       )}
-      <p className="text-[13px] text-ink-2">Aquí no se ve nada de las campañas: ni sus carros, ni sus líderes, ni sus encargados.</p>
       {mapOpen && (
         <Suspense fallback={null}>
           <PlatformPointsMap

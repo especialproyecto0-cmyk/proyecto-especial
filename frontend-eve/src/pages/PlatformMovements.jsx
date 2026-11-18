@@ -194,8 +194,7 @@ function PlatformMovements({ campaigns, focusCampaignId, loading = false }) {
         </div>
         {data && (
           <p className="text-[13px] text-ink-2 mt-3">
-            Desde el {shortDay(data.since)} se anota todo lo que pasa en la campaña. Lo de antes se reconstruyó con la fecha de registro de
-            lo que hay hoy: no incluye lo que se borró antes de ese día.
+            Se anota todo desde el {shortDay(data.since)}; lo de antes es aproximado.
           </p>
         )}
       </div>

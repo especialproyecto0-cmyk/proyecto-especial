@@ -175,7 +175,7 @@ export function LoginCode({ ticket, who, onDone, onRestart }) {
       />
       {admin && (
         <p className="text-[13px] text-ink-2 leading-snug text-center mt-2">
-          ¿Perdiste el celular y los códigos? Pídele al Super Admin que te quite la verificación; después la activas con tu celular nuevo.
+          ¿Perdiste el celular? Pídele ayuda al Super Admin.
         </p>
       )}
       <button type="button" onClick={() => onRestart('')} className={`${linkButton} w-full`}>
@@ -399,7 +399,7 @@ export function LoginSetup({ ticket, who, username, onDone, onRestart }) {
     <>
       <Heading
         title={admin ? 'Protege tu cuenta de Admin' : 'Protege tu cuenta de Super Admin'}
-        text={admin ? `El Super Admin pidió que esta campaña use la verificación en dos pasos. ${why}` : why}
+        text={admin ? 'Para entrar, necesitas también un código de tu celular.' : why}
       />
       <QrSetup
         load={async () => (await api.post('/auth/login/setup', { ticket })).data}
@@ -407,12 +407,6 @@ export function LoginSetup({ ticket, who, username, onDone, onRestart }) {
         confirmLabel="Activar"
         onRestart={onRestart}
       />
-      {admin && (
-        <p className="text-[13px] text-ink-2 leading-snug mt-4">
-          Si no puedes hacerlo ahora, sal y vuelve cuando tengas el celular: sin activarla no puedes entrar. Si tienes un problema, escríbele
-          al Super Admin.
-        </p>
-      )}
       <button type="button" onClick={() => onRestart('')} className={`${linkButton} w-full mt-3`}>
         Entrar con otro usuario
       </button>

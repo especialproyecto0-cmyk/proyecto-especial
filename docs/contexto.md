@@ -1670,7 +1670,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       un coordinador o un líder, 20 a 40 ms.
     - Pruebas: `mapRefresh.test.js` y en la QA que mira `[map-actualizar]` (`qa/e2e/mapa-actualizar.spec.mjs`).
 
-52. **Quitar los textos que explican la app de más** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario,
+52. **Quitar los textos que explican la app de más** — **Primera ronda programada (18 nov 2026)**, con «dale hazlo así y lo subes a main». El usuario,
     con una captura del aviso azul de Super Admin › Campañas: «dime los mensajes innecesarios, como si me estuvieras
     explicando la app, ejemplo «(perdió el celular)»… siento que es innecesario de más».
     - Hay unos 670 textos largos en las pantallas. Criterio propuesto: se quita lo que explica cómo funciona algo
@@ -1679,6 +1679,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       muestra una sola vez (contraseñas), los errores y lo que dice qué hacer cuando algo falla.
     - Primera ronda propuesta: Super Admin (todas sus pestañas) y la verificación en dos pasos del Admin (lista
       en el chat del 18 nov). Después, las pantallas del Admin y luego las de campo, pantalla por pantalla.
+    - **Primera ronda, hecha:** Campañas (sin el subtítulo ni el aviso azul; la tarjeta dice solo «Prendida»,
+      «Apagada» o «Pendiente»; «Quitar» en vez de «Quitársela (perdió el celular)»; «Apagar» y «Quitar» con una
+      línea y el código; «Nueva campaña» sin explicación; código de seguridad y eliminar más cortos), Modo discreto,
+      Respaldos (el Excel), Puntos de transporte, Google Maps, Verificación, Integrar, Movimientos, Barrios,
+      Ciudades y Seguridad; y lo del Admin (activarla, al entrar y «Seguridad de tu cuenta»). «¿Cómo funcionan?» de
+      Respaldos ya estaba plegado y se dejó. QA ajustada (`[trp-super]`, `[tra-probar]`, `[adm2-pantallas]`).
+    - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
 
 ## 10. Historial de entregas
 

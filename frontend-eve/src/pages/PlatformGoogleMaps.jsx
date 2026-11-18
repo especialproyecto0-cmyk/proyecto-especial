@@ -156,9 +156,6 @@ export default function PlatformGoogleMaps() {
     <div className="space-y-4">
       <div>
         <h2 className="text-[18px] font-semibold text-ink">Google Maps</h2>
-        <p className="text-[13px] text-ink-2">
-          Lo usan las campañas para ubicar las casas y medir el camino a pie hasta el puesto. Es una sola cuenta para toda la plataforma.
-        </p>
       </div>
 
       <section aria-label="Probar Google" className="space-y-3 rounded-card bg-surface p-4 shadow-card-sm">
@@ -166,8 +163,7 @@ export default function PlatformGoogleMaps() {
           <div className="min-w-0 flex-[1_1_320px]">
             <h3 className="text-[15px] font-semibold">Probar Google</h3>
             <p className="text-[13px] text-ink-2">
-              Hace una consulta de cada servicio (ubicar y medir el camino a pie) y dice cuál funciona y qué hacer si no. Usa 2 de las
-              gratis del mes y no lleva datos de nadie.
+              Gasta 2 consultas gratis.
             </p>
           </div>
           <button type="button" onClick={test} disabled={testing} className={secondaryButton}>

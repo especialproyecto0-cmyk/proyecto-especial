@@ -16,7 +16,7 @@ import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
 import HistoryView from './HistoryView.jsx'
 import { CampaignDiscreet, DiscreetBadge, DiscreetCreateFields, NeutralAddressCard } from './PlatformDiscreet.jsx'
-import { AdminTwoFactorCreateField, AdminTwoFactorHint, CampaignAdminTwoFactor } from './PlatformAdminTwoFactor.jsx'
+import { AdminTwoFactorCreateField, CampaignAdminTwoFactor } from './PlatformAdminTwoFactor.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
 import { recoveryLeftText, recoveryLow } from '../utils/twoFactor.js'
@@ -168,7 +168,6 @@ function PlatformDashboard({ user, onLogout }) {
         <div className="flex justify-between items-start gap-3 mb-6">
           <div>
             <h1 className="text-xl font-bold text-gray-800">Campañas</h1>
-            <p className="text-sm text-gray-500">Super Admin — cada campaña es un universo aparte: nadie ve los datos de otra.</p>
           </div>
           <div className="flex flex-col items-end gap-1.5 shrink-0">
             <p className="text-sm font-medium text-gray-700">{user.firstName || user.username}</p>
@@ -282,7 +281,6 @@ function PlatformDashboard({ user, onLogout }) {
           <>
             {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-4">{error}</p>}
 
-            <AdminTwoFactorHint campaigns={campaigns} />
             <div className="space-y-3 mb-8">
               {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}
               {campaigns.map((c) => (
@@ -310,10 +308,7 @@ function PlatformDashboard({ user, onLogout }) {
             <NeutralAddressCard />
 
             <div className="bg-white rounded-lg shadow p-4">
-              <h2 className="font-medium text-gray-800 mb-1">Nueva campaña</h2>
-              <p className="text-xs text-gray-500 mb-4">
-                Se crea vacía, con su propio responsable (un Admin de esa campaña). La contraseña se muestra una sola vez.
-              </p>
+              <h2 className="font-medium text-gray-800 mb-4">Nueva campaña</h2>
 
               <form onSubmit={handleCreate} className="space-y-3">
                 <div>
@@ -523,7 +518,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
               <button onClick={() => setEditingCode(false)} className="text-xs text-gray-500 hover:text-gray-700 px-1">
                 Cancelar
               </button>
-              <p className="w-full text-xs text-gray-400">De 4 a 12 letras o números. Se lo pide a esta campaña para borrar datos.</p>
+              <p className="w-full text-xs text-gray-400">De 4 a 12 letras o números.</p>
             </div>
           ) : (
             <p className="text-xs text-gray-400 mt-0.5">
@@ -640,9 +635,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
             <>
               <p className="font-medium text-red-800 mb-1">Eliminar «{c.name}»</p>
               <p className="text-xs text-red-700 mb-2">
-                Se borran todos sus coordinadores, líderes, afiliados, usuarios y fotos. Antes se guarda un respaldo: durante 30 días la
-                puedes traer de vuelta, con sus fotos, desde la pestaña «Respaldos». Lo que ya integraste en otra campaña se queda allá (fue
-                una copia).
+                Se borra todo. Queda un respaldo por 30 días en «Respaldos».
               </p>
               <label className="text-xs text-red-800 block mb-1">
                 Escribe <span className="font-mono font-medium">{c.name}</span> para confirmar:

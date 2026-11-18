@@ -158,9 +158,6 @@ function AdminSecuritySheet({ user, status, onChanged, onClose }) {
           <p className="text-[15px] font-semibold text-ink">
             Verificación en dos pasos: activa{status?.enabledAt ? ` desde el ${shortDate(status.enabledAt)}` : ''}
           </p>
-          <p className="text-[13px] text-ink-2 mt-0.5 leading-snug">
-            La pidió el Super Admin para esta campaña: te pide el código cada vez que entras. Solo el Super Admin la puede apagar.
-          </p>
         </div>
 
         <div className={row}>
@@ -177,18 +174,13 @@ function AdminSecuritySheet({ user, status, onChanged, onClose }) {
           <div className="flex-1 min-w-[220px]">
             <p className="text-[15px] font-medium text-ink">Códigos de respaldo</p>
             <p className={`text-[13px] ${low ? 'text-amber-900' : 'text-ink-2'}`}>
-              {leftOfTotal(status?.recoveryLeft ?? 0, status?.recoveryTotal ?? 10)}{' '}
-              {low ? 'Genera nuevos y guárdalos.' : 'Generar nuevos borra los de antes.'}
+              {leftOfTotal(status?.recoveryLeft ?? 0, status?.recoveryTotal ?? 10)} {low && 'Genera nuevos y guárdalos.'}
             </p>
           </div>
           <button type="button" onClick={() => setAction({ id: 'codes', step: 'code' })} className={rowButton}>
             {ACTIONS.codes.button}
           </button>
         </div>
-
-        <p className="rounded-card-sm bg-field px-3.5 py-3 text-[13px] text-ink-2 leading-snug">
-          Dónde tienes tu sesión abierta sigue en «Abierta en N equipos», en el menú. Cerrar una sesión te pedirá el código.
-        </p>
 
         <div className="flex justify-end">
           <button

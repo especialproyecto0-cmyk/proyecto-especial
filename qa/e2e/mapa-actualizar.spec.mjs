@@ -19,6 +19,12 @@ test('[map-actualizar] Mapa: «Actualizado hace… · Actualizar» se pone al d�
   const popup = page.locator('.leaflet-popup')
   await expect(popup).toBeVisible()
   const pane = () => page.locator('.leaflet-map-pane').evaluate((el) => el.style.transform)
+  // Al abrir el puesto, el mapa se corre un poco para que el globo quepa: se espera a que termine
+  await expect.poll(async () => {
+    const a = await pane()
+    await page.waitForTimeout(400)
+    return a === (await pane())
+  }).toBe(true)
   const before = await pane()
   const n = asked
   await page.getByRole('button', { name: 'Actualizar', exact: true }).click()

@@ -53,12 +53,7 @@ function PlatformIntegrate({ onIntegrated, preset = null, onOpenVerify }) {
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-lg shadow p-4">
-        <p className="font-medium text-gray-800 mb-1">Integrar una campaña en otra</p>
-        <p className="text-xs text-gray-500 mb-3">
-          Es una copia: el origen no cambia. Lo que el destino ya tiene no se mueve (salvo que tú lo pidas en «Personas específicas»): si un
-          afiliado ya es de otro líder, gana quien lo tenía primero y queda en el reporte de Cruces. De las personas que ya existen solo se
-          rellenan los datos vacíos; la foto de cada persona pasa a quien aquí no tiene. Pedagogía, llamadas y usuarios no se copian.
-        </p>
+        <p className="font-medium text-gray-800 mb-3">Integrar una campaña en otra</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-start mb-3">
           <div>

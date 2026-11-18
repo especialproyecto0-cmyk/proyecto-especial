@@ -32,7 +32,7 @@ test('[trp-super] Super Admin: crea un punto de la ciudad, lo corrige y lo desac
   await page.goto('/')
   await settle(page, 800)
   await page.getByRole('tab', { name: 'Puntos de transporte' }).or(page.getByRole('button', { name: 'Puntos de transporte' })).first().click()
-  await expect(page.getByText('A donde llegan los carros el día de elecciones')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Puntos de transporte' })).toBeVisible()
   const name = `Punto nuevo QA ${RUN}`
   await page.getByRole('button', { name: '+ Nuevo punto' }).click()
   await page.getByLabel('Nombre del punto').fill(name)

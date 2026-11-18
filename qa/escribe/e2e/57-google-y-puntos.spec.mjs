@@ -41,7 +41,7 @@ test('[trp-super-mapa] Super Admin › Puntos de transporte › «Ver en el mapa
   const loose = await makePoint(F, 2, { name: `Mapa QA ${RUN} dos` })
   const w = await enterAs(page, 'superadmin')
   await openTab(page, 'Puntos de transporte')
-  await expect(page.getByText('A donde llegan los carros el día de elecciones')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Puntos de transporte' })).toBeVisible()
   await page.getByLabel('Buscar punto').fill(`Mapa QA ${RUN}`)
   await expect(page.getByRole('row', { name: new RegExp(placed.name) })).toBeVisible()
 

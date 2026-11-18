@@ -166,10 +166,10 @@ test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa
   const sw = page.getByRole('switch', { name: `Verificación en dos pasos del Admin en ${c.name}` })
   await expect(sw).toHaveAttribute('aria-checked', 'false')
   await sw.click()
-  expect(await closeNotice(page)).toContain('la activa con su celular la próxima vez que entre')
+  expect(await closeNotice(page)).toContain('Prendida en')
   await expect(sw).toHaveAttribute('aria-checked', 'true')
   const card = page.locator('div.shadow').filter({ has: sw })
-  await expect(card.getByText('Pendiente: la activa al entrar')).toBeVisible()
+  await expect(card.getByText('Pendiente', { exact: true })).toBeVisible()
   await expectHealthy(page, w)
 
   // El Admin, en su propio navegador
@@ -193,7 +193,7 @@ test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa
   // Activarla: QR, clave a mano, primer código (se envía solo) y los 10 códigos
   await typeLogin()
   await expect(p.getByRole('heading', { name: 'Protege tu cuenta de Admin' })).toBeVisible()
-  await expect(p.getByText('El Super Admin pidió que esta campaña use la verificación en dos pasos.', { exact: false })).toBeVisible()
+  await expect(p.getByText('Para entrar, necesitas también un código de tu celular.')).toBeVisible()
   await p.getByRole('button', { name: '¿No puedes escanear? Escribe la clave a mano' }).click()
   admin.secret = (await p.locator('b[data-secret]').innerText()).replace(/\s/g, '')
   await p.getByLabel('Escribe el código que te muestra la app').fill(await freshCode(admin))

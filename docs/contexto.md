@@ -1689,8 +1689,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       verificación a un Admin, apagarla, eliminar una campaña, el modo discreto y los textos acortados).
     - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
 
-53. **Skill de seguridad** — **Fase 0 hecha (18 nov 2026)**, en la rama de la sesión de seguridad
-    (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así»; falta la fase 1 (primera auditoría).
+53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
+    (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main»; falta la fase 1 (primera auditoría).
     El usuario preguntó si hacerlo ya o al terminar la app. Recomendación: hacerlo ya, pequeño, y que crezca con la app; la revisión a fondo, al final,
     antes de montar con los datos reales.
     - Un skill (`.claude/skills/seguridad/`) que se corre en cada entrega: revisa lo que cambió contra una lista
@@ -1717,7 +1717,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 - **18 nov 2026** — Seguridad, fase 0 (punto 53), con «dale, hazlo así»: el skill de Cloudflare
   (`.claude/skills/security-audit/`, sin cambios y revisado), el de EVE (`.claude/skills/eve-seguridad/`), el modelo de
-  amenazas y el resumen de hallazgos (vacío). No toca la app. En la rama; no en main todavía.
+  amenazas y el resumen de hallazgos (vacío). No toca la app. Subido a main con «súbelo a main» (main no había
+  avanzado y la otra sesión no tenía nada nuevo); sin código de la app, la QA de main sigue igual.
 
 - **18 nov 2026** — Tres arreglos juntos, subidos a main (main no había avanzado):
   - Punto 50: «N en línea ahora» de Credenciales cuenta lo mismo que el botón «En línea» (contaba a todos los que

@@ -215,7 +215,7 @@ test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa
 
   // Seguridad de tu cuenta: activa, los códigos que quedan y sin lista de equipos
   await p.getByRole('button', { name: 'Seguridad de tu cuenta' }).click()
-  await expect(p.getByText('te pide el código cada vez que entras', { exact: false })).toBeVisible()
+  await expect(p.getByText(/Verificación en dos pasos: activa desde el/)).toBeVisible()
   await expect(p.getByText('Te quedan 10 de 10.', { exact: false })).toBeVisible()
   await expect(p.getByText('Equipos donde no te pide el código')).toHaveCount(0)
   await p.getByRole('button', { name: 'Listo', exact: true }).click()

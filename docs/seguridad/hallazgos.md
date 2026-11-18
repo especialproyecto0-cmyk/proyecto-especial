@@ -1,0 +1,21 @@
+# Hallazgos de seguridad de EVE
+
+Resumen de lo que encuentran las auditorías (`docs/plan-seguridad.md`). Una fila por hallazgo, en palabras simples y
+**sin datos**: nada de cédulas, celulares, direcciones, claves, códigos de campaña ni pasos para aprovecharlo. Los
+informes completos de cada corrida quedan fuera del repositorio, en la carpeta temporal de la sesión que la hizo.
+
+- Gravedad (solo los confirmados): crítica, alta, media, baja o informativa.
+- Estado: confirmado (falta arreglarlo), por validar (falta un dato para saber si es real), arreglado (con la fecha y
+  el cambio), descartado.
+
+## Corridas
+
+| Fecha | Fase | Perfil | Qué se revisó | Resultado |
+|---|---|---|---|---|
+| — | — | — | Todavía no se ha corrido ninguna. | — |
+
+## Hallazgos
+
+| # | Área | Qué pasa | Gravedad | Estado | Fecha |
+|---|---|---|---|---|---|
+| — | — | Todavía ninguno. | — | — | — |

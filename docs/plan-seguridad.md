@@ -74,7 +74,12 @@ más delicado aquí, para que no busque a ciegas:
 
 ## 5. Estado
 
-- [ ] Fase 0: preparar el skill (el usuario se la pidió a la sesión de seguridad el 18 nov).
+- [x] Fase 0: preparar el skill — **hecha (18 nov 2026)** por la sesión de seguridad, con «dale, hazlo así»:
+      `.claude/skills/security-audit/` (el de Cloudflare sin cambios, commit `c1c8a8c`, ver su `ORIGEN.md`),
+      `.claude/skills/eve-seguridad/SKILL.md`, `docs/seguridad/modelo-de-amenazas.md` y `docs/seguridad/hallazgos.md`
+      (vacío). Las pruebas propias del skill de Cloudflare no se corrieron: el permiso de ejecutar código bajado de
+      internet quedó negado; sus dos validadores solo leen archivos (revisado) y se corren en la fase 1 si el usuario
+      da el permiso.
 - [ ] Fase 1: primera auditoría.
 - [ ] Fase 2: arreglos.
 - [ ] Fase 3: en cada entrega (cuando exista el skill).

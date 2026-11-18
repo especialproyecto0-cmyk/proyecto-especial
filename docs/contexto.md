@@ -1689,8 +1689,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       verificación a un Admin, apagarla, eliminar una campaña, el modo discreto y los textos acortados).
     - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
 
-53. **Skill de seguridad** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario preguntó si hacerlo ya o al
-    terminar la app. Recomendación: hacerlo ya, pequeño, y que crezca con la app; la revisión a fondo, al final,
+53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
+    (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main»; falta la fase 1 (primera auditoría).
+    El usuario preguntó si hacerlo ya o al terminar la app. Recomendación: hacerlo ya, pequeño, y que crezca con la app; la revisión a fondo, al final,
     antes de montar con los datos reales.
     - Un skill (`.claude/skills/seguridad/`) que se corre en cada entrega: revisa lo que cambió contra una lista
       fija de EVE (quién puede usar cada ruta, que una campaña no vea otra, que no se filtren cédulas, claves ni
@@ -1703,6 +1704,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       al otro Claude le digo que empiece la primera fase»: la auditoría la hace la otra sesión (dueña de
       `.claude/skills/`, `docs/seguridad/` y el plan); la de la rama `claude/ecstatic-maxwell-ky0tyy` sigue con lo
       demás y, cuando el skill exista, corre la revisión rápida sobre lo suyo antes de subir a main.
+    - **Fase 0 (18 nov):** el skill de Cloudflare va sin cambios en `.claude/skills/security-audit/` (versión fija, commit
+      `c1c8a8c`; `ORIGEN.md` dice qué se revisó antes de agregarlo: `SKILL.md` completo, los dos validadores solo
+      leen archivos, las guías sin comandos ni enlaces raros). Encima, `.claude/skills/eve-seguridad/SKILL.md`: las
+      reglas de EVE (solo en local, nada a la vista, informes fuera del repositorio, la auditoría no arregla, código de
+      afuera no se corre), qué es lo delicado en cada una de las 9 áreas y dónde está en el código, lo que ya existe y la
+      lista corta de cada entrega. Además `docs/seguridad/modelo-de-amenazas.md` y `docs/seguridad/hallazgos.md`
+      (vacío). Las pruebas propias del skill de Cloudflare no se corrieron (el permiso de ejecutar código bajado de
+      internet quedó negado).
 
 54. **«Salir» se perdía recién abierta la pantalla** — **Hecho, en main (18 nov 2026)**, con «haz la 2» (lo que se vio en
     la QA del 17 nov, punto 48). Causa: mientras carga, la pantalla del coordinador muestra un encabezado provisional
@@ -1715,7 +1724,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 ## 10. Historial de entregas
 
 - **18 nov 2026** — Punto 54: «Salir» ya no se pierde si se toca mientras la pantalla carga (la ventana «¿Cerrar
-  sesión?» es una sola para toda la app). Con «haz la 2» y «súbelo a main cuando pase» (main no había avanzado). Se
+  sesión?» es una sola para toda la app). Con «haz la 2» y «súbelo a main cuando pase» (se trajo main antes: la otra sesión había subido la fase 0 de seguridad, sin código de la app). Se
   revisó que lo de la dirección del puesto y el aviso de Google (las propuestas viejas) ya estaba en main desde el 14
   nov.
   - Pruebas: servidor 1054, pantallas 777; lint y compilación sin errores nuevos. Navegador: coordinador, líder y
@@ -1723,6 +1732,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   - QA completa que mira: 4991 bien, 0 fallas (17 saltadas). La primera vuelta falló en la prueba del caché de
     Informes (esperaba 10 ms fijos y con la máquina cargada no alcanzaba); ahora espera a que termine de armar.
   - QA completa que escribe: 134 bien, 0 fallas; `[sup-discreto-gente]` con un solo toque. La base quedó como estaba.
+- **18 nov 2026** — Seguridad, fase 0 (punto 53), con «dale, hazlo así»: el skill de Cloudflare
+  (`.claude/skills/security-audit/`, sin cambios y revisado), el de EVE (`.claude/skills/eve-seguridad/`), el modelo de
+  amenazas y el resumen de hallazgos (vacío). No toca la app. Subido a main con «súbelo a main» (main no había
+  avanzado y la otra sesión no tenía nada nuevo); sin código de la app, la QA de main sigue igual.
 
 - **18 nov 2026** — Tres arreglos juntos, subidos a main (main no había avanzado):
   - Punto 50: «N en línea ahora» de Credenciales cuenta lo mismo que el botón «En línea» (contaba a todos los que

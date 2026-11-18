@@ -1132,6 +1132,12 @@
     "tag": null
    },
    {
+    "id": "map-actualizar",
+    "what": "Deja abierto el Mapa de planeación con «Actividad reciente» mientras alguien sube fotos; abre un puesto y toca «Actualizar».",
+    "expect": "El mapa se pone al día solo (cada 30 s con «Actividad reciente», cada minuto con lo demás) y dice «Actualizado hace…». Ni se mueve ni se cierra el puesto abierto. Con la pestaña oculta no pide nada y al volver se pone al día.",
+    "tag": null
+   },
+   {
     "id": "map-prioridad",
     "what": "Cambia la vista y filtra por coordinador.",
     "expect": "Los colores y las cifras cambian.",

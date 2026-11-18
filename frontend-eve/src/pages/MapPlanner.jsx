@@ -20,6 +20,7 @@ import {
 } from '../utils/mapEncoding.js'
 import { showError } from '../utils/notice.js'
 import { sinceText } from '../utils/sinceText.js'
+import { refreshEvery, updatedText } from '../utils/mapRefresh.js'
 
 // Mapa de planeación: un círculo por puesto de votación, con los afiliados que votan ahí.
 // El backend ya limita lo que ve cada rol (líder: los suyos; coordinador: sus líderes; admin: todo).
@@ -90,20 +91,43 @@ function MapPlanner({ user }) {
   }, [coordinatorFilter, leaderFilter])
 
   const paramsKey = JSON.stringify(params)
+  // Sube cada vez que cambian los filtros: una respuesta que llega tarde con los filtros
+  // viejos se descarta. busy: no se piden dos a la vez (si el servidor tarda, no se apilan).
+  const generation = useRef(0)
+  const busy = useRef(false)
+  const [refreshedAt, setRefreshedAt] = useState(null)
+  const [refreshing, setRefreshing] = useState(false)
+  // quiet: ponerse al día solo (o con «Actualizar»): sin «Cargando...» y, si falla, se queda lo de antes
+  const loadMap = useCallback(
+    async (quiet) => {
+      if (quiet && busy.current) return
+      const gen = generation.current
+      busy.current = true
+      if (quiet) setRefreshing(true)
+      try {
+        const res = await api.get('/map/voting-places', { params })
+        if (gen === generation.current) {
+          setResult({ key: paramsKey, data: res.data })
+          setRefreshedAt(Date.now())
+        }
+      } catch (err) {
+        if (gen === generation.current && !quiet)
+          setResult({ key: paramsKey, error: err.response?.data?.message || 'No se pudo cargar el mapa' })
+      } finally {
+        busy.current = false
+        if (quiet) setRefreshing(false)
+      }
+    },
+    [params, paramsKey],
+  )
   useEffect(() => {
-    let cancelled = false
-    api
-      .get('/map/voting-places', { params })
-      .then((res) => {
-        if (!cancelled) setResult({ key: paramsKey, data: res.data })
-      })
-      .catch((err) => {
-        if (!cancelled) setResult({ key: paramsKey, error: err.response?.data?.message || 'No se pudo cargar el mapa' })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [params, paramsKey])
+    generation.current += 1
+    busy.current = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga async (setState llega después del await)
+    loadMap(false)
+  }, [loadMap])
+  // Se pone al día solo mientras se ve (ver utils/mapRefresh.js, punto 51)
+  useVisibleInterval(() => loadMap(true), refreshEvery(colorBy, isLeader))
 
   const loading = !result || result.key !== paramsKey
   const error = !loading ? (result.error ?? null) : null
@@ -292,6 +316,10 @@ function MapPlanner({ user }) {
             </div>
           )}
 
+          {data && !loading && (
+            <RefreshLine at={refreshedAt} refreshing={refreshing} onRefresh={() => loadMap(true)} />
+          )}
+
           {loading && <p className="order-2 md:order-none text-sm text-gray-500 text-center">Cargando...</p>}
           {error && <p className="order-2 md:order-none text-sm text-red-600 text-center">{error}</p>}
 
@@ -373,7 +401,7 @@ function MapPlanner({ user }) {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            {data && <FitAll places={data.places} />}
+            {data && <FitAll places={data.places} fitKey={result.key} />}
             <FlyTo target={flyTarget} />
             <ZoomWatch onZoom={setZoom} />
 
@@ -761,10 +789,10 @@ function PlacePopup({ place, params }) {
   )
 }
 
-// Encuadra todos los puestos la primera vez que llegan datos
-function FitAll({ places }) {
+// Encuadra todos los puestos la primera vez que llegan datos y al cambiar de filtro (fitKey).
+// Al ponerse al día solo no se mueve: quien está mirando un barrio se queda ahí (punto 51).
+function FitAll({ places, fitKey }) {
   const map = useMap()
-  const keys = places.map((p) => p.key).join(',')
   useEffect(() => {
     if (places.length >= 2) {
       map.fitBounds(
@@ -775,8 +803,28 @@ function FitAll({ places }) {
       map.setView([places[0].lat, places[0].lng], 15)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys])
+  }, [fitKey])
   return null
+}
+
+// «Actualizado hace 20 s · Actualizar»: qué tan fresco está el mapa (se pone al día solo)
+function RefreshLine({ at, refreshing, onRefresh }) {
+  const [now, setNow] = useState(() => Date.now())
+  useVisibleInterval(() => setNow(Date.now()), 10_000)
+  return (
+    <p className="order-2 md:order-none flex items-center justify-center gap-1.5 text-xs text-gray-500" aria-live="polite">
+      <span>{refreshing ? 'Actualizando…' : at ? updatedText(at, Math.max(now, at)) : ''}</span>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        onClick={onRefresh}
+        disabled={refreshing}
+        className="min-h-8 px-1 text-purple-700 font-medium hover:underline disabled:opacity-50"
+      >
+        Actualizar
+      </button>
+    </p>
+  )
 }
 
 function FlyTo({ target }) {

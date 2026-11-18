@@ -1646,7 +1646,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Pruebas: `accountStatus.test.js`, `users.controller.spec.ts` y en la QA que mira `[cre-enlinea]`
       (`qa/e2e/credenciales-enlinea.spec.mjs`).
 
-51. **Mapa de planeación: que se ponga al día solo** — **Propuesta (18 nov 2026)**; falta el «dale». El usuario: «la
+51. **Mapa de planeación: que se ponga al día solo** — **Programado (18 nov 2026)**, con «dale hazlo y lo subes a main». El usuario: «la
     actividad reciente siento que no se actualiza, toca darle refresh» y «revisa todas esas opciones del mapa al
     momento de actualizar».
     - Hoy: solo el panel «Actividad en vivo» (las últimas fotos) se pone al día solo, cada 8 s. Todo lo demás se
@@ -1660,6 +1660,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       reciente», cada 60 s con los otros modos), sin parpadear, sin mover el mapa ni cerrar el puesto abierto; se
       pausa con la pestaña oculta o el celular bloqueado y se pone al día al volver. Arriba: «Actualizado hace 20 s
       · Actualizar». Antes de entregar, medir cuánto le cuesta al servidor con una base grande.
+    - **Cómo quedó programado:** `MapPlanner.jsx` pide los puestos con `loadMap` y se pone al día solo con
+      `useVisibleInterval` (`utils/mapRefresh.js`: 30 s con «Actividad reciente», 60 s con lo demás y siempre 60 s
+      para los líderes, que son muchos). No se piden dos a la vez; si falla al ponerse al día, se queda lo de antes.
+      `FitAll` encuadra solo al llegar los datos de un filtro nuevo, no al ponerse al día. «Actualizado hace… ·
+      Actualizar» arriba de la lista.
+    - Medido en la base de carga (287 769 afiliados, coordenadas puestas dentro de una transacción que se
+      deshizo): el mapa completo de un Admin ~85 ms en el servidor (los puestos ~47 ms y los conteos ~35 ms); el de
+      un coordinador o un líder, 20 a 40 ms.
+    - Pruebas: `mapRefresh.test.js` y en la QA que mira `[map-actualizar]` (`qa/e2e/mapa-actualizar.spec.mjs`).
 
 ## 10. Historial de entregas
 

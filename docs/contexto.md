@@ -1704,7 +1704,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `.claude/skills/`, `docs/seguridad/` y el plan); la de la rama `claude/ecstatic-maxwell-ky0tyy` sigue con lo
       demás y, cuando el skill exista, corre la revisión rápida sobre lo suyo antes de subir a main.
 
-54. **«Salir» se perdía recién abierta la pantalla** — **Programado (18 nov 2026)**, con «haz la 2» (lo que se vio en
+54. **«Salir» se perdía recién abierta la pantalla** — **Hecho, en main (18 nov 2026)**, con «haz la 2» (lo que se vio en
     la QA del 17 nov, punto 48). Causa: mientras carga, la pantalla del coordinador muestra un encabezado provisional
     con su propio «Salir»; al llegar sus datos cambia al encabezado de verdad y el botón se vuelve a crear, y la
     ventana «¿Cerrar sesión?» que estaba abierta se cerraba sola (lo mismo podía pasar en otras pantallas que
@@ -1713,6 +1713,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     líder y Admin tocando «Salir» apenas aparece. `[sup-discreto-gente]` vuelve a un solo toque.
 
 ## 10. Historial de entregas
+
+- **18 nov 2026** — Punto 54: «Salir» ya no se pierde si se toca mientras la pantalla carga (la ventana «¿Cerrar
+  sesión?» es una sola para toda la app). Con «haz la 2» y «súbelo a main cuando pase» (main no había avanzado). Se
+  revisó que lo de la dirección del puesto y el aviso de Google (las propuestas viejas) ya estaba en main desde el 14
+  nov.
+  - Pruebas: servidor 1054, pantallas 777; lint y compilación sin errores nuevos. Navegador: coordinador, líder y
+    Admin tocando «Salir» apenas aparece; la base local quedó como estaba.
+  - QA completa que mira: 4991 bien, 0 fallas (17 saltadas). La primera vuelta falló en la prueba del caché de
+    Informes (esperaba 10 ms fijos y con la máquina cargada no alcanzaba); ahora espera a que termine de armar.
+  - QA completa que escribe: 134 bien, 0 fallas; `[sup-discreto-gente]` con un solo toque. La base quedó como estaba.
 
 - **18 nov 2026** — Tres arreglos juntos, subidos a main (main no había avanzado):
   - Punto 50: «N en línea ahora» de Credenciales cuenta lo mismo que el botón «En línea» (contaba a todos los que

@@ -1947,7 +1947,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         pila. En el análisis de antes salió como «bien» por error (la pantalla en blanco también «carga rápido»).
         Arreglado con un ciclo; lo mismo en «Cruzar listas» con un archivo de cientos de miles de filas.
 
-59. **Medir con la base grande antes de entregar y chequeo de escala antes de main** — **Hecho, en la rama (19 nov
+59. **Medir con la base grande antes de entregar y chequeo de escala antes de main** — **Hecho, en main (19 nov
     2026)**. El usuario: «¿por qué cuando se crearon no se hizo de una vez?» (lo del punto 58). Respuesta: cada
     pantalla se probaba con la campaña de prueba (cientos de afiliados) y la QA miraba que funcionara, no cuánto
     tardaba con 287 mil; los problemas solo salen con la base grande. El usuario: «dale, anótalo y arma el chequeo de
@@ -1984,7 +1984,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Totales de la Campaña); los listados con personas, por páginas o por coordinador; ordenar calculando la llave
         una vez por fila. Hasta que se arregle, el chequeo no pasa: el usuario decide si sube a main el chequeo antes.
 
-60. **Auxiliar del Visor (rol nuevo)** — **Hecho, en la rama (19 nov 2026; ADR 0014)**, con «si que el visor pueda borrar
+60. **Auxiliar del Visor (rol nuevo)** — **Hecho, en main (19 nov 2026; ADR 0014)**, con «si que el visor pueda borrar
     todo, dale hazlo así». El usuario: «hazme una propuesta de
     un rol aux que usará el Visor, solo es para darle credenciales a alguien para que ayude a poner las notas, crear las
     reuniones, agregar algún contacto». Hoy el jefe y su asistente usan el mismo usuario del Visor (punto 36).

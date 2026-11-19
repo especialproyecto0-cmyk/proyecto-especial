@@ -1775,6 +1775,25 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       líder, 1–3 ms. Las respuestas de Admin, supervisor, visor, coordinador y líder, con y sin filtros,
       salen iguales que antes (comparadas en la base local y, en la grande, consulta vieja contra nueva).
 
+57. **El Mapa de planeación con una ciudad grande** — **Propuesta (19 nov 2026)**; falta el «dale». El usuario:
+    «analiza cada sección si está diseñado a gran escala… también cómo se ve en la página». Medido con el código de
+    hoy: en la base grande (287 mil afiliados; todo deshecho al final) y en el navegador con una ciudad inventada
+    de 1.200 puestos con afiliados y 1.000 sin (sin tocar la base).
+    - Bien a gran escala: el mapa (44 ms para el Admin, 1–3 ms coordinador y líder, 4 KB comprimido), «Actividad en
+      vivo» (2 ms), los colegios sin afiliados (13 ms, solo al abrir o cambiar de filtro), la ficha del puesto más
+      grande (1.300 afiliados: 21 ms, 24 KB comprimido, por grupos plegados), el Excel del puesto (22 ms), el de
+      puestos (en el equipo), buscar (0,2–0,5 s), marcar varios (una consulta) y la nota. Solo Admin, supervisor y
+      visor tienen el mapa en el menú: con 20 abiertos, el servidor trabaja ~30 ms por segundo.
+    - **Problema serio (de antes, no de este cambio): «Excel de afiliados» del mapa con todos.** 287 mil filas: 1,8 s
+      la consulta y **15 s armando el archivo, con el servidor detenido para todos**, 148 MB (sin comprimir) y +1,5 GB
+      de memoria: en Railway puede tumbar el servidor. Propuesta: armarlo como el de Organización (con la tabla
+      compacta de Informes, ~7 s y +160 MB) o en el navegador, y comprimido.
+    - **En pantalla, con 1.200 puestos:** abrir tarda 3,5 s en computador y **10 s en un celular** (4× más lento);
+      cada filtro 0,5–0,8 s en computador y **2–5 s en el celular**, porque la lista pinta todos los puestos de una.
+      El resumen no cabe («300/1200» se corta en el celular) y faltan los puntos de miles («1.200»). Propuesta: la
+      lista muestra los primeros 100 y «Ver 100 más» (buscar y filtrar siguen sobre todos); el mapa pinta los
+      círculos en «canvas» (más liviano con miles); el resumen en dos filas en el celular y con puntos de miles.
+
 ## 10. Historial de entregas
 
 - **18 nov 2026** — Puntos 55 y 56 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión

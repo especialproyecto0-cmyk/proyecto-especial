@@ -835,6 +835,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **No va (decidido con el usuario el 10 nov 2026):** el cierre y el cobro (volantes devueltos, cuadre
       con la cuenta de la empresa). Eso lo maneja la empresa externa; EVE se queda en la planeación y el día.
     - Pregunta abierta: ¿el Supervisor ve Transporte (hoy no)?
+    - **Aclaración del usuario (19 nov 2026), propuesta sin aprobar:** «Los carros recomendados que crea el
+      coordinador pueden ir a cualquier líder, indiferentemente quien lo crea; no van al mismo coordinador; entonces un
+      coordinador puede crear los carros que quiera» (el mensaje llegó cortado). Hoy el día ya funciona así: la placa de
+      confianza se reconoce en cualquier punto y la entrega cuenta para el coordinador del líder que se la lleva. Lo que
+      choca es la planeación: no deja anotar más que su número («Ya anotaste tus N carros…»), sin carros no deja anotar,
+      y los de confianza se restan del número de quien los anotó, en su punto («tiene 10, anotó 3: la empresa pone
+      7»). Propuesta: sin tope por coordinador; cada carro de confianza con el punto donde va a llegar (por defecto el
+      del coordinador) y se resta de lo que pone la empresa en ese punto, no del número del coordinador; la placa una
+      sola vez en la campaña (si otro ya la anotó, se dice quién); corregir o quitar solo quien lo anotó (y el admin).
+      Preguntas al usuario: ¿restan de lo que pone la empresa (por punto) o la empresa manda todos y los de confianza
+      son de más? ¿Puede anotar un coordinador sin carros asignados?
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil

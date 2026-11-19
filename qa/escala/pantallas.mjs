@@ -136,6 +136,10 @@ async function login(username) {
 const level = (value, limit) => (value > limit.falla ? 'falla' : value > limit.aviso ? 'aviso' : 'bien')
 const worst = (...levels) => (levels.includes('falla') ? 'falla' : levels.includes('aviso') ? 'aviso' : 'bien')
 
+// Los pedidos al servidor que cuentan. Los canales en vivo (Transporte › El día y el encargado de punto: …/stream)
+// quedan abiertos mientras la pantalla está abierta: no se esperan.
+const counts = (r) => r.url().startsWith(API) && !/\/stream(\?|$)/.test(new URL(r.url()).pathname)
+
 // Abre una pantalla y espera a que deje de pedir datos (1,5 s sin pedidos al servidor; hasta 60 s)
 async function measure(browser, session, role, screen, hash, phone) {
   const context = await browser.newContext({ viewport: phone ? PHONE : DESK, locale: 'es-CO', timezoneId: 'America/Bogota' })
@@ -160,13 +164,13 @@ async function measure(browser, session, role, screen, hash, phone) {
   let requests = 0
   const failed = []
   page.on('request', (r) => {
-    if (!r.url().startsWith(API)) return
+    if (!counts(r)) return
     inflight++
     requests++
     lastChange = Date.now()
   })
   const done = async (r, broken) => {
-    if (!r.url().startsWith(API)) return
+    if (!counts(r)) return
     inflight = Math.max(0, inflight - 1)
     lastChange = Date.now()
     const res = broken ? null : await r.response().catch(() => null)

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { Meeting, MeetingAttendee, MeetingGuest, MeetingPhoto } from './notebook.entities.js';
@@ -25,6 +25,7 @@ import {
   type ListGroups,
 } from './notebook.rules.js';
 import { canUseSearchIndex, likePattern, personNameOrder, personSearchCondition } from '../people/person-search.js';
+import { NOT_YOURS, authorOf, byLabel, canChange, type NotebookActor } from './notebook-actor.js';
 import { ROWS_PER_INSERT, inParts } from '../shared/in-parts.js';
 import {
   deletePhoto,
@@ -104,7 +105,8 @@ export class MeetingsService {
 
   // Las reuniones con sus filtros, de a 30: cuántas hay en cada botón (Próximas,
   // Hoy, Pasadas, Sin terminar), el resumen de lo filtrado y los lugares más usados
-  async list(ownerUserId: number, query: Record<string, unknown>, now = new Date()) {
+  // by: quien mira (para «Creada por …» y si la puede cambiar)
+  async list(ownerUserId: number, query: Record<string, unknown>, now = new Date(), by?: NotebookActor) {
     const { search, limit, offset } = pageOf(query);
     const { from: todayStart, to: tomorrowStart } = colombiaDayRange(colombiaToday(now));
     const params: unknown[] = [ownerUserId, now, todayStart, tomorrowStart];
@@ -148,7 +150,7 @@ export class MeetingsService {
     const order = whenKey === 'upcoming' ? `m."startsAt", m.id` : `m."startsAt" DESC, m.id DESC`;
     const [rows, [counts], [summary], places] = await Promise.all([
       this.meetingsRepository.query(
-        `SELECT m.id, m.name, m.place, m."startsAt", m."finishedAt", c.total, c.here, c.guests, c.photos
+        `SELECT m.id, m.name, m.place, m."startsAt", m."finishedAt", c.total, c.here, c.guests, c.photos, m."authorUserId", m."authorName"
            ${from} WHERE ${where} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`,
         params,
       ),
@@ -171,7 +173,8 @@ export class MeetingsService {
         [ownerUserId],
       ) as Promise<Array<{ place: string; meetings: number }>>,
     ]);
-    return { rows, total: summary.meetings, counts, summary, places };
+    const view = (r: { authorUserId: number | null; authorName: string | null }) => ({ ...r, by: byLabel(by, r), canChange: canChange(by, r.authorUserId) });
+    return { rows: (rows as Array<{ authorUserId: number | null; authorName: string | null }>).map(view), total: summary.meetings, counts, summary, places };
   }
 
   private async mine(ownerUserId: number, id: number): Promise<Meeting> {
@@ -180,8 +183,14 @@ export class MeetingsService {
     return meeting;
   }
 
-  // La reunión con toda su lista (para pasar lista, también sin señal)
-  async detail(ownerUserId: number, id: number) {
+  // Un auxiliar no puede cambiar ni borrar lo que no creó (ver notebook-actor.ts)
+  private assertCan(by: NotebookActor | undefined, authorUserId: number | null) {
+    if (!canChange(by, authorUserId)) throw new ForbiddenException(NOT_YOURS);
+  }
+
+  // La reunión con toda su lista (para pasar lista, también sin señal). canChange: si quien
+  // mira puede cambiarla o borrarla (el auxiliar, solo las suyas)
+  async detail(ownerUserId: number, id: number, by?: NotebookActor) {
     const meeting = await this.mine(ownerUserId, id);
     const [attendees, guests, photoRows] = await Promise.all([
       this.attendeesRepository.query(`SELECT ${ATTENDEE_COLUMNS} FROM meeting_attendees a WHERE a."meetingId" = $1 ORDER BY a.id`, [id]),
@@ -194,10 +203,22 @@ export class MeetingsService {
         createdAt: p.createdAt,
         thumbUrl: await photoThumbUrl(p.photoPath, p.createdAt),
         url: await photoViewUrl(p.photoPath, p.createdAt),
+        authorName: p.authorName,
+        canRemove: canChange(by, meeting.authorUserId) || canChange(by, p.authorUserId),
       })),
     );
     return {
-      meeting: { id: meeting.id, name: meeting.name, place: meeting.place, startsAt: meeting.startsAt, finishedAt: meeting.finishedAt },
+      meeting: {
+        id: meeting.id,
+        name: meeting.name,
+        place: meeting.place,
+        startsAt: meeting.startsAt,
+        finishedAt: meeting.finishedAt,
+        authorUserId: meeting.authorUserId,
+        authorName: meeting.authorName,
+        by: byLabel(by, meeting),
+        canChange: canChange(by, meeting.authorUserId),
+      },
       attendees,
       guests: guests.map((g) => ({ id: g.id, clientId: g.clientId, name: g.name, phone: g.phone, note: g.note, createdAt: g.createdAt })),
       photos,
@@ -296,12 +317,14 @@ export class MeetingsService {
     return listSummary(list);
   }
 
-  async create(ownerUserId: number, body: Record<string, unknown>, now = new Date()) {
+  async create(ownerUserId: number, body: Record<string, unknown>, now = new Date(), by?: NotebookActor) {
     const input = cleanMeetingInput(body, now);
     if ('error' in input) throw new BadRequestException(input.error);
     const { groups, list } = await this.resolve(ownerUserId, body.groups);
     const id = await this.meetingsRepository.manager.transaction(async (em) => {
-      const meeting = await em.save(em.create(Meeting, { ownerUserId, ...input, finishedAt: null, groups: groups as unknown as Record<string, unknown> }));
+      const meeting = await em.save(
+        em.create(Meeting, { ownerUserId, ...input, finishedAt: null, groups: groups as unknown as Record<string, unknown>, ...authorOf(by) }),
+      );
       for (const part of inParts(list, ROWS_PER_INSERT)) {
         await em.insert(
           MeetingAttendee,
@@ -310,7 +333,7 @@ export class MeetingsService {
       }
       return meeting.id;
     });
-    return this.detail(ownerUserId, id);
+    return this.detail(ownerUserId, id, by);
   }
 
   // ---- Agregar a la lista de una reunión que ya existe ----
@@ -394,18 +417,21 @@ export class MeetingsService {
   }
 
   // «Quitar este grupo»: los de ese grupo que no han llegado (los que llegaron se quedan)
-  async removeGroup(ownerUserId: number, id: number, groupCedula: string) {
+  async removeGroup(ownerUserId: number, id: number, groupCedula: string, by?: NotebookActor) {
     if (!isPersonKey(groupCedula)) throw new BadRequestException('El grupo no es válido');
-    await this.mine(ownerUserId, id);
+    this.assertCan(by, (await this.mine(ownerUserId, id)).authorUserId);
     const result = await this.attendeesRepository.delete({ meetingId: id, groupCedula, arrivedAt: IsNull() });
     return { removed: result.affected ?? 0 };
   }
 
-  async update(ownerUserId: number, id: number, body: Record<string, unknown>, now = new Date()) {
+  // Terminar (o seguir) la reunión lo puede hacer quien pasa lista; el nombre, el lugar y la
+  // fecha, solo quien la creó o el Visor
+  async update(ownerUserId: number, id: number, body: Record<string, unknown>, now = new Date(), by?: NotebookActor) {
     const patch = cleanMeetingPatch(body, now);
     if ('error' in patch) throw new BadRequestException(patch.error);
-    await this.mine(ownerUserId, id);
+    const current = await this.mine(ownerUserId, id);
     const { finished, ...fields } = patch;
+    if (Object.keys(fields).length > 0) this.assertCan(by, current.authorUserId);
     const changes: { name?: string; place?: string; startsAt?: Date; finishedAt?: Date | null } = { ...fields };
     if (finished !== undefined) changes.finishedAt = finished ? now : null;
     await this.meetingsRepository.update({ id, ownerUserId }, changes);
@@ -413,8 +439,8 @@ export class MeetingsService {
     return { id: meeting.id, name: meeting.name, place: meeting.place, startsAt: meeting.startsAt, finishedAt: meeting.finishedAt };
   }
 
-  async remove(ownerUserId: number, id: number) {
-    await this.mine(ownerUserId, id);
+  async remove(ownerUserId: number, id: number, by?: NotebookActor) {
+    this.assertCan(by, (await this.mine(ownerUserId, id)).authorUserId);
     const photos = await this.photosRepository.find({ where: { meetingId: id } });
     await this.meetingsRepository.manager.transaction(async (em) => {
       await em.delete(MeetingAttendee, { meetingId: id });
@@ -488,9 +514,9 @@ export class MeetingsService {
     return attendee;
   }
 
-  async removePerson(ownerUserId: number, id: number, cedula: string) {
+  async removePerson(ownerUserId: number, id: number, cedula: string, by?: NotebookActor) {
     if (!isPersonKey(cedula)) throw new BadRequestException('La persona no es válida');
-    await this.mine(ownerUserId, id);
+    this.assertCan(by, (await this.mine(ownerUserId, id)).authorUserId);
     await this.attendeesRepository.delete({ meetingId: id, personCedula: cedula });
     return { removed: true };
   }
@@ -510,8 +536,8 @@ export class MeetingsService {
     return { id: guest.id, clientId: guest.clientId, name: guest.name, phone: guest.phone, note: guest.note, createdAt: guest.createdAt };
   }
 
-  async removeGuest(ownerUserId: number, id: number, guestId: number) {
-    await this.mine(ownerUserId, id);
+  async removeGuest(ownerUserId: number, id: number, guestId: number, by?: NotebookActor) {
+    this.assertCan(by, (await this.mine(ownerUserId, id)).authorUserId);
     await this.guestsRepository.delete({ id: guestId, meetingId: id });
     return { removed: true };
   }
@@ -529,23 +555,27 @@ export class MeetingsService {
     if (count >= MAX_PHOTOS) throw new BadRequestException(`Cada reunión guarda hasta ${MAX_PHOTOS} fotos`);
   }
 
-  async savePhoto(ownerUserId: number, id: number, photoPath: unknown) {
+  async savePhoto(ownerUserId: number, id: number, photoPath: unknown, by?: NotebookActor) {
     await this.mine(ownerUserId, id);
     if (!isMeetingPhotoKey(photoPath, id)) throw new BadRequestException('Foto inválida');
     await this.roomForPhoto(id);
-    const saved = await this.photosRepository.save(this.photosRepository.create({ meetingId: id, photoPath }));
+    const saved = await this.photosRepository.save(this.photosRepository.create({ meetingId: id, photoPath, ...authorOf(by) }));
     return {
       id: saved.id,
       createdAt: saved.createdAt,
       thumbUrl: await photoThumbUrl(saved.photoPath, saved.createdAt),
       url: await photoViewUrl(saved.photoPath, saved.createdAt),
+      authorName: saved.authorName,
+      canRemove: true,
     };
   }
 
-  async removePhoto(ownerUserId: number, id: number, photoId: number) {
-    await this.mine(ownerUserId, id);
+  // Un auxiliar borra las fotos que subió él o las de sus reuniones
+  async removePhoto(ownerUserId: number, id: number, photoId: number, by?: NotebookActor) {
+    const meeting = await this.mine(ownerUserId, id);
     const photo = await this.photosRepository.findOne({ where: { id: photoId, meetingId: id } });
     if (!photo) return { removed: true };
+    if (!canChange(by, meeting.authorUserId)) this.assertCan(by, photo.authorUserId);
     await this.photosRepository.delete({ id: photoId });
     await this.removePhotoFiles(photo.photoPath);
     return { removed: true };
@@ -554,6 +584,21 @@ export class MeetingsService {
   private async removePhotoFiles(key: string) {
     // Si Amazon no responde, la foto queda huérfana pero la reunión ya no la usa
     await Promise.all([deletePhoto(key), deletePhoto(thumbKeyOf(key))]).catch(() => undefined);
+  }
+
+  // ---- La ficha corta (el Auxiliar del Visor no ve la ficha completa de la campaña) ----
+
+  // Quién es, de quién, su celular, y cuántas reuniones de la libreta tuvo y a cuántas fue
+  async card(ownerUserId: number, cedula: string) {
+    const [row] = await this.describe([cedula], `AND (c."personCedula" IS NOT NULL OR l."personCedula" IS NOT NULL OR a."personCedula" IS NOT NULL)`);
+    if (!row) throw new NotFoundException('No encontramos a esa persona en la campaña');
+    const c = fromDescribed(row, 0);
+    const [meetings] = (await this.attendeesRepository.query(
+      `SELECT count(*)::int AS invited, (count(*) FILTER (WHERE a."arrivedAt" IS NOT NULL))::int AS went
+         FROM meeting_attendees a JOIN meetings m ON m.id = a."meetingId" WHERE m."ownerUserId" = $1 AND a."personCedula" = $2`,
+      [ownerUserId, cedula],
+    )) as Array<{ invited: number; went: number }>;
+    return { cedula: c.personCedula, name: c.name, role: c.role, detail: c.detail, phone: row.phone ?? null, meetings };
   }
 
   // ---- Buscar a quién traer ----

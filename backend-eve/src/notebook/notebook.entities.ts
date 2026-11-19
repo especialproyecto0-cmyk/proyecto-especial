@@ -39,6 +39,14 @@ export class NotebookNote {
   @Column({ type: 'boolean', default: false })
   remindDone: boolean;
 
+  // Quién la hizo, si fue un Auxiliar del Visor (ver notebook-actor.ts); null: el Visor
+  @Column({ type: 'int', nullable: true })
+  authorUserId: number | null;
+
+  // Su nombre ese día («Ana Rojas»), para «por Ana» aunque después lo quiten
+  @Column({ type: 'text', nullable: true })
+  authorName: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
@@ -71,6 +79,14 @@ export class Meeting {
   // Cómo se armó la lista (coordinadores, «Líderes de…», personas sueltas)
   @Column({ type: 'jsonb', default: () => `'{}'::jsonb` })
   groups: Record<string, unknown>;
+
+  // Quién la hizo, si fue un Auxiliar del Visor (ver notebook-actor.ts); null: el Visor
+  @Column({ type: 'int', nullable: true })
+  authorUserId: number | null;
+
+  // Su nombre ese día («Ana Rojas»), para «por Ana» aunque después lo quiten
+  @Column({ type: 'text', nullable: true })
+  authorName: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
@@ -175,6 +191,14 @@ export class MeetingPhoto {
   @Column({ type: 'text' })
   photoPath: string;
 
+  // Quién la subió, si fue un Auxiliar del Visor (ver notebook-actor.ts); null: el Visor
+  @Column({ type: 'int', nullable: true })
+  authorUserId: number | null;
+
+  // Su nombre ese día («Ana Rojas»), para «por Ana» aunque después lo quiten
+  @Column({ type: 'text', nullable: true })
+  authorName: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }
@@ -230,6 +254,14 @@ export class NotebookContact {
   @Column()
   ownerUserId: number;
 
+  // Quién lo agregó, si fue un Auxiliar del Visor (ver notebook-actor.ts); null: el Visor
+  @Column({ type: 'int', nullable: true })
+  authorUserId: number | null;
+
+  // Su nombre ese día («Ana Rojas»), para «por Ana» aunque después lo quiten
+  @Column({ type: 'text', nullable: true })
+  authorName: string | null;
+
   // Lo pone el celular: si se guardó sin señal y se manda dos veces, entra una
   @Column({ type: 'text' })
   clientId: string;
@@ -274,6 +306,13 @@ export class NotebookContact {
 
   @Column({ type: 'timestamptz', nullable: true })
   sentAt: Date | null;
+
+  // Quién lo mandó, si fue un Auxiliar del Visor (el Admin ve «La mandó Ana Rojas, auxiliar de…»)
+  @Column({ type: 'int', nullable: true })
+  sentByUserId: number | null;
+
+  @Column({ type: 'text', nullable: true })
+  sentByName: string | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   decidedAt: Date | null;

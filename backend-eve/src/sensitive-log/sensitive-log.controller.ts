@@ -20,6 +20,7 @@ const CAMPAIGN_ROLES = [
   'llamador',
   'digitador',
   'ayudante',
+  'visor_aux',
   'encargado_punto',
 ];
 

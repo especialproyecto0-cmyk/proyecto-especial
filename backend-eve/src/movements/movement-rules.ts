@@ -230,6 +230,7 @@ export const ROLE_TEXT: Record<string, string> = {
   coordinator: 'Coordinador',
   ayudante: 'Ayudante',
   viewer: 'Visor',
+  visor_aux: 'Auxiliar del Visor',
   leader: 'Líder',
 };
 

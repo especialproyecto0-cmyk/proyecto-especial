@@ -329,6 +329,33 @@ export const DIGITIZER_REACTIVATE = oneDigitizer((w) => `Reactivó la cuenta de 
 export const DIGITIZER_RESET = oneDigitizer((w) => `Le cambió la clave a ${w}`, { tags: ['Se cerraron sus sesiones'] });
 export const DIGITIZER_REMOVE = oneDigitizer((w) => `Quitó a ${w} de los digitadores`, { tags: ['Lo que digitó se queda', 'Queda en Eliminados'] });
 
+// ---- Auxiliares del Visor (Credenciales › Auxiliares del Visor; punto 60): una cuenta por ruta, por su id ----
+
+const auxName = async (ctx: SensitiveContext): Promise<string | null> => {
+  const id = Number(ctx.req.params?.id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const rows = await ctx.log.tenantQuery<{ name: string | null }>(
+    ctx.campaignId,
+    (s) =>
+      `SELECT nullif(trim(concat_ws(' ', p."firstName", p."lastName")), '') AS name
+         FROM ${s}.users u LEFT JOIN ${s}.persons p ON p.cedula = u."personCedula" WHERE u.id = $1 AND u.role = 'visor_aux'`,
+    [id],
+  );
+  return rows[0]?.name ?? null;
+};
+const oneAux = (title: (who: string) => string, tags: string[] = []): SensitiveSpec<string | null> => ({
+  before: (ctx) => auxName(ctx),
+  after: ({ prior }) => ({ kind: 'cuenta', title: title(prior ? `${prior} (Auxiliar del Visor)` : 'un Auxiliar del Visor'), people: 1, tags }),
+});
+
+export const VISOR_AUX_CREATED: SensitiveSpec = {
+  after: (ctx) => createdEntry({ visor_aux: 1 }, typeof ctx.res?.created?.name === 'string' ? [ctx.res.created.name] : []),
+};
+export const VISOR_AUX_SUSPEND = oneAux((w) => `Suspendió la cuenta de ${w}`, ['No puede entrar hasta que la reactives']);
+export const VISOR_AUX_REACTIVATE = oneAux((w) => `Reactivó la cuenta de ${w}`);
+export const VISOR_AUX_RESET = oneAux((w) => `Le cambió la clave a ${w}`, ['Se cerraron sus sesiones']);
+export const VISOR_AUX_REMOVE = oneAux((w) => `Quitó a ${w}`, ['Lo que hizo se queda en la libreta del Visor', 'Queda en Eliminados']);
+
 // ---- Excel que arma el servidor (no pasan por la vista previa): solo el Admin los baja ----
 
 export const serverExcel = (name: string, columns: string[], screen: string): SensitiveSpec => ({

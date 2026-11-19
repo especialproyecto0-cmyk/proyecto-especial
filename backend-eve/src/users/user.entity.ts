@@ -20,6 +20,11 @@ import { Person } from '../people/person.entity.js'
 // Digitadores › Coordinadores; el coordinador no los pide ni los crea. Ver
 // coordinator-helpers.service.ts.
 //
+// visor_aux: el Auxiliar del Visor (docs/contexto.md, punto 60; ADR 0014). Le ayuda a UN Visor
+// con su libreta: crea reuniones, pasa lista, anota y agrega contactos, todo en la libreta del
+// Visor y con su nombre. Ve solo las notas que escribe él y borra solo lo suyo. Lo crea el Admin
+// en Credenciales › Auxiliares del Visor. No ve nada más de la campaña. Ver visor-aux.service.ts.
+//
 // encargado_punto: la cuenta de UN punto de transporte el día de elecciones
 // (ver docs/adr/0003). La crea el admin en Transporte › Puntos; se abre en
 // varios celulares a la vez y cada celular dice quién lo usa. Solo ve su
@@ -36,6 +41,7 @@ export type UserRole =
   | 'llamador'
   | 'digitador'
   | 'ayudante'
+  | 'visor_aux'
   | 'encargado_punto'
 
 @Entity('users')
@@ -107,12 +113,13 @@ export class User {
     @Column({ type: 'text', nullable: true })
     digitizerCardDismissed: string | null
 
-    // Solo para un Ayudante: de qué coordinador es (su cédula)…
+    // Solo para un Ayudante: de qué coordinador es (su cédula); para un Auxiliar del
+    // Visor, de qué Visor (la cédula de la persona del Visor)…
     @Column({ type: 'text', nullable: true })
     helperOf: string | null
 
     // …y su contraseña, cifrada con la llave del servidor (ver secret-box.ts),
-    // para que el coordinador y el admin se la puedan ver y pasar. Nunca sale
+    // para que el coordinador (o el Visor) y el admin se la puedan ver y pasar. Nunca sale
     // en las listas de usuarios (ver publicUser).
     @Column({ type: 'text', nullable: true })
     helperSecret: string | null

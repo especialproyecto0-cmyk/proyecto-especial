@@ -114,8 +114,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             sessionId: payload.imp ? null : (payload.sid ?? null),
             sessionVersion: payload.sv ?? 0,
             ...(coordinatorAccess ? { coordinatorAccess } : {}),
-            // El Ayudante: para qué coordinador digita (ver CoordinatorHelpersService)
-            ...(payload.role === 'ayudante' ? { helperOf: account.helperOf ?? null } : {}),
+            // El Ayudante: para qué coordinador digita (ver CoordinatorHelpersService); el Auxiliar
+            // del Visor: en la libreta de qué Visor trabaja (ver notebook/notebook-actors.service.ts)
+            ...(payload.role === 'ayudante' || payload.role === 'visor_aux' ? { helperOf: account.helperOf ?? null } : {}),
             // El Encargado de punto: de qué punto de transporte es (ver transport-day.service.ts)
             ...(payload.role === 'encargado_punto' ? { transportPointId: account.transportPointId ?? null } : {}),
         };

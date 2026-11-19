@@ -221,7 +221,13 @@ export class RemovedAccountsService {
       byKey(`SELECT "callerCedula" AS k, count(*)::int AS n FROM call_logs WHERE "callerCedula" = ANY($1) GROUP BY 1`, cedulas),
       byKey(`SELECT "reviewedByCedula" AS k, count(*)::int AS n FROM affiliate_photo_reviews WHERE "reviewedByCedula" = ANY($1) GROUP BY 1`, cedulas),
       byKey(`SELECT "enteredBy" AS k, count(*)::int AS n FROM digitizer_drafts WHERE "enteredBy" = ANY($1) GROUP BY 1`, usernames),
-      byKey(`SELECT "ownerUserId" AS k, count(*)::int AS n FROM notebook_notes WHERE "ownerUserId" = ANY($1::int[]) GROUP BY 1`, userIds),
+      // Las notas que escribió: el Visor en su libreta, el Auxiliar del Visor en la de su Visor (authorUserId)
+      byKey(
+        `SELECT k, count(*)::int AS n FROM (
+           SELECT "ownerUserId" AS k FROM notebook_notes WHERE "ownerUserId" = ANY($1::int[]) AND "authorUserId" IS NULL
+           UNION ALL SELECT "authorUserId" FROM notebook_notes WHERE "authorUserId" = ANY($1::int[])) x GROUP BY 1`,
+        userIds,
+      ),
       byKey(`SELECT "pedagogoCedula" AS k, count(*)::int AS n FROM pedagogy_assignments WHERE "pedagogoCedula" = ANY($1) GROUP BY 1`, cedulas),
       byKey(`SELECT "pedagogoCedula" AS k, count(*)::int AS n FROM pedagogy_leader_assignments WHERE "pedagogoCedula" = ANY($1) GROUP BY 1`, cedulas),
       byKey(
@@ -310,6 +316,19 @@ export class RemovedAccountsService {
             : `${quota === 1 ? 'Ya tienes el digitador del cupo' : `Ya tienes los ${quota} digitadores del cupo`}. Elimina uno o pide más cupo para recuperarlo.`;
     }
 
+    // El Auxiliar del Visor vuelve con su mismo Visor (punto 60)
+    if (r.role === 'visor_aux') {
+      const visor: Array<{ name: string | null }> = r.helperOf
+        ? await this.removed.manager.query(
+            `SELECT nullif(trim(concat_ws(' ', p."firstName", p."lastName")), '') AS name
+               FROM users u LEFT JOIN persons p ON p.cedula = u."personCedula" WHERE u.role = 'viewer' AND u."personCedula" = $1`,
+            [r.helperOf],
+          )
+        : [];
+      if (visor.length === 0 && !blocked) blocked = 'Su Visor ya no está en la campaña.';
+      back = visor.length ? [`Auxiliar de ${visor[0].name ?? 'su Visor'}`] : [];
+    }
+
     if (r.role === 'ayudante') {
       const exists = r.helperOf
         ? (await this.removed.manager.query(`SELECT 1 FROM coordinators WHERE "personCedula" = $1`, [r.helperOf])).length > 0
@@ -349,7 +368,7 @@ export class RemovedAccountsService {
         accessUntil,
         r.digitizerScope,
         r.helperOf,
-        r.role === 'ayudante' ? seal(password) : null,
+        r.role === 'ayudante' || r.role === 'visor_aux' ? seal(password) : null,
       ];
       if (idFree) {
         cols.unshift('id');

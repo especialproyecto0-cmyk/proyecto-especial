@@ -154,10 +154,11 @@ export class NotebookAdminService {
       this.accessRepository.query(
         `SELECT count(*)::int AS total,
                 count(*) FILTER (WHERE "remindOn" IS NOT NULL AND NOT "remindDone")::int AS pending,
-                max("createdAt") AS "lastAt"
+                max("createdAt") AS "lastAt",
+                count(*) FILTER (WHERE "authorUserId" IS NOT NULL)::int AS "byAux"
            FROM notebook_notes WHERE "ownerUserId" = $1`,
         [visorId],
-      ) as Promise<Array<{ total: number; pending: number; lastAt: Date | null }>>,
+      ) as Promise<Array<{ total: number; pending: number; lastAt: Date | null; byAux: number }>>,
       this.accessLog(visorId),
       this.isOpen(admin, visorId, now),
     ]);

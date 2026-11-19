@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { MovementsService } from '../movements/movements.service.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -17,6 +17,7 @@ import {
   type ContactState,
 } from './contacts.rules.js';
 import { pageOf } from './notebook.rules.js';
+import { NOT_YOURS, authorOf, byLabel, canChange, type NotebookActor } from './notebook-actor.js';
 import { likePattern } from '../people/person-search.js';
 import { findInParts, inParts } from '../shared/in-parts.js';
 import { contactPhotoKey, deletePhoto, isContactPhotoKey, photoThumbUrl, photoUploadTicket, photoViewUrl, thumbKeyOf } from '../storage/photo-storage.js';
@@ -84,8 +85,8 @@ export class ContactsService {
   // Los de fuera de sus reuniones que todavía no están en Contactos (una sola vez cada uno)
   async syncGuests(ownerUserId: number) {
     await this.repo.query(
-      `INSERT INTO notebook_contacts ("ownerUserId", "clientId", "firstName", "lastName", phone, place, note, "meetingId", "guestId", "createdAt")
-       SELECT m."ownerUserId", 'g-' || g."clientId", upper(g.name), '', g.phone, left(m.name, 160), g.note, m.id, g.id, g."createdAt"
+      `INSERT INTO notebook_contacts ("ownerUserId", "clientId", "firstName", "lastName", phone, place, note, "meetingId", "guestId", "createdAt", "authorUserId", "authorName")
+       SELECT m."ownerUserId", 'g-' || g."clientId", upper(g.name), '', g.phone, left(m.name, 160), g.note, m.id, g.id, g."createdAt", m."authorUserId", m."authorName"
          FROM meeting_guests g JOIN meetings m ON m.id = g."meetingId"
         WHERE m."ownerUserId" = $1
        ON CONFLICT ("ownerUserId", "clientId") DO NOTHING`,
@@ -93,13 +94,21 @@ export class ContactsService {
     );
   }
 
-  async list(ownerUserId: number, query: Record<string, unknown>) {
+  // by: quien mira (el auxiliar ve todos los de la libreta, pero cambia solo los suyos).
+  // ?by=mine: «Los míos» (los que agregó quien mira)
+  async list(ownerUserId: number, query: Record<string, unknown>, by?: NotebookActor) {
     const { search, limit, offset } = pageOf(query);
     if (offset === 0) await this.syncGuests(ownerUserId);
     const state = stateOf(query.state);
     const meetingId = Number.parseInt(text(query.meeting), 10);
     const params: unknown[] = [ownerUserId];
+    let mineSql = `k."authorUserId" IS NULL`;
+    if (by?.aux) {
+      params.push(by.userId);
+      mineSql = `k."authorUserId" = $${params.length}`;
+    }
     let where = `k."ownerUserId" = $1`;
+    if (query.by === 'mine') where += ` AND ${mineSql}`;
     if (Number.isInteger(meetingId) && meetingId > 0) {
       params.push(meetingId);
       where += ` AND k."meetingId" = $${params.length}`;
@@ -122,15 +131,17 @@ export class ContactsService {
                 (count(*) FILTER (WHERE ${STATE_SQL.pending}))::int AS pending,
                 (count(*) FILTER (WHERE ${STATE_SQL.added}))::int AS added,
                 (count(*) FILTER (WHERE ${STATE_SQL.rejected}))::int AS rejected,
-                (count(*) FILTER (WHERE ${STATE_SQL.inEve}))::int AS "inEve"
+                (count(*) FILTER (WHERE ${STATE_SQL.inEve}))::int AS "inEve",
+                (count(*) FILTER (WHERE ${mineSql}))::int AS mine,
+                (count(*) FILTER (WHERE k."authorUserId" IS NOT NULL))::int AS "byAux"
            ${CONTACT_FROM} WHERE ${where}`,
         params,
       ) as Promise<Array<Record<ContactState, number>>>,
     ]);
-    return { rows: await Promise.all(rows.map((r) => this.view(r))), total: counts[state], counts };
+    return { rows: await Promise.all(rows.map((r) => this.view(r, by))), total: counts[state], counts };
   }
 
-  private async view(r: Row) {
+  private async view(r: Row, by?: NotebookActor) {
     const inEve = inEveText(r);
     return {
       id: r.id,
@@ -159,7 +170,18 @@ export class ContactsService {
       addedLeaderName: r.addedLeaderName ?? null,
       // Lo que falta para mandarlo (null: se puede)
       sendProblem: sendProblem({ status: r.status, cedula: r.cedula, firstName: r.firstName, lastName: r.lastName, inEve }),
+      // Quién lo agregó y quién lo mandó, si fue un auxiliar del Visor; si quien mira lo puede cambiar
+      authorUserId: r.authorUserId ?? null,
+      authorName: r.authorName ?? null,
+      sentByName: r.sentByName ?? null,
+      by: byLabel(by, r),
+      canChange: canChange(by, r.authorUserId ?? null),
     };
+  }
+
+  // Un auxiliar cambia y borra solo los contactos que agregó él
+  private assertCan(by: NotebookActor | undefined, row: { authorUserId: number | null }) {
+    if (!canChange(by, row.authorUserId)) throw new ForbiddenException(NOT_YOURS);
   }
 
   private async mine(ownerUserId: number, id: number): Promise<NotebookContact> {
@@ -168,32 +190,40 @@ export class ContactsService {
     return row;
   }
 
-  private async one(ownerUserId: number, id: number) {
+  private async one(ownerUserId: number, id: number, by?: NotebookActor) {
     const [row] = (await this.repo.query(`SELECT ${CONTACT_COLUMNS} ${CONTACT_FROM} WHERE k.id = $1 AND k."ownerUserId" = $2`, [id, ownerUserId])) as Row[];
     if (!row) throw new NotFoundException('Ese contacto ya no está');
-    return this.view(row);
+    return this.view(row, by);
   }
 
-  async create(ownerUserId: number, body: Record<string, unknown>) {
+  async create(ownerUserId: number, body: Record<string, unknown>, by?: NotebookActor) {
     const input = cleanContact(body);
     if ('error' in input) throw new BadRequestException(input.error);
-    await this.repo.createQueryBuilder().insert().into(NotebookContact).values({ ...input, ownerUserId }).orIgnore().execute();
+    await this.repo
+      .createQueryBuilder()
+      .insert()
+      .into(NotebookContact)
+      .values({ ...input, ownerUserId, ...authorOf(by) })
+      .orIgnore()
+      .execute();
     const row = await this.repo.findOneOrFail({ where: { ownerUserId, clientId: input.clientId } });
-    return this.one(ownerUserId, row.id);
+    return this.one(ownerUserId, row.id, by);
   }
 
-  async update(ownerUserId: number, id: number, body: Record<string, unknown>) {
+  async update(ownerUserId: number, id: number, body: Record<string, unknown>, by?: NotebookActor) {
     const row = await this.mine(ownerUserId, id);
+    this.assertCan(by, row);
     if (row.status === 'pending') throw new BadRequestException('Está esperando al admin: retíralo para cambiarlo');
     const patch = cleanContactPatch(body);
     if ('error' in patch) throw new BadRequestException(patch.error);
     if (Object.keys(patch).length) await this.repo.update({ id, ownerUserId }, patch);
-    return this.one(ownerUserId, id);
+    return this.one(ownerUserId, id, by);
   }
 
-  async remove(ownerUserId: number, id: number) {
+  async remove(ownerUserId: number, id: number, by?: NotebookActor) {
     const row = await this.repo.findOne({ where: { id, ownerUserId } });
     if (!row) return { removed: true };
+    this.assertCan(by, row);
     await this.repo.delete({ id, ownerUserId });
     if (row.photoPath) await this.removePhotoFiles(row.photoPath);
     return { removed: true };
@@ -224,25 +254,27 @@ export class ContactsService {
 
   // ---- Foto ----
 
-  async photoTicket(ownerUserId: number, id: number) {
-    await this.mine(ownerUserId, id);
+  async photoTicket(ownerUserId: number, id: number, by?: NotebookActor) {
+    this.assertCan(by, await this.mine(ownerUserId, id));
     return photoUploadTicket(contactPhotoKey(id));
   }
 
-  async savePhoto(ownerUserId: number, id: number, photoPath: unknown) {
+  async savePhoto(ownerUserId: number, id: number, photoPath: unknown, by?: NotebookActor) {
     const row = await this.mine(ownerUserId, id);
+    this.assertCan(by, row);
     if (!isContactPhotoKey(photoPath, id)) throw new BadRequestException('Foto inválida');
     await this.repo.update({ id, ownerUserId }, { photoPath });
     if (row.photoPath && row.photoPath !== photoPath) await this.removePhotoFiles(row.photoPath);
-    return this.one(ownerUserId, id);
+    return this.one(ownerUserId, id, by);
   }
 
-  async removePhoto(ownerUserId: number, id: number) {
+  async removePhoto(ownerUserId: number, id: number, by?: NotebookActor) {
     const row = await this.mine(ownerUserId, id);
-    if (!row.photoPath) return this.one(ownerUserId, id);
+    this.assertCan(by, row);
+    if (!row.photoPath) return this.one(ownerUserId, id, by);
     await this.repo.update({ id, ownerUserId }, { photoPath: null });
     await this.removePhotoFiles(row.photoPath);
-    return this.one(ownerUserId, id);
+    return this.one(ownerUserId, id, by);
   }
 
   private async removePhotoFiles(key: string) {
@@ -260,7 +292,8 @@ export class ContactsService {
     return leaderCedula;
   }
 
-  async send(ownerUserId: number, body: Record<string, unknown>, now = new Date()) {
+  // El auxiliar también manda (los suyos y los del Visor): el Admin ve quién lo mandó
+  async send(ownerUserId: number, body: Record<string, unknown>, now = new Date(), by?: NotebookActor) {
     const list = idList(body?.ids, SEND_MAX);
     if ('error' in list) throw new BadRequestException(list.error);
     const leaderCedula = await this.assertLeader(body?.leaderCedula);
@@ -284,20 +317,32 @@ export class ContactsService {
     for (const part of inParts(ok, 1000)) {
       await this.repo.update(
         { id: In(part), ownerUserId },
-        { status: 'pending', leaderCedula, sentAt: now, decidedAt: null, decidedByName: null, rejectReason: null, rejectNote: null, addedLeaderCedula: null },
+        {
+          status: 'pending',
+          leaderCedula,
+          sentAt: now,
+          sentByUserId: by?.aux ? by.userId : null,
+          sentByName: by?.aux ? by.name.slice(0, 160) : null,
+          decidedAt: null,
+          decidedByName: null,
+          rejectReason: null,
+          rejectNote: null,
+          addedLeaderCedula: null,
+        },
       );
     }
     const missing = list.ids.length - rows.length;
     return { sent: ok.length, skipped, missing };
   }
 
-  // Retirar lo que todavía espera al Admin
-  async withdraw(ownerUserId: number, body: Record<string, unknown>) {
+  // Retirar lo que todavía espera al Admin (el auxiliar, solo lo que mandó él)
+  async withdraw(ownerUserId: number, body: Record<string, unknown>, by?: NotebookActor) {
     const list = idList(body?.ids, SEND_MAX);
     if ('error' in list) throw new BadRequestException(list.error);
     let withdrawn = 0;
     for (const part of inParts(list.ids, 1000)) {
-      withdrawn += (await this.repo.update({ id: In(part), ownerUserId, status: 'pending' }, { status: null, sentAt: null, leaderCedula: null })).affected ?? 0;
+      const where = { id: In(part), ownerUserId, status: 'pending' as const, ...(by?.aux ? { sentByUserId: by.userId } : {}) };
+      withdrawn += (await this.repo.update(where, { status: null, sentAt: null, leaderCedula: null, sentByUserId: null, sentByName: null })).affected ?? 0;
     }
     return { withdrawn };
   }
@@ -363,6 +408,8 @@ export class ContactsService {
             photoUrl: r.photoPath ? await photoViewUrl(r.photoPath, r.updatedAt) : null,
             sentAt: r.sentAt,
             visorName: r.visorName ?? r.visorUsername ?? 'Visor',
+            // Si lo mandó un auxiliar del Visor: «La mandó Ana Rojas, auxiliar de Carlos Pérez»
+            sentByName: r.sentByName ?? null,
             leaderCedula: r.leaderCedula,
             leaderName: r.leaderName ?? null,
             // La revisión: lo que el Admin mira antes de agregar
@@ -414,7 +461,11 @@ export class ContactsService {
         await this.assertLeader(leaderCedula);
         const { isNew } = await this.affiliates.create(
           { cedula: r.cedula as string, firstName: r.firstName, lastName: r.lastName, phone: r.phone ?? undefined, leaderCedula },
-          { enteredBy: { username: r.visorUsername ?? 'visor', name: `${visorName} (Visor)` }, seenByAdmin: true, via: 'visor' },
+          {
+            enteredBy: { username: r.visorUsername ?? 'visor', name: r.sentByName ? `${r.sentByName} (auxiliar de ${visorName})` : `${visorName} (Visor)` },
+            seenByAdmin: true,
+            via: 'visor',
+          },
         );
         tally[isNew ? 'affiliatesIn' : 'existing']++;
         visors.add(visorName);

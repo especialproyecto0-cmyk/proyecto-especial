@@ -238,7 +238,7 @@ GET    /history                                                         admin
 GET    /history/alerts                                                  admin
 POST   /history/alerts/seen                                             admin
 GET    /history/export.xlsx                                             admin
-POST   /history/exports                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante, encargado_punto
+POST   /history/exports                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante, visor_aux, encargado_punto
 GET    /leaders                                                         admin, supervisor, viewer
 POST   /leaders                                                         admin
 DELETE /leaders/:cedula                                                 admin, supervisor
@@ -275,47 +275,49 @@ GET    /notebook-admin/person/:cedula/photos                            admin
 GET    /notebook-admin/person/:cedula/summary                           admin
 GET    /notebook-admin/pick                                             admin
 GET    /notebook-admin/visors                                           admin
-GET    /notebook/contacts                                               viewer
-POST   /notebook/contacts                                               viewer
-DELETE /notebook/contacts/:id                                           viewer
-PATCH  /notebook/contacts/:id                                           viewer
-DELETE /notebook/contacts/:id/photo                                     viewer
-POST   /notebook/contacts/:id/photo                                     viewer
-GET    /notebook/contacts/:id/photo-ticket                              viewer
-GET    /notebook/contacts/check                                         viewer
-POST   /notebook/contacts/send                                          viewer
-POST   /notebook/contacts/withdraw                                      viewer
-POST   /notebook/faces                                                  viewer
-GET    /notebook/meetings                                               viewer
-POST   /notebook/meetings                                               viewer
-DELETE /notebook/meetings/:id                                           viewer
-GET    /notebook/meetings/:id                                           viewer
-PATCH  /notebook/meetings/:id                                           viewer
-POST   /notebook/meetings/:id/add-groups                                viewer
-POST   /notebook/meetings/:id/add-groups/preview                        viewer
-POST   /notebook/meetings/:id/attendees                                 viewer
-DELETE /notebook/meetings/:id/attendees/:cedula                         viewer
-DELETE /notebook/meetings/:id/groups/:cedula                            viewer
-POST   /notebook/meetings/:id/guests                                    viewer
-DELETE /notebook/meetings/:id/guests/:guestId                           viewer
-POST   /notebook/meetings/:id/marks                                     viewer
-GET    /notebook/meetings/:id/photo-ticket                              viewer
-POST   /notebook/meetings/:id/photos                                    viewer
-DELETE /notebook/meetings/:id/photos/:photoId                           viewer
-POST   /notebook/meetings/preview                                       viewer
-GET    /notebook/notes                                                  viewer
-POST   /notebook/notes                                                  viewer
-DELETE /notebook/notes/:id                                              viewer
-PATCH  /notebook/notes/:id                                              viewer
-GET    /notebook/notes/by-person                                        viewer
-GET    /notebook/person/:cedula                                         viewer
-GET    /notebook/person/:cedula/leaders                                 viewer
-GET    /notebook/person/:cedula/meetings                                viewer
-GET    /notebook/person/:cedula/notes                                   viewer
-GET    /notebook/person/:cedula/photos                                  viewer
-GET    /notebook/person/:cedula/summary                                 viewer
-GET    /notebook/pick                                                   viewer
-GET    /notebook/today                                                  viewer
+GET    /notebook/contacts                                               viewer, visor_aux
+POST   /notebook/contacts                                               viewer, visor_aux
+DELETE /notebook/contacts/:id                                           viewer, visor_aux
+PATCH  /notebook/contacts/:id                                           viewer, visor_aux
+DELETE /notebook/contacts/:id/photo                                     viewer, visor_aux
+POST   /notebook/contacts/:id/photo                                     viewer, visor_aux
+GET    /notebook/contacts/:id/photo-ticket                              viewer, visor_aux
+GET    /notebook/contacts/check                                         viewer, visor_aux
+POST   /notebook/contacts/send                                          viewer, visor_aux
+POST   /notebook/contacts/withdraw                                      viewer, visor_aux
+POST   /notebook/faces                                                  viewer, visor_aux
+GET    /notebook/meetings                                               viewer, visor_aux
+POST   /notebook/meetings                                               viewer, visor_aux
+DELETE /notebook/meetings/:id                                           viewer, visor_aux
+GET    /notebook/meetings/:id                                           viewer, visor_aux
+PATCH  /notebook/meetings/:id                                           viewer, visor_aux
+POST   /notebook/meetings/:id/add-groups                                viewer, visor_aux
+POST   /notebook/meetings/:id/add-groups/preview                        viewer, visor_aux
+POST   /notebook/meetings/:id/attendees                                 viewer, visor_aux
+DELETE /notebook/meetings/:id/attendees/:cedula                         viewer, visor_aux
+DELETE /notebook/meetings/:id/groups/:cedula                            viewer, visor_aux
+POST   /notebook/meetings/:id/guests                                    viewer, visor_aux
+DELETE /notebook/meetings/:id/guests/:guestId                           viewer, visor_aux
+POST   /notebook/meetings/:id/marks                                     viewer, visor_aux
+GET    /notebook/meetings/:id/photo-ticket                              viewer, visor_aux
+POST   /notebook/meetings/:id/photos                                    viewer, visor_aux
+DELETE /notebook/meetings/:id/photos/:photoId                           viewer, visor_aux
+POST   /notebook/meetings/preview                                       viewer, visor_aux
+GET    /notebook/notes                                                  viewer, visor_aux
+POST   /notebook/notes                                                  viewer, visor_aux
+DELETE /notebook/notes/:id                                              viewer, visor_aux
+PATCH  /notebook/notes/:id                                              viewer, visor_aux
+GET    /notebook/notes/by-person                                        viewer, visor_aux
+GET    /notebook/person/:cedula                                         viewer, visor_aux
+GET    /notebook/person/:cedula/card                                    viewer, visor_aux
+GET    /notebook/person/:cedula/leaders                                 viewer, visor_aux
+GET    /notebook/person/:cedula/meetings                                viewer, visor_aux
+GET    /notebook/person/:cedula/notes                                   viewer, visor_aux
+GET    /notebook/person/:cedula/photos                                  viewer, visor_aux
+GET    /notebook/person/:cedula/summary                                 viewer, visor_aux
+GET    /notebook/pick                                                   viewer, visor_aux
+GET    /notebook/team                                                   viewer
+GET    /notebook/today                                                  viewer, visor_aux
 DELETE /pedagogy/assignments                                            admin
 GET    /pedagogy/assignments                                            admin, supervisor, viewer
 POST   /pedagogy/assignments                                            admin, supervisor
@@ -541,7 +543,7 @@ POST   /users/bulk-reset-password                                       admin
 DELETE /users/by-cedula/:personCedula                                   admin
 PATCH  /users/by-cedula/:personCedula/reset-password                    admin
 POST   /users/delete-all-access                                         admin
-PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante, encargado_punto
+PATCH  /users/heartbeat                                                 admin, coordinator, leader, reviewer, pedagogo, pedagogo_afiliados, supervisor, viewer, llamador, digitador, ayudante, visor_aux, encargado_punto
 POST   /users/llamadores                                                admin
 POST   /users/pedagogos                                                 admin
 POST   /users/pedagogos-afiliados                                       admin
@@ -565,6 +567,12 @@ GET    /verify-returns/integrated                                       admin
 GET    /verify-returns/list                                             admin
 GET    /verify-returns/rejected                                         admin
 GET    /verify-returns/summary                                          admin
+GET    /visor-aux                                                       admin
+POST   /visor-aux                                                       admin
+DELETE /visor-aux/:id                                                   admin
+POST   /visor-aux/:id/password                                          admin
+POST   /visor-aux/:id/reactivate                                        admin
+POST   /visor-aux/:id/suspend                                           admin
 GET    /visor-contacts                                                  admin
 POST   /visor-contacts/add                                              admin
 GET    /visor-contacts/count                                            admin

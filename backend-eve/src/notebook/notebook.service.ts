@@ -13,6 +13,7 @@ import {
   pageOf,
 } from './notebook.rules.js';
 import { likePattern } from '../people/person-search.js';
+import { authorOf, notesWhere, ownerOfNotes, type NotebookActor, type NotesOf } from './notebook-actor.js';
 import { photoThumbUrl, photoViewUrl } from '../storage/photo-storage.js';
 
 // El rol de hoy de la persona de una nota (la nota guarda el nombre de ese día)
@@ -23,7 +24,7 @@ export const NOTE_ROLE_SQL = (alias: string) => `CASE
     WHEN EXISTS (SELECT 1 FROM affiliates a WHERE a."personCedula" = ${alias}."personCedula") THEN 'affiliate'
     ELSE 'other' END`;
 
-const NOTE_COLUMNS = `n.id, n."personCedula", n."personName", n.text, n."remindOn"::text AS "remindOn", n."remindDone", n."createdAt", n."updatedAt", ${NOTE_ROLE_SQL('n')} AS role`;
+const NOTE_COLUMNS = `n.id, n."personCedula", n."personName", n.text, n."remindOn"::text AS "remindOn", n."remindDone", n."createdAt", n."updatedAt", ${NOTE_ROLE_SQL('n')} AS role, n."authorUserId", n."authorName"`;
 
 export interface NoteRow {
   id: number;
@@ -35,6 +36,9 @@ export interface NoteRow {
   createdAt: Date;
   updatedAt: Date;
   role: string | null;
+  // Si la escribió un Auxiliar del Visor (ver notebook-actor.ts)
+  authorUserId: number | null;
+  authorName: string | null;
 }
 
 // Los conteos de cada reunión (para la lista y «Para hoy»)
@@ -67,10 +71,16 @@ export const PEOPLE_OF_COORDINATOR_SQL = (column: string, param: string) => `(${
 
 // Los filtros de Notas: buscar, gente de un coordinador, cuándo se anotó (lo de
 // siempre, en base) y aparte el recordatorio y el rol, para poder contar cada botón.
-function noteFilters(ownerUserId: number, query: Record<string, unknown>, now: Date) {
+function noteFilters(scope: NotesOf, query: Record<string, unknown>, now: Date) {
   const { search } = pageOf(query);
-  const params: unknown[] = [ownerUserId, colombiaToday(now)];
-  const parts = [`n."ownerUserId" = $1`, `$2::date IS NOT NULL`];
+  const params: unknown[] = [ownerOfNotes(scope), colombiaToday(now)];
+  const parts = [notesWhere(scope, 'n.', params), `$2::date IS NOT NULL`];
+  // Las del Visor («mine») o las de un auxiliar (su id): para «Mías · De Ana»
+  if (query.by === 'mine') parts.push(`n."authorUserId" IS NULL`);
+  else if (typeof query.by === 'string' && /^\d{1,9}$/.test(query.by)) {
+    params.push(Number(query.by));
+    parts.push(`n."authorUserId" = $${params.length}`);
+  }
   if (search) {
     params.push(likePattern(search));
     parts.push(`(n.text ILIKE $${params.length} OR n."personName" ILIKE $${params.length} OR n."personCedula" ILIKE $${params.length})`);
@@ -124,6 +134,10 @@ const LEADER_FILTERS: Record<string, string> = {
   low: 's.invited > 0 AND s.went > 0 AND s.went * 2 < s.invited',
 };
 
+// La nota a cambiar o borrar: de la libreta, y si es un auxiliar, escrita por él
+const noteKey = (scope: NotesOf, id: number) =>
+  typeof scope === 'number' ? { id, ownerUserId: scope } : { id, ownerUserId: scope.owner, authorUserId: scope.author };
+
 @Injectable()
 export class NotebookService {
   constructor(
@@ -137,9 +151,9 @@ export class NotebookService {
 
   // Las notas con sus filtros (ver noteFilters), de a 30, y cuántas hay en cada
   // botón de recordatorio y de «sobre quién» (con los demás filtros puestos)
-  async notes(ownerUserId: number, query: Record<string, unknown>, now = new Date()) {
+  async notes(scope: NotesOf, query: Record<string, unknown>, now = new Date()) {
     const { limit, offset } = pageOf(query);
-    const f = noteFilters(ownerUserId, query, now);
+    const f = noteFilters(scope, query, now);
     const where = [f.base, f.state, f.role].filter(Boolean).join(' AND ');
     const order = query.order === 'remind' ? `n."remindOn" NULLS LAST, n."createdAt" DESC, n.id DESC` : `n."createdAt" DESC, n.id DESC`;
     const [rows, { counts, roles }] = await Promise.all([
@@ -150,7 +164,17 @@ export class NotebookService {
       this.noteCounts(f),
     ]);
     const total = f.stateKey ? (counts[f.stateKey] ?? 0) : counts.all;
-    return { rows, total, counts, roles };
+    return { rows, total, counts, roles, authors: typeof scope === 'number' ? await this.noteAuthors(scope) : [] };
+  }
+
+  // Quién escribió las notas de la libreta: el Visor y cada auxiliar, con cuántas (para «Mías · De Ana»)
+  private async noteAuthors(ownerUserId: number): Promise<Array<{ userId: number | null; name: string | null; notes: number }>> {
+    const rows: Array<{ userId: number | null; name: string | null; notes: number }> = await this.notesRepository.query(
+      `SELECT n."authorUserId" AS "userId", max(n."authorName") AS name, count(*)::int AS notes
+         FROM notebook_notes n WHERE n."ownerUserId" = $1 GROUP BY n."authorUserId" ORDER BY n."authorUserId" NULLS FIRST`,
+      [ownerUserId],
+    );
+    return rows.some((r) => r.userId !== null) ? rows : [];
   }
 
   // Cuántas hay en cada botón de recordatorio (con el rol puesto) y de «sobre quién» (con el recordatorio puesto)
@@ -175,9 +199,9 @@ export class NotebookService {
   }
 
   // «Ver por persona»: cada persona una vez, con cuántas notas tiene y la última (mismos filtros)
-  async notesByPerson(ownerUserId: number, query: Record<string, unknown>, now = new Date()) {
+  async notesByPerson(scope: NotesOf, query: Record<string, unknown>, now = new Date()) {
     const { limit, offset } = pageOf(query);
-    const f = noteFilters(ownerUserId, query, now);
+    const f = noteFilters(scope, query, now);
     const where = [f.base, f.state, f.role].filter(Boolean).join(' AND ');
     const [rows, [{ total }], { counts, roles }] = await Promise.all([
       this.notesRepository.query(
@@ -197,24 +221,28 @@ export class NotebookService {
     return { rows, total, counts, roles };
   }
 
-  personNotes(ownerUserId: number, cedula: string): Promise<NoteRow[]> {
+  personNotes(scope: NotesOf, cedula: string): Promise<NoteRow[]> {
+    const params: unknown[] = [ownerOfNotes(scope), cedula];
     return this.notesRepository.query(
-      `SELECT ${NOTE_COLUMNS} FROM notebook_notes n WHERE n."ownerUserId" = $1 AND n."personCedula" = $2
+      `SELECT ${NOTE_COLUMNS} FROM notebook_notes n WHERE ${notesWhere(scope, 'n.', params)} AND n."personCedula" = $2
         ORDER BY n."createdAt" DESC, n.id DESC LIMIT 200`,
-      [ownerUserId, cedula],
+      params,
     );
   }
 
-  private async noteRow(ownerUserId: number, id: number): Promise<NoteRow> {
-    const [row] = (await this.notesRepository.query(`SELECT ${NOTE_COLUMNS} FROM notebook_notes n WHERE n."ownerUserId" = $1 AND n.id = $2`, [
-      ownerUserId,
-      id,
-    ])) as NoteRow[];
+  private async noteRow(scope: NotesOf, id: number): Promise<NoteRow> {
+    const params: unknown[] = [ownerOfNotes(scope), id];
+    const [row] = (await this.notesRepository.query(
+      `SELECT ${NOTE_COLUMNS} FROM notebook_notes n WHERE ${notesWhere(scope, 'n.', params)} AND n.id = $2`,
+      params,
+    )) as NoteRow[];
     if (!row) throw new NotFoundException('Esa nota ya no está');
     return row;
   }
 
-  async createNote(ownerUserId: number, body: Record<string, unknown>, now = new Date()) {
+  // La nota nueva va a la libreta del Visor; si la escribe su auxiliar, con su nombre
+  async createNote(scope: NotesOf, body: Record<string, unknown>, now = new Date(), by?: NotebookActor) {
+    const ownerUserId = ownerOfNotes(scope);
     const input = cleanNoteInput(body, now);
     if ('error' in input) throw new BadRequestException(input.error);
     let personName: string | null = null;
@@ -225,20 +253,21 @@ export class NotebookService {
       if (!person) throw new NotFoundException('No encontramos a esa persona en la campaña');
       personName = `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() || input.personCedula;
     }
-    const saved = await this.notesRepository.save(this.notesRepository.create({ ownerUserId, ...input, personName, remindDone: false }));
-    return this.noteRow(ownerUserId, saved.id);
+    const saved = await this.notesRepository.save(this.notesRepository.create({ ownerUserId, ...input, personName, remindDone: false, ...authorOf(by) }));
+    return this.noteRow(scope, saved.id);
   }
 
-  async updateNote(ownerUserId: number, id: number, body: Record<string, unknown>, now = new Date()) {
+  // Un auxiliar solo encuentra (y cambia) las que escribió él; el Visor, todas las de su libreta
+  async updateNote(scope: NotesOf, id: number, body: Record<string, unknown>, now = new Date()) {
     const patch = cleanNotePatch(body, now);
     if ('error' in patch) throw new BadRequestException(patch.error);
-    const result = await this.notesRepository.update({ id, ownerUserId }, patch);
+    const result = await this.notesRepository.update(noteKey(scope, id), patch);
     if (!result.affected) throw new NotFoundException('Esa nota ya no está');
-    return this.noteRow(ownerUserId, id);
+    return this.noteRow(scope, id);
   }
 
-  async removeNote(ownerUserId: number, id: number) {
-    const result = await this.notesRepository.delete({ id, ownerUserId });
+  async removeNote(scope: NotesOf, id: number) {
+    const result = await this.notesRepository.delete(noteKey(scope, id));
     if (!result.affected) throw new NotFoundException('Esa nota ya no está');
     return { removed: true };
   }
@@ -262,15 +291,18 @@ export class NotebookService {
   // ---- «Para hoy» ----
 
   // Lo que toca recordar (hoy o atrasado, sin «Listo») y las reuniones de hoy
-  async today(ownerUserId: number, now = new Date()) {
+  async today(scope: NotesOf, now = new Date()) {
+    const ownerUserId = ownerOfNotes(scope);
     const day = colombiaToday(now);
     const { from, to } = colombiaDayRange(day);
+    const reminderParams: unknown[] = [ownerUserId, day];
+    const countParams: unknown[] = [ownerUserId];
     const [reminders, meetings, [counts]] = await Promise.all([
       this.notesRepository.query(
         `SELECT ${NOTE_COLUMNS} FROM notebook_notes n
-          WHERE n."ownerUserId" = $1 AND n."remindOn" IS NOT NULL AND n."remindOn" <= $2::date AND NOT n."remindDone"
+          WHERE ${notesWhere(scope, 'n.', reminderParams)} AND n."remindOn" IS NOT NULL AND n."remindOn" <= $2::date AND NOT n."remindDone"
           ORDER BY n."remindOn", n."createdAt" LIMIT 50`,
-        [ownerUserId, day],
+        reminderParams,
       ) as Promise<NoteRow[]>,
       this.meetingsRepository.query(
         `SELECT m.id, m.name, m.place, m."startsAt", m."finishedAt", ${MEETING_COUNTS_SQL}
@@ -279,10 +311,10 @@ export class NotebookService {
         [ownerUserId, from, to],
       ),
       this.notesRepository.query(
-        `SELECT (SELECT count(*)::int FROM notebook_notes WHERE "ownerUserId" = $1) AS notes,
+        `SELECT (SELECT count(*)::int FROM notebook_notes n WHERE ${notesWhere(scope, 'n.', countParams)}) AS notes,
                 (SELECT count(*)::int FROM meetings WHERE "ownerUserId" = $1) AS meetings,
                 (SELECT count(*)::int FROM notebook_contacts WHERE "ownerUserId" = $1) AS contacts`,
-        [ownerUserId],
+        countParams,
       ) as Promise<Array<{ notes: number; meetings: number }>>,
     ]);
     return { today: day, reminders, meetings, counts };
@@ -292,7 +324,10 @@ export class NotebookService {
 
   // Lo de arriba: sus notas (pendientes y las últimas), cuántas reuniones fue, la
   // tira de las últimas 12, la última y la próxima, y si es coordinador, sus líderes.
-  async personSummary(ownerUserId: number, cedula: string, now = new Date()) {
+  async personSummary(scope: NotesOf, cedula: string, now = new Date()) {
+    const ownerUserId = ownerOfNotes(scope);
+    const notesParams: unknown[] = [ownerUserId, cedula];
+    const mineNotes = notesWhere(scope, 'n.', notesParams);
     const { from: todayStart, to: tomorrowStart } = colombiaDayRange(colombiaToday(now));
     const base = `FROM meeting_attendees a JOIN meetings m ON m.id = a."meetingId" WHERE m."ownerUserId" = $1 AND a."personCedula" = $2`;
     const photosOf = `(SELECT count(*)::int FROM meeting_photos f WHERE f."meetingId" = m.id) AS photos`;
@@ -319,21 +354,20 @@ export class NotebookService {
         ownerUserId,
         cedula,
       ]) as Promise<PersonMeetingRow[]>,
-      this.notesRepository.query(`SELECT count(*)::int AS total FROM notebook_notes WHERE "ownerUserId" = $1 AND "personCedula" = $2`, [
-        ownerUserId,
-        cedula,
-      ]) as Promise<Array<{ total: number }>>,
+      this.notesRepository.query(`SELECT count(*)::int AS total FROM notebook_notes n WHERE ${mineNotes} AND n."personCedula" = $2`, notesParams) as Promise<
+        Array<{ total: number }>
+      >,
       this.notesRepository.query(
         `SELECT ${NOTE_COLUMNS} FROM notebook_notes n
-          WHERE n."ownerUserId" = $1 AND n."personCedula" = $2 AND n."remindOn" IS NOT NULL AND NOT n."remindDone"
+          WHERE ${mineNotes} AND n."personCedula" = $2 AND n."remindOn" IS NOT NULL AND NOT n."remindDone"
           ORDER BY n."remindOn", n.id LIMIT 3`,
-        [ownerUserId, cedula],
+        notesParams,
       ) as Promise<NoteRow[]>,
       this.notesRepository.query(
         `SELECT ${NOTE_COLUMNS} FROM notebook_notes n
-          WHERE n."ownerUserId" = $1 AND n."personCedula" = $2 AND (n."remindOn" IS NULL OR n."remindDone")
+          WHERE ${mineNotes} AND n."personCedula" = $2 AND (n."remindOn" IS NULL OR n."remindDone")
           ORDER BY n."createdAt" DESC, n.id DESC LIMIT 3`,
-        [ownerUserId, cedula],
+        notesParams,
       ) as Promise<NoteRow[]>,
       this.meetingsRepository.query(
         `SELECT count(*)::int AS total FROM meeting_photos f JOIN meetings m ON m.id = f."meetingId"
@@ -490,13 +524,13 @@ export class NotebookService {
   }
 
   // «Ver las 37 notas» de una persona, con buscador, de a 20
-  async personNotesPage(ownerUserId: number, cedula: string, query: Record<string, unknown>) {
+  async personNotesPage(scope: NotesOf, cedula: string, query: Record<string, unknown>) {
     const { search, limit, offset } = pageOf({ limit: 20, ...query });
-    const params: unknown[] = [ownerUserId, cedula];
-    let where = `n."ownerUserId" = $1 AND n."personCedula" = $2`;
+    const params: unknown[] = [ownerOfNotes(scope), cedula];
+    let where = `${notesWhere(scope, 'n.', params)} AND n."personCedula" = $2`;
     if (search) {
       params.push(likePattern(search));
-      where += ` AND n.text ILIKE $3`;
+      where += ` AND n.text ILIKE $${params.length}`;
     }
     const [rows, [{ total }]] = await Promise.all([
       this.notesRepository.query(
@@ -508,11 +542,22 @@ export class NotebookService {
     return { rows, total };
   }
 
+  // Cuántas notas de esa persona ve quien mira (para la ficha corta del auxiliar)
+  async noteCount(scope: NotesOf, cedula: string): Promise<number> {
+    const params: unknown[] = [ownerOfNotes(scope), cedula];
+    const [row] = (await this.notesRepository.query(
+      `SELECT count(*)::int AS total FROM notebook_notes n WHERE ${notesWhere(scope, 'n.', params)} AND n."personCedula" = $2`,
+      params,
+    )) as Array<{ total: number }>;
+    return row?.total ?? 0;
+  }
+
   // ---- En la ficha de una persona (lo de antes, todo junto) ----
 
-  async personHistory(ownerUserId: number, cedula: string, now = new Date()) {
+  async personHistory(scope: NotesOf, cedula: string, now = new Date()) {
+    const ownerUserId = ownerOfNotes(scope);
     const [notes, meetings] = await Promise.all([
-      this.personNotes(ownerUserId, cedula),
+      this.personNotes(scope, cedula),
       this.meetingsRepository.query(
         `SELECT m.id, m.name, m.place, m."startsAt", a."arrivedAt"
            FROM meeting_attendees a JOIN meetings m ON m.id = a."meetingId"

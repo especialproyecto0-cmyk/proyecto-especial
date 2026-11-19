@@ -74,9 +74,12 @@ function assertBulkSize(list: unknown): void {
 }
 // Lo mismo un Ayudante de coordinador (ver CoordinatorHelpersService)
 const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Digitadores › Coordinadores';
+// Y un Auxiliar del Visor (ver notebook/visor-aux.service.ts)
+const AUX_ONLY_FROM_VISORS = 'Los auxiliares del Visor se crean en Credenciales › Auxiliares del Visor';
 function assertNotDigitizer(role: UserRole) {
   if (role === 'digitador') throw new BadRequestException(DIGITIZER_ONLY_FROM_TEAM);
   if (role === 'ayudante') throw new BadRequestException(HELPER_ONLY_FROM_COORDINATORS);
+  if (role === 'visor_aux') throw new BadRequestException(AUX_ONLY_FROM_VISORS);
 }
 
 @Injectable()
@@ -215,6 +218,7 @@ export class UsersService {
   async generateCredentials(personCedula: string, role: UserRole) {
     // Los digitadores sí pasan por aquí (los crea DigitizersService); los ayudantes, no
     if (role === 'ayudante') throw new BadRequestException(HELPER_ONLY_FROM_COORDINATORS);
+    if (role === 'visor_aux') throw new BadRequestException(AUX_ONLY_FROM_VISORS);
     const person = await this.peopleRepository.findOneBy({ cedula: personCedula });
     if (!person) {
       throw new Error(`No existe una persona con cédula ${personCedula}`);
@@ -562,7 +566,7 @@ export class UsersService {
     const plainPassword = this.generateRandomPassword();
     user.passwordHash = await bcrypt.hash(plainPassword, 10);
     // El Ayudante: su coordinador y el admin la siguen viendo (cifrada en la base)
-    if (user.role === 'ayudante') user.helperSecret = seal(plainPassword);
+    if (user.role === 'ayudante' || user.role === 'visor_aux') user.helperSecret = seal(plainPassword);
     user.sessionVersion = (user.sessionVersion ?? 0) + 1; // la sesión abierta con la contraseña vieja se cierra
     await this.usersRepository.save(user);
     await this.clearLoginAttempts([user]);
@@ -592,7 +596,7 @@ export class UsersService {
     const hashes = await hashMany(passwords);
     toReset.forEach((u, i) => {
       u.passwordHash = hashes[i];
-      if (u.role === 'ayudante') u.helperSecret = seal(passwords[i]);
+      if (u.role === 'ayudante' || u.role === 'visor_aux') u.helperSecret = seal(passwords[i]);
       u.sessionVersion = (u.sessionVersion ?? 0) + 1;
     });
     if (toReset.length > 0) await this.usersRepository.save(toReset, { chunk: ROWS_PER_INSERT });

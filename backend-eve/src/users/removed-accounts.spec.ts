@@ -18,10 +18,10 @@ import { UsersService } from './users.service.js';
 
 describe('Eliminados · qué cuentas se guardan', () => {
   it('solo las de staff sin cédula real: nunca líderes, coordinadores, Admin ni encargado de punto', () => {
-    for (const role of ['reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador', 'digitador', 'ayudante'])
+    for (const role of ['reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'visor_aux', 'llamador', 'digitador', 'ayudante'])
       expect(isRecoverable(role), role).toBe(true);
     for (const role of ['leader', 'coordinator', 'admin', 'encargado_punto', undefined]) expect(isRecoverable(role), String(role)).toBe(false);
-    expect(RECOVERABLE_ROLES).toHaveLength(8);
+    expect(RECOVERABLE_ROLES).toHaveLength(9);
   });
 
   it('Credenciales ve las suyas y Digitadores las del equipo de digitación', () => {

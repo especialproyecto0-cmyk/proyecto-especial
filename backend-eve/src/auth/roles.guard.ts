@@ -15,6 +15,19 @@ export function pointRouteAllowed(method: string, path: string): boolean {
     return POINT_ROUTES.some(([allowed, re]) => (allowed === '*' || allowed === m) && re.test(p));
 }
 
+// Lo único que usa el Auxiliar del Visor (docs/contexto.md, punto 60): la libreta de su Visor, su
+// latido y entrar o salir. Nada más de la campaña, ni siquiera las rutas sin @Roles.
+const AUX_ROUTES: Array<[string, RegExp]> = [
+    ['*', /^\/notebook(\/.*)?$/],
+    ['PATCH', /^\/users\/heartbeat$/],
+    ['*', /^\/auth(\/.*)?$/],
+];
+export function auxRouteAllowed(method: string, path: string): boolean {
+    const m = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase();
+    const p = path.split('?')[0].replace(/\/+$/, '') || '/';
+    return AUX_ROUTES.some(([allowed, re]) => (allowed === '*' || allowed === m) && re.test(p));
+}
+
 @Injectable()
 export class RolesGuard implements CanActivate {
     constructor(private reflector: Reflector) { }
@@ -47,6 +60,11 @@ export class RolesGuard implements CanActivate {
         // que usa cualquier cuenta): nunca rutas sin @Roles de otras pantallas
         if (user?.role === 'encargado_punto' && !pointRouteAllowed(request.method ?? '', request.path ?? request.url ?? '')) {
             throw new ForbiddenException('Desde el usuario del punto solo se trabaja el punto.');
+        }
+
+        // El Auxiliar del Visor solo usa la libreta de su Visor (y lo que usa cualquier cuenta)
+        if (user?.role === 'visor_aux' && !auxRouteAllowed(request.method ?? '', request.path ?? request.url ?? '')) {
+            throw new ForbiddenException('Como auxiliar solo trabajas en la libreta del Visor.');
         }
 
         // Si la ruta no tiene @Roles(...), no restringimos por rol (solo exige estar logueado)

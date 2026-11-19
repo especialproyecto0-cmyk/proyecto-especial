@@ -24,13 +24,53 @@ describe('Notas: cada uno solo lo suyo', () => {
         .fn()
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([{ all: 0 }])
-        .mockResolvedValueOnce([{}]),
+        .mockResolvedValueOnce([{}])
+        .mockResolvedValueOnce([]),
     });
     const service = new NotebookService(notes, repo());
     await service.notes(7, { search: '50%' }, new Date('2026-11-09T15:00:00Z'));
     const [sql, params] = notes.query.mock.calls[0];
     expect(sql).toContain('n."ownerUserId" = $1');
     expect(params).toEqual([7, '2026-11-09', '%50\\%%']);
+  });
+
+  // El Auxiliar del Visor (punto 60): en la libreta de su Visor, solo las notas que escribió él
+  it('el auxiliar: la libreta de su Visor y solo sus notas', async () => {
+    const notes = repo({
+      query: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ all: 0 }])
+        .mockResolvedValueOnce([{}]),
+    });
+    const service = new NotebookService(notes, repo());
+    const result = await service.notes({ owner: 7, author: 12 }, {}, new Date('2026-11-09T15:00:00Z'));
+    const [sql, params] = notes.query.mock.calls[0];
+    expect(sql).toContain('n."ownerUserId" = $1 AND n."authorUserId" = $3');
+    expect(params).toEqual([7, '2026-11-09', 12]);
+    // No ve quién más escribe en la libreta
+    expect(result.authors).toEqual([]);
+    expect(notes.query).toHaveBeenCalledTimes(3);
+  });
+
+  it('el auxiliar cambia y borra solo sus notas; la nota nueva lleva su nombre', async () => {
+    const notes = repo({ query: vi.fn().mockResolvedValue([{ id: 5, text: 'x' }]) });
+    const service = new NotebookService(notes, repo());
+    await expect(service.updateNote({ owner: 7, author: 12 }, 3, { text: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+    expect(notes.update).toHaveBeenCalledWith({ id: 3, ownerUserId: 7, authorUserId: 12 }, expect.anything());
+    await expect(service.removeNote({ owner: 7, author: 12 }, 3)).rejects.toBeInstanceOf(NotFoundException);
+    expect(notes.delete).toHaveBeenCalledWith({ id: 3, ownerUserId: 7, authorUserId: 12 });
+    // El Visor: todas las de su libreta
+    await expect(service.removeNote(7, 3)).rejects.toBeInstanceOf(NotFoundException);
+    expect(notes.delete).toHaveBeenLastCalledWith({ id: 3, ownerUserId: 7 });
+    await service.createNote({ owner: 7, author: 12 }, { text: 'hola' }, new Date('2026-11-09T15:00:00Z'), {
+      owner: 7,
+      userId: 12,
+      name: 'Ana Rojas',
+      ownerName: 'Carlos Pérez',
+      aux: true,
+    });
+    expect(notes.create).toHaveBeenCalledWith(expect.objectContaining({ ownerUserId: 7, authorUserId: 12, authorName: 'Ana Rojas' }));
   });
 
   it('una nota de otra persona o que no existe: «ya no está»', async () => {

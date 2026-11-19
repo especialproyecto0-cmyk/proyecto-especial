@@ -29,6 +29,7 @@ export const ROLE_LABEL: Record<string, string> = {
   llamador: 'Llamador',
   digitador: 'Digitador',
   ayudante: 'Ayudante',
+  visor_aux: 'Auxiliar del Visor',
   encargado_punto: 'Encargado de punto',
   superadmin: 'Super Admin',
 };
@@ -45,6 +46,7 @@ const ROLE_PLURAL: Record<string, string> = {
   llamador: 'llamadores',
   digitador: 'digitadores',
   ayudante: 'ayudantes',
+  visor_aux: 'auxiliares del Visor',
   encargado_punto: 'encargados de punto',
 };
 

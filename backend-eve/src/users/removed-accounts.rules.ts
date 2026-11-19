@@ -6,7 +6,7 @@ import type { UserRole } from './user.entity.js';
 // Las cuentas que se pueden recuperar: las de staff, sin cédula real. Las de
 // Credenciales y las del equipo de digitación (Cargas › Digitadores) se ven
 // cada una en su pantalla.
-export const CREDENTIAL_ROLES: readonly UserRole[] = ['reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'llamador'];
+export const CREDENTIAL_ROLES: readonly UserRole[] = ['reviewer', 'pedagogo', 'pedagogo_afiliados', 'supervisor', 'viewer', 'visor_aux', 'llamador'];
 export const TEAM_ROLES: readonly UserRole[] = ['digitador', 'ayudante'];
 export const RECOVERABLE_ROLES: readonly UserRole[] = [...CREDENTIAL_ROLES, ...TEAM_ROLES];
 
@@ -60,6 +60,8 @@ export function didText(role: string, c: AccountCounts): string[] {
       return n(c.typed) ? [count(n(c.typed), 'persona digitada', 'personas digitadas')] : [];
     case 'viewer':
       return n(c.notes) ? [count(n(c.notes), 'nota en su libreta', 'notas en su libreta')] : ['Solo consultaba'];
+    case 'visor_aux':
+      return n(c.notes) ? [count(n(c.notes), 'nota en la libreta del Visor', 'notas en la libreta del Visor')] : [];
     default:
       return [];
   }

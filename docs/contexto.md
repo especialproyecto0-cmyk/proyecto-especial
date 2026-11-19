@@ -1794,6 +1794,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       lista muestra los primeros 100 y «Ver 100 más» (buscar y filtrar siguen sobre todos); el mapa pinta los
       círculos en «canvas» (más liviano con miles); el resumen en dos filas en el celular y con puntos de miles.
 
+58. **Toda la app a gran escala (servidor y cómo se ve)** — **Análisis (19 nov 2026)**; las propuestas esperan el
+    «dale». El usuario: «me refiero a toda la app… también cómo se ve en la página». Medido en local con la base de
+    carga (287.769 afiliados, 3.000 líderes, 300 coordinadores, 71 mil llamadas), cada pantalla de cada rol en el
+    navegador hasta que deja de pedir datos; los roles de campo y las pantallas pesadas del Admin en un celular con el
+    procesador 4× más lento; un coordinador armado con 110 líderes y 13 mil afiliados y un líder con 716 (devueltos
+    después). Antes, octubre: jornada «fuerte» (~750 personas) con lo del día a día por debajo de 0,3 s (§7).
+    - Bien (abren en 0,7–2,5 s, también en el celular lento): Inicio, Organización (por páginas), Buscar, Cargas,
+      Digitadores, Revisión de fotos, Censo, Comparar, Gráficas, Pedagogía, Mapa, Transporte, Libreta, Configuración,
+      Historial; coordinador (Digitar 1,2 s; Mis Líderes con 110 líderes 1,3 s y 4 KB cada 15 s), líder (716
+      afiliados: 1,4 s), digitador, verificador, llamador y pedagogo. PDF de informes aparte y comprimido; Excel del
+      Historial con tope (100 mil); tareas pesadas de octubre bien.
+    - **Problemas, en orden:**
+      1. **Excel de afiliados del Mapa (todos):** 15 s con el servidor detenido para todos, 148 MB, +1,5 GB (punto 57).
+         El Excel de la Verificación (lo integrado de una campaña grande) se arma igual: mismo riesgo.
+      2. **Llamadas del Admin:** 13 s al abrir; trae las 71 mil llamadas con su afiliado, líder y coordinador (2 MB
+         comprimido, 28 MB al abrirse) y filtra en el equipo. Crece con los meses (30 llamadores × 8 meses).
+      3. **Generar credenciales en bloque:** todas de una; 3.000 líderes ≈ 1 minuto armando claves, y mientras tanto
+         las entradas de todos esperan (con 200: 4 s cada una).
+      4. **Informes:** 6,4 MB comprimido (42 MB al abrirse) en cada apertura: en el celular con datos, pesado.
+      5. **Credenciales:** pinta los 2.500 líderes sin cuenta de una (28 mil elementos en la página).
+      6. **El Mapa con una ciudad grande** (lista de 1.200 puestos de una; punto 57).
+      7. Menores: Revisión de fotos pide un resumen de ~1 s cada 15 s; el líder baja su lista completa cada 15 s
+         (34 KB con 716: ~8 MB por hora con la pantalla prendida); números sin punto de miles («71396 llamada(s)»).
+
 ## 10. Historial de entregas
 
 - **18 nov 2026** — Puntos 55 y 56 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión

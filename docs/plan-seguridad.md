@@ -80,7 +80,14 @@ más delicado aquí, para que no busque a ciegas:
       (vacío). Las pruebas propias del skill de Cloudflare no se corrieron: el permiso de ejecutar código bajado de
       internet quedó negado; sus dos validadores solo leen archivos (revisado) y se corren en la fase 1 si el usuario
       da el permiso.
-- [ ] Fase 1: primera auditoría.
+- [ ] Fase 1: primera auditoría. **Área 1 (aislamiento entre campañas) hecha (18–19 nov 2026)**, perfil
+      `standard`, con «dale» (área 1 primero, agentes en paralelo, permiso para los validadores de Cloudflare, que
+      corrieron y pasaron): 8 confirmados (n.º 3 a 10 en `docs/seguridad/hallazgos.md`), 1 por validar (n.º 11) y
+      1 descartado (n.º 12). Las pruebas se hicieron en una copia local (`evesim_audit`) con campañas de prueba; los
+      agentes solo leyeron código. Cobertura parcial: el tema «varias pestañas del mismo navegador» quedó para la
+      próxima corrida (se acabó el presupuesto de 32 agentes). Los informes completos quedaron en la carpeta temporal
+      de esa sesión. Faltan las áreas 2 a 9; la que sigue propuesta: los archivos del censo en `/uploads` (área 4),
+      que salieron de paso.
 - [ ] Fase 2: arreglos.
 - [ ] Fase 3: en cada entrega (cuando exista el skill).
 - [ ] Fase 4: a fondo, antes de montar.

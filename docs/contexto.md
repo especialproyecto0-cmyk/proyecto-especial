@@ -846,6 +846,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       sola vez en la campaña (si otro ya la anotó, se dice quién); corregir o quitar solo quien lo anotó (y el admin).
       Preguntas al usuario: ¿restan de lo que pone la empresa (por punto) o la empresa manda todos y los de confianza
       son de más? ¿Puede anotar un coordinador sin carros asignados?
+      - **Respuestas del usuario (19 nov 2026):** «El punto no lo define el coordinador, lo define la empresa, al
+        momento de registrarlo»; «los carros recomendados están en la misma pool de carros de la empresa, la empresa lo
+        maneja»; un coordinador sin carros asignados **sí** puede anotar. **Propuesta ajustada (falta el «dale»):** los
+        de confianza son una lista de toda la campaña que se le pasa a la empresa; no tienen punto ni se restan del
+        número de nadie; el punto se sabe el día, cuando el encargado registra el carro (como ya funciona). Sin tope por
+        coordinador; Transporte le sale a todo coordinador mientras la lista esté abierta (sin carros: solo sus carros
+        de confianza); la placa una sola vez en la campaña («Esa placa ya está en la lista de la campaña»); se quitan
+        «de confianza / la empresa pone» por coordinador y por punto, y la pregunta al bajarle el número a un
+        coordinador; arriba, el total de la campaña («se necesitan 300 · 45 de confianza en la lista»); el Excel con
+        Puntos (lo que debe salir de cada uno), Por coordinador y Carros de confianza (con quién lo recomendó).
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil

@@ -13,6 +13,7 @@ informes completos de cada corrida quedan fuera del repositorio, en la carpeta t
 | Fecha | Fase | Perfil | Qué se revisó | Resultado |
 |---|---|---|---|---|
 | 18 nov 2026 | 3 | quick | La rama de la app contra main antes de subir (puntos 55 y 56: Mapa de planeación). | 1 baja (n.º 2), arreglada antes de subir. |
+| 19 nov 2026 | 3 | quick | La rama contra main antes de subir (punto 58: Excel por partes, Llamadas por páginas y borrar por filtro, credenciales de a partes, Informes con lo que cuenta, Credenciales y Mapa de a pocos). | Sin hallazgos. |
 
 ## Hallazgos
 

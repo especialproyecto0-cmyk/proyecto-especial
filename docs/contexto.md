@@ -1795,8 +1795,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       círculos en «canvas» (más liviano con miles); el resumen en dos filas en el celular y con puntos de miles.
 
 58. **Toda la app a gran escala (servidor y cómo se ve)** — **Análisis (19 nov 2026)**. El usuario: «dale, empieza
-    por el 1, 2 y 3»; después «dale, sigue con el 4 y el 5» y «dale, sigue con el 6 y el 7»: **los 7 hechos, en la
-    rama** (ver abajo). El usuario: «me refiero a toda la app… también cómo se ve en la página». Medido en local con la base de
+    por el 1, 2 y 3»; después «dale, sigue con el 4 y el 5» y «dale, sigue con el 6 y el 7»: **los 7 hechos, en
+    main** (ver abajo). El usuario: «me refiero a toda la app… también cómo se ve en la página». Medido en local con la base de
     carga (287.769 afiliados, 3.000 líderes, 300 coordinadores, 71 mil llamadas), cada pantalla de cada rol en el
     navegador hasta que deja de pedir datos; los roles de campo y las pantallas pesadas del Admin en un celular con el
     procesador 4× más lento; un coordinador armado con 110 líderes y 13 mil afiliados y un líder con 716 (devueltos
@@ -1872,6 +1872,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **19 nov 2026** — Punto 58 (los 7 arreglos de gran escala) y la propuesta 57 subidos a main, con «sube a main»
+  (main no había avanzado). Antes, la revisión rápida de seguridad (fase 3) sobre la rama contra main: rutas nuevas de
+  Llamadas solo Admin y Supervisor, SQL con parámetros, descargas con el alcance de cada rol, sin datos de personas en
+  mensajes; sin hallazgos. QA completa pasada con todo (5.097 + 140, 0 fallaron).
 - **19 nov 2026** — Punto 58, arreglos 4 a 7 (en la rama): Informes y Gráficas con solo las 7 columnas que
   cuentan; Credenciales de a pocos; el Mapa con una ciudad grande (lista de a 100, círculos en lienzo, resumen en dos
   filas); Revisión de fotos 10 veces más rápido; punto de miles. Encontrado al medir y arreglado: Gráficas no abría

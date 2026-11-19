@@ -1984,13 +1984,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         `VisorTeamCard` («Tus auxiliares» del Visor) y «Todas · Mías · De Ana» en sus notas; `VisorAuxCard` en
         Credenciales; «Creada por …» en reuniones y «Lo agregó …» en contactos; el Admin ve «Creada por … (auxiliar)»,
         «N de sus auxiliares» en las notas y «lo mandó Ana, auxiliar de …» en «Del Visor».
-      - Pruebas: servidor 1.111 (nuevas: reglas del auxiliar, rutas cerradas, notas solo suyas), pantallas 800; QA
-        que escribe nueva `qa/escribe/e2e/63-auxiliar-visor.spec.mjs` ([aux-crear] [aux-libreta] [aux-limites]
-        [aux-visor]); la matriz de permisos con `visor_aux`. Probado a mano contra el servidor: no abre
-        coordinadores, líderes, informes, usuarios ni nada fuera de la libreta (403); todo limpio después.
+      - Pruebas: servidor 1.115 (nuevas: reglas del auxiliar, rutas cerradas, notas solo suyas, y que cada consulta de
+        contactos lleve justo sus parámetros), pantallas 800; QA que escribe nueva
+        `qa/escribe/e2e/63-auxiliar-visor.spec.mjs` ([aux-crear] [aux-libreta] [aux-limites] [aux-visor], también
+        abre sus contactos); la matriz de permisos con `visor_aux`. Probado a mano contra el servidor: no abre
+        coordinadores, líderes, informes, usuarios ni nada fuera de la libreta (403); todo limpio después. QA completa:
+        la que mira 5.138 bien (0 fallaron) y la que escribe 141 bien (0 fallaron).
+      - **Medido con la base grande** (287 mil afiliados; un Visor y un auxiliar de medición, borrados después):
+        buscar en toda la campaña 15–55 ms (25 resultados, ~3 KB); la ficha corta 8–9 ms; la libreta, las notas, las
+        reuniones y los contactos del auxiliar 6–15 ms; en el celular 4× más lento la libreta abre en 1,7 s, los
+        resultados de «maria gomez» en 0,4 s y la ficha corta en 0,2 s, 130 elementos.
+      - **Encontrado al medir y arreglado:** los contactos del auxiliar daban error (la lista llevaba un parámetro de
+        más que la base rechazaba); la QA no lo vio porque la prueba no abría sus contactos. Ahora la prueba los abre y
+        una prueba del servidor revisa los parámetros de cada consulta de contactos.
 
 ## 10. Historial de entregas
 
+- **19 nov 2026** — Punto 60, el Auxiliar del Visor (en la rama; ADR 0014): rol nuevo que trabaja en la libreta de su
+  Visor (ve solo sus notas, borra solo lo suyo, nada más de la campaña); el Admin lo crea en Credenciales y el Visor lo ve
+  en su libreta. Servidor 1.115 pruebas, pantallas 800, lint y compilación bien; QA que mira 5.138 bien y QA que escribe
+  141 bien (0 fallaron), con la prueba nueva del auxiliar. Medido con la base grande; al medir apareció un error en los
+  contactos del auxiliar, ya arreglado y cubierto por pruebas.
 - **19 nov 2026** — Punto 59, en la rama: la regla de medir con la base grande (CLAUDE.md) y el chequeo de escala
   de las pantallas (`qa/escala/pantallas.mjs`). Primera corrida: 64 revisadas, 47 bien, 2 avisos, 15 en falla (13
   informes con la tabla completa de 6,3 MB y General de afiliados pegada 12 s en computador y 51 s en el celular).

@@ -57,6 +57,14 @@ test('[aux-crear] [aux-libreta] [aux-limites] [aux-visor] El Auxiliar del Visor'
   await sheet.getByRole('button', { name: 'Guardar nota' }).click()
   await expect(sheet).toBeHidden()
   await expect(auxPage.getByText(`Nota del auxiliar ${RUN}`)).toBeVisible()
+  // Las reuniones y los contactos de la libreta (los del Visor también)
+  for (const tab of ['reuniones', 'contactos']) {
+    await auxPage.goto(`/#/?ver=${tab}`)
+    await settle(auxPage, 800)
+  }
+  await expect(auxPage.getByRole('tab', { name: /Contactos/ })).toHaveAttribute('aria-selected', 'true')
+  const mine = await request('GET', '/notebook/contacts?by=mine', { token })
+  expect(mine.status, 'sus contactos («Los míos»)').toBe(200)
   // La reunión del Visor: pasa lista, pero no la borra ni baja la lista
   await auxPage.goto(`/#/?reunion=${visorMeeting.meeting.id}`)
   await settle(auxPage, 800)

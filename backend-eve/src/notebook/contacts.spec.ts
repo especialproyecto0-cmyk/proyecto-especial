@@ -162,3 +162,31 @@ describe('«Del Visor»: solo el Admin', () => {
     for (const name of routes) expect(reflector.get('roles', (VisorContactsController.prototype as any)[name]), name).toEqual(['admin']);
   });
 });
+
+// Cada consulta lleva justo los parámetros que usa ($1…$n): si sobra o falta uno, Postgres la rechaza
+// (pasó con «Los míos» del Auxiliar del Visor, punto 60: la lista llevaba uno de más)
+describe('Contactos: la lista con el Visor y con su auxiliar', () => {
+  const placeholders = (sql: string) => Math.max(0, ...[...sql.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
+  const visor = { owner: 7, userId: 7, name: 'Carlos', ownerName: 'Carlos', aux: false };
+  const ana = { owner: 7, userId: 12, name: 'Ana', ownerName: 'Carlos', aux: true };
+  for (const [who, by] of [
+    ['el Visor', visor],
+    ['el auxiliar', ana],
+    ['sin actor', undefined],
+  ] as const) {
+    for (const query of [{}, { by: 'mine' }, { search: 'ana', meeting: '3', state: 'pending' }]) {
+      it(`${who} ${JSON.stringify(query)}: parámetros completos`, async () => {
+        const calls: Array<[string, unknown[]]> = [];
+        const repo = {
+          query: vi.fn(async (sql: string, params: unknown[] = []) => {
+            calls.push([sql, params]);
+            return sql.includes('count(*)') ? [{ all: 0, unsent: 0, pending: 0, added: 0, rejected: 0, inEve: 0, mine: 0, byAux: 0 }] : [];
+          }),
+        } as any;
+        const service = new ContactsService(repo);
+        await service.list(7, query, by);
+        for (const [sql, params] of calls) expect(placeholders(sql), sql.slice(0, 80)).toBe(params.length);
+      });
+    }
+  }
+});

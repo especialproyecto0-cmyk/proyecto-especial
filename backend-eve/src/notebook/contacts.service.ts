@@ -102,11 +102,9 @@ export class ContactsService {
     const state = stateOf(query.state);
     const meetingId = Number.parseInt(text(query.meeting), 10);
     const params: unknown[] = [ownerUserId];
-    let mineSql = `k."authorUserId" IS NULL`;
-    if (by?.aux) {
-      params.push(by.userId);
-      mineSql = `k."authorUserId" = $${params.length}`;
-    }
+    // «Los míos»: los que agregó quien mira. Su id es un número del servidor (no algo que alguien escribe) y va
+    // en el texto, así la lista y los conteos usan los mismos parámetros
+    const mineSql = by?.aux && Number.isInteger(by.userId) ? `k."authorUserId" = ${by.userId}` : `k."authorUserId" IS NULL`;
     let where = `k."ownerUserId" = $1`;
     if (query.by === 'mine') where += ` AND ${mineSql}`;
     if (Number.isInteger(meetingId) && meetingId > 0) {

@@ -1878,8 +1878,49 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         pila. En el análisis de antes salió como «bien» por error (la pantalla en blanco también «carga rápido»).
         Arreglado con un ciclo; lo mismo en «Cruzar listas» con un archivo de cientos de miles de filas.
 
+59. **Medir con la base grande antes de entregar y chequeo de escala antes de main** — **Hecho, en la rama (19 nov
+    2026)**. El usuario: «¿por qué cuando se crearon no se hizo de una vez?» (lo del punto 58). Respuesta: cada
+    pantalla se probaba con la campaña de prueba (cientos de afiliados) y la QA miraba que funcionara, no cuánto
+    tardaba con 287 mil; los problemas solo salen con la base grande. El usuario: «dale, anótalo y arma el chequeo de
+    escala».
+    - **La regla** (CLAUDE.md y §2): lo nuevo o cambiado que muestre, cuente o baje «de todos» se mide con la base
+      grande en computador y en el celular lento, y los números van con la entrega. Antes de main, el chequeo sin
+      «falla».
+    - **El chequeo** (`qa/escala/pantallas.mjs`, `npm run escala:pantallas`; solo mira, solo local, ver
+      `qa/README.md`): todas las pantallas del Admin con sus pestañas, los 18 informes, Gráficas, Transporte, Mapa,
+      Credenciales…; las más pesadas también en el celular 4× más lento; la gente de campo en el celular. De cada una:
+      cuánto tarda hasta dejar de pedir datos y de decir «Cargando…», cuánto baja, cuántos elementos pinta, **cuánto se
+      queda pegada** (sin responder a toques), si queda en blanco y si hay errores. Después baja el Excel de todos los
+      afiliados del Mapa y el de todas las Llamadas mientras otro usa EVE. Límites (aviso / falla): computador 3 / 6 s,
+      celular 5 / 10 s, peso 2 / 5 MB, elementos 6.000 / 10.000, pegada 1 / 3 s (celular 2 / 6 s), Excel 30 / 120 s,
+      lo que esperan los demás 0,3 / 2 s. Reporte en `qa/report/escala.md`.
+    - Al armarlo: los canales en vivo (Transporte › El día) no se esperan; el coordinador de la base grande no tiene
+      foto, así que solo se miden «Mis líderes» y «Digitar» (las otras pestañas llevan a la foto).
+    - **Primera corrida completa (287.769 afiliados): 64 revisadas, 47 bien, 2 avisos, 15 en falla.**
+      - Bien: Inicio, Organización, Buscar, Cargas, Digitadores, Fotos, Censo, Comparar, Totales de la Campaña,
+        Fichas, Directorio, Credenciales del informe, Cruces, Pedagogía, Llamadas, Transporte (todas las pestañas),
+        Mapa, Libreta del Visor, Credenciales, Historial y toda la gente de campo (0,8–2,6 s). Excel del Mapa con
+        todos: 7,1 s y 14,4 MB; Excel de Llamadas: 2,6 s; los demás esperaron menos de 0,1 s.
+      - **Falla, 13 informes que bajan la tabla completa de afiliados (6,3 MB) al abrirse**: Consolidado, Resumen
+        general, Totales por coordinador, Por coordinador, General por coordinador, Distribución por puesto,
+        Coordinador por localidad, Dónde vota, General de afiliados, Por líder, Planillas, Cumpleaños y edades y No
+        encontrados. Consolidado en el celular: 7,2 s. Además Resumen general pinta 23 mil elementos, Planillas 17 mil
+        y Por líder 16 mil.
+      - **Falla nueva, encontrada con la medida de «pegada»: General de afiliados deja la pantalla sin responder
+        12 s en el computador y 51 s en el celular lento** (ordena las 287 mil filas calculando el orden en cada
+        comparación). No encontrados: 2,7 s pegada.
+      - Avisos: Gráficas en el celular, 3,9 s pegada; Configuración pinta 6.530 elementos (las listas de los 300
+        coordinadores y los 500 líderes para escoger).
+      - **Pendiente, propuesta (sin aprobar):** los informes que solo cuentan, con solo las columnas que usan (como
+        Totales de la Campaña); los listados con personas, por páginas o por coordinador; ordenar calculando la llave
+        una vez por fila. Hasta que se arregle, el chequeo no pasa: el usuario decide si sube a main el chequeo antes.
+
 ## 10. Historial de entregas
 
+- **19 nov 2026** — Punto 59, en la rama: la regla de medir con la base grande (CLAUDE.md) y el chequeo de escala
+  de las pantallas (`qa/escala/pantallas.mjs`). Primera corrida: 64 revisadas, 47 bien, 2 avisos, 15 en falla (13
+  informes con la tabla completa de 6,3 MB y General de afiliados pegada 12 s en computador y 51 s en el celular).
+  No cambia la app.
 - **19 nov 2026** — Punto 58 (los 7 arreglos de gran escala) y la propuesta 57 subidos a main, con «sube a main»
   (main no había avanzado). Antes, la revisión rápida de seguridad (fase 3) sobre la rama contra main: rutas nuevas de
   Llamadas solo Admin y Supervisor, SQL con parámetros, descargas con el alcance de cada rol, sin datos de personas en

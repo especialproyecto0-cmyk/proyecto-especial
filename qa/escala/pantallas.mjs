@@ -107,11 +107,10 @@ const ADMIN_PHONE = [
 ]
 // La gente de campo, en el celular
 const FIELD = [
-  ['coordinador', 'carga.coord.001', '#/'],
+  // El coordinador de la base grande (10 líderes, 1.317 afiliados) no tiene foto: «Digitar» le pide la foto primero, y
+  // «No entraron» y «Transporte» (apagados en esa base) llevan ahí mismo. Por eso solo estas dos.
   ['coordinador-lideres', 'carga.coord.001', '#/mis-lideres'],
-  ['coordinador-no-entraron', 'carga.coord.001', '#/no-entraron'],
   ['coordinador-digitar', 'carga.coord.001', '#/digitar'],
-  ['coordinador-transporte', 'carga.coord.001', '#/transporte'],
   ['lider', 'carga.lider.0001', '#/'],
   ['digitador', 'carga.dig.01', '#/'],
   ['verificador', 'carga.ver.01', '#/'],
@@ -138,7 +137,11 @@ const worst = (...levels) => (levels.includes('falla') ? 'falla' : levels.includ
 
 // Los pedidos al servidor que cuentan. Los canales en vivo (Transporte › El día y el encargado de punto: …/stream)
 // quedan abiertos mientras la pantalla está abierta: no se esperan.
-const counts = (r) => r.url().startsWith(API) && !/\/stream(\?|$)/.test(new URL(r.url()).pathname)
+const live = (r) => /\/stream(\?|$)/.test(new URL(r.url()).pathname)
+const fromApi = (r) => r.url().startsWith(API) && !live(r)
+// Se espera todo lo que pide la pantalla (también su código y sus imágenes), menos los canales en vivo
+const waited = (r) => /^https?:/.test(r.url()) && !live(r)
+const BUSY = /^Cargando|Preparando…|Consultando\.\.\./
 
 // Abre una pantalla y espera a que deje de pedir datos (1,5 s sin pedidos al servidor; hasta 60 s)
 async function measure(browser, session, role, screen, hash, phone) {
@@ -164,15 +167,16 @@ async function measure(browser, session, role, screen, hash, phone) {
   let requests = 0
   const failed = []
   page.on('request', (r) => {
-    if (!counts(r)) return
+    if (!waited(r)) return
     inflight++
-    requests++
+    if (fromApi(r)) requests++
     lastChange = Date.now()
   })
   const done = async (r, broken) => {
-    if (!counts(r)) return
+    if (!waited(r)) return
     inflight = Math.max(0, inflight - 1)
     lastChange = Date.now()
+    if (!fromApi(r)) return
     const res = broken ? null : await r.response().catch(() => null)
     const status = res?.status() ?? 0
     if (broken || status >= 400) failed.push(`${status || 'falló'} ${new URL(r.url()).pathname.replace(/\d{5,}/g, '…')}`)
@@ -184,11 +188,21 @@ async function measure(browser, session, role, screen, hash, phone) {
   }
   page.on('requestfinished', (r) => done(r, false))
   page.on('requestfailed', (r) => done(r, true))
+  // Lista: nada pendiente hace 1,5 s y ningún «Cargando…» ni ruedita a la vista (hasta 60 s). En el celular lento,
+  // entre la sesión y el código de la pantalla puede pasar más de 1,5 s sin pedir datos: por eso se miran las dos.
   const t0 = Date.now()
   await page.goto(`${APP}/${hash}`)
   while (Date.now() - t0 < 60_000) {
     await page.waitForTimeout(250)
-    if (inflight === 0 && Date.now() - lastChange > 1500 && requests > 0) break
+    if (inflight > 0 || Date.now() - lastChange < 1500 || requests === 0) continue
+    const busy = await page
+      .getByText(BUSY)
+      .or(page.locator('.animate-spin'))
+      .first()
+      .isVisible()
+      .catch(() => false)
+    if (!busy) break
+    lastChange = Date.now()
   }
   const ms = Math.max(0, lastChange - t0)
   const nodes = await page.evaluate(() => document.querySelectorAll('*').length).catch(() => -1)

@@ -1721,7 +1721,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Falta: las pantallas del Admin y las de campo (se le pasa la lista al usuario antes de tocarlas).
 
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
-    (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main»; falta la fase 1 (primera auditoría).
+    (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
+    campañas) hecha (18–19 nov 2026), en la rama:** 8 confirmados, 1 por validar y 1 descartado (n.º 3 a 12 de
+    `docs/seguridad/hallazgos.md`); faltan las áreas 2 a 9.
     El usuario preguntó si hacerlo ya o al terminar la app. Recomendación: hacerlo ya, pequeño, y que crezca con la app; la revisión a fondo, al final,
     antes de montar con los datos reales.
     - Un skill (`.claude/skills/seguridad/`) que se corre en cada entrega: revisa lo que cambió contra una lista
@@ -1743,6 +1745,50 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       lista corta de cada entrega. Además `docs/seguridad/modelo-de-amenazas.md` y `docs/seguridad/hallazgos.md`
       (vacío). Las pruebas propias del skill de Cloudflare no se corrieron (el permiso de ejecutar código bajado de
       internet quedó negado).
+    - **Fase 1, área 1 (18–19 nov):** con «dale» (área 1 primero, agentes en paralelo y permiso para los dos
+      validadores de Cloudflare). Perfil `standard`, 32 agentes: 8 buscadores leyeron el código, cada posible hueco
+      se probó en una copia local (`evesim_audit`, servidor en otro puerto, baldes propios del simulador, campañas
+      de prueba, sin Google) y cada hallazgo pasó por un verificador y una revisión final independientes. Los
+      informes completos quedaron fuera del repositorio, en la carpeta temporal de la sesión. Lo que salió, en
+      palabras simples (gravedad media salvo el último):
+      - n.º 3: al restaurar una campaña borrada, la numeración vuelve atrás y una campaña nueva puede quedarse con
+        el número de otra borrada y con lo que dejó (Historial, solicitud de digitadores, fotos y su enlace de
+        verificar). Propuesta: que la numeración nunca vuelva atrás y limpiar los enlaces y sesiones al borrar.
+      - n.º 4: restaurar un respaldo subido confía en el archivo («Lo compartido» acepta cualquier tabla; las fotos
+        pueden apuntar a otra campaña). Propuesta: solo las tres tablas que trae un respaldo y quitar las fotos que
+        no sean de esa campaña.
+      - n.º 5: con el censo recortado (`CENSO_FULL` sin poner), una campaña sabe si una cédula es de otra.
+        Propuesta: `CENSO_FULL=true` si alcanza el disco; si no, que el cruce cuente solo lo que aportó esa campaña
+        y no mostrar «votantes registrados». **Falta un dato del usuario: cómo está `CENSO_FULL` en Railway.**
+      - n.º 6: en un navegador compartido, quien entra después en la misma pestaña recibe datos de la sesión
+        anterior. Propuesta: vaciar lo guardado y recargar al salir y al entrar; colas y llaves con campaña y usuario.
+      - n.º 7: los pases de «Entrar como soporte» sobreviven a cerrar la sesión del Super Admin. Propuesta: atarlos
+        a la sesión que los sacó.
+      - n.º 8: usuarios repetidos entre campañas (una ruta vieja y dos campañas creando a la vez). Propuesta: quitar
+        `POST /users` y una lista única de usuarios para toda la plataforma.
+      - n.º 9: una campaña mueve un puesto para todas y las demás ven el nombre de su Admin. Propuesta: la ubicación
+        corregida por campaña (como «Cubierto», n.º 1) y nunca el nombre de otra campaña.
+      - n.º 10 (baja): al pasar una verificación a otro destino quedan lecturas cruzadas. Propuesta: que el
+        historial revise el enlace actual y que cada decisión guarde su destino.
+      - n.º 11, por validar: los avisos de transporte siguen llegando al equipo después de cerrar sesión.
+        Propuesta: borrar la suscripción al salir.
+      - n.º 12, descartado: el contador de Google de toda la plataforma (es la decisión del punto 44).
+    - **Decisión del usuario (19 nov 2026):** terminar primero toda la app y después hacer los arreglos y las otras
+      áreas («creo que es mejor que yo termine toda la app primero y después sí hagamos esto»), y subir esto a main
+      («dale súbelo a main»). Vale mientras EVE no tenga campañas ni gente reales; si eso cambia antes, arreglar
+      primero el 7, el 3 y el 8 (son cortos). Antes de montar con datos reales, todo arreglado y las áreas 2 a 9
+      auditadas (fase 4 del plan). **Propuesta, sin aprobar todavía:** sumar a la lista corta de cada entrega
+      (`.claude/skills/eve-seguridad/SKILL.md`) lo aprendido aquí, para que lo nuevo no repita lo mismo: nada de
+      una campaña en filas o tablas compartidas de `public`, nada en el navegador sin campaña y usuario, limpiar lo
+      de una campaña al borrarla y que la numeración nunca vuelva atrás.
+    - **Pendiente de la fase 1:** nada se arregló (la auditoría no arregla). Cada arreglo, con su propuesta, «dale»,
+      prueba con dos campañas y QA completa (fase 2). Quedó para la próxima corrida del área 1 el tema «varias
+      pestañas del mismo navegador» (lo propuso el crítico final; no alcanzó el presupuesto). Lo que salió de paso
+      para otras áreas, sin probar: los archivos del censo en `/uploads` se descargan sin entrar (área 4,
+      **propuesto revisarlo primero**), `JWT_SECRET` con una clave fija si falta (ya en
+      `por-checar-al-montar.md`), «cambiar de rol» desde cuentas que no son coordinador ni líder (área 2), la lista
+      blanca de la Edil distingue mayúsculas (área 2), una foto sin señal que se borra si la sesión venció y los
+      avisos a cuentas de punto vencidas.
 
 54. **«Salir» se perdía recién abierta la pantalla** — **Hecho, en main (18 nov 2026)**, con «haz la 2» (lo que se vio en
     la QA del 17 nov, punto 48). Causa: mientras carga, la pantalla del coordinador muestra un encabezado provisional
@@ -2009,6 +2055,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   de las pantallas (`qa/escala/pantallas.mjs`). Primera corrida: 64 revisadas, 47 bien, 2 avisos, 15 en falla (13
   informes con la tabla completa de 6,3 MB y General de afiliados pegada 12 s en computador y 51 s en el celular).
   No cambia la app.
+- **19 nov 2026** — Seguridad, fase 1, área 1 (aislamiento entre campañas), en la rama `claude/dreamy-mendel-nnvhaw`
+  (punto 53). Solo documentos: `docs/seguridad/hallazgos.md` (corrida y n.º 3 a 12), `docs/plan-seguridad.md` y
+  este contexto; el código no cambió. Los dos validadores de Cloudflare pasaron (`findings.json`: 10 registros;
+  registro de cobertura: 24 temas). Las pruebas se hicieron en la copia `evesim_audit`, que se borró al terminar;
+  `evesim` quedó como estaba. Los informes completos quedaron en la carpeta temporal de la sesión. Subido a main con
+  «dale súbelo a main», después de la QA completa sobre main `b10d67f`: la que mira, 5095 bien y 0 fallas
+  (20 saltadas); la que escribe, 140 bien y 0 fallas (su copia se borró y `evesim` quedó como estaba). Decisión
+  del usuario: terminar la app primero y después los arreglos (ver el punto 53).
+
 - **19 nov 2026** — Punto 58 (los 7 arreglos de gran escala) y la propuesta 57 subidos a main, con «sube a main»
   (main no había avanzado). Antes, la revisión rápida de seguridad (fase 3) sobre la rama contra main: rutas nuevas de
   Llamadas solo Admin y Supervisor, SQL con parámetros, descargas con el alcance de cada rol, sin datos de personas en

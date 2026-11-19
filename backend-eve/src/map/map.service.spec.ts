@@ -23,7 +23,12 @@ function buildService(leadersOnlyNameAndCedula: boolean) {
     placesRepository,
     settingsRepository,
   );
-  return { service, query: vi.mocked(affiliatesRepository.manager.query), places: vi.mocked(placesRepository.existsBy) };
+  return {
+    service,
+    query: vi.mocked(affiliatesRepository.manager.query),
+    places: vi.mocked(placesRepository.existsBy),
+    manager: affiliatesRepository.manager as unknown as { connection: unknown },
+  };
 }
 
 const leader = { role: 'leader', personCedula: '2001' };
@@ -35,7 +40,7 @@ const everyRoute = (service: MapService, user: typeof leader) => [
   () => service.affiliatesAtPlace(user, {}, 'BARRANQUILLA|01|COL. SAN JOSÉ'),
   () => service.getRecentPhotoUploads(user, {}, 15),
   () => service.unlocatedAffiliates(user, {}, 'noCensus', 25, 0),
-  () => service.buildExportRows(user, {}),
+  () => service.exportPlan(user, {}),
 ];
 
 describe('MapService con «Los líderes solo ven nombre y cédula»', () => {
@@ -171,11 +176,37 @@ describe('MapService: «Cubierto» y la nota, de cada campaña (punto 55)', () =
     expect(query.mock.calls[1][1]).toEqual(['1001']);
   });
 
-  it('el Excel del puesto: solo ese puesto, con el filtro del rol después', async () => {
-    const { service, query } = buildService(false);
-    await service.buildExportRows(coordinator, {}, 'P1');
+  it('el Excel del puesto: solo ese puesto, con el filtro del rol después; cuenta y después lee de a partes', async () => {
+    const { service, query, manager } = buildService(false);
+    query.mockResolvedValueOnce([{ total: 1 }]);
+    // La lectura de a partes (un cursor): una fila y se acaba
+    const runnerCalls: Array<[string, unknown[] | undefined]> = [];
+    let fetched = false;
+    manager.connection = {
+      createQueryRunner: () => ({
+        connect: async () => undefined,
+        release: async () => undefined,
+        query: async (text: string, params?: unknown[]) => {
+          runnerCalls.push([text, params]);
+          if (!text.startsWith('FETCH') || fetched) return [];
+          fetched = true;
+          return [{ cedula: '3001', firstName: 'ANA', lastName: 'PÉREZ', placeName: 'IE SAN JOSÉ', covered: true, mesa: 7 }];
+        },
+      }),
+    };
+    const { total, sheet } = await service.exportPlan(coordinator, {}, 'P1');
+    expect(total).toBe(1);
     const [text, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(text).toContain('count(*)');
     expect(text).toContain('WHERE a."votingPlaceKey" = $1 AND l."coordinatorCedula" = $2');
     expect(params).toEqual(['P1', '1001']);
+    const parts = [];
+    for await (const part of sheet.rows as AsyncIterable<unknown[]>) parts.push(part);
+    const declare = runnerCalls.find(([t]) => t.startsWith('DECLARE'));
+    expect(declare?.[0]).toContain('WHERE a."votingPlaceKey" = $1 AND l."coordinatorCedula" = $2');
+    expect(declare?.[1]).toEqual(['P1', '1001']);
+    expect(parts).toHaveLength(1);
+    expect(parts[0][0]).toMatchObject({ Puesto: 'IE SAN JOSÉ', Cedula: '3001', Cubierto: 'Sí' });
+    expect(runnerCalls.at(-1)?.[0]).toBe('ROLLBACK');
   });
 });

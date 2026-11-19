@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { hashMany } from '../auth/password-hash.js';
 import { cleanCedulas } from '../shared/id-list.js';
 import { User, UserRole, PublicUser, publicUser } from './user.entity.js';
 import { Person } from '../people/person.entity.js';
@@ -60,6 +61,17 @@ const STAFF_ID_PREFIX: Partial<Record<UserRole, string>> = {
 // Un Digitador solo se crea desde Digitadores, dentro del cupo
 // (ver DigitizersService) — nunca por Credenciales ni por la API de usuarios.
 const DIGITIZER_ONLY_FROM_TEAM = 'Los digitadores se crean en Digitadores';
+
+// Cuentas por pedido al generar, restablecer o crear de a varias (punto 58): la pantalla las
+// manda de a partes y muestra el avance. Así ningún pedido tarda minutos, ni se pierden las
+// contraseñas de miles si se corta la señal a mitad.
+export const BULK_ACCOUNTS_MAX = 500;
+function assertBulkSize(list: unknown): void {
+  if (Array.isArray(list) && list.length > BULK_ACCOUNTS_MAX)
+    throw new BadRequestException(
+      `Son muchas de una vez (hasta ${BULK_ACCOUNTS_MAX}). Recarga la página: la versión nueva las manda de a partes.`,
+    );
+}
 // Lo mismo un Ayudante de coordinador (ver CoordinatorHelpersService)
 const HELPER_ONLY_FROM_COORDINATORS = 'Los ayudantes se crean en Digitadores › Coordinadores';
 function assertNotDigitizer(role: UserRole) {
@@ -322,6 +334,7 @@ export class UsersService {
       throw new Error('Rol inválido para carga masiva de staff');
     }
 
+    assertBulkSize(people);
     const rows = people.map((row) => ({ firstName: (row.firstName ?? '').trim(), lastName: (row.lastName ?? '').trim() }));
     const valid = rows.filter((r) => r.firstName && r.lastName);
 
@@ -337,7 +350,7 @@ export class UsersService {
       takenUsernames.add(username);
       return { ...row, personCedula: ids[i], username, password: this.generateRandomPassword() };
     });
-    const hashes = await Promise.all(prepared.map((p) => bcrypt.hash(p.password, 10)));
+    const hashes = await hashMany(prepared.map((p) => p.password));
 
     if (prepared.length > 0) {
       const persons = prepared.map((p) => this.peopleRepository.create({ cedula: p.personCedula, firstName: p.firstName, lastName: p.lastName }));
@@ -403,6 +416,7 @@ export class UsersService {
   // se pedía por candidato, y el hash (lo único que sí pesa CPU) corre en
   // paralelo — el resultado sigue en el mismo orden que `candidates`.
   async bulkGenerateCredentials(candidates: GenerateCredentialsInput[]) {
+    assertBulkSize(candidates);
     const cedulas = candidates.map((c) => c.personCedula);
 
     const [people, existingUsers, allUsers] = await Promise.all([
@@ -466,7 +480,7 @@ export class UsersService {
       prepared.push({ candidate, person, username, plainPassword: this.generateRandomPassword() });
     }
 
-    const hashes = await Promise.all(prepared.map((p) => bcrypt.hash(p.plainPassword, 10)));
+    const hashes = await hashMany(prepared.map((p) => p.plainPassword));
 
     const newUsers = prepared.map((p, i) =>
       this.usersRepository.create({
@@ -570,11 +584,12 @@ export class UsersService {
   async bulkResetPasswords(cedulasInput: unknown) {
     const cedulas = cleanCedulas(cedulasInput);
     if (cedulas.length === 0) throw new BadRequestException('Marca a quién le restableces la contraseña');
+    assertBulkSize(cedulas);
     const users = await this.usersRepository.find({ where: { personCedula: In(cedulas) }, relations: ['person'] });
     const byCedula = new Map(users.map((u) => [u.personCedula, u]));
     const toReset = users.filter((u) => u.role !== 'admin');
     const passwords = toReset.map(() => this.generateRandomPassword());
-    const hashes = await Promise.all(passwords.map((p) => bcrypt.hash(p, 10)));
+    const hashes = await hashMany(passwords);
     toReset.forEach((u, i) => {
       u.passwordHash = hashes[i];
       if (u.role === 'ayudante') u.helperSecret = seal(passwords[i]);

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import * as XLSX from 'xlsx';
+import type { XlsxSheet } from '../shared/xlsx-stream.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { approvedIn, CampaignVerifyService, fullName, photoAfter, text } from './campaign-verify.service.js';
 import { personPhotos } from './verify-photos.js';
@@ -19,8 +19,9 @@ const page = (query: Record<string, unknown>) => ({
   offset: Math.max(Number(query.offset) || 0, 0),
 });
 // Lo que vio el usuario en la pantalla, como texto del Excel: «2 nov 2026»
-const dayText = (d: Date | string | null) =>
-  d ? new Date(d).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' }) : '';
+// (un solo formateador para todas las filas: crearlo en cada una era 30 veces más lento)
+const DAY_TEXT = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' });
+const dayText = (d: Date | string | null) => (d ? DAY_TEXT.format(new Date(d)) : '');
 
 @Injectable()
 export class VerifyOriginService {
@@ -219,75 +220,87 @@ export class VerifyOriginService {
     };
   }
 
-  // El Excel de lo que se ve: por coordinador, los que no entraron, los que
-  // entraron o los aprobados que esperan (todo, de EXPORT_PART en EXPORT_PART)
-  async exportExcel(query: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
+  // El Excel de lo que se ve: por coordinador, los que no entraron, los que entraron o los
+  // aprobados que esperan. Las filas se leen de EXPORT_PART en EXPORT_PART mientras sale el
+  // archivo (punto 58: ver shared/xlsx-stream.ts); lo que pueda fallar se revisa antes.
+  async exportExcel(query: Record<string, unknown>): Promise<{ sheet: XlsxSheet; fileName: string }> {
     const what = text(query.what);
     const { destination } = await this.current();
-    let rows: Array<Record<string, string | number>> = [];
-    let sheetName = '';
+    let sheet: XlsxSheet;
     if (what === 'coordinators') {
       const s = await this.summary();
-      sheetName = 'Por coordinador';
-      rows = s.coordinators.map((c) => ({
-        Coordinador: c.name,
-        Cédula: c.cedula,
-        Personas: c.total,
-        Entraron: c.integrated,
-        'Aprobados, esperan': c.approved,
-        'Por corregir': c.returned,
-        'No entraron': c.rejected,
-        'Por verificar': c.pending,
-      }));
+      sheet = {
+        name: 'Por coordinador',
+        columns: ['Coordinador', 'Cédula', 'Personas', 'Entraron', 'Aprobados, esperan', 'Por corregir', 'No entraron', 'Por verificar'].map((title) => ({ title })),
+        rows: [
+          s.coordinators.map((c) => ({
+            Coordinador: c.name,
+            Cédula: c.cedula,
+            Personas: c.total,
+            Entraron: c.integrated,
+            'Aprobados, esperan': c.approved,
+            'Por corregir': c.returned,
+            'No entraron': c.rejected,
+            'Por verificar': c.pending,
+          })),
+        ],
+      };
     } else if (what === 'rejected') {
-      sheetName = 'No entraron';
-      for (let offset = 0; ; offset += EXPORT_PART) {
-        const part = await this.rejectedList({ ...query, offset }, true);
-        rows.push(
-          ...part.rows.map((r) => ({
-            Cédula: r.cedula,
-            Nombres: r.firstName ?? '',
-            Apellidos: r.lastName ?? '',
-            Rol: r.role,
-            Líder: r.leaderName ?? '',
-            Coordinador: r.coordinatorName ?? '',
-            Motivo: r.reasonText,
-            Nota: r.note ?? '',
-            Fecha: dayText(r.at),
-          })),
-        );
-        if (part.rows.length < EXPORT_PART) break;
-      }
+      const list = (offset: number) => this.rejectedList({ ...query, offset }, true);
+      sheet = {
+        name: 'No entraron',
+        columns: ['Cédula', 'Nombres', 'Apellidos', 'Rol', 'Líder', 'Coordinador', 'Motivo', 'Nota', 'Fecha'].map((title) => ({ title })),
+        rows: (async function* () {
+          for (let offset = 0; ; offset += EXPORT_PART) {
+            const part = await list(offset);
+            yield part.rows.map((r) => ({
+              Cédula: r.cedula,
+              Nombres: r.firstName ?? '',
+              Apellidos: r.lastName ?? '',
+              Rol: r.role,
+              Líder: r.leaderName ?? '',
+              Coordinador: r.coordinatorName ?? '',
+              Motivo: r.reasonText,
+              Nota: r.note ?? '',
+              Fecha: dayText(r.at),
+            }));
+            if (part.rows.length < EXPORT_PART) break;
+          }
+        })(),
+      };
     } else if (what === 'integrated' || what === 'waiting') {
-      sheetName = what === 'waiting' ? 'Aprobados que esperan' : 'Entraron';
-      for (let offset = 0; ; offset += EXPORT_PART) {
-        const part = await this.integratedList({ ...query, mode: what === 'waiting' ? 'waiting' : 'in', offset }, true);
-        rows.push(
-          ...part.rows.map((r) => ({
-            Cédula: r.cedula,
-            Nombres: r.firstName ?? '',
-            Apellidos: r.lastName ?? '',
-            Rol: r.role,
-            Líder: r.leaderName ?? '',
-            Coordinador: r.coordinatorName ?? '',
-            ...(what === 'waiting'
-              ? { Espera: r.waitsFor === 'leader' ? 'A que aprueben a su líder' : r.waitsFor === 'coordinator' ? 'A que aprueben a su coordinador' : 'La próxima integración' }
-              : { Entró: dayText(r.at), [`En «${destination.name}»`]: placeText(r.place) }),
-          })),
-        );
-        if (part.rows.length < EXPORT_PART) break;
-      }
+      const waiting = what === 'waiting';
+      const placeColumn = `En «${destination.name}»`;
+      const list = (offset: number) => this.integratedList({ ...query, mode: waiting ? 'waiting' : 'in', offset }, true);
+      sheet = {
+        name: waiting ? 'Aprobados que esperan' : 'Entraron',
+        columns: ['Cédula', 'Nombres', 'Apellidos', 'Rol', 'Líder', 'Coordinador', ...(waiting ? ['Espera'] : ['Entró', placeColumn])].map((title) => ({ title })),
+        rows: (async function* () {
+          for (let offset = 0; ; offset += EXPORT_PART) {
+            const part = await list(offset);
+            yield part.rows.map((r) => ({
+              Cédula: r.cedula,
+              Nombres: r.firstName ?? '',
+              Apellidos: r.lastName ?? '',
+              Rol: r.role,
+              Líder: r.leaderName ?? '',
+              Coordinador: r.coordinatorName ?? '',
+              ...(waiting
+                ? { Espera: r.waitsFor === 'leader' ? 'A que aprueben a su líder' : r.waitsFor === 'coordinator' ? 'A que aprueben a su coordinador' : 'La próxima integración' }
+                : { Entró: dayText(r.at), [placeColumn]: placeText(r.place) }),
+            }));
+            if (part.rows.length < EXPORT_PART) break;
+          }
+        })(),
+      };
     } else throw new BadRequestException('Escoge qué descargar');
-    const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ '': 'No hay nada que mostrar' }]);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
-    const buffer: Buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
-    const slug = sheetName
+    sheet.empty = 'No hay nada que mostrar';
+    const slug = sheet.name
       .toLowerCase()
       .normalize('NFD')
       .replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9]+/g, '-');
-    return { buffer, fileName: `verificacion-${slug}.xlsx` };
+    return { sheet, fileName: `verificacion-${slug}.xlsx` };
   }
 }
 

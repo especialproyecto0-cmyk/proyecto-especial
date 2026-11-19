@@ -71,6 +71,8 @@ function MapPlanner({ user }) {
   const [selected, setSelected] = useState(() => new Set())
   const [phoneView, setPhoneView] = useState('map') // 'map' | 'list'
   const [exportOpen, setExportOpen] = useState(false)
+  // El Excel de afiliados se arma en el servidor: con una campaña grande tarda unos segundos
+  const [preparing, setPreparing] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
   // Una campaña Edil solo ve el mapa por Prioridad (concentración): sin fotos
   // (ni sus colores, ni las últimas subidas). Ver utils/campaignFeatures.js.
@@ -182,6 +184,7 @@ function MapPlanner({ user }) {
 
   async function exportExcel() {
     setExportOpen(false)
+    setPreparing(true)
     try {
       const res = await api.get('/map/export.xlsx', { params, responseType: 'blob' })
       const url = URL.createObjectURL(res.data)
@@ -191,7 +194,9 @@ function MapPlanner({ user }) {
       link.click()
       URL.revokeObjectURL(url)
     } catch (err) {
-      showError('No se pudo exportar', err)
+      showError('No se pudo descargar el Excel de afiliados', err)
+    } finally {
+      setPreparing(false)
     }
   }
 
@@ -510,11 +515,16 @@ function MapPlanner({ user }) {
                       type="button"
                       onClick={() => setExportOpen((v) => !v)}
                       aria-expanded={exportOpen}
-                      disabled={!data}
+                      disabled={!data || preparing}
                       className="w-full text-sm bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-md px-3 py-1.5"
                     >
-                      Exportar {exportOpen ? '▲' : '▼'}
+                      {preparing ? 'Preparando el Excel de afiliados…' : `Exportar ${exportOpen ? '▲' : '▼'}`}
                     </button>
+                    {preparing && (
+                      <p role="status" className="mt-1 text-xs text-gray-600">
+                        Con muchos afiliados tarda unos segundos. Puedes seguir usando el mapa.
+                      </p>
+                    )}
                     {exportOpen && (
                       <div className="mt-1 rounded-md border border-gray-200 bg-white shadow-lg overflow-hidden">
                         <button

@@ -7,7 +7,8 @@ import CallAssignmentsTab from './CallAssignmentsTab.jsx'
 import useIsPhone from '../hooks/useIsPhone.js'
 import { pageSizeForScreen } from '../utils/screen.js'
 import useConfirm from '../hooks/useConfirm.jsx'
-import { showInfo } from '../utils/notice.js'
+import { showError, showInfo } from '../utils/notice.js'
+import usePagedList from '../hooks/usePagedList.js'
 import { plural } from '../utils/plural.js'
 
 const ExcelUploadCard = lazy(() => import('./ExcelUploadCard.jsx'))
@@ -19,65 +20,56 @@ function CallResultBadge({ result }) {
 }
 
 // canDelete: solo el Admin borra registros (el Supervisor solo consulta).
+// Por páginas (docs/contexto.md, punto 58): el servidor filtra, ordena y cuenta, y llega
+// una página. Antes bajaba todas las llamadas (71 mil: 13 s) y filtraba aquí.
 function CallsHistoryTab({ canDelete }) {
   // Preguntas y código de seguridad en una ventana de la app, no la del navegador
   const [confirm, confirmDialog] = useConfirm()
-  const [calls, setCalls] = useState([])
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [resultFilter, setResultFilter] = useState('todos')
   const [callerFilter, setCallerFilter] = useState('todos')
   const [coordinatorFilter, setCoordinatorFilter] = useState('todos')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [version, setVersion] = useState(0)
   const [downloading, setDownloading] = useState(false)
   // Llamadas marcadas para borrar en bloque (se limpia al cambiar los filtros)
   const [selected, setSelected] = useState(() => new Set())
+  // Quiénes han llamado y los coordinadores, para los filtros
+  const [options, setOptions] = useState({ callers: [], coordinators: [] })
   const phone = useIsPhone()
 
-  function loadCalls() {
-    setLoading(true)
-    return api
-      .get('/calls')
-      .then((res) => setCalls(res.data))
-      .finally(() => setLoading(false))
-  }
+  const params = useMemo(
+    () => ({
+      search: search.trim(),
+      result: resultFilter,
+      callerCedula: callerFilter,
+      coordinatorCedula: coordinatorFilter,
+      dateFrom,
+      dateTo,
+    }),
+    [search, resultFilter, callerFilter, coordinatorFilter, dateFrom, dateTo],
+  )
+  const [page, loadMore, drop] = usePagedList('/calls', params, version, { pageSize: PAGE_SIZE })
+  const visible = page.rows
+  const total = page.total
+  const loading = page.loading && visible.length === 0
 
   useEffect(() => {
-    Promise.resolve().then(() => loadCalls())
-  }, [])
+    api
+      .get('/calls/history-options')
+      .then((res) => setOptions(res.data))
+      .catch(() => {})
+  }, [version])
 
-  const callerOptions = useMemo(() => {
-    const map = new Map()
-    for (const c of calls) map.set(c.callerCedula, c.callerName)
-    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [calls])
-
-  const coordinatorOptions = useMemo(() => {
-    const map = new Map()
-    for (const c of calls) if (c.coordinatorCedula) map.set(c.coordinatorCedula, c.coordinatorName)
-    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [calls])
-
-  const filtered = calls.filter((c) => {
-    const term = search.trim().toLowerCase()
-    const matchesSearch = term === '' || c.affiliateName.toLowerCase().includes(term) || c.personCedula.includes(term)
-    const matchesResult = resultFilter === 'todos' || c.result === resultFilter
-    const matchesCaller = callerFilter === 'todos' || c.callerCedula === callerFilter
-    const matchesCoordinator = coordinatorFilter === 'todos' || c.coordinatorCedula === coordinatorFilter
-    const calledDate = c.calledAt.slice(0, 10)
-    const matchesFrom = !dateFrom || calledDate >= dateFrom
-    const matchesTo = !dateTo || calledDate <= dateTo
-    return matchesSearch && matchesResult && matchesCaller && matchesCoordinator && matchesFrom && matchesTo
-  })
-
-  const visible = filtered.slice(0, visibleCount)
+  function reload() {
+    setSelected(new Set())
+    setVersion((v) => v + 1)
+  }
 
   function resetPage(setter) {
     return (value) => {
       setter(value)
-      setVisibleCount(PAGE_SIZE)
       setSelected(new Set())
     }
   }
@@ -106,13 +98,12 @@ function CallsHistoryTab({ canDelete }) {
     })
   }
 
-  // Borrado en bloque: las marcadas, o todas las que deja ver el filtro. Se
-  // manda la lista exacta de lo que se ve; el servidor guarda un respaldo antes.
-  async function handleBulkDelete(ids, what) {
+  // Borrar las marcadas: se manda la lista exacta; el servidor guarda un respaldo antes.
+  async function handleDeleteSelected() {
+    const ids = [...selected]
     if (ids.length === 0) return
-    const n = ids.length.toLocaleString('es-CO')
     const data = await confirm({
-      title: `¿Borrar ${n} ${what}?`,
+      title: `¿Borrar ${plural(ids.length, 'llamada marcada', 'llamadas marcadas')}?`,
       message: 'No se puede deshacer (antes se guarda un respaldo automático).',
       confirmLabel: 'Borrar',
       danger: true,
@@ -123,8 +114,28 @@ function CallsHistoryTab({ canDelete }) {
     })
     if (!data) return
     const gone = new Set(ids)
-    setCalls((prev) => prev.filter((c) => !gone.has(c.id)))
+    drop((c) => gone.has(c.id))
     setSelected(new Set())
+  }
+
+  // Borrar todas las del filtro: el servidor borra las que cumplen los filtros, solo si
+  // siguen siendo las que se ven (si alguien registró o borró llamadas, pide revisar).
+  async function handleDeleteFiltered() {
+    if (total === 0) return
+    const data = await confirm({
+      title: hasFilters
+        ? `¿Borrar las ${plural(total, 'llamada', 'llamadas')} del filtro?`
+        : `¿Borrar TODAS las llamadas del historial (${total.toLocaleString('es-CO')})?`,
+      message: 'No se puede deshacer (antes se guarda un respaldo automático).',
+      confirmLabel: 'Borrar',
+      danger: true,
+      code: true,
+      busyLabel: 'Borrando…',
+      action: (specialCode) => api.post('/calls/bulk-delete', { filter: params, expected: total, specialCode }).then((r) => r.data),
+      done: (d) => `Se borraron ${plural(d.deleted, 'llamada', 'llamadas')}.`,
+    })
+    if (!data) return
+    reload()
   }
 
   async function handleDelete(id) {
@@ -137,7 +148,7 @@ function CallsHistoryTab({ canDelete }) {
       action: () => api.delete(`/calls/${id}`),
     })
     if (!done) return
-    setCalls((prev) => prev.filter((c) => c.id !== id))
+    drop((c) => c.id === id)
     setSelected((prev) => {
       const next = new Set(prev)
       next.delete(id)
@@ -145,26 +156,24 @@ function CallsHistoryTab({ canDelete }) {
     })
   }
 
+  // El Excel con los filtros de ahora: lo arma el servidor, de a partes (punto 58)
   async function handleExport() {
-    if (filtered.length === 0) {
+    if (total === 0) {
       showInfo('No hay llamadas para exportar con ese filtro')
       return
     }
     setDownloading(true)
     try {
-      const rows = filtered.map((c) => ({
-        CEDULA: c.personCedula,
-        NOMBRE: c.affiliateName,
-        TELEFONO: c.affiliatePhone ?? '',
-        RESULTADO: CALL_RESULT_LABEL[c.result],
-        NOTA: c.note ?? '',
-        FECHA: formatDate(c.calledAt),
-        LLAMADO_POR: c.callerName,
-        LIDER: c.leaderName ?? '',
-        COORDINADOR: c.coordinatorName ?? '',
-      }))
-      const { exportToExcel, todayStamp } = await import('../utils/reportUtils.js')
-      exportToExcel(rows, 'Llamadas', `llamadas_${todayStamp()}.xlsx`)
+      const res = await api.get('/calls/export.xlsx', { params, responseType: 'blob' })
+      const disposition = res.headers?.['content-disposition'] ?? ''
+      const url = URL.createObjectURL(res.data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'llamadas.xlsx'
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      showError('No se pudo descargar el Excel de llamadas', err)
     } finally {
       setDownloading(false)
     }
@@ -180,11 +189,13 @@ function CallsHistoryTab({ canDelete }) {
             value={search}
             onChange={(e) => resetPage(setSearch)(e.target.value)}
             placeholder="Buscar por nombre o cédula..."
+            aria-label="Buscar por nombre o cédula"
             className="flex-1 min-w-48 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
           />
           <select
             value={resultFilter}
             onChange={(e) => resetPage(setResultFilter)(e.target.value)}
+            aria-label="Resultado"
             className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
           >
             <option value="todos">Todos los resultados</option>
@@ -197,10 +208,11 @@ function CallsHistoryTab({ canDelete }) {
           <select
             value={callerFilter}
             onChange={(e) => resetPage(setCallerFilter)(e.target.value)}
+            aria-label="Quién llamó"
             className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
           >
             <option value="todos">Todos los Llamadores</option>
-            {callerOptions.map(([cedula, name]) => (
+            {options.callers.map(({ cedula, name }) => (
               <option key={cedula} value={cedula}>
                 {name}
               </option>
@@ -209,10 +221,11 @@ function CallsHistoryTab({ canDelete }) {
           <select
             value={coordinatorFilter}
             onChange={(e) => resetPage(setCoordinatorFilter)(e.target.value)}
+            aria-label="Coordinador"
             className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
           >
             <option value="todos">Todos los Coordinadores</option>
-            {coordinatorOptions.map(([cedula, name]) => (
+            {options.coordinators.map(({ cedula, name }) => (
               <option key={cedula} value={cedula}>
                 {name}
               </option>
@@ -222,41 +235,40 @@ function CallsHistoryTab({ canDelete }) {
             type="date"
             value={dateFrom}
             onChange={(e) => resetPage(setDateFrom)(e.target.value)}
+            aria-label="Desde"
             className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
           />
           <input
             type="date"
             value={dateTo}
             onChange={(e) => resetPage(setDateTo)(e.target.value)}
+            aria-label="Hasta"
             className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
           />
         </div>
-        {canDelete && filtered.length > 0 && (
+        {canDelete && total > 0 && (
           <div className="flex flex-wrap items-center gap-2 mt-2 mb-1">
             <button
-              onClick={() => handleBulkDelete([...selected], 'llamada(s) marcada(s)')}
+              onClick={handleDeleteSelected}
               disabled={selected.size === 0}
               className="text-xs border border-red-300 text-red-700 rounded px-3 py-1.5 hover:bg-red-50 disabled:opacity-40"
             >
               Borrar marcadas ({selected.size.toLocaleString('es-CO')})
             </button>
             <button
-              onClick={() =>
-                handleBulkDelete(
-                  filtered.map((c) => c.id),
-                  hasFilters ? 'llamada(s) — todas las del filtro' : 'llamada(s) — TODAS las del historial',
-                )
-              }
+              onClick={handleDeleteFiltered}
               className="text-xs border border-red-300 text-red-700 rounded px-3 py-1.5 hover:bg-red-50 disabled:opacity-40"
             >
-              {hasFilters ? 'Borrar todas las filtradas' : 'Borrar todas'} ({filtered.length.toLocaleString('es-CO')})
+              {hasFilters ? 'Borrar todas las filtradas' : 'Borrar todas'} ({total.toLocaleString('es-CO')})
             </button>
           </div>
         )}
         <div className="flex items-center justify-between">
-          <p className="text-xs text-gray-400">{filtered.length} llamada(s)</p>
+          <p className="text-xs text-gray-500" aria-live="polite">
+            {page.loading && visible.length === 0 ? 'Buscando…' : plural(total, 'llamada', 'llamadas')}
+          </p>
           <div className="flex gap-2">
-            <button onClick={loadCalls} className="text-xs text-purple-600 hover:underline">
+            <button onClick={reload} className="text-xs text-purple-600 hover:underline">
               Actualizar lista
             </button>
             <button
@@ -264,7 +276,7 @@ function CallsHistoryTab({ canDelete }) {
               disabled={downloading}
               className="bg-purple-600 text-white text-xs px-3 py-1.5 rounded hover:bg-purple-700 disabled:opacity-50"
             >
-              {downloading ? 'Preparando...' : 'Ver Excel'}
+              {downloading ? 'Preparando el Excel…' : 'Descargar Excel'}
             </button>
           </div>
         </div>
@@ -397,9 +409,14 @@ function CallsHistoryTab({ canDelete }) {
         </div>
       )}
 
-      {visibleCount < filtered.length && (
-        <button onClick={() => setVisibleCount((c) => c + PAGE_SIZE)} className="w-full text-sm text-purple-600 hover:underline py-2">
-          Cargar más ({filtered.length - visibleCount} restantes)
+      {page.error && <p className="text-sm text-red-600 text-center py-2">{page.error}</p>}
+      {visible.length < total && (
+        <button
+          onClick={loadMore}
+          disabled={page.loading}
+          className="w-full text-sm text-purple-600 hover:underline py-2 disabled:text-gray-400 disabled:no-underline"
+        >
+          {page.loading ? 'Cargando…' : `Cargar más (${(total - visible.length).toLocaleString('es-CO')} restantes)`}
         </button>
       )}
     </div>

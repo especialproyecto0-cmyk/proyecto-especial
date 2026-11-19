@@ -26,6 +26,8 @@ import { accessExpired, accessLabel } from '../utils/accessDeadline.js'
 import AccessDeadlineDialog from './AccessDeadlineDialog.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showInfo } from '../utils/notice.js'
+import { ACCOUNTS_PART, partsOf, sendInParts } from '../utils/inParts.js'
+import PartsProgress from './PartsProgress.jsx'
 import { sinceSentence } from '../utils/sinceText.js'
 import { RemovedAccountsList } from './RemovedAccounts.jsx'
 import useRemovedTotal from '../hooks/useRemovedTotal.js'
@@ -55,6 +57,8 @@ function CredentialsPanel() {
   const [selectedCedulas, setSelectedCedulas] = useState(new Set())
   const [generating, setGenerating] = useState(false)
   const [generated, setGenerated] = useState(null)
+  // Lo que va de a partes (punto 58): { what, done, total } mientras se generan o restablecen
+  const [progress, setProgress] = useState(null)
   const generatedRef = useRef(null)
   const [generatedFormat, setGeneratedFormat] = useState('combined')
 
@@ -235,17 +239,42 @@ function CredentialsPanel() {
 
     if (candidates.length === 0) return
 
+    // De a partes, con avance (punto 58); quien es coordinador y líder va entero en la misma parte
+    const parts = partsOf(candidates, ACCOUNTS_PART, (c) => c.personCedula)
     setGenerating(true)
     try {
-      const response = await api.post('/users/bulk-generate', { candidates })
-      setGenerated(response.data)
+      const rows = await sendInParts(
+        parts,
+        (part, info) => api.post('/users/bulk-generate', { candidates: part, part: info }).then((r) => r.data),
+        (done, total) => parts.length > 1 && setProgress({ what: 'Generando credenciales', done, total }),
+      )
+      setGenerated(rows)
       setSelectedCedulas(new Set())
       loadData()
     } catch (err) {
-      showError('No se pudieron generar las credenciales', err)
+      showPartialFailure('No se pudieron generar las credenciales', err, 'Generar')
     } finally {
       setGenerating(false)
+      setProgress(null)
     }
+  }
+
+  // Si una parte falla a mitad: lo que ya salió se muestra igual (para descargarlo) y se dice qué hacer
+  function showPartialFailure(title, err, again) {
+    const done = err?.done ?? []
+    if (done.length === 0) {
+      showError(title, err)
+      return
+    }
+    setGenerated(done)
+    setSelectedCedulas(new Set())
+    setSelectedUserCedulas(new Set())
+    loadData()
+    showError(
+      `Se cortó a mitad: van ${done.length.toLocaleString('es-CO')} de ${(err.total ?? done.length).toLocaleString('es-CO')}`,
+      err,
+      `Las que salieron están arriba: descárgalas ahora. Las demás no: escógelas y toca «${again}» otra vez. Si a alguien le aparece cuenta y no está en la lista de arriba, dale «Contraseña nueva».`,
+    )
   }
 
   function handleStaffBulkFile(e) {
@@ -286,26 +315,33 @@ function CredentialsPanel() {
 
     setStaffBulkUploading(true)
     setStaffBulkError('')
+    const parts = partsOf(staffBulkRows, ACCOUNTS_PART)
     try {
-      const response = await api.post('/users/staff/bulk-generate', {
-        role: staffBulkRole,
-        people: staffBulkRows,
-      })
-      setGenerated(response.data)
+      const rows = await sendInParts(
+        parts,
+        (part, info) => api.post('/users/staff/bulk-generate', { role: staffBulkRole, people: part, part: info }).then((r) => r.data),
+        (done, total) => parts.length > 1 && setProgress({ what: 'Creando las cuentas', done, total }),
+      )
+      setGenerated(rows)
       setStaffBulkRows([])
       setStaffBulkFileName('')
       loadData()
       // Los que ya existieron con ese rol: se crearon igual; si son los mismos, se recuperan (punto 49)
-      const existed = response.data.filter((r) => r.existedBefore).map((r) => `${r.firstName} ${r.lastName}`)
+      const existed = rows.filter((r) => r.existedBefore).map((r) => `${r.firstName} ${r.lastName}`)
       if (existed.length)
         showInfo(
           existed.length === 1 ? 'Esta persona ya había tenido cuenta' : `${existed.length} personas ya habían tenido cuenta`,
           `${existed.slice(0, 5).join(', ')}${existed.length > 5 ? '…' : ''}: se les creó una cuenta nueva. Si son las mismas personas, recupera sus cuentas de antes en «Eliminados» (con su usuario y su historial) y elimina las nuevas.`,
         )
     } catch (err) {
-      setStaffBulkError(err.response?.data?.message || 'Error al generar las credenciales')
+      if (err?.done?.length) {
+        // Se cortó a mitad: las que salieron se muestran arriba; quedan las filas que faltan
+        setStaffBulkRows(staffBulkRows.slice(err.sent))
+        showPartialFailure('No se pudieron crear las cuentas', err, 'Crear')
+      } else setStaffBulkError(err.response?.data?.message || 'Error al generar las credenciales')
     } finally {
       setStaffBulkUploading(false)
+      setProgress(null)
     }
   }
 
@@ -390,14 +426,31 @@ function CredentialsPanel() {
     if (selectedUserCedulas.size === 0) return
     const n = selectedUserCedulas.size
     // Pregunta y genera en la misma ventana (ver ConfirmDialog)
+    const parts = partsOf(Array.from(selectedUserCedulas), ACCOUNTS_PART)
+    let partial = null
     const data = await confirm({
-      title: `¿Contraseña nueva para ${n} persona(s)?`,
+      title: `¿Contraseña nueva para ${n === 1 ? '1 persona' : `${n.toLocaleString('es-CO')} personas`}?`,
       message: 'La que tienen hoy deja de servir: tendrás que entregarles la nueva (sale la lista para descargar en Excel o PDF).',
       confirmLabel: 'Dar contraseña nueva',
       busyLabel: 'Generando…',
-      action: () => api.post('/users/bulk-reset-password', { cedulas: Array.from(selectedUserCedulas) }).then((r) => r.data),
+      // De a partes, con avance (punto 58)
+      action: () =>
+        sendInParts(
+          parts,
+          (part, info) => api.post('/users/bulk-reset-password', { cedulas: part, part: info }).then((r) => r.data),
+          (done, total) => parts.length > 1 && setProgress({ what: 'Dando contraseñas nuevas', done, total }),
+        )
+          .catch((err) => {
+            partial = err
+            throw err
+          })
+          .finally(() => setProgress(null)),
     })
-    if (!data) return
+    if (!data) {
+      // Si se cortó a mitad, las que sí salieron se muestran igual
+      if (partial?.done?.length) showPartialFailure('No se pudieron dar todas las contraseñas', partial, 'Contraseña nueva')
+      return
+    }
     setGenerated(data)
     setSelectedUserCedulas(new Set())
   }
@@ -582,6 +635,7 @@ function CredentialsPanel() {
   return (
     <div>
       {confirmDialog}
+      <PartsProgress progress={progress} />
       <h2 className="text-lg font-bold text-gray-800 mb-1">Generar credenciales</h2>
       <p className="text-sm text-gray-600 mb-4">
         Crea usuario y contraseña automáticos para Coordinadores y Líderes que todavía no tienen acceso al sistema.

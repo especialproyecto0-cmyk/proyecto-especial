@@ -12,7 +12,15 @@ import {
   UploadedFile,
   BadRequestException,
   ParseIntPipe,
+  Res,
+  Optional,
+  Logger,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { parseCallsHistoryQuery } from './calls-history.js';
+import { sendXlsx } from '../shared/xlsx-stream.js';
+import { SensitiveLogService, userOf } from '../sensitive-log/sensitive-log.service.js';
+import { exportEntry } from '../sensitive-log/sensitive-rules.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { CallsService } from './calls.service.js';
@@ -31,9 +39,13 @@ const scopeOf = (req: any): string | null => (req.user?.role === 'llamador' ? re
 @Controller('calls')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CallsController {
+  private readonly logger = new Logger(CallsController.name);
+
   constructor(
     private readonly callsService: CallsService,
     private readonly assignmentsService: CallAssignmentsService,
+    // El historial de lo delicado: el Excel de llamadas lleva celulares
+    @Optional() private readonly sensitive?: SensitiveLogService,
   ) {}
 
   // GET /calls/affiliates — para el panel del Llamador: toda la lista de
@@ -128,19 +140,37 @@ export class CallsController {
     );
   }
 
-  // GET /calls — para Admin y Supervisor (solo consulta): historial completo,
-  // con filtros opcionales
+  // GET /calls?search=&result=&callerCedula=&coordinatorCedula=&leaderCedula=&dateFrom=&dateTo=&limit=&offset=
+  // Historial para Admin y Supervisor (solo consulta), por páginas: { rows, total } (punto 58)
   @Get()
   @Roles('admin', 'supervisor')
-  findAll(
-    @Query('result') result?: CallResult,
-    @Query('callerCedula') callerCedula?: string,
-    @Query('coordinatorCedula') coordinatorCedula?: string,
-    @Query('leaderCedula') leaderCedula?: string,
-    @Query('dateFrom') dateFrom?: string,
-    @Query('dateTo') dateTo?: string,
-  ) {
-    return this.callsService.findAll({ result, callerCedula, coordinatorCedula, leaderCedula, dateFrom, dateTo });
+  history(@Query() query: Record<string, unknown>) {
+    return this.callsService.historyPage(parseCallsHistoryQuery(query ?? {}));
+  }
+
+  // GET /calls/history-options — quiénes han llamado y los coordinadores, para los filtros
+  @Get('history-options')
+  @Roles('admin', 'supervisor')
+  historyOptions() {
+    return this.callsService.historyOptions();
+  }
+
+  // GET /calls/export.xlsx?… — el Excel con los mismos filtros, de a partes (punto 58)
+  @Get('export.xlsx')
+  @Roles('admin', 'supervisor')
+  async export(@Req() req: any, @Res() res: Response, @Query() query: Record<string, unknown>) {
+    const { total, sheet } = await this.callsService.historyExport(parseCallsHistoryQuery(query ?? {}));
+    const fileName = `llamadas_${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}.xlsx`;
+    const entry = exportEntry({
+      fileName,
+      format: 'excel',
+      action: 'descargar',
+      rows: total,
+      columns: sheet.columns.map((c) => c.title),
+      screen: 'Llamadas',
+    });
+    if (!('error' in entry)) await this.sensitive?.recordExport(entry, { user: userOf(req.user) });
+    await sendXlsx(res, fileName, [sheet], this.logger);
   }
 
   // POST /calls/bulk-upload — Excel con columnas CEDULA, RESULTADO (y NOTA opcional)
@@ -160,14 +190,18 @@ export class CallsController {
     return this.callsService.bulkImport(rows, req.user.personCedula);
   }
 
-  // POST /calls/bulk-delete   body: { ids: number[], specialCode }
-  // Borra en bloque (las marcadas o todas las filtradas). Solo Admin, con el
-  // código de seguridad, y con respaldo automático antes.
+  // POST /calls/bulk-delete   body: { ids: number[], specialCode }  — las marcadas
+  //                          o { filter: {…}, expected: N, specialCode } — todas las filtradas
+  // Borra en bloque. Solo Admin, con el código de seguridad, y con respaldo automático antes.
+  // Con el filtro, expected es cuántas veía: si ya no son esas, no se borra nada.
   @Post('bulk-delete')
   @Roles('admin')
   @BackupBefore('Borrar llamadas en bloque')
-  removeMany(@Body() body: { ids: number[]; specialCode: string }) {
-    return this.callsService.removeMany(body?.ids, String(body?.specialCode ?? ''));
+  removeMany(@Body() body: { ids?: number[]; filter?: Record<string, unknown>; expected?: number; specialCode: string }) {
+    const code = String(body?.specialCode ?? '');
+    if (body?.filter && typeof body.filter === 'object')
+      return this.callsService.removeByFilter(parseCallsHistoryQuery(body.filter), Number(body.expected), code);
+    return this.callsService.removeMany(body?.ids, code);
   }
 
   @Delete(':id')

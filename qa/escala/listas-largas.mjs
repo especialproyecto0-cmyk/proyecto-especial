@@ -173,10 +173,14 @@ try {
   ])
   const called = Array.isArray(r.data) ? r.data.filter((x) => x.success).length : 0
   ok('llamadas', r.status === 201 && called === N, `carga de llamadas: ${r.status}, ${n(called)} entraron en ${s(r.ms)}${msg(r)}`)
-  r = await call('GET', '/calls', admin)
-  ok('llamadas', r.status === 200 && r.data?.length >= N, `lista de llamadas: ${r.status}, ${n(r.data?.length)} en ${s(r.ms)}${msg(r)}`)
-  const mine = new Set(cedulas)
-  const callIds = Array.isArray(r.data) ? r.data.filter((c) => mine.has(c.personCedula)).map((c) => c.id) : []
+  // El historial del Admin va por páginas (punto 58): la primera página y el total
+  r = await call('GET', '/calls?limit=50', admin)
+  ok(
+    'llamadas',
+    r.status === 200 && r.data?.total >= N && r.data?.rows?.length === 50,
+    `historial de llamadas por páginas: ${r.status}, ${n(r.data?.total)} en total en ${s(r.ms)}${msg(r)}`,
+  )
+  const callIds = (await q(`SELECT id FROM ${S}.call_logs WHERE "personCedula" = ANY($1::text[])`, [cedulas])).map((x) => x.id)
 
   // 6. Fotos: URLs de 70.000
   r = await call('POST', '/affiliates/photo-urls', admin, { cedulas })

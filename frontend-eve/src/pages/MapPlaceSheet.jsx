@@ -18,6 +18,7 @@ const NOTE_MAX = 500
 
 export default function MapPlaceSheet({ place, params, color, canCover, hasPhotos, onClose, onCovered, onNote }) {
   const [busy, setBusy] = useState(false)
+  const [preparing, setPreparing] = useState(false)
   async function toggleCovered(next) {
     setBusy(true)
     try {
@@ -31,6 +32,7 @@ export default function MapPlaceSheet({ place, params, color, canCover, hasPhoto
   }
 
   async function downloadExcel() {
+    setPreparing(true)
     try {
       const res = await api.get('/map/export.xlsx', { params: { ...params, placeKey: place.key }, responseType: 'blob' })
       const url = URL.createObjectURL(res.data)
@@ -41,6 +43,8 @@ export default function MapPlaceSheet({ place, params, color, canCover, hasPhoto
       URL.revokeObjectURL(url)
     } catch (err) {
       showError('No se pudo descargar el Excel del puesto', err)
+    } finally {
+      setPreparing(false)
     }
   }
 
@@ -96,9 +100,10 @@ export default function MapPlaceSheet({ place, params, color, canCover, hasPhoto
           <button
             type="button"
             onClick={downloadExcel}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+            disabled={preparing}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:text-gray-500"
           >
-            Excel del puesto
+            {preparing ? 'Preparando…' : 'Excel del puesto'}
           </button>
         )}
       </div>

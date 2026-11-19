@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { createRequire } from 'node:module'
 import { request } from '../../lib/api.mjs'
 import { PRIVATE, RUN, loginAs, makeAffiliate, makeCampaign, makeCoordinator, makeLeader, ok, sqlCopy } from '../lib.mjs'
+const XLSX = createRequire(new URL('../../../backend-eve/package.json', import.meta.url))('xlsx')
 
 // Verificar otra campaña en equipo (servidor): el admin de la campaña destino escoge a su equipo; a
 // cada verificador le llega su paquete solo (los coordinadores con sus líderes primero, después los
@@ -221,4 +223,10 @@ test('[ver-origen-verificacion] La campaña de origen ve el resumen, lo que no e
   const excel = await request('GET', '/verify-returns/export.xlsx?what=integrated', { ...as(S.admin), raw: true })
   expect(excel.status).toBe(200)
   expect(excel.res.headers.get('content-type')).toContain('spreadsheetml')
+  // Sale de a partes y comprimido (punto 58): se abre igual, con los 4 que entraron
+  const book = XLSX.read(Buffer.from(await excel.res.arrayBuffer()), { type: 'buffer' })
+  const rows = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]])
+  expect(book.SheetNames[0]).toBe('Entraron')
+  expect(rows.map((r) => r['Cédula'])).toContain(p.a1.cedula)
+  expect(rows).toHaveLength(4)
 })

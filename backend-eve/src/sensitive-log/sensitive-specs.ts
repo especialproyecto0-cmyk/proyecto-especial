@@ -25,8 +25,27 @@ export const CREATE_ACCOUNT: SensitiveSpec = {
   },
 };
 
+// Lo que la pantalla manda de a partes (punto 58: credenciales de a 100, con avance): cada parte
+// queda en el historial con «· parte 3 de 30», para saber que fue una sola tanda.
+export function partOf(value: unknown): { n: number; of: number } | null {
+  const part = value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+  const n = Number(part?.n);
+  const of = Number(part?.of);
+  return Number.isInteger(n) && Number.isInteger(of) && n >= 1 && of > 1 && n <= of && of <= 10_000 ? { n, of } : null;
+}
+export const withPart = <P>(spec: SensitiveSpec<P>): SensitiveSpec<P> => ({
+  ...spec,
+  after: async (ctx) => {
+    const out = await spec.after(ctx);
+    const part = partOf(ctx.req.body?.part);
+    if (!out || !part) return out;
+    const mark = (entry: SensitiveInput): SensitiveInput => ({ ...entry, title: `${entry.title} · parte ${part.n} de ${part.of}` });
+    return Array.isArray(out) ? out.map(mark) : mark(out);
+  },
+});
+
 // «Generar credenciales» de líderes y coordinadores
-export const BULK_GENERATE: SensitiveSpec = {
+export const BULK_GENERATE: SensitiveSpec = withPart({
   after: async (ctx) => {
     const roleOf = new Map<string, string>();
     for (const c of Array.isArray(ctx.req.body?.candidates) ? ctx.req.body.candidates : [])
@@ -42,7 +61,7 @@ export const BULK_GENERATE: SensitiveSpec = {
     const { names } = await ctx.log.peopleNames(ctx.campaignId, ok, 3);
     return createdEntry(byRole, names);
   },
-};
+});
 
 // Revisor, pedagogos, supervisor, visor, llamador: uno, con nombre y apellido
 export const staffCreated = (role: string): SensitiveSpec => ({
@@ -52,14 +71,14 @@ export const staffCreated = (role: string): SensitiveSpec => ({
   },
 });
 
-export const BULK_STAFF: SensitiveSpec = {
+export const BULK_STAFF: SensitiveSpec = withPart({
   after: (ctx) => {
     const role = ctx.req.body?.role;
     const n = okRows(ctx.res).length;
     const names = (Array.isArray(ctx.req.body?.people) ? ctx.req.body.people : []).slice(0, 3).map((p: any) => fullName(p?.firstName, p?.lastName));
     return typeof role === 'string' ? createdEntry({ [role]: n }, names) : null;
   },
-};
+});
 
 export const REMOVE_ACCOUNT: SensitiveSpec<Accounts> = {
   before: (ctx) => accounts(ctx, [ctx.req.params?.personCedula]),
@@ -119,12 +138,12 @@ export const UNLOCK = bulkAccounts(
   () => ({ tags: ['Estaba en pausa por intentos fallidos'] }),
 );
 
-export const BULK_RESET = bulkAccounts(
+export const BULK_RESET = withPart(bulkAccounts(
   (w) => `Le cambió la clave a ${w}`,
   (n) => `Les cambió la clave a ${n} cuentas`,
   (res) => okRows(res).length,
   () => ({ tags: ['Se cerraron sus sesiones'] }),
-);
+));
 
 export const RESET_ONE: SensitiveSpec<Accounts> = {
   before: (ctx) => accounts(ctx, [ctx.req.params?.personCedula]),

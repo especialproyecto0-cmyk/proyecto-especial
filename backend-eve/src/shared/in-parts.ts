@@ -1,3 +1,5 @@
+import type { DataSource } from 'typeorm';
+
 // Postgres acepta como máximo 65.535 datos en una consulta: cada valor de un
 // In(...) cuenta uno, y al guardar varias filas, cada columna de cada fila.
 // Pasado eso, la consulta entera falla. Las listas que pueden crecer sin tope
@@ -26,4 +28,28 @@ export async function sumInParts<T>(items: readonly T[], query: (part: T[]) => P
   let total = 0;
   for (const part of inParts(items, size)) total += (await query(part)) ?? 0;
   return total;
+}
+
+// Filas por cada parte al leer una consulta grande
+export const READ_PART = 5_000;
+
+// Una consulta grande, leída de a partes (punto 58): un cursor de Postgres dentro de una
+// transacción de solo lectura. La memoria no crece con lo que devuelve la consulta, y si
+// quien la pidió deja de leer (se canceló la descarga), el cursor se cierra y la conexión
+// vuelve a quedar libre.
+export async function* readInParts<T>(dataSource: DataSource, sql: string, params: unknown[] = [], size = READ_PART): AsyncGenerator<T[]> {
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  try {
+    await runner.query('BEGIN READ ONLY');
+    await runner.query(`DECLARE eve_parts NO SCROLL CURSOR FOR ${sql}`, params);
+    for (;;) {
+      const rows: T[] = await runner.query(`FETCH ${Math.max(1, Math.floor(size))} FROM eve_parts`);
+      if (rows.length) yield rows;
+      if (rows.length < size) break;
+    }
+  } finally {
+    await runner.query('ROLLBACK').catch(() => undefined);
+    await runner.release();
+  }
 }

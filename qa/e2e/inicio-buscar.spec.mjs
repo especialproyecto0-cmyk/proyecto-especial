@@ -40,15 +40,15 @@ test.describe('Inicio y Buscar', () => {
 
   test('[ini-llam] la tarjeta de Llamadas de Inicio cuadra con el historial', async ({ page }) => {
     const w = await enterAs(page, 'admin')
-    const calls = await getOk('/calls', 'admin')
-    const list = Array.isArray(calls) ? calls : (calls.items ?? calls.rows ?? [])
+    // El historial va por páginas: el total de todas y el de las confirmadas (punto 58)
+    const all = (await getOk('/calls?limit=1', 'admin')).total
+    const confirmed = (await getOk('/calls?limit=1&result=confirmado', 'admin')).total
     await page.goto('/#/inicio')
     await settle(page)
     const card = page.getByRole('heading', { name: 'Llamadas', level: 3 }).locator('xpath=..')
     await expect(card).toBeVisible()
     const text = (await card.innerText()).replace(/\s+/g, ' ')
-    expect(text, 'cuántas llamadas se hicieron').toContain(`${list.length} llamadas hechas`)
-    const confirmed = list.filter((c) => c.result === 'confirmado').length
+    expect(text, 'cuántas llamadas se hicieron').toContain(`${all} llamadas hechas`)
     expect(text, 'cuántos confirmaron').toMatch(new RegExp(`${confirmed} confirmados?`))
     await expectHealthy(page, w)
   })

@@ -288,6 +288,17 @@ describe('Historial: la marca en las rutas', () => {
     expect(JSON.stringify(insert.params)).not.toContain('111111');
   });
 
+  it('lo que la pantalla manda de a partes queda con su parte (punto 58)', async () => {
+    const req = { body: { role: 'supervisor', people: [{ firstName: 'LAURA', lastName: 'GÓMEZ' }], part: { n: 3, of: 30 } }, user: { username: 'admin1', role: 'admin' } };
+    const { interceptor, context, calls } = setup(SPECS.BULK_STAFF, req);
+    await inCampaign(() => lastValueFrom(interceptor.intercept(context as never, { handle: () => of([{ success: true }, { success: true }]) })), req.user);
+    const insert = calls.find((c) => c.sql.includes('INSERT INTO public.sensitive_log'))!;
+    expect(insert.params[3]).toBe('Creó 2 cuentas de supervisores · parte 3 de 30');
+    expect(SPECS.partOf({ n: 2, of: 1 })).toBeNull();
+    expect(SPECS.partOf({ n: '1', of: '4' })).toEqual({ n: 1, of: 4 });
+    expect(SPECS.partOf('x')).toBeNull();
+  });
+
   it('si la ruta falla, no queda nada', async () => {
     const req = { body: {}, user: { username: 'admin1', role: 'admin' } };
     const { interceptor, context, calls } = setup(SPECS.SETTINGS, req);

@@ -17,10 +17,11 @@ import {
   PlaceCountRow,
   UnlocatedPlace,
 } from './map-rows.js';
-import { sumInParts } from '../shared/in-parts.js';
+import { readInParts, sumInParts } from '../shared/in-parts.js';
+import type { XlsxColumn, XlsxSheet } from '../shared/xlsx-stream.js';
 import { resolveMapScope, scopeFilter, MapUser, MapQuery } from './map-scope.js';
 
-export interface ExportRow {
+export type ExportRow = {
   Puesto: string;
   Direccion: string;
   Municipio: string;
@@ -33,7 +34,31 @@ export interface ExportRow {
   Coordinador: string;
   'Estado foto': string;
   Cubierto: string;
-}
+};
+
+// Las columnas del Excel de afiliados por puesto, con su ancho
+export const EXPORT_COLUMNS: XlsxColumn[] = [
+  { title: 'Puesto', width: 40 },
+  { title: 'Direccion', width: 28 },
+  { title: 'Municipio', width: 16 },
+  { title: 'Mesa', width: 6 },
+  { title: 'Cedula', width: 14 },
+  { title: 'Nombres', width: 18 },
+  { title: 'Apellidos', width: 18 },
+  { title: 'Telefono', width: 14 },
+  { title: 'Lider', width: 24 },
+  { title: 'Coordinador', width: 24 },
+  { title: 'Estado foto', width: 12 },
+  { title: 'Cubierto', width: 10 },
+];
+
+type ExportSqlRow = AffiliateSqlRow & {
+  placeName: string | null;
+  placeAddress: string | null;
+  placeMunicipality: string | null;
+  covered: boolean | null;
+  lat: number | null;
+};
 
 export type UnlocatedKind = 'noCensus' | 'noCoordinates';
 
@@ -279,46 +304,32 @@ export class MapService {
   // El Excel sí lleva TODAS las filas — es una descarga, no una pantalla. Va por su
   // propia consulta plana para no atar el peso del mapa al del export.
   // placeKey: solo los de un puesto («Excel del puesto» en su ficha, punto 55)
-  async buildExportRows(user: MapUser, query: MapQuery, placeKey?: string): Promise<ExportRow[]> {
+  // El Excel de afiliados por puesto (punto 58). Aquí se revisa el alcance (quién puede ver
+  // qué) y se cuentan las filas, antes de que empiece a salir el archivo; las filas se leen
+  // de a partes mientras el archivo sale (ver shared/xlsx-stream.ts).
+  async exportPlan(user: MapUser, query: MapQuery, placeKey?: string): Promise<{ total: number; sheet: XlsxSheet }> {
     const scope = await this.scopeFor(user, query);
     const filter = scopeFilter(scope, placeKey ? 1 : 0);
-
-    const rows = await this.query<AffiliateSqlRow & {
-      placeName: string | null;
-      placeAddress: string | null;
-      placeMunicipality: string | null;
-      covered: boolean | null;
-      lat: number | null;
-    }>(
-      `SELECT ${AFFILIATE_COLUMNS},
+    const where = `WHERE ${placeKey ? 'a."votingPlaceKey" = $1' : 'true'}${filter.sql}`;
+    const params = placeKey ? [placeKey, ...filter.params] : filter.params;
+    const leaderJoin = filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : '';
+    const [counted] = await this.query<{ total: number }>(`SELECT count(*)::int AS total FROM affiliates a ${leaderJoin} ${where}`, params);
+    const total = Number(counted?.total ?? 0);
+    const sql = `SELECT ${AFFILIATE_COLUMNS},
               vp.name AS "placeName", vp.address AS "placeAddress", vp.municipality AS "placeMunicipality",
               COALESCE(m.covered, false) AS covered, vp.lat
          FROM affiliates a
          ${AFFILIATE_JOINS}
          LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
          LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
-        WHERE ${placeKey ? 'a."votingPlaceKey" = $1' : 'true'}${filter.sql}
-        ORDER BY vp.lat IS NULL, vp.name NULLS LAST, ${MESA_SQL} NULLS LAST, p."lastName"`,
-      placeKey ? [placeKey, ...filter.params] : filter.params,
-    );
-
-    return rows.map((r) => {
-      const a = toMapAffiliate(r);
-      return {
-        Puesto: r.placeName ?? 'SIN CRUCE EN CENSO',
-        Direccion: r.placeAddress ?? '',
-        Municipio: r.placeMunicipality ?? '',
-        Mesa: a.mesa ?? '',
-        Cedula: a.cedula,
-        Nombres: a.firstName,
-        Apellidos: a.lastName,
-        Telefono: a.phone ?? '',
-        Lider: a.leader?.name ?? '',
-        Coordinador: a.coordinator?.name ?? '',
-        'Estado foto': a.photoStatus,
-        Cubierto: r.covered ? 'Sí' : 'No',
-      };
-    });
+        ${where}
+        ORDER BY vp.lat IS NULL, vp.name NULLS LAST, ${MESA_SQL} NULLS LAST, p."lastName"`;
+    // La base de la campaña de quien descarga (se toma ya: el archivo sale después)
+    const dataSource = this.affiliatesRepository.manager.connection;
+    async function* rows(): AsyncGenerator<ExportRow[]> {
+      for await (const part of readInParts<ExportSqlRow>(dataSource, sql, params)) yield part.map(toExportRow);
+    }
+    return { total, sheet: { name: 'Afiliados por puesto', columns: EXPORT_COLUMNS, rows: rows(), empty: 'No hay afiliados para descargar' } };
   }
 
   // Los colegios de la ciudad donde todavía no hay afiliados (en el alcance de quien mira),
@@ -421,4 +432,22 @@ export class MapService {
     }
     return user.username ?? 'Alguien';
   }
+}
+
+function toExportRow(r: ExportSqlRow): ExportRow {
+  const a = toMapAffiliate(r);
+  return {
+    Puesto: r.placeName ?? 'SIN CRUCE EN CENSO',
+    Direccion: r.placeAddress ?? '',
+    Municipio: r.placeMunicipality ?? '',
+    Mesa: a.mesa ?? '',
+    Cedula: a.cedula,
+    Nombres: a.firstName,
+    Apellidos: a.lastName,
+    Telefono: a.phone ?? '',
+    Lider: a.leader?.name ?? '',
+    Coordinador: a.coordinator?.name ?? '',
+    'Estado foto': a.photoStatus,
+    Cubierto: r.covered ? 'Sí' : 'No',
+  };
 }

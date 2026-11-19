@@ -95,6 +95,8 @@ describe('Armar el índice de búsqueda', () => {
     expect(queries).toContain(
       'CREATE INDEX CONCURRENTLY IF NOT EXISTS "affiliates_uploaded_at" ON "campaign_91".affiliates ("uploadedAt") WHERE "uploadedAt" IS NOT NULL',
     );
+    // El del historial de llamadas, las más nuevas primero (punto 58)
+    expect(queries).toContain('CREATE INDEX CONCURRENTLY IF NOT EXISTS "call_logs_called_at" ON "campaign_91".call_logs ("calledAt", id)');
     expect(queries.at(-1)).toContain('pg_advisory_unlock');
     expect(runner.release).toHaveBeenCalled();
     expect(inCampaign(91, () => canUseSearchIndex('martinez'))).toBe(true);

@@ -1,6 +1,6 @@
-import { Controller, Get, Patch, Post, Put, Param, Body, Query, Req, Res, UseGuards, BadRequestException, Optional } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Put, Param, Body, Query, Req, Res, UseGuards, BadRequestException, Optional, Logger } from '@nestjs/common';
 import type { Response } from 'express';
-import * as XLSX from 'xlsx';
+import { sendXlsx } from '../shared/xlsx-stream.js';
 import { MapService, COVER_MANY_MAX } from './map.service.js';
 import type { UnlocatedKind } from './map.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
@@ -17,6 +17,8 @@ const DEFAULT_PAGE = 100;
 @Controller('map')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class MapController {
+  private readonly logger = new Logger(MapController.name);
+
   constructor(
     private readonly mapService: MapService,
     // El historial de lo delicado (ADR 0012): esta descarga la pueden hacer varios roles, con celulares
@@ -124,26 +126,18 @@ export class MapController {
     // Solo los de un puesto: «Excel del puesto» en su ficha (punto 55)
     @Query('placeKey') placeKey?: string,
   ) {
-    const rows = await this.mapService.buildExportRows(req.user, { coordinatorCedula, leaderCedula }, placeKey || undefined);
+    // Primero quién puede ver qué y cuántos son; después sale el archivo, de a partes (punto 58)
+    const { total, sheet } = await this.mapService.exportPlan(req.user, { coordinatorCedula, leaderCedula }, placeKey || undefined);
     const fileName = placeKey ? 'afiliados-del-puesto.xlsx' : 'afiliados-por-puesto.xlsx';
     const entry = exportEntry({
       fileName,
       format: 'excel',
       action: 'descargar',
-      rows: rows.length,
-      columns: Object.keys(rows[0] ?? {}).map((c) => (c === 'Direccion' ? 'Dirección del puesto' : c)),
+      rows: total,
+      columns: sheet.columns.map((c) => (c.title === 'Direccion' ? 'Dirección del puesto' : c.title)),
       screen: 'Mapa de planeación',
     });
     if (!('error' in entry)) await this.sensitive?.recordExport(entry, { user: userOf(req.user) });
-
-    const sheet = XLSX.utils.json_to_sheet(rows);
-    sheet['!cols'] = [40, 28, 16, 6, 14, 18, 18, 14, 24, 24, 12, 10].map((wch) => ({ wch }));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, 'Afiliados por puesto');
-    const buffer: Buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
-
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    res.send(buffer);
+    await sendXlsx(res, fileName, [sheet], this.logger);
   }
 }

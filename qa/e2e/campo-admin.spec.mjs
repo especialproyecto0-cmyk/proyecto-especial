@@ -231,17 +231,21 @@ test.describe('Pantallas de campo y validación (Admin)', () => {
 
   test('[lla-ficha] [lla-lista] Llamadas: los filtros cambian la lista y un afiliado abre su ficha con la última llamada', async ({ page }) => {
     const w = await enterAs(page, 'admin')
-    const calls = await getOk('/calls', 'admin')
-    const list = Array.isArray(calls) ? calls : (calls.items ?? [])
-    test.skip(!list.length, 'la campaña de prueba no tiene llamadas')
+    // El historial va por páginas: { rows, total } (punto 58)
+    const calls = await getOk('/calls?limit=50', 'admin')
+    const list = calls.rows ?? []
+    test.skip(!calls.total, 'la campaña de prueba no tiene llamadas')
+    const howMany = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'llamada' : 'llamadas'}`
+    const counter = page.getByText(/^[\d.]+ llamadas?$/)
     await page.goto('/#/llamadas')
     await settle(page)
-    await expect(page.getByText(/^\d+ llamada\(s\)$/)).toHaveText(`${list.length} llamada(s)`)
-    const result = page.locator('main select').first()
+    await expect(counter).toHaveText(howMany(calls.total))
+    await expect(page.locator('main').getByText(`CC ${list[0].personCedula}`).first(), 'la más nueva arriba').toBeVisible()
+    const result = page.getByLabel('Resultado', { exact: true })
     await result.selectOption({ label: 'Confirmado — sí apoya' })
     await settle(page, 400)
-    const confirmed = list.filter((c) => c.result === 'confirmado').length
-    await expect(page.getByText(/^\d+ llamada\(s\)$/), 'solo las confirmadas').toHaveText(`${confirmed} llamada(s)`)
+    const confirmed = (await getOk('/calls?limit=1&result=confirmado', 'admin')).total
+    await expect(counter, 'solo las confirmadas').toHaveText(howMany(confirmed))
     await result.selectOption({ index: 0 })
     await settle(page, 400)
     const call = list[0]

@@ -90,6 +90,8 @@ DELETE /calls/assignments/:id                                           admin
 POST   /calls/assignments/bulk-remove                                   admin
 POST   /calls/bulk-delete                                               admin
 POST   /calls/bulk-upload                                               admin
+GET    /calls/export.xlsx                                               admin, supervisor
+GET    /calls/history-options                                           admin, supervisor
 GET    /calls/llamadores                                                admin, supervisor
 GET    /calls/my-assignments                                            llamador
 GET    /campaign-verify-team                                            admin

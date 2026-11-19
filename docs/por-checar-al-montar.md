@@ -162,6 +162,28 @@ reales. Se van tachando a medida que se hacen.
       servidor montado: el Mapa de planeación abre, «Actividad en vivo» muestra las últimas fotos y los
       números de arriba (Ubicados, Sin censo, Sin coords) son los mismos que antes de subirlo.
 
+- [ ] **Índice del historial de llamadas** (19 nov 2026, punto 58): igual, al arrancar arma en cada campaña
+      `call_logs_called_at` (las llamadas por fecha), para que Llamadas abra por páginas con las más nuevas
+      arriba. En los registros sale «Índice del historial de llamadas listo en la campaña N». Si no sale,
+      Llamadas funciona igual, más lento con cientos de miles de llamadas.
+
+- [ ] **Excel grandes de a partes** (19 nov 2026, punto 58): el Excel de afiliados del Mapa, el de la
+      Verificación y el de Llamadas salen del servidor mientras se leen, comprimidos y sin un tamaño fijo
+      de antemano (el navegador no muestra el porcentaje de la descarga; la pantalla dice «Preparando el
+      Excel…»). Revisar en el servidor montado, con una campaña grande: que el Excel de afiliados del Mapa
+      baje completo (las mismas filas que afiliados) y se abra en Excel y en Google Sheets, y que mientras
+      baja la app siga respondiendo a los demás. Si Railway corta descargas largas, avisar: la de 287 mil
+      afiliados tardó 6–9 s en local; con un celular lento puede tardar más, pero el servidor no espera
+      (manda a medida que el teléfono recibe). Hasta 3 de estos Excel se arman a la vez; el cuarto espera.
+
+- [ ] **Credenciales de a partes** (19 nov 2026, punto 58): generar, restablecer y crear cuentas de staff
+      van de a 100 por pedido, con el avance en pantalla; el servidor cifra 2 claves a la vez (para todo el
+      servidor) y deja libres los demás hilos para las entradas. 2.500 líderes tardaron 1 min 30 s–1 min
+      40 s en local, sin que nadie esperara al entrar. Si el servidor montado tiene más procesadores, se
+      puede subir con las variables `BULK_HASH_AT_ONCE=3` (o 4) y `UV_THREADPOOL_SIZE=8` (las dos juntas:
+      la segunda da más hilos; no es una clave). Un pedido con más de 500 cuentas se rechaza con «Recarga
+      la página»: si queda abierta una versión vieja de la app, al recargar ya manda de a partes.
+
 - [ ] **Cambiar todas las claves de Railway** por el incidente de seguridad de
       Railway (21 de octubre de 2026): `JWT_SECRET` (todos vuelven a entrar),
       la contraseña de la base (`DATABASE_URL`), las claves de Amazon

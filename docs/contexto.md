@@ -1794,8 +1794,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       lista muestra los primeros 100 y «Ver 100 más» (buscar y filtrar siguen sobre todos); el mapa pinta los
       círculos en «canvas» (más liviano con miles); el resumen en dos filas en el celular y con puntos de miles.
 
-58. **Toda la app a gran escala (servidor y cómo se ve)** — **Análisis (19 nov 2026)**; las propuestas esperan el
-    «dale». El usuario: «me refiero a toda la app… también cómo se ve en la página». Medido en local con la base de
+58. **Toda la app a gran escala (servidor y cómo se ve)** — **Análisis (19 nov 2026)**. El usuario: «dale, empieza
+    por el 1, 2 y 3»: **1, 2 y 3 hechos, en la rama** (ver abajo); 4 a 7 esperan el «dale». El usuario: «me refiero a toda la app… también cómo se ve en la página». Medido en local con la base de
     carga (287.769 afiliados, 3.000 líderes, 300 coordinadores, 71 mil llamadas), cada pantalla de cada rol en el
     navegador hasta que deja de pedir datos; los roles de campo y las pantallas pesadas del Admin en un celular con el
     procesador 4× más lento; un coordinador armado con 110 líderes y 13 mil afiliados y un líder con 716 (devueltos
@@ -1817,9 +1817,42 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       6. **El Mapa con una ciudad grande** (lista de 1.200 puestos de una; punto 57).
       7. Menores: Revisión de fotos pide un resumen de ~1 s cada 15 s; el líder baja su lista completa cada 15 s
          (34 KB con 716: ~8 MB por hora con la pantalla prendida); números sin punto de miles («71396 llamada(s)»).
+    - **Hecho (19 nov 2026, en la rama):**
+      1. **Excel grandes de a partes** (`shared/xlsx-stream.ts`): el archivo sale mientras se lee la base (un cursor,
+         `readInParts` en `shared/in-parts.ts`), de a 1.000 filas y comprimido; hasta 3 a la vez, las demás esperan
+         turno; si quien descarga se va, se deja de leer. Excel de afiliados del Mapa (287 mil): 6 s, 14 MB (antes
+         148 MB), +160 MB de memoria (antes +1,5 GB), y los demás esperaron como mucho 37 ms (antes 15 s); 4 a la vez:
+         3 en 14 s y la cuarta en 20 s. Lo usan también el Excel de la Verificación y el nuevo de Llamadas. Abre en
+         Excel, LibreOffice y Google Sheets; la fila de títulos queda fija; pasado el tope de Excel (1.048.576 filas)
+         sigue en «Hoja (2)». La pantalla del Mapa dice «Preparando el Excel de afiliados…» (antes no decía nada).
+      2. **Llamadas por páginas** (`calls/calls-history.ts`): `GET /calls` devuelve `{ rows, total }` filtrado y
+         contado por la base (buscar, resultado, quién llamó, coordinador, líder, desde/hasta en días de Colombia;
+         antes se cortaba el día en hora de Londres); índice `call_logs_called_at`. Con un millón de llamadas: la
+         primera página en 37 ms, cualquier filtro por debajo de 0,3 s; la pantalla abre en 1,7 s en computador y
+         2,3 s en el celular lento (antes 12,9 s con 71 mil). «Cargar más» pide la siguiente; borrar una o las
+         marcadas las quita sin volver a cargar. «Borrar todas las filtradas» lo hace el servidor con los mismos
+         filtros, solo si siguen siendo las que se veían (si no, no borra nada y pide revisar) y sin tocar las que
+         lleguen mientras tanto. «Descargar Excel» sale del servidor con los filtros (1 millón: 32 s, 51 MB; antes
+         lo armaba el navegador con lo que tenía). Los coordinadores del filtro son todos los de la campaña; los
+         llamadores, los que han llamado. Total con punto de miles («1.000.000 llamadas»).
+      3. **Credenciales de a partes** (`auth/password-hash.ts`, `utils/inParts.js`): generar, «Contraseña nueva» de
+         los marcados y la carga de staff van de a 100 por pedido, con el avance abajo («Van 500 de 2.500 · No
+         cierres esta pantalla»); el servidor cifra 2 claves a la vez para todo el servidor. 300 líderes en 10,6 s y
+         las entradas esperaron como mucho 0,1 s (antes, con 200, 4 s cada una); 2.500 en 1 min 30 s–1 min 40 s.
+         Si una parte falla, lo que salió se muestra igual para descargarlo y se dice qué hacer. Cada parte queda en
+         el Historial con «· parte 3 de 25». Más de 500 por pedido: «Recarga la página».
+      - De paso: el turno de las descargas y el de las claves se pasa directo al que espera (con dos a la vez, una
+        tercera se colaba); las fechas del Excel de la Verificación y de Llamadas, con un solo formateador (crearlo
+        en cada fila hacía que un millón de llamadas tardara 91 s en vez de 32 s).
 
 ## 10. Historial de entregas
 
+- **19 nov 2026** — Punto 58, arreglos 1, 2 y 3 (en la rama): Excel grandes de a partes y comprimidos (Mapa,
+  Verificación y Llamadas), Llamadas del Admin por páginas con los filtros en el servidor, y credenciales de a
+  partes con avance sin trabar las entradas. Medido con la base de carga (287 mil afiliados, un millón de
+  llamadas de prueba y 2.500 líderes sin cuenta; todo devuelto como estaba). Pruebas: servidor 1.096, pantallas
+  796, lint y compilación bien; QA nueva: `qa/escribe/e2e/62-llamadas.spec.mjs` (páginas, filtros, Excel y borrar
+  las filtradas) y el Excel de la Verificación abierto en `38-verificar-equipo`.
 - **18 nov 2026** — Puntos 55 y 56 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
   rápida de seguridad (fase 3 del plan, `docs/plan-seguridad.md`) sobre la rama contra main: rutas, tabla nueva,
   SQL, descargas, navegador y la Edil, bien; un hallazgo bajo (n.º 2 en `docs/seguridad/hallazgos.md`): con el

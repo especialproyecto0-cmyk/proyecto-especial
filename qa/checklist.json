@@ -962,6 +962,24 @@
     "what": "Toca un afiliado de la lista.",
     "expect": "Abre su ficha con la última llamada.",
     "tag": null
+   },
+   {
+    "id": "lla-paginas",
+    "what": "Abre Llamadas con muchas llamadas y toca «Cargar más».",
+    "expect": "Abre enseguida con las más nuevas arriba; el total sale con punto de miles y «Cargar más» trae las siguientes.",
+    "tag": null
+   },
+   {
+    "id": "lla-excel",
+    "what": "Filtra y toca «Descargar Excel».",
+    "expect": "Dice «Preparando el Excel…» y baja solo las llamadas del filtro.",
+    "tag": null
+   },
+   {
+    "id": "lla-borrar",
+    "what": "Filtra y toca «Borrar todas las filtradas».",
+    "expect": "Pide el código y borra solo esas. Si mientras tanto alguien registró o borró llamadas, no borra nada y pide revisar.",
+    "tag": "datos"
    }
   ]
  },

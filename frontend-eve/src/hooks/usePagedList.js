@@ -47,6 +47,16 @@ export default function usePagedList(path, params, version, { pageSize = 30 } = 
     const timer = setTimeout(() => load(0), JSON.parse(key).search ? 300 : 0)
     return () => clearTimeout(timer)
   }, [load, key, version])
+  // Quitar de la lista lo que se acaba de borrar, sin volver a pedirla (y la cuenta baja igual).
+  // La página siguiente se pide desde las que quedan, que es donde sigue en el servidor.
+  const drop = useCallback(
+    (gone) =>
+      setState((s) => {
+        const rows = s.rows.filter((row) => !gone(row))
+        return { ...s, rows, total: Math.max(0, s.total - (s.rows.length - rows.length)) }
+      }),
+    [],
+  )
   const shown = state.path === path ? state : { ...EMPTY_PAGE, path }
-  return [shown, () => load(shown.rows.length)]
+  return [shown, () => load(shown.rows.length), drop]
 }

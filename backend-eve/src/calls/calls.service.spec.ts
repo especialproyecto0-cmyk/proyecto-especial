@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { In } from 'typeorm';
 import { CallsService } from './calls.service.js';
+import { parseCallsHistoryQuery } from './calls-history.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { CallLog } from './call-log.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
@@ -8,6 +9,8 @@ import type { TenancyService } from '../tenancy/tenancy.service.js';
 
 function buildService(securityCode = '654321') {
   const callsRepository = mockRepository<CallLog>();
+  // Las consultas a mano del historial (ver calls-history.ts)
+  (callsRepository as unknown as { query: unknown }).query = vi.fn();
   const affiliatesRepository = mockRepository<Affiliate>();
   const tenancy = {
     currentSecurityCode: () => securityCode,
@@ -64,6 +67,39 @@ describe('CallsService.removeMany — borrar llamadas en bloque', () => {
       'No hay llamadas para borrar',
     );
     expect(callsRepository.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('CallsService.removeByFilter — «Borrar todas las filtradas» (punto 58)', () => {
+  const q = parseCallsHistoryQuery({ result: 'buzon' });
+
+  it('si ya no son las que veía, no borra nada y lo dice', async () => {
+    const { service, callsRepository } = buildService();
+    vi.mocked(callsRepository.query).mockResolvedValueOnce([{ total: 12, last: 90 }]);
+    await expect(service.removeByFilter(q, 10, '654321')).rejects.toThrow('Ahora son 12 llamadas con esos filtros, no 10');
+    expect(callsRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it('con el código equivocado no mira ni borra nada', async () => {
+    const { service, callsRepository } = buildService();
+    await expect(service.removeByFilter(q, 10, '000000')).rejects.toThrow('Código de seguridad incorrecto');
+    expect(callsRepository.query).not.toHaveBeenCalled();
+    expect(callsRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it('borra de a partes, solo las del filtro y hasta la última que se veía', async () => {
+    const { service, callsRepository } = buildService();
+    const query = vi.mocked(callsRepository.query);
+    query.mockResolvedValueOnce([{ total: 7_000, last: 9_999 }]);
+    query.mockResolvedValueOnce(Array.from({ length: 5_000 }, (_, i) => ({ id: i + 1 })));
+    query.mockResolvedValueOnce(Array.from({ length: 2_000 }, (_, i) => ({ id: 5_001 + i })));
+    vi.mocked(callsRepository.delete).mockImplementation(async (where: any) => ({ affected: where.id.value.length, raw: [] }));
+    expect(await service.removeByFilter(q, 7_000, '654321')).toEqual({ deleted: 7_000 });
+    const [pick, params] = query.mock.calls[1] as [string, unknown[]];
+    expect(pick).toContain('WHERE c.result = $1 AND c.id <= $2 LIMIT 5000');
+    expect(params).toEqual(['buzon', 9_999]);
+    expect(query.mock.calls[2][0]).toContain('LIMIT 2000');
+    expect(callsRepository.delete).toHaveBeenCalledTimes(2);
   });
 });
 

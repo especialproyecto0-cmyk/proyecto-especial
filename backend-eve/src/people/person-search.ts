@@ -39,6 +39,11 @@ export const AFFILIATE_CEDULA_ORDER_INDEX = 'affiliates_cedula_order';
 // que ya tienen foto. Ver map.service.ts getRecentPhotoUploads (docs/contexto.md, punto 56).
 export const AFFILIATE_UPLOADED_INDEX = 'affiliates_uploaded_at';
 
+// El historial de llamadas del Admin, por páginas y las más nuevas primero (docs/contexto.md,
+// punto 58): con el índice, la primera página sale enseguida aunque haya un millón de llamadas.
+// Ver calls/calls-history.ts.
+export const CALLS_CALLED_AT_INDEX = 'call_logs_called_at';
+
 // Número fijo para el candado de Postgres: con 2 servidores arrancando a la
 // vez, uno arma el índice y el otro espera y luego lo ve listo.
 const SEARCH_LOCK = 724_362;
@@ -195,6 +200,12 @@ async function buildSearchIndex(
           `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${AFFILIATE_UPLOADED_INDEX}" ON "${schema}".affiliates
              ("uploadedAt") WHERE "uploadedAt" IS NOT NULL`,
           'de las últimas fotos',
+        ],
+        [
+          CALLS_CALLED_AT_INDEX,
+          `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${CALLS_CALLED_AT_INDEX}" ON "${schema}".call_logs
+             ("calledAt", id)`,
+          'del historial de llamadas',
         ],
       ];
       for (const [name, create, label] of indexes) {

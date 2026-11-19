@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Logger, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -9,6 +9,7 @@ import { VerifyTeamService } from './verify-team.service.js';
 import { VerifyOriginService } from './verify-origin.service.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
 import { serverExcel } from '../sensitive-log/sensitive-specs.js';
+import { sendXlsx } from '../shared/xlsx-stream.js';
 
 // Verificar una campaña antes de integrarla (ver verify-rules.ts)
 
@@ -95,6 +96,8 @@ export class CampaignVerifyController {
 @Controller('verify-returns')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class VerifyReturnsController {
+  private readonly logger = new Logger(VerifyReturnsController.name);
+
   constructor(
     private readonly service: CampaignVerifyService,
     private readonly origin: VerifyOriginService,
@@ -126,10 +129,8 @@ export class VerifyReturnsController {
   @Roles('admin')
   @Sensitive(serverExcel('Verificación', ['Nombre', 'Cédula'], 'Verificación'))
   async export(@Query() query: Record<string, unknown>, @Res() res: Response) {
-    const { buffer, fileName } = await this.origin.exportExcel(query ?? {});
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    res.send(buffer);
+    const { sheet, fileName } = await this.origin.exportExcel(query ?? {});
+    await sendXlsx(res, fileName, [sheet], this.logger);
   }
 
   // POST /verify-returns/:cedula/review   body: { note, cedula?, firstName?, … } — «Corregir y pedir revisión»

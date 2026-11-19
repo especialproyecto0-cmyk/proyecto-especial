@@ -5,6 +5,7 @@ import { CONTACT_STATES, canSend, contactBadge, contactLine, contactName, initia
 import { NOTEBOOK_CHANGED, shortDate } from '../utils/notebook.js'
 import { ContactBadge, ContactFace } from './ContactBits.jsx'
 import ContactSendSheet from './ContactSendSheet.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // «Mi libreta» › Contactos: la gente que el Visor conoció (y los de fuera de sus reuniones, que pasan
 // solos). «Marcar varios» y «Mandar al admin»: varios a la vez con un líder para todos (ver ADR 0009).
@@ -187,7 +188,7 @@ export default function ContactsTab({ owner, version, onOpen, onChanged }) {
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] font-semibold text-ink">{contactName(c)}</span>
                     <span className="block text-[13px] text-ink-2">{contactLine(c)}</span>
-                    {c.by && <span className="block text-[12px] text-ink-2">{c.by === 'tú' ? 'Lo agregaste tú' : `Lo agregó ${c.by}`}</span>}
+                    {c.by && <span className="block text-[12px] text-ink-2">{c.by === 'tú' ? 'Lo agregaste tú' : `Lo agregó ${titleCaseName(c.by)}`}</span>}
                     {selecting && !can && <span className="block text-[12px] text-ink-2">No se puede mandar: {c.sendProblem}</span>}
                   </span>
                   <ContactBadge badge={contactBadge(c)} />

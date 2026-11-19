@@ -6,6 +6,7 @@ import PersonMeetingsSheet from './PersonMeetingsSheet.jsx'
 import PersonNotesSheet from './PersonNotesSheet.jsx'
 import PersonLeadersAttendance from './PersonLeadersAttendance.jsx'
 import { NOTEBOOK_CHANGED, attendedLine, meetingStateText, remindStatus, shortDate } from '../utils/notebook.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 // En la ficha, solo para el Visor y solo con lo suyo (privado): «Anotar» y sus
 // notas (primero lo pendiente), sus reuniones con esta persona (a cuántas fue,
@@ -86,7 +87,7 @@ export default function PersonNotebookSection({ cedula, name, role }) {
                     <span className="block text-[14px] leading-snug text-ink whitespace-pre-line line-clamp-4">{n.text}</span>
                     <span className="block text-[12px] text-ink-2 mt-1">
                       {shortDate(n.createdAt)}
-                      {n.authorName && <span className="ml-2 text-accent">por {n.authorName}</span>}
+                      {n.authorName && <span className="ml-2 text-accent">por {titleCaseName(n.authorName)}</span>}
                       {remind && <span className={`ml-2 font-semibold ${remind.tone === 'later' ? 'text-ink-2' : 'text-warn'}`}>{remind.text}</span>}
                     </span>
                   </button>

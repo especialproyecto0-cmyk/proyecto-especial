@@ -223,6 +223,8 @@ campo no la tienen. No se guarda la IP.
     punto 41).
   - [0012](adr/0012-historial-de-lo-delicado.md) Historial de lo delicado: quién descargó, borró, pasó o
     cambió permisos; nada del Super Admin para el Admin (aceptado, punto 11).
+  - [0014](adr/0014-auxiliar-del-visor.md) El Auxiliar del Visor: una cuenta propia que trabaja en la libreta de
+    su Visor, ve solo sus notas y borra solo lo suyo (aceptado, punto 60).
 
 ## 9. Propuestas y pendientes
 
@@ -1936,7 +1938,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Totales de la Campaña); los listados con personas, por páginas o por coordinador; ordenar calculando la llave
         una vez por fila. Hasta que se arregle, el chequeo no pasa: el usuario decide si sube a main el chequeo antes.
 
-60. **Auxiliar del Visor (rol nuevo)** — **Propuesta (19 nov 2026); maqueta hecha, falta el «dale» para programar.** El usuario: «hazme una propuesta de
+60. **Auxiliar del Visor (rol nuevo)** — **Hecho, en la rama (19 nov 2026; ADR 0014)**, con «si que el visor pueda borrar
+    todo, dale hazlo así». El usuario: «hazme una propuesta de
     un rol aux que usará el Visor, solo es para darle credenciales a alguien para que ayude a poner las notas, crear las
     reuniones, agregar algún contacto». Hoy el jefe y su asistente usan el mismo usuario del Visor (punto 36).
     - Una cuenta propia por persona, del mismo tipo que los ayudantes del coordinador (punto 1): la crea el Admin en
@@ -1962,6 +1965,29 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       «La mandó Ana Rojas, auxiliar de Carlos Pérez» en Del Visor.
     - Supuestos de la maqueta para confirmar: ve todos los contactos de la libreta (corrige y borra solo los suyos);
       pasa lista y sube fotos en cualquier reunión de la libreta; sus recordatorios le salen a él; sin Excel ni PDF.
+    - El usuario, al ver la maqueta: «todo eso lo ve el visor verdad?» (sí: lo del auxiliar queda en la libreta del Visor,
+      con su nombre) y «si que el visor pueda borrar todo, dale hazlo así»: el Visor corrige y borra todo, también lo del
+      auxiliar. Los supuestos de la maqueta quedaron así.
+    - **Cómo quedó:**
+      - Servidor: rol `visor_aux`; `helperOf` = la cédula de la persona del Visor; contraseña también cifrada
+        (`helperSecret`). `notebook/notebook-actor.ts` (reglas: de quién es la libreta, quién ve qué notas, quién cambia
+        qué) y `notebook-actors.service.ts` (en cada pedido; si el Visor ya no está o está suspendido, el auxiliar no
+        trabaja). Notas, reuniones, fotos de reunión y contactos con `authorUserId` y `authorName`; contactos con
+        `sentByUserId` y `sentByName`. El auxiliar ve solo sus notas y cambia o borra solo lo suyo (`canChange` y `by`
+        en cada reunión y contacto); termina y pasa lista en cualquier reunión. `/visor-aux` (solo Admin, con
+        Historial) para crear, cambiar contraseña, suspender, reactivar y quitar (queda en «Eliminados» y se recupera
+        con su mismo Visor). `/notebook/team` (solo el Visor) y `/notebook/person/:cedula/card` (ficha corta). El
+        `RolesGuard` le deja solo `/notebook`, su latido y entrar o salir (`auxRouteAllowed`), ni las rutas sin
+        `@Roles`. Al agregarlo como afiliado: «Digitado por Ana Rojas (auxiliar de Carlos Pérez)».
+      - Pantallas: `VisorAuxHome` (buscador arriba que abre la ficha corta `AuxPersonCard` con «Anotar», «A una
+        reunión» y «Llamar»; «Libreta de <Visor>», «Mis notas», «‹ Libreta», sin Excel ni PDF ni borrar lo ajeno);
+        `VisorTeamCard` («Tus auxiliares» del Visor) y «Todas · Mías · De Ana» en sus notas; `VisorAuxCard` en
+        Credenciales; «Creada por …» en reuniones y «Lo agregó …» en contactos; el Admin ve «Creada por … (auxiliar)»,
+        «N de sus auxiliares» en las notas y «lo mandó Ana, auxiliar de …» en «Del Visor».
+      - Pruebas: servidor 1.111 (nuevas: reglas del auxiliar, rutas cerradas, notas solo suyas), pantallas 800; QA
+        que escribe nueva `qa/escribe/e2e/63-auxiliar-visor.spec.mjs` ([aux-crear] [aux-libreta] [aux-limites]
+        [aux-visor]); la matriz de permisos con `visor_aux`. Probado a mano contra el servidor: no abre
+        coordinadores, líderes, informes, usuarios ni nada fuera de la libreta (403); todo limpio después.
 
 ## 10. Historial de entregas
 

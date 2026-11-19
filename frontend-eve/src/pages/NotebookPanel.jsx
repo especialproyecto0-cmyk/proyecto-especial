@@ -29,6 +29,7 @@ import ContactSheet from './ContactSheet.jsx'
 import ContactSendSheet from './ContactSendSheet.jsx'
 import VisorTeamCard from './VisorTeamCard.jsx'
 import { NotebookAuxContext, createdBy, useNotebookAux } from '../hooks/notebookAux.js'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones', contacts: 'contactos' }
 
@@ -128,11 +129,11 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
       <div className="flex items-end gap-3 flex-wrap">
         <div className="flex-1 min-w-[220px]">
           <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">
-            {aux ? `Libreta de ${today?.book?.ownerName ?? 'tu Visor'}` : 'Mi libreta'}
+            {aux ? `Libreta de ${titleCaseName(today?.book?.ownerName ?? '') || 'tu Visor'}` : 'Mi libreta'}
           </h2>
           <p className="text-[15px] text-ink-2 mt-1">
             {aux
-              ? `Lo que hagas aquí queda en la libreta de ${today?.book?.ownerName ?? 'tu Visor'}, con tu nombre. Ves solo tus notas.`
+              ? `Lo que hagas aquí queda en la libreta de ${titleCaseName(today?.book?.ownerName ?? '') || 'tu Visor'}, con tu nombre. Ves solo tus notas.`
               : 'Tus notas, reuniones y recordatorios.'}
           </p>
         </div>
@@ -252,6 +253,7 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
 
 // «Para hoy»: lo que toca recordar hoy (o quedó atrasado) y las reuniones de hoy
 function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
+  const aux = useNotebookAux()
   const items = today.reminders.length + today.meetings.length
   if (items === 0)
     return <p className="text-[14px] text-ink-2 px-1">Nada para hoy. Lo que te pidas recordar sale aquí el día que escojas.</p>
@@ -291,7 +293,7 @@ function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
                 <span className="block text-[15px] font-semibold text-ink">{n.personName ?? 'Nota'}</span>
                 <span className="block text-[14px] text-ink line-clamp-2">{n.text}</span>
                 <span className="block text-[12px] text-ink-2">
-                  {[n.role ? ROLE_LABEL[n.role] : null, noteOf(n.createdAt), n.authorName ? `por ${n.authorName}` : null, remind?.tone === 'late' ? remind.text : null]
+                  {[n.role ? ROLE_LABEL[n.role] : null, noteOf(n.createdAt), n.authorName && !aux ? `por ${titleCaseName(n.authorName)}` : null, remind?.tone === 'late' ? remind.text : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -327,6 +329,7 @@ function SearchBox({ value, onChange, placeholder }) {
 }
 
 function NotesList({ version, onOpen }) {
+  const aux = useNotebookAux()
   const [search, setSearch] = useState('')
   const [f, setF] = useQueryFilters(NOTE_KEYS)
   const [filtering, setFiltering] = useState(false)
@@ -431,8 +434,8 @@ function NotesList({ version, onOpen }) {
                   <span className="text-[15px] font-semibold text-ink">Nota</span>
                 )}
                 {n.role && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-field text-ink-2">{ROLE_LABEL[n.role]}</span>}
-                {n.authorName && (
-                  <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-accent/10 text-accent">por {n.authorName}</span>
+                {n.authorName && !aux && (
+                  <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-accent/10 text-accent">por {titleCaseName(n.authorName)}</span>
                 )}
                 <span className="ml-auto shrink-0 text-[12px] text-ink-2">{shortDate(n.createdAt)}</span>
               </div>
@@ -751,7 +754,7 @@ function AuthorChips({ authors, by, setBy }) {
   if (!authors || authors.length === 0) return null
   const chips = [
     ['', 'Todas'],
-    ...authors.map((a) => [a.userId === null ? 'mine' : String(a.userId), `${a.userId === null ? 'Mías' : `De ${a.name ?? 'un auxiliar'}`} · ${a.notes}`]),
+    ...authors.map((a) => [a.userId === null ? 'mine' : String(a.userId), `${a.userId === null ? 'Mías' : `De ${titleCaseName(a.name ?? '') || 'un auxiliar'}`} · ${a.notes}`]),
   ]
   return (
     <div role="group" aria-label="Quién las escribió" className="flex flex-wrap gap-2">

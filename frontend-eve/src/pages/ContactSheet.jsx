@@ -18,6 +18,7 @@ import {
   writePendingContacts,
 } from '../utils/contacts.js'
 import { ContactBadge } from './ContactBits.jsx'
+import { titleCaseName } from '../utils/homeSummary.js'
 
 const FIELDS = ['firstName', 'lastName', 'phone', 'cedula', 'place', 'note']
 const inputClass = 'w-full h-11 rounded-card-sm border border-hairline bg-field px-3 text-[16px] text-ink'
@@ -214,7 +215,7 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
         {waiting && !locked && <p className="text-[13px] text-ink-2">Está esperando al admin: para cambiarlo, retíralo primero.</p>}
         {locked && (
           <p className="text-[13px] text-ink-2">
-            {current.by ? `Lo agregó ${current.by}: ` : ''}solo quien lo agregó o el Visor lo pueden cambiar o borrar.
+            {current.by ? `Lo agregó ${titleCaseName(current.by)}: ` : ''}solo quien lo agregó o el Visor lo pueden cambiar o borrar.
           </p>
         )}
         {error && <p className="text-[14px] text-bad">{error}</p>}

@@ -641,13 +641,14 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
 }
 
 function BackLink({ onBack }) {
+  const aux = useNotebookAux()
   return (
     <button
       type="button"
       onClick={onBack}
       className="min-h-11 -ml-1 px-1 inline-flex items-center gap-1 text-[15px] font-medium text-accent"
     >
-      <span aria-hidden="true">‹</span> Mi libreta
+      <span aria-hidden="true">‹</span> {aux ? 'Libreta' : 'Mi libreta'}
     </button>
   )
 }

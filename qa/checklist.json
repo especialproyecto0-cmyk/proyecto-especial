@@ -1844,6 +1844,30 @@
     "what": "Como Admin, abre Validación › «Del Visor»; cambia el líder de uno, marca varios y «Agregar (N)»; marca otros y «No agregar…» con un motivo.",
     "expect": "La opción sale solo mientras haya algo, con cuántos. Cada persona trae su foto, la nota del Visor y la revisión (ya está en EVE, censo, eliminado antes, cédula repetida). Agregados quedan como afiliados del líder escogido con «Digitado por … (Visor)»; al Visor le sale «Ya es afiliado» o «No se agregó: motivo». El Admin no ve el resto de la libreta.",
     "tag": null
+   },
+   {
+    "id": "aux-crear",
+    "what": "Como Admin, en Credenciales › «Auxiliares del Visor», toca «+ Crear auxiliar» junto a un Visor (con o sin nombre).",
+    "expect": "Sale con su usuario (tipo carlos.perez.aux1), su contraseña con «Copiar» y «WhatsApp», y queda en el Historial. Cambiar contraseña, Suspender, Reactivar y Quitar funcionan; quitarlo lo deja en «Eliminados».",
+    "tag": "datos"
+   },
+   {
+    "id": "aux-libreta",
+    "what": "Entra con el auxiliar (en el celular).",
+    "expect": "Solo sale «Libreta de <Visor>» con el buscador arriba: ve «Mis notas», las reuniones y los contactos de la libreta; lo que anota sale en la libreta del Visor con su nombre. No baja Excel ni PDF.",
+    "tag": "datos"
+   },
+   {
+    "id": "aux-limites",
+    "what": "Con el auxiliar, abre una reunión que creó el Visor e intenta borrar una nota, reunión o contacto del Visor.",
+    "expect": "Puede pasar lista y subir fotos, pero no borrar ni cambiar lo del Visor («Solo quien la creó o el Visor la pueden borrar»). No ve las notas del Visor ni ninguna otra pantalla de la campaña (Organización, Informes, Mapa…).",
+    "tag": "datos"
+   },
+   {
+    "id": "aux-visor",
+    "what": "Como Visor, abre «Mi libreta».",
+    "expect": "Sale «Tus auxiliares» con usuario y contraseña; sus notas dicen «por <auxiliar>» y hay «Todas · Mías · De <auxiliar>»; las reuniones dicen «Creada por …». El Visor puede borrar todo, también lo del auxiliar.",
+    "tag": "datos"
    }
   ]
  },

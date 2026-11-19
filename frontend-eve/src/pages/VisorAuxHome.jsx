@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import AdminLayout from './AdminLayout.jsx'
 import useHeartbeat from '../hooks/useHeartBeat.js'
+import useHashRoute from '../hooks/useHashRoute.js'
 import { PersonDetailContext } from '../hooks/personDetailContext.js'
 import NotebookPersonSearch from './NotebookPersonSearch.jsx'
 import AuxPersonCard from './AuxPersonCard.jsx'
@@ -20,6 +21,8 @@ function PanelFallback() {
 // en vez de la ficha completa que ve el Visor. Nada más de la campaña.
 export default function VisorAuxHome({ user, onLogout }) {
   useHeartbeat()
+  // Dentro de una reunión (pasar lista o nueva) el buscador de arriba sobra
+  const inMeeting = !!useHashRoute().query.reunion
   const [card, setCard] = useState(null)
   const ficha = useMemo(() => ({ openPerson: (cedula) => setCard(cedula) }), [])
 
@@ -34,14 +37,16 @@ export default function VisorAuxHome({ user, onLogout }) {
     >
       <PersonDetailContext.Provider value={ficha}>
         <div className="space-y-5">
-          <section aria-label="Buscar a una persona de la campaña" className="bg-surface rounded-card shadow-card-sm p-4">
-            <NotebookPersonSearch
-              label="Buscar a una persona de la campaña"
-              placeholder="Nombre o cédula"
-              actionLabel="Ver"
-              onPick={(p) => setCard(p.cedula)}
-            />
-          </section>
+          {!inMeeting && (
+            <section aria-label="Buscar a una persona de la campaña" className="bg-surface rounded-card shadow-card-sm p-4">
+              <NotebookPersonSearch
+                label="Buscar a una persona de la campaña"
+                placeholder="Nombre o cédula"
+                actionLabel="Ver"
+                onPick={(p) => setCard(p.cedula)}
+              />
+            </section>
+          )}
           <Suspense fallback={<PanelFallback />}>
             <NotebookPanel user={user} />
           </Suspense>

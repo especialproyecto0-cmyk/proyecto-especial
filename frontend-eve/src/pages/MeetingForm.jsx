@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import MeetingGroupsPicker from './MeetingGroupsPicker.jsx'
 import { EMPTY_GROUPS, fromLocalInput, groupsForServer, hasGroups, summaryLine, toLocalInput } from '../utils/notebook.js'
+import { useNotebookAux } from '../hooks/notebookAux.js'
 
 // La próxima hora en punto (para no tener que escribirla)
 function nextHour(now = new Date()) {
@@ -16,6 +17,7 @@ function nextHour(now = new Date()) {
 // coordinadores, con ellos o sin ellos; coordinadores; personas sueltas; la
 // lista de otra reunión). Después, al pasar lista, «+ Agregar» suma más.
 export default function MeetingForm({ onCancel, onCreated }) {
+  const aux = useNotebookAux()
   const [form, setForm] = useState({ name: '', place: '', when: nextHour() })
   const [groups, setGroups] = useState(EMPTY_GROUPS)
   const [summary, setSummary] = useState(null)
@@ -69,7 +71,7 @@ export default function MeetingForm({ onCancel, onCreated }) {
         onClick={onCancel}
         className="min-h-11 -ml-1 px-1 inline-flex items-center gap-1 text-[15px] font-medium text-accent"
       >
-        <span aria-hidden="true">‹</span> Mi libreta
+        <span aria-hidden="true">‹</span> {aux ? 'Libreta' : 'Mi libreta'}
       </button>
       <h2 className="font-display text-[26px] sm:text-[30px] leading-tight font-bold tracking-title text-ink">Nueva reunión</h2>
 

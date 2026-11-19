@@ -1922,7 +1922,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   (punto 53). Solo documentos: `docs/seguridad/hallazgos.md` (corrida y n.º 3 a 12), `docs/plan-seguridad.md` y
   este contexto; el código no cambió. Los dos validadores de Cloudflare pasaron (`findings.json`: 10 registros;
   registro de cobertura: 24 temas). Las pruebas se hicieron en la copia `evesim_audit`, que se borró al terminar;
-  `evesim` quedó como estaba. Los informes completos quedaron en la carpeta temporal de la sesión.
+  `evesim` quedó como estaba. Los informes completos quedaron en la carpeta temporal de la sesión. Subido a main con
+  «dale súbelo a main», después de la QA completa sobre main `b10d67f`: la que mira, 5095 bien y 0 fallas
+  (20 saltadas); la que escribe, 140 bien y 0 fallas (su copia se borró y `evesim` quedó como estaba). Decisión
+  del usuario: terminar la app primero y después los arreglos (ver el punto 53).
 
 - **19 nov 2026** — Punto 58 (los 7 arreglos de gran escala) y la propuesta 57 subidos a main, con «sube a main»
   (main no había avanzado). Antes, la revisión rápida de seguridad (fase 3) sobre la rama contra main: rutas nuevas de

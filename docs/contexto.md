@@ -1742,6 +1742,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - n.º 11, por validar: los avisos de transporte siguen llegando al equipo después de cerrar sesión.
         Propuesta: borrar la suscripción al salir.
       - n.º 12, descartado: el contador de Google de toda la plataforma (es la decisión del punto 44).
+    - **Decisión del usuario (19 nov 2026):** terminar primero toda la app y después hacer los arreglos y las otras
+      áreas («creo que es mejor que yo termine toda la app primero y después sí hagamos esto»), y subir esto a main
+      («dale súbelo a main»). Vale mientras EVE no tenga campañas ni gente reales; si eso cambia antes, arreglar
+      primero el 7, el 3 y el 8 (son cortos). Antes de montar con datos reales, todo arreglado y las áreas 2 a 9
+      auditadas (fase 4 del plan). **Propuesta, sin aprobar todavía:** sumar a la lista corta de cada entrega
+      (`.claude/skills/eve-seguridad/SKILL.md`) lo aprendido aquí, para que lo nuevo no repita lo mismo: nada de
+      una campaña en filas o tablas compartidas de `public`, nada en el navegador sin campaña y usuario, limpiar lo
+      de una campaña al borrarla y que la numeración nunca vuelva atrás.
     - **Pendiente de la fase 1:** nada se arregló (la auditoría no arregla). Cada arreglo, con su propuesta, «dale»,
       prueba con dos campañas y QA completa (fase 2). Quedó para la próxima corrida del área 1 el tema «varias
       pestañas del mismo navegador» (lo propuso el crítico final; no alcanzó el presupuesto). Lo que salió de paso

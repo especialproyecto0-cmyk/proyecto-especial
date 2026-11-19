@@ -1936,7 +1936,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Totales de la Campaña); los listados con personas, por páginas o por coordinador; ordenar calculando la llave
         una vez por fila. Hasta que se arregle, el chequeo no pasa: el usuario decide si sube a main el chequeo antes.
 
-60. **Auxiliar del Visor (rol nuevo)** — **Propuesta (19 nov 2026), sin aprobar.** El usuario: «hazme una propuesta de
+60. **Auxiliar del Visor (rol nuevo)** — **Propuesta (19 nov 2026); maqueta hecha, falta el «dale» para programar.** El usuario: «hazme una propuesta de
     un rol aux que usará el Visor, solo es para darle credenciales a alguien para que ayude a poner las notas, crear las
     reuniones, agregar algún contacto». Hoy el jefe y su asistente usan el mismo usuario del Visor (punto 36).
     - Una cuenta propia por persona, del mismo tipo que los ayudantes del coordinador (punto 1): la crea el Admin en
@@ -1953,6 +1953,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       suyas; el Visor las ve todas)? ¿La cuenta la crea el Admin (recomendado) o el Visor desde su libreta? ¿Puede
       borrar reuniones y contactos, o solo el Visor?
     - Con las respuestas: maqueta, después el «dale» para programar, y un ADR (rol nuevo).
+    - **Respuestas del usuario (19 nov 2026):** ve **solo sus notas**; la cuenta la crea **el Admin**; borra **solo lo
+      suyo**. Maqueta con 9 pantallas: https://claude.ai/artifact/U3o9zb7Ts8ojmpRoDycvbj (privada): Admin ›
+      Credenciales con los auxiliares de cada Visor (crear, contraseña con «Copiar» y «WhatsApp», suspender, cambiar
+      contraseña, quitar) y la ventana «Nuevo auxiliar» (qué podrá y qué no); el auxiliar en el celular (Libreta de
+      Carlos con «Para hoy», Mis notas, Reuniones con «Creada por ti / por Carlos», Contactos, Buscar persona con
+      ficha corta); el Visor con «Tus auxiliares» y sus notas con «por Ana»; el Admin con «La creó» en las reuniones y
+      «La mandó Ana Rojas, auxiliar de Carlos Pérez» en Del Visor.
+    - Supuestos de la maqueta para confirmar: ve todos los contactos de la libreta (corrige y borra solo los suyos);
+      pasa lista y sube fotos en cualquier reunión de la libreta; sus recordatorios le salen a él; sin Excel ni PDF.
 
 ## 10. Historial de entregas
 

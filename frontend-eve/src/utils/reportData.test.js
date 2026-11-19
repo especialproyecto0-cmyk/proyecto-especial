@@ -89,3 +89,69 @@ describe('getReportAffiliates', () => {
     expect(api.get).toHaveBeenCalledWith('/affiliates/report-data?v=2&fresh=1')
   })
 })
+
+describe('solo las columnas de los informes que cuentan (?set=resumen, punto 58)', () => {
+  const full = {
+    v: 2,
+    columns: ['personCedula', 'leaderCedula', 'crossStatus', 'photoStatus', 'votingDepartment', 'votingMunicipality', 'votingLocality', 'votingPlace', 'registeredAt', 'person.firstName', 'person.phone'],
+    dict: {
+      leaderCedula: ['2001', '9999'],
+      crossStatus: ['found', 'not_found', 'not_crossed'],
+      photoStatus: ['approved', 'pending'],
+      votingDepartment: ['ATLÁNTICO', 'BOLIVAR'],
+      votingMunicipality: ['BARRANQUILLA', 'SOLEDAD', 'CARTAGENA'],
+      votingLocality: ['RIOMAR', 'SUROCCIDENTE'],
+      votingPlace: ['COLEGIO SAN JOSÉ'],
+    },
+    time: ['registeredAt'],
+    rows: [
+      ['3001', 0, 0, 0, 0, 0, 0, 0, Date.parse('2026-10-14T13:20:05.123Z'), 'ANA', '300'],
+      ['3002', 0, 0, 1, 0, 1, null, 0, Date.parse('2026-10-15T13:20:05.123Z'), 'BETO', null],
+      ['3003', 1, 0, null, 1, 2, null, null, Date.parse('2026-10-16T13:20:05.123Z'), 'EVA', '301'],
+      ['3004', 0, 1, null, null, null, null, null, Date.parse('2026-10-16T14:00:00.000Z'), 'LUZ', null],
+      ['3005', 1, 2, null, null, null, null, null, null, 'SOL', null],
+    ],
+  }
+  // Lo mismo que manda el servidor con ?set=resumen: esas columnas, en ese orden
+  const SET = ['leaderCedula', 'crossStatus', 'photoStatus', 'votingDepartment', 'votingMunicipality', 'votingLocality', 'registeredAt']
+  const slim = {
+    v: 2,
+    set: 'resumen',
+    columns: SET,
+    dict: Object.fromEntries(SET.filter((c) => full.dict[c]).map((c) => [c, full.dict[c]])),
+    time: ['registeredAt'],
+    rows: full.rows.map((r) => SET.map((c) => r[full.columns.indexOf(c)])),
+  }
+
+  it('Totales de la Campaña y su desglose dan lo mismo que con todas las columnas', async () => {
+    const { countAffiliates, totalsBy } = await import('./campaignTotals.js')
+    const a = hydrateAffiliates(full, leaders)
+    const b = hydrateAffiliates(slim, leaders)
+    expect(countAffiliates(b)).toEqual(countAffiliates(a))
+    for (const kind of ['coordinators', 'leaders']) {
+      const data = (list) => ({ coordinators: [leaders[0].coordinator], leaders, affiliates: list, conflicts: [] })
+      expect(totalsBy(kind, data(b))).toEqual(totalsBy(kind, data(a)))
+    }
+    const localities = (list) => list.map((x) => x.votingLocality ?? 'SIN LOCALIDAD')
+    expect(localities(b)).toEqual(localities(a))
+    expect(b.map((x) => x.registeredAt)).toEqual(a.map((x) => x.registeredAt))
+    expect(b[0].leader.coordinator.groupCode).toBe('G1')
+  })
+
+  it('leer algo que no vino es un error enseguida (en desarrollo y en la QA), no un vacío callado', () => {
+    const [x] = hydrateAffiliates(slim, leaders)
+    expect(() => x.person.phone).toThrow('«person.phone»')
+    expect(() => x.personCedula).toThrow('«personCedula»')
+    expect(() => x.person.cedula).toThrow('«personCedula»')
+    expect(() => x.votingPlace).toThrow('no viene en los datos «resumen»')
+    // Con la tabla completa, nada cambia
+    expect(hydrateAffiliates(full, leaders)[0].person.cedula).toBe('3001')
+  })
+
+  it('pide la ruta con ?set=resumen, y con fresh también', async () => {
+    const { reportDataPath, REPORT_SUMMARY_PATH } = await import('./reportData.js')
+    expect(REPORT_SUMMARY_PATH).toBe('/affiliates/report-data?v=2&set=resumen')
+    expect(reportDataPath(true, 'resumen')).toBe('/affiliates/report-data?v=2&set=resumen&fresh=1')
+    expect(reportDataPath(false)).toBe('/affiliates/report-data?v=2')
+  })
+})

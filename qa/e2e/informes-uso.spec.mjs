@@ -138,6 +138,24 @@ test.describe('Informes: buscar, asistente, recientes y orden', () => {
     await expectHealthy(page, w)
   })
 
+  test('[inf-liviano] Informes abre con solo lo que cuenta; un listado con nombres trae la tabla completa', async ({ page }) => {
+    const w = await enterAs(page, 'admin')
+    const asked = []
+    page.on('request', (r) => r.url().includes('/affiliates/report-data') && asked.push(r.url().replace(/^.*\/affiliates/, '/affiliates')))
+    const all = (await getOk('/affiliates/report-data?v=2', 'admin')).rows.length
+    // Al abrir: Totales de la Campaña, con las 7 columnas que necesita (punto 58)
+    await page.goto('/#/informes')
+    await settle(page, 1200)
+    await expect(rows(page).first(), 'el total de afiliados').toContainText(String(all))
+    expect(asked.length, 'pidió los datos').toBeGreaterThan(0)
+    expect(asked.every((u) => u.includes('set=resumen')), `solo lo que cuenta: ${asked.join(', ')}`).toBe(true)
+    // Un listado con nombres y celulares: la tabla completa
+    const before = asked.length
+    await openReport(page, 'general-de-afiliados')
+    await expect.poll(() => asked.slice(before).some((u) => !u.includes('set=')), { message: 'la tabla completa' }).toBe(true)
+    await expectHealthy(page, w)
+  })
+
   test('[inf-rapido] un informe abierto otra vez sale enseguida y Exportar trae lo de ese momento', async ({ page }) => {
     const w = await enterAs(page, 'admin')
     const asked = []

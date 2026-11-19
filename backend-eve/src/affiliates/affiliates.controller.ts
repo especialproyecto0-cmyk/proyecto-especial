@@ -17,6 +17,7 @@ import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { DataVersions } from '../tenancy/data-versions.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
+import { isReportSet, REPORT_SETS, type ReportSet } from './affiliate-report-data.js';
 
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
@@ -44,6 +45,10 @@ export class AffiliatesController {
   private readonly reportCache = new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS, REPORT_REFRESH_MS);
   // La de antes, para una pantalla vieja todavía abierta (no pide ?v=2)
   private readonly legacyReportCache = new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS, REPORT_REFRESH_MS);
+  // Una por cada grupo de columnas (ver REPORT_SETS)
+  private readonly reportSetCaches = Object.fromEntries(
+    Object.keys(REPORT_SETS).map((set) => [set, new SharedJsonCache(Date.now, REPORT_MAX_STALE_MS, REPORT_REFRESH_MS)]),
+  ) as Record<ReportSet, SharedJsonCache>;
 
   constructor(
     private readonly affiliatesService: AffiliatesService,
@@ -80,6 +85,12 @@ export class AffiliatesController {
   async reportData(@Req() req: Request, @Res() res: Response) {
     const fresh = req.query?.fresh === '1';
     const compact = req.query?.v === '2';
+    // ?set=resumen: solo las columnas de los informes que cuentan (punto 58, ver REPORT_SETS)
+    const set = compact && isReportSet(req.query?.set) ? req.query.set : null;
+    if (set) {
+      await sendShared(req, res, this.reportSetCaches[set], this.dataVersions, () => this.affiliatesService.reportSetData(set), !fresh);
+      return;
+    }
     const cache = compact ? this.reportCache : this.legacyReportCache;
     await sendShared(req, res, cache, this.dataVersions, () => this.affiliatesService.reportData(compact), !fresh);
   }

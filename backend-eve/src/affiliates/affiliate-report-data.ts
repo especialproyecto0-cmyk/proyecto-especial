@@ -89,17 +89,36 @@ export const REPORT_TIME_COLUMNS = ['registeredAt', 'uploadedAt', 'reviewedAt'] 
 
 export interface CompactReport {
   v: 2;
+  // Con solo las columnas de un grupo de informes (ver REPORT_SETS)
+  set?: ReportSet;
   columns: readonly string[];
   dict: Record<string, unknown[]>;
   time: readonly string[];
   rows: unknown[][];
 }
 
-export function compactReport(sqlRows: Record<string, unknown>[]): CompactReport {
+// Lo que necesita cada informe (docs/contexto.md, punto 58): los que solo cuentan (Totales de la
+// Campaña, el que abre primero, y Gráficas) no necesitan nombres, celulares ni direcciones de
+// nadie. Con 287 mil afiliados: ~0,5 MB comprimido en vez de 6,4 MB, y el celular arma 7 columnas
+// en vez de 24. Los demás informes siguen con todas (muestran y descargan a cada persona).
+export const REPORT_SETS = {
+  resumen: ['leaderCedula', 'crossStatus', 'photoStatus', 'votingDepartment', 'votingMunicipality', 'votingLocality', 'registeredAt'],
+} as const satisfies Record<string, readonly (typeof REPORT_COLUMNS)[number][]>;
+export type ReportSet = keyof typeof REPORT_SETS;
+
+export const isReportSet = (value: unknown): value is ReportSet => typeof value === 'string' && Object.hasOwn(REPORT_SETS, value);
+
+// Mismo orden que REPORT_DATA_SQL; sin la tabla de personas (ninguna de estas columnas es de la persona)
+export function reportSetSql(set: ReportSet): string {
+  return `SELECT ${REPORT_SETS[set].map((c) => `a."${c}"`).join(', ')} FROM affiliates a ORDER BY a."registeredAt", a.ctid`;
+}
+
+export function compactReport(sqlRows: Record<string, unknown>[], columns: readonly string[] = REPORT_COLUMNS): CompactReport {
+  const keys = columns.map((c) => (c.startsWith('person.') ? c.slice('person.'.length) : c));
   const dictIndex = new Map<number, Map<unknown, number>>();
   const dict: Record<string, unknown[]> = {};
   const timeAt = new Set<number>();
-  REPORT_COLUMNS.forEach((c, i) => {
+  columns.forEach((c, i) => {
     if ((REPORT_DICT_COLUMNS as readonly string[]).includes(c)) {
       dictIndex.set(i, new Map());
       dict[c] = [];
@@ -107,7 +126,7 @@ export function compactReport(sqlRows: Record<string, unknown>[]): CompactReport
     if ((REPORT_TIME_COLUMNS as readonly string[]).includes(c)) timeAt.add(i);
   });
   const rows = sqlRows.map((r) =>
-    SQL_KEYS.map((key, i) => {
+    keys.map((key, i) => {
       const value = r[key] ?? null;
       if (value === null) return null;
       const index = dictIndex.get(i);
@@ -116,7 +135,7 @@ export function compactReport(sqlRows: Record<string, unknown>[]): CompactReport
         if (n === undefined) {
           n = index.size;
           index.set(value, n);
-          dict[REPORT_COLUMNS[i]].push(value);
+          dict[columns[i]].push(value);
         }
         return n;
       }
@@ -127,5 +146,5 @@ export function compactReport(sqlRows: Record<string, unknown>[]): CompactReport
       return value;
     }),
   );
-  return { v: 2, columns: REPORT_COLUMNS, dict, time: REPORT_TIME_COLUMNS, rows };
+  return { v: 2, columns, dict, time: REPORT_TIME_COLUMNS.filter((c) => columns.includes(c)), rows };
 }

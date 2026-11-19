@@ -34,7 +34,8 @@ function CampaignSummaryReport() {
     Promise.all([
       api.get('/groups'),
       api.get('/coordinators'),
-      getReportAffiliates(api),
+      // Solo cuenta: le bastan 7 columnas (punto 58)
+      getReportAffiliates(api, { set: 'resumen' }),
       api.get('/affiliates/claims'),
       api.get('/leaders'),
     ]).then(

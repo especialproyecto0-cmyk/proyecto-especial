@@ -19,7 +19,7 @@ import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
 import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
-import { compactReport, REPORT_COLUMNS, REPORT_DATA_SQL, toReportRow, type CompactReport } from './affiliate-report-data.js';
+import { compactReport, REPORT_COLUMNS, REPORT_DATA_SQL, REPORT_SETS, reportSetSql, toReportRow, type CompactReport, type ReportSet } from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
 import { AffiliateRemovalsService } from './affiliate-removals.service.js';
@@ -333,6 +333,12 @@ export class AffiliatesService {
   async reportData(compact = true): Promise<CompactReport | { columns: readonly string[]; rows: unknown[][] }> {
     const rows: Record<string, unknown>[] = await this.affiliatesRepository.manager.query(REPORT_DATA_SQL);
     return compact ? compactReport(rows) : { columns: REPORT_COLUMNS, rows: rows.map(toReportRow) };
+  }
+
+  // Solo las columnas de un grupo de informes (ver REPORT_SETS, punto 58)
+  async reportSetData(set: ReportSet): Promise<CompactReport> {
+    const rows: Record<string, unknown>[] = await this.affiliatesRepository.manager.query(reportSetSql(set));
+    return { ...compactReport(rows, REPORT_SETS[set]), set };
   }
 
   findAll(): Promise<Affiliate[]> {

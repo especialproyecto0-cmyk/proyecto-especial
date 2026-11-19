@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compactReport, REPORT_COLUMNS, toReportRow } from './affiliate-report-data.js';
+import { compactReport, isReportSet, REPORT_COLUMNS, REPORT_SETS, reportSetSql, toReportRow } from './affiliate-report-data.js';
 
 describe('toReportRow', () => {
   it('una fila = los valores en el orden de REPORT_COLUMNS (sin repetir nombres de campo)', () => {
@@ -50,5 +50,32 @@ describe('compactReport (más liviano)', () => {
       }),
     );
     expect(back).toEqual(rows.map(toReportRow));
+  });
+});
+
+describe('REPORT_SETS — solo lo que necesita cada informe (punto 58)', () => {
+  const at = new Date('2026-10-14T13:20:05.123Z');
+  const rows = [
+    { leaderCedula: '2001', crossStatus: 'found', photoStatus: 'approved', votingDepartment: 'ATLANTICO', votingMunicipality: 'BARRANQUILLA', votingLocality: 'RIOMAR', registeredAt: at },
+    { leaderCedula: '2002', crossStatus: 'not_found', photoStatus: null, votingDepartment: null, votingMunicipality: null, votingLocality: null, registeredAt: at },
+  ];
+
+  it('«resumen»: 7 columnas, sin nombres, celulares, direcciones ni cédulas de nadie', () => {
+    const out = compactReport(rows, REPORT_SETS.resumen);
+    expect(out.columns).toEqual(['leaderCedula', 'crossStatus', 'photoStatus', 'votingDepartment', 'votingMunicipality', 'votingLocality', 'registeredAt']);
+    expect(out.columns.some((c) => c.startsWith('person.') || c === 'personCedula' || c === 'votingAddress')).toBe(false);
+    expect(out.time).toEqual(['registeredAt']);
+    expect(out.dict.leaderCedula).toEqual(['2001', '2002']);
+    expect(out.rows[0]).toEqual([0, 0, 0, 0, 0, 0, at.getTime()]);
+    expect(out.rows[1]).toEqual([1, 1, null, null, null, null, at.getTime()]);
+  });
+
+  it('la consulta no toca la tabla de personas y va en el mismo orden', () => {
+    expect(reportSetSql('resumen')).toBe(
+      'SELECT a."leaderCedula", a."crossStatus", a."photoStatus", a."votingDepartment", a."votingMunicipality", a."votingLocality", a."registeredAt" FROM affiliates a ORDER BY a."registeredAt", a.ctid',
+    );
+    expect(isReportSet('resumen')).toBe(true);
+    expect(isReportSet('constructor')).toBe(false);
+    expect(isReportSet(['resumen'])).toBe(false);
   });
 });

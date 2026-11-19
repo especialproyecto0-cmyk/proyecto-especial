@@ -16,8 +16,62 @@
 // las fechas, en milisegundos. Aquí vuelven a ser exactamente lo de antes
 // (el texto, y la fecha como "2026-10-14T13:20:05.123Z"), así cada informe
 // sale igual.
+// Todas las columnas de la tabla completa (backend affiliate-report-data.ts › REPORT_COLUMNS)
+const ALL_COLUMNS = [
+  'personCedula',
+  'leaderCedula',
+  'crossStatus',
+  'photoStatus',
+  'votingDepartment',
+  'votingMunicipality',
+  'votingZone',
+  'votingLocality',
+  'votingPlace',
+  'votingAddress',
+  'votingTable',
+  'registeredAt',
+  'uploadedAt',
+  'reviewedAt',
+  'person.firstName',
+  'person.lastName',
+  'person.phone',
+  'person.phone2',
+  'person.email',
+  'person.address',
+  'person.neighborhood',
+  'person.municipality',
+  'person.sex',
+  'person.birthDate',
+]
+
+// Con solo las columnas de un grupo de informes (?set=resumen, punto 58): lo que no vino no se
+// puede leer sin darse cuenta. En desarrollo y en la QA, leerlo es un error que salta enseguida
+// (falta agregarlo al grupo, o ese informe necesita los datos completos); en el servidor montado,
+// vale vacío como antes. Va en el prototipo: no cuesta nada por cada afiliado.
+function missingGuards(columns, set) {
+  const affiliate = {}
+  const person = {}
+  const got = new Set(columns)
+  const guard = (target, column, key) =>
+    Object.defineProperty(target, key, {
+      get() {
+        if (import.meta.env?.DEV) throw new Error(`El informe leyó «${column}», que no viene en los datos «${set}»`)
+        return undefined
+      },
+    })
+  for (const column of ALL_COLUMNS) {
+    if (got.has(column)) continue
+    if (column.startsWith('person.')) guard(person, column, column.slice(7))
+    else guard(affiliate, column, column)
+  }
+  if (!got.has('personCedula')) guard(person, 'personCedula', 'cedula')
+  return { affiliate, person }
+}
+
 export function hydrateAffiliates(reportData, leaders) {
   const leaderByCedula = new Map(leaders.map((l) => [l.personCedula, l]))
+  const guards = reportData.set ? missingGuards(reportData.columns, reportData.set) : null
+  const hasCedula = reportData.columns.includes('personCedula')
   const dict = reportData.dict ?? {}
   const time = new Set(reportData.time ?? [])
   const fields = reportData.columns.map((c) => ({
@@ -38,13 +92,13 @@ export function hydrateAffiliates(reportData, leaders) {
   }
   const value = (f, v) => (v === null || v === undefined ? null : f.list ? (f.list[v] ?? null) : f.time ? toIso(v) : v)
   return reportData.rows.map((row) => {
-    const affiliate = {}
-    const person = {}
+    const affiliate = guards ? Object.create(guards.affiliate) : {}
+    const person = guards ? Object.create(guards.person) : {}
     fields.forEach((f, i) => {
       if (f.person) person[f.key] = value(f, row[i])
       else affiliate[f.key] = value(f, row[i])
     })
-    person.cedula = affiliate.personCedula
+    if (hasCedula || !guards) person.cedula = affiliate.personCedula
     affiliate.person = person
     affiliate.leader = leaderByCedula.get(affiliate.leaderCedula) ?? null
     return affiliate
@@ -60,10 +114,16 @@ const hydrated = new WeakMap()
 // (en plena jornada los datos cambian cada segundo); fresh (Exportar): al día.
 // ?v=2: la tabla liviana (sin v, el servidor manda la de antes: para una pantalla vieja abierta)
 export const REPORT_DATA_PATH = '/affiliates/report-data?v=2'
-export const reportDataPath = (fresh) => (fresh ? `${REPORT_DATA_PATH}&fresh=1` : REPORT_DATA_PATH)
+// Solo las columnas de los informes que cuentan (Totales de la Campaña y Gráficas): ~0,5 MB en vez
+// de 6,4 MB con 287 mil afiliados (punto 58, ver backend REPORT_SETS)
+export const REPORT_SUMMARY_PATH = `${REPORT_DATA_PATH}&set=resumen`
+export const reportDataPath = (fresh, set = null) => {
+  const path = set === 'resumen' ? REPORT_SUMMARY_PATH : REPORT_DATA_PATH
+  return fresh ? `${path}&fresh=1` : path
+}
 
-export async function getReportAffiliates(api, { fresh = false } = {}) {
-  const [reportRes, leadersRes] = await Promise.all([api.get(reportDataPath(fresh)), api.get('/leaders')])
+export async function getReportAffiliates(api, { fresh = false, set = null } = {}) {
+  const [reportRes, leadersRes] = await Promise.all([api.get(reportDataPath(fresh, set)), api.get('/leaders')])
   const cached = hydrated.get(reportRes.data)
   if (cached && cached.leaders === leadersRes.data) return { data: cached.affiliates }
   const affiliates = hydrateAffiliates(reportRes.data, leadersRes.data)

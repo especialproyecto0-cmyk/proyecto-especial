@@ -618,6 +618,13 @@ function CredentialsPanel() {
     remaining: phoneUsersRemaining,
     showMore: showMorePhoneUsers,
   } = useShowMore(filteredUsers, `${coordinatorSearch}|${roleFilter}|${coordinatorFilterForLeaders}|${statusFilter}`, PHONE_PAGE_SIZE)
+  // En computador, la tabla de a 100 (con 3.000 líderes con cuenta eran decenas de miles de
+  // elementos en la página, punto 58); «Seleccionar todos los filtrados» sigue siendo con todos
+  const {
+    visible: deskUsers,
+    remaining: deskUsersRemaining,
+    showMore: showMoreDeskUsers,
+  } = useShowMore(filteredUsers, `${coordinatorSearch}|${roleFilter}|${coordinatorFilterForLeaders}|${statusFilter}`, DESK_PAGE_SIZE)
   const selectableFilteredUsers = filteredUsers.filter((u) => u.role !== 'admin')
   const selectedUsers = users.filter((u) => selectedUserCedulas.has(u.personCedula))
   const selectedActive = selectedUsers.filter((u) => !isSuspended(u)).map((u) => u.personCedula)
@@ -1133,7 +1140,7 @@ function CredentialsPanel() {
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.map((u) => (
+              {deskUsers.map((u) => (
                 <tr key={u.id} className={`border-t border-gray-100 ${isBlocked(u) ? 'bg-gray-50 text-gray-500' : 'hover:bg-gray-50'}`}>
                   <td className="px-4 py-3">
                     {u.role !== 'admin' && (
@@ -1251,6 +1258,9 @@ function CredentialsPanel() {
               ))}
             </tbody>
           </table>
+          <div className="px-4 pb-3">
+            <ShowMoreButton remaining={deskUsersRemaining} onClick={showMoreDeskUsers} />
+          </div>
         </div>
       )}
 
@@ -1315,18 +1325,25 @@ function CredentialsPanel() {
   )
 }
 
+const CANDIDATES_STEP = 50
+const DESK_PAGE_SIZE = 100
+
 function CandidateSection({ title, candidates, selectedCedulas, onToggle, onToggleAll, search, onSearchChange }) {
   const hasSearch = onSearchChange !== undefined
+  // De a 50 (con 2.500 líderes sin cuenta la página se ponía lenta, sobre todo en el celular; punto 58).
+  // «Seleccionar todos» marca a todos los de la lista, también a los que no se ven todavía.
+  const { visible, remaining, showMore } = useShowMore(candidates, `${search ?? ''}|${candidates.length}`, CANDIDATES_STEP)
+  const allSelected = candidates.length > 0 && candidates.every((c) => selectedCedulas.has(c.personCedula))
 
   return (
     <div className="bg-white rounded-lg shadow p-4 mb-4">
       <div className="flex justify-between items-center mb-2">
         <p className="text-sm font-medium text-gray-700">
-          {title} <span className="text-gray-400">({candidates.length})</span>
+          {title} <span className="text-gray-400">({candidates.length.toLocaleString('es-CO')})</span>
         </p>
         {candidates.length > 0 && (
           <button onClick={onToggleAll} className="text-xs text-purple-600 hover:underline">
-            {candidates.every((c) => selectedCedulas.has(c.personCedula)) ? 'Deseleccionar todos' : 'Seleccionar todos'}
+            {allSelected ? 'Deseleccionar todos' : `Seleccionar todos${candidates.length > CANDIDATES_STEP ? ` (${candidates.length.toLocaleString('es-CO')})` : ''}`}
           </button>
         )}
       </div>
@@ -1345,7 +1362,7 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
         <p className="text-xs text-gray-400">{hasSearch ? 'Nadie coincide con ese filtro' : 'Todos ya tienen credenciales ✓'}</p>
       ) : (
         <div className="max-h-48 overflow-y-auto space-y-1">
-          {candidates.map((c) => (
+          {visible.map((c) => (
             <label key={c.personCedula} className="flex items-center gap-2 text-sm py-1 cursor-pointer hover:bg-gray-50 rounded px-1">
               <input
                 type="checkbox"
@@ -1359,6 +1376,7 @@ function CandidateSection({ title, candidates, selectedCedulas, onToggle, onTogg
               <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
             </label>
           ))}
+          <ShowMoreButton remaining={remaining} onClick={showMore} />
         </div>
       )}
     </div>

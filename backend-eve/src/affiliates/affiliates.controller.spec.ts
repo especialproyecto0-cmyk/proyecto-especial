@@ -193,6 +193,27 @@ describe('AffiliatesController', () => {
     expect(service.reportData.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('GET /affiliates/report-data?set=resumen: solo esas columnas, con su propio armado (punto 58); un set que no existe, la tabla de siempre', async () => {
+    const service = {
+      reportData: vi.fn().mockResolvedValue({ v: 2, columns: ['todas'], rows: [] }),
+      reportSetData: vi.fn().mockResolvedValue({ v: 2, columns: ['leaderCedula'], rows: [] }),
+    };
+    const versions = { current: vi.fn().mockResolvedValue('3') };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService, versions as unknown as DataVersions);
+    const ask = async (query: Record<string, string>) => {
+      let body: Buffer | null = null;
+      const res = { setHeader: vi.fn(), end: (b: Buffer) => (body = b) } as unknown as Response;
+      const req = { headers: { 'accept-encoding': 'gzip' }, query } as unknown as Request;
+      await tenantStorage.run({ campaignId: 1, dataSource: {} as DataSource }, () => controller.reportData(req, res));
+      return JSON.parse(gunzipSync(body as unknown as Buffer).toString()) as { columns: string[] };
+    };
+    expect((await ask({ v: '2', set: 'resumen' })).columns).toEqual(['leaderCedula']);
+    expect((await ask({ v: '2', set: 'resumen' })).columns).toEqual(['leaderCedula']);
+    expect((await ask({ v: '2', set: 'otro' })).columns).toEqual(['todas']);
+    expect(service.reportSetData).toHaveBeenCalledTimes(1);
+    expect(service.reportSetData).toHaveBeenCalledWith('resumen');
+  });
+
   it('GET /affiliates/report-data: Informes recibe lo armado hace un rato aunque haya cambios; Exportar (?fresh=1), al día', async () => {
     const service = { reportData: vi.fn().mockResolvedValueOnce({ rows: ['viejo'] }).mockResolvedValueOnce({ rows: ['nuevo'] }) };
     const versions = { current: vi.fn().mockResolvedValueOnce('3').mockResolvedValue('4') };

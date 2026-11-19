@@ -668,6 +668,12 @@
     "what": "Con gente digitando, abre un informe, sal y vuelve a abrirlo a los pocos minutos; luego usa Exportar.",
     "expect": "La segunda vez sale enseguida (con lo de hace unos minutos). Exportar trae lo de ese momento.",
     "tag": null
+   },
+   {
+    "id": "inf-liviano",
+    "what": "En el celular con datos, abre Informes y después Gráficas; luego abre «General de Afiliados».",
+    "expect": "Informes (Totales de la Campaña) y Gráficas abren rápido con las mismas cifras de siempre; General de Afiliados tarda un poco más (trae a cada persona).",
+    "tag": null
    }
   ]
  },

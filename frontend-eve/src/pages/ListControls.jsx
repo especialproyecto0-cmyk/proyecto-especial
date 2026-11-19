@@ -33,7 +33,7 @@ export function ShowMoreButton({ remaining, onClick }) {
       onClick={onClick}
       className="w-full mt-3 py-3 rounded-lg border border-dashed border-hairline text-sm text-purple-700 font-medium hover:bg-purple-50"
     >
-      Ver más ({remaining === 1 ? 'falta 1' : `faltan ${remaining}`})
+      Ver más ({remaining === 1 ? 'falta 1' : `faltan ${remaining.toLocaleString('es-CO')}`})
     </button>
   )
 }

@@ -1876,6 +1876,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   cuentan; Credenciales de a pocos; el Mapa con una ciudad grande (lista de a 100, círculos en lienzo, resumen en dos
   filas); Revisión de fotos 10 veces más rápido; punto de miles. Encontrado al medir y arreglado: Gráficas no abría
   con 287 mil afiliados (y «Cruzar listas» con archivos enormes). QA: [inf-liviano] y el nombre del Excel de Llamadas.
+  Con los 7 arreglos: servidor 1.099 pruebas y pantallas 800, lint y compilación bien; QA que solo mira 5.097 bien (0
+  fallaron) y QA que escribe 140 bien (0 fallaron). En una vuelta anterior falló una vez «Seguridad» del Super Admin
+  (dos pasos, sin relación con esto) y pasó al repetirla.
 - **19 nov 2026** — Punto 58, arreglos 1, 2 y 3 (en la rama): Excel grandes de a partes y comprimidos (Mapa,
   Verificación y Llamadas), Llamadas del Admin por páginas con los filtros en el servidor, y credenciales de a
   partes con avance sin trabar las entradas. Medido con la base de carga (287 mil afiliados, un millón de

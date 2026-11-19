@@ -1936,6 +1936,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         Totales de la Campaña); los listados con personas, por páginas o por coordinador; ordenar calculando la llave
         una vez por fila. Hasta que se arregle, el chequeo no pasa: el usuario decide si sube a main el chequeo antes.
 
+60. **Auxiliar del Visor (rol nuevo)** — **Propuesta (19 nov 2026), sin aprobar.** El usuario: «hazme una propuesta de
+    un rol aux que usará el Visor, solo es para darle credenciales a alguien para que ayude a poner las notas, crear las
+    reuniones, agregar algún contacto». Hoy el jefe y su asistente usan el mismo usuario del Visor (punto 36).
+    - Una cuenta propia por persona, del mismo tipo que los ayudantes del coordinador (punto 1): la crea el Admin en
+      Credenciales, ligada a un Visor; nombre opcional; usuario tipo `<visor>.aux1`; sin tope; la contraseña cifrada,
+      la ven el Admin y el Visor («Copiar», «Mandar por WhatsApp»); el Admin suspende, cambia la contraseña o quita (se
+      le cierra la sesión y lo hecho se queda). Queda en el Historial.
+    - Trabaja **en la libreta de su Visor** (no en una propia): crea reuniones, pasa lista (también sin señal), sube
+      fotos, agrega contactos y los manda a «Pasar a afiliado» (el Admin lo ve como «Lo mandó Ana, auxiliar del
+      Visor»), y anota notas y recordatorios. Cada cosa dice quién la hizo («por Ana»).
+    - Solo ve «Mi libreta» y un buscador de personas con una ficha corta (nombre, rol, de quién es, celular) para
+      anotar o agregar a una reunión. No ve Organización completa, Informes, Gráficas, Mapa ni Transporte, y no
+      descarga Excel ni PDF.
+    - Preguntas al usuario: ¿el auxiliar ve todas las notas del Visor o solo las que escribe él (recomendado: solo las
+      suyas; el Visor las ve todas)? ¿La cuenta la crea el Admin (recomendado) o el Visor desde su libreta? ¿Puede
+      borrar reuniones y contactos, o solo el Visor?
+    - Con las respuestas: maqueta, después el «dale» para programar, y un ADR (rol nuevo).
+
 ## 10. Historial de entregas
 
 - **19 nov 2026** — Punto 59, en la rama: la regla de medir con la base grande (CLAUDE.md) y el chequeo de escala

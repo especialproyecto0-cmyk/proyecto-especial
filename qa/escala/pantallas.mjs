@@ -1,8 +1,8 @@
 // Chequeo de escala de las pantallas (docs/contexto.md, punto 59). Abre cada pantalla de cada rol con la base
 // grande (287 mil afiliados: la de qa/escala/jornada-base.sql, cuentas carga.*), en computador y en un celular con
-// el procesador 4 veces más lento, y avisa si alguna tarda o pesa de más, pinta demasiados elementos, queda en
-// blanco («No se pudo abrir esta pantalla») o tiene errores. Después baja los Excel grandes mientras otro sigue
-// usando EVE, y mide cuánto esperan los demás. Se corre antes de subir a main (ver CLAUDE.md).
+// el procesador 4 veces más lento, y avisa si alguna tarda o pesa de más, pinta demasiados elementos, se queda
+// pegada, queda en blanco («No se pudo abrir esta pantalla») o tiene errores. Después baja los Excel grandes mientras
+// otro sigue usando EVE, y mide cuánto esperan los demás. Se corre antes de subir a main (ver CLAUDE.md).
 //
 // Solo mira: entra con las cuentas carga.* y no guarda datos. Como con cualquier uso, en esa base de prueba quedan
 // las entradas, la hora de conexión y las dos descargas en el Historial. Solo contra un servidor y pantallas locales.
@@ -37,6 +37,9 @@ export const LIMITS = {
   celular: { aviso: 5_000, falla: 10_000 },
   kb: { aviso: 2_000, falla: 5_000 },
   elementos: { aviso: 6_000, falla: 10_000 },
+  // Lo más largo que la pantalla se queda pegada (no responde a toques ni a teclas) mientras abre
+  pegadaComputador: { aviso: 1_000, falla: 3_000 },
+  pegadaCelular: { aviso: 2_000, falla: 6_000 },
   // Los Excel grandes: cuánto esperan los demás mientras se arman, y cuánto tardan
   esperaDemas: { aviso: 300, falla: 2_000 },
   excel: { aviso: 30_000, falla: 120_000 },
@@ -99,6 +102,7 @@ const ADMIN_PHONE = [
   'buscar',
   'fotos',
   'informe-consolidado',
+  'informe-general-de-afiliados',
   'graficas',
   'llamadas',
   'transporte-dia',
@@ -156,6 +160,17 @@ async function measure(browser, session, role, screen, hash, phone) {
     },
     [session.access_token, session.user],
   )
+  // Cuánto se queda pegada: las tareas largas del navegador (más de 50 ms sin poder atender a la persona)
+  await context.addInitScript(() => {
+    window.__qaPegada = 0
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) window.__qaPegada = Math.max(window.__qaPegada, e.duration)
+      }).observe({ type: 'longtask', buffered: true })
+    } catch {
+      // sin el observador: no se mide
+    }
+  })
   const page = await context.newPage()
   if (phone) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const errors = []
@@ -206,6 +221,7 @@ async function measure(browser, session, role, screen, hash, phone) {
   }
   const ms = Math.max(0, lastChange - t0)
   const nodes = await page.evaluate(() => document.querySelectorAll('*').length).catch(() => -1)
+  const stuck = Math.round(await page.evaluate(() => window.__qaPegada ?? 0).catch(() => 0))
   // En blanco: el aviso de pantalla caída, o casi sin texto (pocos elementos no basta: el inicio del pedagogo tiene 43)
   const text = await page.evaluate(() => document.body?.innerText.trim().length ?? 0).catch(() => 0)
   const blank = (await page.getByText(/No se pudo abrir esta pantalla|No se pudo cargar|Algo salió mal/).count()) > 0 || text < 20
@@ -215,6 +231,7 @@ async function measure(browser, session, role, screen, hash, phone) {
     tiempo: level(ms, phone ? LIMITS.celular : LIMITS.computador),
     peso: level(kb, LIMITS.kb),
     elementos: level(nodes, LIMITS.elementos),
+    pegada: level(stuck, phone ? LIMITS.pegadaCelular : LIMITS.pegadaComputador),
     sano: blank || errors.length || failed.length ? 'falla' : 'bien',
   }
   return {
@@ -224,6 +241,7 @@ async function measure(browser, session, role, screen, hash, phone) {
     ms,
     kb,
     nodes,
+    stuck,
     blank,
     errors: [...new Set(errors)].slice(0, 3),
     failed: [...new Set(failed)].slice(0, 3),
@@ -331,7 +349,7 @@ function mark(result) {
 }
 function line(r) {
   const extra = [r.blank ? 'EN BLANCO' : '', ...r.errors.map((e) => `error: ${e}`), ...r.failed.map((f) => `pedido: ${f}`)].filter(Boolean)
-  return `${mark(r.result)} ${r.role} · ${r.screen} (${r.where}): ${seconds(r.ms)} · ${n(r.kb)} KB · ${n(r.nodes)} elementos${extra.length ? ` · ${extra.join(' · ')}` : ''}`
+  return `${mark(r.result)} ${r.role} · ${r.screen} (${r.where}): ${seconds(r.ms)} · ${n(r.kb)} KB · ${n(r.nodes)} elementos${r.stuck >= 500 ? ` · pegada ${seconds(r.stuck)}` : ''}${extra.length ? ` · ${extra.join(' · ')}` : ''}`
 }
 
 const all = [...screens, ...downloads]
@@ -344,11 +362,11 @@ const md = [
   '',
   `${new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })} · ${fails.length} en falla · ${warns.length} con aviso · ${all.length} revisadas`,
   '',
-  '| | Rol | Pantalla | Dónde | Tiempo | Peso | Elementos | Notas |',
-  '|---|---|---|---|---|---|---|---|',
+  '| | Rol | Pantalla | Dónde | Tiempo | Pegada | Peso | Elementos | Notas |',
+  '|---|---|---|---|---|---|---|---|---|',
   ...screens.map(
     (r) =>
-      `| ${mark(r.result)} | ${r.role} | ${r.screen} | ${r.where} | ${seconds(r.ms)} | ${n(r.kb)} KB | ${n(r.nodes)} | ${[r.blank ? 'en blanco' : '', ...r.errors, ...r.failed].filter(Boolean).join('; ')} |`,
+      `| ${mark(r.result)} | ${r.role} | ${r.screen} | ${r.where} | ${seconds(r.ms)} | ${seconds(r.stuck)} | ${n(r.kb)} KB | ${n(r.nodes)} | ${[r.blank ? 'en blanco' : '', ...r.errors, ...r.failed].filter(Boolean).join('; ')} |`,
   ),
   '',
   ...(downloads.length
@@ -359,7 +377,7 @@ const md = [
       ]
     : []),
   '',
-  `Límites: computador ${seconds(LIMITS.computador.aviso)}/${seconds(LIMITS.computador.falla)}, celular ${seconds(LIMITS.celular.aviso)}/${seconds(LIMITS.celular.falla)}, peso ${n(LIMITS.kb.aviso)}/${n(LIMITS.kb.falla)} KB, elementos ${n(LIMITS.elementos.aviso)}/${n(LIMITS.elementos.falla)} (aviso/falla).`,
+  `Límites: computador ${seconds(LIMITS.computador.aviso)}/${seconds(LIMITS.computador.falla)}, celular ${seconds(LIMITS.celular.aviso)}/${seconds(LIMITS.celular.falla)}, peso ${n(LIMITS.kb.aviso)}/${n(LIMITS.kb.falla)} KB, elementos ${n(LIMITS.elementos.aviso)}/${n(LIMITS.elementos.falla)}, pegada ${seconds(LIMITS.pegadaComputador.aviso)}/${seconds(LIMITS.pegadaComputador.falla)} en computador y ${seconds(LIMITS.pegadaCelular.aviso)}/${seconds(LIMITS.pegadaCelular.falla)} en celular (aviso/falla).`,
 ].join('\n')
 writeFileSync(join(REPORT, 'escala.md'), md + '\n')
 console.log(

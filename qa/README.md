@@ -85,6 +85,17 @@ QA_ESCALA=1 QA_DATABASE_URL=postgres://postgres@localhost:5433/evesim npm run es
 
 Solo corre con la API y la base en `localhost`. Deja cambios que no se deshacen solos (el cruce con el censo vuelve a cruzar a todos los afiliados de la campaña, y los borrados dejan su respaldo automático): úsala en una base de prueba y restáurala después. No es parte de `npm run qa`. Correrla cuando se toque una consulta que reciba una lista que pueda crecer (de un archivo o de toda la campaña).
 
+## Chequeo de escala de las pantallas (solo local, solo mira)
+
+`qa/escala/pantallas.mjs` abre todas las pantallas del Admin (con sus pestañas y los informes pesados) y las de la gente de campo con la **base grande** (la de `escala/jornada-base.sql`: 287 mil afiliados, cuentas `carga.*`). Las del Admin en computador y las más pesadas también en un celular con el procesador 4 veces más lento; la gente de campo en el celular. De cada una mide cuánto tarda en terminar de pedir datos, cuánto baja, cuántos elementos pinta, y si queda en blanco o con errores. Después baja el Excel de todos los afiliados del Mapa y el de todas las Llamadas mientras otra persona sigue usando EVE, y mide cuánto esperan los demás.
+
+```
+QA_CARGA_CLAVE=… npm run escala:pantallas
+QA_ESCALA_SOLO=informes,mapa,descargas npm run escala:pantallas
+```
+
+Necesita el servidor sobre la base grande y las pantallas en `localhost` (no corre contra otra cosa ni con menos de 200 mil afiliados). La clave de las cuentas `carga.*` va en `QA_CARGA_CLAVE` y no se muestra. Los límites están arriba del archivo (`LIMITS`): «aviso» se mira y se explica; «falla» no se sube a main. Reporte en `qa/report/escala.md` y `escala.json`. Se corre antes de subir a main (ver `CLAUDE.md`), sin la QA corriendo al mismo tiempo.
+
 ## Cuando una prueba falla
 
 - **Seguridad de rutas** falla si se agrega una ruta sin `@Roles`, o si cambian los permisos. Si el cambio es a propósito: `cd backend-eve && npx vitest run -u src/qa` y se revisa el archivo `src/qa/__snapshots__/route-permissions.txt` en el cambio.

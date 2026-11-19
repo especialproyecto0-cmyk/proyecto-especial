@@ -8,7 +8,8 @@
     "e2e": "playwright test",
     "report": "node report.mjs",
     "qa": "node run.mjs",
-    "escala": "node escala/listas-largas.mjs"
+    "escala": "node escala/listas-largas.mjs",
+    "escala:pantallas": "node escala/pantallas.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1"

@@ -36,6 +36,10 @@ para imprimir.
   computador y celular (con capturas) y la QA completa.
 - Claves: nunca se piden, aceptan ni muestran en el chat. No se muestra el código de seguridad de
   una campaña (tampoco en capturas). `qa/.env.qa` no se sube.
+- **Medir con la base grande antes de entregar** (desde el 19 nov 2026, punto 59): toda pantalla, lista o
+  descarga nueva o cambiada que muestre, cuente o baje «de todos» se abre con la base de 287 mil afiliados, en
+  computador y en el celular lento, y los números van con la entrega. Antes de subir a main, además de la QA, el
+  chequeo de escala (`cd qa && npm run escala:pantallas`) sin «falla».
 - Al terminar algo: decir qué se hizo, qué pasó en la QA y preguntar «¿Lo subo a main?».
 - Decisión grande de arquitectura (dónde viven los datos, cómo se avisa, roles o servicios nuevos):
   además de anotarla aquí, un ADR corto en `docs/adr/` (ver `docs/adr/README.md`). Desde el 8 nov 2026.
@@ -164,6 +168,10 @@ campo no la tienen. No se guarda la IP.
 - Escala (escriben, solo local): `qa/escala/listas-largas.mjs` (listas de más de 65.535),
   `qa/escala/jornada.mjs` (un día de trabajo simulado) y `qa/escala/pesadas.mjs` (tareas pesadas del
   admin en plena jornada).
+- Chequeo de escala de las pantallas (solo mira, solo local, con la base grande): `qa/escala/pantallas.mjs`
+  (`npm run escala:pantallas`). Abre todas las pantallas del Admin y de la gente de campo en computador y en el
+  celular lento, baja los Excel grandes mientras otro usa EVE, y avisa o falla según los límites del archivo.
+  Reporte en `qa/report/escala.md`. Se corre antes de subir a main.
 
 ## 7. Lo medido a gran escala (computador local, octubre–noviembre 2026)
 

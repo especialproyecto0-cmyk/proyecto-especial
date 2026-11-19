@@ -15,6 +15,8 @@ Plataforma de campañas electorales: `backend-eve/` (NestJS + Postgres, una base
 
 - Trabajar y subir a la rama de la sesión. A main solo cuando el usuario diga «súbelo a main», y con la QA completa pasada.
 - Antes de entregar: pruebas unitarias, lint y compilación (servidor y pantallas), revisar en el navegador en computador y en celular, y la QA completa (`cd qa && npm run qa`).
+- Medir con la base grande antes de entregar (la de `qa/escala/jornada-base.sql`: 287 mil afiliados, 300 coordinadores, 500 líderes): toda pantalla, lista o descarga nueva o cambiada que muestre, cuente o baje «de todos» (afiliados, llamadas, fotos, cuentas, historial…). Se abre en computador y en celular con el procesador 4 veces más lento, y se mide el tiempo, el peso y si el servidor atiende a los demás mientras tanto. Los números van en `docs/contexto.md` con la entrega. Lo que se pruebe con pocos datos no cuenta como medido.
+- Antes de subir a main, además de la QA completa, el chequeo de escala con la base grande: `cd qa && npm run escala:pantallas` (ver `qa/escala/pantallas.mjs`). Sin «falla»; los «aviso» se miran y se explican.
 - No reiniciar el servidor ni sembrar datos mientras corre la QA.
 - La QA nunca escribe sobre datos reales. Las pruebas locales que escriben dejan la base como estaba.
 - `qa/.env.qa` no se sube nunca.

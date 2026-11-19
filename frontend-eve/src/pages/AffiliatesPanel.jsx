@@ -198,7 +198,7 @@ function AffiliatesPanel({ initialLeaderFilter, readOnly = false }) {
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
-        {searching ? 'Buscando…' : `Mostrando ${rows.length} de ${total} filtrados (${grandTotal} en total)`}
+        {searching ? 'Buscando…' : `Mostrando ${rows.length.toLocaleString('es-CO')} de ${Number(total).toLocaleString('es-CO')} filtrados (${Number(grandTotal).toLocaleString('es-CO')} en total)`}
       </p>
       {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-2">{error}</p>}
 

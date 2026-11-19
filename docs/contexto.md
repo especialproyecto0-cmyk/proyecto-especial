@@ -1795,7 +1795,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       círculos en «canvas» (más liviano con miles); el resumen en dos filas en el celular y con puntos de miles.
 
 58. **Toda la app a gran escala (servidor y cómo se ve)** — **Análisis (19 nov 2026)**. El usuario: «dale, empieza
-    por el 1, 2 y 3»: **1, 2 y 3 hechos, en la rama** (ver abajo); 4 a 7 esperan el «dale». El usuario: «me refiero a toda la app… también cómo se ve en la página». Medido en local con la base de
+    por el 1, 2 y 3»; después «dale, sigue con el 4 y el 5» y «dale, sigue con el 6 y el 7»: **los 7 hechos, en la
+    rama** (ver abajo). El usuario: «me refiero a toda la app… también cómo se ve en la página». Medido en local con la base de
     carga (287.769 afiliados, 3.000 líderes, 300 coordinadores, 71 mil llamadas), cada pantalla de cada rol en el
     navegador hasta que deja de pedir datos; los roles de campo y las pantallas pesadas del Admin en un celular con el
     procesador 4× más lento; un coordinador armado con 110 líderes y 13 mil afiliados y un líder con 716 (devueltos
@@ -1844,9 +1845,37 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - De paso: el turno de las descargas y el de las claves se pasa directo al que espera (con dos a la vez, una
         tercera se colaba); las fechas del Excel de la Verificación y de Llamadas, con un solo formateador (crearlo
         en cada fila hacía que un millón de llamadas tardara 91 s en vez de 32 s).
+      4. **Informes y Gráficas con solo lo que cuentan** (`?set=resumen`, ver `REPORT_SETS` en el servidor):
+         «Totales de la Campaña» (el que abre primero) y Gráficas piden 7 columnas (líder, censo, foto,
+         departamento, municipio, localidad y fecha de ingreso), sin nombres, celulares ni direcciones. Informes abre
+         en 1,5 s en computador y 2,9 s en el celular lento (antes 4,6 y 4,2 s), con 1,1 MB toda la pantalla (antes
+         6,4 MB). Los listados con personas siguen con la tabla completa. Si un informe lee algo que no vino, en
+         desarrollo y en la QA es un error enseguida (no un vacío callado); una prueba compara los totales con las 7
+         columnas y con todas.
+      5. **Credenciales de a pocos:** los candidatos de a 50 y la tabla de usuarios de a 100 con «Ver más»
+         («Seleccionar todos» sigue con todos). Con 2.500 líderes sin cuenta: 2.676 elementos en la página (antes
+         28.099) y 1.254 en el celular (antes 11.051).
+      6. **El Mapa con una ciudad grande** (punto 57): la lista de puestos de a 100 con «Ver más» (buscar, filtrar,
+         ordenar y «Seleccionar» siguen con todos); con más de 400 círculos se pintan en un lienzo (canvas) y tocarlos
+         abre el puesto igual; el resumen en dos filas y con punto de miles («300/1.200»). Con la ciudad inventada de
+         1.200 puestos: abre en 1,4 s en computador y 2,8 s en el celular lento (antes 3,5 y 10 s); cada filtro
+         0,1 s y 0,4–0,5 s (antes 0,5–0,8 y 2–5 s).
+      7. **Menores:** el resumen de Revisión de fotos cuenta primero y pone los nombres después: 0,05 s en vez de
+         0,5–0,9 s (cada 15 s por cada persona con la pantalla abierta). Punto de miles en los conteos grandes
+         (Organización, Credenciales, Gráficas, Totales por Coordinador, el Mapa, «Ver más»). **El líder no
+         necesitaba arreglo:** el navegador pregunta cada 15 s si su lista cambió y, si no, baja 0 bytes (la
+         etiqueta que ya pone el servidor); el análisis de antes lo había contado mal (34 KB cada vez).
+      - **Encontrado al medir: Gráficas no abría con la campaña grande** («No se pudo abrir esta pantalla»): sacaba
+        la fecha más vieja y la más nueva pasándole las 287 mil fechas de una a `Math.min(...)`, y se quedaba sin
+        pila. En el análisis de antes salió como «bien» por error (la pantalla en blanco también «carga rápido»).
+        Arreglado con un ciclo; lo mismo en «Cruzar listas» con un archivo de cientos de miles de filas.
 
 ## 10. Historial de entregas
 
+- **19 nov 2026** — Punto 58, arreglos 4 a 7 (en la rama): Informes y Gráficas con solo las 7 columnas que
+  cuentan; Credenciales de a pocos; el Mapa con una ciudad grande (lista de a 100, círculos en lienzo, resumen en dos
+  filas); Revisión de fotos 10 veces más rápido; punto de miles. Encontrado al medir y arreglado: Gráficas no abría
+  con 287 mil afiliados (y «Cruzar listas» con archivos enormes). QA: [inf-liviano] y el nombre del Excel de Llamadas.
 - **19 nov 2026** — Punto 58, arreglos 1, 2 y 3 (en la rama): Excel grandes de a partes y comprimidos (Mapa,
   Verificación y Llamadas), Llamadas del Admin por páginas con los filtros en el servidor, y credenciales de a
   partes con avance sin trabar las entradas. Medido con la base de carga (287 mil afiliados, un millón de

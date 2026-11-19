@@ -54,7 +54,7 @@ function LocalityGroup({ locality, coordinators, color, expanded, onToggle }) {
                     {c.name}
                   </PersonLink>
                   <span className="text-gray-500 text-xs flex-shrink-0">
-                    {c.count} de {c.total} ({percent}%)
+                    {c.count.toLocaleString('es-CO')} de {c.total.toLocaleString('es-CO')} ({percent}%)
                   </span>
                 </div>
                 <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
@@ -78,8 +78,16 @@ function buildTimeSeries(affiliates) {
   const dates = affiliates.map((a) => a.registeredAt).filter(Boolean).map((v) => new Date(v)).filter((d) => !isNaN(d))
   if (dates.length === 0) return []
 
-  const min = new Date(Math.min(...dates))
-  const max = new Date(Math.max(...dates))
+  // Con un ciclo: Math.min(...dates) con 287 mil fechas se queda sin pila y la pantalla no abría (punto 58)
+  let minMs = Infinity
+  let maxMs = -Infinity
+  for (const d of dates) {
+    const ms = d.getTime()
+    if (ms < minMs) minMs = ms
+    if (ms > maxMs) maxMs = ms
+  }
+  const min = new Date(minMs)
+  const max = new Date(maxMs)
   const spanDays = (max - min) / 86_400_000
   const monthly = spanDays > 180
 
@@ -417,14 +425,14 @@ function GraphsPanel() {
           <StatTile
             label="cruzados en censo"
             value={`${pct(overallStats.found, overallStats.total)}%`}
-            detail={`${overallStats.found} de ${overallStats.total}`}
+            detail={`${overallStats.found.toLocaleString('es-CO')} de ${overallStats.total.toLocaleString('es-CO')}`}
             accent={STATUS.good}
           />
           {hasPhotos && (
             <StatTile
               label="fotos aprobadas"
               value={`${pct(overallStats.approved, overallStats.total)}%`}
-              detail={`${overallStats.approved} de ${overallStats.total}`}
+              detail={`${overallStats.approved.toLocaleString('es-CO')} de ${overallStats.total.toLocaleString('es-CO')}`}
               accent={STATUS.good}
             />
           )}

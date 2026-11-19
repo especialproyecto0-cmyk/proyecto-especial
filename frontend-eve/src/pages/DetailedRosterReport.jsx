@@ -508,7 +508,7 @@ function DetailedRosterReport() {
       />
 
       <p className="text-sm text-gray-600 mb-3">
-        <span className="font-medium text-gray-800">{filteredAffiliates.length}</span> afiliados en{' '}
+        <span className="font-medium text-gray-800">{filteredAffiliates.length.toLocaleString('es-CO')}</span> afiliados en{' '}
         <span className="font-medium text-gray-800">{leaderCount}</span> líder{leaderCount !== 1 ? 'es' : ''} de{' '}
         <span className="font-medium text-gray-800">{coordinatorCount}</span> coordinador{coordinatorCount !== 1 ? 'es' : ''}
       </p>

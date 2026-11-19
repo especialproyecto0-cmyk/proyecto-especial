@@ -444,7 +444,7 @@ function AffiliatePedagogyFieldPanel() {
               <FilterChips options={affiliateChips} active={affiliateChip} onSelect={changeAffiliateChip} className="mt-2" />
               {affiliateSearch.trim() && (
                 <p className="text-xs text-ink-2 mt-1" role="status">
-                  {searchedAffiliates.length} de {affiliates.length} afiliados
+                  {searchedAffiliates.length.toLocaleString('es-CO')} de {affiliates.length.toLocaleString('es-CO')} afiliados
                 </p>
               )}
             </div>

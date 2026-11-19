@@ -114,3 +114,12 @@ describe('el resultado', () => {
     expect(noEncontradas.rows.length).toBe(3)
   })
 })
+
+describe('cedulaColumns con un archivo enorme (punto 58)', () => {
+  it('300 mil filas no se quedan sin pila', () => {
+    const rows = [['CEDULA', 'NOMBRE'], ...Array.from({ length: 300_000 }, (_, i) => [String(10_000_000 + i), 'ANA'])]
+    const { columns, best } = cedulaColumns(rows)
+    expect(best).toBe(0)
+    expect(columns[0]).toMatchObject({ index: 0, count: 300_000 })
+  })
+})

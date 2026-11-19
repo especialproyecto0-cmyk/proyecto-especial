@@ -141,7 +141,8 @@ export async function firstRealOption(select) {
 // «Mostrando 4 de 10 filtrados (70 en total)» → { shown: 4, filtered: 10, total: 70 }
 export async function shownCount(page) {
   const text = await page.getByText(/^Mostrando \d/).first().innerText()
-  const [shown, filtered, total] = (text.match(/\d+/g) ?? []).map(Number)
+  // Con punto de miles: «Mostrando 50 de 1.234 filtrados (287.769 en total)»
+  const [shown, filtered, total] = (text.match(/\d[\d.]*/g) ?? []).map((n) => Number(n.replace(/\./g, '')))
   return { shown, filtered, total }
 }
 

@@ -375,22 +375,30 @@ export class AffiliatesService {
   // pantalla necesita para pintar los grupos y los porcentajes sin bajar a
   // nadie. Mismas reglas de agrupación que antes ("Sin coordinador").
   async reviewSummary() {
+    // Primero se cuenta por líder y después se le ponen los nombres (punto 58): antes se unían los
+    // nombres a cada afiliado y luego se agrupaba; con 287 mil afiliados, 0,5–0,9 s cada 15 s por
+    // cada persona con la pantalla abierta; así, 0,05 s.
     const rows: Record<string, string | null>[] = await this.affiliatesRepository.manager.query(`
-      SELECT a."leaderCedula" AS "leaderCedula",
+      WITH counts AS (
+        SELECT a."leaderCedula",
+               COUNT(*) AS total,
+               COUNT(*) FILTER (WHERE a."photoStatus" = 'approved') AS approved,
+               COUNT(*) FILTER (WHERE a."photoStatus" = 'rejected') AS rejected,
+               COUNT(*) FILTER (WHERE a."photoStatus" = 'uploaded') AS uploaded,
+               COUNT(*) FILTER (WHERE a."photoStatus" = 'pending') AS "noPhoto"
+          FROM affiliates a
+         GROUP BY a."leaderCedula"
+      )
+      SELECT counts."leaderCedula" AS "leaderCedula",
              lp."firstName" AS "leaderFirstName", lp."lastName" AS "leaderLastName",
              l."coordinatorCedula" AS "coordinatorCedula",
              cp."firstName" AS "coordinatorFirstName", cp."lastName" AS "coordinatorLastName",
-             COUNT(*) AS total,
-             COUNT(*) FILTER (WHERE a."photoStatus" = 'approved') AS approved,
-             COUNT(*) FILTER (WHERE a."photoStatus" = 'rejected') AS rejected,
-             COUNT(*) FILTER (WHERE a."photoStatus" = 'uploaded') AS uploaded,
-             COUNT(*) FILTER (WHERE a."photoStatus" = 'pending') AS "noPhoto"
-        FROM affiliates a
-        LEFT JOIN leaders l ON l."personCedula" = a."leaderCedula"
+             counts.total, counts.approved, counts.rejected, counts.uploaded, counts."noPhoto"
+        FROM counts
+        LEFT JOIN leaders l ON l."personCedula" = counts."leaderCedula"
         LEFT JOIN persons lp ON lp.cedula = l."personCedula"
         LEFT JOIN coordinators c ON c."personCedula" = l."coordinatorCedula"
-        LEFT JOIN persons cp ON cp.cedula = c."personCedula"
-       GROUP BY a."leaderCedula", lp."firstName", lp."lastName", l."coordinatorCedula", cp."firstName", cp."lastName"`);
+        LEFT JOIN persons cp ON cp.cedula = c."personCedula"`);
     return rows.map(toReviewSummaryRow);
   }
 

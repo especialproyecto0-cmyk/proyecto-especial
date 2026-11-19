@@ -169,7 +169,7 @@ function CoordinatorTotalsReport() {
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="flex justify-between items-center px-4 py-3 border-b border-gray-100">
           <p className="text-sm text-gray-600">
-            {rows.length} coordinador{rows.length !== 1 ? 'es' : ''} · <span className="font-medium text-gray-800">{grandTotal} afiliados en total</span>
+            {rows.length} coordinador{rows.length !== 1 ? 'es' : ''} · <span className="font-medium text-gray-800">{grandTotal.toLocaleString('es-CO')} afiliados en total</span>
           </p>
           <div className="flex gap-2">
             <button onClick={handleDownloadExcel} disabled={rows.length === 0} className="bg-purple-600 text-white text-xs px-3 py-1.5 rounded hover:bg-purple-700 disabled:opacity-50">
@@ -208,7 +208,7 @@ function CoordinatorTotalsReport() {
                   <PersonLink cedula={r.cedula}>{personName(r.person, byLastName)}</PersonLink>
                 </td>
                 <td className="px-4 py-2 text-gray-600">{r.groupName}</td>
-                <td className="px-4 py-2 text-right font-medium text-gray-800">{r.total}</td>
+                <td className="px-4 py-2 text-right font-medium text-gray-800">{r.total.toLocaleString('es-CO')}</td>
               </tr>
             ))}
           </tbody>

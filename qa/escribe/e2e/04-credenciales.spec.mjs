@@ -113,7 +113,7 @@ test('[cre-filtros] Filtra por rol (también ayudantes y digitadores) y por coor
   await page.goto('/#/credenciales')
   await settle(page, 800)
   const role = page.locator('select').filter({ has: page.locator('option', { hasText: 'Todos los roles' }) })
-  const shown = async () => Number((await page.getByText(/^Mostrando \d+ de \d+/).innerText()).match(/\d+/)[0])
+  const shown = async () => Number((await page.getByText(/^Mostrando [\d.]+ de [\d.]+/).innerText()).match(/\d[\d.]*/)[0].replace(/\./g, ''))
   const tableRows = page.locator('table').last().locator('tbody tr')
 
   // Ayudantes: cada uno dice de qué coordinador es

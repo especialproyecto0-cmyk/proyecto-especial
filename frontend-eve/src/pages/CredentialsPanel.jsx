@@ -836,7 +836,7 @@ function CredentialsPanel() {
         disabled={selectedCedulas.size === 0 || generating}
         className="bg-purple-600 text-white px-4 py-2 rounded text-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed mb-6"
       >
-        {generating ? 'Generando...' : `Generar credenciales (${selectedCedulas.size} seleccionados)`}
+        {generating ? 'Generando...' : `Generar credenciales (${selectedCedulas.size.toLocaleString('es-CO')} seleccionados)`}
       </button>
 
       <hr className="border-gray-200 mb-6" />
@@ -919,13 +919,13 @@ function CredentialsPanel() {
       {selectedUserCedulas.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-3 bg-white rounded-lg shadow px-3 py-2">
           <span className="text-sm font-medium text-gray-800 mr-1">
-            {selectedUserCedulas.size === 1 ? '1 marcado' : `${selectedUserCedulas.size} marcados`}
+            {selectedUserCedulas.size === 1 ? '1 marcado' : `${selectedUserCedulas.size.toLocaleString('es-CO')} marcados`}
           </span>
           <button
             onClick={handleBulkResetPasswords}
             className="bg-amber-600 text-white text-sm px-3 py-2 rounded hover:bg-amber-700 disabled:opacity-50"
           >
-            Restablecer contraseña ({selectedUserCedulas.size})
+            Restablecer contraseña ({selectedUserCedulas.size.toLocaleString('es-CO')})
           </button>
           <button
             onClick={() => openPlazo(selectedUsers)}
@@ -965,13 +965,13 @@ function CredentialsPanel() {
             }
             className="bg-red-600 text-white text-sm px-3 py-2 rounded hover:bg-red-700"
           >
-            Eliminar acceso ({selectedUserCedulas.size})
+            Eliminar acceso ({selectedUserCedulas.size.toLocaleString('es-CO')})
           </button>
         </div>
       )}
 
       <p className="text-xs text-gray-500 mb-2">
-        Mostrando {filteredUsers.length} de {users.length} ·{' '}
+        Mostrando {filteredUsers.length.toLocaleString('es-CO')} de {users.length.toLocaleString('es-CO')} ·{' '}
         <button
           type="button"
           onClick={() => setStatusFilter('online')}
@@ -988,7 +988,7 @@ function CredentialsPanel() {
           {selectableFilteredUsers.length > 0 && (
             <label className="flex items-center gap-2 text-sm text-gray-600 mb-2 px-1">
               <input type="checkbox" onChange={toggleSelectAllUsers} checked={allFilteredSelected} className="accent-purple-600 w-5 h-5" />
-              Seleccionar todos los filtrados ({selectableFilteredUsers.length})
+              Seleccionar todos los filtrados ({selectableFilteredUsers.length.toLocaleString('es-CO')})
             </label>
           )}
           <div className="space-y-2">

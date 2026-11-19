@@ -169,7 +169,7 @@ function LeadersPanel({ initialCoordinatorFilter, onViewAffiliates, readOnly = f
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
-        Mostrando {Math.min(visibleCount, sortedLeaders.length)} de {sortedLeaders.length} filtrados ({leaders.length} en total)
+        Mostrando {Math.min(visibleCount, sortedLeaders.length).toLocaleString('es-CO')} de {sortedLeaders.length.toLocaleString('es-CO')} filtrados ({leaders.length.toLocaleString('es-CO')} en total)
       </p>
 
       <MobileSortBar

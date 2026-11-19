@@ -22,7 +22,8 @@ const HEADER_HINT = /c[eé]d|doc|ident|^c\.?c\.?$|n[uú]mero/i
 // cédulas, con cuántas distintas trae cada una; la que se toma de una vez: la
 // que más trae (si empatan, la que dice CÉDULA o DOCUMENTO en el encabezado).
 export function cedulaColumns(rows) {
-  const width = Math.max(0, ...rows.map((r) => (Array.isArray(r) ? r.length : 0)))
+  // Con un ciclo: con un archivo de cientos de miles de filas, Math.max(...) se queda sin pila
+  const width = rows.reduce((most, r) => Math.max(most, Array.isArray(r) ? r.length : 0), 0)
   const first = rows[0] ?? []
   const columns = []
   for (let i = 0; i < width; i++) {

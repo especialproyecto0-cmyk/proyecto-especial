@@ -165,11 +165,11 @@ function CallsHistoryTab({ canDelete }) {
     setDownloading(true)
     try {
       const res = await api.get('/calls/export.xlsx', { params, responseType: 'blob' })
-      const disposition = res.headers?.['content-disposition'] ?? ''
       const url = URL.createObjectURL(res.data)
       const link = document.createElement('a')
       link.href = url
-      link.download = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'llamadas.xlsx'
+      // Con la fecha de hoy en Colombia, como el nombre que pone el servidor (que la pantalla no siempre puede leer)
+      link.download = `llamadas_${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}.xlsx`
       link.click()
       URL.revokeObjectURL(url)
     } catch (err) {

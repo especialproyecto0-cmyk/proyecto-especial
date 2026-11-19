@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import L from 'leaflet'
 import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import useShowMore from '../hooks/useShowMore.js'
+import { ShowMoreButton } from './ListControls.jsx'
 import api from '../api/axios.js'
 import PersonLink from './PersonLink.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
@@ -218,6 +221,18 @@ function MapPlanner({ user }) {
     return list
   }, [listPlaces, openPlace, peekPlace])
   const coveredCount = data ? data.places.filter((p) => p.covered).length : 0
+  // La lista de a 100 (con una ciudad de 1.200 puestos, pintarlos todos tardaba segundos en el
+  // celular con cada filtro; punto 58). Buscar, filtrar, ordenar y «Seleccionar» siguen con todos.
+  const {
+    visible: shownPlaces,
+    remaining: morePlaces,
+    showMore: showMorePlaces,
+  } = useShowMore(listPlaces, `${paramsKey}|${cover}|${locality}|${search}|${order}|${showEmpty}`, PLACES_STEP)
+  // Con muchos círculos se pintan en un lienzo (canvas) en vez de uno por uno: el mapa se mueve
+  // liviano también en el celular. Con pocos, como siempre.
+  const canvas = useMemo(() => L.canvas({ padding: 0.5 }), [])
+  const markerRenderer = visiblePlaces.length + visibleEmpty.length > MANY_MARKERS ? canvas : undefined
+  const rendererKey = markerRenderer ? 'lienzo' : 'svg'
 
   // Los niveles de prioridad se calculan sobre TODOS los puestos del alcance, no
   // sobre los que sobreviven a la búsqueda: que un puesto sea prioritario no
@@ -320,7 +335,7 @@ function MapPlanner({ user }) {
   }
 
   const filtersActive = [coordinatorFilter, leaderFilter, locality, cover !== 'all', order !== 'count', showEmpty].filter(Boolean).length
-  const listLabel = `${listPlaces.length} ${listPlaces.length === 1 ? 'puesto' : 'puestos'}${
+  const listLabel = `${listPlaces.length.toLocaleString('es-CO')} ${listPlaces.length === 1 ? 'puesto' : 'puestos'}${
     cover === 'covered' ? ' cubiertos' : cover === 'uncovered' ? ' sin cubrir' : ''
   }`
 
@@ -337,7 +352,7 @@ function MapPlanner({ user }) {
         <div role="group" aria-label="Ver" className="flex rounded-lg bg-gray-200 p-0.5">
           {[
             ['map', 'Mapa'],
-            ['list', `Lista · ${listPlaces.length}`],
+            ['list', `Lista · ${listPlaces.length.toLocaleString('es-CO')}`],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -561,7 +576,9 @@ function MapPlanner({ user }) {
               {data && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 px-0.5">
-                    <p className="text-sm font-semibold text-gray-800">{selecting ? `${selected.size} escogidos` : listLabel}</p>
+                    <p className="text-sm font-semibold text-gray-800">
+                      {selecting ? `${selected.size.toLocaleString('es-CO')} escogidos` : listLabel}
+                    </p>
                     {canCover && listPlaces.length > 0 && (
                       <button
                         type="button"
@@ -578,10 +595,12 @@ function MapPlanner({ user }) {
                       onClick={() => setSelected(new Set(listPlaces.map((p) => p.key)))}
                       className="min-h-9 px-0.5 text-sm font-semibold text-blue-700 hover:underline"
                     >
-                      Seleccionar los {listPlaces.length} que se ven
+                      {listPlaces.length > shownPlaces.length
+                        ? `Seleccionar los ${listPlaces.length.toLocaleString('es-CO')} de la lista`
+                        : `Seleccionar los ${listPlaces.length.toLocaleString('es-CO')} que se ven`}
                     </button>
                   )}
-                  {listPlaces.map((place) => (
+                  {shownPlaces.map((place) => (
                     <PlaceRow
                       key={place.key}
                       place={place}
@@ -592,6 +611,7 @@ function MapPlanner({ user }) {
                       onOpen={() => openSheet(place)}
                     />
                   ))}
+                  <ShowMoreButton remaining={morePlaces} onClick={showMorePlaces} />
                   {listPlaces.length === 0 && !loading && (
                     <p className="text-sm text-gray-500 text-center py-4">
                       {data.places.length === 0 ? 'Ningún afiliado ubicado en el mapa todavía' : 'Ningún puesto coincide con los filtros'}
@@ -600,7 +620,7 @@ function MapPlanner({ user }) {
                   {selecting && selected.size > 0 && (
                     <div className="sticky bottom-0 z-10 flex items-center gap-2 rounded-xl bg-gray-900 p-2 pl-4 text-white shadow-lg">
                       <span className="flex-1 text-sm font-semibold">
-                        {selected.size} {selected.size === 1 ? 'puesto' : 'puestos'}
+                        {selected.size.toLocaleString('es-CO')} {selected.size === 1 ? 'puesto' : 'puestos'}
                       </span>
                       <button
                         type="button"
@@ -710,7 +730,8 @@ function MapPlanner({ user }) {
                 const lit = place.key === openKey || place.key === peekKey
                 return (
                   <CircleMarker
-                    key={place.key}
+                    key={`${place.key}-${rendererKey}`}
+                    renderer={markerRenderer}
                     center={[place.lat, place.lng]}
                     radius={radiusFor(place.count, maxCount)}
                     pathOptions={{
@@ -738,7 +759,8 @@ function MapPlanner({ user }) {
                 const lit = place.key === openKey || place.key === peekKey
                 return (
                   <CircleMarker
-                    key={place.key}
+                    key={`${place.key}-${rendererKey}`}
+                    renderer={markerRenderer}
                     center={[place.lat, place.lng]}
                     radius={6}
                     pathOptions={{
@@ -892,6 +914,10 @@ function RecentUploadsFeed({ params }) {
   )
 }
 
+// Puestos de la lista por vez, y desde cuántos círculos se pintan en un lienzo
+const PLACES_STEP = 100
+const MANY_MARKERS = 400
+
 // El resumen de arriba: los números filtran la lista y el mapa al tocarlos (punto 55);
 // tocarlo otra vez quita el filtro. «Sin censo» y «Sin coords» abren la lista de los
 // que no se pueden pintar.
@@ -899,14 +925,16 @@ function Summary({ summary, covered, cover, onPick }) {
   const n = (value) => value.toLocaleString('es-CO')
   const cells = [
     { kind: 'all', label: 'Ubicados', value: n(summary.located), color: 'text-purple-700' },
-    { kind: 'covered', label: 'Cubiertos', value: `${covered}/${summary.places}`, color: 'text-green-700' },
+    { kind: 'covered', label: 'Cubiertos', value: `${n(covered)}/${n(summary.places)}`, color: 'text-green-700' },
     { kind: 'uncovered', label: 'Sin cubrir', value: n(summary.places - covered), color: 'text-gray-900' },
     { kind: 'unlocated', label: 'Sin censo', value: n(summary.noCensus), color: 'text-red-600' },
     { kind: 'unlocated', label: 'Sin coords', value: n(summary.noCoordinates), color: 'text-amber-700' },
   ]
+  // Dos filas: los tres de los puestos arriba y los dos de los que no se pintan abajo (con una
+  // ciudad grande, «300/1.200» no cabía en cinco columnas)
   return (
-    <div className="grid grid-cols-5 gap-1.5">
-      {cells.map((c) => {
+    <div className="grid grid-cols-6 gap-1.5">
+      {cells.map((c, i) => {
         const active = (c.kind === 'covered' || c.kind === 'uncovered') && cover === c.kind
         return (
           <button
@@ -914,7 +942,7 @@ function Summary({ summary, covered, cover, onPick }) {
             type="button"
             aria-pressed={c.kind === 'covered' || c.kind === 'uncovered' ? active : undefined}
             onClick={() => onPick(c.kind)}
-            className={`rounded-lg shadow px-1 py-1.5 text-center ${active ? 'bg-blue-50 ring-2 ring-blue-600' : 'bg-white hover:bg-gray-50'}`}
+            className={`${i < 3 ? 'col-span-2' : 'col-span-3'} rounded-lg shadow px-1 py-1.5 text-center ${active ? 'bg-blue-50 ring-2 ring-blue-600' : 'bg-white hover:bg-gray-50'}`}
           >
             <p className={`text-base font-bold leading-tight ${c.color}`}>{c.value}</p>
             <p className="text-[11px] text-gray-600 leading-tight">{c.label}</p>

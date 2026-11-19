@@ -190,7 +190,7 @@ function CoordinatorsPanel({ onViewLeaders, readOnly = false }) {
       </div>
 
       <p className="text-sm text-gray-500 mb-2">
-        Mostrando {Math.min(visibleCount, sortedCoordinators.length)} de {sortedCoordinators.length} filtrados ({coordinators.length} en
+        Mostrando {Math.min(visibleCount, sortedCoordinators.length).toLocaleString('es-CO')} de {sortedCoordinators.length.toLocaleString('es-CO')} filtrados ({coordinators.length.toLocaleString('es-CO')} en
         total)
       </p>
 

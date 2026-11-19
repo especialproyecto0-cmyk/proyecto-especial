@@ -13,6 +13,7 @@ import { isNoSignal } from '../utils/personPhotoQueue.js'
 import { flushMeetingPhotos } from '../utils/notebookSync.js'
 import { useWorksOffline } from '../utils/offlineScreen.js'
 import { downloadMeetingExcel, downloadMeetingPdf } from '../utils/meetingExport.js'
+import { createdBy, useNotebookAux } from '../hooks/notebookAux.js'
 import {
   ROLE_LABEL,
   attendanceView,
@@ -73,6 +74,8 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
   useWorksOffline(OFFLINE_TEXT)
   const online = useOnline()
   const [confirm, confirmDialog] = useConfirm()
+  // El Auxiliar del Visor no baja la lista y cambia o borra solo lo suyo (lo dice el servidor: canChange)
+  const aux = useNotebookAux()
   // Los que se acaban de agregar con «+ Agregar» (su grupo sale con «N nuevos» y «Quitar este grupo»)
   const [fresh, setFresh] = useState(() => new Set())
   const [detail, setDetail] = useState(() => readCachedMeeting(owner, id))
@@ -298,7 +301,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
   async function finish() {
     try {
       const res = await api.patch(`/notebook/meetings/${id}`, { finished: !detail.meeting.finishedAt })
-      saveDetail({ ...detail, meeting: res.data })
+      saveDetail({ ...detail, meeting: { ...detail.meeting, ...res.data } })
       if (res.data.finishedAt) onBack()
     } catch {
       setNotice('Sin señal: la reunión sigue abierta. La puedes terminar cuando vuelva la conexión; lo marcado no se pierde.')
@@ -315,6 +318,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
   }
 
   const { meeting } = seen
+  const canChange = meeting.canChange !== false
   const shownNow = sections.reduce((n, s) => n + s.rows.length, 0)
   const pct = view.total ? Math.round((view.here / view.total) * 100) : 0
   const exclude = new Set(seen.attendees.map((a) => a.cedula))
@@ -340,7 +344,9 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
 
       <div>
         <h2 className="font-display text-[24px] sm:text-[28px] leading-tight font-bold tracking-title text-ink">{meeting.name}</h2>
-        <p className="text-[14px] text-ink-2 mt-0.5">{[meeting.place, meetingWhen(meeting.startsAt)].filter(Boolean).join(' · ')}</p>
+        <p className="text-[14px] text-ink-2 mt-0.5">
+          {[meeting.place, meetingWhen(meeting.startsAt), createdBy(meeting.by)].filter(Boolean).join(' · ')}
+        </p>
       </div>
 
       <section aria-label="Cuántos llegaron" className="bg-surface rounded-card shadow-card-sm px-4 py-3.5 space-y-2">
@@ -513,7 +519,7 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
               )
             })}
           </ul>
-          {newHere > 0 && s.key && (
+          {newHere > 0 && s.key && canChange && (
             <div className="flex justify-end">
               <button
                 type="button"
@@ -569,26 +575,33 @@ export default function MeetingAttendance({ id, owner, onBack, startAdding = fal
 
       <MeetingPhotos id={id} owner={owner} photos={detail?.photos ?? []} online={online} onChanged={load} />
 
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => downloadMeetingExcel(seen)}
-          className="min-h-11 rounded-card-sm border border-hairline bg-surface text-[14px] font-semibold text-ink"
-        >
-          ⬇ Bajar Excel
-        </button>
-        <button
-          type="button"
-          onClick={() => downloadMeetingPdf(seen)}
-          className="min-h-11 rounded-card-sm border border-hairline bg-surface text-[14px] font-semibold text-ink"
-        >
-          ⬇ Bajar PDF
-        </button>
-      </div>
+      {/* El Auxiliar del Visor no baja la lista: la bajan el Visor o el admin */}
+      {!aux && (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => downloadMeetingExcel(seen)}
+            className="min-h-11 rounded-card-sm border border-hairline bg-surface text-[14px] font-semibold text-ink"
+          >
+            ⬇ Bajar Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadMeetingPdf(seen)}
+            className="min-h-11 rounded-card-sm border border-hairline bg-surface text-[14px] font-semibold text-ink"
+          >
+            ⬇ Bajar PDF
+          </button>
+        </div>
+      )}
 
-      <button type="button" onClick={removeMeeting} className="w-full min-h-11 text-[14px] font-medium text-bad">
-        Borrar esta reunión
-      </button>
+      {canChange ? (
+        <button type="button" onClick={removeMeeting} className="w-full min-h-11 text-[14px] font-medium text-bad">
+          Borrar esta reunión
+        </button>
+      ) : (
+        <p className="text-center text-[13px] text-ink-2">Puedes pasar lista y subir fotos. Solo quien la creó o el Visor la pueden borrar.</p>
+      )}
 
       <div className="fixed sm:static bottom-0 inset-x-0 z-20 bg-surface sm:bg-transparent border-t border-hairline sm:border-0 px-4 sm:px-0 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-0">
         <button
@@ -831,14 +844,17 @@ function MeetingPhotos({ id, owner, photos, online, onChanged }) {
       {open && (
         <Sheet title="Foto de la reunión" onClose={() => setOpen(null)} wide>
           {open.url && <img src={open.url} alt="Foto de la reunión" className="w-full rounded-card-sm" />}
-          <button
-            type="button"
-            onClick={() => remove(open)}
-            disabled={!online}
-            className="mt-3 w-full min-h-11 text-[14px] font-medium text-bad disabled:opacity-50"
-          >
-            Borrar esta foto
-          </button>
+          {open.authorName && <p className="mt-2 text-[13px] text-ink-2">La subió {open.authorName}</p>}
+          {open.canRemove !== false && (
+            <button
+              type="button"
+              onClick={() => remove(open)}
+              disabled={!online}
+              className="mt-3 w-full min-h-11 text-[14px] font-medium text-bad disabled:opacity-50"
+            >
+              Borrar esta foto
+            </button>
+          )}
         </Sheet>
       )}
     </section>

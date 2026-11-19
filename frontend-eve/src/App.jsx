@@ -33,6 +33,7 @@ const DigitizerDashboard = lazy(() => import('./pages/DigitizerDashboard.jsx'))
 const PlatformDashboard = lazy(() => import('./pages/PlatformDashboard.jsx'))
 // El Encargado de un punto de transporte el día de elecciones (ver TransportPointHome.jsx)
 const TransportPointHome = lazy(() => import('./pages/TransportPointHome.jsx'))
+const VisorAuxHome = lazy(() => import('./pages/VisorAuxHome.jsx'))
 
 const KNOWN_ROLES = [
   'superadmin',
@@ -47,6 +48,7 @@ const KNOWN_ROLES = [
   'llamador',
   'digitador',
   'ayudante',
+  'visor_aux',
   'encargado_punto',
 ]
 
@@ -173,6 +175,7 @@ function App() {
         {user.role === 'llamador' && <LlamadorDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'digitador' && <DigitizerDashboard user={user} onLogout={handleLogout} />}
         {user.role === 'encargado_punto' && <TransportPointHome user={user} onLogout={handleLogout} />}
+        {user.role === 'visor_aux' && <VisorAuxHome user={user} onLogout={handleLogout} />}
         <BackToTop />
         <ExportPreview />
         <UpdateBanner />

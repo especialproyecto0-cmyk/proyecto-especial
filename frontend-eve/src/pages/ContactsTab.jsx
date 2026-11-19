@@ -187,6 +187,7 @@ export default function ContactsTab({ owner, version, onOpen, onChanged }) {
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] font-semibold text-ink">{contactName(c)}</span>
                     <span className="block text-[13px] text-ink-2">{contactLine(c)}</span>
+                    {c.by && <span className="block text-[12px] text-ink-2">{c.by === 'tú' ? 'Lo agregaste tú' : `Lo agregó ${c.by}`}</span>}
                     {selecting && !can && <span className="block text-[12px] text-ink-2">No se puede mandar: {c.sendProblem}</span>}
                   </span>
                   <ContactBadge badge={contactBadge(c)} />

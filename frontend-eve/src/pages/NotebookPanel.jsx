@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import useUrlTab from '../hooks/useUrlTab.js'
@@ -27,6 +27,8 @@ import { MEETING_KEYS, NOTE_KEYS, clearMeetings, clearNotes, meetingActive, meet
 import ContactsTab from './ContactsTab.jsx'
 import ContactSheet from './ContactSheet.jsx'
 import ContactSendSheet from './ContactSendSheet.jsx'
+import VisorTeamCard from './VisorTeamCard.jsx'
+import { NotebookAuxContext, createdBy, useNotebookAux } from '../hooks/notebookAux.js'
 
 const TAB_SLUGS = { notes: 'notas', meetings: 'reuniones', contacts: 'contactos' }
 
@@ -36,10 +38,20 @@ const noteOf = (createdAt) => {
   return day === 'hoy' || day === 'ayer' ? `nota de ${day}` : `nota del ${day}`
 }
 
-// «Mi libreta» del Visor (lo usa el jefe o su asistente con el mismo usuario):
-// sus notas privadas con «¿Te lo recuerdo?», «Para hoy» y sus reuniones con
+// «Mi libreta» del Visor: sus notas privadas con «¿Te lo recuerdo?», «Para hoy» y sus reuniones con
 // lista de asistencia. ?reunion=<id> abre Pasar lista; ?reunion=nueva, Nueva reunión.
+// Su Auxiliar (punto 60) usa esta misma pantalla, en la libreta de su Visor: ve solo sus notas, no baja
+// Excel ni PDF y cambia o borra solo lo que creó.
 export default function NotebookPanel({ user }) {
+  const aux = user?.role === 'visor_aux'
+  return (
+    <NotebookAuxContext.Provider value={aux}>
+      <NotebookScreens user={user} />
+    </NotebookAuxContext.Provider>
+  )
+}
+
+function NotebookScreens({ user }) {
   const route = useHashRoute()
   const owner = ownerOf(user)
   const open = route.query.reunion
@@ -71,6 +83,7 @@ export default function NotebookPanel({ user }) {
 }
 
 function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
+  const aux = useNotebookAux()
   const [tab, selectTab] = useUrlTab('ver', TAB_SLUGS, 'notes')
   const [today, setToday] = useState(null)
   const [todayError, setTodayError] = useState('')
@@ -114,8 +127,14 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
     <div className="min-w-0 space-y-5 pb-24 sm:pb-6 [overflow-wrap:anywhere]">
       <div className="flex items-end gap-3 flex-wrap">
         <div className="flex-1 min-w-[220px]">
-          <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">Mi libreta</h2>
-          <p className="text-[15px] text-ink-2 mt-1">Tus notas, reuniones y recordatorios.</p>
+          <h2 className="font-display text-[28px] sm:text-[34px] leading-tight font-bold tracking-title text-ink">
+            {aux ? `Libreta de ${today?.book?.ownerName ?? 'tu Visor'}` : 'Mi libreta'}
+          </h2>
+          <p className="text-[15px] text-ink-2 mt-1">
+            {aux
+              ? `Lo que hagas aquí queda en la libreta de ${today?.book?.ownerName ?? 'tu Visor'}, con tu nombre. Ves solo tus notas.`
+              : 'Tus notas, reuniones y recordatorios.'}
+          </p>
         </div>
         <div className="hidden sm:flex gap-2">
           <button
@@ -142,6 +161,8 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
         </div>
       </div>
 
+      {!aux && <VisorTeamCard />}
+
       {todayError && <p className="bg-surface rounded-card shadow-card-sm px-5 py-4 text-[15px] text-ink">{todayError}</p>}
       {today && <ForToday today={today} onOpenNote={(n) => setSheet({ note: n })} onDone={done} onOpenMeeting={onOpenMeeting} />}
 
@@ -151,7 +172,7 @@ function NotebookHome({ owner, onOpenMeeting, onNewMeeting }) {
         className="grid grid-cols-3 sm:inline-grid sm:grid-cols-3 gap-1 p-1 bg-field rounded-card-sm sm:min-w-[480px]"
       >
         {[
-          ['notes', `Notas${today ? ` · ${today.counts.notes}` : ''}`],
+          ['notes', `${aux ? 'Mis notas' : 'Notas'}${today ? ` · ${today.counts.notes}` : ''}`],
           ['meetings', `Reuniones${today ? ` · ${today.counts.meetings}` : ''}`],
           ['contacts', `Contactos${today ? ` · ${today.counts.contacts ?? 0}` : ''}`],
         ].map(([key, label]) => (
@@ -270,7 +291,7 @@ function ForToday({ today, onOpenNote, onDone, onOpenMeeting }) {
                 <span className="block text-[15px] font-semibold text-ink">{n.personName ?? 'Nota'}</span>
                 <span className="block text-[14px] text-ink line-clamp-2">{n.text}</span>
                 <span className="block text-[12px] text-ink-2">
-                  {[n.role ? ROLE_LABEL[n.role] : null, noteOf(n.createdAt), remind?.tone === 'late' ? remind.text : null]
+                  {[n.role ? ROLE_LABEL[n.role] : null, noteOf(n.createdAt), n.authorName ? `por ${n.authorName}` : null, remind?.tone === 'late' ? remind.text : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -309,8 +330,10 @@ function NotesList({ version, onOpen }) {
   const [search, setSearch] = useState('')
   const [f, setF] = useQueryFilters(NOTE_KEYS)
   const [filtering, setFiltering] = useState(false)
+  // El Visor con auxiliares: «Todas · Mías · De Ana» (by: 'mine' o el id del auxiliar)
+  const [by, setBy] = useState('')
   const byPerson = f.vista === 'persona'
-  const params = noteParams(f, search)
+  const params = useMemo(() => ({ ...noteParams(f, search), ...(by ? { by } : {}) }), [f, search, by])
   const [state, more] = usePagedList(byPerson ? '/notebook/notes/by-person' : '/notebook/notes', params, version)
   const ficha = usePersonDetail()
   const counts = state.data?.counts
@@ -322,6 +345,7 @@ function NotesList({ version, onOpen }) {
     <div className="space-y-3">
       <SearchBox value={search} onChange={setSearch} placeholder="Buscar por nombre, cédula o lo que anotaste" />
       <NoteStateChips f={f} setF={setF} counts={counts} />
+      <AuthorChips authors={state.data?.authors} by={by} setBy={setBy} />
       <div className="flex items-center gap-2 flex-wrap">
         <FiltersButton count={active.length} onClick={() => setFiltering(true)} />
         <div role="group" aria-label="Cómo ver" className="ml-auto inline-flex p-1 bg-field rounded-full">
@@ -407,6 +431,9 @@ function NotesList({ version, onOpen }) {
                   <span className="text-[15px] font-semibold text-ink">Nota</span>
                 )}
                 {n.role && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-field text-ink-2">{ROLE_LABEL[n.role]}</span>}
+                {n.authorName && (
+                  <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-accent/10 text-accent">por {n.authorName}</span>
+                )}
                 <span className="ml-auto shrink-0 text-[12px] text-ink-2">{shortDate(n.createdAt)}</span>
               </div>
               <button type="button" onClick={() => onOpen(n)} className="block w-full text-left mt-1.5">
@@ -490,7 +517,9 @@ function MeetingsList({ version, onOpenMeeting, onChanged }) {
                     <span className="block text-[15px] font-semibold text-ink">
                       {m.name} <Badge meeting={m} />
                     </span>
-                    <span className="block text-[13px] text-ink-2">{[m.place, meetingWhen(m.startsAt)].filter(Boolean).join(' · ')}</span>
+                    <span className="block text-[13px] text-ink-2">
+                      {[m.place, meetingWhen(m.startsAt), createdBy(m.by)].filter(Boolean).join(' · ')}
+                    </span>
                     <span className="block text-[13px] text-ink mt-1">
                       {m.here} de {m.total} llegaron{m.guests ? ` · ${m.guests} de fuera de la campaña` : ''}
                       {m.photos ? ` · ${m.photos} ${m.photos === 1 ? 'foto' : 'fotos'}` : ''}
@@ -526,6 +555,7 @@ function MeetingsList({ version, onOpenMeeting, onChanged }) {
                             {m.name}
                           </button>
                           <Badge meeting={m} />
+                          {m.by && <span className="block text-[12px] font-normal text-ink-2">{createdBy(m.by)}</span>}
                         </td>
                         <td className="px-2 py-3 text-ink-2">{m.place}</td>
                         <td className="px-2 py-3 whitespace-nowrap">
@@ -571,6 +601,7 @@ function MeetingsList({ version, onOpenMeeting, onChanged }) {
 
 // En el computador, al lado de la tabla: la reunión escogida, con sus números, Excel y PDF
 function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
+  const aux = useNotebookAux()
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
   const [confirm, confirmDialog] = useConfirm()
@@ -613,7 +644,7 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
           <div>
             <h3 className="text-[18px] font-bold tracking-title text-ink">{detail.meeting.name}</h3>
             <p className="text-[13px] text-ink-2 mt-0.5">
-              {[detail.meeting.place, meetingWhen(detail.meeting.startsAt)].filter(Boolean).join(' · ')}
+              {[detail.meeting.place, meetingWhen(detail.meeting.startsAt), createdBy(detail.meeting.by)].filter(Boolean).join(' · ')}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -635,23 +666,27 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
                 ))}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => downloadMeetingExcel(detail)}
-              className="min-h-10 rounded-card-sm border border-hairline text-[14px] font-semibold text-ink hover:bg-field"
-            >
-              ⬇ Bajar Excel
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadMeetingPdf(detail)}
-              className="min-h-10 rounded-card-sm border border-hairline text-[14px] font-semibold text-ink hover:bg-field"
-            >
-              ⬇ Bajar PDF
-            </button>
-          </div>
-          <p className="-mt-2 text-[12px] text-ink-2">Trae nombre, cédula, celular, rol, su coordinador, si llegó y a qué hora.</p>
+          {!aux && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadMeetingExcel(detail)}
+                  className="min-h-10 rounded-card-sm border border-hairline text-[14px] font-semibold text-ink hover:bg-field"
+                >
+                  ⬇ Bajar Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadMeetingPdf(detail)}
+                  className="min-h-10 rounded-card-sm border border-hairline text-[14px] font-semibold text-ink hover:bg-field"
+                >
+                  ⬇ Bajar PDF
+                </button>
+              </div>
+              <p className="-mt-2 text-[12px] text-ink-2">Trae nombre, cédula, celular, rol, su coordinador, si llegó y a qué hora.</p>
+            </>
+          )}
           {view.missing > 0 && (
             <div>
               <h4 className="text-[14px] font-semibold text-ink">No llegaron · {view.missing}</h4>
@@ -699,13 +734,39 @@ function MeetingSummary({ id, onOpenMeeting, onDeleted }) {
           >
             + Agregar a la lista
           </button>
-          <button type="button" onClick={remove} className="w-full min-h-10 text-[13px] font-medium text-bad">
-            Borrar reunión
-          </button>
+          {detail.meeting.canChange !== false && (
+            <button type="button" onClick={remove} className="w-full min-h-10 text-[13px] font-medium text-bad">
+              Borrar reunión
+            </button>
+          )}
         </>
       )}
       {confirmDialog}
     </aside>
+  )
+}
+
+// El Visor con auxiliares: ver todas las notas, solo las suyas o las de cada auxiliar
+function AuthorChips({ authors, by, setBy }) {
+  if (!authors || authors.length === 0) return null
+  const chips = [
+    ['', 'Todas'],
+    ...authors.map((a) => [a.userId === null ? 'mine' : String(a.userId), `${a.userId === null ? 'Mías' : `De ${a.name ?? 'un auxiliar'}`} · ${a.notes}`]),
+  ]
+  return (
+    <div role="group" aria-label="Quién las escribió" className="flex flex-wrap gap-2">
+      {chips.map(([key, label]) => (
+        <button
+          key={key || 'todas'}
+          type="button"
+          aria-pressed={by === key}
+          onClick={() => setBy(key)}
+          className={`min-h-9 px-3.5 rounded-full text-[13px] border ${by === key ? 'bg-accent text-white border-accent font-semibold' : 'bg-surface text-ink border-hairline'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 

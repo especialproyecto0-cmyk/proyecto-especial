@@ -4,6 +4,7 @@ import api from '../api/axios.js'
 import { roleLabel, rolesLabel } from '../utils/roles.js'
 import PersonLink from './PersonLink.jsx'
 import StaffAccountForm from './StaffAccountForm.jsx'
+import VisorAuxCard from './VisorAuxCard.jsx'
 import { STAFF_ROLES } from '../utils/staffRoles.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import useShowMore from '../hooks/useShowMore.js'
@@ -143,6 +144,14 @@ function CredentialsPanel() {
     coordinators.forEach((c) => (map[c.personCedula] = `${c.person.firstName} ${c.person.lastName}`))
     return map
   }, [coordinators])
+  // El Visor de cada Auxiliar del Visor (helperOf = la cédula de la persona del Visor)
+  const visorNameByCedula = useMemo(() => {
+    const map = {}
+    users.forEach((u) => {
+      if (u.role === 'viewer') map[u.personCedula] = `${u.person?.firstName ?? ''} ${u.person?.lastName ?? ''}`.trim() || u.username
+    })
+    return map
+  }, [users])
   const coordinatorCedulaByLeaderCedula = useMemo(() => {
     const map = {}
     leaders.forEach((l) => (map[l.personCedula] = l.coordinatorCedula))
@@ -841,6 +850,9 @@ function CredentialsPanel() {
 
       <hr className="border-gray-200 mb-6" />
 
+      {/* Los Auxiliares del Visor (punto 60): cada Visor con los suyos */}
+      <VisorAuxCard />
+
       <h3 className="text-md font-bold text-gray-800 mb-3">Usuarios con acceso</h3>
 
       <div className="flex flex-col sm:flex-row gap-2 mb-3">
@@ -867,6 +879,7 @@ function CredentialsPanel() {
           <option value="pedagogo_afiliados">Pedagogo de Afiliados</option>
           <option value="supervisor">Supervisor</option>
           <option value="viewer">Visor</option>
+          <option value="visor_aux">Auxiliar del Visor</option>
           <option value="llamador">Llamador</option>
         </select>
       </div>
@@ -1041,6 +1054,7 @@ function CredentialsPanel() {
                         coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]] &&
                         ` · Coord. ${coordinatorNameByCedula[coordinatorCedulaByLeaderCedula[u.personCedula]]}`}
                       {u.role === 'ayudante' && coordinatorNameByCedula[u.helperOf] && ` · de ${coordinatorNameByCedula[u.helperOf]}`}
+                      {u.role === 'visor_aux' && visorNameByCedula[u.helperOf] && ` · de ${visorNameByCedula[u.helperOf]}`}
                       {isSuspended(u) && ` · ${suspendedSince(u)}`}
                     </p>
                     {u.accessUntil && <PlazoPill user={u} />}
@@ -1172,6 +1186,10 @@ function CredentialsPanel() {
                     {/* El Ayudante: de qué coordinador es (ver Cargas › Digitadores › Coordinadores) */}
                     {u.role === 'ayudante' && coordinatorNameByCedula[u.helperOf] && (
                       <span className="block text-xs text-gray-400">de {coordinatorNameByCedula[u.helperOf]}</span>
+                    )}
+                    {/* El Auxiliar del Visor: de qué Visor es (ver «Auxiliares del Visor» arriba) */}
+                    {u.role === 'visor_aux' && visorNameByCedula[u.helperOf] && (
+                      <span className="block text-xs text-gray-400">de {visorNameByCedula[u.helperOf]}</span>
                     )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">

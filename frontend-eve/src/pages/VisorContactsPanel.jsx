@@ -195,7 +195,10 @@ export default function VisorContactsPanel({ onCountChange }) {
                       <span className="block text-[16px] font-semibold text-ink">{contactName(r)}</span>
                       <span className="block text-[13px] text-ink-2">
                         CC {r.cedula}
-                        {r.phone ? ` · ${r.phone}` : ''} · lo mandó {titleCaseName(r.visorName)}{' '}
+                        {r.phone ? ` · ${r.phone}` : ''} ·{' '}
+                        {r.sentByName
+                          ? `lo mandó ${titleCaseName(r.sentByName)}, auxiliar de ${titleCaseName(r.visorName)}`
+                          : `lo mandó ${titleCaseName(r.visorName)}`}{' '}
                         {shortDate(r.sentAt) === 'hoy' ? 'hoy' : `el ${shortDate(r.sentAt)}`}
                       </span>
                       {(r.note || r.place) && (

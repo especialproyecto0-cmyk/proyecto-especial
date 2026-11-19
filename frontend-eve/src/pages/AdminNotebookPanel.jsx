@@ -238,6 +238,8 @@ function AdminMeetings({ visorId, onOpen }) {
                             {m.name}
                           </button>
                           <Badge meeting={m} />
+                          {/* La creó un Auxiliar del Visor (punto 60) */}
+                          {m.by && <span className="block text-[12px] font-normal text-ink-2">Creada por {m.by} (auxiliar)</span>}
                         </td>
                         <td className="px-2 py-3 text-ink-2">{m.place}</td>
                         <td className="px-2 py-3 whitespace-nowrap">
@@ -554,6 +556,7 @@ function AdminNotes({ visor }) {
             <p className="text-[14px] text-ink-2">
               {[
                 status.pending ? `${n(status.pending)} por recordar` : null,
+                status.byAux ? `${n(status.byAux)} de sus auxiliares` : null,
                 status.lastAt ? `la última, ${shortDate(status.lastAt)}` : null,
               ]
                 .filter(Boolean)
@@ -749,6 +752,7 @@ export function NoteCard({ note, onPerson }) {
           <span className="text-[15px] font-semibold text-ink truncate">{note.personName || 'Nota'}</span>
         )}
         {note.role && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-field text-ink-2">{ROLE_LABEL[note.role]}</span>}
+        {note.authorName && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-md bg-accent/10 text-accent">por {note.authorName}</span>}
         <span className="ml-auto shrink-0 text-[12px] text-ink-2">{shortDate(note.createdAt)}</span>
       </div>
       <p className="mt-1.5 text-[14px] leading-snug text-ink whitespace-pre-line">{note.text}</p>

@@ -86,6 +86,7 @@ export default function PersonNotebookSection({ cedula, name, role }) {
                     <span className="block text-[14px] leading-snug text-ink whitespace-pre-line line-clamp-4">{n.text}</span>
                     <span className="block text-[12px] text-ink-2 mt-1">
                       {shortDate(n.createdAt)}
+                      {n.authorName && <span className="ml-2 text-accent">por {n.authorName}</span>}
                       {remind && <span className={`ml-2 font-semibold ${remind.tone === 'later' ? 'text-ink-2' : 'text-warn'}`}>{remind.text}</span>}
                     </span>
                   </button>

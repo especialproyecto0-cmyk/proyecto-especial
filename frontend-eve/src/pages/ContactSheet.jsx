@@ -35,6 +35,9 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
   const [checked, setChecked] = useState(null)
   const [photo, setPhoto] = useState(contact?.thumbUrl ?? null)
   const waiting = current?.status === 'pending'
+  // El Auxiliar del Visor ve todos los contactos de la libreta, pero cambia y borra solo los que agregó
+  // él (canChange lo dice el servidor); igual los puede pasar a afiliado
+  const locked = !!current && current.canChange === false
   const isNew = !current?.id
 
   // Al escribir la cédula: si ya está en EVE, se dice (igual se puede guardar con la nota)
@@ -158,7 +161,7 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
       )}
 
       <form onSubmit={save} className="space-y-3">
-        <fieldset disabled={busy || waiting} className="space-y-3 disabled:opacity-90">
+        <fieldset disabled={busy || waiting || locked} className="space-y-3 disabled:opacity-90">
           <label className="block">
             <span className="block text-[14px] font-medium text-ink mb-1">
               Nombres <span className="font-normal text-ink-2">(obligatorio)</span>
@@ -208,7 +211,12 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
           </label>
         </fieldset>
 
-        {waiting && <p className="text-[13px] text-ink-2">Está esperando al admin: para cambiarlo, retíralo primero.</p>}
+        {waiting && !locked && <p className="text-[13px] text-ink-2">Está esperando al admin: para cambiarlo, retíralo primero.</p>}
+        {locked && (
+          <p className="text-[13px] text-ink-2">
+            {current.by ? `Lo agregó ${current.by}: ` : ''}solo quien lo agregó o el Visor lo pueden cambiar o borrar.
+          </p>
+        )}
         {error && <p className="text-[14px] text-bad">{error}</p>}
         {notice && (
           <p role="status" className="text-[14px] text-ok">
@@ -216,7 +224,7 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
           </p>
         )}
 
-        {!waiting && (
+        {!waiting && !locked && (
           <button
             type="submit"
             disabled={busy}
@@ -229,7 +237,7 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
 
       {!isNew && (
         <div className="mt-5 pt-4 border-t border-hairline space-y-3">
-          {!waiting && current.status !== 'added' && (
+          {!waiting && !locked && current.status !== 'added' && (
             <div>
               <p className="text-[14px] font-medium text-ink mb-2">Foto con la persona</p>
               <PhotoSources who={contactName(current)} disabled={busy} onPick={addPhoto} />
@@ -254,9 +262,11 @@ export default function ContactSheet({ contact = null, owner, onClose, onSaved, 
               Retirar (que el admin ya no lo vea)
             </button>
           )}
-          <button type="button" onClick={remove} className="w-full h-11 rounded-full text-[15px] font-medium text-bad hover:bg-bad/5">
-            Borrar contacto
-          </button>
+          {!locked && (
+            <button type="button" onClick={remove} className="w-full h-11 rounded-full text-[15px] font-medium text-bad hover:bg-bad/5">
+              Borrar contacto
+            </button>
+          )}
         </div>
       )}
       {confirmDialog}

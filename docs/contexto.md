@@ -2046,6 +2046,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **19 nov 2026** — Puntos 59 y 60 subidos a main, con «súbelo a main». Antes se trajo main (la otra sesión había
+  subido solo documentos de seguridad; el choque en este historial se resolvió dejando las dos entradas). Revisión
+  rápida de seguridad (fase 3) sobre la rama contra main: rutas nuevas solo del Admin, la lista cerrada del auxiliar en
+  todas las rutas, corregir y borrar revisado en el servidor, SQL con parámetros, contraseña cifrada y tapada, sin
+  cédulas en el Historial, nada en la Edil; sin hallazgos. QA completa con todo (5.138 + 141, 0 fallaron). Chequeo de
+  escala con la base grande: 64 revisadas, 15 en falla y 2 avisos, los mismos de la primera corrida (los informes con
+  la tabla completa de 6,3 MB, General de afiliados pegada 10 s en computador y 53 s en el celular; Gráficas en el
+  celular y Configuración con 6.530 elementos). Se subió con esa excepción, que el usuario conocía: son informes de
+  antes, pendientes de aligerar, y lo nuevo no suma fallas.
 - **19 nov 2026** — Punto 60, el Auxiliar del Visor (en la rama; ADR 0014): rol nuevo que trabaja en la libreta de su
   Visor (ve solo sus notas, borra solo lo suyo, nada más de la campaña); el Admin lo crea en Credenciales y el Visor lo ve
   en su libreta. Servidor 1.115 pruebas, pantallas 800, lint y compilación bien; QA que mira 5.138 bien y QA que escribe

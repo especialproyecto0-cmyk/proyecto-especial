@@ -16,6 +16,7 @@ import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { CensusRecord } from '../census/census-record.entity.js';
 import { Campaign } from './campaign.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
+import { PlatformIcon } from './platform-icon.entity.js';
 
 const fakeStore = (campaignId: number, repo: object, isDefault = false) => ({
   campaignId,
@@ -271,7 +272,7 @@ describe('el modo discreto de toda la app (ADR 0015)', () => {
   it('la primera vez pasa lo de las campañas discretas de antes; después no lo vuelve a mirar', async () => {
     const { tenancy, settings, row } = service([{ id: 1 }, { id: 2, discreet: true, discreetName: 'Agenda Sur' }], null);
     await tenancy.refreshCampaigns();
-    expect(tenancy.look()).toEqual({ discreet: true, discreetName: 'Agenda Sur', neutralHost: null });
+    expect(tenancy.look()).toMatchObject({ discreet: true, discreetName: 'Agenda Sur', neutralHost: null, bare: false, icon: null });
     expect(row()).toMatchObject({ discreet: true, discreetName: 'Agenda Sur' });
     // Ya decidido: aunque lo apaguen, el repaso de cada 10 s no lo vuelve a prender
     await tenancy.setDiscreet({ discreet: false });
@@ -283,10 +284,10 @@ describe('el modo discreto de toda la app (ADR 0015)', () => {
   it('sin campañas discretas queda apagado, y guarda la dirección neutra que ya había', async () => {
     const { tenancy, row } = service([{ id: 1 }], { id: 1, neutralHost: 'registro.com', discreet: null, discreetName: null });
     await tenancy.refreshCampaigns();
-    expect(tenancy.look()).toEqual({ discreet: false, discreetName: null, neutralHost: 'registro.com' });
+    expect(tenancy.look()).toMatchObject({ discreet: false, discreetName: null, neutralHost: 'registro.com', bare: false, icon: null });
     expect(row()).toMatchObject({ discreet: false, neutralHost: 'registro.com' });
     await tenancy.setDiscreet({ discreet: true, discreetName: null });
-    expect(tenancy.look()).toEqual({ discreet: true, discreetName: null, neutralHost: 'registro.com' });
+    expect(tenancy.look()).toMatchObject({ discreet: true, discreetName: null, neutralHost: 'registro.com' });
     expect(tenancy.neutralHost()).toBe('registro.com');
   });
 
@@ -294,6 +295,47 @@ describe('el modo discreto de toda la app (ADR 0015)', () => {
     const main = { getRepository: () => ({ find: () => Promise.resolve([{ id: 1 }]) }) } as unknown as DataSource;
     const tenancy = new TenancyService(main);
     await tenancy.refreshCampaigns();
-    expect(tenancy.look()).toEqual({ discreet: false, discreetName: null, neutralHost: null });
+    expect(tenancy.look()).toMatchObject({ discreet: false, discreetName: null, neutralHost: null, bare: false, icon: null });
+  });
+
+  it('el ícono: se guarda con su versión, se sirve de memoria hasta que cambie, y se puede quitar', async () => {
+    let row: Record<string, unknown> | null = { id: 1, neutralHost: null, discreet: true, discreetName: null };
+    const stored = new Map<string, Buffer>();
+    const iconsRepo = {
+      clear: vi.fn(() => Promise.resolve(stored.clear())),
+      save: vi.fn((list: Array<{ size: string; png: Buffer }>) => Promise.resolve(list.forEach((r) => stored.set(r.size, r.png)))),
+      find: vi.fn(() => Promise.resolve([...stored].map(([size, png]) => ({ size, png })))),
+    };
+    const settings = {
+      findOneBy: () => Promise.resolve(row),
+      save: (patch: Record<string, unknown>) => Promise.resolve((row = { ...row, ...patch })),
+    };
+    const repo = (entity: unknown) => (entity === PlatformSetting ? settings : entity === PlatformIcon ? iconsRepo : { find: () => Promise.resolve([{ id: 1 }]) });
+    const main = { getRepository: repo, transaction: (fn: (em: unknown) => unknown) => fn({ getRepository: repo }) } as unknown as DataSource;
+    const tenancy = new TenancyService(main);
+    await tenancy.refreshCampaigns();
+    expect(await tenancy.iconPng('192')).toBeNull();
+
+    const images = new Map([['192', Buffer.from('uno')]]);
+    await tenancy.setIcon({ id: 'hoja', color: '#2f6f4e', images }, 'https://api.registro.com');
+    expect(tenancy.look()).toMatchObject({ icon: { id: 'hoja', color: '#2f6f4e', v: 1 }, iconBase: 'https://api.registro.com' });
+    expect(row).toMatchObject({ discreetIconId: 'hoja', discreetIconVersion: 1 });
+    expect((await tenancy.iconPng('192'))?.toString()).toBe('uno');
+    await tenancy.iconPng('192');
+    expect(iconsRepo.find).toHaveBeenCalledTimes(1);
+
+    // Otro ícono: sube la versión y se vuelve a leer
+    await tenancy.setIcon({ id: 'propio', color: null, images: new Map([['192', Buffer.from('dos')]]) }, null);
+    expect(tenancy.look().icon?.v).toBe(2);
+    expect((await tenancy.iconPng('192'))?.toString()).toBe('dos');
+    // Otro servidor lo ve al repasar
+    const other = new TenancyService(main);
+    await other.refreshCampaigns();
+    expect(other.look().icon).toEqual({ id: 'propio', color: null, v: 2 });
+
+    await tenancy.resetIcon();
+    expect(tenancy.look().icon).toBeNull();
+    expect(await tenancy.iconPng('192')).toBeNull();
+    expect(row).toMatchObject({ discreetIconId: null, discreetIconVersion: null });
   });
 });

@@ -12,7 +12,7 @@ import { CAMPAIGN_TYPES, CampaignType, SECURITY_CODE_PATTERN } from '../tenancy/
 import { schemaFor } from '../tenancy/entities.js';
 import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
 import { campaignForUser, campaignInfo } from '../auth/auth.service.js';
-import { cleanDiscreetName, cleanNeutralHost } from '../tenancy/look.js';
+import { cleanDiscreetName, cleanNeutralHost, cleanIconUpload } from '../tenancy/look.js';
 import { CensusService } from '../census/census.service.js';
 import { campaignResponsibles } from './campaign-responsibles.js';
 import { BackupsService } from '../backups/backups.service.js';
@@ -154,17 +154,40 @@ export class PlatformService {
   // el Super Admin lo sigue viendo dentro de su panel.
   discreetMode() {
     const look = this.tenancy.look();
-    return { discreet: look.discreet, discreetName: look.discreetName, neutralHost: look.neutralHost };
+    return {
+      discreet: look.discreet,
+      discreetName: look.discreetName,
+      neutralHost: look.neutralHost,
+      bare: look.bare,
+      icon: look.icon,
+    };
   }
 
-  async setDiscreetMode(body: { discreet?: unknown; discreetName?: unknown }) {
-    const patch: { discreet?: boolean; discreetName?: string | null } = {};
+  async setDiscreetMode(body: { discreet?: unknown; discreetName?: unknown; bare?: unknown }) {
+    const patch: { discreet?: boolean; discreetName?: string | null; bare?: boolean } = {};
     if (body?.discreet !== undefined) {
       if (typeof body.discreet !== 'boolean') throw new BadRequestException('Falta decir si se prende o se apaga');
       patch.discreet = body.discreet;
     }
     if (body?.discreetName !== undefined) patch.discreetName = cleanDiscreetName(body.discreetName);
+    if (body?.bare !== undefined) {
+      if (typeof body.bare !== 'boolean') throw new BadRequestException('Falta decir qué ve la gente en la entrada');
+      patch.bare = body.bare;
+    }
     if (Object.keys(patch).length > 0) await this.tenancy.setDiscreet(patch);
+    return this.discreetMode();
+  }
+
+  // El ícono que ve la gente (punto 63): de la galería o el propio, con sus imágenes ya armadas por el
+  // navegador. base: la dirección pública del servidor (para el aviso al celular).
+  async setDiscreetIcon(body: { id?: unknown; color?: unknown; images?: unknown }, base: string | null) {
+    await this.tenancy.setIcon(cleanIconUpload(body ?? {}), base);
+    return this.discreetMode();
+  }
+
+  // Volver al ícono de siempre
+  async resetDiscreetIcon() {
+    await this.tenancy.resetIcon();
     return this.discreetMode();
   }
 

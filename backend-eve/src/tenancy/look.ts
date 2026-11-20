@@ -50,36 +50,116 @@ export function isNeutralHost(host: unknown, neutralHost: string | null): boolea
   return h === neutralHost || h === `www.${neutralHost}`;
 }
 
+// El ícono que ve la gente (punto 63): uno de la galería o «propio», con su color y la versión de sus
+// imágenes (va en sus direcciones). null = el de siempre (las rayas, en public/neutral).
+export interface LookIcon {
+  id: string;
+  color: string | null;
+  v: number;
+}
+
 // El modo discreto de toda la app (ver docs/adr/0015), como lo tiene cada servidor en memoria
 export interface PlatformLook {
   discreet: boolean;
   // null = «Registro»
   discreetName: string | null;
   neutralHost: string | null;
+  // «Nada: solo el formulario para entrar» (punto 63)
+  bare: boolean;
+  icon: LookIcon | null;
+  // La dirección pública del servidor cuando se guardó el ícono (para el aviso al celular)
+  iconBase: string | null;
 }
 
-export const LOOK_OFF: PlatformLook = Object.freeze({ discreet: false, discreetName: null, neutralHost: null });
+export const LOOK_OFF: PlatformLook = Object.freeze({ discreet: false, discreetName: null, neutralHost: null, bare: false, icon: null, iconBase: null });
 
 // Lo que necesita la app de quien entra para verse discreta (va con su campaña). La
 // dirección neutra solo va con el modo prendido: los mensajes que se reparten la llevan.
-export function userLook(look: PlatformLook | undefined) {
+export function userLook(look: Partial<PlatformLook> | undefined) {
   const discreet = look?.discreet === true;
   return {
     discreet,
     discreetName: discreet ? look?.discreetName || DEFAULT_DISCREET_NAME : null,
     neutralHost: discreet ? (look?.neutralHost ?? null) : null,
+    discreetBare: discreet && look?.bare === true,
+    // La versión de las imágenes del ícono (null: el de siempre)
+    discreetIcon: discreet && look?.icon ? look.icon.v : null,
   };
 }
 
 // GET /look, antes de saber quién entra: neutra si el modo está prendido (con su nombre), o si
 // se abrió desde la dirección neutra (sin nombre). No cuenta cuál es la dirección neutra.
-export function lookAnswer(host: unknown, look: PlatformLook | undefined) {
+export function lookAnswer(host: unknown, look: Partial<PlatformLook> | undefined) {
   const discreet = look?.discreet === true;
   return {
     neutral: discreet || isNeutralHost(host, look?.neutralHost ?? null),
     discreet,
     name: discreet ? look?.discreetName || DEFAULT_DISCREET_NAME : null,
+    bare: discreet && look?.bare === true,
+    icon: discreet && look?.icon ? look.icon.v : null,
   };
+}
+
+// ---- El ícono (punto 63) ----
+
+// Los de la galería (los mismos de frontend-eve/src/utils/neutralIcons.js) y el que sube el Super Admin
+export const GALLERY_ICONS = ['rayas', 'calendario', 'nota', 'carpeta', 'chulito', 'estrella', 'hoja', 'ubicacion', 'mensaje', 'libro', 'reloj', 'puntos'];
+export const OWN_ICON = 'propio';
+
+// Cada imagen: su ancho y alto en píxeles y lo más que puede pesar
+export const ICON_SIZES: Record<string, { px: number; maxBytes: number }> = {
+  '64': { px: 64, maxBytes: 80_000 },
+  '180': { px: 180, maxBytes: 300_000 },
+  '192': { px: 192, maxBytes: 300_000 },
+  '512': { px: 512, maxBytes: 1_200_000 },
+  maskable: { px: 512, maxBytes: 1_200_000 },
+};
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+// ¿Es un PNG de px × px? (la firma y el encabezado IHDR, sin abrir la imagen)
+export function isPngOfSize(buf: Buffer, px: number): boolean {
+  if (buf.length < 33 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) return false;
+  if (buf.toString('latin1', 12, 16) !== 'IHDR') return false;
+  return buf.readUInt32BE(16) === px && buf.readUInt32BE(20) === px;
+}
+
+// Lo que manda la pantalla al guardar el ícono: cuál es, su color y sus imágenes (PNG en base64). Las
+// imágenes las arma el navegador; aquí solo se revisa que sean PNG del tamaño justo y no muy pesadas.
+export function cleanIconUpload(body: { id?: unknown; color?: unknown; images?: unknown }) {
+  const id = typeof body?.id === 'string' ? body.id : '';
+  if (id !== OWN_ICON && !GALLERY_ICONS.includes(id)) throw new BadRequestException('Escoge un ícono de la galería o sube el tuyo');
+  let color: string | null = null;
+  if (id !== OWN_ICON) {
+    if (typeof body.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(body.color)) throw new BadRequestException('Escoge el color del ícono');
+    color = body.color.toLowerCase();
+  }
+  const raw = body.images && typeof body.images === 'object' ? (body.images as Record<string, unknown>) : {};
+  const images = new Map<string, Buffer>();
+  for (const [size, rule] of Object.entries(ICON_SIZES)) {
+    const value = raw[size];
+    if (typeof value !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(value)) throw new BadRequestException('Faltan imágenes del ícono. Inténtalo de nuevo.');
+    const buf = Buffer.from(value, 'base64');
+    if (buf.length > rule.maxBytes) throw new BadRequestException('La imagen pesa demasiado. Prueba con otra más sencilla.');
+    if (!isPngOfSize(buf, rule.px)) throw new BadRequestException('Las imágenes del ícono no salieron bien. Inténtalo de nuevo.');
+    images.set(size, buf);
+  }
+  return { id, color, images };
+}
+
+// El archivo que se pide (/look/icon/192.png) → su tamaño, o null si no es uno de los nuestros
+export function iconFileSize(file: unknown): string | null {
+  const m = typeof file === 'string' ? /^([a-z0-9]+)\.png$/.exec(file) : null;
+  return m && ICON_SIZES[m[1]] ? m[1] : null;
+}
+
+// La dirección pública del servidor, como llegó el pedido del Super Admin (para el aviso al celular,
+// que necesita la imagen completa). null si no se entiende.
+export function publicBase(proto: unknown, host: unknown): string | null {
+  const p = typeof proto === 'string' ? proto.split(',')[0].trim().toLowerCase() : '';
+  const h = typeof host === 'string' ? host.split(',')[0].trim().toLowerCase() : '';
+  if (!['http', 'https'].includes(p) || !/^[a-z0-9.-]+(:\d{1,5})?$/.test(h)) return null;
+  return `${p}://${h}`;
 }
 
 // Al pasar al modo de toda la app (ADR 0015), una sola vez: si alguna campaña estaba discreta, el
@@ -91,10 +171,23 @@ export function lookFromCampaigns(campaigns: Array<Pick<Campaign, 'discreet' | '
   return { discreet: true, discreetName: discreet.find((c) => c.discreetName)?.discreetName ?? null };
 }
 
-// El manifiesto de la app instalada con un nombre propio (el de «Registro» es
-// un archivo fijo de las pantallas). origin = la dirección de las pantallas que
-// lo pide, ya revisada (ver LookController).
-export function discreetManifest(origin: string, name: string) {
+// El manifiesto de la app instalada con un nombre o un ícono propio (el de «Registro» con las rayas
+// es un archivo fijo de las pantallas). origin = la dirección de las pantallas que lo pide, ya
+// revisada (ver LookController). iconV: la versión del ícono propio; sus imágenes van al lado del
+// manifiesto (/look/icon/…), con direcciones relativas a él.
+export function discreetManifest(origin: string, name: string, iconV: number | null = null) {
+  const icons =
+    iconV === null
+      ? [
+          { src: `${origin}/neutral/icon-192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${origin}/neutral/icon-512.png`, sizes: '512x512', type: 'image/png' },
+          { src: `${origin}/neutral/icon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ]
+      : [
+          { src: `icon/192.png?v=${iconV}`, sizes: '192x192', type: 'image/png' },
+          { src: `icon/512.png?v=${iconV}`, sizes: '512x512', type: 'image/png' },
+          { src: `icon/maskable.png?v=${iconV}`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ];
   return {
     name,
     short_name: name,
@@ -105,10 +198,6 @@ export function discreetManifest(origin: string, name: string) {
     display: 'standalone',
     background_color: '#f5f5f7',
     theme_color: '#4a5d73',
-    icons: [
-      { src: `${origin}/neutral/icon-192.png`, sizes: '192x192', type: 'image/png' },
-      { src: `${origin}/neutral/icon-512.png`, sizes: '512x512', type: 'image/png' },
-      { src: `${origin}/neutral/icon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-    ],
+    icons,
   };
 }

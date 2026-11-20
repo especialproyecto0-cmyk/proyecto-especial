@@ -68,10 +68,12 @@ export class TransportPushService {
     return this.send(`SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s."userId" WHERE u.role = 'admin' AND u."suspendedAt" IS NULL`, [], message);
   }
 
-  // Al punto (gente de fuera): con el modo discreto de toda la app prendido, con el ícono sin letras
+  // Al punto (gente de fuera): con el modo discreto de toda la app prendido, con su ícono (el que escogió
+  // el Super Admin, si se sabe la dirección del servidor; si no, el de siempre, sin letras)
   notifyPoint(pointId: number, message: PushMessage) {
-    const discreet = this.tenancy?.look?.().discreet === true;
-    const withIcon = discreet ? { ...message, icon: NEUTRAL_PUSH_ICON } : message;
+    const look = this.tenancy?.look?.();
+    const own = look?.icon && look.iconBase ? `${look.iconBase}/look/icon/192.png?v=${look.icon.v}` : null;
+    const withIcon = look?.discreet === true ? { ...message, icon: own ?? NEUTRAL_PUSH_ICON } : message;
     return this.send(`SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s."userId" WHERE u."transportPointId" = $1`, [pointId], withIcon);
   }
 

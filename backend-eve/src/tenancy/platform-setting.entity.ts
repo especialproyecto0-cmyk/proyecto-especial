@@ -21,6 +21,26 @@ export class PlatformSetting {
   @Column({ type: 'varchar', nullable: true })
   discreetName: string | null;
 
+  // «Nada: solo el formulario para entrar» (punto 63): sin nombre ni ícono en la entrada, la pestaña y el menú
+  @Column({ type: 'boolean', default: false })
+  discreetBare: boolean;
+
+  // El ícono que ve la gente (punto 63): uno de la galería o «propio» (lo subió el Super Admin), con su
+  // color. Las imágenes van en platform_icons. null = el de siempre (las rayas, en public/neutral).
+  @Column({ type: 'varchar', nullable: true })
+  discreetIconId: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  discreetIconColor: string | null;
+
+  // Sube con cada ícono nuevo: va en las direcciones de las imágenes para que nadie se quede con el viejo
+  @Column({ type: 'int', nullable: true })
+  discreetIconVersion: number | null;
+
+  // La dirección pública del servidor cuando se guardó el ícono: el aviso al celular necesita la imagen completa
+  @Column({ type: 'varchar', nullable: true })
+  discreetIconBase: string | null;
+
   @UpdateDateColumn()
   updatedAt: Date;
 }

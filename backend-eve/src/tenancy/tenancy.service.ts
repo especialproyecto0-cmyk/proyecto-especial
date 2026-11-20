@@ -6,6 +6,7 @@ import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
 import { LOOK_OFF, lookFromCampaigns, type PlatformLook } from './look.js';
+import { PlatformIcon } from './platform-icon.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage, type TenantStore } from './tenant-context.js';
 import { ensureSearchIndex } from '../people/person-search.js';
@@ -68,6 +69,8 @@ export class TenancyService implements OnApplicationShutdown {
   private refreshTimer: NodeJS.Timeout | null = null;
   // El modo discreto de toda la app y su dirección neutra (ver look.ts): se repasa con las campañas
   private state: PlatformLook = LOOK_OFF;
+  // Las imágenes del ícono, cargadas una vez por versión (ver iconPng)
+  private icons: { v: number; load: Promise<Map<string, Buffer>> } | null = null;
 
   constructor(private readonly main: DataSource) {}
 
@@ -98,7 +101,7 @@ export class TenancyService implements OnApplicationShutdown {
         row = await repo.save({ id: 1, neutralHost: row?.neutralHost ?? null, discreet: from.discreet, discreetName: from.discreetName });
         if (from.discreet) this.logger.log('Modo discreto: había campañas discretas, quedó prendido en toda la app');
       }
-      this.state = { discreet: row.discreet === true, discreetName: row.discreetName ?? null, neutralHost: row.neutralHost ?? null };
+      this.state = lookOfRow(row);
     } catch (err) {
       this.logger.warn(`No se pudo leer el modo discreto: ${String(err)}`);
     }
@@ -118,12 +121,57 @@ export class TenancyService implements OnApplicationShutdown {
     return host;
   }
 
-  // Prender o apagar el modo discreto de toda la app, o cambiarle el nombre (ya limpio)
-  async setDiscreet(patch: { discreet?: boolean; discreetName?: string | null }): Promise<PlatformLook> {
+  // Prender o apagar el modo discreto de toda la app, cambiarle el nombre (ya limpio) o «Nada: solo el
+  // formulario para entrar»
+  async setDiscreet(patch: { discreet?: boolean; discreetName?: string | null; bare?: boolean }): Promise<PlatformLook> {
     const next = { ...this.state, ...patch };
-    await this.main.getRepository(PlatformSetting).save({ id: 1, discreet: next.discreet, discreetName: next.discreetName });
+    await this.main
+      .getRepository(PlatformSetting)
+      .save({ id: 1, discreet: next.discreet, discreetName: next.discreetName, discreetBare: next.bare });
     this.state = next;
     return next;
+  }
+
+  // El ícono nuevo (punto 63): sus imágenes reemplazan las de antes y sube la versión, todo junto
+  async setIcon(icon: { id: string; color: string | null; images: Map<string, Buffer> }, base: string | null): Promise<PlatformLook> {
+    const v = (this.state.icon?.v ?? 0) + 1;
+    await this.main.transaction(async (em) => {
+      await em.getRepository(PlatformIcon).clear();
+      await em.getRepository(PlatformIcon).save([...icon.images].map(([size, png]) => ({ size, png })));
+      await em
+        .getRepository(PlatformSetting)
+        .save({ id: 1, discreetIconId: icon.id, discreetIconColor: icon.color, discreetIconVersion: v, discreetIconBase: base });
+    });
+    this.state = { ...this.state, icon: { id: icon.id, color: icon.color, v }, iconBase: base };
+    return this.state;
+  }
+
+  // Volver al ícono de siempre (las rayas)
+  async resetIcon(): Promise<PlatformLook> {
+    await this.main.transaction(async (em) => {
+      await em.getRepository(PlatformIcon).clear();
+      await em
+        .getRepository(PlatformSetting)
+        .save({ id: 1, discreetIconId: null, discreetIconColor: null, discreetIconVersion: null, discreetIconBase: null });
+    });
+    this.state = { ...this.state, icon: null, iconBase: null };
+    return this.state;
+  }
+
+  // Una imagen del ícono (GET /look/icon/…): en memoria hasta que cambie la versión
+  async iconPng(size: string): Promise<Buffer | null> {
+    const v = this.state.icon?.v ?? null;
+    if (v === null) return null;
+    if (this.icons?.v !== v) {
+      this.icons = { v, load: this.loadIcons() };
+      this.icons.load.catch(() => (this.icons = null));
+    }
+    return (await this.icons.load).get(size) ?? null;
+  }
+
+  private async loadIcons(): Promise<Map<string, Buffer>> {
+    const rows = await this.main.getRepository(PlatformIcon).find();
+    return new Map(rows.map((r) => [r.size, r.png]));
   }
 
   // Repasa la lista porque se buscó una campaña que no está: varios pedidos a
@@ -349,4 +397,17 @@ export class TenancyService implements OnApplicationShutdown {
     const rows: unknown[] = await this.main.query(`${parts.join(' UNION ALL ')} LIMIT 1`, [username]);
     return rows.length > 0;
   }
+}
+
+// El modo discreto como queda en memoria, de la fila de platform_settings
+function lookOfRow(row: PlatformSetting): PlatformLook {
+  const v = row.discreetIconVersion ?? null;
+  return {
+    discreet: row.discreet === true,
+    discreetName: row.discreetName ?? null,
+    neutralHost: row.neutralHost ?? null,
+    bare: row.discreetBare === true,
+    icon: v !== null && row.discreetIconId ? { id: row.discreetIconId, color: row.discreetIconColor ?? null, v } : null,
+    iconBase: row.discreetIconBase ?? null,
+  };
 }

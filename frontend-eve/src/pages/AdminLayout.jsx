@@ -78,7 +78,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
       >
         <div className="p-4 border-b border-hairline flex items-start justify-between gap-2">
           <div>
-            <h1 className="font-display text-xl font-bold tracking-title text-ink">{look.eve ? 'EVE' : (look.name ?? '')}</h1>
+            <h1 className="font-display text-xl font-bold tracking-title text-ink">{look.eve ? 'EVE' : look.bare ? '' : (look.name ?? '')}</h1>
             <p className="text-xs text-ink-2">{subtitle}</p>
           </div>
           <button
@@ -138,7 +138,7 @@ function AdminLayout({ items, activeItem, onSelectItem, user, onLogout, children
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <h1 className="font-display text-lg font-bold tracking-title text-ink">{look.eve ? 'EVE' : (look.name ?? '')}</h1>
+          <h1 className="font-display text-lg font-bold tracking-title text-ink">{look.eve ? 'EVE' : look.bare ? '' : (look.name ?? '')}</h1>
           {/* Salir también aquí: en celular el menú está escondido y así queda en el
               mismo lugar que para el Líder y el Coordinador (arriba a la derecha) */}
           <LogoutButton onLogout={onLogout} className="ml-auto" />

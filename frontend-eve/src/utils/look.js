@@ -14,16 +14,16 @@ export const DEFAULT_NEUTRAL_NAME = 'Registro'
 export const CAMPAIGN_EVENT = 'eve:campaign'
 
 const PAINTED = 'look.painted' // lo último que se pintó (lo lee index.html)
-const GLOBAL = 'look.global' // el modo discreto, como lo dijo el servidor la última vez: { discreet, name }
+const GLOBAL = 'look.global' // el modo discreto, como lo dijo el servidor la última vez: { discreet, name, bare, icon }
 const HOST = 'look.host' // ¿esta dirección es la neutra? { host, neutral }
 const OLD_DEVICE = 'look.device' // de cuando era por campaña (ADR 0011): se borra
 
 // Solo el Super Admin sigue viendo EVE, dentro de su panel
 const ALWAYS_EVE = ['superadmin']
 
-export const EVE_LOOK = Object.freeze({ eve: true, name: 'EVE' })
+export const EVE_LOOK = Object.freeze({ eve: true, name: 'EVE', bare: false, icon: null })
 // Neutra sin nombre: la entrada antes de saber nada («Ingresa»), o mientras se pregunta
-export const UNNAMED_LOOK = Object.freeze({ eve: false, name: null })
+export const UNNAMED_LOOK = Object.freeze({ eve: false, name: null, bare: false, icon: null })
 
 // ¿El servidor ya dijo, en esta visita, cómo está el modo discreto? Hasta entonces, nada de EVE
 let confirmed = false
@@ -54,7 +54,14 @@ function write(storage, key, value) {
 }
 
 const currentHost = () => globalThis.location?.hostname ?? ''
-const named = (name) => ({ eve: false, name: name || DEFAULT_NEUTRAL_NAME })
+// Con el modo prendido: su nombre, «sin nada» (solo el formulario para entrar) y la versión del ícono
+// que escogió el Super Admin (null: el de siempre). Ver docs/contexto.md, puntos 62 y 63.
+const named = (name, bare = false, icon = null) => ({
+  eve: false,
+  name: name || DEFAULT_NEUTRAL_NAME,
+  bare: bare === true,
+  icon: Number.isInteger(icon) ? icon : null,
+})
 
 // Lo último que dijo el servidor del modo discreto (null si nunca lo ha dicho en este equipo)
 export function knownLook(storage = safeStorage()) {
@@ -72,16 +79,16 @@ export function isDiscreetFor(user) {
 export function lookForUser(user, storage = safeStorage(), sure = confirmed) {
   if (ALWAYS_EVE.includes(user?.role)) return EVE_LOOK
   const known = knownLook(storage)
-  if (known?.discreet) return named(known.name)
+  if (known?.discreet) return named(known.name, known.bare, known.icon)
   if (known && sure) return EVE_LOOK
-  return isDiscreetFor(user) ? named(user.campaign.discreetName) : UNNAMED_LOOK
+  return isDiscreetFor(user) ? named(user.campaign.discreetName, user.campaign.discreetBare, user.campaign.discreetIcon) : UNNAMED_LOOK
 }
 
 // La entrada, antes de saber quién entra: con el modo prendido, su nombre. Apagado (ya dicho por
 // el servidor en esta visita), EVE en la dirección de siempre y neutra sin nombre en la neutra.
 export function lookBeforeLogin(storage = safeStorage(), host = currentHost(), sure = confirmed) {
   const known = knownLook(storage)
-  if (known?.discreet) return named(known.name)
+  if (known?.discreet) return named(known.name, known.bare, known.icon)
   const place = read(storage, HOST)
   if (known && sure && place?.host === host && place.neutral === false) return EVE_LOOK
   return UNNAMED_LOOK
@@ -91,7 +98,13 @@ export function lookBeforeLogin(storage = safeStorage(), host = currentHost(), s
 // quien entra lo trae. Lo de una cuenta sin campaña (el Super Admin) no cuenta.
 export function rememberLook(campaign, storage = safeStorage()) {
   if (!campaign || typeof campaign.discreet !== 'boolean') return
-  write(storage, GLOBAL, { discreet: campaign.discreet, name: campaign.discreet ? (campaign.discreetName ?? null) : null })
+  const on = campaign.discreet
+  write(storage, GLOBAL, {
+    discreet: on,
+    name: on ? (campaign.discreetName ?? null) : null,
+    bare: on && campaign.discreetBare === true,
+    icon: on && Number.isInteger(campaign.discreetIcon) ? campaign.discreetIcon : null,
+  })
   confirmed = true
 }
 
@@ -100,7 +113,12 @@ export function rememberLook(campaign, storage = safeStorage()) {
 export async function checkLook({ get = (url, options) => api.get(url, options), storage = safeStorage(), host = currentHost() } = {}) {
   const { data } = await get('/look', { params: { host } })
   const discreet = data?.discreet === true
-  write(storage, GLOBAL, { discreet, name: discreet ? (data?.name ?? null) : null })
+  write(storage, GLOBAL, {
+    discreet,
+    name: discreet ? (data?.name ?? null) : null,
+    bare: discreet && data?.bare === true,
+    icon: discreet && Number.isInteger(data?.icon) ? data.icon : null,
+  })
   // Con el modo prendido todo sale neutro: no se sabe si esta dirección es la neutra
   if (!discreet) write(storage, HOST, { host, neutral: data?.neutral === true })
   confirmed = true
@@ -112,15 +130,45 @@ export function trustKnownLook(storage = safeStorage()) {
   if (knownLook(storage)) confirmed = true
 }
 
-// Título, íconos, manifiesto (la app instalada) y nombre en el iPhone
+// Una imagen del ícono que escogió el Super Admin (la sirve el servidor, con su versión)
+export const iconUrl = (look, file, apiBase = api.defaults.baseURL) => `${apiBase}/look/icon/${file}.png?v=${look.icon}`
+
+// El ícono que va dentro de la app (la entrada, el menú, el aviso del Admin). «Sin nada»: ninguno
+export function logoFor(look, apiBase = api.defaults.baseURL) {
+  if (look.eve || look.bare) return null
+  return look.icon ? iconUrl(look, '192', apiBase) : '/neutral/favicon.svg'
+}
+
+// Título, íconos, manifiesto (la app instalada) y nombre en el iPhone. «Sin nada»: la pestaña sin título
+// (el navegador muestra la dirección) y con un ícono en blanco; la app instalada sí necesita nombre e ícono.
 export function paintFor(look, apiBase = api.defaults.baseURL) {
   if (look.eve)
-    return { title: 'EVE', icon: '/favicon.svg', touch: '/apple-touch-icon.png', manifest: '/manifest.webmanifest', appTitle: 'EVE' }
+    return {
+      title: 'EVE',
+      icon: '/favicon.svg',
+      iconType: 'image/svg+xml',
+      touch: '/apple-touch-icon.png',
+      manifest: '/manifest.webmanifest',
+      appTitle: 'EVE',
+    }
   const name = look.name || DEFAULT_NEUTRAL_NAME
-  // «Registro» es un archivo fijo; un nombre propio lo arma el servidor
+  // «Registro» con las rayas es un archivo fijo; un nombre o un ícono propio lo arma el servidor
   const manifest =
-    name === DEFAULT_NEUTRAL_NAME ? '/neutral.webmanifest' : `${apiBase}/look/manifest.webmanifest?name=${encodeURIComponent(name)}`
-  return { title: look.name || 'Ingresar', icon: '/neutral/favicon.svg', touch: '/neutral/apple-touch-icon.png', manifest, appTitle: name }
+    name === DEFAULT_NEUTRAL_NAME && !look.icon
+      ? '/neutral.webmanifest'
+      : `${apiBase}/look/manifest.webmanifest?name=${encodeURIComponent(name)}${look.icon ? `&v=${look.icon}` : ''}`
+  const tab = look.bare
+    ? { icon: '/neutral/blank.png', iconType: 'image/png' }
+    : look.icon
+      ? { icon: iconUrl(look, '64', apiBase), iconType: 'image/png' }
+      : { icon: '/neutral/favicon.svg', iconType: 'image/svg+xml' }
+  return {
+    title: look.bare ? '' : look.name || 'Ingresar',
+    ...tab,
+    touch: look.icon ? iconUrl(look, '180', apiBase) : '/neutral/apple-touch-icon.png',
+    manifest,
+    appTitle: name,
+  }
 }
 
 let current = null
@@ -144,11 +192,12 @@ export function applyLook(look, { doc = globalThis.document, storage = safeStora
   const painted = paintFor(look, apiBase)
   if (doc) doc.title = painted.title
   setById(doc, 'look-icon', 'href', painted.icon)
+  setById(doc, 'look-icon', 'type', painted.iconType)
   setById(doc, 'look-touch', 'href', painted.touch)
   setById(doc, 'look-manifest', 'href', painted.manifest)
   setById(doc, 'look-app-title', 'content', painted.appTitle)
   write(storage, PAINTED, painted)
-  if (current?.eve === look.eve && current?.name === look.name) return
+  if (current?.eve === look.eve && current?.name === look.name && current?.bare === look.bare && current?.icon === look.icon) return
   current = look
   for (const listener of listeners) listener()
 }
@@ -166,7 +215,9 @@ export function sameCampaignLook(a, b) {
   return (
     (a?.discreet === true) === (b?.discreet === true) &&
     (a?.discreetName ?? null) === (b?.discreetName ?? null) &&
-    (a?.neutralHost ?? null) === (b?.neutralHost ?? null)
+    (a?.neutralHost ?? null) === (b?.neutralHost ?? null) &&
+    (a?.discreetBare === true) === (b?.discreetBare === true) &&
+    (a?.discreetIcon ?? null) === (b?.discreetIcon ?? null)
   )
 }
 

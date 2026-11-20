@@ -247,6 +247,7 @@ PATCH  /leaders/:cedula/review-status                                   admin, s
 POST   /leaders/bulk-upload                                             admin
 GET    /leaders/by-coordinator/:coordinatorCedula                       admin, coordinator, supervisor, viewer
 GET    /look                                                            (cualquiera con sesión)
+GET    /look/icon/:file                                                 (cualquiera con sesión)
 GET    /look/manifest.webmanifest                                       (cualquiera con sesión)
 GET    /lookup/person/:cedula                                           admin, supervisor, viewer
 GET    /lookup/person/:cedula/photos                                    admin, supervisor, viewer
@@ -421,6 +422,8 @@ POST   /platform/digitizer-requests/:id/approve                         superadm
 POST   /platform/digitizer-requests/:id/reject                          superadmin
 GET    /platform/discreet-mode                                          superadmin
 PATCH  /platform/discreet-mode                                          superadmin
+DELETE /platform/discreet-mode/icon                                     superadmin
+PUT    /platform/discreet-mode/icon                                     superadmin
 GET    /platform/google                                                 superadmin
 PATCH  /platform/google                                                 superadmin
 PATCH  /platform/google/campaigns/:id                                   superadmin

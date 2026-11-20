@@ -1,7 +1,7 @@
-import { BadRequestException, Controller, Get, Headers, Query, Res } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Headers, NotFoundException, Param, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { TenancyService } from './tenancy.service.js';
-import { DEFAULT_DISCREET_NAME, cleanDiscreetName, discreetManifest, lookAnswer } from './look.js';
+import { DEFAULT_DISCREET_NAME, cleanDiscreetName, discreetManifest, iconFileSize, lookAnswer } from './look.js';
 import { corsOrigins, originAllowed } from '../shared/cors-origins.js';
 
 // Lo que necesita la app ANTES de que alguien entre, para verse discreta (ver
@@ -24,6 +24,7 @@ export class LookController {
   // pantallas). La pide el navegador desde la dirección de las pantallas.
   @Get('manifest.webmanifest')
   manifest(@Query('name') name: unknown, @Headers('origin') origin: string | undefined, @Res() res: Response) {
+    const iconV = this.tenancy.look().discreet ? (this.tenancy.look().icon?.v ?? null) : null;
     const neutralHost = this.tenancy.neutralHost();
     const from =
       origin && origin !== 'null' && originAllowed(origin, corsOrigins(process.env.CORS_ORIGIN), neutralHost)
@@ -32,7 +33,22 @@ export class LookController {
           ? `https://${neutralHost}`
           : null;
     if (!from) throw new BadRequestException('No se sabe desde qué dirección se pidió');
-    const body = discreetManifest(from, cleanDiscreetName(name) ?? DEFAULT_DISCREET_NAME);
+    const body = discreetManifest(from, cleanDiscreetName(name) ?? DEFAULT_DISCREET_NAME, iconV);
     res.type('application/manifest+json').set('Cache-Control', 'public, max-age=3600').send(JSON.stringify(body));
+  }
+
+  // GET /look/icon/192.png?v=… — una imagen del ícono que escogió el Super Admin (punto 63). Con la
+  // versión de hoy se guarda para siempre en el navegador (la versión cambia con cada ícono nuevo).
+  @Get('icon/:file')
+  async icon(@Param('file') file: string, @Query('v') v: unknown, @Res() res: Response) {
+    const size = iconFileSize(file);
+    const png = size ? await this.tenancy.iconPng(size) : null;
+    if (!png) throw new NotFoundException('No hay ícono');
+    const current = String(this.tenancy.look().icon?.v ?? '') === String(v ?? '');
+    res
+      .type('image/png')
+      .set('X-Content-Type-Options', 'nosniff')
+      .set('Cache-Control', current ? 'public, max-age=31536000, immutable' : 'public, max-age=60')
+      .send(png);
   }
 }

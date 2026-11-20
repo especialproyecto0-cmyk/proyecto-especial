@@ -15,7 +15,7 @@ import PlatformGoogleMaps from './PlatformGoogleMaps.jsx'
 import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
 import HistoryView from './HistoryView.jsx'
-import { DiscreetModeCard, NeutralAddressCard } from './PlatformDiscreet.jsx'
+import { DiscreetModeCard } from './PlatformDiscreet.jsx'
 import { AdminTwoFactorCreateField, CampaignAdminTwoFactor } from './PlatformAdminTwoFactor.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
@@ -281,9 +281,8 @@ function PlatformDashboard({ user, onLogout }) {
           <>
             {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-4">{error}</p>}
 
-            {/* El modo discreto es uno solo para toda la app (ver PlatformDiscreet.jsx y docs/adr/0015) */}
+            {/* El modo discreto es uno solo para toda la app, plegado en una línea (ver PlatformDiscreet.jsx y docs/adr/0015) */}
             <DiscreetModeCard />
-            <NeutralAddressCard />
 
             <div className="space-y-3 mb-8">
               {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}

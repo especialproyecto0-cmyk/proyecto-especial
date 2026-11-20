@@ -22,8 +22,8 @@ const SKIP_GET = new Set([
 ])
 // Un coordinador al que el Admin no le ha habilitado algo (o el pedagogo con el historial de visitas apagado, ver
 // isFeatureGated) recibe 403 en eso aunque su rol pueda: cuenta como «entra por su rol».
-// Rutas sin sesión a propósito (modo discreto, ADR 0011): las puede llamar cualquiera, también el Super Admin
-const PUBLIC_GET = new Set(['GET /look', 'GET /look/manifest.webmanifest'])
+// Rutas sin sesión a propósito (modo discreto, ADR 0011 y 0015; las imágenes del ícono): las puede llamar cualquiera, también el Super Admin
+const PUBLIC_GET = new Set(['GET /look', 'GET /look/manifest.webmanifest', 'GET /look/icon/:file'])
 // Rutas que aceptan a cualquiera con sesión: no hay "rol sin permiso" que probar
 const isOpen = (r) => r.roles === null
 const openStream = async (path, role) => {

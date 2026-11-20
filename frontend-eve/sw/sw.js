@@ -93,9 +93,11 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'Aviso', body: event.data ? event.data.text() : '' }
   }
-  // El ícono lo manda el servidor: en una campaña discreta, el que no tiene
-  // letras (ver docs/adr/0011); si no, el de siempre
-  const icon = typeof data.icon === 'string' && data.icon.startsWith('/') ? data.icon : '/icon-192.png'
+  // El ícono lo manda el servidor: con el modo discreto, el que escogió el
+  // Super Admin (una dirección completa del servidor) o el sin letras (ver
+  // docs/adr/0011 y 0015); si no, el de siempre
+  const icon =
+    typeof data.icon === 'string' && (/^\/[^/]/.test(data.icon) || /^https?:\/\/[^/]+\//.test(data.icon)) ? data.icon : '/icon-192.png'
   event.waitUntil(
     self.registration.showNotification(data.title || 'Aviso', {
       body: data.body || '',

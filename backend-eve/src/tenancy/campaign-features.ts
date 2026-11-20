@@ -74,7 +74,7 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
 
   // Cómo debe verse la app (modo discreto de toda la app, ADR 0015): la app lo pregunta cada vez
   // que abre, también con la sesión abierta. Solo lee; no tiene nada de la campaña.
-  ['GET', /^\/look(\/manifest\.webmanifest)?$/],
+  ['GET', /^\/look(\/manifest\.webmanifest|\/icon\/[a-z0-9]+\.png)?$/],
 
   // Dónde tiene abierta su sesión el admin (abajo en el menú) y «Cerrar
   // sesión», que la saca de esa lista (ver auth/login-sessions.service.ts)

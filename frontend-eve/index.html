@@ -20,6 +20,7 @@
         if (painted && typeof painted.title === 'string' && painted.title !== 'EVE') {
           document.title = painted.title
           document.getElementById('look-icon').href = painted.icon
+          if (painted.iconType) document.getElementById('look-icon').type = painted.iconType
           document.getElementById('look-touch').href = painted.touch
           document.getElementById('look-manifest').href = painted.manifest
           document.getElementById('look-app-title').content = painted.appTitle

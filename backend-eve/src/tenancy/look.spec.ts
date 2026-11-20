@@ -1,6 +1,19 @@
 import { describe, it, expect, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
-import { cleanDiscreetName, cleanNeutralHost, discreetManifest, isNeutralHost, lookAnswer, lookFromCampaigns, userLook, type PlatformLook } from './look.js';
+import {
+  cleanDiscreetName,
+  cleanIconUpload,
+  cleanNeutralHost,
+  discreetManifest,
+  iconFileSize,
+  isNeutralHost,
+  isPngOfSize,
+  lookAnswer,
+  lookFromCampaigns,
+  publicBase,
+  userLook,
+  type PlatformLook,
+} from './look.js';
 import { originAllowed } from '../shared/cors-origins.js';
 import { campaignForUser, campaignInfo } from '../auth/auth.service.js';
 import { LookController } from './look.controller.js';
@@ -8,8 +21,28 @@ import { PlatformService } from '../platform/platform.service.js';
 import type { Campaign } from './campaign.entity.js';
 
 // Modo discreto (docs/adr/0011 y 0015): uno solo para toda la app; prendido, nadie ve el nombre EVE
-const ON: PlatformLook = { discreet: true, discreetName: null, neutralHost: 'registro.com' };
-const OFF: PlatformLook = { discreet: false, discreetName: 'Agenda Sur', neutralHost: 'registro.com' };
+const BASE = { bare: false, icon: null, iconBase: null };
+const ON: PlatformLook = { ...BASE, discreet: true, discreetName: null, neutralHost: 'registro.com' };
+const OFF: PlatformLook = { ...BASE, discreet: false, discreetName: 'Agenda Sur', neutralHost: 'registro.com' };
+const NO_LOOK = { discreet: false, discreetName: null, neutralHost: null, discreetBare: false, discreetIcon: null };
+// Un PNG de px × px «de mentira»: la firma y el encabezado bastan para la revisión
+const png = (px: number, extra = 0) => {
+  const buf = Buffer.alloc(33 + extra);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+  buf.writeUInt32BE(13, 8);
+  buf.write('IHDR', 12, 'latin1');
+  buf.writeUInt32BE(px, 16);
+  buf.writeUInt32BE(px, 20);
+  return buf;
+};
+const images = (over: Record<string, string> = {}) => ({
+  '64': png(64).toString('base64'),
+  '180': png(180).toString('base64'),
+  '192': png(192).toString('base64'),
+  '512': png(512).toString('base64'),
+  maskable: png(512).toString('base64'),
+  ...over,
+});
 const campaign = (over: Partial<Campaign> = {}) => ({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil', discreet: false, discreetName: null, ...over }) as Campaign;
 
 describe('el nombre que ve la gente', () => {
@@ -60,20 +93,17 @@ describe('la dirección neutra', () => {
 
 describe('lo que recibe la app de quien entra (va con su campaña)', () => {
   it('apagado: nada de nombre ni dirección neutra, aunque se haya escrito un nombre', () => {
-    expect(userLook(OFF)).toEqual({ discreet: false, discreetName: null, neutralHost: null });
-    expect(userLook(undefined)).toEqual({ discreet: false, discreetName: null, neutralHost: null });
-    expect(campaignForUser(campaign(), OFF)).toEqual({
-      id: 3,
-      name: 'Edil Carlos Ruiz',
-      type: 'edil',
-      discreet: false,
-      discreetName: null,
-      neutralHost: null,
-    });
+    expect(userLook(OFF)).toEqual(NO_LOOK);
+    expect(userLook(undefined)).toEqual(NO_LOOK);
+    // Apagado, «sin nada» y el ícono no se mandan
+    expect(userLook({ ...OFF, bare: true, icon: { id: 'hoja', color: '#2f6f4e', v: 3 } })).toEqual(NO_LOOK);
+    expect(campaignForUser(campaign(), OFF)).toEqual({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil', ...NO_LOOK });
   });
 
   it('prendido: el nombre («Registro» si va vacío) y la dirección neutra, en cualquier campaña', () => {
     expect(campaignForUser(campaign(), ON)).toMatchObject({ discreet: true, discreetName: 'Registro', neutralHost: 'registro.com' });
+    // «Sin nada» y la versión del ícono, para que la app los pinte
+    expect(userLook({ ...ON, bare: true, icon: { id: 'hoja', color: '#2f6f4e', v: 3 } })).toMatchObject({ discreetBare: true, discreetIcon: 3 });
     expect(campaignForUser(campaign({ id: 9, name: 'Otra' }), { ...ON, discreetName: 'Agenda Sur' })).toMatchObject({
       id: 9,
       discreet: true,
@@ -111,17 +141,19 @@ describe('LookController (sin sesión)', () => {
 
   it('apagado: neutra solo desde la dirección neutra, sin nombre y sin contar cuál es', () => {
     look = OFF;
-    expect(controller.look('registro.com')).toEqual({ neutral: true, discreet: false, name: null });
-    expect(controller.look('eve-sigma-five.vercel.app')).toEqual({ neutral: false, discreet: false, name: null });
-    expect(lookAnswer('registro.com', undefined)).toEqual({ neutral: false, discreet: false, name: null });
+    const off = { discreet: false, name: null, bare: false, icon: null };
+    expect(controller.look('registro.com')).toEqual({ ...off, neutral: true });
+    expect(controller.look('eve-sigma-five.vercel.app')).toEqual({ ...off, neutral: false });
+    expect(lookAnswer('registro.com', undefined)).toEqual({ ...off, neutral: false });
   });
 
   it('prendido: neutra desde cualquier dirección, con el nombre', () => {
     look = { ...ON, discreetName: 'Agenda Sur' };
-    expect(controller.look('eve-sigma-five.vercel.app')).toEqual({ neutral: true, discreet: true, name: 'Agenda Sur' });
-    expect(controller.look(undefined)).toEqual({ neutral: true, discreet: true, name: 'Agenda Sur' });
-    look = ON;
-    expect(controller.look('localhost')).toEqual({ neutral: true, discreet: true, name: 'Registro' });
+    const on = { neutral: true, discreet: true, name: 'Agenda Sur', bare: false, icon: null };
+    expect(controller.look('eve-sigma-five.vercel.app')).toEqual(on);
+    expect(controller.look(undefined)).toEqual(on);
+    look = { ...ON, bare: true, icon: { id: 'propio', color: null, v: 7 } };
+    expect(controller.look('localhost')).toEqual({ neutral: true, discreet: true, name: 'Registro', bare: true, icon: 7 });
   });
 
   it('el manifiesto sale para la dirección que lo pide, si puede llamar', () => {
@@ -132,6 +164,48 @@ describe('LookController (sin sesión)', () => {
     // Una dirección que no puede llamar: el de la dirección neutra
     controller.manifest(undefined, 'https://otra.com', res as never);
     expect(JSON.parse(res.send.mock.calls[1][0])).toMatchObject({ name: 'Registro', start_url: 'https://registro.com/' });
+  });
+});
+
+describe('el ícono que ve la gente (punto 63)', () => {
+  it('solo PNG del tamaño justo, sin pasarse de peso', () => {
+    expect(isPngOfSize(png(192), 192)).toBe(true);
+    expect(isPngOfSize(png(192), 512)).toBe(false);
+    expect(isPngOfSize(Buffer.from('<svg onload="x()"></svg>'), 192)).toBe(false);
+    const ok = cleanIconUpload({ id: 'hoja', color: '#2F6F4E', images: images() });
+    expect(ok.id).toBe('hoja');
+    expect(ok.color).toBe('#2f6f4e');
+    expect([...ok.images.keys()].sort()).toEqual(['180', '192', '512', '64', 'maskable']);
+    // El propio no lleva color
+    expect(cleanIconUpload({ id: 'propio', color: '#123456', images: images() }).color).toBeNull();
+  });
+
+  it('rechaza lo que no es de la galería, un color raro, imágenes que faltan o no son PNG, o muy pesadas', () => {
+    expect(() => cleanIconUpload({ id: 'eve', color: '#2f6f4e', images: images() })).toThrow('galería');
+    expect(() => cleanIconUpload({ id: 'hoja', color: 'red', images: images() })).toThrow('color');
+    const { maskable: _m, ...partial } = images();
+    expect(() => cleanIconUpload({ id: 'hoja', color: '#2f6f4e', images: partial })).toThrow('Faltan');
+    expect(() => cleanIconUpload({ id: 'hoja', color: '#2f6f4e', images: images({ '64': png(32).toString('base64') }) })).toThrow('no salieron bien');
+    expect(() => cleanIconUpload({ id: 'hoja', color: '#2f6f4e', images: images({ '64': png(64, 90_000).toString('base64') }) })).toThrow('pesa demasiado');
+    expect(() => cleanIconUpload({ id: 'hoja', color: '#2f6f4e', images: images({ '64': 'no es <base64>' }) })).toThrow(BadRequestException);
+  });
+
+  it('solo los archivos de los tamaños conocidos, y la dirección pública del servidor', () => {
+    expect(iconFileSize('192.png')).toBe('192');
+    expect(iconFileSize('maskable.png')).toBe('maskable');
+    expect(iconFileSize('../platform_settings')).toBeNull();
+    expect(iconFileSize('193.png')).toBeNull();
+    expect(publicBase('https', 'api.registro.com')).toBe('https://api.registro.com');
+    expect(publicBase('https,http', 'api.registro.com, otra')).toBe('https://api.registro.com');
+    expect(publicBase('http', 'localhost:3000')).toBe('http://localhost:3000');
+    expect(publicBase('javascript', 'x')).toBeNull();
+    expect(publicBase('https', 'a/b')).toBeNull();
+  });
+
+  it('el manifiesto con el ícono propio lo lleva al lado (direcciones relativas a él)', () => {
+    const m = discreetManifest('https://registro.com', 'Agenda Sur', 4);
+    expect(m.icons.map((i) => i.src)).toEqual(['icon/192.png?v=4', 'icon/512.png?v=4', 'icon/maskable.png?v=4']);
+    expect(discreetManifest('https://registro.com', 'Agenda Sur').icons[0].src).toBe('https://registro.com/neutral/icon-192.png');
   });
 });
 
@@ -190,5 +264,35 @@ describe('PlatformService: el modo discreto de toda la app lo maneja el Super Ad
     expect(await service.setNeutralAddress('')).toEqual({ neutralHost: null });
     expect(tenancy.setNeutralHost).toHaveBeenLastCalledWith(null);
     expect(service.neutralAddress()).toEqual({ neutralHost: 'registro.com' });
+  });
+});
+
+describe('LookController: las imágenes del ícono (sin sesión)', () => {
+  function build(v: number | null) {
+    const tenancy = {
+      look: () => ({ ...ON, icon: v === null ? null : { id: 'hoja', color: '#2f6f4e', v } }),
+      iconPng: vi.fn((size: string) => Promise.resolve(v === null ? null : png(size === '64' ? 64 : 192))),
+    };
+    const res = { type: vi.fn().mockReturnThis(), set: vi.fn().mockReturnThis(), send: vi.fn() };
+    return { controller: new LookController(tenancy as never), tenancy, res };
+  }
+
+  it('sale como PNG y, con la versión de hoy, se guarda para siempre en el navegador', async () => {
+    const { controller, res } = build(5);
+    await controller.icon('192.png', '5', res as never);
+    expect(res.type).toHaveBeenCalledWith('image/png');
+    expect(res.set).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
+    expect(res.set).toHaveBeenCalledWith('Cache-Control', 'public, max-age=31536000, immutable');
+    await controller.icon('192.png', '4', res as never);
+    expect(res.set).toHaveBeenLastCalledWith('Cache-Control', 'public, max-age=60');
+  });
+
+  it('sin ícono propio, o un archivo que no es de los nuestros: no existe', async () => {
+    const { controller, res, tenancy } = build(null);
+    await expect(controller.icon('192.png', '1', res as never)).rejects.toThrow('No hay ícono');
+    const other = build(5);
+    await expect(other.controller.icon('x.svg', '5', other.res as never)).rejects.toThrow('No hay ícono');
+    expect(other.tenancy.iconPng).not.toHaveBeenCalled();
+    expect(tenancy.iconPng).toHaveBeenCalledWith('192');
   });
 });

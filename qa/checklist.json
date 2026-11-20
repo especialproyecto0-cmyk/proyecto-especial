@@ -2051,8 +2051,8 @@
    },
    {
     "id": "sup-discreto",
-    "what": "Como Super Admin, en Campañas: en «Modo discreto en toda la app» escribe el nombre que ve la gente (prueba también uno que diga EVE), pon la «Dirección neutra» y prende el interruptor.",
-    "expect": "Un nombre con EVE no lo deja guardar. La dirección queda solo como dominio. Prenderlo pide confirmar y dice qué pasa; después sale «Listo: quedó prendido en toda la app», que se va solo en unos segundos. Las campañas ya no tienen su propio «Modo discreto». Tú sigues viendo EVE en tu panel.",
+    "what": "Como Super Admin, en Campañas: la línea «Modo discreto» arriba de las campañas. Toca «Cambiar ▾», escribe el nombre que ve la gente (prueba también uno que diga EVE), pon la «Dirección neutra», guarda y prende el interruptor. Después «Cerrar ▴».",
+    "expect": "Plegada es una sola línea y siempre arranca así. Un nombre con EVE no lo deja guardar. Prenderlo pide confirmar y dice qué pasa; el «Listo» se va solo en unos segundos. La línea queda «Modo discreto: prendido · la gente ve «…»». Las campañas no tienen su propio «Modo discreto». Tú sigues viendo EVE en tu panel.",
     "tag": "datos"
    },
    {
@@ -2063,8 +2063,8 @@
    },
    {
     "id": "sup-discreto-admin",
-    "what": "Con el modo prendido, entra como Admin y abre Configuración.",
-    "expect": "El Admin también ve el nombre neutro (menú, pestaña e ícono). Arriba de Configuración sale «Toda la app está en modo discreto», el nombre, la dirección para repartir y que lo maneja el Super Admin (sin interruptor).",
+    "what": "Con el modo prendido, entra como Admin y abre Configuración. Toca «Ver más ▾» en el aviso.",
+    "expect": "El Admin también ve el nombre neutro (menú, pestaña e ícono). Arriba de Configuración, una sola línea «Toda la app está en modo discreto · la gente ve «…»»; «Ver más» dice qué ve la gente, la dirección para repartir y que lo maneja el Super Admin (sin interruptor).",
     "tag": null
    },
    {
@@ -2072,6 +2072,18 @@
     "what": "Con el modo prendido, abre el link de siempre en un celular donde nunca has entrado, y en un equipo donde antes se veía EVE.",
     "expect": "Desde el primer instante sale neutra, con el nombre: EVE no se asoma ni en la pestaña ni en la pantalla.",
     "tag": null
+   },
+   {
+    "id": "sup-discreto-icono",
+    "what": "Como Super Admin, en «Modo discreto › Cambiar ▾»: escoge un ícono de la galería y un color, guarda y abre la entrada en otro equipo. Después «Subir el tuyo» con una imagen, muévela y acércala, «Usar este ícono» y guarda. Al final «Volver al ícono de siempre».",
+    "expect": "La vista previa cambia al escoger. Después de guardar, la entrada, la pestaña y el menú llevan el ícono nuevo (quien está adentro lo ve en menos de un minuto). La imagen propia queda recortada en cuadrado. Volver al de siempre deja las rayas.",
+    "tag": "datos"
+   },
+   {
+    "id": "sup-discreto-sinnada",
+    "what": "Como Super Admin, en «Modo discreto › Cambiar ▾», escoge «Nada: solo el formulario para entrar» y guarda. Abre la entrada en otro equipo.",
+    "expect": "La entrada sale solo con el formulario, sin nombre ni ícono; la pestaña sin título (el navegador muestra la dirección) y con el ícono en blanco. La línea del Super Admin dice «la entrada sin nombre ni ícono».",
+    "tag": "datos"
    },
    {
     "id": "sup-discreto-apagar",

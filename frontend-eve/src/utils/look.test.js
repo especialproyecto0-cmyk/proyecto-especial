@@ -7,6 +7,7 @@ import {
   currentLook,
   isDiscreetFor,
   knownLook,
+  logoFor,
   lookBeforeLogin,
   lookForUser,
   neutralAddress,
@@ -39,7 +40,8 @@ const campaign = { id: 3, name: 'Edil Carlos Ruiz', discreet: true, discreetName
 const coordinator = { role: 'coordinator', campaign }
 const admin = { role: 'admin', campaign }
 
-const on = (name = null) => JSON.stringify({ discreet: true, name })
+const on = (name = null, extra = {}) => JSON.stringify({ discreet: true, name, ...extra })
+const n = (name, bare = false, icon = null) => ({ eve: false, name, bare, icon })
 const off = JSON.stringify({ discreet: false, name: null })
 const SURE = true
 const NOT_YET = false
@@ -55,9 +57,9 @@ describe('quién ve la app discreta', () => {
 
   it('con el nombre que puso el Super Admin, o «Registro»', () => {
     const storage = memoryStorage({ 'look.global': on('Agenda Sur') })
-    expect(lookForUser(coordinator, storage, SURE)).toEqual({ eve: false, name: 'Agenda Sur' })
-    expect(lookForUser(admin, storage, SURE)).toEqual({ eve: false, name: 'Agenda Sur' })
-    expect(lookForUser(coordinator, memoryStorage({ 'look.global': on() }), SURE)).toEqual({ eve: false, name: 'Registro' })
+    expect(lookForUser(coordinator, storage, SURE)).toEqual(n('Agenda Sur'))
+    expect(lookForUser(admin, storage, SURE)).toEqual(n('Agenda Sur'))
+    expect(lookForUser(coordinator, memoryStorage({ 'look.global': on() }), SURE)).toEqual(n('Registro'))
     expect(lookForUser({ role: 'superadmin' }, storage, SURE)).toBe(EVE_LOOK)
   })
 
@@ -66,7 +68,7 @@ describe('quién ve la app discreta', () => {
     expect(lookForUser(admin, storage, SURE)).toBe(EVE_LOOK)
     // Al abrir, antes de preguntar: nada de EVE (con lo que traía su campaña, neutra)
     expect(lookForUser({ role: 'leader', campaign: { ...campaign, discreet: false } }, storage, NOT_YET)).toBe(UNNAMED_LOOK)
-    expect(lookForUser(coordinator, storage, NOT_YET)).toEqual({ eve: false, name: 'Registro' })
+    expect(lookForUser(coordinator, storage, NOT_YET)).toEqual(n('Registro'))
     // Nunca lo ha dicho en este equipo: neutra
     expect(lookForUser({ role: 'leader', campaign: { ...campaign, discreet: false } }, memoryStorage(), SURE)).toBe(UNNAMED_LOOK)
     // Lo que dijo el servidor gana a lo que traía la campaña guardada
@@ -81,8 +83,8 @@ describe('la entrada, antes de saber quién entra', () => {
 
   it('con el modo prendido, su nombre desde cualquier dirección, aunque todavía no haya preguntado', () => {
     const storage = memoryStorage({ 'look.global': on('Agenda Sur'), 'look.host': JSON.stringify({ host: 'eve.app', neutral: false }) })
-    expect(lookBeforeLogin(storage, 'eve.app', NOT_YET)).toEqual({ eve: false, name: 'Agenda Sur' })
-    expect(lookBeforeLogin(storage, 'otra.app', SURE)).toEqual({ eve: false, name: 'Agenda Sur' })
+    expect(lookBeforeLogin(storage, 'eve.app', NOT_YET)).toEqual(n('Agenda Sur'))
+    expect(lookBeforeLogin(storage, 'otra.app', SURE)).toEqual(n('Agenda Sur'))
   })
 
   it('apagado: EVE en la dirección de siempre ya preguntada; la neutra, sin nombre', () => {
@@ -101,24 +103,24 @@ describe('la entrada, antes de saber quién entra', () => {
     const get = vi.fn().mockResolvedValue({ data: { neutral: false, discreet: false, name: null } })
     await checkLook({ get, storage, host: 'eve.app' })
     expect(get).toHaveBeenCalledWith('/look', { params: { host: 'eve.app' } })
-    expect(knownLook(storage)).toEqual({ discreet: false, name: null })
+    expect(knownLook(storage)).toEqual({ discreet: false, name: null, bare: false, icon: null })
     expect(lookBeforeLogin(storage, 'eve.app')).toBe(EVE_LOOK)
     // Lo prendieron: con su nombre, y no cambia lo que se sabía de la dirección
     get.mockResolvedValue({ data: { neutral: true, discreet: true, name: 'Agenda Sur' } })
     await checkLook({ get, storage, host: 'eve.app' })
-    expect(lookBeforeLogin(storage, 'eve.app')).toEqual({ eve: false, name: 'Agenda Sur' })
+    expect(lookBeforeLogin(storage, 'eve.app')).toEqual(n('Agenda Sur'))
     expect(JSON.parse(storage.data['look.host'])).toEqual({ host: 'eve.app', neutral: false })
   })
 
   it('al entrar y con el «sigo aquí», la campaña trae cómo está; sin campaña (Super Admin) no cuenta', () => {
     const storage = memoryStorage({ 'look.global': off })
     rememberLook({ ...campaign, discreetName: 'Agenda Sur' }, storage)
-    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur' })
+    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur', bare: false, icon: null })
     rememberLook(null, storage)
     rememberLook({ id: 1 }, storage)
-    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur' })
+    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur', bare: false, icon: null })
     rememberLook({ ...campaign, discreet: false }, storage)
-    expect(knownLook(storage)).toEqual({ discreet: false, name: null })
+    expect(knownLook(storage)).toEqual({ discreet: false, name: null, bare: false, icon: null })
   })
 
   it('sin internet se queda con lo último que supo; al abrir borra lo de antes por campaña', () => {
@@ -136,6 +138,7 @@ describe('lo que se pinta', () => {
     expect(paintFor({ eve: false, name: 'Registro' }, 'https://api.x')).toEqual({
       title: 'Registro',
       icon: '/neutral/favicon.svg',
+      iconType: 'image/svg+xml',
       touch: '/neutral/apple-touch-icon.png',
       manifest: '/neutral.webmanifest',
       appTitle: 'Registro',
@@ -190,5 +193,46 @@ describe('lo que se le entrega a otros', () => {
     expect(sameCampaignLook(campaign, { ...campaign, discreet: false })).toBe(false)
     expect(sameCampaignLook(campaign, { ...campaign, discreetName: 'Agenda' })).toBe(false)
     expect(sameCampaignLook({ discreet: false }, { discreet: false, discreetName: null, neutralHost: null })).toBe(true)
+  })
+})
+
+describe('el ícono y «sin nada» (puntos 62 y 63)', () => {
+  it('con el ícono propio: la pestaña, el iPhone y el manifiesto con sus imágenes del servidor', () => {
+    const painted = paintFor({ eve: false, name: 'Registro', bare: false, icon: 4 }, 'https://api.x')
+    expect(painted).toMatchObject({
+      title: 'Registro',
+      icon: 'https://api.x/look/icon/64.png?v=4',
+      iconType: 'image/png',
+      touch: 'https://api.x/look/icon/180.png?v=4',
+      manifest: 'https://api.x/look/manifest.webmanifest?name=Registro&v=4',
+    })
+    expect(logoFor({ eve: false, name: 'Registro', icon: 4 }, 'https://api.x')).toBe('https://api.x/look/icon/192.png?v=4')
+    expect(logoFor({ eve: false, name: 'Registro', icon: null })).toBe('/neutral/favicon.svg')
+  })
+
+  it('«sin nada»: la pestaña sin título y en blanco, sin logo; la app instalada sí lleva nombre', () => {
+    const look = { eve: false, name: 'Agenda Sur', bare: true, icon: 2 }
+    expect(paintFor(look, 'https://api.x')).toMatchObject({ title: '', icon: '/neutral/blank.png', appTitle: 'Agenda Sur' })
+    expect(paintFor(look, 'https://api.x').touch).toBe('https://api.x/look/icon/180.png?v=2')
+    expect(logoFor(look)).toBeNull()
+    expect(logoFor(EVE_LOOK)).toBeNull()
+  })
+
+  it('lo que dice el servidor trae «sin nada» y el ícono; la campaña de quien entra también', async () => {
+    const storage = memoryStorage()
+    const get = vi.fn().mockResolvedValue({ data: { neutral: true, discreet: true, name: 'Agenda Sur', bare: true, icon: 3 } })
+    await checkLook({ get, storage, host: 'eve.app' })
+    expect(lookBeforeLogin(storage, 'eve.app')).toEqual(n('Agenda Sur', true, 3))
+    rememberLook({ ...campaign, discreetName: 'Agenda', discreetBare: false, discreetIcon: 5 }, storage)
+    expect(lookForUser(coordinator, storage)).toEqual(n('Agenda', false, 5))
+    // Apagado: ni «sin nada» ni ícono
+    rememberLook({ ...campaign, discreet: false, discreetBare: true, discreetIcon: 5 }, storage)
+    expect(knownLook(storage)).toEqual({ discreet: false, name: null, bare: false, icon: null })
+  })
+
+  it('el «sigo aquí» también cambia si cambió el ícono o «sin nada»', () => {
+    expect(sameCampaignLook(campaign, { ...campaign, discreetIcon: 2 })).toBe(false)
+    expect(sameCampaignLook(campaign, { ...campaign, discreetBare: true })).toBe(false)
+    expect(sameCampaignLook({ ...campaign, discreetIcon: 2 }, { ...campaign, discreetIcon: 2 })).toBe(true)
   })
 })

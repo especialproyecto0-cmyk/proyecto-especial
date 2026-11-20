@@ -15,14 +15,23 @@ describe('UsersController', () => {
     const users = { touchLastSeen: vi.fn().mockResolvedValue(undefined) };
     const tenancy = {
       findCampaign: () => ({ id: 3, name: 'Edil', type: 'edil', discreet: false, discreetName: null }),
-      look: () => ({ discreet: true, discreetName: null, neutralHost: 'registro.com' }),
+      look: () => ({ discreet: true, discreetName: null, neutralHost: 'registro.com', bare: false, icon: null, iconBase: null }),
     };
     const controller = new UsersController(users as never, {} as never, {} as never, tenancy as never);
     const res = await controller.heartbeat({ user: { personCedula: '1', campaignId: 3, accessUntil: null } }, {});
     expect(res).toEqual({
       ok: true,
       accessUntil: null,
-      campaign: { id: 3, name: 'Edil', type: 'edil', discreet: true, discreetName: 'Registro', neutralHost: 'registro.com' },
+      campaign: {
+        id: 3,
+        name: 'Edil',
+        type: 'edil',
+        discreet: true,
+        discreetName: 'Registro',
+        neutralHost: 'registro.com',
+        discreetBare: false,
+        discreetIcon: null,
+      },
     });
   });
 

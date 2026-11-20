@@ -7,16 +7,19 @@ import { recoveryLeftText } from '../utils/twoFactor.js'
 import { installedApp } from '../utils/openSessions.js'
 import { LoginCode, LoginSetup } from './TwoFactorScreens.jsx'
 import useLook from '../hooks/useLook.js'
+import { logoFor } from '../utils/look.js'
 
-// Arriba de la entrada: EVE, o en modo discreto el ícono sin letras con el
-// nombre de la campaña discreta que entró en este equipo (o «Ingresa» si
-// todavía no se sabe). Ver utils/look.js.
+// Arriba de la entrada: EVE, o con el modo discreto el ícono que escogió el
+// Super Admin con el nombre neutro (o «Ingresa» si todavía no se sabe). Con
+// «sin nada», solo el formulario (el título queda para los lectores de
+// pantalla). Ver utils/look.js.
 function LoginTitle() {
   const look = useLook()
   if (look.eve) return <h1 className="font-display text-6xl font-bold tracking-title-tight text-ink">EVE</h1>
+  if (look.bare) return <h1 className="sr-only">Ingresar</h1>
   return (
     <div className="flex flex-col items-center gap-3">
-      <img src="/neutral/favicon.svg" alt="" className="w-16 h-16" />
+      <img src={logoFor(look)} alt="" className="w-16 h-16 rounded-[14px]" />
       <h1 className="font-display text-4xl font-bold tracking-title-tight text-ink">{look.name || 'Ingresa'}</h1>
     </div>
   )

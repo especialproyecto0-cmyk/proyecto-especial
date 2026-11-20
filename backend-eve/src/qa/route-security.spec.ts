@@ -52,6 +52,8 @@ const PUBLIC = [
   // instalada con el nombre propio. Nada de una campaña ni de una persona.
   'GET /look',
   'GET /look/manifest.webmanifest',
+  // Las imágenes del ícono que escogió el Super Admin (punto 63): la pestaña y la app instalada las piden sin sesión
+  'GET /look/icon/:file',
 ];
 // Con sesión pero para cualquier rol, a propósito. Salir: cierra la sesión de
 // este equipo en la lista de sesiones abiertas (ver LoginSessions); también la

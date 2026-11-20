@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -7,6 +7,7 @@ import { CampaignOpsService } from './campaign-ops.service.js';
 import type { CampaignUpdate, CreateCampaignInput } from './platform.service.js';
 import { describeDevice } from '../auth/session-device.js';
 import { clientConnection } from '../auth/client-connection.js';
+import { publicBase } from '../tenancy/look.js';
 
 // Rutas solo del Super Admin.
 @Controller('platform')
@@ -47,6 +48,22 @@ export class PlatformController {
   @Roles('superadmin')
   setDiscreetMode(@Body() body: { discreet?: unknown; discreetName?: unknown }) {
     return this.platformService.setDiscreetMode(body ?? {});
+  }
+
+  // PUT /platform/discreet-mode/icon   body: { id, color, images: { 64, 180, 192, 512, maskable } } (PNG en
+  // base64, ver look.ts) — el ícono que ve la gente (punto 63)
+  @Put('discreet-mode/icon')
+  @Roles('superadmin')
+  setDiscreetIcon(@Body() body: { id?: unknown; color?: unknown; images?: unknown }, @Req() req: { headers: Record<string, unknown>; protocol?: string }) {
+    const base = publicBase(req.headers['x-forwarded-proto'] ?? req.protocol, req.headers['x-forwarded-host'] ?? req.headers.host);
+    return this.platformService.setDiscreetIcon(body ?? {}, base);
+  }
+
+  // DELETE /platform/discreet-mode/icon — volver al ícono de siempre
+  @Delete('discreet-mode/icon')
+  @Roles('superadmin')
+  resetDiscreetIcon() {
+    return this.platformService.resetDiscreetIcon();
   }
 
   // La dirección neutra del modo discreto (ver docs/adr/0011), una para toda la plataforma

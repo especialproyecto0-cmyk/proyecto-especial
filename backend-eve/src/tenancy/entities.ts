@@ -2,6 +2,7 @@ import { AdminTwoFactor } from '../auth/admin-two-factor.entities.js';
 import { getMetadataArgsStorage } from 'typeorm';
 import { Campaign } from './campaign.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
+import { PlatformIcon } from './platform-icon.entity.js';
 import { GoogleCampaignSetting, GoogleRun, GoogleSettings, GoogleUsage } from '../google-maps/google-maps.entities.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { CensusRecord } from '../census/census-record.entity.js';
@@ -98,8 +99,9 @@ export const GLOBAL_ENTITIES = [
   CampaignDayActivity,
   CampaignDayTotal,
   CampaignMovementStart,
-  // Lo de toda la plataforma (hoy, la dirección neutra del modo discreto, ver ADR 0011)
+  // Lo de toda la plataforma: el modo discreto, su dirección neutra y las imágenes de su ícono (ADR 0011 y 0015)
   PlatformSetting,
+  PlatformIcon,
   // Google Maps con tope: lo usado del mes, cómo se gasta, por campaña y lo que se calculó (punto 44)
   GoogleUsage,
   GoogleSettings,

@@ -91,10 +91,11 @@ export function matchStep(
   return null;
 }
 
-// Lo que se escanea con el QR
-export function otpauthUrl(secret: string, account: string): string {
-  const label = encodeURIComponent(`EVE:${account}`);
-  return `otpauth://totp/${label}?secret=${secret}&issuer=EVE&algorithm=SHA1&digits=${CODE_DIGITS}&period=${STEP_SECONDS}`;
+// Lo que se escanea con el QR. issuer: el nombre con que queda en la app de autenticación
+// (EVE; el del Admin, el neutro con el modo discreto prendido, ver admin-two-factor.service.ts)
+export function otpauthUrl(secret: string, account: string, issuer = 'EVE'): string {
+  const label = encodeURIComponent(`${issuer}:${account}`);
+  return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${CODE_DIGITS}&period=${STEP_SECONDS}`;
 }
 
 // Para escribirla a mano: de a 4 («ABCD EFGH …»)

@@ -9,13 +9,13 @@ describe('UsersController', () => {
     expect(controller).toBeDefined();
   });
 
-  // Modo discreto (docs/adr/0011): el «sigo aquí» trae cómo debe verse la app,
+  // Modo discreto (docs/adr/0011 y 0015): el «sigo aquí» trae cómo debe verse la app,
   // así quien está adentro ve el cambio del Super Admin sin volver a entrar
-  it('el «sigo aquí» responde el plazo y el modo discreto de su campaña', async () => {
+  it('el «sigo aquí» responde el plazo y el modo discreto de toda la app', async () => {
     const users = { touchLastSeen: vi.fn().mockResolvedValue(undefined) };
     const tenancy = {
-      findCampaign: () => ({ id: 3, name: 'Edil', type: 'edil', discreet: true, discreetName: null }),
-      neutralHost: () => 'registro.com',
+      findCampaign: () => ({ id: 3, name: 'Edil', type: 'edil', discreet: false, discreetName: null }),
+      look: () => ({ discreet: true, discreetName: null, neutralHost: 'registro.com' }),
     };
     const controller = new UsersController(users as never, {} as never, {} as never, tenancy as never);
     const res = await controller.heartbeat({ user: { personCedula: '1', campaignId: 3, accessUntil: null } }, {});
@@ -29,7 +29,7 @@ describe('UsersController', () => {
   // Dando soporte, el Super Admin entra como el Admin: el Admin no queda «en línea» (punto 50)
   it('el «sigo aquí» de una sesión de soporte no marca al Admin en línea', async () => {
     const users = { touchLastSeen: vi.fn().mockResolvedValue(undefined) };
-    const tenancy = { findCampaign: () => ({ id: 3, name: 'Concejo', type: 'concejal' }), neutralHost: () => null };
+    const tenancy = { findCampaign: () => ({ id: 3, name: 'Concejo', type: 'concejal' }), look: () => undefined };
     const controller = new UsersController(users as never, {} as never, {} as never, tenancy as never);
     const res = await controller.heartbeat({ user: { personCedula: '1', campaignId: 3, accessUntil: null, impersonatedBy: 'super' } }, {});
     expect(res.ok).toBe(true);

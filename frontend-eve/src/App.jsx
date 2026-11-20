@@ -14,7 +14,7 @@ import { LogoutConfirmHost } from './pages/AccountControls.jsx'
 import { clearPlatformSession, platformSession } from './utils/platformSession.js'
 import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js'
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
-import { CAMPAIGN_EVENT, applyLook, checkHost, lookBeforeLogin, lookForUser, rememberDevice, sameCampaignLook } from './utils/look.js'
+import { CAMPAIGN_EVENT, applyLook, checkLook, lookBeforeLogin, lookForUser, rememberLook, sameCampaignLook, trustKnownLook } from './utils/look.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -84,25 +84,25 @@ function App() {
   function handleLoginSuccess(loggedInUser) {
     clearPlatformSession()
     forgetKept(localStorage, DIGITS_OFFLINE.includes(loggedInUser?.role) ? ownerOf(loggedInUser) : '')
-    rememberDevice(loggedInUser)
+    // La entrada trae cómo está el modo discreto (ver utils/look.js)
+    rememberLook(loggedInUser?.campaign)
     setUser(loggedInUser)
   }
 
-  // Cómo se ve la app: EVE o, en una campaña discreta, el nombre neutro (ver
-  // utils/look.js). Sin nadie adentro, la entrada pregunta si se abrió desde
-  // la dirección neutra.
+  // Cómo se ve la app: EVE o, con el modo discreto de toda la app, el nombre neutro (ver
+  // utils/look.js y docs/adr/0015). Cada vez que abre, y al entrar o salir, pregunta cómo
+  // está; hasta saberlo no muestra EVE. Sin internet, se queda con lo último que supo.
   useEffect(() => {
-    if (user) {
-      // También si ya estaba adentro (de antes de esta versión): el equipo recuerda
-      rememberDevice(user)
-      applyLook(lookForUser(user))
-      return undefined
-    }
-    applyLook(lookBeforeLogin())
     let alive = true
-    checkHost()
-      .then(() => alive && applyLook(lookBeforeLogin()))
-      .catch(() => {})
+    const paint = () => alive && applyLook(user ? lookForUser(user) : lookBeforeLogin())
+    paint()
+    if (user?.role === 'superadmin') return undefined
+    checkLook()
+      .then(paint)
+      .catch(() => {
+        trustKnownLook()
+        paint()
+      })
     return () => {
       alive = false
     }
@@ -113,10 +113,14 @@ function App() {
   useEffect(() => {
     if (!user) return undefined
     function onCampaign(event) {
-      if (!event.detail || sameCampaignLook(user.campaign, event.detail)) return
+      if (!event.detail) return
+      rememberLook(event.detail)
+      if (sameCampaignLook(user.campaign, event.detail)) {
+        applyLook(lookForUser(user))
+        return
+      }
       const next = { ...user, campaign: { ...user.campaign, ...event.detail } }
       localStorage.setItem('user', JSON.stringify(next))
-      rememberDevice(next)
       setUser(next)
     }
     window.addEventListener(CAMPAIGN_EVENT, onCampaign)

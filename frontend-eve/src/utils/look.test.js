@@ -3,20 +3,24 @@ import {
   EVE_LOOK,
   UNNAMED_LOOK,
   applyLook,
-  checkHost,
+  checkLook,
   currentLook,
   isDiscreetFor,
+  knownLook,
   lookBeforeLogin,
   lookForUser,
   neutralAddress,
   paintFor,
-  rememberDevice,
+  rememberLook,
   sameCampaignLook,
   shareAddress,
+  startLook,
   subscribeLook,
+  trustKnownLook,
 } from './look.js'
 
-// Modo discreto (docs/adr/0011): la gente de fuera no ve el nombre EVE
+// Modo discreto (docs/adr/0011 y 0015): uno solo para toda la app; prendido, nadie (menos el
+// Super Admin) ve el nombre EVE, y hasta que el servidor diga que está apagado, tampoco
 function memoryStorage(initial = {}) {
   const data = { ...initial }
   return {
@@ -35,58 +39,94 @@ const campaign = { id: 3, name: 'Edil Carlos Ruiz', discreet: true, discreetName
 const coordinator = { role: 'coordinator', campaign }
 const admin = { role: 'admin', campaign }
 
+const on = (name = null) => JSON.stringify({ discreet: true, name })
+const off = JSON.stringify({ discreet: false, name: null })
+const SURE = true
+const NOT_YET = false
+
 describe('quién ve la app discreta', () => {
-  it('todos los de la campaña discreta menos el Admin y el Super Admin', () => {
+  it('con el modo prendido, todos menos el Super Admin: también el Admin', () => {
     expect(isDiscreetFor(coordinator)).toBe(true)
     expect(isDiscreetFor({ role: 'viewer', campaign })).toBe(true)
-    expect(isDiscreetFor(admin)).toBe(false)
+    expect(isDiscreetFor(admin)).toBe(true)
     expect(isDiscreetFor({ role: 'superadmin', campaign: null })).toBe(false)
     expect(isDiscreetFor({ role: 'coordinator', campaign: { ...campaign, discreet: false } })).toBe(false)
   })
 
   it('con el nombre que puso el Super Admin, o «Registro»', () => {
-    expect(lookForUser(coordinator)).toEqual({ eve: false, name: 'Registro' })
-    expect(lookForUser({ role: 'leader', campaign: { ...campaign, discreetName: 'Agenda Sur' } })).toEqual({
-      eve: false,
-      name: 'Agenda Sur',
-    })
-    expect(lookForUser({ role: 'leader', campaign: { ...campaign, discreetName: null } })).toEqual({ eve: false, name: 'Registro' })
-    expect(lookForUser(admin)).toBe(EVE_LOOK)
+    const storage = memoryStorage({ 'look.global': on('Agenda Sur') })
+    expect(lookForUser(coordinator, storage, SURE)).toEqual({ eve: false, name: 'Agenda Sur' })
+    expect(lookForUser(admin, storage, SURE)).toEqual({ eve: false, name: 'Agenda Sur' })
+    expect(lookForUser(coordinator, memoryStorage({ 'look.global': on() }), SURE)).toEqual({ eve: false, name: 'Registro' })
+    expect(lookForUser({ role: 'superadmin' }, storage, SURE)).toBe(EVE_LOOK)
+  })
+
+  it('EVE solo con el modo apagado y ya dicho por el servidor en esta visita', () => {
+    const storage = memoryStorage({ 'look.global': off })
+    expect(lookForUser(admin, storage, SURE)).toBe(EVE_LOOK)
+    // Al abrir, antes de preguntar: nada de EVE (con lo que traía su campaña, neutra)
+    expect(lookForUser({ role: 'leader', campaign: { ...campaign, discreet: false } }, storage, NOT_YET)).toBe(UNNAMED_LOOK)
+    expect(lookForUser(coordinator, storage, NOT_YET)).toEqual({ eve: false, name: 'Registro' })
+    // Nunca lo ha dicho en este equipo: neutra
+    expect(lookForUser({ role: 'leader', campaign: { ...campaign, discreet: false } }, memoryStorage(), SURE)).toBe(UNNAMED_LOOK)
+    // Lo que dijo el servidor gana a lo que traía la campaña guardada
+    expect(lookForUser(coordinator, storage, SURE)).toBe(EVE_LOOK)
   })
 })
 
 describe('la entrada, antes de saber quién entra', () => {
   it('sin nada guardado: neutra y sin nombre («Ingresa»)', () => {
-    expect(lookBeforeLogin(memoryStorage(), 'eve.app')).toBe(UNNAMED_LOOK)
+    expect(lookBeforeLogin(memoryStorage(), 'eve.app', SURE)).toBe(UNNAMED_LOOK)
   })
 
-  it('la dirección de siempre, ya preguntada: EVE; la neutra: sin nombre', () => {
-    const storage = memoryStorage({ 'look.host': JSON.stringify({ host: 'eve.app', neutral: false }) })
-    expect(lookBeforeLogin(storage, 'eve.app')).toBe(EVE_LOOK)
+  it('con el modo prendido, su nombre desde cualquier dirección, aunque todavía no haya preguntado', () => {
+    const storage = memoryStorage({ 'look.global': on('Agenda Sur'), 'look.host': JSON.stringify({ host: 'eve.app', neutral: false }) })
+    expect(lookBeforeLogin(storage, 'eve.app', NOT_YET)).toEqual({ eve: false, name: 'Agenda Sur' })
+    expect(lookBeforeLogin(storage, 'otra.app', SURE)).toEqual({ eve: false, name: 'Agenda Sur' })
+  })
+
+  it('apagado: EVE en la dirección de siempre ya preguntada; la neutra, sin nombre', () => {
+    const storage = memoryStorage({ 'look.global': off, 'look.host': JSON.stringify({ host: 'eve.app', neutral: false }) })
+    expect(lookBeforeLogin(storage, 'eve.app', SURE)).toBe(EVE_LOOK)
+    // Antes de que el servidor lo diga en esta visita, no
+    expect(lookBeforeLogin(storage, 'eve.app', NOT_YET)).toBe(UNNAMED_LOOK)
     // Lo guardado era de otra dirección: no cuenta
-    expect(lookBeforeLogin(storage, 'registro.com')).toBe(UNNAMED_LOOK)
-    const neutral = memoryStorage({ 'look.host': JSON.stringify({ host: 'registro.com', neutral: true }) })
-    expect(lookBeforeLogin(neutral, 'registro.com')).toBe(UNNAMED_LOOK)
+    expect(lookBeforeLogin(storage, 'registro.com', SURE)).toBe(UNNAMED_LOOK)
+    const neutral = memoryStorage({ 'look.global': off, 'look.host': JSON.stringify({ host: 'registro.com', neutral: true }) })
+    expect(lookBeforeLogin(neutral, 'registro.com', SURE)).toBe(UNNAMED_LOOK)
   })
 
-  it('el equipo recuerda la campaña discreta que entró, también desde la dirección de siempre', () => {
-    const storage = memoryStorage({ 'look.host': JSON.stringify({ host: 'eve.app', neutral: false }) })
-    rememberDevice({ role: 'leader', campaign: { ...campaign, discreetName: 'Agenda Sur' } }, storage)
-    expect(lookBeforeLogin(storage, 'eve.app')).toEqual({ eve: false, name: 'Agenda Sur' })
-    // El Admin no lo cambia
-    rememberDevice({ role: 'admin', campaign: { ...campaign, discreet: false } }, storage)
-    expect(lookBeforeLogin(storage, 'eve.app')).toEqual({ eve: false, name: 'Agenda Sur' })
-    // Alguien de una campaña que no es discreta, sí
-    rememberDevice({ role: 'leader', campaign: { id: 4, discreet: false } }, storage)
-    expect(lookBeforeLogin(storage, 'eve.app')).toBe(EVE_LOOK)
-  })
-
-  it('pregunta al servidor si es la dirección neutra y lo guarda', async () => {
+  it('pregunta al servidor cómo está el modo y si es la dirección neutra, y lo guarda', async () => {
     const storage = memoryStorage()
-    const get = vi.fn().mockResolvedValue({ data: { neutral: false } })
-    await checkHost({ get, storage, host: 'eve.app' })
+    const get = vi.fn().mockResolvedValue({ data: { neutral: false, discreet: false, name: null } })
+    await checkLook({ get, storage, host: 'eve.app' })
     expect(get).toHaveBeenCalledWith('/look', { params: { host: 'eve.app' } })
+    expect(knownLook(storage)).toEqual({ discreet: false, name: null })
     expect(lookBeforeLogin(storage, 'eve.app')).toBe(EVE_LOOK)
+    // Lo prendieron: con su nombre, y no cambia lo que se sabía de la dirección
+    get.mockResolvedValue({ data: { neutral: true, discreet: true, name: 'Agenda Sur' } })
+    await checkLook({ get, storage, host: 'eve.app' })
+    expect(lookBeforeLogin(storage, 'eve.app')).toEqual({ eve: false, name: 'Agenda Sur' })
+    expect(JSON.parse(storage.data['look.host'])).toEqual({ host: 'eve.app', neutral: false })
+  })
+
+  it('al entrar y con el «sigo aquí», la campaña trae cómo está; sin campaña (Super Admin) no cuenta', () => {
+    const storage = memoryStorage({ 'look.global': off })
+    rememberLook({ ...campaign, discreetName: 'Agenda Sur' }, storage)
+    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur' })
+    rememberLook(null, storage)
+    rememberLook({ id: 1 }, storage)
+    expect(knownLook(storage)).toEqual({ discreet: true, name: 'Agenda Sur' })
+    rememberLook({ ...campaign, discreet: false }, storage)
+    expect(knownLook(storage)).toEqual({ discreet: false, name: null })
+  })
+
+  it('sin internet se queda con lo último que supo; al abrir borra lo de antes por campaña', () => {
+    const storage = memoryStorage({ 'look.global': off, 'look.device': JSON.stringify({ name: 'Vieja' }) })
+    trustKnownLook(storage)
+    expect(lookBeforeLogin(storage, 'eve.app')).toBe(UNNAMED_LOOK) // sin la dirección guardada
+    startLook(storage)
+    expect(storage.data['look.device']).toBeUndefined()
   })
 })
 
@@ -137,9 +177,9 @@ describe('lo que se pinta', () => {
 })
 
 describe('lo que se le entrega a otros', () => {
-  it('la dirección neutra solo en una campaña discreta que ya la tiene', () => {
+  it('la dirección neutra solo con el modo prendido y si ya hay una', () => {
     expect(neutralAddress(coordinator)).toBe('https://registro.com')
-    // También cuando lo arma el Admin (él ve EVE, pero el mensaje es para alguien de fuera)
+    // También cuando lo arma el Admin
     expect(shareAddress(admin, 'https://eve.app')).toBe('https://registro.com')
     expect(shareAddress({ role: 'coordinator', campaign: { ...campaign, neutralHost: null } }, 'https://eve.app')).toBe('https://eve.app')
     expect(shareAddress({ role: 'coordinator', campaign: { ...campaign, discreet: false } }, 'https://eve.app')).toBe('https://eve.app')

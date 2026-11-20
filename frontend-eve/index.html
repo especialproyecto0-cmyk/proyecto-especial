@@ -2,8 +2,9 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <!-- Nombre e ícono: de entrada los neutros (modo discreto, ver docs/adr/0011);
-         el script de abajo pone los que dejó la app la última vez (src/utils/look.js) -->
+    <!-- Nombre e ícono: de entrada los neutros (modo discreto, ver docs/adr/0011 y 0015);
+         el script de abajo pone los neutros que dejó la app la última vez. EVE nunca: la
+         app lo pone solo cuando el servidor dice que el modo está apagado (src/utils/look.js) -->
     <link id="look-icon" rel="icon" type="image/svg+xml" href="/neutral/favicon.svg" />
     <link id="look-touch" rel="apple-touch-icon" href="/neutral/apple-touch-icon.png" />
     <link id="look-manifest" rel="manifest" href="/neutral.webmanifest" />
@@ -16,7 +17,7 @@
     <script>
       try {
         var painted = JSON.parse(localStorage.getItem('look.painted') || 'null')
-        if (painted && typeof painted.title === 'string') {
+        if (painted && typeof painted.title === 'string' && painted.title !== 'EVE') {
           document.title = painted.title
           document.getElementById('look-icon').href = painted.icon
           document.getElementById('look-touch').href = painted.touch

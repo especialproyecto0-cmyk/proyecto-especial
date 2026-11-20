@@ -35,6 +35,20 @@ export class PlatformController {
     return this.platformService.updateCampaign(id, body);
   }
 
+  // El modo discreto de toda la app (ver docs/adr/0015): uno solo, para todas las campañas
+  @Get('discreet-mode')
+  @Roles('superadmin')
+  discreetMode() {
+    return this.platformService.discreetMode();
+  }
+
+  // PATCH /platform/discreet-mode   body: { discreet?, discreetName? } — vacío = «Registro»
+  @Patch('discreet-mode')
+  @Roles('superadmin')
+  setDiscreetMode(@Body() body: { discreet?: unknown; discreetName?: unknown }) {
+    return this.platformService.setDiscreetMode(body ?? {});
+  }
+
   // La dirección neutra del modo discreto (ver docs/adr/0011), una para toda la plataforma
   @Get('neutral-address')
   @Roles('superadmin')

@@ -200,7 +200,7 @@ test('[adm2-pantallas] En pantalla: el Super Admin la prende, el Admin la activa
   await expect(p.getByText('Listo: la verificación en dos pasos quedó activa.')).toBeVisible()
   await expect(p.locator('li').filter({ hasText: /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/ })).toHaveCount(10)
   await p.getByText('Ya los guardé en un lugar seguro, fuera del celular.').click()
-  await p.getByRole('button', { name: 'Entrar a EVE' }).click()
+  await p.getByRole('button', { name: 'Entrar', exact: true }).click()
   await inside()
 
   // Entrar con el código (con los 6 números se envía solo); no hay «No pedirlo en este equipo»

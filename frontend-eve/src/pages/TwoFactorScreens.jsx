@@ -164,7 +164,7 @@ export function LoginCode({ ticket, who, onDone, onRestart }) {
     <>
       <Heading
         title="Verificación en dos pasos"
-        text="Abre la app de autenticación en tu celular y escribe el código de 6 números de EVE."
+        text="Abre la app de autenticación en tu celular y escribe el código de 6 números."
       />
       <CodeForm
         label="Código"
@@ -258,7 +258,7 @@ export function QrSetup({ load, confirm, confirmLabel, onRestart }) {
           {qr && (
             <img
               src={qr}
-              alt="Código QR para agregar EVE a la app de autenticación"
+              alt="Código QR para la app de autenticación"
               data-secret
               className="mt-3 w-[200px] h-[200px] rounded-card-sm border border-hairline bg-white"
             />
@@ -272,7 +272,8 @@ export function QrSetup({ load, confirm, confirmLabel, onRestart }) {
             <div className="mt-3 rounded-card-sm bg-field p-3 text-[14px]">
               <p className="text-ink-2">En la app, «Ingresar clave de configuración»:</p>
               <p className="mt-1">
-                Cuenta: <b>EVE ({data.account})</b>
+                {/* El Admin, con el modo discreto prendido, con el nombre neutro (ver docs/adr/0015) */}
+                Cuenta: <b>{data.issuer ?? 'EVE'} ({data.account})</b>
               </p>
               <p className="mt-1">
                 Clave:{' '}
@@ -384,7 +385,7 @@ export function LoginSetup({ ticket, who, username, onDone, onRestart }) {
         <RecoveryCodes
           codes={done.recoveryCodes}
           username={username}
-          continueLabel="Entrar a EVE"
+          continueLabel="Entrar"
           onContinue={() => onDone(done)}
           note={
             admin

@@ -63,12 +63,13 @@ export class Campaign {
   @Column({ type: 'jsonb', nullable: true })
   digitizerExcelColumns: string[] | null;
 
-  // Modo discreto (ver docs/adr/0011 y look.ts): lo prende el Super Admin. Con
-  // él, la gente de fuera (todos menos el Admin) no ve el nombre EVE.
+  // Modo discreto de antes, por campaña (ADR 0011). Ya no se usa: el modo discreto es uno
+  // solo para toda la app (ADR 0015, platform_settings). Se queda para pasar lo de antes la
+  // primera vez (ver TenancyService.refreshLook); quitarla borraría ese dato al arrancar.
   @Column({ default: false })
   discreet: boolean;
 
-  // El nombre que ve esa gente en vez de EVE. null = «Registro».
+  // El nombre que veía esa gente (también de antes). null = «Registro».
   @Column({ type: 'varchar', nullable: true })
   discreetName: string | null;
 

@@ -447,6 +447,22 @@ reales. Se van tachando a medida que se hacen.
       - Si se quiere tapar también la dirección del servidor de datos (solo se
         ve con las herramientas del navegador), darle un dominio propio y
         cambiar `VITE_API_URL`.
+- [ ] **Modo discreto en toda la app** (20 nov 2026; punto 61 del contexto y
+      ADR 0015). Al arrancar se crean solas las columnas `discreet` y
+      `discreetName` en `public.platform_settings`. La primera vez: si alguna
+      campaña tenía el modo discreto de antes, queda **prendido para toda la
+      app** (también para los Admin), con el primer nombre propio que tuviera;
+      si ninguna, apagado. El servidor lo anota en el registro («había campañas
+      discretas, quedó prendido en toda la app»). Al montar:
+      - Revisar en Super Admin › Campañas › «Modo discreto en toda la app» que
+        quedó como se quiere, y el nombre.
+      - Con el modo prendido, abrir el link de siempre en una ventana privada y
+        en un celular donde nunca se entró: sale neutro desde el primer instante.
+      - Los Admin que ya tenían la verificación en dos pasos siguen viendo
+        «EVE» en su app de autenticación: si molesta, que usen «Cambiar de
+        celular» en Seguridad de tu cuenta con el modo prendido.
+      - Avisar a quien ya instaló la app con el nombre EVE que la quite y la
+        instale de nuevo.
 - [ ] **Los líderes solo ven nombre y cédula** (11 nov 2026; punto 42 del
       contexto). Al montar, se crea sola la columna `leadersOnlyNameAndCedula`
       en `system_settings` de cada campaña, **apagada**: los líderes siguen

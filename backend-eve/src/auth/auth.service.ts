@@ -9,7 +9,7 @@ import { Leader } from '../leaders/leader.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import type { Campaign } from '../tenancy/campaign.entity.js';
-import { campaignLook } from '../tenancy/look.js';
+import { userLook, type PlatformLook } from '../tenancy/look.js';
 import { EXPIRED_MESSAGE, SUSPENDED_MESSAGE, accessExpired } from './jwt.strategy.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 import type { Connection } from './client-connection.js';
@@ -132,7 +132,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
-        campaign: campaignForUser(campaign, this.tenancy.neutralHost?.() ?? null),
+        campaign: campaignForUser(campaign, this.tenancy.look?.()),
       },
     };
   }
@@ -212,7 +212,7 @@ export class AuthService {
         firstName: user.person?.firstName,
         lastName: user.person?.lastName,
         otherRole,
-        campaign: campaignForUser(this.tenancy.findCampaign(currentUser.campaignId), this.tenancy.neutralHost?.() ?? null),
+        campaign: campaignForUser(this.tenancy.findCampaign(currentUser.campaignId), this.tenancy.look?.()),
       },
     };
   }
@@ -237,17 +237,16 @@ export class AuthService {
     return null;
   }
 }
-// Lo que el frontend necesita saber de la campaña de quien inició sesión,
-// también si está en modo discreto (ver docs/adr/0011 y tenancy/look.ts).
+// Lo que el frontend necesita saber de la campaña de quien inició sesión
 export function campaignInfo(campaign: Campaign | undefined) {
   if (!campaign) return null;
-  const { discreet, discreetName } = campaignLook(campaign, null);
-  return { id: campaign.id, name: campaign.name, type: campaign.type, discreet, discreetName };
+  return { id: campaign.id, name: campaign.name, type: campaign.type };
 }
 
-// Lo mismo, más la dirección neutra si la campaña es discreta: para la entrada
-// y el «sigo aquí» (los mensajes que se reparten la llevan).
-export function campaignForUser(campaign: Campaign | undefined, neutralHost: string | null) {
+// Lo mismo, más cómo debe verse la app: el modo discreto es de toda la app (ver docs/adr/0015
+// y tenancy/look.ts), con la dirección neutra si está prendido (los mensajes que se reparten la
+// llevan). Para la entrada, el cambio de vista, «Entrar como soporte» y el «sigo aquí».
+export function campaignForUser(campaign: Campaign | undefined, look: PlatformLook | undefined) {
   const info = campaignInfo(campaign);
-  return info ? { ...info, neutralHost: campaignLook(campaign, neutralHost).neutralHost } : null;
+  return info ? { ...info, ...userLook(look) } : null;
 }

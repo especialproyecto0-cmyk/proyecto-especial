@@ -1,13 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
-import { campaignLook, cleanDiscreetName, cleanNeutralHost, discreetManifest, isNeutralHost } from './look.js';
+import { cleanDiscreetName, cleanNeutralHost, discreetManifest, isNeutralHost, lookAnswer, lookFromCampaigns, userLook, type PlatformLook } from './look.js';
 import { originAllowed } from '../shared/cors-origins.js';
 import { campaignForUser, campaignInfo } from '../auth/auth.service.js';
 import { LookController } from './look.controller.js';
 import { PlatformService } from '../platform/platform.service.js';
 import type { Campaign } from './campaign.entity.js';
 
-// Modo discreto (docs/adr/0011): la gente de fuera no ve el nombre EVE
+// Modo discreto (docs/adr/0011 y 0015): uno solo para toda la app; prendido, nadie ve el nombre EVE
+const ON: PlatformLook = { discreet: true, discreetName: null, neutralHost: 'registro.com' };
+const OFF: PlatformLook = { discreet: false, discreetName: 'Agenda Sur', neutralHost: 'registro.com' };
 const campaign = (over: Partial<Campaign> = {}) => ({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil', discreet: false, discreetName: null, ...over }) as Campaign;
 
 describe('el nombre que ve la gente', () => {
@@ -56,10 +58,11 @@ describe('la dirección neutra', () => {
   });
 });
 
-describe('lo que recibe la app de la campaña', () => {
-  it('sin modo discreto: nada de nombre ni dirección neutra', () => {
-    expect(campaignLook(campaign(), 'registro.com')).toEqual({ discreet: false, discreetName: null, neutralHost: null });
-    expect(campaignForUser(campaign(), 'registro.com')).toEqual({
+describe('lo que recibe la app de quien entra (va con su campaña)', () => {
+  it('apagado: nada de nombre ni dirección neutra, aunque se haya escrito un nombre', () => {
+    expect(userLook(OFF)).toEqual({ discreet: false, discreetName: null, neutralHost: null });
+    expect(userLook(undefined)).toEqual({ discreet: false, discreetName: null, neutralHost: null });
+    expect(campaignForUser(campaign(), OFF)).toEqual({
       id: 3,
       name: 'Edil Carlos Ruiz',
       type: 'edil',
@@ -69,16 +72,28 @@ describe('lo que recibe la app de la campaña', () => {
     });
   });
 
-  it('discreta: el nombre («Registro» si va vacío) y la dirección neutra', () => {
-    expect(campaignInfo(campaign({ discreet: true }))).toMatchObject({ discreet: true, discreetName: 'Registro' });
-    expect(campaignInfo(campaign({ discreet: true }))).not.toHaveProperty('neutralHost');
-    expect(campaignForUser(campaign({ discreet: true, discreetName: 'Agenda Sur' }), 'registro.com')).toMatchObject({
+  it('prendido: el nombre («Registro» si va vacío) y la dirección neutra, en cualquier campaña', () => {
+    expect(campaignForUser(campaign(), ON)).toMatchObject({ discreet: true, discreetName: 'Registro', neutralHost: 'registro.com' });
+    expect(campaignForUser(campaign({ id: 9, name: 'Otra' }), { ...ON, discreetName: 'Agenda Sur' })).toMatchObject({
+      id: 9,
       discreet: true,
       discreetName: 'Agenda Sur',
-      neutralHost: 'registro.com',
     });
-    // Apagado, el nombre que se escribió se guarda pero no se manda
-    expect(campaignLook(campaign({ discreetName: 'Agenda Sur' }), 'registro.com').discreetName).toBeNull();
+    // Lo de antes por campaña ya no cuenta
+    expect(campaignForUser(campaign({ discreet: true, discreetName: 'Vieja' }), OFF)).toMatchObject({ discreet: false, discreetName: null });
+    expect(campaignInfo(campaign({ discreet: true }))).toEqual({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil' });
+  });
+
+  it('la primera vez: si alguna campaña estaba discreta, queda prendido para todas', () => {
+    expect(lookFromCampaigns([campaign(), campaign()])).toEqual({ discreet: false, discreetName: null });
+    expect(lookFromCampaigns([campaign(), campaign({ discreet: true })])).toEqual({ discreet: true, discreetName: null });
+    expect(lookFromCampaigns([campaign({ discreet: true }), campaign({ discreet: true, discreetName: 'Agenda Sur' })])).toEqual({
+      discreet: true,
+      discreetName: 'Agenda Sur',
+    });
+    // Un nombre de una campaña que no estaba discreta no se toma
+    expect(lookFromCampaigns([campaign({ discreetName: 'Suelto' }), campaign({ discreet: true })])).toEqual({ discreet: true, discreetName: null });
+    expect(lookFromCampaigns([])).toEqual({ discreet: false, discreetName: null });
   });
 
   it('el manifiesto de la app instalada con nombre propio, todo en la dirección de las pantallas', () => {
@@ -90,12 +105,23 @@ describe('lo que recibe la app de la campaña', () => {
 });
 
 describe('LookController (sin sesión)', () => {
-  const tenancy = { neutralHost: () => 'registro.com' };
+  let look: PlatformLook = OFF;
+  const tenancy = { look: () => look, neutralHost: () => look.neutralHost };
   const controller = new LookController(tenancy as never);
 
-  it('solo dice si la dirección es la neutra, sin contar cuál es', () => {
-    expect(controller.look('registro.com')).toEqual({ neutral: true });
-    expect(controller.look('eve-sigma-five.vercel.app')).toEqual({ neutral: false });
+  it('apagado: neutra solo desde la dirección neutra, sin nombre y sin contar cuál es', () => {
+    look = OFF;
+    expect(controller.look('registro.com')).toEqual({ neutral: true, discreet: false, name: null });
+    expect(controller.look('eve-sigma-five.vercel.app')).toEqual({ neutral: false, discreet: false, name: null });
+    expect(lookAnswer('registro.com', undefined)).toEqual({ neutral: false, discreet: false, name: null });
+  });
+
+  it('prendido: neutra desde cualquier dirección, con el nombre', () => {
+    look = { ...ON, discreetName: 'Agenda Sur' };
+    expect(controller.look('eve-sigma-five.vercel.app')).toEqual({ neutral: true, discreet: true, name: 'Agenda Sur' });
+    expect(controller.look(undefined)).toEqual({ neutral: true, discreet: true, name: 'Agenda Sur' });
+    look = ON;
+    expect(controller.look('localhost')).toEqual({ neutral: true, discreet: true, name: 'Registro' });
   });
 
   it('el manifiesto sale para la dirección que lo pide, si puede llamar', () => {
@@ -109,16 +135,19 @@ describe('LookController (sin sesión)', () => {
   });
 });
 
-describe('PlatformService: el modo discreto lo maneja el Super Admin', () => {
+describe('PlatformService: el modo discreto de toda la app lo maneja el Super Admin', () => {
   function build() {
     const stored = campaign();
+    let look: PlatformLook = { discreet: false, discreetName: null, neutralHost: 'registro.com' };
     const tenancy = {
       findCampaign: () => stored,
       createCampaign: vi.fn().mockResolvedValue(stored),
       updateCampaign: vi.fn().mockImplementation((_id: number, patch: Partial<Campaign>) => Promise.resolve(Object.assign(stored, patch))),
       securityCodeOf: () => '000000',
+      look: () => look,
       neutralHost: () => 'registro.com',
       setNeutralHost: vi.fn().mockImplementation((h: string | null) => Promise.resolve(h)),
+      setDiscreet: vi.fn().mockImplementation((patch: Partial<PlatformLook>) => Promise.resolve((look = { ...look, ...patch }))),
       run: (_id: number, fn: () => unknown) => fn(),
     };
     const users = { createCampaignAdmin: vi.fn().mockResolvedValue({ username: 'a', password: 'b' }) };
@@ -126,19 +155,26 @@ describe('PlatformService: el modo discreto lo maneja el Super Admin', () => {
     return { service, tenancy };
   }
 
-  it('prenderlo y cambiar el nombre en una campaña', async () => {
+  it('prenderlo para toda la app y cambiarle el nombre', async () => {
     const { service, tenancy } = build();
-    const result = await service.updateCampaign(3, { discreet: true, discreetName: ' Agenda Sur ' });
-    expect(tenancy.updateCampaign).toHaveBeenCalledWith(3, { discreet: true, discreetName: 'Agenda Sur' });
-    expect(result).toMatchObject({ discreet: true, discreetName: 'Agenda Sur' });
-    await expect(service.updateCampaign(3, { discreetName: 'EVE' })).rejects.toThrow('no puede decir EVE');
+    expect(service.discreetMode()).toEqual({ discreet: false, discreetName: null, neutralHost: 'registro.com' });
+    expect(await service.setDiscreetMode({ discreet: true })).toEqual({ discreet: true, discreetName: null, neutralHost: 'registro.com' });
+    expect(tenancy.setDiscreet).toHaveBeenLastCalledWith({ discreet: true });
+    expect(await service.setDiscreetMode({ discreetName: ' Agenda   Sur ' })).toMatchObject({ discreet: true, discreetName: 'Agenda Sur' });
+    expect(await service.setDiscreetMode({ discreetName: '' })).toMatchObject({ discreetName: null });
+    await expect(service.setDiscreetMode({ discreetName: 'EVE' })).rejects.toThrow('no puede decir EVE');
+    await expect(service.setDiscreetMode({ discreet: 'sí' })).rejects.toThrow(BadRequestException);
+    expect(await service.setDiscreetMode({ discreet: false })).toMatchObject({ discreet: false });
   });
 
-  it('crear la campaña ya discreta', async () => {
+  it('las campañas ya no tienen modo discreto propio: al crearla o cambiarla no se toca', async () => {
     const { service, tenancy } = build();
-    await service.createCampaign({ name: 'Edil', type: 'edil', adminFirstName: 'Ana', adminLastName: 'Ruiz', discreet: true, discreetName: '' });
+    await service.createCampaign({ name: 'Edil', type: 'edil', adminFirstName: 'Ana', adminLastName: 'Ruiz', discreet: true } as never);
     // La verificación en dos pasos del Admin sale prendida en las campañas nuevas (punto 48)
-    expect(tenancy.updateCampaign).toHaveBeenCalledWith(3, { discreet: true, discreetName: null, adminTwoFactor: true });
+    expect(tenancy.updateCampaign).toHaveBeenCalledWith(3, { adminTwoFactor: true });
+    await service.updateCampaign(3, { name: 'Edil Sur', discreet: true } as never);
+    expect(tenancy.updateCampaign).toHaveBeenLastCalledWith(3, { name: 'Edil Sur' });
+    expect(tenancy.setDiscreet).not.toHaveBeenCalled();
   });
 
   it('crear la campaña sin la verificación en dos pasos del Admin', async () => {

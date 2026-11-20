@@ -4,12 +4,12 @@ import { request, session } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
 import { PRIVATE, enterAs, expectHealthy, ok, saved } from '../lib.mjs'
 
-// Modo discreto (ADR 0011, punto 41 del contexto), en la campaña de la QA (la copia):
-// - el Super Admin pone la dirección neutra y prende el modo en la campaña, con un nombre propio;
-// - los de fuera (coordinador, líder, revisor, pedagogos, llamador, Supervisor y Visor) no ven «EVE» en ninguna
-//   parte de su pantalla, y la pestaña y el ícono son los neutros; al salir, la entrada recuerda el nombre;
-// - el Admin sigue viendo EVE y en Configuración le sale el aviso;
-// - sin sesión: la entrada pregunta si es la dirección neutra, y el manifiesto con nombre propio.
+// Modo discreto de toda la app (ADR 0015, punto 61 del contexto; antes por campaña, ADR 0011), en la copia de la QA:
+// - el Super Admin lo prende una sola vez para toda la app, con un nombre propio, y pone la dirección neutra; las
+//   campañas ya no tienen interruptor propio; el «Listo» sale un rato y se va;
+// - nadie (tampoco el Admin) ve «EVE»: pestaña, ícono y pantalla neutros; al salir, la entrada dice el nombre;
+// - el link de siempre en un equipo nuevo, o en uno que ya había visto EVE, sale neutro sin asomar EVE;
+// - apagarlo pide confirmar y la gente vuelve a ver EVE; /look y el manifiesto, sin sesión.
 // Al final queda como estaba. Abre el panel del Super Admin (sus tarjetas muestran los códigos de seguridad): sin
 // capturas, ni videos, ni trazas.
 test.use(PRIVATE)
@@ -22,26 +22,40 @@ const c = {}
 
 test.beforeAll(async () => {
   const admin = await session('admin')
-  c.id = admin.user.campaign.id
   c.name = admin.user.campaign.name
-  const list = (await request('GET', '/platform/campaigns', { role: 'superadmin' })).data
-  c.before = list.find((x) => x.id === c.id)
-  c.beforeHost = (await request('GET', '/platform/neutral-address', { role: 'superadmin' })).data.neutralHost
+  c.before = (await request('GET', '/platform/discreet-mode', { role: 'superadmin' })).data
 })
 
 test.afterAll(async () => {
-  await ok('PATCH', `/platform/campaigns/${c.id}`, 'superadmin', { discreet: c.before.discreet === true, discreetName: c.before.discreetName })
-  await ok('PATCH', '/platform/neutral-address', 'superadmin', { neutralHost: c.beforeHost })
+  await ok('PATCH', '/platform/discreet-mode', 'superadmin', { discreet: c.before.discreet === true, discreetName: c.before.discreetName })
+  await ok('PATCH', '/platform/neutral-address', 'superadmin', { neutralHost: c.before.neutralHost })
 })
 
 // Lo que dice la pantalla, sin el nombre de la campaña (puede traer EVE: es el nombre que le puso el cliente)
 const screenText = async (page) => (await page.locator('body').innerText()).split(c.name).join('')
 
-test('[sup-discreto] El Super Admin pone la dirección neutra y prende el modo discreto en la campaña', async ({ page }) => {
+// Anota cada título que tuvo la pestaña desde que abre, para ver que EVE nunca se asomó
+const recordTitles = (page) =>
+  page.addInitScript(() => {
+    window.__titles = []
+    const note = () => window.__titles.push(document.title)
+    document.addEventListener('DOMContentLoaded', () => {
+      note()
+      new MutationObserver(note).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true })
+    })
+  })
+
+test('[sup-discreto] El Super Admin lo prende una vez para toda la app, con el nombre y la dirección neutra', async ({ page }) => {
+  await ok('PATCH', '/platform/discreet-mode', 'superadmin', { discreet: false, discreetName: null })
   const w = await enterAs(page, 'superadmin')
   await page.goto('/')
+  const card = page.getByRole('region', { name: 'Modo discreto en toda la app' })
+  await expect(card).toBeVisible()
+  // Las campañas ya no tienen su propio interruptor
+  await expect(page.getByRole('button', { name: /^Modo discreto ▾$/ })).toHaveCount(0)
+
+  // La dirección neutra
   const address = page.getByRole('heading', { name: 'Dirección neutra' }).locator('xpath=..')
-  await expect(address).toBeVisible()
   await expect(page.locator('#direccion-neutra')).toBeEnabled()
   await page.locator('#direccion-neutra').fill(`https://${HOST}/`)
   const putHost = saved(page, /\/platform\/neutral-address$/, 'PATCH')
@@ -49,33 +63,39 @@ test('[sup-discreto] El Super Admin pone la dirección neutra y prende el modo d
   expect((await putHost).status()).toBe(200)
   await expect(page.locator('#direccion-neutra')).toHaveValue(HOST)
 
-  // En la tarjeta de la campaña: «Modo discreto ▾», prender y poner el nombre
-  const card = page.locator('div.bg-white.rounded-lg.shadow').filter({ has: page.getByText(c.name, { exact: true }) }).first()
-  await card.getByRole('button', { name: /^Modo discreto ▾$/ }).click()
-  const toggle = card.getByRole('switch', { name: `Modo discreto de ${c.name}` })
-  await expect(toggle).toHaveAttribute('aria-checked', 'false')
-  const on = saved(page, new RegExp(`/platform/campaigns/${c.id}$`), 'PATCH')
-  await toggle.click()
-  expect((await on).status()).toBe(200)
-  await expect(toggle).toHaveAttribute('aria-checked', 'true')
-  await expect(card.getByText('Discreta', { exact: true })).toBeVisible()
-
-  await card.locator(`#discreta-nombre-${c.id}`).fill('EVE Sur')
-  const bad = saved(page, new RegExp(`/platform/campaigns/${c.id}$`), 'PATCH')
-  await card.getByRole('button', { name: 'Guardar' }).click()
+  // El nombre: con EVE no; el propio sí
+  await page.locator('#discreto-nombre').fill('EVE Sur')
+  const bad = saved(page, /\/platform\/discreet-mode$/, 'PATCH')
+  await card.getByRole('button', { name: 'Guardar el nombre' }).click()
   expect((await bad).status()).toBe(400)
   await expect(card.getByText('El nombre que ve la gente no puede decir EVE')).toBeVisible()
-
-  await card.locator(`#discreta-nombre-${c.id}`).fill(NAME)
-  const named = saved(page, new RegExp(`/platform/campaigns/${c.id}$`), 'PATCH')
-  await card.getByRole('button', { name: 'Guardar' }).click()
+  await page.locator('#discreto-nombre').fill(NAME)
+  const named = saved(page, /\/platform\/discreet-mode$/, 'PATCH')
+  await card.getByRole('button', { name: 'Guardar el nombre' }).click()
   expect((await named).status()).toBe(200)
-  await expect(card.getByText(`La gente de fuera ve «${NAME}». El Admin sí ve EVE.`)).toBeVisible()
+
+  // Prenderlo pide confirmar; el «Listo» sale y se va solo
+  const toggle = card.getByRole('switch', { name: 'Modo discreto en toda la app' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('¿Prender el modo discreto en toda la app?')
+  await expect(dialog).toContainText(`«${NAME}»`)
+  const on = saved(page, /\/platform\/discreet-mode$/, 'PATCH')
+  await dialog.getByRole('button', { name: 'Prender en toda la app' }).click()
+  expect((await on).status()).toBe(200)
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(card.getByText('Prendido', { exact: true })).toBeVisible()
+  const done = card.getByRole('status')
+  await expect(done).toHaveText('✓ Listo: quedó prendido en toda la app.')
+  await expect(done).toBeHidden({ timeout: 12_000 })
+  // El Super Admin sigue viendo EVE en su panel
+  await expect(page).toHaveTitle('EVE')
   // El nombre con EVE: el servidor lo rechaza a propósito
-  await expectHealthy(page, w, { allowRejected: [/^400 PATCH \/platform\/campaigns\/\d+$/] })
+  await expectHealthy(page, w, { allowRejected: [/^400 PATCH \/platform\/discreet-mode$/] })
 })
 
-test('[sup-discreto-gente] Los de fuera no ven «EVE»: pestaña, ícono y pantalla neutros; al salir, la entrada recuerda el nombre', async ({
+test('[sup-discreto-gente] Nadie de la campaña ve «EVE»: pestaña, ícono y pantalla neutros; al salir, la entrada dice el nombre', async ({
   browser,
   baseURL,
 }) => {
@@ -85,7 +105,7 @@ test('[sup-discreto-gente] Los de fuera no ven «EVE»: pestaña, ícono y panta
     const page = await ctx.newPage()
     const w = await enterAs(page, role)
     await page.goto('/')
-    // Su sesión es de antes de prenderlo: el «sigo aquí» lo trae sin volver a entrar
+    // Su sesión es de antes de prenderlo: lo sabe al abrir, sin volver a entrar
     await expect(page, role).toHaveTitle(NAME, { timeout: 20_000 })
     await expect(page.locator('#look-icon'), role).toHaveAttribute('href', '/neutral/favicon.svg')
     await expect(page.locator('#look-app-title'), role).toHaveAttribute('content', NAME)
@@ -95,7 +115,7 @@ test('[sup-discreto-gente] Los de fuera no ven «EVE»: pestaña, ícono y panta
     await ctx.close()
   }
 
-  // El coordinador sale: la entrada dice el nombre de su campaña, no EVE
+  // El coordinador sale: la entrada dice el nombre, no EVE
   const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } })
   const page = await ctx.newPage()
   await enterAs(page, 'coordinator')
@@ -112,22 +132,94 @@ test('[sup-discreto-gente] Los de fuera no ven «EVE»: pestaña, ícono y panta
   await ctx.close()
 })
 
-test('[sup-discreto-admin] El Admin sigue viendo EVE y en Configuración le sale el aviso', async ({ page }) => {
+test('[sup-discreto-admin] El Admin también lo ve neutro y en Configuración le sale el aviso', async ({ page }) => {
   const w = await enterAs(page, 'admin')
   await page.goto('/#/configuracion')
   const notice = page.getByRole('region', { name: 'Modo discreto' })
   await expect(notice).toBeVisible({ timeout: 20_000 })
+  await expect(notice).toContainText('Toda la app está en modo discreto')
   await expect(notice).toContainText(`ven «${NAME}»`)
   await expect(notice).toContainText(HOST)
-  await expect(page).toHaveTitle('EVE')
-  await expect(page.locator('#look-icon')).toHaveAttribute('href', '/favicon.svg')
+  await expect(page).toHaveTitle(NAME)
+  await expect(page.locator('#look-icon')).toHaveAttribute('href', '/neutral/favicon.svg')
+  for (const path of ['/#/configuracion', '/']) {
+    await page.goto(path)
+    await settle(page, 1200)
+    expect(await screenText(page), `el Admin ve «EVE» en ${path}`).not.toMatch(/\bEVE\b/)
+  }
   await expectHealthy(page, w)
 })
 
-test('[sup-discreto-entrada] Sin sesión: la entrada pregunta si es la dirección neutra, y el manifiesto con nombre propio', async () => {
-  expect((await request('GET', `/look?host=${HOST}`)).data).toEqual({ neutral: true })
-  expect((await request('GET', `/look?host=www.${HOST}`)).data).toEqual({ neutral: true })
-  expect((await request('GET', '/look?host=localhost')).data).toEqual({ neutral: false })
+test('[sup-discreto-link] El link de siempre: neutro desde el primer instante, en un equipo nuevo y en uno que ya había visto EVE', async ({
+  browser,
+  baseURL,
+}) => {
+  // Un equipo donde nunca ha entrado nadie
+  const fresh = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } })
+  const page = await fresh.newPage()
+  await recordTitles(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: NAME })).toBeVisible({ timeout: 20_000 })
+  await expect(page).toHaveTitle(NAME)
+  expect(await screenText(page)).not.toMatch(/\bEVE\b/)
+  expect(await page.evaluate(() => window.__titles)).not.toContain('EVE')
+  await fresh.close()
+
+  // Un equipo que ya había visto EVE (antes de prenderlo): tampoco se asoma
+  const seen = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 } })
+  await seen.addInitScript(() => {
+    if (sessionStorage.getItem('qa-seen')) return
+    sessionStorage.setItem('qa-seen', '1')
+    localStorage.setItem('look.global', JSON.stringify({ discreet: false, name: null }))
+    localStorage.setItem('look.host', JSON.stringify({ host: location.hostname, neutral: false }))
+    localStorage.setItem(
+      'look.painted',
+      JSON.stringify({ title: 'EVE', icon: '/favicon.svg', touch: '/apple-touch-icon.png', manifest: '/manifest.webmanifest', appTitle: 'EVE' }),
+    )
+  })
+  const again = await seen.newPage()
+  await recordTitles(again)
+  await again.goto('/')
+  await expect(again.getByRole('heading', { name: NAME })).toBeVisible({ timeout: 20_000 })
+  await expect(again).toHaveTitle(NAME)
+  expect(await again.evaluate(() => window.__titles)).not.toContain('EVE')
+  await expect(again.getByRole('heading', { name: 'EVE' })).toHaveCount(0)
+  await seen.close()
+})
+
+test('[sup-discreto-apagar] Apagarlo pide confirmar y la gente vuelve a ver EVE; /look y el manifiesto, sin sesión', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  // Sin sesión, con el modo prendido: neutra desde cualquier dirección, con el nombre
+  expect((await request('GET', '/look?host=localhost')).data).toEqual({ neutral: true, discreet: true, name: NAME })
+
+  const w = await enterAs(page, 'superadmin')
+  await page.goto('/')
+  const card = page.getByRole('region', { name: 'Modo discreto en toda la app' })
+  const toggle = card.getByRole('switch', { name: 'Modo discreto en toda la app' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await toggle.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('¿Apagar el modo discreto?')
+  const off = saved(page, /\/platform\/discreet-mode$/, 'PATCH')
+  await dialog.getByRole('button', { name: 'Apagar', exact: true }).click()
+  expect((await off).status()).toBe(200)
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await expect(card.getByRole('status')).toHaveText('✓ Listo: quedó apagado. La gente vuelve a ver EVE.')
+  await expectHealthy(page, w)
+
+  // Apagado: la entrada en la dirección de siempre dice EVE; la neutra sigue neutra, sin nombre
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } })
+  const entry = await ctx.newPage()
+  await entry.goto('/')
+  await expect(entry.getByRole('heading', { name: 'EVE' })).toBeVisible({ timeout: 20_000 })
+  await expect(entry).toHaveTitle('EVE')
+  await ctx.close()
+  expect((await request('GET', `/look?host=${HOST}`)).data).toEqual({ neutral: true, discreet: false, name: null })
+  expect((await request('GET', `/look?host=www.${HOST}`)).data).toEqual({ neutral: true, discreet: false, name: null })
+  expect((await request('GET', '/look?host=localhost')).data).toEqual({ neutral: false, discreet: false, name: null })
 
   const res = await fetch(`${API_URL}/look/manifest.webmanifest?name=${encodeURIComponent(NAME)}`, { headers: { Origin: `https://${HOST}` } })
   expect(res.status).toBe(200)

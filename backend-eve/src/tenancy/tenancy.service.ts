@@ -5,6 +5,7 @@ import { randomInt } from 'node:crypto';
 import { Campaign, CampaignType, LEGACY_SECURITY_CODE } from './campaign.entity.js';
 import { PlatformAdmin } from './platform-admin.entity.js';
 import { PlatformSetting } from './platform-setting.entity.js';
+import { LOOK_OFF, lookFromCampaigns, type PlatformLook } from './look.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage, type TenantStore } from './tenant-context.js';
 import { ensureSearchIndex } from '../people/person-search.js';
@@ -53,8 +54,6 @@ type CampaignPatch = Partial<
     | 'digitizerSheetsEnabled'
     | 'digitizerMode'
     | 'digitizerExcelColumns'
-    | 'discreet'
-    | 'discreetName'
   >
 >;
 
@@ -67,8 +66,8 @@ export class TenancyService implements OnApplicationShutdown {
   private refreshedAt = 0;
   private missRefresh: Promise<boolean> | null = null;
   private refreshTimer: NodeJS.Timeout | null = null;
-  // La dirección neutra del modo discreto (ver look.ts): se repasa con las campañas
-  private neutral: string | null = null;
+  // El modo discreto de toda la app y su dirección neutra (ver look.ts): se repasa con las campañas
+  private state: PlatformLook = LOOK_OFF;
 
   constructor(private readonly main: DataSource) {}
 
@@ -82,30 +81,49 @@ export class TenancyService implements OnApplicationShutdown {
   async refreshCampaigns(): Promise<Campaign[]> {
     this.campaigns = await this.main.getRepository(Campaign).find({ order: { id: 'ASC' } });
     this.refreshedAt = Date.now();
-    await this.refreshNeutralHost();
+    await this.refreshLook();
     return this.campaigns;
   }
 
-  // ---- Dirección neutra (modo discreto, ver look.ts) ----
+  // ---- Modo discreto de toda la app y su dirección neutra (ver look.ts, ADR 0015) ----
 
-  // Si no se puede leer, se queda con la que tenía: nunca frena la lista de campañas
-  private async refreshNeutralHost(): Promise<void> {
+  // Si no se puede leer, se queda con lo que tenía: nunca frena la lista de campañas.
+  // La primera vez (discreet sin decidir) pasa lo de las campañas discretas de antes.
+  private async refreshLook(): Promise<void> {
     try {
-      const row = await this.main.getRepository(PlatformSetting).findOneBy({ id: 1 });
-      this.neutral = row?.neutralHost ?? null;
+      const repo = this.main.getRepository(PlatformSetting);
+      let row = await repo.findOneBy({ id: 1 });
+      if (row?.discreet === null || row?.discreet === undefined) {
+        const from = lookFromCampaigns(this.campaigns);
+        row = await repo.save({ id: 1, neutralHost: row?.neutralHost ?? null, discreet: from.discreet, discreetName: from.discreetName });
+        if (from.discreet) this.logger.log('Modo discreto: había campañas discretas, quedó prendido en toda la app');
+      }
+      this.state = { discreet: row.discreet === true, discreetName: row.discreetName ?? null, neutralHost: row.neutralHost ?? null };
     } catch (err) {
-      this.logger.warn(`No se pudo leer la dirección neutra: ${String(err)}`);
+      this.logger.warn(`No se pudo leer el modo discreto: ${String(err)}`);
     }
   }
 
+  look(): PlatformLook {
+    return this.state;
+  }
+
   neutralHost(): string | null {
-    return this.neutral;
+    return this.state.neutralHost;
   }
 
   async setNeutralHost(host: string | null): Promise<string | null> {
     await this.main.getRepository(PlatformSetting).save({ id: 1, neutralHost: host });
-    this.neutral = host;
+    this.state = { ...this.state, neutralHost: host };
     return host;
+  }
+
+  // Prender o apagar el modo discreto de toda la app, o cambiarle el nombre (ya limpio)
+  async setDiscreet(patch: { discreet?: boolean; discreetName?: string | null }): Promise<PlatformLook> {
+    const next = { ...this.state, ...patch };
+    await this.main.getRepository(PlatformSetting).save({ id: 1, discreet: next.discreet, discreetName: next.discreetName });
+    this.state = next;
+    return next;
   }
 
   // Repasa la lista porque se buscó una campaña que no está: varios pedidos a

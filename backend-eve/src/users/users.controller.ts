@@ -121,9 +121,9 @@ export class UsersController {
     // Dando soporte, quien está adentro es el Super Admin: no marca al Admin «en línea» ni le
     // suma actividad (docs/contexto.md, punto 50)
     if (!req.user.impersonatedBy) await this.usersService.touchLastSeen(req.user.personCedula, body?.lat, body?.lng, req.user);
-    // Y cómo debe verse la app (modo discreto, ver docs/adr/0011): si el Super
-    // Admin lo prende o lo apaga, quien está adentro lo ve sin volver a entrar.
-    const campaign = campaignForUser(this.tenancy.findCampaign(req.user.campaignId), this.tenancy.neutralHost());
+    // Y cómo debe verse la app (modo discreto de toda la app, ver docs/adr/0015): si el
+    // Super Admin lo prende o lo apaga, quien está adentro lo ve sin volver a entrar.
+    const campaign = campaignForUser(this.tenancy.findCampaign(req.user.campaignId), this.tenancy.look());
     return { ok: true, accessUntil: req.user.accessUntil ?? null, campaign };
   }
 

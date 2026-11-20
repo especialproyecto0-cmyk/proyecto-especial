@@ -15,6 +15,7 @@ import { CensusController } from '../census/census.controller.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
 import { CensusRecord } from '../census/census-record.entity.js';
 import { Campaign } from './campaign.entity.js';
+import { PlatformSetting } from './platform-setting.entity.js';
 
 const fakeStore = (campaignId: number, repo: object, isDefault = false) => ({
   campaignId,
@@ -250,5 +251,49 @@ describe('la lista de campañas con varios servidores', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('el modo discreto de toda la app (ADR 0015)', () => {
+  type Row = { id: number; neutralHost: string | null; discreet: boolean | null; discreetName: string | null } | null;
+  function service(campaigns: Array<Partial<Campaign>>, start: Row) {
+    let row: Row = start;
+    const settings = {
+      findOneBy: vi.fn(() => Promise.resolve(row)),
+      save: vi.fn((patch: Partial<NonNullable<Row>>) => Promise.resolve((row = { ...(row ?? { id: 1, neutralHost: null, discreet: null, discreetName: null }), ...patch }))),
+    };
+    const main = {
+      getRepository: (entity: unknown) => (entity === PlatformSetting ? settings : { find: () => Promise.resolve(campaigns) }),
+    } as unknown as DataSource;
+    return { tenancy: new TenancyService(main), settings, row: () => row };
+  }
+
+  it('la primera vez pasa lo de las campañas discretas de antes; después no lo vuelve a mirar', async () => {
+    const { tenancy, settings, row } = service([{ id: 1 }, { id: 2, discreet: true, discreetName: 'Agenda Sur' }], null);
+    await tenancy.refreshCampaigns();
+    expect(tenancy.look()).toEqual({ discreet: true, discreetName: 'Agenda Sur', neutralHost: null });
+    expect(row()).toMatchObject({ discreet: true, discreetName: 'Agenda Sur' });
+    // Ya decidido: aunque lo apaguen, el repaso de cada 10 s no lo vuelve a prender
+    await tenancy.setDiscreet({ discreet: false });
+    await tenancy.refreshCampaigns();
+    expect(tenancy.look().discreet).toBe(false);
+    expect(settings.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('sin campañas discretas queda apagado, y guarda la dirección neutra que ya había', async () => {
+    const { tenancy, row } = service([{ id: 1 }], { id: 1, neutralHost: 'registro.com', discreet: null, discreetName: null });
+    await tenancy.refreshCampaigns();
+    expect(tenancy.look()).toEqual({ discreet: false, discreetName: null, neutralHost: 'registro.com' });
+    expect(row()).toMatchObject({ discreet: false, neutralHost: 'registro.com' });
+    await tenancy.setDiscreet({ discreet: true, discreetName: null });
+    expect(tenancy.look()).toEqual({ discreet: true, discreetName: null, neutralHost: 'registro.com' });
+    expect(tenancy.neutralHost()).toBe('registro.com');
+  });
+
+  it('si no se puede leer, se queda con lo que tenía (apagado al arrancar)', async () => {
+    const main = { getRepository: () => ({ find: () => Promise.resolve([{ id: 1 }]) }) } as unknown as DataSource;
+    const tenancy = new TenancyService(main);
+    await tenancy.refreshCampaigns();
+    expect(tenancy.look()).toEqual({ discreet: false, discreetName: null, neutralHost: null });
   });
 });

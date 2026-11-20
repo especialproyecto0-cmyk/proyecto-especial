@@ -419,6 +419,8 @@ GET    /platform/compare/matrix                                         superadm
 GET    /platform/digitizer-requests                                     superadmin
 POST   /platform/digitizer-requests/:id/approve                         superadmin
 POST   /platform/digitizer-requests/:id/reject                          superadmin
+GET    /platform/discreet-mode                                          superadmin
+PATCH  /platform/discreet-mode                                          superadmin
 GET    /platform/google                                                 superadmin
 PATCH  /platform/google                                                 superadmin
 PATCH  /platform/google/campaigns/:id                                   superadmin

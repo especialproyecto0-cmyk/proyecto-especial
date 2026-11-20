@@ -232,7 +232,7 @@ function CalcSheet({ summary, scopeText, onClose, onStart }) {
           </p>
         ) : (
           <p className="rounded-card-sm border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[14px] text-amber-900">
-            No alcanza para todo este mes: EVE mide hasta donde alcance, se detiene sola y lo demás sigue el 1.º del mes siguiente (o cuando
+            No alcanza para todo este mes: la app mide hasta donde alcance, se detiene sola y lo demás sigue el 1.º del mes siguiente (o cuando
             el Super Admin suba el tope). {o.mode === 'free' && 'No se cobra nada.'}
           </p>
         )}

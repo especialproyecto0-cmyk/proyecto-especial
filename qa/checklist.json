@@ -2051,27 +2051,33 @@
    },
    {
     "id": "sup-discreto",
-    "what": "Como Super Admin, en Campañas: pon la «Dirección neutra» y en una campaña abre «Modo discreto ▾», préndelo y escribe el nombre que ve la gente. Prueba también un nombre que diga EVE.",
-    "expect": "La dirección queda solo como dominio (sin https ni barra). La campaña queda con la etiqueta «Discreta» y «La gente de fuera ve «…»». Un nombre con EVE no lo deja guardar. Al crear una campaña nueva también se puede prender, con la vista de cómo se ve.",
+    "what": "Como Super Admin, en Campañas: en «Modo discreto en toda la app» escribe el nombre que ve la gente (prueba también uno que diga EVE), pon la «Dirección neutra» y prende el interruptor.",
+    "expect": "Un nombre con EVE no lo deja guardar. La dirección queda solo como dominio. Prenderlo pide confirmar y dice qué pasa; después sale «Listo: quedó prendido en toda la app», que se va solo en unos segundos. Las campañas ya no tienen su propio «Modo discreto». Tú sigues viendo EVE en tu panel.",
     "tag": "datos"
    },
    {
     "id": "sup-discreto-gente",
-    "what": "Con la campaña discreta, entra con un coordinador, un líder, un revisor, los pedagogos, un llamador, el Supervisor y el Visor (en el celular y en el computador). Después sal.",
-    "expect": "En ninguna parte dice EVE: la pestaña y la app instalada dicen el nombre neutro, con el ícono sin letras. Si ya estaban adentro cuando lo prendiste, cambia en menos de un minuto. Al salir, la entrada dice el nombre neutro, no EVE.",
+    "what": "Con el modo prendido, entra con un coordinador, un líder, un revisor, los pedagogos, un llamador, el Supervisor y el Visor, de cualquier campaña (en el celular y en el computador). Después sal.",
+    "expect": "En ninguna parte dice EVE: la pestaña y la app instalada dicen el nombre neutro, con el ícono sin letras. Si ya estaban adentro cuando lo prendiste, cambia en menos de un minuto, sin volver a entrar. Al salir, la entrada dice el nombre neutro.",
     "tag": null
    },
    {
     "id": "sup-discreto-admin",
-    "what": "Con la campaña discreta, entra como Admin y abre Configuración.",
-    "expect": "El Admin sigue viendo EVE. Arriba de Configuración sale «Esta campaña está en modo discreto», quiénes no ven el nombre, la dirección para repartir y que lo maneja el Super Admin (sin interruptor).",
+    "what": "Con el modo prendido, entra como Admin y abre Configuración.",
+    "expect": "El Admin también ve el nombre neutro (menú, pestaña e ícono). Arriba de Configuración sale «Toda la app está en modo discreto», el nombre, la dirección para repartir y que lo maneja el Super Admin (sin interruptor).",
     "tag": null
    },
    {
-    "id": "sup-discreto-entrada",
-    "what": "Abre la app desde la dirección neutra en un equipo donde nunca has entrado (o en una ventana privada).",
-    "expect": "La entrada sale con el ícono sin letras y «Ingresa»; la pestaña dice «Ingresar». En ningún lado dice EVE. Instalada desde ahí, la app queda con el nombre neutro.",
+    "id": "sup-discreto-link",
+    "what": "Con el modo prendido, abre el link de siempre en un celular donde nunca has entrado, y en un equipo donde antes se veía EVE.",
+    "expect": "Desde el primer instante sale neutra, con el nombre: EVE no se asoma ni en la pestaña ni en la pantalla.",
     "tag": null
+   },
+   {
+    "id": "sup-discreto-apagar",
+    "what": "Como Super Admin, apaga el modo discreto. Luego abre el link de siempre y la dirección neutra.",
+    "expect": "Apagarlo pide confirmar. Sale «Listo: quedó apagado» un momento. La entrada en el link de siempre vuelve a decir EVE; desde la dirección neutra sale neutra y sin nombre («Ingresa»).",
+    "tag": "datos"
    },
    {
     "id": "adm2-flujo",

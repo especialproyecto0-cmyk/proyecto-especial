@@ -128,7 +128,7 @@ function AdminSecuritySheet({ user, status, onChanged, onClose }) {
             confirmLabel="Usar este celular"
             confirm={async (code) => {
               await api.post('/auth/two-factor/phone/confirm', { code })
-              done('Listo: EVE quedó con tu celular nuevo. El de antes ya no sirve.')
+              done('Listo: quedó tu celular nuevo. El de antes ya no sirve.')
             }}
           />
         )}

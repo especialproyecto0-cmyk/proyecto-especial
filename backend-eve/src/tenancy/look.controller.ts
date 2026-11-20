@@ -1,7 +1,7 @@
 import { BadRequestException, Controller, Get, Headers, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { TenancyService } from './tenancy.service.js';
-import { DEFAULT_DISCREET_NAME, cleanDiscreetName, discreetManifest, isNeutralHost } from './look.js';
+import { DEFAULT_DISCREET_NAME, cleanDiscreetName, discreetManifest, lookAnswer } from './look.js';
 import { corsOrigins, originAllowed } from '../shared/cors-origins.js';
 
 // Lo que necesita la app ANTES de que alguien entre, para verse discreta (ver
@@ -10,11 +10,13 @@ import { corsOrigins, originAllowed } from '../shared/cors-origins.js';
 export class LookController {
   constructor(private readonly tenancy: TenancyService) {}
 
-  // GET /look?host=… — ¿la app se abrió desde la dirección neutra? Solo dice sí
-  // o no: no le cuenta a nadie cuál es la dirección neutra.
+  // GET /look?host=… — ¿la entrada sale neutra? Sí, con el modo discreto de toda la
+  // app prendido (con su nombre) o si se abrió desde la dirección neutra (sin nombre).
+  // No le cuenta a nadie cuál es la dirección neutra. La app lo pregunta cada vez que
+  // abre, antes de mostrar EVE (ver docs/adr/0015).
   @Get()
   look(@Query('host') host: unknown) {
-    return { neutral: isNeutralHost(host, this.tenancy.neutralHost()) };
+    return lookAnswer(host, this.tenancy.look());
   }
 
   // GET /look/manifest.webmanifest?name=… — la app instalada con el nombre

@@ -2,6 +2,9 @@
 
 - Estado: Aceptado (11 nov 2026). Ver `docs/contexto.md`, punto 41. Maqueta (privada):
   https://claude.ai/artifact/2PecMDmPJ3BAG1enkQQ9it
+- **20 nov 2026: el modo discreto ya no es por campaña.** Es uno solo para toda la app, también para el Admin, y la
+  entrada sale neutra desde cualquier dirección (ADR 0015). Lo demás de aquí (el nombre, el ícono, la dirección
+  neutra, el manifiesto, los textos sin EVE) sigue igual.
 
 ## Contexto
 

@@ -15,7 +15,7 @@ import PlatformGoogleMaps from './PlatformGoogleMaps.jsx'
 import PlatformSecurity from './PlatformSecurity.jsx'
 import PlatformMovements from './PlatformMovements.jsx'
 import HistoryView from './HistoryView.jsx'
-import { CampaignDiscreet, DiscreetBadge, DiscreetCreateFields, NeutralAddressCard } from './PlatformDiscreet.jsx'
+import { DiscreetModeCard, NeutralAddressCard } from './PlatformDiscreet.jsx'
 import { AdminTwoFactorCreateField, CampaignAdminTwoFactor } from './PlatformAdminTwoFactor.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
@@ -28,7 +28,7 @@ const TYPE_HELP = {
 }
 const count = (n, one, many) => `${n.toLocaleString('es-CO')} ${n === 1 ? one : many}`
 // adminTwoFactor: la verificación en dos pasos del Admin sale prendida en las campañas nuevas (punto 48)
-const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: '', discreet: false, discreetName: '', adminTwoFactor: true }
+const EMPTY_FORM = { name: '', type: 'edil', adminFirstName: '', adminLastName: '', adminTwoFactor: true }
 
 const TABS = [
   { id: 'campaigns', label: 'Campañas' },
@@ -281,6 +281,10 @@ function PlatformDashboard({ user, onLogout }) {
           <>
             {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2 mb-4">{error}</p>}
 
+            {/* El modo discreto es uno solo para toda la app (ver PlatformDiscreet.jsx y docs/adr/0015) */}
+            <DiscreetModeCard />
+            <NeutralAddressCard />
+
             <div className="space-y-3 mb-8">
               {loading && <p className="text-sm text-gray-500">Cargando campañas...</p>}
               {campaigns.map((c) => (
@@ -304,8 +308,6 @@ function PlatformDashboard({ user, onLogout }) {
                 />
               ))}
             </div>
-
-            <NeutralAddressCard />
 
             <div className="bg-white rounded-lg shadow p-4">
               <h2 className="font-medium text-gray-800 mb-4">Nueva campaña</h2>
@@ -333,8 +335,6 @@ function PlatformDashboard({ user, onLogout }) {
                     <input type="text" className={inputClass} {...field('adminLastName')} />
                   </div>
                 </div>
-                {/* Modo discreto (ver PlatformDiscreet.jsx): mejor desde que se crea */}
-                <DiscreetCreateFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
                 {/* Verificación en dos pasos del Admin (ver PlatformAdminTwoFactor.jsx) */}
                 <AdminTwoFactorCreateField value={form.adminTwoFactor} onChange={(adminTwoFactor) => setForm((f) => ({ ...f, adminTwoFactor }))} />
                 <button
@@ -491,9 +491,7 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
               {TYPE_LABEL[c.type] ?? c.type}
             </span>
             {!c.active && <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">Suspendida</span>}
-            <DiscreetBadge campaign={c} />
           </div>
-          {c.discreet && <p className="text-xs text-gray-500 mt-0.5">La gente de fuera ve «{c.discreetName}». El Admin sí ve EVE.</p>}
           {c.responsible && (
             <p className="text-xs text-gray-400 mt-0.5">
               Responsable: {c.responsible.name ?? '—'} · usuario <span className="font-mono text-gray-600">{c.responsible.username}</span>
@@ -623,7 +621,6 @@ function CampaignCard({ campaign: c, entering, onEnter, onChanged, onManageDigit
       </div>
 
       {!editing && <CampaignAdminTwoFactor campaign={c} onChanged={onChanged} onNewPassword={setCredentials} />}
-      {!editing && <CampaignDiscreet campaign={c} onChanged={onChanged} />}
 
       {deleting && (
         <div className="mt-3 bg-red-50 border border-red-200 rounded p-3 text-sm">

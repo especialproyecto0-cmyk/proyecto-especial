@@ -225,6 +225,8 @@ campo no la tienen. No se guarda la IP.
     cambió permisos; nada del Super Admin para el Admin (aceptado, punto 11).
   - [0014](adr/0014-auxiliar-del-visor.md) El Auxiliar del Visor: una cuenta propia que trabaja en la libreta de
     su Visor, ve solo sus notas y borra solo lo suyo (aceptado, punto 60).
+  - [0015](adr/0015-modo-discreto-en-toda-la-app.md) Modo discreto en toda la app: un solo interruptor del Super Admin
+    (aceptado, punto 61; reemplaza la parte «por campaña» del 0011).
 
 ## 9. Propuestas y pendientes
 
@@ -1244,7 +1246,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - QA: `[con-ped-historial]` y `[pdg-sin-historial]` en `qa/escribe/e2e/52-historial-pedagogos.spec.mjs`;
       `[pdg-nota]` ya no espera ver la nota en el historial del pedagogo.
 
-41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Hecho, en main (11 nov 2026; ADR 0011)**,
+41. **Modo discreto: que la gente de fuera no vea el nombre EVE** — **Hecho, en main (11 nov 2026; ADR 0011)**;
+    desde el 20 nov es uno solo para toda la app, también para el Admin (punto 61, ADR 0015),
     aprobado con «dale, hazlo así como recomiendas». El usuario: «como el modo incógnito, básicamente no saldrá nada con el nombre de
     EVE, ni en mensajes, ni en nada de eso, a los roles que usa la gente externa, ni siquiera el título de la
     página; que uno lo active para toda la campaña […] la idea es que la gente no sepa qué página es».
@@ -2044,7 +2047,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         más que la base rechazaba); la QA no lo vio porque la prueba no abría sus contactos. Ahora la prueba los abre y
         una prueba del servidor revisa los parámetros de cada consulta de contactos.
 
-61. **Modo discreto para toda la app** — **Propuesta (20 nov 2026), sin empezar.** El usuario: «¿cómo está hecho el
+61. **Modo discreto para toda la app** — **Hecho, en la rama (20 nov 2026; ADR 0015)**, con «ok, solo cuidado pones ese
+    mensaje permanente, hazlo» (el aviso de «prendido» del Super Admin no se queda fijo). El usuario: «¿cómo está hecho el
     modo restringido? siento que se pensó mal, es para aplicar a toda la app: apenas lo habilite y alguien busque la app
     con el link, enseguida le cambia para toda la app, o sea también campañas, todas en general».
     - **Cómo está hoy** (punto 41, ADR 0011): un interruptor **por campaña**. La campaña que no se prende sigue con EVE;
@@ -2057,7 +2061,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Prendido, cualquiera que abra el link, desde cualquier dirección y en cualquier equipo, ve la app neutra desde
         el primer instante: la página arranca neutra y solo pasa a EVE si el servidor dice que está apagado. Vale para
         todas las campañas, también las nuevas, y para todos los roles.
-      - Quien ya está adentro ve el cambio en menos de 30 s, sin volver a entrar.
+      - Quien ya está adentro ve el cambio en menos de un minuto, sin volver a entrar.
       - Lo que se reparte (mensajes del ayudante y del auxiliar, credenciales del digitador) sale sin EVE y con la
         dirección neutra si ya hay una.
       - Sigue sin taparse solo con el interruptor: la dirección de la página (hace falta el dominio neutro), la app ya
@@ -2075,7 +2079,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Configuración del Admin con el aviso;
     - los mensajes y credenciales que se reparten.
 
-    No se programa nada hasta el «dale».
+    **Cómo quedó:**
+    - Servidor: `discreet` y `discreetName` en `public.platform_settings`, en memoria en cada servidor
+      (`TenancyService.look()`, se repasa cada 10 s). La primera vez, si alguna campaña tenía el modo de antes, queda
+      prendido para toda la app (`lookFromCampaigns`). Rutas `GET`/`PATCH /platform/discreet-mode` (solo el Super
+      Admin); crear o cambiar una campaña ya no lo toca. `GET /look` responde `{ neutral, discreet, name }`. La entrada,
+      el cambio de vista, «Entrar como soporte» y el «sigo aquí» traen el modo de toda la app (`userLook`). El aviso al
+      celular del encargado de punto y la app de autenticación del Admin (al activar o cambiar de celular) van con el
+      nombre neutro.
+    - Pantallas (`utils/look.js`): EVE solo para el Super Admin. La app pregunta `/look` cada vez que abre y, hasta
+      saberlo, sale neutra; `index.html` ya no repone un EVE guardado. Super Admin › Campañas: la tarjeta «Modo
+      discreto en toda la app» (interruptor con confirmación, nombre, cómo se ve) y la dirección neutra, arriba de la
+      lista; las campañas ya no tienen el suyo. El «Listo» de prender o apagar se va solo a los 6 s. El Admin: su menú
+      y su pestaña con el nombre neutro, y en Configuración «Toda la app está en modo discreto» (sin decir EVE).
+    - Textos sin EVE también para el Admin: las pantallas de dos pasos («Entrar», el código de la app), «quedó tu
+      celular nuevo», Distancia a pie («la app mide…»).
+    - Pruebas: servidor 1.120 (nuevas: el modo de toda la app, el paso de las campañas, `/look`, la ruta del Super
+      Admin, la app de autenticación con nombre neutro), pantallas 803 (`look.test.js` rehecho); la matriz de permisos
+      con las dos rutas nuevas. QA que escribe `53-modo-discreto` rehecha: [sup-discreto] [sup-discreto-gente]
+      [sup-discreto-admin] [sup-discreto-link] (un celular nuevo y uno que ya había visto EVE: la pestaña nunca dice
+      EVE) [sup-discreto-apagar]. Al correrla apareció que el aviso del Admin decía «EVE»: se cambió.
+    - Visto en el navegador (computador y celular): en un celular nuevo 4× más lento la entrada sale «Ingresar» y a
+      los 0,9 s el nombre neutro, sin pasar por EVE; el líder y el Admin, con el nombre neutro desde que abren. La base
+      de prueba quedó como estaba.
+    - Base grande: no cambia ninguna lista ni descarga «de todos»; lo nuevo es una pregunta (`/look`) al abrir, que el
+      servidor responde de memoria.
 
 ## 10. Historial de entregas
 

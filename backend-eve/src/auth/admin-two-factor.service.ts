@@ -7,6 +7,8 @@ import { schemaFor } from '../tenancy/entities.js';
 import { InMemoryLoginAttempts, LoginAttempts, LoginAttemptsBase } from './login-attempts.service.js';
 import type { Connection } from './client-connection.js';
 import { cleanCode, groupedSecret, isRecoveryShape, matchStep, newRecoveryCodes, newSecret, otpauthUrl, RECOVERY_CODES } from './totp.js';
+import { TenancyService } from '../tenancy/tenancy.service.js';
+import { userLook } from '../tenancy/look.js';
 import { seal, unseal } from './secret-box.js';
 import { hashCodes, inPanel, TICKET_MINUTES, WRONG_CODE, WRONG_NEW_CODE } from './two-factor.service.js';
 
@@ -50,6 +52,8 @@ export class AdminTwoFactorService {
     private readonly main: DataSource,
     private readonly jwt: JwtService,
     @Optional() attempts?: LoginAttempts,
+    // El modo discreto de toda la app (ver docs/adr/0015): el nombre en su app de autenticación
+    @Optional() private readonly tenancy?: TenancyService,
   ) {
     this.attempts = attempts ?? new InMemoryLoginAttempts();
   }
@@ -273,7 +277,10 @@ export class AdminTwoFactorService {
        ON CONFLICT ("userId") DO UPDATE SET "totpPendingSecret" = EXCLUDED."totpPendingSecret", "updatedAt" = now()`,
       [t.userId, seal(secret)],
     );
-    return { secret: groupedSecret(secret), otpauthUrl: otpauthUrl(secret, t.username), account: t.username };
+    // Con el modo discreto prendido, en la app de autenticación del Admin queda el nombre neutro
+    const look = userLook(this.tenancy?.look?.());
+    const issuer = look.discreet ? (look.discreetName ?? 'EVE') : 'EVE';
+    return { secret: groupedSecret(secret), otpauthUrl: otpauthUrl(secret, t.username, issuer), account: t.username, issuer };
   }
 
   // La clave nueva queda como la de su celular. recoveryCodes: al activarla, los primeros; al

@@ -1,10 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Campaign } from './campaign.entity.js';
 
-// Modo discreto (ver docs/adr/0011): la gente de fuera de una campaña discreta
-// (todos menos el Admin) no ve el nombre EVE. En vez de EVE ve un nombre
-// neutro, con un ícono sin letras; y entra por una dirección neutra, una para
-// toda la plataforma, que también llevan los mensajes que se reparten.
+// Modo discreto (ver docs/adr/0011 y 0015): uno solo para toda la app, lo prende el
+// Super Admin. Prendido, nadie (menos el Super Admin dentro de su panel) ve el nombre
+// EVE: ve un nombre neutro, con un ícono sin letras, desde la entrada. La dirección
+// neutra, una para toda la plataforma, la llevan los mensajes que se reparten.
 
 export const DEFAULT_DISCREET_NAME = 'Registro';
 export const DISCREET_NAME_MAX = 30;
@@ -50,15 +50,45 @@ export function isNeutralHost(host: unknown, neutralHost: string | null): boolea
   return h === neutralHost || h === `www.${neutralHost}`;
 }
 
-// Lo de la campaña que necesita la app para verse discreta. La dirección
-// neutra solo va a las campañas discretas.
-export function campaignLook(campaign: Pick<Campaign, 'discreet' | 'discreetName'> | undefined, neutralHost: string | null) {
-  const discreet = campaign?.discreet === true;
+// El modo discreto de toda la app (ver docs/adr/0015), como lo tiene cada servidor en memoria
+export interface PlatformLook {
+  discreet: boolean;
+  // null = «Registro»
+  discreetName: string | null;
+  neutralHost: string | null;
+}
+
+export const LOOK_OFF: PlatformLook = Object.freeze({ discreet: false, discreetName: null, neutralHost: null });
+
+// Lo que necesita la app de quien entra para verse discreta (va con su campaña). La
+// dirección neutra solo va con el modo prendido: los mensajes que se reparten la llevan.
+export function userLook(look: PlatformLook | undefined) {
+  const discreet = look?.discreet === true;
   return {
     discreet,
-    discreetName: discreet ? campaign?.discreetName || DEFAULT_DISCREET_NAME : null,
-    neutralHost: discreet ? neutralHost : null,
+    discreetName: discreet ? look?.discreetName || DEFAULT_DISCREET_NAME : null,
+    neutralHost: discreet ? (look?.neutralHost ?? null) : null,
   };
+}
+
+// GET /look, antes de saber quién entra: neutra si el modo está prendido (con su nombre), o si
+// se abrió desde la dirección neutra (sin nombre). No cuenta cuál es la dirección neutra.
+export function lookAnswer(host: unknown, look: PlatformLook | undefined) {
+  const discreet = look?.discreet === true;
+  return {
+    neutral: discreet || isNeutralHost(host, look?.neutralHost ?? null),
+    discreet,
+    name: discreet ? look?.discreetName || DEFAULT_DISCREET_NAME : null,
+  };
+}
+
+// Al pasar al modo de toda la app (ADR 0015), una sola vez: si alguna campaña estaba discreta, el
+// modo queda prendido para todas (nadie que estaba tapado queda a la vista), con el primer nombre
+// propio que tuviera alguna. Si ninguna lo estaba, queda apagado.
+export function lookFromCampaigns(campaigns: Array<Pick<Campaign, 'discreet' | 'discreetName'>>): Pick<PlatformLook, 'discreet' | 'discreetName'> {
+  const discreet = campaigns.filter((c) => c.discreet === true);
+  if (discreet.length === 0) return { discreet: false, discreetName: null };
+  return { discreet: true, discreetName: discreet.find((c) => c.discreetName)?.discreetName ?? null };
 }
 
 // El manifiesto de la app instalada con un nombre propio (el de «Registro» es

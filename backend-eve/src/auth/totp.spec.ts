@@ -62,6 +62,10 @@ describe('El código de 6 números (TOTP)', () => {
     expect(otpauthUrl('ABC', 'super')).toBe(
       'otpauth://totp/EVE%3Asuper?secret=ABC&issuer=EVE&algorithm=SHA1&digits=6&period=30',
     );
+    // El Admin con el modo discreto de toda la app: el nombre neutro (ADR 0015)
+    expect(otpauthUrl('ABC', 'ana.admin', 'Agenda Sur')).toBe(
+      'otpauth://totp/Agenda%20Sur%3Aana.admin?secret=ABC&issuer=Agenda%20Sur&algorithm=SHA1&digits=6&period=30',
+    );
     expect(groupedSecret('ABCDEFGHIJ')).toBe('ABCD EFGH IJ');
   });
 });

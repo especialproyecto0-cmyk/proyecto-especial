@@ -2142,6 +2142,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       tardar hasta un día y a veces le pregunta a la persona si acepta el ícono nuevo); en iPhone se queda el de antes
       hasta que la instalen de nuevo.
 
+    Maqueta de los puntos 62 y 63 (privada): https://claude.ai/artifact/1UALuiodLWkShYNhkJGjg2, con «hazme las
+    maquetas» (20 nov). Tiene: Campañas con la línea plegada y la línea en cada caso (prendido, apagado, sin dirección
+    neutra, recién guardado); la tarjeta abierta con el nombre, la galería de íconos y colores (se puede tocar) y la
+    dirección neutra; «Subir el tuyo» (recortar y usar); la entrada y la app instalada con el ícono nuevo; el aviso del
+    Admin en una línea. Se dibujó con la galería y además subir (lo recomendado); falta que el usuario lo confirme. No
+    se programa nada hasta el «dale».
+
 ## 10. Historial de entregas
 
 - **20 nov 2026** — Punto 61 subido a main, con «SUBELO A MAIN» (main no había avanzado). Antes, la revisión rápida de

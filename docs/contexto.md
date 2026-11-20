@@ -2109,6 +2109,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Base grande: no cambia ninguna lista ni descarga «de todos»; lo nuevo es una pregunta (`/look`) al abrir, que el
       servidor responde de memoria.
 
+62. **Modo discreto: que la tarjeta del Super Admin no estorbe** — **Propuesta (20 nov 2026), sin empezar.** El
+    usuario: «quedó bien, pero no es necesario que lo tenga de manera permanente esa pestaña, hazle algo que pueda
+    ocultar o algo así para que no estorbe».
+    - Hoy, arriba de Super Admin › Campañas van dos tarjetas grandes («Modo discreto en toda la app» y «Dirección
+      neutra») que empujan la lista de campañas hacia abajo, aunque se tocan muy pocas veces.
+    - **Recomendado: plegarlas en una sola línea.**
+      - Cerrada, como sale siempre al entrar: una franja delgada arriba de la lista, «Modo discreto: prendido · la
+        gente ve «Agenda Sur»» y el botón «Cambiar ▾». Apagado: «Modo discreto: apagado», en gris. Sin dirección
+        neutra, al final «· sin dirección neutra».
+      - «Cambiar ▾» abre todo lo de hoy en una sola tarjeta: el interruptor, el nombre, la vista previa y la dirección
+        neutra. «Cerrar ▴» la pliega. No recuerda que quedó abierta: siempre arranca cerrada.
+      - Pasa de unos 600 px a una línea; la lista de campañas queda arriba.
+    - Otra opción: llevarlo a su propia pestaña del menú del Super Admin y no dejar nada en Campañas. Contra: no se
+      ve de un vistazo si está prendido.
+    - El aviso del Admin en Configuración, igual: una línea («Toda la app está en modo discreto: «Agenda Sur»») con
+      «Ver más ▾».
+
 ## 10. Historial de entregas
 
 - **20 nov 2026** — Punto 61 subido a main, con «SUBELO A MAIN» (main no había avanzado). Antes, la revisión rápida de

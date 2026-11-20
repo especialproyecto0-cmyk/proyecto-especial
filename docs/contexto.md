@@ -2062,8 +2062,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         dirección neutra si ya hay una.
       - Sigue sin taparse solo con el interruptor: la dirección de la página (hace falta el dominio neutro), la app ya
         instalada con el nombre EVE (hay que instalarla de nuevo) y los rastros en el código.
-    - **Por decidir:** si el Admin también lo ve neutro; si el panel del Super Admin también; si se quita el
-      interruptor de cada campaña o quedan los dos.
+    - **Decidido** («dale, hazme la maqueta así como recomiendas», 20 nov):
+      - el Admin también lo ve neutro;
+      - el Super Admin sigue viendo EVE dentro de su panel; su entrada sale neutra como la de todos;
+      - se quita el interruptor de cada campaña: queda uno solo, con un solo nombre.
+
+    Maqueta (privada): https://claude.ai/artifact/CmEpeCwJULPaLbG8Pk2gSq. Tiene:
+    - Super Admin › Campañas: el interruptor único, el nombre, la dirección neutra, cómo se ve y las campañas sin
+      interruptor propio; la ventana para confirmar antes de prenderlo;
+    - la entrada desde el link de siempre en un celular nuevo, hoy (dice EVE) y con el cambio (neutra);
+    - un líder ya adentro;
+    - Configuración del Admin con el aviso;
+    - los mensajes y credenciales que se reparten.
+
+    No se programa nada hasta el «dale».
 
 ## 10. Historial de entregas
 

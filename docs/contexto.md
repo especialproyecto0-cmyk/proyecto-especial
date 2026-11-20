@@ -2109,7 +2109,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Base grande: no cambia ninguna lista ni descarga «de todos»; lo nuevo es una pregunta (`/look`) al abrir, que el
       servidor responde de memoria.
 
-62. **Modo discreto: que la tarjeta del Super Admin no estorbe** — **Hecho, en la rama (20 nov 2026; ADR 0015)**, con «dale
+62. **Modo discreto: que la tarjeta del Super Admin no estorbe** — **Hecho, en main (20 nov 2026; ADR 0015)**, con «dale
     también de dejarlo sin nada […] hazlo» (ver el punto 63). El
     usuario: «quedó bien, pero no es necesario que lo tenga de manera permanente esa pestaña, hazle algo que pueda
     ocultar o algo así para que no estorbe».
@@ -2127,7 +2127,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El aviso del Admin en Configuración, igual: una línea («Toda la app está en modo discreto: «Agenda Sur»») con
       «Ver más ▾».
 
-63. **Modo discreto: cambiar el ícono cuando quiera** — **Hecho, en la rama (20 nov 2026; ADR 0015)**, con «dale también de
+63. **Modo discreto: cambiar el ícono cuando quiera** — **Hecho, en main (20 nov 2026; ADR 0015)**, con «dale también de
     dejarlo sin nada, o sea sin que salga ni título ni ícono, solo el login, déjale la opción, hazlo». El usuario: «¿será
     que algo para que pueda cambiar el ícono cuando quiera? Me gustaría, eso puede confundir a la gente y eso me gusta,
     cuando yo quiera».
@@ -2178,6 +2178,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **20 nov 2026** — Puntos 62 y 63 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
+  rápida de seguridad (fase 3): las rutas del ícono solo del Super Admin, la de las imágenes sin sesión sirve solo
+  los cinco tamaños como PNG con `nosniff` y de memoria, el servidor revisa que sean PNG del tamaño justo y no muy
+  pesados; sin hallazgos. QA completa con todo (5.190 + 144, 0 fallaron). Chequeo de escala con la base grande: 64
+  revisadas, 14 en falla y 4 avisos, los mismos informes pesados de antes (Totales por coordinador pasó de falla a
+  aviso) y Gráficas y Configuración con aviso; este cambio no toca esas pantallas. Se subió con la misma excepción ya
+  conocida por el usuario.
 - **20 nov 2026** — Puntos 62 y 63 (en la rama; ADR 0015): el modo discreto plegado en una línea arriba de las
   campañas (y el aviso del Admin, con «Ver más»), el ícono que se puede cambiar (galería de 12 dibujos y 8 colores, o
   una imagen propia recortada) y «Nada: solo el formulario para entrar». Servidor 1.127 pruebas, pantallas 811, lint

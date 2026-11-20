@@ -888,6 +888,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El día grande: una segunda copia del servidor 2 o 3 días y revisar `max_connections`.
     - Versionado de las fotos en S3 con regla de 90 días.
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
+    - **Actualizado el 20 nov 2026** (pedido del usuario: 10 meses, enero a octubre de 2027, a máxima
+      capacidad desde el primer mes, 300 mil fotos, 300 mil registros, 300 conectadas al día y ~1.000 el día
+      de elecciones; 6 horas de uso por persona; servidor 2 vCPU/2 GB y base 4 vCPU/4 GB al 25 % de uso
+      promedio; CloudFront; sin Google pagado; TRM $3.240; IVA 19 %, banco 3 % e imprevistos 10 %):
+      **~$436.000 al mes esperado** (~US$135), enero ~$492.000 por el dominio y octubre ~$460.000 por el día
+      de elecciones y la segunda copia del servidor; ~$4,36 millones en 10 meses. **Techo** (todo lo asignado
+      usado las 24 horas): ~$932.000 al mes. Railway es el 75 % y Vercel el 20 %; las fotos con CloudFront
+      quedan dentro de lo gratis. Google pagado para toda la campaña, si se activa: ~US$3.900 una vez (con
+      impuestos). Excel con fórmulas y supuestos editables: se le entregó al usuario, no está en el repositorio.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
 36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
@@ -2178,6 +2187,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **20 nov 2026** — Presupuesto mensual de la app a máxima capacidad (punto 35, actualizado): Excel con fórmulas para
+  enero a octubre de 2027 (supuestos editables, mes a mes, resumen y techo), entregado al usuario fuera del
+  repositorio. Esperado ~$436.000 al mes y techo ~$932.000. No incluye el personal.
 - **20 nov 2026** — Puntos 62 y 63 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
   rápida de seguridad (fase 3): las rutas del ícono solo del Super Admin, la de las imágenes sin sesión sirve solo
   los cinco tamaños como PNG con `nosniff` y de memoria, el servidor revisa que sean PNG del tamaño justo y no muy

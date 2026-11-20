@@ -2244,6 +2244,26 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         seguridad antes de main.
       - Por definir con el usuario: si quien entregó puede corregir (cambiar la foto) mientras esté abierta y si el
         Admin puede borrar una entrega equivocada; si también aplica a las campañas Edil.
+    - **Decidido (20 nov)**, el usuario: «1. sí, 2. sí, 3. no, regálame las maquetas»:
+      - quien entregó puede corregir su entrega (cambiar la foto o la nota) mientras la actividad esté abierta; al
+        cerrarla ya no;
+      - el Admin puede borrar una entrega equivocada, con el motivo, y queda en el Historial;
+      - no va para las campañas Edil (sus rutas no entran en la lista blanca).
+      - Siguiente paso: la maqueta (Admin, pestaña del coordinador y del pedagogo); se programa solo con su «dale».
+
+    Maqueta (privada, 13 pantallas): https://claude.ai/artifact/P4M1Ys8XUVbnQ5iwegCAkG. Tiene:
+    - Admin › Campo › **Actividades** (nueva en el menú): las abiertas con su avance y las cerradas; la ventana
+      «Nueva actividad»; cómo va una (por coordinador, por quién entregó y las entregas con foto); la ventana para
+      borrar una entrega con el motivo; Pedagogía › Asignaciones con «Ve en el celular» por pedagogo; la ficha del
+      líder con sus actividades.
+    - Celular del coordinador: «Qué ver: Digitar · Mis Líderes · Actividades», la lista con «Faltan» y «Entregadas»,
+      entregar con foto, una ya entregada con «Cambiar la foto o la nota» y una que entregó otra persona.
+    - Celular del pedagogo: «Visitas · Actividades» y el de «solo Actividades» sin ninguna abierta.
+    - Supuestos de la maqueta, para confirmar: el Admin elige si es para todos los líderes o solo los de unos
+      coordinadores; una cerrada se puede volver a abrir; si hay varias abiertas, se elige cuál en el celular; el
+      avance del coordinador cuenta también lo que entregaron los pedagogos a sus líderes; por pedagogo, «Visitas y
+      Actividades» (como viene), «Solo Visitas» o «Solo Actividades»; en el celular del pedagogo las dos opciones
+      van arriba, como las del coordinador; al borrar una entrega, el líder vuelve a «Faltan» y la foto se borra.
 
 ## 10. Historial de entregas
 

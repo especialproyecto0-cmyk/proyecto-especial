@@ -2109,7 +2109,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Base grande: no cambia ninguna lista ni descarga «de todos»; lo nuevo es una pregunta (`/look`) al abrir, que el
       servidor responde de memoria.
 
-62. **Modo discreto: que la tarjeta del Super Admin no estorbe** — **Propuesta (20 nov 2026), sin empezar.** El
+62. **Modo discreto: que la tarjeta del Super Admin no estorbe** — **Hecho, en la rama (20 nov 2026; ADR 0015)**, con «dale
+    también de dejarlo sin nada […] hazlo» (ver el punto 63). El
     usuario: «quedó bien, pero no es necesario que lo tenga de manera permanente esa pestaña, hazle algo que pueda
     ocultar o algo así para que no estorbe».
     - Hoy, arriba de Super Admin › Campañas van dos tarjetas grandes («Modo discreto en toda la app» y «Dirección
@@ -2126,7 +2127,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El aviso del Admin en Configuración, igual: una línea («Toda la app está en modo discreto: «Agenda Sur»») con
       «Ver más ▾».
 
-63. **Modo discreto: cambiar el ícono cuando quiera** — **Propuesta (20 nov 2026), sin empezar.** El usuario: «¿será
+63. **Modo discreto: cambiar el ícono cuando quiera** — **Hecho, en la rama (20 nov 2026; ADR 0015)**, con «dale también de
+    dejarlo sin nada, o sea sin que salga ni título ni ícono, solo el login, déjale la opción, hazlo». El usuario: «¿será
     que algo para que pueda cambiar el ícono cuando quiera? Me gustaría, eso puede confundir a la gente y eso me gusta,
     cuando yo quiera».
     - Hoy el ícono neutro es uno fijo (`frontend-eve/public/neutral/`: las tres rayas sobre gris azulado).
@@ -2142,12 +2144,36 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       tardar hasta un día y a veces le pregunta a la persona si acepta el ícono nuevo); en iPhone se queda el de antes
       hasta que la instalen de nuevo.
 
+    **Cómo quedó (puntos 62 y 63):**
+    - Super Admin › Campañas: la línea «Modo discreto: … · la gente ve «…»» (apagado, «sin dirección neutra» o «la
+      entrada sin nombre ni ícono») con «Cambiar ▾», que abre en una sola tarjeta el interruptor (con confirmación),
+      «Qué ve la gente en la entrada» (el nombre y el ícono, o «Nada: solo el formulario para entrar»), el nombre, la
+      galería (12 dibujos, 8 colores), «Subir el tuyo» (ventana para mover y acercar la imagen), «Volver al ícono de
+      siempre», la vista previa, «Guardar los cambios» y la dirección neutra. El «Listo» se va a los 6 s.
+    - El ícono: el navegador arma los PNG de cada tamaño (`frontend-eve/src/utils/neutralIcons.js`) y el servidor
+      solo revisa que sean PNG del tamaño justo y no muy pesados (`cleanIconUpload` en `tenancy/look.ts`). Se guardan
+      en `public.platform_icons`; `GET /look/icon/<tamaño>.png?v=` los sirve sin sesión (también en la Edil), de
+      memoria y con la versión en la dirección. Rutas del Super Admin: `PUT`/`DELETE /platform/discreet-mode/icon`.
+      Lo llevan la pestaña, la entrada, el menú, el aviso del Admin, la app instalada (manifiesto del servidor) y el
+      aviso al celular del encargado de punto.
+    - «Sin nada»: la entrada solo con el formulario, la pestaña sin título y con un ícono en blanco
+      (`public/neutral/blank.png`), el menú sin nombre; la app instalada usa el nombre y el ícono escogidos.
+    - El aviso del Admin en Configuración: una línea con «Ver más ▾».
+    - Pruebas: servidor 1.127 (nuevas: revisión de las imágenes, la ruta pública con su caché, el manifiesto con el
+      ícono, guardar, servir y quitar el ícono), pantallas 811 (`neutralIcons.test.js` nuevo, `look.test.js`); la
+      matriz de permisos con las tres rutas nuevas. QA que escribe `53-modo-discreto`: 7 pruebas, con
+      [sup-discreto-icono] (galería, imagen propia recortada y volver al de siempre) y [sup-discreto-sinnada].
+    - Visto en el navegador (computador y celular): la línea plegada, la tarjeta abierta, la ventana de subir, la
+      entrada con el ícono nuevo (celular 4× más lento) y la entrada «sin nada» (solo el formulario, pestaña sin
+      título). La base de prueba quedó como estaba.
+    - Base grande: no cambia ninguna lista ni descarga «de todos»; las imágenes del ícono se sirven de memoria y el
+      navegador las guarda mientras no cambie la versión.
+
     Maqueta de los puntos 62 y 63 (privada): https://claude.ai/artifact/1UALuiodLWkShYNhkJGjg2, con «hazme las
     maquetas» (20 nov). Tiene: Campañas con la línea plegada y la línea en cada caso (prendido, apagado, sin dirección
     neutra, recién guardado); la tarjeta abierta con el nombre, la galería de íconos y colores (se puede tocar) y la
     dirección neutra; «Subir el tuyo» (recortar y usar); la entrada y la app instalada con el ícono nuevo; el aviso del
-    Admin en una línea. Se dibujó con la galería y además subir (lo recomendado); falta que el usuario lo confirme. No
-    se programa nada hasta el «dale».
+    Admin en una línea. Se dibujó con la galería y además subir (lo recomendado), y así se hizo.
 
 ## 10. Historial de entregas
 

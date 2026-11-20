@@ -463,6 +463,21 @@ reales. Se van tachando a medida que se hacen.
         celular» en Seguridad de tu cuenta con el modo prendido.
       - Avisar a quien ya instaló la app con el nombre EVE que la quite y la
         instale de nuevo.
+- [ ] **Ícono del modo discreto y «sin nada»** (20 nov 2026; puntos 62 y 63
+      del contexto, ADR 0015). Al arrancar se crean solas la tabla
+      `public.platform_icons` y las columnas `discreetBare`, `discreetIconId`,
+      `discreetIconColor`, `discreetIconVersion` y `discreetIconBase` en
+      `public.platform_settings` (sin ícono propio y sin «sin nada»). Al montar:
+      - Escoger el ícono en Super Admin › Campañas › «Modo discreto › Cambiar» y
+        abrir la entrada en una ventana privada: la pestaña y la entrada con él.
+      - Instalar la app en un Android y en un iPhone con el ícono propio:
+        revisar que el ícono quede bien (el de Android a sangre, el del iPhone
+        con las esquinas que pone el iPhone).
+      - Si el servidor de datos va detrás de un proxy, revisar que el aviso al
+        celular del encargado de punto salga con el ícono: usa la dirección
+        pública que vio el servidor al guardar el ícono (`discreetIconBase`).
+        Si sale el de siempre, volver a guardar el ícono desde la dirección
+        pública.
 - [ ] **Los líderes solo ven nombre y cédula** (11 nov 2026; punto 42 del
       contexto). Al montar, se crea sola la columna `leadersOnlyNameAndCedula`
       en `system_settings` de cada campaña, **apagada**: los líderes siguen

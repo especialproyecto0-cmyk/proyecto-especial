@@ -47,6 +47,27 @@ enseguida le cambia para toda la app, también campañas, todas en general». Co
   pasa), el nombre con «Guardar el nombre», la vista de cómo se ve y la dirección neutra. Al prenderlo o apagarlo
   sale «Listo…» unos 6 s y se va.
 
+## Plegado, el ícono y «sin nada» (20 nov 2026, puntos 62 y 63)
+
+El usuario: que la tarjeta «no estorbe», poder cambiar el ícono «cuando quiera» y «dejarlo sin nada: ni título ni
+ícono, solo el login». Con la maqueta (https://claude.ai/artifact/1UALuiodLWkShYNhkJGjg2) y su «dale»:
+
+- **Plegado.** En Super Admin › Campañas, el modo discreto es una línea («Modo discreto: prendido · la gente ve
+  «…»») con «Cambiar ▾»; abierta tiene el interruptor, qué ve la gente en la entrada, el nombre, el ícono y la
+  dirección neutra, y siempre arranca plegada. El aviso del Admin en Configuración, igual: una línea con «Ver más».
+- **El ícono.** Una galería de 12 dibujos neutros y 8 colores, o una imagen propia (PNG o JPG) que se mueve y se
+  acerca dentro de un cuadro. El navegador del Super Admin arma las imágenes PNG de cada tamaño (64 pestaña, 180
+  iPhone, 192 y 512, y una a sangre para Android) y el servidor solo revisa que sean PNG del tamaño justo y no muy
+  pesadas: no abre ni convierte imágenes. Se guardan en `public.platform_icons` y la elección en
+  `platform_settings` (`discreetIconId`, `discreetIconColor`, `discreetIconVersion`). Rutas: `PUT` y `DELETE
+  /platform/discreet-mode/icon` (solo el Super Admin) y `GET /look/icon/<tamaño>.png?v=` sin sesión, en memoria de
+  cada servidor por versión y guardada en el navegador mientras no cambie la versión. Lo llevan la pestaña, la
+  entrada, el menú, el aviso del Admin, el manifiesto de la app instalada y el aviso al celular del encargado de
+  punto (para él se guarda la dirección pública del servidor al guardar el ícono, `discreetIconBase`).
+- **«Nada: solo el formulario para entrar»** (`discreetBare`): la entrada sin nombre ni ícono, la pestaña sin
+  título (el navegador muestra la dirección) y con un ícono en blanco, el menú sin nombre. La app instalada en el
+  celular sí necesita un nombre y un ícono: usa los escogidos.
+
 ## Consecuencias
 
 - Con el modo apagado, cada vez que la app abre sale neutra un instante (lo que tarda en preguntar) y luego EVE.
@@ -55,3 +76,6 @@ enseguida le cambia para toda la app, también campañas, todas en general». Co
 - Los Admin que ya activaron la verificación en dos pasos siguen viendo «EVE» en su app de autenticación hasta que
   usen «Cambiar de celular» con el modo prendido.
 - Ya no se puede tener una campaña discreta y otra no: es todo o nada.
+- El ícono de una app ya instalada no lo cambia la app: en Android lo cambia el celular cuando revisa (puede tardar
+  hasta un día y a veces le pregunta a la persona); en iPhone queda el de antes hasta instalarla de nuevo.
+- Lo que muestre una imagen propia es responsabilidad del Super Admin (que no diga EVE ni el nombre de un candidato).

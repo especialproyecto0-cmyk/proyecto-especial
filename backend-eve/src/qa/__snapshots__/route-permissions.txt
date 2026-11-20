@@ -1,4 +1,25 @@
 GET    /                                                                (cualquiera con sesión)
+GET    /activities                                                      admin, supervisor, viewer
+POST   /activities                                                      admin
+DELETE /activities/:id                                                  admin
+GET    /activities/:id                                                  admin, supervisor, viewer
+PATCH  /activities/:id                                                  admin
+POST   /activities/:id/close                                            admin
+GET    /activities/:id/coordinators                                     admin, supervisor, viewer
+GET    /activities/:id/deliverers                                       admin, supervisor, viewer
+GET    /activities/:id/export.xlsx                                      admin, supervisor
+GET    /activities/:id/leaders                                          admin, supervisor, viewer
+POST   /activities/:id/open                                             admin
+DELETE /activities/deliveries/:id                                       admin
+GET    /activities/leader/:cedula                                       admin, supervisor, viewer
+GET    /activities/mine                                                 coordinator, pedagogo
+POST   /activities/mine/:id/deliveries                                  coordinator, pedagogo
+GET    /activities/mine/:id/leaders                                     coordinator, pedagogo
+GET    /activities/mine/:id/leaders/:cedula                             coordinator, pedagogo
+GET    /activities/mine/:id/photo-ticket                                coordinator, pedagogo
+PATCH  /activities/mine/deliveries/:id                                  coordinator, pedagogo
+GET    /activities/pedagogos                                            admin
+PATCH  /activities/pedagogos/:userId/view                               admin
 DELETE /affiliate-pedagogy/affiliates/:cedula/flag                      pedagogo_afiliados
 PATCH  /affiliate-pedagogy/affiliates/:cedula/flag                      pedagogo_afiliados
 GET    /affiliate-pedagogy/affiliates/:cedula/history                   admin, supervisor, viewer

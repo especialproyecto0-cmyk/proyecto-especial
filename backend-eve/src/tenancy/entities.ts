@@ -67,6 +67,7 @@ import {
   PushSubscription,
 } from '../transport/transport.entities.js';
 import { SensitiveAlertSeen, SensitiveEntry } from '../sensitive-log/sensitive-log.entity.js';
+import { Activity, ActivityDelivery } from '../activities/activity.entities.js';
 
 // Compartido por TODAS las campañas (schema public): el registro de campañas,
 // el Super Admin, los datos "de país" — censo, puestos de votación, la lista
@@ -169,6 +170,9 @@ export const TENANT_ENTITIES = [
   TransportCarRequest,
   // A quién avisar al celular (Web Push; ver docs/adr/0004)
   PushSubscription,
+  // «Actividades» con los líderes: la actividad y cada entrega con su foto (punto 64, ADR 0016)
+  Activity,
+  ActivityDelivery,
 ];
 
 export const ALL_ENTITIES = [...GLOBAL_ENTITIES, ...TENANT_ENTITIES];

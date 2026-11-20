@@ -18,6 +18,7 @@ import { ExternalCrossModule } from './external-cross/external-cross.module.js';
 import { PedagogyModule } from './pedagogy/pedagogy.module.js';
 import { AffiliatePedagogyModule } from './affiliate-pedagogy/affiliate-pedagogy.module.js';
 import { TransportModule } from './transport/transport.module.js';
+import { ActivitiesModule } from './activities/activities.module.js';
 import { GoogleMapsModule } from './google-maps/google-maps.module.js';
 import { LookupModule } from './lookup/lookup.module.js';
 import { CallsModule } from './calls/calls.module.js';
@@ -84,6 +85,8 @@ import { SensitiveLogModule } from './sensitive-log/sensitive-log.module.js';
     NotebookModule,
     AffiliatePedagogyModule,
     TransportModule,
+    // «Actividades» con los líderes (punto 64, ADR 0016)
+    ActivitiesModule,
     GoogleMapsModule,
     LookupModule,
     CallsModule,

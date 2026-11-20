@@ -2,10 +2,10 @@
 // foto de registro (la que tomó el coordinador al digitarlo, de cada registro
 // suyo que entró), la foto del volante del día importante (la que sube su
 // Líder), las de cada visita de Pedagogía de Líderes (líder y casa) y las de
-// cada ronda de Pedagogía de Afiliados. Aquí solo se arma la lista (función
-// pura); person-photos.service.ts las lee.
+// cada ronda de Pedagogía de Afiliados y las de las entregas de Actividades (punto 64). Aquí solo
+// se arma la lista (función pura); person-photos.service.ts las lee.
 
-export type PersonPhotoKind = 'registry' | 'affiliate' | 'leaderVisit' | 'house' | 'affiliateRound';
+export type PersonPhotoKind = 'registry' | 'affiliate' | 'leaderVisit' | 'house' | 'affiliateRound' | 'activity';
 
 export interface PersonPhoto {
   key: string;
@@ -18,6 +18,9 @@ export interface PersonPhoto {
   pedagogoName: string | null;
   status: string | null; // foto del afiliado: pending/approved/rejected; visita: ok/revisit/flagged
   roundName: string | null;
+  // Entregas de Actividades: el nombre de la actividad y el rol de quien la entregó
+  activityName?: string | null;
+  byRole?: string | null;
 }
 
 export interface PersonPhotoRows {
@@ -32,6 +35,16 @@ export interface PersonPhotoRows {
     pedagogoName: string | null;
   }>;
   rounds: Array<{ id: number; photoPath: string; uploadedAt: Date | string; roundName: string | null; pedagogoName: string | null }>;
+  // Las entregas de Actividades (también de cuando ya no era líder: la foto sigue con su cédula)
+  activities?: Array<{
+    id: number;
+    photoPath: string;
+    deliveredAt: Date | string;
+    updatedAt: Date | string;
+    activityName: string | null;
+    byName: string | null;
+    byRole: string | null;
+  }>;
 }
 
 // sign: convierte el camino guardado en una dirección que se pueda ver (null:
@@ -71,6 +84,22 @@ export function buildPersonPhotos(rows: PersonPhotoRows, sign: Sign, canSeeAffil
       { key: `round-${r.id}`, kind: 'affiliateRound', date: r.uploadedAt, pedagogoName: r.pedagogoName, status: null, roundName: r.roundName },
       r.photoPath,
       r.uploadedAt,
+    );
+  }
+  for (const a of rows.activities ?? []) {
+    push(
+      {
+        key: `activity-${a.id}`,
+        kind: 'activity',
+        date: a.deliveredAt,
+        pedagogoName: a.byName,
+        status: null,
+        roundName: null,
+        activityName: a.activityName,
+        byRole: a.byRole,
+      },
+      a.photoPath,
+      a.updatedAt,
     );
   }
   return photos;

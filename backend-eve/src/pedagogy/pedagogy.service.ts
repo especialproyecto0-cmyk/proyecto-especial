@@ -223,6 +223,15 @@ export class PedagogyService {
     });
   }
 
+  // Un pedagogo que el Admin dejó en «Solo Actividades» (Pedagogía › Asignaciones, punto 64): no
+  // usa las visitas. El de siempre (sin marca) y «Solo Visitas», sí.
+  async assertVisitsTab(userId: number): Promise<void> {
+    const [row] = await this.leadersRepository.query(`SELECT "fieldTabs" FROM users WHERE id = $1`, [userId]);
+    if (row?.fieldTabs === 'activities') {
+      throw new ForbiddenException('El admin te dejó solo Actividades: las visitas de Pedagogía no están habilitadas para ti');
+    }
+  }
+
   // ¿El Pedagogo de Líderes puede ver las visitas anteriores? Apagado si no se ha tocado (ver SystemSetting)
   async historyOpenForPedagogos(): Promise<boolean> {
     const setting = await this.settingsRepository?.findOneBy({ id: 1 });

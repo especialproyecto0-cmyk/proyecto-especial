@@ -9,6 +9,7 @@ describe('PedagogyController', () => {
     const createNote = vi.fn().mockResolvedValue({});
     const controller = new PedagogyController({
       createNote,
+      assertVisitsTab: vi.fn().mockResolvedValue(undefined),
     } as unknown as PedagogyService);
     const req = { user: { personCedula: 'ped-1' } };
 
@@ -79,5 +80,15 @@ describe('PedagogyController', () => {
     expect(resolveUnknown).toHaveBeenLastCalledWith(4, 'phone');
     await controller.resolveUnknown(4, {});
     expect(resolveUnknown).toHaveBeenLastCalledWith(4, 'address');
+  });
+
+  // Punto 64: el pedagogo que el Admin dejó en «Solo Actividades» no usa las visitas
+  it('«Solo Actividades»: las visitas no se le entregan', async () => {
+    const getMyLeaders = vi.fn().mockResolvedValue([]);
+    const assertVisitsTab = vi.fn().mockRejectedValue(new Error('solo actividades'));
+    const controller = new PedagogyController({ getMyLeaders, assertVisitsTab } as unknown as PedagogyService);
+    await expect(controller.getMyLeaders({ user: { userId: 7, personCedula: 'ped-1' } })).rejects.toThrow('solo actividades');
+    expect(assertVisitsTab).toHaveBeenCalledWith(7);
+    expect(getMyLeaders).not.toHaveBeenCalled();
   });
 });

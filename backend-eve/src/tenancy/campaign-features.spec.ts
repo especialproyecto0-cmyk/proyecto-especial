@@ -37,6 +37,9 @@ describe('qué puede usar una campaña Edil (en el servidor)', () => {
       ['GET', '/lookup/summary'],
       ['GET', '/lookup/person/123'],
       ['PATCH', '/users/heartbeat'],
+      // Cómo debe verse la app (modo discreto de toda la app): la app lo pregunta al abrir, con la sesión abierta
+      ['GET', '/look'],
+      ['GET', '/look/manifest.webmanifest'],
       // Dónde tiene abierta su sesión y salir
       ['GET', '/auth/sessions'],
       ['POST', '/auth/sessions/6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b/close'],

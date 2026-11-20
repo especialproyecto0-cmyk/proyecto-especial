@@ -72,6 +72,10 @@ const EDIL_ROUTES: Array<[string, RegExp]> = [
   // "En línea" del propio usuario
   ['PATCH', /^\/users\/heartbeat$/],
 
+  // Cómo debe verse la app (modo discreto de toda la app, ADR 0015): la app lo pregunta cada vez
+  // que abre, también con la sesión abierta. Solo lee; no tiene nada de la campaña.
+  ['GET', /^\/look(\/manifest\.webmanifest)?$/],
+
   // Dónde tiene abierta su sesión el admin (abajo en el menú) y «Cerrar
   // sesión», que la saca de esa lista (ver auth/login-sessions.service.ts)
   ['GET', /^\/auth\/sessions$/],

@@ -2047,7 +2047,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         más que la base rechazaba); la QA no lo vio porque la prueba no abría sus contactos. Ahora la prueba los abre y
         una prueba del servidor revisa los parámetros de cada consulta de contactos.
 
-61. **Modo discreto para toda la app** — **Hecho, en la rama (20 nov 2026; ADR 0015)**, con «ok, solo cuidado pones ese
+61. **Modo discreto para toda la app** — **Hecho, en main (20 nov 2026; ADR 0015)**, con «ok, solo cuidado pones ese
     mensaje permanente, hazlo» (el aviso de «prendido» del Super Admin no se queda fijo). El usuario: «¿cómo está hecho el
     modo restringido? siento que se pensó mal, es para aplicar a toda la app: apenas lo habilite y alguien busque la app
     con el link, enseguida le cambia para toda la app, o sea también campañas, todas en general».
@@ -2111,6 +2111,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **20 nov 2026** — Punto 61 subido a main, con «SUBELO A MAIN» (main no había avanzado). Antes, la revisión rápida de
+  seguridad (fase 3) sobre la rama contra main: rutas nuevas solo del Super Admin, `/look` sin sesión dice lo mismo que
+  la entrada y no cuenta la dirección neutra, el nombre neutro validado y escapado, la ruta nueva de la Edil solo lee;
+  sin hallazgos. QA completa con todo (5.165 + 142, 0 fallaron). Chequeo de escala con la base grande: 64 revisadas,
+  15 en falla y 3 avisos, los mismos informes de antes (la tabla completa de 6,3 MB; General de afiliados pegada 12 s
+  en computador y 57 s en el celular) y Gráficas y Configuración con aviso; este punto no cambia ninguna de esas
+  pantallas. Se subió con la misma excepción ya conocida por el usuario: informes de antes, pendientes de aligerar.
 - **20 nov 2026** — Punto 61, modo discreto en toda la app (en la rama; ADR 0015): un solo interruptor del Super
   Admin para todas las campañas y todos los roles, también el Admin; la app pregunta al abrir y no muestra EVE hasta
   saber que está apagado; el «Listo» de prenderlo se va solo; las campañas ya no tienen interruptor propio. Servidor

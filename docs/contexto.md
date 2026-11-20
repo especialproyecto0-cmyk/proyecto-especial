@@ -2176,6 +2176,32 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     dirección neutra; «Subir el tuyo» (recortar y usar); la entrada y la app instalada con el ícono nuevo; el aviso del
     Admin en una línea. Se dibujó con la galería y además subir (lo recomendado), y así se hizo.
 
+64. **Entregas y actividades con los líderes (con foto)** — **Propuesta (20 nov 2026)**; falta el «dale». El usuario:
+    «a veces hacemos actividades a los líderes, ejemplo entregamos anchetas u otras actividades, entonces asignamos a
+    una persona que haga entrega de eso, sería bueno que esa pudiera tomar una foto, sería lo mismo que pedagogía de
+    líderes, no sé si cambiarle el modo o algo así». Propuesta (sesión `claude/dreamy-mendel-nnvhaw`):
+    - **No cambiarle el modo a Pedagogía de Líderes**: allá hay notas, correcciones de dirección y celular, estados
+      revisados e historial de visitas; mezclar entregas ahí ensucia ese historial y sus informes, y el que entrega no
+      siempre es el pedagogo. Mejor algo aparte, **«Entregas»** (Campo), armado como las rondas de Pedagogía de
+      Afiliados: cada entrega es una «ronda» con su nombre.
+    - El Admin crea la entrega: nombre («Anchetas diciembre»), qué se entrega, fecha límite si quiere, a quiénes
+      (todos los líderes, los de unos coordinadores o elegidos uno a uno), si la foto es obligatoria y si pide la
+      ubicación. Reparte los líderes entre los encargados (por coordinador o uno a uno).
+    - Quién entrega: **un rol nuevo, «Encargado de entregas»** (recomendado; se crea en Credenciales como los
+      pedagogos, solo ve las entregas que le asignan) o, si se prefiere, que también se le puedan asignar a los
+      pedagogos de líderes.
+    - En el celular del encargado: su lista de líderes de esa entrega con dirección, celular y cómo llegar;
+      «Entregado» con foto (cámara), quién lo recibió (el líder u otra persona) y nota; o «No se pudo» con el motivo.
+      Funciona sin señal, como lo de los pedagogos.
+    - El Admin (y Supervisor y Visor para consultar): cómo va cada entrega (entregados de cuántos, por encargado y por
+      coordinador), las fotos y el Excel. En la ficha del líder, «Recibió Anchetas diciembre» con su foto.
+    - Escala: hoy es para líderes (cientos); se deja pensado para que más adelante sirva a coordinadores o afiliados
+      (cientos de miles), con las listas por partes. Rol y módulo nuevos: ADR, tablas de cada campaña, fotos con la
+      llave de la campaña y la revisión rápida de seguridad antes de main.
+    - Preguntas al usuario: quién entrega (rol nuevo o pedagogos); solo líderes o también coordinadores y afiliados;
+      foto y ubicación obligatorias; si el coordinador ve qué líderes suyos ya recibieron; si se cuenta la cantidad
+      (por ejemplo 2 anchetas). Con las respuestas, la maqueta.
+
 ## 10. Historial de entregas
 
 - **20 nov 2026** — Puntos 62 y 63 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión

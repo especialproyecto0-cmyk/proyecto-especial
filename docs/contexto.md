@@ -2168,6 +2168,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       título). La base de prueba quedó como estaba.
     - Base grande: no cambia ninguna lista ni descarga «de todos»; las imágenes del ícono se sirven de memoria y el
       navegador las guarda mientras no cambie la versión.
+    - QA completa: la que mira 5.190 bien y la que escribe 144 bien (0 fallaron).
 
     Maqueta de los puntos 62 y 63 (privada): https://claude.ai/artifact/1UALuiodLWkShYNhkJGjg2, con «hazme las
     maquetas» (20 nov). Tiene: Campañas con la línea plegada y la línea en cada caso (prendido, apagado, sin dirección
@@ -2177,6 +2178,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **20 nov 2026** — Puntos 62 y 63 (en la rama; ADR 0015): el modo discreto plegado en una línea arriba de las
+  campañas (y el aviso del Admin, con «Ver más»), el ícono que se puede cambiar (galería de 12 dibujos y 8 colores, o
+  una imagen propia recortada) y «Nada: solo el formulario para entrar». Servidor 1.127 pruebas, pantallas 811, lint
+  y compilación bien; visto en computador y celular. QA completa: la que mira 5.190 bien y la que escribe 144 bien
+  (0 fallaron).
 - **20 nov 2026** — Punto 61 subido a main, con «SUBELO A MAIN» (main no había avanzado). Antes, la revisión rápida de
   seguridad (fase 3) sobre la rama contra main: rutas nuevas solo del Super Admin, `/look` sin sesión dice lo mismo que
   la entrada y no cuenta la dirección neutra, el nombre neutro validado y escapado, la ruta nueva de la Edil solo lee;

@@ -219,12 +219,13 @@ export class ActivitiesService {
       params.push(likePattern(q.search));
       where = `WHERE ${personSearchCondition('p', `$${params.length}`)}`;
     }
+    const byName = `lower(${NAME('p')}) NULLS LAST, g.cedula`;
     const order =
       q.order === 'name'
-        ? 'lower(name) NULLS LAST, g.cedula'
+        ? byName
         : q.order === 'progress'
-          ? '(g.delivered::float / NULLIF(g.total, 0)) DESC NULLS LAST, lower(name) NULLS LAST, g.cedula'
-          : '(g.total - g.delivered) DESC, lower(name) NULLS LAST, g.cedula';
+          ? `(g.delivered::float / NULLIF(g.total, 0)) DESC NULLS LAST, ${byName}`
+          : `(g.total - g.delivered) DESC, ${byName}`;
     params.push(q.limit, q.offset);
     const rows = await this.q(
       `WITH s AS (SELECT l."personCedula", l."coordinatorCedula" FROM leaders l WHERE ${scope}),

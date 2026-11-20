@@ -2099,6 +2099,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       con las dos rutas nuevas. QA que escribe `53-modo-discreto` rehecha: [sup-discreto] [sup-discreto-gente]
       [sup-discreto-admin] [sup-discreto-link] (un celular nuevo y uno que ya había visto EVE: la pestaña nunca dice
       EVE) [sup-discreto-apagar]. Al correrla apareció que el aviso del Admin decía «EVE»: se cambió.
+    - **Encontrado en la QA completa y arreglado:** en una campaña Edil la app no podía preguntar `/look` con la
+      sesión abierta (la lista blanca de la Edil la rechazaba con 403; antes solo se preguntaba sin sesión). Se agregó
+      `GET /look` a la lista de la Edil (solo lee, sin nada de la campaña), con su prueba. QA completa después:
+      la que mira 5.165 bien y la que escribe 142 bien (0 fallaron).
     - Visto en el navegador (computador y celular): en un celular nuevo 4× más lento la entrada sale «Ingresar» y a
       los 0,9 s el nombre neutro, sin pasar por EVE; el líder y el Admin, con el nombre neutro desde que abren. La base
       de prueba quedó como estaba.
@@ -2107,6 +2111,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **20 nov 2026** — Punto 61, modo discreto en toda la app (en la rama; ADR 0015): un solo interruptor del Super
+  Admin para todas las campañas y todos los roles, también el Admin; la app pregunta al abrir y no muestra EVE hasta
+  saber que está apagado; el «Listo» de prenderlo se va solo; las campañas ya no tienen interruptor propio. Servidor
+  1.120 pruebas, pantallas 803, lint y compilación bien; visto en computador y celular (4× más lento: neutra en 0,9 s,
+  sin pasar por EVE). La QA encontró dos cosas, ya arregladas: el aviso del Admin decía «EVE», y en una Edil la app no
+  podía preguntar `/look` con sesión. QA completa: la que mira 5.165 bien y la que escribe 142 bien (0 fallaron).
 - **19 nov 2026** — Puntos 59 y 60 subidos a main, con «súbelo a main». Antes se trajo main (la otra sesión había
   subido solo documentos de seguridad; el choque en este historial se resolvió dejando las dos entradas). Revisión
   rápida de seguridad (fase 3) sobre la rama contra main: rutas nuevas solo del Admin, la lista cerrada del auxiliar en

@@ -2224,6 +2224,26 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       cerrarla desaparece de los celulares, pero quedan el conteo, las fotos y el Excel. Sin actividades abiertas, la
       pestaña «Entregas» no sale. Se toman las tres recomendaciones (actividades del Admin, foto obligatoria, para todos
       los líderes asignados al pedagogo) salvo que el usuario diga otra cosa. Siguiente paso: la maqueta.
+    - **Tercer ajuste (20 nov), la idea aclarada:** el usuario: «a veces son hasta los mismos coordinadores con sus
+      líderes que hacen eso … habilito actividad, y que en cada rol de coordinador les salga la pestaña y puedan subir
+      eso, pero también tenerlo en pedagogo de líderes si en caso dado se asigna otra persona». Propuesta:
+      - Ya no es solo de Pedagogía: una sección **«Actividades»** en Campo (junto a Pedagogía, Llamadas y Transporte).
+        El Admin crea la actividad (nombre, qué se entrega, fecha límite si quiere) y elige **quién la hace**: los
+        coordinadores (cada uno con sus líderes), los pedagogos de líderes (cada uno con los líderes que tiene
+        asignados) o los dos. La abre y la cierra cuando quiera.
+      - Al coordinador le sale la pestaña **«Actividades»** en su celular solo mientras haya una abierta para
+        coordinadores; al pedagogo, igual. Por cada pedagogo, el Admin puede dejarle «solo Actividades» (alguien que
+        solo reparte).
+      - Por cada líder: «Entregar» con la foto (obligatoria) y una nota si quiere, también sin señal. Un líder se
+        entrega una sola vez por actividad: si el coordinador y un pedagogo lo tienen, cuenta el primero y al otro le
+        sale «Ya la entregó …».
+      - El Admin (y Supervisor y Visor, solo para mirar) ve cada actividad: entregadas de cuántas, por coordinador y
+        por quién entregó, las fotos y el Excel; en la ficha del líder, la actividad con su foto. Al cerrarla
+        desaparece de los celulares y queda todo lo hecho.
+      - Tablas de cada campaña (actividad y entregas), fotos con la llave de la campaña, ADR y la revisión rápida de
+        seguridad antes de main.
+      - Por definir con el usuario: si quien entregó puede corregir (cambiar la foto) mientras esté abierta y si el
+        Admin puede borrar una entrega equivocada; si también aplica a las campañas Edil.
 
 ## 10. Historial de entregas
 

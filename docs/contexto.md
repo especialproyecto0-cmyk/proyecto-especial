@@ -2201,6 +2201,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - Preguntas al usuario: quién entrega (rol nuevo o pedagogos); solo líderes o también coordinadores y afiliados;
       foto y ubicación obligatorias; si el coordinador ve qué líderes suyos ya recibieron; si se cuenta la cantidad
       (por ejemplo 2 anchetas). Con las respuestas, la maqueta.
+    - **Ajuste (20 nov), lo que aclaró el usuario:** «no es un rol como tal, podría ser perfectamente en pedagogía de
+      líderes, es tener la posibilidad de que puedan tomarle foto al líder pero sin que le pida ese poco de opciones de
+      dirección, celular». Hoy la nota de visita pide estado, «¿Tenía publicidad?», «¿La dirección es correcta?»,
+      «¿El número es correcto?» (con correcciones), observación y las fotos opcionales. Propuesta ajustada, dentro de
+      Pedagogía de Líderes y con las mismas asignaciones (sin rol nuevo):
+      - En la ficha del líder, dos botones: **«Nota de visita»** (lo de siempre) y **«Entrega»** (nuevo, corto):
+        elegir la actividad, la foto del líder (obligatoria) y una nota si quiere. Nada de dirección, celular ni
+        publicidad.
+      - Las actividades las crea el Admin en Pedagogía (por ejemplo «Anchetas diciembre»), para que después se puedan
+        contar; si no hay ninguna abierta, el botón «Entrega» no sale.
+      - Una entrega no cambia el estado de pedagogía del líder ni cuenta como visita; en el historial sale aparte
+        («Entrega: Anchetas diciembre», con la foto).
+      - El Admin ve, por actividad, a cuántos líderes ya se les entregó (por pedagogo y por coordinador), las fotos y
+        el Excel.
+      - Preguntas: actividades creadas por el Admin o escritas por el pedagogo; foto obligatoria; si el Admin elige a
+        qué líderes va cada actividad o vale para todos los que tiene asignados el pedagogo.
 
 ## 10. Historial de entregas
 

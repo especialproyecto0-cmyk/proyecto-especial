@@ -2126,6 +2126,22 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El aviso del Admin en Configuración, igual: una línea («Toda la app está en modo discreto: «Agenda Sur»») con
       «Ver más ▾».
 
+63. **Modo discreto: cambiar el ícono cuando quiera** — **Propuesta (20 nov 2026), sin empezar.** El usuario: «¿será
+    que algo para que pueda cambiar el ícono cuando quiera? Me gustaría, eso puede confundir a la gente y eso me gusta,
+    cuando yo quiera».
+    - Hoy el ícono neutro es uno fijo (`frontend-eve/public/neutral/`: las tres rayas sobre gris azulado).
+    - **Recomendado:** en la misma tarjeta del modo discreto (punto 62), junto al nombre, «Ícono que ve la gente»:
+      - una galería de unos 12 íconos neutros (calendario, nota, carpeta, chulito, estrella, hoja, mapa…) y el color
+        de fondo;
+      - «Subir el tuyo»: una imagen PNG o JPG; la app la recorta en cuadrado y arma los tamaños (pestaña, iPhone,
+        Android). Se guarda en el servidor ya convertida a PNG, así no entra nada raro con la imagen;
+      - la vista previa (pestaña, app instalada y entrada) cambia al escoger, y se guarda con «Guardar».
+    - Dónde cambia: la pestaña, la entrada, el menú, el aviso del Admin, el aviso al celular del encargado de punto y la
+      app instalada. Quien está adentro lo ve en menos de un minuto, como el nombre.
+    - Lo que no depende de la app: en Android, el ícono de la app ya instalada cambia cuando el celular revisa (puede
+      tardar hasta un día y a veces le pregunta a la persona si acepta el ícono nuevo); en iPhone se queda el de antes
+      hasta que la instalen de nuevo.
+
 ## 10. Historial de entregas
 
 - **20 nov 2026** — Punto 61 subido a main, con «SUBELO A MAIN» (main no había avanzado). Antes, la revisión rápida de

@@ -2044,6 +2044,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         más que la base rechazaba); la QA no lo vio porque la prueba no abría sus contactos. Ahora la prueba los abre y
         una prueba del servidor revisa los parámetros de cada consulta de contactos.
 
+61. **Modo discreto para toda la app** — **Propuesta (20 nov 2026), sin empezar.** El usuario: «¿cómo está hecho el
+    modo restringido? siento que se pensó mal, es para aplicar a toda la app: apenas lo habilite y alguien busque la app
+    con el link, enseguida le cambia para toda la app, o sea también campañas, todas en general».
+    - **Cómo está hoy** (punto 41, ADR 0011): un interruptor **por campaña**. La campaña que no se prende sigue con EVE;
+      el Admin siempre ve EVE. La entrada, que sale antes de saber quién entra, solo es neutra si se abrió desde la
+      dirección neutra (el dominio que falta comprar) o si en ese equipo ya entró alguien de una campaña discreta. Desde
+      el link de siempre en un celular nuevo, la entrada dice EVE.
+    - **Propuesta:**
+      - Un solo interruptor del Super Admin, «Modo discreto en toda la app», con un solo nombre neutro («Registro» si
+        va vacío). Reemplaza al de cada campaña.
+      - Prendido, cualquiera que abra el link, desde cualquier dirección y en cualquier equipo, ve la app neutra desde
+        el primer instante: la página arranca neutra y solo pasa a EVE si el servidor dice que está apagado. Vale para
+        todas las campañas, también las nuevas, y para todos los roles.
+      - Quien ya está adentro ve el cambio en menos de 30 s, sin volver a entrar.
+      - Lo que se reparte (mensajes del ayudante y del auxiliar, credenciales del digitador) sale sin EVE y con la
+        dirección neutra si ya hay una.
+      - Sigue sin taparse solo con el interruptor: la dirección de la página (hace falta el dominio neutro), la app ya
+        instalada con el nombre EVE (hay que instalarla de nuevo) y los rastros en el código.
+    - **Por decidir:** si el Admin también lo ve neutro; si el panel del Super Admin también; si se quita el
+      interruptor de cada campaña o quedan los dos.
+
 ## 10. Historial de entregas
 
 - **19 nov 2026** — Puntos 59 y 60 subidos a main, con «súbelo a main». Antes se trajo main (la otra sesión había

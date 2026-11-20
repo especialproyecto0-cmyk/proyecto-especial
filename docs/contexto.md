@@ -2217,6 +2217,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         el Excel.
       - Preguntas: actividades creadas por el Admin o escritas por el pedagogo; foto obligatoria; si el Admin elige a
         qué líderes va cada actividad o vale para todos los que tiene asignados el pedagogo.
+    - **Segundo ajuste (20 nov):** el usuario respondió «sí» y pidió poder ocultarlo: «es el mismo rol con otra pestaña
+      habilitada o algo así». Propuesta: el pedagogo de líderes tiene dos pestañas, **«Visitas»** (lo de hoy) y
+      **«Entregas»**. El Admin decide, por cada pedagogo, qué pestañas ve (Visitas, Entregas o las dos; por defecto solo
+      Visitas, como hoy), así una persona que solo reparte ve solo Entregas. Cada actividad se abre y se cierra: al
+      cerrarla desaparece de los celulares, pero quedan el conteo, las fotos y el Excel. Sin actividades abiertas, la
+      pestaña «Entregas» no sale. Se toman las tres recomendaciones (actividades del Admin, foto obligatoria, para todos
+      los líderes asignados al pedagogo) salvo que el usuario diga otra cosa. Siguiente paso: la maqueta.
 
 ## 10. Historial de entregas
 

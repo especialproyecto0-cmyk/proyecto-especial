@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import useHashRoute, { navigate } from '../hooks/useHashRoute.js'
 import usePagedList from '../hooks/usePagedList.js'
+import useIsPhone from '../hooks/useIsPhone.js'
 import useConfirm from '../hooks/useConfirm.jsx'
 import Sheet from './Sheet.jsx'
 import PhotoViewer from './PhotoViewer.jsx'
@@ -13,6 +14,7 @@ import {
   WHO_HINT,
   WHO_TEXT,
   byText,
+  countText,
   deadlineText,
   deliveryCaption,
   fold,
@@ -521,7 +523,7 @@ function ActivityDetail({ id, canEdit, canDownload, onBack }) {
             {[
               a.description,
               `la entregan ${WHO_TEXT[a.who].toLowerCase()}`,
-              a.scope === 'some' ? `solo ${a.coordinators.length} coordinador(es)` : null,
+              a.scope === 'some' ? `solo ${countText(a.coordinators.length, 'coordinador', 'coordinadores')}` : null,
               deadlineText(a.deadline),
             ]
               .filter(Boolean)
@@ -561,14 +563,18 @@ function ActivityDetail({ id, canEdit, canDownload, onBack }) {
         <Tile
           label="Faltan"
           value={s.missing.toLocaleString('es-CO')}
-          note={s.missing > 0 ? `en ${s.coordinatorsMissing} coordinador(es)` : '¡A todos!'}
+          note={s.missing > 0 ? `en ${countText(s.coordinatorsMissing, 'coordinador', 'coordinadores')}` : '¡A todos!'}
         />
         <Tile
           label="Las entregaron coordinadores"
           value={s.byCoordinators.toLocaleString('es-CO')}
-          note={`${s.coordinators} coordinador(es)`}
+          note={countText(s.coordinators, 'coordinador', 'coordinadores')}
         />
-        <Tile label="Las entregaron pedagogos" value={s.byPedagogos.toLocaleString('es-CO')} note={`${s.pedagogos} pedagogo(s)`} />
+        <Tile
+          label="Las entregaron pedagogos"
+          value={s.byPedagogos.toLocaleString('es-CO')}
+          note={countText(s.pedagogos, 'pedagogo', 'pedagogos')}
+        />
       </div>
       {s.former > 0 && (
         <p className="rounded-card-sm bg-field px-3 py-2 text-[13px] text-ink">
@@ -666,6 +672,7 @@ function CoordinatorsTab({ a, version, onPick }) {
   const [search, setSearch] = useState('')
   const [order, setOrder] = useState('missing')
   const [state, more] = usePagedList(`/activities/${a.id}/coordinators`, { search, order }, version)
+  const isPhone = useIsPhone()
   return (
     <section aria-label="Por coordinador" className={`${card} py-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
@@ -684,57 +691,87 @@ function CoordinatorsTab({ a, version, onPick }) {
         </label>
       </div>
       {state.error && <p className="px-4 text-[14px] text-bad">{state.error}</p>}
-      <div className="overflow-x-auto">
-        <table className="min-w-[620px] w-full text-[14px]">
-          <thead>
-            <tr className="border-y border-hairline text-left text-[12px] uppercase tracking-wide text-ink-2">
-              <th className="px-4 py-2 font-semibold">Coordinador</th>
-              <th className="px-2 py-2 font-semibold">Líderes</th>
-              <th className="px-2 py-2 font-semibold">Entregadas</th>
-              <th className="px-2 py-2 font-semibold">Faltan</th>
-              <th className="px-4 py-2 font-semibold w-[30%]">Avance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.rows.map((c) => (
-              <tr key={c.cedula} className="border-b border-hairline/60">
-                <td className="px-4 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => onPick(c, c.missing > 0 ? 'missing' : 'delivered')}
-                    className="font-medium text-ink hover:text-accent text-left"
-                  >
-                    {c.name ? titleCaseName(c.name) : 'Sin nombre'}
-                  </button>
-                </td>
-                <td className="px-2 py-2.5">{c.total.toLocaleString('es-CO')}</td>
-                <td className="px-2 py-2.5">
-                  <button type="button" onClick={() => onPick(c, 'delivered')} className="hover:text-accent hover:underline">
-                    {c.delivered.toLocaleString('es-CO')}
-                  </button>
-                </td>
-                <td className="px-2 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => onPick(c, 'missing')}
-                    className={`font-semibold hover:underline ${c.missing === 0 ? 'text-ok' : 'text-warn'}`}
-                  >
-                    {c.missing.toLocaleString('es-CO')}
-                  </button>
-                </td>
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <ProgressBar value={c.pct} done={c.missing === 0} />
-                    </div>
-                    <span className="w-10 text-right text-[13px] text-ink-2">{c.pct} %</span>
-                  </div>
-                </td>
+      {isPhone ? (
+        // En el celular, una tarjeta por coordinador (la tabla escondía «Faltan» y el avance)
+        <ul className="divide-y divide-hairline border-t border-hairline">
+          {state.rows.map((c) => (
+            <li key={c.cedula}>
+              <button
+                type="button"
+                onClick={() => onPick(c, c.missing > 0 ? 'missing' : 'delivered')}
+                className="w-full px-4 py-3 text-left space-y-1.5"
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[15px] font-medium text-ink">{c.name ? titleCaseName(c.name) : 'Sin nombre'}</span>
+                  <span className={`text-[13px] font-semibold ${c.missing === 0 ? 'text-ok' : 'text-warn'}`}>
+                    {c.missing === 0 ? '¡Todos!' : `Faltan ${c.missing.toLocaleString('es-CO')}`}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="flex-1">
+                    <ProgressBar value={c.pct} done={c.missing === 0} />
+                  </span>
+                  <span className="text-[12px] text-ink-2">
+                    {progressText(c.delivered, c.total)} · {c.pct} %
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-[620px] w-full text-[14px]">
+            <thead>
+              <tr className="border-y border-hairline text-left text-[12px] uppercase tracking-wide text-ink-2">
+                <th className="px-4 py-2 font-semibold">Coordinador</th>
+                <th className="px-2 py-2 font-semibold">Líderes</th>
+                <th className="px-2 py-2 font-semibold">Entregadas</th>
+                <th className="px-2 py-2 font-semibold">Faltan</th>
+                <th className="px-4 py-2 font-semibold w-[30%]">Avance</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {state.rows.map((c) => (
+                <tr key={c.cedula} className="border-b border-hairline/60">
+                  <td className="px-4 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onPick(c, c.missing > 0 ? 'missing' : 'delivered')}
+                      className="font-medium text-ink hover:text-accent text-left"
+                    >
+                      {c.name ? titleCaseName(c.name) : 'Sin nombre'}
+                    </button>
+                  </td>
+                  <td className="px-2 py-2.5">{c.total.toLocaleString('es-CO')}</td>
+                  <td className="px-2 py-2.5">
+                    <button type="button" onClick={() => onPick(c, 'delivered')} className="hover:text-accent hover:underline">
+                      {c.delivered.toLocaleString('es-CO')}
+                    </button>
+                  </td>
+                  <td className="px-2 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onPick(c, 'missing')}
+                      className={`font-semibold hover:underline ${c.missing === 0 ? 'text-ok' : 'text-warn'}`}
+                    >
+                      {c.missing.toLocaleString('es-CO')}
+                    </button>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1">
+                        <ProgressBar value={c.pct} done={c.missing === 0} />
+                      </div>
+                      <span className="w-10 text-right text-[13px] text-ink-2">{c.pct} %</span>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {!state.loading && state.rows.length === 0 && !state.error && (
         <p className="px-4 pt-3 text-[14px] text-ink-2">{search ? 'Ningún coordinador coincide.' : 'Esta actividad no tiene líderes.'}</p>
       )}

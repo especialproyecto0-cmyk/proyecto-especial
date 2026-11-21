@@ -68,6 +68,9 @@ export function byText(name, role) {
 
 export const pct = (done, total) => (total > 0 ? Math.round((done / total) * 100) : 0)
 
+// «1 coordinador», «6 coordinadores», «1.200 líderes»
+export const countText = (n, one, many) => `${Number(n || 0).toLocaleString('es-CO')} ${Number(n) === 1 ? one : many}`
+
 // «312 de 487» y el porcentaje
 export function progressText(done, total) {
   return `${Number(done || 0).toLocaleString('es-CO')} de ${Number(total || 0).toLocaleString('es-CO')}`

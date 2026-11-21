@@ -839,6 +839,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **No va (decidido con el usuario el 10 nov 2026):** el cierre y el cobro (volantes devueltos, cuadre
       con la cuenta de la empresa). Eso lo maneja la empresa externa; EVE se queda en la planeación y el día.
     - Pregunta abierta: ¿el Supervisor ve Transporte (hoy no)?
+    - **Gráfica de cómo funciona hoy** (21 nov 2026, pedida por el usuario): quién hace qué de principio a fin, la
+      entrega de un carro en el punto y «Necesito más carros», sacada del código:
+      https://claude.ai/artifact/FitLdQkXYwDB2d3yVne6rV (privada).
     - **Aclaración del usuario (19 nov 2026), propuesta sin aprobar:** «Los carros recomendados que crea el
       coordinador pueden ir a cualquier líder, indiferentemente quien lo crea; no van al mismo coordinador; entonces un
       coordinador puede crear los carros que quiera» (el mensaje llegó cortado). Hoy el día ya funciona así: la placa de

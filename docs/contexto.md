@@ -2176,8 +2176,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     dirección neutra; «Subir el tuyo» (recortar y usar); la entrada y la app instalada con el ícono nuevo; el aviso del
     Admin en una línea. Se dibujó con la galería y además subir (lo recomendado), y así se hizo.
 
-64. **Actividades con los líderes (entregas con foto)** — **Hecho, en la rama (21 nov 2026)**, con «hazlo con las reglas
-    actuales» sobre la maqueta; falta «súbelo a main». ADR 0016. El usuario:
+64. **Actividades con los líderes (entregas con foto)** — **Hecho, en main (21 nov 2026)**, con «hazlo con las reglas
+    actuales» sobre la maqueta y «súbelo a main». ADR 0016. El usuario:
     «a veces hacemos actividades a los líderes, ejemplo entregamos anchetas u otras actividades, entonces asignamos a
     una persona que haga entrega de eso, sería bueno que esa pudiera tomar una foto, sería lo mismo que pedagogía de
     líderes, no sé si cambiarle el modo o algo así». Propuesta (sesión `claude/dreamy-mendel-nnvhaw`):
@@ -2331,9 +2331,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       En el servidor: el Excel de la actividad con sus 3.000 líderes sale en 0,27 s (95 KB) y mientras tanto los demás
       esperaron como máximo 0,14 s (antes 0,03 s); las listas del Admin con filtros, 10–80 ms (la de las fotos, 30 por
       página con sus direcciones firmadas: 35 KB); la lista del pedagogo con sus 200 líderes, 17 ms y 48 KB.
-    - **Pendiente**: «súbelo a main» (con la QA completa y el chequeo de escala completo antes). La cola sin señal
-      (IndexedDB) queda en el equipo hasta que suba, del dueño, como la de Transporte (ver hallazgo n.º 6, navegador
-      compartido).
+    - **Antes de subir a main** (con el código final): QA completa 5.358 pasaron, 0 fallaron (20 saltadas). Chequeo de
+      escala completo (266.500 afiliados): 74 revisadas, 57 bien, 2 avisos y 15 en falla. Las 15 son las de siempre
+      (punto 59): los 13 informes que bajan la tabla completa de afiliados (5,2 MB) y en el celular Consolidado (7,5 s)
+      y General de afiliados (pegada 52 s). Los 2 avisos también son los de antes: Gráficas en el celular (pegada 2,7 s)
+      y Configuración (6.532 elementos). Esta entrega no toca los informes. Se subió así con «súbelo a main»: el usuario
+      sabía que el chequeo no pasa limpio por esos informes (la misma excepción del punto 60). Lo de Actividades, todo
+      «bien». Los Excel grandes: el Mapa con todos, 5,5 s (11,5 MB); Llamadas, 2,3 s; los demás esperaron menos de 0,1 s.
+    - **Queda**: la cola sin señal (IndexedDB) queda en el equipo hasta que suba, del dueño, como la de Transporte (ver
+      hallazgo n.º 6, navegador compartido). Aligerar los informes (propuesta del punto 59, sin aprobar) sigue
+      pendiente: hasta entonces ninguna subida pasa el chequeo «sin falla».
 
 ## 10. Historial de entregas
 
@@ -2341,7 +2348,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   con las reglas actuales» sobre la maqueta; ADR 0016. Revisión rápida de seguridad sin hallazgos (se cerraron dos
   casos antes de subir). QA completa: solo lectura 5.358 pasaron y 0 fallaron; la que escribe, todo bien con lo de
   Actividades arreglado (13 de 13). Medido con la base grande (266.500 afiliados, 3.000 líderes, 4.800 entregas):
-  todo «bien», 0,8–2,0 s. Falta «súbelo a main».
+  todo «bien», 0,8–2,0 s. **Subido a main** con «súbelo a main», después de repetir la QA completa con el código
+  final (5.358 pasaron, 0 fallaron) y el chequeo de escala completo: 15 fallas, todas de los informes de antes (punto
+  59), ninguna de esta entrega.
 
 - **20 nov 2026** — Puntos 62 y 63 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
   rápida de seguridad (fase 3): las rutas del ícono solo del Super Admin, la de las imágenes sin sesión sirve solo

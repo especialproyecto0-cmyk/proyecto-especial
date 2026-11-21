@@ -28,8 +28,9 @@ import { dropActivityOp, flushActivityOps, keepActivityOp, pendingActivityOps } 
 // 64): sus líderes de la actividad abierta, «Entregar» con la foto (cámara o galería) y una nota
 // si quiere. Todo se guarda primero en el celular y se sube solo (ver utils/activityQueue.js):
 // sin señal también se trabaja, con la última lista que se vio con señal.
-// grouped: el pedagogo ve sus líderes por coordinador.
-export default function FieldActivities({ user, activities, grouped = false, onCountsChanged }) {
+// grouped: el pedagogo ve sus líderes por coordinador. emptyNote: una línea más cuando no hay ninguna abierta.
+// onQueueChanged(n): cuántas esperan en el celular o no entraron sin leer el aviso (mientras tanto la pestaña sigue).
+export default function FieldActivities({ user, activities, grouped = false, onCountsChanged, onQueueChanged, emptyNote = null }) {
   const owner = ownerOf(user)
   const [activityId, setActivityId] = useState(activities[0]?.id ?? null)
   const activity = activities.find((a) => a.id === activityId) ?? activities[0] ?? null
@@ -60,6 +61,10 @@ export default function FieldActivities({ user, activities, grouped = false, onC
     setPending(ops)
     return ops
   }, [owner])
+  // Al de arriba: cuántas esperan en el celular o no entraron sin que se haya leído el aviso
+  useEffect(() => {
+    onQueueChanged?.(pending.length + failed.length)
+  }, [pending.length, failed.length, onQueueChanged])
 
   const flush = useCallback(async () => {
     const ops = await refreshPending()
@@ -96,7 +101,53 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   const filtered = filterLeaders(rows, { chip, search }, pendingLeaders)
   const { visible, remaining, showMore } = useShowMore(filtered, `${activity?.id}|${chip}|${search}`)
 
-  if (!activity) return null
+  // Lo que espera en el celular y lo que no entró (también de una actividad que se cerró mientras tanto)
+  const notices = (
+    <>
+      {pending.length > 0 && (
+        <p role="status" className="rounded-card-sm bg-amber-50 text-amber-900 text-[13px] px-3 py-2">
+          {pending.length === 1 ? '1 entrega quedó' : `${pending.length} entregas quedaron`} en el celular: se suben solas cuando haya
+          señal.
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-card-sm bg-amber-50 text-amber-900 text-[13px] px-3 py-2">
+          {notice}
+        </p>
+      )}
+      {failed.length > 0 && (
+        <div role="alert" className="rounded-card-sm bg-red-50 text-red-800 text-[13px] px-3 py-2 space-y-1">
+          {failed.map(({ op, message }) => (
+            <p key={op.id}>
+              No entró la entrega de <strong>{titleCaseName(op.leaderName ?? '')}</strong>: {message}
+            </p>
+          ))}
+          <button
+            type="button"
+            onClick={() => setFailed([])}
+            className="mt-1 h-9 px-3 rounded-full bg-surface border border-red-200 font-medium"
+          >
+            Entendido
+          </button>
+        </div>
+      )}
+    </>
+  )
+
+  // Sin ninguna abierta (se cerró mientras tanto): igual sube lo que quedó en el celular y dice qué no entró
+  if (!activity)
+    return (
+      <div className="space-y-3">
+        <section className="rounded-card bg-surface shadow-card-sm px-5 py-7 flex flex-col items-center text-center gap-2">
+          <p className="text-[17px] font-semibold text-ink">No hay ninguna actividad abierta</p>
+          <p className="text-[14px] text-ink-2">
+            Cuando el admin abra una, te sale aquí con tus líderes. Puedes cerrar la app y volver más tarde.
+          </p>
+        </section>
+        {notices}
+        {emptyNote && <p className="text-[12px] text-center text-ink-2">{emptyNote}</p>}
+      </div>
+    )
   const loading = !list || list.activityId !== activity.id
 
   // Guardada en el celular: se sube enseguida si hay señal (si no, queda en «Por subir»)
@@ -146,33 +197,7 @@ export default function FieldActivities({ user, activities, grouped = false, onC
         </div>
       </section>
 
-      {mineOps.length > 0 && (
-        <p role="status" className="rounded-card-sm bg-amber-50 text-amber-900 text-[13px] px-3 py-2">
-          {mineOps.length === 1 ? '1 entrega quedó' : `${mineOps.length} entregas quedaron`} en el celular: se suben solas cuando haya
-          señal.
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="rounded-card-sm bg-amber-50 text-amber-900 text-[13px] px-3 py-2">
-          {notice}
-        </p>
-      )}
-      {failed.length > 0 && (
-        <div role="alert" className="rounded-card-sm bg-red-50 text-red-800 text-[13px] px-3 py-2 space-y-1">
-          {failed.map(({ op, message }) => (
-            <p key={op.id}>
-              No entró la entrega de <strong>{titleCaseName(op.leaderName ?? '')}</strong>: {message}
-            </p>
-          ))}
-          <button
-            type="button"
-            onClick={() => setFailed([])}
-            className="mt-1 h-9 px-3 rounded-full bg-surface border border-red-200 font-medium"
-          >
-            Entendido
-          </button>
-        </div>
-      )}
+      {notices}
 
       <FilterChips
         options={[

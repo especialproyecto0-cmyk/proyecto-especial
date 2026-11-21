@@ -8,6 +8,7 @@ import { getKept } from '../utils/offlineData.js'
 import { ownerOf } from '../utils/offlineQueue.js'
 import { campaignHas } from '../utils/campaignFeatures.js'
 import useHashRoute from '../hooks/useHashRoute.js'
+import { pendingActivityOps } from '../utils/activityQueue.js'
 
 const PedagogyFieldPanel = lazy(() => import('./PedagogyFieldPanel.jsx'))
 const FieldActivities = lazy(() => import('./FieldActivities.jsx'))
@@ -45,11 +46,20 @@ function PedagogoDashboard({ user, onLogout }) {
   }, [load])
   useVisibleInterval(load, 60_000)
 
+  // Entregas que quedaron en el celular (o no entraron): «Actividades» sigue saliendo para subirlas o avisar
+  const [queued, setQueued] = useState(0)
+  useEffect(() => {
+    if (!hasActivities) return
+    pendingActivityOps(ownerOf(user))
+      .then((ops) => setQueued(ops.length))
+      .catch(() => undefined)
+  }, [hasActivities, user])
+
   const view = mine?.view ?? 'both'
   const open = mine?.activities ?? []
   const items = [
     ...(view !== 'activities' ? [{ id: 'pedagogy', label: 'Pedagogía Líderes' }] : []),
-    ...(view === 'activities' || (view !== 'visits' && open.length > 0) ? [{ id: 'activities', label: 'Actividades' }] : []),
+    ...(view === 'activities' || (view !== 'visits' && (open.length > 0 || queued > 0)) ? [{ id: 'activities', label: 'Actividades' }] : []),
   ]
   const current = items.find((i) => i.id === active)?.id ?? items[0]?.id ?? 'pedagogy'
 
@@ -74,29 +84,21 @@ function PedagogoDashboard({ user, onLogout }) {
           {hasActivities && !mine && <PanelFallback />}
           {current === 'pedagogy' && (!hasActivities || mine) && <PedagogyFieldPanel />}
           {current === 'activities' &&
-            (open.length > 0 ? (
-              <FieldActivities user={user} activities={open} grouped onCountsChanged={load} />
+            (mine ? (
+              <FieldActivities
+                user={user}
+                activities={open}
+                grouped
+                onCountsChanged={load}
+                onQueueChanged={setQueued}
+                emptyNote={view === 'activities' ? 'Tu cuenta es solo para entregas: no ves las visitas de Pedagogía.' : null}
+              />
             ) : (
-              <NoActivityOpen soloActivities={view === 'activities'} loading={!mine} />
+              <p className="text-[14px] text-ink-2">Cargando…</p>
             ))}
         </Suspense>
       </AdminLayout>
     </LocationGate>
-  )
-}
-
-function NoActivityOpen({ soloActivities, loading }) {
-  if (loading) return <p className="text-[14px] text-ink-2">Cargando…</p>
-  return (
-    <div className="space-y-3">
-      <section className="rounded-card bg-surface shadow-card-sm px-5 py-7 flex flex-col items-center text-center gap-2">
-        <p className="text-[17px] font-semibold text-ink">No hay ninguna actividad abierta</p>
-        <p className="text-[14px] text-ink-2">
-          Cuando el admin abra una, te sale aquí con los líderes que tienes asignados. Puedes cerrar la app y volver más tarde.
-        </p>
-      </section>
-      {soloActivities && <p className="text-[12px] text-center text-ink-2">Tu cuenta es solo para entregas: no ves las visitas de Pedagogía.</p>}
-    </div>
   )
 }
 

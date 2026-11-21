@@ -2300,10 +2300,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       guarda para abrirla sin señal. Pedagogía › Asignaciones: «Qué ve cada pedagogo en su celular». La ficha:
       «Actividades» del líder (también si ya no es líder).
     - **Al revisarlo se cerraron, antes de subir**: (1) el mensaje «Ya la entregó…» dejaba saber quién entregó a un
-      líder ajeno; (2) mandar a propósito el camino de la foto de otra persona hacía que el servidor la borrara.
+      líder ajeno; (2) mandar a propósito el camino de la foto de otra persona hacía que el servidor la borrara;
+      (3) si el Admin cerraba la actividad mientras una entrega esperaba sin señal, la pestaña desaparecía y la
+      entrega quedaba en el celular sin subir ni avisar: ahora la pestaña sigue mientras algo espere o no haya
+      entrado, intenta subirla y dice «No entró la entrega de …: Esta actividad ya se cerró» hasta que tocan
+      «Entendido».
     - **Verificado**: pruebas del servidor (1.148, 20 nuevas de Actividades) y de pantallas (820), lint (sin errores;
       2 avisos de antes) y compilación; QA nueva que escribe (`escribe/e2e/64-actividades` y
-      `65-actividades.celular`: 12 pruebas, 11 puntos nuevos del checklist «act-»), una de solo lectura
+      `65-actividades.celular`: 13 pruebas, 11 puntos nuevos del checklist «act-»), una de solo lectura
       (`e2e/actividades.spec.mjs`) y la matriz de permisos de la API, que toma sola las 21 rutas nuevas. En el
       navegador, en computador y en celular (iPhone 13 y Pixel 7): entregar con foto de la galería, «Ya la entregó…»,
       cambiar la foto, sin señal (se cierra la app y al abrir sube; vuelve la señal con la app abierta y sube), la

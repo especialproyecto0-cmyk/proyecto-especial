@@ -13,6 +13,7 @@ import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import CoordinatorDashboard from './CoordinatorDashboard.jsx'
 import CoordinatorTransport from './CoordinatorTransport.jsx'
 import FieldActivities from './FieldActivities.jsx'
+import { pendingActivityOps } from '../utils/activityQueue.js'
 import { campaignHas } from '../utils/campaignFeatures.js'
 import { RoleSwitch } from './Header.jsx'
 import { canSwitchRole, canSwitchToLeader } from '../utils/roleSwitch.js'
@@ -144,6 +145,15 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     loadActivities()
   }, [loadActivities])
   useVisibleInterval(loadActivities, 60_000)
+  // Entregas que quedaron en el celular (o que no entraron): la pestaña sigue saliendo aunque ya no haya
+  // ninguna abierta, para subirlas o decir por qué no entraron
+  const [activityQueue, setActivityQueue] = useState(0)
+  useEffect(() => {
+    if (user?.role !== 'coordinator') return
+    pendingActivityOps(ownerOf(user))
+      .then((ops) => setActivityQueue(ops.length))
+      .catch(() => undefined)
+  }, [user])
   // Si el Admin le cambia algo (le abre o le cierra el plazo), se entera solo
   useVisibleInterval(loadMe, 60_000)
 
@@ -165,7 +175,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     ...(me.showRejected ? ['notIn'] : []),
     ...(me.showLeaders ? ['leaders'] : []),
     ...(transport?.cars > 0 ? ['transport'] : []),
-    ...(activities?.length > 0 ? ['activities'] : []),
+    ...(activities?.length > 0 || activityQueue > 0 ? ['activities'] : []),
   ]
   // Si también es Líder: «Ver como» solo con «Mis Líderes» (ver canSwitchToLeader)
   const switchRole = canSwitchToLeader(me) ? onSwitchRole : undefined
@@ -210,7 +220,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
       <Page title="Coordinador" name={personLine(me)} onLogout={onLogout}>
         <NoSignalBanner />
         {switcher}
-        <FieldActivities user={user} activities={activities} onCountsChanged={loadActivities} />
+        <FieldActivities user={user} activities={activities ?? []} onCountsChanged={loadActivities} onQueueChanged={setActivityQueue} />
       </Page>
     )
   }

@@ -113,3 +113,30 @@ test('[act-una] [act-pedagogo] La pedagoga ve «Ya la entregó…»; con «Solo 
   await ok('PATCH', `/activities/pedagogos/${me.userId}/view`, S.C.admin, { view: 'both' })
   await expectHealthy(page, w)
 })
+
+test('[act-sinsenal] [act-cerrar] Si la cierran mientras la entrega espera en el celular, le avisa que no entró', async ({
+  page,
+  context,
+}) => {
+  // Otra actividad, solo para los coordinadores (la de las anchetas ya se cerró)
+  const b = await ok('POST', '/activities', S.C.admin, { name: `Bonos ${RUN}`, who: 'coordinators', scope: 'all' })
+  const w = await enterWith(page, S.coord.token, S.coord.user)
+  await page.goto('/#/actividades')
+  await settle(page, 800)
+  await expect(page.getByText(`Bonos ${RUN}`)).toBeVisible()
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Entregar' }).first().click()
+  await page.getByLabel(/de la galería/).setInputFiles(photoFile)
+  await page.getByRole('button', { name: 'Guardar entrega' }).click()
+  await expect(page.getByText(pending).first()).toBeVisible()
+  // El Admin la cierra mientras tanto
+  await ok('POST', `/activities/${b.id}/close`, S.C.admin)
+  await context.setOffline(false)
+  await expect(page.getByText(/No entró la entrega de .*: Esta actividad ya se cerró/)).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('No hay ninguna actividad abierta')).toBeVisible()
+  await page.getByRole('button', { name: 'Entendido' }).click()
+  await expect(page.getByText(`Bonos ${RUN}`)).toHaveCount(0)
+  expect((await ok('GET', `/activities/${b.id}`, S.C.admin)).summary.deliveries).toBe(0)
+  // Lo esperado: sin señal no hay respuesta, y con la actividad cerrada el servidor dice que no (400)
+  await expectHealthy(page, w, { allowApi: [/^sin respuesta/, /^400 GET \/activities\/mine\/\d+\//], allowRejected: [/\/activities\/mine\//] })
+})

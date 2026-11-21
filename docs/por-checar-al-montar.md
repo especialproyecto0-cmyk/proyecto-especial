@@ -949,6 +949,16 @@ Quedaron, en orden:
       «Alertas de datos raros…». Ver
       `backend-eve/src/digitizers/coordinator-alerts.ts`.
 
+- [ ] **Actividades con los líderes** (punto 64, ADR 0016): al montar, el
+      servidor arma solo las tablas `activities` y `activity_deliveries` en
+      cada campaña y la columna `users.fieldTabs`; no hay variables nuevas.
+      Las fotos de las entregas van al mismo bucket de fotos, bajo
+      `c<campaña>/actividades/…`, con el mismo permiso firmado de siempre
+      (revisar que el CORS del bucket ya deje subir desde la dirección de la
+      app, como las demás fotos). Probar con una actividad de prueba en una
+      campaña real: el coordinador entrega desde su celular con la cámara y
+      con la galería, y sin señal.
+
 ## Funciones que quedaron para después
 
 - [x] **Datos personales en las tarjetas del Pedagogo de Afiliados**

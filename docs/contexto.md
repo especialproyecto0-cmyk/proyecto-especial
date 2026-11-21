@@ -2176,7 +2176,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     dirección neutra; «Subir el tuyo» (recortar y usar); la entrada y la app instalada con el ícono nuevo; el aviso del
     Admin en una línea. Se dibujó con la galería y además subir (lo recomendado), y así se hizo.
 
-64. **Entregas y actividades con los líderes (con foto)** — **Propuesta (20 nov 2026)**; falta el «dale». El usuario:
+64. **Actividades con los líderes (entregas con foto)** — **Hecho, en la rama (21 nov 2026)**, con «hazlo con las reglas
+    actuales» sobre la maqueta; falta «súbelo a main». ADR 0016. El usuario:
     «a veces hacemos actividades a los líderes, ejemplo entregamos anchetas u otras actividades, entonces asignamos a
     una persona que haga entrega de eso, sería bueno que esa pudiera tomar una foto, sería lo mismo que pedagogía de
     líderes, no sé si cambiarle el modo o algo así». Propuesta (sesión `claude/dreamy-mendel-nnvhaw`):
@@ -2264,6 +2265,65 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       avance del coordinador cuenta también lo que entregaron los pedagogos a sus líderes; por pedagogo, «Visitas y
       Actividades» (como viene), «Solo Visitas» o «Solo Actividades»; en el celular del pedagogo las dos opciones
       van arriba, como las del coordinador; al borrar una entrega, el líder vuelve a «Faltan» y la foto se borra.
+    - **El «dale» (21 nov)**, el usuario: «ok, tomar foto y de galería, todo eso tiene que aparecer en la ficha oíste, lo
+      relacionas, lo mismo también si eliminamos un líder que le relacione las fotos … hazlo con las reglas actuales,
+      no quiero errores, ten mucho cuidado, también piensa en un sistema de filtro, gran escala todo eso». Se toman los
+      supuestos de la maqueta.
+
+    **Cómo quedó:**
+    - **Servidor** (`backend-eve/src/activities/`, ADR 0016): tablas de cada campaña `activities` y
+      `activity_deliveries` (una por líder y actividad; el id del celular, único; la foto; la nota; quién, como texto).
+      El líder va suelto, con su nombre y su coordinador de ese día: si se elimina, la entrega y la foto quedan («Ya
+      no es líder») y vuelven solas si se sube otra vez con la misma cédula. `users.fieldTabs`: qué ve cada pedagogo.
+      - Admin (`/activities`): crear (se crea abierta), editar, cerrar, volver a abrir, borrar solo si no tiene
+        entregas; cómo va (`summary`), por coordinador, por quién entregó y los líderes por estado (Entregadas, Faltan,
+        «Ya no es líder»), todo por páginas con filtros (coordinador, rol o persona que entregó, desde/hasta en días de
+        Colombia, nombre o cédula); el Excel por partes (Admin y Supervisor, al Historial); borrar una entrega con el
+        motivo (al Historial); la ficha (`/activities/leader/:cedula`); qué ve cada pedagogo (al Historial). El
+        Supervisor y el Visor miran.
+      - Celular (`/activities/mine`, coordinador y pedagogo de líderes): las abiertas que le tocan con su avance; sus
+        líderes (todos de una vez, hasta 2.000, sin fotos); uno con su foto; el permiso para subir la foto; entregar;
+        corregir. Solo sus líderes (el pedagogo: los de sus coordinadores y los sueltos); el ayudante no; el coordinador
+        con «Mis Líderes» apagado sí (`coordinator-digit.rules.ts`). «Ya la entregó …» solo si el líder es suyo.
+      - La foto va directo a Amazon (`c<campaña>/actividades/act-<id>/<líder>/<id del celular>.jpg`); el servidor
+        revisa el camino y que ya esté subida; una rechazada se borra solo si ninguna entrega la usa.
+      - Un pedagogo en «Solo Actividades» no usa las visitas (`PedagogyService.assertVisitsTab`).
+      - No va en las Edil (no está en su lista blanca).
+      - La ficha: las fotos de las entregas en «Actividades (entregas)» (`lookup/person-photos`).
+    - **Pantallas**: Campo › **Actividades** (`ActivitiesPanel.jsx`; la actividad y la pestaña van en la dirección:
+      `?actividad=1&vista=lideres`); en el celular del Admin, los coordinadores en tarjetas. La pestaña «Actividades»
+      del coordinador (`CoordinatorHome`) y del pedagogo («Visitas · Actividades», o solo Actividades con el aviso si
+      no hay ninguna abierta), las dos con `FieldActivities.jsx`: Faltan / Entregadas / Todos, buscador por nombre,
+      barrio o cédula, el pedagogo por coordinador, «Entregar» con **Cámara o Galería** y nota, «Cambiar la foto o la
+      nota», «Ya la entregó …». Sin señal: la entrega con la foto ya achicada queda en el celular (IndexedDB,
+      `utils/activityQueue.js`), sale «Por subir» y se sube sola al abrir, al volver la señal y cada 30 s; la lista se
+      guarda para abrirla sin señal. Pedagogía › Asignaciones: «Qué ve cada pedagogo en su celular». La ficha:
+      «Actividades» del líder (también si ya no es líder).
+    - **Al revisarlo se cerraron, antes de subir**: (1) el mensaje «Ya la entregó…» dejaba saber quién entregó a un
+      líder ajeno; (2) mandar a propósito el camino de la foto de otra persona hacía que el servidor la borrara.
+    - **Verificado**: pruebas del servidor (1.148, 20 nuevas de Actividades) y de pantallas (820), lint (sin errores;
+      2 avisos de antes) y compilación; QA nueva que escribe (`escribe/e2e/64-actividades` y
+      `65-actividades.celular`: 12 pruebas, 11 puntos nuevos del checklist «act-»), una de solo lectura
+      (`e2e/actividades.spec.mjs`) y la matriz de permisos de la API, que toma sola las 21 rutas nuevas. En el
+      navegador, en computador y en celular (iPhone 13 y Pixel 7): entregar con foto de la galería, «Ya la entregó…»,
+      cambiar la foto, sin señal (se cierra la app y al abrir sube; vuelve la señal con la app abierta y sube), la
+      ficha, borrar con motivo, nada se sale de la pantalla y sin errores.
+    - **Medido con la base grande** (266.500 afiliados, 3.000 líderes, 300 coordinadores; `qa/escala/actividades-base.sql`
+      le agrega 2 actividades con 4.800 entregas y 20 coordinadores al pedagogo de carga), con `npm run escala:pantallas`:
+      | Pantalla | Computador | Celular 4× más lento |
+      |---|---|---|
+      | Actividades (la lista) | 1,0 s · 2 KB · 177 elementos | — |
+      | Cómo va: por coordinador (300) | 1,0 s · 2 KB · 607 | 1,5 s · 2 KB · 478 |
+      | Por quién entregó | 0,8 s · 2 KB · 351 | — |
+      | Líderes y fotos (24 por página) | 1,1 s · 3 KB · 425 | 1,7 s · 3 KB · 425 |
+      | Ficha de un líder (con sus actividades) | 1,1 s · 4 KB · 627 | 2,0 s · 4 KB · 627 |
+      | Coordinador › Actividades (10 líderes) | — | 1,2 s · 2 KB · 72 |
+      | Pedagogo › Actividades (200 líderes) | — | 1,4 s · 5 KB · 205 |
+      Todas «bien», ninguna se quedó pegada. El chequeo ahora le permite la ubicación al navegador: antes el pedagogo
+      se medía en el aviso de la ubicación (1 KB); ahora su panel de visitas: 1,5 s · 8 KB · 215.
+    - **Pendiente**: «súbelo a main» (con la QA completa y el chequeo de escala completo antes). La cola sin señal
+      (IndexedDB) queda en el equipo hasta que suba, del dueño, como la de Transporte (ver hallazgo n.º 6, navegador
+      compartido).
 
 ## 10. Historial de entregas
 

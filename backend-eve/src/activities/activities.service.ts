@@ -331,7 +331,7 @@ export class ActivitiesService {
                 LEFT JOIN persons p ON p.cedula = l."personCedula"
                 LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
                WHERE ${scope}
-                 AND NOT EXISTS (SELECT 1 FROM activity_deliveries d WHERE d."activityId" = ${a.id} AND d."leaderCedula" = l."personCedula")
+                 AND NOT EXISTS (SELECT 1 FROM activity_deliveries d WHERE d."activityId" = ${Number(a.id)} AND d."leaderCedula" = l."personCedula")
                  ${parts.map((s) => ` AND ${s}`).join('')}`;
     }
     if (state === 'delivered') {
@@ -344,7 +344,7 @@ export class ActivitiesService {
                 JOIN leaders l ON l."personCedula" = d."leaderCedula"
                 LEFT JOIN persons p ON p.cedula = l."personCedula"
                 LEFT JOIN persons cp ON cp.cedula = l."coordinatorCedula"
-               WHERE d."activityId" = ${a.id} AND ${scope}${filters}`;
+               WHERE d."activityId" = ${Number(a.id)} AND ${scope}${filters}`;
     }
     // «Ya no es líder»: se eliminó (o ya no está entre los líderes a los que va); la entrega y su foto quedan
     const scope = this.scope(a, params);
@@ -356,7 +356,7 @@ export class ActivitiesService {
               LEFT JOIN leaders l ON l."personCedula" = d."leaderCedula"
               LEFT JOIN persons p ON p.cedula = d."leaderCedula"
               LEFT JOIN persons cp ON cp.cedula = d."coordinatorCedula"
-             WHERE d."activityId" = ${a.id} AND (l."personCedula" IS NULL OR NOT (${scope}))${filters}`;
+             WHERE d."activityId" = ${Number(a.id)} AND (l."personCedula" IS NULL OR NOT (${scope}))${filters}`;
   }
 
   // Los líderes de una actividad por páginas: Entregadas (con su foto), Faltan o «Ya no es líder»

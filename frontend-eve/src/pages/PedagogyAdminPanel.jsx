@@ -14,6 +14,7 @@ import LeaderAssignmentsTab from './LeaderAssignmentsTab.jsx'
 import LeaderSuggestedTab from './LeaderSuggestedTab.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
+import PedagogoViewsCard from './PedagogoViewsCard.jsx'
 
 const GEOCODE_POLL_MS = 4_000
 
@@ -471,6 +472,8 @@ function PedagogyAdminPanel({ canApplyCorrections = true }) {
           onChanged={reloadAssignments}
         />
       )}
+      {/* Qué ve cada pedagogo en su celular: Visitas, Actividades o las dos (punto 64; solo el Admin) */}
+      {tab === 'assignments' && canApplyCorrections && <PedagogoViewsCard />}
 
       {tab === 'suggested' && (
         <LeaderSuggestedTab

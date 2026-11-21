@@ -4,6 +4,7 @@
 import { STATUS_LABELS } from './pedagogyUtils.js'
 import { PHOTO_STATUS } from './personDetail.js'
 import { titleCaseName } from './homeSummary.js'
+import { deliveryCaption } from './activities.js'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -30,6 +31,7 @@ export const meetingPhoto = (m) => ({
 
 // Lo que va debajo de la foto en el visor.
 export function photoCaption(p) {
+  if (p.kind === 'activity') return deliveryCaption({ activityName: p.activityName, byName: p.pedagogoName, byRole: p.byRole, at: p.date })
   if (p.kind === 'meeting') return join([p.meetingName ? `Reunión «${p.meetingName}»` : 'Reunión', p.place, shortDate(p.date)])
   if (p.kind === 'registry') return join(['Foto de registro', p.pedagogoName && `la tomó ${titleCaseName(p.pedagogoName)} al digitar`, shortDate(p.date)])
   if (p.kind === 'affiliate') return join(['Foto del volante (día importante)', PHOTO_STATUS[p.status]?.label, shortDate(p.date)])
@@ -41,6 +43,7 @@ export function photoCaption(p) {
 
 // Lo corto que va debajo de cada miniatura (el grupo ya dice de dónde es).
 export function photoShortLabel(p) {
+  if (p.kind === 'activity') return join([p.activityName, shortDate(p.date)])
   if (p.kind === 'meeting') return join([p.meetingName, shortDate(p.date)])
   if (p.kind === 'registry') return shortDate(p.date) || 'Al digitar'
   if (p.kind === 'affiliate') return PHOTO_STATUS[p.status]?.label ?? 'Foto'
@@ -67,6 +70,8 @@ const GROUPS = [
   { id: 'affiliate', title: 'Foto del volante (día importante)', kinds: ['affiliate'] },
   { id: 'visits', title: 'Visitas de Pedagogía de Líderes', kinds: ['leaderVisit', 'house'] },
   { id: 'rounds', title: 'Rondas de Pedagogía de Afiliados', kinds: ['affiliateRound'] },
+  // Las entregas de Actividades (punto 64): quedan aunque ya no sea líder
+  { id: 'activities', title: 'Actividades (entregas)', kinds: ['activity'] },
   // Las de las reuniones de la libreta del Visor a las que llegó (Admin y Visor)
   { id: 'meetings', title: 'Reuniones a las que fue', kinds: ['meeting'] },
 ]

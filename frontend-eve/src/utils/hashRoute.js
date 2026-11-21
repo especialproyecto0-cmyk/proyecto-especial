@@ -60,6 +60,7 @@ export const ITEM_SLUGS = {
   affiliateReturns: 'volvieron-a-entrar',
   visorContacts: 'del-visor',
   pedagogy: 'pedagogia',
+  activities: 'actividades',
   calls: 'llamadas',
   map: 'mapa',
   transport: 'transporte',

@@ -24,6 +24,7 @@ const CensusPanel = lazy(() => import('./CensusPanel.jsx'))
 const ExternalCrossPanel = lazy(() => import('./ExternalCrossPanel.jsx'))
 const PedagogyModule = lazy(() => import('./PedagogyModule.jsx'))
 const CallsAdminPanel = lazy(() => import('./CallsAdminPanel.jsx'))
+const ActivitiesPanel = lazy(() => import('./ActivitiesPanel.jsx'))
 const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const UploadsPanel = lazy(() => import('./UploadsPanel.jsx'))
 const MapPlanner = lazy(() => import('./MapPlanner.jsx'))
@@ -269,6 +270,8 @@ function StaffDashboard({ user, onLogout }) {
             {activeItem === 'pedagogy' && (
               <PedagogyModule role={role} subTab={nav.pedagogySubTab} onSelectSubTab={nav.selectPedagogySubTab} />
             )}
+
+            {activeItem === 'activities' && <ActivitiesPanel role={role} />}
 
             {activeItem === 'calls' && <CallsAdminPanel canEdit={isAdmin} />}
 

@@ -9,7 +9,7 @@ describe('campaignHas', () => {
     }
   })
   it('Edil: sin fotos, credenciales, pedagogía, llamadas, transporte, censo ni interruptores', () => {
-    for (const f of ['photos', 'credentials', 'pedagogy', 'calls', 'transport', 'census', 'externalCross', 'settingsToggles', 'mapColorModes'])
+    for (const f of ['photos', 'credentials', 'pedagogy', 'calls', 'transport', 'census', 'externalCross', 'settingsToggles', 'mapColorModes', 'activities'])
       expect(campaignHas('edil', f)).toBe(false)
   })
   it('lo que no tiene marca de módulo lo tienen todos', () => {

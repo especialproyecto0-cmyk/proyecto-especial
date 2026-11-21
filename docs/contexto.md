@@ -2304,9 +2304,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (3) si el Admin cerraba la actividad mientras una entrega esperaba sin señal, la pestaña desaparecía y la
       entrega quedaba en el celular sin subir ni avisar: ahora la pestaña sigue mientras algo espere o no haya
       entrado, intenta subirla y dice «No entró la entrega de …: Esta actividad ya se cerró» hasta que tocan
-      «Entendido».
+      «Entendido» (la rechazada queda en el celular marcada con el porqué, sin la foto, así el aviso no se pierde
+      aunque se cierre la app; lo encontró la QA, igual que un aviso repetido con dos subidas a la vez).
     - **Verificado**: pruebas del servidor (1.148, 20 nuevas de Actividades) y de pantallas (820), lint (sin errores;
-      2 avisos de antes) y compilación; QA nueva que escribe (`escribe/e2e/64-actividades` y
+      2 avisos de antes) y compilación. **QA completa**: la de solo lectura 5.358 pasaron, 0 fallaron (20 saltadas;
+      el recorrido del navegador se repitió con el código final: 0 fallaron); la que escribe, 154 pasaron y la de
+      Actividades falló por lo de la actividad cerrada (abajo, el n.º 3), arreglado: las 13 de Actividades pasan. QA nueva que escribe (`escribe/e2e/64-actividades` y
       `65-actividades.celular`: 13 pruebas, 11 puntos nuevos del checklist «act-»), una de solo lectura
       (`e2e/actividades.spec.mjs`) y la matriz de permisos de la API, que toma sola las 21 rutas nuevas. En el
       navegador, en computador y en celular (iPhone 13 y Pixel 7): entregar con foto de la galería, «Ya la entregó…»,
@@ -2325,11 +2328,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       | Pedagogo › Actividades (200 líderes) | — | 1,4 s · 5 KB · 205 |
       Todas «bien», ninguna se quedó pegada. El chequeo ahora le permite la ubicación al navegador: antes el pedagogo
       se medía en el aviso de la ubicación (1 KB); ahora su panel de visitas: 1,5 s · 8 KB · 215.
+      En el servidor: el Excel de la actividad con sus 3.000 líderes sale en 0,27 s (95 KB) y mientras tanto los demás
+      esperaron como máximo 0,14 s (antes 0,03 s); las listas del Admin con filtros, 10–80 ms (la de las fotos, 30 por
+      página con sus direcciones firmadas: 35 KB); la lista del pedagogo con sus 200 líderes, 17 ms y 48 KB.
     - **Pendiente**: «súbelo a main» (con la QA completa y el chequeo de escala completo antes). La cola sin señal
       (IndexedDB) queda en el equipo hasta que suba, del dueño, como la de Transporte (ver hallazgo n.º 6, navegador
       compartido).
 
 ## 10. Historial de entregas
+
+- **21 nov 2026** — Punto 64 (Actividades con los líderes) hecho en la rama `claude/dreamy-mendel-nnvhaw`, con «hazlo
+  con las reglas actuales» sobre la maqueta; ADR 0016. Revisión rápida de seguridad sin hallazgos (se cerraron dos
+  casos antes de subir). QA completa: solo lectura 5.358 pasaron y 0 fallaron; la que escribe, todo bien con lo de
+  Actividades arreglado (13 de 13). Medido con la base grande (266.500 afiliados, 3.000 líderes, 4.800 entregas):
+  todo «bien», 0,8–2,0 s. Falta «súbelo a main».
 
 - **20 nov 2026** — Puntos 62 y 63 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
   rápida de seguridad (fase 3): las rutas del ícono solo del Super Admin, la de las imágenes sin sesión sirve solo

@@ -111,7 +111,8 @@ test('[act-una] [act-pedagogo] La pedagoga ve «Ya la entregó…»; con «Solo 
   await expect(page.getByText('Tu cuenta es solo para entregas: no ves las visitas de Pedagogía.')).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Visitas' })).toHaveCount(0)
   await ok('PATCH', `/activities/pedagogos/${me.userId}/view`, S.C.admin, { view: 'both' })
-  await expectHealthy(page, w)
+  // Si el celular pide su lista justo cuando se cierra, el servidor dice que ya se cerró: es lo esperado
+  await expectHealthy(page, w, { allowApi: [/^400 GET \/activities\/mine\/\d+\/leaders$/] })
 })
 
 test('[act-sinsenal] [act-cerrar] Si la cierran mientras la entrega espera en el celular, le avisa que no entró', async ({

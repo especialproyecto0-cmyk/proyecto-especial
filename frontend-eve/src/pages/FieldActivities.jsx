@@ -22,7 +22,7 @@ import {
   progressText,
   whenText,
 } from '../utils/activities.js'
-import { dropActivityOp, flushActivityOps, keepActivityOp, pendingActivityOps } from '../utils/activityQueue.js'
+import { dismissFailedOps, dropActivityOp, flushActivityOps, keepActivityOp, pendingActivityOps } from '../utils/activityQueue.js'
 
 // «Actividades» en el celular del coordinador y del pedagogo de líderes (docs/contexto.md, punto
 // 64): sus líderes de la actividad abierta, «Entregar» con la foto (cámara o galería) y una nota
@@ -36,8 +36,10 @@ export default function FieldActivities({ user, activities, grouped = false, onC
   const activity = activities.find((a) => a.id === activityId) ?? activities[0] ?? null
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState([])
-  const [failed, setFailed] = useState([])
+  // Lo que hay en el celular: lo que espera subir y lo que no entró (con el porqué, hasta «Entendido»)
+  const [queue, setQueue] = useState([])
+  const pending = useMemo(() => queue.filter((o) => !o.failed), [queue])
+  const failed = useMemo(() => queue.filter((o) => o.failed).map((op) => ({ op, message: op.failed })), [queue])
   const [chip, setChip] = useState('missing')
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(null) // { mode: 'deliver' | 'view' | 'correct', row, op?, delivery? }
@@ -53,25 +55,26 @@ export default function FieldActivities({ user, activities, grouped = false, onC
       setError('')
     } catch (err) {
       setError(err.response?.data?.message || 'No se pudo cargar la lista. Revisa la conexión e intenta de nuevo.')
+      // Se cerró (o ya no es para él) mientras la tenía abierta: se vuelve a preguntar cuáles hay
+      if ([400, 403, 404].includes(err.response?.status)) onCountsChanged?.()
     }
-  }, [activity, owner])
+  }, [activity, owner, onCountsChanged])
 
   const refreshPending = useCallback(async () => {
     const ops = await pendingActivityOps(owner).catch(() => [])
-    setPending(ops)
-    return ops
+    setQueue(ops)
+    return ops.filter((o) => !o.failed)
   }, [owner])
   // Al de arriba: cuántas esperan en el celular o no entraron sin que se haya leído el aviso
   useEffect(() => {
-    onQueueChanged?.(pending.length + failed.length)
-  }, [pending.length, failed.length, onQueueChanged])
+    onQueueChanged?.(queue.length)
+  }, [queue.length, onQueueChanged])
 
   const flush = useCallback(async () => {
     const ops = await refreshPending()
     if (ops.length === 0) return
     const out = await flushActivityOps(owner)
     await refreshPending()
-    if (out.failed.length > 0) setFailed((f) => [...f, ...out.failed])
     if (out.sent > 0 || out.failed.length > 0) {
       load()
       onCountsChanged?.()
@@ -124,7 +127,10 @@ export default function FieldActivities({ user, activities, grouped = false, onC
           ))}
           <button
             type="button"
-            onClick={() => setFailed([])}
+            onClick={async () => {
+              await dismissFailedOps(owner)
+              await refreshPending()
+            }}
             className="mt-1 h-9 px-3 rounded-full bg-surface border border-red-200 font-medium"
           >
             Entendido

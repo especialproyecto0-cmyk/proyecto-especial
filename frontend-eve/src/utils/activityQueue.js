@@ -9,7 +9,9 @@ import { isUnreachable } from './offlineQueue.js'
 // dos veces, y la foto va siempre al mismo camino.
 //
 // op: { id, owner, kind: 'deliver' | 'correct', activityId, leaderCedula, leaderName,
-//       deliveryId (al corregir), note, noteChanged, at, photo?: { photo, thumb } }
+//       deliveryId (al corregir), note, noteChanged, at, photo?: { photo, thumb }, failed?: el porqué no entró }
+// Una que el servidor rechazó (ej. la actividad ya se cerró) queda marcada con el porqué, sin la foto, hasta que
+// la persona toca «Entendido»: así el aviso no se pierde aunque cierre la app o se acabe la actividad.
 
 const DB = 'eve-actividades'
 const STORE = 'pendientes'
@@ -50,8 +52,13 @@ export async function pendingActivityOps(owner) {
 
 export const dropActivityOp = (id) => run('readwrite', (store) => store.delete(id))
 
+// «Entendido»: se olvidan las que no entraron
+export async function dismissFailedOps(owner) {
+  for (const op of await pendingActivityOps(owner)) if (op.failed) await dropActivityOp(op.id)
+}
+
 // Lo que el servidor contestó: ¿se deja en la fila para después (sin señal, el servidor caído o
-// la sesión vencida) o ya no va a entrar nunca (lo rechazó: se quita y se avisa)?
+// la sesión vencida) o ya no va a entrar nunca (lo rechazó: queda marcada con el porqué y se avisa)?
 export const keepForLater = (err) => isUnreachable(err) || !err?.response || err.response.status >= 500 || err.response.status === 401
 
 // Que no se suban dos veces a la vez (dos pestañas o dos clics)
@@ -65,6 +72,7 @@ export function flushActivityOps(owner) {
     const failed = []
     const ops = await pendingActivityOps(owner).catch(() => [])
     for (const op of ops) {
+      if (op.failed) continue
       try {
         let photoPath
         if (op.photo) {
@@ -92,11 +100,12 @@ export function flushActivityOps(owner) {
         sent++
       } catch (err) {
         if (keepForLater(err)) break
-        failed.push({ op, message: err.response?.data?.message || 'No se pudo guardar' })
-        await dropActivityOp(op.id)
+        const message = err.response?.data?.message || 'No se pudo guardar'
+        failed.push({ op, message })
+        await keepActivityOp({ ...op, photo: null, failed: message })
       }
     }
-    const left = (await pendingActivityOps(owner).catch(() => [])).length
+    const left = (await pendingActivityOps(owner).catch(() => [])).filter((o) => !o.failed).length
     return { sent, left, failed }
   })().finally(() => {
     flushing = null

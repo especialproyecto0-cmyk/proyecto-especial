@@ -33,7 +33,7 @@ export default function ActivitiesPanel({ role }) {
   const id = Number(route.query.actividad) || null
   const canEdit = role === 'admin'
   const canDownload = role === 'admin' || role === 'supervisor'
-  const openActivity = (activityId) => navigate({ path: ['actividades'], query: { ...route.query, actividad: activityId || null } })
+  const openActivity = (activityId) => navigate({ path: ['actividades'], query: { ...route.query, actividad: activityId || null, vista: null } })
 
   return id ? (
     <ActivityDetail id={id} canEdit={canEdit} canDownload={canDownload} onBack={() => openActivity(null)} />
@@ -400,10 +400,16 @@ function ActivityFormSheet({ initial = null, onClose, onSaved }) {
 
 // ---- Una actividad ----
 
+const VISTA_OF = { coordinators: null, deliverers: 'quien', leaders: 'lideres' }
+const TAB_OF = { quien: 'deliverers', lideres: 'leaders' }
+
 function ActivityDetail({ id, canEdit, canDownload, onBack }) {
   const [a, setA] = useState(null)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState('coordinators')
+  // La pestaña va en la dirección (?vista=quien): «Atrás» vuelve a ella y se puede mandar el link
+  const route = useHashRoute()
+  const tab = TAB_OF[route.query.vista] ?? 'coordinators'
+  const setTab = (next) => navigate({ path: ['actividades'], query: { ...route.query, vista: VISTA_OF[next] } }, { replace: true })
   const [editing, setEditing] = useState(false)
   const [version, setVersion] = useState(0)
   const [downloading, setDownloading] = useState(false)

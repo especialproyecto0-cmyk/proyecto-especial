@@ -7,6 +7,7 @@ import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { getKept } from '../utils/offlineData.js'
 import { ownerOf } from '../utils/offlineQueue.js'
 import { campaignHas } from '../utils/campaignFeatures.js'
+import useHashRoute from '../hooks/useHashRoute.js'
 
 const PedagogyFieldPanel = lazy(() => import('./PedagogyFieldPanel.jsx'))
 const FieldActivities = lazy(() => import('./FieldActivities.jsx'))
@@ -29,7 +30,9 @@ function PanelFallback() {
 function PedagogoDashboard({ user, onLogout }) {
   const hasActivities = campaignHas(user?.campaign?.type ?? 'concejal', 'activities')
   const [mine, setMine] = useState(null) // { view, activities }
-  const [active, setActive] = useState(null)
+  // Un link a #/actividades abre de una vez «Actividades» (si la tiene)
+  const route = useHashRoute()
+  const [active, setActive] = useState(() => (route.path[0] === 'actividades' ? 'activities' : null))
 
   const load = useCallback(() => {
     if (!hasActivities) return

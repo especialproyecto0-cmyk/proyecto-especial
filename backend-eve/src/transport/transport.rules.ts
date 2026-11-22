@@ -164,18 +164,21 @@ export function cleanCarsSplit(input: unknown): CarsSplit[] | Err {
   return out;
 }
 
-// Los que pone la empresa: los del coordinador menos sus carros de confianza
-export const companyCars = (cars: number, trusted: number) => Math.max(0, cars - trusted);
+// La cédula del conductor de un carro recomendado: solo los números (5 a 11),
+// con o sin puntos ni espacios: «79.123.456» → «79123456»
+export function cleanDriverCedula(input: unknown): string | Err {
+  if (input === undefined || input === null || (typeof input === 'string' && !input.trim())) return { error: 'Escribe la cédula del conductor' };
+  if (typeof input !== 'string' && typeof input !== 'number') return { error: 'La cédula del conductor no es válida' };
+  const text = String(input).trim();
+  if (!/^[0-9.\s]+$/.test(text)) return { error: 'Revisa la cédula del conductor: solo números' };
+  const digits = text.replace(/\D/g, '');
+  if (digits.length < 5 || digits.length > 11) return { error: 'Revisa la cédula del conductor: son de 5 a 11 números' };
+  return digits;
+}
 
-// Un coordinador con carros en dos puntos: sus carros de confianza se cuentan
-// primero en su primer punto (8 + 4 con 3 de confianza → 3 y 0)
-export function allocateTrusted<T extends { cars: number }>(splits: T[], trusted: number): Array<T & { trusted: number }> {
-  let left = trusted;
-  return splits.map((s) => {
-    const t = Math.min(left, s.cars);
-    left -= t;
-    return { ...s, trusted: t };
-  });
+// Cómo quedan escogidos los que pueden recomendar carros
+export function cleanRecommendMode(input: unknown): 'all' | 'some' | Err {
+  return input === 'all' || input === 'some' ? input : { error: 'Escoge quién puede recomendar' };
 }
 
 // El usuario del punto: «punto.parquelasamer» (sin tildes ni espacios)

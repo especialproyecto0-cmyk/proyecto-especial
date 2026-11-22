@@ -64,6 +64,7 @@ import {
   TransportPointPlan,
   TransportSettings,
   TransportTrustedCar,
+  TransportRecommender,
   PushSubscription,
 } from '../transport/transport.entities.js';
 import { SensitiveAlertSeen, SensitiveEntry } from '../sensitive-log/sensitive-log.entity.js';
@@ -165,6 +166,7 @@ export const TENANT_ENTITIES = [
   TransportPointPlan,
   TransportCoordinatorCars,
   TransportTrustedCar,
+  TransportRecommender,
   TransportDelivery,
   TransportCarRequest,
   // A quién avisar al celular (Web Push; ver docs/adr/0004)

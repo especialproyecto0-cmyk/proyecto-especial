@@ -801,13 +801,13 @@ function DeliverSheet({ view, data, waiting, confirm, onClose, onDeliver }) {
             />
             {normalized && (
               <span className="flex-1 text-[13px] leading-snug">
-                <b className="block">{trusted ? 'De confianza' : 'Carro de la empresa'}</b>
+                <b className="block">{trusted ? recommendedBy(trusted) : 'Carro de la empresa'}</b>
                 <span className="text-ink-2">
                   {trusted
-                    ? titleName(trusted[1])
+                    ? `Conductor: ${titleName(trusted[1])}`
                     : waiting || waitingHere
                       ? `Es el que esperaba desde las ${timeLabel((waiting ?? waitingHere).arrivedAt)}`
-                      : 'No está en la lista de confianza'}
+                      : 'No está en la lista de recomendados'}
                 </span>
               </span>
             )}
@@ -943,6 +943,9 @@ function LeaderCard({ leader, onChange }) {
 }
 
 // Un carro que llega antes que su líder: queda esperando
+// Una placa de la lista de recomendados (ver docs/adr/0016): [placa, conductor, celular, quién lo recomendó ('' = la campaña)]
+const recommendedBy = (t) => (t[3] ? `Recomendado por ${titleName(t[3])}` : 'Recomendado por la campaña')
+
 function ArrivedSheet({ trusted, onClose, onSave }) {
   const [plate, setPlate] = useState('')
   const [driverName, setDriverName] = useState('')
@@ -967,7 +970,7 @@ function ArrivedSheet({ trusted, onClose, onSave }) {
         </label>
         {known ? (
           <p className="rounded-card-sm bg-ok/10 px-3 py-2 text-[13px] text-ink">
-            <b>De confianza:</b> {titleName(known[1])} {known[2] ? `· ${phoneLabel(known[2])}` : ''}
+            <b>{recommendedBy(known)}:</b> {titleName(known[1])} {known[2] ? `· ${phoneLabel(known[2])}` : ''}
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-2">

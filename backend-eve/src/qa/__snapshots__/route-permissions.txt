@@ -510,9 +510,13 @@ POST   /transport/plan/points/:pointId                                  admin
 GET    /transport/plan/points/:pointId/user                             admin
 POST   /transport/plan/points/:pointId/user                             admin
 POST   /transport/plan/points/:pointId/user/new-password                admin
+GET    /transport/plan/recommenders                                     admin, viewer
+PUT    /transport/plan/recommenders                                     admin
+GET    /transport/plan/recommenders/cedulas                             admin
 GET    /transport/plan/settings                                         admin, viewer
 PATCH  /transport/plan/settings                                         admin
 GET    /transport/plan/trusted                                          admin, viewer
+POST   /transport/plan/trusted                                          admin
 DELETE /transport/plan/trusted/:id                                      admin
 PATCH  /transport/plan/trusted/:id                                      admin
 POST   /transport/point/deliveries                                      encargado_punto

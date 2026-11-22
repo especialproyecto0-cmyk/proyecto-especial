@@ -1,10 +1,10 @@
 import { Entity, PrimaryGeneratedColumn, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
 
-// Transporte del día de elecciones (ver docs/adr/0002 a 0005 y el punto 34 de
-// docs/contexto.md). La empresa reparte todos los carros, los suyos y los de
-// confianza, a puntos de la ciudad; cada coordinador tiene un número fijo de
-// carros en su punto; el encargado del punto se los entrega a los líderes que
-// van llegando y EVE guarda cada entrega con una foto.
+// Transporte del día de elecciones (ver docs/adr/0002 a 0005 y 0016, y los puntos
+// 34 y 64 de docs/contexto.md). La empresa reparte todos los carros, los suyos y
+// los que recomienda la campaña, a puntos de la ciudad; cada coordinador tiene un
+// número fijo de carros en su punto; el encargado del punto se los entrega a los
+// líderes que van llegando y EVE guarda cada entrega con una foto.
 //
 // Sin llaves foráneas a propósito (como «Mi libreta»): si se borra una persona
 // o «Borrar TODO», lo del día de elecciones queda como estaba, con el nombre
@@ -65,9 +65,16 @@ export class TransportSettings {
   @Column({ type: 'date', nullable: true })
   electionDay: string | null;
 
-  // Hasta cuándo los coordinadores anotan, corrigen y quitan sus carros de confianza
+  // Hasta cuándo los coordinadores recomiendan, corrigen y quitan sus carros
   @Column({ type: 'timestamptz', nullable: true })
   trustedClosesAt: Date | null;
+
+  // Quién puede recomendar carros (punto 64, ADR 0016): 'all' todos los
+  // coordinadores; 'some' solo los escogidos (transport_recommenders). null: una
+  // campaña de antes que todavía no lo abrió; la primera vez pasa a 'some' con los
+  // que ya podían anotar (los que tenían carros) o ya anotaron.
+  @Column({ type: 'text', nullable: true })
+  recommendMode: 'all' | 'some' | null;
 
   // La última vez que el admin descargó la lista para la empresa…
   @Column({ type: 'timestamptz', nullable: true })
@@ -130,8 +137,10 @@ export class TransportCoordinatorCars {
   updatedAt: Date;
 }
 
-// El inventario de carros de confianza: los anota cada coordinador en su panel
-// y cuentan dentro de su número. La campaña le pasa la lista a la empresa.
+// Los carros recomendados (antes «de confianza»; ver docs/adr/0016): gente que la
+// campaña le recomienda a la empresa para que trabaje con ella. Los recomiendan los
+// coordinadores habilitados (sin tope) y el Admin; no tienen punto ni se restan del
+// número de nadie: la empresa los maneja como suyos. Una placa va una sola vez.
 @Entity('transport_trusted_cars')
 @Index(['coordinatorCedula'])
 @Index(['plate'])
@@ -146,11 +155,18 @@ export class TransportTrustedCar {
   @Column({ type: 'text' })
   driverName: string;
 
+  // La cédula del conductor (la empresa la necesita para contratarlo). Los que se
+  // anotaron antes del punto 64 no la tienen: «Falta la cédula».
+  @Column({ type: 'text', nullable: true })
+  driverCedula: string | null;
+
   @Column({ type: 'text', nullable: true })
   driverPhone: string | null;
 
-  @Column()
-  coordinatorCedula: string;
+  // Quién lo recomendó: un coordinador, o null si lo agregó el Admin («La
+  // campaña»). varchar como era: cambiar el tipo haría que se borre la columna.
+  @Column({ type: 'varchar', nullable: true })
+  coordinatorCedula: string | null;
 
   // Quién lo anotó (usuario)
   @Column({ type: 'text', nullable: true })
@@ -161,6 +177,17 @@ export class TransportTrustedCar {
 
   @UpdateDateColumn()
   updatedAt: Date;
+}
+
+// Los coordinadores que pueden recomendar carros cuando la campaña escoge
+// «Solo los que escojas» (TransportSettings.recommendMode = 'some')
+@Entity('transport_recommenders')
+export class TransportRecommender {
+  @PrimaryColumn({ type: 'varchar' })
+  coordinatorCedula: string;
+
+  @CreateDateColumn()
+  createdAt: Date;
 }
 
 // Un carro en el punto, el día de elecciones: llegó (esperando líder) o ya se
@@ -188,7 +215,7 @@ export class TransportDelivery {
   @Column()
   plate: string;
 
-  // Si la placa era de confianza al anotarla
+  // Si la placa era de un carro recomendado al anotarla
   @Column({ type: 'int', nullable: true })
   trustedCarId: number | null;
 

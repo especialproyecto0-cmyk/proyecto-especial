@@ -15,6 +15,7 @@ import {
   TransportPointPlan,
   TransportSettings,
   TransportTrustedCar,
+  TransportRecommender,
   PushSubscription,
 } from './transport.entities.js';
 import { TransportDayService } from './transport-day.service.js';
@@ -38,6 +39,7 @@ import { PlatformTransportPointsController, TransportPlanController } from './tr
       TransportPointPlan,
       TransportCoordinatorCars,
       TransportTrustedCar,
+      TransportRecommender,
       TransportDelivery,
       TransportCarRequest,
       PushSubscription,

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   applyPending,
   carsText,
+  cedulaLabel,
+  isChosenNow,
+  toggleChosen,
   dateTimeLabel,
   minutesLabel,
   shortDate,
@@ -164,5 +167,28 @@ describe('la dirección del punto', () => {
     expect(pointMapState({ point, managerName: 'Sofía' })).toBe('ok')
     expect(pointMapState({ point, managerName: null })).toBe('noManager')
     expect(pointMapState({ point: { ...point, active: false }, managerName: 'Sofía' })).toBe('off')
+  })
+})
+
+describe('carros recomendados', () => {
+  it('la cédula con puntos de miles', () => {
+    expect(cedulaLabel('79123456')).toBe('79.123.456')
+    expect(cedulaLabel('1019876543')).toBe('1.019.876.543')
+    expect(cedulaLabel(null)).toBe('')
+  })
+  it('escoger y quitar solo cuenta lo que de verdad cambia', () => {
+    let c = { added: new Set(), removed: new Set() }
+    c = toggleChosen(c, 'A', false, true)
+    c = toggleChosen(c, 'B', true, false)
+    c = toggleChosen(c, 'C', true, true)
+    expect([...c.added]).toEqual(['A'])
+    expect([...c.removed]).toEqual(['B'])
+    expect(isChosenNow(c, 'A', false)).toBe(true)
+    expect(isChosenNow(c, 'B', true)).toBe(false)
+    expect(isChosenNow(c, 'C', true)).toBe(true)
+    // Volver a como estaba deshace el cambio
+    c = toggleChosen(c, 'A', false, false)
+    c = toggleChosen(c, 'B', true, true)
+    expect(c.added.size + c.removed.size).toBe(0)
   })
 })

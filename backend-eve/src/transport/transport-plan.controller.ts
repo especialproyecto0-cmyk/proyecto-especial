@@ -8,9 +8,9 @@ import { TransportPointsService } from './transport-points.service.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
 import { serverExcel } from '../sensitive-log/sensitive-specs.js';
 
-// La planeación de Transporte (ver docs/adr/0002). El admin la arma; el Visor
-// la mira (sin usuarios ni contraseñas de los puntos); el coordinador ve sus
-// carros y anota sus carros de confianza.
+// La planeación de Transporte (ver docs/adr/0002 y 0016). El admin la arma; el
+// Visor la mira (sin usuarios ni contraseñas de los puntos); el coordinador ve
+// sus carros y, si el admin lo habilitó, recomienda carros para la empresa.
 @Controller('transport')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class TransportPlanController {
@@ -24,7 +24,7 @@ export class TransportPlanController {
 
   @Patch('plan/settings')
   @Roles('admin')
-  saveSettings(@Body() body: { electionDay?: unknown; trustedClosesAt?: unknown }) {
+  saveSettings(@Body() body: { electionDay?: unknown; trustedClosesAt?: unknown; recommendMode?: unknown }) {
     return this.plan.saveSettings(body ?? {});
   }
 
@@ -85,14 +85,40 @@ export class TransportPlanController {
 
   @Put('plan/coordinators/:cedula')
   @Roles('admin')
-  setCoordinatorCars(@Param('cedula') cedula: string, @Body() body: { splits?: unknown; confirm?: unknown }) {
+  setCoordinatorCars(@Param('cedula') cedula: string, @Body() body: { splits?: unknown }) {
     return this.plan.setCoordinatorCars(cedula, body ?? {});
+  }
+
+  // Quién puede recomendar carros: los coordinadores para escoger, las cédulas de una búsqueda y escoger o quitar varios
+  @Get('plan/recommenders')
+  @Roles('admin', 'viewer')
+  recommenders(@Query() query: Record<string, unknown>) {
+    return this.plan.recommendersPage(query ?? {});
+  }
+
+  @Get('plan/recommenders/cedulas')
+  @Roles('admin')
+  recommenderCedulas(@Query() query: Record<string, unknown>) {
+    return this.plan.recommenderCedulas(query ?? {});
+  }
+
+  @Put('plan/recommenders')
+  @Roles('admin')
+  setRecommenders(@Body() body: { add?: unknown; remove?: unknown }) {
+    return this.plan.setRecommenders(body ?? {});
   }
 
   @Get('plan/trusted')
   @Roles('admin', 'viewer')
   trusted(@Query() query: Record<string, unknown>) {
     return this.plan.trustedPage(query ?? {});
+  }
+
+  // El admin también recomienda: queda como «La campaña»
+  @Post('plan/trusted')
+  @Roles('admin')
+  addTrusted(@Req() req: any, @Body() body: Record<string, unknown>) {
+    return this.plan.addTrustedAsAdmin(req.user.username, body ?? {});
   }
 
   @Patch('plan/trusted/:id')
@@ -107,10 +133,10 @@ export class TransportPlanController {
     return this.plan.removeTrustedAsAdmin(id);
   }
 
-  // La lista para la empresa: el total de cada punto, por coordinador y los carros de confianza
+  // La lista para la empresa: el total de cada punto, por coordinador y los carros recomendados
   @Get('plan/export.xlsx')
   @Roles('admin')
-  @Sensitive(serverExcel('Plan de transporte', ['Punto', 'Dirección', 'Celular del encargado', 'Celular del conductor'], 'Transporte'))
+  @Sensitive(serverExcel('Plan de transporte', ['Punto', 'Dirección', 'Celular del encargado', 'Cédula del conductor', 'Celular del conductor'], 'Transporte'))
   async export(@Res() res: Response) {
     const { buffer, fileName } = await this.plan.exportExcel();
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -128,7 +154,7 @@ export class TransportPlanController {
 
   @Post('mine/trusted')
   @Roles('coordinator')
-  addTrusted(@Req() req: any, @Body() body: Record<string, unknown>) {
+  addMine(@Req() req: any, @Body() body: Record<string, unknown>) {
     return this.plan.addTrusted(req.user.personCedula, req.user.username, body ?? {});
   }
 

@@ -193,7 +193,9 @@ export class TransportDayService {
   }
 
   // Lo que el celular guarda para buscar sin señal: los líderes de los
-  // coordinadores del punto y las placas de confianza (para reconocerlas)
+  // coordinadores del punto y las placas recomendadas (para reconocerlas, con el
+  // conductor y quién lo recomendó; sin la cédula del conductor, que en el punto
+  // no hace falta)
   async offlineData(user: PointUser, now = new Date()) {
     const { pointId } = await this.ctx(user, now);
     const coords = await this.coordinatorsOf(pointId);
@@ -207,14 +209,17 @@ export class TransportDayService {
             [cedulas],
           ) as Promise<Array<{ cedula: string; firstName: string; lastName: string; coordinator: string }>>)
         : [],
-      this.trustedRepo.query(`SELECT DISTINCT ON (plate) plate, "driverName", "driverPhone" FROM transport_trusted_cars ORDER BY plate, id`) as Promise<
-        Array<{ plate: string; driverName: string; driverPhone: string | null }>
-      >,
+      this.trustedRepo.query(
+        `SELECT DISTINCT ON (t.plate) t.plate, t."driverName", t."driverPhone", t."coordinatorCedula", p."firstName", p."lastName"
+           FROM transport_trusted_cars t LEFT JOIN persons p ON p.cedula = t."coordinatorCedula"
+          ORDER BY t.plate, t.id`,
+      ) as Promise<Array<{ plate: string; driverName: string; driverPhone: string | null; coordinatorCedula: string | null; firstName: string | null; lastName: string | null }>>,
     ]);
     return {
       coordinators: coords,
       leaders: leaders.map((l) => [l.cedula, fullName(l), l.coordinator]),
-      trusted: trusted.map((t) => [t.plate, t.driverName, t.driverPhone ?? '']),
+      // [placa, conductor, celular, quién lo recomendó ('' = la campaña)]
+      trusted: trusted.map((t) => [t.plate, t.driverName, t.driverPhone ?? '', t.coordinatorCedula ? fullName(t) || t.coordinatorCedula : '']),
       at: now,
     };
   }
@@ -235,7 +240,7 @@ export class TransportDayService {
     return { leaders: rows.map((r) => ({ cedula: r.cedula, name: fullName(r), coordinatorCedula: r.coordinator, coordinatorName: names.get(r.coordinator) ?? null })) };
   }
 
-  // ¿Esta placa la conocemos? (de confianza, esperando aquí, o ya entregada hoy)
+  // ¿Esta placa la conocemos? (recomendada, esperando aquí, o ya entregada hoy)
   async checkPlate(user: PointUser, plateInput: unknown, now = new Date()) {
     const { pointId, practice } = await this.ctx(user, now);
     const plate = normalizePlate(plateInput);
@@ -254,7 +259,13 @@ export class TransportDayService {
     return {
       plate: p,
       plateLabel: plateLabel(p),
-      trusted: trusted ? { driverName: trusted.driverName, driverPhone: trusted.driverPhone } : null,
+      trusted: trusted
+        ? {
+            driverName: trusted.driverName,
+            driverPhone: trusted.driverPhone,
+            recommendedBy: trusted.coordinatorCedula ? ((await this.namesOf([trusted.coordinatorCedula])).get(trusted.coordinatorCedula) ?? trusted.coordinatorCedula) : null,
+          }
+        : null,
       waiting: waiting ? { clientId: waiting.clientId, arrivedAt: waiting.arrivedAt } : null,
       delivered: delivered.map((d) => ({ leaderName: d.leaderName, deliveredAt: d.deliveredAt, here: d.pointId === pointId })),
     };

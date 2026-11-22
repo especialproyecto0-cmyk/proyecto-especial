@@ -58,7 +58,7 @@ const NAV = [
   { id: 'pedagogy', label: 'Pedagogía', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'], feature: 'pedagogy' },
   // El Supervisor solo consulta el historial (sin subir Excel ni borrar).
   { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin', 'supervisor'], feature: 'calls' },
-  // El día de elecciones: puntos, carros por coordinador, inventario de confianza y en vivo (ver TransportHome).
+  // El día de elecciones: puntos, carros por coordinador, carros recomendados y en vivo (ver TransportHome).
   // «Distancia al puesto» (calcula con Google) sigue escondida en modo cliente, adentro.
   { id: 'transport', label: 'Transporte', section: 'Campo', roles: ['admin', 'viewer'], feature: 'transport' },
   { id: 'map', label: 'Mapa de planeación', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'] },

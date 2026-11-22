@@ -73,7 +73,7 @@ export const SUB_SLUGS = {
   organization: { groups: 'grupos', coordinators: 'coordinadores', leaders: 'lideres', affiliates: 'afiliados' },
   uploads: { excel: 'excel', manual: 'manual', photos: 'fotos', export: 'exportar' },
   pedagogy: { leaders: 'lideres', affiliates: 'afiliados' },
-  transport: { points: 'puntos', coordinators: 'por-coordinador', trusted: 'confianza', day: 'el-dia', distance: 'distancia', places: 'puestos' },
+  transport: { points: 'puntos', coordinators: 'por-coordinador', trusted: 'recomendados', day: 'el-dia', distance: 'distancia', places: 'puestos' },
 }
 
 // URLs de antes de juntar las dos Pedagogías en una sola opción del menú —
@@ -85,6 +85,8 @@ const LEGACY_PATHS = {
   'pedagogia-afiliados': { item: 'pedagogy', sub: 'affiliates' },
   // Digitadores era una pestaña de Cargas y exportes; ahora es una opción del menú
   'cargas/digitadores': { item: 'digitizers' },
+  // «Carros de confianza» ahora es «Carros recomendados» (punto 64)
+  'transporte/confianza': { item: 'transport', sub: 'trusted' },
 }
 
 const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k]))

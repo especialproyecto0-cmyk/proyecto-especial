@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allocateTrusted,
   cleanCarsSplit,
   cleanClientId,
   cleanDeadline,
@@ -9,7 +8,8 @@ import {
   cleanPhone,
   cleanPointInput,
   colombiaToday,
-  companyCars,
+  cleanDriverCedula,
+  cleanRecommendMode,
   dayEnd,
   dayStart,
   isErr,
@@ -117,13 +117,21 @@ describe('carros por coordinador', () => {
     expect(isErr(cleanCarsSplit([{ pointId: 3, cars: -1 }]))).toBe(true);
     expect(isErr(cleanCarsSplit('10'))).toBe(true);
   });
-  it('la empresa pone lo que no es de confianza', () => {
-    expect(companyCars(10, 3)).toBe(7);
-    expect(companyCars(2, 5)).toBe(0);
+  it('la cédula del conductor: solo los números, con o sin puntos', () => {
+    expect(cleanDriverCedula('79.123.456')).toBe('79123456');
+    expect(cleanDriverCedula(' 1019 876 543 ')).toBe('1019876543');
+    expect(cleanDriverCedula(52987654)).toBe('52987654');
+    expect(isErr(cleanDriverCedula(''))).toBe(true);
+    expect(isErr(cleanDriverCedula(null))).toBe(true);
+    expect(isErr(cleanDriverCedula('1234'))).toBe(true);
+    expect(isErr(cleanDriverCedula('123456789012'))).toBe(true);
+    expect(isErr(cleanDriverCedula('CC 7912'))).toBe(true);
   });
-  it('los de confianza se cuentan primero en el primer punto', () => {
-    expect(allocateTrusted([{ cars: 8 }, { cars: 4 }], 3).map((s) => s.trusted)).toEqual([3, 0]);
-    expect(allocateTrusted([{ cars: 2 }, { cars: 4 }], 5).map((s) => s.trusted)).toEqual([2, 3]);
+  it('quién puede recomendar: todos o los escogidos', () => {
+    expect(cleanRecommendMode('all')).toBe('all');
+    expect(cleanRecommendMode('some')).toBe('some');
+    expect(isErr(cleanRecommendMode('withCars'))).toBe(true);
+    expect(isErr(cleanRecommendMode(undefined))).toBe(true);
   });
   it('usuario del punto sin tildes', () => {
     expect(pointUsernameBase('Parque Las Américas')).toBe('punto.parquelasamerica');

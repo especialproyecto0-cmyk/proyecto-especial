@@ -381,7 +381,7 @@ function PointLiveSheet({ point, version, onClose, onReply }) {
                           d.coordinatorName && `de ${titleName(d.coordinatorName)}`,
                           timeLabel(d.deliveredAt),
                           d.deliveredBy && titleName(d.deliveredBy),
-                          d.trusted && 'de confianza',
+                          d.trusted && 'recomendado',
                         ]
                           .filter(Boolean)
                           .join(' · ')}

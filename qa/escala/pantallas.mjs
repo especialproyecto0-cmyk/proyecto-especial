@@ -86,6 +86,7 @@ const ADMIN = [
   ['llamadas', '#/llamadas'],
   ['transporte-puntos', '#/transporte/puntos'],
   ['transporte-coordinadores', '#/transporte/por-coordinador'],
+  ['transporte-recomendados', '#/transporte/recomendados'],
   ['transporte-dia', '#/transporte/el-dia'],
   ['transporte-distancia', '#/transporte/distancia'],
   ['transporte-puestos', '#/transporte/puestos'],

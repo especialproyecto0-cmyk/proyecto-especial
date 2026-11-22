@@ -149,7 +149,8 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     ...(me.digit !== 'off' ? ['digit'] : []),
     ...(me.showRejected ? ['notIn'] : []),
     ...(me.showLeaders ? ['leaders'] : []),
-    ...(transport?.cars > 0 ? ['transport'] : []),
+    // Transporte: si tiene carros, si el admin lo habilitó para recomendar o si ya recomendó alguno
+    ...(transport && (transport.cars > 0 || transport.canRecommend || transport.list?.length > 0) ? ['transport'] : []),
   ]
   // Si también es Líder: «Ver como» solo con «Mis Líderes» (ver canSwitchToLeader)
   const switchRole = canSwitchToLeader(me) ? onSwitchRole : undefined

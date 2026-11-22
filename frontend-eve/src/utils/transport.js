@@ -160,6 +160,28 @@ export const pct = (part, total) => (total > 0 ? Math.min(100, Math.round((part 
 // «1 carro» / «3 carros»
 export const carsText = (n) => `${n} ${n === 1 ? 'carro' : 'carros'}`
 
+// La cédula como se lee: «79123456» → «79.123.456»
+export const cedulaLabel = (cedula) => (cedula && /^\d+$/.test(String(cedula)) ? Number(cedula).toLocaleString('es-CO') : (cedula ?? ''))
+
+// Escoger quién puede recomendar carros (ver docs/adr/0016): lo que cambió en la
+// ventana. original: cédula → si estaba escogido (de lo que se ha visto);
+// added/removed: solo los que de verdad cambian. Escoger o quitar uno que ya
+// estaba así no cuenta como cambio.
+export function toggleChosen(changes, cedula, wasChosen, choose) {
+  const added = new Set(changes.added)
+  const removed = new Set(changes.removed)
+  if (choose) {
+    removed.delete(cedula)
+    if (!wasChosen) added.add(cedula)
+  } else {
+    added.delete(cedula)
+    if (wasChosen) removed.add(cedula)
+  }
+  return { added, removed }
+}
+
+export const isChosenNow = (changes, cedula, wasChosen) => changes.added.has(cedula) || (wasChosen && !changes.removed.has(cedula))
+
 // Lo que se ve en el punto = lo último del servidor + lo que sigue en fila en el
 // celular (sin señal todavía): entregas, carros que llegaron, pedidos y cierres.
 export function applyPending(state, ops) {

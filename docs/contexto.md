@@ -2237,7 +2237,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   escoge quién recomienda (todos o los que escoja), sin tope y sin restarse del número, con la cédula del conductor,
   la placa una sola vez en la campaña, el Admin también agrega («La campaña»), el Excel nuevo y el punto con «Recomendado
   por …». Medido con la base grande (300 coordinadores y 3.000 carros de prueba, borrados después): todo bajo 2 s en el
-  celular lento.
+  celular lento. Servidor 1.127 pruebas y pantallas 813, lint y compilación bien; visto en computador y celular. QA
+  completa: la que mira 5.212 bien y la que escribe 144 bien (0 fallaron).
 - **20 nov 2026** — Presupuesto mensual de la app a máxima capacidad (punto 35, actualizado): Excel con fórmulas para
   enero a octubre de 2027 (supuestos editables, mes a mes, resumen y techo), entregado al usuario fuera del
   repositorio. Esperado ~$436.000 al mes y techo ~$932.000. No incluye el personal.

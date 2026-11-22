@@ -863,6 +863,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         «de confianza / la empresa pone» por coordinador y por punto, y la pregunta al bajarle el número a un
         coordinador; arriba, el total de la campaña («se necesitan 300 · 45 de confianza en la lista»); el Excel con
         Puntos (lo que debe salir de cada uno), Por coordinador y Carros de confianza (con quién lo recomendó).
+      - **Aclaración del usuario (22 nov 2026):** «cualquiera puede meter carros de confianza, o sea el coordinador
+        obvio si le habilitamos la opción, ya que los maneja la empresa; nosotros solo recomendamos gente para que pueda
+        trabajar con la empresa». **Propuesta (falta el «dale»):** lo de arriba, más: se llaman **«Carros
+        recomendados»**; el Admin decide **quién puede recomendar** en la pestaña («Todos los coordinadores» o «Solo los
+        que escojas», con buscador y casillas), sin importar si el coordinador tiene carros; sin tope; se quita todo
+        lo de «cuentan dentro de su número». El día, el punto sigue reconociendo la placa («Recomendado por …»).
+        Preguntas: ¿quién habilita (todos o uno por uno)? ¿La empresa necesita la cédula del conductor? Primero la
+        maqueta.
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil

@@ -871,6 +871,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         lo de «cuentan dentro de su número». El día, el punto sigue reconociendo la placa («Recomendado por …»).
         Preguntas: ¿quién habilita (todos o uno por uno)? ¿La empresa necesita la cédula del conductor? Primero la
         maqueta.
+        - **Respuesta (22 nov 2026):** «sí, la cédula también». Maqueta con 7 pantallas (resumen, coordinador,
+          recomendar, el día en el punto, Admin, escoger quién recomienda y el Excel), con las dos formas de habilitar
+          («Todos» o «Solo los que escojas»), el Admin también agrega («La campaña») y los ya anotados quedan con «Falta
+          la cédula»: https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ (privada). Falta el «dale».
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil

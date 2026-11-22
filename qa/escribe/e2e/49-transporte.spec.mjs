@@ -166,7 +166,7 @@ test('[trp-coord] [trp-recomendados] Carros por coordinador y los carros recomen
     await Promise.all([saved(cp, /\/transport\/mine\/trusted$/), cp.getByRole('button', { name: 'Guardar carro' }).click()])
   }
   await expect(cp.getByText('Tus carros recomendados · 3')).toBeVisible()
-  await expect(cp.getByText('C.C. 52.987.654 · 300 555 0142')).toBeVisible()
+  await expect(cp.getByText('C.C. 52.987.654')).toBeVisible()
   await expect(cp.getByRole('button', { name: '+ Recomendar un carro' }), 'sin tope: puede seguir').toBeVisible()
   // Sin la cédula no se guarda
   const noId = await request('POST', '/transport/mine/trusted', { token: coordAccount.token, body: { plate: 'ZZZ111', driverName: 'Sin Cédula', driverPhone: '3125550166' } })

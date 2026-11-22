@@ -266,9 +266,9 @@ export default function TransportTrustedTab({ readOnly, settings, onSettings }) 
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar por placa, conductor, cédula o quién lo recomendó"
-          aria-label="Buscar carro"
-          className={`${inputClass} w-full sm:w-[26rem]`}
+          placeholder="Placa, conductor, cédula o coordinador"
+          aria-label="Buscar carro por placa, conductor, cédula o quién lo recomendó"
+          className={`${inputClass} w-full sm:w-[22rem]`}
         />
         {page && (
           <span className="ml-auto text-[13px] text-ink-2">

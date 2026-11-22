@@ -37,3 +37,4 @@ Se sube junto con el cambio que lo usa.
 | [0013](0013-recuperar-cuentas-eliminadas.md) | Recuperar una cuenta eliminada con su mismo usuario e historial | Aceptado (17 nov 2026) |
 | [0014](0014-auxiliar-del-visor.md) | El Auxiliar del Visor: una cuenta propia que trabaja en la libreta de su Visor | Aceptado (19 nov 2026) |
 | [0015](0015-modo-discreto-en-toda-la-app.md) | Modo discreto en toda la app: un solo interruptor del Super Admin | Aceptado (20 nov 2026) |
+| [0016](0016-carros-recomendados.md) | Carros recomendados: la campaña recomienda gente a la empresa | Aceptado (22 nov 2026) |

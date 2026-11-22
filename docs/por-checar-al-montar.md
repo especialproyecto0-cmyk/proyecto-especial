@@ -90,6 +90,13 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **Carros recomendados (punto 64, ADR 0016), al subirlo:** al arrancar, la base le pone a `transport_trusted_cars`
+      la columna `driverCedula` y deja opcional `coordinatorCedula` (probado en local: los carros anotados se quedan).
+      Después, en cada campaña que ya usaba Transporte, abrir Admin › Transporte › «Carros recomendados» y revisar
+      «¿Quién puede recomendar carros?»: la primera vez queda en «Solo los que escojas» con los que tenían carros o ya
+      habían anotado. Los anotados antes salen con «Falta la cédula»: pedírsela a cada coordinador antes de mandarle el
+      Excel a la empresa.
+
 - [ ] **Transporte: claves para avisar al celular con EVE cerrada** (Web Push, ADR 0004). Generarlas
       una vez con `npx web-push generate-vapid-keys` y ponerlas en Railway: `VAPID_PUBLIC_KEY`,
       `VAPID_PRIVATE_KEY` (nunca en el chat) y `VAPID_SUBJECT` (un `mailto:` del proveedor). Sin ellas no

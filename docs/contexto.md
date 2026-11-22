@@ -874,7 +874,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - **Respuesta (22 nov 2026):** «sí, la cédula también». Maqueta con 7 pantallas (resumen, coordinador,
           recomendar, el día en el punto, Admin, escoger quién recomienda y el Excel), con las dos formas de habilitar
           («Todos» o «Solo los que escojas»), el Admin también agrega («La campaña») y los ya anotados quedan con «Falta
-          la cédula»: https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ (privada). Falta el «dale».
+          la cédula»: https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ (privada). **«dale» (22 nov 2026): hecho,
+          ver el punto 64 y el ADR 0016.**
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil
@@ -2200,8 +2201,43 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     dirección neutra; «Subir el tuyo» (recortar y usar); la entrada y la app instalada con el ícono nuevo; el aviso del
     Admin en una línea. Se dibujó con la galería y además subir (lo recomendado), y así se hizo.
 
+64. **Transporte: carros recomendados en vez de carros de confianza** — **Hecho, en la rama (22 nov 2026; ADR 0016)**,
+    con «dale» a la maqueta (https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ, privada). Viene del punto 34 (las
+    aclaraciones del 19 y el 22 nov): «nosotros solo recomendamos gente para que pueda trabajar con la empresa», «el
+    coordinador, si le habilitamos la opción», y «sí, la cédula también».
+    - **Quién recomienda:** Admin › Transporte › «Carros recomendados» › «¿Quién puede recomendar carros?»: «Todos los
+      coordinadores» o «Solo los que escojas» con «Escoger…» (ventana con buscador, filtros Todos / Escogidos / Con carros
+      asignados, «Escoger los N» / «Quitar los N», y lo que cambió se guarda con «Guardar»). No importa si tiene carros.
+      Si se le quita a uno, lo que recomendó se queda. Una campaña de antes pasa una vez a «Solo los que escojas» con
+      los que ya podían anotar; una nueva arranca sin nadie.
+    - **El coordinador:** le sale Transporte si tiene carros, si está habilitado o si ya recomendó. «Puedes recomendar
+      hasta el …», «Tus carros recomendados · N» (con la cédula y el celular, o «Falta la cédula del conductor») y
+      «+ Recomendar un carro»: placa, conductor, cédula del conductor y celular. Sin tope y sin restarse de su número.
+    - **La placa una sola vez:** «Esa placa ya la recomendó …», «Ya recomendaste esa placa» o «Esa placa ya está en la
+      lista de la campaña».
+    - **El Admin:** la tabla con Placa, Conductor, Cédula («Falta»), Celular, Recomendado por («La campaña» para los
+      suyos) y Anotado; avisos «A N carros les falta la cédula» y «N placas están dos veces» con «Ver cuáles»; buscar por
+      placa, conductor, cédula o coordinador; «+ Agregar carro». Se quitan «De confianza» y «La empresa pone» de Puntos
+      y de Carros por coordinador, y la pregunta al bajarle el número a un coordinador. En Puntos, «carros recomendados
+      a la empresa».
+    - **El Excel** (comprimido): la hoja «Carros recomendados» con la cédula del conductor y quién lo recomendó.
+    - **El día:** el punto reconoce la placa con «Recomendado por …» y el conductor; la cédula del conductor no va a
+      los celulares de los puntos (para entregar no hace falta). En «El día», la entrega dice «recomendado».
+    - El enlace viejo `#/transporte/confianza` lleva a la pestaña nueva (`#/transporte/recomendados`).
+    - **Medido con la base grande** (300 coordinadores; 3.000 carros recomendados de prueba, 200 sin cédula, borrados
+      después): la pestaña abre en 0,9 s en computador y 1,5 s en el celular 4× más lento (2 KB, 746 elementos);
+      Puntos 1,9 s y Carros por coordinador 0,9 s. La ventana de escoger: 0,03 s la primera página (6 KB), 0,01 s las
+      300 cédulas, 0,02 s guardar los 300 y 0,07 s quitarlos. La lista: 0,01–0,02 s por página, búsqueda o filtro (13
+      KB). El Excel con 3.000 carros: 0,18 s, y otra petición mientras tanto, 0,02 s; comprimido pasa de ~450 KB a ~150
+      KB.
+
 ## 10. Historial de entregas
 
+- **22 nov 2026** — Punto 64 (en la rama; ADR 0016): «Carros recomendados» en vez de «carros de confianza»: el Admin
+  escoge quién recomienda (todos o los que escoja), sin tope y sin restarse del número, con la cédula del conductor,
+  la placa una sola vez en la campaña, el Admin también agrega («La campaña»), el Excel nuevo y el punto con «Recomendado
+  por …». Medido con la base grande (300 coordinadores y 3.000 carros de prueba, borrados después): todo bajo 2 s en el
+  celular lento.
 - **20 nov 2026** — Presupuesto mensual de la app a máxima capacidad (punto 35, actualizado): Excel con fórmulas para
   enero a octubre de 2027 (supuestos editables, mes a mes, resumen y techo), entregado al usuario fuera del
   repositorio. Esperado ~$436.000 al mes y techo ~$932.000. No incluye el personal.

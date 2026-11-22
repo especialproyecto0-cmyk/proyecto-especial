@@ -106,6 +106,7 @@ const ADMIN_PHONE = [
   'informe-general-de-afiliados',
   'graficas',
   'llamadas',
+  'transporte-recomendados',
   'transporte-dia',
   'mapa',
   'credenciales',

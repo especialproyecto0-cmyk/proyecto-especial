@@ -103,9 +103,8 @@ export default function CoordinatorTransport({ data, onChanged }) {
                     <Plate plate={c.plate} />
                     <span className="flex-1 min-w-0">
                       <b className="block truncate text-[14px] text-ink">{titleName(c.driverName)}</b>
-                      <span className="text-[12px] text-ink-2">
-                        {[c.driverCedula && `C.C. ${cedulaLabel(c.driverCedula)}`, phoneLabel(c.driverPhone)].filter(Boolean).join(' · ')}
-                      </span>
+                      {c.driverCedula && <span className="block text-[12px] text-ink-2">C.C. {cedulaLabel(c.driverCedula)}</span>}
+                      <span className="block text-[12px] text-ink-2">{phoneLabel(c.driverPhone)}</span>
                     </span>
                     {canEdit && (
                       <>

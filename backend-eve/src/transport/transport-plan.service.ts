@@ -680,7 +680,7 @@ export class TransportPlanService {
     XLSX.utils.book_append_sheet(workbook, sheet(pointsSheet), 'Puntos');
     XLSX.utils.book_append_sheet(workbook, sheet(coordinatorsSheet), 'Por coordinador');
     XLSX.utils.book_append_sheet(workbook, sheet(recommendedSheet), 'Carros recomendados');
-    const buffer: Buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+    const buffer: Buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx', compression: true });
     const s = await this.rawSettings();
     s.exportedAt = now;
     s.changedSinceExport = false;

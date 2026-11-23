@@ -2571,8 +2571,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Inicio 1,1 s, Censo 0,9 s, Informes 1,2 s, Distancia 1,3 s, Puestos 2,1 s, Mapa 1,6 s y 1,7 s en el celular).
       Se subió con la misma excepción ya conocida por el usuario.
 
-68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026). Las 3 partes hechas, en la rama (falta «súbelo a
-    main»)**. El usuario: «ok, ahora aligeremos los
+68. **Aligerar los informes pesados** — **Hecho, en main (23 nov 2026)**, las 3 partes, con «cuando pase súbelo a
+    main». El usuario: «ok, ahora aligeremos los
     informes pesados» (las 15 fallas del chequeo de escala desde el punto 59).
     - **Hoy**: cada informe baja la tabla completa de los afiliados con nombres, celulares y direcciones (con 266.500:
       6,1 MB comprimido, 37 MB al abrirse), aunque solo cuente. Además se quedan pegados: General de afiliados ordena
@@ -2700,7 +2700,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Los pasos que siguen:**
       1. `claude/dreamy-mendel-nnvhaw`: traer main a la rama (hecho el 23 nov: solo chocó el historial de este
          archivo, se dejó lo de las dos; el código se juntó solo), QA completa, chequeo de escala completo y la
-         revisión rápida del punto 68 en `hallazgos.md`; después, esperar «súbelo a main».
+         revisión rápida del punto 68 en `hallazgos.md`; después, esperar «súbelo a main». **Hecho (23 nov 2026): el
+         punto 68 está en main** (con «cuando pase súbelo a main»); desde ahí pueden seguir los pasos 3 y 4.
       2. `claude/ecstatic-maxwell-ky0tyy`: el arreglo del guardia de roles (respuesta 1, «sí») y la auditoría del
          **área 3, entrada y sesiones** (no toca lo del punto 68).
       3. `claude/ecstatic-maxwell-ky0tyy`, **después de que el punto 68 esté en main**: el **área 6, descargas e
@@ -2719,6 +2720,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 68 (aligerar los informes, las 3 partes) y punto 69 (cómo trabajan las dos sesiones) subidos
+  a main, con «cuando pase súbelo a main». Antes se trajo main (los arreglos n.º 13 y 14 y las áreas 2 y 4 de la otra
+  sesión; solo chocó el historial de este archivo) y se volvió a mirar justo antes de subir: sin nada nuevo. Con todo
+  junto: servidor 1.194 y pantallas 835 pruebas, lint y compilación bien; QA completa 5.454 bien, 0 fallaron. Chequeo de
+  escala completo con la base grande: 87 revisadas, **0 fallas** (eran 15 desde el punto 59) y 5 avisos: Consolidado en
+  el celular (quieta 2,1 s) y Cumpleaños (3,2 MB; quieta 3,3 s en el celular), explicados en el punto 68, y Gráficas en
+  el celular y Configuración, que venían de antes; los Excel grandes, sin que los demás esperen (47 ms lo máximo).
+  Revisión rápida de seguridad: sin hallazgos (fila en `docs/seguridad/hallazgos.md`). Desde aquí la sesión de
+  seguridad puede seguir con el área 6 y el arreglo del n.º 6 (punto 69).
 - **23 nov 2026** — Punto 69 (cómo trabajan las dos sesiones), aprobado: la de `claude/ecstatic-maxwell-ky0tyy` queda
   con la seguridad y la de `claude/dreamy-mendel-nnvhaw` con lo demás de la app; el área 6 y el arreglo del n.º 6,
   después de que el punto 68 esté en main. Respuestas: «sí» al arreglo del guardia de roles (lo hace la sesión de

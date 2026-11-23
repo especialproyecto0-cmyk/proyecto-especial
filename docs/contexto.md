@@ -1816,14 +1816,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **n.º 13, alto, confirmado:** el servidor publica la carpeta `uploads/` sin pedir sesión, y ahí queda el censo
         que sube el Super Admin (`uploads/census/censo.dbf`, nombre fijo): cualquiera se lleva el archivo completo
         (cédula y dónde vota de todo el censo subido). Ninguna pantalla usa `/uploads/`. **Arreglado en la rama**
-        (con «dale», 23 nov 2026): `main.ts` ya no publica `uploads/`; la QA lo cuida en `qa/api/01-auth.test.mjs`
+        (con «dale», 23 nov 2026; **en main** el mismo día): `main.ts` ya no publica `uploads/`; la QA lo cuida en `qa/api/01-auth.test.mjs`
         ([ent-salir]: el censo y la carpeta dan 404 con y sin sesión). Probado en local: 404.
       - **n.º 14, medio, confirmado:** cuando una consulta a la base falla sin que nadie la atrape, Nest escribe en el
         registro el error entero de TypeORM, con los valores que se iban a guardar (cédula, nombre, celular, dirección;
         hasta 100 por error). Probado en local con un coordinador inventado y una fecha de nacimiento mala (`POST
         /coordinators` la pasa tal cual): la respuesta salió limpia (500) y los cuatro datos de prueba, en el
         registro; la base quedó igual. También cuatro `console.warn('…', err)` (cargas masivas y reconectar fotos).
-        **Arreglado en la rama** (con «dale», 23 nov 2026):
+        **Arreglado** (con «dale», 23 nov 2026; **en main** el mismo día):
         - `shared/safe-exceptions.filter.ts` (`SafeExceptionsFilter`, puesto en `main.ts`): responde igual que Nest
           (500 «Internal server error»; los avisos de siempre no cambian) y registra una sola línea: la ruta sin lo
           que va después de «?» y con los números largos tapados, el tipo de error, el mensaje con los valores
@@ -2547,9 +2547,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 - **23 nov 2026** — Auditoría de seguridad, área 2 (permisos por rol) terminada en la rama: sin hallazgos (3.718
   intentos de escribir con un rol sin permiso, todos 403) y dos observaciones (punto 53).
-- **23 nov 2026** — Arreglados en la rama los hallazgos n.º 13 (el servidor ya no publica `uploads/`) y n.º 14
-  (filtro de errores sin datos de personas, `safeError` y la fecha de nacimiento mala con aviso claro), con «dale»
-  (punto 53).
+- **23 nov 2026** — Arreglos de los hallazgos n.º 13 (el servidor ya no publica `uploads/`) y n.º 14 (filtro de
+  errores sin datos de personas, `safeError` y la fecha de nacimiento mala con aviso claro) subidos a main, con
+  «súbelo a main» (punto 53). Main no había cambiado. QA completa: la que mira 5.433 bien (0 fallaron); la que
+  escribe 156 bien y la de activar los dos pasos, repetida, 6 bien. Chequeo de escala con la base grande: 14 fallas,
+  todas de los informes que está aligerando la otra sesión (antes eran 15), y 3 avisos (Gráficas en el celular,
+  Configuración y Totales por coordinador), la excepción ya conocida. Revisión rápida de seguridad: sin hallazgos.
 - **23 nov 2026** — Auditoría de seguridad, área 4 (datos sensibles) terminada en la rama, sin arreglar nada (la
   auditoría no arregla): 2 confirmados, n.º 13 (alto, el censo en `/uploads` sin sesión) y n.º 14 (medio, un error
   de la base deja cédula, nombre, celular y dirección en el registro del servidor); lo demás, limpio (punto 53).

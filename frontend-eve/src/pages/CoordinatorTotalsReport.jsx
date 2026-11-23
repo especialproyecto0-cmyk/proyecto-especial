@@ -62,17 +62,33 @@ function CoordinatorTotalsReport() {
 
   const nameByGroupCode = useMemo(() => Object.fromEntries(groups.map((g) => [g.code, g.name])), [groups])
 
+  // Cuántos tiene cada líder, en una sola pasada (punto 68): recorrer a todos los afiliados por cada coordinador
+  // eran 80 millones de vueltas con la base grande, y el celular quedaba pegado 17 s.
+  const countByLeader = useMemo(() => {
+    const counts = new Map()
+    for (const a of affiliates) {
+      if (crossFilter === 'all' || a.crossStatus === crossFilter) counts.set(a.leaderCedula, (counts.get(a.leaderCedula) ?? 0) + 1)
+    }
+    return counts
+  }, [affiliates, crossFilter])
+  const leadersByCoordinator = useMemo(() => {
+    const byCoordinator = new Map()
+    for (const l of leaders) {
+      const set = byCoordinator.get(l.coordinatorCedula)
+      if (set) set.add(l.personCedula)
+      else byCoordinator.set(l.coordinatorCedula, new Set([l.personCedula]))
+    }
+    return byCoordinator
+  }, [leaders])
+
   const rows = useMemo(() => {
     let filteredCoords = coordinators
     if (selectedGroup) filteredCoords = filteredCoords.filter((c) => c.groupCode === selectedGroup)
 
     const unsorted = filteredCoords
       .map((coord) => {
-        const coordLeaderCedulas = new Set(
-          leaders.filter((l) => l.coordinatorCedula === coord.personCedula).map((l) => l.personCedula),
-        )
-        const coordAffiliates = affiliates.filter((a) => coordLeaderCedulas.has(a.leaderCedula))
-        const total = crossFilter === 'all' ? coordAffiliates.length : coordAffiliates.filter((a) => a.crossStatus === crossFilter).length
+        let total = 0
+        for (const leaderCedula of leadersByCoordinator.get(coord.personCedula) ?? []) total += countByLeader.get(leaderCedula) ?? 0
 
         return {
           cedula: coord.personCedula,
@@ -83,7 +99,7 @@ function CoordinatorTotalsReport() {
       })
     return sortRows(unsorted, sortSpecs, SORT_FIELDS, (r) => r.cedula)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sortSpecs se arma de sort.values en cada render
-  }, [coordinators, leaders, affiliates, selectedGroup, crossFilter, nameByGroupCode, sort.values.orden, sort.values.orden2])
+  }, [coordinators, leadersByCoordinator, countByLeader, selectedGroup, nameByGroupCode, sort.values.orden, sort.values.orden2])
 
   const grandTotal = rows.reduce((sum, r) => sum + r.total, 0)
 

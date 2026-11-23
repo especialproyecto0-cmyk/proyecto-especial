@@ -2489,7 +2489,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Inicio 1,1 s, Censo 0,9 s, Informes 1,2 s, Distancia 1,3 s, Puestos 2,1 s, Mapa 1,6 s y 1,7 s en el celular).
       Se subió con la misma excepción ya conocida por el usuario.
 
-68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026), en curso: partes 1 y 2**. El usuario: «ok, ahora aligeremos los
+68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026). Partes 1 y 2 hechas, en la rama; la 3, con maqueta,
+    por aprobar**. El usuario: «ok, ahora aligeremos los
     informes pesados» (las 15 fallas del chequeo de escala desde el punto 59).
     - **Hoy**: cada informe baja la tabla completa de los afiliados con nombres, celulares y direcciones (con 266.500:
       6,1 MB comprimido, 37 MB al abrirse), aunque solo cuente. Además se quedan pegados: General de afiliados ordena
@@ -2516,9 +2517,54 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       hacer primero 1 y 2 (no cambian cómo se ven) y después la 3 con maqueta (recomendado).
     - **Decidido por el usuario** («Dale», 23 nov 2026; las tres recomendadas): los listados, primero el coordinador;
       «Toda la campaña» se deja, con aviso; primero las partes 1 y 2, después la 3 con maqueta.
+    - **Partes 1 y 2, hechas** (23 nov 2026, en la rama; no cambian cómo se ven):
+      - Servidor: grupo nuevo «conteos» en `REPORT_SETS` (`affiliates/affiliate-report-data.ts`): líder, estados, lugar
+        de votación completo (zona, puesto, dirección del puesto, mesa) y fecha, nada de la persona. Pantallas:
+        `set: 'resumen'` en Resumen general, Totales por coordinador, Por coordinador y Coordinador por localidad;
+        `set: 'conteos'` en Consolidado, Distribución por puesto y Puestos de votación por coordinador. Una prueba
+        (`utils/reportData.test.js`) arma Consolidado (todos los niveles y filtros) y Distribución (los 4 grupos) con
+        todos los datos y con «conteos», y salen iguales; en desarrollo, leer una columna que no vino es error.
+      - Que no se peguen: `sortRows` calcula la llave de cada fila una vez (mismo orden; con 266.500 filas: por nombre
+        5,0 → 1,9 s, líder y nombre 8,6 → 2,6 s); los afiliados de cada líder se agrupan una vez (`utils/byLeader.js`:
+        Resumen general, Por coordinador, Por líder); Totales por coordinador cuenta por líder en una pasada (recorría a
+        todos los afiliados por cada coordinador: 80 millones de vueltas; se comparó con la cuenta de antes en la base
+        grande y en la de prueba: iguales); de a 50 con «Ver más» en Resumen general, Planillas y las listas para elegir
+        (`PersonPicker`); «Seleccionar todos» dice cuántos son cuando no se ven todos, y el Excel y el PDF siguen con todo.
+      - **Medido con la base grande** (266.500 afiliados, 300 coordinadores; computador y celular 4× más lento; los
+        de celular de estos informes se agregaron a `qa/escala/pantallas.mjs`):
+        - los 7 que cuentan bajan 0,9 MB (resumen) o 1,7 MB (conteos) en vez de 5,2 MB;
+        - Resumen general: 23.456 → 6.957 elementos; pegada 15,3 s → nada en computador y 1,4 s en celular. Queda en
+          aviso por los elementos: casi la mitad es la lista para elegir líder (los 3.000 sin elegir coordinador); va
+          en la parte 3;
+        - Totales por coordinador: pegada 1,8 s → nada en computador; en celular 17,2 s → 0,7 s;
+        - Consolidado: celular 7,9 s y pegada 2,1 s (aviso): es una pasada por los 266.500 para agrupar por zona,
+          puesto y mesa; se deja así;
+        - Por coordinador, Coordinador por localidad y Puestos de votación por coordinador: ~1.830 → ~580 elementos;
+        - General de afiliados: computador 8,7 → 4,2 s (pegada 7,2 → 2,7 s); celular 47,1 → 16,7 s (pegada 43,5 →
+          12,9 s). Por líder 15.609 → 860 elementos y Planillas 16.837 → 839;
+        - el servidor arma «conteos» desde cero en 1,3 s (después sale de la memoria en 0,1 s) y los demás esperan
+          como mucho 245 ms; «resumen», 1,0 s y 161 ms;
+        - de las 15 fallas de antes quedan 7, todas de los listados que siguen bajando todo (5,2 MB): General de
+          afiliados (computador y celular), Planillas, General por coordinador, Por líder, No encontrados y Cumpleaños;
+          más 2 nuevas por medir ahora en celular Por líder y Planillas (el mismo peso). Son las de la parte 3.
+      - Verificado: servidor 1.172 y pantallas 828 pruebas, lint y compilación bien; los 10 informes abren sin errores y
+        arman su Excel; QA completa (solo mira) 5.422 bien, 0 fallaron.
+    - **Parte 3, maqueta** (por aprobar): «Listados: primero el coordinador». General de afiliados empieza con «¿De
+      qué coordinadores?» (con grupo, buscador, de a 50 y cuántos afiliados tiene cada uno, de
+      `/affiliates/counts-by-leader`); al marcar trae solo su gente y la franja dice «2.870 afiliados de 3
+      coordinadores, listos». Planillas, General por coordinador y Por líder se ven igual pero traen solo lo marcado.
+      No encontrados recibe solo los no encontrados y Cumpleaños, sin direcciones. Si lo marcado es toda la campaña o
+      pasa de 50 mil afiliados, una ventana avisa («¿Traer toda la campaña?», con «Ir a Cargas y exportes»). El
+      coordinador no ve el paso nuevo. Pendiente de decidir: en Resumen general, la lista de líderes solo después de
+      elegir coordinador.
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 68, partes 1 y 2 (aligerar los informes), en la rama: los 7 informes que cuentan bajan solo
+  sus columnas (0,9 o 1,7 MB en vez de 5,2 MB) y ya no se pegan Resumen general (15 s) ni Totales por coordinador (17 s
+  en celular); General de afiliados, de 47 a 17 s en celular. Del chequeo de escala quedan 7 de las 15 fallas, las de
+  los listados (parte 3, con maqueta por aprobar). Servidor 1.172 y pantallas 828 pruebas; QA completa 5.422, 0
+  fallaron.
 - **23 nov 2026** — Punto 67 (quitarle el cruce con el censo a una campaña, ADR 0018) subido a main, con «súbelo a
   main». Main avanzó dos veces mientras tanto (puntos 65 y 66 de la otra sesión): se trajo cada vez a la rama (solo
   chocaron el contexto y el índice de ADR) y este pasó de 66 a 67. Con todo junto: servidor 1.171 y pantallas 823

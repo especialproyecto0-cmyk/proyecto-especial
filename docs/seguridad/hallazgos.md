@@ -12,6 +12,7 @@ informes completos de cada corrida quedan fuera del repositorio, en la carpeta t
 
 | Fecha | Fase | Perfil | Qué se revisó | Resultado |
 |---|---|---|---|---|
+| 23 nov 2026 | 1 | standard, solo el área 4 (en curso) | Datos sensibles, empezando por los archivos del censo en `/uploads` (revisión de la sesión de la rama `claude/ecstatic-maxwell-ky0tyy`, sin agentes; lo confirmado se probó en local). | 1 confirmado hasta ahora (n.º 13, alto). Sigue el resto del área 4. |
 | 23 nov 2026 | 3 | quick | La rama contra main antes de subir (punto 66: la foto del volante del líder vuelve después de «Borrar TODO», con la reconexión compartida). | Sin hallazgos nuevos (toca el caso del n.º 3, que sigue abierto). |
 | 23 nov 2026 | 3 | quick | La rama contra main antes de subir (punto 65: carros recomendados, con quién puede recomendar, sus rutas del Admin, la cédula del conductor en el Excel y lo que guarda el celular del punto). | Sin hallazgos. |
 | 18 nov 2026 | 3 | quick | La rama de la app contra main antes de subir (puntos 55 y 56: Mapa de planeación). | 1 baja (n.º 2), arreglada antes de subir. |
@@ -39,3 +40,4 @@ informes completos de cada corrida quedan fuera del repositorio, en la carpeta t
 | 10 | Aislamiento entre campañas | Al pasar la verificación de una campaña de un destino a otro, el destino viejo sigue viendo a la gente del origen en el historial del digitador, y el origen ve el líder que esa persona tiene en el destino nuevo. | baja | confirmado | 19 nov 2026 |
 | 11 | Aislamiento entre campañas / Pantallas | Al cerrar sesión, el equipo sigue suscrito a los avisos de transporte de esa campaña, y quien use ese celular después los vería. Falta ver la entrega real: necesita las llaves de avisos y el servicio de Google o Apple. | — | por validar | 19 nov 2026 |
 | 12 | Aislamiento entre campañas | El resumen de Distancia muestra el gasto de Google de toda la plataforma. Es la decisión del punto 44 (un solo cupo para todas) y no deja ver datos de otra campaña. | — | descartado | 19 nov 2026 |
+| 13 | Datos sensibles / Archivos | El archivo del censo que sube el Super Admin queda en una carpeta que el servidor publica sin pedir sesión: cualquiera que pida esa dirección se lleva el archivo completo (cédula y dónde vota de todo el censo subido). Ninguna pantalla usa esa carpeta. Que pase en producción depende de que el censo se haya subido en Railway. | alta | confirmado | 23 nov 2026 |

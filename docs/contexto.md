@@ -1809,6 +1809,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (`.claude/skills/eve-seguridad/SKILL.md`) lo aprendido aquí, para que lo nuevo no repita lo mismo: nada de
       una campaña en filas o tablas compartidas de `public`, nada en el navegador sin campaña y usuario, limpiar lo
       de una campaña al borrarla y que la numeración nunca vuelva atrás.
+    - **Área 4, datos sensibles (en curso desde el 23 nov 2026)**: la hace la sesión de la rama
+      `claude/ecstatic-maxwell-ky0tyy` mientras la otra sesión aligera los informes («vamos avanzando en la auditoría…
+      se van reportando»); sin agentes, y lo confirmado se prueba en local. Lo que va saliendo queda en
+      `docs/seguridad/hallazgos.md`:
+      - **n.º 13, alto, confirmado:** el servidor publica la carpeta `uploads/` sin pedir sesión, y ahí queda el censo
+        que sube el Super Admin (`uploads/census/censo.dbf`, nombre fijo): cualquiera se lleva el archivo completo
+        (cédula y dónde vota de todo el censo subido). Ninguna pantalla usa `/uploads/`. Propuesta: quitar
+        `useStaticAssets` de `main.ts` y una prueba que lo cuide (falta el «dale»).
     - **Pendiente de la fase 1:** nada se arregló (la auditoría no arregla). Cada arreglo, con su propuesta, «dale»,
       prueba con dos campañas y QA completa (fase 2). Quedó para la próxima corrida del área 1 el tema «varias
       pestañas del mismo navegador» (lo propuso el crítico final; no alcanzó el presupuesto). Lo que salió de paso

@@ -13,8 +13,8 @@ const ALLOWED_WRITES = [/\/auth\/login$/, /\/auth\/switch-role$/]
 // que mira no deja nada anotado; lo revisa la QA que escribe (escribe/e2e/58-historial.spec.mjs).
 const SILENT_BLOCK = [/\/users\/heartbeat$/, /\/auth\/logout$/, /\/history\/exports$/]
 // Consultas que van por POST porque llevan una lista (no guardan nada): las fotos de varias personas
-// a la vez y comparar una base externa
-const READ_POSTS = [/\/affiliates\/photo-urls$/, /\/person-photos\/batch\/images$/, /\/external-cross$/]
+// a la vez, comparar una base externa y las caras de la libreta del Visor
+const READ_POSTS = [/\/affiliates\/photo-urls$/, /\/person-photos\/batch\/images$/, /\/external-cross$/, /\/notebook\/faces$/]
 
 // Entra como un rol sin pasar por el formulario (la prueba del formulario va
 // aparte): deja la sesión en el navegador como lo hace la pantalla de entrada.

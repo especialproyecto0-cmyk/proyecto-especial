@@ -2397,7 +2397,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       KB). El Excel con 3.000 carros: 0,18 s, y otra petición mientras tanto, 0,02 s; comprimido pasa de ~450 KB a ~150
       KB.
 
-66. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Hecho, en la rama (23 nov 2026; ADR 0018)**, con
+66. **«Borrar TODO» y volver a subir: que vuelvan todas las fotos** — **Hecho, en main (23 nov 2026)**, con «dale,
+    hazlo así». El usuario: «si yo borro todo y vuelvo a subir todo, ¿las fotos todas se relacionan?».
+    - **Lo que ya volvía** (revisado en el código), con la misma cédula y en la misma campaña: la foto del volante de
+      cada afiliado (el archivo se queda en Amazon con el mismo camino y al volver a crearlo se reconecta solo, en
+      segundo plano, con su decisión de Revisión de Fotos; sin decisión, «pendiente de revisar»), la foto de la persona
+      (esa persona no se borra), las de pedagogía, reuniones, Actividades y Transporte (no se borran y van por cédula).
+    - **Lo que no volvía:** la foto del volante del líder como su propio afiliado (ese afiliado lo crea la carga de
+      líderes, que no la buscaba; después, la carga de afiliados lo ve como ya existente).
+    - **Arreglo:** la reconexión pasa a `backend-eve/src/affiliates/affiliate-photo-reconnect.ts`, que usan los
+      afiliados y ahora también el líder (uno por uno y por Excel, en segundo plano).
+    - **QA nueva** `[con-fotos-vuelven]` (`qa/escribe/e2e/67-borrar-todo-fotos.spec.mjs`): en una campaña de prueba, el
+      líder sube su volante y el de tres afiliados, el Admin aprueba dos y rechaza uno, foto de la persona; «Borrar
+      TODO»; se vuelve a subir por Excel y todo queda igual. Sin el arreglo, la del líder volvía «pendiente» y sin foto.
+    - Siguen sin volver, a propósito: las fotos que el líder quitó (se borran de Amazon), y las decisiones si antes se
+      usó «Borrar historial guardado» › decisiones de Revisión de Fotos (vuelven como «pendiente de revisar»). Borrar la
+      campaña desde el Super Admin y crear otra no sirve: la nueva tiene otro número y sus fotos no son las de antes.
+
+67. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Hecho, en la rama (23 nov 2026; ADR 0018)**, con
     «dale, hazlo así» sobre la maqueta; falta «súbelo a main». (El 65
     lo usa la otra sesión: carros recomendados.) El usuario: «si yo cruzo una campaña, y por alguna razón le quiero quitar
     el cruce el censo, no lo puedo hacer, quisiera como un botón desde el super admin para quitar el cruce que no lo vea
@@ -2466,6 +2483,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 66 (la foto del volante del líder vuelve después de «Borrar TODO») subido a main, con
+  «súbelo a main» (main no había avanzado). Revisión rápida de seguridad (fase 3): sin hallazgos nuevos (toca el caso
+  del n.º 3, que sigue abierto). Servidor 1.154 pruebas, lint y compilación bien; la QA nueva `[con-fotos-vuelven]`
+  falla sin el arreglo y pasa con él. QA completa: la que escribe 157 bien; la que mira 5.387 bien y 1 que falló sin
+  relación con el cambio (la QA tomaba como «guardar» `POST /notebook/faces`, que solo lee las caras de la libreta del
+  Visor; se agregó a las que leen y esa prueba pasó en computador y celular). Chequeo de escala con la base grande: 76
+  revisadas, 15 en falla (los informes de antes, punto 59) y 3 avisos (Gráficas y Configuración); se subió con esa
+  excepción ya conocida.
 - **23 nov 2026** — Punto 65 (carros recomendados) subido a main, con «súbelo a main». Main había avanzado con
   Actividades (punto 64, ADR 0016): se trajo a la rama y lo de los carros recomendados pasó a punto 65 y ADR 0017.
   Revisión rápida de seguridad (fase 3) sobre la rama contra main: sin hallazgos. Con todo junto: servidor 1.148 pruebas

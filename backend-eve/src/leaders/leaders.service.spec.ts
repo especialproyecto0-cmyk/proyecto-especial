@@ -6,6 +6,13 @@ import { Person } from '../people/person.entity.js';
 import { Coordinator } from '../coordinators/coordinator.entity.js';
 import { PedagogyNote } from '../pedagogy/pedagogy-note.entity.js';
 import { Affiliate } from '../affiliates/affiliate.entity.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
+
+// Amazon de mentira: todas las fotos que se preguntan «están» (para la reconexión de la foto del volante)
+vi.mock('../storage/photo-storage.js', async (original) => ({
+  ...(await original<typeof import('../storage/photo-storage.js')>()),
+  existingPhotoKeys: vi.fn(async (keys: string[]) => new Set(keys)),
+}));
 
 function buildService() {
   const leadersRepository = mockRepository<Leader>();
@@ -190,6 +197,61 @@ describe('LeadersService', () => {
 
       const selfAffiliateCall = managerQuery.mock.calls.find((call) => String(call[0]).includes('INSERT INTO affiliates'));
       expect(selfAffiliateCall![1]).toEqual([['1111111111', '2222222222']]);
+    });
+  });
+
+  describe('la foto del volante del líder como su propio afiliado vuelve al volver a subirlo (punto 66)', () => {
+    const inCampaign = <T>(fn: () => Promise<T>) => tenantStorage.run({ campaignId: 7, dataSource: {} as any }, fn);
+
+    it('create(): si se le crea su propio afiliado, se busca su foto en Amazon y se reconecta', async () => {
+      const { service, peopleRepository, leadersRepository, affiliatesRepository } = buildService();
+      vi.mocked(peopleRepository.findOneBy).mockResolvedValue({ cedula: baseInput.cedula, firstName: 'X', lastName: 'Y' } as Person);
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue(null);
+      const query = vi.fn(async (sql: string) => (sql.includes('INSERT INTO affiliates') ? [1] : []));
+      (affiliatesRepository as any).manager = { query };
+
+      await inCampaign(() => service.create(baseInput));
+
+      const reconnect = query.mock.calls.find(([sql]) => sql.includes('UPDATE affiliates'));
+      expect(reconnect?.[1]).toEqual([baseInput.cedula, `c7/afiliados/${baseInput.cedula}.jpg`]);
+    });
+
+    it('create(): si ya era afiliado (no se crea nada), no busca fotos', async () => {
+      const { service, peopleRepository, leadersRepository, affiliatesRepository } = buildService();
+      vi.mocked(peopleRepository.findOneBy).mockResolvedValue({ cedula: baseInput.cedula, firstName: 'X', lastName: 'Y' } as Person);
+      vi.mocked(leadersRepository.findOneBy).mockResolvedValue(null);
+      const query = vi.fn(async () => []);
+      (affiliatesRepository as any).manager = { query };
+
+      await inCampaign(() => service.create(baseInput));
+
+      expect(query.mock.calls.some(([sql]) => String(sql).includes('UPDATE affiliates'))).toBe(false);
+    });
+
+    it('carga masiva: reconecta la foto de los líderes a los que se les creó su afiliado', async () => {
+      const { service, leadersRepository, coordinatorsRepository, affiliatesRepository } = buildService();
+      vi.mocked(coordinatorsRepository.find).mockResolvedValue([{ personCedula: 'coord-1' } as Coordinator]);
+      vi.mocked(leadersRepository.createQueryBuilder).mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        getRawMany: vi.fn().mockResolvedValue([]),
+      } as any);
+      (leadersRepository as any).manager = {
+        query: vi.fn(async (sql: string) => (sql.includes('INSERT INTO affiliates') ? [{ personCedula: '1111111111' }] : undefined)),
+      };
+      const query = vi.fn(async () => []);
+      (affiliatesRepository as any).manager = { query };
+
+      await inCampaign(() =>
+        service.bulkCreate([
+          { cedula: '1111111111', firstName: 'A', lastName: 'B', coordinatorCedula: 'coord-1' },
+          { cedula: '2222222222', firstName: 'C', lastName: 'D', coordinatorCedula: 'coord-1' },
+        ]),
+      );
+
+      await vi.waitFor(() => expect(query.mock.calls.some(([sql]) => String(sql).includes('UPDATE affiliates'))).toBe(true));
+      const reconnect = query.mock.calls.find(([sql]) => String(sql).includes('UPDATE affiliates'));
+      expect(reconnect?.[1]).toEqual(['1111111111', 'c7/afiliados/1111111111.jpg']);
     });
   });
 

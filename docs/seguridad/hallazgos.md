@@ -12,6 +12,7 @@ informes completos de cada corrida quedan fuera del repositorio, en la carpeta t
 
 | Fecha | Fase | Perfil | Qué se revisó | Resultado |
 |---|---|---|---|---|
+| 23 nov 2026 | 3 | quick | La rama contra main antes de subir (punto 66: la foto del volante del líder vuelve después de «Borrar TODO», con la reconexión compartida). | Sin hallazgos nuevos (toca el caso del n.º 3, que sigue abierto). |
 | 23 nov 2026 | 3 | quick | La rama contra main antes de subir (punto 65: carros recomendados, con quién puede recomendar, sus rutas del Admin, la cédula del conductor en el Excel y lo que guarda el celular del punto). | Sin hallazgos. |
 | 18 nov 2026 | 3 | quick | La rama de la app contra main antes de subir (puntos 55 y 56: Mapa de planeación). | 1 baja (n.º 2), arreglada antes de subir. |
 | 19 nov 2026 | 3 | quick | La rama contra main antes de subir (punto 58: Excel por partes, Llamadas por páginas y borrar por filtro, credenciales de a partes, Informes con lo que cuenta, Credenciales y Mapa de a pocos). | Sin hallazgos. |

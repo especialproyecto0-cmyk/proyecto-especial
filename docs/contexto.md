@@ -2489,8 +2489,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Inicio 1,1 s, Censo 0,9 s, Informes 1,2 s, Distancia 1,3 s, Puestos 2,1 s, Mapa 1,6 s y 1,7 s en el celular).
       Se subió con la misma excepción ya conocida por el usuario.
 
-68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026). Partes 1 y 2 hechas, en la rama; la 3, con maqueta,
-    por aprobar**. El usuario: «ok, ahora aligeremos los
+68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026). Partes 1 y 2 hechas, en la rama; la 3, aprobada con
+    su maqueta, en curso**. El usuario: «ok, ahora aligeremos los
     informes pesados» (las 15 fallas del chequeo de escala desde el punto 59).
     - **Hoy**: cada informe baja la tabla completa de los afiliados con nombres, celulares y direcciones (con 266.500:
       6,1 MB comprimido, 37 MB al abrirse), aunque solo cuente. Además se quedan pegados: General de afiliados ordena
@@ -2549,14 +2549,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           más 2 nuevas por medir ahora en celular Por líder y Planillas (el mismo peso). Son las de la parte 3.
       - Verificado: servidor 1.172 y pantallas 828 pruebas, lint y compilación bien; los 10 informes abren sin errores y
         arman su Excel; QA completa (solo mira) 5.422 bien, 0 fallaron, antes y después del arreglo de Totales.
-    - **Parte 3, maqueta** (por aprobar): «Listados: primero el coordinador». General de afiliados empieza con «¿De
+    - **Parte 3, maqueta** (aprobada: «Dale», 23 nov 2026, con las cuatro preguntas en sí; https://claude.ai/artifact/Se6DwYau7jUo6rhNhSEBWX, privada): «Listados: primero el coordinador». General de afiliados empieza con «¿De
       qué coordinadores?» (con grupo, buscador, de a 50 y cuántos afiliados tiene cada uno, de
       `/affiliates/counts-by-leader`); al marcar trae solo su gente y la franja dice «2.870 afiliados de 3
       coordinadores, listos». Planillas, General por coordinador y Por líder se ven igual pero traen solo lo marcado.
       No encontrados recibe solo los no encontrados y Cumpleaños, sin direcciones. Si lo marcado es toda la campaña o
-      pasa de 50 mil afiliados, una ventana avisa («¿Traer toda la campaña?», con «Ir a Cargas y exportes»). El
-      coordinador no ve el paso nuevo. Pendiente de decidir: en Resumen general, la lista de líderes solo después de
-      elegir coordinador.
+      pasa de 50 mil afiliados, una ventana avisa («¿Traer toda la campaña?», con «Ir a Cargas y exportes»). (Los
+      Informes son del Admin, el Supervisor y el Visor: el coordinador no los usa.)
+      - Decidido por el usuario: la maqueta así; la ventana desde 50 mil afiliados; Planillas sin nadie marcado pide
+        «Marca al menos un coordinador» (antes traía a todos); en Resumen general, la lista de líderes aparece después
+        de elegir coordinador (quita el aviso de los 3.000 líderes).
 
 ## 10. Historial de entregas
 

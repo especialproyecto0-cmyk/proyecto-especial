@@ -2597,7 +2597,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         traído queda solo en la memoria de la pantalla.
       - Verificado: servidor 1.180 y pantallas 835 pruebas, lint y compilación bien; QA nueva `[inf-de-quien]` (en
         las pantallas y en el servidor) y las de Informes actualizadas (General de afiliados, Planillas y Resumen
-        general piden primero el coordinador); navegador en computador y celular con las dos bases.
+        general piden primero el coordinador); navegador en computador y celular con las dos bases. QA completa
+        (solo mira) 5.439 bien, 0 fallaron. En la primera vuelta fallaron 2 que se ajustaron: «Planilla Día D»
+        (el formato abre Planillas, que ahora pide marcar un coordinador) y `[cel-lento]` (pasó de 30 s porque en
+        desarrollo el código de Informes va sin comprimir, más de 1 MB; armado son 47 KB: ahora abre Informes antes
+        de poner los datos lentos, como ya hacía con Inicio, y mide solo lo que trae del servidor).
 
 ## 10. Historial de entregas
 
@@ -2605,7 +2609,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   Planillas, General por coordinador, Por líder y No encontrados abren con 140–160 KB en vez de 5,2 MB y traen solo
   la gente de lo marcado; Cumpleaños, 3,2 MB sin direcciones; pasando de 50 mil afiliados, una ventana avisa. Chequeo
   de escala de Informes: 0 fallas (eran 15) y 3 avisos explicados. Servidor 1.180 y pantallas 835 pruebas; QA nueva
-  `[inf-de-quien]`.
+  `[inf-de-quien]`; QA completa 5.439, 0 fallaron.
 - **23 nov 2026** — Punto 68, partes 1 y 2 (aligerar los informes), en la rama: los 7 informes que cuentan bajan solo
   sus columnas (0,9 o 1,7 MB en vez de 5,2 MB) y ya no se pegan Resumen general (15 s) ni Totales por coordinador (17 s
   en celular); General de afiliados, de 47 a 17 s en celular. Del chequeo de escala quedan 7 de las 15 fallas, las de

@@ -1839,6 +1839,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           un error interno de verdad (un carácter nulo en una búsqueda) quedó en una línea, sin valores.
         - De paso se vio que un carácter nulo (`%00`) en una búsqueda o en una cédula de la dirección da 500 (la
           base no lo acepta). No es un hueco (no sale nada); queda anotado por si se quiere un aviso claro.
+        - QA completa con los dos arreglos: la que mira 5.433 bien (0 fallaron; servidor 1.185, pantallas 823); la
+          que escribe 156 bien y 1 falla en `[sup-2fa-activar]` («El código no es correcto»: el código de 6 cifras
+          cambió en el medio minuto); repetidas solas las de los dos pasos, 6 bien.
       - Lo demás del área, limpio: 759 llamadas a todas las rutas GET con cada rol (con y sin cédula o número) sin
         claves ni secretos; celulares y direcciones solo en las rutas de trabajo de cada rol, y 403 al pedir gente
         ajena; los mensajes de error repiten lo que escribió quien llama (el dueño de una cédula cruzada lo ve el

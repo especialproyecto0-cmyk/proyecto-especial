@@ -1098,19 +1098,19 @@
    {
     "id": "trp-coord",
     "what": "En «Carros por coordinador», ponle a uno su número y su punto, y a otro repártelo en dos puntos.",
-    "expect": "Se guarda; si le bajas a uno que ya anotó más de confianza, pregunta antes.",
+    "expect": "Se guarda; los carros recomendados no cuentan en su número (no pregunta al bajarlo).",
     "tag": null
    },
    {
-    "id": "trp-confianza",
-    "what": "Como coordinador, en Transporte anota sus carros de confianza.",
-    "expect": "Cuentan dentro de su número (la empresa pone el resto); no pasa de su número; con la lista cerrada solo los ve.",
+    "id": "trp-recomendados",
+    "what": "En «Carros recomendados», escoge quién puede recomendar; como coordinador, recomienda carros; el admin agrega uno.",
+    "expect": "Solo recomienda quien el admin habilita (todos o los escogidos); sin tope y con la cédula del conductor; la placa va una sola vez (dice quién la recomendó); el del admin queda como «La campaña»; con la lista cerrada solo los ve.",
     "tag": null
    },
    {
     "id": "trp-excel",
-    "what": "En «Carros de confianza», descarga la lista para la empresa.",
-    "expect": "Un Excel con 3 hojas: los puntos, por coordinador y los carros de confianza.",
+    "what": "En «Carros recomendados», descarga la lista para la empresa.",
+    "expect": "Un Excel con 3 hojas: los puntos, por coordinador y los carros recomendados (con la cédula del conductor y quién lo recomendó).",
     "tag": null
    },
    {
@@ -1128,7 +1128,7 @@
    {
     "id": "trp-entregar",
     "what": "Entrega un carro: líder, placa y foto.",
-    "expect": "Reconoce la placa de confianza; sin foto no deja; le llega al admin con la foto y quién lo entregó.",
+    "expect": "Reconoce la placa recomendada (y quién la recomendó); sin foto no deja; le llega al admin con la foto y quién lo entregó.",
     "tag": null
    },
    {

@@ -48,6 +48,10 @@ describe('screenFromPath / pathForScreen', () => {
     expect(pathForScreen('digitizers')).toEqual(['digitadores'])
     expect(screenFromPath(['digitadores'])).toEqual({ item: 'digitizers', sub: null })
     expect(screenFromPath(['cargas', 'digitadores'])).toEqual({ item: 'digitizers' })
+    // «Carros de confianza» ahora es «Carros recomendados» (punto 65): el link viejo sigue llevando ahí
+    expect(pathForScreen('transport', 'trusted')).toEqual(['transporte', 'recomendados'])
+    expect(screenFromPath(['transporte', 'recomendados'])).toEqual({ item: 'transport', sub: 'trusted' })
+    expect(screenFromPath(['transporte', 'confianza'])).toEqual({ item: 'transport', sub: 'trusted' })
     expect(screenFromPath(['verificar-campana'])).toEqual({ item: 'verifyCampaign', sub: null })
   })
 

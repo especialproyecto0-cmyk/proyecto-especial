@@ -6,7 +6,7 @@ import { carPhoto, plannedPoint } from '../transporte.mjs'
 // El encargado de un punto de transporte en el celular, el día de elecciones (ADR 0002 y 0003), en una
 // campaña nueva solo para esta prueba. El punto A tiene 5 carros: 2 del coordinador uno y 3 del dos.
 // - la primera vez el celular pregunta quién lo usa;
-// - entregar con líder, placa (la de confianza la reconoce) y una foto;
+// - entregar con líder, placa (la recomendada la reconoce, con quién la recomendó) y una foto;
 // - un carro que llega sin líder queda esperando y después se entrega;
 // - si el coordinador ya completó, pregunta y queda «de más»;
 // - sin señal se guarda en el celular y sube solo al volver;
@@ -23,7 +23,8 @@ const until = async (check, what) => {
 test.beforeAll(async () => {
   Object.assign(S, await plannedPoint(F, 'QA PUNTO'))
   const coord = await accountFor(S.C.admin, S.c1.cedula, 'coordinator')
-  await ok('POST', '/transport/mine/trusted', coord, { plate: 'KFM482', driverName: 'Luz Dary Rojas', driverPhone: '3005550142' })
+  await ok('PATCH', '/transport/plan/settings', S.C.admin, { recommendMode: 'all' })
+  await ok('POST', '/transport/mine/trusted', coord, { plate: 'KFM482', driverName: 'Luz Dary Rojas', driverCedula: '52987654', driverPhone: '3005550142' })
 })
 
 test('[trp-quien] [trp-entregar] [trp-esperando] [trp-demas] [trp-sinsenal] [trp-pedir] El encargado entrega carros en segundos, con señal y sin señal', async ({
@@ -43,12 +44,12 @@ test('[trp-quien] [trp-entregar] [trp-esperando] [trp-demas] [trp-sinsenal] [trp
   await expect(page.getByText('0 de 5')).toBeVisible()
   await expect(page.getByText('Estás como')).toContainText('Daniel Rincón')
 
-  // Entregar un carro de confianza: líder, placa y foto
+  // Entregar un carro recomendado: líder, placa y foto
   await page.getByRole('button', { name: 'Entregar carro' }).click()
   await page.getByLabel('Buscar líder por nombre o cédula').fill('ana')
   await page.getByRole('button', { name: /Ana Qa/ }).click()
   await page.locator('#deliver-plate').fill('kfm482')
-  await expect(page.getByText('De confianza')).toBeVisible()
+  await expect(page.getByText(/^Recomendado por Coord Uno/)).toBeVisible()
   await expect(page.getByRole('button', { name: /^Entregar a / })).toBeDisabled()
   await page.locator('input[type=file]').setInputFiles(carPhoto())
   await expect(page.getByAltText('Foto del carro')).toBeVisible()
@@ -57,7 +58,7 @@ test('[trp-quien] [trp-entregar] [trp-esperando] [trp-demas] [trp-sinsenal] [trp
   await until(async () => {
     const d = (await live(S.A.id)).deliveries.rows.find((r) => r.plate === 'KFM482')
     return !!d && d.trusted && d.hasPhoto && d.deliveredBy === 'Daniel Rincón'
-  }, 'la entrega llega al admin con la foto, de confianza y con quién la entregó')
+  }, 'la entrega llega al admin con la foto, recomendado y con quién la entregó')
 
   // Un carro sin líder queda esperando; se entrega cuando llega su líder
   await page.getByRole('button', { name: 'Llegó un carro, todavía sin líder' }).click()

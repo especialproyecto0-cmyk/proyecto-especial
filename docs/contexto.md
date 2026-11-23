@@ -839,6 +839,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **No va (decidido con el usuario el 10 nov 2026):** el cierre y el cobro (volantes devueltos, cuadre
       con la cuenta de la empresa). Eso lo maneja la empresa externa; EVE se queda en la planeación y el día.
     - Pregunta abierta: ¿el Supervisor ve Transporte (hoy no)?
+    - **Gráfica de cómo funciona hoy** (21 nov 2026, pedida por el usuario): quién hace qué de principio a fin, la
+      entrega de un carro en el punto y «Necesito más carros», sacada del código:
+      https://claude.ai/artifact/FitLdQkXYwDB2d3yVne6rV (privada).
     - **Aclaración del usuario (19 nov 2026), propuesta sin aprobar:** «Los carros recomendados que crea el
       coordinador pueden ir a cualquier líder, indiferentemente quien lo crea; no van al mismo coordinador; entonces un
       coordinador puede crear los carros que quiera» (el mensaje llegó cortado). Hoy el día ya funciona así: la placa de
@@ -860,6 +863,19 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         «de confianza / la empresa pone» por coordinador y por punto, y la pregunta al bajarle el número a un
         coordinador; arriba, el total de la campaña («se necesitan 300 · 45 de confianza en la lista»); el Excel con
         Puntos (lo que debe salir de cada uno), Por coordinador y Carros de confianza (con quién lo recomendó).
+      - **Aclaración del usuario (22 nov 2026):** «cualquiera puede meter carros de confianza, o sea el coordinador
+        obvio si le habilitamos la opción, ya que los maneja la empresa; nosotros solo recomendamos gente para que pueda
+        trabajar con la empresa». **Propuesta (falta el «dale»):** lo de arriba, más: se llaman **«Carros
+        recomendados»**; el Admin decide **quién puede recomendar** en la pestaña («Todos los coordinadores» o «Solo los
+        que escojas», con buscador y casillas), sin importar si el coordinador tiene carros; sin tope; se quita todo
+        lo de «cuentan dentro de su número». El día, el punto sigue reconociendo la placa («Recomendado por …»).
+        Preguntas: ¿quién habilita (todos o uno por uno)? ¿La empresa necesita la cédula del conductor? Primero la
+        maqueta.
+        - **Respuesta (22 nov 2026):** «sí, la cédula también». Maqueta con 7 pantallas (resumen, coordinador,
+          recomendar, el día en el punto, Admin, escoger quién recomienda y el Excel), con las dos formas de habilitar
+          («Todos» o «Solo los que escojas»), el Admin también agrega («La campaña») y los ya anotados quedan con «Falta
+          la cédula»: https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ (privada). **«dale» (22 nov 2026): hecho,
+          ver el punto 65 y el ADR 0017.**
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil
@@ -888,6 +904,15 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - El día grande: una segunda copia del servidor 2 o 3 días y revisar `max_connections`.
     - Versionado de las fotos en S3 con regla de 90 días.
     - Presupuesto: reservar ~$300.000 al mes (con colchón) para 300 diarias.
+    - **Actualizado el 20 nov 2026** (pedido del usuario: 10 meses, enero a octubre de 2027, a máxima
+      capacidad desde el primer mes, 300 mil fotos, 300 mil registros, 300 conectadas al día y ~1.000 el día
+      de elecciones; 6 horas de uso por persona; servidor 2 vCPU/2 GB y base 4 vCPU/4 GB al 25 % de uso
+      promedio; CloudFront; sin Google pagado; TRM $3.240; IVA 19 %, banco 3 % e imprevistos 10 %):
+      **~$436.000 al mes esperado** (~US$135), enero ~$492.000 por el dominio y octubre ~$460.000 por el día
+      de elecciones y la segunda copia del servidor; ~$4,36 millones en 10 meses. **Techo** (todo lo asignado
+      usado las 24 horas): ~$932.000 al mes. Railway es el 75 % y Vercel el 20 %; las fotos con CloudFront
+      quedan dentro de lo gratis. Google pagado para toda la campaña, si se activa: ~US$3.900 una vez (con
+      impuestos). Excel con fórmulas y supuestos editables: se le entregó al usuario, no está en el repositorio.
     Orden propuesto: alarmas y medición; después CloudFront y el versionado; en agosto, lo del día grande.
 
 36. **«Mi libreta» del Visor: notas, reuniones y contactos** — **Notas y Reuniones: hechas, en main** (8 nov 2026; en main el 9 nov; ADR 0006). **Contactos y «Del Visor»: hechos, en main** (10 nov 2026; con envío en bloque; ADR 0009; ver «Contactos» más abajo). **Lo que ve el Admin: hecho, en main** (9 nov 2026; ADR 0007; ajustes del 10 nov, en main). Feedback del jefe
@@ -2342,6 +2367,36 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       hallazgo n.º 6, navegador compartido). Aligerar los informes (propuesta del punto 59, sin aprobar) sigue
       pendiente: hasta entonces ninguna subida pasa el chequeo «sin falla».
 
+65. **Transporte: carros recomendados en vez de carros de confianza** — **Hecho, en main (23 nov 2026; ADR 0017)**,
+    con «dale» a la maqueta (https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ, privada). Viene del punto 34 (las
+    aclaraciones del 19 y el 22 nov): «nosotros solo recomendamos gente para que pueda trabajar con la empresa», «el
+    coordinador, si le habilitamos la opción», y «sí, la cédula también».
+    - **Quién recomienda:** Admin › Transporte › «Carros recomendados» › «¿Quién puede recomendar carros?»: «Todos los
+      coordinadores» o «Solo los que escojas» con «Escoger…» (ventana con buscador, filtros Todos / Escogidos / Con carros
+      asignados, «Escoger los N» / «Quitar los N», y lo que cambió se guarda con «Guardar»). No importa si tiene carros.
+      Si se le quita a uno, lo que recomendó se queda. Una campaña de antes pasa una vez a «Solo los que escojas» con
+      los que ya podían anotar; una nueva arranca sin nadie.
+    - **El coordinador:** le sale Transporte si tiene carros, si está habilitado o si ya recomendó. «Puedes recomendar
+      hasta el …», «Tus carros recomendados · N» (con la cédula y el celular, o «Falta la cédula del conductor») y
+      «+ Recomendar un carro»: placa, conductor, cédula del conductor y celular. Sin tope y sin restarse de su número.
+    - **La placa una sola vez:** «Esa placa ya la recomendó …», «Ya recomendaste esa placa» o «Esa placa ya está en la
+      lista de la campaña».
+    - **El Admin:** la tabla con Placa, Conductor, Cédula («Falta»), Celular, Recomendado por («La campaña» para los
+      suyos) y Anotado; avisos «A N carros les falta la cédula» y «N placas están dos veces» con «Ver cuáles»; buscar por
+      placa, conductor, cédula o coordinador; «+ Agregar carro». Se quitan «De confianza» y «La empresa pone» de Puntos
+      y de Carros por coordinador, y la pregunta al bajarle el número a un coordinador. En Puntos, «carros recomendados
+      a la empresa».
+    - **El Excel** (comprimido): la hoja «Carros recomendados» con la cédula del conductor y quién lo recomendó.
+    - **El día:** el punto reconoce la placa con «Recomendado por …» y el conductor; la cédula del conductor no va a
+      los celulares de los puntos (para entregar no hace falta). En «El día», la entrega dice «recomendado».
+    - El enlace viejo `#/transporte/confianza` lleva a la pestaña nueva (`#/transporte/recomendados`).
+    - **Medido con la base grande** (300 coordinadores; 3.000 carros recomendados de prueba, 200 sin cédula, borrados
+      después): la pestaña abre en 0,9 s en computador y 1,5 s en el celular 4× más lento (2 KB, 746 elementos);
+      Puntos 1,9 s y Carros por coordinador 0,9 s. La ventana de escoger: 0,03 s la primera página (6 KB), 0,01 s las
+      300 cédulas, 0,02 s guardar los 300 y 0,07 s quitarlos. La lista: 0,01–0,02 s por página, búsqueda o filtro (13
+      KB). El Excel con 3.000 carros: 0,18 s, y otra petición mientras tanto, 0,02 s; comprimido pasa de ~450 KB a ~150
+      KB.
+
 66. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Hecho, en la rama (23 nov 2026; ADR 0018)**, con
     «dale, hazlo así» sobre la maqueta; falta «súbelo a main». (El 65
     lo usa la otra sesión: carros recomendados.) El usuario: «si yo cruzo una campaña, y por alguna razón le quiero quitar
@@ -2411,6 +2466,20 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 65 (carros recomendados) subido a main, con «súbelo a main». Main había avanzado con
+  Actividades (punto 64, ADR 0016): se trajo a la rama y lo de los carros recomendados pasó a punto 65 y ADR 0017.
+  Revisión rápida de seguridad (fase 3) sobre la rama contra main: sin hallazgos. Con todo junto: servidor 1.148 pruebas
+  y pantallas 822, lint y compilación bien; QA completa: la que mira 5.382 bien y la que escribe 156 bien (0 fallaron).
+  Chequeo de escala con la base grande: 76 revisadas; Transporte (también «Carros recomendados» en el celular, 2,0 s)
+  bien; 15 en falla, los mismos informes de antes (punto 59), y 3 avisos (Gráficas y Configuración). Las 5 pantallas de
+  Actividades fallaban porque a la base grande local le faltaba `qa/escala/actividades-base.sql`: con ella, las 6
+  pasaron (1,0–2,0 s). Se subió con la misma excepción ya conocida por el usuario (informes pendientes de aligerar).
+- **22 nov 2026** — Punto 65 (en la rama; ADR 0017): «Carros recomendados» en vez de «carros de confianza»: el Admin
+  escoge quién recomienda (todos o los que escoja), sin tope y sin restarse del número, con la cédula del conductor,
+  la placa una sola vez en la campaña, el Admin también agrega («La campaña»), el Excel nuevo y el punto con «Recomendado
+  por …». Medido con la base grande (300 coordinadores y 3.000 carros de prueba, borrados después): todo bajo 2 s en el
+  celular lento. Servidor 1.127 pruebas y pantallas 813, lint y compilación bien; visto en computador y celular. QA
+  completa: la que mira 5.212 bien y la que escribe 144 bien (0 fallaron).
 - **21 nov 2026** — Punto 64 (Actividades con los líderes) hecho en la rama `claude/dreamy-mendel-nnvhaw`, con «hazlo
   con las reglas actuales» sobre la maqueta; ADR 0016. Revisión rápida de seguridad sin hallazgos (se cerraron dos
   casos antes de subir). QA completa: solo lectura 5.358 pasaron y 0 fallaron; la que escribe, todo bien con lo de
@@ -2418,6 +2487,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   todo «bien», 0,8–2,0 s. **Subido a main** con «súbelo a main», después de repetir la QA completa con el código
   final (5.358 pasaron, 0 fallaron) y el chequeo de escala completo: 15 fallas, todas de los informes de antes (punto
   59), ninguna de esta entrega.
+- **20 nov 2026** — Presupuesto mensual de la app a máxima capacidad (punto 35, actualizado): Excel con fórmulas para
+  enero a octubre de 2027 (supuestos editables, mes a mes, resumen y techo), entregado al usuario fuera del
+  repositorio. Esperado ~$436.000 al mes y techo ~$932.000. No incluye el personal.
 
 - **20 nov 2026** — Puntos 62 y 63 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
   rápida de seguridad (fase 3): las rutas del ícono solo del Super Admin, la de las imágenes sin sesión sirve solo

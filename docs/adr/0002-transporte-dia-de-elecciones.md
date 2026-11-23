@@ -1,7 +1,9 @@
 # 0002. Transporte del día de elecciones: carros por coordinador, inventario de confianza y entregas
 
 - Estado: Aceptado (decidido con el usuario el 8 nov 2026, corregido el 10 nov 2026 y aprobado ese día
-  con «dale, hazlo así»; programado en la rama `claude/ecstatic-maxwell-ky0tyy`)
+  con «dale, hazlo así»; programado en la rama `claude/ecstatic-maxwell-ky0tyy`). Los «carros de confianza» como
+  inventario que cuenta en el número del coordinador los reemplaza el ADR
+  [0017](0017-carros-recomendados.md) (22 nov 2026): ahora son «carros recomendados» a la empresa.
 - Maqueta: https://claude.ai/artifact/KGffmXsDSG8mtP8RtNy67C (privada, 13 pantallas). Punto 34 de
   `docs/contexto.md`. La primera página (https://claude.ai/artifact/AGQkgDcTvmnJbvyDiMZkyW) quedó
   vieja en el reparto por líder.

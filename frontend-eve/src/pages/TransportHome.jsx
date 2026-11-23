@@ -13,8 +13,8 @@ const TransportWalkPanel = lazy(() => import('./TransportWalkPanel.jsx'))
 const TransportPlacesPanel = lazy(() => import('./TransportPlacesPanel.jsx'))
 
 // Admin › Transporte (ver docs/adr/0002): el día de elecciones arriba y las
-// pestañas de la planeación (Puntos, Carros por coordinador, Carros de
-// confianza), «El día» en vivo, la «Distancia al puesto» a pie y los «Puestos de
+// pestañas de la planeación (Puntos, Carros por coordinador, Carros
+// recomendados), «El día» en vivo, la «Distancia al puesto» a pie y los «Puestos de
 // votación» (punto 44; esas dos solo sin modo cliente: usan Google). El Visor lo
 // mira todo sin cambiar nada.
 export default function TransportHome({ readOnly, clientMode, subTab, onSelectSubTab }) {
@@ -36,7 +36,7 @@ export default function TransportHome({ readOnly, clientMode, subTab, onSelectSu
   const tabs = [
     { id: 'points', label: 'Puntos' },
     { id: 'coordinators', label: 'Carros por coordinador' },
-    { id: 'trusted', label: 'Carros de confianza' },
+    { id: 'trusted', label: 'Carros recomendados' },
     { id: 'day', label: 'El día' },
     ...(clientMode
       ? []

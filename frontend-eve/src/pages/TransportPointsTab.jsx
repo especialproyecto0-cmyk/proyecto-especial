@@ -34,18 +34,17 @@ export default function TransportPointsTab({ readOnly, settings, onGo }) {
   const alertAction = (a) => {
     if (a.pointId) return ['Abrir', () => setOpen(a.pointId)]
     if (a.kind === 'noPoint') return ['Escoger punto', () => onGo('coordinators')]
-    if (a.kind === 'duplicates') return ['Revisar', () => onGo('trusted')]
+    if (a.kind === 'duplicates' || a.kind === 'missingId') return ['Revisar', () => onGo('trusted')]
     return [null, null]
   }
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Kpi value={totals.cars} label="carros en total" />
         <Kpi value={totals.points} label={totals.points === 1 ? 'punto' : 'puntos'} />
         <Kpi value={totals.coordinatorsWithCars} label={`coordinadores con carros, de ${totals.coordinators}`} />
-        <Kpi value={totals.trusted} label="de confianza anotados" />
-        <Kpi value={totals.company} label="los pone la empresa" />
+        <Kpi value={totals.recommended} label={totals.recommended === 1 ? 'carro recomendado a la empresa' : 'carros recomendados a la empresa'} />
       </div>
 
       {data.alerts.length > 0 && (
@@ -325,9 +324,6 @@ function PointSheet({ point, readOnly, settings, onClose, onChanged, onGo }) {
                 <li key={c.cedula} className="flex items-center gap-3 px-3 py-2 text-[14px]">
                   <span className="flex-1 min-w-0">
                     <b className="block truncate">{titleName(c.name)}</b>
-                    <span className="text-[12px] text-ink-2">
-                      {c.trusted} de confianza · la empresa pone {Math.max(0, c.cars - c.trusted)}
-                    </span>
                   </span>
                   <b className="text-[16px]">{c.cars}</b>
                 </li>

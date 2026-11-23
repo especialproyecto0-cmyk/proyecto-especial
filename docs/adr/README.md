@@ -38,4 +38,5 @@ Se sube junto con el cambio que lo usa.
 | [0014](0014-auxiliar-del-visor.md) | El Auxiliar del Visor: una cuenta propia que trabaja en la libreta de su Visor | Aceptado (19 nov 2026) |
 | [0015](0015-modo-discreto-en-toda-la-app.md) | Modo discreto en toda la app: un solo interruptor del Super Admin | Aceptado (20 nov 2026) |
 | [0016](0016-actividades-con-los-lideres.md) | Actividades con los líderes: entregas con foto que hacen los coordinadores y los pedagogos | Aceptado (21 nov 2026) |
+| [0017](0017-carros-recomendados.md) | Carros recomendados: la campaña recomienda gente a la empresa | Aceptado (22 nov 2026) |
 | [0018](0018-quitar-el-censo-a-una-campana.md) | Quitarle el cruce con el censo a una campaña (y devolvérselo) | Aceptado (23 nov 2026) |

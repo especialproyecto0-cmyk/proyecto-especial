@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
-import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
 import { titleName } from '../utils/transport.js'
 import { Badge, Card, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
@@ -86,8 +85,6 @@ export default function TransportCoordinatorsTab({ readOnly }) {
                   <th className="px-4 py-2">Coordinador</th>
                   <th className="px-2 py-2">Carros (fijo)</th>
                   <th className="px-2 py-2">Punto</th>
-                  <th className="px-2 py-2">De confianza</th>
-                  <th className="px-2 py-2">La empresa pone</th>
                   {!readOnly && <th className="px-4 py-2" />}
                 </tr>
               </thead>
@@ -124,8 +121,6 @@ export default function TransportCoordinatorsTab({ readOnly }) {
                           </div>
                         )}
                       </td>
-                      <td className="px-2 py-2.5">{c.cars ? c.trusted : '—'}</td>
-                      <td className="px-2 py-2.5 font-semibold">{c.cars ? c.company : '—'}</td>
                       {!readOnly && (
                         <td className="px-4 py-2.5 text-right">
                           <button
@@ -154,15 +149,14 @@ export default function TransportCoordinatorsTab({ readOnly }) {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <p className="rounded-card-sm bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-2 shadow-card-sm">
-          <b className="text-ink">El coordinador lo ve, pero no lo cambia.</b> En su panel le sale su número, su punto y cuántos lleva de
-          confianza.
+          <b className="text-ink">El coordinador lo ve, pero no lo cambia.</b> En su panel le sale su número, su punto y su hora.
         </p>
         <p className="rounded-card-sm bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-2 shadow-card-sm">
           <b className="text-ink">Dos puntos:</b> si sus líderes están lejos entre sí, «+ Otro punto» reparte su número.
         </p>
         <p className="rounded-card-sm bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-2 shadow-card-sm">
-          <b className="text-ink">Si le bajas carros</b> a uno que ya anotó más de confianza que el número nuevo, la app te pregunta antes de
-          guardar.
+          <b className="text-ink">Los carros recomendados no cuentan aquí:</b> la empresa los maneja como suyos y decide a qué punto va cada
+          uno.
         </p>
       </div>
 
@@ -189,27 +183,16 @@ function CarsSheet({ coordinator, points, onClose, onSaved }) {
       : [{ pointId: '', cars: '' }],
   )
   const [saving, setSaving] = useState(false)
-  const [confirm, confirmDialog] = useConfirm()
   const total = rows.reduce((s, r) => s + (Number(r.cars) || 0), 0)
   const set = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
 
-  async function save(confirmed = false) {
+  async function save() {
     setSaving(true)
     try {
       const splits = rows
         .filter((r) => Number(r.cars) > 0)
         .map((r) => ({ pointId: r.pointId ? Number(r.pointId) : null, cars: Number(r.cars) }))
-      const r = await api.put(`/transport/plan/coordinators/${coordinator.cedula}`, { splits, confirm: confirmed })
-      if (r.data.needsConfirm) {
-        setSaving(false)
-        const ok = await confirm({
-          title: `¿Bajarle a ${r.data.cars}?`,
-          message: `${titleName(coordinator.name)} ya anotó ${r.data.trusted} carros de confianza, más que el número nuevo. Sus carros de confianza se quedan anotados; habla con él para que quite los que sobran.`,
-          confirmLabel: `Dejarle ${r.data.cars}`,
-        })
-        if (ok) await save(true)
-        return
-      }
+      const r = await api.put(`/transport/plan/coordinators/${coordinator.cedula}`, { splits })
       showSuccess(`${titleName(coordinator.name)}: ${r.data.cars === 1 ? '1 carro' : `${r.data.cars} carros`}`)
       onSaved()
     } catch (err) {
@@ -220,7 +203,7 @@ function CarsSheet({ coordinator, points, onClose, onSaved }) {
   }
 
   return (
-    <Sheet title={titleName(coordinator.name)} subtitle={`${coordinator.trusted} de confianza anotados`} onClose={onClose}>
+    <Sheet title={titleName(coordinator.name)} subtitle={coordinator.leaders === 1 ? '1 líder' : `${coordinator.leaders} líderes`} onClose={onClose}>
       <div className="space-y-3">
         {points.length === 0 && (
           <p className="rounded-card-sm bg-warn/10 px-3 py-2 text-[13px] text-ink">
@@ -275,10 +258,9 @@ function CarsSheet({ coordinator, points, onClose, onSaved }) {
         )}
         <p className="text-[14px] text-ink">
           En total: <b>{total === 1 ? '1 carro' : `${total} carros`}</b>
-          {total > 0 && ` · la empresa pone ${Math.max(0, total - coordinator.trusted)}`}
         </p>
         <div className="flex gap-2">
-          <button type="button" disabled={saving} onClick={() => save(false)} className={primaryButton}>
+          <button type="button" disabled={saving} onClick={save} className={primaryButton}>
             {saving ? 'Guardando…' : 'Guardar'}
           </button>
           <button type="button" onClick={onClose} className={secondaryButton}>
@@ -286,7 +268,6 @@ function CarsSheet({ coordinator, points, onClose, onSaved }) {
           </button>
         </div>
       </div>
-      {confirmDialog}
     </Sheet>
   )
 }

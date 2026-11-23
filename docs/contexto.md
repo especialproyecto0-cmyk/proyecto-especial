@@ -2342,6 +2342,32 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       hallazgo n.º 6, navegador compartido). Aligerar los informes (propuesta del punto 59, sin aprobar) sigue
       pendiente: hasta entonces ninguna subida pasa el chequeo «sin falla».
 
+66. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Propuesta, sin aprobar (23 nov 2026)**. (El 65
+    lo usa la otra sesión: carros recomendados.) El usuario: «si yo cruzo una campaña, y por alguna razón le quiero quitar
+    el cruce el censo, no lo puedo hacer, quisiera como un botón desde el super admin para quitar el cruce que no lo vea
+    esa campaña».
+    - **Hoy**: el cruce llena en cada afiliado departamento, municipio, zona, localidad, puesto, dirección, mesa y «en
+      censo» / «no encontrado» (`CensusService.crossAffiliates`). Lo hace el Super Admin (Censo › «Cruzar solo esta» o
+      todas) y también el Admin desde su «Censo electoral» (`POST /census/cross`); la Edil se cruza sola tras cada carga
+      (`auto-cross.service.ts`). No hay cómo deshacerlo, y si se borrara, el Admin volvería a cruzar en un clic.
+    - **Propuesta**: en Super Admin › Censo, en la fila de cada campaña, «Quitarle el censo» (ventana de la app con
+      cuántos afiliados quedan sin puesto). Al confirmar:
+      - se borra lo que trajo el cruce en todos sus afiliados (quedan «Sin cruzar»); nada más se toca;
+      - la campaña queda **sin censo** (columna nueva en `campaigns`) hasta «Devolverle el censo»: el Admin no ve
+        «Censo electoral» ni puede cruzar (también el servidor), «Cruzar todas» la salta y lo dice, la Edil no se
+        cruza sola, lo que se le integre o se restaure llega sin puesto ni mesa, y la Libreta del Visor no dice si un
+        contacto está en el censo;
+      - donde hace falta el puesto (Mapa, Transporte › Distancia al puesto, informes por puesto) sale «Esta campaña no
+        tiene el cruce con el censo» en vez de una pantalla vacía.
+    - «Devolverle el censo» la habilita y la cruza de una vez (con el censo y los registros a mano de ese día, que no se
+      tocan): por eso no hace falta respaldo antes.
+    - A gran escala: con 287 mil afiliados se borra por partes, para que todos sigan trabajando; se mide con la base
+      grande. Lo que ya descargaron (Excel, PDF) no se puede recoger; los celulares se actualizan al abrir con señal.
+    - **Preguntas al usuario**: (1) el Historial: solo el del Super Admin («Solo lo ves tú», como «Entrar como
+      soporte») o también el de la campaña (recomendado: solo el suyo); (2) confirmar con la ventana y el número, sin
+      código de seguridad, porque se deshace (recomendado), o pedir el código; (3) al devolverlo, cruzar de una vez
+      (recomendado). Después, la maqueta.
+
 ## 10. Historial de entregas
 
 - **21 nov 2026** — Punto 64 (Actividades con los líderes) hecho en la rama `claude/dreamy-mendel-nnvhaw`, con «hazlo

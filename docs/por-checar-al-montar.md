@@ -544,6 +544,19 @@ reales. Se van tachando a medida que se hacen.
         registros (se busca por `fromCoordinator`, que tiene índice).
       - Lo corregido antes de montar dice solo «Corregido» en el verificador:
         no se sabe quién lo corrigió.
+- [ ] **Seguridad, hallazgos n.º 13 y 14** (`docs/seguridad/hallazgos.md`).
+      Sin variables nuevas. Después de montar:
+      - Abrir en el navegador, sin entrar, la dirección del servidor con
+        `/uploads/census/censo.dbf` al final: debe decir que no existe (404) y
+        no bajar nada. Antes se bajaba el censo completo.
+      - En Railway → Deploy Logs, los errores internos salen en una sola línea
+        («ERROR [ExceptionsHandler] GET /ruta · QueryFailedError: … (Postgres
+        …)») con dónde pasó debajo, sin `query:`, `parameters:` ni `detail:`.
+        Si alguna vez aparece una línea con cédulas, celulares o direcciones,
+        avisar: es este mismo hueco por otro camino.
+      - Los registros viejos de Railway (de antes de este cambio) pueden tener
+        datos de personas de errores pasados: revisar cuánto tiempo los guarda
+        Railway y si hay algún servicio de registros conectado.
 
 ## Del análisis a gran escala (octubre 2026)
 

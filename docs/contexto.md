@@ -1751,7 +1751,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
     campañas) hecha (18–19 nov 2026), en la rama:** 8 confirmados, 1 por validar y 1 descartado (n.º 3 a 12 de
-    `docs/seguridad/hallazgos.md`); faltan las áreas 2 a 9.
+    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** por la sesión de la rama
+    `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 3, 5, 6, 7, 8 y 9.
+    - **Dónde quedamos (para la otra sesión, 23 nov 2026; el usuario: «sube lo que has hecho para que la otra sección
+      tenga contexto»).** Todo lo de la rama `claude/ecstatic-maxwell-ky0tyy` está en main (`996d7f6`); la rama y main
+      son iguales.
+      - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio) y área 2 (permisos
+        por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403). La que
+        sigue en el plan: **área 3, entrada y sesiones**. Del área 1 queda el tema «varias pestañas del mismo navegador».
+      - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov). **Pendientes de arreglar (fase 2):** n.º 3 a
+        10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario.
+      - **Esperan respuesta del usuario:** (1) «dale» al arreglo de una línea del guardia de roles para que lea también
+        un `@Roles` puesto sobre el controlador (observación del área 2; hoy no hay hueco); (2) si el Supervisor sigue
+        editando y borrando en Organización o solo consulta (la tabla de roles, §3, dice «casi todo para consultar»).
+      - **Piezas nuevas que hay que respetar al programar** (desde los arreglos n.º 13 y 14):
+        - El servidor ya **no publica `uploads/`** (`main.ts`): nada se sirve desde el disco sin pasar por una ruta con
+          sesión; las fotos van por Amazon con permisos firmados. La QA lo cuida (`qa/api/01-auth.test.mjs`).
+        - Los errores que nadie atrapa pasan por `shared/safe-exceptions.filter.ts`: la respuesta es la de siempre y el
+          registro lleva solo ruta, tipo de error, código de Postgres y dónde pasó. **Para registrar un error a mano,
+          `safeError(err)` de `shared/safe-error.ts`**, nunca `console.warn('…', err)` con el error entero (imprime la
+          consulta y sus valores: cédulas, celulares, direcciones).
+        - `Person.checkBirthDate()` (antes de guardar a una persona con `save`): la fecha vacía queda vacía y una que no
+          es año-mes-día responde «La fecha de nacimiento no es válida…» (400). Lo que guarda con `update` o SQL a mano
+          no pasa por ahí.
+      - Los informes completos de las corridas 2 y 4 quedaron fuera del repositorio (en la carpeta temporal de esta
+        sesión, como pide la regla); lo que hace falta para seguir está aquí y en `docs/seguridad/hallazgos.md`.
     El usuario preguntó si hacerlo ya o al terminar la app. Recomendación: hacerlo ya, pequeño, y que crezca con la app; la revisión a fondo, al final,
     antes de montar con los datos reales.
     - Un skill (`.claude/skills/seguridad/`) que se corre en cada entrega: revisa lo que cambió contra una lista
@@ -1809,6 +1833,60 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (`.claude/skills/eve-seguridad/SKILL.md`) lo aprendido aquí, para que lo nuevo no repita lo mismo: nada de
       una campaña en filas o tablas compartidas de `public`, nada en el navegador sin campaña y usuario, limpiar lo
       de una campaña al borrarla y que la numeración nunca vuelva atrás.
+    - **Área 4, datos sensibles (23 nov 2026, terminada)**: la hace la sesión de la rama
+      `claude/ecstatic-maxwell-ky0tyy` mientras la otra sesión aligera los informes («vamos avanzando en la auditoría…
+      se van reportando»); sin agentes, y lo confirmado se prueba en local. Lo que va saliendo queda en
+      `docs/seguridad/hallazgos.md`:
+      - **n.º 13, alto, confirmado:** el servidor publica la carpeta `uploads/` sin pedir sesión, y ahí queda el censo
+        que sube el Super Admin (`uploads/census/censo.dbf`, nombre fijo): cualquiera se lleva el archivo completo
+        (cédula y dónde vota de todo el censo subido). Ninguna pantalla usa `/uploads/`. **Arreglado en la rama**
+        (con «dale», 23 nov 2026; **en main** el mismo día): `main.ts` ya no publica `uploads/`; la QA lo cuida en `qa/api/01-auth.test.mjs`
+        ([ent-salir]: el censo y la carpeta dan 404 con y sin sesión). Probado en local: 404.
+      - **n.º 14, medio, confirmado:** cuando una consulta a la base falla sin que nadie la atrape, Nest escribe en el
+        registro el error entero de TypeORM, con los valores que se iban a guardar (cédula, nombre, celular, dirección;
+        hasta 100 por error). Probado en local con un coordinador inventado y una fecha de nacimiento mala (`POST
+        /coordinators` la pasa tal cual): la respuesta salió limpia (500) y los cuatro datos de prueba, en el
+        registro; la base quedó igual. También cuatro `console.warn('…', err)` (cargas masivas y reconectar fotos).
+        **Arreglado** (con «dale», 23 nov 2026; **en main** el mismo día):
+        - `shared/safe-exceptions.filter.ts` (`SafeExceptionsFilter`, puesto en `main.ts`): responde igual que Nest
+          (500 «Internal server error»; los avisos de siempre no cambian) y registra una sola línea: la ruta sin lo
+          que va después de «?» y con los números largos tapados, el tipo de error, el mensaje con los valores
+          tapados y el código de Postgres con la tabla; debajo, solo las líneas de dónde pasó. Nunca `query`,
+          `parameters`, `detail` ni `where`.
+        - `shared/safe-error.ts` (`safeError`): lo mismo para los siete `console.warn('…', err)` (cargas masivas,
+          reconectar fotos, borrar la foto en Amazon, el censo en Amazon).
+        - `people/birth-date.ts` + `Person.checkBirthDate()` (antes de guardar a una persona): la fecha vacía queda
+          vacía y una que no es fecha responde «La fecha de nacimiento no es válida: escríbela como año-mes-día…»
+          (400) en vez del 500. Las pantallas y el Excel ya mandan año-mes-día.
+        - Pruebas: `safe-error.spec.ts`, `safe-exceptions.filter.spec.ts` y `birth-date.spec.ts` (14). Probado en
+          local: el mismo coordinador inventado ahora da el aviso (400) y el registro no trae ninguno de los datos;
+          un error interno de verdad (un carácter nulo en una búsqueda) quedó en una línea, sin valores.
+        - De paso se vio que un carácter nulo (`%00`) en una búsqueda o en una cédula de la dirección da 500 (la
+          base no lo acepta). No es un hueco (no sale nada); queda anotado por si se quiere un aviso claro.
+        - QA completa con los dos arreglos: la que mira 5.433 bien (0 fallaron; servidor 1.185, pantallas 823); la
+          que escribe 156 bien y 1 falla en `[sup-2fa-activar]` («El código no es correcto»: el código de 6 cifras
+          cambió en el medio minuto); repetidas solas las de los dos pasos, 6 bien.
+      - Lo demás del área, limpio: 759 llamadas a todas las rutas GET con cada rol (con y sin cédula o número) sin
+        claves ni secretos; celulares y direcciones solo en las rutas de trabajo de cada rol, y 403 al pedir gente
+        ajena; los mensajes de error repiten lo que escribió quien llama (el dueño de una cédula cruzada lo ve el
+        digitador, por diseño, y no el coordinador); el Historial sin cédulas (observación: no tapa números con
+        puntos o espacios, hoy no entra texto escrito a mano); el código de seguridad solo al Super Admin; los
+        enlaces de fotos vencen a las 2 horas. Los detalles, fuera del repositorio.
+    - **Área 2, permisos por rol (23 nov 2026, terminada)**: la misma sesión, con «sigue con el área 2»; sin agentes y
+      todo en local (lo que escribe, sobre una copia que se borró). **Sin hallazgos.** Revisado: el guardia de roles
+      (Super Admin solo en lo suyo; ayudante, auxiliar del Visor y encargado encerrados; coordinador sin «Mis Líderes»
+      solo digita), el retrato de rutas, el Visor sin escribir fuera de su libreta, el Supervisor sin Cargas, Revisión
+      de fotos, Censo, Transporte, Credenciales ni Configuración, que cada rol de campo toque solo lo suyo (líder,
+      coordinador, ayudante, digitador también en el Excel, verificador, llamador, pedagogos, encargado de punto),
+      cambiar de rol (solo coordinador ↔ líder de la misma cédula; las cuentas de equipo no pueden) y la lista de la
+      Edil. En la copia: 3.718 intentos de escribir con un rol sin permiso (11 roles, también el ayudante y el auxiliar
+      del Visor, que la QA no tiene), todos 403. Dos observaciones:
+      - El guardia solo lee el `@Roles` de cada ruta y la prueba de rutas también acepta uno sobre el controlador: hoy
+        nadie lo usa, pero si alguien lo hiciera la prueba pasaría y la ruta quedaría abierta. Propuesta: que el guardia
+        lea los dos (`getAllAndOverride`) o que la prueba falle con uno arriba (falta el «dale»).
+      - El Supervisor edita y borra afiliados, líderes, coordinadores y grupos, asigna pedagogos y ubica líderes con
+        Google (pantallas y servidor coinciden), aunque la tabla de roles (§3) dice «casi todo para consultar».
+        Pregunta al usuario: ¿así se quiere?
     - **Pendiente de la fase 1:** nada se arregló (la auditoría no arregla). Cada arreglo, con su propuesta, «dale»,
       prueba con dos campañas y QA completa (fase 2). Quedó para la próxima corrida del área 1 el tema «varias
       pestañas del mismo navegador» (lo propuso el crítico final; no alcanzó el presupuesto). Lo que salió de paso
@@ -2615,6 +2693,18 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   en celular); General de afiliados, de 47 a 17 s en celular. Del chequeo de escala quedan 7 de las 15 fallas, las de
   los listados (parte 3, con maqueta por aprobar). Servidor 1.172 y pantallas 828 pruebas; QA completa 5.422, 0
   fallaron.
+- **23 nov 2026** — Auditoría de seguridad, área 2 (permisos por rol) terminada en la rama: sin hallazgos (3.718
+  intentos de escribir con un rol sin permiso, todos 403) y dos observaciones (punto 53).
+- **23 nov 2026** — Arreglos de los hallazgos n.º 13 (el servidor ya no publica `uploads/`) y n.º 14 (filtro de
+  errores sin datos de personas, `safeError` y la fecha de nacimiento mala con aviso claro) subidos a main, con
+  «súbelo a main» (punto 53). Main no había cambiado. QA completa: la que mira 5.433 bien (0 fallaron); la que
+  escribe 156 bien y la de activar los dos pasos, repetida, 6 bien. Chequeo de escala con la base grande: 14 fallas,
+  todas de los informes que está aligerando la otra sesión (antes eran 15), y 3 avisos (Gráficas en el celular,
+  Configuración y Totales por coordinador), la excepción ya conocida. Revisión rápida de seguridad: sin hallazgos.
+- **23 nov 2026** — Auditoría de seguridad, área 4 (datos sensibles) terminada en la rama, sin arreglar nada (la
+  auditoría no arregla): 2 confirmados, n.º 13 (alto, el censo en `/uploads` sin sesión) y n.º 14 (medio, un error
+  de la base deja cédula, nombre, celular y dirección en el registro del servidor); lo demás, limpio (punto 53).
+  Cada arreglo espera su «dale».
 - **23 nov 2026** — Punto 67 (quitarle el cruce con el censo a una campaña, ADR 0018) subido a main, con «súbelo a
   main». Main avanzó dos veces mientras tanto (puntos 65 y 66 de la otra sesión): se trajo cada vez a la rama (solo
   chocaron el contexto y el índice de ADR) y este pasó de 66 a 67. Con todo junto: servidor 1.171 y pantallas 823

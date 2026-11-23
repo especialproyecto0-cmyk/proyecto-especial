@@ -15,6 +15,7 @@ import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
 import { reconnectAffiliatePhotos } from '../affiliates/affiliate-photo-reconnect.js';
+import { safeError } from '../shared/safe-error.js';
 
 interface CreateLeaderInput {
   cedula: string;
@@ -357,7 +358,7 @@ export class LeadersService {
     // Sus fotos del volante, en segundo plano (como en la carga de afiliados): con miles de líderes
     // nuevos de verdad no hay nada que reconectar y no vale la pena hacer esperar la carga
     if (selfAdded.size > 0) {
-      this.reconnectSelfPhotos([...selfAdded]).catch((err) => console.warn('Reconectar fotos de los líderes tras la carga falló:', err));
+      this.reconnectSelfPhotos([...selfAdded]).catch((err) => console.warn('Reconectar fotos de los líderes tras la carga falló:', safeError(err)));
     }
 
     batch.forEach((row) => {

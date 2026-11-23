@@ -2397,7 +2397,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       KB). El Excel con 3.000 carros: 0,18 s, y otra petición mientras tanto, 0,02 s; comprimido pasa de ~450 KB a ~150
       KB.
 
-66. **«Borrar TODO» y volver a subir: que vuelvan todas las fotos** — **Hecho, en la rama (23 nov 2026)**, con «dale,
+66. **«Borrar TODO» y volver a subir: que vuelvan todas las fotos** — **Hecho, en main (23 nov 2026)**, con «dale,
     hazlo así». El usuario: «si yo borro todo y vuelvo a subir todo, ¿las fotos todas se relacionan?».
     - **Lo que ya volvía** (revisado en el código), con la misma cédula y en la misma campaña: la foto del volante de
       cada afiliado (el archivo se queda en Amazon con el mismo camino y al volver a crearlo se reconecta solo, en
@@ -2416,6 +2416,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 66 (la foto del volante del líder vuelve después de «Borrar TODO») subido a main, con
+  «súbelo a main» (main no había avanzado). Revisión rápida de seguridad (fase 3): sin hallazgos nuevos (toca el caso
+  del n.º 3, que sigue abierto). Servidor 1.154 pruebas, lint y compilación bien; la QA nueva `[con-fotos-vuelven]`
+  falla sin el arreglo y pasa con él. QA completa: la que escribe 157 bien; la que mira 5.387 bien y 1 que falló sin
+  relación con el cambio (la QA tomaba como «guardar» `POST /notebook/faces`, que solo lee las caras de la libreta del
+  Visor; se agregó a las que leen y esa prueba pasó en computador y celular). Chequeo de escala con la base grande: 76
+  revisadas, 15 en falla (los informes de antes, punto 59) y 3 avisos (Gráficas y Configuración); se subió con esa
+  excepción ya conocida.
 - **23 nov 2026** — Punto 65 (carros recomendados) subido a main, con «súbelo a main». Main había avanzado con
   Actividades (punto 64, ADR 0016): se trajo a la rama y lo de los carros recomendados pasó a punto 65 y ADR 0017.
   Revisión rápida de seguridad (fase 3) sobre la rama contra main: sin hallazgos. Con todo junto: servidor 1.148 pruebas

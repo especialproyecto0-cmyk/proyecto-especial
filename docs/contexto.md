@@ -2548,7 +2548,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           afiliados (computador y celular), Planillas, General por coordinador, Por líder, No encontrados y Cumpleaños;
           más 2 nuevas por medir ahora en celular Por líder y Planillas (el mismo peso). Son las de la parte 3.
       - Verificado: servidor 1.172 y pantallas 828 pruebas, lint y compilación bien; los 10 informes abren sin errores y
-        arman su Excel; QA completa (solo mira) 5.422 bien, 0 fallaron.
+        arman su Excel; QA completa (solo mira) 5.422 bien, 0 fallaron, antes y después del arreglo de Totales.
     - **Parte 3, maqueta** (por aprobar): «Listados: primero el coordinador». General de afiliados empieza con «¿De
       qué coordinadores?» (con grupo, buscador, de a 50 y cuántos afiliados tiene cada uno, de
       `/affiliates/counts-by-leader`); al marcar trae solo su gente y la franja dice «2.870 afiliados de 3

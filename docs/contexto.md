@@ -2342,7 +2342,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       hallazgo n.º 6, navegador compartido). Aligerar los informes (propuesta del punto 59, sin aprobar) sigue
       pendiente: hasta entonces ninguna subida pasa el chequeo «sin falla».
 
-66. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Propuesta, sin aprobar (23 nov 2026)**. (El 65
+66. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Hecho, en la rama (23 nov 2026; ADR 0018)**, con
+    «dale, hazlo así» sobre la maqueta; falta «súbelo a main». (El 65
     lo usa la otra sesión: carros recomendados.) El usuario: «si yo cruzo una campaña, y por alguna razón le quiero quitar
     el cruce el censo, no lo puedo hacer, quisiera como un botón desde el super admin para quitar el cruce que no lo vea
     esa campaña».
@@ -2370,7 +2371,43 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       el censo» y la de «Sin censo» con «Devolverle el censo» (computador y celular); la ventana para quitarlo, el
       avance por partes («van 120.000 de 246.514») y el «Listo»; la de devolverlo con lo que cruzó; lo que ve el Admin
       (sin «Censo electoral» en el menú y el aviso en el Mapa, la Distancia al puesto, Dónde vota y la ficha); el
-      Historial y «Cruzar todas» diciendo cuál se saltó. Falta su aprobación para programar.
+      Historial y «Cruzar todas» diciendo cuál se saltó. Aprobada con «dale, hazlo así».
+    - **Cómo quedó** (ADR 0018):
+      - `campaigns."censusEnabled"` y `censusOffAt`. Rutas del Super Admin: `POST /platform/census/campaigns/:id/off`
+        (arranca y sigue sola, por partes de 5.000, con el avance en `platform_jobs`), `GET …/off` (cómo va) y
+        `POST …/on` (la habilita y la cruza). Quitar y devolver la misma campaña no se pisan. Si se corta a mitad, la
+        fila dice «Faltan N por quitar» con «Terminar de quitar».
+      - Sin censo no se cruza por ningún camino: `CensusService.assertCensusOn` lo lee de la base (no de la lista en
+        memoria) y cada lote que guarda un cruce lo vuelve a revisar, así uno que ya iba deja de guardar; las rutas del
+        Admin en `/census` responden 403 con «Esta campaña no tiene el cruce con el censo. Si lo necesitas, pídelo a
+        soporte.»; «Cruzar todas» la salta y lo dice; la Edil no se cruza sola. Lo que entra integrado o restaurado
+        llega sin puesto en la misma transacción (`clearCrossIfCensusOff`). La Libreta del Visor deja de decir si un
+        contacto está en el censo. Un respaldo guarda si la campaña tenía el censo.
+      - Pantallas: Super Admin › Censo nacional con «Quitarle el censo» / «Devolverle el censo» y sus ventanas
+        (`CensusSwitchDialog.jsx`); el Admin pierde «Censo electoral» con el próximo «sigo aquí» (sale al abrir y cada
+        30 s, sin volver a entrar), y el aviso (`NoCensusNotice.jsx`) sale en Inicio, Mapa, Transporte › Distancia al
+        puesto y Puestos de votación, Informes (arriba) y en vez de los 4 informes que solo son del cruce.
+      - La distancia a pie ya medida se queda (no dice el puesto; al devolverlo no se vuelve a pagar a Google). El mapa
+        por la API sigue dando los puestos con cuántos votantes tiene cada uno (del censo, sin personas).
+    - **Medido con la base grande** (copia de evecarga con sus 266.500 afiliados puestos con puesto y mesa, para el
+      peor caso; servidor y pantallas aparte):
+      - Quitarle el censo: responde en 0,07 s y termina en 9,1 s (los 266.500, contando los 3 s que espera el último
+        lote de un cruce que ya iba). Mientras tanto, el coordinador abriendo su celular: promedio 7 ms, máximo 11 ms
+        (antes 9 / 25 ms); el Inicio del Admin: promedio 48 ms, máximo 71 ms (antes 50 / 80 ms).
+      - Devolverle el censo (el cruce de siempre): 11,1 s con 266.500; los demás, máximo 0,19 s.
+      - La lista de Super Admin › Censo: 0,12 s y 0,3 KB; la pantalla, 0,6 s en computador y 0,7 s en el celular 4×
+        (1 KB, ~100 elementos, pegada 0,2 s), con y sin censo.
+      - Chequeo de escala de lo que cambió, con censo: Inicio 1,1 s (celular 1,6 s), Censo 1,0 s, Informes 1,2 s,
+        Distancia 1,4 s, Puestos 1,9 s, Mapa 1,2 s (celular 1,6 s), todo «bien». Sin censo: Inicio 1,1 s (celular
+        1,7 s), Informes 1,4 s, los 4 informes del cruce 0,9–1,0 s y 1–2 KB (con censo son de los que bajan 5 MB),
+        Distancia y Puestos 0,9 s, Mapa 0,7 s (celular 1,1 s), todo «bien».
+    - **Verificado**: pruebas del servidor (1.165, 17 nuevas) y de pantallas (821), lint (sin errores; los 2 avisos de
+      antes) y compilación; revisado en el navegador en computador y celular contra una copia (quitar, el Admin sin
+      censo, devolver, y el Admin con la pantalla abierta que lo ve solo); prueba de punta a punta de la API en una
+      copia (bloqueos del Admin, «Cruzar todas», integrar y restaurar en una sin censo, el Historial). QA completa:
+      5.388 pasaron, 0 fallaron (20 saltadas). QA nueva que escribe: [cen-quitar], [cen-sin], [cen-devolver]; y
+      [cen-subir] cuenta el número exacto (antes también le servía el texto del avance, «0 de 20 registros», y fallaba
+      según cuánto tardara la importación). Revisión rápida de seguridad sin hallazgos.
 
 ## 10. Historial de entregas
 

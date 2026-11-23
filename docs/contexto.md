@@ -2367,7 +2367,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       hallazgo n.º 6, navegador compartido). Aligerar los informes (propuesta del punto 59, sin aprobar) sigue
       pendiente: hasta entonces ninguna subida pasa el chequeo «sin falla».
 
-65. **Transporte: carros recomendados en vez de carros de confianza** — **Hecho, en la rama (22 nov 2026; ADR 0017)**,
+65. **Transporte: carros recomendados en vez de carros de confianza** — **Hecho, en main (23 nov 2026; ADR 0017)**,
     con «dale» a la maqueta (https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ, privada). Viene del punto 34 (las
     aclaraciones del 19 y el 22 nov): «nosotros solo recomendamos gente para que pueda trabajar con la empresa», «el
     coordinador, si le habilitamos la opción», y «sí, la cédula también».
@@ -2399,6 +2399,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 65 (carros recomendados) subido a main, con «súbelo a main». Main había avanzado con
+  Actividades (punto 64, ADR 0016): se trajo a la rama y lo de los carros recomendados pasó a punto 65 y ADR 0017.
+  Revisión rápida de seguridad (fase 3) sobre la rama contra main: sin hallazgos. Con todo junto: servidor 1.148 pruebas
+  y pantallas 822, lint y compilación bien; QA completa: la que mira 5.382 bien y la que escribe 156 bien (0 fallaron).
+  Chequeo de escala con la base grande: 76 revisadas; Transporte (también «Carros recomendados» en el celular, 2,0 s)
+  bien; 15 en falla, los mismos informes de antes (punto 59), y 3 avisos (Gráficas y Configuración). Las 5 pantallas de
+  Actividades fallaban porque a la base grande local le faltaba `qa/escala/actividades-base.sql`: con ella, las 6
+  pasaron (1,0–2,0 s). Se subió con la misma excepción ya conocida por el usuario (informes pendientes de aligerar).
 - **22 nov 2026** — Punto 65 (en la rama; ADR 0017): «Carros recomendados» en vez de «carros de confianza»: el Admin
   escoge quién recomienda (todos o los que escoja), sin tope y sin restarse del número, con la cédula del conductor,
   la placa una sola vez en la campaña, el Admin también agrega («La campaña»), el Excel nuevo y el punto con «Recomendado

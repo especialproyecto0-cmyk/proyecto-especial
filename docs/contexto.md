@@ -1815,17 +1815,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       `docs/seguridad/hallazgos.md`:
       - **n.º 13, alto, confirmado:** el servidor publica la carpeta `uploads/` sin pedir sesión, y ahí queda el censo
         que sube el Super Admin (`uploads/census/censo.dbf`, nombre fijo): cualquiera se lleva el archivo completo
-        (cédula y dónde vota de todo el censo subido). Ninguna pantalla usa `/uploads/`. Propuesta: quitar
-        `useStaticAssets` de `main.ts` y una prueba que lo cuide (falta el «dale»).
+        (cédula y dónde vota de todo el censo subido). Ninguna pantalla usa `/uploads/`. **Arreglado en la rama**
+        (con «dale», 23 nov 2026): `main.ts` ya no publica `uploads/`; la QA lo cuida en `qa/api/01-auth.test.mjs`
+        ([ent-salir]: el censo y la carpeta dan 404 con y sin sesión). Probado en local: 404.
       - **n.º 14, medio, confirmado:** cuando una consulta a la base falla sin que nadie la atrape, Nest escribe en el
         registro el error entero de TypeORM, con los valores que se iban a guardar (cédula, nombre, celular, dirección;
         hasta 100 por error). Probado en local con un coordinador inventado y una fecha de nacimiento mala (`POST
         /coordinators` la pasa tal cual): la respuesta salió limpia (500) y los cuatro datos de prueba, en el
         registro; la base quedó igual. También cuatro `console.warn('…', err)` (cargas masivas y reconectar fotos).
-        Propuesta: un filtro de errores propio que registre solo la ruta, el código de Postgres, la tabla y el
-        mensaje con los números tapados (nunca `parameters`, `query` ni `detail`), una función `safeError` para esos
-        `console.warn`, sus pruebas y, de paso, «La fecha de nacimiento no es válida» (400) en vez del 500 (falta el
-        «dale»).
+        **Arreglado en la rama** (con «dale», 23 nov 2026):
+        - `shared/safe-exceptions.filter.ts` (`SafeExceptionsFilter`, puesto en `main.ts`): responde igual que Nest
+          (500 «Internal server error»; los avisos de siempre no cambian) y registra una sola línea: la ruta sin lo
+          que va después de «?» y con los números largos tapados, el tipo de error, el mensaje con los valores
+          tapados y el código de Postgres con la tabla; debajo, solo las líneas de dónde pasó. Nunca `query`,
+          `parameters`, `detail` ni `where`.
+        - `shared/safe-error.ts` (`safeError`): lo mismo para los siete `console.warn('…', err)` (cargas masivas,
+          reconectar fotos, borrar la foto en Amazon, el censo en Amazon).
+        - `people/birth-date.ts` + `Person.checkBirthDate()` (antes de guardar a una persona): la fecha vacía queda
+          vacía y una que no es fecha responde «La fecha de nacimiento no es válida: escríbela como año-mes-día…»
+          (400) en vez del 500. Las pantallas y el Excel ya mandan año-mes-día.
+        - Pruebas: `safe-error.spec.ts`, `safe-exceptions.filter.spec.ts` y `birth-date.spec.ts` (14). Probado en
+          local: el mismo coordinador inventado ahora da el aviso (400) y el registro no trae ninguno de los datos;
+          un error interno de verdad (un carácter nulo en una búsqueda) quedó en una línea, sin valores.
+        - De paso se vio que un carácter nulo (`%00`) en una búsqueda o en una cédula de la dirección da 500 (la
+          base no lo acepta). No es un hueco (no sale nada); queda anotado por si se quiere un aviso claro.
       - Lo demás del área, limpio: 759 llamadas a todas las rutas GET con cada rol (con y sin cédula o número) sin
         claves ni secretos; celulares y direcciones solo en las rutas de trabajo de cada rol, y 403 al pedir gente
         ajena; los mensajes de error repiten lo que escribió quien llama (el dueño de una cédula cruzada lo ve el
@@ -2514,6 +2527,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Arreglados en la rama los hallazgos n.º 13 (el servidor ya no publica `uploads/`) y n.º 14
+  (filtro de errores sin datos de personas, `safeError` y la fecha de nacimiento mala con aviso claro), con «dale»
+  (punto 53).
 - **23 nov 2026** — Auditoría de seguridad, área 4 (datos sensibles) terminada en la rama, sin arreglar nada (la
   auditoría no arregla): 2 confirmados, n.º 13 (alto, el censo en `/uploads` sin sesión) y n.º 14 (medio, un error
   de la base deja cédula, nombre, celular y dirección en el registro del servidor); lo demás, limpio (punto 53).

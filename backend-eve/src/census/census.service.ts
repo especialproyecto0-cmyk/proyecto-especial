@@ -16,6 +16,7 @@ import { censusFileInfo, ensureCensusFile, saveCensusFile } from './census-files
 import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import { CENSUS_OFF_MESSAGE, censusOnSql } from './census-switch.js';
+import { safeError } from '../shared/safe-error.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -108,7 +109,7 @@ export class CensusService {
             return { started: false };
         }
         const ready = await ensureCensusFile(CENSO_PATH).catch((err) => {
-            console.warn('Censo: no se pudo bajar censo.dbf de Amazon:', err);
+            console.warn('Censo: no se pudo bajar censo.dbf de Amazon:', safeError(err));
             return false;
         });
         if (!ready) {
@@ -234,7 +235,7 @@ export class CensusService {
             ];
             return { savedInCloud: saved.some(Boolean) };
         } catch (err) {
-            console.warn('Censo: no se pudo guardar en Amazon:', err);
+            console.warn('Censo: no se pudo guardar en Amazon:', safeError(err));
             return { savedInCloud: false, cloudError: (err as Error).message };
         }
     }

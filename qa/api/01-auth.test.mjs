@@ -66,6 +66,19 @@ describe('Entrada (sesión)', () => {
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsInVzZXJuYW1lIjoiYWRtaW4iLCJyb2xlIjoiYWRtaW4iLCJjaWQiOjF9.Zm9yZ2VkLXNpZ25hdHVyZS1xYQ'
     assert.equal((await get('/lookup/summary', { token: forged })).status, 401)
   })
+
+  // Hallazgo n.º 13: el servidor publicaba la carpeta uploads/ sin pedir sesión, y ahí
+  // queda el censo que sube el Super Admin (cédula y dónde vota de todo el censo).
+  it('[ent-salir] los archivos del censo no se bajan desde afuera, ni con sesión', async () => {
+    const admin = await session('admin')
+    for (const path of ['/uploads/census/censo.dbf', '/uploads/census/divipol.dbf', '/uploads/']) {
+      for (const token of [undefined, admin.token]) {
+        const r = await fetch(`${API_URL}${path}`, token ? { headers: { authorization: `Bearer ${token}` } } : {})
+        assert.equal(r.status, 404, `${path} ${token ? 'con' : 'sin'} sesión respondió ${r.status}`)
+        await r.arrayBuffer()
+      }
+    }
+  })
 })
 
 // [cre-lista] Las listas de usuarios nunca llevan la contraseña cifrada ni la

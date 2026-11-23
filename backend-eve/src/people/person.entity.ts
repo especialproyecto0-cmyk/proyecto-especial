@@ -1,5 +1,6 @@
-import { Entity, PrimaryColumn, Column, Index } from 'typeorm'
+import { Entity, PrimaryColumn, Column, Index, BeforeInsert, BeforeUpdate } from 'typeorm'
 import { PERSON_NAME_ORDER_INDEX, PERSON_SEARCH_INDEX } from './person-search.js'
+import { cleanBirthDate } from './birth-date.js'
 
 // El índice de búsqueda y el de las listas por nombre los arma
 // ensureSearchIndex (TypeORM no sabe armar unos así); synchronize: false para
@@ -104,4 +105,13 @@ export class Person {
 
   @Column({ type: 'text', nullable: true })
   restoredBy: string | null
+
+  // Antes de guardar: una fecha de nacimiento que no es fecha responde «no es válida»
+  // (400) en vez de un error interno de la base (ver birth-date.ts)
+  @BeforeInsert()
+  @BeforeUpdate()
+  checkBirthDate() {
+    const clean = cleanBirthDate(this.birthDate)
+    if (clean !== undefined) this.birthDate = clean as string
+  }
 }

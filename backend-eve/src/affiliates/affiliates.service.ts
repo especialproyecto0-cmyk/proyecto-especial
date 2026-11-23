@@ -25,6 +25,7 @@ import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
 import { AffiliateRemovalsService } from './affiliate-removals.service.js';
 import type { RemovalReason, RemovalSource } from './affiliate-removal.entity.js';
+import { safeError } from '../shared/safe-error.js';
 
 interface CreateAffiliateInput {
   cedula: string;
@@ -634,10 +635,10 @@ export class AffiliatesService {
       await this.removals.markReturned([...returned.keys()], 'admin', adminName);
     }
     this.reconnectPhotos(newCedulas).catch((err) => {
-      console.warn('Reconectar fotos tras la carga masiva falló:', err);
+      console.warn('Reconectar fotos tras la carga masiva falló:', safeError(err));
     });
     this.reconnectPedagogyFlags(newCedulas).catch((err) => {
-      console.warn('Reconectar marcas de Pedagogía de Afiliados tras la carga masiva falló:', err);
+      console.warn('Reconectar marcas de Pedagogía de Afiliados tras la carga masiva falló:', safeError(err));
     });
 
     return results;
@@ -867,7 +868,7 @@ export class AffiliatesService {
     await this.photoReviewsRepository.delete({ affiliateCedula: personCedula });
     // Best-effort: si Amazon falla, el afiliado ya quedó sin foto, que es lo que ve el Líder
     if (isS3Key(affiliate.photoPath)) {
-      await deletePhoto(affiliate.photoPath).catch((err) => console.warn('No se pudo borrar la foto en Amazon:', err));
+      await deletePhoto(affiliate.photoPath).catch((err) => console.warn('No se pudo borrar la foto en Amazon:', safeError(err)));
     }
     return { removed: true };
   }

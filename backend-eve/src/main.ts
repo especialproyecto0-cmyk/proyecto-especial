@@ -4,15 +4,11 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
 import pg from 'pg';
 import type { Request, Response, NextFunction } from 'express';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
 import { AppModule } from './app.module.js';
 import { TenancyService } from './tenancy/tenancy.service.js';
 import { tenantMiddleware } from './tenancy/tenant.middleware.js';
 import { corsOrigins, originAllowed } from './shared/cors-origins.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import { SafeExceptionsFilter } from './shared/safe-exceptions.filter.js';
 
 // Columnas `timestamp` (sin zona horaria) se llenan de DOS formas distintas:
 // (a) CURRENT_TIMESTAMP calculado POR POSTGRES (ej. @CreateDateColumn) — en
@@ -77,9 +73,15 @@ async function bootstrap() {
   // Cada petición con sesión corre dentro de SU campaña (ver tenant.middleware.ts).
   app.use(tenantMiddleware(app.get(TenancyService)));
 
-  app.useStaticAssets(join(__dirname, '..', 'uploads'), {
-    prefix: '/uploads/',
-  });
+  // La carpeta uploads/ NO se publica: ahí queda el censo que sube el Super Admin
+  // (uploads/census/censo.dbf, cédula y dónde vota de todo el censo) y se lo
+  // llevaba cualquiera, sin sesión (docs/seguridad/hallazgos.md, n.º 13).
+  // Ninguna pantalla la usa: las fotos van por Amazon con permisos firmados.
+
+  // Los errores que nadie atrapó: la respuesta sigue igual (500 genérico), pero el
+  // registro del servidor ya no lleva los valores de la consulta (cédulas,
+  // celulares, direcciones; hallazgo n.º 14). Ver shared/safe-exceptions.filter.ts.
+  app.useGlobalFilters(new SafeExceptionsFilter(app.getHttpAdapter()));
 
   await app.listen(process.env.PORT ?? 3000);
 }

@@ -1,4 +1,5 @@
 import { affiliatePhotoKey, existingPhotoKeys } from '../storage/photo-storage.js';
+import { safeError } from '../shared/safe-error.js';
 
 // Reconectar la foto del volante por cédula (ver docs/contexto.md, punto 66).
 //
@@ -33,7 +34,7 @@ export async function reconnectAffiliatePhotos(
     const keyOf = new Map(cedulas.map((cedula) => [affiliatePhotoKey(cedula), cedula]));
     found = [...(await existing([...keyOf.keys()]))].map((key) => keyOf.get(key)!).filter(Boolean);
   } catch (err) {
-    console.warn('Reconectar fotos de Amazon: no se pudo consultar, se sigue sin reconectar:', err);
+    console.warn('Reconectar fotos de Amazon: no se pudo consultar, se sigue sin reconectar:', safeError(err));
     return 0;
   }
 

@@ -48,4 +48,6 @@ puedo hacer, quisiera como un botón desde el super admin para quitar el cruce q
   próxima vez que abren con señal.
 - El censo recortado (sin `CENSO_FULL`) sigue trayendo las cédulas de la campaña sin censo: así, al devolvérselo, la
   cruza completa sin reimportar.
+- Sin censo, el mapa por la API sigue dando los puestos de votación con cuántos votantes tiene cada uno (es del censo,
+  igual para todas las campañas y sin personas); la pantalla no lo muestra.
 - Medido con la base grande: ver `docs/contexto.md`, punto 66.

@@ -120,6 +120,10 @@ const ADMIN_PHONE = [
   'informe-donde-vota',
   'informe-por-lider',
   'informe-planillas',
+  // Los listados que ahora traen solo lo marcado (punto 68, parte 3)
+  'informe-general-por-coordinador',
+  'informe-no-encontrados',
+  'informe-cumpleanos-y-edades',
   'graficas',
   'llamadas',
   'transporte-recomendados',

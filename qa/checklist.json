@@ -690,7 +690,13 @@
    {
     "id": "inf-liviano",
     "what": "En el celular con datos, abre Informes y después Gráficas; luego abre «General de Afiliados».",
-    "expect": "Informes (Totales de la Campaña) y Gráficas abren rápido con las mismas cifras de siempre; General de Afiliados tarda un poco más (trae a cada persona).",
+    "expect": "Informes (Totales de la Campaña) y Gráficas abren rápido con las mismas cifras de siempre; General de Afiliados abre enseguida y pide marcar coordinadores (no baja a nadie todavía).",
+    "tag": null
+   },
+   {
+    "id": "inf-de-quien",
+    "what": "En General de Afiliados, Planillas, Por Líder y General por Coordinador, marca uno o dos coordinadores (o líderes) y pide el Excel; en una campaña grande, marca «Seleccionar todos».",
+    "expect": "Solo baja la gente de lo marcado (la franja dice cuántos afiliados de cuántos coordinadores, listos). Pasando de 50 mil afiliados, la ventana «¿Traer toda la campaña?» avisa antes; con «Cancelar» todo queda como estaba.",
     "tag": null
    }
   ]

@@ -54,6 +54,13 @@ async function pick(page, n) {
   for (let i = 0; i < n && i < (await boxes.count()); i++) await boxes.nth(i).check()
 }
 
+// General de Afiliados (punto 68): marca a todos los coordinadores y espera a que llegue su gente. La base de
+// prueba no pasa de 50 mil afiliados, así que no sale la ventana de aviso.
+async function allCoordinators(page) {
+  await main(page).getByRole('button', { name: /^Seleccionar todos/ }).first().click()
+  await expect(main(page).getByText(/coordinador(es)?, listos\./)).toBeVisible({ timeout: 30_000 })
+}
+
 test.describe('Informes: buscar, asistente, recientes y orden', () => {
   test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
 
@@ -138,7 +145,7 @@ test.describe('Informes: buscar, asistente, recientes y orden', () => {
     await expectHealthy(page, w)
   })
 
-  test('[inf-liviano] Informes abre con solo lo que cuenta; un listado con nombres trae la tabla completa', async ({ page }) => {
+  test('[inf-liviano] [inf-de-quien] Informes abre con solo lo que cuenta; un listado trae solo la gente de lo marcado', async ({ page }) => {
     const w = await enterAs(page, 'admin')
     const asked = []
     page.on('request', (r) => r.url().includes('/affiliates/report-data') && asked.push(r.url().replace(/^.*\/affiliates/, '/affiliates')))
@@ -149,10 +156,28 @@ test.describe('Informes: buscar, asistente, recientes y orden', () => {
     await expect(rows(page).first(), 'el total de afiliados').toContainText(String(all))
     expect(asked.length, 'pidió los datos').toBeGreaterThan(0)
     expect(asked.every((u) => u.includes('set=resumen')), `solo lo que cuenta: ${asked.join(', ')}`).toBe(true)
-    // Un listado con nombres y celulares: la tabla completa
+    // Un listado con nombres y celulares (punto 68): primero de quién. Al abrir no baja a nadie; al marcar un
+    // coordinador, solo su gente, con todas las columnas
     const before = asked.length
     await openReport(page, 'general-de-afiliados')
-    await expect.poll(() => asked.slice(before).some((u) => !u.includes('set=')), { message: 'la tabla completa' }).toBe(true)
+    await expect(main(page).getByText('Marca al menos un coordinador para armar el listado.')).toBeVisible()
+    expect(asked.slice(before), 'al abrir no baja a nadie').toEqual([])
+    await expect(main(page).getByRole('button', { name: 'Ver Excel' })).toBeDisabled()
+    await pick(page, 1)
+    await expect(main(page).getByText(/ de 1 coordinador, listos\./)).toBeVisible()
+    const mine = asked.slice(before)
+    expect(mine.length, 'pidió la gente del marcado').toBeGreaterThan(0)
+    expect(
+      mine.every((u) => /[?&]coordinators=\d+$/.test(u)),
+      `solo la de ese coordinador y con todas las columnas: ${mine.join(', ').replace(/\d{6,}/g, '…')}`,
+    ).toBe(true)
+    await expect(main(page).getByRole('button', { name: 'Ver Excel' })).toBeEnabled()
+    // Planillas sin nadie marcado: pide marcar, y la lista de líderes espera al coordinador
+    const beforeRoster = asked.length
+    await openReport(page, 'planillas')
+    await expect(main(page).getByText('Marca al menos un coordinador para armar el listado.')).toBeVisible()
+    await expect(main(page).getByText('Marca primero un coordinador.')).toBeVisible()
+    expect(asked.slice(beforeRoster), 'Planillas tampoco baja a nadie al abrir').toEqual([])
     await expectHealthy(page, w)
   })
 
@@ -215,6 +240,7 @@ test.describe('Informes: la vista previa', () => {
   test('[vp-columnas] ocultar una columna y mover otra; la # no se puede quitar', async ({ page }) => {
     const w = await enterAs(page, 'admin')
     await openReport(page, 'general-de-afiliados')
+    await allCoordinators(page)
     const dialog = await openPreview(page, 'Excel')
     await dialog.getByRole('button', { name: /^Columnas \(/ }).click()
     const picker = dialog.getByText('Columnas que salen').locator('xpath=ancestor::div[1]/..')
@@ -359,8 +385,11 @@ test.describe('Informes uno por uno', () => {
     await openReport(page, 'resumen-general')
     const coord = coordinators.find((c) => leaders.some((l) => l.coordinatorCedula === c.personCedula))
     const name = `${coord.person.firstName} ${coord.person.lastName}`
+    // La lista de líderes espera al coordinador (punto 68)
+    await expect(main(page).locator('select').nth(2), 'Líder: escoge primero un coordinador').toBeDisabled()
     await main(page).locator('select').nth(1).selectOption({ label: name })
     await settle(page, 400)
+    await expect(main(page).locator('select').nth(2)).toBeEnabled()
     const text = await main(page).locator('table').first().innerText()
     for (const l of leaders.filter((x) => x.coordinatorCedula === coord.personCedula)) expect(text, 'sus líderes').toContain(l.person.firstName)
     for (const l of leaders.filter((x) => x.coordinatorCedula !== coord.personCedula)) expect(text, 'no los de otros').not.toContain(`${l.person.firstName} ${l.person.lastName}`)
@@ -447,6 +476,7 @@ test.describe('Informes uno por uno', () => {
     const w = await enterAs(page, 'admin')
     const stats = await getOk('/census/cross-stats', 'admin')
     await openReport(page, 'general-de-afiliados')
+    await allCoordinators(page)
     const censo = main(page).locator('select').nth(1)
     await censo.selectOption({ label: 'No encontrados en el censo' })
     await settle(page, 400)
@@ -478,6 +508,9 @@ test.describe('Informes uno por uno', () => {
   test('[rep-planillas] Detallado de Planillas con filtros', async ({ page }) => {
     const w = await enterAs(page, 'admin')
     await openReport(page, 'planillas')
+    // Primero los coordinadores (punto 68): trae su gente y dice cuántos son
+    await pick(page, 2)
+    await expect(main(page).getByText(/afiliados en \d+ líder/)).toBeVisible({ timeout: 30_000 })
     const censo = main(page).locator('select').filter({ has: page.locator('option', { hasText: /Encontrad/ }) }).first()
     if (await censo.count()) {
       const options = await censo.locator('option').allInnerTexts()

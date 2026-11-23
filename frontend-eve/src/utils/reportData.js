@@ -119,8 +119,9 @@ export const REPORT_DATA_PATH = '/affiliates/report-data?v=2'
 export const REPORT_SUMMARY_PATH = `${REPORT_DATA_PATH}&set=resumen`
 // Los grupos de columnas que conoce el servidor (backend REPORT_SETS): «resumen» y, para los que cuentan
 // por zona, puesto y mesa (Consolidado, Distribución por puesto, Puestos de votación por coordinador),
-// «conteos» (punto 68). Ninguno trae nombres, celulares ni direcciones.
-export const REPORT_SETS = ['resumen', 'conteos']
+// «conteos» (punto 68). Ninguno trae nombres, celulares ni direcciones. «cumpleanos» (punto 68): solo lo que
+// muestra Cumpleaños y edades (nombre, celular, barrio, sexo y fecha de nacimiento).
+export const REPORT_SETS = ['resumen', 'conteos', 'cumpleanos']
 export const reportDataPath = (fresh, set = null) => {
   const path = REPORT_SETS.includes(set) ? `${REPORT_DATA_PATH}&set=${set}` : REPORT_DATA_PATH
   return fresh ? `${path}&fresh=1` : path
@@ -133,4 +134,28 @@ export async function getReportAffiliates(api, { fresh = false, set = null } = {
   const affiliates = hydrateAffiliates(reportRes.data, leadersRes.data)
   hydrated.set(reportRes.data, { leaders: leadersRes.data, affiliates })
   return { data: affiliates }
+}
+
+// Los listados, solo lo que van a ver (punto 68): los afiliados de unos coordinadores (de a 100 por pedido,
+// para que la dirección no crezca) o solo los no encontrados (status: 'not_found'). Siempre al día.
+export const SCOPE_PART = 100
+export const scopedPath = ({ coordinators = null, status = null, set = null } = {}) =>
+  [
+    REPORT_DATA_PATH,
+    coordinators && `coordinators=${coordinators.map(encodeURIComponent).join(',')}`,
+    status && `status=${encodeURIComponent(status)}`,
+    REPORT_SETS.includes(set) && `set=${set}`,
+  ]
+    .filter(Boolean)
+    .join('&')
+
+export async function getScopedAffiliates(api, { coordinators = null, status = null, set = null } = {}) {
+  const parts = []
+  if (coordinators) for (let i = 0; i < coordinators.length; i += SCOPE_PART) parts.push(coordinators.slice(i, i + SCOPE_PART))
+  else parts.push(null)
+  const [leadersRes, ...reports] = await Promise.all([
+    api.get('/leaders'),
+    ...parts.map((part) => api.get(scopedPath({ coordinators: part, status, set }))),
+  ])
+  return reports.flatMap((res) => hydrateAffiliates(res.data, leadersRes.data))
 }

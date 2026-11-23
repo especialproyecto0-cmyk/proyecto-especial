@@ -1,10 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import useCoordinatorAffiliates from '../hooks/useCoordinatorAffiliates.js'
 import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoColumns.js'
-import { getReportAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
+import PersonPicker from './PersonPicker.jsx'
+import ScopeStatus from './ScopeStatus.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
+import { bigSelectionQuestion, countsByCoordinator } from '../utils/coordinatorScope.js'
+import { plural } from '../utils/plural.js'
 import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
 import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
@@ -28,33 +33,78 @@ function GeneralAffiliatesReport() {
   const hasPhotos = useCampaignHas('photos')
   const hiddenColumns = hasPhotos ? [] : PHOTO_COLUMNS
   const affFields = hasPhotos ? AFF_FIELDS.photos : AFF_FIELDS.noPhotos
-  const [allAffiliates, setAffiliates] = useState([])
+  const [allCoordinators, setCoordinators] = useState([])
+  const [leaders, setLeaders] = useState([])
+  const [leaderCounts, setLeaderCounts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [format, setFormat] = useState('combined')
   const [groupCode, setGroupCode] = useState('')
   const [groups, setGroups] = useState([])
+  const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState(() => new Set())
   const [crossFilter, setCrossFilter] = useState('all')
   const [photoFilter, setPhotoFilter] = useState('all')
+  const [confirm, confirmDialog] = useConfirm()
   const sort = useReportSort('affiliates', LEVELS[hasPhotos ? 'photos' : 'noPhotos'])
   const personSpecs = [sort.values.orden, sort.values.orden2]
   const byLastName = lastNameFirst(personSpecs)
   const nameHeader = byLastName ? 'Afiliado (apellidos, nombres)' : 'Nombre Afiliado'
 
-  // Los del grupo y los filtros, ya en el orden elegido
-  const affiliates = useMemo(() => {
-    const scoped = scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates.filter(
-      (a) => (crossFilter === 'all' || a.crossStatus === crossFilter) && (photoFilter === 'all' || a.photoStatus === photoFilter),
-    )
-    return sortRows(scoped, personSpecs, affFields, (a) => a.personCedula)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- personSpecs se arma de sort.values en cada render
-  }, [allAffiliates, groupCode, crossFilter, photoFilter, affFields, sort.values.orden, sort.values.orden2])
+  // Primero de quién (punto 68): solo se baja la gente de los coordinadores marcados
+  const scope = useCoordinatorAffiliates(allCoordinators, selected)
+  const countByCoordinator = useMemo(() => countsByCoordinator(leaders, leaderCounts), [leaders, leaderCounts])
+  const coordinators = useMemo(() => scopeByGroup({ coordinators: allCoordinators }, groupCode).coordinators, [allCoordinators, groupCode])
+  const pickable = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return coordinators
+    return coordinators.filter((c) => `${c.person.firstName} ${c.person.lastName}`.toLowerCase().includes(q) || c.personCedula.includes(q))
+  }, [coordinators, search])
+
+  // Antes de traer mucho, la ventana de la app (más de 50 mil afiliados)
+  async function changeSelection(next) {
+    const question = bigSelectionQuestion(next, selected, { coordinators: allCoordinators, countByCoordinator })
+    if (question && !(await confirm(question))) return
+    setSelected(next)
+  }
+
+  function handleGroupChange(code) {
+    setGroupCode(code)
+    setSelected(new Set())
+  }
+
+  // Los filtros. Se ordena solo al armar el Excel o el PDF (punto 68): ordenar a toda la campaña con cada
+  // cambio de filtro u orden dejaba la pantalla quieta (el celular, más de 10 s)
+  const affiliates = useMemo(
+    () =>
+      scope.affiliates.filter(
+        (a) => (crossFilter === 'all' || a.crossStatus === crossFilter) && (photoFilter === 'all' || a.photoStatus === photoFilter),
+      ),
+    [scope.affiliates, crossFilter, photoFilter],
+  )
+  const sortedAffiliates = () => sortRows(affiliates, personSpecs, affFields, (a) => a.personCedula)
 
   useEffect(() => {
-    getReportAffiliates(api).then((res) => {
-      setAffiliates(res.data)
-      setLoading(false)
-    })
+    Promise.all([api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates/counts-by-leader')])
+      .then(([c, l, counts]) => {
+        setCoordinators(c.data)
+        setLeaders(l.data)
+        setLeaderCounts(counts.data)
+      })
+      .catch(() => setLoadError('No se pudo abrir el informe. Revisa tu conexión e inténtalo de nuevo.'))
+      .finally(() => setLoading(false))
   }, [])
+
+  // Para el título del PDF: de quién es
+  function whoLabel() {
+    if (selected.size === 1) {
+      const only = allCoordinators.find((c) => selected.has(c.personCedula))
+      if (only) return personName(only.person)
+    }
+    if (selected.size === allCoordinators.length) return groupLabel(groups, '')
+    const many = plural(selected.size, 'coordinador', 'coordinadores')
+    return groupCode ? `${groupLabel(groups, groupCode)} · ${many}` : many
+  }
 
   function statusLabel(status) {
     const labels = { pending: 'Sin foto', uploaded: 'Por validar', approved: 'Aprobado', rejected: 'Rechazado' }
@@ -75,7 +125,7 @@ function GeneralAffiliatesReport() {
   function buildCombinedRows() {
     const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0, found: 0, notFound: 0, notCrossed: 0 }
 
-    const rows = affiliates.map((a, index) => {
+    const rows = sortedAffiliates().map((a, index) => {
       grand.total++
       if (a.photoStatus === 'approved') grand.approved++
       if (a.photoStatus === 'rejected') grand.rejected++
@@ -137,7 +187,7 @@ function GeneralAffiliatesReport() {
   function buildGroups() {
     const coordinatorMap = new Map() // cedula -> { coordName, rows: [], grand: {...} }
 
-    affiliates.forEach((a) => {
+    sortedAffiliates().forEach((a) => {
       const coord = a.leader?.coordinator
       const coordCedula = coord?.personCedula || 'sin-coordinador'
       const coordName = coord?.person ? `${coord.person.firstName} ${coord.person.lastName}` : 'Sin coordinador'
@@ -227,92 +277,141 @@ function GeneralAffiliatesReport() {
     const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
     const options = { subtitle: pdfSubtitle() }
     if (format === 'combined') {
-      exportToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumns(buildCombinedRows(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`, options)
+      exportToPdf(`Reporte General de Afiliados — ${whoLabel()}`, omitColumns(buildCombinedRows(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`, options)
     } else {
-      exportGroupedToPdf(`Reporte General de Afiliados — ${groupLabel(groups, groupCode)}`, omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`, options)
+      exportGroupedToPdf(`Reporte General de Afiliados — ${whoLabel()}`, omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_general_afiliados_${todayStamp()}.pdf`, options)
     }
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+  if (loadError) return <div className="p-4 text-center text-red-600">{loadError}</div>
+
+  const filtered = crossFilter !== 'all' || photoFilter !== 'all'
+  const ready = selected.size > 0 && !scope.loading && !scope.error
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
+      {confirmDialog}
       <p className="font-medium text-gray-800 mb-1">Reporte general de Afiliados</p>
-      <p className="text-xs text-gray-500 mb-3">
-        La cadena completa (Coordinador → Líder → Afiliado) con todos sus datos y estado de verificación.{' '}
-        {affiliates.length} afiliados{groupCode || crossFilter !== 'all' || photoFilter !== 'all' ? ' con este filtro' : ' en el sistema'}.
-      </p>
+      <p className="text-xs text-gray-500 mb-3">La cadena completa (Coordinador → Líder → Afiliado) con todos sus datos y estado de verificación.</p>
 
-      <div className="flex flex-wrap items-end gap-3 mb-3">
-        <GroupSelect label="Grupo" value={groupCode} onChange={setGroupCode} onGroupsLoaded={setGroups} className="!py-1.5 !px-2" />
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">Estado en censo</label>
-          <select
-            value={crossFilter}
-            onChange={(e) => setCrossFilter(e.target.value)}
-            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-          >
-            {Object.entries(CROSS_FILTERS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {hasPhotos && (
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Estado de foto</label>
-            <select
-              value={photoFilter}
-              onChange={(e) => setPhotoFilter(e.target.value)}
-              className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-            >
-              {Object.entries(PHOTO_FILTERS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+        {/* 1 · De quién (punto 68): solo se baja la gente de los coordinadores marcados */}
+        <section aria-labelledby="ga-who">
+          <p id="ga-who" className="text-sm font-semibold text-gray-800">
+            1 · ¿De qué coordinadores?
+          </p>
+          <p className="text-xs text-gray-500 mb-2">Solo se baja la gente de los que marques.</p>
+          <div className="flex flex-wrap gap-2 mb-2">
+            <GroupSelect value={groupCode} onChange={handleGroupChange} onGroupsLoaded={setGroups} />
+            <input
+              type="text"
+              aria-label="Buscar coordinador"
+              placeholder="Buscar coordinador..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="flex-1 min-w-40 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            />
           </div>
-        )}
-      </div>
+          <PersonPicker
+            people={pickable}
+            selected={selected}
+            onChange={changeSelection}
+            detail={(c) => plural(countByCoordinator.get(c.personCedula) ?? 0, 'afiliado', 'afiliados')}
+            listClassName="max-h-72"
+          />
+        </section>
 
-      <div className="flex gap-4 mb-3 text-sm">
-        <label className="flex items-center gap-1.5 cursor-pointer">
-          <input type="radio" name="generalFormat" checked={format === 'combined'} onChange={() => setFormat('combined')} className="accent-purple-600" />
-          <span className="text-gray-700">Todo junto (una sola tabla)</span>
-        </label>
-        <label className="flex items-center gap-1.5 cursor-pointer">
-          <input type="radio" name="generalFormat" checked={format === 'separate'} onChange={() => setFormat('separate')} className="accent-purple-600" />
-          <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
-        </label>
-      </div>
+        {/* 2 · Filtros y descarga: con la gente ya traída */}
+        <section aria-labelledby="ga-filters">
+          <p id="ga-filters" className="text-sm font-semibold text-gray-800 mb-2">
+            2 · Filtros y descarga
+          </p>
+          <ScopeStatus
+            className="mb-3"
+            count={selected.size}
+            loading={scope.loading}
+            error={scope.error}
+            onRetry={scope.retry}
+            total={scope.affiliates.length}
+          />
+          {ready && filtered && (
+            <p className="text-sm text-gray-600 mb-3">
+              Con estos filtros: <span className="font-medium text-gray-800">{plural(affiliates.length, 'afiliado', 'afiliados')}</span>.
+            </p>
+          )}
 
-      <SortControls
-        className="mb-3"
-        sort={sort}
-        rows={[
-          ...(format === 'separate' ? [{ level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS }] : []),
-          { level: 'orden', label: format === 'separate' ? 'Afiliados por' : 'Ordenar por', fields: affFields },
-          { level: 'orden2', label: 'luego por', fields: affFields, optional: true },
-        ]}
-      />
+          <div className="flex flex-wrap items-end gap-3 mb-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Estado en censo</label>
+              <select
+                value={crossFilter}
+                onChange={(e) => setCrossFilter(e.target.value)}
+                className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+              >
+                {Object.entries(CROSS_FILTERS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {hasPhotos && (
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Estado de foto</label>
+                <select
+                  value={photoFilter}
+                  onChange={(e) => setPhotoFilter(e.target.value)}
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                >
+                  {Object.entries(PHOTO_FILTERS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
 
-      <div className="flex gap-2">
-        <button
-          onClick={handleDownloadExcel}
-          disabled={affiliates.length === 0}
-          className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
-        >
-          Ver Excel
-        </button>
-        <button
-          onClick={handleDownloadPdf}
-          disabled={affiliates.length === 0}
-          className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
-        >
-          Ver PDF
-        </button>
+          <div className="flex gap-4 mb-3 text-sm">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="generalFormat" checked={format === 'combined'} onChange={() => setFormat('combined')} className="accent-purple-600" />
+              <span className="text-gray-700">Todo junto (una sola tabla)</span>
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="generalFormat" checked={format === 'separate'} onChange={() => setFormat('separate')} className="accent-purple-600" />
+              <span className="text-gray-700">Por coordinador (hoja/página aparte)</span>
+            </label>
+          </div>
+
+          <SortControls
+            className="mb-3"
+            sort={sort}
+            rows={[
+              ...(format === 'separate' ? [{ level: 'grupos', label: 'Coordinadores por', fields: COORD_FIELDS }] : []),
+              { level: 'orden', label: format === 'separate' ? 'Afiliados por' : 'Ordenar por', fields: affFields },
+              { level: 'orden2', label: 'luego por', fields: affFields, optional: true },
+            ]}
+          />
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleDownloadExcel}
+              disabled={!ready || affiliates.length === 0}
+              className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
+            >
+              Ver Excel
+            </button>
+            <button
+              onClick={handleDownloadPdf}
+              disabled={!ready || affiliates.length === 0}
+              className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
+            >
+              Ver PDF
+            </button>
+          </div>
+        </section>
       </div>
     </div>
   )

@@ -90,6 +90,9 @@ const CACHEABLE_PATHS = new Set([
   '/affiliates',
   '/affiliates/report-data?v=2',
   '/affiliates/report-data?v=2&set=resumen',
+  // Punto 68: los otros grupos de columnas de Informes
+  '/affiliates/report-data?v=2&set=conteos',
+  '/affiliates/report-data?v=2&set=cumpleanos',
   '/leaders',
   '/coordinators',
   '/groups',

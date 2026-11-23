@@ -1,6 +1,7 @@
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
-import { getOk } from '../lib/api.mjs'
+import { get, getOk } from '../lib/api.mjs'
+import { CONFIGURED_ROLES } from '../lib/env.mjs'
 
 // Cuadre de cifras: el mismo dato contado por pantallas distintas da lo mismo.
 // Si Inicio dice 40.517 afiliados, Organización, Informes, Censo y el Mapa
@@ -84,5 +85,44 @@ describe('Cuadre de cifras entre pantallas', () => {
     await getOk('/affiliates/report-data', 'admin')
     const ms = Date.now() - t
     assert.ok(ms < 8000, `report-data tardó ${ms} ms`)
+  })
+})
+
+// Punto 68: los listados piden solo lo que van a ver
+describe('Informes: solo lo marcado', () => {
+  it('[inf-de-quien] la gente de unos coordinadores y solo los no encontrados cuadran con el conteo por líder', async () => {
+    const leadersOf = (cedula) => d.leaders.filter((l) => l.coordinatorCedula === cedula).map((l) => l.personCedula)
+    const countOf = new Map(d.counts.map((c) => [c.leaderCedula, c]))
+    const picked = d.coordinators.slice(0, 2).map((c) => c.personCedula)
+    const theirs = new Set(picked.flatMap(leadersOf))
+    const scoped = await getOk(`/affiliates/report-data?v=2&coordinators=${picked.join(',')}`, 'admin')
+    assert.equal(scoped.rows.length, sum([...theirs].map((l) => countOf.get(l) ?? {}), 'total'), 'los afiliados de esos coordinadores')
+    const li = col(scoped, 'leaderCedula')
+    assert.ok(
+      scoped.rows.every((r) => theirs.has(scoped.dict.leaderCedula[r[li]])),
+      'ninguno de otro coordinador',
+    )
+    assert.deepEqual(scoped.columns, d.report.columns, 'con todas las columnas')
+    const notFound = await getOk('/affiliates/report-data?v=2&status=not_found', 'admin')
+    assert.equal(notFound.rows.length, sum(d.counts, 'notFound'), 'solo los no encontrados')
+    const birthdays = await getOk('/affiliates/report-data?v=2&set=cumpleanos', 'admin')
+    assert.equal(birthdays.rows.length, d.summary.structure.affiliates, 'Cumpleaños: todos')
+    assert.ok(!birthdays.columns.some((c) => /address|votingPlace|email/.test(c)), 'Cumpleaños, sin direcciones ni puesto')
+  })
+
+  it('[inf-de-quien] lo mal pedido se dice claro, y el coordinador no lo puede pedir', async () => {
+    for (const [query, message] of [
+      ['coordinators=', 'Elige al menos un coordinador.'],
+      ['coordinators=12,abc', 'Hay una cédula de coordinador que no es válida.'],
+      ['status=found', 'Ese estado del censo no se puede pedir aquí.'],
+    ]) {
+      const r = await get(`/affiliates/report-data?v=2&${query}`, { role: 'admin' })
+      assert.equal(r.status, 400, query)
+      assert.equal(r.data?.message, message, query)
+    }
+    if (CONFIGURED_ROLES.includes('coordinator')) {
+      const own = d.coordinators[0]?.personCedula ?? '1'
+      assert.equal((await get(`/affiliates/report-data?v=2&coordinators=${own}`, { role: 'coordinator' })).status, 403)
+    }
   })
 })

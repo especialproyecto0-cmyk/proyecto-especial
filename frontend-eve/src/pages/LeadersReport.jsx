@@ -2,7 +2,10 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoColumns.js'
-import { getReportAffiliates } from '../utils/reportData.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import useCoordinatorAffiliates from '../hooks/useCoordinatorAffiliates.js'
+import { bigSelectionQuestion, coordinatorsOfLeaders, countsByCoordinator } from '../utils/coordinatorScope.js'
+import { plural } from '../utils/plural.js'
 import { affiliatesByLeader, affiliatesOf } from '../utils/byLeader.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
@@ -33,17 +36,48 @@ function LeadersReport() {
   const leaderByLastName = lastNameFirst([sort.values.grupos])
   const nameHeader = byLastName ? 'Afiliado (apellidos, nombres)' : 'Nombre Afiliado'
   const [allLeaders, setLeaders] = useState([])
-  const [allAffiliates, setAffiliates] = useState([])
+  const [leaderCounts, setLeaderCounts] = useState([])
   const [allCoordinators, setCoordinators] = useState([])
   const [loading, setLoading] = useState(true)
   const [groupCode, setGroupCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [confirm, confirmDialog] = useConfirm()
 
-  const { coordinators, leaders, affiliates } = useMemo(
-    () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
-    [allCoordinators, allLeaders, allAffiliates, groupCode],
+  // Los afiliados se traen al pedir el Excel o el PDF, solo de los coordinadores de los líderes marcados (punto 68)
+  const scope = useCoordinatorAffiliates(allCoordinators)
+  const countByCoordinator = useMemo(() => countsByCoordinator(allLeaders, leaderCounts), [allLeaders, leaderCounts])
+  const countByLeader = useMemo(() => new Map(leaderCounts.map((c) => [c.leaderCedula, c.total])), [leaderCounts])
+
+  const { coordinators, leaders } = useMemo(
+    () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders }, groupCode),
+    [allCoordinators, allLeaders, groupCode],
   )
-  // Los afiliados de cada líder, una sola vez (ver utils/byLeader.js)
-  const byLeader = useMemo(() => affiliatesByLeader(affiliates), [affiliates])
+
+  // La gente de los líderes marcados, agrupada por líder (ver utils/byLeader.js); null si canceló la ventana
+  async function loadSelected() {
+    const cedulas = coordinatorsOfLeaders(selected, allLeaders)
+    if (!scope.isLoaded(cedulas)) {
+      const question = bigSelectionQuestion(cedulas, new Set(), { coordinators: allCoordinators, countByCoordinator })
+      if (question && !(await confirm(question))) return null
+    }
+    const byCoordinator = await scope.load(cedulas)
+    return affiliatesByLeader([...byCoordinator.values()].flat())
+  }
+
+  // Trae lo que falta y arma el archivo; dice si algo falló
+  async function withSelected(build) {
+    setBusy(true)
+    setError('')
+    try {
+      const byLeader = await loadSelected()
+      if (byLeader) await build(byLeader)
+    } catch {
+      setError('No se pudieron traer los afiliados. Revisa tu conexión e inténtalo de nuevo.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function handleGroupChange(code) {
     setGroupCode(code)
@@ -57,10 +91,10 @@ function LeadersReport() {
   const [format, setFormat] = useState('combined')
 
   useEffect(() => {
-    Promise.all([api.get('/leaders'), getReportAffiliates(api), api.get('/coordinators')]).then(
-      ([leadersRes, affiliatesRes, coordsRes]) => {
+    Promise.all([api.get('/leaders'), api.get('/affiliates/counts-by-leader'), api.get('/coordinators')]).then(
+      ([leadersRes, countsRes, coordsRes]) => {
         setLeaders(leadersRes.data)
-        setAffiliates(affiliatesRes.data)
+        setLeaderCounts(countsRes.data)
         setCoordinators(coordsRes.data)
         setLoading(false)
       },
@@ -83,7 +117,7 @@ function LeadersReport() {
   }
 
   // Los líderes elegidos y su gente, en el orden elegido
-  function orderedTargets() {
+  function orderedTargets(byLeader) {
     const targets = leaders
       .filter((l) => selected.has(l.personCedula))
       .map((leader) => {
@@ -103,12 +137,12 @@ function LeadersReport() {
   }
 
   // ---- Todo junto: una tabla con los afiliados de TODOS los líderes seleccionados ----
-  function buildCombinedRows() {
+  function buildCombinedRows(byLeader) {
     const rows = []
     let counter = 0
     const grand = { total: 0, approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
 
-    orderedTargets().forEach(({ leader, coord, affiliates: leaderAffiliates }) => {
+    orderedTargets(byLeader).forEach(({ leader, coord, affiliates: leaderAffiliates }) => {
       leaderAffiliates.forEach((a) => {
         counter++
         grand.total++
@@ -149,8 +183,8 @@ function LeadersReport() {
   }
 
   // ---- Por líder: cada líder seleccionado en su propia hoja/página ----
-  function buildGroups() {
-    return orderedTargets().map(({ leader, coord, affiliates: leaderAffiliates }) => {
+  function buildGroups(byLeader) {
+    return orderedTargets(byLeader).map(({ leader, coord, affiliates: leaderAffiliates }) => {
       const leaderName = personName(leader.person, leaderByLastName)
 
       const grand = { approved: 0, rejected: 0, uploaded: 0, noPhoto: 0 }
@@ -188,34 +222,39 @@ function LeadersReport() {
     })
   }
 
-  async function handleDownloadExcel() {
-    const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
-    if (format === 'combined') {
-      exportToExcel(omitColumns(buildCombinedRows(), hiddenColumns), 'Líderes', `reporte_lideres_${todayStamp()}.xlsx`)
-    } else {
-      exportGroupedToExcel(omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_lideres_${todayStamp()}.xlsx`)
-    }
+  function handleDownloadExcel() {
+    return withSelected(async (byLeader) => {
+      const { exportToExcel, exportGroupedToExcel, todayStamp } = await import('../utils/reportUtils.js')
+      if (format === 'combined') {
+        exportToExcel(omitColumns(buildCombinedRows(byLeader), hiddenColumns), 'Líderes', `reporte_lideres_${todayStamp()}.xlsx`)
+      } else {
+        exportGroupedToExcel(omitColumnsInGroups(buildGroups(byLeader), hiddenColumns), `reporte_lideres_${todayStamp()}.xlsx`)
+      }
+    })
   }
 
-  async function handleDownloadPdf() {
-    const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
-    const options = {
-      subtitle: orderLine([
-        { who: 'líderes', specs: [sort.values.grupos], fields: LEADER_FIELDS },
-        { who: 'afiliados', specs: personSpecs, fields: affFields },
-      ]),
-    }
-    if (format === 'combined') {
-      exportToPdf('Reporte por Líder', omitColumns(buildCombinedRows(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`, options)
-    } else {
-      exportGroupedToPdf('Reporte por Líder', omitColumnsInGroups(buildGroups(), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`, options)
-    }
+  function handleDownloadPdf() {
+    return withSelected(async (byLeader) => {
+      const { exportToPdf, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
+      const options = {
+        subtitle: orderLine([
+          { who: 'líderes', specs: [sort.values.grupos], fields: LEADER_FIELDS },
+          { who: 'afiliados', specs: personSpecs, fields: affFields },
+        ]),
+      }
+      if (format === 'combined') {
+        exportToPdf('Reporte por Líder', omitColumns(buildCombinedRows(byLeader), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`, options)
+      } else {
+        exportGroupedToPdf('Reporte por Líder', omitColumnsInGroups(buildGroups(byLeader), hiddenColumns), `reporte_lideres_${todayStamp()}.pdf`, options)
+      }
+    })
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
+      {confirmDialog}
       <p className="font-medium text-gray-800 mb-1">Reporte por Líder</p>
       <p className="text-xs text-gray-500 mb-3">Lista completa de afiliados de cada líder, con su estado de verificación.</p>
 
@@ -242,7 +281,12 @@ function LeadersReport() {
         </select>
       </div>
 
-      <PersonPicker people={filteredLeaders} selected={selected} onChange={setSelected} />
+      <PersonPicker
+        people={filteredLeaders}
+        selected={selected}
+        onChange={setSelected}
+        detail={(l) => plural(countByLeader.get(l.personCedula) ?? 0, 'afiliado', 'afiliados')}
+      />
 
       <div className="flex gap-4 mb-3 text-sm">
         <label className="flex items-center gap-1.5 cursor-pointer">
@@ -265,20 +309,22 @@ function LeadersReport() {
         ]}
       />
 
+      {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
+
       <div className="flex gap-2">
         <button
           onClick={handleDownloadExcel}
-          disabled={selected.size === 0}
+          disabled={selected.size === 0 || busy}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
-          Ver Excel
+          {busy ? 'Preparando...' : 'Ver Excel'}
         </button>
         <button
           onClick={handleDownloadPdf}
-          disabled={selected.size === 0}
+          disabled={selected.size === 0 || busy}
           className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
         >
-          Ver PDF
+          {busy ? 'Preparando...' : 'Ver PDF'}
         </button>
       </div>
     </div>

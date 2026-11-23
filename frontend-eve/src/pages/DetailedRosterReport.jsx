@@ -1,6 +1,10 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { getReportAffiliates } from '../utils/reportData.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import useCoordinatorAffiliates from '../hooks/useCoordinatorAffiliates.js'
+import { bigSelectionQuestion, countsByCoordinator } from '../utils/coordinatorScope.js'
+import { plural } from '../utils/plural.js'
+import ScopeStatus from './ScopeStatus.jsx'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import { FichaLink } from './PersonLink.jsx'
@@ -44,19 +48,25 @@ function fullName(person) {
 function DetailedRosterReport() {
   const [allCoordinators, setCoordinators] = useState([])
   const [allLeaders, setLeaders] = useState([])
-  const [allAffiliates, setAffiliates] = useState([])
+  const [leaderCounts, setLeaderCounts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [groupCode, setGroupCode] = useState('')
   const [groupNames, setGroupNames] = useState({})
+  const [selectedCoordinators, setSelectedCoordinators] = useState(new Set())
+  const [confirm, confirmDialog] = useConfirm()
+
+  // Solo la gente de los coordinadores marcados (punto 68); sin marcar a nadie, nada
+  const scope = useCoordinatorAffiliates(allCoordinators, selectedCoordinators)
+  const countByCoordinator = useMemo(() => countsByCoordinator(allLeaders, leaderCounts), [allLeaders, leaderCounts])
 
   const { coordinators, leaders, affiliates } = useMemo(
-    () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
-    [allCoordinators, allLeaders, allAffiliates, groupCode],
+    () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: scope.affiliates }, groupCode),
+    [allCoordinators, allLeaders, scope.affiliates, groupCode],
   )
 
   const [coordinatorSearch, setCoordinatorSearch] = useState('')
   const [leaderSearch, setLeaderSearch] = useState('')
-  const [selectedCoordinators, setSelectedCoordinators] = useState(new Set())
   const [selectedLeaders, setSelectedLeaders] = useState(new Set())
   const [selectedDepartment, setSelectedDepartment] = useState('')
   const [selectedMunicipality, setSelectedMunicipality] = useState('')
@@ -68,14 +78,14 @@ function DetailedRosterReport() {
   const leaderByLastName = lastNameFirst([sort.values.grupos])
 
   useEffect(() => {
-    Promise.all([api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)]).then(
-      ([coordsRes, leadersRes, affiliatesRes]) => {
+    Promise.all([api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates/counts-by-leader')])
+      .then(([coordsRes, leadersRes, countsRes]) => {
         setCoordinators(coordsRes.data)
         setLeaders(leadersRes.data)
-        setAffiliates(affiliatesRes.data)
-        setLoading(false)
-      },
-    )
+        setLeaderCounts(countsRes.data)
+      })
+      .catch(() => setLoadError('No se pudo abrir el informe. Revisa tu conexión e inténtalo de nuevo.'))
+      .finally(() => setLoading(false))
   }, [])
 
   const filteredCoordinators = coordinators.filter((c) => {
@@ -85,9 +95,9 @@ function DetailedRosterReport() {
   })
 
   // El Líder solo puede elegirse entre los que pertenecen a los Coordinadores
-  // ya elegidos — si no hay ninguno elegido, aparecen todos.
+  // ya elegidos — sin ninguno elegido, ninguno (punto 68: primero el coordinador).
   const leaderOptions = useMemo(() => {
-    if (selectedCoordinators.size === 0) return leaders
+    if (selectedCoordinators.size === 0) return []
     return leaders.filter((l) => selectedCoordinators.has(l.coordinatorCedula))
   }, [leaders, selectedCoordinators])
 
@@ -133,27 +143,30 @@ function DetailedRosterReport() {
     return [...set].sort((a, b) => a.localeCompare(b, 'es'))
   }, [affiliates, selectedDepartment])
 
+  // Antes de traer mucho, la ventana de la app (más de 50 mil afiliados, punto 68)
+  async function changeCoordinators(next) {
+    const question = bigSelectionQuestion(next, selectedCoordinators, { coordinators: allCoordinators, countByCoordinator })
+    if (question && !(await confirm(question))) return
+    setSelectedCoordinators(next)
+    if (next.size === 0) setSelectedLeaders(new Set())
+    else pruneLeadersOutsideOf(next)
+  }
+
   function toggleCoordinator(cedula) {
-    setSelectedCoordinators((prev) => {
-      const next = new Set(prev)
-      if (next.has(cedula)) next.delete(cedula)
-      else next.add(cedula)
-      pruneLeadersOutsideOf(next)
-      return next
-    })
+    const next = new Set(selectedCoordinators)
+    if (next.has(cedula)) next.delete(cedula)
+    else next.add(cedula)
+    changeCoordinators(next)
   }
 
   function toggleAllCoordinators() {
-    setSelectedCoordinators((prev) => {
-      const next = new Set(prev)
-      const allSelected = filteredCoordinators.every((c) => next.has(c.personCedula))
-      filteredCoordinators.forEach((c) => {
-        if (allSelected) next.delete(c.personCedula)
-        else next.add(c.personCedula)
-      })
-      pruneLeadersOutsideOf(next)
-      return next
+    const next = new Set(selectedCoordinators)
+    const allSelected = filteredCoordinators.every((c) => next.has(c.personCedula))
+    filteredCoordinators.forEach((c) => {
+      if (allSelected) next.delete(c.personCedula)
+      else next.add(c.personCedula)
     })
+    changeCoordinators(next)
   }
 
   function toggleLeader(cedula) {
@@ -193,9 +206,10 @@ function DetailedRosterReport() {
   }
 
   const filteredAffiliates = useMemo(() => {
+    if (selectedCoordinators.size === 0) return []
     return affiliates
       .filter((a) => {
-        if (selectedCoordinators.size > 0 && !selectedCoordinators.has(a.leader?.coordinatorCedula)) return false
+        if (!selectedCoordinators.has(a.leader?.coordinatorCedula)) return false
         if (selectedLeaders.size > 0 && !selectedLeaders.has(a.leaderCedula)) return false
         if (selectedDepartment && a.votingDepartment !== selectedDepartment) return false
         if (selectedMunicipality && a.votingMunicipality !== selectedMunicipality) return false
@@ -361,9 +375,13 @@ function DetailedRosterReport() {
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+  if (loadError) return <div className="p-4 text-center text-red-600">{loadError}</div>
+
+  const ready = selectedCoordinators.size > 0 && !scope.loading && !scope.error
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
+      {confirmDialog}
       <p className="font-medium text-gray-800 mb-1">Detallado de Planillas</p>
       <p className="text-xs text-gray-500 mb-3">
         Un afiliado por fila con todo su dato de censo (puesto, mesa, localidad...). Filtra por Coordinador, Líder,
@@ -401,7 +419,9 @@ function DetailedRosterReport() {
                   className="accent-purple-600"
                 />
                 <span className="text-gray-700">{fullName(c.person)}</span>
-                <span className="text-gray-400 text-xs">CC {c.personCedula}</span>
+                <span className="text-gray-400 text-xs">
+                  CC {c.personCedula} · {plural(countByCoordinator.get(c.personCedula) ?? 0, 'afiliado', 'afiliados')}
+                </span>
                 <FichaLink cedula={c.personCedula} />
               </label>
             ))}
@@ -445,7 +465,8 @@ function DetailedRosterReport() {
                 <FichaLink cedula={l.personCedula} />
               </label>
             ))}
-            {filteredLeaderOptions.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}
+            {selectedCoordinators.size === 0 && <p className="text-xs text-gray-500">Marca primero un coordinador.</p>}
+            {selectedCoordinators.size > 0 && filteredLeaderOptions.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}
             <ShowMoreButton remaining={shownLeaders.remaining} onClick={shownLeaders.showMore} />
           </div>
         </div>
@@ -524,11 +545,22 @@ function DetailedRosterReport() {
         ]}
       />
 
-      <p className="text-sm text-gray-600 mb-3">
-        <span className="font-medium text-gray-800">{filteredAffiliates.length.toLocaleString('es-CO')}</span> afiliados en{' '}
-        <span className="font-medium text-gray-800">{leaderCount}</span> líder{leaderCount !== 1 ? 'es' : ''} de{' '}
-        <span className="font-medium text-gray-800">{coordinatorCount}</span> coordinador{coordinatorCount !== 1 ? 'es' : ''}
-      </p>
+      {ready ? (
+        <p className="text-sm text-gray-600 mb-3">
+          <span className="font-medium text-gray-800">{filteredAffiliates.length.toLocaleString('es-CO')}</span> afiliados en{' '}
+          <span className="font-medium text-gray-800">{leaderCount}</span> líder{leaderCount !== 1 ? 'es' : ''} de{' '}
+          <span className="font-medium text-gray-800">{coordinatorCount}</span> coordinador{coordinatorCount !== 1 ? 'es' : ''}
+        </p>
+      ) : (
+        <ScopeStatus
+          className="mb-3"
+          count={selectedCoordinators.size}
+          loading={scope.loading}
+          error={scope.error}
+          onRetry={scope.retry}
+          total={scope.affiliates.length}
+        />
+      )}
 
       <div className="flex gap-4 mb-3 text-sm">
         <label className="flex items-center gap-1.5 cursor-pointer">
@@ -544,14 +576,14 @@ function DetailedRosterReport() {
       <div className="flex gap-2">
         <button
           onClick={handleDownloadExcel}
-          disabled={filteredAffiliates.length === 0}
+          disabled={!ready || filteredAffiliates.length === 0}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
           Ver Excel
         </button>
         <button
           onClick={handleDownloadPdf}
-          disabled={filteredAffiliates.length === 0}
+          disabled={!ready || filteredAffiliates.length === 0}
           className="bg-gray-700 text-white text-sm px-4 py-2 rounded hover:bg-gray-800 disabled:opacity-50"
         >
           Ver PDF

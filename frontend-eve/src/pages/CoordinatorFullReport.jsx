@@ -2,7 +2,10 @@ import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { PHOTO_COLUMNS, omitColumnsInGroups } from '../utils/photoColumns.js'
-import { getReportAffiliates } from '../utils/reportData.js'
+import useConfirm from '../hooks/useConfirm.jsx'
+import useCoordinatorAffiliates from '../hooks/useCoordinatorAffiliates.js'
+import { bigSelectionQuestion, countsByCoordinator } from '../utils/coordinatorScope.js'
+import { plural } from '../utils/plural.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
@@ -60,8 +63,12 @@ function CoordinatorFullReport() {
   const hiddenColumns = useCampaignHas('photos') ? [] : PHOTO_COLUMNS
   const [allCoordinators, setCoordinators] = useState([])
   const [leaders, setLeaders] = useState([])
-  const [affiliates, setAffiliates] = useState([])
+  const [leaderCounts, setLeaderCounts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [confirm, confirmDialog] = useConfirm()
+  // La gente de los marcados se trae al pedir el Excel o el PDF (punto 68), no toda la campaña al abrir
+  const scope = useCoordinatorAffiliates(allCoordinators)
+  const countByCoordinator = useMemo(() => countsByCoordinator(leaders, leaderCounts), [leaders, leaderCounts])
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(new Set())
   const [generating, setGenerating] = useState(false)
@@ -84,11 +91,11 @@ function CoordinatorFullReport() {
   }
 
   useEffect(() => {
-    Promise.all([api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)]).then(
-      ([coordsRes, leadersRes, affiliatesRes]) => {
+    Promise.all([api.get('/coordinators'), api.get('/leaders'), api.get('/affiliates/counts-by-leader')]).then(
+      ([coordsRes, leadersRes, countsRes]) => {
         setCoordinators(coordsRes.data)
         setLeaders(leadersRes.data)
-        setAffiliates(affiliatesRes.data)
+        setLeaderCounts(countsRes.data)
         setLoading(false)
       },
     )
@@ -102,13 +109,14 @@ function CoordinatorFullReport() {
 
 
 
-  async function buildSections(unorderedTargets) {
+  // byCoordinator: coordinador → sus afiliados (lo que trajo scope.load)
+  async function buildSections(unorderedTargets, byCoordinator) {
     // Coordinadores en el orden elegido; cada sección los recorre en ese orden
     const targetCoordinators = sortRows(
       unorderedTargets.map((c) => ({
         ...c,
         cedula: c.personCedula,
-        count: affiliates.filter((a) => a.leader?.coordinator?.personCedula === c.personCedula).length,
+        count: (byCoordinator.get(c.personCedula) ?? []).length,
       })),
       [sort.values.grupos],
       COORD_FIELDS,
@@ -135,7 +143,7 @@ function CoordinatorFullReport() {
     for (const coord of targetCoordinators) {
       const coordName = personName(coord.person, coordByLastName)
       const coordLeaders = leaders.filter((l) => l.coordinatorCedula === coord.personCedula)
-      const coordAffiliates = affiliates.filter((a) => a.leader?.coordinator?.personCedula === coord.personCedula)
+      const coordAffiliates = byCoordinator.get(coord.personCedula) ?? []
 
       // ---- Resumen: cada líder, con censo y estado de foto ----
       const leaderStats = sortRows(
@@ -290,10 +298,17 @@ function CoordinatorFullReport() {
   async function handleDownload(kind) {
     const targetCoordinators = coordinators.filter((c) => selected.has(c.personCedula))
     if (targetCoordinators.length === 0) return
+    const cedulas = new Set(targetCoordinators.map((c) => c.personCedula))
+    // Más de 50 mil afiliados por traer: la ventana de la app antes (punto 68)
+    if (!scope.isLoaded(cedulas)) {
+      const question = bigSelectionQuestion(cedulas, new Set(), { coordinators: allCoordinators, countByCoordinator })
+      if (question && !(await confirm(question))) return
+    }
     setGenerating(true)
     setError('')
     try {
-      const sections = omitColumnsInGroups(await buildSections(targetCoordinators), hiddenColumns)
+      const byCoordinator = await scope.load(cedulas)
+      const sections = omitColumnsInGroups(await buildSections(targetCoordinators, byCoordinator), hiddenColumns)
       const { exportGroupedToExcel, exportGroupedToPdf, todayStamp } = await import('../utils/reportUtils.js')
       const label =
         targetCoordinators.length === 1
@@ -325,6 +340,7 @@ function CoordinatorFullReport() {
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
+      {confirmDialog}
       <p className="font-medium text-gray-800 mb-1">Informe General por Coordinador</p>
       <p className="text-xs text-gray-500 mb-3">
         Elige uno, varios o todos los coordinadores y baja todo lo suyo en un solo archivo: resumen, censo,
@@ -342,7 +358,13 @@ function CoordinatorFullReport() {
         />
       </div>
 
-      <PersonPicker people={filteredCoordinators} selected={selected} onChange={setSelected} listClassName="max-h-56" />
+      <PersonPicker
+        people={filteredCoordinators}
+        selected={selected}
+        onChange={setSelected}
+        detail={(c) => plural(countByCoordinator.get(c.personCedula) ?? 0, 'afiliado', 'afiliados')}
+        listClassName="max-h-56"
+      />
 
       <SortControls
         className="mb-3"

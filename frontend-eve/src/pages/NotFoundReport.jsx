@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import api from '../api/axios.js'
-import { getReportAffiliates } from '../utils/reportData.js'
+import { getScopedAffiliates } from '../utils/reportData.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup, groupLabel } from '../utils/groupScope.js'
 import PersonLink from './PersonLink.jsx'
@@ -28,6 +28,9 @@ const LEVELS = { orden: { fields: FIELDS, initial: 'lider' }, orden2: { fields: 
 
 function NotFoundReport() {
   const [allAffiliates, setAffiliates] = useState([])
+  const [allLeaders, setAllLeaders] = useState([])
+  const [leaderCounts, setLeaderCounts] = useState([])
+  const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [groupCode, setGroupCode] = useState('')
@@ -43,17 +46,25 @@ function NotFoundReport() {
 
   const affiliates = useMemo(() => scopeByGroup({ affiliates: allAffiliates }, groupCode).affiliates, [allAffiliates, groupCode])
 
+  // Solo llegan los no encontrados (punto 68); los que faltan por cruzar se cuentan con lo de cada líder
   useEffect(() => {
-    getReportAffiliates(api).then((res) => {
-      setAffiliates(res.data)
-      setLoading(false)
-    })
+    Promise.all([getScopedAffiliates(api, { status: 'not_found' }), api.get('/leaders'), api.get('/affiliates/counts-by-leader')])
+      .then(([found, leadersRes, countsRes]) => {
+        setAffiliates(found)
+        setAllLeaders(leadersRes.data)
+        setLeaderCounts(countsRes.data)
+      })
+      .catch(() => setLoadError('No se pudo abrir el informe. Revisa tu conexión e inténtalo de nuevo.'))
+      .finally(() => setLoading(false))
   }, [])
 
   // not_found: se cruzó pero la cédula no está en el censo.
-  // not_crossed: todavía no se ha corrido el cruce para este afiliado.
+  // not_crossed: todavía no se ha corrido el cruce para este afiliado (solo se cuentan, del grupo elegido).
   const notFound = useMemo(() => affiliates.filter((a) => a.crossStatus === 'not_found'), [affiliates])
-  const notCrossed = useMemo(() => affiliates.filter((a) => a.crossStatus === 'not_crossed'), [affiliates])
+  const notCrossed = useMemo(() => {
+    const inGroup = groupCode ? new Set(scopeByGroup({ leaders: allLeaders }, groupCode).leaders.map((l) => l.personCedula)) : null
+    return leaderCounts.reduce((total, c) => total + (!inGroup || inGroup.has(c.leaderCedula) ? (c.notCrossed ?? 0) : 0), 0)
+  }, [allLeaders, leaderCounts, groupCode])
 
   // Coordinador y Líder: solo los que tienen no encontrados en el grupo elegido.
   // Los líderes salen cuando ya hay un coordinador (con miles de líderes la lista no serviría).
@@ -98,7 +109,7 @@ function NotFoundReport() {
         coordinator && !separate && `Coordinador: ${coordinators.find((o) => o.key === coordinator)?.name}`,
         leader && `Líder: ${leaders.find((o) => o.key === leader)?.name}`,
         search.trim() && `Búsqueda: "${search.trim()}"`,
-        notCrossed.length > 0 && `Además, ${plural(notCrossed.length, 'afiliado', 'afiliados')} aún sin cruzar con el censo (no salen aquí)`,
+        notCrossed > 0 && `Además, ${plural(notCrossed, 'afiliado', 'afiliados')} aún sin cruzar con el censo (no salen aquí)`,
         orderLine([{ specs, fields: FIELDS }]),
         subtotals && 'Los de cada líder van juntos, con su subtotal',
       ].filter(Boolean),
@@ -108,6 +119,7 @@ function NotFoundReport() {
   }
 
   if (loading) return <div className="p-4 text-center text-gray-500">Cargando...</div>
+  if (loadError) return <div className="p-4 text-center text-red-600">{loadError}</div>
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
@@ -115,7 +127,7 @@ function NotFoundReport() {
       <p className="text-xs text-gray-500 mb-3">
         Su cédula no fue encontrada al cruzar — puede ser un error de digitación, o la persona no está habilitada
         para votar en este censo. {notFound.length} sin encontrar
-        {notCrossed.length > 0 && ` · ${notCrossed.length} aún no se han cruzado (corre "Cruzar Censo" de nuevo)`}.
+        {notCrossed > 0 && ` · ${notCrossed.toLocaleString('es-CO')} aún no se han cruzado (corre "Cruzar Censo" de nuevo)`}.
       </p>
 
       <div className="flex flex-wrap gap-2 mb-3">
@@ -260,7 +272,7 @@ function NotFoundReport() {
         <p className="text-center text-gray-400 py-8">
           {notFound.length > 0
             ? 'Nadie coincide con la búsqueda'
-            : notCrossed.length > 0
+            : notCrossed > 0
               ? 'Ninguno de los ya cruzados quedó sin encontrar — falta cruzar a los demás'
               : 'Todos los afiliados están en el censo'}
         </p>

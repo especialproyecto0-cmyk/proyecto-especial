@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { compactReport, isReportSet, REPORT_COLUMNS, REPORT_SETS, reportSetSql, toReportRow } from './affiliate-report-data.js';
+import {
+  compactReport,
+  isReportSet,
+  MAX_SCOPE_COORDINATORS,
+  parseReportScope,
+  REPORT_COLUMNS,
+  REPORT_DATA_SQL,
+  REPORT_SETS,
+  reportSetSql,
+  reportSql,
+  toReportRow,
+} from './affiliate-report-data.js';
 
 describe('toReportRow', () => {
   it('una fila = los valores en el orden de REPORT_COLUMNS (sin repetir nombres de campo)', () => {
@@ -89,5 +100,81 @@ describe('REPORT_SETS — solo lo que necesita cada informe (punto 58)', () => {
     const out = compactReport([{ ...rows[0], votingZone: '01', votingPlace: 'COLEGIO', votingAddress: 'CALLE 1', votingTable: '5' }], REPORT_SETS.conteos);
     expect(out.columns).toEqual(REPORT_SETS.conteos);
     expect(out.dict.votingPlace).toEqual(['COLEGIO']);
+  });
+});
+
+// Punto 68: Cumpleaños y edades, sin la dirección ni el puesto
+describe('«cumpleanos»', () => {
+  it('trae nombre, celular, barrio, sexo y fecha de nacimiento; no la dirección, el correo ni el puesto', () => {
+    const cols: readonly string[] = REPORT_SETS.cumpleanos;
+    expect(cols).toEqual(expect.arrayContaining(['personCedula', 'leaderCedula', 'person.phone', 'person.neighborhood', 'person.sex', 'person.birthDate']));
+    for (const no of ['person.address', 'person.email', 'person.phone2', 'votingPlace', 'votingAddress', 'votingTable']) expect(cols).not.toContain(no);
+  });
+
+  it('la consulta lee la persona y la fecha de nacimiento como texto, en el mismo orden', () => {
+    const sql = reportSetSql('cumpleanos');
+    expect(sql).toContain('JOIN persons p ON p.cedula = a."personCedula"');
+    expect(sql).toContain('p."birthDate"::text AS "birthDate"');
+    expect(sql).not.toContain('address');
+    expect(sql.endsWith('ORDER BY a."registeredAt", a.ctid')).toBe(true);
+  });
+});
+
+// Punto 68: los listados piden solo lo que van a ver
+describe('parseReportScope', () => {
+  it('sin coordinadores ni estado: toda la campaña (null)', () => {
+    expect(parseReportScope({})).toBeNull();
+    expect(parseReportScope(undefined)).toBeNull();
+    expect(parseReportScope({ set: 'resumen', fresh: '1' })).toBeNull();
+  });
+
+  it('los coordinadores, sin repetir ni espacios; y el estado «no encontrado»', () => {
+    expect(parseReportScope({ coordinators: ' 101, 102,101,,' })).toEqual({ coordinators: ['101', '102'] });
+    expect(parseReportScope({ status: 'not_found' })).toEqual({ status: 'not_found' });
+    expect(parseReportScope({ coordinators: '7', status: 'not_found' })).toEqual({ coordinators: ['7'], status: 'not_found' });
+  });
+
+  it('dice qué está mal con palabras de la pantalla', () => {
+    expect(() => parseReportScope({ coordinators: '' })).toThrow('Elige al menos un coordinador.');
+    expect(() => parseReportScope({ coordinators: '12,abc' })).toThrow('Hay una cédula de coordinador que no es válida.');
+    expect(() => parseReportScope({ coordinators: "1' OR '1'='1" })).toThrow('no es válida');
+    expect(() => parseReportScope({ coordinators: ['1', '2'] })).toThrow('no es válida');
+    const many = Array.from({ length: MAX_SCOPE_COORDINATORS + 1 }, (_, i) => String(1000 + i)).join(',');
+    expect(() => parseReportScope({ coordinators: many })).toThrow(`máximo ${MAX_SCOPE_COORDINATORS}`);
+    expect(() => parseReportScope({ status: 'found' })).toThrow('Ese estado del censo no se puede pedir aquí.');
+    expect(() => parseReportScope({ status: ['not_found'] })).toThrow('no se puede pedir');
+  });
+});
+
+describe('reportSql', () => {
+  it('sin recorte y con todas las columnas, lee lo mismo que REPORT_DATA_SQL', () => {
+    const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+    const { sql, params } = reportSql(REPORT_COLUMNS);
+    expect(params).toEqual([]);
+    // Las mismas columnas y en el mismo orden (la de siempre escribe algunas sin comillas)
+    const cols = (s: string) =>
+      squash(s)
+        .replace(/^SELECT (.*) FROM .*$/, '$1')
+        .split(', ')
+        .map((c) => c.replace(/"/g, ''));
+    expect(cols(sql)).toEqual(cols(REPORT_DATA_SQL));
+    expect(sql).toContain('FROM affiliates a JOIN persons p ON p.cedula = a."personCedula" ORDER BY a."registeredAt", a.ctid');
+  });
+
+  it('los coordinadores y el estado van como parámetros, nunca dentro del texto', () => {
+    const { sql, params } = reportSql(REPORT_COLUMNS, { coordinators: ['101', '102'], status: 'not_found' });
+    expect(params).toEqual([['101', '102'], 'not_found']);
+    expect(sql).toContain('JOIN leaders l ON l."personCedula" = a."leaderCedula"');
+    expect(sql).toContain('WHERE l."coordinatorCedula" = ANY($1) AND a."crossStatus" = $2');
+    expect(sql).not.toContain('101');
+    expect(sql.endsWith('ORDER BY a."registeredAt", a.ctid')).toBe(true);
+  });
+
+  it('con solo el estado, sin la tabla de líderes', () => {
+    const { sql, params } = reportSql(REPORT_SETS.resumen, { status: 'not_found' });
+    expect(params).toEqual(['not_found']);
+    expect(sql).not.toContain('leaders');
+    expect(sql).not.toContain('persons');
+    expect(sql).toContain('WHERE a."crossStatus" = $1');
   });
 });

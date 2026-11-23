@@ -17,7 +17,7 @@ import { parseExcelDate } from '../shared/parse-excel-date.util.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { DataVersions } from '../tenancy/data-versions.js';
 import { SharedJsonCache, sendShared } from '../shared/shared-json-cache.js';
-import { isReportSet, REPORT_SETS, type ReportSet } from './affiliate-report-data.js';
+import { isReportSet, parseReportScope, REPORT_SETS, type ReportSet } from './affiliate-report-data.js';
 
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
@@ -87,6 +87,12 @@ export class AffiliatesController {
     const compact = req.query?.v === '2';
     // ?set=resumen: solo las columnas de los informes que cuentan (punto 58, ver REPORT_SETS)
     const set = compact && isReportSet(req.query?.set) ? req.query.set : null;
+    // ?coordinators=1,2 o ?status=not_found: los listados, solo lo que van a ver (punto 68)
+    const scope = compact ? parseReportScope(req.query as Record<string, unknown>) : null;
+    if (scope) {
+      res.json(await this.affiliatesService.reportScopedData(scope, set));
+      return;
+    }
     if (set) {
       await sendShared(req, res, this.reportSetCaches[set], this.dataVersions, () => this.affiliatesService.reportSetData(set), !fresh);
       return;

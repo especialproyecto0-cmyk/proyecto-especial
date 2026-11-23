@@ -69,7 +69,8 @@ function BirthdayReport() {
   const byLastName = lastNameFirst(specs)
 
   useEffect(() => {
-    Promise.all([api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)])
+    // Solo lo que muestra (punto 68): nombre, celular, barrio, sexo y fecha; sin direcciones ni puesto
+    Promise.all([api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api, { set: 'cumpleanos' })])
       .then(([c, l, a]) => setData({ coordinators: c.data, leaders: l.data, affiliates: a.data }))
       .catch(() => setError('No se pudo cargar el informe'))
   }, [])

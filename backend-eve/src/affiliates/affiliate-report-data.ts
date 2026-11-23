@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 // Datos de afiliados para Informes y Gráficas (GET /affiliates/report-data).
 //
 // Antes cada informe pedía GET /affiliates: los 40 mil afiliados con su líder
@@ -103,7 +105,8 @@ export interface CompactReport {
 // en vez de 24. Los demás informes siguen con todas (muestran y descargan a cada persona).
 // «resumen» lo usan también Resumen general, Totales por coordinador, Por coordinador y Coordinador
 // por localidad; «conteos» (punto 68), los que cuentan por zona, puesto y mesa: Consolidado,
-// Distribución por puesto y Puestos de votación por coordinador. Ninguno trae a la persona.
+// Distribución por puesto y Puestos de votación por coordinador. Esos dos no traen nada de la persona;
+// «cumpleanos», solo lo que muestra Cumpleaños y edades.
 export const REPORT_SETS = {
   resumen: ['leaderCedula', 'crossStatus', 'photoStatus', 'votingDepartment', 'votingMunicipality', 'votingLocality', 'registeredAt'],
   conteos: [
@@ -119,14 +122,100 @@ export const REPORT_SETS = {
     'votingTable',
     'registeredAt',
   ],
+  // Cumpleaños y edades (punto 68): nombre, celular, barrio, sexo y fecha de nacimiento; sin la dirección ni el puesto
+  cumpleanos: [
+    'personCedula',
+    'leaderCedula',
+    'person.firstName',
+    'person.lastName',
+    'person.phone',
+    'person.neighborhood',
+    'person.sex',
+    'person.birthDate',
+  ],
 } as const satisfies Record<string, readonly (typeof REPORT_COLUMNS)[number][]>;
 export type ReportSet = keyof typeof REPORT_SETS;
 
 export const isReportSet = (value: unknown): value is ReportSet => typeof value === 'string' && Object.hasOwn(REPORT_SETS, value);
 
-// Mismo orden que REPORT_DATA_SQL; sin la tabla de personas (ninguna de estas columnas es de la persona)
+// Mismo orden que REPORT_DATA_SQL. La tabla de personas, solo si el grupo trae algo de la persona
 export function reportSetSql(set: ReportSet): string {
-  return `SELECT ${REPORT_SETS[set].map((c) => `a."${c}"`).join(', ')} FROM affiliates a ORDER BY a."registeredAt", a.ctid`;
+  return reportSql(REPORT_SETS[set]).sql;
+}
+
+// Los listados traen solo lo que se va a ver (punto 68): los afiliados de unos coordinadores (General de
+// afiliados, Planillas, General por coordinador y Por líder) o solo los no encontrados (No encontrados).
+export interface ReportScope {
+  coordinators?: string[];
+  status?: 'not_found';
+}
+
+// Por pedido. Las pantallas piden de a 100; toda la campaña va por los datos de siempre (armados una vez para todos)
+export const MAX_SCOPE_COORDINATORS = 500;
+const SCOPE_STATUSES = ['not_found'] as const;
+const CEDULA = /^\d{1,20}$/;
+
+// ?coordinators=1,2,3 y/o ?status=not_found. null: sin recorte (toda la campaña).
+export function parseReportScope(query: Record<string, unknown> | undefined): ReportScope | null {
+  const scope: ReportScope = {};
+  const coordinators = query?.coordinators;
+  if (coordinators !== undefined) {
+    if (typeof coordinators !== 'string') throw new BadRequestException('Hay una cédula de coordinador que no es válida.');
+    const list = [
+      ...new Set(
+        coordinators
+          .split(',')
+          .map((c) => c.trim())
+          .filter(Boolean),
+      ),
+    ];
+    if (list.length === 0) throw new BadRequestException('Elige al menos un coordinador.');
+    if (list.length > MAX_SCOPE_COORDINATORS) {
+      throw new BadRequestException(`Son demasiados coordinadores de una vez (máximo ${MAX_SCOPE_COORDINATORS}).`);
+    }
+    if (!list.every((c) => CEDULA.test(c))) throw new BadRequestException('Hay una cédula de coordinador que no es válida.');
+    scope.coordinators = list;
+  }
+  const status = query?.status;
+  if (status !== undefined) {
+    if (!(SCOPE_STATUSES as readonly unknown[]).includes(status)) throw new BadRequestException('Ese estado del censo no se puede pedir aquí.');
+    scope.status = status as ReportScope['status'];
+  }
+  return scope.coordinators || scope.status ? scope : null;
+}
+
+type ReportColumn = (typeof REPORT_COLUMNS)[number];
+const sqlColumn = (c: ReportColumn) => {
+  if (!c.startsWith('person.')) return `a."${c}"`;
+  const key = c.slice('person.'.length);
+  // Como en REPORT_DATA_SQL: la fecha de nacimiento como texto
+  return key === 'birthDate' ? `p."birthDate"::text AS "birthDate"` : `p."${key}"`;
+};
+
+// Las columnas pedidas, en el mismo orden que REPORT_DATA_SQL; los valores del recorte van como parámetros
+export function reportSql(columns: readonly ReportColumn[], scope: ReportScope = {}): { sql: string; params: unknown[] } {
+  const params: unknown[] = [];
+  const joins: string[] = [];
+  const where: string[] = [];
+  if (columns.some((c) => c.startsWith('person.'))) joins.push('JOIN persons p ON p.cedula = a."personCedula"');
+  if (scope.coordinators) {
+    params.push(scope.coordinators);
+    joins.push('JOIN leaders l ON l."personCedula" = a."leaderCedula"');
+    where.push(`l."coordinatorCedula" = ANY($${params.length})`);
+  }
+  if (scope.status) {
+    params.push(scope.status);
+    where.push(`a."crossStatus" = $${params.length}`);
+  }
+  const sql = [
+    `SELECT ${columns.map(sqlColumn).join(', ')} FROM affiliates a`,
+    ...joins,
+    where.length ? `WHERE ${where.join(' AND ')}` : '',
+    'ORDER BY a."registeredAt", a.ctid',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return { sql, params };
 }
 
 export function compactReport(sqlRows: Record<string, unknown>[], columns: readonly string[] = REPORT_COLUMNS): CompactReport {

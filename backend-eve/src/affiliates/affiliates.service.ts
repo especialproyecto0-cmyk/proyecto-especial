@@ -20,7 +20,18 @@ import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { SystemSetting } from '../system/system-setting.entity.js';
 import { orderByFor, toLeaderCounts, COUNTS_BY_LEADER_SQL, type AffiliatePageQuery, type LeaderAffiliateCounts } from './affiliate-page.js';
 import { toReviewRow, toReviewSummaryRow } from './affiliate-review.js';
-import { compactReport, REPORT_COLUMNS, REPORT_DATA_SQL, REPORT_SETS, reportSetSql, toReportRow, type CompactReport, type ReportSet } from './affiliate-report-data.js';
+import {
+  compactReport,
+  REPORT_COLUMNS,
+  REPORT_DATA_SQL,
+  REPORT_SETS,
+  reportSetSql,
+  reportSql,
+  toReportRow,
+  type CompactReport,
+  type ReportScope,
+  type ReportSet,
+} from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
 import { AffiliateRemovalsService } from './affiliate-removals.service.js';
@@ -277,6 +288,19 @@ export class AffiliatesService {
   async reportSetData(set: ReportSet): Promise<CompactReport> {
     const rows: Record<string, unknown>[] = await this.affiliatesRepository.manager.query(reportSetSql(set));
     return { ...compactReport(rows, REPORT_SETS[set]), set };
+  }
+
+  // Solo lo que va a ver un listado (punto 68): los afiliados de unos coordinadores, o solo los no encontrados.
+  // Al día (sin la memoria compartida: cada pedido es distinto y chico).
+  async reportScopedData(scope: ReportScope, set: ReportSet | null): Promise<CompactReport> {
+    const columns = set ? REPORT_SETS[set] : REPORT_COLUMNS;
+    const query = (coordinators?: string[]) => {
+      const { sql, params } = reportSql(columns, { ...scope, coordinators });
+      return this.affiliatesRepository.manager.query(sql, params) as Promise<Record<string, unknown>[]>;
+    };
+    const rows = scope.coordinators ? await findInParts(scope.coordinators, query) : await query();
+    const data = compactReport(rows, columns);
+    return set ? { ...data, set } : data;
   }
 
   findAll(): Promise<Affiliate[]> {

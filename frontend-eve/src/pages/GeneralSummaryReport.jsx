@@ -98,15 +98,12 @@ function GeneralSummaryReport() {
     return coordinators.filter((c) => c.groupCode === selectedGroup)
   }, [coordinators, selectedGroup])
 
-  // Líderes disponibles, filtrados por Coordinador (o por Grupo si no hay Coordinador elegido)
+  // Líderes disponibles: los del Coordinador elegido. Sin Coordinador, ninguno (punto 68: con 3.000 líderes la
+  // lista eran 3.000 opciones en pantalla y no servía para buscar)
   const leaderOptions = useMemo(() => {
     if (selectedCoordinator) return leaders.filter((l) => l.coordinatorCedula === selectedCoordinator)
-    if (selectedGroup) {
-      const cedulas = new Set(coordinatorOptions.map((c) => c.personCedula))
-      return leaders.filter((l) => cedulas.has(l.coordinatorCedula))
-    }
-    return leaders
-  }, [leaders, selectedCoordinator, selectedGroup, coordinatorOptions])
+    return []
+  }, [leaders, selectedCoordinator])
 
   // "Cantidad" que se muestra según el radio elegido, cuando el filtro no es "Todos"
   function pick(total, found, notFound) {
@@ -371,9 +368,10 @@ function GeneralSummaryReport() {
           <select
             value={selectedLeader}
             onChange={(e) => setSelectedLeader(e.target.value)}
-            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+            disabled={!selectedCoordinator}
+            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 disabled:bg-gray-50 disabled:text-gray-500"
           >
-            <option value="">Todos</option>
+            <option value="">{selectedCoordinator ? 'Todos' : 'Escoge primero un coordinador'}</option>
             {leaderOptions.map((l) => (
               <option key={l.personCedula} value={l.personCedula}>
                 {l.person.firstName} {l.person.lastName}

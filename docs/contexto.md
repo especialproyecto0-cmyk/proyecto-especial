@@ -2397,6 +2397,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       KB). El Excel con 3.000 carros: 0,18 s, y otra petición mientras tanto, 0,02 s; comprimido pasa de ~450 KB a ~150
       KB.
 
+66. **«Borrar TODO» y volver a subir: que vuelvan todas las fotos** — **Hecho, en la rama (23 nov 2026)**, con «dale,
+    hazlo así». El usuario: «si yo borro todo y vuelvo a subir todo, ¿las fotos todas se relacionan?».
+    - **Lo que ya volvía** (revisado en el código), con la misma cédula y en la misma campaña: la foto del volante de
+      cada afiliado (el archivo se queda en Amazon con el mismo camino y al volver a crearlo se reconecta solo, en
+      segundo plano, con su decisión de Revisión de Fotos; sin decisión, «pendiente de revisar»), la foto de la persona
+      (esa persona no se borra), las de pedagogía, reuniones, Actividades y Transporte (no se borran y van por cédula).
+    - **Lo que no volvía:** la foto del volante del líder como su propio afiliado (ese afiliado lo crea la carga de
+      líderes, que no la buscaba; después, la carga de afiliados lo ve como ya existente).
+    - **Arreglo:** la reconexión pasa a `backend-eve/src/affiliates/affiliate-photo-reconnect.ts`, que usan los
+      afiliados y ahora también el líder (uno por uno y por Excel, en segundo plano).
+    - **QA nueva** `[con-fotos-vuelven]` (`qa/escribe/e2e/67-borrar-todo-fotos.spec.mjs`): en una campaña de prueba, el
+      líder sube su volante y el de tres afiliados, el Admin aprueba dos y rechaza uno, foto de la persona; «Borrar
+      TODO»; se vuelve a subir por Excel y todo queda igual. Sin el arreglo, la del líder volvía «pendiente» y sin foto.
+    - Siguen sin volver, a propósito: las fotos que el líder quitó (se borran de Amazon), y las decisiones si antes se
+      usó «Borrar historial guardado» › decisiones de Revisión de Fotos (vuelven como «pendiente de revisar»). Borrar la
+      campaña desde el Super Admin y crear otra no sirve: la nueva tiene otro número y sus fotos no son las de antes.
+
 ## 10. Historial de entregas
 
 - **23 nov 2026** — Punto 65 (carros recomendados) subido a main, con «súbelo a main». Main había avanzado con

@@ -1751,7 +1751,31 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
     campañas) hecha (18–19 nov 2026), en la rama:** 8 confirmados, 1 por validar y 1 descartado (n.º 3 a 12 de
-    `docs/seguridad/hallazgos.md`); faltan las áreas 2 a 9.
+    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** por la sesión de la rama
+    `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 3, 5, 6, 7, 8 y 9.
+    - **Dónde quedamos (para la otra sesión, 23 nov 2026; el usuario: «sube lo que has hecho para que la otra sección
+      tenga contexto»).** Todo lo de la rama `claude/ecstatic-maxwell-ky0tyy` está en main (`996d7f6`); la rama y main
+      son iguales.
+      - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio) y área 2 (permisos
+        por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403). La que
+        sigue en el plan: **área 3, entrada y sesiones**. Del área 1 queda el tema «varias pestañas del mismo navegador».
+      - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov). **Pendientes de arreglar (fase 2):** n.º 3 a
+        10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario.
+      - **Esperan respuesta del usuario:** (1) «dale» al arreglo de una línea del guardia de roles para que lea también
+        un `@Roles` puesto sobre el controlador (observación del área 2; hoy no hay hueco); (2) si el Supervisor sigue
+        editando y borrando en Organización o solo consulta (la tabla de roles, §3, dice «casi todo para consultar»).
+      - **Piezas nuevas que hay que respetar al programar** (desde los arreglos n.º 13 y 14):
+        - El servidor ya **no publica `uploads/`** (`main.ts`): nada se sirve desde el disco sin pasar por una ruta con
+          sesión; las fotos van por Amazon con permisos firmados. La QA lo cuida (`qa/api/01-auth.test.mjs`).
+        - Los errores que nadie atrapa pasan por `shared/safe-exceptions.filter.ts`: la respuesta es la de siempre y el
+          registro lleva solo ruta, tipo de error, código de Postgres y dónde pasó. **Para registrar un error a mano,
+          `safeError(err)` de `shared/safe-error.ts`**, nunca `console.warn('…', err)` con el error entero (imprime la
+          consulta y sus valores: cédulas, celulares, direcciones).
+        - `Person.checkBirthDate()` (antes de guardar a una persona con `save`): la fecha vacía queda vacía y una que no
+          es año-mes-día responde «La fecha de nacimiento no es válida…» (400). Lo que guarda con `update` o SQL a mano
+          no pasa por ahí.
+      - Los informes completos de las corridas 2 y 4 quedaron fuera del repositorio (en la carpeta temporal de esta
+        sesión, como pide la regla); lo que hace falta para seguir está aquí y en `docs/seguridad/hallazgos.md`.
     El usuario preguntó si hacerlo ya o al terminar la app. Recomendación: hacerlo ya, pequeño, y que crezca con la app; la revisión a fondo, al final,
     antes de montar con los datos reales.
     - Un skill (`.claude/skills/seguridad/`) que se corre en cada entrega: revisa lo que cambió contra una lista

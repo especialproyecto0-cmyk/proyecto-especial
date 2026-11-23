@@ -2414,9 +2414,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       usó «Borrar historial guardado» › decisiones de Revisión de Fotos (vuelven como «pendiente de revisar»). Borrar la
       campaña desde el Super Admin y crear otra no sirve: la nueva tiene otro número y sus fotos no son las de antes.
 
-67. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Hecho, en la rama (23 nov 2026; ADR 0018)**, con
-    «dale, hazlo así» sobre la maqueta; falta «súbelo a main». (El 65
-    lo usa la otra sesión: carros recomendados.) El usuario: «si yo cruzo una campaña, y por alguna razón le quiero quitar
+67. **Quitarle el cruce con el censo a una campaña (Super Admin)** — **Hecho, en main (23 nov 2026; ADR 0018)**, con
+    «dale, hazlo así» sobre la maqueta y «súbelo a main». (Se anotó como 66 en la rama; mientras tanto la otra sesión
+    subió a main su punto 66, el de las fotos después de «Borrar TODO», y este pasó a ser el 67.) El usuario: «si yo
+    cruzo una campaña, y por alguna razón le quiero quitar
     el cruce el censo, no lo puedo hacer, quisiera como un botón desde el super admin para quitar el cruce que no lo vea
     esa campaña».
     - **Hoy**: el cruce llena en cada afiliado departamento, municipio, zona, localidad, puesto, dirección, mesa y «en
@@ -2479,9 +2480,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       copia (bloqueos del Admin, «Cruzar todas», integrar y restaurar en una sin censo, el Historial). QA completa:
       5.388 pasaron, 0 fallaron (20 saltadas). QA nueva que escribe: [cen-quitar], [cen-sin], [cen-devolver]; y
       [cen-subir] cuenta el número exacto (antes también le servía el texto del avance, «0 de 20 registros», y fallaba
-      según cuánto tardara la importación). Revisión rápida de seguridad sin hallazgos.
+      según cuánto tardara la importación). Revisión rápida de seguridad sin hallazgos. QA que escribe completa: 159
+      pasaron, 0 fallaron.
+    - **Antes de subir a main** (con main traído dos veces: el punto 65 y el 66 de la otra sesión): servidor 1.171
+      pruebas y pantallas 823, lint y compilación bien; QA completa 5.416 pasaron, 0 fallaron (20 saltadas). Chequeo
+      de escala completo (266.500 afiliados): 76 revisadas, 59 bien, 2 avisos y 15 en falla, los mismos informes de
+      antes (punto 59) y los mismos avisos (Gráficas en el celular, Configuración); lo de esta entrega, todo «bien»
+      (Inicio 1,1 s, Censo 0,9 s, Informes 1,2 s, Distancia 1,3 s, Puestos 2,1 s, Mapa 1,6 s y 1,7 s en el celular).
+      Se subió con la misma excepción ya conocida por el usuario.
 
 ## 10. Historial de entregas
+
+- **23 nov 2026** — Punto 67 (quitarle el cruce con el censo a una campaña, ADR 0018) subido a main, con «súbelo a
+  main». Main avanzó dos veces mientras tanto (puntos 65 y 66 de la otra sesión): se trajo cada vez a la rama (solo
+  chocaron el contexto y el índice de ADR) y este pasó de 66 a 67. Con todo junto: servidor 1.171 y pantallas 823
+  pruebas, lint y compilación bien; QA completa 5.410 y luego 5.416, 0 fallaron; la que escribe 159 (antes de traer
+  main). Medido con la base grande: quitarle el censo a 266.500 tarda 9,1 s sin que los demás lo noten; devolverlo (el
+  cruce) 11,1 s. Chequeo de escala: las mismas 15 fallas de los informes de antes (punto 59), nada nuevo. Revisión
+  rápida de seguridad sin hallazgos.
 
 - **23 nov 2026** — Punto 66 (la foto del volante del líder vuelve después de «Borrar TODO») subido a main, con
   «súbelo a main» (main no había avanzado). Revisión rápida de seguridad (fase 3): sin hallazgos nuevos (toca el caso

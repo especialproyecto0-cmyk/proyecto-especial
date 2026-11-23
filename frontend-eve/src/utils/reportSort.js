@@ -53,6 +53,7 @@ export function dirLabel(field, dir, { words = false } = {}) {
 const isBlank = (v) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '')
 
 function compareOne(a, b, type, dir) {
+  if (a === b) return 0 // lo mismo (ej. el mismo líder): no hace falta compararlo como texto
   const blankA = isBlank(a)
   const blankB = isBlank(b)
   if (blankA || blankB) return blankA === blankB ? 0 : blankA ? 1 : -1 // lo vacío al final, siempre
@@ -61,11 +62,9 @@ function compareOne(a, b, type, dir) {
   return dir === 'desc' ? -c : c
 }
 
-function compareField(field, rowA, rowB, dir) {
-  const a = [field.get(rowA)].flat()
-  const b = [field.get(rowB)].flat()
+function compareKeys(a, b, type, dir) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const c = compareOne(a[i], b[i], field.type, dir)
+    const c = compareOne(a[i], b[i], type, dir)
     if (c !== 0) return c
   }
   return 0
@@ -73,22 +72,21 @@ function compareField(field, rowA, rowB, dir) {
 
 // rows ordenadas por specs (['total-desc', 'nombre'], los vacíos o desconocidos
 // se ignoran) y al final por tiebreak(row) — la cédula. No cambia el arreglo original.
+// Lo que se compara de cada fila (su nombre, su total…) se calcula UNA vez por fila y no en cada
+// comparación (punto 68): con 266 mil afiliados eran millones de veces armar el mismo nombre, y la
+// pantalla se quedaba pegada 8 s en el computador y 47 s en el celular. El orden es el mismo.
 export function sortRows(rows, specs, fields, tiebreak) {
   const levels = specs
     .map(parseSpec)
     .filter(Boolean)
     .map((s) => ({ field: fields.find((f) => f.id === s.id), dir: s.dir }))
     .filter((l) => l.field)
-  const tie = tiebreak ? { type: 'number', get: tiebreak } : null
+  if (tiebreak) levels.push({ field: { type: 'number', get: tiebreak }, dir: 'asc' })
   return rows
-    .map((row, index) => ({ row, index }))
+    .map((row, index) => ({ row, index, keys: levels.map(({ field }) => [field.get(row)].flat()) }))
     .sort((x, y) => {
-      for (const { field, dir } of levels) {
-        const c = compareField(field, x.row, y.row, dir)
-        if (c !== 0) return c
-      }
-      if (tie) {
-        const c = compareField(tie, x.row, y.row, 'asc')
+      for (let i = 0; i < levels.length; i++) {
+        const c = compareKeys(x.keys[i], y.keys[i], levels[i].field.type, levels[i].dir)
         if (c !== 0) return c
       }
       return x.index - y.index

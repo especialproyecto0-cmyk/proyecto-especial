@@ -6,6 +6,13 @@ import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
 import { lastNameFirst, personFields, personName, sortRows } from '../utils/reportSort.js'
 import { groupSortFields, orderLine } from '../utils/reportSortFields.js'
+import { affiliatesByLeader, affiliatesOf } from '../utils/byLeader.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { ShowMoreButton } from './ListControls.jsx'
+
+// En pantalla, de a 50 coordinadores con «Ver más» (punto 68): todos de una eran 23 mil elementos y la
+// pantalla pegada. El Excel y el PDF siguen con todos.
+const SHOW_STEP = 50
 
 // Etiquetas del filtro, usadas tanto en pantalla como en el título/nombre del archivo exportado —
 // así al abrir el Excel o PDF después, queda claro qué se exportó sin tener que adivinar.
@@ -63,7 +70,7 @@ function GeneralSummaryReport() {
       api.get('/groups'),
       api.get('/coordinators'),
       api.get('/leaders'),
-      getReportAffiliates(api),
+      getReportAffiliates(api, { set: 'resumen' }),
     ])
       .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
         setGroups(groupsRes.data)
@@ -108,6 +115,9 @@ function GeneralSummaryReport() {
     return total
   }
 
+  // Los afiliados de cada líder, una sola vez (ver utils/byLeader.js)
+  const byLeader = useMemo(() => affiliatesByLeader(affiliates), [affiliates])
+
   // Arma la estructura Coordinador -> [ { leader, total, found, notFound } ], ya aplicando los 3 filtros
   const report = useMemo(() => {
     let filteredCoordinators = coordinators
@@ -123,7 +133,7 @@ function GeneralSummaryReport() {
         const coordLeaders = filteredLeaders.filter((l) => l.coordinatorCedula === coord.personCedula)
 
         const leaderRows = coordLeaders.map((leader) => {
-          const leaderAffiliates = affiliates.filter((a) => a.leaderCedula === leader.personCedula)
+          const leaderAffiliates = affiliatesOf(byLeader, leader.personCedula)
           const total = leaderAffiliates.length
           const found = leaderAffiliates.filter((a) => a.crossStatus === 'found').length
           const notFound = total - found
@@ -148,7 +158,14 @@ function GeneralSummaryReport() {
       .filter((group) => group.leaderRows.length > 0) // si el filtro de Líder dejó a un coordinador sin nadie, no lo mostramos
     return sortRows(groups, [sort.values.grupos], COORD_FIELDS, (g) => g.cedula)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pick y leaderSpecs dependen de crossFilter y sort.values
-  }, [coordinators, leaders, affiliates, selectedGroup, selectedCoordinator, selectedLeader, crossFilter, sort.values.grupos, sort.values.orden, sort.values.orden2])
+  }, [coordinators, leaders, byLeader, selectedGroup, selectedCoordinator, selectedLeader, crossFilter, sort.values.grupos, sort.values.orden, sort.values.orden2])
+
+  // En pantalla, de a pocos (el Excel y el PDF usan report, con todos)
+  const shown = useShowMore(
+    report,
+    `${selectedGroup}|${selectedCoordinator}|${selectedLeader}|${crossFilter}|${sort.values.grupos}|${sort.values.orden}|${sort.values.orden2}`,
+    SHOW_STEP,
+  )
 
   const grandTotal = report.reduce((sum, g) => sum + g.coordTotal, 0)
   const grandFound = report.reduce((sum, g) => sum + g.coordFound, 0)
@@ -421,7 +438,7 @@ function GeneralSummaryReport() {
 
       {/* Vista en pantalla: Coordinador como encabezado, Líderes como filas debajo */}
       <div className="space-y-4 max-h-[32rem] overflow-y-auto">
-        {report.map((group) => (
+        {shown.visible.map((group) => (
           <div key={group.coordinator.personCedula} className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="bg-gray-50 px-3 py-2 flex justify-between items-center">
               <PersonLink cedula={group.coordinator.personCedula} className="text-sm font-medium">
@@ -455,6 +472,7 @@ function GeneralSummaryReport() {
             </table>
           </div>
         ))}
+        <ShowMoreButton remaining={shown.remaining} onClick={shown.showMore} />
       </div>
 
       {report.length === 0 && (

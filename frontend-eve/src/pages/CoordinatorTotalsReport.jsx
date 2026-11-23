@@ -50,7 +50,7 @@ function CoordinatorTotalsReport() {
   const byLastName = lastNameFirst(sortSpecs)
 
   useEffect(() => {
-    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)])
+    Promise.all([api.get('/groups'), api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api, { set: 'resumen' })])
       .then(([groupsRes, coordsRes, leadersRes, affiliatesRes]) => {
         setGroups(groupsRes.data)
         setCoordinators(coordsRes.data)

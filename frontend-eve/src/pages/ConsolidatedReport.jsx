@@ -99,7 +99,7 @@ function ConsolidatedReport() {
   const sort = useReportSort('consolidated', SORT_LEVELS)
 
   useEffect(() => {
-    getReportAffiliates(api).then((res) => {
+    getReportAffiliates(api, { set: 'conteos' }).then((res) => {
       setAffiliates(res.data)
       setLoading(false)
     })

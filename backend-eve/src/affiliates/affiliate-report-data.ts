@@ -101,8 +101,24 @@ export interface CompactReport {
 // Campaña, el que abre primero, y Gráficas) no necesitan nombres, celulares ni direcciones de
 // nadie. Con 287 mil afiliados: ~0,5 MB comprimido en vez de 6,4 MB, y el celular arma 7 columnas
 // en vez de 24. Los demás informes siguen con todas (muestran y descargan a cada persona).
+// «resumen» lo usan también Resumen general, Totales por coordinador, Por coordinador y Coordinador
+// por localidad; «conteos» (punto 68), los que cuentan por zona, puesto y mesa: Consolidado,
+// Distribución por puesto y Puestos de votación por coordinador. Ninguno trae a la persona.
 export const REPORT_SETS = {
   resumen: ['leaderCedula', 'crossStatus', 'photoStatus', 'votingDepartment', 'votingMunicipality', 'votingLocality', 'registeredAt'],
+  conteos: [
+    'leaderCedula',
+    'crossStatus',
+    'photoStatus',
+    'votingDepartment',
+    'votingMunicipality',
+    'votingZone',
+    'votingLocality',
+    'votingPlace',
+    'votingAddress',
+    'votingTable',
+    'registeredAt',
+  ],
 } as const satisfies Record<string, readonly (typeof REPORT_COLUMNS)[number][]>;
 export type ReportSet = keyof typeof REPORT_SETS;
 

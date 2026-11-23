@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoColumns.js'
 import { getReportAffiliates } from '../utils/reportData.js'
+import { affiliatesByLeader, affiliatesOf } from '../utils/byLeader.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
@@ -42,6 +43,8 @@ function CoordinatorsReport() {
         () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
         [allCoordinators, allLeaders, allAffiliates, groupCode],
     )
+    // Los afiliados de cada líder, una sola vez (ver utils/byLeader.js)
+    const byLeader = useMemo(() => affiliatesByLeader(affiliates), [affiliates])
 
     function handleGroupChange(code) {
         setGroupCode(code)
@@ -57,7 +60,7 @@ function CoordinatorsReport() {
     const leaderByLastName = lastNameFirst(leaderSpecs)
 
     useEffect(() => {
-        Promise.all([api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api)]).then(
+        Promise.all([api.get('/coordinators'), api.get('/leaders'), getReportAffiliates(api, { set: 'resumen' })]).then(
             ([coordsRes, leadersRes, affiliatesRes]) => {
                 setCoordinators(coordsRes.data)
                 setLeaders(leadersRes.data)
@@ -76,7 +79,7 @@ function CoordinatorsReport() {
 
 
     function leaderStats(leaderCedula) {
-        const leaderAffiliates = affiliates.filter((a) => a.leaderCedula === leaderCedula)
+        const leaderAffiliates = affiliatesOf(byLeader, leaderCedula)
         return {
             total: leaderAffiliates.length,
             inCensus: leaderAffiliates.filter((a) => a.crossStatus === 'found').length,

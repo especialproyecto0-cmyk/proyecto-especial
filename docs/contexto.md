@@ -2489,7 +2489,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Inicio 1,1 s, Censo 0,9 s, Informes 1,2 s, Distancia 1,3 s, Puestos 2,1 s, Mapa 1,6 s y 1,7 s en el celular).
       Se subió con la misma excepción ya conocida por el usuario.
 
-68. **Aligerar los informes pesados** — **Propuesta, sin aprobar (23 nov 2026)**. El usuario: «ok, ahora aligeremos los
+68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026), en curso: partes 1 y 2**. El usuario: «ok, ahora aligeremos los
     informes pesados» (las 15 fallas del chequeo de escala desde el punto 59).
     - **Hoy**: cada informe baja la tabla completa de los afiliados con nombres, celulares y direcciones (con 266.500:
       6,1 MB comprimido, 37 MB al abrirse), aunque solo cuente. Además se quedan pegados: General de afiliados ordena
@@ -2514,6 +2514,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     - **Preguntas al usuario**: (1) los listados, primero el coordinador (recomendado) o como hoy pero más livianos;
       (2) «Toda la campaña» en los listados, con aviso (recomendado) o solo con el Excel de Cargas y exportes; (3)
       hacer primero 1 y 2 (no cambian cómo se ven) y después la 3 con maqueta (recomendado).
+    - **Decidido por el usuario** («Dale», 23 nov 2026; las tres recomendadas): los listados, primero el coordinador;
+      «Toda la campaña» se deja, con aviso; primero las partes 1 y 2, después la 3 con maqueta.
 
 ## 10. Historial de entregas
 

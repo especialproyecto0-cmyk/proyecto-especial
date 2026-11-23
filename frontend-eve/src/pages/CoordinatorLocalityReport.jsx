@@ -55,7 +55,7 @@ function CoordinatorLocalityReport() {
   const coordByLastName = lastNameFirst([sort.values.grupos])
 
   useEffect(() => {
-    Promise.all([api.get('/coordinators'), getReportAffiliates(api)]).then(([coordsRes, affiliatesRes]) => {
+    Promise.all([api.get('/coordinators'), getReportAffiliates(api, { set: 'resumen' })]).then(([coordsRes, affiliatesRes]) => {
       setCoordinators(coordsRes.data)
       setAffiliates(affiliatesRes.data)
       setLoading(false)

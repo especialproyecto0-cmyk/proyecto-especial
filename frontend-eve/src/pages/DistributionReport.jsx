@@ -35,7 +35,7 @@ function DistributionReport() {
   const [groupBy, setGroupBy] = useState('place') // 'place' | 'municipality' | 'zone' | 'locality'
 
   useEffect(() => {
-    getReportAffiliates(api).then((res) => {
+    getReportAffiliates(api, { set: 'conteos' }).then((res) => {
       setAffiliates(res.data)
       setLoading(false)
     })

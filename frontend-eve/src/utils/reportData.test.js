@@ -155,3 +155,102 @@ describe('solo las columnas de los informes que cuentan (?set=resumen, punto 58)
     expect(reportDataPath(false)).toBe('/affiliates/report-data?v=2')
   })
 })
+
+// Punto 68: Consolidado, Distribución por puesto y Puestos de votación por coordinador cuentan por zona,
+// puesto y mesa, sin nada de la persona
+describe('solo las columnas de los informes que cuentan por puesto (?set=conteos, punto 68)', () => {
+  const columns = [
+    'personCedula',
+    'leaderCedula',
+    'crossStatus',
+    'photoStatus',
+    'votingDepartment',
+    'votingMunicipality',
+    'votingZone',
+    'votingLocality',
+    'votingPlace',
+    'votingAddress',
+    'votingTable',
+    'registeredAt',
+    'person.firstName',
+    'person.phone',
+  ]
+  const full = {
+    v: 2,
+    columns,
+    dict: {
+      leaderCedula: ['2001', '9999'],
+      crossStatus: ['found', 'not_found', 'not_crossed'],
+      photoStatus: ['approved', 'pending'],
+      votingDepartment: ['ATLÁNTICO'],
+      votingMunicipality: ['BARRANQUILLA', 'SOLEDAD'],
+      votingZone: ['01', '02'],
+      votingLocality: ['RIOMAR', 'SUROCCIDENTE'],
+      votingPlace: ['COLEGIO SAN JOSÉ', 'ESCUELA 2'],
+      votingAddress: ['CALLE 1', 'CARRERA 2'],
+      votingTable: ['1', '7'],
+    },
+    time: ['registeredAt'],
+    rows: [
+      ['3001', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Date.parse('2026-10-14T13:20:05.123Z'), 'ANA', '300'],
+      ['3002', 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, Date.parse('2026-10-15T13:20:05.123Z'), 'BETO', null],
+      ['3003', 1, 0, null, 0, 1, 1, 1, 1, 1, 0, Date.parse('2026-10-16T13:20:05.123Z'), 'EVA', '301'],
+      ['3004', 0, 1, null, null, null, null, null, null, null, null, Date.parse('2026-10-16T14:00:00.000Z'), 'LUZ', null],
+      ['3005', 1, 2, null, null, null, null, null, null, null, null, null, 'SOL', null],
+    ],
+  }
+  // Lo mismo que manda el servidor con ?set=conteos (backend REPORT_SETS.conteos), en ese orden
+  const SET = [
+    'leaderCedula',
+    'crossStatus',
+    'photoStatus',
+    'votingDepartment',
+    'votingMunicipality',
+    'votingZone',
+    'votingLocality',
+    'votingPlace',
+    'votingAddress',
+    'votingTable',
+    'registeredAt',
+  ]
+  const slim = {
+    v: 2,
+    set: 'conteos',
+    columns: SET,
+    dict: Object.fromEntries(SET.filter((c) => full.dict[c]).map((c) => [c, full.dict[c]])),
+    time: ['registeredAt'],
+    rows: full.rows.map((r) => SET.map((c) => r[columns.indexOf(c)])),
+  }
+
+  it('Consolidado, con cualquier nivel, da lo mismo que con todas las columnas', async () => {
+    const { buildConsolidated, LEVELS } = await import('./consolidated.js')
+    const a = hydrateAffiliates(full, leaders)
+    const b = hydrateAffiliates(slim, leaders)
+    const ids = Object.keys(LEVELS)
+    for (const level of ids)
+      for (const second of ids) {
+        if (second === level) continue
+        for (const crossFilter of ['all', 'found', 'not_found']) {
+          const opts = { levels: [level, second], crossFilter, groupNames: { G1: 'Grupo 1' } }
+          expect(buildConsolidated(b, opts)).toEqual(buildConsolidated(a, opts))
+        }
+      }
+  })
+
+  it('Distribución por puesto, municipio, zona y localidad da lo mismo', async () => {
+    const { buildDistribution } = await import('./distribution.js')
+    const a = hydrateAffiliates(full, leaders)
+    const b = hydrateAffiliates(slim, leaders)
+    for (const groupBy of ['place', 'municipality', 'zone', 'locality']) expect(buildDistribution(b, groupBy)).toEqual(buildDistribution(a, groupBy))
+  })
+
+  it('no trae a la persona: leer su nombre o celular es un error enseguida', async () => {
+    const { reportDataPath } = await import('./reportData.js')
+    const [x] = hydrateAffiliates(slim, leaders)
+    expect(() => x.person.firstName).toThrow('no viene en los datos «conteos»')
+    expect(() => x.personCedula).toThrow('«personCedula»')
+    expect(x.votingTable).toBe('1')
+    expect(reportDataPath(false, 'conteos')).toBe('/affiliates/report-data?v=2&set=conteos')
+    expect(reportDataPath(false, 'otro')).toBe('/affiliates/report-data?v=2')
+  })
+})

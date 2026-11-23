@@ -8,6 +8,10 @@ import SortControls from './SortControls.jsx'
 import useReportSort from '../hooks/useReportSort.js'
 import { lastNameFirst, personName, sortRows } from '../utils/reportSort.js'
 import { affiliateSortFields, groupSortFields, orderLine } from '../utils/reportSortFields.js'
+import useShowMore from '../hooks/useShowMore.js'
+import { ShowMoreButton } from './ListControls.jsx'
+
+const SHOW_STEP = 50
 
 const CROSS_FILTER_LABELS = {
   all: 'Todos',
@@ -92,6 +96,15 @@ function DetailedRosterReport() {
     const name = fullName(l.person).toLowerCase()
     return name.includes(leaderSearch.toLowerCase()) || l.personCedula.includes(leaderSearch)
   })
+
+  // En pantalla, de a 50 con «Ver más» (punto 68): con 3.000 líderes eran 17 mil elementos y la
+  // pantalla pegada. «Seleccionar todos» sigue marcando a todos los del filtro.
+  const shownCoordinators = useShowMore(filteredCoordinators, `${coordinatorSearch}|${filteredCoordinators.length}`, SHOW_STEP)
+  const shownLeaders = useShowMore(
+    filteredLeaderOptions,
+    `${leaderSearch}|${[...selectedCoordinators].join()}|${filteredLeaderOptions.length}`,
+    SHOW_STEP,
+  )
 
   // Si la nueva selección de Coordinadores deja a algún Líder ya elegido sin
   // pertenecer a ninguno de ellos, se suelta junto con el cambio — si no,
@@ -367,6 +380,7 @@ function DetailedRosterReport() {
                 {filteredCoordinators.every((c) => selectedCoordinators.has(c.personCedula))
                   ? 'Deseleccionar todos'
                   : 'Seleccionar todos'}
+                {shownCoordinators.remaining > 0 && ` (${filteredCoordinators.length.toLocaleString('es-CO')})`}
               </button>
             )}
           </div>
@@ -378,7 +392,7 @@ function DetailedRosterReport() {
             className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
           />
           <div className="max-h-40 overflow-y-auto space-y-1 border border-gray-100 rounded p-2">
-            {filteredCoordinators.map((c) => (
+            {shownCoordinators.visible.map((c) => (
               <label key={c.personCedula} className="flex items-center gap-2 text-sm py-0.5 cursor-pointer hover:bg-gray-50 rounded px-1">
                 <input
                   type="checkbox"
@@ -392,6 +406,7 @@ function DetailedRosterReport() {
               </label>
             ))}
             {filteredCoordinators.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}
+            <ShowMoreButton remaining={shownCoordinators.remaining} onClick={shownCoordinators.showMore} />
           </div>
         </div>
 
@@ -405,6 +420,7 @@ function DetailedRosterReport() {
                 {filteredLeaderOptions.every((l) => selectedLeaders.has(l.personCedula))
                   ? 'Deseleccionar todos'
                   : 'Seleccionar todos'}
+                {shownLeaders.remaining > 0 && ` (${filteredLeaderOptions.length.toLocaleString('es-CO')})`}
               </button>
             )}
           </div>
@@ -416,7 +432,7 @@ function DetailedRosterReport() {
             className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
           />
           <div className="max-h-40 overflow-y-auto space-y-1 border border-gray-100 rounded p-2">
-            {filteredLeaderOptions.map((l) => (
+            {shownLeaders.visible.map((l) => (
               <label key={l.personCedula} className="flex items-center gap-2 text-sm py-0.5 cursor-pointer hover:bg-gray-50 rounded px-1">
                 <input
                   type="checkbox"
@@ -430,6 +446,7 @@ function DetailedRosterReport() {
               </label>
             ))}
             {filteredLeaderOptions.length === 0 && <p className="text-xs text-gray-400">Nadie coincide</p>}
+            <ShowMoreButton remaining={shownLeaders.remaining} onClick={shownLeaders.showMore} />
           </div>
         </div>
       </div>

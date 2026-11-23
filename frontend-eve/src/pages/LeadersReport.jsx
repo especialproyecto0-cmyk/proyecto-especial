@@ -3,6 +3,7 @@ import api from '../api/axios.js'
 import { useCampaignHas } from '../hooks/campaignContext.js'
 import { PHOTO_COLUMNS, omitColumns, omitColumnsInGroups } from '../utils/photoColumns.js'
 import { getReportAffiliates } from '../utils/reportData.js'
+import { affiliatesByLeader, affiliatesOf } from '../utils/byLeader.js'
 import GroupSelect from './GroupSelect.jsx'
 import { scopeByGroup } from '../utils/groupScope.js'
 import PersonPicker from './PersonPicker.jsx'
@@ -41,6 +42,8 @@ function LeadersReport() {
     () => scopeByGroup({ coordinators: allCoordinators, leaders: allLeaders, affiliates: allAffiliates }, groupCode),
     [allCoordinators, allLeaders, allAffiliates, groupCode],
   )
+  // Los afiliados de cada líder, una sola vez (ver utils/byLeader.js)
+  const byLeader = useMemo(() => affiliatesByLeader(affiliates), [affiliates])
 
   function handleGroupChange(code) {
     setGroupCode(code)
@@ -85,7 +88,7 @@ function LeadersReport() {
       .filter((l) => selected.has(l.personCedula))
       .map((leader) => {
         const coord = coordinators.find((c) => c.personCedula === leader.coordinatorCedula)
-        const own = affiliates.filter((a) => a.leaderCedula === leader.personCedula)
+        const own = affiliatesOf(byLeader, leader.personCedula)
         return {
           leader,
           coord,

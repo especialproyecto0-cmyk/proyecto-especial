@@ -78,4 +78,16 @@ describe('REPORT_SETS — solo lo que necesita cada informe (punto 58)', () => {
     expect(isReportSet('constructor')).toBe(false);
     expect(isReportSet(['resumen'])).toBe(false);
   });
+
+  // Punto 68: Consolidado, Distribución por puesto y Puestos de votación por coordinador
+  it('«conteos»: zona, puesto, dirección del puesto y mesa, y tampoco nada de la persona', () => {
+    expect(isReportSet('conteos')).toBe(true);
+    const cols: readonly string[] = REPORT_SETS.conteos;
+    expect(cols).toEqual(expect.arrayContaining([...REPORT_SETS.resumen, 'votingZone', 'votingPlace', 'votingAddress', 'votingTable']));
+    expect(cols.some((c) => c.startsWith('person.') || c === 'personCedula')).toBe(false);
+    expect(reportSetSql('conteos')).not.toContain('persons');
+    const out = compactReport([{ ...rows[0], votingZone: '01', votingPlace: 'COLEGIO', votingAddress: 'CALLE 1', votingTable: '5' }], REPORT_SETS.conteos);
+    expect(out.columns).toEqual(REPORT_SETS.conteos);
+    expect(out.dict.votingPlace).toEqual(['COLEGIO']);
+  });
 });

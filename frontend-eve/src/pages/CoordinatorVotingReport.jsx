@@ -38,7 +38,7 @@ function CoordinatorVotingReport() {
   const coordByLastName = lastNameFirst([sort.values.grupos])
 
   useEffect(() => {
-    Promise.all([api.get('/coordinators'), getReportAffiliates(api)]).then(([coordsRes, affiliatesRes]) => {
+    Promise.all([api.get('/coordinators'), getReportAffiliates(api, { set: 'conteos' })]).then(([coordsRes, affiliatesRes]) => {
       setCoordinators(coordsRes.data)
       setAffiliates(affiliatesRes.data)
       setLoading(false)

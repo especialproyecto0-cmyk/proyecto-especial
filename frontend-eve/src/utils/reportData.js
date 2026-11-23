@@ -117,8 +117,12 @@ export const REPORT_DATA_PATH = '/affiliates/report-data?v=2'
 // Solo las columnas de los informes que cuentan (Totales de la Campaña y Gráficas): ~0,5 MB en vez
 // de 6,4 MB con 287 mil afiliados (punto 58, ver backend REPORT_SETS)
 export const REPORT_SUMMARY_PATH = `${REPORT_DATA_PATH}&set=resumen`
+// Los grupos de columnas que conoce el servidor (backend REPORT_SETS): «resumen» y, para los que cuentan
+// por zona, puesto y mesa (Consolidado, Distribución por puesto, Puestos de votación por coordinador),
+// «conteos» (punto 68). Ninguno trae nombres, celulares ni direcciones.
+export const REPORT_SETS = ['resumen', 'conteos']
 export const reportDataPath = (fresh, set = null) => {
-  const path = set === 'resumen' ? REPORT_SUMMARY_PATH : REPORT_DATA_PATH
+  const path = REPORT_SETS.includes(set) ? `${REPORT_DATA_PATH}&set=${set}` : REPORT_DATA_PATH
   return fresh ? `${path}&fresh=1` : path
 }
 

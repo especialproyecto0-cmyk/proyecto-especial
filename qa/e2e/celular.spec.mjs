@@ -112,7 +112,11 @@ test.describe('Celular', () => {
     const w = await enterAs(page, 'admin')
     // La app ya abierta (en la QA local las pantallas vienen del servidor de desarrollo, archivo por
     // archivo: su primera carga no se parece a la del servidor real). Lo que se mide es lo que
-    // cada pantalla trae del servidor con datos lentos.
+    // cada pantalla trae del servidor con datos lentos. Informes también se abre antes: carga el código de todos
+    // sus informes, que en desarrollo va archivo por archivo sin comprimir (más de 1 MB, unos 26 s con estos datos
+    // lentos); armado para el servidor real son 47 KB.
+    await page.goto('/#/informes?informe=directorio')
+    await settle(page)
     await page.goto('/#/inicio')
     await settle(page)
     // 3G lenta: 400 ms de demora y unos 400 kbps

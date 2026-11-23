@@ -1809,7 +1809,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (`.claude/skills/eve-seguridad/SKILL.md`) lo aprendido aquí, para que lo nuevo no repita lo mismo: nada de
       una campaña en filas o tablas compartidas de `public`, nada en el navegador sin campaña y usuario, limpiar lo
       de una campaña al borrarla y que la numeración nunca vuelva atrás.
-    - **Área 4, datos sensibles (en curso desde el 23 nov 2026)**: la hace la sesión de la rama
+    - **Área 4, datos sensibles (23 nov 2026, terminada)**: la hace la sesión de la rama
       `claude/ecstatic-maxwell-ky0tyy` mientras la otra sesión aligera los informes («vamos avanzando en la auditoría…
       se van reportando»); sin agentes, y lo confirmado se prueba en local. Lo que va saliendo queda en
       `docs/seguridad/hallazgos.md`:
@@ -1817,6 +1817,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         que sube el Super Admin (`uploads/census/censo.dbf`, nombre fijo): cualquiera se lleva el archivo completo
         (cédula y dónde vota de todo el censo subido). Ninguna pantalla usa `/uploads/`. Propuesta: quitar
         `useStaticAssets` de `main.ts` y una prueba que lo cuide (falta el «dale»).
+      - **n.º 14, medio, confirmado:** cuando una consulta a la base falla sin que nadie la atrape, Nest escribe en el
+        registro el error entero de TypeORM, con los valores que se iban a guardar (cédula, nombre, celular, dirección;
+        hasta 100 por error). Probado en local con un coordinador inventado y una fecha de nacimiento mala (`POST
+        /coordinators` la pasa tal cual): la respuesta salió limpia (500) y los cuatro datos de prueba, en el
+        registro; la base quedó igual. También cuatro `console.warn('…', err)` (cargas masivas y reconectar fotos).
+        Propuesta: un filtro de errores propio que registre solo la ruta, el código de Postgres, la tabla y el
+        mensaje con los números tapados (nunca `parameters`, `query` ni `detail`), una función `safeError` para esos
+        `console.warn`, sus pruebas y, de paso, «La fecha de nacimiento no es válida» (400) en vez del 500 (falta el
+        «dale»).
+      - Lo demás del área, limpio: 759 llamadas a todas las rutas GET con cada rol (con y sin cédula o número) sin
+        claves ni secretos; celulares y direcciones solo en las rutas de trabajo de cada rol, y 403 al pedir gente
+        ajena; los mensajes de error repiten lo que escribió quien llama (el dueño de una cédula cruzada lo ve el
+        digitador, por diseño, y no el coordinador); el Historial sin cédulas (observación: no tapa números con
+        puntos o espacios, hoy no entra texto escrito a mano); el código de seguridad solo al Super Admin; los
+        enlaces de fotos vencen a las 2 horas. Los detalles, fuera del repositorio.
     - **Pendiente de la fase 1:** nada se arregló (la auditoría no arregla). Cada arreglo, con su propuesta, «dale»,
       prueba con dos campañas y QA completa (fase 2). Quedó para la próxima corrida del área 1 el tema «varias
       pestañas del mismo navegador» (lo propuso el crítico final; no alcanzó el presupuesto). Lo que salió de paso
@@ -2499,6 +2514,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Auditoría de seguridad, área 4 (datos sensibles) terminada en la rama, sin arreglar nada (la
+  auditoría no arregla): 2 confirmados, n.º 13 (alto, el censo en `/uploads` sin sesión) y n.º 14 (medio, un error
+  de la base deja cédula, nombre, celular y dirección en el registro del servidor); lo demás, limpio (punto 53).
+  Cada arreglo espera su «dale».
 - **23 nov 2026** — Punto 67 (quitarle el cruce con el censo a una campaña, ADR 0018) subido a main, con «súbelo a
   main». Main avanzó dos veces mientras tanto (puntos 65 y 66 de la otra sesión): se trajo cada vez a la rama (solo
   chocaron el contexto y el índice de ADR) y este pasó de 66 a 67. Con todo junto: servidor 1.171 y pantallas 823

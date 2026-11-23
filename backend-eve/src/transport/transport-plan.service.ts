@@ -32,7 +32,7 @@ import { helperPassword } from '../digitizers/coordinator-helpers.rules.js';
 import { BULK_MAX, cleanCedulas } from '../shared/id-list.js';
 import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 
-// La planeación de Transporte (ver docs/adr/0002 y 0016): el admin escoge los
+// La planeación de Transporte (ver docs/adr/0002 y 0017): el admin escoge los
 // puntos de la campaña, pone a cada coordinador en su punto con su número fijo
 // de carros y le pasa a la empresa la lista de carros recomendados, que anotan
 // los coordinadores habilitados en su panel (y el admin).
@@ -94,7 +94,7 @@ export class TransportPlanService {
     return settingsView(s, now);
   }
 
-  // Quién puede recomendar. Una campaña de antes del punto 64 (sin decidir) pasa
+  // Quién puede recomendar. Una campaña de antes del punto 65 (sin decidir) pasa
   // una sola vez a «Solo los que escojas» con los que ya podían anotar (tenían
   // carros) o ya anotaron: nadie que estaba anotando pierde el permiso. Se puede
   // repetir sin daño (dos servidores a la vez).
@@ -157,7 +157,7 @@ export class TransportPlanService {
     return new Map(rows.map((r) => [r.cedula, { name: fullName(r) || r.cedula, phone: r.phone ?? null }]));
   }
 
-  // Las placas que están más de una vez en la lista (de antes del punto 64, cuando
+  // Las placas que están más de una vez en la lista (de antes del punto 65, cuando
   // dos coordinadores podían anotar la misma): el admin decide con cuál se queda
   private async duplicatePlates(): Promise<Set<string>> {
     const rows: Array<{ plate: string }> = await this.trustedRepo.query(`SELECT plate FROM transport_trusted_cars GROUP BY plate HAVING count(*) > 1`);
@@ -422,7 +422,7 @@ export class TransportPlanService {
   }
 
   // Pone los carros de un coordinador (en uno o más puntos). Los carros que
-  // recomendó no cuentan aquí (ver docs/adr/0016).
+  // recomendó no cuentan aquí (ver docs/adr/0017).
   async setCoordinatorCars(cedulaInput: string, input: { splits?: unknown }) {
     const coordinator = await this.coordinators.findOneBy({ personCedula: String(cedulaInput ?? '').trim() });
     if (!coordinator) throw new NotFoundException('Ese coordinador no está en la campaña');
@@ -443,7 +443,7 @@ export class TransportPlanService {
     return { saved: true, cars: total };
   }
 
-  // ---- El admin: quién puede recomendar (ver docs/adr/0016) ----
+  // ---- El admin: quién puede recomendar (ver docs/adr/0017) ----
 
   // Los coordinadores para escoger quién recomienda: por páginas, con buscador y
   // filtros (todos, los escogidos, los que tienen carros)

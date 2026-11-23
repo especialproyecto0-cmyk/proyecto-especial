@@ -17,7 +17,7 @@ import {
 } from '../utils/transport.js'
 import { Badge, Card, Plate, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
 
-// Transporte › Carros recomendados (ver docs/adr/0016): gente que la campaña le
+// Transporte › Carros recomendados (ver docs/adr/0017): gente que la campaña le
 // recomienda a la empresa para que trabaje con ella. Los recomiendan los
 // coordinadores que el admin habilite (todos o los que escoja) y el admin. No
 // tienen punto ni se restan del número de nadie: la empresa los maneja como

@@ -60,6 +60,7 @@ export const ITEM_SLUGS = {
   affiliateReturns: 'volvieron-a-entrar',
   visorContacts: 'del-visor',
   pedagogy: 'pedagogia',
+  activities: 'actividades',
   calls: 'llamadas',
   map: 'mapa',
   transport: 'transporte',
@@ -85,7 +86,7 @@ const LEGACY_PATHS = {
   'pedagogia-afiliados': { item: 'pedagogy', sub: 'affiliates' },
   // Digitadores era una pestaña de Cargas y exportes; ahora es una opción del menú
   'cargas/digitadores': { item: 'digitizers' },
-  // «Carros de confianza» ahora es «Carros recomendados» (punto 64)
+  // «Carros de confianza» ahora es «Carros recomendados» (punto 65)
   'transporte/confianza': { item: 'transport', sub: 'trusted' },
 }
 

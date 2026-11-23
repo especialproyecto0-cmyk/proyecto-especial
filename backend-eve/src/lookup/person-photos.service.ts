@@ -17,7 +17,7 @@ export class PersonPhotosService {
 
   async getPhotos(cedula: string, role: string): Promise<PersonPhoto[]> {
     const m = this.affiliatesRepository.manager;
-    const [registry, affiliateRows, notes, rounds] = await Promise.all([
+    const [registry, affiliateRows, notes, rounds, activities] = await Promise.all([
       // La de registro: la que tomó el coordinador (o el digitador) en cada registro suyo que entró
       m.query(
         `SELECT d.id, d."photoPath", coalesce(d."photoAt", d."createdAt") AS "photoAt", coalesce(s."enteredByName", s."enteredBy") AS "byName"
@@ -44,9 +44,19 @@ export class PersonPhotosService {
           ORDER BY ph."uploadedAt" DESC, ph.id DESC`,
         [cedula],
       ),
+      // Las entregas de Actividades (punto 64), las más nuevas primero
+      m.query(
+        `SELECT d.id, d."photoPath", d."deliveredAt", d."updatedAt", a.name AS "activityName", d."deliveredByName" AS "byName", d."deliveredByRole" AS "byRole"
+           FROM activity_deliveries d JOIN activities a ON a.id = d."activityId"
+          WHERE d."leaderCedula" = $1
+          ORDER BY d."deliveredAt" DESC, d.id DESC
+          LIMIT 50`,
+        [cedula],
+      ),
     ]);
-    const rows: PersonPhotoRows = { registry, affiliate: affiliateRows[0] ?? null, notes, rounds };
-    const hasAny = registry.length > 0 || (rows.affiliate?.photoPath && role === 'admin') || notes.length > 0 || rounds.length > 0;
+    const rows: PersonPhotoRows = { registry, affiliate: affiliateRows[0] ?? null, notes, rounds, activities };
+    const hasAny =
+      registry.length > 0 || (rows.affiliate?.photoPath && role === 'admin') || notes.length > 0 || rounds.length > 0 || activities.length > 0;
     if (!hasAny) return [];
 
     // Las direcciones se firman antes (es asíncrono) y el armado las toma de aquí
@@ -58,6 +68,7 @@ export class PersonPhotosService {
       if (n.housePhotoPath) pairs.push([n.housePhotoPath, n.createdAt]);
     }
     for (const r of rounds as PersonPhotoRows['rounds']) pairs.push([r.photoPath, r.uploadedAt]);
+    for (const a of activities as NonNullable<PersonPhotoRows['activities']>) pairs.push([a.photoPath, a.updatedAt]);
     const urls = new Map<string, string | null>();
     const thumbs = new Map<string, string | null>();
     await Promise.all(

@@ -22,7 +22,8 @@ export class PedagogyController {
   // GET /pedagogy/my-leaders — el propio panel de campo del Pedagogo
   @Get('my-leaders')
   @Roles('pedagogo')
-  getMyLeaders(@Req() req: any) {
+  async getMyLeaders(@Req() req: any) {
+    await this.pedagogyService.assertVisitsTab(req.user.userId);
     return this.pedagogyService.getMyLeaders(req.user.personCedula);
   }
 
@@ -31,6 +32,7 @@ export class PedagogyController {
   @Roles('pedagogo', 'admin', 'supervisor', 'viewer')
   async getNotes(@Param('cedula') cedula: string, @Req() req: any) {
     if (req.user.role === 'pedagogo') {
+      await this.pedagogyService.assertVisitsTab(req.user.userId);
       await this.pedagogyService.assertPedagogoCanAccessLeader(req.user.personCedula, cedula);
       await this.pedagogyService.assertHistoryOpen();
     }
@@ -41,6 +43,7 @@ export class PedagogyController {
   @Get('leaders/:cedula/my-visits')
   @Roles('pedagogo')
   async myVisits(@Param('cedula') cedula: string, @Req() req: any) {
+    await this.pedagogyService.assertVisitsTab(req.user.userId);
     await this.pedagogyService.assertPedagogoCanAccessLeader(req.user.personCedula, cedula);
     return this.pedagogyService.myVisits(req.user.personCedula, cedula);
   }
@@ -48,7 +51,7 @@ export class PedagogyController {
   // POST /pedagogy/notes   body: { leaderCedula, status, hasPublicity?, addressCorrect?, suggestedAddress?, suggestedNeighborhood?, addressUnknown?, phoneCorrect?, suggestedPhone?, phoneUnknown?, notes? }
   @Post('notes')
   @Roles('pedagogo')
-  createNote(
+  async createNote(
     @Body()
     body: {
       leaderCedula: string;
@@ -65,6 +68,7 @@ export class PedagogyController {
     },
     @Req() req: any,
   ) {
+    await this.pedagogyService.assertVisitsTab(req.user.userId);
     return this.pedagogyService.createNote(req.user.personCedula, {
       leaderCedula: body.leaderCedula,
       status: body.status,
@@ -105,14 +109,16 @@ export class PedagogyController {
   // GET /pedagogy/notes/:id/upload-signature?type=leader|house
   @Get('notes/:id/upload-signature')
   @Roles('pedagogo')
-  getUploadSignature(@Param('id') id: string, @Query('type') type: string, @Req() req: any) {
+  async getUploadSignature(@Param('id') id: string, @Query('type') type: string, @Req() req: any) {
+    await this.pedagogyService.assertVisitsTab(req.user.userId);
     return this.pedagogyService.getUploadSignature(Number(id), parsePhotoType(type), req.user.personCedula);
   }
 
   // PATCH /pedagogy/notes/:id/photo   body: { type: 'leader'|'house', photoPath }
   @Patch('notes/:id/photo')
   @Roles('pedagogo')
-  savePhoto(@Param('id') id: string, @Body() body: { type: string; photoPath: string }, @Req() req: any) {
+  async savePhoto(@Param('id') id: string, @Body() body: { type: string; photoPath: string }, @Req() req: any) {
+    await this.pedagogyService.assertVisitsTab(req.user.userId);
     return this.pedagogyService.savePhoto(Number(id), parsePhotoType(body.type), body.photoPath, req.user.personCedula);
   }
 

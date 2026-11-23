@@ -6,7 +6,7 @@ import { carsText, cedulaLabel, dateTimeLabel, dayLabel, phoneLabel, titleName }
 import { Plate, primaryButton } from './transportUi.jsx'
 import { TrustedCarSheet } from './TransportTrustedTab.jsx'
 
-// El coordinador › Transporte (ver docs/adr/0002 y 0016): sus carros para el día
+// El coordinador › Transporte (ver docs/adr/0002 y 0017): sus carros para el día
 // de elecciones (el número y el punto los pone la campaña) y, si el admin lo
 // habilitó, los carros que recomienda a la empresa: sin tope y sin restarse de
 // su número. Hasta la fecha de cierre los recomienda, corrige y quita; después

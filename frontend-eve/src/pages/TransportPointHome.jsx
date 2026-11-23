@@ -943,7 +943,7 @@ function LeaderCard({ leader, onChange }) {
 }
 
 // Un carro que llega antes que su líder: queda esperando
-// Una placa de la lista de recomendados (ver docs/adr/0016): [placa, conductor, celular, quién lo recomendó ('' = la campaña)]
+// Una placa de la lista de recomendados (ver docs/adr/0017): [placa, conductor, celular, quién lo recomendó ('' = la campaña)]
 const recommendedBy = (t) => (t[3] ? `Recomendado por ${titleName(t[3])}` : 'Recomendado por la campaña')
 
 function ArrivedSheet({ trusted, onClose, onSave }) {

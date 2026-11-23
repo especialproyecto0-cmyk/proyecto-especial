@@ -875,7 +875,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           recomendar, el día en el punto, Admin, escoger quién recomienda y el Excel), con las dos formas de habilitar
           («Todos» o «Solo los que escojas»), el Admin también agrega («La campaña») y los ya anotados quedan con «Falta
           la cédula»: https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ (privada). **«dale» (22 nov 2026): hecho,
-          ver el punto 64 y el ADR 0016.**
+          ver el punto 65 y el ADR 0017.**
 
 35. **Costos de los servicios y CloudFront** — **Propuesta** (7 nov 2026; el usuario decide después de
     la presentación; no toca la app). Calculado para 6 campañas que llegan poco a poco a 200 mil
@@ -2201,7 +2201,173 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
     dirección neutra; «Subir el tuyo» (recortar y usar); la entrada y la app instalada con el ícono nuevo; el aviso del
     Admin en una línea. Se dibujó con la galería y además subir (lo recomendado), y así se hizo.
 
-64. **Transporte: carros recomendados en vez de carros de confianza** — **Hecho, en la rama (22 nov 2026; ADR 0016)**,
+64. **Actividades con los líderes (entregas con foto)** — **Hecho, en main (21 nov 2026)**, con «hazlo con las reglas
+    actuales» sobre la maqueta y «súbelo a main». ADR 0016. El usuario:
+    «a veces hacemos actividades a los líderes, ejemplo entregamos anchetas u otras actividades, entonces asignamos a
+    una persona que haga entrega de eso, sería bueno que esa pudiera tomar una foto, sería lo mismo que pedagogía de
+    líderes, no sé si cambiarle el modo o algo así». Propuesta (sesión `claude/dreamy-mendel-nnvhaw`):
+    - **No cambiarle el modo a Pedagogía de Líderes**: allá hay notas, correcciones de dirección y celular, estados
+      revisados e historial de visitas; mezclar entregas ahí ensucia ese historial y sus informes, y el que entrega no
+      siempre es el pedagogo. Mejor algo aparte, **«Entregas»** (Campo), armado como las rondas de Pedagogía de
+      Afiliados: cada entrega es una «ronda» con su nombre.
+    - El Admin crea la entrega: nombre («Anchetas diciembre»), qué se entrega, fecha límite si quiere, a quiénes
+      (todos los líderes, los de unos coordinadores o elegidos uno a uno), si la foto es obligatoria y si pide la
+      ubicación. Reparte los líderes entre los encargados (por coordinador o uno a uno).
+    - Quién entrega: **un rol nuevo, «Encargado de entregas»** (recomendado; se crea en Credenciales como los
+      pedagogos, solo ve las entregas que le asignan) o, si se prefiere, que también se le puedan asignar a los
+      pedagogos de líderes.
+    - En el celular del encargado: su lista de líderes de esa entrega con dirección, celular y cómo llegar;
+      «Entregado» con foto (cámara), quién lo recibió (el líder u otra persona) y nota; o «No se pudo» con el motivo.
+      Funciona sin señal, como lo de los pedagogos.
+    - El Admin (y Supervisor y Visor para consultar): cómo va cada entrega (entregados de cuántos, por encargado y por
+      coordinador), las fotos y el Excel. En la ficha del líder, «Recibió Anchetas diciembre» con su foto.
+    - Escala: hoy es para líderes (cientos); se deja pensado para que más adelante sirva a coordinadores o afiliados
+      (cientos de miles), con las listas por partes. Rol y módulo nuevos: ADR, tablas de cada campaña, fotos con la
+      llave de la campaña y la revisión rápida de seguridad antes de main.
+    - Preguntas al usuario: quién entrega (rol nuevo o pedagogos); solo líderes o también coordinadores y afiliados;
+      foto y ubicación obligatorias; si el coordinador ve qué líderes suyos ya recibieron; si se cuenta la cantidad
+      (por ejemplo 2 anchetas). Con las respuestas, la maqueta.
+    - **Ajuste (20 nov), lo que aclaró el usuario:** «no es un rol como tal, podría ser perfectamente en pedagogía de
+      líderes, es tener la posibilidad de que puedan tomarle foto al líder pero sin que le pida ese poco de opciones de
+      dirección, celular». Hoy la nota de visita pide estado, «¿Tenía publicidad?», «¿La dirección es correcta?»,
+      «¿El número es correcto?» (con correcciones), observación y las fotos opcionales. Propuesta ajustada, dentro de
+      Pedagogía de Líderes y con las mismas asignaciones (sin rol nuevo):
+      - En la ficha del líder, dos botones: **«Nota de visita»** (lo de siempre) y **«Entrega»** (nuevo, corto):
+        elegir la actividad, la foto del líder (obligatoria) y una nota si quiere. Nada de dirección, celular ni
+        publicidad.
+      - Las actividades las crea el Admin en Pedagogía (por ejemplo «Anchetas diciembre»), para que después se puedan
+        contar; si no hay ninguna abierta, el botón «Entrega» no sale.
+      - Una entrega no cambia el estado de pedagogía del líder ni cuenta como visita; en el historial sale aparte
+        («Entrega: Anchetas diciembre», con la foto).
+      - El Admin ve, por actividad, a cuántos líderes ya se les entregó (por pedagogo y por coordinador), las fotos y
+        el Excel.
+      - Preguntas: actividades creadas por el Admin o escritas por el pedagogo; foto obligatoria; si el Admin elige a
+        qué líderes va cada actividad o vale para todos los que tiene asignados el pedagogo.
+    - **Segundo ajuste (20 nov):** el usuario respondió «sí» y pidió poder ocultarlo: «es el mismo rol con otra pestaña
+      habilitada o algo así». Propuesta: el pedagogo de líderes tiene dos pestañas, **«Visitas»** (lo de hoy) y
+      **«Entregas»**. El Admin decide, por cada pedagogo, qué pestañas ve (Visitas, Entregas o las dos; por defecto solo
+      Visitas, como hoy), así una persona que solo reparte ve solo Entregas. Cada actividad se abre y se cierra: al
+      cerrarla desaparece de los celulares, pero quedan el conteo, las fotos y el Excel. Sin actividades abiertas, la
+      pestaña «Entregas» no sale. Se toman las tres recomendaciones (actividades del Admin, foto obligatoria, para todos
+      los líderes asignados al pedagogo) salvo que el usuario diga otra cosa. Siguiente paso: la maqueta.
+    - **Tercer ajuste (20 nov), la idea aclarada:** el usuario: «a veces son hasta los mismos coordinadores con sus
+      líderes que hacen eso … habilito actividad, y que en cada rol de coordinador les salga la pestaña y puedan subir
+      eso, pero también tenerlo en pedagogo de líderes si en caso dado se asigna otra persona». Propuesta:
+      - Ya no es solo de Pedagogía: una sección **«Actividades»** en Campo (junto a Pedagogía, Llamadas y Transporte).
+        El Admin crea la actividad (nombre, qué se entrega, fecha límite si quiere) y elige **quién la hace**: los
+        coordinadores (cada uno con sus líderes), los pedagogos de líderes (cada uno con los líderes que tiene
+        asignados) o los dos. La abre y la cierra cuando quiera.
+      - Al coordinador le sale la pestaña **«Actividades»** en su celular solo mientras haya una abierta para
+        coordinadores; al pedagogo, igual. Por cada pedagogo, el Admin puede dejarle «solo Actividades» (alguien que
+        solo reparte).
+      - Por cada líder: «Entregar» con la foto (obligatoria) y una nota si quiere, también sin señal. Un líder se
+        entrega una sola vez por actividad: si el coordinador y un pedagogo lo tienen, cuenta el primero y al otro le
+        sale «Ya la entregó …».
+      - El Admin (y Supervisor y Visor, solo para mirar) ve cada actividad: entregadas de cuántas, por coordinador y
+        por quién entregó, las fotos y el Excel; en la ficha del líder, la actividad con su foto. Al cerrarla
+        desaparece de los celulares y queda todo lo hecho.
+      - Tablas de cada campaña (actividad y entregas), fotos con la llave de la campaña, ADR y la revisión rápida de
+        seguridad antes de main.
+      - Por definir con el usuario: si quien entregó puede corregir (cambiar la foto) mientras esté abierta y si el
+        Admin puede borrar una entrega equivocada; si también aplica a las campañas Edil.
+    - **Decidido (20 nov)**, el usuario: «1. sí, 2. sí, 3. no, regálame las maquetas»:
+      - quien entregó puede corregir su entrega (cambiar la foto o la nota) mientras la actividad esté abierta; al
+        cerrarla ya no;
+      - el Admin puede borrar una entrega equivocada, con el motivo, y queda en el Historial;
+      - no va para las campañas Edil (sus rutas no entran en la lista blanca).
+      - Siguiente paso: la maqueta (Admin, pestaña del coordinador y del pedagogo); se programa solo con su «dale».
+
+    Maqueta (privada, 13 pantallas): https://claude.ai/artifact/P4M1Ys8XUVbnQ5iwegCAkG. Tiene:
+    - Admin › Campo › **Actividades** (nueva en el menú): las abiertas con su avance y las cerradas; la ventana
+      «Nueva actividad»; cómo va una (por coordinador, por quién entregó y las entregas con foto); la ventana para
+      borrar una entrega con el motivo; Pedagogía › Asignaciones con «Ve en el celular» por pedagogo; la ficha del
+      líder con sus actividades.
+    - Celular del coordinador: «Qué ver: Digitar · Mis Líderes · Actividades», la lista con «Faltan» y «Entregadas»,
+      entregar con foto, una ya entregada con «Cambiar la foto o la nota» y una que entregó otra persona.
+    - Celular del pedagogo: «Visitas · Actividades» y el de «solo Actividades» sin ninguna abierta.
+    - Supuestos de la maqueta, para confirmar: el Admin elige si es para todos los líderes o solo los de unos
+      coordinadores; una cerrada se puede volver a abrir; si hay varias abiertas, se elige cuál en el celular; el
+      avance del coordinador cuenta también lo que entregaron los pedagogos a sus líderes; por pedagogo, «Visitas y
+      Actividades» (como viene), «Solo Visitas» o «Solo Actividades»; en el celular del pedagogo las dos opciones
+      van arriba, como las del coordinador; al borrar una entrega, el líder vuelve a «Faltan» y la foto se borra.
+    - **El «dale» (21 nov)**, el usuario: «ok, tomar foto y de galería, todo eso tiene que aparecer en la ficha oíste, lo
+      relacionas, lo mismo también si eliminamos un líder que le relacione las fotos … hazlo con las reglas actuales,
+      no quiero errores, ten mucho cuidado, también piensa en un sistema de filtro, gran escala todo eso». Se toman los
+      supuestos de la maqueta.
+
+    **Cómo quedó:**
+    - **Servidor** (`backend-eve/src/activities/`, ADR 0016): tablas de cada campaña `activities` y
+      `activity_deliveries` (una por líder y actividad; el id del celular, único; la foto; la nota; quién, como texto).
+      El líder va suelto, con su nombre y su coordinador de ese día: si se elimina, la entrega y la foto quedan («Ya
+      no es líder») y vuelven solas si se sube otra vez con la misma cédula. `users.fieldTabs`: qué ve cada pedagogo.
+      - Admin (`/activities`): crear (se crea abierta), editar, cerrar, volver a abrir, borrar solo si no tiene
+        entregas; cómo va (`summary`), por coordinador, por quién entregó y los líderes por estado (Entregadas, Faltan,
+        «Ya no es líder»), todo por páginas con filtros (coordinador, rol o persona que entregó, desde/hasta en días de
+        Colombia, nombre o cédula); el Excel por partes (Admin y Supervisor, al Historial); borrar una entrega con el
+        motivo (al Historial); la ficha (`/activities/leader/:cedula`); qué ve cada pedagogo (al Historial). El
+        Supervisor y el Visor miran.
+      - Celular (`/activities/mine`, coordinador y pedagogo de líderes): las abiertas que le tocan con su avance; sus
+        líderes (todos de una vez, hasta 2.000, sin fotos); uno con su foto; el permiso para subir la foto; entregar;
+        corregir. Solo sus líderes (el pedagogo: los de sus coordinadores y los sueltos); el ayudante no; el coordinador
+        con «Mis Líderes» apagado sí (`coordinator-digit.rules.ts`). «Ya la entregó …» solo si el líder es suyo.
+      - La foto va directo a Amazon (`c<campaña>/actividades/act-<id>/<líder>/<id del celular>.jpg`); el servidor
+        revisa el camino y que ya esté subida; una rechazada se borra solo si ninguna entrega la usa.
+      - Un pedagogo en «Solo Actividades» no usa las visitas (`PedagogyService.assertVisitsTab`).
+      - No va en las Edil (no está en su lista blanca).
+      - La ficha: las fotos de las entregas en «Actividades (entregas)» (`lookup/person-photos`).
+    - **Pantallas**: Campo › **Actividades** (`ActivitiesPanel.jsx`; la actividad y la pestaña van en la dirección:
+      `?actividad=1&vista=lideres`); en el celular del Admin, los coordinadores en tarjetas. La pestaña «Actividades»
+      del coordinador (`CoordinatorHome`) y del pedagogo («Visitas · Actividades», o solo Actividades con el aviso si
+      no hay ninguna abierta), las dos con `FieldActivities.jsx`: Faltan / Entregadas / Todos, buscador por nombre,
+      barrio o cédula, el pedagogo por coordinador, «Entregar» con **Cámara o Galería** y nota, «Cambiar la foto o la
+      nota», «Ya la entregó …». Sin señal: la entrega con la foto ya achicada queda en el celular (IndexedDB,
+      `utils/activityQueue.js`), sale «Por subir» y se sube sola al abrir, al volver la señal y cada 30 s; la lista se
+      guarda para abrirla sin señal. Pedagogía › Asignaciones: «Qué ve cada pedagogo en su celular». La ficha:
+      «Actividades» del líder (también si ya no es líder).
+    - **Al revisarlo se cerraron, antes de subir**: (1) el mensaje «Ya la entregó…» dejaba saber quién entregó a un
+      líder ajeno; (2) mandar a propósito el camino de la foto de otra persona hacía que el servidor la borrara;
+      (3) si el Admin cerraba la actividad mientras una entrega esperaba sin señal, la pestaña desaparecía y la
+      entrega quedaba en el celular sin subir ni avisar: ahora la pestaña sigue mientras algo espere o no haya
+      entrado, intenta subirla y dice «No entró la entrega de …: Esta actividad ya se cerró» hasta que tocan
+      «Entendido» (la rechazada queda en el celular marcada con el porqué, sin la foto, así el aviso no se pierde
+      aunque se cierre la app; lo encontró la QA, igual que un aviso repetido con dos subidas a la vez).
+    - **Verificado**: pruebas del servidor (1.148, 20 nuevas de Actividades) y de pantallas (820), lint (sin errores;
+      2 avisos de antes) y compilación. **QA completa**: la de solo lectura 5.358 pasaron, 0 fallaron (20 saltadas;
+      el recorrido del navegador se repitió con el código final: 0 fallaron); la que escribe, 154 pasaron y la de
+      Actividades falló por lo de la actividad cerrada (abajo, el n.º 3), arreglado: las 13 de Actividades pasan. QA nueva que escribe (`escribe/e2e/64-actividades` y
+      `65-actividades.celular`: 13 pruebas, 11 puntos nuevos del checklist «act-»), una de solo lectura
+      (`e2e/actividades.spec.mjs`) y la matriz de permisos de la API, que toma sola las 21 rutas nuevas. En el
+      navegador, en computador y en celular (iPhone 13 y Pixel 7): entregar con foto de la galería, «Ya la entregó…»,
+      cambiar la foto, sin señal (se cierra la app y al abrir sube; vuelve la señal con la app abierta y sube), la
+      ficha, borrar con motivo, nada se sale de la pantalla y sin errores.
+    - **Medido con la base grande** (266.500 afiliados, 3.000 líderes, 300 coordinadores; `qa/escala/actividades-base.sql`
+      le agrega 2 actividades con 4.800 entregas y 20 coordinadores al pedagogo de carga), con `npm run escala:pantallas`:
+      | Pantalla | Computador | Celular 4× más lento |
+      |---|---|---|
+      | Actividades (la lista) | 1,0 s · 2 KB · 177 elementos | — |
+      | Cómo va: por coordinador (300) | 1,0 s · 2 KB · 607 | 1,5 s · 2 KB · 478 |
+      | Por quién entregó | 0,8 s · 2 KB · 351 | — |
+      | Líderes y fotos (24 por página) | 1,1 s · 3 KB · 425 | 1,7 s · 3 KB · 425 |
+      | Ficha de un líder (con sus actividades) | 1,1 s · 4 KB · 627 | 2,0 s · 4 KB · 627 |
+      | Coordinador › Actividades (10 líderes) | — | 1,2 s · 2 KB · 72 |
+      | Pedagogo › Actividades (200 líderes) | — | 1,4 s · 5 KB · 205 |
+      Todas «bien», ninguna se quedó pegada. El chequeo ahora le permite la ubicación al navegador: antes el pedagogo
+      se medía en el aviso de la ubicación (1 KB); ahora su panel de visitas: 1,5 s · 8 KB · 215.
+      En el servidor: el Excel de la actividad con sus 3.000 líderes sale en 0,27 s (95 KB) y mientras tanto los demás
+      esperaron como máximo 0,14 s (antes 0,03 s); las listas del Admin con filtros, 10–80 ms (la de las fotos, 30 por
+      página con sus direcciones firmadas: 35 KB); la lista del pedagogo con sus 200 líderes, 17 ms y 48 KB.
+    - **Antes de subir a main** (con el código final): QA completa 5.358 pasaron, 0 fallaron (20 saltadas). Chequeo de
+      escala completo (266.500 afiliados): 74 revisadas, 57 bien, 2 avisos y 15 en falla. Las 15 son las de siempre
+      (punto 59): los 13 informes que bajan la tabla completa de afiliados (5,2 MB) y en el celular Consolidado (7,5 s)
+      y General de afiliados (pegada 52 s). Los 2 avisos también son los de antes: Gráficas en el celular (pegada 2,7 s)
+      y Configuración (6.532 elementos). Esta entrega no toca los informes. Se subió así con «súbelo a main»: el usuario
+      sabía que el chequeo no pasa limpio por esos informes (la misma excepción del punto 60). Lo de Actividades, todo
+      «bien». Los Excel grandes: el Mapa con todos, 5,5 s (11,5 MB); Llamadas, 2,3 s; los demás esperaron menos de 0,1 s.
+    - **Queda**: la cola sin señal (IndexedDB) queda en el equipo hasta que suba, del dueño, como la de Transporte (ver
+      hallazgo n.º 6, navegador compartido). Aligerar los informes (propuesta del punto 59, sin aprobar) sigue
+      pendiente: hasta entonces ninguna subida pasa el chequeo «sin falla».
+
+65. **Transporte: carros recomendados en vez de carros de confianza** — **Hecho, en la rama (22 nov 2026; ADR 0017)**,
     con «dale» a la maqueta (https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ, privada). Viene del punto 34 (las
     aclaraciones del 19 y el 22 nov): «nosotros solo recomendamos gente para que pueda trabajar con la empresa», «el
     coordinador, si le habilitamos la opción», y «sí, la cédula también».
@@ -2233,15 +2399,23 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
-- **22 nov 2026** — Punto 64 (en la rama; ADR 0016): «Carros recomendados» en vez de «carros de confianza»: el Admin
+- **22 nov 2026** — Punto 65 (en la rama; ADR 0017): «Carros recomendados» en vez de «carros de confianza»: el Admin
   escoge quién recomienda (todos o los que escoja), sin tope y sin restarse del número, con la cédula del conductor,
   la placa una sola vez en la campaña, el Admin también agrega («La campaña»), el Excel nuevo y el punto con «Recomendado
   por …». Medido con la base grande (300 coordinadores y 3.000 carros de prueba, borrados después): todo bajo 2 s en el
   celular lento. Servidor 1.127 pruebas y pantallas 813, lint y compilación bien; visto en computador y celular. QA
   completa: la que mira 5.212 bien y la que escribe 144 bien (0 fallaron).
+- **21 nov 2026** — Punto 64 (Actividades con los líderes) hecho en la rama `claude/dreamy-mendel-nnvhaw`, con «hazlo
+  con las reglas actuales» sobre la maqueta; ADR 0016. Revisión rápida de seguridad sin hallazgos (se cerraron dos
+  casos antes de subir). QA completa: solo lectura 5.358 pasaron y 0 fallaron; la que escribe, todo bien con lo de
+  Actividades arreglado (13 de 13). Medido con la base grande (266.500 afiliados, 3.000 líderes, 4.800 entregas):
+  todo «bien», 0,8–2,0 s. **Subido a main** con «súbelo a main», después de repetir la QA completa con el código
+  final (5.358 pasaron, 0 fallaron) y el chequeo de escala completo: 15 fallas, todas de los informes de antes (punto
+  59), ninguna de esta entrega.
 - **20 nov 2026** — Presupuesto mensual de la app a máxima capacidad (punto 35, actualizado): Excel con fórmulas para
   enero a octubre de 2027 (supuestos editables, mes a mes, resumen y techo), entregado al usuario fuera del
   repositorio. Esperado ~$436.000 al mes y techo ~$932.000. No incluye el personal.
+
 - **20 nov 2026** — Puntos 62 y 63 subidos a main, con «súbelo a main» (main no había avanzado). Antes, la revisión
   rápida de seguridad (fase 3): las rutas del ícono solo del Super Admin, la de las imágenes sin sesión sirve solo
   los cinco tamaños como PNG con `nosniff` y de memoria, el servidor revisa que sean PNG del tamaño justo y no muy

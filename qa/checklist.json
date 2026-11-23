@@ -2142,6 +2142,78 @@
   ]
  },
  {
+  "id": "act",
+  "title": "Actividades con los líderes",
+  "items": [
+   {
+    "id": "act-crear",
+    "what": "El Admin crea una actividad: nombre, qué se entrega, fecha límite, quién la entrega y a qué líderes.",
+    "expect": "Queda abierta y sale en la lista con su avance; sin nombre o sin coordinadores elegidos no deja.",
+    "tag": null
+   },
+   {
+    "id": "act-coord",
+    "what": "Al coordinador le sale la pestaña «Actividades» mientras haya una abierta para coordinadores, y entrega con la foto (cámara o galería).",
+    "expect": "Solo ve sus líderes; sin foto no deja; la entrega sale como «✓ Entregada» con su foto.",
+    "tag": null
+   },
+   {
+    "id": "act-una",
+    "what": "Un líder recibe la actividad una sola vez.",
+    "expect": "Al pedagogo que también lo tiene le sale «Ya la entregó…» con quién y cuándo; mandada dos veces desde el celular queda una.",
+    "tag": null
+   },
+   {
+    "id": "act-sinsenal",
+    "what": "Sin señal, la entrega queda en el celular.",
+    "expect": "Sale «Por subir» y se sube sola al volver la señal o al abrir otra vez la app.",
+    "tag": null
+   },
+   {
+    "id": "act-corregir",
+    "what": "Quien la entregó cambia la foto o la nota mientras la actividad está abierta.",
+    "expect": "La foto vieja se borra; otra persona no la puede cambiar; cerrada ya no se puede.",
+    "tag": null
+   },
+   {
+    "id": "act-admin",
+    "what": "El Admin ve cómo va: por coordinador, por quién entregó y los líderes con sus fotos (Entregadas, Faltan, «Ya no es líder»), con filtros, y baja el Excel.",
+    "expect": "Las cuentas cuadran con lo entregado; los filtros por coordinador, quién, fechas y nombre funcionan; el Excel sale y queda en el Historial.",
+    "tag": null
+   },
+   {
+    "id": "act-borrar",
+    "what": "El Admin borra una entrega equivocada.",
+    "expect": "Pide el motivo; el líder vuelve a «Faltan»; la foto se borra; queda en el Historial con el motivo.",
+    "tag": null
+   },
+   {
+    "id": "act-ficha",
+    "what": "La ficha del líder muestra sus actividades y la foto de cada entrega.",
+    "expect": "Si se elimina el líder, su entrega y su foto quedan («Ya no es líder») y vuelven solas si se sube otra vez con la misma cédula.",
+    "tag": null
+   },
+   {
+    "id": "act-pedagogo",
+    "what": "El Admin decide qué ve cada pedagogo en el celular (Pedagogía › Asignaciones).",
+    "expect": "«Solo Actividades» no ve las visitas; «Solo Visitas» no ve las actividades; queda en el Historial.",
+    "tag": null
+   },
+   {
+    "id": "act-permisos",
+    "what": "Cada uno solo lo suyo.",
+    "expect": "Nadie entrega a un líder que no es suyo; el ayudante no entra; el Supervisor y el Visor solo miran (el Visor no baja el Excel); una campaña Edil no tiene Actividades.",
+    "tag": null
+   },
+   {
+    "id": "act-cerrar",
+    "what": "El Admin cierra una actividad (y la puede volver a abrir).",
+    "expect": "Cerrada no sale en los celulares ni deja entregar; queda todo lo hecho; una con entregas no se borra.",
+    "tag": null
+   }
+  ]
+ },
+ {
   "id": "cel",
   "title": "Celular (repaso general)",
   "items": [

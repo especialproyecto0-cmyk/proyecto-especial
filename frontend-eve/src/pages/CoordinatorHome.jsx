@@ -12,6 +12,9 @@ import { OfflineBanner, OfflinePill, OfflineReview } from './OfflineQueueBar.jsx
 import { PersonFields, PersonProblem } from './PersonFormFields.jsx'
 import CoordinatorDashboard from './CoordinatorDashboard.jsx'
 import CoordinatorTransport from './CoordinatorTransport.jsx'
+import FieldActivities from './FieldActivities.jsx'
+import { pendingActivityOps } from '../utils/activityQueue.js'
+import { campaignHas } from '../utils/campaignFeatures.js'
 import { RoleSwitch } from './Header.jsx'
 import { canSwitchRole, canSwitchToLeader } from '../utils/roleSwitch.js'
 import NoSignalBanner from './NoSignalBanner.jsx'
@@ -78,8 +81,8 @@ import {
 // de sus ayudantes, cada registro con quién lo digitó, y puede ver lo de uno solo
 // («Quién digitó»). El ayudante sigue viendo solo lo suyo (ver utils/coordinatorTeam.js).
 
-const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres', transport: 'transporte' }
-const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes', transport: 'Transporte' }
+const SLUGS = { digit: 'digitar', notIn: 'no-entraron', leaders: 'mis-lideres', transport: 'transporte', activities: 'actividades' }
+const LABELS = { digit: 'Digitar', notIn: 'Lo que no entró', leaders: 'Mis Líderes', transport: 'Transporte', activities: 'Actividades' }
 const POST = '/coordinator-digit/affiliates'
 const KIND = 'coordinator-affiliate'
 // Los mismos campos que el digitador en la planilla de un líder
@@ -129,6 +132,28 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
   useEffect(() => {
     loadTransport()
   }, [loadTransport])
+  // Actividades con sus líderes (punto 64): la pestaña sale solo mientras haya una abierta para
+  // los coordinadores (y no en una campaña Edil). Sin señal, la última que se vio.
+  const [activities, setActivities] = useState(null)
+  const loadActivities = useCallback(() => {
+    if (user?.role !== 'coordinator' || !campaignHas(user?.campaign?.type ?? 'concejal', 'activities')) return
+    getKept(() => api.get('/activities/mine'), 'actividades')
+      .then((data) => setActivities(data?.activities ?? []))
+      .catch(() => undefined)
+  }, [user?.role, user?.campaign?.type])
+  useEffect(() => {
+    loadActivities()
+  }, [loadActivities])
+  useVisibleInterval(loadActivities, 60_000)
+  // Entregas que quedaron en el celular (o que no entraron): la pestaña sigue saliendo aunque ya no haya
+  // ninguna abierta, para subirlas o decir por qué no entraron
+  const [activityQueue, setActivityQueue] = useState(0)
+  useEffect(() => {
+    if (user?.role !== 'coordinator') return
+    pendingActivityOps(ownerOf(user))
+      .then((ops) => setActivityQueue(ops.length))
+      .catch(() => undefined)
+  }, [user])
   // Si el Admin le cambia algo (le abre o le cierra el plazo), se entera solo
   useVisibleInterval(loadMe, 60_000)
 
@@ -151,6 +176,7 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
     ...(me.showLeaders ? ['leaders'] : []),
     // Transporte: si tiene carros, si el admin lo habilitó para recomendar o si ya recomendó alguno
     ...(transport && (transport.cars > 0 || transport.canRecommend || transport.list?.length > 0) ? ['transport'] : []),
+    ...(activities?.length > 0 || activityQueue > 0 ? ['activities'] : []),
   ]
   // Si también es Líder: «Ver como» solo con «Mis Líderes» (ver canSwitchToLeader)
   const switchRole = canSwitchToLeader(me) ? onSwitchRole : undefined
@@ -187,6 +213,15 @@ function CoordinatorHome({ user, onLogout, onSwitchRole }) {
         <NoSignalBanner />
         {switcher}
         <CoordinatorTransport data={transport} onChanged={setTransport} />
+      </Page>
+    )
+  }
+  if (view === 'activities') {
+    return (
+      <Page title="Coordinador" name={personLine(me)} onLogout={onLogout}>
+        <NoSignalBanner />
+        {switcher}
+        <FieldActivities user={user} activities={activities ?? []} onCountsChanged={loadActivities} onQueueChanged={setActivityQueue} />
       </Page>
     )
   }

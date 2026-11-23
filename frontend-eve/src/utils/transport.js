@@ -163,7 +163,7 @@ export const carsText = (n) => `${n} ${n === 1 ? 'carro' : 'carros'}`
 // La cédula como se lee: «79123456» → «79.123.456»
 export const cedulaLabel = (cedula) => (cedula && /^\d+$/.test(String(cedula)) ? Number(cedula).toLocaleString('es-CO') : (cedula ?? ''))
 
-// Escoger quién puede recomendar carros (ver docs/adr/0016): lo que cambió en la
+// Escoger quién puede recomendar carros (ver docs/adr/0017): lo que cambió en la
 // ventana. original: cédula → si estaba escogido (de lo que se ha visto);
 // added/removed: solo los que de verdad cambian. Escoger o quitar uno que ya
 // estaba así no cuenta como cambio.

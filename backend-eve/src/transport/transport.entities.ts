@@ -1,7 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
 
-// Transporte del día de elecciones (ver docs/adr/0002 a 0005 y 0016, y los puntos
-// 34 y 64 de docs/contexto.md). La empresa reparte todos los carros, los suyos y
+// Transporte del día de elecciones (ver docs/adr/0002 a 0005 y 0017, y los puntos
+// 34 y 65 de docs/contexto.md). La empresa reparte todos los carros, los suyos y
 // los que recomienda la campaña, a puntos de la ciudad; cada coordinador tiene un
 // número fijo de carros en su punto; el encargado del punto se los entrega a los
 // líderes que van llegando y EVE guarda cada entrega con una foto.
@@ -69,7 +69,7 @@ export class TransportSettings {
   @Column({ type: 'timestamptz', nullable: true })
   trustedClosesAt: Date | null;
 
-  // Quién puede recomendar carros (punto 64, ADR 0016): 'all' todos los
+  // Quién puede recomendar carros (punto 65, ADR 0017): 'all' todos los
   // coordinadores; 'some' solo los escogidos (transport_recommenders). null: una
   // campaña de antes que todavía no lo abrió; la primera vez pasa a 'some' con los
   // que ya podían anotar (los que tenían carros) o ya anotaron.
@@ -137,7 +137,7 @@ export class TransportCoordinatorCars {
   updatedAt: Date;
 }
 
-// Los carros recomendados (antes «de confianza»; ver docs/adr/0016): gente que la
+// Los carros recomendados (antes «de confianza»; ver docs/adr/0017): gente que la
 // campaña le recomienda a la empresa para que trabaje con ella. Los recomiendan los
 // coordinadores habilitados (sin tope) y el Admin; no tienen punto ni se restan del
 // número de nadie: la empresa los maneja como suyos. Una placa va una sola vez.
@@ -156,7 +156,7 @@ export class TransportTrustedCar {
   driverName: string;
 
   // La cédula del conductor (la empresa la necesita para contratarlo). Los que se
-  // anotaron antes del punto 64 no la tienen: «Falta la cédula».
+  // anotaron antes del punto 65 no la tienen: «Falta la cédula».
   @Column({ type: 'text', nullable: true })
   driverCedula: string | null;
 

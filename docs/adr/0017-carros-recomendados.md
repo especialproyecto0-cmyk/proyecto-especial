@@ -1,7 +1,7 @@
-# 0016. Carros recomendados: la campaña recomienda gente a la empresa
+# 0017. Carros recomendados: la campaña recomienda gente a la empresa
 
 - Estado: Aceptado (22 nov 2026). Reemplaza en el ADR 0002 la parte de los «carros de confianza = inventario» que
-  cuentan dentro del número del coordinador. Ver `docs/contexto.md`, puntos 34 y 64, y la maqueta
+  cuentan dentro del número del coordinador. Ver `docs/contexto.md`, puntos 34 y 65, y la maqueta
   https://claude.ai/artifact/4MrcAaY8G2Dge1FNeJ9rTZ (privada).
 
 ## Contexto

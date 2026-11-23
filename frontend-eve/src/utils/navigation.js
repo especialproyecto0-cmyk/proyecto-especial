@@ -56,6 +56,8 @@ const NAV = [
 
   // Líderes y Afiliados como pestañas de una misma opción (antes eran dos).
   { id: 'pedagogy', label: 'Pedagogía', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'], feature: 'pedagogy' },
+  // Entregas con los líderes, con foto (punto 64): las hacen los coordinadores y los pedagogos desde el celular
+  { id: 'activities', label: 'Actividades', section: 'Campo', roles: ['admin', 'supervisor', 'viewer'], feature: 'activities' },
   // El Supervisor solo consulta el historial (sin subir Excel ni borrar).
   { id: 'calls', label: 'Llamadas', section: 'Campo', roles: ['admin', 'supervisor'], feature: 'calls' },
   // El día de elecciones: puntos, carros por coordinador, carros recomendados y en vivo (ver TransportHome).

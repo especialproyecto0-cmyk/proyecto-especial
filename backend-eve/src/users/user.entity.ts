@@ -128,6 +128,12 @@ export class User {
     // transport/transport-plan.service.ts). Su contraseña va en helperSecret.
     @Column({ type: 'int', nullable: true })
     transportPointId: number | null
+
+    // Solo para un Pedagogo de Líderes: qué ve en su celular (Pedagogía › Asignaciones; punto 64).
+    // null = Visitas y Actividades; 'visits' = solo Visitas; 'activities' = solo Actividades
+    // (alguien que solo reparte). Ver activities/activities.rules.ts.
+    @Column({ type: 'text', nullable: true })
+    fieldTabs: string | null
 }
 
 // Una cuenta tal como sale hacia la pantalla: nunca con la contraseña cifrada

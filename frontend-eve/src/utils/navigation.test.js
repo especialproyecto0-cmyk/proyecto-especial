@@ -4,13 +4,17 @@ import { menuFor } from './navigation.js'
 const ids = (items) => items.map((i) => i.id)
 
 describe('menuFor', () => {
-  it('Admin ve 18 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte, la Libreta del Visor y el Historial', () => {
+  it('Admin ve 19 opciones: las 15 de antes + Inicio, con las dos Pedagogías juntas en una, Digitadores aparte, la Libreta del Visor, el Historial y Actividades', () => {
     expect(ids(menuFor('admin')).sort()).toEqual(
       [
         'home', 'review', 'organization', 'search', 'credentials', 'reports', 'graphs', 'census', 'externalCross',
-        'pedagogy', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings', 'visorNotebook', 'history',
+        'pedagogy', 'activities', 'calls', 'map', 'transport', 'uploads', 'digitizers', 'settings', 'visorNotebook', 'history',
       ].sort(),
     )
+    // Actividades (punto 64) va en Campo, justo después de Pedagogía
+    const admin = ids(menuFor('admin'))
+    expect(admin.indexOf('activities')).toBe(admin.indexOf('pedagogy') + 1)
+    expect(menuFor('admin').find((i) => i.id === 'activities')).toMatchObject({ label: 'Actividades', section: 'Campo' })
   })
 
   // Transporte ya no se esconde: el día de elecciones es del cliente. Adentro se
@@ -22,13 +26,13 @@ describe('menuFor', () => {
 
   it('Supervisor: lo mismo que tenía antes, más Inicio y Llamadas — nunca Fotos, Credenciales, Censo, Cargas ni Configuración', () => {
     expect(ids(menuFor('supervisor')).sort()).toEqual(
-      ['home', 'organization', 'search', 'reports', 'graphs', 'externalCross', 'pedagogy', 'calls', 'map'].sort(),
+      ['home', 'organization', 'search', 'reports', 'graphs', 'externalCross', 'pedagogy', 'activities', 'calls', 'map'].sort(),
     )
   })
 
   it('Visor: lo mismo que tenía antes, más Inicio y «Mi libreta» (justo debajo de Inicio)', () => {
     expect(ids(menuFor('viewer')).sort()).toEqual(
-      ['home', 'notebook', 'search', 'organization', 'reports', 'graphs', 'pedagogy', 'map', 'transport'].sort(),
+      ['home', 'notebook', 'search', 'organization', 'reports', 'graphs', 'pedagogy', 'activities', 'map', 'transport'].sort(),
     )
     expect(ids(menuFor('viewer')).slice(0, 2)).toEqual(['home', 'notebook'])
     expect(ids(menuFor('admin'))).not.toContain('notebook')

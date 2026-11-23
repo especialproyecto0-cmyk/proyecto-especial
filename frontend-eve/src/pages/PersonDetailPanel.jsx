@@ -16,6 +16,7 @@ import { CROSS_STATUS, PHOTO_STATUS, ageFrom, formatBirthDate, rolesOf, percent,
 import PersonNotebookSection from './PersonNotebookSection.jsx'
 import AdminPersonNotebook from './AdminPersonNotebook.jsx'
 import PersonRemovalHistory from './PersonRemovalHistory.jsx'
+import LeaderActivities from './LeaderActivities.jsx'
 
 const LIST_PAGE = 50
 
@@ -591,6 +592,7 @@ function PersonDetailPanel({ stack, onBack, onJump, onClose, canEdit = false, no
                       : null
                 }
               />
+              <LeaderActivities key={`a-${current}`} cedula={current} />
               {detail.coordinator && (
                 <CoordinatorSection key={`c-${current}`} data={detail.coordinator} cedula={current} name={personName(detail.person)} />
               )}

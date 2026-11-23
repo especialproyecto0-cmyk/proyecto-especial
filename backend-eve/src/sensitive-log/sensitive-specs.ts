@@ -375,3 +375,40 @@ export const ADMIN_PHONE_CHANGED: SensitiveSpec = {
 export const ADMIN_NEW_CODES: SensitiveSpec = {
   after: () => ({ kind: 'cuenta', title: 'Sacó códigos de respaldo nuevos', tags: ['Los de antes dejan de servir'] }),
 };
+
+// ---- Actividades con los líderes (punto 64, ADR 0016) ----
+
+// «Borrar entrega» (una equivocada): con el motivo; el líder vuelve a «Faltan» y la foto se borra
+export const DELETE_ACTIVITY_DELIVERY: SensitiveSpec = {
+  after: ({ res }) => ({
+    kind: 'borrado',
+    title: res?.leaderName ? `Borró la entrega de ${res.leaderName}` : 'Borró una entrega de una actividad',
+    people: 1,
+    tags: [res?.activityName ? `Actividad «${res.activityName}»` : null],
+    facts: [
+      ['Motivo', typeof res?.reason === 'string' ? res.reason : null],
+      ['Desde', 'Actividades'],
+    ],
+  }),
+};
+
+// Solo se borra una actividad sin entregas (creada por error); las demás se cierran
+export const DELETE_ACTIVITY: SensitiveSpec = {
+  after: ({ res }) => ({
+    kind: 'borrado',
+    title: res?.name ? `Borró la actividad «${res.name}»` : 'Borró una actividad',
+    tags: ['No tenía entregas'],
+  }),
+};
+
+const FIELD_VIEW_LABEL: Record<string, string> = { both: 'Visitas y Actividades', visits: 'Solo Visitas', activities: 'Solo Actividades' };
+
+// Pedagogía › Asignaciones: qué ve un pedagogo de líderes en su celular
+export const PEDAGOGO_FIELD_VIEW: SensitiveSpec = {
+  after: ({ res }) => ({
+    kind: 'cuenta',
+    title: `Cambió lo que ve en el celular ${res?.name ?? 'un pedagogo de líderes'}`,
+    people: 1,
+    facts: [['Ve en el celular', FIELD_VIEW_LABEL[res?.view] ?? null]],
+  }),
+};

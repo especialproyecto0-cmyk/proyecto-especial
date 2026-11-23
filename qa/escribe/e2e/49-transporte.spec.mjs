@@ -11,7 +11,7 @@ import { campaignWithPeople, makePoint, todayCol } from '../transporte.mjs'
 // - el Super Admin crea, corrige y desactiva un punto de la ciudad;
 // - el admin pone el día de elecciones, escoge sus puntos, el encargado y el usuario del punto;
 // - el número fijo de carros de cada coordinador (en uno o dos puntos);
-// - los carros recomendados (ADR 0016): el admin escoge quién recomienda, el coordinador recomienda sin tope y con la
+// - los carros recomendados (ADR 0017): el admin escoge quién recomienda, el coordinador recomienda sin tope y con la
 //   cédula del conductor, la placa va una sola vez, el admin agrega («La campaña»); con la lista cerrada, no;
 // - el Excel para la empresa y el día en vivo (responder un pedido de carros).
 // Pasa por pantallas del Super Admin: sin capturas, ni videos, ni trazas.

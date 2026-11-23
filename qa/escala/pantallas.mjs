@@ -83,6 +83,13 @@ const ADMIN = [
   ['graficas', '#/graficas'],
   ['pedagogia-lideres', '#/pedagogia/lideres'],
   ['pedagogia-afiliados', '#/pedagogia/afiliados'],
+  // Actividades (punto 64): la base grande las trae con escala/actividades-base.sql (la 1 abierta, 2.100 entregadas)
+  ['actividades', '#/actividades'],
+  ['actividad-coordinadores', '#/actividades?actividad=1'],
+  ['actividad-quien', '#/actividades?actividad=1&vista=quien'],
+  ['actividad-lideres', '#/actividades?actividad=1&vista=lideres'],
+  // La ficha de un líder: también sus actividades y las fotos de las entregas
+  ['ficha-lider', '#/actividades?ficha=2100000001'],
   ['llamadas', '#/llamadas'],
   ['transporte-puntos', '#/transporte/puntos'],
   ['transporte-coordinadores', '#/transporte/por-coordinador'],
@@ -110,6 +117,9 @@ const ADMIN_PHONE = [
   'transporte-dia',
   'mapa',
   'credenciales',
+  'actividad-coordinadores',
+  'actividad-lideres',
+  'ficha-lider',
 ]
 // La gente de campo, en el celular
 const FIELD = [
@@ -122,6 +132,9 @@ const FIELD = [
   ['verificador', 'carga.ver.01', '#/'],
   ['llamador', 'carga.llam.01', '#/'],
   ['pedagogo', 'carga.ped.01', '#/'],
+  // Actividades en el celular (punto 64): sus líderes de la abierta, todos de una vez (el coordinador 10, el pedagogo 200)
+  ['coordinador-actividades', 'carga.coord.001', '#/actividades'],
+  ['pedagogo-actividades', 'carga.ped.01', '#/actividades'],
 ]
 const DESK = { width: 1366, height: 900 }
 const PHONE = { width: 390, height: 844 }
@@ -151,7 +164,14 @@ const BUSY = /^Cargando|Preparando…|Consultando\.\.\./
 
 // Abre una pantalla y espera a que deje de pedir datos (1,5 s sin pedidos al servidor; hasta 60 s)
 async function measure(browser, session, role, screen, hash, phone) {
-  const context = await browser.newContext({ viewport: phone ? PHONE : DESK, locale: 'es-CO', timezoneId: 'America/Bogota' })
+  // Con la ubicación permitida: el pedagogo la necesita para abrir su panel (si no, se mediría el aviso de la ubicación)
+  const context = await browser.newContext({
+    viewport: phone ? PHONE : DESK,
+    locale: 'es-CO',
+    timezoneId: 'America/Bogota',
+    permissions: ['geolocation'],
+    geolocation: { latitude: 10.9685, longitude: -74.7813 },
+  })
   await context.addInitScript(
     ([token, user]) => {
       if (!sessionStorage.getItem('qa-set')) {

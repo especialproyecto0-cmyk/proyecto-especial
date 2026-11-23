@@ -90,7 +90,7 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
-- [ ] **Carros recomendados (punto 64, ADR 0016), al subirlo:** al arrancar, la base le pone a `transport_trusted_cars`
+- [ ] **Carros recomendados (punto 65, ADR 0017), al subirlo:** al arrancar, la base le pone a `transport_trusted_cars`
       la columna `driverCedula` y deja opcional `coordinatorCedula` (probado en local: los carros anotados se quedan).
       Después, en cada campaña que ya usaba Transporte, abrir Admin › Transporte › «Carros recomendados» y revisar
       «¿Quién puede recomendar carros?»: la primera vez queda en «Solo los que escojas» con los que tenían carros o ya
@@ -955,6 +955,16 @@ Quedaron, en orden:
       (desde cuántos iguales) se cambian en Digitadores › Coordinadores ›
       «Alertas de datos raros…». Ver
       `backend-eve/src/digitizers/coordinator-alerts.ts`.
+
+- [ ] **Actividades con los líderes** (punto 64, ADR 0016): al montar, el
+      servidor arma solo las tablas `activities` y `activity_deliveries` en
+      cada campaña y la columna `users.fieldTabs`; no hay variables nuevas.
+      Las fotos de las entregas van al mismo bucket de fotos, bajo
+      `c<campaña>/actividades/…`, con el mismo permiso firmado de siempre
+      (revisar que el CORS del bucket ya deje subir desde la dirección de la
+      app, como las demás fotos). Probar con una actividad de prueba en una
+      campaña real: el coordinador entrega desde su celular con la cámara y
+      con la galería, y sin señal.
 
 ## Funciones que quedaron para después
 

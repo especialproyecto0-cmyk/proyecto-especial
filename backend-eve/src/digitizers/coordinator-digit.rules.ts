@@ -80,6 +80,9 @@ const ALWAYS: Array<[string, RegExp]> = [
   ['*', /^\/auth(\/.*)?$/],
   // Transporte: sus carros y su inventario de confianza (cada ruta revisa el rol)
   ['*', /^\/transport\/mine(\/.*)?$/],
+  // Actividades con sus líderes (punto 64): las abre el Admin para los coordinadores, tengan o no
+  // «Mis Líderes»; cada ruta revisa el rol (el ayudante no) y que el líder sea suyo
+  ['*', /^\/activities\/mine(\/.*)?$/],
 ];
 
 export function coordinatorRouteAllowed(method: string, path: string, access: Pick<CoordinatorAccess, 'showLeaders'> | null | undefined): boolean {

@@ -142,6 +142,25 @@ export const isTransportPhotoKey = (
   typeof key === 'string' &&
   new RegExp(`^c${campaignId}/transporte/punto-${segment(pointId)}/${segment(clientId)}-[A-Za-z0-9_-]+\\.jpg$`).test(key);
 
+// La foto de una entrega de una actividad (ver activities/): una por intento del celular (mark),
+// así una foto que se corrige no le pisa el archivo a la que todavía se está viendo
+export const activityPhotoKey = (
+  activityId: number,
+  leaderCedula: string,
+  mark: string,
+  campaignId = currentCampaignId(),
+) => `c${campaignId}/actividades/act-${segment(activityId)}/${segment(leaderCedula)}/${segment(mark)}.jpg`;
+
+export const isActivityPhotoKey = (
+  key: unknown,
+  activityId: number,
+  leaderCedula: string,
+  campaignId = currentCampaignId(),
+): key is string =>
+  typeof key === 'string' &&
+  isS3Key(key) &&
+  new RegExp(`^c${campaignId}/actividades/act-${segment(activityId)}/${segment(leaderCedula)}/[A-Za-z0-9_-]{8,64}\\.jpg$`).test(key);
+
 export const thumbKeyOf = (key: string) =>
   key.replace(/^(c\d+)\//, '$1/miniaturas/');
 

@@ -2363,10 +2363,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       tocan): por eso no hace falta respaldo antes.
     - A gran escala: con 287 mil afiliados se borra por partes, para que todos sigan trabajando; se mide con la base
       grande. Lo que ya descargaron (Excel, PDF) no se puede recoger; los celulares se actualizan al abrir con señal.
-    - **Preguntas al usuario**: (1) el Historial: solo el del Super Admin («Solo lo ves tú», como «Entrar como
-      soporte») o también el de la campaña (recomendado: solo el suyo); (2) confirmar con la ventana y el número, sin
-      código de seguridad, porque se deshace (recomendado), o pedir el código; (3) al devolverlo, cruzar de una vez
-      (recomendado). Después, la maqueta.
+    - **Decidido por el usuario** («1. sí, 2. sí, 3. sí», 23 nov 2026; las tres recomendadas): (1) queda solo en el
+      Historial del Super Admin, «Solo lo ves tú», como «Entrar como soporte»; (2) se confirma con la ventana y el
+      número de afiliados, sin el código de seguridad, porque se deshace; (3) «Devolverle el censo» cruza de una vez.
+    - **Maqueta** (privada): https://claude.ai/artifact/SQWYS3L19y1BMCzW5DKiuH. La fila de cada campaña con «Quitarle
+      el censo» y la de «Sin censo» con «Devolverle el censo» (computador y celular); la ventana para quitarlo, el
+      avance por partes («van 120.000 de 246.514») y el «Listo»; la de devolverlo con lo que cruzó; lo que ve el Admin
+      (sin «Censo electoral» en el menú y el aviso en el Mapa, la Distancia al puesto, Dónde vota y la ficha); el
+      Historial y «Cruzar todas» diciendo cuál se saltó. Falta su aprobación para programar.
 
 ## 10. Historial de entregas
 

@@ -24,6 +24,8 @@ export interface BackupCampaignInfo {
   type: string;
   active: boolean;
   securityCode: string | null;
+  // Si tenía el cruce con el censo (punto 66). Los respaldos de antes no lo traen: con censo.
+  censusEnabled?: boolean;
   createdAt: string;
   counts: {
     coordinators: number;

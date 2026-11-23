@@ -20,6 +20,7 @@ import { Campaign } from '../tenancy/campaign.entity.js';
 import { deleteCampaignPhotos } from '../shared/campaign-photos.js';
 import { createS3Client, s3Settings } from '../storage/s3-settings.js';
 import { clearLegacyPhotoPaths } from '../storage/legacy-photo-paths.js';
+import { clearCrossIfCensusOff } from '../census/census-switch.js';
 import {
   BACKUP_FORMAT,
   BACKUP_ID_PATTERN,
@@ -338,6 +339,7 @@ export class BackupsService
       type: c.type,
       active: c.active,
       securityCode: c.securityCode,
+      censusEnabled: c.censusEnabled !== false,
       createdAt: createdAt.get(c.id) ?? new Date(c.createdAt).toISOString(),
       counts: counts.get(c.id) ?? {
         coordinators: 0,
@@ -677,7 +679,7 @@ export class BackupsService
     for (const t of targets.filter((t) => !this.tenancy.findCampaign(t))) {
       const info = summary.header.campaigns.find((c) => c.id === t)!;
       await this.main.query(
-        `INSERT INTO public.campaigns (id, name, type, active, "securityCode", "createdAt") VALUES ($1, $2, $3, $4, $5, $6)`,
+        `INSERT INTO public.campaigns (id, name, type, active, "securityCode", "createdAt", "censusEnabled") VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
           info.id,
           info.name,
@@ -685,6 +687,8 @@ export class BackupsService
           info.active,
           info.securityCode,
           info.createdAt,
+          // Si estaba sin censo (punto 66), vuelve sin censo; un respaldo de antes no lo dice: con censo
+          info.censusEnabled !== false,
         ],
       );
       await this.main.query(
@@ -857,6 +861,9 @@ export class BackupsService
           [t, info.name, info.type, info.securityCode, info.createdAt],
         );
         await this.resetSequences(qr, schemaFor(t));
+        // Si hoy está sin censo (el Super Admin se lo quitó, punto 66), queda sin puesto ni mesa
+        // aunque el respaldo los traiga (eso también se deja como está hoy)
+        await clearCrossIfCensusOff(qr, ident(schemaFor(t)), t);
         const expected = summary.tables
           .filter(
             (x) =>

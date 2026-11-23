@@ -24,6 +24,7 @@ import { contactPhotoKey, deletePhoto, isContactPhotoKey, photoThumbUrl, photoUp
 import { AffiliatesService } from '../affiliates/affiliates.service.js';
 import { AffiliateRemovalsService, removalText } from '../affiliates/affiliate-removals.service.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
+import { censusOnSql } from '../census/census-switch.js';
 
 // Contactos de «Mi libreta» del Visor (ver ADR 0009). Lo del Visor va por su ownerUserId; lo del
 // Admin («Del Visor») solo ve lo que el Visor le mandó (status 'pending'), nunca su libreta.
@@ -421,9 +422,13 @@ export class ContactsService {
     };
   }
 
-  // Si sale en el censo (null: esta base no tiene censo cargado, no se dice nada)
+  // Si sale en el censo (null: esta base no tiene censo cargado, o el Super Admin le quitó el
+  // censo a la campaña, punto 66: no se dice nada)
   private async censusOf(cedulas: string[]): Promise<Map<string, { mesa: string | null }> | null> {
-    const [{ loaded }] = (await this.repo.query(`SELECT EXISTS (SELECT 1 FROM census_records) AS loaded`).catch(() => [{ loaded: false }])) as Array<{ loaded: boolean }>;
+    const campaignId = tenantStorage.getStore()?.campaignId ?? null;
+    const [{ loaded }] = (await this.repo
+      .query(`SELECT EXISTS (SELECT 1 FROM census_records) AND (${censusOnSql('$1::int')}) AS loaded`, [campaignId])
+      .catch(() => [{ loaded: false }])) as Array<{ loaded: boolean }>;
     if (!loaded) return null;
     if (cedulas.length === 0) return new Map();
     const rows = (await this.repo.query(`SELECT cedula, mesa FROM census_records WHERE cedula = ANY($1)`, [cedulas])) as Array<{ cedula: string; mesa: string | null }>;

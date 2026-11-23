@@ -5,8 +5,9 @@ import StackedStatusBar from './charts/StackedStatusBar.jsx'
 import { STATUS, formatInt } from './charts/theme.js'
 import { pendingActions, percentOf, birthdayHeadline } from '../utils/homeSummary.js'
 import { STATUS_LABELS } from '../utils/pedagogyUtils.js'
-import { useCampaignHas } from '../hooks/campaignContext.js'
+import { useCampaignHas, useCensusOn } from '../hooks/campaignContext.js'
 import BigDownloadAlert from './BigDownloadAlert.jsx'
+import NoCensusNotice from './NoCensusNotice.jsx'
 
 function ModuleLink({ target, sub = null, allowedIds, onNavigate, children }) {
   if (!allowedIds.includes(target)) return null
@@ -30,6 +31,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
   const hasPhotos = useCampaignHas('photos')
   const hasPedagogy = useCampaignHas('pedagogy')
   const hasCalls = useCampaignHas('calls')
+  const censusOn = useCensusOn()
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(false)
 
@@ -102,7 +104,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
         <StatTile
           label="afiliados"
           value={structure.affiliates}
-          detail={`${percentOf(census.found, structure.affiliates)}% ya en el censo`}
+          detail={censusOn ? `${percentOf(census.found, structure.affiliates)}% ya en el censo` : undefined}
         />
         <StatTile label="líderes" value={structure.leaders} />
         <StatTile label="coordinadores" value={structure.coordinators} />
@@ -140,7 +142,9 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
       </section>
 
       <div className="grid md:grid-cols-2 gap-3">
-        <div>
+        {/* Sin censo (el Super Admin se lo quitó, punto 66): el aviso en vez de la barra */}
+        {!censusOn && <NoCensusNotice compact because="Sin el cruce no se sabe en qué puesto vota cada afiliado." />}
+        <div hidden={!censusOn}>
           <StackedStatusBar
             title="Censo"
             subtitle={

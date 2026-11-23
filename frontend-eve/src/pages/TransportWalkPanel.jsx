@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import api from '../api/axios.js'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { usePersonDetail } from '../hooks/personDetailContext.js'
+import { useCensusOn } from '../hooks/campaignContext.js'
+import NoCensusNotice from './NoCensusNotice.jsx'
 import PersonLink from './PersonLink.jsx'
 import Sheet from './Sheet.jsx'
 import { Badge, Kpi, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
@@ -487,7 +489,16 @@ function RowActions({ row, readOnly, onPlaceHome, detail }) {
   )
 }
 
-export default function TransportWalkPanel({ readOnly = false, onOpenPlaces }) {
+// Sin censo (el Super Admin se lo quitó a la campaña, punto 66) no hay puesto contra el que medir
+export default function TransportWalkPanel(props) {
+  return useCensusOn() ? (
+    <WalkPanel {...props} />
+  ) : (
+    <NoCensusNotice because="Sin el cruce no se sabe a qué puesto va cada afiliado, por eso no se puede medir la distancia." />
+  )
+}
+
+function WalkPanel({ readOnly = false, onOpenPlaces }) {
   const [mode, setMode] = useState(() => (readStore().mode === 'all' ? 'all' : 'some'))
   const [chosen, setChosen] = useState(() =>
     Array.isArray(readStore().chosen) ? readStore().chosen.filter((c) => typeof c === 'string') : [],

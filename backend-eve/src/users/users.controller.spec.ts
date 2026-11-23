@@ -26,6 +26,7 @@ describe('UsersController', () => {
         id: 3,
         name: 'Edil',
         type: 'edil',
+        censusEnabled: true,
         discreet: true,
         discreetName: 'Registro',
         neutralHost: 'registro.com',

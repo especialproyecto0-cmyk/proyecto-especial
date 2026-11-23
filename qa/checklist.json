@@ -554,6 +554,24 @@
     "what": "Agrega registros a mano al censo.",
     "expect": "Quedan guardados y se aplican al cruzar.",
     "tag": "datos"
+   },
+   {
+    "id": "cen-quitar",
+    "what": "Super Admin › Censo nacional: «Quitarle el censo» a una campaña.",
+    "expect": "La ventana dice cuántos afiliados quedan sin puesto y qué cambia; muestra el avance y «Listo». La fila queda «Sin censo» con «Devolverle el censo» y sus afiliados, sin puesto ni mesa.",
+    "tag": "datos"
+   },
+   {
+    "id": "cen-sin",
+    "what": "Entra como el Admin de la campaña sin censo.",
+    "expect": "No sale «Censo electoral» ni puede cruzar; Inicio, Mapa, Transporte › Distancia y Puestos, e Informes dicen «Esta campaña no tiene el cruce con el censo».",
+    "tag": null
+   },
+   {
+    "id": "cen-devolver",
+    "what": "«Devolverle el censo» a esa campaña.",
+    "expect": "La cruza de una vez y dice cuántos quedaron en censo; el Admin vuelve a ver «Censo electoral».",
+    "tag": "datos"
    }
   ]
  },

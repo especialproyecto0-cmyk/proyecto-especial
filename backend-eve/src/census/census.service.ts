@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { DBFFile } from 'dbffile';
@@ -14,6 +14,8 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { censusFileInfo, ensureCensusFile, saveCensusFile } from './census-files.js';
 import { findInParts, inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
+import { tenantStorage } from '../tenancy/tenant-context.js';
+import { CENSUS_OFF_MESSAGE, censusOnSql } from './census-switch.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -59,6 +61,15 @@ export class CensusService {
     // Si hay una importación en curso y cuánto lleva: en la base, para que con
     // varios servidores cualquiera lo vea (ver PlatformJobs).
     private readonly jobs: Jobs;
+
+    // Una campaña sin censo (punto 66, ver census-switch.ts) no cruza ni ve el estado del censo.
+    // El Super Admin, sin campaña en su pedido, pasa. Se lee de la base en ese momento.
+    async assertCensusOn(): Promise<void> {
+        const campaignId = tenantStorage.getStore()?.campaignId;
+        if (campaignId === undefined) return;
+        const rows = (await this.censusRecordsRepository.manager.query(`SELECT ${censusOnSql('$1')} AS enabled`, [campaignId])) as Array<{ enabled: boolean }>;
+        if (rows[0]?.enabled === false) throw new ForbiddenException(CENSUS_OFF_MESSAGE);
+    }
 
     async getStatus() {
         return {
@@ -245,6 +256,7 @@ export class CensusService {
     // carga) no recalcula los votantes por puesto — eso es del censo, igual
     // para todas, y ya lo deja hecho el cruce completo.
     async crossAffiliates(options: { skipVoterCounts?: boolean } = {}): Promise<{ total: number; found: number; notFound: number; extraApplied: number }> {
+        await this.assertCensusOn();
         if (!(await ensureCensusFile(DIVIPOL_PATH))) {
             throw new BadRequestException('Falta el archivo divipol.DBF. Súbelo primero.');
         }
@@ -483,6 +495,9 @@ export class CensusService {
 
     private async saveBatch(batch: CrossResult[]): Promise<void> {
         const values: any[] = [];
+        // Si mientras cruza le quitan el censo a la campaña (punto 66), los lotes que faltan ya no
+        // guardan nada: cada uno revisa en la base, en ese momento, que la campaña lo tenga.
+        const campaignId = tenantStorage.getStore()?.campaignId;
         const placeholders = batch.map((u, i) => {
             const b = i * 10;
             values.push(u.cedula, u.dept, u.muni, u.zone, u.loc, u.place, u.addr, u.table, u.status, u.key);
@@ -502,8 +517,8 @@ export class CensusService {
                 "crossedAt" = NOW(),
                 "votingPlaceKey" = v.key
              FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, dept, muni, zone, loc, place, addr, tbl, status, key)
-             WHERE a."personCedula" = v.cedula`,
-            values,
+             WHERE a."personCedula" = v.cedula${campaignId === undefined ? '' : ` AND ${censusOnSql(`$${values.length + 1}`)}`}`,
+            campaignId === undefined ? values : [...values, campaignId],
         );
     }
 

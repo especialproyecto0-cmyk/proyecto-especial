@@ -6,6 +6,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
+import { clearCrossIfCensusOff } from '../census/census-switch.js';
 import { existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
 import {
   str,
@@ -149,6 +150,8 @@ export class PersonRestoreService {
       await this.insertRows(qr, schema, 'affiliates', ops.insertAffiliates);
       for (const m of ops.moveAffiliates)
         await qr.query(`UPDATE ${ident(schema)}.affiliates SET "leaderCedula" = $2 WHERE "personCedula" = $1`, [m.cedula, m.leaderCedula]);
+      // Si hoy está sin censo (punto 66), los que vuelven quedan sin puesto ni mesa
+      if (ops.insertAffiliates.length > 0) await clearCrossIfCensusOff(qr, ident(schema), campaignId);
       // La cuenta, sin su número de antes (ese número ya puede ser de otra)
       await this.insertRows(qr, schema, 'users', ops.insertUsers, ['id']);
       // En la ficha queda anotado de dónde volvió

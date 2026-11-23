@@ -4,6 +4,10 @@ import { setUploadBlocker } from '../utils/uploadBlockerStore.js'
 import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { showError, showInfo } from '../utils/notice.js'
+import CensusSwitchDialog from './CensusSwitchDialog.jsx'
+
+const formatCount = (n) => (n ?? 0).toLocaleString('es-CO')
+const formatDay = (at) => new Date(at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' })
 
 // Punto de partida: 'not_crossed' es el valor por defecto de TODO afiliado nuevo,
 // venga de Excel o de "Manual" — nadie lo pone a mano, así que contar cuántos
@@ -35,6 +39,8 @@ function CensusPanel({ onCountChange, platform = false }) {
     const [campaignStats, setCampaignStats] = useState([]) // solo Super Admin: una fila por campaña
     const [crossAllResults, setCrossAllResults] = useState(null)
     const [crossingCampaign, setCrossingCampaign] = useState(null) // id de la campaña que se está cruzando sola
+    // Solo Super Admin: la ventana de quitarle o devolverle el censo a una campaña (punto 66)
+    const [switching, setSwitching] = useState(null) // { mode: 'off' | 'on', campaign }
     const [uploadNotice, setUploadNotice] = useState('')
 
     const [reimporting, setReimporting] = useState(false)
@@ -54,6 +60,14 @@ function CensusPanel({ onCountChange, platform = false }) {
     // Refresco silencioso: si agregas afiliados desde otra pestaña del navegador
     // (o alguien más lo hace), el indicador se pone al día solo.
     useVisibleInterval(loadCrossStats, 30_000)
+
+    // Mientras a una campaña se le está quitando el censo, la lista dice cómo va (cada 2 s)
+    const removing = campaignStats.some((c) => c.removing)
+    useEffect(() => {
+        if (!removing) return undefined
+        const t = setTimeout(loadCrossStats, 2000)
+        return () => clearTimeout(t)
+    }, [removing, campaignStats]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Si recargaste la página (o la abriste en otra pestaña) mientras la
     // importación seguía corriendo en el servidor, esto retoma la pantalla de
@@ -137,7 +151,9 @@ function CensusPanel({ onCountChange, platform = false }) {
             if (platform) {
                 const { data } = await api.get('/platform/census/cross-stats')
                 setCampaignStats(data)
-                setCrossStats({ total: data.reduce((n, c) => n + c.total, 0), pending: data.reduce((n, c) => n + c.notCrossed, 0) })
+                // Las que están sin censo (punto 66) no cuentan como «sin cruzar»: no se cruzan
+                const withCensus = data.filter((c) => c.censusEnabled !== false)
+                setCrossStats({ total: data.reduce((n, c) => n + c.total, 0), pending: withCensus.reduce((n, c) => n + c.notCrossed, 0) })
                 return
             }
             const { data } = await api.get('/census/cross-stats')
@@ -279,6 +295,14 @@ function CensusPanel({ onCountChange, platform = false }) {
     return (
         <div>
             <UploadBlockingOverlay />
+            {switching && (
+                <CensusSwitchDialog
+                    mode={switching.mode}
+                    campaign={switching.campaign}
+                    onChanged={loadCrossStats}
+                    onClose={() => setSwitching(null)}
+                />
+            )}
 
             <div className="flex items-center gap-3 mb-1">
                 <h2 className="text-lg font-bold text-gray-800">Censo Electoral</h2>
@@ -360,31 +384,89 @@ function CensusPanel({ onCountChange, platform = false }) {
                 <p className="text-xs text-gray-500 mb-3">
                     Busca a cada Afiliado en el censo y llena su puesto de votación, dirección y mesa. Puedes repetirlo cada vez que
                     actualices los archivos{platform ? ', con todas las campañas o solo con una.' : '.'}
+                    {platform &&
+                        ' Si a una campaña no le corresponde el censo, quítaselo: sus afiliados quedan sin puesto ni mesa y ella no puede volver a cruzar hasta que se lo devuelvas.'}
                 </p>
 
                 {platform && campaignStats.length > 0 && (
                     <div className="mb-3 divide-y divide-gray-100 border border-gray-100 rounded">
-                        {campaignStats.map((c) => (
-                            <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-                                <span className="text-gray-800 flex-1 min-w-0">{c.name}</span>
-                                <span className="text-xs text-gray-500">
-                                    <span className="text-green-700">{c.found.toLocaleString('es-CO')} en censo</span> ·{' '}
-                                    <span className="text-red-600">{c.notFound.toLocaleString('es-CO')} no encontrados</span>
-                                    {c.notCrossed > 0 && (
-                                        <span className="text-amber-600"> · {c.notCrossed.toLocaleString('es-CO')} sin cruzar</span>
+                        {campaignStats.map((c) => {
+                            // Sin censo (punto 66): ya no cruza; se le devuelve desde aquí
+                            const off = c.censusEnabled === false
+                            const left = c.found + c.notFound
+                            return (
+                                <div key={c.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm ${off ? 'bg-gray-50' : ''}`}>
+                                    <span className="text-gray-800 flex-1 min-w-0">
+                                        {c.name}
+                                        {off && (
+                                            <span className="ml-2 inline-block text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 font-medium">Sin censo</span>
+                                        )}
+                                    </span>
+                                    {off ? (
+                                        <span className="text-xs text-gray-600">
+                                            {c.removing
+                                                ? `Quitando… van ${formatCount(c.removing.done)} de ${formatCount(c.removing.total)}`
+                                                : left > 0
+                                                  ? `Faltan ${formatCount(left)} por quitar`
+                                                  : `${formatCount(c.total)} afiliados, todos sin cruzar${c.censusOffAt ? ` · se lo quitaste el ${formatDay(c.censusOffAt)}` : ''}`}
+                                        </span>
+                                    ) : (
+                                        <span className="text-xs text-gray-500">
+                                            <span className="text-green-700">{c.found.toLocaleString('es-CO')} en censo</span> ·{' '}
+                                            <span className="text-red-600">{c.notFound.toLocaleString('es-CO')} no encontrados</span>
+                                            {c.notCrossed > 0 && (
+                                                <span className="text-amber-600"> · {c.notCrossed.toLocaleString('es-CO')} sin cruzar</span>
+                                            )}
+                                        </span>
                                     )}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => handleCrossCampaign(c)}
-                                    disabled={!canCross || crossing || crossingCampaign !== null}
-                                    className="min-h-9 px-3 rounded-full border border-green-600 text-green-700 text-xs font-medium hover:bg-green-50 disabled:opacity-40"
-                                    aria-label={`Cruzar solo ${c.name}`}
-                                >
-                                    {crossingCampaign === c.id ? 'Cruzando...' : 'Cruzar solo esta'}
-                                </button>
-                            </div>
-                        ))}
+                                    <span className="flex flex-wrap gap-2">
+                                        {off ? (
+                                            <>
+                                                {!c.removing && left > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSwitching({ mode: 'off', campaign: c })}
+                                                        className="min-h-9 px-3 rounded-full border border-gray-300 text-red-700 text-xs font-medium hover:bg-red-50"
+                                                    >
+                                                        Terminar de quitar
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSwitching({ mode: 'on', campaign: c })}
+                                                    disabled={!!c.removing || crossing || crossingCampaign !== null}
+                                                    className="min-h-9 px-3 rounded-full bg-purple-600 text-white text-xs font-medium hover:bg-purple-700 disabled:opacity-40"
+                                                    aria-label={`Devolverle el censo a ${c.name}`}
+                                                >
+                                                    Devolverle el censo
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleCrossCampaign(c)}
+                                                    disabled={!canCross || crossing || crossingCampaign !== null}
+                                                    className="min-h-9 px-3 rounded-full border border-green-600 text-green-700 text-xs font-medium hover:bg-green-50 disabled:opacity-40"
+                                                    aria-label={`Cruzar solo ${c.name}`}
+                                                >
+                                                    {crossingCampaign === c.id ? 'Cruzando...' : 'Cruzar solo esta'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSwitching({ mode: 'off', campaign: c })}
+                                                    disabled={crossing || crossingCampaign !== null}
+                                                    className="min-h-9 px-3 rounded-full border border-gray-300 text-red-700 text-xs font-medium hover:bg-red-50 disabled:opacity-40"
+                                                    aria-label={`Quitarle el censo a ${c.name}`}
+                                                >
+                                                    Quitarle el censo
+                                                </button>
+                                            </>
+                                        )}
+                                    </span>
+                                </div>
+                            )
+                        })}
                     </div>
                 )}
 
@@ -431,9 +513,11 @@ function CensusPanel({ onCountChange, platform = false }) {
                         {crossAllResults.map((c) => (
                             <p key={c.id} className={c.ok ? 'text-gray-700' : 'text-red-600'}>
                                 <strong>{c.name}:</strong>{' '}
-                                {c.ok
-                                    ? `${c.found} encontrados, ${c.notFound} no encontrados (de ${c.total})`
-                                    : `no se pudo cruzar — ${c.error}`}
+                                {c.skipped
+                                    ? 'se saltó, está sin censo'
+                                    : c.ok
+                                      ? `${c.found} encontrados, ${c.notFound} no encontrados (de ${c.total})`
+                                      : `no se pudo cruzar — ${c.error}`}
                             </p>
                         ))}
                     </div>

@@ -959,6 +959,16 @@ Quedaron, en orden:
       campaña real: el coordinador entrega desde su celular con la cámara y
       con la galería, y sin señal.
 
+- [ ] **Quitarle el censo a una campaña** (punto 66, ADR 0018): al montar, el
+      servidor agrega solo las columnas `campaigns."censusEnabled"` (todas
+      quedan con el censo, como hoy) y `campaigns."censusOffAt"`; no hay
+      variables nuevas. Con varios servidores, el Admin de otro servidor deja
+      de poder cruzar de una vez (se revisa en la base), y su menú cambia con
+      el próximo «sigo aquí» (30 s). Probar en una campaña de prueba:
+      «Quitarle el censo», ver que su Admin ya no vea «Censo electoral» y que
+      el Mapa diga que no tiene el cruce; «Devolverle el censo» y ver que
+      quede cruzada como antes.
+
 ## Funciones que quedaron para después
 
 - [x] **Datos personales en las tarjetas del Pedagogo de Afiliados**

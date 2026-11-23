@@ -115,7 +115,9 @@ function App() {
     function onCampaign(event) {
       if (!event.detail) return
       rememberLook(event.detail)
-      if (sameCampaignLook(user.campaign, event.detail)) {
+      // …y si el Super Admin le quitó o le devolvió el censo a la campaña (punto 66)
+      const sameCensus = (user.campaign?.censusEnabled !== false) === (event.detail.censusEnabled !== false)
+      if (sameCampaignLook(user.campaign, event.detail) && sameCensus) {
         applyLook(lookForUser(user))
         return
       }

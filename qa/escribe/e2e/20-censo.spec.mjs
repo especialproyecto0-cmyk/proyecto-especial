@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
-import { session } from '../../lib/api.mjs'
+import { request, session } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
 import { enterAs, expectHealthy, getOk, makeAffiliate, saved } from '../lib.mjs'
 
@@ -94,8 +94,9 @@ test('[cen-subir] [cen-estado] El Super Admin sube censo.DBF y divipol.DBF; el A
   await inputs.nth(0).setInputFiles(files.censo)
   await inputs.nth(1).setInputFiles(files.divipol)
   await page.getByRole('button', { name: 'Subir archivo(s)' }).click()
-  // Termina sin trabarse: el conteo de la base llega al del archivo
-  await expect(page.getByText(`${total.toLocaleString('es-CO')} registros`)).toBeVisible({ timeout: 120_000 })
+  // Termina sin trabarse: el conteo de la base llega al del archivo. Exacto: mientras importa, el
+  // avance («… 0 de 20 registros.») y el conteo de antes (ej. «520 registros») también lo traen.
+  await expect(page.getByText(`${total.toLocaleString('es-CO')} registros`, { exact: true })).toBeVisible({ timeout: 120_000 })
   const notice = page.getByRole('button', { name: /^(Entendido|Listo|Cerrar)$/ })
   if (await notice.count()) await notice.first().click()
   await expectHealthy(page, w)
@@ -107,7 +108,7 @@ test('[cen-subir] [cen-estado] El Super Admin sube censo.DBF y divipol.DBF; el A
   await ap.goto('/#/censo')
   await settle(ap, 800)
   await expect(ap.getByText('Archivos actuales')).toBeVisible()
-  await expect(ap.getByText(`${total.toLocaleString('es-CO')} registros`)).toBeVisible()
+  await expect(ap.getByText(`${total.toLocaleString('es-CO')} registros`, { exact: true })).toBeVisible()
   await expectHealthy(ap, aw)
   await admin.close()
 })
@@ -188,5 +189,77 @@ test('[ext-subir] Compara una base externa: cuántas coinciden con afiliados y c
   await expect(box('Cédulas en la lista')).toContainText(String(mine.length + strangers.length))
   await expect(box('Coinciden con un afiliado')).toContainText(String(mine.length))
   await expect(box('No coinciden')).toContainText(String(strangers.length))
+  await expectHealthy(page, w)
+})
+
+// Punto 66 (ADR 0018): el Super Admin le quita el cruce con el censo a una campaña y se lo devuelve.
+// Al final la campaña queda otra vez con el censo y cruzada, como la dejó [cen-cruzar].
+async function toCensus(page) {
+  await page.goto('/')
+  await settle(page, 800)
+  await page
+    .getByRole('button', { name: 'Censo nacional' })
+    .or(page.getByRole('tab', { name: 'Censo nacional' }))
+    .first()
+    .click()
+  await settle(page)
+}
+
+test('[cen-quitar] El Super Admin le quita el censo a una campaña: sus afiliados quedan sin puesto', async ({ page }) => {
+  test.skip(!shared.leader, 'necesita el censo de [cen-subir]')
+  const name = (await session('admin')).user.campaign.name
+  expect(await crossOf(shared.leader, shared.inCenso.cedula), 'antes, cruzado').toBe('found')
+  // Cómo estaban (el de afuera ya puede estar «en censo» por el registro a mano de [cen-mano])
+  shared.beforeOff = { outside: await crossOf(shared.leader, shared.outside.cedula) }
+  const w = await enterAs(page, 'superadmin')
+  await toCensus(page)
+  await page.getByRole('button', { name: `Quitarle el censo a ${name}` }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(`¿Quitarle el censo a ${name}?`)).toBeVisible()
+  await expect(dialog.getByText('El Admin deja de ver «Censo electoral».')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Quitarle el censo' }).click()
+  await expect(dialog.getByText(/ya no tiene censo/)).toBeVisible({ timeout: 60_000 })
+  await dialog.getByRole('button', { name: 'Entendido' }).click()
+  await expect(page.getByRole('button', { name: `Devolverle el censo a ${name}` })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Quitarle el censo a ${name}` })).toHaveCount(0)
+  expect(await crossOf(shared.leader, shared.inCenso.cedula), 'después, sin cruzar').toBe('not_crossed')
+  expect(await crossOf(shared.leader, shared.outside.cedula), 'el no encontrado también').toBe('not_crossed')
+  await expectHealthy(page, w)
+})
+
+test('[cen-sin] La campaña sin censo: el Admin no lo ve ni cruza, y lo que usa el puesto lo dice', async ({ page }) => {
+  test.skip(!shared.leader, 'necesita [cen-quitar]')
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/inicio')
+  await expect(page.getByText('Esta campaña no tiene el cruce con el censo').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: 'Censo electoral' })).toHaveCount(0)
+  await page.goto('/#/mapa')
+  await expect(page.getByText(/por eso el mapa no muestra puestos ni cobertura/)).toBeVisible()
+  await page.goto('/#/informes?informe=distribucion-por-puesto')
+  await expect(page.getByText(/este informe no tiene datos/)).toBeVisible()
+  await page.goto('/#/transporte/distancia')
+  await expect(page.getByText(/no se puede medir la distancia/)).toBeVisible()
+  const cross = await request('POST', '/census/cross', { role: 'admin' })
+  expect(cross.status, 'el servidor tampoco la deja cruzar').toBe(403)
+  expect(await crossOf(shared.leader, shared.inCenso.cedula)).toBe('not_crossed')
+  await expectHealthy(page, w)
+})
+
+test('[cen-devolver] El Super Admin le devuelve el censo: se cruza de una vez', async ({ page }) => {
+  test.skip(!shared.leader, 'necesita [cen-quitar]')
+  const name = (await session('admin')).user.campaign.name
+  const w = await enterAs(page, 'superadmin')
+  await toCensus(page)
+  await page.getByRole('button', { name: `Devolverle el censo a ${name}` }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(`¿Devolverle el censo a ${name}?`)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Devolverle el censo y cruzar' }).click()
+  await expect(dialog.getByText(`Listo: ${name} tiene el censo otra vez`)).toBeVisible({ timeout: 60_000 })
+  await expect(dialog.getByText('en censo')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Entendido' }).click()
+  await expect(page.getByRole('button', { name: `Quitarle el censo a ${name}` })).toBeVisible()
+  expect(await crossOf(shared.leader, shared.inCenso.cedula), 'cruzado otra vez').toBe('found')
+  expect(await crossOf(shared.leader, shared.outside.cedula), 'el de afuera, como estaba').toBe(shared.beforeOff.outside)
+  expect((await request('GET', '/census/status', { role: 'admin' })).status, 'el Admin vuelve a ver su censo').toBe(200)
   await expectHealthy(page, w)
 })

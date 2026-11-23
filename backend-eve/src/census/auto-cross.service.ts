@@ -29,7 +29,10 @@ export class AutoCrossService {
   // Desde fuera de una petición de la campaña (ej. el Super Admin integró
   // gente en ella). Solo las Edil: las demás cruzan desde su pantalla.
   schedule(campaignId: number): void {
-    if (this.tenancy.findCampaign(campaignId)?.type !== 'edil') return;
+    const campaign = this.tenancy.findCampaign(campaignId);
+    if (campaign?.type !== 'edil') return;
+    // Sin censo (el Super Admin se lo quitó, punto 66): no se cruza
+    if (campaign.censusEnabled === false) return;
     if (this.running.has(campaignId)) {
       this.again.add(campaignId);
       return;

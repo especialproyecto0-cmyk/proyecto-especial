@@ -8,6 +8,9 @@ import { VotingPlace } from '../voting-places/voting-place.entity.js';
 import { CensusExtraRecord } from './census-extra-record.entity.js';
 import { CensusRecord } from './census-record.entity.js';
 import { readDbfRecords } from '../scripts/dbf.js';
+import { ForbiddenException } from '@nestjs/common';
+import { tenantStorage } from '../tenancy/tenant-context.js';
+import { CENSUS_OFF_MESSAGE } from './census-switch.js';
 
 // census.service.ts nunca toca archivos de verdad en las pruebas — se
 // mockean 'fs' (existsSync), 'dbffile' (DBFFile.open, solo para divipol.dbf
@@ -365,6 +368,49 @@ describe('CensusService', () => {
       const parts = vi.mocked(extraRecordsRepository.upsert).mock.calls.map(([part]) => part as Array<{ cedula: string; placeName: string }>);
       expect(parts.map((p) => p.length)).toEqual([2_000, 2_000, 500]);
       expect(parts.flat().find((r) => r.cedula === '7')?.placeName).toBe('OTRO');
+    });
+  });
+
+  // Punto 66 (ADR 0018): una campaña a la que el Super Admin le quitó el censo no cruza, ni
+  // desde su pantalla ni desde la del Super Admin, y un cruce que ya iba deja de guardar.
+  describe('campaña sin censo (punto 66)', () => {
+    const inCampaign = <T>(campaignId: number, fn: () => Promise<T>) => tenantStorage.run({ campaignId, dataSource: {} as never }, fn);
+    const oneDivipol = () =>
+      vi.mocked(DBFFile.open).mockResolvedValue({
+        readRecords: vi.fn().mockResolvedValue([
+          { DIVDEP: 1, DIVMUN: 1, DIVZON: 1, DIVPUE: 1, DIVNOMDEP: 'ATLANTICO', DIVNOMMUN: 'BARRANQUILLA', DIVNOMPUE: 'PUESTO', DIVDIRPUE: 'CALLE', DIVNOMLOC: 'NORTE' },
+        ]),
+      } as any);
+    const records = [{ cedula: 'A100', depCode: '01', munCode: '001', zonCode: '01', pueCode: '01', mesa: '5' }];
+
+    it('sin censo: no cruza, con el mensaje para el Admin, y no toca a nadie', async () => {
+      oneDivipol();
+      const { service, censusRecordsManagerQuery, affiliatesManagerQuery } = buildService({ affiliateRows: [{ personCedula: 'A100' }], censusRecords: records });
+      censusRecordsManagerQuery.mockResolvedValueOnce([{ enabled: false }]);
+      await expect(inCampaign(4, () => service.crossAffiliates())).rejects.toThrow(ForbiddenException);
+      expect(censusRecordsManagerQuery.mock.calls[0][0]).toContain('"censusEnabled"');
+      expect(censusRecordsManagerQuery.mock.calls[0][1]).toEqual([4]);
+      expect(affiliatesManagerQuery).not.toHaveBeenCalled();
+      censusRecordsManagerQuery.mockResolvedValueOnce([{ enabled: false }]);
+      await expect(inCampaign(4, () => service.assertCensusOn())).rejects.toThrow(CENSUS_OFF_MESSAGE);
+    });
+
+    it('con censo: cruza, y cada lote revisa en la base que la campaña lo siga teniendo', async () => {
+      oneDivipol();
+      const { service, censusRecordsManagerQuery, affiliatesManagerQuery } = buildService({ affiliateRows: [{ personCedula: 'A100' }], censusRecords: records });
+      censusRecordsManagerQuery.mockResolvedValueOnce([{ enabled: true }]);
+      const summary = await inCampaign(4, () => service.crossAffiliates());
+      expect(summary).toMatchObject({ total: 1, found: 1 });
+      const [sql, values] = affiliatesManagerQuery.mock.calls[0];
+      expect(sql).toContain(`AND COALESCE((SELECT c."censusEnabled" FROM public.campaigns c WHERE c.id = $11), true)`);
+      expect(values).toHaveLength(11);
+      expect(values[10]).toBe(4);
+    });
+
+    it('el Super Admin (sin campaña en su pedido) no pasa por la revisión', async () => {
+      const { service, censusRecordsManagerQuery } = buildService({ affiliateRows: [] });
+      await service.assertCensusOn();
+      expect(censusRecordsManagerQuery).not.toHaveBeenCalled();
     });
   });
 });

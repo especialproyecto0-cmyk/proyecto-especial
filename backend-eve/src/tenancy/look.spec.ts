@@ -97,7 +97,7 @@ describe('lo que recibe la app de quien entra (va con su campaña)', () => {
     expect(userLook(undefined)).toEqual(NO_LOOK);
     // Apagado, «sin nada» y el ícono no se mandan
     expect(userLook({ ...OFF, bare: true, icon: { id: 'hoja', color: '#2f6f4e', v: 3 } })).toEqual(NO_LOOK);
-    expect(campaignForUser(campaign(), OFF)).toEqual({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil', ...NO_LOOK });
+    expect(campaignForUser(campaign(), OFF)).toEqual({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil', censusEnabled: true, ...NO_LOOK });
   });
 
   it('prendido: el nombre («Registro» si va vacío) y la dirección neutra, en cualquier campaña', () => {
@@ -111,7 +111,14 @@ describe('lo que recibe la app de quien entra (va con su campaña)', () => {
     });
     // Lo de antes por campaña ya no cuenta
     expect(campaignForUser(campaign({ discreet: true, discreetName: 'Vieja' }), OFF)).toMatchObject({ discreet: false, discreetName: null });
-    expect(campaignInfo(campaign({ discreet: true }))).toEqual({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil' });
+    expect(campaignInfo(campaign({ discreet: true }))).toEqual({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil', censusEnabled: true });
+  });
+
+  // Punto 66: la app sabe si la campaña tiene el cruce con el censo (el «sigo aquí» lo trae)
+  it('dice si la campaña está sin censo', () => {
+    expect(campaignInfo(campaign({ censusEnabled: false }))).toMatchObject({ censusEnabled: false });
+    expect(campaignForUser(campaign({ censusEnabled: false }), OFF)).toMatchObject({ censusEnabled: false });
+    expect(campaignInfo(campaign({ censusEnabled: true }))).toMatchObject({ censusEnabled: true });
   });
 
   it('la primera vez: si alguna campaña estaba discreta, queda prendido para todas', () => {

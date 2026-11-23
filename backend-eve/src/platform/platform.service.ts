@@ -307,16 +307,29 @@ export class PlatformService {
     const byId = new Map(rows.map((r) => [Number(r.id), r]));
     return campaigns.map((c) => {
       const r = byId.get(c.id);
-      return { ...campaignInfo(c), total: r?.total ?? 0, found: r?.found ?? 0, notFound: r?.notFound ?? 0, notCrossed: r?.notCrossed ?? 0 };
+      return {
+        ...campaignInfo(c),
+        // Desde cuándo está sin censo (punto 66; campaignInfo dice si lo tiene)
+        censusOffAt: c.censusEnabled === false ? (c.censusOffAt ?? null) : null,
+        total: r?.total ?? 0,
+        found: r?.found ?? 0,
+        notFound: r?.notFound ?? 0,
+        notCrossed: r?.notCrossed ?? 0,
+      };
     });
   }
 
   // Cruza TODAS las campañas contra el censo (después de actualizarlo). Una
-  // por una; si una falla, se sigue con las demás y se dice cuál.
+  // por una; si una falla, se sigue con las demás y se dice cuál. Las que
+  // están sin censo (punto 66) se saltan y se dice.
   async crossAllCampaigns() {
-    const results: Array<{ id: number; name: string; ok: boolean; found?: number; notFound?: number; total?: number; error?: string }> = [];
+    const results: Array<{ id: number; name: string; ok: boolean; skipped?: boolean; found?: number; notFound?: number; total?: number; error?: string }> = [];
     let first = true;
     for (const campaign of await this.tenancy.refreshCampaigns()) {
+      if (campaign.censusEnabled === false) {
+        results.push({ id: campaign.id, name: campaign.name, ok: true, skipped: true });
+        continue;
+      }
       try {
         // Los votantes por puesto (cobertura del mapa) son del censo, iguales
         // para todas: se recalculan una sola vez, con la primera.
@@ -335,6 +348,7 @@ export class PlatformService {
   async crossCampaign(campaignId: number) {
     const campaign = (await this.tenancy.refreshCampaigns()).find((c) => c.id === campaignId);
     if (!campaign) throw new NotFoundException('Esa campaña no existe');
+    if (campaign.censusEnabled === false) throw new BadRequestException(`«${campaign.name}» está sin censo: devuélveselo para cruzarla.`);
     const r = await this.tenancy.run(campaign.id, () => this.censusService.crossAffiliates());
     return { id: campaign.id, name: campaign.name, ok: true, found: r.found, notFound: r.notFound, total: r.total };
   }

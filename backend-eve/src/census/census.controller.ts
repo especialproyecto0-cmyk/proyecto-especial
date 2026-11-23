@@ -27,9 +27,12 @@ if (!existsSync(CENSUS_DIR)) {
 export class CensusController {
     constructor(private readonly censusService: CensusService) { }
 
+    // Lo que usa el Admin: si el Super Admin le quitó el censo a su campaña (punto 66), no
+    // (assertCensusOn; el Super Admin, sin campaña en su pedido, pasa)
     @Get('status')
     @Roles('admin', 'superadmin')
-    getStatus() {
+    async getStatus() {
+        await this.censusService.assertCensusOn();
         return this.censusService.getStatus();
     }
 
@@ -37,7 +40,8 @@ export class CensusController {
     // para el chip "X sin cruzar" del panel — no manda los afiliados completos.
     @Get('cross-stats')
     @Roles('admin')
-    getCrossStats() {
+    async getCrossStats() {
+        await this.censusService.assertCensusOn();
         return this.censusService.getCrossStats();
     }
 
@@ -87,7 +91,8 @@ export class CensusController {
     // censo.dbf a la base de datos (arrancada al subir el archivo o al reimportar).
     @Get('censo-import-status')
     @Roles('admin', 'superadmin')
-    getCensoImportStatus() {
+    async getCensoImportStatus() {
+        await this.censusService.assertCensusOn();
         return this.censusService.getCensoImportStatus();
     }
 
@@ -117,7 +122,8 @@ export class CensusController {
     // mano" hay guardados en el panel de Censo Electoral
     @Get('extra-records/count')
     @Roles('admin', 'superadmin')
-    getExtraRecordsCount() {
+    async getExtraRecordsCount() {
+        await this.censusService.assertCensusOn();
         return this.censusService.getExtraRecordsCount();
     }
 

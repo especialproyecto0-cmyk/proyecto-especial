@@ -238,9 +238,11 @@ export class AuthService {
   }
 }
 // Lo que el frontend necesita saber de la campaña de quien inició sesión
+// censusEnabled: si tiene el cruce con el censo (punto 66); el «sigo aquí» lo trae, así el Admin
+// deja de ver «Censo electoral» sin volver a entrar
 export function campaignInfo(campaign: Campaign | undefined) {
   if (!campaign) return null;
-  return { id: campaign.id, name: campaign.name, type: campaign.type };
+  return { id: campaign.id, name: campaign.name, type: campaign.type, censusEnabled: campaign.censusEnabled !== false };
 }
 
 // Lo mismo, más cómo debe verse la app: el modo discreto es de toda la app (ver docs/adr/0015

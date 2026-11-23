@@ -4,6 +4,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { PlatformService } from './platform.service.js';
 import { CampaignOpsService } from './campaign-ops.service.js';
+import { CensusSwitchService } from './census-switch.service.js';
 import type { CampaignUpdate, CreateCampaignInput } from './platform.service.js';
 import { describeDevice } from '../auth/session-device.js';
 import { clientConnection } from '../auth/client-connection.js';
@@ -16,6 +17,7 @@ export class PlatformController {
   constructor(
     private readonly platformService: PlatformService,
     private readonly campaignOps: CampaignOpsService,
+    private readonly censusSwitch: CensusSwitchService,
   ) {}
 
   @Get('campaigns')
@@ -98,7 +100,28 @@ export class PlatformController {
   @Get('census/cross-stats')
   @Roles('superadmin')
   censusCrossStats() {
-    return this.platformService.censusCrossStats();
+    return this.censusSwitch.crossStats();
+  }
+
+  // Quitarle el cruce con el censo a una campaña, o devolvérselo (punto 66, ADR 0018).
+  // POST …/off arranca y responde de una vez (sigue sola, por partes); GET …/off, cómo va.
+  // POST …/on se lo devuelve y la cruza.
+  @Post('census/campaigns/:id/off')
+  @Roles('superadmin')
+  censusOff(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.censusSwitch.turnOff(id, { username: req.user.username, device: describeDevice(req.headers?.['user-agent']) });
+  }
+
+  @Get('census/campaigns/:id/off')
+  @Roles('superadmin')
+  censusOffStatus(@Param('id', ParseIntPipe) id: number) {
+    return this.censusSwitch.status(id);
+  }
+
+  @Post('census/campaigns/:id/on')
+  @Roles('superadmin')
+  censusOn(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.censusSwitch.turnOn(id, { username: req.user.username, device: describeDevice(req.headers?.['user-agent']) });
   }
 
   @Post('census/cross-all')

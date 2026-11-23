@@ -425,6 +425,9 @@ GET    /platform/campaigns/:id/people                                   superadm
 POST   /platform/campaigns/:id/reset-admin-password                     superadmin
 GET    /platform/campaigns/:id/structure                                superadmin
 GET    /platform/campaigns/:id/tree                                     superadmin
+GET    /platform/census/campaigns/:id/off                               superadmin
+POST   /platform/census/campaigns/:id/off                               superadmin
+POST   /platform/census/campaigns/:id/on                                superadmin
 POST   /platform/census/cross-all                                       superadmin
 GET    /platform/census/cross-stats                                     superadmin
 POST   /platform/census/cross/:id                                       superadmin

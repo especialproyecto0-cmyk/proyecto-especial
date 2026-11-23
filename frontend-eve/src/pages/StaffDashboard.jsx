@@ -6,7 +6,8 @@ import useDashboardNav from '../hooks/useDashboardNav.js'
 import useHeartbeat from '../hooks/useHeartBeat.js'
 import { menuFor } from '../utils/navigation.js'
 import { campaignHas } from '../utils/campaignFeatures.js'
-import { CampaignContext } from '../hooks/campaignContext.js'
+import { CampaignContext, CensusContext } from '../hooks/campaignContext.js'
+import NoCensusNotice from './NoCensusNotice.jsx'
 import api from '../api/axios.js'
 import { useNotebookSync } from '../utils/notebookSync.js'
 import { ownerOf } from '../utils/offlineQueue.js'
@@ -48,6 +49,15 @@ function PanelFallback() {
 
 const SUBTITLES = { admin: 'Panel de Admin', supervisor: 'Panel de Supervisor', viewer: 'Panel de Consulta' }
 
+// El tipo de campaña y si tiene el cruce con el censo (punto 66), para las pantallas de adentro
+function CampaignProviders({ type, censusOn, children }) {
+  return (
+    <CampaignContext.Provider value={type}>
+      <CensusContext.Provider value={censusOn}>{children}</CensusContext.Provider>
+    </CampaignContext.Provider>
+  )
+}
+
 // Admin, Supervisor y Visor en UN solo dashboard (antes eran tres archivos que
 // repetían lo mismo). Qué opciones ve cada rol está en utils/navigation.js;
 // aquí solo están las diferencias de comportamiento, todas juntas:
@@ -73,6 +83,9 @@ function StaffDashboard({ user, onLogout }) {
   // utils/campaignFeatures.js). Viene con el login, y el Admin lo confirma con
   // el servidor junto con el modo cliente (por si su sesión es de antes).
   const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
+  // Si el Super Admin le quitó el censo a la campaña (punto 66): sin «Censo electoral» y con el
+  // aviso donde hace falta el puesto. Lo trae el «sigo aquí», sin volver a entrar.
+  const censusOn = user.campaign?.censusEnabled !== false
   const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0, affiliateReturns: 0, visorContacts: 0 })
   // Otra campaña verifica esta antes de integrarla: sale «Verificación» (ver
   // VerifyOriginPanel). undefined: todavía no se sabe (el menú espera, para
@@ -182,6 +195,7 @@ function StaffDashboard({ user, onLogout }) {
         clientMode,
         badges: isAdmin ? badges : {},
         campaignType,
+        noCensus: !censusOn,
         when: {
           verifyReturns: isAdmin && !!verifyReturns?.active,
           verifyCampaign: isAdmin && verifySources.length > 0,
@@ -196,7 +210,7 @@ function StaffDashboard({ user, onLogout }) {
   if (activeItem === null) return <PanelFallback />
 
   return (
-    <CampaignContext.Provider value={campaignType}>
+    <CampaignProviders type={campaignType} censusOn={censusOn}>
       <PersonDetailProvider canEdit={!readOnly} notebook={readOnly} visorNotebook={isAdmin}>
         <AdminLayout
           items={menuItems}
@@ -279,7 +293,15 @@ function StaffDashboard({ user, onLogout }) {
               <TransportHome readOnly={readOnly} clientMode={clientMode} subTab={nav.transportSubTab} onSelectSubTab={nav.selectTransportSubTab} />
             )}
 
-            {activeItem === 'map' && <MapPlanner user={user} />}
+            {activeItem === 'map' &&
+              (censusOn ? (
+                <MapPlanner user={user} />
+              ) : (
+                <NoCensusNotice
+                  title="Mapa de planeación"
+                  because="Sin el cruce no se sabe en qué puesto vota cada afiliado, por eso el mapa no muestra puestos ni cobertura."
+                />
+              ))}
 
             {activeItem === 'credentials' && <CredentialsPanel />}
 
@@ -289,7 +311,7 @@ function StaffDashboard({ user, onLogout }) {
           </Suspense>
         </AdminLayout>
       </PersonDetailProvider>
-    </CampaignContext.Provider>
+    </CampaignProviders>
   )
 }
 

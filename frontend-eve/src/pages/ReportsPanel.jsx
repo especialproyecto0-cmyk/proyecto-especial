@@ -27,6 +27,12 @@ import ConsolidatedReport from './ConsolidatedReport.jsx'
 import BirthdayReport from './BirthdayReport.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
+import { useCensusOn } from '../hooks/campaignContext.js'
+import NoCensusNotice from './NoCensusNotice.jsx'
+
+// Los informes que solo son del cruce con el censo (puesto, localidad, no encontrados): sin censo
+// (punto 66) no tienen nada que mostrar
+const CENSUS_ONLY_REPORTS = new Set(['distribution', 'locality', 'byCoordinatorVoting', 'notfound'])
 
 const RECENT_KEY = 'reports_recent'
 const MAX_RECENT = 4
@@ -224,6 +230,8 @@ function ReportGuide({ allReports, activeReportId, onSelect }) {
 function ReportsPanel({ hideReportIds = [] }) {
   // Preguntas en una ventana de la app, no la del navegador
   const [confirm, confirmDialog] = useConfirm()
+  // Si el Super Admin le quitó el censo a la campaña (punto 66)
+  const censusOn = useCensusOn()
   const categories = useMemo(() => {
     if (hideReportIds.length === 0) return CATEGORIES
     return CATEGORIES.map((cat) => ({ ...cat, reports: cat.reports.filter((r) => !hideReportIds.includes(r.id)) })).filter(
@@ -331,6 +339,12 @@ function ReportsPanel({ hideReportIds = [] }) {
       <h2 className="text-lg font-bold text-gray-800 mb-1">Informes</h2>
       <p className="text-sm text-gray-600 mb-4">Genera reportes descargables en Excel o PDF, listos para imprimir.</p>
 
+      {!censusOn && (
+        <div className="mb-4">
+          <NoCensusNotice compact because="Los informes salen sin puesto, mesa ni localidad." />
+        </div>
+      )}
+
       <div className="relative mb-4 max-w-md">
         <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
         <input
@@ -418,7 +432,12 @@ function ReportsPanel({ hideReportIds = [] }) {
       {/* Las fichas no tienen columnas ni orden que guardar: se escoge cada vez */}
       {canSaveFormats() && activeReport?.id !== 'personSheets' && <SaveFormatBar report={activeReport} onSaved={loadFormats} />}
 
-      <ActiveComponent />
+      {/* Sin censo (punto 66): los informes que solo son del cruce dicen por qué no tienen nada */}
+      {!censusOn && CENSUS_ONLY_REPORTS.has(activeReport.id) ? (
+        <NoCensusNotice because="Sin el cruce no se sabe en qué puesto vota cada afiliado, por eso este informe no tiene datos." />
+      ) : (
+        <ActiveComponent />
+      )}
     </div>
   )
 }

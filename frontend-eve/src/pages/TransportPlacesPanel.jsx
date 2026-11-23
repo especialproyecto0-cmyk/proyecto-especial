@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/axios.js'
 import Sheet from './Sheet.jsx'
+import { useCensusOn } from '../hooks/campaignContext.js'
+import NoCensusNotice from './NoCensusNotice.jsx'
 import { Badge, Kpi, inputClass, primaryButton, secondaryButton } from './transportUi.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
 import { titleCaseName } from '../utils/homeSummary.js'
@@ -63,7 +65,16 @@ function LocateSheet({ missing, onClose, onDone }) {
   )
 }
 
-export default function TransportPlacesPanel({ readOnly = false }) {
+// Sin censo (el Super Admin se lo quitó a la campaña, punto 66) no hay puestos de sus afiliados
+export default function TransportPlacesPanel(props) {
+  return useCensusOn() ? (
+    <PlacesPanel {...props} />
+  ) : (
+    <NoCensusNotice because="Sin el cruce no se sabe en qué puestos votan los afiliados de la campaña." />
+  )
+}
+
+function PlacesPanel({ readOnly = false }) {
   const [data, setData] = useState(null)
   const [status, setStatus] = useState('')
   const [query, setQuery] = useState('')

@@ -55,6 +55,8 @@ type CampaignPatch = Partial<
     | 'digitizerSheetsEnabled'
     | 'digitizerMode'
     | 'digitizerExcelColumns'
+    | 'censusEnabled'
+    | 'censusOffAt'
   >
 >;
 

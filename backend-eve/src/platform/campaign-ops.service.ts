@@ -27,6 +27,7 @@ import { onlyVerified } from '../campaign-verify/verify-rules.js';
 import { PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { inParts } from '../shared/in-parts.js';
 import { errorText } from '../backups/backup-format.js';
+import { clearCrossIfCensusOff } from '../census/census-switch.js';
 
 // Integrar como trabajo del servidor (ver startIntegration): los pasos, en orden
 export const INTEGRATE_STEPS = ['backup', 'plan', 'persons', 'structure', 'affiliates', 'photos'] as const;
@@ -691,6 +692,8 @@ export class CampaignOpsService {
           done += part.length;
           await report('affiliates', done, plan.newAffiliates.length);
         }
+        // Si el destino está sin censo (punto 66), entran sin puesto ni mesa
+        await clearCrossIfCensusOff(m, dst, destination.id);
       }
       if (plan.selfAffiliates.length) {
         await m.query(
@@ -1059,6 +1062,8 @@ export class CampaignOpsService {
           pairs(ops.insertAffiliates, (o) => o.cedula, (o) => o.leaderCedula),
         );
         notCrossed = inserted.filter((r) => r.crossStatus === 'not_crossed').length;
+        // Si el destino está sin censo (punto 66), entran sin puesto ni mesa
+        await clearCrossIfCensusOff(m, dst, destination.id);
       }
       if (ops.moveAffiliates.length) {
         await m.query(

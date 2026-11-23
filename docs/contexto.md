@@ -2489,8 +2489,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Inicio 1,1 s, Censo 0,9 s, Informes 1,2 s, Distancia 1,3 s, Puestos 2,1 s, Mapa 1,6 s y 1,7 s en el celular).
       Se subió con la misma excepción ya conocida por el usuario.
 
-68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026). Partes 1 y 2 hechas, en la rama; la 3, aprobada con
-    su maqueta, en curso**. El usuario: «ok, ahora aligeremos los
+68. **Aligerar los informes pesados** — **Aprobado (23 nov 2026). Las 3 partes hechas, en la rama (falta «súbelo a
+    main»)**. El usuario: «ok, ahora aligeremos los
     informes pesados» (las 15 fallas del chequeo de escala desde el punto 59).
     - **Hoy**: cada informe baja la tabla completa de los afiliados con nombres, celulares y direcciones (con 266.500:
       6,1 MB comprimido, 37 MB al abrirse), aunque solo cuente. Además se quedan pegados: General de afiliados ordena
@@ -2559,9 +2559,53 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Decidido por el usuario: la maqueta así; la ventana desde 50 mil afiliados; Planillas sin nadie marcado pide
         «Marca al menos un coordinador» (antes traía a todos); en Resumen general, la lista de líderes aparece después
         de elegir coordinador (quita el aviso de los 3.000 líderes).
+      - Corrección al hacerlo: «Cargas y exportes» no arma el Excel en el servidor (también baja a todos al
+        navegador), así que la ventana no lo ofrece: dice cuántos son, cuánto pesa y que es más liviano por coordinador
+        o por grupo. La maqueta se corrigió igual.
+    - **Parte 3, hecha** (23 nov 2026, en la rama):
+      - Servidor (`affiliates/affiliate-report-data.ts`): `GET /affiliates/report-data?v=2` acepta `coordinators=`
+        (los afiliados de los líderes de esos coordinadores; hasta 500 por pedido, las pantallas piden de a 100) y
+        `status=not_found`, como parámetros de la consulta (`reportSql`), siempre al día; y el grupo «cumpleanos»
+        (cédula, líder, nombre, celular, barrio, sexo y fecha de nacimiento). Misma ruta y mismos roles (Admin,
+        Supervisor, Visor); lo mal pedido responde 400 con el mensaje («Elige al menos un coordinador.», «Hay una
+        cédula de coordinador que no es válida.», «Ese estado del censo no se puede pedir aquí.»).
+      - Pantallas: `hooks/useCoordinatorAffiliates.js` trae solo los coordinadores que faltan y los guarda por
+        coordinador (marcar y desmarcar no vuelve a pedir; con todos marcados usa los datos de siempre, armados una
+        vez para todos); `utils/coordinatorScope.js` cuenta lo marcado con `/affiliates/counts-by-leader` y arma la
+        pregunta de la ventana (`useConfirm`) al pasar de 50 mil; `ScopeStatus.jsx` es la franja («Marca al menos un
+        coordinador…», «Trayendo los afiliados de 3 coordinadores…», «2.220 afiliados de 2 coordinadores, listos.»).
+        General de afiliados (pasos 1 y 2; ordena solo al armar el Excel o el PDF), Planillas, General por
+        coordinador y Por líder (al pedir el archivo), No encontrados (`status=not_found`; los que faltan por cruzar,
+        del conteo por líder), Cumpleaños (`set=cumpleanos`) y Resumen general (líder después del coordinador).
+        `api/axios.js` guarda 30 s también «conteos» y «cumpleanos» (en desarrollo se pedían dos veces).
+      - **Medido con la base grande** (266.500 afiliados, 300 coordinadores; computador / celular 4× más lento):
+        - al abrir: General de afiliados 5.175 KB → 160 KB (1,1 s / 1,8 s; antes 8,7 s / 47 s); Por líder y
+          Planillas → 159 KB; General por coordinador → 141 KB; No encontrados → 153 KB; Cumpleaños → 3,2 MB
+          (antes 5,2 MB); Resumen general 6.957 → 3.957 elementos; Consolidado y los de «conteos» → 0,9 MB;
+        - al elegir, en General de afiliados: un coordinador 1,9 s / 2,1 s y 21 KB; cinco, 84 KB; toda la campaña
+          (después de la ventana) 1,9 s / 2,9 s y 5 MB, con la pantalla quieta 0,5 s / 1,5 s (ordenando todo con
+          cada cambio eran 6,5 s / 17 s); la vista previa del Excel de toda la campaña, 6,5 s / 28 s (es lo que
+          avisa la ventana). Planillas: un coordinador 1,9 s / 2,1 s; toda la campaña 1,9 s / 3,5 s; su Excel 2,7 s /
+          9,7 s. Por líder y General por coordinador, con 3 marcados: la vista previa en 0,3 s, pidiendo solo a su
+          coordinador;
+        - el servidor: un coordinador en 0,15 s, cien en 1,0 s;
+        - chequeo de escala de Informes (31 revisadas): 0 fallas (eran 15 antes del punto) y 3 avisos: Consolidado
+          en celular (5,1 s, quieta 2,0 s: agrupa a los 266.500 por zona, puesto y mesa) y Cumpleaños (3,2 MB; en
+          celular quieta 3,3 s: arma a todos para contar edades y cumpleaños). Se dejan así.
+      - Seguridad (revisión rápida, sin hallazgos): misma ruta y roles; los coordinadores y el estado van como
+        parámetros y las columnas salen de una lista fija; tope de 500; los mensajes no repiten lo que llegó; lo
+        traído queda solo en la memoria de la pantalla.
+      - Verificado: servidor 1.180 y pantallas 835 pruebas, lint y compilación bien; QA nueva `[inf-de-quien]` (en
+        las pantallas y en el servidor) y las de Informes actualizadas (General de afiliados, Planillas y Resumen
+        general piden primero el coordinador); navegador en computador y celular con las dos bases.
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 68, parte 3 (los listados, primero el coordinador), en la rama: General de afiliados,
+  Planillas, General por coordinador, Por líder y No encontrados abren con 140–160 KB en vez de 5,2 MB y traen solo
+  la gente de lo marcado; Cumpleaños, 3,2 MB sin direcciones; pasando de 50 mil afiliados, una ventana avisa. Chequeo
+  de escala de Informes: 0 fallas (eran 15) y 3 avisos explicados. Servidor 1.180 y pantallas 835 pruebas; QA nueva
+  `[inf-de-quien]`.
 - **23 nov 2026** — Punto 68, partes 1 y 2 (aligerar los informes), en la rama: los 7 informes que cuentan bajan solo
   sus columnas (0,9 o 1,7 MB en vez de 5,2 MB) y ya no se pegan Resumen general (15 s) ni Totales por coordinador (17 s
   en celular); General de afiliados, de 47 a 17 s en celular. Del chequeo de escala quedan 7 de las 15 fallas, las de

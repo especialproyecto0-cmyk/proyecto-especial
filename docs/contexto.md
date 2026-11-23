@@ -1848,6 +1848,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         digitador, por diseño, y no el coordinador); el Historial sin cédulas (observación: no tapa números con
         puntos o espacios, hoy no entra texto escrito a mano); el código de seguridad solo al Super Admin; los
         enlaces de fotos vencen a las 2 horas. Los detalles, fuera del repositorio.
+    - **Área 2, permisos por rol (23 nov 2026, terminada)**: la misma sesión, con «sigue con el área 2»; sin agentes y
+      todo en local (lo que escribe, sobre una copia que se borró). **Sin hallazgos.** Revisado: el guardia de roles
+      (Super Admin solo en lo suyo; ayudante, auxiliar del Visor y encargado encerrados; coordinador sin «Mis Líderes»
+      solo digita), el retrato de rutas, el Visor sin escribir fuera de su libreta, el Supervisor sin Cargas, Revisión
+      de fotos, Censo, Transporte, Credenciales ni Configuración, que cada rol de campo toque solo lo suyo (líder,
+      coordinador, ayudante, digitador también en el Excel, verificador, llamador, pedagogos, encargado de punto),
+      cambiar de rol (solo coordinador ↔ líder de la misma cédula; las cuentas de equipo no pueden) y la lista de la
+      Edil. En la copia: 3.718 intentos de escribir con un rol sin permiso (11 roles, también el ayudante y el auxiliar
+      del Visor, que la QA no tiene), todos 403. Dos observaciones:
+      - El guardia solo lee el `@Roles` de cada ruta y la prueba de rutas también acepta uno sobre el controlador: hoy
+        nadie lo usa, pero si alguien lo hiciera la prueba pasaría y la ruta quedaría abierta. Propuesta: que el guardia
+        lea los dos (`getAllAndOverride`) o que la prueba falle con uno arriba (falta el «dale»).
+      - El Supervisor edita y borra afiliados, líderes, coordinadores y grupos, asigna pedagogos y ubica líderes con
+        Google (pantallas y servidor coinciden), aunque la tabla de roles (§3) dice «casi todo para consultar».
+        Pregunta al usuario: ¿así se quiere?
     - **Pendiente de la fase 1:** nada se arregló (la auditoría no arregla). Cada arreglo, con su propuesta, «dale»,
       prueba con dos campañas y QA completa (fase 2). Quedó para la próxima corrida del área 1 el tema «varias
       pestañas del mismo navegador» (lo propuso el crítico final; no alcanzó el presupuesto). Lo que salió de paso
@@ -2530,6 +2545,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Auditoría de seguridad, área 2 (permisos por rol) terminada en la rama: sin hallazgos (3.718
+  intentos de escribir con un rol sin permiso, todos 403) y dos observaciones (punto 53).
 - **23 nov 2026** — Arreglados en la rama los hallazgos n.º 13 (el servidor ya no publica `uploads/`) y n.º 14
   (filtro de errores sin datos de personas, `safeError` y la fecha de nacimiento mala con aviso claro), con «dale»
   (punto 53).

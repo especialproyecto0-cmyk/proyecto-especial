@@ -92,8 +92,9 @@ más delicado aquí, para que no busque a ciegas:
       perfil `standard`, sin agentes y todo en local: 2 confirmados (n.º 13, alto; n.º 14, medio); lo demás, limpio
       (759 llamadas a las rutas de consulta con cada rol, mensajes de error, Historial, código de seguridad, nombres
       de archivo, enlaces de fotos). El resumen, en el punto 53 de `docs/contexto.md`.
-      **Área 2 (permisos por rol) en curso desde el 23 nov 2026**, la misma sesión, con «sigue con el área 2».
-      Faltan después las áreas 3, 5, 6, 7, 8 y 9, y del área 1 el tema de varias pestañas.
+      **Área 2 (permisos por rol) hecha (23 nov 2026)**, la misma sesión, con «sigue con el área 2»: sin hallazgos
+      (3.718 intentos de escribir con un rol sin permiso, en una copia, todos 403) y dos observaciones (punto 53).
+      Faltan las áreas 3, 5, 6, 7, 8 y 9, y del área 1 el tema de varias pestañas.
 - [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov). Hechos en la rama `claude/ecstatic-maxwell-ky0tyy`
       con «dale» (23 nov), esperando subir a `main`: n.º 13 y 14. Pendientes: n.º 3 a 10, y el n.º 11 por validar.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de

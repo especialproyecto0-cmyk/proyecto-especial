@@ -3,7 +3,8 @@ import { EntryOptions, enteredByColumns, entryHow, fillMissingPersonFields } fro
 import { MovementsService } from '../movements/movements.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { affiliatePhotoKey, deletePhoto, existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
+import { deletePhoto, isS3Key } from '../storage/photo-storage.js';
+import { reconnectAffiliatePhotos } from './affiliate-photo-reconnect.js';
 import { Affiliate } from './affiliate.entity.js';
 import { Person } from '../people/person.entity.js';
 import { canUseSearchIndex, likePattern, personSearchCondition } from '../people/person-search.js';
@@ -60,9 +61,6 @@ const BATCH_SIZE = 2000;
 // "volver a por validar".
 export type ReviewDecision = 'approved' | 'rejected' | 'uploaded';
 const REVIEW_DECISIONS: ReviewDecision[] = ['approved', 'rejected', 'uploaded'];
-
-// Afiliados por lote al reconectar fotos (para no armar consultas enormes)
-const RECONNECT_CHUNK = 500;
 
 // Lo que ven los Líderes de sus afiliados (y el Coordinador en el panel de
 // sus líderes) según Configuración: sin los que no están en el censo, y/o
@@ -121,70 +119,10 @@ export class AffiliatesService {
     @Optional() private readonly movements?: MovementsService,
   ) {}
 
-  // Reconecta por cédula: cuando un afiliado se crea (uno por uno o por
-  // Excel) y NO tenía fila antes, puede ser un afiliado de verdad nuevo, o uno
-  // que se borró (ej. "Borrar TODO") y se está volviendo a subir con la misma
-  // cédula — la foto queda en Amazon con el mismo camino de siempre
-  // (c<campaña>/afiliados/<cédula>.jpg), así que sigue ahí aunque la fila se
-  // haya borrado. Best-effort: si Amazon falla, no revienta la carga de
-  // afiliados, que es lo importante.
-  //
-  // Si ya había una decisión de Revisión de Fotos guardada para esa cédula
-  // (sobrevive a "Borrar TODO" a propósito — ver affiliate-photo-review.entity.ts),
-  // se restaura tal cual (aprobado sigue aprobado). Si no hay ninguna decisión
-  // guardada, queda "uploaded" (recién subida, pendiente de revisar) — no
-  // "aprobada" por defecto, porque no hay forma de saber si de verdad lo estaba.
+  // Reconecta por cédula la foto del volante (y su decisión de Revisión de
+  // Fotos) de los afiliados recién creados: ver affiliate-photo-reconnect.ts.
   private async reconnectPhotos(cedulas: string[]): Promise<void> {
-    if (cedulas.length === 0) return;
-
-    let found: string[];
-    try {
-      const keyOf = new Map(cedulas.map((cedula) => [affiliatePhotoKey(cedula), cedula]));
-      const existing = await existingPhotoKeys([...keyOf.keys()]);
-      found = [...existing].map((key) => keyOf.get(key)!);
-    } catch (err) {
-      console.warn('Reconectar fotos de Amazon: no se pudo consultar, se sigue sin reconectar:', err);
-      return;
-    }
-
-    for (let i = 0; i < found.length; i += RECONNECT_CHUNK) {
-      const foundCedulas = found.slice(i, i + RECONNECT_CHUNK);
-      const priorReviews = await this.photoReviewsRepository.findBy({ affiliateCedula: In(foundCedulas) });
-      const reviewByCedula = new Map(priorReviews.map((r) => [r.affiliateCedula, r]));
-
-      const withoutReview = foundCedulas.filter((cedula) => !reviewByCedula.has(cedula));
-      const withReview = foundCedulas.filter((cedula) => reviewByCedula.has(cedula));
-
-      if (withoutReview.length > 0) {
-        const params: unknown[] = [];
-        const placeholders = withoutReview.map((cedula, j) => {
-          params.push(cedula, affiliatePhotoKey(cedula));
-          return `($${j * 2 + 1}, $${j * 2 + 2})`;
-        });
-
-        await this.affiliatesRepository.manager.query(
-          `UPDATE affiliates a
-           SET "photoPath" = v.photo_path, "photoStatus" = 'uploaded', "uploadedAt" = now()
-           FROM (VALUES ${placeholders.join(', ')}) AS v(cedula, photo_path)
-           WHERE a."personCedula" = v.cedula`,
-          params,
-        );
-      }
-
-      for (const cedula of withReview) {
-        const review = reviewByCedula.get(cedula)!;
-        await this.affiliatesRepository.update(
-          { personCedula: cedula },
-          {
-            photoPath: affiliatePhotoKey(cedula),
-            photoStatus: review.decision,
-            uploadedAt: new Date(),
-            reviewedAt: review.reviewedAt,
-            reviewedByCedula: review.reviewedByCedula,
-          },
-        );
-      }
-    }
+    await reconnectAffiliatePhotos((sql, params) => this.affiliatesRepository.manager.query(sql, params), cedulas);
   }
 
   // Reconecta la marca de "para eliminar" de Pedagogía de Afiliados — mismo

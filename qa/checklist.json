@@ -1418,6 +1418,12 @@
     "what": "BORRAR TODO, solo en una campaña de prueba.",
     "expect": "Pide escribir la confirmación y deja un respaldo antes (Super Admin → Respaldos).",
     "tag": "datos"
+   },
+   {
+    "id": "con-fotos-vuelven",
+    "what": "En una campaña de prueba con fotos del volante revisadas (también la del líder como su propio afiliado), BORRAR TODO y volver a subir por Excel con las mismas cédulas.",
+    "expect": "Las fotos del volante vuelven solas, cada una con su decisión de Revisión de Fotos (las sin revisar, pendientes), y la foto de la persona sigue.",
+    "tag": "datos"
    }
   ]
  },

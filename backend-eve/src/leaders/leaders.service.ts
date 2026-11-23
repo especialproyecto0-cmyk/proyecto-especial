@@ -14,6 +14,7 @@ import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cedulaValidationError } from '../shared/validate-cedula.util.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
+import { reconnectAffiliatePhotos } from '../affiliates/affiliate-photo-reconnect.js';
 
 interface CreateLeaderInput {
   cedula: string;
@@ -155,6 +156,8 @@ export class LeadersService {
     // primero, igual que en cualquier otro alta de afiliado) ni si ya tenía
     // su propio registro.
     const selfAdded = await this.ensureSelfAffiliate(person.cedula);
+    // Su propio afiliado recién creado: si ya tenía foto del volante (se borró y se vuelve a subir), se reconecta
+    if (selfAdded) await this.reconnectSelfPhotos([person.cedula]);
 
     const how = entryHow(opts);
     const who = opts.enteredBy?.name ?? opts.adminName ?? null;
@@ -162,6 +165,12 @@ export class LeadersService {
     if (how && selfAdded) await this.movements?.countEntry('affiliate', how, { added: 1 }, who);
 
     return { leader: saved, isNew, personExisted };
+  }
+
+  // La foto del volante del líder como su propio afiliado (ver affiliate-photo-reconnect.ts):
+  // sin esto, después de «Borrar TODO» y volver a subir, era la única que no volvía
+  private reconnectSelfPhotos(cedulas: string[]): Promise<number> {
+    return reconnectAffiliatePhotos((sql, params) => this.affiliatesRepository.manager.query(sql, params), cedulas);
   }
 
   // true: se creó su propio afiliado (no lo tenía)
@@ -345,6 +354,11 @@ export class LeadersService {
       [cedulas],
     );
     const selfAdded = new Set((Array.isArray(selfRows) ? selfRows : []).map((r) => r.personCedula));
+    // Sus fotos del volante, en segundo plano (como en la carga de afiliados): con miles de líderes
+    // nuevos de verdad no hay nada que reconectar y no vale la pena hacer esperar la carga
+    if (selfAdded.size > 0) {
+      this.reconnectSelfPhotos([...selfAdded]).catch((err) => console.warn('Reconectar fotos de los líderes tras la carga falló:', err));
+    }
 
     batch.forEach((row) => {
       results.push({

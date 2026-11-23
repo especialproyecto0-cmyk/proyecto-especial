@@ -2489,6 +2489,32 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       (Inicio 1,1 s, Censo 0,9 s, Informes 1,2 s, Distancia 1,3 s, Puestos 2,1 s, Mapa 1,6 s y 1,7 s en el celular).
       Se subió con la misma excepción ya conocida por el usuario.
 
+68. **Aligerar los informes pesados** — **Propuesta, sin aprobar (23 nov 2026)**. El usuario: «ok, ahora aligeremos los
+    informes pesados» (las 15 fallas del chequeo de escala desde el punto 59).
+    - **Hoy**: cada informe baja la tabla completa de los afiliados con nombres, celulares y direcciones (con 266.500:
+      6,1 MB comprimido, 37 MB al abrirse), aunque solo cuente. Además se quedan pegados: General de afiliados ordena
+      volviendo a calcular el nombre de cada persona en cada comparación (`sortRows` en `utils/reportSort.js`: 7–15 s
+      en computador, 38–52 s en el celular lento), y Resumen general, Planillas y Por líder pintan 16–23 mil
+      elementos de una (Resumen general, 14–19 s pegada).
+    - **Qué usa cada uno** (revisado en el código; se confirma con el guardia de columnas del punto 58):
+      - solo cuentan, con el grupo «resumen» que ya existe (0,9 MB): Resumen general, Totales por coordinador, Por
+        coordinador y Coordinador por localidad;
+      - solo cuentan, con zona, puesto y mesa (grupo nuevo «conteos», sin personas: 1,6 MB, medido con puestos
+        inventados): Consolidado, Distribución por puesto y Puestos de votación por coordinador;
+      - listados de personas: General de afiliados (sus columnas siguen pesando 5,3 MB), Planillas, General por
+        coordinador, Por líder, No encontrados y Cumpleaños y edades (nombre, celular y fecha: 2,9 MB).
+    - **Propuesta, en 3 partes**:
+      1. Los que cuentan, con solo lo que usan (como Totales de la Campaña en el punto 58): mismas pantallas y mismos
+         números; una prueba compara cada uno con todos los datos y con su grupo.
+      2. Que no se pegue: ordenar calculando la llave una vez por persona (el mismo orden), y en pantalla de a pocos
+         lo muy largo (Resumen general, Por líder, Planillas: 50 y «Ver más»); el PDF y el Excel siguen con todo.
+      3. Los listados, solo lo que se va a ver: No encontrados recibe solo los no encontrados; General de afiliados,
+         Planillas, General por coordinador y Por líder, primero el coordinador (y llega solo su gente); Cumpleaños,
+         sin direcciones. «Toda la campaña» sigue, avisando que baja todo.
+    - **Preguntas al usuario**: (1) los listados, primero el coordinador (recomendado) o como hoy pero más livianos;
+      (2) «Toda la campaña» en los listados, con aviso (recomendado) o solo con el Excel de Cargas y exportes; (3)
+      hacer primero 1 y 2 (no cambian cómo se ven) y después la 3 con maqueta (recomendado).
+
 ## 10. Historial de entregas
 
 - **23 nov 2026** — Punto 67 (quitarle el cruce con el censo a una campaña, ADR 0018) subido a main, con «súbelo a

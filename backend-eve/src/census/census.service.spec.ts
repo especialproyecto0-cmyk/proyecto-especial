@@ -371,9 +371,9 @@ describe('CensusService', () => {
     });
   });
 
-  // Punto 66 (ADR 0018): una campaña a la que el Super Admin le quitó el censo no cruza, ni
+  // Punto 67 (ADR 0018): una campaña a la que el Super Admin le quitó el censo no cruza, ni
   // desde su pantalla ni desde la del Super Admin, y un cruce que ya iba deja de guardar.
-  describe('campaña sin censo (punto 66)', () => {
+  describe('campaña sin censo (punto 67)', () => {
     const inCampaign = <T>(campaignId: number, fn: () => Promise<T>) => tenantStorage.run({ campaignId, dataSource: {} as never }, fn);
     const oneDivipol = () =>
       vi.mocked(DBFFile.open).mockResolvedValue({

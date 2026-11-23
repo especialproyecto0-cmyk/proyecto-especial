@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import api from '../api/axios.js'
 
-// Las ventanas de «Quitarle el censo» y «Devolverle el censo» (docs/contexto.md, punto 66; ADR 0018), en
+// Las ventanas de «Quitarle el censo» y «Devolverle el censo» (docs/contexto.md, punto 67; ADR 0018), en
 // Super Admin › Censo. Como ConfirmDialog, pero:
 // - quitar: pregunta; después muestra el avance (en el servidor sigue sola, por partes, así que se puede
 //   cerrar) y al final «Listo»;

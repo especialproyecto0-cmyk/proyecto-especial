@@ -49,7 +49,7 @@ function PanelFallback() {
 
 const SUBTITLES = { admin: 'Panel de Admin', supervisor: 'Panel de Supervisor', viewer: 'Panel de Consulta' }
 
-// El tipo de campaña y si tiene el cruce con el censo (punto 66), para las pantallas de adentro
+// El tipo de campaña y si tiene el cruce con el censo (punto 67), para las pantallas de adentro
 function CampaignProviders({ type, censusOn, children }) {
   return (
     <CampaignContext.Provider value={type}>
@@ -83,7 +83,7 @@ function StaffDashboard({ user, onLogout }) {
   // utils/campaignFeatures.js). Viene con el login, y el Admin lo confirma con
   // el servidor junto con el modo cliente (por si su sesión es de antes).
   const [campaignType, setCampaignType] = useState(user.campaign?.type ?? 'concejal')
-  // Si el Super Admin le quitó el censo a la campaña (punto 66): sin «Censo electoral» y con el
+  // Si el Super Admin le quitó el censo a la campaña (punto 67): sin «Censo electoral» y con el
   // aviso donde hace falta el puesto. Lo trae el «sigo aquí», sin volver a entrar.
   const censusOn = user.campaign?.censusEnabled !== false
   const [badges, setBadges] = useState({ photos: 0, census: 0, verifyReturns: 0, verify: 0, affiliateReturns: 0, visorContacts: 0 })

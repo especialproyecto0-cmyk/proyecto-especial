@@ -39,7 +39,7 @@ function CensusPanel({ onCountChange, platform = false }) {
     const [campaignStats, setCampaignStats] = useState([]) // solo Super Admin: una fila por campaña
     const [crossAllResults, setCrossAllResults] = useState(null)
     const [crossingCampaign, setCrossingCampaign] = useState(null) // id de la campaña que se está cruzando sola
-    // Solo Super Admin: la ventana de quitarle o devolverle el censo a una campaña (punto 66)
+    // Solo Super Admin: la ventana de quitarle o devolverle el censo a una campaña (punto 67)
     const [switching, setSwitching] = useState(null) // { mode: 'off' | 'on', campaign }
     const [uploadNotice, setUploadNotice] = useState('')
 
@@ -151,7 +151,7 @@ function CensusPanel({ onCountChange, platform = false }) {
             if (platform) {
                 const { data } = await api.get('/platform/census/cross-stats')
                 setCampaignStats(data)
-                // Las que están sin censo (punto 66) no cuentan como «sin cruzar»: no se cruzan
+                // Las que están sin censo (punto 67) no cuentan como «sin cruzar»: no se cruzan
                 const withCensus = data.filter((c) => c.censusEnabled !== false)
                 setCrossStats({ total: data.reduce((n, c) => n + c.total, 0), pending: withCensus.reduce((n, c) => n + c.notCrossed, 0) })
                 return
@@ -391,7 +391,7 @@ function CensusPanel({ onCountChange, platform = false }) {
                 {platform && campaignStats.length > 0 && (
                     <div className="mb-3 divide-y divide-gray-100 border border-gray-100 rounded">
                         {campaignStats.map((c) => {
-                            // Sin censo (punto 66): ya no cruza; se le devuelve desde aquí
+                            // Sin censo (punto 67): ya no cruza; se le devuelve desde aquí
                             const off = c.censusEnabled === false
                             const left = c.found + c.notFound
                             return (

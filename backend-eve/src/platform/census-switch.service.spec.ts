@@ -6,7 +6,7 @@ import { InMemoryJobs } from '../jobs/platform-jobs.service.js';
 import { PlatformService } from './platform.service.js';
 import { AutoCrossService } from '../census/auto-cross.service.js';
 
-// Quitarle o devolverle el censo a una campaña (punto 66, ADR 0018). La base es de mentiras:
+// Quitarle o devolverle el censo a una campaña (punto 67, ADR 0018). La base es de mentiras:
 // los afiliados de una campaña en memoria, y lo que hacen las consultas de quitar el cruce.
 
 type Row = { personCedula: string; crossStatus: string; votingPlace: string | null; votingTable: string | null };
@@ -64,7 +64,7 @@ function world(opts: { affiliates?: number; crossed?: number; censusEnabled?: bo
   return { campaign, rows, stillCrossed, sqls, main, tenancy, census, sensitive, dataVersions, jobs, service, superadmin, finished };
 }
 
-describe('Quitarle o devolverle el censo a una campaña (punto 66)', () => {
+describe('Quitarle o devolverle el censo a una campaña (punto 67)', () => {
   it('lo que se borra es todo lo que llena el cruce, y deja «Sin cruzar»', () => {
     for (const c of CROSS_COLUMNS) {
       expect(CLEAR_CROSS).toContain(`"${c}" = NULL`);
@@ -169,7 +169,7 @@ describe('Quitarle o devolverle el censo a una campaña (punto 66)', () => {
   });
 });
 
-describe('Super Admin › Censo con campañas sin censo (punto 66)', () => {
+describe('Super Admin › Censo con campañas sin censo (punto 67)', () => {
   function platformWith(campaigns: Array<{ id: number; name: string; censusEnabled: boolean }>) {
     const census = { crossAffiliates: vi.fn(async () => ({ total: 10, found: 9, notFound: 1, extraApplied: 0 })) };
     const tenancy = { refreshCampaigns: vi.fn(async () => campaigns), run: vi.fn(async <T>(_id: number, fn: () => Promise<T>) => fn()) };

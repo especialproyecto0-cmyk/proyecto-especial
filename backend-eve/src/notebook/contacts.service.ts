@@ -423,7 +423,7 @@ export class ContactsService {
   }
 
   // Si sale en el censo (null: esta base no tiene censo cargado, o el Super Admin le quitó el
-  // censo a la campaña, punto 66: no se dice nada)
+  // censo a la campaña, punto 67: no se dice nada)
   private async censusOf(cedulas: string[]): Promise<Map<string, { mesa: string | null }> | null> {
     const campaignId = tenantStorage.getStore()?.campaignId ?? null;
     const [{ loaded }] = (await this.repo

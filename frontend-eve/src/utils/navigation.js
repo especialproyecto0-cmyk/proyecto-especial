@@ -77,7 +77,7 @@ const NAV = [
 // badges: { photos: n, census: n } — números para mostrar junto a la opción.
 // when: opciones que solo salen si pasa algo (ej. { verifyReturns: true }: otra campaña la está verificando).
 // labels: el nombre de una opción que depende de algo (ej. { verifyCampaign: 'Verificar «Edil X»' }).
-// noCensus: el Super Admin le quitó el censo a la campaña (punto 66): sin «Censo electoral».
+// noCensus: el Super Admin le quitó el censo a la campaña (punto 67): sin «Censo electoral».
 export function menuFor(role, { clientMode = false, badges = {}, campaignType = 'concejal', when = {}, labels = {}, noCensus = false } = {}) {
   return NAV.filter(
     (item) =>

@@ -1,6 +1,6 @@
 # 0018. Quitarle el cruce con el censo a una campaña (y devolvérselo)
 
-- Estado: Aceptado (23 nov 2026). Ver `docs/contexto.md`, punto 66, y la maqueta
+- Estado: Aceptado (23 nov 2026). Ver `docs/contexto.md`, punto 67, y la maqueta
   https://claude.ai/artifact/SQWYS3L19y1BMCzW5DKiuH (privada).
 
 ## Contexto
@@ -50,4 +50,4 @@ puedo hacer, quisiera como un botón desde el super admin para quitar el cruce q
   cruza completa sin reimportar.
 - Sin censo, el mapa por la API sigue dando los puestos de votación con cuántos votantes tiene cada uno (es del censo,
   igual para todas las campañas y sin personas); la pantalla no lo muestra.
-- Medido con la base grande: ver `docs/contexto.md`, punto 66.
+- Medido con la base grande: ver `docs/contexto.md`, punto 67.

@@ -11,12 +11,12 @@ import { errorText } from '../backups/backup-format.js';
 import { PlatformService } from './platform.service.js';
 import type { DeviceDescription } from '../auth/session-device.js';
 
-// Quitarle o devolverle el cruce con el censo a una campaña (docs/contexto.md, punto 66; ADR 0018),
+// Quitarle o devolverle el cruce con el censo a una campaña (docs/contexto.md, punto 67; ADR 0018),
 // desde Super Admin › Censo. Una corrida por campaña a la vez (anotada en la base, ver PlatformJobs):
 // quitar y devolver no se pisan.
 
 // De a cuántos afiliados se les quita el cruce por vez: cada parte es corta, así la campaña y las
-// demás siguen trabajando mientras tanto (medido con la base grande, ver el punto 66)
+// demás siguen trabajando mientras tanto (medido con la base grande, ver el punto 67)
 export const OFF_PART = 5000;
 // Un cruce que ya iba cuando se le quitó el censo alcanza a guardar, a lo sumo, el lote que estaba
 // guardando (ver CensusService.saveBatch): se espera esto y se repasa una vez más

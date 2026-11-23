@@ -27,7 +27,7 @@ if (!existsSync(CENSUS_DIR)) {
 export class CensusController {
     constructor(private readonly censusService: CensusService) { }
 
-    // Lo que usa el Admin: si el Super Admin le quitó el censo a su campaña (punto 66), no
+    // Lo que usa el Admin: si el Super Admin le quitó el censo a su campaña (punto 67), no
     // (assertCensusOn; el Super Admin, sin campaña en su pedido, pasa)
     @Get('status')
     @Roles('admin', 'superadmin')

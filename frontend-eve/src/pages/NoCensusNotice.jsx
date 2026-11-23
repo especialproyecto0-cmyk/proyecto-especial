@@ -1,4 +1,4 @@
-// «Esta campaña no tiene el cruce con el censo» (docs/contexto.md, punto 66; ADR 0018): el Super Admin
+// «Esta campaña no tiene el cruce con el censo» (docs/contexto.md, punto 67; ADR 0018): el Super Admin
 // le quitó el censo, así que ningún afiliado tiene puesto, mesa ni localidad. Sale donde hace falta el
 // puesto (Mapa, Transporte › Distancia al puesto y Puestos de votación, los informes por puesto, Inicio),
 // en vez de una pantalla vacía que confunda. title: el de la pantalla, si el aviso va en su lugar.

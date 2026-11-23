@@ -62,7 +62,7 @@ export class CensusService {
     // varios servidores cualquiera lo vea (ver PlatformJobs).
     private readonly jobs: Jobs;
 
-    // Una campaña sin censo (punto 66, ver census-switch.ts) no cruza ni ve el estado del censo.
+    // Una campaña sin censo (punto 67, ver census-switch.ts) no cruza ni ve el estado del censo.
     // El Super Admin, sin campaña en su pedido, pasa. Se lee de la base en ese momento.
     async assertCensusOn(): Promise<void> {
         const campaignId = tenantStorage.getStore()?.campaignId;
@@ -495,7 +495,7 @@ export class CensusService {
 
     private async saveBatch(batch: CrossResult[]): Promise<void> {
         const values: any[] = [];
-        // Si mientras cruza le quitan el censo a la campaña (punto 66), los lotes que faltan ya no
+        // Si mientras cruza le quitan el censo a la campaña (punto 67), los lotes que faltan ya no
         // guardan nada: cada uno revisa en la base, en ese momento, que la campaña lo tenga.
         const campaignId = tenantStorage.getStore()?.campaignId;
         const placeholders = batch.map((u, i) => {

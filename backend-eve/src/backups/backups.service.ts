@@ -687,7 +687,7 @@ export class BackupsService
           info.active,
           info.securityCode,
           info.createdAt,
-          // Si estaba sin censo (punto 66), vuelve sin censo; un respaldo de antes no lo dice: con censo
+          // Si estaba sin censo (punto 67), vuelve sin censo; un respaldo de antes no lo dice: con censo
           info.censusEnabled !== false,
         ],
       );
@@ -861,7 +861,7 @@ export class BackupsService
           [t, info.name, info.type, info.securityCode, info.createdAt],
         );
         await this.resetSequences(qr, schemaFor(t));
-        // Si hoy está sin censo (el Super Admin se lo quitó, punto 66), queda sin puesto ni mesa
+        // Si hoy está sin censo (el Super Admin se lo quitó, punto 67), queda sin puesto ni mesa
         // aunque el respaldo los traiga (eso también se deja como está hoy)
         await clearCrossIfCensusOff(qr, ident(schemaFor(t)), t);
         const expected = summary.tables

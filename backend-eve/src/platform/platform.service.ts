@@ -309,7 +309,7 @@ export class PlatformService {
       const r = byId.get(c.id);
       return {
         ...campaignInfo(c),
-        // Desde cuándo está sin censo (punto 66; campaignInfo dice si lo tiene)
+        // Desde cuándo está sin censo (punto 67; campaignInfo dice si lo tiene)
         censusOffAt: c.censusEnabled === false ? (c.censusOffAt ?? null) : null,
         total: r?.total ?? 0,
         found: r?.found ?? 0,
@@ -321,7 +321,7 @@ export class PlatformService {
 
   // Cruza TODAS las campañas contra el censo (después de actualizarlo). Una
   // por una; si una falla, se sigue con las demás y se dice cuál. Las que
-  // están sin censo (punto 66) se saltan y se dice.
+  // están sin censo (punto 67) se saltan y se dice.
   async crossAllCampaigns() {
     const results: Array<{ id: number; name: string; ok: boolean; skipped?: boolean; found?: number; notFound?: number; total?: number; error?: string }> = [];
     let first = true;

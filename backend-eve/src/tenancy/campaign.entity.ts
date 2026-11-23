@@ -79,7 +79,7 @@ export class Campaign {
   @Column({ default: false })
   adminTwoFactor: boolean;
 
-  // Si tiene el cruce con el censo (docs/contexto.md, punto 66; ADR 0018). El Super Admin se lo
+  // Si tiene el cruce con el censo (docs/contexto.md, punto 67; ADR 0018). El Super Admin se lo
   // quita (sus afiliados quedan sin puesto ni mesa y no puede volver a cruzar) o se lo devuelve
   // (se cruza de una vez). censusOffAt: desde cuándo está sin censo.
   @Column({ default: true })

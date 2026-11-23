@@ -65,7 +65,7 @@ function LocateSheet({ missing, onClose, onDone }) {
   )
 }
 
-// Sin censo (el Super Admin se lo quitó a la campaña, punto 66) no hay puestos de sus afiliados
+// Sin censo (el Super Admin se lo quitó a la campaña, punto 67) no hay puestos de sus afiliados
 export default function TransportPlacesPanel(props) {
   return useCensusOn() ? (
     <PlacesPanel {...props} />

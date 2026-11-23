@@ -103,7 +103,7 @@ export class PlatformController {
     return this.censusSwitch.crossStats();
   }
 
-  // Quitarle el cruce con el censo a una campaña, o devolvérselo (punto 66, ADR 0018).
+  // Quitarle el cruce con el censo a una campaña, o devolvérselo (punto 67, ADR 0018).
   // POST …/off arranca y responde de una vez (sigue sola, por partes); GET …/off, cómo va.
   // POST …/on se lo devuelve y la cruza.
   @Post('census/campaigns/:id/off')

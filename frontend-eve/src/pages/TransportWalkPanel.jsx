@@ -489,7 +489,7 @@ function RowActions({ row, readOnly, onPlaceHome, detail }) {
   )
 }
 
-// Sin censo (el Super Admin se lo quitó a la campaña, punto 66) no hay puesto contra el que medir
+// Sin censo (el Super Admin se lo quitó a la campaña, punto 67) no hay puesto contra el que medir
 export default function TransportWalkPanel(props) {
   return useCensusOn() ? (
     <WalkPanel {...props} />

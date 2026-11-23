@@ -192,7 +192,7 @@ test('[ext-subir] Compara una base externa: cuántas coinciden con afiliados y c
   await expectHealthy(page, w)
 })
 
-// Punto 66 (ADR 0018): el Super Admin le quita el cruce con el censo a una campaña y se lo devuelve.
+// Punto 67 (ADR 0018): el Super Admin le quita el cruce con el censo a una campaña y se lo devuelve.
 // Al final la campaña queda otra vez con el censo y cruzada, como la dejó [cen-cruzar].
 async function toCensus(page) {
   await page.goto('/')

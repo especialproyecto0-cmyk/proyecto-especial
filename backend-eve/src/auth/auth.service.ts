@@ -238,7 +238,7 @@ export class AuthService {
   }
 }
 // Lo que el frontend necesita saber de la campaña de quien inició sesión
-// censusEnabled: si tiene el cruce con el censo (punto 66); el «sigo aquí» lo trae, así el Admin
+// censusEnabled: si tiene el cruce con el censo (punto 67); el «sigo aquí» lo trae, así el Admin
 // deja de ver «Censo electoral» sin volver a entrar
 export function campaignInfo(campaign: Campaign | undefined) {
   if (!campaign) return null;

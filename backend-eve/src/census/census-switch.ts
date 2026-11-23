@@ -1,4 +1,4 @@
-// Quitarle o devolverle el cruce con el censo a una campaña (docs/contexto.md, punto 66; ADR 0018).
+// Quitarle o devolverle el cruce con el censo a una campaña (docs/contexto.md, punto 67; ADR 0018).
 // Una campaña sin censo (campaigns."censusEnabled" = false) no tiene puesto, mesa ni localidad en
 // ningún afiliado y no puede volver a cruzar hasta que el Super Admin se lo devuelva. Aquí, lo que
 // comparten el cruce, quitarlo, integrar y restaurar respaldos.

@@ -94,7 +94,7 @@ describe('menuFor', () => {
     expect(menuFor('admin', { campaignType: 'concejal' })).toEqual(menuFor('admin'))
   })
 
-  // Punto 66: el Super Admin le quitó el censo a la campaña
+  // Punto 67: el Super Admin le quitó el censo a la campaña
   it('sin censo: el Admin no ve «Censo electoral»; lo demás, igual', () => {
     const all = ids(menuFor('admin'))
     const noCensus = ids(menuFor('admin', { noCensus: true }))

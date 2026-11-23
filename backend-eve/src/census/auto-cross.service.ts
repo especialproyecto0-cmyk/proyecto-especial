@@ -31,7 +31,7 @@ export class AutoCrossService {
   schedule(campaignId: number): void {
     const campaign = this.tenancy.findCampaign(campaignId);
     if (campaign?.type !== 'edil') return;
-    // Sin censo (el Super Admin se lo quitó, punto 66): no se cruza
+    // Sin censo (el Super Admin se lo quitó, punto 67): no se cruza
     if (campaign.censusEnabled === false) return;
     if (this.running.has(campaignId)) {
       this.again.add(campaignId);

@@ -114,7 +114,7 @@ describe('lo que recibe la app de quien entra (va con su campaña)', () => {
     expect(campaignInfo(campaign({ discreet: true }))).toEqual({ id: 3, name: 'Edil Carlos Ruiz', type: 'edil', censusEnabled: true });
   });
 
-  // Punto 66: la app sabe si la campaña tiene el cruce con el censo (el «sigo aquí» lo trae)
+  // Punto 67: la app sabe si la campaña tiene el cruce con el censo (el «sigo aquí» lo trae)
   it('dice si la campaña está sin censo', () => {
     expect(campaignInfo(campaign({ censusEnabled: false }))).toMatchObject({ censusEnabled: false });
     expect(campaignForUser(campaign({ censusEnabled: false }), OFF)).toMatchObject({ censusEnabled: false });

@@ -142,7 +142,7 @@ function HomePanel({ allowedIds, onNavigate, onSummary }) {
       </section>
 
       <div className="grid md:grid-cols-2 gap-3">
-        {/* Sin censo (el Super Admin se lo quitó, punto 66): el aviso en vez de la barra */}
+        {/* Sin censo (el Super Admin se lo quitó, punto 67): el aviso en vez de la barra */}
         {!censusOn && <NoCensusNotice compact because="Sin el cruce no se sabe en qué puesto vota cada afiliado." />}
         <div hidden={!censusOn}>
           <StackedStatusBar

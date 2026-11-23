@@ -31,7 +31,7 @@ import { useCensusOn } from '../hooks/campaignContext.js'
 import NoCensusNotice from './NoCensusNotice.jsx'
 
 // Los informes que solo son del cruce con el censo (puesto, localidad, no encontrados): sin censo
-// (punto 66) no tienen nada que mostrar
+// (punto 67) no tienen nada que mostrar
 const CENSUS_ONLY_REPORTS = new Set(['distribution', 'locality', 'byCoordinatorVoting', 'notfound'])
 
 const RECENT_KEY = 'reports_recent'
@@ -230,7 +230,7 @@ function ReportGuide({ allReports, activeReportId, onSelect }) {
 function ReportsPanel({ hideReportIds = [] }) {
   // Preguntas en una ventana de la app, no la del navegador
   const [confirm, confirmDialog] = useConfirm()
-  // Si el Super Admin le quitó el censo a la campaña (punto 66)
+  // Si el Super Admin le quitó el censo a la campaña (punto 67)
   const censusOn = useCensusOn()
   const categories = useMemo(() => {
     if (hideReportIds.length === 0) return CATEGORIES
@@ -432,7 +432,7 @@ function ReportsPanel({ hideReportIds = [] }) {
       {/* Las fichas no tienen columnas ni orden que guardar: se escoge cada vez */}
       {canSaveFormats() && activeReport?.id !== 'personSheets' && <SaveFormatBar report={activeReport} onSaved={loadFormats} />}
 
-      {/* Sin censo (punto 66): los informes que solo son del cruce dicen por qué no tienen nada */}
+      {/* Sin censo (punto 67): los informes que solo son del cruce dicen por qué no tienen nada */}
       {!censusOn && CENSUS_ONLY_REPORTS.has(activeReport.id) ? (
         <NoCensusNotice because="Sin el cruce no se sabe en qué puesto vota cada afiliado, por eso este informe no tiene datos." />
       ) : (

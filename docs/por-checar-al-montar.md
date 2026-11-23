@@ -966,7 +966,7 @@ Quedaron, en orden:
       campaña real: el coordinador entrega desde su celular con la cámara y
       con la galería, y sin señal.
 
-- [ ] **Quitarle el censo a una campaña** (punto 66, ADR 0018): al montar, el
+- [ ] **Quitarle el censo a una campaña** (punto 67, ADR 0018): al montar, el
       servidor agrega solo las columnas `campaigns."censusEnabled"` (todas
       quedan con el censo, como hoy) y `campaigns."censusOffAt"`; no hay
       variables nuevas. Con varios servidores, el Admin de otro servidor deja

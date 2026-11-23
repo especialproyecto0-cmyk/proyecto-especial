@@ -692,7 +692,7 @@ export class CampaignOpsService {
           done += part.length;
           await report('affiliates', done, plan.newAffiliates.length);
         }
-        // Si el destino está sin censo (punto 66), entran sin puesto ni mesa
+        // Si el destino está sin censo (punto 67), entran sin puesto ni mesa
         await clearCrossIfCensusOff(m, dst, destination.id);
       }
       if (plan.selfAffiliates.length) {
@@ -1062,7 +1062,7 @@ export class CampaignOpsService {
           pairs(ops.insertAffiliates, (o) => o.cedula, (o) => o.leaderCedula),
         );
         notCrossed = inserted.filter((r) => r.crossStatus === 'not_crossed').length;
-        // Si el destino está sin censo (punto 66), entran sin puesto ni mesa
+        // Si el destino está sin censo (punto 67), entran sin puesto ni mesa
         await clearCrossIfCensusOff(m, dst, destination.id);
       }
       if (ops.moveAffiliates.length) {

@@ -61,10 +61,18 @@ más delicado aquí, para que no busque a ciegas:
 
 ## 4. Las dos sesiones, sin chocar
 
-- **La sesión de seguridad** (la otra, la que venía con transporte; el usuario le pidió empezar el 18 nov) hace las
-  fases 0, 1, 2 y 4. Es la dueña de `.claude/skills/`, `docs/seguridad/` y `docs/plan-seguridad.md`.
-- **La sesión de la rama `claude/ecstatic-maxwell-ky0tyy`** (la que escribió este plan) sigue con lo demás de la app
-  y no toca esas carpetas. Cuando el skill exista, corre la fase 3 sobre lo suyo antes de subir a `main`.
+- **Desde el 23 nov 2026 (punto 69 de `docs/contexto.md`, aprobado por el usuario):** la sesión de seguridad es la
+  de la rama `claude/ecstatic-maxwell-ky0tyy`. Hace las fases 1, 2 y 4 (auditoría por áreas, arreglos con «dale» y la
+  revisión a fondo) y es la dueña de `.claude/skills/`, `docs/seguridad/` y `docs/plan-seguridad.md`.
+- **La sesión de la rama `claude/dreamy-mendel-nnvhaw`** sigue con lo demás de la app y no toca esas carpetas, salvo
+  su fila de la fase 3 en `docs/seguridad/hallazgos.md` antes de subir lo suyo a `main`.
+- (Del 18 al 23 nov fue al revés: la de `claude/dreamy-mendel-nnvhaw` hizo la fase 0 y el área 1, y la de
+  `claude/ecstatic-maxwell-ky0tyy` seguía con la app; el 23 nov esta hizo las áreas 4 y 2 mientras la otra aligeraba los
+  informes, y así quedó.)
+- **Los pasos que siguen** (punto 69): el arreglo del guardia de roles (con «sí» del usuario) y el área 3; el **área 6
+  (descargas e informes) después de que el punto 68 esté en `main`**, porque cambia `GET /affiliates/report-data`; y el
+  arreglo del **n.º 6** también después del 68, porque toca la memoria de 30 s de las listas
+  (`frontend-eve/src/api/axios.js`), donde el 68 sumó dos.
 - **Si un arreglo de seguridad toca algo que la otra sesión está cambiando**, se anota antes en `docs/contexto.md`
   (§9, punto 53) y se espera a que lo suba. Las dos traen `main` antes de empezar y antes de subir.
 - **Los números de punto en el contexto**: cada sesión usa el siguiente libre después de traer `main`. Si dos usan el
@@ -94,7 +102,8 @@ más delicado aquí, para que no busque a ciegas:
       de archivo, enlaces de fotos). El resumen, en el punto 53 de `docs/contexto.md`.
       **Área 2 (permisos por rol) hecha (23 nov 2026)**, la misma sesión, con «sigue con el área 2»: sin hallazgos
       (3.718 intentos de escribir con un rol sin permiso, en una copia, todos 403) y dos observaciones (punto 53).
-      Faltan las áreas 3, 5, 6, 7, 8 y 9, y del área 1 el tema de varias pestañas.
+      Faltan las áreas 3, 5, 6, 7, 8 y 9, y del área 1 el tema de varias pestañas. Sigue la 3 (la sesión de
+      seguridad, punto 69); la 6, después de que el punto 68 esté en `main`.
 - [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
       main»). Pendientes: n.º 3 a 10, y el n.º 11 por validar.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de

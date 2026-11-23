@@ -46,7 +46,9 @@ para imprimir.
 - **Desde el 9 nov 2026 se usa también la sesión de la rama `claude/ecstatic-maxwell-ky0tyy`**: las
   dos sesiones (esta y la de `claude/dreamy-mendel-nnvhaw`) pueden mover el código. Antes de empezar
   algo y antes de subir a main, cada una trae main y mira lo que subió la otra, para no pisarse. (Del 5
-  al 9 nov solo la de `claude/dreamy-mendel-nnvhaw` movía el código.)
+  al 9 nov solo la de `claude/dreamy-mendel-nnvhaw` movía el código.) **Quién hace qué desde el 23 nov 2026
+  (punto 69):** la de `claude/ecstatic-maxwell-ky0tyy`, la seguridad (auditoría, arreglos con «dale»,
+  `docs/seguridad/` y `docs/plan-seguridad.md`); la de `claude/dreamy-mendel-nnvhaw`, lo demás de la app.
 - **Presentación: sábado 7 nov 2026, 4 p. m.** Hasta entonces, cuidar que Railway quede estable (ver
   el punto 30).
 
@@ -56,7 +58,7 @@ para imprimir.
 |---|---|
 | Super Admin | La plataforma: campañas, censo nacional, cruzar listas, integrar campañas, respaldos, barrios y ciudades, solicitudes de digitación, seguridad. Entra con verificación en dos pasos (obligatoria). |
 | Admin | Todo lo de su campaña. También verifica él mismo lo de los coordinadores (Cargas › Digitadores › Verificar). |
-| Supervisor | Casi todo para consultar e informes (guarda formatos). Ve Llamadas solo para consultar. No ve Cargas, Revisión de fotos, Censo, Transporte, Credenciales ni Configuración. |
+| Supervisor | Consulta e informes (guarda formatos), y edita y borra en Organización (para eso fue creado; confirmado por el usuario el 23 nov 2026, punto 69). Ve Llamadas solo para consultar. No ve Cargas, Revisión de fotos, Censo, Transporte, Credenciales ni Configuración. |
 | Visor | Solo consulta: Inicio, Organización, Buscar, Informes, Gráficas, Pedagogía, Transporte y Mapa. No edita ni guarda formatos. |
 | Coordinador | Su panel en el celular: digitar afiliados de sus líderes (lo revisa un verificador), «Lo que no entró», «Mis Líderes» (lo que el admin le habilite), con plazo y, si se pide, su foto antes de digitar. |
 | Líder | Sus afiliados: sube la foto del volante (la aprobada ya no se cambia), ve dónde vota cada uno. |
@@ -1761,9 +1763,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         sigue en el plan: **área 3, entrada y sesiones**. Del área 1 queda el tema «varias pestañas del mismo navegador».
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov). **Pendientes de arreglar (fase 2):** n.º 3 a
         10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario.
-      - **Esperan respuesta del usuario:** (1) «dale» al arreglo de una línea del guardia de roles para que lea también
-        un `@Roles` puesto sobre el controlador (observación del área 2; hoy no hay hueco); (2) si el Supervisor sigue
-        editando y borrando en Organización o solo consulta (la tabla de roles, §3, dice «casi todo para consultar»).
+      - **Esperaban respuesta del usuario (respondidas el 23 nov 2026, punto 69):** (1) «dale» al arreglo de una línea
+        del guardia de roles para que lea también un `@Roles` puesto sobre el controlador (observación del área 2; hoy no
+        hay hueco) — **«sí»**: lo hace la sesión de seguridad (toca `auth/`, junto al área 3 que sigue); (2) si el
+        Supervisor sigue editando y borrando en Organización o solo consulta — **«edita y borra, déjalo como está, para
+        eso fue creado»**: no se cambia nada y la tabla de roles (§3) ya lo dice.
       - **Piezas nuevas que hay que respetar al programar** (desde los arreglos n.º 13 y 14):
         - El servidor ya **no publica `uploads/`** (`main.ts`): nada se sirve desde el disco sin pasar por una ruta con
           sesión; las fotos van por Amazon con permisos firmados. La QA lo cuida (`qa/api/01-auth.test.mjs`).
@@ -2681,8 +2685,45 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         desarrollo el código de Informes va sin comprimir, más de 1 MB; armado son 47 KB: ahora abre Informes antes
         de poner los datos lentos, como ya hacía con Inicio, y mide solo lo que trae del servidor).
 
+69. **Cómo trabajan las dos sesiones (plan al día)** — **Aprobado (23 nov 2026)**. El usuario: «mira los cambios de
+    la otra sección y cómo trabajan juntos? haga un plan de trabajo o si ya lo tienen muéstrame»; con «1 sí, 2 edita y
+    borra déjalo como está, para eso fue creado se supone, 3 sí, anótalo».
+    - **Lo que ya había:** la regla del §2 (antes de empezar algo y antes de subir a main, cada una trae main y mira lo
+      de la otra) y `docs/plan-seguridad.md` §4 (números de punto, arreglos que tocan lo de la otra, revisión rápida
+      antes de subir). Lo que estaba viejo: decía que la auditoría la hacía la sesión de `claude/dreamy-mendel-nnvhaw`,
+      y desde el 23 nov la hace la de `claude/ecstatic-maxwell-ky0tyy` (áreas 4 y 2, y sigue con la 3).
+    - **Quién hace qué (desde el 23 nov 2026):**
+      - `claude/ecstatic-maxwell-ky0tyy`: la seguridad. La auditoría por áreas, los arreglos de los hallazgos (cada uno
+        con su «dale»), `.claude/skills/`, `docs/seguridad/` y `docs/plan-seguridad.md`.
+      - `claude/dreamy-mendel-nnvhaw`: lo demás de la app (funciones, rendimiento, informes); antes de subir lo suyo,
+        la revisión rápida de seguridad (fase 3) y su fila en `docs/seguridad/hallazgos.md`.
+    - **Los pasos que siguen:**
+      1. `claude/dreamy-mendel-nnvhaw`: traer main a la rama (hecho el 23 nov: solo chocó el historial de este
+         archivo, se dejó lo de las dos; el código se juntó solo), QA completa, chequeo de escala completo y la
+         revisión rápida del punto 68 en `hallazgos.md`; después, esperar «súbelo a main».
+      2. `claude/ecstatic-maxwell-ky0tyy`: el arreglo del guardia de roles (respuesta 1, «sí») y la auditoría del
+         **área 3, entrada y sesiones** (no toca lo del punto 68).
+      3. `claude/ecstatic-maxwell-ky0tyy`, **después de que el punto 68 esté en main**: el **área 6, descargas e
+         informes**, que debe revisar los pedidos nuevos de `GET /affiliates/report-data` (`coordinators=`,
+         `status=not_found`, `set=cumpleanos`).
+      4. Los hallazgos n.º 3 a 10, cada uno con su «dale», por la sesión que diga el usuario. El **n.º 6** (navegador
+         compartido) toca la memoria de 30 s de las listas (`frontend-eve/src/api/axios.js`), donde el punto 68 sumó
+         «conteos» y «cumpleanos»: después de que el 68 esté en main (el arreglo que limpia esa memoria las cubre).
+      5. Las dos: antes de empezar algo y antes de subir, traer main y mirar la rama de la otra; los números de punto,
+         el siguiente libre después de traer main; un cambio que toque un archivo que la otra está cambiando se anota
+         antes aquí y espera a que esa lo suba.
+    - **Respuestas del usuario:** (1) el guardia de roles lee también un `@Roles` puesto sobre el controlador: «sí»
+      (paso 2); (2) el Supervisor edita y borra en Organización: se queda así, «para eso fue creado» (la tabla de roles,
+      §3, se puso al día).
+    - Se puso al día `docs/plan-seguridad.md` (§4 y §5).
+
 ## 10. Historial de entregas
 
+- **23 nov 2026** — Punto 69 (cómo trabajan las dos sesiones), aprobado: la de `claude/ecstatic-maxwell-ky0tyy` queda
+  con la seguridad y la de `claude/dreamy-mendel-nnvhaw` con lo demás de la app; el área 6 y el arreglo del n.º 6,
+  después de que el punto 68 esté en main. Respuestas: «sí» al arreglo del guardia de roles (lo hace la sesión de
+  seguridad) y el Supervisor sigue editando y borrando en Organización. Main traído a la rama (solo chocó el historial
+  de este archivo). Se pusieron al día el §2, la tabla de roles (§3), el punto 53 y `docs/plan-seguridad.md`.
 - **23 nov 2026** — Punto 68, parte 3 (los listados, primero el coordinador), en la rama: General de afiliados,
   Planillas, General por coordinador, Por líder y No encontrados abren con 140–160 KB en vez de 5,2 MB y traen solo
   la gente de lo marcado; Cumpleaños, 3,2 MB sin direcciones; pasando de 50 mil afiliados, una ventana avisa. Chequeo

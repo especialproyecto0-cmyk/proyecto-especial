@@ -1753,16 +1753,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
     campañas) hecha (18–19 nov 2026), en la rama:** 8 confirmados, 1 por validar y 1 descartado (n.º 3 a 12 de
-    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3 y 6 (24 nov 2026)** por la sesión de
-    la rama `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 5, 7, 8 y 9.
+    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3, 6 y 5 (24 nov 2026)** por la sesión
+    de la rama `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 7, 8 y 9.
     - **Dónde quedamos (para la otra sesión; al día el 24 nov 2026).** Todo lo de la rama
       `claude/ecstatic-maxwell-ky0tyy` está en main.
       - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio), área 2 (permisos
         por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403), área 3
-        (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos) y área 6 (descargas e informes: sin hallazgos, n.º 18
-        descartado). Faltan las áreas 5, 7, 8 y 9, y del área 1 el tema «varias pestañas del mismo navegador».
+        (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos), área 6 (descargas e informes: sin hallazgos, n.º 18
+        descartado) y área 5 (archivos: n.º 19 medio). Faltan las áreas 7, 8 y 9, y del área 1 el tema «varias
+        pestañas del mismo navegador».
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
-        (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el
+        (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10 y 19; el n.º 11, por validar. Ninguno se arregla sin el
         «dale» del usuario.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
         campaña lo revisa con `SecurityCodeService.assert()` (`tenancy/security-code.service.ts`), nunca comparándolo
@@ -1921,6 +1922,30 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Bien: el límite de 5 por usuario (no se salta con mayúsculas), los dos pasos (no se repite un código, intentos
         por cuenta aparte de la clave, el pase corto no sirve de sesión), cortar sesiones, el pase solo en el
         encabezado. Las variables de Railway (`JWT_SECRET`, la llave de los dos pasos), para el área 9.
+    - **Área 5, archivos (24 nov 2026, terminada)**: la misma sesión, con «dale, sigue con el área 5»; sin agentes,
+      leyendo código y con un sondeo en una copia que se borró. 1 confirmado, con su propuesta (falta el «dale»):
+      - **n.º 19, medio:** 7 cargas reciben el archivo entero en la memoria del servidor **sin tope de tamaño**: el
+        cruce externo (Admin y Supervisor), las cargas masivas de afiliados, líderes, coordinadores y llamadas,
+        «Eliminar afiliados marcados» (Admin) y los registros extra del censo (Super Admin); la del censo lo guarda en
+        disco, también sin tope. En la copia: el Supervisor subió 1 GB y el servidor lo recibió entero (+1.231 MB, 2,2
+        GB en total); 3 de 512 MB a la vez lo llevaron a 3,25 GB, que no bajó enseguida; con 256 MB, las demás
+        peticiones tardaron hasta 8,1 s. El servidor es uno para todas las campañas: unas pocas subidas así lo pueden
+        tumbar para todos (cuánta memoria da Railway, por validar). El Excel del digitador sí tiene tope (10 MB): 413 en
+        187 ms. **Propuesta:** un tope en cada ruta según lo que de verdad se sube (lista de cédulas ~50 MB; cargas
+        masivas ~300 MB, lo medido para 300 mil filas); para las grandes, recibir el archivo en un temporal en disco y
+        pasarlo de ahí al proceso que lo lee, así la memoria del servidor no sube; y en la pantalla, antes de subir, el
+        aviso «Ese archivo pesa más de N MB…».
+      - Bien: los guardias (sesión, rol, código de seguridad) corren antes de recibir el archivo; los Excel y CSV se
+        leen en un proceso aparte con tope de memoria y de tiempo (la librería, SheetJS 0.18.5, tiene fallas conocidas
+        y quedan encerradas ahí); las fotos van por permiso firmado de 10 minutos, solo esa llave, solo JPEG y con
+        tamaño máximo, y cada ruta revisa la llave antes de guardarla; el ícono del modo discreto solo PNG; los
+        respaldos con tope de 500 MB, revisados enteros, y al restaurar solo tablas y columnas que existen, con
+        parámetros y en una transacción.
+      - **Observaciones** (sin hueco demostrado): (1) el proceso que lee los Excel hereda todas las variables del
+        servidor (las llaves de la base, de Amazon y del pase); propuesta de una línea: pasarle solo las que necesita.
+        (2) Los respaldos subidos no llevan firma (un .gz editado fuera de EVE se acepta si tiene la forma; solo el
+        Super Admin sube y restaura) y una línea sin fin dentro del .gz se acumula en memoria; para la fase 4: firmarlos
+        con una llave del servidor y un tope por línea.
     - **Área 6, descargas e informes (24 nov 2026, terminada)**: la misma sesión, mientras corría la QA de los arreglos
       15 a 17 (el usuario: «sube a main y los arreglos»; la 6 ya se podía porque el punto 68 está en main). Sin agentes y
       solo leyendo código: las rutas GET con cada rol ya se habían llamado en el área 4 (759 llamadas). **Sin
@@ -2822,6 +2847,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Auditoría de seguridad, área 5 (archivos), con «dale, sigue con el área 5»: 1 confirmado (n.º 19,
+  medio: 7 cargas reciben el archivo en la memoria del servidor sin tope de tamaño) y 2 observaciones; lo demás, bien.
+  Punto 53. Solo documentos; el arreglo espera el «dale».
 - **24 nov 2026** — Arreglos de seguridad n.º 15, 16 y 17 subidos a main, con «Dale hazlo sube a main y los
   arreglos» (punto 53): el código de seguridad con un solo contador de intentos; todas las contraseñas que genera EVE
   con el generador seguro; la entrada ya no deja saber si un usuario existe («campaña suspendida» solo con la clave

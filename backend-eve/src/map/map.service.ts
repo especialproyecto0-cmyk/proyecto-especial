@@ -20,6 +20,7 @@ import {
 import { readInParts, sumInParts } from '../shared/in-parts.js';
 import type { XlsxColumn, XlsxSheet } from '../shared/xlsx-stream.js';
 import { resolveMapScope, scopeFilter, MapUser, MapQuery } from './map-scope.js';
+import { CAMPAIGN_PLACES_SQL } from '../voting-places/campaign-places.js';
 
 export type ExportRow = {
   Puesto: string;
@@ -174,7 +175,7 @@ export class MapService {
                  ${leaderJoin}
                 WHERE true${filter.sql}
                 GROUP BY a."votingPlaceKey") s
-         LEFT JOIN voting_places vp ON vp.key = s."votingPlaceKey"
+         LEFT JOIN ${CAMPAIGN_PLACES_SQL} vp ON vp.key = s."votingPlaceKey"
          LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
         ORDER BY s.count DESC, vp.key`,
       filter.params,
@@ -264,7 +265,7 @@ export class MapService {
       `SELECT count(*)::int AS total
          FROM affiliates a
          ${filter.needsLeaderJoin ? 'JOIN leaders l ON l."personCedula" = a."leaderCedula"' : ''}
-         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+         LEFT JOIN ${CAMPAIGN_PLACES_SQL} vp ON vp.key = a."votingPlaceKey"
         WHERE ${where}${filter.sql}`,
       filter.params,
     );
@@ -275,7 +276,7 @@ export class MapService {
               vp.key AS "placeKey", vp.name AS "placeName", vp.address AS "placeAddress", vp.municipality AS "placeMunicipality"
          FROM affiliates a
          ${AFFILIATE_JOINS}
-         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+         LEFT JOIN ${CAMPAIGN_PLACES_SQL} vp ON vp.key = a."votingPlaceKey"
         WHERE ${where}${filter.sql}
         ORDER BY p."lastName", p."firstName"
         LIMIT ${page} OFFSET ${Math.max(offset, 0)}`,
@@ -320,7 +321,7 @@ export class MapService {
               COALESCE(m.covered, false) AS covered, vp.lat
          FROM affiliates a
          ${AFFILIATE_JOINS}
-         LEFT JOIN voting_places vp ON vp.key = a."votingPlaceKey"
+         LEFT JOIN ${CAMPAIGN_PLACES_SQL} vp ON vp.key = a."votingPlaceKey"
          LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
         ${where}
         ORDER BY vp.lat IS NULL, vp.name NULLS LAST, ${MESA_SQL} NULLS LAST, p."lastName"`;
@@ -352,7 +353,7 @@ export class MapService {
        )
        SELECT vp.key, vp.name, vp.address, vp.municipality, vp.locality, vp.lat, vp.lng, vp.precision,
               ${MARK_COLUMNS}, vp."registeredVoters", 0 AS count, 0 AS approved, 0 AS uploaded, 0 AS "recentUploads"
-         FROM voting_places vp
+         FROM ${CAMPAIGN_PLACES_SQL} vp
          LEFT JOIN voting_place_marks m ON m."placeKey" = vp.key
         WHERE vp.lat IS NOT NULL AND vp.lng IS NOT NULL
           AND vp.municipality IN (SELECT municipality FROM towns)

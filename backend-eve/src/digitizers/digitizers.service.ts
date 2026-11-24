@@ -621,14 +621,17 @@ export class DigitizersService {
   // La lista de todo (ver digitizerHistorySql) con la búsqueda y las fechas
   private async historySql(username: string, f: HistoryFilters) {
     const params: unknown[] = [username];
-    const sources: Array<{ sourceId: number }> = await this.usersRepository.query(
-      `SELECT DISTINCT "sourceId" FROM campaign_verify_activity WHERE username = $1`,
-      [username],
+    // Lo verificado de otra campaña: solo de las que HOY se verifican para entrar a esta, y solo lo decidido para
+    // esta. Si el Super Admin pasó esa verificación a otro destino, su gente ya no se ve aquí (hallazgo n.º 10)
+    const campaignId = this.tenancy.currentCampaignId();
+    const sources: Array<{ sourceId: number }> = await this.main.query(
+      `SELECT "sourceId" FROM public.campaign_verify_setups WHERE "destinationId" = $1`,
+      [campaignId ?? null],
     );
     const known = sources
       .map((s) => ({ id: s.sourceId, name: this.tenancy.findCampaign(s.sourceId)?.name ?? '' }))
       .filter((s) => s.name && Number.isInteger(s.id));
-    const union = digitizerHistorySql(known, params);
+    const union = digitizerHistorySql(known, params, campaignId);
     const where = rangeSql('x.at', params, f.from, f.to);
     const search = searchSql(f.q, params, 'x.cedula', 'x."firstName"', 'x."lastName"');
     if (search) where.push(search);
@@ -674,7 +677,8 @@ export class DigitizersService {
     const offset = Math.max(0, Math.trunc(Number(offsetInput) || 0));
     const S = `"campaign_${sourceId}"`;
     const where = `FROM ${S}.campaign_verify_records v JOIN ${S}.persons p ON p.cedula = v.cedula
-                   WHERE v."decidedBy" = $1 AND v.status <> 'pending' AND (v."decidedAt" AT TIME ZONE 'America/Bogota')::date = $2::date`;
+                   WHERE v."decidedBy" = $1 AND v.status <> 'pending' AND (v."decidedAt" AT TIME ZONE 'America/Bogota')::date = $2::date
+                     AND v."destinationId" = ${Math.trunc(Number(campaignId))}`;
     const [rows, counted]: [Array<Record<string, any>>, Array<{ total: number }>] = await Promise.all([
       this.main.query(`SELECT v.cedula, p."firstName", p."lastName", v.status, v."decidedAt" ${where} ORDER BY v."decidedAt", v.cedula LIMIT 100 OFFSET $3`, [
         user.username,

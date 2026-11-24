@@ -105,7 +105,8 @@ export const DIGITIZER_STATE_TEXT: Record<string, string> = {
 // directo: afiliados, líderes y coordinadores) y lo que verificó (lo de los coordinadores y, de cada
 // campaña que se verifica para entrar a esta, sus personas). sources: esas campañas; sus nombres
 // van como parámetros. Columnas: kind, what, cedula, firstName, lastName, at, state, place.
-export function digitizerHistorySql(sources: Array<{ id: number; name: string }>, params: unknown[]): string {
+// sources: las campañas que hoy se verifican para entrar a esta; destinationId: esta (solo lo decidido para ella, n.º 10)
+export function digitizerHistorySql(sources: Array<{ id: number; name: string }>, params: unknown[], destinationId?: number): string {
   const parts = [
     `SELECT 'typed' AS kind, 'affiliate' AS what, d."personCedula" AS cedula, d."firstName", d."lastName", d."createdAt" AS at,
             CASE WHEN d.pending THEN 'waiting' WHEN d.result IN ('new', 'existing') THEN 'in-base' WHEN d.result = 'cross' THEN 'cross' ELSE 'not-in' END AS state,
@@ -123,6 +124,8 @@ export function digitizerHistorySql(sources: Array<{ id: number; name: string }>
        FROM digitizer_drafts d JOIN digitizer_sheets s ON s.id = d."sheetId" LEFT JOIN persons cp ON cp.cedula = s."fromCoordinator"
       WHERE d."verifiedBy" = $1 AND d."verifiedAt" IS NOT NULL AND s."fromCoordinator" IS NOT NULL`,
   ];
+  if (sources.length > 0) params.push(destinationId ?? null);
+  const destParam = params.length;
   for (const src of sources) {
     const S = `"campaign_${Math.trunc(src.id)}"`;
     params.push(src.name);
@@ -130,7 +133,7 @@ export function digitizerHistorySql(sources: Array<{ id: number; name: string }>
       `SELECT 'verified', 'campaign', v.cedula, p."firstName", p."lastName", v."decidedAt",
               CASE v.status WHEN 'rejected' THEN 'rejected' WHEN 'returned' THEN 'returned' ELSE 'approved' END, $${params.length}::text
          FROM ${S}.campaign_verify_records v JOIN ${S}.persons p ON p.cedula = v.cedula
-        WHERE v."decidedBy" = $1 AND v.status <> 'pending' AND v."decidedAt" IS NOT NULL`,
+        WHERE v."decidedBy" = $1 AND v.status <> 'pending' AND v."decidedAt" IS NOT NULL AND v."destinationId" = $${destParam}::int`,
     );
   }
   return parts.join('\n    UNION ALL\n    ');

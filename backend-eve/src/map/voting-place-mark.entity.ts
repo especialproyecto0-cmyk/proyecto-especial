@@ -35,4 +35,21 @@ export class VotingPlaceMark {
 
   @Column({ type: 'timestamptz', nullable: true })
   noteAt: Date | null;
+
+  // Dónde lo puso a mano esta campaña en Transporte › Puestos (hallazgo n.º 9): solo para ella. Antes se movía en la
+  // tabla de puestos y cambiaba el mapa y las distancias de todas, con el nombre de quien lo movió a la vista.
+  // Vacío: vale el punto de la tabla de puestos (ver voting-places/campaign-places.ts).
+  // real, como en la tabla de puestos: así el punto sale igual que antes y la huella de la distancia a pie
+  // (WALK_KEY_SQL) no cambia para los puestos que nadie movió (si cambiara, se volverían a pagar todas a Google)
+  @Column({ type: 'real', nullable: true })
+  lat: number | null;
+
+  @Column({ type: 'real', nullable: true })
+  lng: number | null;
+
+  @Column({ type: 'text', nullable: true })
+  placedBy: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  placedAt: Date | null;
 }

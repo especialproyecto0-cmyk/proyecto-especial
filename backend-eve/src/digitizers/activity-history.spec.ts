@@ -38,13 +38,21 @@ describe('el historial de la actividad', () => {
     expect(inRange('2026-09-30', '2026-10-01', null)).toBe(false);
   });
 
-  it('el digitador: lo de otras campañas va con su nombre como parámetro', () => {
+  it('el digitador: lo de otras campañas va con su nombre como parámetro, y solo lo decidido para esta (n.º 10)', () => {
     const params: unknown[] = ['verif1'];
-    const sql = digitizerHistorySql([{ id: 7, name: "Edil D'Juan" }], params);
+    const sql = digitizerHistorySql([{ id: 7, name: "Edil D'Juan" }], params, 3);
     expect(sql).toContain('"campaign_7".campaign_verify_records');
-    expect(sql).toContain('$2::text');
-    expect(params).toEqual(['verif1', "Edil D'Juan"]);
+    expect(sql).toContain('$3::text');
+    expect(sql).toContain('v."destinationId" = $2::int');
+    expect(params).toEqual(['verif1', 3, "Edil D'Juan"]);
     expect(sql.match(/UNION ALL/g)).toHaveLength(5);
+  });
+
+  it('sin campañas que se verifiquen para esta, no lee ninguna otra', () => {
+    const params: unknown[] = ['verif1'];
+    const sql = digitizerHistorySql([], params, 3);
+    expect(sql).not.toContain('campaign_verify_records');
+    expect(params).toEqual(['verif1']);
   });
 
   it('el Excel: una hoja por parte, y el nombre del archivo con las fechas', () => {

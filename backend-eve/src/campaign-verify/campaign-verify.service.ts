@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
@@ -75,6 +75,8 @@ export const photoAfter = (photoAt: Date | string | null | undefined, when: Date
 export const approvedIn = `('${APPROVED.join("','")}')`;
 export const rowsOf = (out: unknown): Array<Record<string, any>> => (Array.isArray(out) && Array.isArray(out[0]) ? out[0] : (out as Array<Record<string, any>>));
 
+const VERIFY_LOGGER = new Logger('Verificar campaña');
+
 @Injectable()
 export class CampaignVerifyService {
   constructor(
@@ -84,6 +86,25 @@ export class CampaignVerifyService {
     @Optional() private readonly autoCross?: AutoCrossService,
     @Optional() private readonly dataVersions?: DataVersions,
   ) {}
+
+  // Lo decidido antes de guardar para qué destino era (hallazgo n.º 10): se le pone el destino que tiene hoy esa
+  // verificación. Corre en cada arranque, pero solo toca lo que todavía no lo tiene.
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      const setups: Array<{ sourceId: number; destinationId: number }> = await this.main.query(
+        `SELECT "sourceId", "destinationId" FROM public.campaign_verify_setups`,
+      );
+      for (const s of setups.filter((x) => this.tenancy.findCampaign(x.sourceId))) {
+        await this.main.query(
+          `UPDATE ${schemaOf(s.sourceId)}.campaign_verify_records SET "destinationId" = $1
+            WHERE "destinationId" IS NULL AND ("decidedAt" IS NOT NULL OR "integratedAt" IS NOT NULL OR "lastReturnByName" IS NOT NULL)`,
+          [s.destinationId],
+        );
+      }
+    } catch (err) {
+      VERIFY_LOGGER.warn(`No se pudo completar a qué destino era lo ya decidido: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   // ================= Lo de las dos campañas =================
 
@@ -109,13 +130,13 @@ export class CampaignVerifyService {
     return new Set(rows.map((r) => r.cedula));
   }
 
-  // Lo que acaba de entrar a la campaña destino ya no se deshace
-  async markIntegrated(m: EntityManager, sourceId: number, cedulas: string[], now = new Date()): Promise<void> {
+  // Lo que acaba de entrar a la campaña destino ya no se deshace (y queda a qué campaña entró, hallazgo n.º 10)
+  async markIntegrated(m: EntityManager, sourceId: number, cedulas: string[], destinationId: number, now = new Date()): Promise<void> {
     for (const part of inParts(cedulas)) {
       await m.query(
-        `UPDATE ${schemaOf(sourceId)}.campaign_verify_records SET "integratedAt" = $2
+        `UPDATE ${schemaOf(sourceId)}.campaign_verify_records SET "integratedAt" = $2, "destinationId" = $3
           WHERE cedula = ANY($1) AND "integratedAt" IS NULL AND status IN ${approvedIn}`,
-        [part, now],
+        [part, now, destinationId],
       );
     }
   }
@@ -305,7 +326,7 @@ export class CampaignVerifyService {
     const S = a.S;
     const [row] = (await this.main.query(
       `SELECT s.cedula, s.coord, s.leader, s.level, s.status, p.*, v."correctedAt", v."correctedByName", v."lastReturnFields", v."lastReturnNote",
-              v."lastReturnByName", v."previousCedula", v."reviewAskedAt", v."reviewNote", v."reviewWas", v.before,
+              v."lastReturnByName", v."previousCedula", v."reviewAskedAt", v."reviewNote", v."reviewWas", v.before, v."destinationId",
               cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast", lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast"
          FROM (${statusesSql(S, undefined, '$1')}) s
          JOIN ${S}.persons p ON p.cedula = s.cedula
@@ -342,7 +363,7 @@ export class CampaignVerifyService {
               at: row.correctedAt,
               by: row.correctedByName,
               asked: campaignReturnText(row.lastReturnFields, row.lastReturnNote),
-              askedBy: row.lastReturnByName,
+              askedBy: row.destinationId === a.destinationId ? row.lastReturnByName : null,
               previousCedula: row.previousCedula,
             }
           : null,
@@ -395,11 +416,12 @@ export class CampaignVerifyService {
         }
       }
       await m.query(
-        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt")
-         SELECT p.cedula, $2, $3, $4, NULL, $5, $6, $7, ${personFingerprintSql('p')}, $8::jsonb, now() FROM ${a.S}.persons p WHERE p.cedula = $1
+        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt", "destinationId")
+         SELECT p.cedula, $2, $3, $4, NULL, $5, $6, $7, ${personFingerprintSql('p')}, $8::jsonb, now(), $9 FROM ${a.S}.persons p WHERE p.cedula = $1
          ON CONFLICT (cedula) DO UPDATE SET status = $2, reason = $3, note = $4, "returnFields" = NULL, "decidedBy" = $5, "decidedByName" = $6,
-                "decidedAt" = $7, fingerprint = EXCLUDED.fingerprint, before = $8::jsonb, "integratedAt" = NULL, "updatedAt" = now()`,
-        [cedula, clean.decision, clean.reason, clean.note, a.user.username, a.user.name, now, before ? JSON.stringify(before) : null],
+                "decidedAt" = $7, fingerprint = EXCLUDED.fingerprint, before = $8::jsonb, "integratedAt" = NULL, "updatedAt" = now(),
+                "destinationId" = EXCLUDED."destinationId"`,
+        [cedula, clean.decision, clean.reason, clean.note, a.user.username, a.user.name, now, before ? JSON.stringify(before) : null, a.destinationId],
       );
       await this.recordActivity(m, a.destinationId, a.user.username, a.sourceId, now, clean.decision === 'rejected' ? { notIn: 1 } : { approved: 1 });
       await this.touchHolds(m, a.sourceId, a.user.username, now);
@@ -418,15 +440,16 @@ export class CampaignVerifyService {
     if (cedulas.length > VERIFY_RETURN_MAX) throw new BadRequestException(`Máximo ${VERIFY_RETURN_MAX.toLocaleString('es-CO')} a la vez`);
     const returned = await sumInParts(cedulas, async (part) => {
       const out = await this.main.query(
-        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt")
-         SELECT s.cedula, 'returned', NULL, $2, $3, $4, $5, $6, ${personFingerprintSql('p')}, NULL, now()
+        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt", "destinationId")
+         SELECT s.cedula, 'returned', NULL, $2, $3, $4, $5, $6, ${personFingerprintSql('p')}, NULL, now(), $7
            FROM (${statusesSql(a.S, undefined, '$1')}) s JOIN ${a.S}.persons p ON p.cedula = s.cedula
           WHERE s.status = 'pending'
          ON CONFLICT (cedula) DO UPDATE SET status = 'returned', reason = NULL, note = $2, "returnFields" = $3, "decidedBy" = $4, "decidedByName" = $5,
                 "decidedAt" = $6, fingerprint = EXCLUDED.fingerprint,
-                before = CASE WHEN campaign_verify_records.status = 'pending' THEN campaign_verify_records.before END, "integratedAt" = NULL, "updatedAt" = now()
+                before = CASE WHEN campaign_verify_records.status = 'pending' THEN campaign_verify_records.before END, "integratedAt" = NULL, "updatedAt" = now(),
+                "destinationId" = EXCLUDED."destinationId"
          RETURNING cedula`,
-        [part, clean.note, clean.fields.join(','), a.user.username, a.user.name, now],
+        [part, clean.note, clean.fields.join(','), a.user.username, a.user.name, now, a.destinationId],
       );
       return rowsOf(out).length;
     });
@@ -503,15 +526,16 @@ export class CampaignVerifyService {
     if (cedulas.length > VERIFY_RETURN_MAX) throw new BadRequestException(`Máximo ${VERIFY_RETURN_MAX.toLocaleString('es-CO')} a la vez`);
     const decided = await sumInParts(cedulas, async (part) => {
       const out = await this.main.query(
-        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt")
-         SELECT s.cedula, $2, $3, $4, NULL, $5, $6, $7, ${personFingerprintSql('p')}, NULL, now()
+        `INSERT INTO ${a.S}.campaign_verify_records (cedula, status, reason, note, "returnFields", "decidedBy", "decidedByName", "decidedAt", fingerprint, before, "updatedAt", "destinationId")
+         SELECT s.cedula, $2, $3, $4, NULL, $5, $6, $7, ${personFingerprintSql('p')}, NULL, now(), $8
            FROM (${statusesSql(a.S, undefined, '$1')}) s JOIN ${a.S}.persons p ON p.cedula = s.cedula
           WHERE s.status = 'pending'
          ON CONFLICT (cedula) DO UPDATE SET status = $2, reason = $3, note = $4, "returnFields" = NULL, "decidedBy" = $5, "decidedByName" = $6,
                 "decidedAt" = $7, fingerprint = EXCLUDED.fingerprint,
-                before = CASE WHEN campaign_verify_records.status = 'pending' THEN campaign_verify_records.before END, "integratedAt" = NULL, "updatedAt" = now()
+                before = CASE WHEN campaign_verify_records.status = 'pending' THEN campaign_verify_records.before END, "integratedAt" = NULL, "updatedAt" = now(),
+                "destinationId" = EXCLUDED."destinationId"
          RETURNING cedula`,
-        [part, clean.decision, clean.reason, clean.note, a.user.username, a.user.name, now],
+        [part, clean.decision, clean.reason, clean.note, a.user.username, a.user.name, now, a.destinationId],
       );
       return rowsOf(out).length;
     });
@@ -536,7 +560,7 @@ export class CampaignVerifyService {
     const cedulas = same.map((r) => r.cedula);
     const rows: Array<Record<string, any>> = await this.main.query(
       `SELECT s.cedula, s.level, s.status, p."firstName", p."lastName", p.phone, p.address, p.neighborhood, p."photoPath", p."photoAt",
-              v.reason, v.note, v."returnFields", v."decidedBy", v."decidedByName", v."decidedAt", v."integratedAt",
+              v.reason, v.note, v."returnFields", v."decidedBy", v."decidedByName", v."decidedAt", v."integratedAt", v."destinationId",
               lp."firstName" AS "leaderFirst", lp."lastName" AS "leaderLast", cp."firstName" AS "coordFirst", cp."lastName" AS "coordLast",
               h."verifierUsername" AS "heldBy"
          FROM (${statusesSql(S, undefined, '$1')}) s
@@ -575,7 +599,8 @@ export class CampaignVerifyService {
           // Lo decidido: el motivo de ✗ o qué se devolvió, quién y cuándo
           reason: r.status === 'rejected' ? r.reason : null,
           returnFields: r.status === 'returned' ? String(r.returnFields ?? '').split(',').filter(Boolean) : [],
-          decidedByName: r.status === 'pending' ? null : r.decidedByName,
+          // Quién decidió, solo si fue para este destino (si la verificación venía de otro, su gente no se ve, n.º 10)
+          decidedByName: r.status === 'pending' || r.destinationId !== a.destinationId ? null : r.decidedByName,
           decidedAt: r.status === 'pending' ? null : r.decidedAt,
           mine: r.status !== 'pending' && r.decidedBy === a.user.username,
           integrated: !!r.integratedAt,
@@ -795,12 +820,13 @@ export class CampaignVerifyService {
         return;
       }
       await m.query(
-        `INSERT INTO ${S}.campaign_verify_records (cedula, status, "lastReturnFields", "lastReturnNote", "lastReturnByName", "correctedAt", "correctedByName", "previousCedula", "updatedAt")
-         VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7, now())
+        `INSERT INTO ${S}.campaign_verify_records (cedula, status, "lastReturnFields", "lastReturnNote", "lastReturnByName", "correctedAt", "correctedByName", "previousCedula", "updatedAt", "destinationId")
+         VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7, now(), $8)
          ON CONFLICT (cedula) DO UPDATE SET status = 'pending', reason = NULL, note = NULL, "returnFields" = NULL, "decidedBy" = NULL, "decidedByName" = NULL,
                 "decidedAt" = NULL, fingerprint = NULL, before = NULL, "integratedAt" = NULL, "lastReturnFields" = $2, "lastReturnNote" = $3,
-                "lastReturnByName" = $4, "correctedAt" = $5, "correctedByName" = $6, "previousCedula" = $7, "updatedAt" = now()`,
-        [target, rec.returnFields, rec.note, rec.decidedByName, now, byName, rekeyed ? cedula : null],
+                "lastReturnByName" = $4, "correctedAt" = $5, "correctedByName" = $6, "previousCedula" = $7, "updatedAt" = now(), "destinationId" = $8`,
+        // De qué destino era quien lo devolvió (si la cédula cambió, la fila es nueva)
+        [target, rec.returnFields, rec.note, rec.decidedByName, now, byName, rekeyed ? cedula : null, rec.destinationId ?? null],
       );
     });
     // La cédula nueva todavía no está cruzada con el censo (las Edil se cruzan solas)

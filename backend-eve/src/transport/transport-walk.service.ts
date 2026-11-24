@@ -13,6 +13,7 @@ import { TenancyService } from '../tenancy/tenancy.service.js';
 import { GOOGLE_OFF_MESSAGE, GoogleUsageService } from '../google-maps/google-usage.service.js';
 import { chunks, dayOf, hourOf, inColombia, PRECISION_TEXT, WALK_KEY_SQL, type HousePrecision } from '../google-maps/google-maps.rules.js';
 import { titleCase } from './transport.rules.js';
+import { CAMPAIGN_PLACES_SQL } from '../voting-places/campaign-places.js';
 
 // Transporte › Distancia al puesto, a pie como en Google Maps (docs/contexto.md,
 // punto 44). Para toda la campaña o unos coordinadores:
@@ -74,7 +75,7 @@ const FROM_SQL = `FROM affiliates a
     JOIN persons p ON p.cedula = a."personCedula"
     JOIN leaders l ON l."personCedula" = a."leaderCedula"
     LEFT JOIN persons lp ON lp.cedula = l."personCedula"
-    LEFT JOIN public.voting_places vp ON vp.key = a."votingPlaceKey"`;
+    LEFT JOIN ${CAMPAIGN_PLACES_SQL} vp ON vp.key = a."votingPlaceKey"`;
 // $1: las cédulas de los coordinadores (null: toda la campaña)
 const SCOPE_SQL = `($1::text[] IS NULL OR l."coordinatorCedula" = ANY($1::text[]))`;
 
@@ -530,9 +531,9 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
   async places(scopeInput: unknown) {
     const scope = cleanScope(scopeInput);
     const rows = await this.q<Record<string, any>>(
-      `SELECT vp.key, vp.name, vp.municipality, vp.address, vp.lat, vp.lng, vp.precision, vp."placedBy", vp."placedAt", count(*)::int AS affiliates
+      `SELECT vp.key, vp.name, vp.municipality, vp.address, vp.lat, vp.lng, vp.precision, vp."placedBy", vp."placedAt", vp."placedHere", count(*)::int AS affiliates
          ${FROM_SQL} WHERE ${SCOPE_SQL} AND vp.key IS NOT NULL
-        GROUP BY vp.key, vp.name, vp.municipality, vp.address, vp.lat, vp.lng, vp.precision, vp."placedBy", vp."placedAt"
+        GROUP BY vp.key, vp.name, vp.municipality, vp.address, vp.lat, vp.lng, vp.precision, vp."placedBy", vp."placedAt", vp."placedHere"
         ORDER BY count(*) DESC, vp.name`,
       [scope.coordinators],
     );
@@ -547,7 +548,8 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
         address: r.address ?? null,
         status: ok ? 'exact' : street ? 'street' : 'none',
         manual: r.precision === 'manual',
-        placedBy: r.placedBy ?? null,
+        // Quién lo puso a mano, solo si fue esta campaña (hallazgo n.º 9)
+        placedBy: r.placedHere ? (r.placedBy ?? null) : null,
         point: r.lat != null && r.lng != null ? { lat: Number(r.lat), lng: Number(r.lng) } : null,
         affiliates: Number(r.affiliates),
       };
@@ -562,7 +564,7 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
     if (!(await this.google.campaign(campaignId)).enabled) throw new ForbiddenException(GOOGLE_OFF_MESSAGE);
     const rows = await this.q<{ key: string; name: string; address: string | null; municipality: string | null }>(
       `SELECT DISTINCT vp.key, vp.name, vp.address, vp.municipality
-         FROM affiliates a JOIN public.voting_places vp ON vp.key = a."votingPlaceKey"
+         FROM affiliates a JOIN ${CAMPAIGN_PLACES_SQL} vp ON vp.key = a."votingPlaceKey"
         WHERE NOT (vp.lat IS NOT NULL AND coalesce(vp.precision, '') IN ('exacto', 'manual'))
           AND (vp."googleTriedAt" IS NULL OR vp."googleTriedAt" < now() - interval '30 days')
         LIMIT 500`,
@@ -605,17 +607,19 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
     return { tried: rows.length, located, problem: stopped };
   }
 
-  // Mover un puesto en el mapa: queda «manual» y se vuelven a medir sus afiliados (de todas las campañas)
+  // Mover un puesto en el mapa: queda «manual» SOLO para esta campaña (hallazgo n.º 9: antes se movía para todas, ver
+  // voting-places/campaign-places.ts) y se vuelven a medir sus afiliados
   async setPlace(keyInput: string, body: { lat?: unknown; lng?: unknown }, who: string) {
     const point = inColombia(body?.lat, body?.lng);
     if (!point) throw new BadRequestException('Ese punto no está en Colombia');
     const key = text(keyInput);
-    const out: unknown[] = await this.main.query(
-      `UPDATE public.voting_places SET lat = $2, lng = $3, precision = 'manual', "placedBy" = $4, "placedAt" = now() WHERE key = $1 RETURNING key`,
+    const found: unknown[] = await this.main.query(`SELECT 1 FROM public.voting_places WHERE key = $1`, [key]);
+    if (!Array.isArray(found) || found.length === 0) throw new NotFoundException('No se encontró ese puesto');
+    await this.q(
+      `INSERT INTO voting_place_marks ("placeKey", lat, lng, "placedBy", "placedAt") VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT ("placeKey") DO UPDATE SET lat = EXCLUDED.lat, lng = EXCLUDED.lng, "placedBy" = EXCLUDED."placedBy", "placedAt" = EXCLUDED."placedAt"`,
       [key, point.lat, point.lng, who],
     );
-    const updated = Array.isArray(out) && Array.isArray(out[0]) ? out[0] : out;
-    if (!Array.isArray(updated) || updated.length === 0) throw new NotFoundException('No se encontró ese puesto');
     const [{ n }] = await this.q<{ n: number }>(`SELECT count(*)::int AS n FROM affiliates WHERE "votingPlaceKey" = $1`, [key]);
     return { ok: true, remeasure: Number(n) };
   }

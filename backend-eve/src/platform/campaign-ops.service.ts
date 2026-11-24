@@ -715,7 +715,7 @@ export class CampaignOpsService {
       // Lo verificado que entró ya no se deshace
       if (verified && this.verify) {
         const s = toIntegrate.source;
-        await this.verify.markIntegrated(m, source.id, [...s.coordinators, ...s.leaders, ...s.affiliates].map((p) => p.cedula));
+        await this.verify.markIntegrated(m, source.id, [...s.coordinators, ...s.leaders, ...s.affiliates].map((p) => p.cedula), destination.id);
       }
       return {
         ...summarizePlan(plan),

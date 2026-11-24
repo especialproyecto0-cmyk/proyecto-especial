@@ -158,7 +158,7 @@ export class VerifyOriginService {
   // «Entraron» (ya están en la otra campaña, y cómo quedaron) o los aprobados
   // que esperan la próxima integración (mode=waiting)
   async integratedList(query: Record<string, unknown>, all = false) {
-    const { S, D } = await this.current();
+    const { S, D, destination } = await this.current();
     const waiting = text(query.mode) === 'waiting';
     const params: unknown[] = [];
     const where = [waiting ? `s.status IN ${approvedIn} AND s."integratedAt" IS NULL` : 's."integratedAt" IS NOT NULL', ...this.filters(query, params)];
@@ -176,10 +176,13 @@ export class VerifyOriginService {
          LEFT JOIN ${S}.persons lp ON lp.cedula = CASE WHEN s.level = 2 THEN s.leader END
          LEFT JOIN ${S}.persons cp ON cp.cedula = s.coord
          ${waiting ? `LEFT JOIN ${S}.campaign_verify_records lv ON lv.cedula = s.leader LEFT JOIN ${S}.campaign_verify_records cv ON cv.cedula = s.coord` : ''}
-         LEFT JOIN ${D}.affiliates da ON da."personCedula" = s.cedula
+         -- Dónde quedó en la otra campaña: solo si se decidió (y entró) para el destino de hoy. Si el Super Admin pasó
+         -- la verificación a otro destino, el de hoy no tiene por qué contarle a esta quién es esa persona allá (n.º 10)
+         LEFT JOIN ${S}.campaign_verify_records rd ON rd.cedula = s.cedula AND rd."destinationId" = ${Number(destination.id)}
+         LEFT JOIN ${D}.affiliates da ON rd.cedula IS NOT NULL AND da."personCedula" = s.cedula
          LEFT JOIN ${D}.persons dlp ON dlp.cedula = da."leaderCedula"
-         LEFT JOIN ${D}.leaders dl ON dl."personCedula" = s.cedula
-         LEFT JOIN ${D}.coordinators dc ON dc."personCedula" = s.cedula
+         LEFT JOIN ${D}.leaders dl ON rd.cedula IS NOT NULL AND dl."personCedula" = s.cedula
+         LEFT JOIN ${D}.coordinators dc ON rd.cedula IS NOT NULL AND dc."personCedula" = s.cedula
         WHERE ${where.join(' AND ')}
         ORDER BY ${waiting ? 's.level, ' : 's."integratedAt" DESC, '}p."firstName", p."lastName", s.cedula
         LIMIT ${limit} OFFSET ${offset}`,

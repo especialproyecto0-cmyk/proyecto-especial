@@ -1867,6 +1867,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           no escribir): el resumen con singular y plural, sin nada cortado.
         - Medido con la base grande (287.769 afiliados, 291.167 personas): quitar fotos de otra campaña tarda 272 ms
           en esa campaña (todo dentro de la restauración) y el contador 17 ms antes de crear una.
+        - QA completa: la que mira 5.540 bien, 0 fallaron (18 saltadas, las de siempre); la que escribe 165 bien, 0
+          fallaron (incluye `[sup-restaurar]`).
       - n.º 5: con el censo recortado (`CENSO_FULL` sin poner), una campaña sabe si una cédula es de otra.
         Propuesta: `CENSO_FULL=true` si alcanza el disco; si no, que el cruce cuente solo lo que aportó esa campaña
         y no mostrar «votantes registrados». **Falta un dato del usuario: cómo está `CENSO_FULL` en Railway.**
@@ -3082,6 +3084,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglo de los hallazgos n.º 3 y 4 en la rama, con «Dale continúa con los arreglos» (la primera de
+  4 entregas: 3 y 4; 8; 9 y 10; 5): el número de una campaña borrada no se vuelve a usar (el contador solo sube) y
+  restaurar no confía en el archivo (de lo compartido solo puestos, censo a mano y barrios; sin fotos de otra
+  campaña, y la ventana dice cuántas se quitaron). Sondeo en una copia 19 de 19 bien; servidor 1.251 y pantallas 856
+  pruebas; QA completa: la que mira 5.540 bien y la que escribe 165 bien, 0 fallaron. Medido con la base grande: 272 ms
+  dentro de la restauración. Punto 53. Falta para main: escala, revisión rápida y el «súbelo a main».
 - **24 nov 2026** — Punto 72 (arreglos de los hallazgos n.º 22 a 25), en la rama, con «dale, arregla los 4». QA
   completa: la que mira, servidor 1.238 y pantallas 850 pruebas, la API y 314 recorridos en el navegador bien (22
   saltadas, las de siempre); la que escribe 165 bien, 0 fallaron (con las 3 nuevas de `72-costos.spec.mjs`). Chequeo de

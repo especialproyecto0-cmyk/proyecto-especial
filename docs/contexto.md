@@ -1760,10 +1760,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio), área 2 (permisos
         por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403), área 3
         (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos), área 6 (descargas e informes: sin hallazgos, n.º 18
-        descartado), área 5 (archivos: n.º 19 medio) y área 7 (pantallas: n.º 20 y 21, bajos). Faltan las áreas 8 y
-        9, y del área 1 el tema «varias pestañas del mismo navegador».
+        descartado), área 5 (archivos: n.º 19 medio) y área 7 (pantallas: n.º 20 y 21, bajos). Faltan el área 9 y,
+        del área 1, el tema «varias pestañas del mismo navegador». **El área 8 (costos y abuso) la hace la otra sesión**
+        (la de `claude/dreamy-mendel-nnvhaw`; el usuario, 24 nov: «el área 8 se lo voy a dejar al otro»), con el skill
+        de seguridad y sus reglas; ver §4 de `docs/plan-seguridad.md`. Sus hallazgos, desde el n.º 22.
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
-        (24 nov) y el n.º 19 (24 nov); los n.º 20 y 21, arreglados en la rama. **Pendientes de arreglar (fase 2):**
+        (24 nov), el n.º 19 y los n.º 20 y 21 (24 nov). **Pendientes de arreglar (fase 2):**
         n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
         campaña lo revisa con `SecurityCodeService.assert()` (`tenancy/security-code.service.ts`), nunca comparándolo
@@ -1958,7 +1960,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           («Contraseña nueva» del punto cierra todos sus celulares y ahora también sus avisos).
         - QA completa: la que mira 5.499 bien, 0 fallaron; la que escribe 160 bien y 1 falla en el chequeo nuevo, que
           esperaba sesión también para el usuario del punto (la prueba, no la app); se rehízo con los dos casos y las
-          11 de transporte pasaron.
+          11 de transporte pasaron. **En main (24 nov 2026)** con «súbelo a main».
       - Bien: no hay por dónde meter código en la página (ni `innerHTML` ni parecidos; los mapas con los componentes de
         React; los enlaces con prefijo fijo `tel:`/`https://`; ningún script de otro sitio). Al salir se borran el
         pase, el usuario, las listas guardadas para sin señal y los borradores; lo pendiente sin señal queda a nombre de
@@ -2924,6 +2926,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglo de los hallazgos n.º 20 y 21 subido a main, con «súbelo a main». QA completa: la que mira
+  5.499 bien, 0 fallaron; la que escribe 160 bien y 1 falla del chequeo nuevo (la prueba, no la app), rehecho y las 11
+  de transporte bien. Servidor 1.223 y pantallas 846 pruebas, lint y compilación bien. Chequeo de escala con la base
+  grande: 87 revisadas, la falla que ya está en main («No encontrados» en el celular, de la otra sesión) y los avisos
+  de siempre (este cambio no toca esas pantallas). Revisión rápida de seguridad: sin hallazgos. El área 8 de la
+  auditoría queda para la otra sesión (el usuario: «el área 8 se lo voy a dejar al otro»; §4 del plan).
 - **24 nov 2026** — Arreglo de los hallazgos n.º 20 y 21 en la rama, con «dale, arregla el 20 y el 21»: los avisos al
   celular quedan atados a la sesión y a la versión de la cuenta con que se activaron (al salir, cerrar la sesión o
   cambiar la clave, ese equipo ya no los recibe); al salir, la app los quita; el aviso al Admin, sin EVE en modo

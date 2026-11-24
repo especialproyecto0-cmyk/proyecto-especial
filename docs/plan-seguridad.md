@@ -73,6 +73,13 @@ más delicado aquí, para que no busque a ciegas:
   (descargas e informes) después de que el punto 68 esté en `main`**, porque cambia `GET /affiliates/report-data`; y el
   arreglo del **n.º 6** también después del 68, porque toca la memoria de 30 s de las listas
   (`frontend-eve/src/api/axios.js`), donde el 68 sumó dos.
+- **El área 8 (costos y abuso) la hace la sesión de la rama `claude/dreamy-mendel-nnvhaw`** (24 nov 2026, el usuario:
+  «el área 8 se lo voy a dejar al otro»). Para esa área, esa sesión usa el skill (`.claude/skills/eve-seguridad/` y el
+  de Cloudflare) con sus reglas: solo en local, lo que escribe sobre una copia, el informe completo fuera del
+  repositorio y aquí solo el resumen (`docs/seguridad/hallazgos.md`: su fila de corrida y los hallazgos desde el n.º
+  22), y los arreglos con el «dale» del usuario. Puede escribir esas filas y su parte del punto 53; el resto de
+  `docs/seguridad/` y de este plan sigue siendo de la sesión de seguridad. Lo que ya se revisó y le sirve: el freno
+  de las cargas de archivos (n.º 19), el límite de intentos del código de seguridad (n.º 15) y los de la entrada.
 - **Si un arreglo de seguridad toca algo que la otra sesión está cambiando**, se anota antes en `docs/contexto.md`
   (§9, punto 53) y se espera a que lo suba. Las dos traen `main` antes de empezar y antes de subir.
 - **Los números de punto en el contexto**: cada sesión usa el siguiente libre después de traer `main`. Si dos usan el
@@ -109,11 +116,11 @@ más delicado aquí, para que no busque a ciegas:
       **Área 5 (archivos) hecha (24 nov 2026)**, la misma sesión, con «dale, sigue con el área 5»: 1 confirmado (n.º 19,
       medio) y 2 observaciones (punto 53); el sondeo, sobre una copia.
       **Área 7 (pantallas) hecha (24 nov 2026)**, la misma sesión, con «dale, después sigue con el área 7»: 2
-      confirmados (n.º 20 y 21, bajos); el sondeo, sobre una copia. Faltan las áreas 8 y 9, y del área 1 el tema de
-      varias pestañas.
+      confirmados (n.º 20 y 21, bajos); el sondeo, sobre una copia. Faltan el área 8 (la hace la otra sesión, ver
+      §4) y la 9, y del área 1 el tema de varias pestañas.
 - [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
       main»), el guardia de roles (observación del área 2, «sí» del usuario) y los n.º 15, 16 y 17 (24 nov, «dale…
-      arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Hechos en la rama: los n.º 20 y 21 (24 nov, «dale, arregla el 20 y el 21»). Pendientes: n.º 3 a 10; el n.º 11, por validar.
+      arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Los n.º 20 y 21, en `main` (24 nov, «dale, arregla el 20 y el 21» y «súbelo a main»). Pendientes: n.º 3 a 10; el n.º 11, por validar.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de
       `docs/seguridad/hallazgos.md`).
 - [ ] Fase 4: a fondo, antes de montar.

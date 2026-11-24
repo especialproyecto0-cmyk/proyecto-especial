@@ -5,15 +5,23 @@ import { RolesGuard } from './roles.guard.js';
 
 // La guardia que decide, en cada ruta, si el rol del usuario puede entrar.
 
-function context(roles: string[] | undefined, user: unknown, request: { method?: string; path?: string } = {}): ExecutionContext {
+function context(
+  roles: string[] | undefined,
+  user: unknown,
+  request: { method?: string; path?: string } = {},
+  classRoles?: string[],
+): ExecutionContext {
   const handler = () => undefined;
   if (roles) Reflect.defineMetadata('roles', roles, handler);
+  const controller = class {};
+  if (classRoles) Reflect.defineMetadata('roles', classRoles, controller);
   // El coordinador, con «Mis Líderes» prendido salvo que la prueba diga otra cosa
   const withAccess = (user as { role?: string })?.role === 'coordinator' && !('coordinatorAccess' in (user as object))
     ? { ...(user as object), coordinatorAccess: { showLeaders: true } }
     : user;
   return {
     getHandler: () => handler,
+    getClass: () => controller,
     switchToHttp: () => ({ getRequest: () => ({ user: withAccess, ...request }) }),
   } as unknown as ExecutionContext;
 }
@@ -21,6 +29,17 @@ function context(roles: string[] | undefined, user: unknown, request: { method?:
 const guard = new RolesGuard(new Reflector());
 
 describe('RolesGuard', () => {
+  it('un @Roles sobre el controlador entero se cumple; el de la ruta manda sobre él', () => {
+    // Solo en el controlador: los demás roles, afuera (antes entraban todos)
+    expect(guard.canActivate(context(undefined, { role: 'admin' }, {}, ['admin']))).toBe(true);
+    for (const role of ['supervisor', 'viewer', 'coordinator', 'leader', 'llamador', 'digitador']) {
+      expect(guard.canActivate(context(undefined, { role }, {}, ['admin']))).toBe(false);
+    }
+    // La ruta dice otra cosa: manda la ruta
+    expect(guard.canActivate(context(['leader'], { role: 'leader' }, {}, ['admin']))).toBe(true);
+    expect(guard.canActivate(context(['leader'], { role: 'admin' }, {}, ['admin']))).toBe(false);
+  });
+
   it('deja entrar a los roles de la ruta y a ningún otro', () => {
     expect(
       guard.canActivate(context(['admin', 'supervisor'], { role: 'admin' })),

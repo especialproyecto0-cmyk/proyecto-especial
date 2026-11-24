@@ -15,6 +15,7 @@ function canAccess(handler: (...args: never[]) => unknown, role: string): boolea
   const guard = new RolesGuard(new Reflector());
   const context = {
     getHandler: () => handler,
+    getClass: () => AffiliatesController,
     // El coordinador, con «Mis Líderes» prendido (apagado, ver coordinator-digit.rules.spec.ts)
     switchToHttp: () => ({ getRequest: () => ({ user: { role, coordinatorAccess: { showLeaders: true } } }) }),
   } as unknown as ExecutionContext;

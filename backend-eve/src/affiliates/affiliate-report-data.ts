@@ -122,6 +122,23 @@ export const REPORT_SETS = {
     'votingTable',
     'registeredAt',
   ],
+  // No encontrados (punto 71, con ?status=not_found): lo que muestra y descarga (cédula, nombre, celular, líder) y por
+  // lo que se puede ordenar (barrio, registro; el puesto y la localidad vienen vacíos: no están en el censo). Sin la
+  // dirección, el correo, el otro celular, el sexo ni la fecha de nacimiento.
+  noencontrados: [
+    'personCedula',
+    'leaderCedula',
+    'crossStatus',
+    'votingMunicipality',
+    'votingLocality',
+    'votingPlace',
+    'votingTable',
+    'registeredAt',
+    'person.firstName',
+    'person.lastName',
+    'person.phone',
+    'person.neighborhood',
+  ],
   // Cumpleaños y edades (punto 68): nombre, celular, barrio, sexo y fecha de nacimiento; sin la dirección ni el puesto
   cumpleanos: [
     'personCedula',

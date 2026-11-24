@@ -2924,6 +2924,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       demás de cargas: 32). Servidor 1.199 y pantallas 841 pruebas, lint y compilación bien; QA completa (solo mira)
       5.465 bien, 0 fallaron.
 
+71. **«No encontrados» con muchos no encontrados** — **Hecho, en la rama (24 nov 2026)**. Lo pidió la otra sesión (su
+    chequeo de escala: «No encontrados» en el celular 10–12 s, la única falla, también con el código de main sin sus
+    cambios) y el usuario: «mira los cambios de la otra sesión y haz lo que te pide».
+    - **Por qué:** en la base grande de esta sesión nadie está cruzado (0 no encontrados) y no se veía. En una copia
+      (`evecarga_censo`) con 58.880 no encontrados (el 22 %): 1,33 MB, computador 3,3 s, celular 4× 9,0 s con 3,3 s
+      quieta. Bajaba todas las columnas de cada uno y volvía a ordenar a todos cada vez que la pantalla se pintaba.
+    - **Hecho (no cambia cómo se ve):** grupo de columnas «noencontrados» (`REPORT_SETS`: cédula, líder, estado, lo del
+      puesto —vacío— y el registro, y de la persona nombre, celular y barrio; sin dirección, correo, otro celular, sexo
+      ni fecha de nacimiento), pedido con `?status=not_found&set=noencontrados`; la lista se ordena y se cuenta solo
+      cuando cambia un filtro, la búsqueda o el orden (`useMemo`).
+    - **Medido en la copia:** 1,33 MB → 0,97 MB; computador 3,3 → 2,5 s; celular 9,0 → 6,4 s (aviso, ya no falla), con
+      3,1 s quieta al armar a los 58 mil la primera vez. Revisado que ordenar por las 8 opciones, los filtros y el
+      Excel no leen nada que no llegue (en desarrollo eso es un error enseguida). Servidor 1.225 y pantallas 846 pruebas,
+      lint y compilación bien; `[rep-noenc]` y `[inf-liviano]` bien.
+
 ## 10. Historial de entregas
 
 - **24 nov 2026** — Arreglo de los hallazgos n.º 20 y 21 subido a main, con «súbelo a main». QA completa: la que mira

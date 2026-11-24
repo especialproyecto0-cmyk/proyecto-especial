@@ -48,7 +48,7 @@ function NotFoundReport() {
 
   // Solo llegan los no encontrados (punto 68); los que faltan por cruzar se cuentan con lo de cada líder
   useEffect(() => {
-    Promise.all([getScopedAffiliates(api, { status: 'not_found' }), api.get('/leaders'), api.get('/affiliates/counts-by-leader')])
+    Promise.all([getScopedAffiliates(api, { status: 'not_found', set: 'noencontrados' }), api.get('/leaders'), api.get('/affiliates/counts-by-leader')])
       .then(([found, leadersRes, countsRes]) => {
         setAffiliates(found)
         setAllLeaders(leadersRes.data)
@@ -74,20 +74,26 @@ function NotFoundReport() {
   const leaders = useMemo(() => (coordinator ? leaderOptions(ofCoordinator) : []), [coordinator, ofCoordinator])
   const leader = keepIfListed(pickedLeader, leaders)
 
-  const filtered = sortRows(
-    filterByPeople(ofCoordinator, '', leader).filter((a) => {
-      if (search === '') return true
-      const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
-      return fullName.includes(search.toLowerCase()) || a.personCedula.includes(search)
-    }),
-    specs,
-    FIELDS,
-    (a) => a.personCedula,
-  )
+  // Se ordena solo cuando cambia un filtro o el orden (punto 71): antes, con cada vez que la pantalla se volvía a
+  // pintar; con 58 mil no encontrados, el celular quedaba quieto varios segundos
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase()
+    return sortRows(
+      filterByPeople(ofCoordinator, '', leader).filter((a) => {
+        if (search === '') return true
+        const fullName = `${a.person.firstName} ${a.person.lastName}`.toLowerCase()
+        return fullName.includes(q) || a.personCedula.includes(search)
+      }),
+      specs,
+      FIELDS,
+      (a) => a.personCedula,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- specs se arma de sort.values en cada render
+  }, [ofCoordinator, leader, search, sort.values.orden, sort.values.orden2])
 
   // En pantalla de a 100 (con miles de filas el navegador se congelaba); el PDF y el Excel traen todas
   const { visible, remaining, showMore } = useShowMore(filtered, `${groupCode}|${coordinator}|${leader}|${search}|${specs.join()}`, 100)
-  const leaderCount = new Set(filtered.map(leaderKey)).size
+  const leaderCount = useMemo(() => new Set(filtered.map(leaderKey)).size, [filtered])
 
   const rowOptions = { nameHeader, byLastName, subtotals }
   const separate = format === 'separate'

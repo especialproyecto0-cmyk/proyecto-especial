@@ -178,3 +178,23 @@ describe('reportSql', () => {
     expect(sql).toContain('WHERE a."crossStatus" = $1');
   });
 });
+
+// Punto 71: No encontrados, solo lo que muestra, descarga y ordena
+describe('«noencontrados»', () => {
+  it('trae cédula, nombre, celular, barrio, líder y registro; no la dirección, el correo, el sexo ni la fecha de nacimiento', () => {
+    const cols: readonly string[] = REPORT_SETS.noencontrados;
+    expect(cols).toEqual(
+      expect.arrayContaining(['personCedula', 'leaderCedula', 'crossStatus', 'registeredAt', 'person.firstName', 'person.lastName', 'person.phone', 'person.neighborhood']),
+    );
+    for (const no of ['person.address', 'person.email', 'person.phone2', 'person.sex', 'person.birthDate', 'person.municipality']) expect(cols).not.toContain(no);
+    expect(isReportSet('noencontrados')).toBe(true);
+  });
+
+  it('con ?status=not_found: solo los no encontrados y esas columnas', () => {
+    const { sql, params } = reportSql(REPORT_SETS.noencontrados, { status: 'not_found' });
+    expect(params).toEqual(['not_found']);
+    expect(sql).toContain('JOIN persons p ON p.cedula = a."personCedula"');
+    expect(sql).toContain('WHERE a."crossStatus" = $1');
+    expect(sql).not.toMatch(/address|email|"birthDate"/);
+  });
+});

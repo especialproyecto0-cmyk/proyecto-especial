@@ -121,7 +121,7 @@ export const REPORT_SUMMARY_PATH = `${REPORT_DATA_PATH}&set=resumen`
 // por zona, puesto y mesa (Consolidado, Distribución por puesto, Puestos de votación por coordinador),
 // «conteos» (punto 68). Ninguno trae nombres, celulares ni direcciones. «cumpleanos» (punto 68): solo lo que
 // muestra Cumpleaños y edades (nombre, celular, barrio, sexo y fecha de nacimiento).
-export const REPORT_SETS = ['resumen', 'conteos', 'cumpleanos']
+export const REPORT_SETS = ['resumen', 'conteos', 'cumpleanos', 'noencontrados']
 export const reportDataPath = (fresh, set = null) => {
   const path = REPORT_SETS.includes(set) ? `${REPORT_DATA_PATH}&set=${set}` : REPORT_DATA_PATH
   return fresh ? `${path}&fresh=1` : path

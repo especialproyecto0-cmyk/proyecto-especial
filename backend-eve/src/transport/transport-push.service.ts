@@ -24,6 +24,25 @@ export const NEUTRAL_PUSH_ICON = '/neutral/icon-192.png';
 
 const MAX_PER_USER = 10;
 
+// A dónde se mandan los avisos (hallazgo n.º 25): solo a los servicios de avisos de los navegadores (Chrome y los que
+// usan el de Google, Edge, Firefox, Safari). El servidor no llama a cualquier dirección que diga el equipo.
+const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com', 'updates.push.services.mozilla.com'];
+const PUSH_HOST_ENDINGS = ['.push.apple.com', '.notify.windows.com'];
+export const PUSH_UNSUPPORTED = 'Este navegador no puede recibir los avisos de EVE. Usa Chrome, Edge, Firefox o Safari.';
+
+export function isPushEndpoint(raw: unknown): boolean {
+  if (typeof raw !== 'string' || raw.length >= 1000) return false;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_ENDINGS.some((end) => host.endsWith(end));
+}
+
 export interface PushOwner {
   userId: number;
   sessionId?: string | null;
@@ -73,6 +92,7 @@ export class TransportPushService {
     const p256dh = typeof obj.keys?.p256dh === 'string' ? obj.keys.p256dh : '';
     const auth = typeof obj.keys?.auth === 'string' ? obj.keys.auth : '';
     if (!endpoint || !p256dh || !auth) throw new BadRequestException('Este celular no dio permiso para avisos');
+    if (!isPushEndpoint(endpoint)) throw new BadRequestException(PUSH_UNSUPPORTED);
     const { userId } = who;
     await this.subs.delete({ endpoint });
     await this.subs.save(
@@ -114,9 +134,12 @@ export class TransportPushService {
       // Las de equipos que ya no deben recibir se borran (el endpoint de un celular es un dato que no hace falta guardar)
       await this.subs.query(STALE_SUBSCRIPTIONS);
       const rows: PushSubscription[] = await this.subs.query(sql, params);
+      // Las que se guardaron antes de revisar a dónde van (hallazgo n.º 25): se borran sin mandarles nada
+      const foreign = rows.filter((s) => !isPushEndpoint(s.endpoint));
+      if (foreign.length) await this.subs.delete(foreign.map((s) => s.id));
       const payload = JSON.stringify({ ...message, url: '/' });
       await Promise.all(
-        rows.map((s) =>
+        rows.filter((s) => isPushEndpoint(s.endpoint)).map((s) =>
           webpush
             .sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
               vapidDetails: { subject: keys.subject, publicKey: keys.publicKey, privateKey: keys.privateKey },

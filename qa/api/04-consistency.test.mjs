@@ -115,14 +115,25 @@ describe('Informes: solo lo marcado', () => {
       ['coordinators=', 'Elige al menos un coordinador.'],
       ['coordinators=12,abc', 'Hay una cédula de coordinador que no es válida.'],
       ['status=found', 'Ese estado del censo no se puede pedir aquí.'],
+      // Hallazgo n.º 24: de a 100, como piden las pantallas
+      [`coordinators=${Array.from({ length: 101 }, (_, i) => 1000 + i).join(',')}`, 'Son demasiados coordinadores de una vez (máximo 100).'],
     ]) {
       const r = await get(`/affiliates/report-data?v=2&${query}`, { role: 'admin' })
-      assert.equal(r.status, 400, query)
-      assert.equal(r.data?.message, message, query)
+      assert.equal(r.status, 400, query.slice(0, 40))
+      assert.equal(r.data?.message, message, query.slice(0, 40))
     }
     if (CONFIGURED_ROLES.includes('coordinator')) {
       const own = d.coordinators[0]?.personCedula ?? '1'
       assert.equal((await get(`/affiliates/report-data?v=2&coordinators=${own}`, { role: 'coordinator' })).status, 403)
     }
+  })
+
+  it('[inf-turnos] todos los coordinadores de la campaña: lo mismo que toda la campaña (lo compartido)', async (t) => {
+    const all = d.coordinators.map((c) => c.personCedula)
+    if (all.length === 0 || all.length > 100) return t.skip('la campaña de prueba tiene más de 100 coordinadores o ninguno')
+    const everyone = await getOk(`/affiliates/report-data?v=2&set=conteos&coordinators=${all.join(',')}`, 'admin')
+    const campaign = await getOk('/affiliates/report-data?v=2&set=conteos', 'admin')
+    assert.equal(everyone.rows.length, campaign.rows.length, 'los mismos afiliados')
+    assert.deepEqual(everyone.columns, campaign.columns, 'las mismas columnas')
   })
 })

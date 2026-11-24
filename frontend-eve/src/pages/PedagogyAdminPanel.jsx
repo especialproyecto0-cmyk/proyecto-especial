@@ -14,6 +14,7 @@ import LeaderAssignmentsTab from './LeaderAssignmentsTab.jsx'
 import LeaderSuggestedTab from './LeaderSuggestedTab.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError, showSuccess } from '../utils/notice.js'
+import { failedSummary } from '../utils/geocodeRetry.js'
 import PedagogoViewsCard from './PedagogoViewsCard.jsx'
 
 const GEOCODE_POLL_MS = 4_000
@@ -61,26 +62,32 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
     setStarting(true)
     try {
       await api.post('/pedagogy/geocode-leaders', { coordinatorCedulas: selectedCoordinators })
-      loadStatus(selectedCoordinators)
+    } catch (err) {
+      // Ej.: el Super Admin apagó Google para la campaña (hallazgo n.º 22)
+      showError('No se pudieron ubicar los líderes', err)
     } finally {
+      loadStatus(selectedCoordinators)
       setStarting(false)
     }
   }
 
-  // Los que ya se intentaron y no dieron coordenadas se quedan así para
-  // siempre (para no martillar direcciones que de verdad no existen) — pero
-  // si la falla fue nuestra (ej. la clave de Google mal configurada), hace
-  // falta esto para poder reintentarlos a propósito.
+  // Los que ya se intentaron y Google no encontró se quedan así (para no
+  // martillar direcciones que de verdad no existen). «Reintentar» los vuelve
+  // a pedir, pero solo los de hace más de un día y menos de 3 veces: cada
+  // intento se paga (hallazgo n.º 23, ver failedSummary).
   async function handleRetryFailed() {
     setStarting(true)
     try {
       await api.post('/pedagogy/geocode-retry-failed', { coordinatorCedulas: selectedCoordinators })
       await api.post('/pedagogy/geocode-leaders', { coordinatorCedulas: selectedCoordinators })
-      loadStatus(selectedCoordinators)
+    } catch (err) {
+      showError('No se pudieron reintentar las direcciones', err)
     } finally {
+      loadStatus(selectedCoordinators)
       setStarting(false)
     }
   }
+  const failedInfo = failedSummary(status)
 
   // El mapa de líderes se pide solo cuando de verdad se está viendo esa
   // pestaña — no tiene caso pedirlo si el Admin solo quiere ver Pedagogos.
@@ -136,19 +143,32 @@ function PedagogyLocationsTab({ coordinators, onOpenLeader }) {
           </p>
         )}
 
-        {status && !status.running && status.failed > 0 && (
+        {/* El Super Admin apagó Google para la campaña: no se ubica nada (hallazgo n.º 22) */}
+        {status?.googleOff && (
+          <p role="status" className="text-sm text-gray-700 bg-gray-100 rounded p-2 mb-3">
+            El Super Admin tiene apagado Google Maps para esta campaña: por ahora no se pueden ubicar las direcciones.
+          </p>
+        )}
+
+        {status && !status.running && failedInfo.failed > 0 && (
           <p className="text-sm text-amber-700 bg-amber-50 rounded p-2 mb-3">
-            {status.failed} dirección{status.failed !== 1 ? 'es' : ''} que Google no encontró. Si la corriges, se vuelve a intentar sola al
-            ubicar.{' '}
-            <button onClick={handleRetryFailed} disabled={starting} className="underline font-medium disabled:opacity-50">
-              Reintentar
-            </button>
+            {failedInfo.failed} dirección{failedInfo.failed !== 1 ? 'es' : ''} que Google no encontró. Si la corriges, se vuelve a intentar
+            sola al ubicar.
+            {failedInfo.notes.map((note) => ` ${note}`).join('')}
+            {failedInfo.retryable > 0 && !status.googleOff && (
+              <>
+                {' '}
+                <button onClick={handleRetryFailed} disabled={starting} className="underline font-medium disabled:opacity-50">
+                  {failedInfo.retryLabel}
+                </button>
+              </>
+            )}
           </p>
         )}
 
         <button
           onClick={handleStartGeocoding}
-          disabled={starting || status?.running}
+          disabled={starting || status?.running || status?.googleOff}
           className="bg-purple-600 text-white text-sm px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50"
         >
           {status?.running ? 'Ubicando...' : starting ? 'Arrancando...' : 'Geocodificar direcciones nuevas'}

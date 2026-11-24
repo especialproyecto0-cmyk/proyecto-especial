@@ -88,7 +88,9 @@ export class AffiliatesController {
     const set = compact && isReportSet(req.query?.set) ? req.query.set : null;
     // ?coordinators=1,2 o ?status=not_found: los listados, solo lo que van a ver (punto 68)
     const scope = compact ? parseReportScope(req.query as Record<string, unknown>) : null;
-    if (scope) {
+    // Todos los coordinadores de la campaña: lo de toda la campaña, armado una vez para todos (hallazgo n.º 24)
+    const everyone = !!scope?.coordinators && !scope.status && (await this.affiliatesService.coversAllCoordinators(scope.coordinators));
+    if (scope && !everyone) {
       res.json(await this.affiliatesService.reportScopedData(scope, set));
       return;
     }

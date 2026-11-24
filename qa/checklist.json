@@ -710,6 +710,12 @@
     "what": "En General de Afiliados, Planillas, Por Líder y General por Coordinador, marca uno o dos coordinadores (o líderes) y pide el Excel; en una campaña grande, marca «Seleccionar todos».",
     "expect": "Solo baja la gente de lo marcado (la franja dice cuántos afiliados de cuántos coordinadores, listos). Pasando de 50 mil afiliados, la ventana «¿Traer toda la campaña?» avisa antes; con «Cancelar» todo queda como estaba.",
     "tag": null
+   },
+   {
+    "id": "inf-turnos",
+    "what": "En un informe por coordinadores marca «Seleccionar todos» (o pide más de 100 coordinadores de una vez por la API).",
+    "expect": "Con todos, sale lo de toda la campaña, armado una vez para todos. Más de 100 de una vez: «Son demasiados coordinadores de una vez (máximo 100).» Varios informes grandes a la vez se arman por turnos y no frenan a los demás.",
+    "tag": null
    }
   ]
  },
@@ -964,6 +970,18 @@
     "tag": null
    },
    {
+    "id": "ped-google-apagado",
+    "what": "Con Google Maps apagado para la campaña (Super Admin › Google Maps), el Admin abre Pedagogía › Mapa y prueba «Geocodificar direcciones nuevas».",
+    "expect": "Sale el aviso «El Super Admin tiene apagado Google Maps para esta campaña…» y el botón queda quieto: no se le pregunta nada a Google ni se gasta.",
+    "tag": null
+   },
+   {
+    "id": "ped-reintentar",
+    "what": "En Pedagogía › Mapa, con direcciones que Google no encontró, toca «Reintentar».",
+    "expect": "Solo vuelve a pedir las que se intentaron hace más de un día y menos de 3 veces. El aviso dice cuántas hay que corregir (ya se intentaron 3 veces) y cuántas se pueden reintentar mañana.",
+    "tag": null
+   },
+   {
     "id": "ped-asig",
     "what": "Asigna y quita coordinadores a un pedagogo.",
     "expect": "El pedagogo ve solo los líderes asignados.",
@@ -1063,6 +1081,12 @@
     "id": "tra-google",
     "what": "Como Super Admin, en «Google Maps» apaga una campaña y cambia entre «Solo lo gratis» y «Con un tope».",
     "expect": "Apagada no deja calcular; el tope pregunta antes de guardar y se puede volver a solo lo gratis.",
+    "tag": null
+   },
+   {
+    "id": "trp-avisos-destino",
+    "what": "Activa los avisos al celular desde un navegador que no es Chrome, Edge, Firefox ni Safari (o con una dirección inventada).",
+    "expect": "No se activan: «Este navegador no puede recibir los avisos de EVE. Usa Chrome, Edge, Firefox o Safari.» El servidor solo manda avisos a los servicios de avisos de los navegadores.",
     "tag": null
    },
    {

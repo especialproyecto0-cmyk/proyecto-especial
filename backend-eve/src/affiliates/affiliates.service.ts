@@ -34,6 +34,7 @@ import {
 } from './affiliate-report-data.js';
 import { neighborhoodValue } from '../neighborhoods/neighborhood-registry.js';
 import { findInParts } from '../shared/in-parts.js';
+import { Turns } from '../shared/turns.js';
 import { AffiliateRemovalsService } from './affiliate-removals.service.js';
 import type { RemovalReason, RemovalSource } from './affiliate-removal.entity.js';
 import { safeError } from '../shared/safe-error.js';
@@ -68,6 +69,10 @@ interface UpdateAffiliateInput {
 }
 
 const BATCH_SIZE = 2000;
+
+// Informes por coordinadores (punto 68): cuántos se arman a la vez en este servidor; los demás esperan su turno.
+// Con la base grande, 2 a la vez no hacen esperar a los demás más de un momento (hallazgo n.º 24, punto 72).
+export const SCOPED_REPORT_TURNS = new Turns(2);
 
 // Lo que puede decidir el Admin o el Revisor sobre una foto — 'uploaded' es
 // "volver a por validar".
@@ -292,16 +297,28 @@ export class AffiliatesService {
   }
 
   // Solo lo que va a ver un listado (punto 68): los afiliados de unos coordinadores, o solo los no encontrados.
-  // Al día (sin la memoria compartida: cada pedido es distinto y chico).
+  // Al día (sin la memoria compartida: cada pedido es distinto y chico). Se arman por turnos (hallazgo n.º 24).
   async reportScopedData(scope: ReportScope, set: ReportSet | null): Promise<CompactReport> {
-    const columns = set ? REPORT_SETS[set] : REPORT_COLUMNS;
-    const query = (coordinators?: string[]) => {
-      const { sql, params } = reportSql(columns, { ...scope, coordinators });
-      return this.affiliatesRepository.manager.query(sql, params) as Promise<Record<string, unknown>[]>;
-    };
-    const rows = scope.coordinators ? await findInParts(scope.coordinators, query) : await query();
-    const data = compactReport(rows, columns);
-    return set ? { ...data, set } : data;
+    return SCOPED_REPORT_TURNS.run(async () => {
+      const columns = set ? REPORT_SETS[set] : REPORT_COLUMNS;
+      const query = (coordinators?: string[]) => {
+        const { sql, params } = reportSql(columns, { ...scope, coordinators });
+        return this.affiliatesRepository.manager.query(sql, params) as Promise<Record<string, unknown>[]>;
+      };
+      const rows = scope.coordinators ? await findInParts(scope.coordinators, query) : await query();
+      const data = compactReport(rows, columns);
+      return set ? { ...data, set } : data;
+    });
+  }
+
+  // ¿Son todos los coordinadores de la campaña? Entonces sirve lo de toda la campaña, armado una vez para todos
+  // (hallazgo n.º 24). Una campaña sin coordinadores no cuenta como «todos».
+  async coversAllCoordinators(cedulas: string[]): Promise<boolean> {
+    const [row] = (await this.affiliatesRepository.manager.query(
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE "personCedula" = ANY($1))::int AS picked FROM coordinators`,
+      [cedulas],
+    )) as Array<{ total: number; picked: number }>;
+    return !!row && row.total > 0 && row.picked === row.total;
   }
 
   findAll(): Promise<Affiliate[]> {

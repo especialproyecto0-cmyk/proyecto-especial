@@ -215,6 +215,29 @@ describe('AffiliatesController', () => {
     expect(service.reportSetData).toHaveBeenCalledWith('resumen');
   });
 
+  it('GET /affiliates/report-data?coordinators=: unos, armado aparte; todos los de la campaña, lo compartido (hallazgo n.º 24)', async () => {
+    const service = {
+      reportSetData: vi.fn().mockResolvedValue({ v: 2, columns: ['compartido'], rows: [] }),
+      reportScopedData: vi.fn().mockResolvedValue({ v: 2, columns: ['aparte'], rows: [] }),
+      coversAllCoordinators: vi.fn((cedulas: string[]) => Promise.resolve(cedulas.length === 3)),
+    };
+    const versions = { current: vi.fn().mockResolvedValue('3') };
+    const controller = new AffiliatesController(service as unknown as AffiliatesService, versions as unknown as DataVersions);
+    const ask = async (query: Record<string, string>) => {
+      let body: unknown = null;
+      const res = { setHeader: vi.fn(), end: (b: Buffer) => (body = JSON.parse(gunzipSync(b).toString())), json: (b: unknown) => (body = b) } as unknown as Response;
+      const req = { headers: { 'accept-encoding': 'gzip' }, query } as unknown as Request;
+      await tenantStorage.run({ campaignId: 1, dataSource: {} as DataSource }, () => controller.reportData(req, res));
+      return (body as { columns: string[] }).columns;
+    };
+    expect(await ask({ v: '2', set: 'conteos', coordinators: '11,22' })).toEqual(['aparte']);
+    expect(await ask({ v: '2', set: 'conteos', coordinators: '11,22,33' })).toEqual(['compartido']);
+    // Solo los no encontrados nunca es «todo»
+    expect(await ask({ v: '2', set: 'conteos', coordinators: '11,22,33', status: 'not_found' })).toEqual(['aparte']);
+    expect(service.reportSetData).toHaveBeenCalledWith('conteos');
+    expect(service.reportScopedData).toHaveBeenCalledTimes(2);
+  });
+
   it('GET /affiliates/report-data: Informes recibe lo armado hace un rato aunque haya cambios; Exportar (?fresh=1), al día', async () => {
     const service = { reportData: vi.fn().mockResolvedValueOnce({ rows: ['viejo'] }).mockResolvedValueOnce({ rows: ['nuevo'] }) };
     const versions = { current: vi.fn().mockResolvedValueOnce('3').mockResolvedValue('4') };

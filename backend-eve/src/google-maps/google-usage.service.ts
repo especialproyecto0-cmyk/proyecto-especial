@@ -31,6 +31,9 @@ export interface GooglePool {
   readonly used: number;
 }
 
+// Lo que se responde cuando el Super Admin apagó Google para la campaña (Transporte y Pedagogía, hallazgo n.º 22)
+export const GOOGLE_OFF_MESSAGE = 'El Super Admin tiene apagado Google Maps para esta campaña.';
+
 @Injectable()
 export class GoogleUsageService {
   readonly limits = limitsFrom(process.env);

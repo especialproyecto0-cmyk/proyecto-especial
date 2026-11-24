@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIVE_SUBSCRIPTIONS, NEUTRAL_PUSH_ICON, STALE_SUBSCRIPTIONS, TransportPushService } from './transport-push.service.js';
+import webpush from 'web-push';
+import { isPushEndpoint, LIVE_SUBSCRIPTIONS, NEUTRAL_PUSH_ICON, PUSH_UNSUPPORTED, STALE_SUBSCRIPTIONS, TransportPushService } from './transport-push.service.js';
 
 // Avisos al celular (Web Push), hallazgos n.º 20 y 21: cada aviso queda atado a la sesión y a la versión de la
 // cuenta con que se activó; al salir, cerrar esa sesión o cambiarle la clave a la cuenta, ese equipo ya no recibe.
@@ -23,7 +24,7 @@ function fakeRepo() {
   };
 }
 
-const sub = { endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } };
+const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'p', auth: 'a' } };
 
 describe('TransportPushService', () => {
   const env = { ...process.env };
@@ -80,5 +81,53 @@ describe('TransportPushService', () => {
     sent.push(withLook({ discreet: true, icon: { v: 4 }, iconBase: 'https://api.ejemplo' }).withLook(message).icon);
     sent.push(withLook({ discreet: false }).withLook(message).icon);
     expect(sent).toEqual([NEUTRAL_PUSH_ICON, 'https://api.ejemplo/look/icon/192.png?v=4', undefined]);
+  });
+
+  it('solo acepta los servicios de avisos de los navegadores (hallazgo n.º 25)', () => {
+    for (const ok of [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://web.push.apple.com/abc',
+      'https://wns2-by3p.notify.windows.com/w/?token=abc',
+    ])
+      expect(isPushEndpoint(ok), ok).toBe(true);
+    for (const bad of [
+      'https://127.0.0.1:4600/x',
+      'https://push.example/abc',
+      'https://fcm.googleapis.com.otro.com/x',
+      'https://otro.com/fcm.googleapis.com/x',
+      'https://fcm.googleapis.com:8443/x',
+      'https://quien@fcm.googleapis.com/x',
+      'http://fcm.googleapis.com/x',
+      'https://push.apple.com.otro.com/x',
+      'no es una dirección',
+      `https://fcm.googleapis.com/${'a'.repeat(1000)}`,
+      null,
+    ])
+      expect(isPushEndpoint(bad), String(bad).slice(0, 60)).toBe(false);
+  });
+
+  it('una dirección que no es de un servicio de avisos no se guarda', async () => {
+    const { repo, saved } = fakeRepo();
+    const push = new TransportPushService(repo as never);
+    await expect(push.subscribe({ userId: 7, sessionVersion: 0 }, { ...sub, endpoint: 'https://127.0.0.1:4600/x' })).rejects.toThrow(PUSH_UNSUPPORTED);
+    expect(saved).toHaveLength(0);
+  });
+
+  it('las guardadas antes con otra dirección se borran sin mandarles nada', async () => {
+    const { repo } = fakeRepo();
+    const rows = [
+      { id: 1, endpoint: 'https://fcm.googleapis.com/fcm/send/abc', p256dh: 'p', auth: 'a' },
+      { id: 2, endpoint: 'https://127.0.0.1:4600/x', p256dh: 'p', auth: 'a' },
+    ];
+    repo.query.mockImplementation(async (sql: string) => (sql === STALE_SUBSCRIPTIONS ? [] : rows) as never);
+    const send = vi.spyOn(webpush, 'sendNotification').mockResolvedValue({} as never);
+    try {
+      await new TransportPushService(repo as never).notifyAdmins({ title: 'Pide carros', body: '', tag: 't' });
+      expect(send.mock.calls.map(([s]) => s.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/abc']);
+      expect(repo.delete).toHaveBeenCalledWith([2]);
+    } finally {
+      send.mockRestore();
+    }
   });
 });

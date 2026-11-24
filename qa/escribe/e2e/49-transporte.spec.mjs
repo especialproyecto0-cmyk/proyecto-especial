@@ -285,7 +285,7 @@ test('[trp-avisos] Los avisos al celular dejan de llegar con la contraseña nuev
 
   // El punto: activa y le cambian la contraseña
   const point = await loginAs(S.point.username, S.point.password)
-  const pointEndpoint = `https://push.invalido.test/qa-punto-${RUN}`
+  const pointEndpoint = `https://fcm.googleapis.com/fcm/send/qa-punto-${RUN}`
   const sub = (token, endpoint) => request('POST', '/transport/push/subscribe', { token, body: { endpoint, keys } })
   expect((await sub(point.body.access_token, pointEndpoint)).status).toBe(201)
   expect(live(pointEndpoint), 'activados, le llegan').toBe('1')
@@ -293,7 +293,7 @@ test('[trp-avisos] Los avisos al celular dejan de llegar con la contraseña nuev
   expect(live(pointEndpoint), 'con la contraseña nueva, a ese celular ya no').toBe('0')
 
   // El Admin: activa y sale
-  const adminEndpoint = `https://push.invalido.test/qa-admin-${RUN}`
+  const adminEndpoint = `https://fcm.googleapis.com/fcm/send/qa-admin-${RUN}`
   expect((await sub(S.C.admin.token, adminEndpoint)).status).toBe(201)
   expect(sqlCopy(`SELECT "sessionId" FROM ${schema}.push_subscriptions WHERE endpoint = '${adminEndpoint}'`)).toMatch(/^[0-9a-f-]{36}$/)
   expect(live(adminEndpoint), 'activados, le llegan').toBe('1')

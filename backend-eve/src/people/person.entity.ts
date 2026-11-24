@@ -62,6 +62,11 @@ export class Person {
   @Column({ type: 'text', nullable: true })
   geocodedAddress: string | null
 
+  // Cuántas veces seguidas Google no encontró esta misma dirección (hallazgo n.º 23, ver pedagogy/geocode-retry.ts):
+  // con 3, «Reintentar» ya no la vuelve a pagar hasta que la corrijan. Vuelve a 0 cuando se ubica.
+  @Column({ type: 'int', default: 0 })
+  geocodeMisses: number
+
   // Qué tan exacta quedó la ubicación (ver google-maps.rules.ts › precisionOf):
   // 'exact' (la casa o la esquina), 'street', 'barrio', 'city' (Google no encontró
   // la casa) o 'manual' (el admin puso el punto en el mapa). null: se ubicó antes

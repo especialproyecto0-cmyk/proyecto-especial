@@ -11,7 +11,8 @@ import { User, PublicUser, publicUser } from '../users/user.entity.js';
 import { Person } from '../people/person.entity.js';
 import { NEEDS_GEOCODING_SQL, onlyFormatChanged } from '../shared/google-geocoding.util.js';
 import { geocodeBatch, stopCode, stopFromProgress, tallyText } from '../shared/geocode-batch.js';
-import { GoogleUsageService } from '../google-maps/google-usage.service.js';
+import { GOOGLE_OFF_MESSAGE, GoogleUsageService } from '../google-maps/google-usage.service.js';
+import { FAILED_SQL, NEEDS_FIX_SQL, RETRY_LATER_SQL, RETRY_READY_SQL, nextMisses } from './geocode-retry.js';
 import { normalizeAddress } from '../scripts/normalize-address.js';
 import { cleanAddress, cleanPhone } from '../shared/address-format.js';
 import { cleanCedulas, cleanIds } from '../shared/id-list.js';
@@ -773,9 +774,17 @@ export class PedagogyService {
   // corte de red), pending se queda en su valor viejo para siempre; usar solo
   // eso para deshabilitar el botón dejaba el "Geocodificar" bloqueado sin
   // forma de reintentar aunque ya no hubiera ningún job activo.
-  async getGeocodeStatus(
-    coordinatorCedulas?: string[],
-  ): Promise<{ total: number; geocoded: number; pending: number; failed: number; running: boolean; problem: string | null }> {
+  async getGeocodeStatus(coordinatorCedulas?: string[]): Promise<{
+    total: number;
+    geocoded: number;
+    pending: number;
+    failed: number;
+    needFix: number;
+    retryLater: number;
+    running: boolean;
+    problem: string | null;
+    googleOff: boolean;
+  }> {
     // Primero si sigue corriendo: si ya terminó, los conteos de abajo son los finales
     const job = await this.jobs.status(this.jobKey());
     const withAddress = this.leadersRepository
@@ -795,20 +804,38 @@ export class PedagogyService {
     // que haga falta "Reintentar fallidos".
     const pending = await withAddress.clone().andWhere(NEEDS_GEOCODING_SQL).getCount();
     const geocoded = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NOT NULL').getCount();
-    // Ya se intentaron CON LA DIRECCIÓN ACTUAL y no dieron coordenadas — no se
+    // Ya se intentaron CON LA DIRECCIÓN ACTUAL y Google no las encontró — no se
     // vuelven a tocar solas (para no martillar direcciones que de verdad no
-    // existen), pero si la falla fue nuestra (ej. la API mal configurada) sí
-    // hace falta poder reintentarlas a propósito, ver retryFailedGeocodes().
-    const failed = await withAddress.clone().andWhere(`NOT ${NEEDS_GEOCODING_SQL}`).andWhere('p.lat IS NULL').getCount();
+    // existen); «Reintentar» las vuelve a pedir con tope (ver geocode-retry.ts).
+    const failed = await withAddress.clone().andWhere(FAILED_SQL).getCount();
+    const needFix = failed ? await withAddress.clone().andWhere(FAILED_SQL).andWhere(NEEDS_FIX_SQL).getCount() : 0;
+    const retryLater = failed ? await withAddress.clone().andWhere(FAILED_SQL).andWhere(RETRY_LATER_SQL).getCount() : 0;
 
     // problem: si la última corrida se detuvo (clave o cupo de Google), por qué
-    return { total, geocoded, pending, failed, running: job.running, problem: job.running ? null : stopFromProgress(job.progress) };
+    return {
+      total,
+      geocoded,
+      pending,
+      failed,
+      needFix,
+      retryLater,
+      running: job.running,
+      problem: job.running ? null : stopFromProgress(job.progress),
+      googleOff: !(await this.googleOn()),
+    };
   }
 
-  // Limpia geocodedAt de los líderes que se intentaron y fallaron, para que
-  // vuelvan a contar como "pendientes" y el próximo "Geocodificar" los tome
-  // de nuevo — útil cuando la falla fue nuestra (clave/API mal configurada)
-  // y no de la dirección en sí.
+  // ¿El Super Admin dejó prendido Google para esta campaña? (hallazgo n.º 22: Pedagogía también lo respeta)
+  private async googleOn(): Promise<boolean> {
+    const campaignId = tenantStorage.getStore()?.campaignId;
+    if (!this.google || !campaignId) return true;
+    return (await this.google.campaign(campaignId)).enabled;
+  }
+
+  // Limpia geocodedAt de los líderes que se intentaron y Google no encontró,
+  // para que vuelvan a contar como "pendientes" y el próximo "Geocodificar"
+  // los tome de nuevo. Solo los que se intentaron hace más de un día y menos
+  // de 3 veces (hallazgo n.º 23): cada intento se paga.
   async retryFailedGeocodes(coordinatorCedulas?: string[]): Promise<{ reset: number }> {
     const query = this.leadersRepository
       .createQueryBuilder('l')
@@ -816,8 +843,8 @@ export class PedagogyService {
       .select('l.personCedula', 'personCedula')
       .where('p.address IS NOT NULL')
       .andWhere("p.address != ''")
-      .andWhere('p.lat IS NULL')
-      .andWhere(`NOT ${NEEDS_GEOCODING_SQL}`);
+      .andWhere(FAILED_SQL)
+      .andWhere(RETRY_READY_SQL);
 
     if (coordinatorCedulas && coordinatorCedulas.length > 0) {
       query.andWhere('l.coordinatorCedula IN (:...coordinatorCedulas)', { coordinatorCedulas });
@@ -838,6 +865,8 @@ export class PedagogyService {
   // getGeocodeStatus(). coordinatorCedulas acota a esos Coordinadores en vez
   // de correr sobre todos los líderes.
   async startGeocodingLeaders(coordinatorCedulas?: string[]): Promise<{ started: boolean }> {
+    // Con Google apagado por el Super Admin no se gasta, como en Transporte (hallazgo n.º 22)
+    if (!(await this.googleOn())) throw new ForbiddenException(GOOGLE_OFF_MESSAGE);
     const key = this.jobKey();
     if (!(await this.jobs.tryStart(key))) {
       console.warn('Geocodificación: ya hay una corrida en curso, se ignora este clic.');
@@ -865,8 +894,12 @@ export class PedagogyService {
       query.andWhere('l.coordinatorCedula IN (:...coordinatorCedulas)', { coordinatorCedulas });
     }
 
+    // Si lo apagaron entre el clic y el arranque, no se pide nada
+    if (!(await this.googleOn())) return;
     const leaders = await query.getMany();
     console.warn(`Geocodificación: encontró ${leaders.length} líder(es) por intentar.`);
+    // Cómo estaba cada uno antes de este intento, para contar las veces seguidas que Google no la encontró
+    const previous = new Map(leaders.map((l) => [l.personCedula, l.person]));
 
     const pool = this.google?.pool('geocode');
     const before = (await this.google?.spentUsd().catch(() => 0)) ?? 0;
@@ -884,7 +917,14 @@ export class PedagogyService {
           this.peopleRepository
             .update(
               { cedula: t.cedula },
-              { lat: coords?.lat ?? null, lng: coords?.lng ?? null, geoPrecision: coords ? (precision ?? null) : null, geocodedAt: new Date(), geocodedAddress: t.address },
+              {
+                lat: coords?.lat ?? null,
+                lng: coords?.lng ?? null,
+                geoPrecision: coords ? (precision ?? null) : null,
+                geocodedAt: new Date(),
+                geocodedAddress: t.address,
+                geocodeMisses: nextMisses(previous.get(t.cedula), t.address, !!coords),
+              },
             )
             .then(() => undefined),
         formatOnly: (t) => this.peopleRepository.update({ cedula: t.cedula }, { geocodedAddress: t.address }).then(() => undefined),

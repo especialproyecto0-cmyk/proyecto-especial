@@ -167,8 +167,9 @@ export interface ReportScope {
   status?: 'not_found';
 }
 
-// Por pedido. Las pantallas piden de a 100; toda la campaña va por los datos de siempre (armados una vez para todos)
-export const MAX_SCOPE_COORDINATORS = 500;
+// Por pedido: lo mismo que piden las pantallas (SCOPE_PART en reportData.js). Toda la campaña va por los datos de
+// siempre, armados una vez para todos (hallazgo n.º 24: antes eran 500 y se podía pedir toda la campaña por aquí).
+export const MAX_SCOPE_COORDINATORS = 100;
 const SCOPE_STATUSES = ['not_found'] as const;
 const CEDULA = /^\d{1,20}$/;
 

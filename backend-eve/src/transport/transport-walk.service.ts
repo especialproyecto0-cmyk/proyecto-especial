@@ -10,7 +10,7 @@ import { normalizeAddress } from '../scripts/normalize-address.js';
 import { InMemoryJobs, Jobs, PlatformJobs } from '../jobs/platform-jobs.service.js';
 import { tenantStorage } from '../tenancy/tenant-context.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
-import { GoogleUsageService } from '../google-maps/google-usage.service.js';
+import { GOOGLE_OFF_MESSAGE, GoogleUsageService } from '../google-maps/google-usage.service.js';
 import { chunks, dayOf, hourOf, inColombia, PRECISION_TEXT, WALK_KEY_SQL, type HousePrecision } from '../google-maps/google-maps.rules.js';
 import { titleCase } from './transport.rules.js';
 
@@ -305,7 +305,7 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
     const scope = cleanScope(scopeInput);
     const campaignId = this.campaignId();
     const setting = await this.google.campaign(campaignId);
-    if (!setting.enabled) throw new ForbiddenException('El Super Admin tiene apagado Google Maps para esta campaña.');
+    if (!setting.enabled) throw new ForbiddenException(GOOGLE_OFF_MESSAGE);
     const key = this.jobKey(campaignId);
     if (!(await this.jobs.tryStart(key))) return { started: false };
     await this.jobs.finish(`${key}:pause`).catch(() => undefined);
@@ -559,7 +559,7 @@ export class TransportWalkService implements OnApplicationBootstrap, OnApplicati
   // Buscar con Google los puestos de la campaña que no están exactos (de a 500)
   async locatePlaces(who: string) {
     const campaignId = this.campaignId();
-    if (!(await this.google.campaign(campaignId)).enabled) throw new ForbiddenException('El Super Admin tiene apagado Google Maps para esta campaña.');
+    if (!(await this.google.campaign(campaignId)).enabled) throw new ForbiddenException(GOOGLE_OFF_MESSAGE);
     const rows = await this.q<{ key: string; name: string; address: string | null; municipality: string | null }>(
       `SELECT DISTINCT vp.key, vp.name, vp.address, vp.municipality
          FROM affiliates a JOIN public.voting_places vp ON vp.key = a."votingPlaceKey"

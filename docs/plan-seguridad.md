@@ -106,8 +106,8 @@ más delicado aquí, para que no busque a ciegas:
       confirmados (n.º 15, medio; n.º 16 y 17, bajos). Faltan las áreas 5, 6, 7, 8 y 9, y del área 1 el tema de
       varias pestañas. La 6 ya se puede (el punto 68 está en `main`).
 - [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
-      main»). Hecho en la rama: el guardia de roles (observación del área 2, «sí» del usuario). Pendientes: n.º 3 a 10
-      y 15 a 17; el n.º 11, por validar.
+      main»). Hechos en la rama: el guardia de roles (observación del área 2, «sí» del usuario) y el n.º 15 (24 nov,
+      «dale… arregla el 15»). Pendientes: n.º 3 a 10, 16 y 17; el n.º 11, por validar.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de
       `docs/seguridad/hallazgos.md`).
 - [ ] Fase 4: a fondo, antes de montar.

@@ -1882,8 +1882,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **n.º 15, medio:** el código de seguridad de la campaña solo tiene límite de intentos al abrir las notas del
         Visor (5 malos, 15 minutos). En el guardia de los borrados (`SecurityCodeGuard`), Borrar TODO y restablecer a
         otro Admin se puede probar sin parar: en la copia, 60 códigos malos seguidos sin espera y después el bueno
-        pasó; con él, las notas privadas del Visor se abren a los 15 minutos. Propuesta: un solo contador por campaña y
-        por cuenta en todos esos lugares (5 malos → 15 minutos en todos) y anotar los códigos malos en el Historial.
+        pasó; con él, las notas privadas del Visor se abren a los 15 minutos. **Arreglado en la rama** (24 nov 2026, con
+        «dale… arregla el 15»):
+        - `tenancy/security-code.service.ts` (`SecurityCodeService`, módulo global `security-code.module.ts`): un solo
+          contador por campaña y por cuenta (`codigo-seguridad:<campaña>:<usuario>` en la misma tabla de intentos de la
+          entrada). Lo usan los 11 lugares que piden el código: el guardia de los borrados (`SecurityCodeGuard`, ahora
+          espera la respuesta), Borrar TODO y los demás borrados de Configuración, los dos de Llamadas, restablecer la
+          contraseña de otro Admin y abrir las notas del Visor.
+        - Malo: 400 «Código de seguridad incorrecto» (con 2 o 1 intentos: «… Te quedan 2 intentos; después hay que
+          esperar 15 minutos»); nunca 401, que sacaría a la persona. Al 5.º: 429 «Pusiste mal el código de seguridad 5
+          veces. Espera 15 minutos y vuelve a intentarlo», en todos, también con el código bueno; y una entrada en el
+          Historial («Puso mal el código de seguridad 5 veces seguidas», sin el código) y en los registros. Las
+          pantallas muestran el texto del servidor: no se tocaron.
+        - Pruebas: `security-code.service.spec.ts` y `security-code.guard.spec.ts` (11); servidor 1.202. QA
+          `[con-codigo]` revisa la espera en todos los borrados y la quita en la copia. Probado en el navegador, en una
+          copia con su servidor y sus pantallas (computador y celular): los avisos de cada intento y la espera al 5.º.
       - **n.º 16, bajo:** `generateRandomPassword` (Credenciales: generar y restablecer) usa `Math.random()`; las del
         ayudante, el auxiliar y el encargado ya usan `randomInt` de `node:crypto`. Propuesta: lo mismo para todas.
       - **n.º 17, bajo:** la entrada deja saber si un usuario existe: «Esta campaña está suspendida» sale antes de
@@ -2742,6 +2755,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglo del hallazgo n.º 15 en la rama: el código de seguridad con un solo contador de intentos
+  para todo lo que lo pide (5 malos, 15 minutos de espera en todos, y el 5.º al Historial). Punto 53.
 - **24 nov 2026** — Auditoría de seguridad, área 3 (entrada y sesiones) terminada en la rama: 3 confirmados (n.º 15,
   medio, el código de seguridad se puede adivinar probando en las rutas de borrar; n.º 16 y 17, bajos), cada uno con
   su propuesta. Arreglo del guardia de roles en la rama, con la QA completa (punto 53).

@@ -1776,7 +1776,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 3, 4, 5, 8, 9 y 10 (el 6, el 7, el 26 y el 27, en main; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 5, 8, 9 y 10 (el 6, el 7, el 26 y el 27, en main; el 11, resuelto con el 20; el 3 y el 4, arreglados en la
+        rama el 24 nov). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1837,6 +1838,35 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - n.º 4: restaurar un respaldo subido confía en el archivo («Lo compartido» acepta cualquier tabla; las fotos
         pueden apuntar a otra campaña). Propuesta: solo las tres tablas que trae un respaldo y quitar las fotos que
         no sean de esa campaña.
+      - **Arreglo de los n.º 3 y 4, en la rama (24 nov 2026)** con «Dale continúa con los arreglos» (la primera de
+        las 4 entregas que quedaban: 3 y 4; 8; 9 y 10; 5):
+        - n.º 3 (`tenancy/campaign-numbers.ts`, `keepCampaignNumbersAhead`): el contador de campañas solo sube. Antes
+          de crear una campaña y al restaurar queda en el mayor número usado: las campañas, sus carpetas `campaign_N`
+          y toda columna `campaignId`, `sourceId` o `destinationId` de lo compartido (Historial, Movimientos,
+          sesiones, solicitudes de digitadores, lo de Google, verificar otra campaña…). Antes, restaurar ponía el
+          contador en la mayor campaña que existía. Lo que dejó una campaña borrada se queda con su número (si se
+          restaura, es ella misma); nadie más lo vuelve a recibir.
+        - n.º 4 (`backups/foreign-photos.ts`, `dropForeignPhotos`, y `backups.service.ts`): de lo compartido solo se
+          cargan las tablas de `GLOBAL_BACKUP_TABLES` (puestos, registros a mano del censo, barrios); otra tabla que
+          traiga el archivo se salta y queda en «tablas saltadas». Al restaurar una campaña se quitan los caminos de
+          fotos que son de otra campaña (`c<otra>/…`) en todas sus columnas de fotos (las que terminan en
+          `photoPath`, hoy 10): la persona o el afiliado queda sin esa foto (el afiliado vuelve a «pendiente»); las
+          filas que son solo una foto (de una reunión, una ronda de Pedagogía de Afiliados, una entrega de actividad)
+          se borran. «Restaurar personas» tampoco trae una foto de otra campaña (aunque exista en Amazon). La
+          ventana de Restaurar dice «N fotos eran de otra campaña y no se restauraron». Al usar EVE nunca se guarda
+          una foto de otra campaña (cada pantalla revisa la suya e integrar las copia), así que un respaldo de
+          verdad no pierde nada.
+        - Probado en una copia de la base (se borró): crear dos campañas, darle a la más nueva un enlace de verificar,
+          borrar las dos, restaurar la vieja y crear otra: la nueva recibe un número nuevo (antes, el de la borrada);
+          con un rastro en el Historial de un número más alto, la nueva sale después. Un respaldo alterado (una tabla
+          de enlace de verificar entre dos campañas y una persona con la foto de otra campaña que sí está en Amazon)
+          se sube y se restaura: el enlace no aparece y la foto se quita (19 de 19 bien). El limpiador, contra
+          Postgres en una transacción que se deshace: columnas que aceptan vacío y que no, `c999910/` no pasa por
+          `c99991/`, los caminos viejos no se tocan. Pruebas: `campaign-numbers.spec.ts` (4) y `foreign-photos.spec.ts`
+          (3); servidor 1.251, pantallas 856. En el navegador (computador y celular, la restauración interceptada para
+          no escribir): el resumen con singular y plural, sin nada cortado.
+        - Medido con la base grande (287.769 afiliados, 291.167 personas): quitar fotos de otra campaña tarda 272 ms
+          en esa campaña (todo dentro de la restauración) y el contador 17 ms antes de crear una.
       - n.º 5: con el censo recortado (`CENSO_FULL` sin poner), una campaña sabe si una cédula es de otra.
         Propuesta: `CENSO_FULL=true` si alcanza el disco; si no, que el cruce cuente solo lo que aportó esa campaña
         y no mostrar «votantes registrados». **Falta un dato del usuario: cómo está `CENSO_FULL` en Railway.**

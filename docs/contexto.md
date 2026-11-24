@@ -1774,11 +1774,11 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         pantallas solas y el límite del digitador. Para el área 9: con varios servidores, el límite del digitador y la
         memoria de los informes cuentan en cada uno aparte.
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
-        (24 nov), el n.º 19 y los n.º 20 y 21 (24 nov). **Pendientes de arreglar (fase 2):**
-        n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. **Los n.º 22 a 25 están
-        arreglados en la rama `claude/dreamy-mendel-nnvhaw`** (punto 72, con «dale, arregla los 4»), falta subirlos a
-        main. Tocan Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte
-        (`transport-push.service.ts` y la prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
+        (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
+        `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
+        n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
+        prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
         un turno (`shared/turns.ts`, como `SCOPED_REPORT_TURNS`); lo que gaste Google revisa el interruptor de la
         campaña (`GoogleUsageService.campaign()`, aviso `GOOGLE_OFF_MESSAGE`); los avisos al celular solo van a
@@ -2955,7 +2955,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       Excel no leen nada que no llegue (en desarrollo eso es un error enseguida). Servidor 1.225 y pantallas 846 pruebas,
       lint y compilación bien; `[rep-noenc]` y `[inf-liviano]` bien.
 
-72. **Arreglos del área 8 (costos y abuso): n.º 22 a 25** — **Hecho, en la rama (24 nov 2026)**, con «dale, arregla los
+72. **Arreglos del área 8 (costos y abuso): n.º 22 a 25** — **Hecho, en main (24 nov 2026)**, con «dale, arregla los
     4». Propuestos al terminar el área 8 (punto 53). Tocan Pedagogía, `google-maps/`, `affiliates/`, `people/` y los
     avisos de transporte (`transport-push.service.ts`, de la otra sesión; su rama estaba igual a main, sin cambios
     ahí); la QA de avisos de la otra sesión (`[trp-avisos]`) ahora usa una dirección de un servicio de avisos.
@@ -2996,7 +2996,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   escala con la base grande: 87 revisadas, 0 fallas y los 5 avisos de siempre. Medido en la copia de la base grande
   (punto 72): 8 informes grandes a la vez ya no hacen esperar a los demás más de 0,7 s (antes 5,6 s) ni pasan de 900
   MB (antes 2 GB). Pedagogía › Mapa revisada en computador y celular. Revisión rápida de seguridad: sin hallazgos.
-  Falta subirlo a main (cuando el usuario diga).
+  Subido a main con «súbelo a main» (main no había cambiado; la QA y el chequeo de escala son de este mismo código).
 - **24 nov 2026** — Punto 71 («No encontrados» con muchos no encontrados) y el resumen del área 8 subidos a main, con
   «sube el 71 a main». QA completa: la que mira, servidor 1.225 y pantallas 846 pruebas, la API y 314 recorridos en el
   navegador bien (22 saltadas, las de siempre); la que escribe 162 bien, 0 fallaron. Chequeo de escala con la base

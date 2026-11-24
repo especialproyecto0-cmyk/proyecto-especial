@@ -2743,7 +2743,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       que antes no se reconocían ahora sí, igual en las dos; y ninguna de las guardadas en las bases de prueba (630 y
       253.300) cambia. Pruebas de las dos reglas (esquinas, «CRA 21B No 39 ESQUINA» → «CARRERA 21B #39, ESQUINA»,
       «Calle 68» sigue igual) y QA que escribe `[car-esquina]` (en Cargas › Manual guarda «CALLE 68 #72»; pasa, con las
-      demás de cargas: 32). Servidor 1.199 y pantallas 841 pruebas, lint y compilación bien.
+      demás de cargas: 32). Servidor 1.199 y pantallas 841 pruebas, lint y compilación bien; QA completa (solo mira)
+      5.465 bien, 0 fallaron.
 
 ## 10. Historial de entregas
 

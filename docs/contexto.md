@@ -1753,16 +1753,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
     campañas) hecha (18–19 nov 2026), en la rama:** 8 confirmados, 1 por validar y 1 descartado (n.º 3 a 12 de
-    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** por la sesión de la rama
-    `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 3, 5, 6, 7, 8 y 9.
-    - **Dónde quedamos (para la otra sesión, 23 nov 2026; el usuario: «sube lo que has hecho para que la otra sección
-      tenga contexto»).** Todo lo de la rama `claude/ecstatic-maxwell-ky0tyy` está en main (`996d7f6`); la rama y main
-      son iguales.
-      - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio) y área 2 (permisos
-        por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403). La que
-        sigue en el plan: **área 3, entrada y sesiones**. Del área 1 queda el tema «varias pestañas del mismo navegador».
-      - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov). **Pendientes de arreglar (fase 2):** n.º 3 a
-        10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario.
+    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3 y 6 (24 nov 2026)** por la sesión de
+    la rama `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 5, 7, 8 y 9.
+    - **Dónde quedamos (para la otra sesión; al día el 24 nov 2026).** Todo lo de la rama
+      `claude/ecstatic-maxwell-ky0tyy` está en main.
+      - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio), área 2 (permisos
+        por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403), área 3
+        (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos) y área 6 (descargas e informes: sin hallazgos, n.º 18
+        descartado). Faltan las áreas 5, 7, 8 y 9, y del área 1 el tema «varias pestañas del mismo navegador».
+      - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
+        (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el
+        «dale» del usuario.
+      - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
+        campaña lo revisa con `SecurityCodeService.assert()` (`tenancy/security-code.service.ts`), nunca comparándolo
+        a mano: así cuenta los intentos (5 malos, 15 minutos) y anota el 5.º en el Historial. Las rutas con el guardia
+        `RequireSecurityCode` ya lo usan.
       - **Esperaban respuesta del usuario (respondidas el 23 nov 2026, punto 69):** (1) «dale» al arreglo de una línea
         del guardia de roles para que lea también un `@Roles` puesto sobre el controlador (observación del área 2; hoy no
         hay hueco) — **«sí»**: lo hace la sesión de seguridad (toca `auth/`, junto al área 3 que sigue); (2) si el
@@ -1898,15 +1903,47 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           `[con-codigo]` revisa la espera en todos los borrados y la quita en la copia. Probado en el navegador, en una
           copia con su servidor y sus pantallas (computador y celular): los avisos de cada intento y la espera al 5.º.
         - QA completa (con main traído, ya con el guardia): la que mira 5.464 bien, la que escribe 160 bien (también
-          `[con-codigo]` con la espera), 0 fallaron. Espera «súbelo a main».
+          `[con-codigo]` con la espera), 0 fallaron. **En main (24 nov 2026)**, junto con los n.º 16 y 17, con «Dale
+          hazlo sube a main y los arreglos».
       - **n.º 16, bajo:** `generateRandomPassword` (Credenciales: generar y restablecer) usa `Math.random()`; las del
-        ayudante, el auxiliar y el encargado ya usan `randomInt` de `node:crypto`. Propuesta: lo mismo para todas.
+        ayudante, el auxiliar y el encargado ya usan `randomInt` de `node:crypto`. **Arreglado (24 nov 2026, en
+        main):** `generatePassword()` en `users/users.service.ts` con `randomInt` (las mismas 8 letras y números sin
+        los que se confunden); prueba `users/generate-password.spec.ts`.
       - **n.º 17, bajo:** la entrada deja saber si un usuario existe: «Esta campaña está suspendida» sale antes de
         revisar la clave, y con un usuario que existe tarda ~72 ms contra ~6 ms (la clave solo se compara si existe).
-        Propuesta: revisar la clave antes del aviso de suspendida y comparar siempre contra una clave de mentira.
+        **Arreglado (24 nov 2026, en main)** en `auth/auth.service.ts`: «campaña suspendida» solo después de la clave
+        buena (403, que la pantalla de entrada muestra tal cual; antes de los dos pasos y de abrir la sesión); con
+        un usuario que no existe se compara contra una clave cifrada de mentira del mismo costo, así tarda lo mismo
+        (en la copia: 70 ms contra 70 ms). Las claves malas en una campaña suspendida ahora también cuentan para el
+        límite de 5. Pruebas nuevas en `auth.service.spec.ts`.
+      - **Entrega de los tres:** servidor 1.211 pruebas; QA completa: la que mira 5.479 bien, la que escribe 161 bien,
+        0 fallaron; escala con la base grande (abajo, en el historial); revisión rápida (fase 3) sin hallazgos.
       - Bien: el límite de 5 por usuario (no se salta con mayúsculas), los dos pasos (no se repite un código, intentos
         por cuenta aparte de la clave, el pase corto no sirve de sesión), cortar sesiones, el pase solo en el
         encabezado. Las variables de Railway (`JWT_SECRET`, la llave de los dos pasos), para el área 9.
+    - **Área 6, descargas e informes (24 nov 2026, terminada)**: la misma sesión, mientras corría la QA de los arreglos
+      15 a 17 (el usuario: «sube a main y los arreglos»; la 6 ya se podía porque el punto 68 está en main). Sin agentes y
+      solo leyendo código: las rutas GET con cada rol ya se habían llamado en el área 4 (759 llamadas). **Sin
+      hallazgos.** Revisado:
+      - Las 22 rutas de descargas e informes del retrato de permisos: cada una con los roles de siempre. Solo el mapa
+        (`/map/*`) es para coordinador y líder, y sus 7 consultas pasan por `scopeFor` (`resolveMapScope` y
+        `scopeFilter`, con parámetros): el líder, lo suyo; el coordinador, su equipo (un líder ajeno, 403); con «Los
+        líderes solo ven nombre y cédula», el líder no pide ninguna ruta del mapa. «Actividad en vivo» del coordinador
+        trae solo las fotos de su equipo.
+      - Los Excel: los del servidor con texto («inlineStr»), nunca fórmulas; los de las pantallas con SheetJS (texto
+        como texto) y exceljs solo para la plantilla sin señal. No hay CSV. Los nombres de archivo son fijos o con el
+        nombre pasado a letras, números y guiones y fechas año-mes-día revisadas.
+      - `report-data`: parámetros revisados, SQL con parámetros y su memoria por campaña; los formatos guardados
+        (`report_formats`) son de cada campaña.
+      - **n.º 18, descartado:** el mapa (la lista «sin censo» y su Excel) no le aplica a un líder «Ocultar a los
+        Líderes los afiliados sin censo» ni «solo los de un municipio». No es un hueco: esas opciones son de trabajo
+        (no movilizar a quien no vota ahí; la entidad dice que Organización, Informes y Exportar muestran a todos) y
+        son afiliados del mismo líder; ninguna pantalla del líder abre el mapa. Si el usuario quiere que el mapa
+        coincida con «Mis afiliados», es un ajuste de la app (otra sesión).
+      - **Observación:** lo que se descarga desde una pantalla lo anota la pantalla misma en el Historial
+        (`POST /history/exports`, cualquier rol, solo a su nombre y de tipo «descarga»). Una persona podría no anotarlo
+        o anotar una descarga que no hizo. Es lo esperado con archivos que arma el navegador; no se propone cambio.
+      - PDF e Imprimir se arman en el navegador con lo que la persona ya recibió: el límite es el servidor (áreas 2 y 4).
     - **Arreglo del guardia de roles (observación del área 2), hecho en la rama (24 nov 2026)** con el «sí» del usuario
       (punto 69): `RolesGuard` lee el `@Roles` de la ruta y, si no hay, el del controlador
       (`reflector.getAllAndOverride`); prueba nueva en `roles.guard.spec.ts`. Hoy ningún controlador lo pone arriba:

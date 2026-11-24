@@ -102,10 +102,12 @@ más delicado aquí, para que no busque a ciegas:
       de archivo, enlaces de fotos). El resumen, en el punto 53 de `docs/contexto.md`.
       **Área 2 (permisos por rol) hecha (23 nov 2026)**, la misma sesión, con «sigue con el área 2»: sin hallazgos
       (3.718 intentos de escribir con un rol sin permiso, en una copia, todos 403) y dos observaciones (punto 53).
-      Faltan las áreas 3, 5, 6, 7, 8 y 9, y del área 1 el tema de varias pestañas. Sigue la 3 (la sesión de
-      seguridad, punto 69); la 6, después de que el punto 68 esté en `main`.
+      **Área 3 (entrada y sesiones) hecha (24 nov 2026)**, la misma sesión, con «dale, sigue con el área 3»: 3
+      confirmados (n.º 15, medio; n.º 16 y 17, bajos). Faltan las áreas 5, 6, 7, 8 y 9, y del área 1 el tema de
+      varias pestañas. La 6 ya se puede (el punto 68 está en `main`).
 - [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
-      main»). Pendientes: n.º 3 a 10, y el n.º 11 por validar.
+      main»). Hecho en la rama: el guardia de roles (observación del área 2, «sí» del usuario). Pendientes: n.º 3 a 10
+      y 15 a 17; el n.º 11, por validar.
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de
       `docs/seguridad/hallazgos.md`).
 - [ ] Fase 4: a fondo, antes de montar.

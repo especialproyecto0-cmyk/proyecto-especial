@@ -1876,6 +1876,28 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         digitador, por diseño, y no el coordinador); el Historial sin cédulas (observación: no tapa números con
         puntos o espacios, hoy no entra texto escrito a mano); el código de seguridad solo al Super Admin; los
         enlaces de fotos vencen a las 2 horas. Los detalles, fuera del repositorio.
+    - **Área 3, entrada y sesiones (24 nov 2026, terminada)**: la misma sesión, con «dale, sigue con el área 3»; sin
+      agentes y todo en local (lo que escribe, sobre una copia que se borró). 3 confirmados en
+      `docs/seguridad/hallazgos.md`, cada uno con su propuesta (falta el «dale»):
+      - **n.º 15, medio:** el código de seguridad de la campaña solo tiene límite de intentos al abrir las notas del
+        Visor (5 malos, 15 minutos). En el guardia de los borrados (`SecurityCodeGuard`), Borrar TODO y restablecer a
+        otro Admin se puede probar sin parar: en la copia, 60 códigos malos seguidos sin espera y después el bueno
+        pasó; con él, las notas privadas del Visor se abren a los 15 minutos. Propuesta: un solo contador por campaña y
+        por cuenta en todos esos lugares (5 malos → 15 minutos en todos) y anotar los códigos malos en el Historial.
+      - **n.º 16, bajo:** `generateRandomPassword` (Credenciales: generar y restablecer) usa `Math.random()`; las del
+        ayudante, el auxiliar y el encargado ya usan `randomInt` de `node:crypto`. Propuesta: lo mismo para todas.
+      - **n.º 17, bajo:** la entrada deja saber si un usuario existe: «Esta campaña está suspendida» sale antes de
+        revisar la clave, y con un usuario que existe tarda ~72 ms contra ~6 ms (la clave solo se compara si existe).
+        Propuesta: revisar la clave antes del aviso de suspendida y comparar siempre contra una clave de mentira.
+      - Bien: el límite de 5 por usuario (no se salta con mayúsculas), los dos pasos (no se repite un código, intentos
+        por cuenta aparte de la clave, el pase corto no sirve de sesión), cortar sesiones, el pase solo en el
+        encabezado. Las variables de Railway (`JWT_SECRET`, la llave de los dos pasos), para el área 9.
+    - **Arreglo del guardia de roles (observación del área 2), hecho en la rama (24 nov 2026)** con el «sí» del usuario
+      (punto 69): `RolesGuard` lee el `@Roles` de la ruta y, si no hay, el del controlador
+      (`reflector.getAllAndOverride`); prueba nueva en `roles.guard.spec.ts`. Hoy ningún controlador lo pone arriba:
+      nada cambia para nadie. Servidor 1.195 pruebas; QA completa: la que mira 5.457 bien (0 fallaron), la que escribe
+      159 bien y 1 falla de reloj en `[adm2-pantallas]` (activar los dos pasos del Admin), repetida 3 bien. Espera
+      «súbelo a main».
     - **Área 2, permisos por rol (23 nov 2026, terminada)**: la misma sesión, con «sigue con el área 2»; sin agentes y
       todo en local (lo que escribe, sobre una copia que se borró). **Sin hallazgos.** Revisado: el guardia de roles
       (Super Admin solo en lo suyo; ayudante, auxiliar del Visor y encargado encerrados; coordinador sin «Mis Líderes»
@@ -2720,6 +2742,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Auditoría de seguridad, área 3 (entrada y sesiones) terminada en la rama: 3 confirmados (n.º 15,
+  medio, el código de seguridad se puede adivinar probando en las rutas de borrar; n.º 16 y 17, bajos), cada uno con
+  su propuesta. Arreglo del guardia de roles en la rama, con la QA completa (punto 53).
 - **23 nov 2026** — Punto 68 (aligerar los informes, las 3 partes) y punto 69 (cómo trabajan las dos sesiones) subidos
   a main, con «cuando pase súbelo a main». Antes se trajo main (los arreglos n.º 13 y 14 y las áreas 2 y 4 de la otra
   sesión; solo chocó el historial de este archivo) y se volvió a mirar justo antes de subir: sin nada nuevo. Con todo

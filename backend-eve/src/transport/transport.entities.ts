@@ -341,6 +341,14 @@ export class PushSubscription {
   @Column({ type: 'text' })
   auth: string;
 
+  // Con qué sesión se activó (hallazgo n.º 20): si esa sesión se cierra («Salir» o «Cerrar» desde otro equipo)
+  // o la cuenta cambia de versión (clave nueva, suspendida, eliminada…), este equipo ya no recibe los avisos
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  sessionId: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  sessionVersion: number | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

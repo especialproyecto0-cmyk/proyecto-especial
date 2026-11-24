@@ -26,7 +26,11 @@ export async function pushState() {
   if (!key?.enabled) return 'off-server'
   const reg = await navigator.serviceWorker.getRegistration()
   const sub = await reg?.pushManager.getSubscription()
-  return sub && Notification.permission === 'granted' ? 'on' : 'off'
+  if (!sub || Notification.permission !== 'granted') return 'off'
+  // Se vuelve a atar a la sesión de quien está adentro (hallazgo n.º 20): el servidor solo le manda mientras la
+  // sesión con la que se activó siga abierta; si se venció y la persona volvió a entrar, sigue recibiendo
+  api.post('/transport/push/subscribe', sub.toJSON()).catch(() => undefined)
+  return 'on'
 }
 
 export async function enablePush() {
@@ -50,6 +54,25 @@ export async function disablePush() {
     await sub.unsubscribe().catch(() => undefined)
   }
   return 'off'
+}
+
+// Al salir (hallazgo n.º 20): este equipo deja de recibir los avisos de esa cuenta. Se le dice al servidor con el
+// pase de antes (después de salir ya no sirve) y el navegador quita el permiso. Si no hay señal, el navegador igual
+// lo quita, y el servidor ya no le manda porque esa sesión quedó cerrada. Nunca tarda más de unos segundos.
+export async function forgetPushOnLogout(token) {
+  if (!pushSupported()) return
+  const work = (async () => {
+    const reg = await navigator.serviceWorker.getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (!sub) return
+    if (token) {
+      await api
+        .post('/transport/push/unsubscribe', { endpoint: sub.endpoint }, { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => undefined)
+    }
+    await sub.unsubscribe().catch(() => undefined)
+  })().catch(() => undefined)
+  await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 4000))])
 }
 
 // Lo que se le dice a la persona en cada caso

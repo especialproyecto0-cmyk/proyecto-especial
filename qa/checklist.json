@@ -1178,6 +1178,12 @@
     "what": "Con el usuario del punto, intenta ver otra cosa de la campaña.",
     "expect": "Solo trabaja su punto; el coordinador no ve la planeación del admin.",
     "tag": null
+   },
+   {
+    "id": "trp-avisos",
+    "what": "El usuario del punto (o el Admin) activa los avisos al celular y después sale de EVE.",
+    "expect": "Los avisos quedan atados a esa sesión: al salir, ese equipo ya no los recibe (tampoco si le cambian la clave o cierran la sesión desde otro equipo). Con el modo discreto, el aviso del Admin va sin el ícono de EVE.",
+    "tag": null
    }
   ]
  },

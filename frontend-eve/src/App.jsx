@@ -15,6 +15,7 @@ import { clearPlatformSession, platformSession } from './utils/platformSession.j
 import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js'
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
 import { CAMPAIGN_EVENT, applyLook, checkLook, lookBeforeLogin, lookForUser, rememberLook, sameCampaignLook, trustKnownLook } from './utils/look.js'
+import { forgetPushOnLogout } from './utils/webPush.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -55,11 +56,16 @@ const KNOWN_ROLES = [
 // «Cerrar sesión»: le avisa al servidor para que este equipo salga de la lista
 // «Dónde tienes tu sesión abierta» (ver OpenSessions.jsx). También la del Super
 // Admin guardada mientras da soporte. Sin señal no pasa nada: se vence sola.
+// Antes, con el pase todavía abierto, se quitan los avisos al celular de este
+// equipo (hallazgo n.º 20, ver forgetPushOnLogout).
 function closeOnServer() {
   const tokens = [localStorage.getItem('token'), platformSession()?.token].filter(Boolean)
-  for (const token of tokens) {
-    api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
+  const close = () => {
+    for (const token of tokens) {
+      api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
+    }
   }
+  forgetPushOnLogout(tokens[0]).finally(close)
 }
 
 function FullPageSpinner() {

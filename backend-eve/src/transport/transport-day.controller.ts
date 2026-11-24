@@ -133,7 +133,7 @@ export class TransportDayController {
   @Post('push/subscribe')
   @Roles('admin', 'encargado_punto')
   subscribe(@Req() req: any, @Body() body: unknown) {
-    return this.push.subscribe(req.user.userId, body);
+    return this.push.subscribe(req.user, body);
   }
 
   @Post('push/unsubscribe')

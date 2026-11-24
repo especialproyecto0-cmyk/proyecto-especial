@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { QA_DIR } from '../../lib/env.mjs'
 import { request } from '../../lib/api.mjs'
 import { settle } from '../../e2e/lib.mjs'
-import { PRIVATE, RUN, accountFor, closeNotice, downloaded, enterAs, enterWith, expectHealthy, loginAs, ok, saved } from '../lib.mjs'
+import { PRIVATE, RUN, accountFor, closeNotice, downloaded, enterAs, enterWith, expectHealthy, loginAs, ok, saved, sqlCopy } from '../lib.mjs'
 import { campaignWithPeople, makePoint, todayCol } from '../transporte.mjs'
 
 // Transporte del día de elecciones (ADR 0002 a 0005), en una campaña nueva solo para esta prueba:
@@ -93,7 +93,7 @@ test('[trp-dia] [trp-puntos] [trp-usuario] Admin: día de elecciones, sus puntos
   expect(account.exists && account.username.startsWith('punto.'), 'el usuario del punto existe').toBe(true)
   const login = await loginAs(account.username, account.password)
   expect(login.body?.user?.role, 'entra como encargado de punto').toBe('encargado_punto')
-  S.point = { token: login.body.access_token, user: login.body.user }
+  S.point = { token: login.body.access_token, user: login.body.user, username: account.username, password: account.password }
   await page.keyboard.press('Escape')
   await expect(page.getByText(`${S.A.name} no tiene encargado.`)).toHaveCount(0)
   await expectHealthy(page, w)
@@ -269,4 +269,21 @@ test('[trp-permisos] El usuario del punto solo trabaja su punto; el coordinador 
   const coord = S.coord2 ?? (await accountFor(S.C.admin, S.c2.cedula, 'coordinator'))
   expect((await request('GET', '/transport/plan/overview', { token: coord.token })).status, 'el coordinador no ve la planeación').toBe(403)
   expect((await request('GET', '/transport/mine', { token: coord.token })).status).toBe(200)
+})
+
+// Hallazgo n.º 20: los avisos al celular quedan atados a la sesión con que se activaron. Al salir, esa sesión se
+// cierra y el servidor ya no le manda a ese equipo (ver LIVE_SUBSCRIPTIONS en transport-push.service.ts).
+test('[trp-avisos] Los avisos al celular quedan atados a la sesión: al salir, ese equipo deja de recibirlos', async () => {
+  const login = await loginAs(S.point.username, S.point.password)
+  const token = login.body.access_token
+  const schema = `campaign_${Number(login.body.user.campaign.id)}`
+  const endpoint = `https://push.invalido.test/qa-${RUN}`
+  const keys = { p256dh: 'BPx'.padEnd(87, 'A'), auth: 'a'.repeat(22) }
+  expect((await request('POST', '/transport/push/subscribe', { token, body: { endpoint, keys } })).status).toBe(201)
+  const sid = sqlCopy(`SELECT "sessionId" FROM ${schema}.push_subscriptions WHERE endpoint = '${endpoint}'`)
+  expect(sid, 'queda atado a la sesión con que se activó').toMatch(/^[0-9a-f-]{36}$/)
+  const closed = () => sqlCopy(`SELECT "closedAt" IS NOT NULL FROM public.login_sessions WHERE id::text = '${sid}'`)
+  expect(closed()).toBe('f')
+  expect((await request('POST', '/auth/logout', { token })).status).toBe(201)
+  expect(closed(), 'al salir, esa sesión queda cerrada y el servidor ya no le manda').toBe('t')
 })

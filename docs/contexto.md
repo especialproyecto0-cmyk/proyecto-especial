@@ -1763,9 +1763,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         descartado), área 5 (archivos: n.º 19 medio) y área 7 (pantallas: n.º 20 y 21, bajos). Faltan las áreas 8 y
         9, y del área 1 el tema «varias pestañas del mismo navegador».
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
-        (24 nov) y el n.º 19 (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10, 20 y 21; el n.º 11, por
-        validar. Ninguno se arregla sin el
-        «dale» del usuario.
+        (24 nov) y el n.º 19 (24 nov); los n.º 20 y 21, arreglados en la rama. **Pendientes de arreglar (fase 2):**
+        n.º 3 a 10; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
         campaña lo revisa con `SecurityCodeService.assert()` (`tenancy/security-code.service.ts`), nunca comparándolo
         a mano: así cuenta los intentos (5 malos, 15 minutos) y anota el 5.º en el Historial. Las rutas con el guardia
@@ -1936,6 +1935,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **n.º 21, bajo:** con el modo discreto prendido, el aviso al Admin sale con el ícono de EVE (el servidor no le
         pone ícono y el service worker usa `/icon-192.png`, que dice EVE); el del encargado sí va sin EVE.
         **Propuesta:** el mismo ícono que el del encargado (el que escogió el Super Admin o el neutro).
+      - **Arreglo de los n.º 20 y 21, en la rama (24 nov 2026)** con «dale, arregla el 20 y el 21»:
+        - Servidor (`transport/transport-push.service.ts`): cada aviso guarda con qué sesión y con qué versión de la
+          cuenta se activó (`push_subscriptions.sessionId` y `sessionVersion`, columnas nuevas que la base agrega sola).
+          Solo se le manda a un equipo si esa sesión no se cerró (al «Salir» o con «Cerrar» desde otro equipo) y la
+          cuenta sigue en la misma versión (si le cambian la clave, la suspenden o la eliminan, ya no), y nunca a una
+          cuenta suspendida (antes el del punto no lo miraba). Antes de mandar se borran los que ya no deben recibir.
+          Una sesión que solo se venció (8 horas) sigue recibiendo: es la misma persona en su equipo. Dando soporte
+          (Super Admin como un Admin) no se activan. Las consultas: `LIVE_SUBSCRIPTIONS` y `STALE_SUBSCRIPTIONS`.
+        - Pantallas: al salir, primero se quitan los avisos de ese equipo (al servidor, con el pase de antes, y en el
+          navegador; `forgetPushOnLogout` en `utils/webPush.js`) y después se cierra la sesión. Al abrir la pantalla
+          de avisos (Transporte › En vivo del Admin, el inicio del punto) quedan atados a la sesión de quien está
+          adentro: si la sesión se venció y la persona volvió a entrar, siguen llegando sin tocar nada.
+        - n.º 21: el aviso al Admin lleva el mismo ícono que el del punto con el modo discreto prendido (el que escogió
+          el Super Admin o el neutro, `withLook`).
+        - Probado en una copia: activar → le llegan; salir → no, y en el siguiente envío se borra; volver a entrar →
+          le llegan; cambiarle la clave → no. Pruebas: `transport-push.service.spec.ts` (4), `utils/webPush.test.js`
+          (3); QA `[trp-avisos]` (el usuario del punto activa, sale y su sesión queda cerrada). Servidor 1.223 y
+          pantallas 846 pruebas.
       - Bien: no hay por dónde meter código en la página (ni `innerHTML` ni parecidos; los mapas con los componentes de
         React; los enlaces con prefijo fijo `tel:`/`https://`; ningún script de otro sitio). Al salir se borran el
         pase, el usuario, las listas guardadas para sin señal y los borradores; lo pendiente sin señal queda a nombre de
@@ -2901,6 +2918,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglo de los hallazgos n.º 20 y 21 en la rama, con «dale, arregla el 20 y el 21»: los avisos al
+  celular quedan atados a la sesión y a la versión de la cuenta con que se activaron (al salir, cerrar la sesión o
+  cambiar la clave, ese equipo ya no los recibe); al salir, la app los quita; el aviso al Admin, sin EVE en modo
+  discreto. Punto 53.
 - **24 nov 2026** — Auditoría de seguridad, área 7 (pantallas), con «dale, después sigue con el área 7»: 2
   confirmados bajos (n.º 20: los avisos de transporte siguen llegando al equipo después de salir; n.º 21: en modo
   discreto, el aviso al Admin sale con el ícono de EVE); lo demás, bien. Punto 53. Solo documentos; los arreglos esperan

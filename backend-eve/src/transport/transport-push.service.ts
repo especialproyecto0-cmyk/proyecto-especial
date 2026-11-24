@@ -24,6 +24,26 @@ export const NEUTRAL_PUSH_ICON = '/neutral/icon-192.png';
 
 const MAX_PER_USER = 10;
 
+export interface PushOwner {
+  userId: number;
+  sessionId?: string | null;
+  sessionVersion?: number;
+  impersonatedBy?: string | null;
+}
+
+// A quién se le manda (hallazgo n.º 20): la cuenta sigue activa y en la misma versión de cuando activó los avisos
+// (si cambió la clave, la suspendieron o la eliminaron, ya no), y la sesión con la que los activó no se cerró
+// (al «Salir» o con «Cerrar» desde otro equipo). Una sesión que solo se venció (8 horas) sigue recibiendo: es la
+// misma persona en su equipo; al volver a entrar se vuelve a atar (ver pushState en las pantallas).
+export const LIVE_SUBSCRIPTIONS = `SELECT s.* FROM push_subscriptions s
+  JOIN users u ON u.id = s."userId"
+  WHERE u."suspendedAt" IS NULL AND s."sessionVersion" = COALESCE(u."sessionVersion", 0)
+    AND NOT EXISTS (SELECT 1 FROM public.login_sessions ls WHERE ls.id::text = s."sessionId" AND ls."closedAt" IS NOT NULL)`;
+
+export const STALE_SUBSCRIPTIONS = `DELETE FROM push_subscriptions s
+  WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s."userId" AND COALESCE(u."sessionVersion", 0) = s."sessionVersion")
+     OR EXISTS (SELECT 1 FROM public.login_sessions ls WHERE ls.id::text = s."sessionId" AND ls."closedAt" IS NOT NULL)`;
+
 export function pushKeys() {
   const publicKey = process.env.VAPID_PUBLIC_KEY ?? '';
   const privateKey = process.env.VAPID_PRIVATE_KEY ?? '';
@@ -45,14 +65,19 @@ export class TransportPushService {
     return { enabled: !!keys, publicKey: keys?.publicKey ?? null };
   }
 
-  async subscribe(userId: number, input: unknown) {
+  // Quién activa los avisos en este equipo: la cuenta y su sesión (ver PushSubscription.sessionId)
+  async subscribe(who: PushOwner, input: unknown) {
+    if (who.impersonatedBy) throw new BadRequestException('Dando soporte no se activan los avisos en este equipo');
     const obj = (input && typeof input === 'object' ? input : {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
     const endpoint = typeof obj.endpoint === 'string' && obj.endpoint.startsWith('https://') && obj.endpoint.length < 1000 ? obj.endpoint : '';
     const p256dh = typeof obj.keys?.p256dh === 'string' ? obj.keys.p256dh : '';
     const auth = typeof obj.keys?.auth === 'string' ? obj.keys.auth : '';
     if (!endpoint || !p256dh || !auth) throw new BadRequestException('Este celular no dio permiso para avisos');
+    const { userId } = who;
     await this.subs.delete({ endpoint });
-    await this.subs.save(this.subs.create({ userId, endpoint, p256dh, auth }));
+    await this.subs.save(
+      this.subs.create({ userId, endpoint, p256dh, auth, sessionId: who.sessionId ?? null, sessionVersion: who.sessionVersion ?? 0 }),
+    );
     // Cada usuario guarda hasta 10 navegadores: los más viejos salen
     const extra: Array<{ id: number }> = await this.subs.query(`SELECT id FROM push_subscriptions WHERE "userId" = $1 ORDER BY "createdAt" DESC OFFSET ${MAX_PER_USER}`, [userId]);
     if (extra.length) await this.subs.delete(extra.map((e) => e.id));
@@ -64,23 +89,30 @@ export class TransportPushService {
     return { removed: true };
   }
 
-  notifyAdmins(message: PushMessage) {
-    return this.send(`SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s."userId" WHERE u.role = 'admin' AND u."suspendedAt" IS NULL`, [], message);
+  // Con el modo discreto de toda la app prendido, el ícono que escogió el Super Admin (si se sabe la dirección del
+  // servidor; si no, el de siempre, sin letras). Para el punto (gente de fuera) y también para el Admin (n.º 21):
+  // sin esto el aviso del Admin salía con el ícono de EVE en la pantalla bloqueada.
+  private withLook(message: PushMessage): PushMessage {
+    const look = this.tenancy?.look?.();
+    if (look?.discreet !== true) return message;
+    const own = look.icon && look.iconBase ? `${look.iconBase}/look/icon/192.png?v=${look.icon.v}` : null;
+    return { ...message, icon: own ?? NEUTRAL_PUSH_ICON };
   }
 
-  // Al punto (gente de fuera): con el modo discreto de toda la app prendido, con su ícono (el que escogió
-  // el Super Admin, si se sabe la dirección del servidor; si no, el de siempre, sin letras)
+  notifyAdmins(message: PushMessage) {
+    return this.send(`${LIVE_SUBSCRIPTIONS} AND u.role = 'admin'`, [], this.withLook(message));
+  }
+
   notifyPoint(pointId: number, message: PushMessage) {
-    const look = this.tenancy?.look?.();
-    const own = look?.icon && look.iconBase ? `${look.iconBase}/look/icon/192.png?v=${look.icon.v}` : null;
-    const withIcon = look?.discreet === true ? { ...message, icon: own ?? NEUTRAL_PUSH_ICON } : message;
-    return this.send(`SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s."userId" WHERE u."transportPointId" = $1`, [pointId], withIcon);
+    return this.send(`${LIVE_SUBSCRIPTIONS} AND u."transportPointId" = $1`, [pointId], this.withLook(message));
   }
 
   private async send(sql: string, params: unknown[], message: PushMessage) {
     const keys = pushKeys();
     if (!keys) return;
     try {
+      // Las de equipos que ya no deben recibir se borran (el endpoint de un celular es un dato que no hace falta guardar)
+      await this.subs.query(STALE_SUBSCRIPTIONS);
       const rows: PushSubscription[] = await this.subs.query(sql, params);
       const payload = JSON.stringify({ ...message, url: '/' });
       await Promise.all(

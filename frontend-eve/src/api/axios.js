@@ -47,8 +47,9 @@ api.interceptors.response.use(
     // Un 401 al ENTRAR es "usuario o contraseña incorrectos" — lo muestra la
     // pantalla de entrada; no es una sesión que terminó.
     // También el código de la verificación en dos pasos del Super Admin (/auth/login/…),
-    // y el aviso de salir (/auth/logout): ya está saliendo.
-    const isLogin = /\/auth\/(login(\/|$)|logout$)/.test(error.config?.url ?? '')
+    // y el aviso de salir (/auth/logout): ya está saliendo. Lo mismo al quitar los avisos
+    // al celular al salir (/transport/push/unsubscribe, con el pase de antes).
+    const isLogin = /\/auth\/(login(\/|$)|logout$)|\/transport\/push\/unsubscribe$/.test(error.config?.url ?? '')
     if (error.response && error.response.status === 401 && !isLogin) {
       // Hay que borrar los DOS. App.jsx decide si hay sesion leyendo 'user', no
       // el token: si solo borramos el token, al recargar vuelve a montar el

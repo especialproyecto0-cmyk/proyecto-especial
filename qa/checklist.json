@@ -352,6 +352,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-esquina",
+    "what": "Al digitar (Cargas › Manual, digitador, coordinador, ficha o pedagogo), escribe una dirección sin placa: Calle · 68 · # 72, sin nada después del -.",
+    "expect": "No pide la placa: «Queda así: CALLE 68 #72» y se guarda así. El número después del # sí sigue siendo obligatorio.",
+    "tag": "datos"
+   },
+   {
     "id": "car-export",
     "what": "En Exportar descarga Coordinadores, Líderes, Afiliados y Todo junto.",
     "expect": "Los Excel abren con las columnas esperadas.",

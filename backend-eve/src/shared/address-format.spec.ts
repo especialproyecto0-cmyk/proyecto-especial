@@ -32,13 +32,19 @@ describe('dirección al guardar (manual, edición, Excel)', () => {
     ['CLL 30 No 36-28 BARRIO SAN ROQUE', 'CALLE 30 #36-28, BARRIO SAN ROQUE'],
     ['KR 5 SUR #78B-80', 'CARRERA 5 SUR #78B-80'],
     ['calle 98 N 2 sur 05', 'CALLE 98 #2 SUR-05'],
+    // sin placa: una esquina (punto 70)
+    ['Calle 68 #72', 'CALLE 68 #72'],
+    ['CL 68 # 72', 'CALLE 68 #72'],
+    ['cl 68 # 72 apto 3', 'CALLE 68 #72, APTO 3'],
+    ['CRA 21B No 39 ESQUINA', 'CARRERA 21B #39, ESQUINA'],
+    ['AV MURILLO No 43', 'AVENIDA MURILLO #43'],
   ])('%s → %s', (raw, expected) => {
     expect(cleanAddress(raw)).toBe(expected);
   });
 
   it.each([
     ['CL 17 KR 8 ESQ', 'CL 17 KR 8 ESQ'],
-    ['CRA 21B No 39 ESQUINA', 'CRA 21B NO 39 ESQUINA'],
+    ['Calle 68', 'CALLE 68'],
     ['mz 4   lt 12', 'MZ 4 LT 12'],
     ['VIA AL MAR KM 5', 'VIA AL MAR KM 5'],
   ])('lo que no reconoce queda como venía: %s', (raw, expected) => {

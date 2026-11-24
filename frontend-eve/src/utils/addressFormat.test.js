@@ -41,6 +41,12 @@ describe('dirección: de como la escribe la gente al formato único', () => {
     ['calle 98 N 2 sur 05', 'CALLE 98 #2 SUR-05'],
     ['AV MURILLO No 43-20', 'AVENIDA MURILLO #43-20'],
     ['CLL 30 No 36-28 BARRIO SAN ROQUE', 'CALLE 30 #36-28, BARRIO SAN ROQUE'],
+    // sin placa: una esquina (punto 70)
+    ['Calle 68 #72', 'CALLE 68 #72'],
+    ['CL 68 # 72', 'CALLE 68 #72'],
+    ['cl 68 # 72 apto 3', 'CALLE 68 #72, APTO 3'],
+    ['CRA 21B No 39 ESQUINA', 'CARRERA 21B #39, ESQUINA'],
+    ['AV MURILLO No 43', 'AVENIDA MURILLO #43'],
   ])('%s → %s', (raw, expected) => {
     expect(fmt(raw)).toBe(expected)
   })
@@ -75,9 +81,21 @@ describe('campo Dirección por partes', () => {
 
   it('a medias: dice qué falta y no guarda nada', () => {
     const p = parts({ n1: '45' })
-    expect(addressProblem(p)).toBe('Falta el número después del #, el número después del -')
+    expect(addressProblem(p)).toBe('Falta el número después del #')
     expect(addressText(p)).toBe('')
-    expect(addressProblem(parts({ complement: 'apto 2' }))).toMatch(/^Falta el N° de la vía/)
+    expect(addressProblem(parts({ complement: 'apto 2' }))).toBe('Falta el N° de la vía, el número después del #')
+  })
+
+  // Punto 70: «no me deja poner Calle 68 #72… me dice que tengo que llenar el otro campo»
+  it('sin placa (una esquina): se guarda sin el guion', () => {
+    const corner = parts({ via: 'CALLE', n1: '68', n2: '72' })
+    expect(addressProblem(corner)).toBeNull()
+    expect(addressText(corner)).toBe('CALLE 68 #72')
+    expect(addressText(parts({ via: 'CALLE', n1: '68', n2: '72', complement: 'apto 3' }))).toBe('CALLE 68 #72, APTO 3')
+    // Al abrirla para editar: por partes, no como «Otra»
+    expect(partsFromText('CALLE 68 #72')).toMatchObject({ mode: 'via', via: 'CALLE', n1: '68', n2: '72', n3: '' })
+    // El número después del # sigue siendo obligatorio
+    expect(addressProblem(parts({ via: 'CALLE', n1: '68' }))).toBe('Falta el número después del #')
   })
 
   it('números raros: avisa', () => {

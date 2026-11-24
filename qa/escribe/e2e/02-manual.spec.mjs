@@ -105,6 +105,27 @@ test('[car-direccion] Escribe una dirección por partes y un celular con espacio
   await expectHealthy(page, w)
 })
 
+// Punto 70: «no me deja poner Calle 68 #72… me dice que tengo que llenar el otro campo»
+test('[car-esquina] Una dirección sin placa (una esquina) se guarda: «CALLE 68 #72»', async ({ page }) => {
+  const w = await enterAs(page, 'admin')
+  const p = { cedula: cedulaOf(12, 5), firstName: 'ESQUINA', lastName: `PRUEBA ${RUN}` }
+  await page.goto('/#/cargas/manual')
+  await settle(page)
+  await typeTab(page, 'Afiliado')
+  await selectAfter(page, 'Filtrar por Coordinador (opcional)').selectOption(P.coordinator.cedula)
+  await selectAfter(page, 'Líder *').selectOption(P.leader.cedula)
+  await person(page, p)
+  await page.getByLabel('Tipo de vía').selectOption('CALLE')
+  await page.getByLabel('N° de la vía').fill('68')
+  await page.getByLabel('Número después del #').fill('72')
+  await expect(page.getByText('Queda así: CALLE 68 #72')).toBeVisible()
+  await expect(page.getByText(/Falta el número después del -/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Crear Afiliado' }).click()
+  await expect(page.getByText(`Afiliado nuevo creado: ${p.firstName} ${p.lastName}`)).toBeVisible()
+  expect((await getOk(`/lookup/person/${p.cedula}`, 'admin')).person.address).toBe('CALLE 68 #72')
+  await expectHealthy(page, w)
+})
+
 test('[bus-buscar] Busca por nombre y por cédula a los que se acaban de crear', async ({ page }) => {
   const w = await enterAs(page, 'admin')
   await page.goto('/#/buscar')

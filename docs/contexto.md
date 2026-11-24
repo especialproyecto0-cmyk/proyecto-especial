@@ -2740,8 +2740,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       §3, se puso al día).
     - Se puso al día `docs/plan-seguridad.md` (§4 y §5).
 
-70. **Dirección sin placa (una esquina: «Calle 68 # 72»)** — **Hecho, en la rama (24 nov 2026)**, con «dale, solo la
-    placa opcional». El usuario:
+70. **Dirección sin placa (una esquina: «Calle 68 # 72»)** — **Hecho, en main (24 nov 2026)**, con «dale, solo la
+    placa opcional» y «súbelo a main». El usuario:
     «cuando estoy digitando, no me deja poner una dirección con dos partes… ejemplo Calle 68 #72… me dice que tengo que
     llenar el otro campo, verifícalo y confírmame».
     - **Confirmado:** la regla del campo de dirección por partes (`frontend-eve/src/utils/addressFormat.js`,
@@ -2770,6 +2770,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Punto 70 (dirección sin placa) subido a main, con «súbelo a main». Antes se trajo main (el arreglo
+  del guardia de roles y la auditoría del área 3 de la otra sesión; solo chocó el historial de este archivo) y se volvió
+  a mirar justo antes de subir: sin nada nuevo. Con todo junto: servidor 1.200 y pantallas 841 pruebas, lint y
+  compilación bien; QA completa 5.466 bien, 0 fallaron (la que escribe de cargas, 32 bien, con `[car-esquina]`).
+  Chequeo de escala con la base grande de esta sesión: 87 revisadas, 0 fallas y los 5 avisos conocidos (Consolidado y
+  Cumpleaños, punto 68; Gráficas en el celular y Configuración). Revisión rápida de seguridad: sin hallazgos. Queda para
+  esta sesión, como pidió la otra: «No encontrados» con muchos no encontrados (en su base grande, 1,4 MB y 10–11 s en
+  el celular; en la de esta sesión nadie está cruzado y no se ve).
 - **24 nov 2026** — Punto 70 (dirección sin placa, una esquina), en la rama: al digitar ya se puede guardar «Calle 68
   # 72» («CALLE 68 #72»); la placa es opcional en las pantallas y en el servidor, y lo que ya se reconocía sale igual
   (568.064 direcciones revisadas). QA que escribe `[car-esquina]`.

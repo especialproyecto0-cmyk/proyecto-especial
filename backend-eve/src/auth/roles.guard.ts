@@ -33,8 +33,11 @@ export class RolesGuard implements CanActivate {
     constructor(private reflector: Reflector) { }
 
     canActivate(context: ExecutionContext): boolean {
-        // Lee qué roles se pusieron con @Roles(...) en esta ruta
-        const requiredRoles = this.reflector.get<string[]>('roles', context.getHandler());
+        // Lee qué roles se pusieron con @Roles(...) en esta ruta; si la ruta no dice, los del
+        // controlador entero (el de la ruta manda). Antes solo se leía el de la ruta: un @Roles
+        // puesto sobre el controlador no se cumplía, aunque la prueba de rutas (route-security)
+        // lo daba por bueno (auditoría de seguridad, área 2, docs/contexto.md punto 53).
+        const requiredRoles = this.reflector.getAllAndOverride<string[] | undefined>('roles', [context.getHandler(), context.getClass()]);
 
         // req.user viene de lo que devolvimos en jwt.strategy.ts -> validate()
         const request = context.switchToHttp().getRequest();

@@ -16,6 +16,16 @@ import { seal } from '../auth/secret-box.js';
 import { RemovedAccountsService } from './removed-accounts.service.js';
 import { isRecoverable, nameKey } from './removed-accounts.rules.js';
 import { SecurityCodeService } from '../tenancy/security-code.service.js';
+import { randomInt } from 'node:crypto';
+
+// Contraseña nueva: 8 letras y números sin los que se confunden (0/O, 1/l/I), con el
+// generador seguro (randomInt de node:crypto). Ver UsersService.generateRandomPassword.
+const PASSWORD_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+export function generatePassword(length = 8): string {
+  let password = '';
+  for (let i = 0; i < length; i++) password += PASSWORD_CHARS[randomInt(PASSWORD_CHARS.length)];
+  return password;
+}
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
 // diferencia de reloj entre el celular del Admin y el servidor.
@@ -208,13 +218,10 @@ export class UsersService {
   }
 
   // Genera una contraseña aleatoria simple pero segura: 8 caracteres, letras y números
+  // Con el generador seguro de node:crypto (randomInt), como helperPassword: Math.random()
+  // no es para claves (hallazgo n.º 16 de docs/seguridad/hallazgos.md)
   private generateRandomPassword(): string {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // sin caracteres ambiguos (0/O, 1/l/I)
-    let password = '';
-    for (let i = 0; i < 8; i++) {
-      password += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return password;
+    return generatePassword();
   }
 
   // Genera y crea credenciales automáticas para UNA persona

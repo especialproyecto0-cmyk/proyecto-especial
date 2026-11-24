@@ -19,6 +19,13 @@ import { AdminTwoFactorService, type AdminTicket } from './admin-two-factor.serv
 import { SensitiveLogService } from '../sensitive-log/sensitive-log.service.js';
 import { describeDevice } from './session-device.js';
 
+export const CAMPAIGN_SUSPENDED = 'Esta campaña está suspendida. Contacta a tu proveedor.';
+const passwordText = (value: unknown) => (typeof value === 'string' ? value : '');
+// Una clave cifrada de mentira (con el mismo costo que las de verdad), para comparar cuando el
+// usuario no existe y que la respuesta tarde lo mismo. Se arma una vez.
+let dummy: Promise<string> | null = null;
+const dummyHash = () => (dummy ??= bcrypt.hash('eve-usuario-que-no-existe', 10));
+
 type CampaignUser = NonNullable<Awaited<ReturnType<UsersService['findByUsername']>>>;
 
 @Injectable()
@@ -53,14 +60,15 @@ export class AuthService {
   // device: el equipo, para «Dónde tienes tu sesión abierta» (ver LoginSessions).
   async login(username: string, password: string, from?: Connection, device?: DeviceInfo) {
     const location = await this.tenancy.locateUsername(username ?? '');
-    // Esto no revisa la contraseña: no cuenta como intento
-    if (location?.kind === 'campaign' && !location.campaign.active) {
-      throw new UnauthorizedException('Esta campaña está suspendida. Contacta a tu proveedor.');
-    }
 
-    // Los que no existen también cuentan: la pantalla responde igual
+    // Los que no existen también cuentan: la pantalla responde igual. Y tardan lo mismo: se
+    // compara contra una clave de mentira, para que el tiempo no delate qué usuarios existen
+    // (hallazgo n.º 17 de docs/seguridad/hallazgos.md).
     return this.attempts.guard(username, async () => {
-      if (!location) throw new UnauthorizedException('Usuario o contraseña incorrectos');
+      if (!location) {
+        await bcrypt.compare(passwordText(password), await dummyHash());
+        throw new UnauthorizedException('Usuario o contraseña incorrectos');
+      }
 
       // Super Admin: con la contraseña buena todavía no entra; sigue el código
       // de la verificación en dos pasos (o activarla). Ver two-factor.service.ts.
@@ -81,14 +89,18 @@ export class AuthService {
     const user = await this.usersService.findByUsername(username);
 
     if (!user) {
+      await bcrypt.compare(passwordText(password), await dummyHash());
       throw new UnauthorizedException('Usuario o contraseña incorrectos');
     }
 
-    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(passwordText(password), user.passwordHash);
 
     if (!passwordMatches) {
       throw new UnauthorizedException('Usuario o contraseña incorrectos');
     }
+    // La campaña suspendida se dice solo a quien sabe la contraseña (antes salía primero y
+    // dejaba saber que el usuario existía; hallazgo n.º 17). 403: la pantalla lo muestra tal cual.
+    if (!campaign.active) throw new ForbiddenException(CAMPAIGN_SUSPENDED);
     // Después de la contraseña: a quien no la sabe no se le dice que la cuenta existe.
     // 403 con mensaje: Login.jsx lo muestra tal cual (un 401 sería "contraseña incorrecta").
     if (user.suspendedAt) throw new ForbiddenException(SUSPENDED_MESSAGE);

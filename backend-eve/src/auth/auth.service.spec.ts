@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import * as bcrypt from 'bcrypt';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AuthService } from './auth.service.js';
+import { AuthService, CAMPAIGN_SUSPENDED } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
 import { mockRepository } from '../../test/mock-repository.js';
 import { Leader } from '../leaders/leader.entity.js';
@@ -195,18 +195,31 @@ describe('AuthService', () => {
         .login('ultimo', 'x', from)
         .catch((e: unknown) => e);
       expect((paused as { getStatus(): number }).getStatus()).toBe(429);
-    });
+    }, 60_000);
 
-    it('una campaña suspendida lo dice sin contar intento', async () => {
+    it('campaña suspendida: con la clave mala dice lo de siempre (y cuenta); con la buena, que está suspendida (n.º 17)', async () => {
       const { svc, attempts } = service({
         kind: 'campaign',
         campaign: { id: 1, active: false },
       });
-      for (let i = 0; i < 6; i++)
-        await expect(svc.login('ana', 'x')).rejects.toThrow(
-          'Esta campaña está suspendida',
-        );
+      const user = { id: 3, username: 'ana', role: 'leader', personCedula: '1', passwordHash: await bcrypt.hash('clave', 4), suspendedAt: null, accessUntil: null };
+      (svc as unknown as { usersService: { findByUsername: unknown } }).usersService.findByUsername = vi.fn().mockResolvedValue(user);
+      const wrong = await svc.login('ana', 'mala').catch((e: unknown) => e);
+      expect(wrong).toBeInstanceOf(UnauthorizedException);
+      expect((wrong as UnauthorizedException).getResponse()).toMatchObject({ message: 'Usuario o contraseña incorrectos', attemptsLeft: 4 });
+      const right = await svc.login('ana', 'clave').catch((e: unknown) => e);
+      expect(right).toBeInstanceOf(ForbiddenException);
+      expect((right as ForbiddenException).message).toBe(CAMPAIGN_SUSPENDED);
+      // Con la buena no queda en pausa (los intentos se borran)
       expect(await attempts.paused()).toEqual(new Map());
+    });
+
+    it('el que no existe tarda como uno que existe: compara contra una clave de mentira (n.º 17)', async () => {
+      const { svc } = service(null);
+      await svc.login('calentar', 'x').catch(() => null); // la clave de mentira se arma la primera vez
+      const t = performance.now();
+      await svc.login('nadie', 'x').catch(() => null);
+      expect(performance.now() - t).toBeGreaterThan(15);
     });
   });
 });

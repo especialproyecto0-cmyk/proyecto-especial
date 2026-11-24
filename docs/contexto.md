@@ -2718,7 +2718,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       §3, se puso al día).
     - Se puso al día `docs/plan-seguridad.md` (§4 y §5).
 
-70. **Dirección sin placa (una esquina: «Calle 68 # 72»)** — **Propuesta (24 nov 2026), por aprobar.** El usuario:
+70. **Dirección sin placa (una esquina: «Calle 68 # 72»)** — **Hecho, en la rama (24 nov 2026)**, con «dale, solo la
+    placa opcional». El usuario:
     «cuando estoy digitando, no me deja poner una dirección con dos partes… ejemplo Calle 68 #72… me dice que tengo que
     llenar el otro campo, verifícalo y confírmame».
     - **Confirmado:** la regla del campo de dirección por partes (`frontend-eve/src/utils/addressFormat.js`,
@@ -2731,10 +2732,24 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       número después del # siguen obligatorios; la tercera casilla dice «10 (si hay)»; la misma regla en el servidor
       (Excel y lo que llega se pone en el formato) y al abrir una ya guardada; lo guardado no se toca; pruebas en las
       dos reglas y en la QA que guarda.
-    - **Pregunta:** solo la placa opcional (recomendado) o también el número después del #.
+    - **Pregunta:** solo la placa opcional (recomendado) o también el número después del #. **Respuesta:** solo la
+      placa.
+    - **Hecho:** en las dos reglas (`addressFormat.js` y `address-format.ts`) primero se prueba la de siempre, con placa,
+      sin cambios; solo si no encaja, la de esquina (`CORNER`, `NAMED_CORNER`), que no parte un número en dos («CALLE 68»
+      sigue sin reconocerse y pide el número después del #). `formatAddress` deja el guion solo si hay placa;
+      `addressProblem` ya no pide la placa (si la escriben, la revisa igual). La tercera casilla dice «Si hay» («10 (si
+      hay)» se cortaba en el celular). Revisado: 689.920 direcciones inventadas con placa, escritas de muchas formas —
+      las 568.064 que la regla vieja reconocía salen idénticas con la nueva, en pantallas y servidor—; 63.952 esquinas
+      que antes no se reconocían ahora sí, igual en las dos; y ninguna de las guardadas en las bases de prueba (630 y
+      253.300) cambia. Pruebas de las dos reglas (esquinas, «CRA 21B No 39 ESQUINA» → «CARRERA 21B #39, ESQUINA»,
+      «Calle 68» sigue igual) y QA que escribe `[car-esquina]` (en Cargas › Manual guarda «CALLE 68 #72»; pasa, con las
+      demás de cargas: 32). Servidor 1.199 y pantallas 841 pruebas, lint y compilación bien.
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Punto 70 (dirección sin placa, una esquina), en la rama: al digitar ya se puede guardar «Calle 68
+  # 72» («CALLE 68 #72»); la placa es opcional en las pantallas y en el servidor, y lo que ya se reconocía sale igual
+  (568.064 direcciones revisadas). QA que escribe `[car-esquina]`.
 - **23 nov 2026** — Punto 68 (aligerar los informes, las 3 partes) y punto 69 (cómo trabajan las dos sesiones) subidos
   a main, con «cuando pase súbelo a main». Antes se trajo main (los arreglos n.º 13 y 14 y las áreas 2 y 4 de la otra
   sesión; solo chocó el historial de este archivo) y se volvió a mirar justo antes de subir: sin nada nuevo. Con todo

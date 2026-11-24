@@ -574,8 +574,12 @@ reales. Se van tachando a medida que se hacen.
         pesa más de 500 MB…» sin subirlo; y uno normal entra como siempre.
 
 - [ ] **Seguridad, área 9 (servidor y montaje)** (`docs/seguridad/hallazgos.md`, n.º 26 y punto 53).
-      - `JWT_SECRET` y `SUPERADMIN_2FA_KEY` en Railway: que existan, largas (32 o más caracteres) y al azar. Sin
-        `JWT_SECRET` el servidor usa una llave que está en el código (hallazgo n.º 26) y no avisa.
+      - `JWT_SECRET` y `SUPERADMIN_2FA_KEY` en Railway: que existan, largas (32 o más caracteres) y al azar. **Desde
+        el arreglo del n.º 26, sin cualquiera de las dos el servidor no arranca** y lo dice en Deploy Logs («Falta
+        JWT_SECRET…»): ponerlas antes de desplegar. Si alguna es corta, solo avisa: cambiar `JWT_SECRET` por una larga
+        (todos vuelven a entrar); `SUPERADMIN_2FA_KEY` no se cambia sin leer su punto de arriba.
+      - Después de desplegar, un soporte del Super Admin que esté abierto pide entrar otra vez (el pase de soporte
+        ahora lleva su sesión).
       - Que **no** existan en Railway `GOOGLE_GEOCODING_URL` ni `GOOGLE_ROUTES_URL` (solo son para probar con un
         Google de mentira: mandarían las direcciones a otra parte).
       - `DATABASE_URL` por la dirección privada de Railway (`…railway.internal`): con la pública, la conexión no revisa

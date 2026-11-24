@@ -355,7 +355,9 @@ export class PlatformService {
 
   // "Entrar" a una campaña: un token como su Admin (el primero), marcado con
   // quién entró (imp) — para dar soporte viendo exactamente lo que ve él.
-  async enterCampaign(campaignId: number, superadminUsername: string, device?: DeviceDescription) {
+  // superadminSession: la sesión del Super Admin (sid de su pase); el pase de soporte la lleva (isid) y deja de servir
+  // cuando esa sesión se cierra (hallazgo n.º 26)
+  async enterCampaign(campaignId: number, superadminUsername: string, device?: DeviceDescription, superadminSession?: string | null) {
     const campaign = this.tenancy.findCampaign(campaignId);
     if (!campaign) throw new NotFoundException('Esa campaña no existe');
     // En su historial (el Admin no lo ve, decidido el 14 nov 2026)
@@ -377,6 +379,7 @@ export class PlatformService {
         cid: campaign.id,
         imp: superadminUsername,
         isv: platformAdmin?.sessionVersion ?? 0,
+        ...(superadminSession ? { isid: superadminSession } : {}),
         sv: admin.sessionVersion ?? 0,
       };
       return {

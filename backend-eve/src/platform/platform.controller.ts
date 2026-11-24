@@ -267,6 +267,6 @@ export class PlatformController {
   @Post('campaigns/:id/enter')
   @Roles('superadmin')
   enterCampaign(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
-    return this.platformService.enterCampaign(id, req.user.username, describeDevice(req.headers?.['user-agent']));
+    return this.platformService.enterCampaign(id, req.user.username, describeDevice(req.headers?.['user-agent']), req.user.sessionId);
   }
 }

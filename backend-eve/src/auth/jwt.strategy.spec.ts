@@ -97,6 +97,7 @@ describe('JwtStrategy.validate', () => {
         role: 'admin',
         imp: 'jorge.super',
         isv: 4,
+        isid: 'sesion-del-super',
       }),
     ).resolves.toMatchObject({
       impersonatedBy: 'jorge.super',
@@ -115,11 +116,15 @@ describe('JwtStrategy.validate', () => {
   });
 
   it('Super Admin: solo con el pase de la verificación en dos pasos y su sesión abierta', async () => {
-    const superadmin = { sub: 1, username: 'jorge.super', role: 'superadmin' };
+    const superadmin = { sub: 1, username: 'jorge.super', role: 'superadmin', sid: 'sesion-del-super' };
     const s = strategy(null);
     await expect(
       s.validate({ ...superadmin, mfa: true, sv: 4 }),
     ).resolves.toMatchObject({ role: 'superadmin', campaignId: null });
+    // Sin su sesión (sid) no sirve, aunque esté bien firmado (hallazgo n.º 26)
+    await expect(
+      s.validate({ sub: 1, username: 'jorge.super', role: 'superadmin', mfa: true, sv: 4 }),
+    ).rejects.toThrow(SUPERADMIN_SESSION_CLOSED);
     // Un pase de antes de la verificación (sin mfa), o de una sesión cerrada
     await expect(s.validate({ ...superadmin, sv: 4 })).rejects.toThrow(
       SUPERADMIN_SESSION_CLOSED,

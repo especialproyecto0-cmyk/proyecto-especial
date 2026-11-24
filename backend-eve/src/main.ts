@@ -9,6 +9,7 @@ import { TenancyService } from './tenancy/tenancy.service.js';
 import { tenantMiddleware } from './tenancy/tenant.middleware.js';
 import { corsOrigins, originAllowed } from './shared/cors-origins.js';
 import { SafeExceptionsFilter } from './shared/safe-exceptions.filter.js';
+import { productionKeyProblems } from './auth/jwt-secret.js';
 
 // Columnas `timestamp` (sin zona horaria) se llenan de DOS formas distintas:
 // (a) CURRENT_TIMESTAMP calculado POR POSTGRES (ej. @CreateDateColumn) — en
@@ -26,7 +27,25 @@ pg.defaults.parseInputDatesAsUTC = true;
 pg.types.setTypeParser(1114, (value: string) => new Date(value + 'Z'));
 
 async function bootstrap() {
+  // En producción, sin las llaves no se arranca (hallazgo n.º 26): sin JWT_SECRET los pases se firmarían con una llave
+  // que está en el código y cualquiera que lo haya visto podría entrar como el Super Admin. Mejor un despliegue que
+  // falla con el motivo en Deploy Logs que un servidor abierto. Los valores nunca se escriben.
+  const keys = productionKeyProblems();
+  const keyLog = new Logger('Llaves');
+  for (const warning of keys.warnings) keyLog.warn(warning);
+  // Fuera de producción (tu computador) se sigue con la de desarrollo, pero se dice: si este servidor es de verdad, hay
+  // que ponerle NODE_ENV=production y sus llaves
+  if (!keys.errors.length && !process.env.JWT_SECRET?.trim())
+    keyLog.warn('Sin JWT_SECRET: los pases se firman con la llave de desarrollo, que está en el código. Solo sirve en tu computador.');
+  if (keys.errors.length) {
+    for (const error of keys.errors) keyLog.error(error);
+    keyLog.error('El servidor no arranca hasta que estén. Después de ponerlas, vuelve a desplegar.');
+    process.exit(1);
+  }
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // No anunciar con qué está hecho el servidor
+  app.disable('x-powered-by');
 
   // Habilita CORS: permite que el frontend (en otro puerto/origen) haga peticiones aquí.
   // Va PRIMERO, antes de los filtros de abajo: sus respuestas (cuenta

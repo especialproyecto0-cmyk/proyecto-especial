@@ -1776,7 +1776,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 3 a 10 y 26; el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 3 a 10 (el 26, arreglado en la rama); el n.º 11, por validar. Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1951,6 +1951,21 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         producción no arrancar sin `JWT_SECRET` de 32 o más caracteres ni sin `SUPERADMIN_2FA_KEY`, con un mensaje claro;
         (2) que los pases de Super Admin, Admin, Supervisor y Visor exijan su sesión abierta («sid»): los de antes ya
         vencieron, y así ni con la llave se puede fabricar uno.
+        **Arreglado en la rama (24 nov 2026)** con «si dale»:
+        - `auth/jwt-secret.ts` (`productionKeyProblems`) y `main.ts`: en producción (Railway: `RAILWAY_ENVIRONMENT_NAME`,
+          `RAILWAY_ENVIRONMENT` o `RAILWAY_PROJECT_ID`; fuera de Railway, `NODE_ENV=production`) el servidor **no arranca**
+          sin `JWT_SECRET` (o con la de desarrollo) ni sin `SUPERADMIN_2FA_KEY`, y lo dice en Deploy Logs («Falta
+          JWT_SECRET…», «El servidor no arranca hasta que estén»); si alguna tiene menos de 32 caracteres, solo avisa
+          (para no tumbar un montaje que ya funciona). En el computador sigue con la de desarrollo y lo avisa. Nunca
+          escribe los valores. Además, el servidor ya no dice con qué está hecho (`X-Powered-By`).
+        - `auth/jwt.strategy.ts`: los pases de Super Admin, Admin, Supervisor y Visor sin su sesión (`sid`) ya no sirven
+          («Tu sesión terminó…»), y el de soporte del Super Admin lleva y exige la sesión del Super Admin que entró
+          (`isid`): si él la cierra, el soporte también. Los roles de campo siguen igual (no tienen sesión en la lista).
+          Al subir esto, un soporte que esté abierto en ese momento pide entrar otra vez.
+        - Probado: arrancando «como en Railway» sin las llaves, sale con los mensajes y no se conecta a la base; en una
+          copia con el servidor sin la llave, los pases fabricados con la llave del código ya no entran (Super Admin
+          sin sesión, con una sesión inventada y soporte sin la sesión del Super Admin: 401). Pruebas:
+          `auth/jwt-secret.spec.ts` (6), `jwt.strategy.spec.ts` y `login-sessions.service.spec.ts` al día; servidor 1.244.
       - Bien: CORS con lista cerrada (otro sitio no entra, comprobado), cuerpo hasta 5 MB y cargas con tope, la
         dirección de quien entra sacada con cuidado detrás de Railway (sin guardar la IP), `ACCOUNT_ACTIVE`, los errores
         sin datos, nada publicado de `uploads/`; dependencias recientes (la de Excel, con fallas conocidas, encerrada).
@@ -3029,6 +3044,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   sobre la copia local de la base grande con un Google de mentira: 4 confirmados, n.º 22 y 24 medios, n.º 23 y 25
   bajos (`docs/seguridad/hallazgos.md`, punto 53). Los informes completos quedaron fuera del repositorio. Ninguno se
   arregla sin el «dale» del usuario.
+- **24 nov 2026** — Arreglo del hallazgo n.º 26 en la rama, con «si dale»: en producción el servidor no arranca sin
+  `JWT_SECRET` ni `SUPERADMIN_2FA_KEY`, y los pases de las cuentas que ven todo (y el de soporte) exigen su sesión
+  abierta: ni con la llave se puede fabricar uno. Punto 53.
 - **24 nov 2026** — Auditoría de seguridad, área 9 (servidor y montaje), con «mira los cambios y continua con la 9»
   (antes se trajo main: el punto 71 y el área 8 de la otra sesión, con sus arreglos n.º 22 a 25): 1 confirmado alto
   (n.º 26: sin `JWT_SECRET` el servidor usa una llave del código y se puede fabricar un pase de Super Admin) y

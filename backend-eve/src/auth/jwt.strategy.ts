@@ -7,7 +7,7 @@ import { PlatformAdmin } from '../tenancy/platform-admin.entity.js';
 import { DataSource } from 'typeorm';
 import { jwtSecret } from './jwt-secret.js';
 import { schemaFor } from '../tenancy/entities.js';
-import { LoginSessions } from './login-sessions.service.js';
+import { LoginSessions, tracksSessions } from './login-sessions.service.js';
 
 // Lo que ve quien queda por fuera (ver Login.jsx y el 401 de api/axios.js).
 export const SUSPENDED_MESSAGE = 'Tu cuenta está suspendida.';
@@ -16,6 +16,7 @@ export const EXPIRED_MESSAGE = 'Tu plazo de acceso terminó.';
 // El Super Admin entra con verificación en dos pasos (ver two-factor.service.ts):
 // un pase de antes, o de una sesión que se cerró, ya no sirve
 export const SUPERADMIN_SESSION_CLOSED = 'Tu sesión se cerró. Vuelve a entrar con tu código de verificación.';
+export const SESSION_ENDED_MESSAGE = 'Tu sesión terminó. Vuelve a iniciar sesión.';
 
 // Se le venció el plazo de acceso (Credenciales › Plazo)
 export function accessExpired(account: { accessUntil?: Date | null }, now = Date.now()): boolean {
@@ -52,9 +53,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         // Super Admin: no es de ninguna campaña. Que siga existiendo, que el
         // pase venga de la verificación en dos pasos (mfa) y que no se haya
         // cerrado su sesión desde Seguridad (sv).
+        // Los pases de las cuentas que ven todo (Super Admin, Admin, Supervisor, Visor) traen su sesión (sid), y el de
+        // soporte la del Super Admin (isid), y tiene que seguir abierta. Así, aunque alguien tuviera la llave de los
+        // pases, no podría fabricar uno: le haría falta una sesión abierta de verdad (hallazgo n.º 26). Los pases sin
+        // sesión eran de antes de las sesiones y vencieron hace mucho (duran 8 horas).
         if (payload.role === 'superadmin') {
             await this.assertSuperadminSession(payload.username, payload.mfa ? payload.sv : undefined);
-            if (payload.sid) await this.sessions?.assertOpen(payload.sid, 'superadmin');
+            if (!payload.sid) throw new UnauthorizedException(SUPERADMIN_SESSION_CLOSED);
+            await this.sessions?.assertOpen(payload.sid, 'superadmin');
             return {
                 userId: payload.sub,
                 username: payload.username,
@@ -68,7 +74,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
         // El Super Admin dando soporte en una campaña (imp): su sesión tiene que
         // seguir abierta (isv). Los pases de soporte de antes no lo traen.
-        if (payload.imp) await this.assertSuperadminSession(payload.imp, payload.isv);
+        if (payload.imp) {
+            await this.assertSuperadminSession(payload.imp, payload.isv);
+            if (!payload.isid) throw new UnauthorizedException(SUPERADMIN_SESSION_CLOSED);
+            await this.sessions?.assertOpen(payload.isid, 'superadmin');
+        }
 
         // Una campaña suspendida deja afuera a todos los suyos, al instante
         // (menos al Super Admin que entró como soporte: imp).
@@ -89,7 +99,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             if (accessExpired(account)) throw new UnauthorizedException(EXPIRED_MESSAGE);
             // Los pases de antes de esta función no traen sv: valen como 0.
             if ((payload.sv ?? 0) !== account.sessionVersion) throw new UnauthorizedException(PASSWORD_CHANGED_MESSAGE);
-            // La cerró desde otro equipo (ver LoginSessions). Los pases de antes no traen sid.
+            // La cerró desde otro equipo (ver LoginSessions). Las cuentas que ven todo, siempre con su sesión.
+            if (tracksSessions(payload.role) && !payload.sid) throw new UnauthorizedException(SESSION_ENDED_MESSAGE);
             if (payload.sid) await this.sessions?.assertOpen(payload.sid, payload.role);
         }
 

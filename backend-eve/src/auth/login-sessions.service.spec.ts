@@ -9,7 +9,7 @@ import {
   tracksSessions,
 } from './login-sessions.service.js';
 import { describeDevice } from './session-device.js';
-import { JwtStrategy } from './jwt.strategy.js';
+import { JwtStrategy, SESSION_ENDED_MESSAGE, SUPERADMIN_SESSION_CLOSED } from './jwt.strategy.js';
 import type { UsersService } from '../users/users.service.js';
 import type { TenancyService } from '../tenancy/tenancy.service.js';
 
@@ -182,11 +182,18 @@ describe('Sesiones abiertas: en cada petición', () => {
     await expect(strategy(open).validate({ ...admin, sid: SID })).resolves.toMatchObject({ sessionId: SID, sessionVersion: 2 });
   });
 
-  it('los pases de antes (sin sid) y el soporte del Super Admin no se miran', async () => {
-    const never = vi.fn();
-    await expect(strategy(never).validate(admin)).resolves.toMatchObject({ sessionId: null });
-    await expect(strategy(never).validate({ ...admin, sid: SID, imp: 'jorge.super', isv: 4 })).resolves.toMatchObject({ sessionId: null });
-    expect(never).not.toHaveBeenCalled();
+  // Hallazgo n.º 26: sin su sesión, un pase de una cuenta que ve todo no sirve (aunque esté bien firmado: así no se
+  // puede fabricar uno ni con la llave), y el de soporte vale lo que la sesión del Super Admin que entró
+  it('sin sesión (sid), el pase de una cuenta que ve todo no sirve; el soporte, con la sesión del Super Admin (isid)', async () => {
+    const open = vi.fn(async () => undefined);
+    await expect(strategy(open).validate(admin)).rejects.toThrow(SESSION_ENDED_MESSAGE);
+    await expect(strategy(open).validate({ ...admin, imp: 'jorge.super', isv: 4 })).rejects.toThrow(SUPERADMIN_SESSION_CLOSED);
+    await expect(strategy(open).validate({ ...admin, imp: 'jorge.super', isv: 4, isid: SID })).resolves.toMatchObject({ sessionId: null });
+    expect(open).toHaveBeenCalledWith(SID, 'superadmin');
+    const closed = vi.fn().mockRejectedValue(new Error(sessionClosedMessage('superadmin')));
+    await expect(strategy(closed).validate({ ...admin, imp: 'jorge.super', isv: 4, isid: SID })).rejects.toThrow(/cambia tu contraseña en Railway/);
+    // Los roles de campo no tienen sesión en la lista: sus pases siguen sin sid
+    await expect(strategy(open).validate({ ...admin, role: 'leader' })).resolves.toMatchObject({ role: 'leader' });
   });
 
   it('el Super Admin también', async () => {

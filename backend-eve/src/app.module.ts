@@ -34,6 +34,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { NotebookModule } from './notebook/notebook.module.js';
 import { MovementsModule } from './movements/movements.module.js';
 import { SensitiveLogModule } from './sensitive-log/sensitive-log.module.js';
+import { SecurityCodeModule } from './tenancy/security-code.module.js';
 
 @Module({
   imports: [
@@ -64,6 +65,8 @@ import { SensitiveLogModule } from './sensitive-log/sensitive-log.module.js';
     BackupsModule,
     MovementsModule,
     SensitiveLogModule,
+    // El código de seguridad con un solo contador de intentos (hallazgo n.º 15)
+    SecurityCodeModule,
     StorageModule,
     PlatformModule,
     PeopleModule,

@@ -1434,7 +1434,7 @@
    {
     "id": "con-codigo",
     "what": "Intenta un borrado escribiendo mal el código de seguridad.",
-    "expect": "No borra nada y avisa que el código no es correcto.",
+    "expect": "No borra nada y avisa que el código no es correcto. Al 5.º código malo seguido (en cualquier borrado, al restablecer la contraseña de otro Admin o al abrir las notas del Visor) dice que espere 15 minutos, y en ese rato ni el código bueno sirve.",
     "tag": "datos"
    },
    {

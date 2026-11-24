@@ -9,6 +9,7 @@ import { MeetingsService } from './meetings.service.js';
 import { InMemoryLoginAttempts, LOGIN_PAUSE_MINUTES, LoginAttempts, LoginAttemptsBase } from '../auth/login-attempts.service.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
+import { SecurityCodeService } from '../tenancy/security-code.service.js';
 
 // Lo que el Admin ve de «Mi libreta» del Visor (ver ADR 0007):
 // - Las reuniones, solo para mirar (marcar, agregar y borrar sigue siendo del Visor).
@@ -52,6 +53,8 @@ export class NotebookAdminService {
     private readonly meetings: MeetingsService,
     @Optional() attempts?: LoginAttempts,
     @Optional() private readonly tenancy?: TenancyService,
+    // Un solo contador de intentos del código para todo lo que lo pide (hallazgo n.º 15)
+    @Optional() private readonly securityCodes?: SecurityCodeService,
   ) {
     this.attempts = attempts ?? new InMemoryLoginAttempts();
   }
@@ -168,6 +171,28 @@ export class NotebookAdminService {
   // «Abrir las notas»: con el código bueno quedan abiertas para este Admin en esta sesión
   async openNotes(admin: AdminActor, visorId: number, code: unknown, now = new Date()) {
     await this.visor(visorId);
+    // El mismo contador que los borrados y restablecer a otro Admin: los intentos malos en
+    // cualquiera de ellos cuentan aquí también (antes solo contaban los de las notas)
+    if (this.securityCodes) await this.securityCodes.assert(code);
+    else await this.assertCodeAlone(admin, code);
+    // Hasta que se vence el pase (8 horas) a más tardar; antes, si cierra sesión, el pase nuevo trae otra sesión
+    const until = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
+    // Solo una abierta a la vez (la de antes, en cualquier sesión, se cierra aquí)
+    await this.accessRepository.update({ openedByUserId: admin.userId, ownerUserId: visorId, until: MoreThan(now) }, { until: now });
+    await this.accessRepository.save(
+      this.accessRepository.create({
+        ownerUserId: visorId,
+        openedByUserId: admin.userId,
+        openedByName: admin.username.slice(0, 120),
+        sessionId: admin.sessionId ? admin.sessionId : null,
+        until,
+      }),
+    );
+    return { open: true };
+  }
+
+  // Sin el servicio del código (pruebas de esta clase sola): su propio contador, como antes
+  private async assertCodeAlone(admin: AdminActor, code: unknown) {
     const expected = this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
     const key = `libreta-notas:${this.tenancy?.currentCampaignId() ?? 0}:${admin.userId}`;
     try {
@@ -188,20 +213,6 @@ export class NotebookAdminService {
       }
       throw err; // 429: en pausa, con los segundos que faltan
     }
-    // Hasta que se vence el pase (8 horas) a más tardar; antes, si cierra sesión, el pase nuevo trae otra sesión
-    const until = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
-    // Solo una abierta a la vez (la de antes, en cualquier sesión, se cierra aquí)
-    await this.accessRepository.update({ openedByUserId: admin.userId, ownerUserId: visorId, until: MoreThan(now) }, { until: now });
-    await this.accessRepository.save(
-      this.accessRepository.create({
-        ownerUserId: visorId,
-        openedByUserId: admin.userId,
-        openedByName: admin.username.slice(0, 120),
-        sessionId: admin.sessionId ? admin.sessionId : null,
-        until,
-      }),
-    );
-    return { open: true };
   }
 
   // «Cerrar las notas» (en todas sus sesiones)

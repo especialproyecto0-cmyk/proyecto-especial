@@ -92,7 +92,10 @@ test('[con-codigo] Con el código mal escrito no borra nada y avisa', async ({ p
   await dialog.getByRole('button', { name: 'Cancelar' }).click()
   await expect(dialog).toBeHidden()
 
-  // Ningún borrado acepta un código equivocado (ni guarda respaldo por eso)
+  // Ningún borrado acepta un código equivocado (ni guarda respaldo por eso). Y todos llevan la
+  // cuenta juntos con la ventana de arriba (hallazgo n.º 15): 1 en la pantalla + 3 aquí = 4 malos;
+  // al 5.º, 15 minutos de espera en todos, también con el código bueno
+  const statuses = []
   for (const [path, body] of [
     ['/system/wipe-all', {}],
     [`/system/wipe-coordinator/${c.cedula}`, {}],
@@ -107,7 +110,15 @@ test('[con-codigo] Con el código mal escrito no borra nada y avisa', async ({ p
     const r = await request('DELETE', path, { token: A.token, body: { ...body, specialCode: wrong } })
     expect(r.status, `${path} con el código mal`).toBeGreaterThanOrEqual(400)
     expect(r.status, `${path} con el código mal`).toBeLessThan(500)
+    statuses.push(r.status)
   }
+  expect(statuses.slice(0, 3), 'los primeros malos: «incorrecto»').toEqual([400, 400, 400])
+  expect(new Set(statuses.slice(3)), 'del 5.º malo en adelante: en espera').toEqual(new Set([429]))
+  const paused = await request('DELETE', '/pedagogy/leaders/999999999/notes', { token: A.token, body: { specialCode: camp.code } })
+  expect(paused.status, 'en espera, ni el código bueno pasa').toBe(429)
+  expect(paused.data?.message).toMatch(/^Pusiste mal el código de seguridad 5 veces\. Espera 1[45] minutos/)
+  // Para las pruebas que siguen con este Admin: la espera se quita (en la copia)
+  sqlCopy(`DELETE FROM public.login_attempts WHERE key LIKE 'codigo-seguridad:%'`)
   expect(count('coordinators', `"personCedula" = '${c.cedula}'`), 'el coordinador sigue').toBe(1)
   expect(count('leaders', `"personCedula" = '${l.cedula}'`), 'el líder sigue').toBe(1)
   expect(count('affiliates', `"personCedula" = '${a.cedula}'`), 'el afiliado sigue').toBe(1)

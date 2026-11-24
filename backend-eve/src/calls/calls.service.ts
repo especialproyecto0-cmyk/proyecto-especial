@@ -20,6 +20,7 @@ import {
 import { canUseSearchIndex, personNameOrder } from '../people/person-search.js';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { LEGACY_SECURITY_CODE } from '../tenancy/campaign.entity.js';
+import { SecurityCodeService } from '../tenancy/security-code.service.js';
 
 // Tope de un borrado en bloque — más que todas las llamadas de una campaña grande.
 const BULK_DELETE_MAX = 200_000;
@@ -58,7 +59,17 @@ export class CallsService {
     @InjectRepository(Affiliate)
     private readonly affiliatesRepository: Repository<Affiliate>,
     @Optional() private readonly tenancy?: TenancyService,
+    // Un solo contador de intentos del código para todos los borrados (hallazgo n.º 15)
+    @Optional() private readonly securityCodes?: SecurityCodeService,
   ) {}
+
+  // El código de seguridad, con el contador de intentos (5 malos: 15 minutos de espera)
+  private async assertCode(specialCode: unknown): Promise<void> {
+    if (this.securityCodes) return this.securityCodes.assert(specialCode);
+    if (specialCode !== (this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE)) {
+      throw new BadRequestException('Código de seguridad incorrecto');
+    }
+  }
 
   // Lista completa de Afiliados para el panel del Llamador, con su última
   // llamada (si tiene) para pintar el estado, y la cadena Líder/Coordinador
@@ -241,9 +252,7 @@ export class CallsService {
   // persona; si ya no son esas (alguien registró o borró llamadas mientras tanto) no se borra
   // nada y se le pide volver a mirar. Las que se registren mientras se borra no se tocan.
   async removeByFilter(q: CallsHistoryQuery, expected: number, specialCode: string): Promise<{ deleted: number }> {
-    if (specialCode !== (this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE)) {
-      throw new BadRequestException('Código de seguridad incorrecto');
-    }
+    await this.assertCode(specialCode);
     const where = callsHistoryWhere(q, canUseSearchIndex(q.search));
     const [found]: Array<{ total: number; last: number | null }> = await this.callsRepository.query(
       `SELECT count(*)::int AS total, max(c.id) AS last FROM call_logs c ${where.sql}`,
@@ -286,9 +295,7 @@ export class CallsService {
   // que ve, así no se borra nada distinto). Pide el código de seguridad de la
   // campaña, como los demás borrados (ver system.service.ts).
   async removeMany(ids: unknown, specialCode: string): Promise<{ deleted: number }> {
-    if (specialCode !== (this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE)) {
-      throw new BadRequestException('Código de seguridad incorrecto');
-    }
+    await this.assertCode(specialCode);
     const clean = Array.isArray(ids) ? [...new Set(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))] : [];
     if (clean.length === 0) {
       throw new BadRequestException('No hay llamadas para borrar');

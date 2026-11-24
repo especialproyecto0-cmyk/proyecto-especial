@@ -15,6 +15,7 @@ import { sumInParts } from '../shared/in-parts.js';
 import { deletePhoto, isRegistryPhotoKey } from '../storage/photo-storage.js';
 import { LEGACY_SECURITY_CODE, type CampaignType } from '../tenancy/campaign.entity.js';
 import { cleanAlertFrom, DEFAULT_ALERT_FROM } from '../sensitive-log/sensitive-rules.js';
+import { SecurityCodeService } from '../tenancy/security-code.service.js';
 
 export interface SettingsPatch {
   hideNotFoundFromLeaders?: unknown;
@@ -66,6 +67,8 @@ export class SystemService {
     @Optional() private readonly tenancy?: TenancyService,
     // El rastro de los afiliados eliminados (ver affiliate-removals.service.ts)
     @Optional() private readonly removals?: AffiliateRemovalsService,
+    // Un solo contador de intentos del código para todos los borrados (hallazgo n.º 15)
+    @Optional() private readonly securityCodes?: SecurityCodeService,
   ) { }
 
   // El motivo opcional (de la lista de motivos) y quién borra, para el rastro de eliminados
@@ -81,6 +84,12 @@ export class SystemService {
     return this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
   }
 
+  // El código de seguridad, con el contador de intentos (5 malos: 15 minutos de espera)
+  private async assertCode(specialCode: unknown): Promise<void> {
+    if (this.securityCodes) return this.securityCodes.assert(specialCode);
+    assertSecurityCode(typeof specialCode === 'string' ? specialCode : '', this.securityCode());
+  }
+
   // Borra TODA la jerarquía (Grupos, Coordinadores, Líderes, Afiliados), el
   // historial de cruces de afiliados, y las Personas que no tengan credencial.
   // Los Usuarios (credenciales) NUNCA se tocan — la gente sigue pudiendo iniciar
@@ -89,7 +98,7 @@ export class SystemService {
   // TAMPOCO se tocan — sobreviven y se reconectan solas por cédula cuando se
   // vuelve a subir el Excel.
   async wipeAll(specialCode: string) {
-    assertSecurityCode(specialCode, this.securityCode());
+    await this.assertCode(specialCode);
 
     // Orden importante: primero lo que depende de otras tablas, al final lo más "base"
     const affiliatesCount = await this.affiliatesRepository.count();
@@ -188,7 +197,7 @@ export class SystemService {
   // Borra un Coordinador puntual, en cascada: sus Líderes, y los Afiliados de esos Líderes.
   // Tampoco toca Personas ni Usuarios — si quieres quitarle también el acceso, usa el panel de Credenciales.
   async wipeCoordinator(coordinatorCedula: string, specialCode: string) {
-    assertSecurityCode(specialCode, this.securityCode());
+    await this.assertCode(specialCode);
 
     const leaderCedulas = await this.leaderCedulasOf(coordinatorCedula);
 
@@ -225,7 +234,7 @@ export class SystemService {
   // wipeCoordinator, un nivel más abajo. Tampoco toca Personas, Usuarios, ni
   // sus notas de Pedagogía (ver wipeAll).
   async wipeLeader(leaderCedula: string, specialCode: string) {
-    assertSecurityCode(specialCode, this.securityCode());
+    await this.assertCode(specialCode);
 
     const affiliatesResult = await this.affiliatesRepository.delete({ leaderCedula });
     const leaderResult = await this.leadersRepository.delete({ personCedula: leaderCedula });
@@ -262,7 +271,7 @@ export class SystemService {
     specialCode: string,
     removal: { byName?: string; reason?: RemovalReason | null; reasonNote?: string | null } = {},
   ): Promise<{ deleted: number }> {
-    assertSecurityCode(specialCode, this.securityCode());
+    await this.assertCode(specialCode);
     if (cedulas.length === 0) return { deleted: 0 };
 
     await this.removals?.record(cedulas, 'lista', removal.byName ?? 'Admin', { reason: removal.reason ?? null, reasonNote: removal.reasonNote ?? null });
@@ -285,7 +294,7 @@ export class SystemService {
   }
 
   async wipeLeadersByCedulas(cedulas: string[], specialCode: string): Promise<{ leaders: number; affiliates: number }> {
-    assertSecurityCode(specialCode, this.securityCode());
+    await this.assertCode(specialCode);
     if (cedulas.length === 0) return { leaders: 0, affiliates: 0 };
 
     const affiliates = await sumInParts(cedulas, async (part) => (await this.affiliatesRepository.delete({ leaderCedula: In(part) }))?.affected);

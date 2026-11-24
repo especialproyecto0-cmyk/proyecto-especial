@@ -15,6 +15,7 @@ import { ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { seal } from '../auth/secret-box.js';
 import { RemovedAccountsService } from './removed-accounts.service.js';
 import { isRecoverable, nameKey } from './removed-accounts.rules.js';
+import { SecurityCodeService } from '../tenancy/security-code.service.js';
 
 // Plazo de acceso mínimo (ver setAccessUntil). Un minuto de gracia por la
 // diferencia de reloj entre el celular del Admin y el servidor.
@@ -96,6 +97,8 @@ export class UsersService {
     @Optional() private readonly loginAttempts?: LoginAttempts,
     // Las cuentas de staff eliminadas, para recuperarlas (punto 49, ver docs/adr/0013)
     @Optional() private readonly removed?: RemovedAccountsService,
+    // Un solo contador de intentos del código de seguridad (hallazgo n.º 15)
+    @Optional() private readonly securityCodes?: SecurityCodeService,
   ) {}
 
   // loginPausedUntil: en pausa por intentos fallidos al entrar, hasta esa hora
@@ -556,11 +559,14 @@ export class UsersService {
       throw new Error('Esta persona no tiene credenciales');
     }
 
-    const expectedCode = this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE;
-    if (user.role === 'admin' && !trusted && specialCode !== expectedCode) {
-      // BadRequestException: así el mensaje le llega a la pantalla (con un
-      // Error normal Nest responde "Internal server error").
-      throw new BadRequestException('Código de seguridad incorrecto');
+    if (user.role === 'admin' && !trusted) {
+      // Con el contador de intentos del código (5 malos: 15 minutos de espera)
+      if (this.securityCodes) await this.securityCodes.assert(specialCode);
+      else if (specialCode !== (this.tenancy?.currentSecurityCode() ?? LEGACY_SECURITY_CODE)) {
+        // BadRequestException: así el mensaje le llega a la pantalla (con un
+        // Error normal Nest responde "Internal server error").
+        throw new BadRequestException('Código de seguridad incorrecto');
+      }
     }
 
     const plainPassword = this.generateRandomPassword();

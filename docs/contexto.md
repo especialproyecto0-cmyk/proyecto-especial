@@ -1776,8 +1776,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 5, 8, 9 y 10 (el 6, el 7, el 26 y el 27, en main; el 11, resuelto con el 20; el 3 y el 4, arreglados en la
-        rama el 24 nov). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 5, 8, 9 y 10 (el 3, el 4, el 6, el 7, el 26 y el 27, en main; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1868,7 +1867,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - Medido con la base grande (287.769 afiliados, 291.167 personas): quitar fotos de otra campaña tarda 272 ms
           en esa campaña (todo dentro de la restauración) y el contador 17 ms antes de crear una.
         - QA completa: la que mira 5.540 bien, 0 fallaron (18 saltadas, las de siempre); la que escribe 165 bien, 0
-          fallaron (incluye `[sup-restaurar]`).
+          fallaron (incluye `[sup-restaurar]`). **En main (24 nov 2026)** con «subelo a main y continua».
       - n.º 5: con el censo recortado (`CENSO_FULL` sin poner), una campaña sabe si una cédula es de otra.
         Propuesta: `CENSO_FULL=true` si alcanza el disco; si no, que el cruce cuente solo lo que aportó esa campaña
         y no mostrar «votantes registrados». **Falta un dato del usuario: cómo está `CENSO_FULL` en Railway.**
@@ -3089,7 +3088,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   restaurar no confía en el archivo (de lo compartido solo puestos, censo a mano y barrios; sin fotos de otra
   campaña, y la ventana dice cuántas se quitaron). Sondeo en una copia 19 de 19 bien; servidor 1.251 y pantallas 856
   pruebas; QA completa: la que mira 5.540 bien y la que escribe 165 bien, 0 fallaron. Medido con la base grande: 272 ms
-  dentro de la restauración. Punto 53. Falta para main: escala, revisión rápida y el «súbelo a main».
+  dentro de la restauración. Punto 53. **Subido a main** con «subelo a main y continua» (main no había cambiado; la
+  QA es de este mismo código). Chequeo de escala con la base grande: 87 revisadas, 0 fallas y 7 avisos: los 5 de
+  siempre más «Consolidado» en el computador (3,1 s; el aviso es desde 3 s) y «No encontrados» en el celular (7,9 s,
+  974 KB), repetidos solos con el mismo resultado. No es por este cambio (no toca los informes): la base grande ya
+  está cruzada con el censo (73.581 no encontrados, el 26 %; el 24 nov tenía 0). Con 58.880 el punto 71 midió 6,4 s
+  en el celular: es el mismo caso, con más datos. Revisión rápida de seguridad: sin hallazgos.
 - **24 nov 2026** — Punto 72 (arreglos de los hallazgos n.º 22 a 25), en la rama, con «dale, arregla los 4». QA
   completa: la que mira, servidor 1.238 y pantallas 850 pruebas, la API y 314 recorridos en el navegador bien (22
   saltadas, las de siempre); la que escribe 165 bien, 0 fallaron (con las 3 nuevas de `72-costos.spec.mjs`). Chequeo de

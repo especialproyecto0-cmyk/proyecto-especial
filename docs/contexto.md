@@ -1776,7 +1776,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 3 a 6, 8 a 10 y 27 (el 7 y el 26, arreglados en la rama; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 3, 4, 5, 8, 9 y 10 (el 6, el 7, el 26 y el 27, arreglados en la rama; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1953,6 +1953,16 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         (`api/axios.js`), que no se borra al salir ni al entrar (la cola sin señal ya es de cada cuenta y campaña, y lo
         guardado en el equipo se borra al salir). **Propuesta:** borrarla al salir y al entrar (una línea en cada uno),
         junto con el n.º 27.
+      - **Arreglo de los n.º 6 y 27, en la rama (24 nov 2026)** con «dale»:
+        - n.º 6: `App.jsx` borra la memoria de 30 s de las listas (`invalidateApiCache`) al entrar, al salir y al cambiar
+          de rol («Ver como»).
+        - n.º 27: `utils/accountWatch.js` (`watchAccount`): cada pestaña escucha cuando otra cambia la cuenta (el aviso
+          `storage` del navegador) y, si es otra cuenta (otro usuario, otra campaña u otro rol), se vuelve a cargar con
+          esa y muestra «Entraste con otra cuenta en otra pestaña» (con «Entendido»); si en la otra se salió, va a la
+          entrada con «Saliste de EVE en otra pestaña.». La misma cuenta que vuelve a entrar no recarga nada.
+        - Probado en el navegador con dos pestañas, en computador y celular (capturas fuera del repositorio). Pruebas:
+          `utils/accountWatch.test.js` (6); QA `[ent-pestanas]`. Pantallas 856 pruebas. Dos pruebas de la QA abren otra
+          pestaña en el mismo navegador: una con la misma cuenta (no cambia) y otra que después solo usa la nueva.
     - **Área 9, servidor y montaje (24 nov 2026, terminada)**: la misma sesión, con «mira los cambios y continua con
       la 9»; sin agentes, leyendo código y con un sondeo en una copia cuyo servidor arrancó sin `JWT_SECRET` (se
       borró); nada contra Railway ni Vercel. 1 confirmado, con su propuesta (falta el «dale»):
@@ -3057,6 +3067,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
   sobre la copia local de la base grande con un Google de mentira: 4 confirmados, n.º 22 y 24 medios, n.º 23 y 25
   bajos (`docs/seguridad/hallazgos.md`, punto 53). Los informes completos quedaron fuera del repositorio. Ninguno se
   arregla sin el «dale» del usuario.
+- **24 nov 2026** — Arreglo de los hallazgos n.º 6 y 27 en la rama, con «dale»: la memoria de 30 s de las listas se
+  borra al entrar, al salir y al cambiar de rol; cada pestaña se actualiza si en otra se entra con otra cuenta, y va a la
+  entrada si en otra se sale. Punto 53.
 - **24 nov 2026** — Lo que había quedado del área 1 (varias pestañas): 1 confirmado bajo (n.º 27); el n.º 7 queda
   arreglado con el 26, el n.º 11 era el mismo caso del 20, y del n.º 6 queda la memoria de 30 s de las listas. Punto 53.
 - **24 nov 2026** — Arreglo del hallazgo n.º 26 en la rama, con «si dale»: en producción el servidor no arranca sin

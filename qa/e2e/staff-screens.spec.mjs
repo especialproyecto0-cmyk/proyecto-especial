@@ -93,6 +93,29 @@ test('[car-admin-verifica] Admin: verifica él mismo lo de los coordinadores (Di
   await test.step('Verificar', () => expectHealthy(page, w))
 })
 
+// Hallazgo n.º 27: con varias pestañas del mismo navegador, si en una se entra con otra cuenta, las demás se
+// recargan con esa (y lo dicen); si en una se sale, las demás van a la entrada. Ninguna mezcla dos cuentas.
+test('[ent-pestanas] Dos pestañas: si en otra se entra con otra cuenta, esta se actualiza; si se sale, va a la entrada', async ({
+  page,
+}) => {
+  test.skip(!CONFIGURED_ROLES.includes('admin') || !CONFIGURED_ROLES.includes('coordinator'), 'sin Admin o Coordinador')
+  await enterAs(page, 'coordinator')
+  await page.goto('/')
+  await settle(page, 800)
+  const other = await page.context().newPage()
+  await enterAs(other, 'admin')
+  await other.goto('/')
+  await settle(other, 800)
+  await expect(page.getByText('Entraste con otra cuenta en otra pestaña')).toBeVisible({ timeout: 15000 })
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('user')).role), 'la pestaña ahora es la del Admin').toBe('admin')
+  await other.evaluate(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+  })
+  await expect(page.getByText('Saliste de EVE en otra pestaña.')).toBeVisible({ timeout: 15000 })
+  await other.close()
+})
+
 // Hallazgo n.º 19: lo que se sube tiene tope (500 MB las cargas; 10 MB el Excel de «Digitar sin internet»).
 // Más del tope: la pantalla avisa antes de mandarlo, sin esperar al servidor. Solo mira: no se manda nada.
 test('[car-pesado] Admin: un Excel de más de 10 MB en «Digitar sin internet» avisa antes de subir', async ({ page }) => {

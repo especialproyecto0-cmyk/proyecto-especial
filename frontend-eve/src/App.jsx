@@ -1,6 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from 'react'
 import Login from './pages/Login.jsx'
-import api from './api/axios.js'
+import api, { LOGOUT_REASON_KEY, invalidateApiCache } from './api/axios.js'
 import BackToTop from './pages/BackToTop.jsx'
 import ExportPreview from './pages/ExportPreview.jsx'
 import SupportBanner from './pages/SupportBanner.jsx'
@@ -16,6 +16,8 @@ import { DIGITS_OFFLINE, forgetDrafts, forgetKept } from './utils/offlineData.js
 import { clearDone, ownerOf, readQueue, writeQueue } from './utils/offlineQueue.js'
 import { CAMPAIGN_EVENT, applyLook, checkLook, lookBeforeLogin, lookForUser, rememberLook, sameCampaignLook, trustKnownLook } from './utils/look.js'
 import { forgetPushOnLogout } from './utils/webPush.js'
+import { LOGGED_OUT_ELSEWHERE, OTHER_TAB_KEY, OTHER_TAB_TEXT, OTHER_TAB_TITLE, watchAccount } from './utils/accountWatch.js'
+import { showInfo } from './utils/notice.js'
 
 // Cada dashboard se carga solo cuando se sabe el rol — así alguien que apenas
 // va a hacer login no descarga de una vez el código de los otros dos roles.
@@ -88,6 +90,8 @@ function App() {
   // lista de lo que ya se subió. Lo digitado sin subir (y lo que no entró) no
   // se borra: se sube cuando entre quien lo digitó.
   function handleLoginSuccess(loggedInUser) {
+    // Las listas que la app guarda 30 s eran de la cuenta de antes (hallazgo n.º 6)
+    invalidateApiCache()
     clearPlatformSession()
     forgetKept(localStorage, DIGITS_OFFLINE.includes(loggedInUser?.role) ? ownerOf(loggedInUser) : '')
     // La entrada trae cómo está el modo discreto (ver utils/look.js)
@@ -137,6 +141,7 @@ function App() {
 
   function handleLogout() {
     closeOnServer()
+    invalidateApiCache()
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     clearPlatformSession()
@@ -155,8 +160,36 @@ function App() {
     const { access_token, user: newUser } = response.data
     localStorage.setItem('token', access_token)
     localStorage.setItem('user', JSON.stringify(newUser))
+    invalidateApiCache()
     setUser(newUser)
   }
+
+  // Varias pestañas (hallazgo n.º 27): si en otra se entra con otra cuenta, esta se vuelve a cargar con esa (y lo
+  // dice); si en otra se sale, esta va a la entrada. Así ninguna muestra lo de una cuenta y guarda con otra.
+  useEffect(() => {
+    if (!user) return undefined
+    return watchAccount(user, (next) => {
+      invalidateApiCache()
+      try {
+        if (next) sessionStorage.setItem(OTHER_TAB_KEY, '1')
+        else sessionStorage.setItem(LOGOUT_REASON_KEY, LOGGED_OUT_ELSEWHERE)
+      } catch {
+        // sin almacenamiento: recarga igual, sin el aviso
+      }
+      window.location.reload()
+    })
+  }, [user])
+
+  // Después de recargar por otra pestaña: el aviso, una vez
+  useEffect(() => {
+    try {
+      if (!sessionStorage.getItem(OTHER_TAB_KEY)) return
+      sessionStorage.removeItem(OTHER_TAB_KEY)
+    } catch {
+      return
+    }
+    showInfo(OTHER_TAB_TITLE, OTHER_TAB_TEXT)
+  }, [])
 
   if (!user) {
     return (

@@ -328,6 +328,12 @@
     "tag": "datos"
    },
    {
+    "id": "ent-pestanas",
+    "what": "Con EVE abierta en dos pestañas del mismo navegador, entra con otra cuenta en una (o sal en una).",
+    "expect": "La otra pestaña se actualiza con la cuenta nueva y avisa «Entraste con otra cuenta en otra pestaña»; si saliste, va a la entrada con «Saliste de EVE en otra pestaña.». Nunca muestra una cuenta y guarda con otra.",
+    "tag": null
+   },
+   {
     "id": "car-pesado",
     "what": "Sube un archivo que pesa más del tope (500 MB en las cargas; 10 MB el Excel de «Digitar sin internet»).",
     "expect": "La pantalla avisa «El archivo pesa más de N MB. Pártelo en varios…» antes de mandarlo; el servidor lo rechaza igual (413) sin guardarlo en memoria.",

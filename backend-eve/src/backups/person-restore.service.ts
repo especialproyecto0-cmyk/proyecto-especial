@@ -7,7 +7,7 @@ import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
 import { inParts, ROWS_PER_INSERT } from '../shared/in-parts.js';
 import { clearCrossIfCensusOff } from '../census/census-switch.js';
-import { existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
+import { campaignPhotoPrefix, existingPhotoKeys, isS3Key } from '../storage/photo-storage.js';
 import {
   str,
   buildOps,
@@ -121,8 +121,8 @@ export class PersonRestoreService {
     const ops = buildOps(l.restoreSet, new Set(l.requested), l.backup, l.now, choice, await this.tenancy.usernamesTakenElsewhere());
     if (ops.touched.length === 0) return { backup: l.label, totals: opsTotals(ops), skipped: ops.skipped, kept: ops.kept, photosMissing: 0 };
 
-    // La foto que ya no está en Amazon no se devuelve (queda «sin foto»)
-    const photosMissing = await this.dropMissingPhotos(ops);
+    // La foto que ya no está en Amazon, o que no es de esta campaña, no se devuelve (queda «sin foto»)
+    const photosMissing = await this.dropMissingPhotos(ops, campaignId);
 
     // Copia de cómo está hoy la campaña, por si se restauró lo que no era
     await this.backups.beforeAction(campaignId, `Restaurar personas del respaldo del ${l.label}`, by);
@@ -282,31 +282,35 @@ export class PersonRestoreService {
     }
   }
 
-  // Si la foto ya no está en Amazon, la persona o el afiliado vuelve sin ella
-  private async dropMissingPhotos(ops: RestoreOps): Promise<number> {
+  // Si la foto ya no está en Amazon, la persona o el afiliado vuelve sin ella. Tampoco vuelve la que no es de esta
+  // campaña (c<otra>/…): un respaldo alterado podría traerla (hallazgo n.º 4, ver foreign-photos.ts).
+  private async dropMissingPhotos(ops: RestoreOps, campaignId: number): Promise<number> {
+    const own = (key: unknown): key is string => isS3Key(key as string) && (key as string).startsWith(campaignPhotoPrefix(campaignId));
     const keys = new Set<string>();
-    for (const r of ops.insertPersons) if (isS3Key(r.photoPath as string)) keys.add(r.photoPath as string);
-    for (const u of ops.updatePersons) if (isS3Key(u.patch.photoPath as string)) keys.add(u.patch.photoPath as string);
-    for (const r of ops.insertAffiliates) if (isS3Key(r.photoPath as string)) keys.add(r.photoPath as string);
-    if (keys.size === 0) return 0;
-    let found: Set<string>;
-    try {
-      found = await existingPhotoKeys([...keys]);
-    } catch {
-      return 0; // Si Amazon no responde, se dejan como estaban (la foto, si está, se sigue viendo)
+    for (const r of ops.insertPersons) if (own(r.photoPath)) keys.add(r.photoPath);
+    for (const u of ops.updatePersons) if (own(u.patch.photoPath)) keys.add(u.patch.photoPath);
+    for (const r of ops.insertAffiliates) if (own(r.photoPath)) keys.add(r.photoPath);
+    let found: Set<string> | null = new Set();
+    if (keys.size > 0) {
+      try {
+        found = await existingPhotoKeys([...keys]);
+      } catch {
+        found = null; // Si Amazon no responde, las de esta campaña se dejan como estaban (si está, se sigue viendo)
+      }
     }
+    const gone = (key: unknown) => !!key && (found ? !found.has(key as string) : !own(key));
     let missing = 0;
     const clearPerson = (r: Row) => {
       for (const col of PERSON_PHOTO_COLUMNS) if (col in r) r[col] = null;
     };
     for (const r of [...ops.insertPersons, ...ops.updatePersons.map((u) => u.patch)]) {
-      if (r.photoPath && !found.has(r.photoPath as string)) {
+      if (gone(r.photoPath)) {
         clearPerson(r);
         missing++;
       }
     }
     for (const r of ops.insertAffiliates) {
-      if (r.photoPath && !found.has(r.photoPath as string)) {
+      if (gone(r.photoPath)) {
         Object.assign(r, { photoPath: null, photoStatus: 'pending', uploadedAt: null, reviewedAt: null, reviewedByCedula: null });
         missing++;
       }

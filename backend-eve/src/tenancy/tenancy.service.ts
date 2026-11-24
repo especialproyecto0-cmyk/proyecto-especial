@@ -9,6 +9,7 @@ import { LOOK_OFF, lookFromCampaigns, type PlatformLook } from './look.js';
 import { PlatformIcon } from './platform-icon.entity.js';
 import { ALL_ENTITIES, schemaFor } from './entities.js';
 import { tenantStorage, type TenantStore } from './tenant-context.js';
+import { keepCampaignNumbersAhead } from './campaign-numbers.js';
 import { ensureSearchIndex } from '../people/person-search.js';
 
 // Conexiones por campaña: cada una abre su propio grupo de conexiones con
@@ -214,6 +215,8 @@ export class TenancyService implements OnApplicationShutdown {
     const repo = this.main.getRepository(Campaign);
     // Cada campaña nueva con su propio código de seguridad (6 números al azar).
     const securityCode = String(randomInt(100_000, 1_000_000));
+    // Nunca el número de una campaña borrada: lo compartido y sus fotos siguen con ese número (hallazgo n.º 3)
+    await keepCampaignNumbersAhead(this.main);
     const campaign = await repo.save(repo.create({ name, type, securityCode }));
     await this.main.query(`CREATE SCHEMA IF NOT EXISTS "${schemaFor(campaign.id)}"`);
     await this.refreshCampaigns();

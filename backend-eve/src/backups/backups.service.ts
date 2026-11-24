@@ -16,6 +16,8 @@ import { join } from 'node:path';
 import { TenancyService } from '../tenancy/tenancy.service.js';
 import { MovementsService } from '../movements/movements.service.js';
 import { schemaFor } from '../tenancy/entities.js';
+import { keepCampaignNumbersAhead } from '../tenancy/campaign-numbers.js';
+import { dropForeignPhotos } from './foreign-photos.js';
 import { Campaign } from '../tenancy/campaign.entity.js';
 import { deleteCampaignPhotos } from '../shared/campaign-photos.js';
 import { createS3Client, s3Settings } from '../storage/s3-settings.js';
@@ -691,9 +693,8 @@ export class BackupsService
           info.censusEnabled !== false,
         ],
       );
-      await this.main.query(
-        `SELECT setval(pg_get_serial_sequence('public.campaigns', 'id'), (SELECT max(id) FROM public.campaigns))`,
-      );
+      // El contador de campañas solo sube (hallazgo n.º 3: antes lo bajaba a la mayor que existía)
+      await keepCampaignNumbersAhead(this.main);
       await this.main.query(
         `CREATE SCHEMA IF NOT EXISTS ${ident(schemaFor(t))}`,
       );
@@ -760,7 +761,7 @@ export class BackupsService
     const targetSet = new Set<number>(targets);
     const qr = this.main.createQueryRunner();
     await qr.connect();
-    const restored = new Map<number, { tables: number; rows: number }>();
+    const restored = new Map<number, { tables: number; rows: number; foreignPhotos: number }>();
     let sharedInserted = 0;
     const skipped: string[] = [];
     try {
@@ -793,7 +794,7 @@ export class BackupsService
           await qr.query(
             `TRUNCATE ${names.map((n) => `${ident(schema)}.${ident(n)}`).join(', ')} RESTART IDENTITY CASCADE`,
           );
-        restored.set(t, { tables: 0, rows: 0 });
+        restored.set(t, { tables: 0, rows: 0, foreignPhotos: 0 });
       }
 
       // Cargar, en el orden del archivo (las tablas de las que dependen otras van primero).
@@ -826,9 +827,16 @@ export class BackupsService
           await flush();
           current = null;
           const t = line.table;
+          // De lo compartido, solo lo que va en un respaldo (puestos, registros a mano del censo y barrios):
+          // un archivo alterado podría traer otras tablas de public (hallazgo n.º 4)
           const isShared =
             t.section === 'global' &&
+            GLOBAL_BACKUP_TABLES.includes(t.name) &&
             (includeShared || t.name === 'voting_places');
+          if (t.section === 'global' && !GLOBAL_BACKUP_TABLES.includes(t.name)) {
+            if (t.rows > 0) skipped.push(t.name);
+            continue;
+          }
           const isTarget =
             typeof t.section === 'number' && targetSet.has(t.section);
           if (!isShared && !isTarget) continue;
@@ -873,6 +881,12 @@ export class BackupsService
         if (restored.get(t)!.rows !== expected)
           throw new Error(
             `la campaña ${t} quedó con ${restored.get(t)!.rows} filas de ${expected}`,
+          );
+        // Solo fotos de esta campaña (hallazgo n.º 4, ver foreign-photos.ts)
+        restored.get(t)!.foreignPhotos = await dropForeignPhotos(qr, schemaFor(t), t);
+        if (restored.get(t)!.foreignPhotos > 0)
+          this.logger.warn(
+            `Restaurar: la campaña ${t} traía ${restored.get(t)!.foreignPhotos} fotos de otra campaña; se quitaron`,
           );
       }
       await this.assertUniqueUsernames(qr);

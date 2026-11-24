@@ -208,6 +208,10 @@ function BackupRestoreSheet({ backup, preloaded, now, onClose, onRestored }) {
                 <li key={c.id}>
                   {info.campaigns.find((x) => x.id === c.id)?.name}: {number(c.rows)} filas
                   {result.created.includes(c.id) ? ' (se volvió a crear; si quedó suspendida, reactívala en Campañas)' : ''}
+                  {c.foreignPhotos > 0 &&
+                    (c.foreignPhotos === 1
+                      ? ' · 1 foto era de otra campaña y no se restauró'
+                      : ` · ${number(c.foreignPhotos)} fotos eran de otra campaña y no se restauraron`)}
                 </li>
               ))}
               {result.sharedInserted > 0 && <li>Lo compartido: {number(result.sharedInserted)} que faltaban</li>}

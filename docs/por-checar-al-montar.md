@@ -566,7 +566,7 @@ reales. Se van tachando a medida que se hacen.
       Al montar:
       - Que el disco del servicio en Railway tenga espacio para varias cargas a
         la vez (cada una hasta 500 MB; se borran al terminar y las que queden de
-        un reinicio, al arrancar).
+        un reinicio, en la primera carga después).
       - Cuánta memoria tiene el servicio y si Railway corta las peticiones
         grandes antes de 500 MB (si las corta antes, ese pasa a ser el tope y la
         pantalla debería decirlo).

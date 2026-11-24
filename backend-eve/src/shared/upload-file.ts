@@ -12,7 +12,7 @@ import { Observable, finalize } from 'rxjs';
 // a un temporal en el disco, no a la memoria del servidor, y con un tope de tamaño. Antes se recibían
 // enteros en memoria y sin tope: unas pocas subidas grandes dejaban al servidor (uno para todas las
 // campañas) sin memoria (hallazgo n.º 19 de docs/seguridad/hallazgos.md). El temporal se borra al
-// terminar, salga bien o mal; los que hayan quedado de un servidor que se cayó, al arrancar.
+// terminar, salga bien o mal; los que hayan quedado de un servidor que se cayó, en la primera carga después.
 
 // 500 MB: más de lo que el lector de Excel alcanza a leer (300 mil filas, ~275 MB, ya usan casi todo su
 // tope de memoria), así que no frena ningún archivo que hoy funcione.

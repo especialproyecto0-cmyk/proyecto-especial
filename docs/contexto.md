@@ -1942,7 +1942,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - `shared/upload-file.ts` (`UploadFile(campo, MB)`, en vez de `FileInterceptor` con `memoryStorage`): el archivo
           va a un temporal en disco (`/tmp/eve-cargas`, nombre al azar), con tope; más del tope, 413 «El archivo pesa
           más de N MB. Pártelo en varios y súbelos por separado.» (antes el de 10 MB decía «File too large»); el
-          temporal se borra al terminar, salga bien o mal, y los que queden de un reinicio, al arrancar (más de 1 hora).
+          temporal se borra al terminar, salga bien o mal, y los que queden de un reinicio (de más de 1 hora), en la
+          primera carga después.
           Lo usan las 7 cargas (500 MB) y el Excel de «Digitar sin internet» (10 MB). El censo DBF del Super Admin
           sigue sin tope (el de verdad pesa varios GB) y ya iba directo al disco.
         - `readSheet` lee desde ese temporal: se lo pasa al lector por partes, sin cargarlo entero en el servidor.

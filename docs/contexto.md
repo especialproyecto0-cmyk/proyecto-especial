@@ -1763,7 +1763,7 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         descartado) y área 5 (archivos: n.º 19 medio). Faltan las áreas 7, 8 y 9, y del área 1 el tema «varias
         pestañas del mismo navegador».
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
-        (24 nov); el n.º 19, arreglado en la rama. **Pendientes de arreglar (fase 2):** n.º 3 a 10; el n.º 11, por
+        (24 nov) y el n.º 19 (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10; el n.º 11, por
         validar. Ninguno se arregla sin el
         «dale» del usuario.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
@@ -1963,6 +1963,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - Pruebas: `shared/upload-file.spec.ts` (8: disco, nombre al azar, se borra, 413, celda gigante, desde disco,
           variables), `utils/uploadLimit.test.js`; QA `[car-pesado]` (servidor: 413 con el aviso; pantalla: «Digitar
           sin internet» avisa y no manda nada, en computador y celular). Servidor 1.219 y pantallas 843 pruebas.
+        - Entrega: QA completa, la que mira 5.492 bien y la que escribe 161 bien, 0 fallaron; escala con la base grande
+          (87 revisadas) igual que en la entrega anterior: 1 falla que ya está en main («No encontrados» en el celular,
+          de la otra sesión) y avisos conocidos; revisión rápida, sin hallazgos. **En main (24 nov 2026)** con
+          «súbelo a main cuando pase la QA».
       - Bien: los guardias (sesión, rol, código de seguridad) corren antes de recibir el archivo; los Excel y CSV se
         leen en un proceso aparte con tope de memoria y de tiempo (la librería, SheetJS 0.18.5, tiene fallas conocidas
         y quedan encerradas ahí); las fotos van por permiso firmado de 10 minutos, solo esa llave, solo JPEG y con
@@ -2876,6 +2880,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglo del hallazgo n.º 19 subido a main, con «súbelo a main cuando pase la QA». QA completa: la
+  que mira 5.492 bien y la que escribe 161 bien, 0 fallaron (la primera vez la que escribe no arrancó: al reiniciarse el
+  contenedor, el simulador de Amazon no creó el lugar de las fotos; se creó y se repitió todo). Servidor 1.219 y
+  pantallas 843 pruebas, lint y compilación bien. Chequeo de escala con la base grande: 87 revisadas, 1 falla que ya
+  está en main («No encontrados» en el celular, 12,1 s; la tiene la otra sesión) y 8 avisos: los de siempre
+  (Consolidado, Cumpleaños, No encontrados en el computador, Gráficas en el celular, Configuración) y «Distribución por
+  puesto» en el celular (5,1 s, al borde; este cambio no toca los informes y pesa lo mismo). Revisión rápida de
+  seguridad: sin hallazgos. Main no había cambiado.
 - **24 nov 2026** — Arreglo del hallazgo n.º 19 en la rama, con «dale, hazlo así» (tope de 500 MB a pedido del
   usuario): las cargas de archivos a un temporal en disco con tope y aviso, topes a lo que devuelve el lector de Excel y
   el lector sin las llaves del servidor. En una copia, la memoria del servidor ya no sube. Punto 53.

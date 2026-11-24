@@ -1753,17 +1753,17 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 53. **Skill de seguridad** — **Fase 0 hecha y en main (18 nov 2026)**, por la sesión de seguridad
     (`claude/dreamy-mendel-nnvhaw`), con «dale, hazlo así» y «súbelo a main». **Fase 1, área 1 (aislamiento entre
     campañas) hecha (18–19 nov 2026), en la rama:** 8 confirmados, 1 por validar y 1 descartado (n.º 3 a 12 de
-    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3, 6 y 5 (24 nov 2026)** por la sesión
-    de la rama `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 7, 8 y 9.
+    `docs/seguridad/hallazgos.md`). **Áreas 4 y 2 hechas (23 nov 2026)** y **3, 6, 5 y 7 (24 nov 2026)** por la
+    sesión de la rama `claude/ecstatic-maxwell-ky0tyy`; faltan las áreas 8 y 9.
     - **Dónde quedamos (para la otra sesión; al día el 24 nov 2026).** Todo lo de la rama
       `claude/ecstatic-maxwell-ky0tyy` está en main.
       - **Auditoría:** área 1 (la otra sesión), área 4 (datos sensibles: n.º 13 alto y n.º 14 medio), área 2 (permisos
         por rol: sin hallazgos, 3.718 intentos de escribir con un rol sin permiso sobre una copia, todos 403), área 3
         (entrada y sesiones: n.º 15 medio, n.º 16 y 17 bajos), área 6 (descargas e informes: sin hallazgos, n.º 18
-        descartado) y área 5 (archivos: n.º 19 medio). Faltan las áreas 7, 8 y 9, y del área 1 el tema «varias
-        pestañas del mismo navegador».
+        descartado), área 5 (archivos: n.º 19 medio) y área 7 (pantallas: n.º 20 y 21, bajos). Faltan las áreas 8 y
+        9, y del área 1 el tema «varias pestañas del mismo navegador».
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
-        (24 nov) y el n.º 19 (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10; el n.º 11, por
+        (24 nov) y el n.º 19 (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10, 20 y 21; el n.º 11, por
         validar. Ninguno se arregla sin el
         «dale» del usuario.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
@@ -1923,6 +1923,27 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - Bien: el límite de 5 por usuario (no se salta con mayúsculas), los dos pasos (no se repite un código, intentos
         por cuenta aparte de la clave, el pase corto no sirve de sesión), cortar sesiones, el pase solo en el
         encabezado. Las variables de Railway (`JWT_SECRET`, la llave de los dos pasos), para el área 9.
+    - **Área 7, pantallas (24 nov 2026, terminada)**: la misma sesión, con «dale, después sigue con el área 7»; sin
+      agentes, leyendo código y con un sondeo en una copia que se borró. 2 confirmados, bajos, cada uno con su propuesta
+      (falta el «dale»):
+      - **n.º 20, bajo:** al salir no se quitan los avisos de transporte (Web Push) de ese equipo. En la copia: el Admin
+        los activa, sale y la suscripción sigue guardada y entra en «avisar a los Admin». En un equipo compartido, quien
+        lo use después ve en la pantalla bloqueada «<punto> pide N carros · Lo pidió <nombre>» (al encargado: «El admin
+        respondió…»). Tampoco se quitan al cambiar la clave ni al cerrar sesiones, y el encargado de punto no tiene cómo
+        apagarlos. **Propuesta:** al salir, la app quita la suscripción de ese equipo (en el navegador y en el servidor,
+        con el pase de antes, como ya hace con la sesión); y el servidor borra las de una cuenta al cambiarle la clave,
+        suspenderla o eliminarla, y al «Cerrar» todas sus sesiones.
+      - **n.º 21, bajo:** con el modo discreto prendido, el aviso al Admin sale con el ícono de EVE (el servidor no le
+        pone ícono y el service worker usa `/icon-192.png`, que dice EVE); el del encargado sí va sin EVE.
+        **Propuesta:** el mismo ícono que el del encargado (el que escogió el Super Admin o el neutro).
+      - Bien: no hay por dónde meter código en la página (ni `innerHTML` ni parecidos; los mapas con los componentes de
+        React; los enlaces con prefijo fijo `tel:`/`https://`; ningún script de otro sitio). Al salir se borran el
+        pase, el usuario, las listas guardadas para sin señal y los borradores; lo pendiente sin señal queda a nombre de
+        su dueño (campaña y usuario) y nunca sale con el pase de otra persona. El service worker solo guarda la app.
+      - Observaciones: el pase en el navegador es lo de siempre en una app así y no hay cómo robarlo sin meter código;
+        lo pendiente sin señal (con cédulas y fotos) queda en el equipo a propósito hasta que su dueño vuelva; en el
+        celular del punto, salir desde «¿Quién eres?» no borra la lista de líderes y placas del punto (sí desde la
+        pantalla normal).
     - **Área 5, archivos (24 nov 2026, terminada)**: la misma sesión, con «dale, sigue con el área 5»; sin agentes,
       leyendo código y con un sondeo en una copia que se borró. 1 confirmado, con su propuesta (falta el «dale»):
       - **n.º 19, medio:** 7 cargas reciben el archivo entero en la memoria del servidor **sin tope de tamaño**: el
@@ -2880,6 +2901,10 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Auditoría de seguridad, área 7 (pantallas), con «dale, después sigue con el área 7»: 2
+  confirmados bajos (n.º 20: los avisos de transporte siguen llegando al equipo después de salir; n.º 21: en modo
+  discreto, el aviso al Admin sale con el ícono de EVE); lo demás, bien. Punto 53. Solo documentos; los arreglos esperan
+  el «dale».
 - **24 nov 2026** — Arreglo del hallazgo n.º 19 subido a main, con «súbelo a main cuando pase la QA». QA completa: la
   que mira 5.492 bien y la que escribe 161 bien, 0 fallaron (la primera vez la que escribe no arrancó: al reiniciarse el
   contenedor, el simulador de Amazon no creó el lugar de las fotos; se creó y se repitió todo). Servidor 1.219 y

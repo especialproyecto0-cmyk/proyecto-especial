@@ -1897,6 +1897,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - Pruebas: `security-code.service.spec.ts` y `security-code.guard.spec.ts` (11); servidor 1.202. QA
           `[con-codigo]` revisa la espera en todos los borrados y la quita en la copia. Probado en el navegador, en una
           copia con su servidor y sus pantallas (computador y celular): los avisos de cada intento y la espera al 5.º.
+        - QA completa (con main traído, ya con el guardia): la que mira 5.464 bien, la que escribe 160 bien (también
+          `[con-codigo]` con la espera), 0 fallaron. Espera «súbelo a main».
       - **n.º 16, bajo:** `generateRandomPassword` (Credenciales: generar y restablecer) usa `Math.random()`; las del
         ayudante, el auxiliar y el encargado ya usan `randomInt` de `node:crypto`. Propuesta: lo mismo para todas.
       - **n.º 17, bajo:** la entrada deja saber si un usuario existe: «Esta campaña está suspendida» sale antes de

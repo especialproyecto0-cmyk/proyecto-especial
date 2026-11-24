@@ -14,6 +14,7 @@ import AffiliateAssignmentsTab from './AffiliateAssignmentsTab.jsx'
 import AffiliateSuggestedTab from './AffiliateSuggestedTab.jsx'
 import useConfirm from '../hooks/useConfirm.jsx'
 import { showError } from '../utils/notice.js'
+import { fileTooBig } from '../utils/uploadLimit.js'
 
 const TABS = [
   { id: 'rounds', label: 'Rondas' },
@@ -821,8 +822,14 @@ function FlaggedTab({ rounds, pedagogos, leaders }) {
               type="file"
               accept=".xlsx,.xls"
               onChange={(e) => {
-                setConfirmFile(e.target.files[0] ?? null)
+                const selected = e.target.files[0] ?? null
+                const tooBig = fileTooBig(selected)
+                setConfirmFile(tooBig ? null : selected)
                 setConfirmResult(null)
+                if (tooBig) {
+                  e.target.value = ''
+                  showError('No se puede subir ese archivo', undefined, tooBig)
+                }
               }}
               className="text-sm text-gray-600"
             />

@@ -79,6 +79,21 @@ describe('Entrada (sesión)', () => {
       }
     }
   })
+
+  // Hallazgo n.º 19: lo que se sube tiene tope y no pasa entero por la memoria del servidor. Más del tope:
+  // 413 con el aviso en español, sin llegar a la ruta (no se guarda ni se revisa nada).
+  it('[car-pesado] un archivo de más del tope: 413 con el aviso en español', async () => {
+    const admin = await session('admin')
+    const form = new FormData()
+    form.append('file', new Blob([Buffer.alloc(11 * 1024 * 1024, 0x41)]), 'pesado.xlsx')
+    const r = await fetch(`${API_URL}/digitizers/0000000000/excel/check`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${admin.token}` },
+      body: form,
+    })
+    assert.equal(r.status, 413)
+    assert.equal((await r.json()).message, 'El archivo pesa más de 10 MB. Pártelo en varios y súbelos por separado.')
+  })
 })
 
 // [cre-lista] Las listas de usuarios nunca llevan la contraseña cifrada ni la

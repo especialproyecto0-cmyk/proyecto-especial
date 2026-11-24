@@ -1763,7 +1763,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         descartado) y área 5 (archivos: n.º 19 medio). Faltan las áreas 7, 8 y 9, y del área 1 el tema «varias
         pestañas del mismo navegador».
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
-        (24 nov). **Pendientes de arreglar (fase 2):** n.º 3 a 10 y 19; el n.º 11, por validar. Ninguno se arregla sin el
+        (24 nov); el n.º 19, arreglado en la rama. **Pendientes de arreglar (fase 2):** n.º 3 a 10; el n.º 11, por
+        validar. Ninguno se arregla sin el
         «dale» del usuario.
       - **Pieza nueva que hay que respetar al programar** (n.º 15): todo lo que pida el código de seguridad de la
         campaña lo revisa con `SecurityCodeService.assert()` (`tenancy/security-code.service.ts`), nunca comparándolo
@@ -1935,6 +1936,32 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         masivas ~300 MB, lo medido para 300 mil filas); para las grandes, recibir el archivo en un temporal en disco y
         pasarlo de ahí al proceso que lo lee, así la memoria del servidor no sube; y en la pantalla, antes de subir, el
         aviso «Ese archivo pesa más de N MB…».
+        **Arreglado en la rama (24 nov 2026)** con «dale, hazlo así», después de que el usuario pidió más tope («eso
+        puede ser tedioso poner ese límite tan bajo»): **500 MB para todas** (más de lo que el lector alcanza a leer,
+        así que no frena nada que hoy funcione).
+        - `shared/upload-file.ts` (`UploadFile(campo, MB)`, en vez de `FileInterceptor` con `memoryStorage`): el archivo
+          va a un temporal en disco (`/tmp/eve-cargas`, nombre al azar), con tope; más del tope, 413 «El archivo pesa
+          más de N MB. Pártelo en varios y súbelos por separado.» (antes el de 10 MB decía «File too large»); el
+          temporal se borra al terminar, salga bien o mal, y los que queden de un reinicio, al arrancar (más de 1 hora).
+          Lo usan las 7 cargas (500 MB) y el Excel de «Digitar sin internet» (10 MB). El censo DBF del Super Admin
+          sigue sin tope (el de verdad pesa varios GB) y ya iba directo al disco.
+        - `readSheet` lee desde ese temporal: se lo pasa al lector por partes, sin cargarlo entero en el servidor.
+        - El lector (`spreadsheet.worker.ts`) tiene topes en lo que devuelve, contado en letras: una fila hasta 100
+          mil (una de afiliado tiene ~500), todo el archivo hasta 300 millones (300 mil afiliados de 20 columnas, ~145
+          millones), y las filas vuelven en partes de hasta ~4 millones de letras. Si se pasa: «demasiado pesado»,
+          sin mandar nada. Sin esto, un archivo con una celda gigante igual llenaba la memoria al volver.
+        - El lector ya no recibe las variables del servidor (observación 1): solo `PATH`, `TZ`, `LANG`, `LC_ALL` y
+          `NODE_ENV` (`workerEnv`).
+        - Pantallas (`utils/uploadLimit.js`): el aviso antes de subir en la tarjeta de cargas de Excel (afiliados,
+          líderes, coordinadores, llamadas), el cruce externo, los registros del censo, «Eliminar afiliados
+          marcados» y «Digitar sin internet» (10 MB); el 413 del servidor también se muestra tal cual.
+        - Medido en una copia, con lo mismo que antes: 1 GB y 600 MB → 413 en ~1 s y la memoria +0; 64 y 256 MB y 3 de
+          400 MB a la vez → la memoria del servidor +37 MB lo más (antes +1.231 MB y 3,25 GB) y las demás peticiones,
+          141 ms lo más lento (antes 8,1 s); no quedan temporales. Un Excel realista de 300 mil filas y 20 columnas
+          (296 MB) se lee igual que antes (48 s), con la mitad del tope de letras.
+        - Pruebas: `shared/upload-file.spec.ts` (8: disco, nombre al azar, se borra, 413, celda gigante, desde disco,
+          variables), `utils/uploadLimit.test.js`; QA `[car-pesado]` (servidor: 413 con el aviso; pantalla: «Digitar
+          sin internet» avisa y no manda nada, en computador y celular). Servidor 1.219 y pantallas 843 pruebas.
       - Bien: los guardias (sesión, rol, código de seguridad) corren antes de recibir el archivo; los Excel y CSV se
         leen en un proceso aparte con tope de memoria y de tiempo (la librería, SheetJS 0.18.5, tiene fallas conocidas
         y quedan encerradas ahí); las fotos van por permiso firmado de 10 minutos, solo esa llave, solo JPEG y con
@@ -1942,7 +1969,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         respaldos con tope de 500 MB, revisados enteros, y al restaurar solo tablas y columnas que existen, con
         parámetros y en una transacción.
       - **Observaciones** (sin hueco demostrado): (1) el proceso que lee los Excel hereda todas las variables del
-        servidor (las llaves de la base, de Amazon y del pase); propuesta de una línea: pasarle solo las que necesita.
+        servidor (las llaves de la base, de Amazon y del pase); propuesta de una línea: pasarle solo las que necesita
+        (**hecho junto con el n.º 19**).
         (2) Los respaldos subidos no llevan firma (un .gz editado fuera de EVE se acepta si tiene la forma; solo el
         Super Admin sube y restaura) y una línea sin fin dentro del .gz se acumula en memoria; para la fase 4: firmarlos
         con una llave del servidor y un tope por línea.
@@ -2847,6 +2875,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Arreglo del hallazgo n.º 19 en la rama, con «dale, hazlo así» (tope de 500 MB a pedido del
+  usuario): las cargas de archivos a un temporal en disco con tope y aviso, topes a lo que devuelve el lector de Excel y
+  el lector sin las llaves del servidor. En una copia, la memoria del servidor ya no sube. Punto 53.
 - **24 nov 2026** — Auditoría de seguridad, área 5 (archivos), con «dale, sigue con el área 5»: 1 confirmado (n.º 19,
   medio: 7 cargas reciben el archivo en la memoria del servidor sin tope de tamaño) y 2 observaciones; lo demás, bien.
   Punto 53. Solo documentos; el arreglo espera el «dale».

@@ -24,6 +24,51 @@ interface Job {
 // Filas por parte (5.000 filas de 20 columnas ≈ 35 ms del servidor al recibirlas)
 const PART_ROWS = 5000;
 
+// Lo que vuelve al servidor, con topes, contado en letras (nombres de columna y valores). Un archivo
+// hecho a propósito (una celda de cientos de MB, miles de columnas) llenaba la memoria del servidor
+// al recibirlo y lo frenaba para todos mientras lo leía (hallazgo n.º 19). Si se pasa, no se manda
+// nada: el servidor responde «demasiado pesado».
+// - Una parte: hasta 5.000 filas o ~4 millones de letras, lo que llegue primero.
+// - Una fila: hasta 100 mil letras (una de afiliado tiene unas 500).
+// - Todo el archivo: hasta 300 millones (300 mil afiliados de 20 columnas son ~120 millones).
+const PART_CHARS = 4_000_000;
+const ROW_MAX_CHARS = 100_000;
+const TOTAL_MAX_CHARS = 300_000_000;
+
+function rowChars(row: unknown): number {
+  let n = 0;
+  const add = (value: unknown) => (n += typeof value === 'string' ? value.length : 8);
+  if (Array.isArray(row)) for (const value of row) add(value);
+  else if (row && typeof row === 'object')
+    for (const [key, value] of Object.entries(row)) {
+      n += key.length;
+      add(value);
+    }
+  return n;
+}
+
+// Arma las partes, o 'heavy' si algo se pasa de los topes (antes de mandar nada)
+function partsOf(rows: unknown[]): unknown[][] | 'heavy' {
+  const parts: unknown[][] = [];
+  let part: unknown[] = [];
+  let partChars = 0;
+  let total = 0;
+  for (const row of rows) {
+    const n = rowChars(row);
+    total += n;
+    if (n > ROW_MAX_CHARS || total > TOTAL_MAX_CHARS) return 'heavy';
+    part.push(row);
+    partChars += n;
+    if (part.length >= PART_ROWS || partChars >= PART_CHARS) {
+      parts.push(part);
+      part = [];
+      partChars = 0;
+    }
+  }
+  if (part.length > 0) parts.push(part);
+  return parts;
+}
+
 // La fila en Excel (desde 0) va como __rowNum__, salvo con trimKeys
 function copyRow(row: Record<string, unknown>, trimKeys: boolean) {
   const copy: Record<string, unknown> = {};
@@ -69,7 +114,12 @@ process.once('message', (job: Job) => {
       return;
     }
     const { rows, ...info } = result;
-    for (let i = 0; i < rows.length; i += PART_ROWS) process.send?.({ part: rows.slice(i, i + PART_ROWS) });
+    const parts = partsOf(rows);
+    if (parts === 'heavy') {
+      process.send?.({ error: 'heavy' }, () => process.exit(0));
+      return;
+    }
+    for (const part of parts) process.send?.({ part });
     process.send?.({ done: info }, () => process.exit(0));
   });
 });

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { fork } from 'node:child_process';
+import { createReadStream } from 'node:fs';
 
 export const UNREADABLE_FILE = 'No pudimos leer el archivo. Asegúrate de que sea un Excel (.xlsx) o un CSV.';
 export const HEAVY_FILE = 'El archivo es demasiado pesado o está dañado: revísalo o pártelo en varios.';
@@ -69,13 +70,31 @@ type WorkerMessage<Row> =
   | { part: Row[] }
   | { done: Omit<SheetRead<Row>, 'rows'> }
   | { error: 'unreadable' }
+  | { error: 'heavy' }
   | { error: 'missing-sheet'; sheetNames: string[] };
+
+// Lo que se lee: el archivo subido (en un temporal en disco, ver shared/upload-file.ts) o un Buffer
+export type SheetSource = Buffer | { path?: string; size?: number; buffer?: Buffer } | null | undefined;
+
+// El proceso que lee no recibe las variables del servidor (las llaves de la base, de Amazon y del
+// pase): solo lo que necesita para correr y para las fechas. Si algún día una falla de la librería
+// dejara correr código ahí, no tendría nada que llevarse (observación del área 5 de la auditoría).
+const WORKER_ENV_KEYS = ['PATH', 'TZ', 'LANG', 'LC_ALL', 'NODE_ENV'];
+export function workerEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { NODE_OPTIONS: '' };
+  for (const key of WORKER_ENV_KEYS) if (env[key] !== undefined) out[key] = env[key];
+  return out;
+}
 
 // Lee un Excel o CSV subido en un proceso aparte (ver spreadsheet.worker.ts):
 // un archivo hecho a propósito no puede colgar ni alterar el servidor. Si no
-// se puede leer: 400 con un mensaje claro.
-export function readSheet<Row = Record<string, unknown>>(buffer: Buffer | undefined, options: ReadSheetOptions = {}): Promise<SheetRead<Row>> {
-  if (!buffer?.length) return Promise.reject(new BadRequestException(UNREADABLE_FILE));
+// se puede leer: 400 con un mensaje claro. El archivo en disco le llega al
+// proceso por partes, sin pasar entero por la memoria del servidor.
+export function readSheet<Row = Record<string, unknown>>(source: SheetSource, options: ReadSheetOptions = {}): Promise<SheetRead<Row>> {
+  const buffer = Buffer.isBuffer(source) ? source : source?.buffer;
+  const path = !Buffer.isBuffer(source) && source?.path ? source.path : null;
+  const empty = path ? source && !Buffer.isBuffer(source) && source.size === 0 : !buffer?.length;
+  if (empty) return Promise.reject(new BadRequestException(UNREADABLE_FILE));
   const { limits = BULK_LIMITS, header = 'object', ...rest } = options;
   return slot(
     limits,
@@ -83,15 +102,17 @@ export function readSheet<Row = Record<string, unknown>>(buffer: Buffer | undefi
       new Promise<SheetRead<Row>>((resolve, reject) => {
         const child = fork(WORKER_FILE, [], {
           execArgv: [`--max-old-space-size=${limits.maxMb}`],
-          env: { ...process.env, NODE_OPTIONS: '' },
+          env: workerEnv(),
           serialization: 'advanced',
           stdio: ['pipe', 'ignore', 'ignore', 'ipc'],
         });
         let settled = false;
+        const file = path ? createReadStream(path) : null;
         const finish = (fn: () => void) => {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
+          file?.destroy();
           fn();
           if (child.exitCode === null) child.kill('SIGKILL');
         };
@@ -106,6 +127,7 @@ export function readSheet<Row = Record<string, unknown>>(buffer: Buffer | undefi
           finish(() => {
             if ('done' in message) resolve({ ...message.done, rows });
             else if (message.error === 'missing-sheet') reject(new BadRequestException(`La hoja "${options.sheetName}" no existe en este archivo`));
+            else if (message.error === 'heavy') reject(new BadRequestException(HEAVY_FILE));
             else reject(new BadRequestException(UNREADABLE_FILE));
           });
         });
@@ -116,7 +138,11 @@ export function readSheet<Row = Record<string, unknown>>(buffer: Buffer | undefi
         // Si se cae antes de recibir todo el archivo, lo responde 'close'
         child.stdin?.on('error', () => undefined);
         child.send({ header, ...rest });
-        child.stdin?.end(buffer);
+        if (file) {
+          // No se pudo abrir el temporal (se borró, sin permiso): como un archivo que no se lee
+          file.once('error', () => finish(() => reject(new BadRequestException(UNREADABLE_FILE))));
+          if (child.stdin) file.pipe(child.stdin);
+        } else child.stdin?.end(buffer);
       }),
   );
 }

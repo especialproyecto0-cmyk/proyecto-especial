@@ -1,11 +1,10 @@
 import { Controller, Post, UseInterceptors, UploadedFile, UseGuards, BadRequestException } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import { ExternalCrossService } from './external-cross.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { readSheet } from '../shared/spreadsheet-reader.js';
+import { UploadFile } from '../shared/upload-file.js';
 
 @Controller('external-cross')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -16,7 +15,7 @@ export class ExternalCrossController {
   // normalmente una sola columna, con o sin encabezado)
   @Post()
   @Roles('admin', 'supervisor')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(UploadFile())
   async cross(@UploadedFile() file: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
@@ -29,7 +28,7 @@ export class ExternalCrossController {
     // de cada fila. Un encabezado de texto (ej. "CEDULA") no tiene dígitos,
     // así que se descarta solo, sin tratamiento especial.
     // (en un proceso aparte, con límites: ver spreadsheet-reader.ts)
-    const { rows } = await readSheet<unknown[]>(file.buffer, { header: 'array' });
+    const { rows } = await readSheet<unknown[]>(file, { header: 'array' });
 
     const cedulas = new Set<string>();
     for (const row of rows) {

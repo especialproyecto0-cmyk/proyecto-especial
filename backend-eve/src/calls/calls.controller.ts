@@ -21,8 +21,6 @@ import { parseCallsHistoryQuery } from './calls-history.js';
 import { sendXlsx } from '../shared/xlsx-stream.js';
 import { SensitiveLogService, userOf } from '../sensitive-log/sensitive-log.service.js';
 import { exportEntry } from '../sensitive-log/sensitive-rules.js';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import { CallsService } from './calls.service.js';
 import { CallAssignmentsService } from './call-assignments.service.js';
 import { parseCallingPageQuery } from './calling-page.js';
@@ -32,6 +30,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
+import { UploadFile } from '../shared/upload-file.js';
 
 // Un Llamador solo trabaja con lo que le asignaron; el Admin, con todo.
 const scopeOf = (req: any): string | null => (req.user?.role === 'llamador' ? req.user.personCedula : null);
@@ -176,12 +175,12 @@ export class CallsController {
   // POST /calls/bulk-upload — Excel con columnas CEDULA, RESULTADO (y NOTA opcional)
   @Post('bulk-upload')
   @Roles('admin')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(UploadFile())
   async bulkUpload(@UploadedFile() file: Express.Multer.File, @Body('sheetName') sheetName: string | undefined, @Req() req: any) {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
-    const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
+    const normalizedRows = await parseExcelSheet(file, sheetName);
     const rows = normalizedRows.map((row) => ({
       personCedula: String(row['CEDULA'] ?? '').trim(),
       resultRaw: String(row['RESULTADO'] ?? '').trim(),

@@ -328,6 +328,12 @@
     "tag": "datos"
    },
    {
+    "id": "car-pesado",
+    "what": "Sube un archivo que pesa más del tope (500 MB en las cargas; 10 MB el Excel de «Digitar sin internet»).",
+    "expect": "La pantalla avisa «El archivo pesa más de N MB. Pártelo en varios…» antes de mandarlo; el servidor lo rechaza igual (413) sin guardarlo en memoria.",
+    "tag": "datos"
+   },
+   {
     "id": "car-bloqueo",
     "what": "Durante una carga grande intenta navegar.",
     "expect": "Aparece el aviso de carga en curso.",

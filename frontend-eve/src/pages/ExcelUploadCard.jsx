@@ -8,6 +8,7 @@ import { excelNeighborhoods } from '../utils/neighborhoods.js'
 import { cityChoicesFor, excelMunicipalities, undecidedCities } from '../utils/municipalities.js'
 import useCityOptions from '../hooks/useCityOptions.js'
 import ExcelCityChoices from './ExcelCityChoices.jsx'
+import { fileTooBig } from '../utils/uploadLimit.js'
 
 // Componente reutilizable de carga con vista previa y validación de columnas.
 //
@@ -76,6 +77,15 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
   function handleFileSelect(e) {
     const selected = e.target.files[0]
     if (!selected) return
+    // Más del tope: se avisa ya, sin leerlo ni mandarlo
+    const tooBig = fileTooBig(selected)
+    if (tooBig) {
+      setFile(null)
+      setResults(null)
+      setFileError(tooBig)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
 
     setFile(selected)
     setResults(null)
@@ -153,7 +163,7 @@ function ExcelUploadCard({ title, endpoint, requiredColumns, optionalColumns = [
       setSelectedSheet('')
     } catch (err) {
       // Si el servidor dice por qué no sirve el archivo, se muestra tal cual
-      const reason = err.response?.status === 400 ? err.response?.data?.message : null
+      const reason = [400, 413].includes(err.response?.status) ? err.response?.data?.message : null
       if (typeof reason === 'string' && reason) setFileError(reason)
       else setResults([{ success: false, message: 'Error al subir el archivo' }])
     } finally {

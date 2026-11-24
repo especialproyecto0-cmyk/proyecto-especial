@@ -1,6 +1,4 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import { CoordinatorsService } from './coordinators.service.js';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -11,6 +9,7 @@ import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
 import { DELETE_COORDINATOR } from '../sensitive-log/sensitive-specs.js';
+import { UploadFile } from '../shared/upload-file.js';
 
 @Controller('coordinators')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -32,7 +31,7 @@ export class CoordinatorsController {
   @Post('bulk-upload')
   @Roles('admin')
   @RecordUpload('coordinators')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(UploadFile())
   async bulkUpload(
     @UploadedFile() file: Express.Multer.File,
     @Body('sheetName') sheetName?: string,
@@ -47,7 +46,7 @@ export class CoordinatorsController {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
+    const normalizedRows = await parseExcelSheet(file, sheetName);
     const cities = parseCityChoices(cityChoices);
 
     // Mismos nombres de columna que Elector (CEDULA, TELCELU, TELFIJO, CIUDAD, FECNAC,

@@ -1,7 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import type { Response } from 'express';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -21,9 +19,10 @@ import {
   serverExcel,
 } from '../sensitive-log/sensitive-specs.js';
 import { RemovedAccountsService } from '../users/removed-accounts.service.js';
+import { UploadFile } from '../shared/upload-file.js';
 
-// El Excel lleno de «Digitar sin internet» (en memoria; hasta 10 MB)
-const EXCEL_FILE = FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+// El Excel lleno de «Digitar sin internet» (a un temporal en disco; hasta 10 MB)
+const EXCEL_FILE = UploadFile('file', 10);
 
 // Cargas › Digitadores: lo maneja el Admin de la campaña (Edil o Concejal).
 @Controller('digitizers')
@@ -283,7 +282,7 @@ export class DigitizersController {
   @Roles('admin')
   @UseInterceptors(EXCEL_FILE)
   excelCheckFor(@Param('cedula') cedula: string, @UploadedFile() file?: Express.Multer.File) {
-    return this.digitizers.excelCheck({ digitizerCedula: cedula }, file?.buffer);
+    return this.digitizers.excelCheck({ digitizerCedula: cedula }, file);
   }
 
   // POST /digitizers/:cedula/excel/import   body: { rows } — subir lo revisado (queda «Digitado por» él)
@@ -375,7 +374,7 @@ export class DigitizerController {
   @Roles('digitador')
   @UseInterceptors(EXCEL_FILE)
   excelCheck(@Req() req: any, @UploadedFile() file?: Express.Multer.File) {
-    return this.digitizers.excelCheck({ me: req.user }, file?.buffer);
+    return this.digitizers.excelCheck({ me: req.user }, file);
   }
 
   // POST /digitizer/excel/import   body: { rows } — subir lo revisado, de a pocas filas

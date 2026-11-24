@@ -1,6 +1,6 @@
 import { Controller, Get, Post, UseGuards, UseInterceptors, UploadedFiles, UploadedFile, Body, BadRequestException } from '@nestjs/common';
-import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage, memoryStorage } from 'multer';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
 import { existsSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -9,6 +9,7 @@ import { JwtAuthGuard } from '../auth/jwt auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
+import { UploadFile } from '../shared/upload-file.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -133,13 +134,13 @@ export class CensusController {
     // próximo "Cruzar Censo" es el que los aplica sobre los afiliados.
     @Post('extra-records/upload')
     @Roles('superadmin')
-    @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+    @UseInterceptors(UploadFile())
     async uploadExtraRecords(@UploadedFile() file: Express.Multer.File, @Body('sheetName') sheetName?: string) {
         if (!file) {
             throw new BadRequestException('No se recibió ningún archivo');
         }
 
-        const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
+        const normalizedRows = await parseExcelSheet(file, sheetName);
         const rows = normalizedRows.map((row) => ({
             cedula: String(row['CEDULA'] ?? row['CC'] ?? '').trim(),
             departmentName: String(row['DEPARTAMENTO'] ?? row['DEPTO'] ?? '').trim(),

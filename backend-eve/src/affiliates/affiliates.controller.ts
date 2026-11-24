@@ -1,7 +1,5 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, UploadedFile, UseGuards, Req, Res, ForbiddenException, BadRequestException, Optional } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import { AffiliatesService } from './affiliates.service.js';
 import { AffiliateRemovalsService, cleanReason } from './affiliate-removals.service.js';
 import { type ReviewDecision } from './affiliates.service.js';
@@ -22,6 +20,7 @@ import { isReportSet, parseReportScope, REPORT_SETS, type ReportSet } from './af
 import { chosenMunicipality, parseCityChoices } from '../shared/municipalities.js';
 import { Sensitive } from '../sensitive-log/sensitive.decorator.js';
 import { DELETE_AFFILIATE, MOVE_AFFILIATE } from '../sensitive-log/sensitive-specs.js';
+import { UploadFile } from '../shared/upload-file.js';
 
 // Informes y Gráficas aceptan lo armado hasta hace 2 minutos; hasta 15 minutos
 // se sirve enseguida y se arma lo nuevo por detrás (ver SharedJsonCache).
@@ -219,7 +218,7 @@ export class AffiliatesController {
   @Post('bulk-upload')
   @Roles('admin')
   @RecordUpload('affiliates')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(UploadFile())
   async bulkUpload(
     @UploadedFile() file: Express.Multer.File,
     @Body('leaderCedula') fixedLeaderCedula?: string,
@@ -232,7 +231,7 @@ export class AffiliatesController {
       throw new BadRequestException('No se recibió ningún archivo');
     }
 
-    const normalizedRows = await parseExcelSheet(file.buffer, sheetName);
+    const normalizedRows = await parseExcelSheet(file, sheetName);
     const cities = parseCityChoices(cityChoices);
 
     // Mismos nombres de columna que Elector (CEDULA, LIDER, TELCELU, TELFIJO,

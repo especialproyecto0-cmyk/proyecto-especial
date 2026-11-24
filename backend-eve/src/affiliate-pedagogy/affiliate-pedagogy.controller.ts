@@ -15,8 +15,6 @@ import {
   BadRequestException,
   ParseIntPipe,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import { AffiliatePedagogyService } from './affiliate-pedagogy.service.js';
 import { PedagogyFlagReason } from '../affiliates/affiliate.entity.js';
 import { parseExcelSheet } from '../shared/parse-excel-sheet.util.js';
@@ -26,6 +24,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { BackupBefore } from '../backups/backup-before.interceptor.js';
 import { RequireSecurityCode } from '../tenancy/security-code.guard.js';
 import { AffiliateRemovalsService } from '../affiliates/affiliate-removals.service.js';
+import { UploadFile } from '../shared/upload-file.js';
 
 function parseRoundId(raw: string | undefined): number {
   const id = Number(raw);
@@ -299,7 +298,7 @@ export class AffiliatePedagogyController {
   @Roles('admin')
   @RequireSecurityCode()
   @BackupBefore('Eliminar afiliados marcados (Excel de Pedagogía de Afiliados)')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  @UseInterceptors(UploadFile())
   async confirmDeletions(
     @UploadedFile() file: Express.Multer.File,
     @Query('roundId') roundId?: string,
@@ -311,7 +310,7 @@ export class AffiliatePedagogyController {
     if (!file) {
       throw new BadRequestException('Falta el archivo');
     }
-    const rows = await parseExcelSheet(file.buffer);
+    const rows = await parseExcelSheet(file);
     const cedulas = rows.map((r) => String(r.CEDULA ?? '').trim()).filter(Boolean);
     const by = (await this.removals?.whoName(req?.user)) ?? 'Admin';
     return this.service.confirmDeletions(

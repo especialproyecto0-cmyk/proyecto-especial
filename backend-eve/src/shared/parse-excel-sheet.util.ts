@@ -1,4 +1,4 @@
-import { readSheet, type ReadLimits } from './spreadsheet-reader.js';
+import { readSheet, type ReadLimits, type SheetSource } from './spreadsheet-reader.js';
 
 export { UNREADABLE_FILE } from './spreadsheet-reader.js';
 
@@ -9,7 +9,7 @@ export { UNREADABLE_FILE } from './spreadsheet-reader.js';
 // puede leer, 400 con un mensaje claro.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- las filas del Excel
 // llegan sin tipar (mismo `any` que ya usaba cada controlador antes de este helper)
-export async function parseExcelSheet(buffer: Buffer, sheetName?: string, limits?: ReadLimits): Promise<any[]> {
-  const { rows } = await readSheet(buffer, { sheetName: sheetName || undefined, trimKeys: true, limits });
+export async function parseExcelSheet(source: SheetSource, sheetName?: string, limits?: ReadLimits): Promise<any[]> {
+  const { rows } = await readSheet(source, { sheetName: sheetName || undefined, trimKeys: true, limits });
   return rows;
 }

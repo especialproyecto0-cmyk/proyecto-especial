@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState, useRef } from 'react'
 import api from '../api/axios.js'
 import SubTabs from './SubTabs.jsx'
 import PersonLink, { FichaLink } from './PersonLink.jsx'
+import { fileTooBig } from '../utils/uploadLimit.js'
 import {
   PAGE_SIZE,
   ROLE_NAME,
@@ -84,9 +85,12 @@ function ExternalCrossPanel() {
   }
 
   function handleFileSelect(e) {
-    setFile(e.target.files[0] ?? null)
+    const selected = e.target.files[0] ?? null
+    const tooBig = fileTooBig(selected)
+    setFile(tooBig ? null : selected)
     setResult(null)
-    setError('')
+    setError(tooBig)
+    if (tooBig && fileInputRef.current) fileInputRef.current.value = ''
   }
 
   async function handleCompare() {

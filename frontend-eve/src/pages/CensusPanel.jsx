@@ -5,6 +5,7 @@ import UploadBlockingOverlay from './UploadBlockingOverlay.jsx'
 import useVisibleInterval from '../hooks/useVisibleInterval.js'
 import { showError, showInfo } from '../utils/notice.js'
 import CensusSwitchDialog from './CensusSwitchDialog.jsx'
+import { fileTooBig } from '../utils/uploadLimit.js'
 
 const formatCount = (n) => (n ?? 0).toLocaleString('es-CO')
 const formatDay = (at) => new Date(at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' })
@@ -564,7 +565,17 @@ function CensusPanel({ onCountChange, platform = false }) {
                     <input
                         type="file"
                         accept=".xlsx,.xls"
-                        onChange={(e) => setExtraFile(e.target.files[0])}
+                        onChange={(e) => {
+                            const selected = e.target.files[0]
+                            const tooBig = fileTooBig(selected)
+                            if (tooBig) {
+                                e.target.value = ''
+                                setExtraFile(null)
+                                showError('No se puede subir ese archivo', undefined, tooBig)
+                                return
+                            }
+                            setExtraFile(selected)
+                        }}
                         disabled={uploadingExtra}
                         className="text-sm text-gray-600 mb-3 block"
                     />

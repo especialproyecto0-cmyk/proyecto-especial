@@ -93,6 +93,31 @@ test('[car-admin-verifica] Admin: verifica él mismo lo de los coordinadores (Di
   await test.step('Verificar', () => expectHealthy(page, w))
 })
 
+// Hallazgo n.º 19: lo que se sube tiene tope (500 MB las cargas; 10 MB el Excel de «Digitar sin internet»).
+// Más del tope: la pantalla avisa antes de mandarlo, sin esperar al servidor. Solo mira: no se manda nada.
+test('[car-pesado] Admin: un Excel de más de 10 MB en «Digitar sin internet» avisa antes de subir', async ({ page }) => {
+  test.skip(!CONFIGURED_ROLES.includes('admin'), 'sin usuario Admin')
+  const w = await enterAs(page, 'admin')
+  await page.goto('/#/digitadores')
+  await settle(page, 800)
+  const tab = page.getByRole('tab', { name: /^Sin internet/ })
+  test.skip(!(await tab.count()), 'la campaña no tiene digitadores de afiliados')
+  await tab.click()
+  await settle(page, 600)
+  let sent = 0
+  page.on('request', (r) => {
+    if (/\/excel\/check/.test(r.url())) sent++
+  })
+  await page.getByLabel('Escoger el Excel').setInputFiles({
+    name: 'pesado.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.alloc(11 * 1024 * 1024, 0x41),
+  })
+  await expect(page.getByRole('alert').filter({ hasText: 'El archivo pesa más de 10 MB. Pártelo en varios y súbelos por separado.' })).toBeVisible()
+  expect(sent, 'no se manda al servidor').toBe(0)
+  await test.step('Sin internet', () => expectHealthy(page, w))
+})
+
 // Dónde tiene abierta su sesión: abajo en el menú (en el celular, dentro de ☰). Solo mira la lista.
 for (const role of ['admin', 'supervisor', 'viewer']) {
   test(`[ent-sesiones] ${role}: dónde tiene abierta la sesión (abajo en el menú)`, async ({ page }) => {

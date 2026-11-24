@@ -558,6 +558,21 @@ reales. Se van tachando a medida que se hacen.
         datos de personas de errores pasados: revisar cuánto tiempo los guarda
         Railway y si hay algún servicio de registros conectado.
 
+- [ ] **Seguridad, hallazgo n.º 19: archivos que se suben** (`docs/seguridad/hallazgos.md`).
+      Sin variables nuevas. Las cargas de Excel (afiliados, líderes,
+      coordinadores, llamadas, cruce externo, «Eliminar afiliados marcados»,
+      registros extra del censo) se reciben en un temporal en el disco
+      (`/tmp/eve-cargas`), con tope de 500 MB; el de «Digitar sin internet», 10 MB.
+      Al montar:
+      - Que el disco del servicio en Railway tenga espacio para varias cargas a
+        la vez (cada una hasta 500 MB; se borran al terminar y las que queden de
+        un reinicio, al arrancar).
+      - Cuánta memoria tiene el servicio y si Railway corta las peticiones
+        grandes antes de 500 MB (si las corta antes, ese pasa a ser el tope y la
+        pantalla debería decirlo).
+      - Subir un Excel de prueba de más de 500 MB: la pantalla avisa «El archivo
+        pesa más de 500 MB…» sin subirlo; y uno normal entra como siempre.
+
 ## Del análisis a gran escala (octubre 2026)
 
 Medido con una campaña de 100.000 afiliados, 1.000 líderes y 50

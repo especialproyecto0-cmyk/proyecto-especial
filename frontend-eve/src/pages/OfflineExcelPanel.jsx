@@ -6,6 +6,7 @@ import { titleCaseName } from '../utils/homeSummary.js'
 import { addedMunicipalities, chosenMunicipality, cityChoicesFor, excelMunicipalities, undecidedCities } from '../utils/municipalities.js'
 import useCityOptions from '../hooks/useCityOptions.js'
 import ExcelCityChoices from './ExcelCityChoices.jsx'
+import { fileTooBig, OFFLINE_EXCEL_MAX_MB } from '../utils/uploadLimit.js'
 
 const card = 'rounded-card bg-surface shadow-card-sm p-4 sm:p-5'
 const primary = 'h-11 px-5 rounded-full bg-accent text-white text-[15px] font-medium hover:bg-accent-hover disabled:opacity-40'
@@ -88,6 +89,12 @@ function OfflineExcelPanel({ digitizer = null, name = '', campaign = '' }) {
     setResults(null)
     setCheckError('')
     setUploadError('')
+    // El Excel de «Digitar sin internet» tiene su tope (10 MB): se avisa antes de mandarlo
+    const tooBig = fileTooBig(file, OFFLINE_EXCEL_MAX_MB)
+    if (tooBig) {
+      setCheckError(tooBig)
+      return
+    }
     setChecking(true)
     try {
       const form = new FormData()

@@ -64,7 +64,7 @@ import {
   type HistoryFilters,
 } from './activity-history.js';
 import { colombiaDay } from './digitizer-sheets.rules.js';
-import { readSheet, SMALL_LIMITS } from '../shared/spreadsheet-reader.js';
+import { readSheet, SMALL_LIMITS, type SheetSource } from '../shared/spreadsheet-reader.js';
 import {
   EXCEL_SHEET,
   IMPORT_CHUNK,
@@ -1477,13 +1477,14 @@ export class DigitizersService {
 
   // «Revisar»: qué pasa con cada fila (entra, ya estaba, cruce o error), sin
   // guardar nada; y las filas que hay que mandar para subir (con su líder).
-  async excelCheck(who: { me: CurrentUser } | { digitizerCedula: string }, buffer?: Buffer) {
-    if (!buffer?.length) throw new BadRequestException('No se recibió ningún archivo');
+  async excelCheck(who: { me: CurrentUser } | { digitizerCedula: string }, file?: SheetSource) {
+    const empty = !file || (Buffer.isBuffer(file) ? file.length === 0 : !file.path && !file.buffer?.length);
+    if (empty) throw new BadRequestException('No se recibió ningún archivo');
     const user = await this.excelUser(who);
     // El digitador: hasta 10 archivos por hora (ver digitizer-rate.ts); el Admin, a su nombre, sin freno
     if ('me' in who) await this.limit(user, 'excel');
     // En un proceso aparte, con límites (ver spreadsheet-reader.ts)
-    const sheet = await readSheet(buffer, { preferSheet: EXCEL_SHEET, defval: '', limits: SMALL_LIMITS });
+    const sheet = await readSheet(file, { preferSheet: EXCEL_SHEET, defval: '', limits: SMALL_LIMITS });
     const rows = excelRows(sheet.rows);
     if (rows.length === 0) throw new BadRequestException(`El archivo no tiene filas para subir: llena la hoja «${EXCEL_SHEET}» de la plantilla.`);
     if (rows.length > MAX_EXCEL_ROWS) throw new BadRequestException(`Son ${rows.length} filas: máximo ${MAX_EXCEL_ROWS} por archivo. Pártelo en varios.`);

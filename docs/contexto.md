@@ -2935,9 +2935,9 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       demás de cargas: 32). Servidor 1.199 y pantallas 841 pruebas, lint y compilación bien; QA completa (solo mira)
       5.465 bien, 0 fallaron.
 
-71. **«No encontrados» con muchos no encontrados** — **Hecho, en la rama (24 nov 2026)**. Lo pidió la otra sesión (su
-    chequeo de escala: «No encontrados» en el celular 10–12 s, la única falla, también con el código de main sin sus
-    cambios) y el usuario: «mira los cambios de la otra sesión y haz lo que te pide».
+71. **«No encontrados» con muchos no encontrados** — **Hecho, en main (24 nov 2026)**, con «sube el 71 a main». Lo
+    pidió la otra sesión (su chequeo de escala: «No encontrados» en el celular 10–12 s, la única falla, también con el
+    código de main sin sus cambios) y el usuario: «mira los cambios de la otra sesión y haz lo que te pide».
     - **Por qué:** en la base grande de esta sesión nadie está cruzado (0 no encontrados) y no se veía. En una copia
       (`evecarga_censo`) con 58.880 no encontrados (el 22 %): 1,33 MB, computador 3,3 s, celular 4× 9,0 s con 3,3 s
       quieta. Bajaba todas las columnas de cada uno y volvía a ordenar a todos cada vez que la pantalla se pintaba.
@@ -2952,6 +2952,12 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Punto 71 («No encontrados» con muchos no encontrados) y el resumen del área 8 subidos a main, con
+  «sube el 71 a main». QA completa: la que mira, servidor 1.225 y pantallas 846 pruebas, la API y 314 recorridos en el
+  navegador bien (22 saltadas, las de siempre); la que escribe 162 bien, 0 fallaron. Chequeo de escala con la base
+  grande: 87 revisadas, 0 fallas y los 5 avisos de siempre (Consolidado y Gráficas en el celular, Cumpleaños ×2,
+  Configuración); «No encontrados» 1,1 s en computador y 2,0 s en celular, 153 KB. Revisión rápida de seguridad: sin
+  hallazgos. Los arreglos de los n.º 22 a 25 (punto 72) siguen en la rama.
 - **24 nov 2026** — Lo que pidió la otra sesión (su nota del 24 nov), en la rama `claude/dreamy-mendel-nnvhaw`:
   (1) punto 71, «No encontrados» con muchos no encontrados: en la copia con 58.880, 1,33 → 0,97 MB y en el celular
   9,0 → 6,4 s (ya no falla). (2) Área 8 de la auditoría (costos y abuso), con el skill de seguridad, sin agentes y

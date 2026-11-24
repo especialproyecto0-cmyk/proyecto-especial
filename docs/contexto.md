@@ -2990,6 +2990,13 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
 
 ## 10. Historial de entregas
 
+- **24 nov 2026** — Punto 72 (arreglos de los hallazgos n.º 22 a 25), en la rama, con «dale, arregla los 4». QA
+  completa: la que mira, servidor 1.238 y pantallas 850 pruebas, la API y 314 recorridos en el navegador bien (22
+  saltadas, las de siempre); la que escribe 165 bien, 0 fallaron (con las 3 nuevas de `72-costos.spec.mjs`). Chequeo de
+  escala con la base grande: 87 revisadas, 0 fallas y los 5 avisos de siempre. Medido en la copia de la base grande
+  (punto 72): 8 informes grandes a la vez ya no hacen esperar a los demás más de 0,7 s (antes 5,6 s) ni pasan de 900
+  MB (antes 2 GB). Pedagogía › Mapa revisada en computador y celular. Revisión rápida de seguridad: sin hallazgos.
+  Falta subirlo a main (cuando el usuario diga).
 - **24 nov 2026** — Punto 71 («No encontrados» con muchos no encontrados) y el resumen del área 8 subidos a main, con
   «sube el 71 a main». QA completa: la que mira, servidor 1.225 y pantallas 846 pruebas, la API y 314 recorridos en el
   navegador bien (22 saltadas, las de siempre); la que escribe 162 bien, 0 fallaron. Chequeo de escala con la base

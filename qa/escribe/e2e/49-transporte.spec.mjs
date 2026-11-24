@@ -271,19 +271,32 @@ test('[trp-permisos] El usuario del punto solo trabaja su punto; el coordinador 
   expect((await request('GET', '/transport/mine', { token: coord.token })).status).toBe(200)
 })
 
-// Hallazgo n.º 20: los avisos al celular quedan atados a la sesión con que se activaron. Al salir, esa sesión se
-// cierra y el servidor ya no le manda a ese equipo (ver LIVE_SUBSCRIPTIONS en transport-push.service.ts).
-test('[trp-avisos] Los avisos al celular quedan atados a la sesión: al salir, ese equipo deja de recibirlos', async () => {
-  const login = await loginAs(S.point.username, S.point.password)
-  const token = login.body.access_token
-  const schema = `campaign_${Number(login.body.user.campaign.id)}`
-  const endpoint = `https://push.invalido.test/qa-${RUN}`
+// Hallazgo n.º 20: cada aviso al celular queda atado a la versión de la cuenta y a la sesión con que se activó
+// (ver LIVE_SUBSCRIPTIONS en transport-push.service.ts):
+// - el usuario del punto: «Contraseña nueva» sube la versión de la cuenta y sus celulares dejan de recibir;
+// - el Admin (su sesión queda en «Dónde tienes tu sesión abierta»): al salir, esa sesión se cierra y tampoco.
+test('[trp-avisos] Los avisos al celular dejan de llegar con la contraseña nueva del punto y al salir el Admin', async () => {
   const keys = { p256dh: 'BPx'.padEnd(87, 'A'), auth: 'a'.repeat(22) }
-  expect((await request('POST', '/transport/push/subscribe', { token, body: { endpoint, keys } })).status).toBe(201)
-  const sid = sqlCopy(`SELECT "sessionId" FROM ${schema}.push_subscriptions WHERE endpoint = '${endpoint}'`)
-  expect(sid, 'queda atado a la sesión con que se activó').toMatch(/^[0-9a-f-]{36}$/)
-  const closed = () => sqlCopy(`SELECT "closedAt" IS NOT NULL FROM public.login_sessions WHERE id::text = '${sid}'`)
-  expect(closed()).toBe('f')
-  expect((await request('POST', '/auth/logout', { token })).status).toBe(201)
-  expect(closed(), 'al salir, esa sesión queda cerrada y el servidor ya no le manda').toBe('t')
+  const schema = `campaign_${Number(S.C.id)}`
+  const live = (endpoint) =>
+    sqlCopy(`SELECT count(*) FROM ${schema}.push_subscriptions s JOIN ${schema}.users u ON u.id = s."userId"
+      WHERE s.endpoint = '${endpoint}' AND s."sessionVersion" = COALESCE(u."sessionVersion", 0)
+        AND NOT EXISTS (SELECT 1 FROM public.login_sessions ls WHERE ls.id::text = s."sessionId" AND ls."closedAt" IS NOT NULL)`)
+
+  // El punto: activa y le cambian la contraseña
+  const point = await loginAs(S.point.username, S.point.password)
+  const pointEndpoint = `https://push.invalido.test/qa-punto-${RUN}`
+  const sub = (token, endpoint) => request('POST', '/transport/push/subscribe', { token, body: { endpoint, keys } })
+  expect((await sub(point.body.access_token, pointEndpoint)).status).toBe(201)
+  expect(live(pointEndpoint), 'activados, le llegan').toBe('1')
+  await ok('POST', `/transport/plan/points/${S.A.id}/user/new-password`, S.C.admin)
+  expect(live(pointEndpoint), 'con la contraseña nueva, a ese celular ya no').toBe('0')
+
+  // El Admin: activa y sale
+  const adminEndpoint = `https://push.invalido.test/qa-admin-${RUN}`
+  expect((await sub(S.C.admin.token, adminEndpoint)).status).toBe(201)
+  expect(sqlCopy(`SELECT "sessionId" FROM ${schema}.push_subscriptions WHERE endpoint = '${adminEndpoint}'`)).toMatch(/^[0-9a-f-]{36}$/)
+  expect(live(adminEndpoint), 'activados, le llegan').toBe('1')
+  expect((await request('POST', '/auth/logout', { token: S.C.admin.token })).status).toBe(201)
+  expect(live(adminEndpoint), 'al salir, a ese equipo ya no').toBe('0')
 })

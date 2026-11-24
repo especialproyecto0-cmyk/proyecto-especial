@@ -1951,8 +1951,14 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           el Super Admin o el neutro, `withLook`).
         - Probado en una copia: activar → le llegan; salir → no, y en el siguiente envío se borra; volver a entrar →
           le llegan; cambiarle la clave → no. Pruebas: `transport-push.service.spec.ts` (4), `utils/webPush.test.js`
-          (3); QA `[trp-avisos]` (el usuario del punto activa, sale y su sesión queda cerrada). Servidor 1.223 y
-          pantallas 846 pruebas.
+          (3); QA `[trp-avisos]`: al punto le dejan de llegar con «Contraseña nueva» y al Admin al salir. Servidor
+          1.223 y pantallas 846 pruebas.
+        - El usuario del punto no queda en «Dónde tienes tu sesión abierta» (solo las cuentas que ven todo), así que
+          su pase no lleva sesión: a él lo cuidan que la app quite el aviso al salir y la versión de la cuenta
+          («Contraseña nueva» del punto cierra todos sus celulares y ahora también sus avisos).
+        - QA completa: la que mira 5.499 bien, 0 fallaron; la que escribe 160 bien y 1 falla en el chequeo nuevo, que
+          esperaba sesión también para el usuario del punto (la prueba, no la app); se rehízo con los dos casos y las
+          11 de transporte pasaron.
       - Bien: no hay por dónde meter código en la página (ni `innerHTML` ni parecidos; los mapas con los componentes de
         React; los enlaces con prefijo fijo `tel:`/`https://`; ningún script de otro sitio). Al salir se borran el
         pase, el usuario, las listas guardadas para sin señal y los borradores; lo pendiente sin señal queda a nombre de

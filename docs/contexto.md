@@ -1963,6 +1963,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         - Probado en el navegador con dos pestañas, en computador y celular (capturas fuera del repositorio). Pruebas:
           `utils/accountWatch.test.js` (6); QA `[ent-pestanas]`. Pantallas 856 pruebas. Dos pruebas de la QA abren otra
           pestaña en el mismo navegador: una con la misma cuenta (no cambia) y otra que después solo usa la nueva.
+        - QA completa (con el n.º 26 ya en la rama): la que mira 5.533 bien y la que escribe 165 bien, 0 fallaron.
+          Esperan «súbelo a main» junto con el n.º 26.
     - **Área 9, servidor y montaje (24 nov 2026, terminada)**: la misma sesión, con «mira los cambios y continua con
       la 9»; sin agentes, leyendo código y con un sondeo en una copia cuyo servidor arrancó sin `JWT_SECRET` (se
       borró); nada contra Railway ni Vercel. 1 confirmado, con su propuesta (falta el «dale»):
@@ -1989,6 +1991,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
           copia con el servidor sin la llave, los pases fabricados con la llave del código ya no entran (Super Admin
           sin sesión, con una sesión inventada y soporte sin la sesión del Super Admin: 401). Pruebas:
           `auth/jwt-secret.spec.ts` (6), `jwt.strategy.spec.ts` y `login-sessions.service.spec.ts` al día; servidor 1.244.
+        - QA completa: la que mira 5.525 bien, 0 fallaron; la que escribe 164 bien y 1 falla de reloj en
+          `[adm2-pantallas]` (activar los dos pasos del Admin), repetida: 3 bien.
       - Bien: CORS con lista cerrada (otro sitio no entra, comprobado), cuerpo hasta 5 MB y cargas con tope, la
         dirección de quien entra sacada con cuidado detrás de Railway (sin guardar la IP), `ACCOUNT_ACTIVE`, los errores
         sin datos, nada publicado de `uploads/`; dependencias recientes (la de Excel, con fallas conocidas, encerrada).

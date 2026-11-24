@@ -124,7 +124,7 @@ más delicado aquí, para que no busque a ciegas:
       (24 nov): 1 confirmado (n.º 27, bajo). **Fase 1 completa.**
 - [ ] Fase 2: arreglos. Hechos y en `main`: n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov, con «dale» y «súbelo a
       main»), el guardia de roles (observación del área 2, «sí» del usuario) y los n.º 15, 16 y 17 (24 nov, «dale…
-      arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Los n.º 20 y 21, en `main` (24 nov, «dale, arregla el 20 y el 21» y «súbelo a main»). En `main`: el n.º 26 y con él el n.º 7, y los n.º 6 y 27 (24 nov); el n.º 11 era el mismo caso del 20. Los n.º 3 y 4, en `main` (24 nov, «Dale continúa con los arreglos» y «subelo a main y continua»). Pendientes: n.º 5, 8, 9 y 10 (en ese orden de entregas: 8; 9 y 10; 5, que espera el dato de `CENSO_FULL` en Railway).
+      arregla el 15» y «dale hazlo sube a main y los arreglos»). El n.º 19, en `main` (24 nov, «dale, hazlo así» y «súbelo a main cuando pase la QA»). Los n.º 20 y 21, en `main` (24 nov, «dale, arregla el 20 y el 21» y «súbelo a main»). En `main`: el n.º 26 y con él el n.º 7, y los n.º 6 y 27 (24 nov); el n.º 11 era el mismo caso del 20. Los n.º 3 y 4, en `main` (24 nov, «Dale continúa con los arreglos» y «subelo a main y continua»). El n.º 8, en la rama (24 nov). Pendientes: n.º 5, 9 y 10 (en ese orden de entregas: 9 y 10; 5, que espera el dato de `CENSO_FULL` en Railway).
 - [x] Fase 3: en cada entrega — se hace desde el 18 nov antes de cada subida a `main` (las filas «quick» de
       `docs/seguridad/hallazgos.md`).
 - [ ] Fase 4: a fondo, antes de montar.

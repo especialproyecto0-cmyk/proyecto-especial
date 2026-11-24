@@ -90,6 +90,13 @@ reales. Se van tachando a medida que se hacen.
 
 ## Servidores y base de datos (Railway)
 
+- [ ] **Usuario único entre campañas (hallazgo n.º 8), al subirlo:** al arrancar, la base arma sola la lista de
+      usuarios de toda la plataforma (`public.username_owners`) con los de cada campaña y les pone el trigger que no
+      deja repetirlos. Después, mirar en Deploy Logs si sale «Campaña N: … usuario(s) de sus cuentas ya eran de otra
+      campaña desde antes» o «El usuario del Super Admin (SUPERADMIN_USERNAME) ya es de una cuenta de una campaña»: son
+      repetidos de antes del arreglo (esas cuentas no pueden entrar); cambiarles el usuario en Credenciales. Si no sale
+      nada, no hay repetidos. La ruta `POST /users` ya no existe (ninguna pantalla la usaba).
+
 - [ ] **Carros recomendados (punto 65, ADR 0017), al subirlo:** al arrancar, la base le pone a `transport_trusted_cars`
       la columna `driverCedula` y deja opcional `coordinatorCedula` (probado en local: los carros anotados se quedan).
       Después, en cada campaña que ya usaba Transporte, abrir Admin › Transporte › «Carros recomendados» y revisar

@@ -1776,7 +1776,8 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
       - **Arreglados y en main:** n.º 1 y 2 (18 nov), n.º 13 y 14 (23 nov), el guardia de roles y los n.º 15, 16 y 17
         (24 nov), el n.º 19, los n.º 20 y 21 (24 nov) y los n.º 22 a 25 (24 nov, punto 72, por la sesión de
         `claude/dreamy-mendel-nnvhaw`, con «dale, arregla los 4» y «súbelo a main»). **Pendientes de arreglar (fase 2):**
-        n.º 5, 8, 9 y 10 (el 3, el 4, el 6, el 7, el 26 y el 27, en main; el 11, resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
+        n.º 5, 9 y 10 (el 3, el 4, el 6, el 7, el 26 y el 27, en main; el 8, arreglado en la rama el 24 nov; el 11,
+        resuelto con el 20). Ninguno se arregla sin el «dale» del usuario. Los n.º 22 a 25 tocan
         Pedagogía, `google-maps/`, `affiliates/`, `people/` y los avisos de transporte (`transport-push.service.ts` y la
         prueba `[trp-avisos]`, que ahora usa una dirección de un servicio de avisos).
       - **Piezas nuevas que hay que respetar al programar** (punto 72): los armados pesados que no se comparten van por
@@ -1877,6 +1878,32 @@ Cada idea que se propone queda aquí con su estado: **Aprobada** (con «dale»),
         a la sesión que los sacó.
       - n.º 8: usuarios repetidos entre campañas (una ruta vieja y dos campañas creando a la vez). Propuesta: quitar
         `POST /users` y una lista única de usuarios para toda la plataforma.
+      - **Arreglo del n.º 8, en la rama (24 nov 2026)** con «subelo a main y continua» (la segunda de las 4 entregas):
+        - `tenancy/username-owners.ts`: `public.username_owners` dice de qué campaña es cada usuario (0 = el Super
+          Admin). Un trigger en `users` y `removed_users` de cada campaña (`eve_claim_username`) aparta el usuario en la
+          misma transacción en que se guarda la cuenta; si ya es de otra campaña, la base no deja guardar
+          (`unique_violation`, restricción `eve_username_taken`). Con dos campañas a la vez, la segunda espera a la
+          primera y ahí ve que ya no está libre. Al abrir cada campaña (al arrancar o al crearla) se apartan los que ya
+          tiene y se ponen los triggers que falten, con un candado para dos servidores; el Super Admin aparta el suyo.
+        - Un usuario apartado no se suelta: ni al eliminar la cuenta (punto 49) ni al borrar la campaña (decisión del
+          usuario: así, si se restaura, sus cuentas vuelven sin chocar). A otra persona igual se le pone un número.
+        - Los que generan usuarios (`takenElsewhereSql`) leen de esa lista: lo de otras campañas y lo eliminado de esta.
+          Si otra campaña lo tomó en el mismo instante, el filtro de errores responde 409 «Otra campaña acaba de tomar
+          ese usuario. Vuelve a intentarlo: EVE le pone otro.» (sin el usuario en el registro).
+        - Se quitó `POST /users` (y lo suyo del Historial y del retrato de permisos). Restaurar también mira los
+          usuarios apartados («ya está en una campaña eliminada (n.º N)»).
+        - **De paso (lo encontró el sondeo, ya pasaba antes):** al restaurar una campaña borrada, el índice de búsqueda
+          que se arma al volver a crearla y el vaciado de sus tablas se bloqueaban entre sí, y Postgres cancelaba uno: o
+          fallaba la restauración, o la campaña quedaba sin índice hasta el reintento. Ahora restaurar espera ese índice
+          (`TenancyService.searchIndexSettled`) antes de vaciar.
+        - Probado en una copia (se borró): `POST /users` da 404; 20 veces dos campañas creando a la vez la misma cuenta:
+          0 repetidos (en cada vuelta una se creó y la otra recibió «vuelve a intentarlo»); la base no deja poner a la
+          fuerza en una campaña el usuario de otra; al borrar una campaña su Admin sigue apartado, otra campaña no lo
+          recibe y al restaurarla vuelve (10 de 10 bien, sin bloqueos). Pruebas: `username-owners.spec.ts` (5) y el
+          409 en `safe-exceptions.filter.spec.ts`; servidor 1.257.
+        - Medido con la base grande (en una transacción que se deshizo): al arrancar, apartar las 898 cuentas de la
+          campaña grande y poner sus triggers, 20 ms; ver si un usuario está tomado, menos de 1 ms; el trigger le suma
+          24 ms a guardar 2.500 cuentas de una vez.
       - n.º 9: una campaña mueve un puesto para todas y las demás ven el nombre de su Admin. Propuesta: la ubicación
         corregida por campaña (como «Cubierto», n.º 1) y nunca el nombre de otra campaña.
       - n.º 10 (baja): al pasar una verificación a otro destino quedan lecturas cruzadas. Propuesta: que el
